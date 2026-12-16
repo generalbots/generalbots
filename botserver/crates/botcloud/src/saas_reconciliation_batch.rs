@@ -38,21 +38,26 @@ pub fn next_reconciliation_batch(
         None => 0,
     };
     let bounded = limit.max(1);
+    let total_rows = rows.len();
     let page: Vec<LegacyCommercialRow> = rows
         .into_iter()
         .skip(start)
         .take(bounded)
         .collect();
-    let done = page.len() < bounded;
-    let next_cursor = page.last().map(|row| ReconciliationCursor {
-        last_source_table: row.source_table.clone(),
-        last_source_id: row.source_id,
-    });
+    let done = start + page.len() >= total_rows;
+    let next_cursor = if done {
+        None
+    } else {
+        page.last().map(|row| ReconciliationCursor {
+            last_source_table: row.source_table.clone(),
+            last_source_id: row.source_id,
+        })
+    };
     ReconciliationBatch {
         installation_id,
         dry_run: true,
         rows: page,
-        next_cursor: if done { None } else { next_cursor },
+        next_cursor,
         done,
     }
 }

@@ -21,8 +21,10 @@
     if (typeof config.render === "function") config.render(body);
     dialog.appendChild(body);
     var actions = UI.el("div", "gb-dtbl-actions");
-    var cancel = UI.makeButton("close", "docs-tables-cancel", "Cancel", "M6 6l12 12M18 6L6 18");
-    cancel.removeAttribute("data-docs-table-action");
+    var cancel = UI.el("button", "gb-dtbl-btn");
+    cancel.setAttribute("type", "button");
+    cancel.setAttribute("data-i18n", "docs-tables-cancel");
+    cancel.textContent = NS.tr("docs-tables-cancel", "Cancel");
     actions.appendChild(cancel);
     var apply = null;
     if (config.applyKey !== null) {
@@ -38,6 +40,7 @@
     function close() {
       document.removeEventListener("keydown", onKey, true);
       if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+      if (typeof UI.restoreSelection === "function") UI.restoreSelection();
       if (typeof config.onClose === "function") config.onClose();
       if (restore && restore.focus) restore.focus();
       if (typeof UI.refresh === "function") UI.refresh();
@@ -45,24 +48,42 @@
     function focusables() {
       return Array.prototype.filter.call(
         dialog.querySelectorAll("button,input,textarea,select,[tabindex]:not([tabindex='-1'])"),
-        function (node) { return !node.disabled; }
+        function (node) {
+          return !node.disabled && !node.hidden && node.getAttribute("aria-disabled") !== "true";
+        }
       );
     }
     function onKey(event) {
-      if (event.key === "Escape") { event.preventDefault(); close(); return; }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (event.stopPropagation) event.stopPropagation();
+        close();
+        return;
+      }
       if (event.key !== "Tab") return;
       var list = focusables();
       if (!list.length) return;
       var index = list.indexOf(document.activeElement);
-      var next = event.shiftKey
-        ? (index - 1 + list.length) % list.length
-        : (index + 1) % list.length;
+      var next;
+      if (event.shiftKey) next = index <= 0 ? list.length - 1 : index - 1;
+      else next = index < 0 || index >= list.length - 1 ? 0 : index + 1;
       event.preventDefault();
-      list[next].focus();
+      if (event.stopPropagation) event.stopPropagation();
+      if (list[next] && list[next].focus) list[next].focus();
     }
     cancel.addEventListener("click", close);
     if (apply) apply.addEventListener("click", function () {
       if (typeof config.onApply === "function") config.onApply(body, close);
+    });
+    dialog.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" || event.shiftKey || !apply) return;
+      var target = event.target;
+      var tag = String(target && target.tagName || "").toLowerCase();
+      if (tag !== "input" && tag !== "select") return;
+      event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+      if (typeof apply.click === "function") apply.click();
+      else if (typeof config.onApply === "function") config.onApply(body, close);
     });
     backdrop.addEventListener("click", function (event) { if (event.target === backdrop) close(); });
     document.addEventListener("keydown", onKey, true);
@@ -165,6 +186,7 @@
       var target = snapshot.table;
       if (!target || !target.getAttribute) return;
       restore();
+      if (name === current) return;
       NS.setDesignState(target, { style: name });
     }
     function thumbnail() {
@@ -230,7 +252,16 @@
 
   UI.openAutofitDialog = function () {
     var table = NS.activeTable && NS.activeTable();
-    var current = table && table.getAttribute ? table.getAttribute("data-docs-tbl-fit") || "" : "";
+    var current = "";
+    if (table && table.getAttribute) {
+      current = table.getAttribute("data-docs-tbl-fit") || "";
+      if (!current) {
+        var tableClasses = String(table.getAttribute("class") || "").split(/\s+/);
+        ["contents", "page", "fixed", "distribute"].forEach(function (name) {
+          if (!current && tableClasses.indexOf("docs-tbl-fit-" + name) >= 0) current = name;
+        });
+      }
+    }
     var options = [
       ["contents", "docs-tables-fit-contents", "Fit to contents"],
       ["page", "docs-tables-fit-page", "Fit to page"],
@@ -266,6 +297,11 @@
         });
         body.appendChild(list);
         body.appendChild(widthField.wrap);
+      },
+      onReady: function (close, dialog) {
+        var selected = dialog.querySelector('.gb-dtbl-style-option[aria-pressed="true"]') ||
+          dialog.querySelector(".gb-dtbl-style-option");
+        if (selected && selected.focus) selected.focus();
       },
     });
     return closeDialog;

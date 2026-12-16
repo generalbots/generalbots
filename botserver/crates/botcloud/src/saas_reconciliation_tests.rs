@@ -299,3 +299,40 @@ fn inactive_account_is_quarantined_not_assigned() {
     assert_eq!(report.counts.assigned_rows, 0);
     assert_eq!(report.quarantine[0].reason, QuarantineReason::OrphanBranch);
 }
+
+#[test]
+fn mapping_from_another_installation_is_conflicting_not_ignored() {
+    let (installation, branches, accounts, rows) = fixture();
+    let foreign = mapping(uuid(999), &rows[0], 500, 5000);
+    let report = plan_reconciliation(
+        installation,
+        &rows[..1],
+        &[foreign],
+        &branches,
+        &accounts,
+        None,
+        None,
+    );
+    assert_eq!(report.counts.assigned_rows, 0);
+    assert_eq!(report.quarantine[0].reason, QuarantineReason::ConflictingMapping);
+}
+
+#[test]
+fn exact_page_size_reports_done_without_extra_cursor() {
+    let (installation, branches, accounts, rows) = fixture();
+    let report = plan_reconciliation(
+        installation,
+        &rows,
+        &[],
+        &branches,
+        &accounts,
+        None,
+        Some(rows.len()),
+    );
+    assert!(report.done);
+    assert!(report.next_cursor.is_none());
+    let batch = next_reconciliation_batch(installation, rows.clone(), None, rows.len());
+    assert!(batch.done);
+    assert!(batch.next_cursor.is_none());
+    assert_eq!(batch.rows.len(), rows.len());
+}

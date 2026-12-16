@@ -330,7 +330,6 @@ pub fn plan_reconciliation(
         .collect();
     let mapping_map: HashMap<(String, Uuid), &LegacyOwnerMapping> = mappings
         .iter()
-        .filter(|m| m.installation_id == installation_id)
         .map(|m| (mapping_key(&m.source_table, m.source_id), m))
         .collect();
 
@@ -353,7 +352,7 @@ pub fn plan_reconciliation(
     };
     let bounded = limit.unwrap_or(usize::MAX).max(1);
     let page: Vec<LegacyCommercialRow> = sorted.into_iter().skip(start).take(bounded).collect();
-    let done = limit.is_none() || (page.len() < bounded);
+    let done = start + page.len() >= total_rows_all;
 
     let mut assignments = Vec::new();
     let mut quarantine = Vec::new();

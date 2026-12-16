@@ -225,6 +225,82 @@ fn membership_is_admin(role: &str) -> bool {
     matches!(role, "admin" | "owner" | "administrator")
 }
 
+fn refusal(code: CommercialRefusalCode, message: &str) -> CommercialRefusal {
+    CommercialRefusal::new(code, message)
+}
+
+fn resolve_customer_identity(
+    conn: &mut PgConnection,
+    installation_id: Uuid,
+    seller_id: Uuid,
+    account: AccountRow,
+    target_branch_id: Option<Uuid>,
+    target_scope: Option<&str>,
+    membership_user_id: Option<Uuid>,
+) -> Result<(Option<String>, CustomerAccountIdentity), CommercialRefusal> {
+    if account.provider_id != seller_id || account.installation_id != installation_id {
+        return Err(refusal(
+            CommercialRefusalCode::AccountProviderMismatch,
+            "Customer account does not match the resolved seller.",
+        ));
+    }
+    let role = match membership_user_id {
+        Some(user_id) => Some(membership_role(conn, user_id, account.customer_org_id)?.ok_or_else(
+            || refusal(
+                CommercialRefusalCode::CrossProviderAccess,
+                "The actor is not a member of the customer organization.",
+            ),
+        )?),
+        None => None,
+    };
+    let binding = binding_for_scope(
+        conn,
+        installation_id,
+        account.id,
+        target_branch_id,
+        target_scope,
+    )?
+    .ok_or_else(|| {
+        refusal(
+            CommercialRefusalCode::UnresolvedRelationship,
+            "No active customer service binding exists for this account.",
+        )
+    })?;
+    if binding.customer_org_id != account.customer_org_id {
+        return Err(refusal(
+            CommercialRefusalCode::CrossProviderAccess,
+            "Customer service binding belongs to a different organization.",
+        ));
+    }
+    let status = CustomerAccountStatus::parse(&account.status).ok_or_else(|| {
+        CommercialRefusal::new(
+            CommercialRefusalCode::Conflict,
+            format!("unknown customer account status '{}'", account.status),
+        )
+    })?;
+    Ok((
+        role,
+        CustomerAccountIdentity {
+            id: account.id,
+            installation_id: account.installation_id,
+            provider_id: account.provider_id,
+            customer_org_id: account.customer_org_id,
+            customer_branch_id: binding.customer_branch_id,
+            service_scope: binding.service_scope,
+            relationship_id: binding.id,
+            status,
+            revision: account.revision,
+        },
+    ))
+}
+
+fn require_account(account_row: Option<AccountRow>) -> Result<AccountRow, CommercialRefusal> {
+    account_row.ok_or_else(|| refusal(
+        CommercialRefusalCode::UnresolvedRelationship,
+        "No explicit customer account resolves this request.",
+    ))
+}
+
 /// Resolves a commercial context from verified actor claims plus fresh
 /// membership/grant rows. No seller is ever inferred from e-mail or from a
 /// client-supplied organization id.
@@ -283,6 +359,15 @@ pub fn resolve_commercial_context(
 
     if request.platform_admin {
         actor.kind = ActorKind::PlatformAdmin;
+        if op.requires_customer_account() || request.target_customer_account_id.is_some() {
+            let (_, identity) = resolve_customer_identity(
+                conn, installation_id, seller.id, require_account(account_row)?,
+                request.target_customer_branch_id, request.target_service_scope, None,
+            )?;
+            actor.customer_org_id = Some(identity.customer_org_id);
+            actor.customer_branch_id = Some(identity.customer_branch_id);
+            account_identity = Some(identity);
+        }
     } else if let Some(user_id) = request.actor_user_id {
         let provider_role = if request.target_provider_id.is_some()
             && !op.requires_customer_account()
@@ -292,72 +377,23 @@ pub fn resolve_commercial_context(
             None
         };
 
-        if let Some(_grant_role) = provider_role {
+        if provider_role.is_some() {
             actor.kind = ActorKind::ProviderStaff;
             actor.provider_id = Some(seller.id);
             actor.grant_active = true;
         } else if op.requires_customer_account() || request.target_customer_account_id.is_some() {
-            let Some(account) = account_row else {
-                return Err(CommercialRefusal::new(
-                    CommercialRefusalCode::UnresolvedRelationship,
-                    "No explicit customer account resolves this request.",
-                ));
-            };
-            if account.provider_id != seller.id || account.installation_id != installation_id {
-                return Err(CommercialRefusal::new(
-                    CommercialRefusalCode::AccountProviderMismatch,
-                    "Customer account does not match the resolved seller.",
-                ));
-            }
-            let Some(role) = membership_role(conn, user_id, account.customer_org_id)? else {
-                return Err(CommercialRefusal::new(
-                    CommercialRefusalCode::CrossProviderAccess,
-                    "The actor is not a member of the customer organization.",
-                ));
-            };
-            let binding = binding_for_scope(
-                conn,
-                installation_id,
-                account.id,
-                request.target_customer_branch_id,
-                request.target_service_scope,
-            )?
-            .ok_or_else(|| {
-                CommercialRefusal::new(
-                    CommercialRefusalCode::UnresolvedRelationship,
-                    "No active customer service binding exists for this account.",
-                )
-            })?;
-            if binding.customer_org_id != account.customer_org_id {
-                return Err(CommercialRefusal::new(
-                    CommercialRefusalCode::CrossProviderAccess,
-                    "Customer service binding belongs to a different organization.",
-                ));
-            }
-            let status = CustomerAccountStatus::parse(&account.status).ok_or_else(|| {
-                CommercialRefusal::new(
-                    CommercialRefusalCode::Conflict,
-                    format!("unknown customer account status '{}'", account.status),
-                )
-            })?;
-            actor.kind = if membership_is_admin(&role) {
+            let (role, identity) = resolve_customer_identity(
+                conn, installation_id, seller.id, require_account(account_row)?,
+                request.target_customer_branch_id, request.target_service_scope, Some(user_id),
+            )?;
+            actor.kind = if role.as_deref().is_some_and(membership_is_admin) {
                 ActorKind::CustomerAdmin
             } else {
                 ActorKind::EndUser
             };
-            actor.customer_org_id = Some(account.customer_org_id);
-            actor.customer_branch_id = Some(binding.customer_branch_id);
-            account_identity = Some(CustomerAccountIdentity {
-                id: account.id,
-                installation_id: account.installation_id,
-                provider_id: account.provider_id,
-                customer_org_id: account.customer_org_id,
-                customer_branch_id: binding.customer_branch_id,
-                service_scope: binding.service_scope,
-                relationship_id: binding.id,
-                status,
-                revision: account.revision,
-            });
+            actor.customer_org_id = Some(identity.customer_org_id);
+            actor.customer_branch_id = Some(identity.customer_branch_id);
+            account_identity = Some(identity);
         } else if request.target_provider_id.is_some() {
             return Err(forbidden("No active delegated grant for this provider."));
         } else {
@@ -368,7 +404,6 @@ pub fn resolve_commercial_context(
         }
     }
 
-    let account_identity = account_identity;
     let customer_org_id = account_identity.as_ref().map(|a| a.customer_org_id);
     let customer_branch_id = account_identity.as_ref().map(|a| a.customer_branch_id);
     let relationship_id = account_identity.as_ref().map(|a| a.relationship_id);

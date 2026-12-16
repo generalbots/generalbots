@@ -170,6 +170,8 @@ fn simultaneous_default_change_is_rejected_without_partial_update() {
 fn compute_and_llm_providers_cannot_act_as_seller() {
     assert_eq!(is_upstream_infrastructure_provider("Hetzner"), Some("compute"));
     assert_eq!(is_upstream_infrastructure_provider("OpenAI"), Some("llm"));
+    assert_eq!(is_upstream_infrastructure_provider("Digital Ocean"), Some("compute"));
+    assert_eq!(is_upstream_infrastructure_provider("Open AI"), Some("llm"));
     let installation = uuid(1);
     let mut snap = snapshot(installation);
     let mut org = snap.organizations[0].clone();
@@ -410,4 +412,36 @@ fn audit_details_carry_actor_ids_revision_and_reason() {
     assert_eq!(parsed["provider_id"].as_str(), Some(provider.as_str()));
     assert_eq!(parsed["revision"].as_i64(), Some(7));
     assert_eq!(parsed["reason"].as_str(), Some("payment hold"));
+}
+
+#[test]
+fn activating_provider_and_making_it_default_uses_proposed_status() {
+    let installation = uuid(1);
+    let mut snap = snapshot(installation);
+    let provider = push_provider(&mut snap, 1, 1, "alpha", ProviderStatus::Draft);
+    let err = validate_default_change(&snap, 1, Some(provider.id))
+        .expect_err("draft cannot become default");
+    assert_eq!(err.code, CommercialRefusalCode::InvalidStatusTransition);
+    validate_default_change_for_status(&snap, 1, Some(provider.id), Some(ProviderStatus::Active))
+        .expect("proposed active status");
+    let input = ProviderUpdateInput {
+        expected_revision: 1,
+        display_name: None,
+        slug: None,
+        status: Some(ProviderStatus::Active),
+        settlement_status: None,
+        offers_published: None,
+        operating_org_id: None,
+        commercial_branch_id: None,
+        set_default: Some(true),
+        reason: None,
+        customer_disposition: None,
+    };
+    match validate_update(&provider, &input, &snap).expect("valid activation") {
+        UpdateDecision::Apply(validated) => {
+            assert_eq!(validated.status, ProviderStatus::Active);
+            assert_eq!(validated.set_default, Some(true));
+        }
+        UpdateDecision::Stale { .. } => panic!("unexpected stale decision"),
+    }
 }

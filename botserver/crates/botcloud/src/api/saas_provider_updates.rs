@@ -4,7 +4,7 @@ use super::*;
 
 use botbilling::commercial::{CommercialRefusal, CommercialRefusalCode, ProviderStatus};
 use crate::saas_provider_policy::{
-    audit_details, impact_preview, validate_branch_membership, validate_default_change,
+    audit_details, impact_preview, validate_branch_membership, validate_default_change_for_status,
     validate_seller_not_upstream, validate_update, FieldDiff, ProviderRecord,
     ProviderUpdateInput, UpdateDecision,
 };
@@ -88,8 +88,13 @@ pub(crate) async fn update_saas_provider(
         UpdateDecision::Apply(validated) => validated,
     };
     if validated.set_default == Some(true) {
-        validate_default_change(&snapshot, snapshot.revision, Some(provider_id))
-            .map_err(api_error)?;
+        validate_default_change_for_status(
+            &snapshot,
+            snapshot.revision,
+            Some(provider_id),
+            Some(validated.status),
+        )
+        .map_err(api_error)?;
     }
 
     diesel::sql_query("BEGIN").execute(&mut conn).map_err(|e| internal_error("BEGIN", e))?;
@@ -107,7 +112,22 @@ pub(crate) async fn update_saas_provider(
         .bind::<diesel::sql_types::Uuid, _>(provider_id)
         .bind::<diesel::sql_types::BigInt, _>(current.revision)
         .execute(&mut conn)
-        .map_err(|e| internal_error("Provider update", e))?;
+        .map_err(|e| {
+            let text = e.to_string();
+            if text.contains("uq_saas_providers_installation_slug") {
+                conflict_error(
+                    CommercialRefusalCode::ProviderSlugConflict,
+                    "Another provider in this installation already uses that public slug.",
+                )
+            } else if text.contains("uq_saas_providers_active_operating_org") {
+                conflict_error(
+                    CommercialRefusalCode::ProviderOrgConflict,
+                    "This organization already has an active provider registration in this installation.",
+                )
+            } else {
+                internal_error("Provider update", e)
+            }
+        })?;
         if updated == 0 {
             return Err(stale_provider_response(
                 current.revision,
@@ -244,7 +264,7 @@ pub(crate) async fn transfer_saas_provider(
             "The target organization already has an active provider registration.",
         )));
     }
-    diesel::sql_query(
+    let updated = diesel::sql_query(
         "UPDATE saas_providers SET operating_org_id = $1, commercial_branch_id = $2, \
                 revision = revision + 1, updated_at = NOW() WHERE id = $3 AND revision = $4",
     )
@@ -253,7 +273,24 @@ pub(crate) async fn transfer_saas_provider(
     .bind::<diesel::sql_types::Uuid, _>(provider_id)
     .bind::<diesel::sql_types::BigInt, _>(current.revision)
     .execute(&mut conn)
-    .map_err(|e| internal_error("Provider transfer", e))?;
+    .map_err(|e| {
+        let text = e.to_string();
+        if text.contains("uq_saas_providers_active_operating_org") {
+            conflict_error(
+                CommercialRefusalCode::ProviderOrgConflict,
+                "The target organization already has an active provider registration.",
+            )
+        } else {
+            internal_error("Provider transfer", e)
+        }
+    })?;
+    if updated == 0 {
+        return Err(stale_provider_response(
+            current.revision,
+            current.clone(),
+            Vec::new(),
+        ));
+    }
     let details = serde_json::json!({
         "actor": super::saas_provider_db::actor_email(&headers),
         "operation": "saas_provider.transfer",

@@ -152,3 +152,20 @@ pub fn refusal_json(err: &CommercialRefusal) -> String {
     })
     .to_string()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refusal_json_keeps_machine_code_and_message() {
+        let err = CommercialRefusal::new(
+            CommercialRefusalCode::CrossProviderAccess,
+            "The actor cannot read this account.",
+        );
+        let parsed: serde_json::Value =
+            serde_json::from_str(&refusal_json(&err)).expect("json");
+        assert_eq!(parsed["error"].as_str(), Some("cross_provider_access"));
+        assert_eq!(parsed["message"].as_str(), Some("The actor cannot read this account."));
+    }
+}

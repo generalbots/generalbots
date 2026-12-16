@@ -176,7 +176,7 @@ diesel::table! {
 mod tests {
     use super::*;
     use diesel::sql_types::{BigInt, Bool, Nullable, Uuid, Varchar};
-    use diesel::{Expression, Table};
+    use diesel::{Column, Expression, Table};
 
     #[test]
     fn provider_registry_primary_keys_and_columns_are_pinned() {

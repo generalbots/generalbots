@@ -311,7 +311,17 @@ pub(crate) async fn update_provider_offer(
     .bind::<diesel::sql_types::Uuid, _>(offer_id)
     .bind::<diesel::sql_types::BigInt, _>(current.revision)
     .execute(&mut conn)
-    .map_err(|e| internal_error("Offer update", e))?;
+    .map_err(|e| {
+        let text = e.to_string();
+        if text.contains("uq_saas_provider_offers_provider_slug") {
+            conflict_error(
+                CommercialRefusalCode::Conflict,
+                "This provider already has an offer with that slug.",
+            )
+        } else {
+            internal_error("Offer update", e)
+        }
+    })?;
     if updated == 0 {
         return Err((
             StatusCode::CONFLICT,

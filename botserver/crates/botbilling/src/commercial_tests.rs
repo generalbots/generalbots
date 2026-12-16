@@ -171,3 +171,23 @@ fn actor_cannot_switch_branch_without_switching_account() {
 fn local_installation_id_matches_migration_constant() {
     assert_eq!(local_installation_id().to_string(), LOCAL_INSTALLATION_ID);
 }
+
+#[test]
+fn platform_admin_with_explicit_account_can_read_and_write() {
+    let seller = provider(1, ProviderStatus::Active);
+    let ctx = base_ctx(seller, Some(account(10, 1)), ActorKind::PlatformAdmin);
+    assert!(authorize_operation(&ctx, CommercialOperation::List).is_ok());
+    assert!(authorize_operation(&ctx, CommercialOperation::Mutate).is_ok());
+    assert!(authorize_operation(&ctx, CommercialOperation::ManageOffers).is_ok());
+}
+
+#[test]
+fn installation_mismatch_is_rejected_before_any_scope() {
+    let seller = provider(1, ProviderStatus::Active);
+    let mut ctx = base_ctx(seller, Some(account(10, 1)), ActorKind::CustomerAdmin);
+    ctx.actor.installation_id = uuid(999);
+    let err = authorize_operation(&ctx, CommercialOperation::Detail)
+        .expect_err("cross-installation actor must be refused");
+    assert_eq!(err.code, CommercialRefusalCode::InstallationMismatch);
+    assert_eq!(err.http_status(), 403);
+}

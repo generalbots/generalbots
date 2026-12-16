@@ -6,6 +6,7 @@
   var toolbar = null;
   var statusNode = null;
   var lastRange = null;
+  var statusTable = null;
   var recentStyles = [];
   var VALIGN = ["top", "middle", "bottom"];
 
@@ -202,6 +203,7 @@
     if (!toolbar) return;
     toolbar.classList.remove("gb-dtbl-open");
     toolbar.classList.add("gb-dtbl-suspended");
+    statusTable = null;
     UI.setStatus("");
   }
   function showToolbar() {
@@ -237,6 +239,10 @@
     } catch (error) {   }
   }
   function restoreSelection() {
+    if (toolbar && document.activeElement && toolbar.contains(document.activeElement) && NS.getArticle) {
+      var article = NS.getArticle();
+      if (article && article.focus) { try { article.focus({ preventScroll: true }); } catch (error) { article.focus(); } }
+    }
     var restored = false;
     try {
       if (lastRange && window.getSelection) {
@@ -266,7 +272,7 @@
     showToolbar();
     var design = NS.resolveDesign ? NS.resolveDesign(table) : null;
     if (design) toolbar.setAttribute("data-docs-tbl-style", design.style);
-    UI.setStatus(NS.tr("docs-tables-toolbar-hint", "Editing table — select cells or place the cursor"));
+    if (statusTable !== table || !statusNode || !statusNode.textContent) { statusTable = table; UI.setStatus(NS.tr("docs-tables-toolbar-hint", "Editing table — select cells or place the cursor")); }
     if (design) {
       setPressed("header", design.header);
       setPressed("banded", design.banded);
@@ -295,7 +301,6 @@
     } else {
       node.removeAttribute("disabled");
       node.removeAttribute("aria-disabled");
-      node.setAttribute("tabindex", "-1");
     }
   }
   function cellHasClass(cell, name) {
@@ -370,18 +375,20 @@
     });
   }
   function ensureRovingTab() {
-    var buttons = toolbarButtons();
-    var hasTabStop = buttons.some(function (node) {
-      return node.getAttribute("tabindex") === "0" && !node.disabled;
+    var enabled = toolbarButtons().filter(function (node) {
+      return !node.disabled && node.getAttribute("aria-disabled") !== "true";
     });
-    if (hasTabStop) return;
-    var first = buttons.filter(function (node) { return !node.disabled; })[0];
-    if (first) first.setAttribute("tabindex", "0");
+    var active = document.activeElement, activeButton = active && toolbar.contains(active) ? closestFrom(active, "button", toolbar) : null;
+    if (activeButton && activeButton.disabled) {
+      if (enabled[0]) { rovingTab(enabled[0]); if (enabled[0].focus) enabled[0].focus(); }
+      return;
+    }
+    if (!enabled.some(function (node) { return node.getAttribute("tabindex") === "0"; }) && enabled[0]) enabled[0].setAttribute("tabindex", "0");
   }
-
   function onClick(event) {
     var node = closestFrom(event.target, "[data-docs-table-action]", toolbar);
     if (!node || !toolbar.contains(node) || node.disabled) return;
+    if (NS.cellFromSelection && !NS.cellFromSelection() && UI.restoreSelection) UI.restoreSelection();
     dispatch(node.getAttribute("data-docs-table-action"));
   }
 
@@ -422,7 +429,7 @@
   UI.toggle = function () {
     if (!toolbar) return;
     if (toolbar.classList.contains("gb-dtbl-open")) {
-      toolbar.classList.remove("gb-dtbl-open");
+      hideToolbar();
       return;
     }
     if (UI.modalOpen && UI.modalOpen()) return;

@@ -126,13 +126,24 @@ pub struct NormalizedProviderRegistration {
     pub make_default: bool,
 }
 
+fn lookup_matches(normalized: &str, list: &[&str]) -> bool {
+    let compact: String = normalized
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
+    list.iter().any(|slug| {
+        *slug == normalized
+            || slug.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>() == compact
+    })
+}
+
 #[must_use]
 pub fn is_upstream_infrastructure_provider(raw: &str) -> Option<&'static str> {
     let normalized = normalize_lookup_key(raw);
-    if COMPUTE_PROVIDER_SLUGS.contains(&normalized.as_str()) {
+    if lookup_matches(&normalized, COMPUTE_PROVIDER_SLUGS) {
         return Some("compute");
     }
-    if LLM_PROVIDER_SLUGS.contains(&normalized.as_str()) {
+    if lookup_matches(&normalized, LLM_PROVIDER_SLUGS) {
         return Some("llm");
     }
     None

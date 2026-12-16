@@ -140,16 +140,19 @@ pub fn validate_update(
             ));
         }
     }
-    let display_name = input
-        .display_name
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| current.display_name.clone());
-    if display_name.chars().count() > 255 {
-        return Err(invalid("The provider display name must be at most 255 characters."));
-    }
+    let display_name = match input.display_name.as_deref() {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Err(invalid("The provider display name must be 1 to 255 characters."));
+            }
+            if trimmed.chars().count() > 255 {
+                return Err(invalid("The provider display name must be at most 255 characters."));
+            }
+            trimmed.to_string()
+        }
+        None => current.display_name.clone(),
+    };
     let status = input.status.unwrap_or(current.status);
     let reason = input.reason.as_deref().map(str::trim).unwrap_or_default().to_string();
     let customer_disposition = input
@@ -160,10 +163,13 @@ pub fn validate_update(
         .map(str::to_string);
 
     validate_status_transition(current.status, status)?;
-    if status == ProviderStatus::Paused && reason.is_empty() {
+    if status == ProviderStatus::Paused
+        && current.status != ProviderStatus::Paused
+        && reason.is_empty()
+    {
         return Err(invalid("Pausing a provider requires a reason."));
     }
-    if status == ProviderStatus::Retired {
+    if status == ProviderStatus::Retired && current.status != ProviderStatus::Retired {
         if reason.is_empty() {
             return Err(invalid("Retiring a provider requires a reason."));
         }
@@ -205,10 +211,9 @@ pub fn validate_update(
         return Err(invalid("Unknown settlement status."));
     }
     if settlement_status == "configured" && settlement_status != current.settlement_status {
-        if let Some(org) = snapshot.organization(current.operating_org_id) {
-            if org.slug.is_empty() {
-                return Err(invalid("Settlement requires an operating organization."));
-            }
+        match snapshot.organization(current.operating_org_id) {
+            Some(org) if !org.slug.trim().is_empty() => {}
+            _ => return Err(invalid("Settlement requires an operating organization.")),
         }
     }
     Ok(UpdateDecision::Apply(ValidatedUpdate {
@@ -256,6 +261,22 @@ pub fn validate_default_change(
     expected_installation_revision: i64,
     target_provider_id: Option<Uuid>,
 ) -> Result<(), CommercialRefusal> {
+    validate_default_change_for_status(
+        snapshot,
+        expected_installation_revision,
+        target_provider_id,
+        None,
+    )
+}
+
+/// Same guard for updates that activate a provider and make it the default in
+/// one request: validation must use the proposed status, not the stored row.
+pub fn validate_default_change_for_status(
+    snapshot: &ProviderRegistrySnapshot,
+    expected_installation_revision: i64,
+    target_provider_id: Option<Uuid>,
+    proposed_status: Option<ProviderStatus>,
+) -> Result<(), CommercialRefusal> {
     if expected_installation_revision != snapshot.revision {
         return Err(CommercialRefusal::new(
             CommercialRefusalCode::StaleRevision,
@@ -269,7 +290,8 @@ pub fn validate_default_change(
                 "The default provider must belong to this installation.",
             ));
         };
-        if provider.status != ProviderStatus::Active {
+        let status = proposed_status.unwrap_or(provider.status);
+        if status != ProviderStatus::Active {
             return Err(CommercialRefusal::new(
                 CommercialRefusalCode::InvalidStatusTransition,
                 "Only an active provider can become the installation default.",
@@ -277,4 +299,98 @@ pub fn validate_default_change(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn snapshot_with_provider(status: ProviderStatus) -> (ProviderRegistrySnapshot, ProviderRecord) {
+        let installation = Uuid::from_u128(1);
+        let org_id = Uuid::from_u128(100);
+        let branch_id = Uuid::from_u128(200);
+        let provider = ProviderRecord {
+            id: Uuid::from_u128(10),
+            installation_id: installation,
+            operating_org_id: org_id,
+            commercial_branch_id: branch_id,
+            slug: "alpha".to_string(),
+            display_name: "Alpha".to_string(),
+            status,
+            revision: 1,
+            settlement_status: "unconfigured".to_string(),
+            offers_published: false,
+        };
+        let snapshot = ProviderRegistrySnapshot {
+            installation_id: installation,
+            default_provider_id: None,
+            revision: 1,
+            organizations: vec![crate::saas_provider_policy::OrgRef {
+                id: org_id,
+                slug: "org".to_string(),
+                name: "Org".to_string(),
+                is_active: true,
+            }],
+            branches: vec![crate::saas_provider_policy::BranchRef {
+                id: branch_id,
+                org_id,
+                name: "Main".to_string(),
+                slug: "main".to_string(),
+                is_active: true,
+            }],
+            providers: vec![provider.clone()],
+            domains: Vec::new(),
+        };
+        (snapshot, provider)
+    }
+
+    fn empty_update(expected_revision: i64) -> ProviderUpdateInput {
+        ProviderUpdateInput {
+            expected_revision,
+            display_name: None,
+            slug: None,
+            status: None,
+            settlement_status: None,
+            offers_published: None,
+            operating_org_id: None,
+            commercial_branch_id: None,
+            set_default: None,
+            reason: None,
+            customer_disposition: None,
+        }
+    }
+
+    #[test]
+    fn update_rejects_blank_name_and_allows_paused_edit_without_new_reason() {
+        let (snap, mut provider) = snapshot_with_provider(ProviderStatus::Draft);
+        let mut blank = empty_update(1);
+        blank.display_name = Some("   ".to_string());
+        assert_eq!(
+            validate_update(&provider, &blank, &snap)
+                .expect_err("blank display name must fail")
+                .code,
+            CommercialRefusalCode::InvalidInput
+        );
+        provider.status = ProviderStatus::Paused;
+        let mut rename = empty_update(1);
+        rename.display_name = Some("Renamed".to_string());
+        match validate_update(&provider, &rename, &snap).expect("paused edit valid") {
+            UpdateDecision::Apply(validated) => assert_eq!(validated.display_name, "Renamed"),
+            UpdateDecision::Stale { .. } => panic!("unexpected stale decision"),
+        }
+    }
+
+    #[test]
+    fn configured_settlement_requires_existing_operating_org() {
+        let (mut snap, provider) = snapshot_with_provider(ProviderStatus::Active);
+        snap.organizations.clear();
+        let mut input = empty_update(1);
+        input.settlement_status = Some("configured".to_string());
+        assert_eq!(
+            validate_update(&provider, &input, &snap)
+                .expect_err("missing operating org must fail")
+                .code,
+            CommercialRefusalCode::InvalidInput
+        );
+    }
 }

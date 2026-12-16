@@ -26,28 +26,46 @@
     var toolbar = document.getElementById ? document.getElementById("gb-docs-tbl-toolbar") : null;
     if (!toolbar || !toolbar.classList.contains("gb-dtbl-open")) return;
     if (!table || typeof table.getBoundingClientRect !== "function") return;
-    var viewportW = Number(window.innerWidth) || Number(document.documentElement && document.documentElement.clientWidth) || 1200;
-    var viewportH = Number(window.innerHeight) || Number(document.documentElement && document.documentElement.clientHeight) || 800;
-    var toolbarRect = rectOf(toolbar);
-    var width = (toolbarRect && toolbarRect.width) || Number(toolbar.offsetWidth) || 640;
-    var height = (toolbarRect && toolbarRect.height) || Number(toolbar.offsetHeight) || 52;
+    var visual = window.visualViewport;
+    var viewportW = (visual && Number(visual.width)) || Number(window.innerWidth) || Number(document.documentElement && document.documentElement.clientWidth) || 1200;
+    var viewportH = (visual && Number(visual.height)) || Number(window.innerHeight) || Number(document.documentElement && document.documentElement.clientHeight) || 800;
     var editor = document.getElementById("docs-content");
     var area = rectOf(editor);
     var safeTop = 8;
     var safeBottom = viewportH - 8;
-    if (area && area.height > 0 && area.top >= 0) {
-      safeTop = Math.max(safeTop, area.top + 4);
-      safeBottom = Math.min(safeBottom, area.bottom - 4);
+    if (area && area.height > 0 && area.bottom > 0 && area.top < viewportH) {
+      safeTop = Math.max(safeTop, Math.min(viewportH - 8, area.top + 4));
+      safeBottom = Math.min(safeBottom, Math.max(safeTop, area.bottom - 4));
     }
-    if (safeBottom - safeTop < height) {
+    if (safeBottom - safeTop < 52) {
       safeTop = 8;
       safeBottom = viewportH - 8;
+    }
+    var boundsLeft = 8;
+    var boundsRight = Math.max(8, viewportW - 8);
+    if (area && area.width > 0 && area.right > 0 && area.left < viewportW) {
+      var areaLeft = Math.max(8, area.left + 4);
+      var areaRight = Math.min(viewportW - 8, area.right - 4);
+      if (areaRight - areaLeft >= 120) {
+        boundsLeft = areaLeft;
+        boundsRight = areaRight;
+      }
+    }
+    var maxWidth = Math.max(80, Math.min(boundsRight - boundsLeft, viewportW - 16));
+    toolbar.style.maxWidth = maxWidth + "px";
+    var toolbarRect = rectOf(toolbar);
+    var width = Math.min(maxWidth, (toolbarRect && toolbarRect.width) || Number(toolbar.offsetWidth) || Math.min(640, maxWidth));
+    var height = (toolbarRect && toolbarRect.height) || Number(toolbar.offsetHeight) || 52;
+    if (safeBottom - safeTop < height) {
+      safeTop = 8;
+      safeBottom = Math.max(8, viewportH - 8);
     }
     var tableRect = rectOf(table);
     var cur = NS.cellFromSelection ? NS.cellFromSelection() : null;
     var cellRect = cur && rectOf(cur.cell);
     var target = cellRect || tableRect;
     if (!target) return;
+    var left = Math.max(boundsLeft, Math.min(target.left, Math.max(boundsLeft, boundsRight - width)));
     var header = table.querySelector ? table.querySelector("thead") : null;
     var headerRect = rectOf(header);
     var gap = 8;
@@ -65,8 +83,7 @@
     for (var i = 0; i < candidates.length; i++) {
       var candidate = candidates[i];
       if (candidate.top < safeTop || candidate.top + height > safeBottom) continue;
-      var leftGuess = Math.max(8, Math.min(target.left, viewportW - width - 8));
-      var box = { left: leftGuess, right: leftGuess + width, top: candidate.top, bottom: candidate.top + height };
+      var box = { left: left, right: left + width, top: candidate.top, bottom: candidate.top + height };
       if (cellRect && overlaps(box, cellRect)) continue;
       if (headerRect && overlaps(box, headerRect)) continue;
       top = candidate.top;
@@ -84,12 +101,10 @@
         placement = "below";
       }
     }
-    var left = Math.max(8, Math.min(target.left, Math.max(8, viewportW - width - 8)));
     top = Math.max(safeTop, Math.min(top, Math.max(safeTop, safeBottom - height)));
     toolbar.style.left = Math.round(left) + "px";
     toolbar.style.top = Math.round(top) + "px";
     toolbar.setAttribute("data-docs-tbl-placement", placement);
-    toolbar.style.maxWidth = Math.max(200, viewportW - 16) + "px";
   }
   UI.position = position;
 
@@ -111,6 +126,7 @@
     if (!document.addEventListener) return;
     document.addEventListener("scroll", scheduleRefresh, true);
     window.addEventListener("resize", scheduleRefresh);
+    window.addEventListener("orientationchange", scheduleRefresh);
     if (window.visualViewport && window.visualViewport.addEventListener) {
       window.visualViewport.addEventListener("resize", scheduleRefresh);
       window.visualViewport.addEventListener("scroll", scheduleRefresh);
@@ -148,8 +164,17 @@
     }
     if (typeof node.focus === "function") node.focus();
   }
+  function toolbarButtons(toolbar) {
+    if (!toolbar || !toolbar.querySelectorAll) return [];
+    return Array.prototype.slice.call(toolbar.querySelectorAll("button"));
+  }
+  function focusEditor() {
+    var article = NS.getArticle ? NS.getArticle() : null;
+    if (!article || typeof article.focus !== "function") return;
+    try { article.focus({ preventScroll: true }); } catch (error) { article.focus(); }
+  }
   UI.onToolbarKeyDown = function (event) {
-    if (!event) return;
+    if (!event || event.defaultPrevented) return;
     var toolbar = document.getElementById ? document.getElementById("gb-docs-tbl-toolbar") : null;
     if (!toolbar) return;
     var key = String(event.key || "");
@@ -158,17 +183,20 @@
     if (key === "Escape") {
       if (event.preventDefault) event.preventDefault();
       if (event.stopPropagation) event.stopPropagation();
+      focusEditor();
       if (typeof UI.restoreSelection === "function") UI.restoreSelection();
       return;
     }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     var group = closestFrom(source, ".gb-dtbl-group", toolbar);
-    var items = enabledButtons(group);
+    var items = enabledButtons(toolbar);
     var index = items.indexOf(source);
     if (key === "ArrowRight" || key === "ArrowLeft") {
       if (!items.length) return;
       if (event.preventDefault) event.preventDefault();
       var step = key === "ArrowRight" ? 1 : -1;
-      focusButton(items[(index + step + items.length) % items.length]);
+      var nextIndex = index < 0 ? 0 : (index + step + items.length) % items.length;
+      focusButton(items[nextIndex]);
       return;
     }
     if (key === "ArrowDown" || key === "ArrowUp") {

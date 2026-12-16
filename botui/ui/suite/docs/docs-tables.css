@@ -17,6 +17,9 @@
   padding: 0.3em 0;
   color: var(--gb-muted, var(--id-muted));
 }
+/* Width policies (#4206): fit-to-contents must beat the 100% base width. */
+.docs-doc-view table.docs-table[data-docs-tbl-fit="contents"],
+.docs-doc-view table.docs-table.docs-tbl-fit-contents { width: auto; }
 .docs-doc-view table.docs-table th,
 .docs-doc-view table.docs-table td {
   border: 1px solid var(--gb-border, var(--b-border, var(--id-line)));
@@ -69,8 +72,8 @@
 }
 .docs-doc-view table.docs-tbl-style-banded:not([data-docs-tbl-banded="0"]) tbody tr:nth-child(even) > th,
 .docs-doc-view table.docs-tbl-style-banded:not([data-docs-tbl-banded="0"]) tbody tr:nth-child(even) > td,
-.docs-doc-view table.docs-tbl-banded tbody tr:nth-child(even) > th,
-.docs-doc-view table.docs-tbl-banded tbody tr:nth-child(even) > td {
+.docs-doc-view table.docs-tbl-banded:not([data-docs-tbl-banded="0"]) tbody tr:nth-child(even) > th,
+.docs-doc-view table.docs-tbl-banded:not([data-docs-tbl-banded="0"]) tbody tr:nth-child(even) > td {
   background: var(--gb-accent-soft, var(--id-accent-soft));
 }
 .docs-doc-view table.docs-tbl-style-accent {
@@ -184,6 +187,8 @@
   font: inherit;
   font-size: var(--text-2xs);
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
 }
 #gb-docs-tbl-toolbar .gb-dtbl-btn-label {
   white-space: nowrap;
@@ -240,6 +245,10 @@
 }
 @media (pointer: coarse) {
   #gb-docs-tbl-toolbar button { min-width: 44px; min-height: 44px; height: 44px; padding: 0 10px; }
+  .gb-dtbl-dialog button,
+  .gb-dtbl-dialog input[type="text"],
+  .gb-dtbl-dialog input[type="number"],
+  .gb-dtbl-dialog select { min-height: 44px; }
 }
 
 /* ---- Dialog & results panel ---- */
