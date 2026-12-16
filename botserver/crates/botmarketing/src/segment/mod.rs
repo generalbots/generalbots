@@ -5,6 +5,8 @@
 //! materialization into `marketing_list_contacts`.
 
 mod evaluate;
+mod frequency;
+mod frequency_preview;
 mod model;
 mod store;
 mod ui_preview;
@@ -21,8 +23,15 @@ pub use model::{
 };
 pub use store::{
     current_member_count, drop_suppressed, materialize_segment, preview_segment,
-    resolve_send_contacts, segment_from_list, suppressed_xrm_emails, suppressed_marketing_contact,
-    MaterializeResult, SegmentPreview, SegmentPreviewMatch, SegmentStoreError,
+    resolve_send_contacts, segment_from_list,
+    suppressed_xrm_emails, suppressed_marketing_contact, MaterializeResult, SegmentPreview,
+    SegmentPreviewMatch, SegmentStoreError,
+};
+pub use frequency_preview::{preview_segment_with_frequency, PreviewListRequest};
+pub use frequency::{
+    evaluate_frequency, exposure_count, next_eligible_at, DeliveryEvent, FrequencyHeldContact,
+    FrequencyPolicy, FrequencyPreview, MatchedContact, DEFAULT_LIMIT, DEFAULT_WINDOW_DAYS,
+    MAX_LIMIT, MAX_WINDOW_DAYS,
 };
 pub use ui_preview::{preview_wire_segment, WirePreview, WirePreviewMatch};
 pub use ui_wire::{WirePreviewRequest, WireSegment};

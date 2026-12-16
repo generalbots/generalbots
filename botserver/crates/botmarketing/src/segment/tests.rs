@@ -257,3 +257,168 @@ fn catalog_covers_every_documented_field() {
         assert!(FIELD_CATALOG.iter().any(|spec| spec.field == field), "{field} is missing");
     }
 }
+
+mod frequency_cases {
+    use super::*;
+    use crate::segment::frequency::*;
+    use chrono::{DateTime, Duration, TimeZone, Utc};
+
+    fn utc(year: i32, month: u32, day: u32, hour: u32) -> DateTime<Utc> {
+        Utc.with_ymd_and_hms(year, month, day, hour, 0, 0)
+            .single()
+            .unwrap_or_else(|| panic!("invalid test instant"))
+    }
+
+    fn contact(id: Uuid) -> MatchedContact {
+        MatchedContact {
+            id,
+            name: "Ada".to_string(),
+            email: Some("ada@example.com".to_string()),
+        }
+    }
+
+    fn event(id: Uuid, at: DateTime<Utc>) -> DeliveryEvent {
+        DeliveryEvent {
+            delivery_id: Uuid::new_v4(),
+            contact_id: id,
+            channel: "email".to_string(),
+            delivery_type: "sent".to_string(),
+            delivered_at: at,
+        }
+    }
+
+    #[test]
+    fn exact_left_boundary_has_already_left_the_window() {
+        let id = Uuid::new_v4();
+        let scheduled = utc(2026, 12, 15, 12);
+        let policy = FrequencyPolicy::default();
+        let events = vec![
+            event(id, scheduled - Duration::days(7)),
+            event(id, scheduled - Duration::days(1)),
+        ];
+        // Only the recent delivery is inside `(start, scheduled]`.
+        assert_eq!(exposure_count(&events, id, &policy, scheduled), 1);
+    }
+
+    #[test]
+    fn exact_right_boundary_counts() {
+        let id = Uuid::new_v4();
+        let scheduled = utc(2026, 12, 15, 12);
+        let policy = FrequencyPolicy::default();
+        let events = vec![event(id, scheduled)];
+        assert_eq!(exposure_count(&events, id, &policy, scheduled), 1);
+    }
+
+    #[test]
+    fn timezones_normalize_before_the_boundary_test() {
+        let id = Uuid::new_v4();
+        let scheduled = utc(2026, 12, 15, 12);
+        let policy = FrequencyPolicy::default();
+        // 09:00-03:00 is 12:00Z — exactly on the right boundary.
+        let offset = chrono::FixedOffset::west_opt(3 * 3600).unwrap_or_else(|| panic!("offset"));
+        let at = offset
+            .with_ymd_and_hms(2026, 12, 15, 9, 0, 0)
+            .single()
+            .unwrap_or_else(|| panic!("instant"))
+            .with_timezone(&Utc);
+        assert_eq!(at, scheduled);
+        assert_eq!(exposure_count(&[event(id, at)], id, &policy, scheduled), 1);
+    }
+
+    #[test]
+    fn failed_delivery_never_consumes_a_slot() {
+        let id = Uuid::new_v4();
+        let scheduled = utc(2026, 12, 15, 12);
+        let policy = FrequencyPolicy::default();
+        let mut failed = event(id, scheduled - Duration::days(1));
+        failed.delivery_type = "failed".to_string();
+        assert_eq!(exposure_count(&[failed], id, &policy, scheduled), 0);
+    }
+
+    #[test]
+    fn a_retry_that_reuses_the_delivery_row_counts_once() {
+        let id = Uuid::new_v4();
+        let scheduled = utc(2026, 12, 15, 12);
+        let policy = FrequencyPolicy::default();
+        let first = event(id, scheduled - Duration::days(2));
+        let duplicate = first.clone();
+        assert_eq!(
+            exposure_count(&[first, duplicate], id, &policy, scheduled),
+            1
+        );
+    }
+
+    #[test]
+    fn channel_scope_shares_or_separates_the_counter() {
+        let id = Uuid::new_v4();
+        let scheduled = utc(2026, 12, 15, 12);
+        let mut policy = FrequencyPolicy::default();
+        policy.channels = vec!["email".to_string()];
+        let mut sms = event(id, scheduled - Duration::days(1));
+        sms.channel = "sms".to_string();
+        assert_eq!(exposure_count(&[sms.clone()], id, &policy, scheduled), 0);
+        policy.channels = vec!["multi".to_string()];
+        assert_eq!(exposure_count(&[sms], id, &policy, scheduled), 1);
+    }
+
+    #[test]
+    fn two_qualifying_deliveries_hold_a_limit_of_two_and_report_next_time() {
+        let id = Uuid::new_v4();
+        let scheduled = utc(2026, 12, 15, 12);
+        let policy = FrequencyPolicy::default();
+        let oldest = scheduled - Duration::days(5);
+        let events = vec![event(id, oldest), event(id, scheduled - Duration::days(1))];
+        let preview = evaluate_frequency(
+            &[contact(id)],
+            &events,
+            &policy,
+            scheduled,
+        );
+        assert_eq!(preview.eligible_count, 0);
+        assert_eq!(preview.held_count, 1);
+        let expected = (oldest + Duration::days(7)).to_rfc3339();
+        assert_eq!(preview.held[0].next_eligible_at.as_deref(), Some(expected.as_str()));
+        assert_eq!(preview.held[0].reason, "frequency-limit");
+    }
+
+    #[test]
+    fn overflow_picks_the_oldest_delivery_that_has_to_leave() {
+        let id = Uuid::new_v4();
+        let scheduled = utc(2026, 12, 15, 12);
+        let policy = FrequencyPolicy::default();
+        let oldest = scheduled - Duration::days(6);
+        let events = vec![
+            event(id, oldest),
+            event(id, scheduled - Duration::days(4)),
+            event(id, scheduled - Duration::days(1)),
+        ];
+        // Count 3 with limit 2: index 1 (4 days old) must leave first.
+        let next = next_eligible_at(&events, id, &policy, scheduled)
+            .map(|stamp| stamp.to_rfc3339());
+        let expected = (scheduled - Duration::days(4) + Duration::days(7)).to_rfc3339();
+        assert_eq!(next.as_deref(), Some(expected.as_str()));
+    }
+
+    #[test]
+    fn duplicate_membership_and_two_plans_change_nothing() {
+        let id = Uuid::new_v4();
+        let scheduled = utc(2026, 12, 15, 12);
+        let policy = FrequencyPolicy::default();
+        let events = vec![event(id, scheduled - Duration::days(1))];
+        let first = evaluate_frequency(&[contact(id)], &events, &policy, scheduled);
+        let second = evaluate_frequency(&[contact(id)], &events, &policy, scheduled);
+        assert_eq!(first, second);
+        assert_eq!(first.eligible_count, 1);
+        assert_eq!(events.len(), 1, "the preview must not reserve a slot");
+    }
+
+    #[test]
+    fn invalid_policy_bounds_are_rejected() {
+        let mut policy = FrequencyPolicy::default();
+        policy.limit = 0;
+        assert!(policy.validate().is_err());
+        policy.limit = 2;
+        policy.window_days = 0;
+        assert!(policy.validate().is_err());
+    }
+}
