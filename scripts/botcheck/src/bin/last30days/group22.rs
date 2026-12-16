@@ -9,8 +9,6 @@
 //! caller enables them). There is no Python runtime and no panic path:
 //! all failures are returned as structured errors/values.
 
-pub use support::{HealthState, HttpError, HttpResponse, SourceHealth};
-
 // ---------------------------------------------------------------------------
 // support: shared helpers used by the ported modules
 // ---------------------------------------------------------------------------
@@ -3935,7 +3933,7 @@ pub mod ui {
 
     impl ProgressDisplay {
         pub fn new(topic: &str, show_banner: bool) -> Self {
-            let mut display = Self {
+            let display = Self {
                 topic: topic.to_string(),
                 spinner: None,
                 start_time: Instant::now(),
@@ -8717,7 +8715,7 @@ pub mod youtube_yt {
         let _ = std::fs::remove_dir_all(&temp_dir);
         if let Some(out) = out_captions_disabled {
             for (vid, st) in &statuses {
-                if st.get("no_caption_tracks").map(json_truthy).unwrap_or(false) {
+                if json_truthy(st.get("no_caption_tracks")) {
                     out.insert(vid.clone());
                 }
             }
@@ -8726,7 +8724,7 @@ pub mod youtube_yt {
         let errors = results.values().filter(|v| v.is_none()).count();
         let sc_rescued = statuses
             .values()
-            .filter(|st| st.get("sc_rescued").map(json_truthy).unwrap_or(false))
+            .filter(|st| json_truthy(st.get("sc_rescued")))
             .count();
         if sc_rescued > 0 {
             log(&format!(

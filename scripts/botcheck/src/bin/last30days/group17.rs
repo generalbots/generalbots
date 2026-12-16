@@ -19,8 +19,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::env;
 use std::fs::{self, OpenOptions};
-use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -3909,8 +3908,7 @@ impl BackendResolution {
     }
 }
 
-fn key_probe(name: &str, key_var: &str, requires: &str, note: &str) -> Probe {
-    let _ = name;
+fn key_probe(key_var: &str, note: &str) -> Probe {
     Probe::Key { key_var: key_var.to_string(), note: note.to_string() }
 }
 
@@ -4109,13 +4107,13 @@ fn probe_reddit_public(_config: &Config) -> BackendFinding {
 pub fn descriptors() -> Vec<ChainDescriptor> {
     let x_probes = |name: &str| -> Probe {
         match name {
-            "xai" => key_probe("xai", "XAI_API_KEY", "XAI_API_KEY (xAI/Grok live search)", ""),
+            "xai" => key_probe("XAI_API_KEY", ""),
             "grok" => Probe::Grok,
             "bird" => Probe::Bird,
             "xurl" => Probe::Xurl,
-            "xquik" => key_probe("xquik", "XQUIK_API_KEY", "XQUIK_API_KEY (xquik.com)", ""),
+            "xquik" => key_probe("XQUIK_API_KEY", ""),
             "xapi" => Probe::Xapi,
-            _ => key_probe(name, "UNKNOWN", "", ""),
+            _ => key_probe("UNKNOWN", ""),
         }
     };
     let x_requires = |name: &str| -> String {
@@ -4141,7 +4139,7 @@ pub fn descriptors() -> Vec<ChainDescriptor> {
     let sc_spec = BackendSpec {
         name: "scrapecreators".to_string(),
         requires: "SCRAPECREATORS_API_KEY".to_string(),
-        probe: key_probe("scrapecreators", "SCRAPECREATORS_API_KEY", "SCRAPECREATORS_API_KEY",
+        probe: key_probe("SCRAPECREATORS_API_KEY",
             "set SCRAPECREATORS_API_KEY (free 10,000-call signup: scrapecreators-pp-cli setup)"),
         paid: true, opt_in: false,
     };
@@ -4149,7 +4147,7 @@ pub fn descriptors() -> Vec<ChainDescriptor> {
         let requires = if *name == "keyless" { "no key; suppressed on native-search hosts".to_string() }
             else { format!("{}_API_KEY", name.to_uppercase()) };
         let probe = if *name == "keyless" { Probe::WebKeyless }
-            else { key_probe(name, &format!("{}_API_KEY", name.to_uppercase()), &requires, "") };
+            else { key_probe(&format!("{}_API_KEY", name.to_uppercase()), "") };
         BackendSpec { name: (*name).to_string(), requires, probe, paid: *name != "keyless", opt_in: false }
     }).collect();
     vec![
@@ -7890,7 +7888,7 @@ pub fn publish_password_for_args(args: &MainArgs, config: Option<&Config>) -> Op
     None
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct MainArgs {
     pub topic: Vec<String>,
     pub emit: String,
@@ -9407,7 +9405,7 @@ pub fn last30days_main(argv: &[String]) -> i32 {
         return 0;
     }
     let original_topic = args.topic.join(" ").trim().to_string();
-    let mut topic = original_topic.clone();
+    let topic = original_topic.clone();
     if let Err(e) = validate_extra_argv(&topic, &extra_argv) {
         eprintln!("{}", e);
         return 2;
@@ -9760,7 +9758,7 @@ pub fn last30days_main(argv: &[String]) -> i32 {
     if let Some(v) = args.max_source_fetches { cfg_set(&mut config, "_max_source_fetches", v); }
 
     let x_related: Option<Vec<String>> = args.x_related.as_ref().map(|raw| raw.split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect());
-    let mut subreddits: Option<Vec<String>> = args.subreddits.as_ref().map(|raw| raw.split(',').map(|s| s.trim().trim_start_matches("r/").to_string()).filter(|s| !s.is_empty()).collect());
+    let subreddits: Option<Vec<String>> = args.subreddits.as_ref().map(|raw| raw.split(',').map(|s| s.trim().trim_start_matches("r/").to_string()).filter(|s| !s.is_empty()).collect());
     let dedicated_subreddits: Option<Vec<String>> = args.dedicated_subreddits.as_ref().map(|raw| raw.split(',').map(|s| s.trim().trim_start_matches("r/").to_string()).filter(|s| !s.is_empty()).collect());
     let _ = &args.tiktok_hashtags;
     let _ = &args.tiktok_creators;
@@ -9801,7 +9799,7 @@ pub fn last30days_main(argv: &[String]) -> i32 {
     let _ = repos_from_auto_resolve;
     let _ = &mut trustpilot_domain_is_hint;
 
-    let (mut comp_enabled, mut comp_count, mut comp_explicit) = match resolve_competitors_args(&args) {
+    let (mut comp_enabled, comp_count, mut comp_explicit) = match resolve_competitors_args(&args) {
         Ok(v) => v,
         Err(e) => { eprintln!("[Competitors] {}", e); return 2; }
     };
@@ -9838,11 +9836,9 @@ pub fn last30days_main(argv: &[String]) -> i32 {
     }
 
     let plan_arg = if comp_plan.is_empty() { None } else { Some(&comp_plan) };
-    let routed = apply_vs_competitor_routing(&topic, args.competitors, comp_enabled, comp_count, comp_explicit, plan_arg);
-    topic = routed.0;
-    comp_enabled = routed.1;
-    comp_count = routed.2;
-    comp_explicit = routed.3;
+    let (_, routed_enabled, _, routed_explicit) = apply_vs_competitor_routing(&topic, args.competitors, comp_enabled, comp_count, comp_explicit, plan_arg);
+    comp_enabled = routed_enabled;
+    comp_explicit = routed_explicit;
 
     if comp_enabled && comp_explicit.is_empty() && args.competitors.is_none()
         && args.competitors_plan.as_ref().map_or(false, |s| !s.is_empty()) {

@@ -877,13 +877,9 @@ fn run_command_timeout(
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn()?;
     let deadline = Instant::now() + Duration::from_secs_f64(timeout.max(0.001));
-    let mut status: Option<std::process::ExitStatus> = None;
-    loop {
+    let status = loop {
         match child.try_wait() {
-            Ok(Some(st)) => {
-                status = Some(st);
-                break;
-            }
+            Ok(Some(st)) => break st,
             Ok(None) => {
                 if Instant::now() >= deadline {
                     let _ = child.kill();
@@ -893,9 +889,9 @@ fn run_command_timeout(
             }
             Err(e) => return Err(e),
         }
-    }
+    };
     let output = child.wait_with_output()?;
-    let code = status.map(|s| s.code().unwrap_or(-1)).unwrap_or_else(|| output.status.code().unwrap_or(-1));
+    let code = status.code().or_else(|| output.status.code()).unwrap_or(-1);
     Ok((
         code,
         String::from_utf8_lossy(&output.stdout).to_string(),
@@ -3219,7 +3215,7 @@ pub fn tokenize_text(text: &str) -> BTreeSet<String> {
     let lowered = text.to_lowercase();
     let mut tokens = BTreeSet::new();
     if let Some(re) = regex_opt(r"\w+") {
-        for m in re.find_all(&lowered) {
+        for m in re.find_iter(&lowered) {
             let w = m.as_str();
             if w.chars().count() > 1 && !stop.contains(w) {
                 tokens.insert(w.to_string());
@@ -3239,7 +3235,7 @@ fn normalize_phrase(text: &str) -> String {
     let lowered = text.to_lowercase();
     let mut parts = Vec::new();
     if let Some(re) = regex_opt(r"\w+") {
-        for m in re.find_all(&lowered) {
+        for m in re.find_iter(&lowered) {
             parts.push(m.as_str().to_string());
         }
     }
@@ -3476,12 +3472,12 @@ pub fn infer_query_intent(topic: &str) -> &'static str {
 pub fn extract_compound_terms(topic: &str) -> Vec<String> {
     let mut terms = Vec::new();
     if let Some(re) = regex_opt(r"\b\w+-\w+(?:-\w+)*\b") {
-        for m in re.find_all(topic) {
+        for m in re.find_iter(topic) {
             terms.push(m.as_str().to_string());
         }
     }
     if let Some(re) = regex_opt(r"(?:[A-Z][a-z]+\s+){1,}[A-Z][a-z]+") {
-        for m in re.find_all(topic) {
+        for m in re.find_iter(topic) {
             terms.push(m.as_str().to_string());
         }
     }
@@ -3513,7 +3509,7 @@ const REDDIT_RESERVE_BY_POOL: [(usize, usize); 2] = [(15, 2), (40, 3)];
 const REDDIT_RESERVE_MAX: usize = 4;
 const MAX_ITEMS_PER_AUTHOR: usize = 3;
 const MAX_ITEMS_PER_FIRST_PARTY_AUTHOR: usize = 8;
-const ENRICHMENT_KEYS: [&str; 6] = [
+const ENRICHMENT_KEYS: [&str; 5] = [
     "top_comments",
     "comment_insights",
     "transcript_highlights",
@@ -3523,7 +3519,7 @@ const ENRICHMENT_KEYS: [&str; 6] = [
 
 pub fn normalize_url(url: &str) -> String {
     let trimmed = url.trim();
-    let Ok(mut parsed) = url::Url::parse(trimmed) else {
+    let Ok(parsed) = url::Url::parse(trimmed) else {
         let mut clean = trimmed.to_string();
         while clean.ends_with('/') {
             clean.pop();
@@ -3694,7 +3690,8 @@ fn entity_grounded(haystack: &str, primary_entity: &str) -> bool {
     let hay = haystack.to_lowercase();
     let tokens: Vec<String> = regex_opt(r"\w+")
         .map(|re| {
-            re.find_all(&primary_entity.to_lowercase())
+            let lowered = primary_entity.to_lowercase();
+            re.find_iter(&lowered)
                 .map(|m| m.as_str().to_string())
                 .collect()
         })
@@ -5133,7 +5130,7 @@ const GITHUB_ENRICH_LIMITS: [(&str, usize); 3] = [("quick", 3), ("default", 5), 
 pub const UNAUTH_COUNT_CAP: usize = 10;
 pub const GITHUB_USER_AGENT: &str = "last30days/3.0 (research tool)";
 
-pub const QUALIFIER_KEYS: [&str; 40] = [
+pub const QUALIFIER_KEYS: [&str; 41] = [
     "archived", "assignee", "author", "base", "closed", "comments", "commenter",
     "created", "fork", "forks", "head", "in", "interactions", "involves", "is",
     "label", "language", "license", "linked", "mentions", "merged", "milestone",
@@ -5186,7 +5183,7 @@ fn fetch_json_github(
             headers.insert("Authorization".to_string(), format!("Bearer {}", t));
         }
     }
-    let mut failures = failure_out;
+    let failures = failure_out;
     let result = request(
         "GET",
         url,
@@ -5802,29 +5799,29 @@ pub fn format_stars(n: i64) -> String {
 
 pub fn refetch_datum(item: Option<&SourceItem>, datum_key: &str) -> Result<Value, String> {
     let repo_re = regex_opt(r"^[^/\s]+/[^/\s]+$");
-    let mut repo = String::new();
-    if repo_re.as_ref().map(|r| r.is_match(datum_key)).unwrap_or(false) {
-        repo = datum_key.to_string();
+    let repo = if repo_re.as_ref().map(|r| r.is_match(datum_key)).unwrap_or(false) {
+        datum_key.to_string()
     } else if datum_key != "stars" {
         return Err(format!("KeyError: Unsupported GitHub datum: {}", datum_key));
     } else {
         let Some(grounding_item) = item else {
             return Err("ValueError: Item-level star refetch requires the grounding item".to_string());
         };
-        repo = grounding_item.container.clone().unwrap_or_default();
-        if !repo_re.as_ref().map(|r| r.is_match(&repo)).unwrap_or(false) {
+        let mut candidate = grounding_item.container.clone().unwrap_or_default();
+        if !repo_re.as_ref().map(|r| r.is_match(&candidate)).unwrap_or(false) {
             if let Some(re) = regex_opt(r"https?://github\.com/([^/]+/[^/#?]+)") {
                 if let Some(caps) = re.captures(&grounding_item.url) {
                     if let Some(m) = caps.get(1) {
-                        repo = m.as_str().trim_end_matches(".git").to_string();
+                        candidate = m.as_str().trim_end_matches(".git").to_string();
                     }
                 }
             }
         }
-        if repo.is_empty() {
+        if candidate.is_empty() {
             return Err("ValueError: GitHub item has no owner/repository reference".to_string());
         }
-    }
+        candidate
+    };
     let mut headers = BTreeMap::new();
     headers.insert("Accept".to_string(), "application/vnd.github+json".to_string());
     if let Some(token) = resolve_token(None) {
@@ -6693,7 +6690,7 @@ pub const AUTH_EXPIRED: &str = "expired";
 pub const AUTH_MISSING: &str = "missing";
 pub const AUTH_ERROR: &str = "error";
 const TOKEN_STORE_MARKERS: [&str; 4] = ["refresh_token", "access_token", "auth_mode", "\"key\""];
-const AUTH_REVOKED_MARKERS: [&str; 8] = [
+const AUTH_REVOKED_MARKERS: [&str; 7] = [
     "not signed in",
     "not logged in",
     "invalid_grant",
@@ -11526,7 +11523,6 @@ fn clean_snippet(value: &str) -> String {
 
 fn make_snippet(content: &str, tokens: &[String]) -> String {
     let lower = content.to_lowercase();
-    let mut byte_pos: Option<usize> = None;
     let char_map: Vec<usize> = lower.char_indices().map(|(b, _)| b).collect();
     let mut best_char_idx: Option<usize> = None;
     for tok in tokens {
@@ -13307,11 +13303,11 @@ pub fn search_meta_ads(
         if c.is_empty() { META_DEFAULT_COUNTRY } else { c }
     };
     let budget = MetaBudget::new(META_LANE_BUDGET_SECONDS);
-    let mut page: Option<Value>;
-    let mut runner_ups: Vec<String>;
+    let page: Option<Value>;
+    let runner_ups: Vec<String>;
     let mut top_candidate = String::new();
-    let mut state: String;
-    let mut strength: String;
+    let state: String;
+    let strength: String;
     if !page_override.is_empty() {
         let name = if topic.is_empty() { page_override } else { topic };
         page = Some(json!({"id": page_override, "name": name}));

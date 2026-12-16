@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value};
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -527,7 +527,6 @@ pub mod time_support {
 }
 
 pub mod cjk {
-    use super::*;
 
     pub const CHINESE_STOPWORDS: &[&str] = &[
         "的", "了", "和", "是", "在", "我", "有", "也", "就", "不", "人", "都", "一", "一个",
@@ -3510,7 +3509,10 @@ pub mod rerank {
         for candidate in candidates.iter_mut() {
             let (rerank_score, reason) = match scores.get(&candidate.candidate_id) {
                 Some(t) => (t.0, t.1.clone()),
-                None => _fallback_tuple(candidate, "", resolved_handles),
+                None => {
+                    let (score, reason) = _fallback_tuple(candidate, "", resolved_handles);
+                    (score, Some(reason))
+                }
             };
             candidate.rerank_score = Some(rerank_score);
             candidate.explanation = reason;
@@ -3526,7 +3528,7 @@ pub mod rerank {
         for candidate in candidates.iter_mut() {
             let (rerank_score, reason) = _fallback_tuple(candidate, primary_entity, resolved_handles);
             candidate.rerank_score = Some(rerank_score);
-            candidate.explanation = reason;
+            candidate.explanation = Some(reason);
             candidate.final_score = _final_score(candidate);
         }
     }
@@ -3785,7 +3787,6 @@ pub mod rerank {
 
 pub mod subproc {
     use super::*;
-    use std::io::{Read as _, Write as _};
 
     #[derive(Clone, Debug, PartialEq, Eq)]
     pub struct SubprocTimeout {
@@ -4233,7 +4234,7 @@ pub mod subproc {
 
     fn read_capture_file(path: &Path, limit: usize) -> String {
         match std::fs::File::open(path) {
-            Ok(mut f) => {
+            Ok(f) => {
                 let mut buf = Vec::new();
                 let take = limit.min(64 * 1024 * 1024);
                 let mut limited = f.take(take as u64);
@@ -4692,7 +4693,7 @@ pub mod reddit_public {
         let posts = _parse_posts(data.as_ref());
         let mut seen: HashSet<String> = HashSet::new();
         let mut unique: Vec<Value> = Vec::new();
-        for mut post in posts {
+        for post in posts {
             let url_val = jget_str(&post, "url");
             if seen.insert(url_val) {
                 unique.push(post);
@@ -6860,10 +6861,6 @@ pub mod resolve {
             return empty_resolve();
         }
         let today = time_support::today_utc();
-        let today_unix = time_support::days_from_civil(today.year, today.month, today.day);
-        let from = time_support::civil_from_days(today_unix - 30);
-        let from_date = time_support::format_date(from);
-        let to_date = time_support::format_date(today);
         let current_month = month_name(today.month);
         let current_year = today.year.to_string();
         let queries = [
@@ -6927,7 +6924,6 @@ pub mod resolve {
 pub mod setup_wizard {
     use serde_json::json;
     use super::*;
-    use std::io::Write as _;
 
     pub const OFFICIAL_HOST_COOKIE_NOTE: &str = "browser sessions are not read on this host";
     pub const DIGG_INSTALL_TIMEOUT: f64 = 300.0;
@@ -8601,7 +8597,6 @@ pub mod render {
             std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")).join(here)
         };
         let mut current = base.parent().map(|p| p.to_path_buf());
-        let mut seen_skill = false;
         while let Some(dir) = current {
             let manifest = dir.join(".claude-plugin").join("plugin.json");
             if manifest.is_file() {
@@ -8614,12 +8609,9 @@ pub mod render {
                     }
                 }
             }
-            if !seen_skill {
-                let skill_md = dir.join("SKILL.md");
-                if skill_md.is_file() {
-                    seen_skill = true;
-                    return skill_meta::read_skill_version(&skill_md).unwrap_or_else(|| "?".to_string());
-                }
+            let skill_md = dir.join("SKILL.md");
+            if skill_md.is_file() {
+                return skill_meta::read_skill_version(&skill_md).unwrap_or_else(|| "?".to_string());
             }
             current = dir.parent().map(|p| p.to_path_buf());
         }

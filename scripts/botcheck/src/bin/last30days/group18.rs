@@ -2035,14 +2035,14 @@ fn temp_cookie_path() -> PathBuf {
 fn copy_db_private(source: &Path) -> Option<PathBuf> {
     let tmp = temp_cookie_path();
     #[cfg(unix)]
-    let mut options = {
+    let options = {
         use std::os::unix::fs::OpenOptionsExt;
         let mut o = std::fs::OpenOptions::new();
         o.write(true).create_new(true).mode(0o600);
         o
     };
     #[cfg(not(unix))]
-    let mut options = {
+    let options = {
         let mut o = std::fs::OpenOptions::new();
         o.write(true).create_new(true);
         o
@@ -2286,7 +2286,7 @@ fn profile_cookie_db(profile_dir: &Path) -> Option<PathBuf> {
 fn find_all_chromium_cookies_dbs(base_dir: &Path) -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> = Vec::new();
     let mut seen: HashSet<PathBuf> = HashSet::new();
-    let mut add = |p: Option<PathBuf>, paths: &mut Vec<PathBuf>, seen: &mut HashSet<PathBuf>| {
+    let add = |p: Option<PathBuf>, paths: &mut Vec<PathBuf>, seen: &mut HashSet<PathBuf>| {
         if let Some(path) = p {
             if seen.insert(path.clone()) {
                 paths.push(path);
@@ -3721,14 +3721,14 @@ fn write_corpus_cache(path: Option<&Path>, payload: &mut Map<String, Value>, not
             std::process::id()
         ));
         #[cfg(unix)]
-        let mut options = {
+        let options = {
             use std::os::unix::fs::OpenOptionsExt;
             let mut o = std::fs::OpenOptions::new();
             o.write(true).create(true).truncate(true).mode(0o600);
             o
         };
         #[cfg(not(unix))]
-        let mut options = {
+        let options = {
             let mut o = std::fs::OpenOptions::new();
             o.write(true).create(true).truncate(true);
             o
@@ -8882,12 +8882,12 @@ fn resolve_chain(source: &str, config: &Config) -> BackendResolution {
         active_finding
             .map(|f| f.prescription.clone())
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| findings.iter().map(|f| f.prescription.clone()).find(|s| !s.is_empty()).cloned().unwrap_or_default())
+            .unwrap_or_else(|| findings.iter().map(|f| f.prescription.clone()).find(|s| !s.is_empty()).unwrap_or_default())
     } else if tier == DOCTOR_TIER_ERROR {
         active_finding
             .map(|f| f.prescription.clone())
             .or_else(|| findings.iter().find(|f| f.status != HEALTH_MISSING).map(|f| f.prescription.clone()))
-            .or_else(|| findings.iter().map(|f| f.prescription.clone()).find(|s| !s.is_empty()).cloned())
+            .or_else(|| findings.iter().map(|f| f.prescription.clone()).find(|s| !s.is_empty()))
             .unwrap_or_default()
     } else {
         String::new()

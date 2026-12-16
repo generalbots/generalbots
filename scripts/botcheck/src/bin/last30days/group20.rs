@@ -512,7 +512,7 @@ pub mod support {
         let lowered = text.to_ascii_lowercase();
         let mut words: Vec<String> = Vec::new();
         let mut current = String::new();
-        let mut push_current = |current: &mut String, words: &mut Vec<String>| {
+        let push_current = |current: &mut String, words: &mut Vec<String>| {
             if !current.is_empty() {
                 words.push(std::mem::take(current));
             }
@@ -1428,7 +1428,6 @@ pub mod schema {
 pub use support::JsonObject;
 
 pub mod query {
-    use super::support::*;
     use super::*;
 
     pub const PREFIXES: &[&str] = &[
@@ -3217,7 +3216,7 @@ pub mod permission_preflight {
         }
         conditional_writes = dedupe_writes(conditional_writes);
         let providers = diagnose.get("providers").cloned().unwrap_or_else(|| json!({}));
-        let credential_value = |name: &str, label: &str, present: bool| {
+        let credential_value = |label: &str, present: bool| {
             json!({"present": present, "label": label})
         };
         let mut credentials = serde_json::Map::new();
@@ -3229,7 +3228,7 @@ pub mod permission_preflight {
                 "x_bearer" => !get_str(config, "X_BEARER_TOKEN").trim().is_empty(),
                 _ => false,
             };
-            credentials.insert((*name).to_string(), credential_value(name, label, present));
+            credentials.insert((*name).to_string(), credential_value(label, present));
         }
         let mut active_endpoint_overrides: Vec<String> = ENDPOINT_OVERRIDE_KEYS
             .iter()
@@ -6034,7 +6033,7 @@ pub mod planner {
             }
         }
         let allowed_sources: Vec<String> = requested.clone().unwrap_or_else(|| available.clone());
-        let mut source_weights = default_source_weights(&intent, &allowed_sources);
+        let source_weights = default_source_weights(&intent, &allowed_sources);
         let core = query::extract_core_subject_with(topic, None, Some(6), true);
         let base_search = keyword_query(topic, &core);
         let base_ranking = ranking_query(topic, &core);
@@ -7259,7 +7258,7 @@ pub mod polymarket {
                 let core_tokens: HashSet<&str> = core.split_whitespace().collect();
                 let mut reordered = Vec::new();
                 let mut rest = Vec::new();
-                for pair in outcome_prices {
+                for pair in outcome_prices.iter().cloned() {
                     let name_lower = pair.0.to_ascii_lowercase();
                     let matched = core.contains(&name_lower)
                         || name_lower.contains(&core)
@@ -8160,7 +8159,11 @@ pub mod reddit_listing {
         match http_get_text(&url, &headers, LISTING_TIMEOUT, 1) {
             Ok(text) => (parse_cards(&text, query), None),
             Err(err) => {
-                let detail = if err.status_code == Some(403) { "HTTP 403 forbidden" } else { err.message };
+                let detail = if err.status_code == Some(403) {
+                    "HTTP 403 forbidden".to_string()
+                } else {
+                    err.message
+                };
                 log_stderr("RedditListing", &format!("listing fetch failed r/{subreddit} {sort}: {detail}"));
                 (Vec::new(), Some(detail.to_string()))
             }
@@ -10148,10 +10151,14 @@ pub mod perplexity {
         let created = match http_post_json(PERPLEXITY_AGENT_URL, payload, headers, 30, 1) {
             Ok(value) => value,
             Err(err) => {
-                let metadata = background_metadata(&json!({}), "", timeout_seconds, 0, "POLL_ERROR");
-                return Err(BackgroundPollFailure::Poll(AgentBackgroundPollError::new(
-                    json!({"error": err.message}),
-                )));
+                let mut metadata = background_metadata(&json!({}), "", timeout_seconds, 0, "POLL_ERROR");
+                if let Some(map) = metadata.as_object_mut() {
+                    map.insert("backgroundPollError".to_string(), json!(utf8_slice(&err.message, 200)));
+                    if let Some(code) = err.status_code {
+                        map.insert("backgroundPollStatusCode".to_string(), json!(code));
+                    }
+                }
+                return Err(BackgroundPollFailure::Poll(AgentBackgroundPollError::new(metadata)));
             }
         };
         let response_id = get_str(&created, "id");
@@ -11455,13 +11462,13 @@ pub mod pipeline {
     pub fn fetch_discovery_source(
         source: &str,
         plan: &DiscoveryPlan,
-        from_date: &str,
+        _from_date: &str,
         to_date: &str,
         depth: &str,
         mock: bool,
         config: &Value,
         keyword_gate: bool,
-        warnings: Option<&mut Vec<String>>,
+        _warnings: Option<&mut Vec<String>>,
     ) -> (Vec<Value>, Option<String>) {
         if research_stopped(config) {
             return (Vec::new(), Some("discovery research cancelled or timed out".to_string()));
@@ -12117,7 +12124,11 @@ pub mod pipeline {
         if let Some(req) = requested.as_ref() {
             available.retain(|s| req.contains(s));
         }
-        let plan = planner::build_discovery_plan(domain, Some(&available), subreddits)?;
+        let plan = planner::build_discovery_plan(
+            domain,
+            Some(available.as_slice()),
+            subreddits.map(|v| v.as_slice()),
+        )?;
         let global_mode = plan.domain.is_empty();
         let domain_label = if plan.domain.is_empty() { "everything".to_string() } else { plan.domain.clone() };
         let query_plan = QueryPlan {
@@ -12592,6 +12603,11 @@ pub mod pipeline {
         let mut warnings =
             discovery_report_warnings(&topics, outcome, &sweep.source_status);
         warnings.extend(string_list(sweep.bundle.artifacts.get("x_partial_coverage")));
+        let weak_signal = if topics.is_empty() {
+            weak_signal.map(|s| s.1)
+        } else {
+            None
+        };
         Ok(DiscoveryReport {
             domain: sweep.plan.domain.clone(),
             range_from: sweep.from_date.clone(),
@@ -12602,11 +12618,7 @@ pub mod pipeline {
             source_status: sweep.source_status.clone(),
             warnings,
             outcome: outcome.to_string(),
-            weak_signal: if topics.is_empty() {
-                weak_signal.map(|s| s.1)
-            } else {
-                None
-            },
+            weak_signal,
         })
     }
 
@@ -12640,7 +12652,7 @@ pub mod pipeline {
                 Ok(value) => value,
                 Err(_) => Nomination::default(),
             };
-            let nomination_id = get_str(entry, "nomination_id");
+            let nomination_id = get_str(&entry, "nomination_id");
             let verdict = judgments
                 .get(&nomination_id)
                 .cloned()
@@ -12649,14 +12661,14 @@ pub mod pipeline {
             let name = if !host_name.is_empty() {
                 host_name
             } else {
-                let heuristic = get_str(entry, "heuristic_name");
+                let heuristic = get_str(&entry, "heuristic_name");
                 if !heuristic.is_empty() { heuristic } else { nomination.name.clone() }
             };
             let items = nomination.items.clone();
             let velocity = discovery_velocity_score(&items, &to_date);
             let seed_source_count = items.iter().map(|i| i.source.clone()).collect::<HashSet<_>>().len();
             let host_junk = verdict.get("junk").and_then(Value::as_bool);
-            let heuristic_junk = get_bool(entry, "heuristic_junk");
+            let heuristic_junk = get_bool(&entry, "heuristic_junk");
             let fallback_junk = host_junk.is_none() && heuristic_junk;
             if host_junk == Some(true) || (fallback_junk && seed_source_count < FLOOR_MIN_SOURCES) {
                 if junk_weak_signal.as_ref().map(|s| velocity > s.0).unwrap_or(true) {
@@ -14153,7 +14165,7 @@ pub mod pipeline {
 
     pub fn fetch_x_backend(
         backend: &str,
-        query: &str,
+        _query: &str,
         _from_date: &str,
         _to_date: &str,
         _depth: &str,
@@ -14212,7 +14224,7 @@ pub mod pipeline {
     }
 
     pub fn apply_reddit_stream_keepers(
-        source: &str,
+        _source: &str,
         items: Vec<SourceItem>,
         limit: usize,
         _topic: &str,
@@ -14642,6 +14654,17 @@ pub mod pipeline {
             }
         }
         check_research(&config_owned)?;
+        run_supplemental_searches(
+            topic,
+            &mut bundle,
+            &mut plan,
+            &config_owned,
+            depth,
+            (&from_date, &to_date),
+            mock,
+            x_handle,
+            x_related,
+        );
         let mut skip_sources: HashSet<String> = HashSet::new();
         skip_sources.insert("corpus".to_string());
         retry_thin_sources(
@@ -14688,7 +14711,7 @@ pub mod pipeline {
             &from_date,
             &to_date,
         );
-        let mut clusters = cluster_candidates(&candidates, &plan);
+        let clusters = cluster_candidates(&candidates, &plan);
         for candidate in &mut candidates {
             if candidate.cluster_id.is_none() {
                 if let Some(cluster) = clusters.iter().find(|cluster| cluster.candidate_ids.contains(&candidate.candidate_id)) {
