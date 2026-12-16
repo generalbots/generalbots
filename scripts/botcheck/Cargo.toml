@@ -490,3 +490,63 @@ required-features = ["tools"]
 name = "check-webhook-auth"
 path = "src/bin/check-webhook-auth.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "basic-tools"
+path = "src/bin/basic-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "integration-tools"
+path = "src/bin/integration-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "pilot-tools"
+path = "src/bin/pilot-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "botbook-tools"
+path = "src/bin/botbook-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "bottest-fidelity"
+path = "src/bin/bottest-fidelity.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "bottest-interop"
+path = "src/bin/bottest-interop.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "perf-tools"
+path = "src/bin/perf-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "recovery-tools"
+path = "src/bin/recovery-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "suite-tools"
+path = "src/bin/suite-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ci-tools"
+path = "src/bin/ci-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "advisory-tools"
+path = "src/bin/advisory-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "security-tools"
+path = "src/bin/security-tools.rs"
+required-features = ["tools"]
