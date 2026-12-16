@@ -293,11 +293,10 @@
   }, true);
 
   document.addEventListener("keydown", function (e) {
-    if (isVisible()) { onKeyDown(e); return; }
-    if (e.key === "F5") {
-      e.preventDefault();
-      open(e.shiftKey ? D.currentSlide() : 0);
-    }
+    // #4202 — keyboard navigation belongs to the visible presentation. The
+    // slides shell owns F5/Shift+F5 so one shortcut opens one show, never a
+    // second overlay on top of the presenter view.
+    if (isVisible()) onKeyDown(e);
   });
   if (window.addEventListener) {
     window.addEventListener("resize", redraw);

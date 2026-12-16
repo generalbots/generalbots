@@ -105,11 +105,20 @@
       return false;
     }
     var painted = typeof D.renderScene === "function" ? D.renderScene(host, info, { info: info }) : false;
-    if (!painted && !host.firstChild) {
+    if (!painted) {
+      var deck = D.deck();
+      var revision = D.revision();
+      var infoIndex = info.index;
       D.preloadScene(info, function (ok) {
         if (!ok || !lastGood) return;
+        if (D.deck() !== deck || D.revision() !== revision) return;
         if (pendingTarget) return;
-        if (host.id === "sd-preview-current" && info.key !== currentKey) return;
+        if (host.id === "sd-preview-current") {
+          if (lastGood.key !== info.key || info.key !== currentKey) return;
+        } else if (host.id === "sd-preview-next") {
+          var wanted = nextInfoFor(lastGood);
+          if (!wanted || wanted.key !== info.key || wanted.index !== infoIndex) return;
+        }
         D.renderScene(host, info, { info: info });
       });
     }
@@ -161,18 +170,27 @@
     currentIndex = info.index;
     currentKey = info.key;
     currentRevision = info.revision;
+    loadNotes(info);
     paintCommitted();
     preloadAdjacent(info);
-    loadNotes(info);
     return true;
   }
 
   function paintCommitted() {
     if (!lastGood) return;
     var current = lastGood;
-    paintPreview(document.getElementById("sd-preview-current"), current, false);
+    var currentHost = document.getElementById("sd-preview-current");
+    if (currentHost && currentHost.style && current.pageWidth > 0 && current.pageHeight > 0) {
+      currentHost.style.aspectRatio = current.pageWidth + " / " + current.pageHeight;
+    }
+    paintPreview(currentHost, current, false);
     var next = nextInfoFor(current);
-    paintPreview(document.getElementById("sd-preview-next"), next, !next);
+    var nextHost = document.getElementById("sd-preview-next");
+    if (nextHost && nextHost.style && next) {
+      nextHost.style.aspectRatio = (next.pageWidth || current.pageWidth) + " / " +
+        (next.pageHeight || current.pageHeight);
+    }
+    paintPreview(nextHost, next, !next);
     var currentLabel = document.getElementById("sd-console-current-label");
     if (currentLabel) {
       D.labelled(currentLabel, "data-i18n", "slides-delivery-console-current", "Current slide");
@@ -254,6 +272,7 @@
     return D.waitForSlide(info, {
       timeout: 1500,
       revision: revision,
+      strictRevision: true,
       isCancelled: function () { return token !== pendingToken; }
     }).then(function (resolved) {
       if (token !== pendingToken) return null;

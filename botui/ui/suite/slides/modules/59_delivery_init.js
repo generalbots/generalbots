@@ -50,10 +50,19 @@
     P.audience.setAttribute("data-slide-key", info.key);
     P.audience.setAttribute("data-slide-index", String(info.index));
     var next = D.presenterSupport.nextInfo(info);
-    if (P.previewCurrent) D.renderScene(P.previewCurrent, info, { info: info });
+    if (P.previewCurrent) {
+      if (P.previewCurrent.style && info.pageWidth > 0 && info.pageHeight > 0) {
+        P.previewCurrent.style.aspectRatio = info.pageWidth + " / " + info.pageHeight;
+      }
+      D.renderScene(P.previewCurrent, info, { info: info });
+    }
     if (P.previewNext) {
-      if (next) D.renderScene(P.previewNext, next, { info: next });
-      else {
+      if (next) {
+        if (P.previewNext.style && next.pageWidth > 0 && next.pageHeight > 0) {
+          P.previewNext.style.aspectRatio = next.pageWidth + " / " + next.pageHeight;
+        }
+        D.renderScene(P.previewNext, next, { info: next });
+      } else {
         P.previewNext.textContent = "";
         P.previewNext.setAttribute("data-slide-key", "");
       }
@@ -173,7 +182,7 @@
     dock.id = "sd-presenter-dock";
     dock.setAttribute("aria-label", tr("slides-presenter-view", "Presenter View"));
     dock.style.cssText = "position:absolute;right:16px;bottom:16px;width:min(420px,calc(100vw - 32px));" +
-      "max-height:calc(100vh - 32px);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px;" +
+      "max-height:calc(100vh - 32px);overflow:auto;display:none;flex-direction:column;gap:8px;padding:12px;" +
       "box-sizing:border-box;border:1px solid var(--id-line);border-radius:var(--id-radius-control);" +
       "background:var(--id-surface-solid);color:var(--id-ink);box-shadow:var(--id-shadow-float);";
     P.dock = dock;
@@ -259,6 +268,11 @@
     if (typeof options === "string") options = { from: options };
     options = options || {};
     build();
+    var presenterMode = options.presenter === true;
+    if (P.dock) P.dock.style.display = presenterMode ? "flex" : "none";
+    if (P.root && P.root.setAttribute) {
+      P.root.setAttribute("data-presenter-mode", presenterMode ? "presenter" : "audience");
+    }
     if (!P.active) {
       P.previousFocus = document.activeElement;
       P.active = true;

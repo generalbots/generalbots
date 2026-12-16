@@ -135,7 +135,7 @@ pub async fn handle_end_presenter<D: DriveOps>(
     Ok(Json(serde_json::json!({ "success": true })))
 }
 
-fn resolve_notes_index(
+pub(crate) fn resolve_notes_index(
     slides: &[crate::types::Slide],
     stable_id: Option<&str>,
     requested_index: Option<usize>,
@@ -147,6 +147,7 @@ fn resolve_notes_index(
                     StatusCode::CONFLICT,
                     Json(serde_json::json!({
                         "error": "Slide moved",
+                        "code": "slide_moved",
                         "slide_id": raw_id,
                         "slide_index": index,
                         "requested_index": requested
@@ -166,6 +167,7 @@ fn resolve_notes_index(
                         StatusCode::CONFLICT,
                         Json(serde_json::json!({
                             "error": "Slide moved",
+                            "code": "slide_moved",
                             "slide_id": raw_id,
                             "slide_index": index,
                             "requested_index": requested
@@ -285,6 +287,11 @@ mod tests {
         list.swap(0, 2);
         let result = resolve_notes_index(&list, Some("last"), Some(2));
         assert!(result.is_err(), "a moved slide must not answer with another slide's notes");
+        let (status, body) = result.expect_err("conflict");
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(body.0["code"], "slide_moved");
+        assert_eq!(body.0["slide_index"], 0);
+        assert_eq!(body.0["requested_index"], 2);
     }
 
     #[test]

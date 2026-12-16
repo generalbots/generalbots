@@ -219,6 +219,17 @@ pub async fn handle_reorder_slides<D: DriveOps>(
     }))
 }
 
+fn notes_slide_index(
+    presentation: &Presentation,
+    req: &UpdateSlideNotesRequest,
+) -> Result<usize, (StatusCode, Json<serde_json::Value>)> {
+    crate::handlers::presenter::resolve_notes_index(
+        &presentation.slides,
+        req.slide_id.as_deref(),
+        Some(req.slide_index),
+    )
+}
+
 pub async fn handle_update_slide_notes<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
@@ -227,14 +238,12 @@ pub async fn handle_update_slide_notes<D: DriveOps>(
     let user_id = write_scope!(&state, &req.presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
 
-    if req.slide_index >= presentation.slides.len() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "Invalid slide index" })),
-        ));
-    }
+    // #4202 — the console sends the stable slide key with the index. Resolve
+    // the id first; if the slide moved since the notes were loaded, refuse the
+    // stale index rather than writing the note into a different slide.
+    let slide_index = notes_slide_index(&presentation, &req)?;
 
-    presentation.slides[req.slide_index].notes = Some(req.notes);
+    presentation.slides[slide_index].notes = Some(req.notes);
     presentation.updated_at = Utc::now();
     save_pres!(state, &user_id, &presentation);
 
@@ -243,4 +252,71 @@ pub async fn handle_update_slide_notes<D: DriveOps>(
         success: true,
         message: Some("Slide notes updated".to_string()),
     }))
+}
+
+#[cfg(test)]
+mod notes_target_tests {
+    use super::*;
+    use crate::utils::{create_blank_slide, create_default_theme};
+
+    fn presentation() -> Presentation {
+        let theme = create_default_theme();
+        let mut first = create_blank_slide(&theme);
+        first.id = "first".to_string();
+        let mut second = create_blank_slide(&theme);
+        second.id = "second".to_string();
+        Presentation {
+            id: "deck".to_string(),
+            name: "Deck".to_string(),
+            owner_id: "owner".to_string(),
+            slides: vec![first, second],
+            theme,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+            slide_size: None,
+            source_bucket: None,
+            source_path: None,
+            classification: None,
+        }
+    }
+
+    fn request(slide_index: usize, slide_id: Option<&str>) -> UpdateSlideNotesRequest {
+        UpdateSlideNotesRequest {
+            presentation_id: "deck".to_string(),
+            slide_index,
+            slide_id: slide_id.map(str::to_string),
+            notes: "note".to_string(),
+        }
+    }
+
+    #[test]
+    fn notes_follow_the_stable_slide_id_after_a_reorder() {
+        let mut deck = presentation();
+        deck.slides.swap(0, 1);
+        let index = notes_slide_index(&deck, &request(0, Some("second")))
+            .expect("reordered slide id resolves to its new index");
+        assert_eq!(index, 0);
+        let index = notes_slide_index(&deck, &request(1, Some("second")))
+            .expect("matching id and index resolve");
+        assert_eq!(index, 1);
+    }
+
+    #[test]
+    fn stale_index_with_moved_slide_id_is_refused() {
+        let mut deck = presentation();
+        deck.slides.swap(0, 1);
+        let error = notes_slide_index(&deck, &request(1, Some("second")))
+            .expect_err("stale index must not write another slide's notes");
+        assert_eq!(error.0, StatusCode::CONFLICT);
+        assert_eq!((error.1).0["code"], "slide_moved");
+    }
+
+    #[test]
+    fn requests_without_a_stable_id_keep_the_index_contract() {
+        let deck = presentation();
+        assert_eq!(notes_slide_index(&deck, &request(1, None)).unwrap(), 1);
+        assert_eq!(notes_slide_index(&deck, &request(1, Some("s:1"))).unwrap(), 1);
+        assert!(notes_slide_index(&deck, &request(0, Some("missing"))).is_err());
+        assert!(notes_slide_index(&deck, &request(9, None)).is_err());
+    }
 }

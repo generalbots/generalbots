@@ -427,3 +427,7 @@ fn main() -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "check_suite_infrastructure/slides_ux_tests.rs"]
+mod slides_ux_contract_tests;

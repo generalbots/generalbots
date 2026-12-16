@@ -5,14 +5,52 @@
   var startedAt = 0;
   var running = false;
   var lastSlide = null;
+  var lastSlideKey = "";
   var lastLapAt = 0;
   var timeNode = null;
   function rehearsal() { return D.load().rehearsal; }
   function targets() { return rehearsal().targets || {}; }
   function actual() { return rehearsal().actual || {}; }
+  function targetKeys() { return rehearsal().targetKeys || {}; }
+  function actualKeys() { return rehearsal().actualKeys || {}; }
+  function stableKeyOf(index) {
+    if (typeof D.slideKey !== "function") return "";
+    var key = D.slideKey(index);
+    return key ? String(key) : "";
+  }
+  function isFallbackKey(key) {
+    return !key || /^s:\d+$/.test(String(key));
+  }
+  function targetFor(index) {
+    var data = rehearsal();
+    var key = stableKeyOf(index);
+    if (key && data.targetKeys && Object.prototype.hasOwnProperty.call(data.targetKeys, key)) {
+      return Number(data.targetKeys[key]);
+    }
+    return data.targets && Object.prototype.hasOwnProperty.call(data.targets, String(index))
+      ? Number(data.targets[String(index)]) : undefined;
+  }
   function setTarget(index, seconds) {
+    var info = typeof D.resolveSlide === "function" ? D.resolveSlide(index) : null;
+    var numeric = info ? info.index : Number(index);
+    if (!isFinite(numeric) || numeric < 0) numeric = 0;
+    var key = info ? info.key : stableKeyOf(numeric);
     var value = Math.max(0, Math.floor(Number(seconds) || 0));
-    D.patch(function (data) { data.rehearsal.targets[index] = value; });
+    D.patch(function (data) {
+      if (!data.rehearsal.targets || typeof data.rehearsal.targets !== "object") {
+        data.rehearsal.targets = {};
+      }
+      if (!data.rehearsal.targetKeys || typeof data.rehearsal.targetKeys !== "object") {
+        data.rehearsal.targetKeys = {};
+      }
+      if (!isFallbackKey(key)) {
+        data.rehearsal.targetKeys[key] = value;
+        delete data.rehearsal.targets[numeric];
+      } else {
+        data.rehearsal.targets[numeric] = value;
+        if (key) data.rehearsal.targetKeys[key] = value;
+      }
+    });
     return value;
   }
   function elapsed() {
@@ -255,9 +293,18 @@
         notes: value
       })
     }).then(function (response) {
-      if (!response || response.ok !== true) throw new Error("notes save failed");
+      if (!response || response.ok !== true) {
+        var error = new Error("notes save failed");
+        error.status = response ? response.status : 0;
+        throw error;
+      }
       D.status("slides-delivery-console-notes-saved", "Speaker notes saved");
-    }).catch(function () {
+    }).catch(function (error) {
+      if (error && Number(error.status) === 409) {
+        D.status("slides-delivery-console-notes-local",
+          "Speaker notes saved locally; the slide moved, so reopen it and save again.");
+        return;
+      }
       D.status("slides-delivery-console-notes-local", "Speaker notes saved locally");
     });
     return key;
