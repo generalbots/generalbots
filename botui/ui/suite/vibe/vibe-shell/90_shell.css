@@ -1,3 +1,3 @@
 /* 90_shell: ordered partials (issue #1731). Do not reorder, keep @import order. */
-@import url("90_shell-partials/01_window-vibe.css");
+@import url("90_shell-partials/01_window-vibe.css?v=22");
 @import url("90_shell-partials/02_vibe-shell-tb-btn.css");

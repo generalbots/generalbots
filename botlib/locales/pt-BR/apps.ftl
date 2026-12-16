@@ -1355,6 +1355,17 @@ retail-replenish-past = já recebida
 retail-replenish-undated = sem data
 retail-replenish-invalid = quantidade inválida
 
+# #4443 mobile layout: table regions and stock columns
+retail-table-region-branches = Tabela de filiais
+retail-table-region-stock = Tabela de estoque
+retail-table-region-promotions = Tabela de promoções
+retail-table-region-suppliers = Tabela de fornecedores
+retail-table-region-replenishment = Tabela de reposição
+retail-col-on-hand = Em estoque
+retail-col-reserved = Reservado
+retail-col-available = Disponível
+retail-col-min = Mín.
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)

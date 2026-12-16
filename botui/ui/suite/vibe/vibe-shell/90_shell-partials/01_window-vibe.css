@@ -14,6 +14,8 @@
 #window-vibe {
     height: auto;
     min-height: 0;
+    overflow: hidden;
+    overflow: clip;
 }
 
 #window-body-vibe,
@@ -27,7 +29,11 @@
     height: auto;
     min-height: 0;
     max-height: none;
+    max-width: 100%;
+    /* `clip` (not `hidden`) so focusing an off-screen child can never scroll
+       the toolbar sideways under its own frame (keep hidden as fallback). */
     overflow: hidden;
+    overflow: clip;
     display: block;
 }
 
@@ -43,7 +49,7 @@ body.vibe-toolbar-mode #window-vibe .vibe-container {
 }
 
 
-/* ── Command toolbar — a 2-row grid (product spec, never >2 rows) ── */
+/* ── Command toolbar — wraps to the window width, never clips ─────── */
 .vibe-shell-toolbar {
     display: none;
     flex-direction: column;
@@ -52,22 +58,26 @@ body.vibe-toolbar-mode #window-vibe .vibe-container {
     background: var(--surface, var(--id-surface-solid));
     border-bottom: 1px solid var(--border, var(--id-line));
     position: relative;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    container-type: inline-size;
+    container-name: vibe-toolbar;
 }
 
 body.vibe-toolbar-mode .vibe-shell-toolbar {
-    display: grid;
+    display: flex;
 }
 
 .vibe-shell-toolbar.vibe-shell-tb-grid {
-    grid-template-columns: auto auto auto 1fr auto;
-    grid-template-rows: auto auto;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: center;
+    justify-content: flex-start;
     height: auto;
-    gap: 2px 8px;
-    /* Content must NEVER overflow up into the window caption: a fixed
-       78px box centered the taller wrapped command groups, pushing the
-       top buttons under the header glass where they intercepted clicks.
-       Auto rows size the toolbar to its real content instead. */
-    align-items: start;
+    gap: 4px 8px;
+    /* Content must NEVER overflow up into the window caption: auto height
+       sizes the toolbar to its real content instead of a fixed box. */
 }
 
 .vibe-shell-tb-group {
@@ -77,6 +87,8 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
     padding-right: 7px;
     margin-right: 3px;
     border-right: 1px solid var(--border, var(--id-line));
+    min-width: 0;
+    flex: 0 0 auto;
 }
 
 .vibe-shell-tb-group:last-of-type {
@@ -85,26 +97,40 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
     padding-right: 0;
 }
 
-/* RUN — spans both grid rows: the double-height primary action. */
+/* RUN — fixed-height primary action, centered beside the command grid.
+   It must NOT stretch to the height of the unrelated command rows. */
 .vibe-shell-tb-run-group {
-    grid-column: 1;
-    grid-row: 1 / 3;
-    align-self: stretch;
+    flex: 0 1 auto;
+    min-width: 0;
+    align-self: center;
     display: flex;
-    align-items: stretch;
+    align-items: center;
     padding-right: 9px;
     margin-right: 5px;
 }
 
 .vibe-shell-tb-run-group .vibe-shell-tb-btn {
-    height: 100%;
+    height: 66px;
     min-width: 64px;
     min-height: 66px;
+    flex: 0 0 auto;
     flex-direction: column;
     gap: 5px;
     border: 1px solid var(--border, var(--id-line));
     background: var(--bg, var(--id-paper));
     border-radius: var(--id-radius-sm);
+}
+
+/* The project is already chosen in the single Project selector; the Run
+   context keeps its hidden quick-switch mirror for script compatibility
+   but does not consume a second selector width in the toolbar. */
+.vibe-shell-tb-run-group .vibe-run-context {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.vibe-shell-tb-run-group .vibe-run-context select {
+    display: none;
 }
 
 .vibe-shell-tb-run-group .vibe-shell-tb-icon {
@@ -123,8 +149,7 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
 
 /* Combos — stacked, one per row: Project on top, Branch below. */
 .vibe-shell-tb-selectors {
-    grid-column: 3;
-    grid-row: 1 / 3;
+    flex: 0 0 auto;
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
@@ -134,11 +159,10 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
 /* Deploy — SAME size as Run, adjacent at LEFT (#1383: Run and Deploy
    together as the two primary transport actions). */
 .vibe-shell-tb-deploy-group {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    align-self: stretch;
+    flex: 0 0 auto;
+    align-self: center;
     display: flex;
-    align-items: stretch;
+    align-items: center;
     padding-right: 9px;
     margin-right: 5px;
 }
@@ -146,7 +170,8 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
 .vibe-shell-tb-deploy-group .vibe-shell-tb-btn {
     min-width: 64px;
     min-height: 66px;
-    height: 100%;
+    height: 66px;
+    flex: 0 0 auto;
     flex-direction: column;
     gap: 5px;
     padding: 4px 12px;
@@ -168,23 +193,25 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
     font-size: var(--text-2xs);
 }
 
-/* Window commands — 3 rows × 4 columns (#1383 review), then the close-all ✕. */
+/* Window commands — wrapping command flow instead of a fixed 7-column
+   grid. It takes the free width on the transport row and drops to its own
+   full-width row when the window gets narrow, so no command is clipped. */
 .vibe-shell-tb-cmds {
-    grid-column: 4;
-    grid-row: 1 / 3;
-    display: grid;
-    grid-template-columns: auto auto auto auto auto auto auto;
-    grid-template-rows: auto auto auto;
+    display: flex;
+    flex: 1 1 330px;
+    flex-wrap: wrap;
+    align-items: center;
     align-content: center;
-    justify-content: start; /* compact: block hugs its content width */
-    column-gap: 0;
-    row-gap: 3px; /* a little vertical air between the 3 command rows */
+    justify-content: flex-start;
+    min-width: 0;
+    max-width: 100%;
+    column-gap: 4px;
+    row-gap: 3px;
 }
 
-/* Command buttons (#1383 review): three rows totaling close to the
-   Project/Branch combos height (~52px), left-aligned, compact width —
-   sized up per follow-up reviews ("a little larger", then "+1pt"). */
+/* Command buttons (#1383 review): 44px target, left-aligned, compact width. */
 .vibe-shell-tb-cmds .vibe-shell-tb-btn {
+    flex: 0 0 auto;
     min-height: 44px;
     height: auto;
     padding: 1px 6px;
@@ -206,11 +233,10 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
     text-align: left;
 }
 
-/* Full-height column separator — one rule spanning all three rows. */
+/* Legacy in-grid separators are hidden: the wrapping flow does not need
+   vertical rules between wrapped rows. */
 .vibe-shell-tb-sep3 {
-    grid-row: 1 / 4;
-    align-self: stretch;
-    margin: 3px 5px;
+    display: none;
 }
 
 /* Legacy per-row layout (kept class for compatibility). */
@@ -233,8 +259,7 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
 }
 
 .vibe-shell-tb-close-group {
-    grid-column: 5;
-    grid-row: 1 / 3;
+    flex: 0 0 auto;
     align-self: center;
 }
 
@@ -265,9 +290,10 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
 }
 
 .vibe-shell-project-select {
-    /* Project and Branch combos share the SAME width (product spec). */
-    width: 160px;
-    max-width: 160px;
+    /* Project and Branch combos share the SAME width (product spec), capped
+       to the available toolbar width so long project names never overflow. */
+    width: clamp(108px, 12vw, 160px);
+    max-width: clamp(108px, 12vw, 160px);
     height: 44px;
     padding: 2px 6px;
     border: 1px solid var(--border, var(--id-line));
@@ -290,8 +316,8 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
 }
 
 .vibe-shell-branch-select {
-    width: 160px;   /* same width as the Project combo */
-    max-width: 160px;
+    width: clamp(108px, 12vw, 160px);   /* same width as the Project combo */
+    max-width: clamp(108px, 12vw, 160px);
 }
 
 /* Command button (row 2): icon + label on one line, comfortable hit area. */
@@ -321,6 +347,32 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
 
 .vibe-shell-tb-btn:active:not(:disabled) {
     transform: translateY(1px);
+}
+
+/* Compact behavior at narrow window widths / high browser zoom: drop the
+   supplementary Run context text first, then the redundant field captions
+   (the selects keep their aria-labels). Button labels and 44px hit targets
+   are never shrunk or truncated. */
+@container vibe-toolbar (max-width: 900px) {
+    .vibe-shell-toolbar .vibe-run-context {
+        display: none;
+    }
+}
+
+@container vibe-toolbar (max-width: 760px) {
+    .vibe-shell-toolbar .vibe-shell-tb-field-label {
+        display: none;
+    }
+    .vibe-shell-tb-selectors {
+        padding-right: 5px;
+        margin-right: 1px;
+    }
+    .vibe-shell-tb-cmds {
+        column-gap: 3px;
+    }
+    .vibe-shell-tb-cmds .vibe-shell-tb-btn {
+        padding: 1px 4px;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

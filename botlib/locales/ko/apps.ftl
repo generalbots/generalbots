@@ -1357,6 +1357,17 @@ retail-replenish-past = 이미 입고됨
 retail-replenish-undated = 날짜 없음
 retail-replenish-invalid = 잘못된 수량
 
+# #4443 mobile layout: table regions and stock columns
+retail-table-region-branches = 지점 표
+retail-table-region-stock = 재고 표
+retail-table-region-promotions = 프로모션 표
+retail-table-region-suppliers = 공급업체 표
+retail-table-region-replenishment = 보충 계획 표
+retail-col-on-hand = 보유 수량
+retail-col-reserved = 예약됨
+retail-col-available = 사용 가능
+retail-col-min = 최소
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)

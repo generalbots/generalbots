@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/retail/retail.css?v=3">
+<link rel="stylesheet" href="/suite/retail/retail.css?v=4">
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
 <script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
 <script src="/suite/goals/modules/11_goal_picker_dom.js?v=1"></script>
@@ -13,10 +13,11 @@
 <script src="/suite/retail/retail-metrics.js?v=1"></script>
 <script src="/suite/retail/retail-states.js?v=1"></script>
 <script src="/suite/retail/retail-dashboard.js?v=1"></script>
-<script src="/suite/retail/retail.js?v=3"></script>
+<script src="/suite/retail/retail-layout.js?v=1"></script>
+<script src="/suite/retail/retail.js?v=4"></script>
 <script src="/suite/retail/retail-workflow.js?v=1"></script>
 <script src="/suite/retail/retail-replenishment-model.js?v=1"></script>
-<script src="/suite/retail/retail-replenishment.js?v=1"></script>
+<script src="/suite/retail/retail-replenishment.js?v=2"></script>
 <script src="/suite/retail/retail-chat.js?v=1"></script>
 <div id="retail-chat-host" class="retail-chat-host" aria-live="polite"></div>
 
@@ -87,13 +88,13 @@
 
         <div class="retail-panel" id="panel-branches" role="tabpanel" aria-labelledby="retail-tab-branches" hidden>
             <div class="retail-table-wrapper">
-                <div style="padding:14px 16px;border-bottom:1px solid var(--id-line);display:flex;align-items:center;justify-content:space-between">
-                    <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" data-i18n="retail-store-branches">Store Branches</h3>
+                <div class="retail-table-head">
+                    <h3 data-i18n="retail-store-branches">Store Branches</h3>
                     <button type="button" class="retail-btn retail-btn-primary" data-retail-action="show-create-branch" data-i18n="retail-new-branch">+ New Branch</button>
                 </div>
-                <div style="overflow-x:auto">
-                    <table class="retail-table">
-                        <thead><tr><th data-i18n="research-code">Code</th><th data-i18n="label-name">Name</th><th data-i18n="retail-address">Address</th><th data-i18n="retail-manager">Manager</th><th data-i18n="retail-stock-value">Stock Value</th><th data-i18n="label-status">Status</th><th data-i18n="billing-col-actions">Actions</th></tr></thead>
+                <div class="retail-table-scroll" role="region" tabindex="0" aria-label="Store branches table" data-i18n-aria-label="retail-table-region-branches">
+                    <table class="retail-table retail-table-branches">
+                        <thead><tr><th scope="col" data-i18n="research-code">Code</th><th scope="col" data-i18n="label-name">Name</th><th scope="col" data-i18n="retail-address">Address</th><th scope="col" data-i18n="retail-manager">Manager</th><th scope="col" data-i18n="retail-stock-value">Stock Value</th><th scope="col" data-i18n="label-status">Status</th><th scope="col" data-i18n="billing-col-actions">Actions</th></tr></thead>
                         <tbody id="branches-tbody" data-gb-colspan="7"><tr><td colspan="7" class="retail-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
                     </table>
                 </div>
@@ -108,10 +109,12 @@
             <p class="retail-scope-note" id="retail-stock-scope" role="status" aria-live="polite"></p>
             <button type="button" class="retail-btn" id="retail-alerts-back" data-retail-action="back-to-alerts" hidden data-i18n="retail-back-to-alerts">Back to stock alerts</button>
             <div class="retail-table-wrapper">
-                <table class="retail-table">
-                    <thead><tr><th>SKU</th><th>Product</th><th>Branch</th><th>On Hand</th><th>Reserved</th><th>Available</th><th>Min</th><th>Status</th><th data-i18n="app-goals-name">Goals</th></tr></thead>
-                    <tbody id="stock-tbody" data-gb-colspan="9"><tr><td colspan="9" class="retail-empty">Loading...</td></tr></tbody>
-                </table>
+                <div class="retail-table-scroll" role="region" tabindex="0" aria-label="Stock table" data-i18n-aria-label="retail-table-region-stock">
+                    <table class="retail-table retail-table-stock">
+                        <thead><tr><th scope="col" data-i18n="products-sku">SKU</th><th scope="col" data-i18n="products-product">Product</th><th scope="col" data-i18n="retail-replenish-branch">Branch</th><th scope="col" data-i18n="retail-col-on-hand">On Hand</th><th scope="col" data-i18n="retail-col-reserved">Reserved</th><th scope="col" data-i18n="retail-col-available">Available</th><th scope="col" data-i18n="retail-col-min">Min</th><th scope="col" data-i18n="label-status">Status</th><th scope="col" data-i18n="app-goals-name">Goals</th></tr></thead>
+                        <tbody id="stock-tbody" data-gb-colspan="9"><tr><td colspan="9" class="retail-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
+                    </table>
+                </div>
             </div>
             <div id="retail-goal-panel" class="retail-goal-panel" hidden></div>
         </div>
@@ -124,27 +127,31 @@
 
         <div class="retail-panel" id="panel-promotions" role="tabpanel" aria-labelledby="retail-tab-promotions" hidden>
             <div class="retail-table-wrapper">
-                <div style="padding:14px 16px;border-bottom:1px solid var(--id-line);display:flex;align-items:center;justify-content:space-between">
-                    <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" data-i18n="retail-active-promotions">Active Promotions</h3>
+                <div class="retail-table-head">
+                    <h3 data-i18n="retail-active-promotions">Active Promotions</h3>
                     <button type="button" class="retail-btn retail-btn-primary" data-retail-action="show-create-promo" data-i18n="retail-new-promotion">+ New Promotion</button>
                 </div>
-                <table class="retail-table">
-                    <thead><tr><th data-i18n="label-name">Name</th><th data-i18n="label-type">Type</th><th data-i18n="billing-discount">Discount</th><th data-i18n="products-col-valid-from">Valid From</th><th data-i18n="products-col-valid-to">Valid To</th><th data-i18n="label-status">Status</th></tr></thead>
-                    <tbody id="promos-tbody" data-gb-colspan="6"><tr><td colspan="6" class="retail-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
-                </table>
+                <div class="retail-table-scroll" role="region" tabindex="0" aria-label="Promotions table" data-i18n-aria-label="retail-table-region-promotions">
+                    <table class="retail-table retail-table-promos">
+                        <thead><tr><th scope="col" data-i18n="label-name">Name</th><th scope="col" data-i18n="label-type">Type</th><th scope="col" data-i18n="billing-discount">Discount</th><th scope="col" data-i18n="products-col-valid-from">Valid From</th><th scope="col" data-i18n="products-col-valid-to">Valid To</th><th scope="col" data-i18n="label-status">Status</th></tr></thead>
+                        <tbody id="promos-tbody" data-gb-colspan="6"><tr><td colspan="6" class="retail-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
         <div class="retail-panel" id="panel-suppliers" role="tabpanel" aria-labelledby="retail-tab-suppliers" hidden>
             <div class="retail-table-wrapper">
-                <div style="padding:14px 16px;border-bottom:1px solid var(--id-line);display:flex;align-items:center;justify-content:space-between">
-                    <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" data-i18n="retail-suppliers-tab">Suppliers</h3>
+                <div class="retail-table-head">
+                    <h3 data-i18n="retail-suppliers-tab">Suppliers</h3>
                     <button type="button" class="retail-btn retail-btn-primary" data-retail-action="show-create-supplier" data-i18n="retail-new-supplier">+ New Supplier</button>
                 </div>
-                <table class="retail-table">
-                    <thead><tr><th>CNPJ</th><th data-i18n="label-name">Name</th><th data-i18n="billing-contact">Contact</th><th data-i18n="attendant-channel-email">Email</th><th data-i18n="retail-lead-time">Lead Time</th><th data-i18n="sources-prompt-rating">Rating</th></tr></thead>
-                    <tbody id="suppliers-tbody" data-gb-colspan="6"><tr><td colspan="6" class="retail-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
-                </table>
+                <div class="retail-table-scroll" role="region" tabindex="0" aria-label="Suppliers table" data-i18n-aria-label="retail-table-region-suppliers">
+                    <table class="retail-table retail-table-suppliers">
+                        <thead><tr><th scope="col">CNPJ</th><th scope="col" data-i18n="label-name">Name</th><th scope="col" data-i18n="billing-contact">Contact</th><th scope="col" data-i18n="attendant-channel-email">Email</th><th scope="col" data-i18n="retail-lead-time">Lead Time</th><th scope="col" data-i18n="sources-prompt-rating">Rating</th></tr></thead>
+                        <tbody id="suppliers-tbody" data-gb-colspan="6"><tr><td colspan="6" class="retail-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
@@ -152,7 +159,7 @@
 
 <div id="retailBranchModal" class="retail-modal" style="display:none">
     <div class="retail-modal-dialog">
-        <header class="retail-modal-header"><h2 data-i18n="retail-branch-modal-title">Branch</h2><button data-retail-close="'retailBranchModal')">&times;</button></header>
+        <header class="retail-modal-header"><h2 data-i18n="retail-branch-modal-title">Branch</h2><button type="button" data-retail-close="'retailBranchModal')" aria-label="Close" data-i18n-aria-label="action-close">&times;</button></header>
         <form class="retail-modal-body" onsubmit="window._retail.submitBranch(event)">
             <label><span data-i18n="research-code">Code</span><input type="text" id="branchCode" data-i18n-placeholder="retail-placeholder-branch-code"></label>
             <label><span data-i18n="label-name">Name</span><input type="text" id="branchName" required data-i18n-placeholder="retail-placeholder-branch-name"></label>
@@ -160,7 +167,7 @@
             <label><span data-i18n="retail-manager">Manager</span><input type="text" id="branchManager"></label>
             <label>Stock value (R$)<input type="number" id="branchStock" step="0.01" min="0" value="0"></label>
             <label>Status<select id="branchStatus"><option value="active" data-i18n="label-active">Active</option><option value="inactive" data-i18n="label-inactive">Inactive</option></select></label>
-            <div style="display:flex;gap:8px;margin-top:12px">
+            <div class="retail-modal-actions">
                 <button type="button" class="retail-btn" data-retail-close="'retailBranchModal')" data-i18n="action-cancel">Cancel</button>
                 <button type="submit" class="retail-btn retail-btn-primary" data-i18n="action-save">Save</button>
             </div>
@@ -170,7 +177,7 @@
 
 <div id="retailPromoModal" class="retail-modal" style="display:none">
     <div class="retail-modal-dialog">
-        <header class="retail-modal-header"><h2 data-i18n="retail-promotion-modal-title">Promotion</h2><button data-retail-close="'retailPromoModal')">&times;</button></header>
+        <header class="retail-modal-header"><h2 data-i18n="retail-promotion-modal-title">Promotion</h2><button type="button" data-retail-close="'retailPromoModal')" aria-label="Close" data-i18n-aria-label="action-close">&times;</button></header>
         <form class="retail-modal-body" onsubmit="window._retail.submitPromo(event)">
             <label><span data-i18n="label-name">Name</span><input type="text" id="promoName" required></label>
             <label>Type<select id="promoType"><option value="percent" data-i18n="retail-promo-type-percent">Percent</option><option value="fixed" data-i18n="retail-promo-type-fixed">Fixed</option><option value="bogo" data-i18n="retail-promo-type-bogo">BOGO</option></select></label>
@@ -178,7 +185,7 @@
             <label><span data-i18n="retail-valid-from">Valid from</span><input type="date" id="promoFrom"></label>
             <label><span data-i18n="retail-valid-to">Valid to</span><input type="date" id="promoTo"></label>
             <label>Status<select id="promoStatus"><option value="active" data-i18n="label-active">Active</option><option value="paused" data-i18n="tasks-status-paused">Paused</option></select></label>
-            <div style="display:flex;gap:8px;margin-top:12px">
+            <div class="retail-modal-actions">
                 <button type="button" class="retail-btn" data-retail-close="'retailPromoModal')" data-i18n="action-cancel">Cancel</button>
                 <button type="submit" class="retail-btn retail-btn-primary" data-i18n="action-save">Save</button>
             </div>
@@ -188,7 +195,7 @@
 
 <div id="retailSupplierModal" class="retail-modal" style="display:none">
     <div class="retail-modal-dialog">
-        <header class="retail-modal-header"><h2 data-i18n="retail-supplier-modal-title">Supplier</h2><button data-retail-close="'retailSupplierModal')">&times;</button></header>
+        <header class="retail-modal-header"><h2 data-i18n="retail-supplier-modal-title">Supplier</h2><button type="button" data-retail-close="'retailSupplierModal')" aria-label="Close" data-i18n-aria-label="action-close">&times;</button></header>
         <form class="retail-modal-body" onsubmit="window._retail.submitSupplier(event)">
             <label>CNPJ<input type="text" id="supplierCnpj"></label>
             <label><span data-i18n="label-name">Name</span><input type="text" id="supplierName" required></label>
@@ -196,7 +203,7 @@
             <label><span data-i18n="attendant-channel-email">Email</span><input type="email" id="supplierEmail"></label>
             <label><span data-i18n="retail-lead-time-days">Lead time (days)</span><input type="number" id="supplierLead" min="0" value="0"></label>
             <label><span data-i18n="retail-rating">Rating (0-5)</span><input type="number" id="supplierRating" step="0.1" min="0" max="5" value="0"></label>
-            <div style="display:flex;gap:8px;margin-top:12px">
+            <div class="retail-modal-actions">
                 <button type="button" class="retail-btn" data-retail-close="'retailSupplierModal')" data-i18n="action-cancel">Cancel</button>
                 <button type="submit" class="retail-btn retail-btn-primary" data-i18n="action-save">Save</button>
             </div>

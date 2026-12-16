@@ -82,7 +82,7 @@
             "<td>" + esc(qty(plan.shortfall)) + "</td>" +
             "<td><strong>" + esc(qty(plan.suggested)) + "</strong></td>" +
             "<td>" + esc(plan.stockoutDate || DASH) + "</td>" +
-            "<td>" + esc(basisText(plan)) + "</td>" +
+            '<td class="retail-replenish-basis">' + esc(basisText(plan)) + "</td>" +
             "</tr>";
     }
 
@@ -202,16 +202,18 @@
             '<button type="button" class="retail-btn retail-btn-primary" id="retail-replenish-apply">' +
             esc(label("retail-replenish-apply", "Recalculate")) + "</button></div>" +
             '<p class="retail-scope-note" id="retail-replenish-note" role="status" aria-live="polite"></p>' +
-            '<div class="retail-table-wrapper"><table class="retail-table"><thead><tr>' +
-            "<th>" + esc(label("retail-replenish-sku", "SKU")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-branch", "Branch")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-target", "Target cover")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-usable", "Usable supply")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-shortfall", "Shortfall")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-suggested", "Proposed purchase")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-stockout", "Projected stockout")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-basis", "Demand basis")) + "</th>" +
-            '</tr></thead><tbody id="retail-replenish-tbody"></tbody></table></div>' +
+            '<div class="retail-table-wrapper"><div class="retail-table-scroll" role="region" tabindex="0" aria-label="' +
+            esc(label("retail-table-region-replenishment", "Replenishment table")) + '">' +
+            '<table class="retail-table retail-replenish-table"><thead><tr>' +
+            '<th scope="col">' + esc(label("retail-replenish-sku", "SKU")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-branch", "Branch")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-target", "Target cover")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-usable", "Usable supply")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-shortfall", "Shortfall")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-suggested", "Proposed purchase")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-stockout", "Projected stockout")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-basis", "Demand basis")) + "</th>" +
+            '</tr></thead><tbody id="retail-replenish-tbody"></tbody></table></div></div>' +
             '<ul class="retail-replenish-details" id="retail-replenish-details"></ul>';
         content.appendChild(panel);
         var apply = document.getElementById("retail-replenish-apply");

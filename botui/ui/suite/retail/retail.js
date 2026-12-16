@@ -13,12 +13,12 @@ async function apiCall(url,options){
     try{ var data=await kit.apiCall('retail', url, options); return {ok:data!==null,status:data!==null?200:0,data:data}; }
     catch(e){ return {ok:false,status:e.status||0,error:e.message,data:null}; }
 }
-
 var states=window.GBRetailStates||{loading:function(){},empty:function(){},filtered:function(){},error:function(){},denied:function(){}};
 
 function switchTab(tab,btn){
     state.currentTab=tab;
     kit.switchTab(tab,btn,{tabSelector:'.retail-tabs [role="tab"], .retail-tabs .retail-tab',panelSelector:'.retail-panel'});
+    if(window.GBRetailLayout) window.GBRetailLayout.revealTab(btn);
 }
 
 function branchValue(b){ return b ? String(b.id==null?(b.code||''):b.id) : ''; }
@@ -321,8 +321,8 @@ function searchStock(q){
 
 async function apiPost(url, body){ return apiCall(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); }
 
-function openModal(id){ return kit.showModal(id); }
-function closeModal(id){ return kit.hideModal(id); }
+function openModal(id){ if(window.GBRetailLayout) window.GBRetailLayout.beforeModal(); return kit.showModal(id); }
+function closeModal(id){ var result=kit.hideModal(id); if(window.GBRetailLayout) window.GBRetailLayout.afterModal(); return result; }
 
 function showCreateBranch(){state.editingBranchId=null;['branchCode','branchName','branchAddress','branchManager','branchStock','branchStatus'].forEach(function(i){var e=document.getElementById(i);if(e)e.value=(i==='branchStatus')?'active':'';});openModal('retailBranchModal');}
 function showCreatePromo(){state.editingPromoId=null;['promoName','promoType','promoDiscount','promoFrom','promoTo','promoStatus'].forEach(function(i){var e=document.getElementById(i);if(e)e.value=(i==='promoStatus')?'active':'';});openModal('retailPromoModal');}

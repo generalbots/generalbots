@@ -1357,6 +1357,17 @@ retail-replenish-past = 受領済み
 retail-replenish-undated = 日付なし
 retail-replenish-invalid = 数量が無効です
 
+# #4443 mobile layout: table regions and stock columns
+retail-table-region-branches = 支店テーブル
+retail-table-region-stock = 在庫テーブル
+retail-table-region-promotions = プロモーションテーブル
+retail-table-region-suppliers = 仕入先テーブル
+retail-table-region-replenishment = 補充計画テーブル
+retail-col-on-hand = 手持在庫
+retail-col-reserved = 引当済み
+retail-col-available = 利用可能
+retail-col-min = 最小
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)

@@ -1357,6 +1357,17 @@ retail-replenish-past = 已收货
 retail-replenish-undated = 无日期
 retail-replenish-invalid = 数量无效
 
+# #4443 mobile layout: table regions and stock columns
+retail-table-region-branches = 门店表格
+retail-table-region-stock = 库存表格
+retail-table-region-promotions = 促销表格
+retail-table-region-suppliers = 供应商表格
+retail-table-region-replenishment = 补货表格
+retail-col-on-hand = 现有库存
+retail-col-reserved = 已预留
+retail-col-available = 可用
+retail-col-min = 最小
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)

@@ -232,12 +232,12 @@
   height: 560px !important;
 }
 
-#window-vibe {
-  min-width: 860px;
-}
-
 #window-vibe:not(.gb-window-snapped) {
-  width: 1000px !important;
+  /* Keep the floating command bar inside the workspace at every viewport
+     width / browser zoom, preserving 1000px as the preferred desktop size. */
+  width: min(1000px, calc(100% - 16px)) !important;
+  min-width: min(860px, calc(100% - 16px));
+  max-width: calc(100% - 16px);
 }
 
 #window-vibe-metrics {

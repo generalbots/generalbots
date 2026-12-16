@@ -10,9 +10,12 @@ pub async fn delete_connection(
     }
 
     // Ownership check before removal (kill switch for non-owners is denied).
-    let authorized = match state.session_manager.get_session(id).await {
-        Some(s) => can_access_session(&user, &s),
-        None => true, // Allow the delete to fall through to DB removal below.
+    // Distinguish a running runtime session from a saved connection row so
+    // ending a session can never delete a saved profile that shares its id.
+    let existing_session = state.session_manager.get_session(id).await;
+    let authorized = match &existing_session {
+        Some(s) => can_access_session(&user, s),
+        None => true, // No running session: allow the owner-scoped saved-row removal below.
     };
     if !authorized {
         return (
@@ -22,11 +25,14 @@ pub async fn delete_connection(
     }
 
     let removed_session = state.session_manager.remove_session(id).await;
+    let had_running_session = existing_session.is_some() || removed_session.is_some();
     let user_for_task = user.user_id;
 
-    // Also remove the saved row if it exists (scoped to the owner).
+    // Only remove a saved row when no runtime session matched the id. A
+    // session end must preserve saved connection profiles, even on collision.
+    let pool_for_delete = if had_running_session { None } else { state.pool.clone() };
     let mut db_deleted = false;
-    if let Some(pool) = state.pool.clone() {
+    if let Some(pool) = pool_for_delete {
         let pool_for_task = pool.clone();
         let result = tokio::task::spawn_blocking(move || -> Result<bool, String> {
             let mut conn = pool_for_task.get().map_err(|e| format!("db pool: {e}"))?;
