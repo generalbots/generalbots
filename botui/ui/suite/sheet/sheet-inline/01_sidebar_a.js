@@ -353,10 +353,19 @@ function gbSheetRenderWorkbook(ctx, host, sheet, cell) {
     VG.editingCell = null;
     VG.selectionOverlay = null;
     VG.headerColPool = [];
+    var loaded = sheet || (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET;
+    // #4180 — the supplied bounded first tile is already in `loaded`; skip the
+    // duplicate first-window/range request while the full model renders.
+    if (loaded && window.SheetOpenPipeline &&
+        typeof window.SheetOpenPipeline.coversFirstViewport === "function") {
+      var wsIndex = (ctx.inst && typeof ctx.inst.worksheetIndex === "number") ? ctx.inst.worksheetIndex : 0;
+      if (window.SheetOpenPipeline.coversFirstViewport(loaded, VG, { worksheetIndex: wsIndex })) {
+        VG.skipFirstRange = true;
+      }
+    }
     VG.init(host);
     if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
     if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
-    var loaded = sheet || (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET;
     if (loaded && loaded.worksheets && loaded.worksheets.length > 0) {
         // #3701 — do not walk every populated cell before the first paint.
         // The open pipeline reads only the visible rectangle out of the model

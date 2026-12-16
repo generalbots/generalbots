@@ -7,11 +7,9 @@
   var lastSlide = null;
   var lastLapAt = 0;
   var timeNode = null;
-
   function rehearsal() { return D.load().rehearsal; }
   function targets() { return rehearsal().targets || {}; }
   function actual() { return rehearsal().actual || {}; }
-
   function setTarget(index, seconds) {
     var value = Math.max(0, Math.floor(Number(seconds) || 0));
     D.patch(function (data) { data.rehearsal.targets[index] = value; });
@@ -54,7 +52,6 @@
     paint();
     return now;
   }
-
   function rows() {
     var targetMap = targets();
     var actualMap = actual();
@@ -85,7 +82,6 @@
   function paint() {
     if (timeNode) timeNode.textContent = D.formatTime(elapsed());
   }
-
   function open() {
     var dialog = D.openDialog({
       titleKey: "slides-delivery-rehearsal-title",
@@ -93,7 +89,6 @@
       onBuild: function (api) {
         api.body.appendChild(D.localNote());
         var current = D.currentSlide();
-
         var targetField = D.field("slides-delivery-rehearsal-target", "Target (s)",
           targets()[current] === undefined ? "" : targets()[current]);
         targetField.controlNode.type = "number";
@@ -106,7 +101,6 @@
           api.setStatus("slides-delivery-saved", "Saved locally");
           renderRows();
         }, "primary");
-
         var timer = D.el("div", "sd-rehearsal-timer");
         timer.appendChild(D.el("span", "sd-timer-label", "slides-delivery-rehearsal-timer", "Practice timer"));
         timeNode = D.el("strong", "sd-timer-value");
@@ -121,12 +115,10 @@
         }));
         timer.appendChild(D.button("slides-delivery-console-reset", "Reset timer", reset));
         api.body.appendChild(timer);
-
         api.body.appendChild(D.el("h3", "sd-subhead", "slides-delivery-rehearsal-summary", "Timing summary"));
         var list = D.el("div", "sd-rehearsal-list");
         list.id = "sd-rehearsal-list";
         api.body.appendChild(list);
-
         function statusText(row) {
           if (row.status === "over") {
             return D.tr("slides-delivery-rehearsal-over", "Over target by { $n } s", { n: row.delta });
@@ -172,7 +164,274 @@
     });
     return dialog;
   }
-
+  // Stable-keyed speaker notes shared by the delivery console and presenter.
+  var notesToken = 0;
+  var notesController = null;
+  var notesKey = "";
+  var notesText = "";
+  function notesFetch() {
+    if (typeof window.fetch === "function") return window.fetch;
+    if (typeof fetch === "function") return fetch;
+    return null;
+  }
+  function notesAbort() {
+    if (notesController && typeof notesController.abort === "function") {
+      try { notesController.abort(); } catch (error) { /* finished */ }
+    }
+    notesController = null;
+  }
+  function notesApply(text, info, force) {
+    notesText = String(text === undefined || text === null ? "" : text);
+    if (info) notesKey = info.key;
+    var area = document.getElementById("sd-console-notes");
+    if (area) {
+      if (info) area.setAttribute("data-slide-key", info.key);
+      if (force || document.activeElement !== area) area.value = notesText;
+    }
+    var empty = document.getElementById("sd-console-notes-empty");
+    if (empty) empty.style.display = notesText ? "none" : "";
+    return notesText;
+  }
+  function notesCancel() {
+    notesToken += 1;
+    notesAbort();
+  }
+  function notesLoad(info) {
+    notesCancel();
+    if (!info) return;
+    var token = notesToken;
+    var key = info.key;
+    var deck = D.deck();
+    var rev = D.revision();
+    notesKey = key;
+    var local = D.noteFor(info);
+    notesApply(typeof local === "string" ? local : "", info, true);
+    var fetchFn = notesFetch();
+    if (!fetchFn || !deck || deck === "current" || deck === "new") return;
+    var Ctor = typeof window.AbortController === "function" ? window.AbortController
+      : (typeof AbortController !== "undefined" ? AbortController : null);
+    var controller = Ctor ? new Ctor() : null;
+    notesController = controller;
+    var url = "/api/slides/presenter/notes?presentation_id=" + encodeURIComponent(deck) +
+      "&slide_index=" + encodeURIComponent(info.index) +
+      "&slide_id=" + encodeURIComponent(key) +
+      "&revision=" + encodeURIComponent(rev);
+    var options = { credentials: "same-origin" };
+    if (controller) options.signal = controller.signal;
+    var request;
+    try { request = fetchFn(url, options); } catch (error) { return; }
+    Promise.resolve(request).then(function (response) {
+      if (!response || response.ok !== true) throw new Error("notes request failed");
+      return response.json();
+    }).then(function (data) {
+      if (token !== notesToken || key !== notesKey) return;
+      if (D.deck() !== deck || D.revision() !== rev) return;
+      if (!data) return;
+      if (typeof data.slide_index === "number" && data.slide_index !== info.index) return;
+      var server = data.notes === null || data.notes === undefined ? "" : String(data.notes);
+      var localNow = D.noteFor(info);
+      notesApply(typeof localNow === "string" ? localNow : server, info, false);
+    }).catch(function () { /* keep the last good notes on failure */ });
+  }
+  function notesSave(info) {
+    var area = document.getElementById("sd-console-notes");
+    if (!area || !info) return false;
+    var value = String(area.value || "");
+    var key = D.saveNote(info, value);
+    notesApply(value, info, true);
+    D.status("slides-delivery-console-notes-saved", "Speaker notes saved");
+    var deck = D.deck();
+    var fetchFn = notesFetch();
+    if (!fetchFn || !deck || deck === "current" || deck === "new") return key;
+    fetchFn("/api/slides/slide/notes", {
+      method: "POST",
+      headers: D.authHeaders ? D.authHeaders(true) : { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({
+        presentation_id: deck,
+        slide_index: info.index,
+        slide_id: info.key,
+        revision: D.revision(),
+        notes: value
+      })
+    }).then(function (response) {
+      if (!response || response.ok !== true) throw new Error("notes save failed");
+      D.status("slides-delivery-console-notes-saved", "Speaker notes saved");
+    }).catch(function () {
+      D.status("slides-delivery-console-notes-local", "Speaker notes saved locally");
+    });
+    return key;
+  }
+  function pText(key, fallback, params) {
+    var text = D.tr(key, fallback, params);
+    text = String(text === undefined || text === null ? fallback : text);
+    return params ? text.replace(/\{(\w+)\}/g, function (token, name) {
+      return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
+    }) : text;
+  }
+  function pModel() {
+    var model = window.__SLIDES_PRESENTATION__ || window.__SLIDES_DECK__ || window.SlidesDeckModel;
+    return model && typeof model === "object" ? model : null;
+  }
+  function pSummary(model) {
+    var source = model || pModel() || {};
+    var slides = Array.isArray(source.slides) ? source.slides : [];
+    var out = { slides: slides.length, builds: [], transitions: [], media: [], timing: [] };
+    var supported = { none: 1, fade: 1, wipe: 1, push: 1, cover: 1, dissolve: 1 };
+    slides.forEach(function (slide, index) {
+      if (!slide || typeof slide !== "object") return;
+      var slideIndex = typeof slide.index === "number" ? slide.index : index;
+      if (slide.builds && slide.builds.length) out.builds.push({ slide: slideIndex, count: slide.builds.length });
+      if (slide.timing || slide.original_timing || slide.raw_timing || slide.timing_raw) {
+        out.timing.push({ slide: slideIndex });
+      }
+      var transition = slide.transition_config || slide.transition;
+      if (transition) {
+        var type = String(transition.transition_type || transition.type || "").toLowerCase();
+        if (!type || !supported[type] || transition.sound || transition.morph ||
+            transition.unsupported || transition.effects) {
+          out.transitions.push({ slide: slideIndex, type: type || "unknown" });
+        }
+      }
+      (slide.elements || []).forEach(function (el) {
+        if (!el || typeof el !== "object") return;
+        if (el.builds && el.builds.length) out.builds.push({ slide: slideIndex, element: el.id || "" });
+        (el.animations || []).forEach(function (anim) {
+          if (!anim) return;
+          var kind = String(anim.animation_type || anim.effect || "").toLowerCase();
+          var trigger = String(anim.trigger || "").toLowerCase();
+          if (kind.indexOf("paragraph") >= 0 || kind.indexOf("build") >= 0 ||
+              trigger.indexOf("paragraph") >= 0 || trigger.indexOf("build") >= 0) {
+            out.builds.push({ slide: slideIndex, element: el.id || "", type: kind || trigger });
+          }
+        });
+        var kindEl = String(el.element_type || el.type || "").toLowerCase();
+        if (kindEl === "video" || kindEl === "audio" || el.media) {
+          out.media.push({ slide: slideIndex, element: el.id || "", type: kindEl || "media" });
+        }
+      });
+      (slide.media || []).forEach(function (item) {
+        out.media.push({ slide: slideIndex, type: (item && item.media_type) || "media" });
+      });
+    });
+    if (!slides.length) {
+      if (document.querySelectorAll) {
+        Array.prototype.slice.call(document.querySelectorAll("#slide-canvas video, #slide-canvas audio"))
+          .forEach(function () { out.media.push({ slide: D.currentSlide(), type: "media" }); });
+      }
+      var A = window.SlidesAnimation;
+      if (A && typeof A.effects === "function") {
+        try {
+          (A.effects() || []).forEach(function (fx) {
+            if (fx && fx.category === "build") out.builds.push({ slide: D.currentSlide(), type: fx.effect });
+          });
+        } catch (error) { /* no deck animation state */ }
+      }
+    }
+    out.unsupported = out.builds.length + out.transitions.length + out.media.length + out.timing.length > 0;
+    out.staticFallback = out.unsupported || D.reducedMotion();
+    return out;
+  }
+  function pPaintSummary(P) {
+    if (!P.summaryNode || !P.summary) return;
+    var parts = [];
+    if (P.summary.builds.length) parts.push(pText("slides-presenter-summary-builds",
+      "Unsupported builds: {n} — static fallback", { n: P.summary.builds.length }));
+    if (P.summary.transitions.length) parts.push(pText("slides-presenter-summary-transitions",
+      "Unsupported transitions: {n} — static fallback", { n: P.summary.transitions.length }));
+    if (P.summary.media.length) parts.push(pText("slides-presenter-summary-media",
+      "Unsupported media: {n} — static fallback", { n: P.summary.media.length }));
+    if (P.summary.timing.length) parts.push(pText("slides-presenter-summary-timing",
+      "Original timing preserved; static fallback"));
+    if (D.reducedMotion()) parts.push(pText("slides-presenter-summary-reduced",
+      "Reduced motion — showing final states immediately"));
+    P.summaryNode.textContent = parts.length ? parts.join(" \u00b7 ")
+      : pText("slides-presenter-summary-ready", "Ready to present");
+  }
+  function pCancelNotes(P) {
+    P.notesToken += 1;
+    if (P.notesController && typeof P.notesController.abort === "function") {
+      try { P.notesController.abort(); } catch (error) { /* finished */ }
+    }
+    P.notesController = null;
+  }
+  function pSetNotes(P, text, info) {
+    if (!P.notesNode) return;
+    P.notesNode.textContent = String(text === undefined || text === null ? "" : text);
+    if (info) P.notesNode.setAttribute("data-slide-key", info.key);
+  }
+  function pLoadNotes(P, info) {
+    pCancelNotes(P);
+    if (!info) return;
+    var token = P.notesToken;
+    var key = info.key;
+    var deck = D.deck();
+    var rev = D.revision();
+    var local = D.noteFor(info);
+    pSetNotes(P, typeof local === "string" ? local : "", info);
+    var fetchFn = typeof window.fetch === "function" ? window.fetch
+      : (typeof fetch === "function" ? fetch : null);
+    if (!fetchFn || !deck || deck === "current" || deck === "new") return;
+    var Ctor = typeof window.AbortController === "function" ? window.AbortController
+      : (typeof AbortController !== "undefined" ? AbortController : null);
+    var controller = Ctor ? new Ctor() : null;
+    P.notesController = controller;
+    var url = "/api/slides/presenter/notes?presentation_id=" + encodeURIComponent(deck) +
+      "&slide_index=" + encodeURIComponent(info.index) +
+      "&slide_id=" + encodeURIComponent(key) +
+      "&revision=" + encodeURIComponent(rev);
+    var options = { credentials: "same-origin" };
+    if (controller) options.signal = controller.signal;
+    var request;
+    try { request = fetchFn(url, options); } catch (error) { return; }
+    Promise.resolve(request).then(function (response) {
+      if (!response || response.ok !== true) throw new Error("notes request failed");
+      return response.json();
+    }).then(function (data) {
+      if (token !== P.notesToken || !P.current || P.current.key !== key) return;
+      if (D.deck() !== deck || D.revision() !== rev || !data) return;
+      if (typeof data.slide_index === "number" && data.slide_index !== info.index) return;
+      var server = data.notes === null || data.notes === undefined ? "" : String(data.notes);
+      var localNow = D.noteFor(info);
+      pSetNotes(P, typeof localNow === "string" ? localNow : server, info);
+    }).catch(function () { /* keep the last good notes */ });
+  }
+  function pNextInfo(info) {
+    if (!info) return null;
+    var activeShow = D.customShows && typeof D.customShows.isActive === "function" && D.customShows.isActive();
+    var index = activeShow ? D.customShows.nextIndex(info.index)
+      : Math.min(D.slideCount() - 1, info.index + 1);
+    if (!activeShow && index === info.index) return null;
+    var next = D.resolveSlide(index);
+    if (!next) return null;
+    if (next.index === info.index && !activeShow) return null;
+    return next;
+  }
+  function pPreloadAdjacent(info) {
+    if (!info) return;
+    [-1, 1].forEach(function (delta) {
+      var index = info.index + delta;
+      if (index < 0 || index >= D.slideCount()) return;
+      var target = D.resolveSlide(index);
+      if (target) D.preloadScene(target);
+    });
+  }
+  D.presenterSupport = {
+    summary: pSummary,
+    paintSummary: pPaintSummary,
+    cancelNotes: pCancelNotes,
+    loadNotes: pLoadNotes,
+    nextInfo: pNextInfo,
+    preloadAdjacent: pPreloadAdjacent
+  };
+  D.notes = {
+    text: function () { return notesText; },
+    key: function () { return notesKey; },
+    cancel: notesCancel,
+    apply: notesApply,
+    load: notesLoad,
+    save: notesSave
+  };
   D.rehearsal = {
     targets: targets,
     actual: actual,

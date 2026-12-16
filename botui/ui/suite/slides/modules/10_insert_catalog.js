@@ -21,6 +21,17 @@ function siT(key, fallback, params) {
   return siFill(text, params);
 }
 
+// #4196 — search compares folded text so a localized label with accents
+// ("Título") still matches an unaccented query ("titulo"), and synonyms are
+// searched across categories.
+function siNorm(value) {
+  var text = value == null ? "" : String(value);
+  if (typeof text.normalize === "function") {
+    try { text = text.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {   }
+  }
+  return text.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
 var SI_CATEGORIES = [
   { id: "recent", key: "slides-insert-recent", fallback: "Recent" },
   { id: "favorites", key: "slides-insert-favorites", fallback: "Favourites" },
@@ -60,17 +71,179 @@ function siAdd(id, category, key, fallback, kind, keywords, extra) {
   }, extra || {}));
 }
 
-siAdd("layout-title", "layouts", "slides-insert-layout-title", "Title slide", "layout", "title cover", { glyph: "title", w: 960, h: 540, layout: "title" });
-siAdd("layout-content", "layouts", "slides-insert-layout-content", "Title and content", "layout", "body content", { glyph: "content", layout: "content" });
-siAdd("layout-two-column", "layouts", "slides-insert-layout-two-column", "Two columns", "layout", "two column split", { glyph: "two-col", layout: "two_column" });
-siAdd("layout-section", "layouts", "slides-insert-layout-section", "Section header", "layout", "section divider", { glyph: "section", layout: "section" });
-siAdd("layout-image", "layouts", "slides-insert-layout-image", "Image highlight", "layout", "photo picture", { glyph: "image", layout: "image" });
-siAdd("layout-blank", "layouts", "slides-insert-layout-blank", "Blank", "layout", "empty", { glyph: "blank", layout: "blank" });
+var SI_LAYOUT_TITLE_OPTIONS = [
+  { type: "text", name: "title", key: "label-title", fallback: "Title", placeholderKey: "label-title", placeholderFallback: "Title", value: "" },
+  { type: "textarea", name: "body", key: "slides-masters-role-subtitle", fallback: "Subtitle", placeholderKey: "slides-masters-role-subtitle", placeholderFallback: "Subtitle", value: "" },
+];
+var SI_LAYOUT_CONTENT_OPTIONS = [
+  { type: "text", name: "title", key: "label-title", fallback: "Title", placeholderKey: "label-title", placeholderFallback: "Title", value: "" },
+  { type: "textarea", name: "body", key: "slides-insert-text-label", fallback: "Content", placeholderKey: "slides-insert-text-placeholder", placeholderFallback: "Type text to insert", value: "" },
+];
+
+siAdd("layout-title", "layouts", "slides-insert-layout-title", "Title slide", "layout", "title cover starter start", { glyph: "title", w: 960, h: 540, layout: "title", starter: true, options: SI_LAYOUT_TITLE_OPTIONS });
+siAdd("layout-content", "layouts", "slides-insert-layout-content", "Title and content", "layout", "body content starter start text", { glyph: "content", layout: "content", starter: true, options: SI_LAYOUT_CONTENT_OPTIONS });
+siAdd("layout-two-column", "layouts", "slides-insert-layout-two-column", "Two columns", "layout", "two column split side by side", { glyph: "two-col", layout: "two_column", w: 960, h: 540 });
+siAdd("layout-section", "layouts", "slides-insert-layout-section", "Section header", "layout", "section divider chapter", { glyph: "section", layout: "section", w: 960, h: 540 });
+siAdd("layout-image", "layouts", "slides-insert-layout-image", "Image highlight", "layout", "photo picture media highlight", { glyph: "image", layout: "image", w: 960, h: 540 });
+siAdd("layout-blank", "layouts", "slides-insert-layout-blank", "Blank", "layout", "empty clean blank starter", { glyph: "blank", layout: "blank", w: 960, h: 540 });
+
+// #4196 — one geometry source for every layout miniature, the larger preview
+// and the starter placeholders. Coordinates mirror the server builders
+// (`create_title_slide`, `create_content_slide`, `create_two_column_slide`,
+// `create_section_slide`, `create_image_slide`, `create_blank_slide`) on the
+// 960 x 540 deck page. Roles carry the sample label key so the preview is
+// localized and never a row of identical diamond glyphs.
+var SI_LAYOUT_DEFS = {
+  title: {
+    layout: "title", page: { w: 960, h: 540 }, roles: [
+      { role: "title", x: 100, y: 200, w: 760, h: 100, fontSize: 44, bold: true, align: "center", sampleKey: "label-title", sampleFallback: "Title" },
+      { role: "subtitle", x: 100, y: 320, w: 760, h: 60, fontSize: 24, align: "center", tone: "muted", sampleKey: "slides-masters-role-subtitle", sampleFallback: "Subtitle" },
+    ],
+  },
+  content: {
+    layout: "content", page: { w: 960, h: 540 }, roles: [
+      { role: "title", x: 50, y: 40, w: 860, h: 60, fontSize: 32, bold: true, align: "left", sampleKey: "slides-outline-title-label", sampleFallback: "Slide title" },
+      { role: "body", x: 50, y: 120, w: 860, h: 400, fontSize: 18, align: "left", sampleKey: "slides-masters-role-body", sampleFallback: "Content" },
+    ],
+  },
+  two_column: {
+    layout: "two_column", page: { w: 960, h: 540 }, roles: [
+      { role: "title", x: 50, y: 40, w: 860, h: 60, fontSize: 32, bold: true, align: "left", sampleKey: "slides-outline-title-label", sampleFallback: "Slide title" },
+      { role: "left", x: 50, y: 130, w: 410, h: 380, fontSize: 18, align: "left", sampleKey: "slides-insert-text-label", sampleFallback: "Left column" },
+      { role: "right", x: 500, y: 130, w: 410, h: 380, fontSize: 18, align: "left", sampleKey: "slides-insert-text-label", sampleFallback: "Right column" },
+    ],
+  },
+  section: {
+    layout: "section", page: { w: 960, h: 540 }, roles: [
+      { role: "title", x: 100, y: 240, w: 760, h: 90, fontSize: 40, bold: true, align: "center", sampleKey: "slides-outline-title-label", sampleFallback: "Section title" },
+      { role: "subtitle", x: 100, y: 340, w: 760, h: 60, fontSize: 20, align: "center", tone: "muted", sampleKey: "slides-masters-role-subtitle", sampleFallback: "Section subtitle" },
+    ],
+  },
+  image: {
+    layout: "image", page: { w: 960, h: 540 }, roles: [
+      { role: "title", x: 50, y: 40, w: 860, h: 60, fontSize: 32, bold: true, align: "left", sampleKey: "slides-outline-title-label", sampleFallback: "Slide title" },
+      { role: "picture", x: 130, y: 130, w: 700, h: 380, fontSize: 18, align: "center", fill: "image", sampleKey: "slides-masters-role-picture", sampleFallback: "Drop an image here" },
+    ],
+  },
+  blank: { layout: "blank", page: { w: 960, h: 540 }, roles: [] },
+};
+
+function siMasterState() {
+  var M = window.GBSlidesMasters;
+  if (!M) return null;
+  var state = M.state;
+  if (!state && typeof M.load === "function") {
+    try { state = M.load(); } catch (e) { state = null; }
+  }
+  return state && Array.isArray(state.layouts) ? state : null;
+}
+
+function siMasterLayoutFor(state, layout) {
+  if (!state) return null;
+  var found = null;
+  state.layouts.forEach(function (item) {
+    if (found || !item || typeof item !== "object") return;
+    var id = String(item.id || "").toLowerCase();
+    var name = String(item.name || "").toLowerCase();
+    if (layout === "title" && (id === "layout_title" || /^title(\b|$)/.test(name))) found = item;
+    else if (layout === "content" && (id === "layout_body" || id === "layout_content" || /^(title and content|content|body)\b/.test(name))) found = item;
+    else if (layout === "section" && (id === "layout_section" || /^section\b/.test(name))) found = item;
+    else if (layout === "two_column" && (id === "layout_two_column" || /two.?column|split/.test(name))) found = item;
+    else if (layout === "image" && (id === "layout_image" || /image|picture/.test(name))) found = item;
+    else if (layout === "blank" && (id === "layout_blank" || /blank|empty/.test(name))) found = item;
+  });
+  return found;
+}
+
+function siMasterBox(placeholders, role) {
+  if (!placeholders || typeof placeholders !== "object") return null;
+  var keys = {
+    title: ["title"], subtitle: ["subtitle", "body"], body: ["body", "content", "text"],
+    left: ["left", "leftColumn", "bodyLeft", "body"], right: ["right", "rightColumn", "bodyRight"],
+    picture: ["picture", "image", "media", "body"],
+  }[role] || [role];
+  for (var i = 0; i < keys.length; i += 1) {
+    var box = placeholders[keys[i]];
+    if (!box || typeof box !== "object") continue;
+    var x = Number(box.x), y = Number(box.y);
+    var w = Number(box.w !== undefined ? box.w : box.width);
+    var h = Number(box.h !== undefined ? box.h : box.height);
+    if ([x, y, w, h].every(function (n) { return isFinite(n); }) && w > 0 && h > 0) {
+      return { x: x, y: y, w: w, h: h };
+    }
+  }
+  return null;
+}
+
+function siLayoutTheme(state) {
+  var theme = { bg: "", accent: "", accentSoft: "", accentText: "", ink: "", muted: "" };
+  var T = window.GBIdentityTokens;
+  if (T && typeof T.color === "function") {
+    theme.accent = T.color("accent") || "";
+    theme.accentText = T.color("accent-text") || "";
+    theme.accentSoft = T.color("accent-soft") || "";
+    theme.bg = T.color("surface") || T.color("paper") || "";
+    theme.ink = T.color("ink") || "";
+    theme.muted = T.color("muted") || "";
+  }
+  var flat = null;
+  if (state && state.themes) {
+    var selected = state.themes[(state.master && state.master.defaultThemeId) || "theme_default"];
+    if (!selected && typeof state.master !== "undefined") selected = state.themes.theme_default;
+    if (selected && selected.flat) flat = selected.flat;
+  }
+  if (flat) {
+    if (flat["color.accent1"]) theme.accent = flat["color.accent1"];
+    if (flat["color.lt1"]) theme.bg = flat["color.lt1"];
+    if (flat["color.dk1"]) theme.ink = flat["color.dk1"];
+    if (flat["color.dk2"]) theme.muted = flat["color.dk2"];
+  }
+  return theme;
+}
+
+function siLayoutDefinition(layout) {
+  var base = SI_LAYOUT_DEFS[layout] || SI_LAYOUT_DEFS.content;
+  var def = { layout: base.layout, page: { w: base.page.w, h: base.page.h }, roles: [], theme: null };
+  base.roles.forEach(function (role) { def.roles.push(Object.assign({}, role)); });
+  var state = siMasterState();
+  def.theme = siLayoutTheme(state);
+  var master = siMasterLayoutFor(state, layout) || (layout === "two_column" || layout === "image" ? siMasterLayoutFor(state, "content") : null);
+  if (master && master.placeholders) {
+    def.roles.forEach(function (role) {
+      var box = siMasterBox(master.placeholders, role.role);
+      if (box) { role.x = box.x; role.y = box.y; role.w = box.w; role.h = box.h; }
+    });
+    if (layout === "two_column" && !siMasterLayoutFor(state, "two_column")) {
+      var body = siMasterBox(master.placeholders, "body");
+      if (body) {
+        var gap = Math.max(20, Math.round(body.w * 0.04));
+        var col = Math.max(1, (body.w - gap) / 2);
+        def.roles.forEach(function (role) {
+          if (role.role === "left") { role.x = body.x; role.y = body.y; role.w = col; role.h = body.h; }
+          if (role.role === "right") { role.x = body.x + col + gap; role.y = body.y; role.w = col; role.h = body.h; }
+        });
+      }
+    }
+    if (layout === "image" && !siMasterLayoutFor(state, "image")) {
+      var imageBox = siMasterBox(master.placeholders, "body");
+      if (imageBox) {
+        def.roles.forEach(function (role) {
+          if (role.role === "picture") { role.x = imageBox.x; role.y = imageBox.y; role.w = imageBox.w; role.h = imageBox.h; }
+        });
+      }
+    }
+  }
+  return def;
+}
+
+function siStarterItems() {
+  return ["layout-content", "layout-title", "layout-blank", "text-body"].map(siFind).filter(Boolean);
+}
 
 var SI_TEXT_OPTIONS = [
   { type: "textarea", name: "text", key: "slides-insert-text-label", fallback: "Text", placeholderKey: "slides-insert-text-placeholder", placeholderFallback: "Type text to insert", value: "" },
 ];
-siAdd("text-body", "text", "slides-insert-text-body", "Body text", "text", "paragraph body", { glyph: "text", w: 360, h: 90, fontSize: 18, options: SI_TEXT_OPTIONS });
+siAdd("text-body", "text", "slides-insert-text-body", "Body text", "text", "paragraph body textbox text box writing", { glyph: "text", w: 360, h: 90, fontSize: 18, options: SI_TEXT_OPTIONS });
 siAdd("text-heading", "text", "slides-insert-text-heading", "Heading", "text", "title heading", { glyph: "heading", w: 480, h: 80, fontSize: 32, weight: "bold", options: SI_TEXT_OPTIONS });
 siAdd("text-caption", "text", "slides-insert-text-caption", "Caption", "text", "small note", { glyph: "caption", w: 260, h: 60, fontSize: 14, options: SI_TEXT_OPTIONS });
 siAdd("text-quote", "text", "slides-insert-text-quote", "Quote", "text", "blockquote citation", { glyph: "quote", w: 420, h: 110, fontSize: 22, style: "italic", options: SI_TEXT_OPTIONS });
@@ -215,11 +388,33 @@ function siFind(id) {
 
 function siLabel(item) { return siT(item.key, item.fallback); }
 
+function siCategory(category) {
+  for (var i = 0; i < SI_CATEGORIES.length; i += 1) {
+    if (SI_CATEGORIES[i].id === category) return SI_CATEGORIES[i];
+  }
+  return null;
+}
+
 function siMatches(item, query) {
   if (!query) return true;
-  var needle = query.toLowerCase().trim();
-  return (siLabel(item) + " " + item.category + " " + item.keywords + " " + item.id)
-    .toLowerCase().indexOf(needle) >= 0;
+  var needle = siNorm(query);
+  if (!needle) return true;
+  var category = siCategory(item.category);
+  var categoryLabel = category ? siT(category.key, category.fallback) : item.category;
+  var haystack = [
+    siLabel(item), categoryLabel, category ? category.fallback : "", item.category,
+    item.keywords || "", item.id || "", item.synonyms || "",
+  ].join(" ");
+  return siNorm(haystack).indexOf(needle) >= 0;
+}
+
+// #4196 — a real query searches every content category, not just the rail
+// tab that happened to be open when the author started typing.
+function siSearchAll(query) {
+  if (!query || !siNorm(query)) return [];
+  return SI_ITEMS.filter(function (item) {
+    return item.category !== "reuse" && siMatches(item, query);
+  });
 }
 
 function siItemsFor(category, query) {

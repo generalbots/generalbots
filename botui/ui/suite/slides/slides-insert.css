@@ -1,43 +1,12 @@
 /* Slides Insert hub (#2428). Scoped to .sl-insert-* so the app shell is untouched. */
 
 /* Toolbar opener --------------------------------------------------------- */
-.sl-insert-open-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  height: 28px;
-}
-.sl-insert-open-btn span {
-  font-size: var(--id-text-xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
+.sl-insert-open-btn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; height: 28px; }
+.sl-insert-open-btn span { font-size: var(--id-text-xs); font-weight: 600; white-space: nowrap; }
 
 /* Backdrop and dialog ---------------------------------------------------- */
-.sl-insert-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal-backdrop);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in srgb, var(--id-ink) 72%, transparent);
-  backdrop-filter: blur(2px);
-}
-.sl-insert-dialog {
-  display: flex;
-  flex-direction: column;
-  width: min(960px, 94vw);
-  max-height: min(680px, 92vh);
-  background: var(--id-paper);
-  color: var(--id-ink);
-  border: 1px solid var(--id-line);
-  border-radius: var(--id-radius-sm);
-  box-shadow: var(--id-shadow-float);
-  overflow: hidden;
-  font-size: var(--id-text-sm)
-}
+.sl-insert-backdrop { position: fixed; inset: 0; z-index: var(--z-modal-backdrop); display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--id-ink) 72%, transparent); backdrop-filter: blur(2px); }
+.sl-insert-dialog { display: flex; flex-direction: column; width: min(960px, 94vw); max-height: min(680px, 92vh); background: var(--id-paper); color: var(--id-ink); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); box-shadow: var(--id-shadow-float); overflow: hidden; font-size: var(--id-text-sm) }
 /* #3822 — the sheet is self-contained: a 100%-wide field must never add its
    padding to the pane width, even outside the desktop shell's reset. */
 .sl-insert-dialog,
@@ -46,20 +15,8 @@
 .sl-insert-dialog *::after { box-sizing: border-box; }
 
 /* Header ----------------------------------------------------------------- */
-.sl-insert-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--id-line-soft);
-}
-.sl-insert-title {
-  margin: 0;
-  font-size: var(--id-text-base);
-  font-weight: 700;
-  letter-spacing: 0.2px;
-  white-space: nowrap;
-}
+.sl-insert-header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--id-line-soft); }
+.sl-insert-title { margin: 0; font-size: var(--id-text-base); font-weight: 700; letter-spacing: 0.2px; white-space: nowrap; }
 .sl-insert-search {
   flex: 1;
   min-width: 0;
@@ -255,32 +212,31 @@
   overflow-wrap: anywhere;
 }
 
-/* Mini layout thumbnails ------------------------------------------------- */
-.sl-insert-mini-layout {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 86%;
-  aspect-ratio: 16 / 9;
-  padding: 10px;
-  background: var(--id-surface-solid);
-  border-radius: var(--id-radius-sm);
-}
-.sl-insert-mini-layout > div {
-  background: var(--id-line);
-  border-radius: var(--id-radius-sm);
-}
-.sl-insert-mini-title .sl-insert-mini-a { flex: 2; }
-.sl-insert-mini-content .sl-insert-mini-a { flex: 1; }
-.sl-insert-mini-content .sl-insert-mini-b { flex: 3; }
-.sl-insert-mini-two-column { flex-direction: row; }
-.sl-insert-mini-two-column .sl-insert-mini-a,
-.sl-insert-mini-two-column .sl-insert-mini-b { flex: 1; }
-.sl-insert-mini-section { justify-content: center; }
-.sl-insert-mini-section .sl-insert-mini-a { flex: 1; }
-.sl-insert-mini-image .sl-insert-mini-a { flex: 3; background: var(--id-fill); }
-.sl-insert-mini-image .sl-insert-mini-b { flex: 1; }
-.sl-insert-mini-blank { background: var(--id-surface-solid); }
+/* #4196 — empty history onboarding and favorites explanation -------------- */
+.sl-insert-onboarding { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; background: var(--id-surface-solid); border: 1px solid var(--id-line-soft); border-radius: var(--id-radius-sm); }
+.sl-insert-onboarding-title { margin: 0; color: var(--id-ink); font-size: var(--id-text-sm); font-weight: 700; }
+.sl-insert-onboarding-desc { margin: 0; color: var(--id-muted); font-size: var(--id-text-xs); line-height: 1.4; }
+.sl-insert-browse-all, .sl-insert-place-stage { padding: 7px 10px; background: var(--id-surface-solid); border: 1px solid var(--id-accent); border-radius: var(--id-radius-sm); color: var(--id-accent-text); font-size: var(--id-text-xs); font-weight: 600; cursor: pointer; }
+.sl-insert-browse-all:hover, .sl-insert-place-stage:hover { background: var(--id-fill); }
+.sl-insert-group-label { grid-column: 1 / -1; margin: 2px 0 0; color: var(--id-muted); font-size: var(--id-text-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.sl-insert-starter-card { min-height: 104px; }
+
+/* Mini layout thumbnails (#4196) ---------------------------------------- */
+.sl-insert-mini-layout { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--sl-insert-theme-bg, var(--id-surface-solid)); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); container-type: inline-size; }
+.sl-insert-card-layout { padding: 8px; }
+.sl-insert-card-layout .sl-insert-mini-layout { width: 100%; }
+.sl-insert-mini-element { position: absolute; display: flex; align-items: flex-start; justify-content: flex-start; min-width: 0; min-height: 0; padding: 1.5%; overflow: hidden; color: var(--sl-insert-theme-ink, var(--id-ink)); background: color-mix(in srgb, var(--sl-insert-theme-accent, var(--id-accent)) 9%, transparent); border: 1px solid color-mix(in srgb, var(--sl-insert-theme-accent, var(--id-accent)) 38%, transparent); border-radius: var(--id-radius-sm); font-size: calc(var(--sl-mini-font, 18) * 0.1042cqw); line-height: 1.12; white-space: pre-line; overflow-wrap: anywhere; }
+.sl-insert-mini-role-title { background: transparent; border-color: color-mix(in srgb, var(--sl-insert-theme-ink, var(--id-ink)) 18%, transparent); color: var(--sl-insert-theme-ink, var(--id-ink)); }
+.sl-insert-mini-fill-image { align-items: center; justify-content: center; background: var(--sl-insert-theme-accent-soft, var(--id-accent-soft)); border: 2px solid var(--sl-insert-theme-accent, var(--id-accent)); color: var(--sl-insert-theme-accent-text, var(--id-accent-text)); }
+.sl-insert-mini-align-center { align-items: center; justify-content: center; }
+.sl-insert-mini-tone-muted { color: var(--sl-insert-theme-muted, var(--id-muted)); }
+.sl-insert-mini-bold { font-weight: 700; }
+.sl-insert-mini-blank { background: var(--sl-insert-theme-bg, var(--id-surface-solid)); }
+.sl-insert-mini-blank::after { content: ""; position: absolute; inset: 8%; border: 1px dashed color-mix(in srgb, var(--id-muted) 30%, transparent); border-radius: var(--id-radius-sm); pointer-events: none; }
+.sl-insert-mini-element[tabindex="0"]:focus-visible { outline: none; box-shadow: var(--id-focus); z-index: 1; }
+.sl-insert-preview-frame-layout { padding: 0; }
+.sl-insert-preview-stage { position: relative; }
+.sl-insert-preview-layout { width: 100%; height: auto; border-color: var(--id-line); box-shadow: var(--id-shadow-card-hover); }
 
 /* Mini table/chart ------------------------------------------------------- */
 .sl-insert-mini-table {
@@ -352,6 +308,16 @@
   cursor: pointer;
 }
 .sl-insert-resolve:hover { background: var(--id-fill); }
+.sl-insert-apply-layout { padding: 8px 14px; background: var(--id-surface-solid); border: 1px solid var(--id-accent); border-radius: var(--id-radius-sm); color: var(--id-accent-text); font-size: var(--id-text-xs); font-weight: 600; cursor: pointer; }
+.sl-insert-apply-layout:hover:not([disabled]) { background: var(--id-fill); }
+.sl-insert-apply-layout[disabled] { opacity: 0.45; cursor: not-allowed; }
+.sl-insert-reflow-warning { display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--id-surface-solid); border: 1px solid var(--id-accent); border-radius: var(--id-radius-sm); }
+.sl-insert-reflow-title { margin: 0; color: var(--id-ink); font-size: var(--id-text-xs); font-weight: 700; }
+.sl-insert-reflow-text { margin: 0; color: var(--id-muted); font-size: var(--id-text-xs); line-height: 1.4; }
+.sl-insert-warning-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sl-insert-apply-confirm, .sl-insert-apply-cancel { padding: 7px 10px; border-radius: var(--id-radius-sm); font-size: var(--id-text-xs); font-weight: 600; cursor: pointer; }
+.sl-insert-apply-confirm { background: var(--id-accent); border: 1px solid var(--id-accent); color: var(--id-on-accent); }
+.sl-insert-apply-cancel { background: transparent; border: 1px solid var(--id-line); color: var(--id-muted); }
 .sl-insert-layout-note {
   margin: 0;
   color: var(--id-muted);
@@ -400,6 +366,11 @@
 .sl-insert-cat:focus-visible,
 .sl-insert-resolve:focus-visible,
 .sl-insert-close:focus-visible,
+.sl-insert-apply-layout:focus-visible,
+.sl-insert-apply-confirm:focus-visible,
+.sl-insert-apply-cancel:focus-visible,
+.sl-insert-browse-all:focus-visible,
+.sl-insert-place-stage:focus-visible,
 .sl-insert-open-btn:focus-visible {
   outline: 2px solid var(--id-accent);
   outline-offset: 2px;
@@ -450,3 +421,22 @@
   .sl-insert-status { flex: 1 1 100%; }
   .sl-insert-cancel, .sl-insert-insert { flex: 1 1 0; min-height: 44px; }
 }
+
+/* #4196 — small desktop windows collapse the extra preview pane instead of
+   squeezing the grid and fields into unreadable columns. Phones keep the
+   existing single-scroll sheet above. */
+@media (max-width: 900px) and (min-width: 721px) {
+  .sl-insert-dialog { width: min(760px, 96vw); }
+  .sl-insert-body { grid-template-columns: 132px minmax(0, 1fr) 220px; }
+  .sl-insert-preview { display: none; }
+  .sl-insert-reflow-warning { padding: 8px; }
+}
+@media (max-width: 720px) {
+  .sl-insert-apply-layout, .sl-insert-place-stage, .sl-insert-browse-all, .sl-insert-apply-confirm, .sl-insert-apply-cancel { min-height: 44px; }
+  .sl-insert-apply-layout { flex: 1 1 100%; }
+  .sl-insert-onboarding { padding: 10px; }
+  .sl-insert-preview-layout { width: 100%; }
+}
+/* #4196 — pointer/touch text placement on the slide stage. */
+.sl-canvas.sl-insert-placing-text { cursor: crosshair; }
+.sl-insert-stage-marquee { position: absolute; z-index: 5; border: 2px dashed var(--id-accent); background: color-mix(in srgb, var(--id-accent) 12%, transparent); pointer-events: none; }

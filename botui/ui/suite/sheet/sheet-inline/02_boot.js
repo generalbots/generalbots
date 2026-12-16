@@ -3,7 +3,8 @@
   window.__SHEET_INSTANCES__ = window.__SHEET_INSTANCES__ || {};
   var bodyEl = document.currentScript ? document.currentScript.closest('[id^="window-body-"]') : null;
   var winId = bodyEl ? (bodyEl.dataset.windowId || bodyEl.id.replace('window-body-', '')) : '';
-  var sheetData = (window.__SHEET_DATA_MAP || {})[winId];
+  var sheetDataMap = window.__SHEET_DATA_MAP = window.__SHEET_DATA_MAP || {};
+  var sheetData = sheetDataMap[winId];
   var inst = null;
   if (winId && D.ensureSheetInstance) {
     inst = D.ensureSheetInstance(winId);
@@ -45,8 +46,10 @@
       if ('bootPromise' in obj) inst.bootPromise = obj.bootPromise;
       if ('loadError' in obj) inst.loadError = obj.loadError;
       if ('bootCell' in obj) inst.bootCell = obj.bootCell;
+      if ('openState' in obj) inst.openState = obj.openState;
       if (D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
     }
+    if ('openState' in obj) window.__SHEET_OPEN_STATE__ = obj.openState;
     if (!keepBinding) return;
     if ('loadedSheet' in obj) window.__LOADED_SHEET = obj.loadedSheet;
     if ('sheetId' in obj) window.__SHEET_INITIAL_ID = obj.sheetId;
@@ -54,24 +57,284 @@
     if ('loadError' in obj) window.__SHEET_LOAD_ERROR = obj.loadError;
     if ('bootCell' in obj) window.__SHEET_BOOT_CELL = obj.bootCell;
   }
-
-  if (sheetData && sheetData.loadError) {
-    setState({
-      loadError: { message: sheetData.loadError, bucket: sheetData.requestedBucket || '', path: sheetData.requestedPath || '' },
-      sheetId: null,
-      bootPromise: Promise.resolve()
-    });
-    return;
+  function tokenHeader() {
+    var token = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) || '';
+    return token ? { Authorization: 'Bearer ' + token } : {};
+  }
+  function refreshShell(sheet, nameInput, fallbackName) {
+    if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
+    var nameField = nameInput || q('.sheet-name-input') || q('#sheetName');
+    if (nameField && sheet && sheet.name) nameField.value = sheet.name;
+    else if (nameField && fallbackName && !nameField.value) nameField.value = fallbackName;
+  }
+  function bindLoadedSheet(sheet, nameInput, fallbackName) {
+    if (!sheet || !sheet.id) throw new Error('The response named no workbook');
+    setState({ loadedSheet: sheet, sheetId: sheet.id, loadError: null, openState: 'loaded' });
+    if (inst) {
+      inst.loadError = null;
+      inst.lastLoadedSheet = sheet;
+    }
+    refreshShell(sheet, nameInput, fallbackName);
+    return sheet;
+  }
+  function createDriveEntry(bucket, path, fileName, existing) {
+    var entry = existing || sheetDataMap[winId] || {};
+    entry.urlParams = entry.urlParams || ((window.__SHEET_URL_PARAMS || window.location.search || '').replace(/^\?/, ''));
+    entry.fileName = entry.fileName || fileName;
+    entry.requestedBucket = bucket;
+    entry.requestedPath = path;
+    entry.state = entry.state || 'loading';
+    if (!entry.cancel) {
+      entry.cancel = function () {
+        entry.cancelled = true;
+        entry.requestSeq = (entry.requestSeq || 0) + 1;
+        entry.state = 'cancelled';
+        if (entry._controller) {
+          try { entry._controller.abort(); } catch (_) { /* older engines */ }
+        }
+      };
+    }
+    if (!entry.reload) {
+      entry.reload = function () {
+        entry.cancelled = false;
+        var seq = entry.requestSeq = (entry.requestSeq || 0) + 1;
+        entry.state = 'loading';
+        entry.loadError = null;
+        entry.loadedSheet = null;
+        entry._controller = null;
+        try { if (typeof AbortController === 'function') entry._controller = new AbortController(); } catch (_) { entry._controller = null; }
+        var options = {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, tokenHeader()),
+          body: JSON.stringify({ bucket: bucket, path: path })
+        };
+        if (entry._controller) options.signal = entry._controller.signal;
+        var request = fetch('/api/sheet/load-from-drive', options)
+          .then(function (r) {
+            return r.json().catch(function () { return null; }).then(function (body) {
+              if (!r.ok) throw new Error((body && (body.error || body.message)) || ('HTTP ' + r.status));
+              return body;
+            });
+          })
+          .then(function (sheet) {
+            if (entry.cancelled || seq !== entry.requestSeq) return null;
+            if (!sheet || !sheet.id) throw new Error('The response named no workbook');
+            entry.loadedSheet = sheet;
+            entry.loadError = null;
+            entry.state = 'loaded';
+            return sheet;
+          })
+          .catch(function (err) {
+            if (entry.cancelled || seq !== entry.requestSeq) return null;
+            entry.loadedSheet = null;
+            entry.state = 'error';
+            entry.loadError = 'Could not open ' + (fileName || 'file') + ' from Drive (' +
+              (err && err.message ? err.message : 'network error') + ').';
+            return null;
+          });
+        entry.boot = request;
+        return request;
+      };
+    }
+    if (!entry.boot && entry.state !== 'loaded' && entry.state !== 'error') {
+      entry.boot = entry.reload();
+    } else if (entry.state === 'error' && !entry.boot) {
+      entry.boot = Promise.resolve(null);
+    }
+    sheetDataMap[winId] = entry;
+    return entry;
   }
 
-  if (sheetData && sheetData.loadedSheet) {
-    var sidebar = q('#sheet-sidebar');
-    if (sidebar) sidebar.style.display = 'none';
-    var ls = sheetData.loadedSheet;
-    setState({ loadedSheet: ls, sheetId: ls.id, bootPromise: Promise.resolve() });
-    if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
-    var nameInput = q('.sheet-name-input') || q('#sheetName');
-    if (nameInput && ls.name) nameInput.value = ls.name;
+  // #4180 — one per-window open request. It owns the generation token,
+  // loading/error state, abortable fetch and retry closure, and deduplicates
+  // the same target so a second boot pass never posts a second workbook/draft.
+  function startWindowOpen(options) {
+    var De = window.SheetDefaults || {};
+    var existing = inst && inst.sheetOpenRequest;
+    if (existing && existing.key === options.key && existing.state === 'pending') {
+      setState({ bootPromise: existing.promise, openState: 'loading' });
+      return existing.promise;
+    }
+    if (existing && typeof existing.cancel === 'function') existing.cancel();
+    var request = {
+      key: options.key,
+      target: options.target,
+      state: 'pending',
+      cancelled: false,
+      promise: null
+    };
+    var openToken = (typeof De.beginSheetOpen === 'function') ? De.beginSheetOpen(inst, options.target) : null;
+    function isCurrent() {
+      if (request.cancelled) return false;
+      if (openToken != null && typeof De.isSheetOpenCurrent === 'function' &&
+          !De.isSheetOpenCurrent(inst, openToken, options.target)) return false;
+      return true;
+    }
+    var controller = null;
+    try { if (typeof AbortController === 'function') controller = new AbortController(); } catch (_) { controller = null; }
+    request.isCurrent = isCurrent;
+    request.cancel = function () {
+      if (request.cancelled) return;
+      request.cancelled = true;
+      request.state = 'cancelled';
+      if (controller) { try { controller.abort(); } catch (_) { /* older engines */ } }
+      if (typeof options.onCancel === 'function') {
+        try { options.onCancel(request); } catch (_) { /* cancellation is best effort */ }
+      }
+      if (inst && inst.sheetOpenRequest === request) inst.sheetOpenRequest = null;
+    };
+    if (inst) inst.sheetOpenRequest = request;
+    setState({
+      sheetId: options.loadingSheetId != null ? options.loadingSheetId : 'loading',
+      loadError: null,
+      openState: 'loading'
+    });
+    function retry() {
+      return startWindowOpen(Object.assign({}, options, { force: true }));
+    }
+    function handleFailure(err) {
+      if (request.cancelled) return undefined;
+      if (!isCurrent()) {
+        request.state = 'error';
+        if (inst && inst.sheetOpenRequest === request) inst.sheetOpenRequest = null;
+        return undefined;
+      }
+      if (request.state === 'error') return undefined;
+      request.state = 'error';
+      if (inst && inst.sheetOpenRequest === request) inst.sheetOpenRequest = null;
+      if (typeof De.endSheetOpen === 'function') De.endSheetOpen(inst, openToken);
+      var message = (err && err.message) ? err.message : 'load failed';
+      var info = { message: message, onRetry: retry };
+      if (options.errorContext) Object.assign(info, options.errorContext);
+      if (inst) {
+        if (typeof De.clearSheetBinding === 'function') De.clearSheetBinding(inst);
+        inst.loadError = info;
+        inst.openState = 'error';
+      }
+      window.__SHEET_LOAD_ERROR = info;
+      setState({ loadError: info, sheetId: null, openState: 'error' });
+      return undefined;
+    }
+    var promise = Promise.resolve()
+      .then(function () {
+        return options.run(request, isCurrent, controller ? { signal: controller.signal } : {});
+      })
+      .then(function (sheet) {
+        if (typeof options.validate === 'function') return options.validate(sheet, request);
+        return sheet;
+      })
+      .then(function (sheet) {
+        if (!isCurrent()) return null;
+        request.state = 'done';
+        if (inst && inst.sheetOpenRequest === request) inst.sheetOpenRequest = null;
+        if (typeof De.endSheetOpen === 'function') De.endSheetOpen(inst, openToken);
+        return options.onSuccess ? options.onSuccess(sheet, request) : sheet;
+      })
+      .then(null, handleFailure)
+      .catch(handleFailure);
+    request.promise = promise;
+    setState({ bootPromise: promise });
+    return promise;
+  }
+
+  function runDriveEntry(entry, bucket, path, fileName, nameInput) {
+    if (!entry.reload) entry = createDriveEntry(bucket, path, fileName, entry);
+    return startWindowOpen({
+      key: 'drive:' + bucket + '|' + path,
+      target: path,
+      loadingSheetId: 'loading',
+      run: function (request, isCurrent) {
+        if (entry.cancelled) {
+          if (typeof request.cancel === 'function') request.cancel();
+          return null;
+        }
+        var boot = entry.boot;
+        if (entry.state === 'error' && typeof entry.reload === 'function') {
+          boot = entry.reload();
+        } else if (!boot && typeof entry.reload === 'function') {
+          boot = entry.reload();
+        }
+        return Promise.resolve(boot).then(function (result) {
+          if (entry.cancelled) {
+            if (typeof request.cancel === 'function') request.cancel();
+            return null;
+          }
+          if (entry.loadError || entry.state === 'error') {
+            throw new Error(entry.loadError || 'load failed');
+          }
+          var sheet = entry.loadedSheet || result;
+          if (!sheet || !sheet.id) throw new Error('The response named no workbook');
+          return sheet;
+        }, function (err) {
+          if (entry && !entry.cancelled) {
+            entry.state = 'error';
+            entry.loadError = (err && err.message) ? err.message : 'load failed';
+          }
+          throw err;
+        });
+      },
+      validate: function (sheet) {
+        if (!sheet || !sheet.id) throw new Error('The response named no workbook');
+        return sheet;
+      },
+      onSuccess: function (sheet) {
+        entry.loadedSheet = sheet;
+        entry.loadError = null;
+        entry.state = 'loaded';
+        return bindLoadedSheet(sheet, nameInput, fileName);
+      },
+      onCancel: function () {
+        if (entry && entry.state === 'loading' && typeof entry.cancel === 'function') entry.cancel();
+      },
+      errorContext: { bucket: bucket, path: path }
+    });
+  }
+
+  function consumeExistingEntry(entry, nameInput, fileName) {
+    if (!entry) return false;
+    if (entry.loadedSheet) {
+      var sidebar = q('#sheet-sidebar');
+      if (sidebar) sidebar.style.display = 'none';
+      try {
+        bindLoadedSheet(entry.loadedSheet, nameInput, fileName);
+      } catch (_) {
+        setState({ loadError: { message: 'The response named no workbook' }, sheetId: null, openState: 'error', bootPromise: Promise.resolve() });
+        return true;
+      }
+      setState({ bootPromise: Promise.resolve(), openState: 'loaded' });
+      return true;
+    }
+    if (entry.loadError || entry.state === 'cancelled') {
+      var retry = function () {
+        if (!entry.requestedBucket || !entry.requestedPath) return;
+        if (typeof entry.reload === 'function') entry.reload();
+        var e = createDriveEntry(entry.requestedBucket, entry.requestedPath, fileName, entry);
+        runDriveEntry(e, e.requestedBucket, e.requestedPath, fileName, nameInput);
+      };
+      var message = typeof entry.loadError === 'string'
+        ? entry.loadError
+        : ((entry.loadError && entry.loadError.message) || 'load failed');
+      var info = {
+        message: message,
+        bucket: entry.requestedBucket || '',
+        path: entry.requestedPath || '',
+        onRetry: retry
+      };
+      setState({ loadError: info, sheetId: null, openState: 'error', bootPromise: Promise.resolve() });
+      return true;
+    }
+    if (entry.boot && typeof entry.boot.then === 'function') {
+      var bucket = entry.requestedBucket || '';
+      var path = entry.requestedPath || '';
+      if (bucket && path) {
+        runDriveEntry(entry, bucket, path, fileName, nameInput);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  if (sheetData && consumeExistingEntry(sheetData, null, null)) {
     return;
   }
 
@@ -85,118 +348,88 @@
   var sheetRef = params.get('file_id') || params.get('id') || gp.file_id || gp.id || '';
   var bootCell = params.get('cell') || gp.cell || '';
   if (bootCell) setState({ bootCell: bootCell });
+  var fileName = path ? (path.split('/').pop() || 'Spreadsheet') : '';
+  var nameInput = q('.sheet-name-input') || q('#sheetName');
+  if (nameInput && fileName && !nameInput.value) nameInput.value = fileName;
+
   if (!bucket && !path && sheetRef) {
-    // #3764 — the boot read is an open like any other. If a newer open takes
-    // the window while this reply is in flight, drop it instead of binding,
-    // clearing or showing an error over the workbook the user chose.
-    var refBootToken = (typeof D.beginSheetOpen === 'function') ? D.beginSheetOpen(inst, sheetRef) : null;
-    setState({ sheetId: sheetRef });
-    var refToken = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) || '';
-    setState({ bootPromise: fetch('/api/sheet/load?id=' + encodeURIComponent(sheetRef), {
-      headers: refToken ? { Authorization: 'Bearer ' + refToken } : {}
-    }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    }).then(function (sheet) {
-      if (typeof D.isSheetOpenCurrent === 'function' && !D.isSheetOpenCurrent(inst, refBootToken, sheetRef)) return;
-      if (typeof D.endSheetOpen === 'function') D.endSheetOpen(inst, refBootToken);
-      setState({ loadedSheet: sheet, sheetId: (sheet && sheet.id) || sheetRef });
-      if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
-      var refNameInput = q('.sheet-name-input') || q('#sheetName');
-      if (refNameInput && sheet && sheet.name) refNameInput.value = sheet.name;
-    }).catch(function (err) {
-      console.error('Sheet load error:', err);
-      if (typeof D.isSheetOpenCurrent === 'function' && !D.isSheetOpenCurrent(inst, refBootToken, sheetRef)) return;
-      if (typeof D.endSheetOpen === 'function') D.endSheetOpen(inst, refBootToken);
-      // #3731 — keep the failure visible instead of silently opening a blank
-      // scratch workbook: the boot callback renders this as a retryable error.
-      // Clear the binding so no later save can target a workbook never loaded.
-      var Db = window.SheetDefaults || {};
-      if (inst && typeof Db.clearSheetBinding === "function") Db.clearSheetBinding(inst);
-      window.__SHEET_INITIAL_ID = null;
-      setState({ loadError: { message: (err && err.message) || 'load failed', id: sheetRef } });
-    }) });
+    startWindowOpen({
+      key: 'id:' + sheetRef,
+      target: sheetRef,
+      loadingSheetId: sheetRef,
+      run: function (request, isCurrent, init) {
+        var headers = tokenHeader();
+        return fetch('/api/sheet/load?id=' + encodeURIComponent(sheetRef), {
+          headers: headers,
+          signal: init && init.signal
+        }).then(function (r) {
+          return r.json().then(function (body) {
+            if (!r.ok) throw new Error((body && (body.error || body.message)) || ('HTTP ' + r.status));
+            return body;
+          });
+        });
+      },
+      onSuccess: function (sheet) {
+        return bindLoadedSheet(sheet, nameInput);
+      },
+      errorContext: { id: sheetRef }
+    });
     loadFilesSidebar();
     return;
   }
 
   if (!bucket || !path) {
-    setState({ sheetId: "current", bootPromise: Promise.resolve() });
-    loadFilesSidebar();
     // #3754 — My Sheets only lists real workbook ids. A window opened from the
-    // launcher used to boot the sentinel `current`, so its first Save wrote a
-    // `current.json` that the catalogue hides and no window reopens: the
-    // workbook never appeared in My Sheets. Open a real draft (the same call
-    // "+ New" makes) and bind it before the grid boots.
-    var draftInput = q('.sheet-name-input') || q('#sheetName');
+    // launcher used to boot the sentinel `current`; a second boot pass or a
+    // superseded request must not create another draft workbook.
+    var existingBound = inst && typeof D.boundSheetId === 'function' ? D.boundSheetId(inst) : (inst && inst.sheetId);
+    if (existingBound && typeof D.isRealSheetId === 'function' && D.isRealSheetId(existingBound) && !(inst && inst.loadError)) {
+      setState({ bootPromise: Promise.resolve(), openState: 'loaded' });
+      return;
+    }
+    var draftKey = 'draft:' + winId;
+    var draftInput = nameInput;
     function stillScratch() {
       if (!inst) return true;
       var bound = typeof D.boundSheetId === 'function' ? D.boundSheetId(inst) : (inst.sheetId || '');
       return !(typeof D.isRealSheetId === 'function' && D.isRealSheetId(bound));
     }
-    setState({ bootPromise: fetch('/api/sheet/new', { method: 'GET' }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    }).then(function (draft) {
-      // A workbook opened while this call was in flight wins over the draft.
-      if (!draft || !draft.id || !stillScratch()) return;
-      setState({ sheetId: draft.id });
-      // #4156 — the draft model names its first worksheet even though the grid
-      // binds by id only. Keep the count so an immediate rename/save card does
-      // not claim the workbook has no sheets.
-      if (inst && draft.worksheets && draft.worksheets.length) {
-        inst.worksheetCount = draft.worksheets.length;
-      }
-      if (draftInput && !draftInput.dataset.modified) draftInput.value = draft.name || draftInput.value;
-      if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(inst);
-    }).catch(function (error) {
-      console.error('Sheet draft open error:', error);
-    }) });
+    startWindowOpen({
+      key: draftKey,
+      target: 'current',
+      loadingSheetId: 'current',
+      run: function (request, isCurrent, init) {
+        return fetch('/api/sheet/new', { method: 'GET', signal: init && init.signal })
+          .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          });
+      },
+      validate: function (draft) {
+        if (!draft || !draft.id) throw new Error('The response named no draft');
+        return draft;
+      },
+      onSuccess: function (draft) {
+        // A workbook opened while this call was in flight wins over the draft.
+        if (!draft || !draft.id || !stillScratch()) return draft;
+        setState({ sheetId: draft.id, loadError: null, openState: 'loaded' });
+        // #4156 — the draft model names its first worksheet even though the grid
+        // binds by id only. Keep the count so an immediate rename/save card does
+        // not claim the workbook has no sheets.
+        if (inst && draft.worksheets && draft.worksheets.length) {
+          inst.worksheetCount = draft.worksheets.length;
+        }
+        if (draftInput && !draftInput.dataset.modified) draftInput.value = draft.name || draftInput.value;
+        if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(inst);
+        return draft;
+      },
+      errorContext: {}
+    });
+    loadFilesSidebar();
     return;
   }
 
-  // #3764 — same ownership guard for the Drive-file boot read.
-  var driveBootToken = (typeof D.beginSheetOpen === 'function') ? D.beginSheetOpen(inst, path) : null;
-  setState({ sheetId: "loading" });
+  var entry = createDriveEntry(bucket, path, fileName, sheetData);
+  runDriveEntry(entry, bucket, path, fileName, nameInput);
   loadFilesSidebar();
-  var fileName = path.split('/').pop() || 'Spreadsheet';
-  var nameInput = q('.sheet-name-input') || q('#sheetName');
-  if (nameInput) nameInput.value = fileName;
-
-  setState({ bootPromise: fetch('/api/sheet/load-from-drive', {
-    method: 'POST',
-    headers: Object.assign(
-      { 'Content-Type': 'application/json' },
-      (function () {
-        var token = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) || '';
-        return token ? { Authorization: 'Bearer ' + token } : {};
-      })()
-    ),
-    body: JSON.stringify({ bucket: bucket, path: path })
-  }).then(function(r){
-    // #3731 — a non-2xx body is an error, not a workbook. Treating it as one
-    // left the window "bound" to a document that had no id or cells.
-    return r.json().then(function(body){
-      if (!r.ok) throw new Error((body && (body.error || body.message)) || ('HTTP ' + r.status));
-      if (!body || !body.id) throw new Error('The response named no workbook');
-      return body;
-    });
-  }).then(function(sheet){
-    if (typeof D.isSheetOpenCurrent === 'function' && !D.isSheetOpenCurrent(inst, driveBootToken, path)) return;
-    if (typeof D.endSheetOpen === 'function') D.endSheetOpen(inst, driveBootToken);
-    setState({ loadedSheet: sheet, sheetId: sheet.id });
-    if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
-    if (nameInput) nameInput.value = sheet.name || fileName;
-  }).catch(function(err){
-    console.error('Sheet load error:', err);
-    if (typeof D.isSheetOpenCurrent === 'function' && !D.isSheetOpenCurrent(inst, driveBootToken, path)) return;
-    if (typeof D.endSheetOpen === 'function') D.endSheetOpen(inst, driveBootToken);
-    // #3731 — never fall back to the "current" scratch workbook after a failed
-    // read: it looks empty and its next save/flush could target the wrong
-    // document. Show the failure with a Retry instead.
-    setState({
-      loadError: { message: (err && err.message) || 'load failed', bucket: bucket, path: path },
-      sheetId: null
-    });
-  }) });
 })();

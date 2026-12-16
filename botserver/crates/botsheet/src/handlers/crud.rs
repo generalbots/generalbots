@@ -182,6 +182,35 @@ pub async fn handle_load_from_drive(
         )
     })?;
 
+    let file_name = req.path.rsplit('/').next().unwrap_or("Spreadsheet");
+    // `report.xlsx` -> "report"; `rsplit('.').next_back()` returned the
+    // extension ("xlsx"), which then became the workbook and CSV tab name.
+    let sheet_name = file_name
+        .rsplit_once('.')
+        .map(|(stem, _)| stem)
+        .unwrap_or(file_name)
+        .to_string();
+
+    // Deterministic working-copy id: SHA-256(bucket|path) truncated to a v4
+    // UUID, so reopening the same source reuses its prior edits.
+    let digest = sha2::Sha256::digest(format!("{}|{}", bucket, req.path).as_bytes());
+    let mut id_bytes = [0u8; 16];
+    id_bytes.copy_from_slice(&digest[..16]);
+    let sheet_id = Uuid::from_bytes(id_bytes).to_string();
+
+    // Reuse an existing working copy (with any prior edits) BEFORE fetching the
+    // source package. A valid edited copy is authoritative: old source cells
+    // must never replace newer edits, and the source GET is wasted work.
+    let locale = Lang::from_headers(&headers).number_locale();
+    if let Ok(mut existing) =
+        load_sheet_from_drive(&state, &user_id, &Some(sheet_id.clone())).await
+    {
+        #[cfg(feature = "xlsx")]
+        crate::storage::xlsx_first_window::strip_preview_details(&mut existing);
+        botsheet_core::engine::formats::apply_formats_to_sheet_locale(&mut existing, locale);
+        return Ok(Json(existing).into_response());
+    }
+
     let bytes = drive.get_object(&bucket, &req.path).await.map_err(|e| {
         // The drive error names the bucket and object path — log it and answer
         // with the lookup result only.
@@ -207,34 +236,12 @@ pub async fn handle_load_from_drive(
     {
         ext = "xlsx".to_string();
     }
-    let file_name = req.path.rsplit('/').next().unwrap_or("Spreadsheet");
-    // `report.xlsx` -> "report"; `rsplit('.').next_back()` returned the
-    // extension ("xlsx"), which then became the workbook and CSV tab name.
-    let sheet_name = file_name
-        .rsplit_once('.')
-        .map(|(stem, _)| stem)
-        .unwrap_or(file_name)
-        .to_string();
-
-    // Deterministic working-copy id: SHA-256(bucket|path) truncated to a v4
-    // UUID, so reopening the same source reuses its prior edits.
-    let digest = sha2::Sha256::digest(format!("{}|{}", bucket, req.path).as_bytes());
-    let mut id_bytes = [0u8; 16];
-    id_bytes.copy_from_slice(&digest[..16]);
-    let sheet_id = Uuid::from_bytes(id_bytes).to_string();
-
-    // Reuse an existing working copy (with any prior edits) when present.
-    let locale = Lang::from_headers(&headers).number_locale();
-    if let Ok(mut existing) = load_sheet_from_drive(&state, &user_id, &Some(sheet_id.clone())).await
-    {
-        botsheet_core::engine::formats::apply_formats_to_sheet_locale(&mut existing, locale);
-        return Ok(Json(existing).into_response());
-    }
 
     // #3701 — a workbook above the import budget is answered as a bounded first
     // viewport instead of failing the open or materialising every cell. The
     // response names the truncation and where the next window starts; the full
     // package stays server-side and `/window` streams later rectangles.
+    let mut preflight_passed = false;
     #[cfg(feature = "xlsx")]
     if matches!(ext.as_str(), "xlsx" | "xlsm") {
         let budget = crate::handlers::admission::import_budget(WorkClass::SheetsImport);
@@ -248,7 +255,7 @@ pub async fn handle_load_from_drive(
                 bytes,
                 range,
                 sheet_id.clone(),
-                sheet_name,
+                sheet_name.clone(),
                 user_id.clone(),
                 bucket.clone(),
                 req.path.clone(),
@@ -271,11 +278,13 @@ pub async fn handle_load_from_drive(
                 .insert(&user_id, &sheet_id, preview)
                 .await;
             log::info!(
-                "Sheet open: first-viewport preview id={sheet_id} rows={} cells={} truncated={}",
+                "Sheet open: first-viewport preview id={sheet_id} rows={} cells={} truncated={} pending={}",
                 window.rows_examined,
                 window.cells_examined,
-                window.truncated
+                window.truncated,
+                window.pending
             );
+            crate::storage::xlsx_first_window::strip_preview_details(&mut response_sheet);
             botsheet_core::engine::formats::apply_formats_to_sheet_locale(
                 &mut response_sheet,
                 locale,
@@ -294,6 +303,14 @@ pub async fn handle_load_from_drive(
                         "worksheet_name": window.worksheet_name,
                         "complete": window.complete(),
                         "truncated": window.truncated,
+                        "pending": window.pending,
+                        "status": window.status(),
+                        "range": {
+                            "start_row": range.start_row,
+                            "start_col": range.start_col,
+                            "end_row": range.end_row,
+                            "end_col": range.end_col,
+                        },
                         "rows_examined": window.rows_examined,
                         "cells_examined": window.cells_examined,
                         "shared_strings_examined": window.shared_strings_examined,
@@ -306,6 +323,7 @@ pub async fn handle_load_from_drive(
             }
             return Ok((StatusCode::PARTIAL_CONTENT, Json(body)).into_response());
         }
+        preflight_passed = true;
     }
 
     let worksheets = match ext.as_str() {
@@ -317,6 +335,15 @@ pub async fn handle_load_from_drive(
                     Json(serde_json::json!({ "error": e })),
                 )
             })?
+        }
+        "xlsx" | "xlsm" if preflight_passed => {
+            crate::storage::import::parse_xlsx_to_worksheets_after_preflight(&bytes, &ext)
+                .map_err(|e| {
+                    (
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({ "error": e })),
+                    )
+                })?
         }
         "xlsx" | "xls" | "ods" | "xlsb" | "xlsm" => parse_xlsx_to_worksheets(&bytes, &ext)
             .map_err(|e| {
@@ -362,8 +389,11 @@ pub async fn handle_load_from_drive(
         log::warn!("Sheet open: failed to persist working copy: {e}");
     }
 
-    // Return a display-formatted clone; the persisted model keeps raw values.
-    let mut response = sheet.clone();
+    // Return display-formatted metadata + cells only; the persisted model
+    // keeps raw values and the retained package for save-back.
+    let mut response = sheet;
+    #[cfg(feature = "xlsx")]
+    crate::storage::xlsx_first_window::strip_preview_details(&mut response);
     botsheet_core::engine::formats::apply_formats_to_sheet_locale(&mut response, locale);
     Ok(Json(response).into_response())
 }

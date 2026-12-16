@@ -18,6 +18,7 @@
  * Run: node botui/ui/suite/tests/issue_3701_sheet_xlsx_first_viewport_offline.js
  */
 
+var vm = require("vm");
 var h = require("./shared_ui_harness");
 
 var assert = h.assert;
@@ -433,6 +434,175 @@ test("loadSheet paints /window before the deferred whole-workbook read resolves"
       " afterLoad=" + grid.cells.size +
       " renderCalls=" + grid.renderCalls +
       " calls=" + calls.length);
+  });
+});
+
+test("Drive openFile shows the shell and loads HTML/workbook concurrently", function () {
+  var doc = makeDocument();
+  var sandbox = makeSandbox(doc);
+  var ctx = sandbox.context;
+  ctx.sessionStorage = { getItem: function () { return null; }, setItem: function () {} };
+  load("drive/modules/01_state.js", sandbox);
+  load("drive/modules/02_api.js", sandbox);
+  var opened = 0;
+  var injected = 0;
+  var posts = 0;
+  var events = [];
+  var pendingJson = deferred();
+  var body = doc.createElement("div");
+  body.id = "window-body-sheet-test";
+  doc.getElementById = function (id) { return body; };
+  ctx.WindowManager = {
+    open: function (id, title) {
+      opened += 1;
+      events.push("open");
+      ctx.__openedSheetId = id;
+    },
+    _injectBodyContent: function () {
+      injected += 1;
+      events.push("inject");
+    }
+  };
+  ctx.fetch = function (url) {
+    var address = String(url);
+    if (address.indexOf("/api/sheet/load-from-drive") >= 0) {
+      posts += 1;
+      events.push("post");
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: function () { return pendingJson.promise; }
+      });
+    }
+    if (address.indexOf("/suite/sheet/sheet.html") >= 0) {
+      events.push("html");
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        text: function () { return Promise.resolve("<div>sheet shell</div>"); }
+      });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({}); } });
+  };
+  ctx.__testApi = function (endpoint) {
+    if (endpoint === "/open") {
+      return Promise.resolve({ app: "sheets", url: "/suite/sheet/sheet.html?bucket=b&path=f.xlsx" });
+    }
+    return Promise.resolve({});
+  };
+  vm.runInContext(
+    "apiRequest = __testApi;" +
+    "getEffectiveBucket = function () { return 'b'; };" +
+    "parseLocalBucket = function () { return false; };" +
+    "showNotification = function () {};",
+    ctx
+  );
+  ctx.openFile("f.xlsx", "b");
+  return settle(20).then(function () {
+    assert(opened === 1, "the Sheets window opens before the workbook JSON resolves");
+    assert(posts === 1, "only one load-from-drive POST is issued; got " + posts);
+    assert(events.indexOf("html") >= 0, "the editor HTML fetch starts while JSON is pending");
+    assert(injected === 1, "the shell HTML is injected while the workbook is still loading");
+    assert(events[0] === "open", "window.open is first; got " + events.join(","));
+    var map = ctx.__SHEET_DATA_MAP || {};
+    var id = ctx.__openedSheetId;
+    var entry = map[id];
+    assert(entry && entry.state === "loading", "the window entry carries its loading state");
+    pendingJson.resolve({
+      id: "sheet-drive-1",
+      name: "f",
+      worksheets: [{ name: "Sheet1", data: { "0,0": { value: "hello" } } }],
+      first_viewport: {
+        worksheet: 0,
+        complete: false,
+        truncated: true,
+        range: { start_row: 0, start_col: 0, end_row: 59, end_col: 31 },
+        continuation: { next_row: 60, next_col: null }
+      }
+    });
+    return settle(30);
+  }).then(function () {
+    var entry = ctx.__SHEET_DATA_MAP[ctx.__openedSheetId];
+    assert(entry && entry.state === "loaded" && entry.loadedSheet &&
+      entry.loadedSheet.id === "sheet-drive-1", "the deferred workbook reply binds to its window entry");
+    assert(posts === 1, "resolving the deferred reply does not issue a second POST");
+  });
+});
+
+test("window cache preserves continuation/truncation and never caches a pending empty tile", function () {
+  var doc = makeDocument();
+  var sandbox = makeSandbox(doc);
+  var ctx = sandbox.context;
+  ctx.sessionStorage = { getItem: function () { return null; }, setItem: function () {} };
+  load("sheet/js/constants/01_constants.js", sandbox);
+  load("sheet/js/constants/01b_cell_cache.js", sandbox);
+  load("sheet/js/modules-sheet-advanced/46_window_cache.js", sandbox);
+  var cache = ctx.SheetWindowCache;
+  var step = 0;
+  ctx.fetch = function () {
+    step += 1;
+    if (step === 1) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: { get: function () { return "etag-pending"; } },
+        json: function () {
+          return Promise.resolve({
+            id: "s-cache",
+            cells: {},
+            complete: false,
+            truncated: true,
+            pending: true,
+            status: "pending",
+            continuation: { next_row: 60, next_col: null }
+          });
+        }
+      });
+    }
+    if (step === 2) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: { get: function () { return "etag-complete"; } },
+        json: function () {
+          return Promise.resolve({
+            id: "s-cache",
+            cells: { "0,0": { value: "ready" } },
+            complete: true,
+            truncated: false,
+            pending: false,
+            status: "complete",
+            continuation: { next_row: 60, next_col: null }
+          });
+        }
+      });
+    }
+    return Promise.resolve({
+      ok: true,
+      status: 304,
+      headers: { get: function () { return "etag-complete"; } }
+    });
+  };
+  var context = { sheetId: "s-cache", worksheetIndex: 0 };
+  return cache.getWindow("A1:Z60", context).then(function (pending) {
+    assert(pending && pending.pending === true, "pending state propagates through getWindow");
+    assert(pending.truncated === true && pending.complete === false, "truncation/complete flags are preserved");
+    assert(pending.continuation && pending.continuation.next_row === 60,
+      "continuation is preserved on the client");
+    assert(pending.status === "pending", "explicit pending status is exposed");
+    assert(cache.cacheSize() === 0, "an incomplete empty tile is never cached as blank");
+    return cache.getWindow("A1:Z60", context);
+  }).then(function (complete) {
+    assert(complete && complete.complete === true, "complete tile is returned");
+    assert(complete.continuation && complete.continuation.next_row === 60,
+      "continuation survives a complete response");
+    assert(cache.cacheSize() === 1, "a complete tile is cached");
+    return cache.getWindow("A1:Z60", context);
+  }).then(function (cached) {
+    assert(cached && cached.fromCache === true, "304 reuses the cached tile");
+    assert(cached.complete === true && cached.status === "complete" &&
+      cached.continuation && cached.continuation.next_row === 60,
+      "304 response keeps complete/continuation metadata");
   });
 });
 

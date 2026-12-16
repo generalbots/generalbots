@@ -44,11 +44,79 @@
     layer.appendChild(el("div", "sl-om-guides"));
     layer.appendChild(el("div", "sl-om-objects"));
     layer.appendChild(el("div", "sl-om-rubber"));
-    var badge = el("span", "sl-om-local-badge", OM.t("slides-om-local-only", "Local only — not saved to the server"));
-    badge.setAttribute("data-i18n", "slides-om-local-only");
-    layer.appendChild(badge);
     host.appendChild(layer);
+    updateLocalBadge(layer);
     return layer;
+  }
+
+  function localObjectList() {
+    if (!OM || typeof OM.init !== "function") return [];
+    var state = OM.init();
+    var list = [];
+    Object.keys(state.slides || {}).forEach(function (key) {
+      var slide = state.slides[key];
+      (slide && Array.isArray(slide.objects) ? slide.objects : []).forEach(function (node) {
+        if (node) list.push(node);
+      });
+    });
+    return list;
+  }
+
+  function localObjectName(node, index) {
+    var text = node && (node.text || node.alt);
+    if (typeof text === "string" && text.trim()) {
+      var trimmed = text.trim().replace(/\s+/g, " ");
+      return '"' + (trimmed.length > 28 ? trimmed.slice(0, 27) + "…" : trimmed) + '"';
+    }
+    var type = (node && node.type) || "object";
+    return OM.t("slides-om-local-object-name", "{type} {n}", {
+      type: type,
+      n: index + 1
+    });
+  }
+
+  /// #4200 — the local-only badge appears only when local tool objects exist,
+  /// names the objects it covers, and stays outside the slide canvas.
+  function updateLocalBadge(layer) {
+    var host = canvas();
+    var parent = host && host.parentNode && host.parentNode !== layer ? host.parentNode : null;
+    if (!host || !parent) return null;
+    var objects = localObjectList();
+    var badge = parent.querySelector ? parent.querySelector(".sl-om-local-badge") : null;
+    if (!objects.length) {
+      if (badge && badge.parentNode) badge.parentNode.removeChild(badge);
+      if (typeof window.gbSlidesSetLocalOnlyContent === "function") {
+        window.gbSlidesSetLocalOnlyContent([]);
+      }
+      return null;
+    }
+    if (!badge) {
+      badge = el("span", "sl-om-local-badge");
+      badge.setAttribute("data-i18n", "slides-om-local-only");
+      badge.setAttribute("data-om-local-badge", "1");
+      parent.appendChild(badge);
+    }
+    var names = objects.slice(0, 3).map(localObjectName);
+    if (objects.length > 3) {
+      names.push(OM.t("slides-om-local-more", "+{n} more", { n: objects.length - 3 }));
+    }
+    var label = OM.t(
+      "slides-om-local-only-objects",
+      "Local only — not saved to the server: {objects}",
+      { objects: names.join(", ") }
+    );
+    badge.textContent = label;
+    badge.setAttribute("title", label);
+    badge.setAttribute("aria-label", label);
+    badge.setAttribute("data-om-local-objects", objects.map(function (node) {
+      return node.id || "";
+    }).filter(Boolean).join(","));
+    if (typeof window.gbSlidesSetLocalOnlyContent === "function") {
+      window.gbSlidesSetLocalOnlyContent(objects.map(function (node, index) {
+        return localObjectName(node, index).replace(/^"|"$/g, "");
+      }));
+    }
+    return badge;
   }
 
   function drawNode(node, host) {
@@ -181,6 +249,7 @@
     drawConnectors(s, lines);
     drawGuides(s, guides);
     drawGrid(layer, s);
+    updateLocalBadge(layer);
   }
 
   function nodeFromEvent(event) {

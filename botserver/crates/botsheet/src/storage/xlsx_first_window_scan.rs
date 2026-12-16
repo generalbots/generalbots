@@ -79,15 +79,21 @@ pub(super) fn scan_worksheet<R: BufRead>(
                         .and_then(|value| parse_cell_ref(&value))
                         .unwrap_or_else(|| (current_row.unwrap_or(0), col_cursor));
                     col_cursor = col.saturating_add(1);
-                    stats.cells_examined = stats.cells_examined.saturating_add(1);
-                    if stats.cells_examined > MAX_SCAN_CELLS {
-                        stats.scan_budget_hit = true;
-                        break;
+                    if row > range.end_row {
+                        stats.has_more_rows = true;
+                    }
+                    // Rows before the requested range are streamed through
+                    // without consuming the viewport cell budget: a deep
+                    // scroll to row 50,000 must not be charged for row 1.
+                    if row >= range.start_row && row <= range.end_row {
+                        stats.cells_examined = stats.cells_examined.saturating_add(1);
+                        if stats.cells_examined > MAX_SCAN_CELLS {
+                            stats.scan_budget_hit = true;
+                            stats.stopped_row = Some(row);
+                            break;
+                        }
                     }
                     current = if row < range.start_row || row > range.end_row {
-                        if row > range.end_row {
-                            stats.has_more_rows = true;
-                        }
                         None
                     } else if col > range.end_col {
                         stats.has_more_cols = true;
@@ -110,10 +116,20 @@ pub(super) fn scan_worksheet<R: BufRead>(
             },
             Ok(Event::Empty(ref e)) => {
                 if local_name(e.name().as_ref()) == b"c" {
-                    stats.cells_examined = stats.cells_examined.saturating_add(1);
-                    if stats.cells_examined > MAX_SCAN_CELLS {
-                        stats.scan_budget_hit = true;
-                        break;
+                    let (row, col) = attr(e, b"r")
+                        .and_then(|value| parse_cell_ref(&value))
+                        .unwrap_or_else(|| (current_row.unwrap_or(0), col_cursor));
+                    col_cursor = col.saturating_add(1);
+                    if row > range.end_row {
+                        stats.has_more_rows = true;
+                    }
+                    if row >= range.start_row && row <= range.end_row {
+                        stats.cells_examined = stats.cells_examined.saturating_add(1);
+                        if stats.cells_examined > MAX_SCAN_CELLS {
+                            stats.scan_budget_hit = true;
+                            stats.stopped_row = Some(row);
+                            break;
+                        }
                     }
                 }
             }
@@ -177,7 +193,7 @@ pub(super) fn scan_worksheet<R: BufRead>(
                 b"c" => {
                     if let Some(cell) = current.take() {
                         if cell.text_truncated {
-                            stats.scan_budget_hit = true;
+                            stats.text_truncated = true;
                         }
                         store_cell(cell, cells, shared_refs);
                     }

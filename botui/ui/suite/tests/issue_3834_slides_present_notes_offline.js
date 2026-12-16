@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 "use strict";
-
 /*
  * #3834 — explicit speaker notes must reach a reviewable Chat draft.
  *
@@ -19,7 +18,6 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
-
 const ROOT = path.resolve(__dirname, "../../../..");
 const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const entityChat = read("botui/ui/suite/js/entity-chat.js");
@@ -27,7 +25,6 @@ const presentChat = read("botui/ui/suite/slides/modules/91b_present_chat.js");
 const presentNotes = read("botui/ui/suite/slides/modules/91c_present_notes_review.js");
 const chatAskAbout = read("botui/ui/suite/chat/chat-ask-about.js");
 const chatAskNotes = read("botui/ui/suite/chat/chat-ask-notes.js");
-
 // The Chat review chip renders notes as a removable block and seeds the real
 // composer text, so Send carries them without folding them into the question.
 assert(chatAskNotes.includes("gb-chat-ask-notes"), "Chat renders a speaker-notes row");
@@ -35,9 +32,7 @@ assert(chatAskNotes.includes("function remove"), "removing notes clears the comp
 assert(chatAskNotes.includes("function seed"), "the notes reach the composer draft");
 assert(chatAskAbout.includes("GBChatAskNotes"), "the review panel uses the notes module");
 assert(!/sendMessage\s*\(/.test(chatAskAbout), "notes are never sent automatically");
-
 // ---- minimal DOM ----------------------------------------------------------
-
 function parseCompound(part) {
   const out = { tag: "", id: "", classes: [] };
   part = part.replace(/\.[\w-]+/g, (token) => { out.classes.push(token.slice(1)); return ""; });
@@ -45,7 +40,6 @@ function parseCompound(part) {
   out.tag = (part.match(/^[\w-]+/) || [""])[0].toLowerCase();
   return out;
 }
-
 function matches(node, compound) {
   if (!node || typeof node.tagName !== "string") return false;
   if (compound.tag && node.tagName.toLowerCase() !== compound.tag) return false;
@@ -53,7 +47,6 @@ function matches(node, compound) {
   const classes = String(node.className || "").split(/\s+/).filter(Boolean);
   return compound.classes.every((name) => classes.indexOf(name) !== -1);
 }
-
 function descendants(root) {
   const out = [];
   const walk = (node) => {
@@ -65,7 +58,6 @@ function descendants(root) {
   walk(root);
   return out;
 }
-
 function findAll(root, selector) {
   const parts = String(selector || "").trim().split(/\s+/).map(parseCompound);
   if (!parts.length) return [];
@@ -80,7 +72,6 @@ function findAll(root, selector) {
     return index < 0;
   });
 }
-
 function makeElement(tag) {
   const node = {
     tagName: String(tag || "div").toUpperCase(),
@@ -137,7 +128,6 @@ function makeElement(tag) {
   };
   return node;
 }
-
 function makeDocument() {
   const doc = {
     readyState: "complete",
@@ -168,13 +158,11 @@ function makeDocument() {
   };
   return doc;
 }
-
 function translate(fallback, params) {
   return String(fallback == null ? "" : fallback).replace(/\{([^}]+)\}/g, (token, name) => (
     params && Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token
   ));
 }
-
 function build(options) {
   const config = options || {};
   const doc = makeDocument();
@@ -211,7 +199,6 @@ function build(options) {
     __SLIDES_PRESENTATION_ID: "deck-3834",
     __SLIDES_REVISION__: "rev-8",
   };
-
   const slidesApp = makeElement("div");
   slidesApp.id = "slides-app";
   const toolbar = makeElement("div");
@@ -224,7 +211,6 @@ function build(options) {
   sharedStatus.setAttribute("aria-live", "polite");
   slidesApp.appendChild(sharedStatus);
   doc.body.appendChild(slidesApp);
-
   const chatBody = makeElement("div");
   chatBody.id = "window-body-chat";
   const input = makeElement("textarea");
@@ -232,7 +218,6 @@ function build(options) {
   input.value = config.draft || "";
   chatBody.appendChild(input);
   doc.body.appendChild(chatBody);
-
   const canvas = makeElement("div");
   canvas.id = "slide-canvas";
   canvas.setAttribute("data-slide-id", "2");
@@ -242,7 +227,6 @@ function build(options) {
   canvasTitle.textContent = "Quarterly results";
   canvas.appendChild(canvasTitle);
   doc.body.appendChild(canvas);
-
   win.document = doc;
   win.window = win;
   win.GBChatAskAbout = {};
@@ -264,7 +248,6 @@ function build(options) {
   vm.runInContext(entityChat, sandbox, { filename: "entity-chat.js" });
   vm.runInContext(presentChat, sandbox, { filename: "91b_present_chat.js" });
   vm.runInContext(presentNotes, sandbox, { filename: "91c_present_notes_review.js" });
-
   return {
     win, doc, input, canvas, delivered, sent, fetchCalls, focusCalls,
     app: win.GBSlidesPresentChat,
@@ -282,14 +265,12 @@ function build(options) {
     },
   };
 }
-
 const flush = () => new Promise((resolve) => setTimeout(resolve, 10));
 const panelText = (fixture, selector) => {
   const panel = fixture.panel();
   const node = panel && panel.querySelector(selector);
   return node ? node.textContent : "";
 };
-
 (async () => {
   // 1. Loading state; a second click cannot start a second request.
   let release = null;
@@ -303,14 +284,12 @@ const panelText = (fixture, selector) => {
     "Loading speaker notes…", "the panel shows the loading state");
   assert.strictEqual(fixture.app.open(true), false, "a duplicate click is suppressed");
   assert.strictEqual(fixture.fetchCalls.length, 1, "no duplicate request");
-
   release({ ok: true, json: () => Promise.resolve({ notes: "QA-42" }) });
   await flush();
   assert.strictEqual(panelText(fixture, ".sl-present-notes-body"), "QA-42",
     "the fetched notes are rendered in the review panel");
   assert.strictEqual(panelText(fixture, ".sl-present-notes-status"),
     "Review the speaker notes before adding them to Chat.", "the review state is visible");
-
   // 2. Adding the reviewed notes keeps them outside the short question.
   assert.strictEqual(fixture.app.addNotes(), true, "the reviewed notes are added");
   assert.strictEqual(fixture.delivered.length, 1, "one draft is handed to Chat");
@@ -322,7 +301,6 @@ const panelText = (fixture, selector) => {
     "the notes are keyed to the active slide");
   assert.strictEqual(fixture.panel(), null, "the panel closes after the handoff");
   assert.strictEqual(fixture.sent.length, 0, "nothing is sent automatically");
-
   // 3. Explicit removal before the handoff.
   fixture = build({
     fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({ notes: "Remove me" }) }),
@@ -336,7 +314,6 @@ const panelText = (fixture, selector) => {
     "removed notes are no longer rendered");
   assert.strictEqual(fixture.app.addNotes(), true, "the draft can continue without the notes");
   assert.strictEqual(fixture.delivered[0].notes, undefined, "removed notes do not reach Chat");
-
   // 4. A genuinely empty response is distinct from a failed request.
   fixture = build({
     fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({ notes: "" }) }),
@@ -348,7 +325,6 @@ const panelText = (fixture, selector) => {
   assert.strictEqual(fixture.status(), "No speaker notes for this slide.", "empty is announced");
   assert.strictEqual(fixture.app.continueWithoutNotes(), true, "continue without notes is offered");
   assert.strictEqual(fixture.delivered[0].notes, undefined, "empty notes stay empty");
-
   // 5. A failed request offers retry and continue; retry re-reads the slide.
   let attempts = 0;
   fixture = build({
@@ -369,7 +345,6 @@ const panelText = (fixture, selector) => {
     "retry renders the current slide's notes");
   assert.strictEqual(fixture.app.continueWithoutNotes(), true, "continue without notes is available");
   assert.strictEqual(fixture.delivered[0].notes, undefined, "continue hands over without notes");
-
   // 6. A response that arrives after a slide change is discarded.
   release = null;
   fixture = build({
@@ -383,7 +358,6 @@ const panelText = (fixture, selector) => {
   assert.strictEqual(fixture.panel(), null, "the stale review panel is dismissed");
   assert.strictEqual(fixture.status(), "The deck changed, so the draft was not created.",
     "the stale result is reported");
-
   // 7. 500 characters and a unique suffix survive review without silent cuts.
   const longNotes = "n".repeat(500) + "-END-3834";
   fixture = build({
@@ -395,7 +369,6 @@ const panelText = (fixture, selector) => {
     "the review panel keeps the full note");
   assert.strictEqual(fixture.app.addNotes(), true, "long notes can be added");
   assert.strictEqual(fixture.delivered[0].notes, longNotes, "no silent truncation in the draft");
-
   // 8. Cancelling while pending discards the late response and restores focus.
   release = null;
   fixture = build({
@@ -408,7 +381,32 @@ const panelText = (fixture, selector) => {
   assert.strictEqual(fixture.delivered.length, 0, "a cancelled request never reaches Chat");
   assert.strictEqual(fixture.panel(), null, "the cancelled panel is closed");
   assert.strictEqual(fixture.status(), "Speaker notes review closed.", "cancellation is announced");
-
+  // 8b. #4202 notes are keyed by the stable slide id and request it explicitly.
+  let stableUrl = null;
+  fixture = build({
+    fetch: (url) => {
+      stableUrl = String(url);
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ notes: "Stable note" }) });
+    },
+  });
+  fixture.win.GBSlidesDelivery = {
+    slideKey: () => "slide-stable-77",
+    revision: () => "rev-8",
+  };
+  assert.strictEqual(fixture.app.open(true), true, "the stable-slide notes path starts");
+  await flush();
+  assert(stableUrl && stableUrl.indexOf("/api/slides/presenter/notes") !== -1,
+    "notes review reads the presenter notes endpoint");
+  assert(stableUrl.indexOf("slide_id=slide-stable-77") !== -1,
+    "notes request uses the stable slide id");
+  assert(stableUrl.indexOf("slide_index=2") !== -1, "notes request keeps the resolved index");
+  assert(stableUrl.indexOf("revision=rev-8") !== -1, "notes request carries the deck revision");
+  assert.strictEqual(panelText(fixture, ".sl-present-notes-body"), "Stable note",
+    "the fetched notes render for the stable slide");
+  assert.strictEqual(fixture.app.addNotes(), true, "stable-slide notes can be added");
+  assert(fixture.delivered[0].notesKey.indexOf("slide:slide-stable-77") !== -1,
+    "the Chat draft key stays bound to the stable slide id");
+  assert.strictEqual(fixture.panel(), null, "the stable-slide panel closes after handoff");
   // 9. The Chat chip seeds a removable notes block and keeps the draft.
   const notesDoc = makeDocument();
   const notesInput = makeElement("input");
@@ -436,7 +434,6 @@ const panelText = (fixture, selector) => {
     "the notes reach the composer as a separate block");
   chipNotes.remove("QA-42");
   assert.strictEqual(notesInput.value, "my draft", "removing the notes leaves the draft intact");
-
   console.log("PASS slides-present-notes (#3834): notes reviewed, removable, stale discarded, empty/error distinct");
 })().catch((error) => {
   console.error(error && error.stack ? error.stack : error);

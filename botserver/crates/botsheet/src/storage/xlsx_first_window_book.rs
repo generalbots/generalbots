@@ -143,9 +143,23 @@ fn normalize_target(target: &str) -> String {
 
 pub(super) fn exceeds_row_or_cell_cap(bytes: &[u8], max_rows: u64) -> Result<bool, String> {
     let mut archive = open_archive(bytes)?;
+    Ok(exceeds_archive_caps(&mut archive, max_rows, FULL_CELL_CAP))
+}
+
+/// Streaming preflight shared by `needs_first_window` and the focused tests.
+///
+/// Row counts accumulate across worksheets, while the cell cap is cumulative
+/// per worksheet (matching the per-sheet import cap). `MarkerCounter::feed`
+/// returns only the delta for this chunk so a cumulative total is never added
+/// twice.
+fn exceeds_archive_caps(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    max_rows: u64,
+    max_cells: u64,
+) -> bool {
     let mut total_rows = 0u64;
     for index in 0..archive.len() {
-        let mut entry = match archive.by_index(index) {
+        let entry = match archive.by_index(index) {
             Ok(entry) => entry,
             Err(_) => continue,
         };
@@ -156,25 +170,41 @@ pub(super) fn exceeds_row_or_cell_cap(bytes: &[u8], max_rows: u64) -> Result<boo
         if !name.starts_with("xl/worksheets/") || !name.ends_with(".xml") {
             continue;
         }
-        let mut row_counter = MarkerCounter::new(b"<row ");
-        let mut cell_counter = MarkerCounter::new(b"<c ");
-        let mut buffer = [0u8; 8192];
-        loop {
-            let read = match entry.read(&mut buffer) {
-                Ok(0) => break,
-                Ok(size) => size,
-                Err(_) => break,
-            };
-            total_rows = total_rows.saturating_add(row_counter.feed(&buffer[..read]));
-            if total_rows > max_rows {
-                return Ok(true);
-            }
-            if cell_counter.feed(&buffer[..read]) >= FULL_CELL_CAP {
-                return Ok(true);
-            }
+        if scan_part_caps(entry, &mut total_rows, max_rows, max_cells, 8192) {
+            return true;
         }
     }
-    Ok(false)
+    false
+}
+
+fn scan_part_caps<R: Read>(
+    mut reader: R,
+    total_rows: &mut u64,
+    max_rows: u64,
+    max_cells: u64,
+    chunk_size: usize,
+) -> bool {
+    let chunk_size = chunk_size.max(1);
+    let mut row_counter = MarkerCounter::new(b"<row ");
+    let mut cell_counter = MarkerCounter::new(b"<c ");
+    let mut buffer = vec![0u8; chunk_size];
+    loop {
+        let read = match reader.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(size) => size,
+            Err(_) => break,
+        };
+        let chunk = &buffer[..read];
+        *total_rows = total_rows.saturating_add(row_counter.feed(chunk));
+        if *total_rows > max_rows {
+            return true;
+        }
+        cell_counter.feed(chunk);
+        if cell_counter.total() > max_cells {
+            return true;
+        }
+    }
+    false
 }
 
 /// Constant-memory marker counter with the same split-chunk carry as the import
@@ -194,7 +224,10 @@ impl MarkerCounter {
         }
     }
 
+    /// Counts markers in `chunk` and returns only the newly seen markers, never
+    /// the running total. The running total is available through [`Self::total`].
     fn feed(&mut self, chunk: &[u8]) -> u64 {
+        let before = self.total;
         let mut combined = Vec::with_capacity(self.carry.len().saturating_add(chunk.len()));
         combined.extend_from_slice(&self.carry);
         combined.extend_from_slice(chunk);
@@ -211,6 +244,94 @@ impl MarkerCounter {
         let keep = self.marker.len().saturating_sub(1).min(combined.len());
         let start = combined.len().saturating_sub(keep);
         self.carry.extend_from_slice(&combined[start..]);
+        self.total.saturating_sub(before)
+    }
+
+    fn total(&self) -> u64 {
         self.total
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    fn xml(rows: usize, cells_per_row: usize) -> Vec<u8> {
+        let mut out = String::from("<worksheet><sheetData>");
+        for row in 0..rows {
+            out.push_str(&format!("<row r=\"{}\">", row + 1));
+            for col in 0..cells_per_row {
+                out.push_str(&format!("<c r=\"A{}\"><v>1</v></c>", col + 1));
+            }
+            out.push_str("</row>");
+        }
+        out.push_str("</sheetData></worksheet>");
+        out.into_bytes()
+    }
+
+    #[test]
+    fn marker_counter_feeds_deltas_not_cumulative_totals() {
+        let mut counter = MarkerCounter::new(b"<row ");
+        let mut total = 0;
+        for chunk in b"<row r=\"1\"><row r=\"2\"><row r=\"3\">".chunks(4) {
+            total += counter.feed(chunk);
+        }
+        assert_eq!(total, 3);
+        assert_eq!(counter.total(), 3);
+    }
+
+    #[test]
+    fn marker_counter_counts_split_markers_for_several_chunk_sizes() {
+        let text = b"<ro<row w r=\"1\"><row r=\"2\"><row r=\"3\">";
+        for size in [1usize, 2, 3, 5, 7, 8192] {
+            let mut counter = MarkerCounter::new(b"<row ");
+            let mut total = 0;
+            for chunk in text.chunks(size) {
+                total += counter.feed(chunk);
+            }
+            assert_eq!(total, 3, "chunk size {size}");
+            assert_eq!(counter.total(), 3, "chunk size {size}");
+        }
+    }
+
+    #[test]
+    fn preflight_counts_rows_once_across_chunks_and_sheets() {
+        let mut total_rows = 0;
+        let first = Cursor::new(xml(6, 1));
+        assert!(!scan_part_caps(first, &mut total_rows, 10, u64::MAX, 7));
+        assert_eq!(total_rows, 6);
+        let second = Cursor::new(xml(4, 1));
+        assert!(!scan_part_caps(second, &mut total_rows, 10, u64::MAX, 13));
+        assert_eq!(total_rows, 10, "6 + 4 rows, not 6 + 10");
+        assert!(total_rows <= 10, "exact row limit is allowed");
+    }
+
+    #[test]
+    fn preflight_trips_at_row_limit_plus_one() {
+        let mut total_rows = 0;
+        let part = Cursor::new(xml(11, 1));
+        assert!(scan_part_caps(part, &mut total_rows, 10, u64::MAX, 3));
+    }
+
+    #[test]
+    fn preflight_keeps_cell_totals_per_worksheet() {
+        let mut total_rows = 0;
+        let first = Cursor::new(xml(1, 5));
+        assert!(!scan_part_caps(first, &mut total_rows, u64::MAX, 5, 4));
+        let second = Cursor::new(xml(1, 5));
+        assert!(
+            !scan_part_caps(second, &mut total_rows, u64::MAX, 5, 4),
+            "each worksheet gets its own cumulative cell count"
+        );
+    }
+
+    #[test]
+    fn preflight_cell_limit_allows_exact_and_refuses_plus_one() {
+        let mut total_rows = 0;
+        let exact = Cursor::new(xml(1, 5));
+        assert!(!scan_part_caps(exact, &mut total_rows, u64::MAX, 5, 2));
+        let over = Cursor::new(xml(1, 6));
+        assert!(scan_part_caps(over, &mut total_rows, u64::MAX, 5, 2));
     }
 }

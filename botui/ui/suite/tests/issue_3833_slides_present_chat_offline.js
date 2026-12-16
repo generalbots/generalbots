@@ -408,6 +408,10 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 10));
   assert.strictEqual(fixture.fetchCalls.length, 1, "exactly one notes request");
   assert(fixture.fetchCalls[0].indexOf("slide_index=2") !== -1,
     "the request targets the active slide index");
+  assert(fixture.fetchCalls[0].indexOf("slide_id=2") !== -1,
+    "the request also carries the active slide identity");
+  assert(fixture.fetchCalls[0].indexOf("revision=rev-7") !== -1,
+    "the request carries the deck revision");
   await flush();
   var notesPanel = fixture.doc.getElementById("slPresentNotesPanel");
   assert(notesPanel, "the fetched notes open a review panel");

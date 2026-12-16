@@ -82,12 +82,303 @@
     return !!(writeBack && writeBack.state === "ok" && (writeBack.path || writeBack.bucket));
   }
 
+  function targetFromBody(body) {
+    if (!body) return null;
+    var target = body.target || body.save_target;
+    if (!target && body.write_back && body.write_back.state === "ok") {
+      target = {
+        bucket: body.write_back.bucket,
+        path: body.write_back.path,
+        in_place: body.write_back.in_place === true
+      };
+    }
+    if (!target || !(target.path || target.bucket)) return null;
+    return {
+      bucket: target.bucket || "",
+      path: target.path || "",
+      in_place: target.in_place === true
+    };
+  }
+
   function bodyFromXhr(xhr) {
     try {
       return xhr && xhr.responseText ? JSON.parse(xhr.responseText) : null;
     } catch {
       return null;
     }
+  }
+
+  function deckMeta() {
+    return typeof window.gbSlidesDeckMeta === "function" ? window.gbSlidesDeckMeta() : null;
+  }
+
+  function noteDurableSave(body) {
+    state.lastSaveBody = body;
+    state.notPersisted = false;
+    var meta = deckMeta();
+    if (meta) {
+      var target = targetFromBody(body);
+      if (target) meta.saveTarget = target;
+      meta.persisted = true;
+      if (!meta.id) meta.id = deckId();
+      if (typeof window.gbSlidesUpdateDeckHeader === "function") {
+        window.gbSlidesUpdateDeckHeader();
+      }
+    }
+  }
+
+  function slidesTr(key, fallback, params) {
+    var text = t(key, fallback);
+    if (text == null || text === key) text = fallback || key;
+    if (params && typeof text === "string") {
+      Object.keys(params).forEach(function (name) {
+        text = String(text).split("{" + name + "}").join(String(params[name]))
+          .split("{ $" + name + " }").join(String(params[name]));
+      });
+    }
+    return text;
+  }
+
+  function saveFailure(error, purpose) {
+    var body = (error && error.body) || {};
+    var status = error && error.status ? error.status : 0;
+    var code = (error && error.code) || body.code || "";
+    if (!status) {
+      return {
+        ok: false, reason: "offline", retryable: true,
+        message: slidesTr("slides-save-offline",
+          "You appear to be offline. Your edits are still on this device — reconnect and try again.")
+      };
+    }
+    if (status === 401 || status === 403) {
+      return {
+        ok: false, reason: "denied", retryable: false,
+        message: slidesTr("slides-save-denied",
+          "You do not have permission to save this presentation. Nothing was overwritten.")
+      };
+    }
+    if (code === "slides_save_unavailable" || status >= 500 || status === 408 || status === 429) {
+      return {
+        ok: false, reason: "temporary", retryable: true,
+        message: slidesTr("slides-save-unavailable",
+          "Presentation storage is temporarily unavailable. Your edits are safe here — try again.")
+      };
+    }
+    if (status === 404) {
+      return {
+        ok: false, reason: "deleted", retryable: false,
+        message: slidesTr("slides-save-not-found",
+          "This presentation is no longer available. Your edits are kept here — choose a destination to save a new copy.")
+      };
+    }
+    return {
+      ok: false, reason: "failed", retryable: true,
+      message: slidesTr("slides-save-failed-action",
+        "The presentation could not be saved. Your edits are kept — try again.")
+    };
+  }
+
+  function confirmSaveDestination(id) {
+    var title = slidesTr("slides-save-continue-title", "Save presentation to continue");
+    var message = slidesTr("slides-save-continue-body",
+      "This presentation is only on this device. Destination: your Drive presentations folder. Save it and continue?");
+    var confirmLabel = slidesTr("slides-save-and-continue", "Save and continue");
+    var cancelLabel = t("action-cancel", "Cancel");
+    var modal = window.GBModal;
+    if (modal && typeof modal.confirm === "function") {
+      return new Promise(function (resolve) {
+        var answered = false;
+        function finish(value) {
+          if (answered) return;
+          answered = true;
+          resolve(value === true);
+        }
+        var result = modal.confirm(message, {
+          title: title,
+          confirmLabel: confirmLabel,
+          cancelLabel: cancelLabel,
+          destination: id ? ("presentations/" + id + ".json") : ""
+        }, function () { finish(true); }, function () { finish(false); });
+        if (result && typeof result.then === "function") {
+          result.then(function (value) { finish(value === true); }, function () { finish(false); });
+        }
+      });
+    }
+    // The desktop shell blocks native dialogs; use a small task dialog in the
+    // Slides window when no shared modal stub is available.
+    var scope = root() || doc;
+    if (!scope || typeof doc.createElement !== "function" || typeof scope.appendChild !== "function") {
+      return Promise.resolve(false);
+    }
+    return new Promise(function (resolve) {
+      var answered = false;
+      var host = doc.createElement("div");
+      host.className = "sl-save-continue-dialog";
+      host.setAttribute("role", "dialog");
+      host.setAttribute("aria-modal", "true");
+      host.setAttribute("aria-label", title);
+      host.style.cssText = "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;" +
+        "background:color-mix(in srgb, var(--id-ink) 50%, transparent);z-index:1000;";
+      var box = doc.createElement("div");
+      box.style.cssText = "background:var(--id-surface-solid);color:var(--id-text);padding:16px;" +
+        "border-radius:var(--id-radius-md);max-width:420px;display:flex;flex-direction:column;gap:10px;";
+      var heading = doc.createElement("h3");
+      heading.textContent = title;
+      var body = doc.createElement("p");
+      body.textContent = message;
+      var actions = doc.createElement("div");
+      actions.style.cssText = "display:flex;gap:8px;justify-content:flex-end;";
+      var cancel = doc.createElement("button");
+      cancel.type = "button";
+      cancel.textContent = cancelLabel;
+      cancel.style.minHeight = "44px";
+      var confirm = doc.createElement("button");
+      confirm.type = "button";
+      confirm.textContent = confirmLabel;
+      confirm.style.minHeight = "44px";
+      function finish(value) {
+        if (answered) return;
+        answered = true;
+        if (host.parentNode && host.parentNode.removeChild) host.parentNode.removeChild(host);
+        resolve(value === true);
+      }
+      cancel.addEventListener("click", function () { finish(false); });
+      confirm.addEventListener("click", function () { finish(true); });
+      actions.appendChild(cancel);
+      actions.appendChild(confirm);
+      box.appendChild(heading);
+      box.appendChild(body);
+      box.appendChild(actions);
+      host.appendChild(box);
+      scope.appendChild(host);
+      if (confirm.focus) confirm.focus();
+    });
+  }
+
+  function buildDeckPayload(id) {
+    if (typeof window.gbSlidesCaptureDeckPayload === "function") {
+      return window.gbSlidesCaptureDeckPayload(id);
+    }
+    var input = titleInput();
+    return {
+      id: id,
+      name: String((input && input.value) || "").trim() || "Untitled Presentation",
+      slides: undefined
+    };
+  }
+
+  var persistInFlight = null;
+
+  function persistDeck(payload) {
+    var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
+      ? window.GBSidebarConvos.authHeaders()
+      : {};
+    headers["Content-Type"] = "application/json";
+    return window.fetch("/api/slides/save", {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify(payload)
+    }).then(function (response) {
+      return response.json().catch(function () { return null; }).then(function (body) {
+        if (!response.ok) {
+          var error = new Error((body && (body.error || body.message)) || "save failed");
+          error.status = response.status;
+          error.body = body || {};
+          error.code = body && body.code;
+          error.notPersisted = true;
+          throw error;
+        }
+        if (!isDurableSave(body)) {
+          var refused = new Error("presentation not persisted");
+          refused.notPersisted = true;
+          refused.body = body || {};
+          throw refused;
+        }
+        noteDurableSave(body);
+        state.titleDirty = false;
+        state.notPersisted = false;
+        return body;
+      });
+    });
+  }
+
+  /// #4197 — commands that require a durable deck call this first: an already
+  /// saved deck flushes pending edits; a local deck asks for a destination and
+  /// only then writes one object, sharing concurrent requests per deck.
+  function resetPersistence() {
+    state.notPersisted = false;
+    state.titleDirty = false;
+    state.lastSaveBody = null;
+    state.lastError = null;
+    state.failures = 0;
+  }
+
+  async function ensurePersisted(options) {
+    options = options || {};
+    var id = deckId();
+    var meta = deckMeta();
+    var local = (meta && meta.persisted === false) || state.notPersisted ||
+      (typeof window.gbSlidesDeckIsLocal === "function" && window.gbSlidesDeckIsLocal());
+    if (!local && id) {
+      await flush();
+      if (state.notPersisted || state.titleDirty || state.pending > 0 || state.failures > 0) {
+        var failure = saveFailure(state.lastError || { status: 0 }, options.purpose);
+        clearSaveStatus();
+        return failure;
+      }
+      return {
+        ok: true,
+        id: id,
+        target: targetFromBody(state.lastSaveBody) || (meta && meta.saveTarget) || null
+      };
+    }
+    if (persistInFlight) return persistInFlight;
+    persistInFlight = (async function () {
+      try {
+        // Let already in-flight deck writes settle, but never start a title
+        // save before the user confirms the destination (that would create a
+        // Drive file silently).
+        while (state.pending > 0) await state.quiesce;
+        var destinationOk = await confirmSaveDestination(
+          id || slidesTr("slides-deck-unsaved-title", "presentation")
+        );
+        if (!destinationOk) {
+          return { ok: false, cancelled: true, reason: "cancelled" };
+        }
+        if (!id) {
+          if (typeof window.getSlidesPresentationId === "function") id = window.getSlidesPresentationId();
+          if (!id) {
+            return {
+              ok: false, reason: "missing_id", retryable: false,
+              message: slidesTr("slides-save-failed-action",
+                "The presentation could not be saved. Your edits are kept — try again.")
+            };
+          }
+        }
+        var payload = buildDeckPayload(id);
+        var body = await persistDeck(payload);
+        var savedId = (body && body.id) || id;
+        var target = targetFromBody(body);
+        var current = deckMeta();
+        if (current) {
+          current.id = savedId;
+          current.persisted = true;
+          if (target) current.saveTarget = target;
+          if (typeof window.gbSlidesUpdateDeckHeader === "function") {
+            window.gbSlidesUpdateDeckHeader();
+          }
+        }
+        return { ok: true, id: savedId, target: target };
+      } catch (error) {
+        var mapped = saveFailure(error, options.purpose);
+        state.notPersisted = true;
+        state.titleDirty = true;
+        return mapped;
+      } finally {
+        persistInFlight = null;
+      }
+    })();
+    return persistInFlight;
   }
 
   function clearSaveStatus() {
@@ -237,10 +528,13 @@
           // #4140 — a 4xx/5xx or a success receipt without an object identity
           // is "not saved": keep the title dirty and offer a retry.
           state.titleDirty = true;
+          state.lastError = {
+            status: (detail.xhr && detail.xhr.status) || 0,
+            body: body || {}
+          };
           markSaveRefused(body);
         } else {
-          state.lastSaveBody = body;
-          state.notPersisted = false;
+          noteDurableSave(body);
           clearSaveStatus();
         }
       } else if (detail.successful === false) {
@@ -277,7 +571,9 @@
         // deck read failure from a local-only deck.
         return response.json().catch(function () { return null; }).then(function (body) {
           var error = new Error("HTTP " + response.status);
+          error.status = response.status;
           error.body = body;
+          error.code = body && body.code;
           throw error;
         });
       }
@@ -285,10 +581,11 @@
         if (!isDurableSave(body)) {
           var error = new Error("presentation not persisted");
           error.notPersisted = true;
+          error.body = body || {};
           throw error;
         }
-        state.lastSaveBody = body;
-        state.notPersisted = false;
+        noteDurableSave(body);
+        state.lastError = null;
         return response;
       });
     }, function (error) {
@@ -300,6 +597,7 @@
       // keeps the deck that already exists; only a local-only deck is
       // "not persisted".
       state.titleDirty = true;
+      state.lastError = error || null;
       markSaveRefused(error && error.body);
       throw error;
     });
@@ -410,6 +708,11 @@
   window.GBSlidesClose = {
     flush: flush,
     retry: retrySave,
+    ensurePersisted: ensurePersisted,
+    resetPersistence: resetPersistence,
+    saveTarget: function () {
+      return targetFromBody(state.lastSaveBody) || (deckMeta() && deckMeta().saveTarget) || null;
+    },
     pending: function () { return state.pending; },
     notPersisted: function () { return state.notPersisted; },
     hasUnsaved: function () {
@@ -419,6 +722,7 @@
   };
   // Existing deck writers can opt into the queue without changing their fetch
   // call sites; the wrapper above already tracks them.
+  window.gbSlidesEnsurePersisted = ensurePersisted;
   window.gbSlidesWrite = function (url, options) { return window.fetch(url, options); };
 
   installFetchTracker();

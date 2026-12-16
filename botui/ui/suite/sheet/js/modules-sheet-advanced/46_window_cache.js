@@ -96,6 +96,51 @@
     return ((b.row - a.row + 1) <= MAX_ROWS && (b.col - a.col + 1) <= MAX_COLS);
   }
 
+  function normalizeContinuation(value) {
+    if (!value || typeof value !== "object") return null;
+    var nextRow = value.next_row != null ? Number(value.next_row) : value.nextRow;
+    var nextCol = value.next_col != null ? Number(value.next_col) : value.nextCol;
+    return {
+      next_row: Number.isFinite(nextRow) ? nextRow : null,
+      next_col: Number.isFinite(nextCol) ? nextCol : null
+    };
+  }
+
+  function windowMetadata(body) {
+    var pending = body.pending === true || body.status === "pending";
+    var truncated = body.truncated === true || body.complete === false || pending;
+    var complete = typeof body.complete === "boolean"
+      ? (body.complete && !pending)
+      : (!truncated && !pending);
+    var continuation = normalizeContinuation(body.continuation);
+    var status = typeof body.status === "string" && body.status
+      ? body.status
+      : (pending ? "pending" : (truncated ? "partial" : "complete"));
+    return {
+      complete: complete,
+      truncated: truncated || !complete,
+      pending: pending,
+      continuation: continuation,
+      status: status
+    };
+  }
+
+  function withWindowMeta(base, meta) {
+    return {
+      cells: base.cells,
+      version: base.version,
+      range: base.range,
+      worksheet: base.worksheet,
+      etag: base.etag,
+      complete: meta.complete,
+      truncated: meta.truncated,
+      pending: meta.pending,
+      continuation: meta.continuation,
+      status: meta.status,
+      fromCache: !!base.fromCache
+    };
+  }
+
   function getWindow(range, ctx) {
     try {
       syncScope();
@@ -125,14 +170,14 @@
           if (response && response.status === 304) {
             if (prior && prior.cells) {
               touch(key, prior);
-              return {
+              return withWindowMeta({
                 cells: prior.cells,
                 version: prior.version,
                 range: prior.range,
                 worksheet: prior.worksheet,
                 etag: prior.etag,
                 fromCache: true
-              };
+              }, prior);
             }
             return null;
           }
@@ -144,23 +189,35 @@
             var cells = (body.cells && typeof body.cells === "object" && !Array.isArray(body.cells))
               ? body.cells : null;
             if (!cells) return null;
+            var meta = windowMetadata(body);
             var entry = {
               cells: cells,
               bytes: windowBytes(cells, key),
               version: (typeof body.version === "number") ? body.version : null,
               range: (typeof body.range === "string") ? body.range : normalized,
               worksheet: ws,
-              etag: (typeof etag === "string" && etag) ? etag : null
+              etag: (typeof etag === "string" && etag) ? etag : null,
+              complete: meta.complete,
+              truncated: meta.truncated,
+              pending: meta.pending,
+              continuation: meta.continuation,
+              status: meta.status
             };
-            touch(key, entry);
-            return {
+            // An incomplete/empty tile is not evidence that the region is
+            // blank: never retain it as a cacheable empty range.
+            if (!meta.complete && Object.keys(cells).length === 0) {
+              remove(key);
+            } else {
+              touch(key, entry);
+            }
+            return withWindowMeta({
               cells: cells,
               version: entry.version,
               range: entry.range,
               worksheet: ws,
               etag: entry.etag,
               fromCache: false
-            };
+            }, meta);
           });
         })
         .catch(function (err) { return null; });
@@ -201,7 +258,14 @@
       return getWindow(range, ctx).then(function (res) {
         if (issuedScope !== sessionScope()) throw new Error("sheet session changed");
         if (res && res.cells && typeof res.cells === "object") {
-          return { cells: res.cells };
+          return {
+            cells: res.cells,
+            complete: res.complete,
+            truncated: res.truncated,
+            pending: res.pending,
+            continuation: res.continuation,
+            status: res.status
+          };
         }
         return original.call(api, startRow, startCol, endRow, endCol, ctx);
       });

@@ -32,12 +32,136 @@ function deckDisplayName(presentation, fallbackFile) {
   return name;
 }
 
+function slidesT(key, fallback, params) {
+  var text = typeof window.gbT === 'function' ? window.gbT(key, fallback, params) : fallback;
+  if (text == null || text === key) text = fallback || key;
+  if (params && typeof text === 'string') {
+    Object.keys(params).forEach(function (name) {
+      text = String(text).split('{' + name + '}').join(String(params[name]))
+        .split('{ $' + name + ' }').join(String(params[name]));
+    });
+  }
+  return text;
+}
+
+/// #4197/#4200 — one source/target record per open deck. The header renders
+/// this and commands that need persistence read it before touching the server.
+function slidesDeckMeta() {
+  if (!slidesOpenState.deckMeta) {
+    slidesOpenState.deckMeta = {
+      id: '', persisted: true, source: null, saveTarget: null, notice: '', localOnlyObjects: []
+    };
+  }
+  return slidesOpenState.deckMeta;
+}
+function slidesDeckIsLocal() {
+  var meta = slidesDeckMeta();
+  if (meta.persisted === false) return true;
+  return !!(window.GBSlidesClose && typeof window.GBSlidesClose.notPersisted === 'function' &&
+    window.GBSlidesClose.notPersisted());
+}
+function slidesSetDeckMeta(next) {
+  var meta = slidesDeckMeta();
+  Object.keys(next || {}).forEach(function (key) { meta[key] = next[key]; });
+  updateSlidesDeckHeader();
+  return meta;
+}
+function slidesSourceLabel(meta) {
+  var source = (meta && meta.source) || {};
+  var file = source.file || source.path || '';
+  if (source.kind === 'device') {
+    return slidesT('slides-source-device', 'This device · {file}', {
+      file: file || slidesT('slides-source-device-file', 'selected file')
+    });
+  }
+  if (source.kind === 'drive') {
+    return slidesT('slides-source-drive', 'Drive · {file}', {
+      file: file || slidesT('slides-source-drive-file', 'Drive file')
+    });
+  }
+  if (source.kind === 'new') return slidesT('slides-source-new', 'New presentation');
+  if (source.kind === 'recent') return slidesT('slides-source-recent', 'Recent presentation');
+  return slidesT('slides-source-library', 'My presentations');
+}
+function slidesTargetLabel(meta) {
+  var target = (meta && meta.saveTarget) || {};
+  var path = target.path || target.bucket || '';
+  if (path) return slidesT('slides-target-drive', 'Drive · {path}', { path: path });
+  if (meta && meta.persisted === false) {
+    return slidesT('slides-target-local', 'Not saved yet — Save to continue');
+  }
+  return slidesT('slides-target-library', 'Drive presentations folder');
+}
+
+/// Reports the source and actual save target in the document header, never on
+/// the slide itself; a separate warning line carries import/export caveats.
+function updateSlidesDeckHeader(scope) {
+  scope = scope || slidesScope();
+  if (!scope || typeof scope.querySelector !== 'function') return;
+  var view = renderedDeckView(scope);
+  if (!view || typeof view.querySelector !== 'function') return;
+  var header = view.querySelector('.sl-view-header');
+  if (!header) return;
+  var meta = slidesDeckMeta();
+  var node = header.querySelector('.sl-deck-state');
+  if (!node && document.createElement && typeof header.appendChild === 'function') {
+    node = document.createElement('div');
+    node.className = 'sl-deck-state';
+    node.setAttribute('data-slides-deck-state', '1');
+    node.setAttribute('role', 'status');
+    node.setAttribute('aria-live', 'polite');
+    header.appendChild(node);
+  }
+  if (node) {
+    var target = meta.saveTarget || {};
+    node.textContent = slidesT(
+      'slides-deck-source-target',
+      'Source: {source} · Save target: {target}',
+      { source: slidesSourceLabel(meta), target: slidesTargetLabel(meta) }
+    );
+    node.setAttribute('data-source-kind', (meta.source && meta.source.kind) || 'library');
+    node.setAttribute('data-save-target', target.path || target.bucket || '');
+    node.setAttribute('data-save-persisted', meta.persisted === false ? 'false' : 'true');
+  }
+  var warning = header.querySelector('.sl-deck-warning');
+  var warningText = meta.notice || '';
+  if (!warningText && meta.localOnlyObjects && meta.localOnlyObjects.length) {
+    warningText = slidesT(
+      'slides-local-only-objects',
+      'Local-only objects (not saved to the server): {objects}',
+      { objects: meta.localOnlyObjects.join(', ') }
+    );
+  }
+  if (warningText) {
+    if (!warning) {
+      warning = document.createElement('div');
+      warning.className = 'sl-deck-warning';
+      warning.setAttribute('data-slides-deck-warning', '1');
+      warning.setAttribute('role', 'status');
+      warning.setAttribute('aria-live', 'polite');
+      header.appendChild(warning);
+    }
+    if (warning) warning.textContent = warningText;
+  } else if (warning && warning.parentNode) {
+    warning.parentNode.removeChild(warning);
+  }
+}
+window.gbSlidesDeckMeta = slidesDeckMeta;
+window.gbSlidesSetDeckMeta = slidesSetDeckMeta;
+window.gbSlidesDeckIsLocal = slidesDeckIsLocal;
+window.gbSlidesUpdateDeckHeader = updateSlidesDeckHeader;
+window.gbSlidesSetLocalOnlyContent = function (names) {
+  var list = Array.isArray(names) ? names.filter(Boolean) : [];
+  slidesSetDeckMeta({ localOnlyObjects: list });
+};
+
 function pointDeckAt(id) {
   if (!id || id === 'current' || id === 'new') {
     id = (window.getSlidesPresentationId && window.getSlidesPresentationId()) || id;
   }
   window.__SLIDES_PRESENTATION_ID = id;
-  if (window.gbSlidesRebindCollab) window.gbSlidesRebindCollab();
+  if (slidesDeckIsLocal()) disconnectSlidesCollab();
+  else if (window.gbSlidesRebindCollab) window.gbSlidesRebindCollab();
   var titleEl = slidesScope().querySelector('#presTitle');
   if (titleEl) {
     titleEl.setAttribute('hx-vals', JSON.stringify({ id: id, action: 'rename' }));
@@ -93,6 +217,15 @@ function openedDeckRetry(message, retry, scope) {
 /// The one binding used by every successful open (Files card, deep link and
 /// Drive/PPTX import). It retargets saves, adopts the verified title and asks
 /// for both the canvas and the filmstrip for the same id (#3756).
+function closeSlidesExportDialog(scope) {
+  scope = scope || slidesScope();
+  if (!scope || typeof scope.querySelector !== 'function') return;
+  var container = scope.querySelector('#slides-modal-container');
+  if (container && container.querySelector && container.querySelector('[data-slides-export-dialog], [data-slides-export-form]')) {
+    container.innerHTML = '';
+  }
+}
+
 function applyOpenedDeck(presentation, id, options) {
   options = options || {};
   var generation = options.generation === undefined
@@ -100,10 +233,55 @@ function applyOpenedDeck(presentation, id, options) {
     : options.generation;
   if (!deckOpenIsCurrent(generation)) return false;
   var scope = slidesScope();
+  closeSlidesExportDialog(scope);
+  if (window.GBSlidesClose && typeof window.GBSlidesClose.resetPersistence === 'function') {
+    window.GBSlidesClose.resetPersistence();
+  }
   slidesOpenState.deckId = id;
   slidesOpenState.viewDeckId = id;
   slidesOpenState.railDeckId = id;
   slidesOpenState.pendingId = id;
+  slidesOpenState.viewReady = false;
+  slidesOpenState.railReady = false;
+  slidesOpenState.ready = false;
+  slidesOpenState.pendingOpenGeneration = generation;
+  slidesOpenState.pendingReadyStatus = options.readyStatus || '';
+  if (scope.dataset) scope.dataset.gbSlidesOpenState = 'opening';
+  var openingRoot = scope.querySelector ? scope.querySelector('[data-gb-app="slides"]') : null;
+  if (openingRoot && openingRoot.dataset) openingRoot.dataset.openState = 'opening';
+  if (slidesOpenState.pendingOpen && slidesOpenState.pendingOpen.generation !== generation) {
+    slidesOpenState.pendingOpen = null;
+  }
+  var source = options.source || { kind: 'library' };
+  var target = options.saveTarget || null;
+  if (!target && presentation && presentation.source_bucket && presentation.source_path) {
+    target = {
+      bucket: presentation.source_bucket,
+      path: presentation.source_path,
+      in_place: true
+    };
+  }
+  if (!target && options.persisted !== false && presentation && presentation.owner_id && id) {
+    target = {
+      bucket: 'gbo',
+      path: 'users/' + presentation.owner_id + '/presentations/' + id + '.json',
+      in_place: true
+    };
+  }
+  slidesSetDeckMeta({
+    id: id,
+    persisted: options.persisted !== false,
+    source: source,
+    saveTarget: target,
+    notice: options.notice || (
+      presentation && (presentation.read_only === true || presentation.permission === 'view' ||
+        presentation.permission === 'read-only' || presentation.role === 'viewer' ||
+        presentation.role === 'commenter')
+        ? slidesT('slides-deck-readonly',
+          'This presentation is read-only. You can preview it and export a copy, but edits cannot be saved.')
+        : ''
+    )
+  });
   pointDeckAt(id);
   bindDeckTitle(id, deckDisplayName(presentation, options.fallbackFile), scope);
   if (window.SlidesAnimationPersistence && presentation) {
@@ -112,7 +290,8 @@ function applyOpenedDeck(presentation, id, options) {
       window.SlidesAnimationPersistence.hydrate(presentation);
     }
   }
-  openedDeckStatus(options.status || 'Opened deck', scope);
+  updateSlidesDeckHeader(scope);
+  openedDeckStatus(options.status || slidesT('slides-opened', 'Opened deck'), scope);
   requestDeckView(id, generation);
   requestDeckThumbnails(id, generation);
   return true;
@@ -164,8 +343,11 @@ function syncOpenedDeckView(view, requestGeneration) {
     bindDeckTitle(adopted, headingName, scope);
   }
   slidesOpenState.viewDeckId = adopted;
+  slidesOpenState.viewReady = true;
   pointDeckAt(adopted);
+  updateSlidesDeckHeader(scope);
   if (slidesOpenState.railDeckId !== adopted) requestDeckThumbnails(adopted);
+  maybeMarkDeckReady();
   return true;
 }
 
@@ -178,6 +360,47 @@ function noteOpenedRail(railId) {
     return false;
   }
   slidesOpenState.railDeckId = railId;
+  slidesOpenState.railReady = true;
+  maybeMarkDeckReady();
+  return true;
+}
+
+/// #4200 — a deck is open only when its matching first page and rail are both
+/// usable; the loading panel follows that state instead of hoping a request
+/// succeeded.
+function maybeMarkDeckReady() {
+  var state = slidesOpenState;
+  if (state.ready) return false;
+  if (!state.deckId || state.viewDeckId !== state.deckId ||
+      state.railDeckId !== state.deckId || !state.viewReady || !state.railReady) {
+    return false;
+  }
+  var scope = slidesScope();
+  var view = renderedDeckView(scope);
+  if (!view) return false;
+  state.ready = true;
+  if (scope && scope.dataset) scope.dataset.gbSlidesDeckState = 'ready';
+  if (scope && scope.dataset) scope.dataset.gbSlidesOpenState = 'ready';
+  if (typeof scope.setAttribute === 'function') {
+    scope.setAttribute('data-gb-slides-open-state', 'ready');
+  }
+  var appRoot = scope && scope.querySelector ? scope.querySelector('[data-gb-app="slides"]') : null;
+  if (appRoot && appRoot.dataset) appRoot.dataset.openState = 'ready';
+  if (state.pendingReadyStatus) {
+    openedDeckStatus(state.pendingReadyStatus, scope);
+    state.pendingReadyStatus = '';
+  }
+  if (slidesDeckMeta().id === state.deckId) {
+    hideOpenProgress(state.deckId ? state.pendingOpenGeneration : state.generation);
+  }
+  updateSlidesDeckHeader(scope);
+  try {
+    if (typeof window.CustomEvent === 'function' && document.dispatchEvent) {
+      document.dispatchEvent(new CustomEvent('gb:slides-deck-open', {
+        detail: { id: state.deckId, generation: state.generation }
+      }));
+    }
+  } catch (_) { /* event is optional in offline harnesses */ }
   return true;
 }
 
@@ -212,10 +435,14 @@ function deckReadFailure(response) {
   return response.json().catch(function () {
     return {};
   }).then(function (body) {
-    var error = new Error((body && (body.error || body.message)) ||
-      (response.status === 404 ? 'Deck not found' : 'HTTP ' + response.status));
+    var message = (body && (body.message || body.error)) ||
+      (response.status === 404 ? 'Deck not found' : 'HTTP ' + response.status);
+    var error = new Error(message);
     error.status = response.status;
-    error.retryable = !!(body && body.retryable) || response.status >= 500;
+    error.code = body && body.code;
+    error.body = body || null;
+    error.retryable = !!(body && body.retryable) ||
+      response.status === 408 || response.status === 429 || response.status >= 500;
     return Promise.reject(error);
   });
 }
@@ -228,6 +455,9 @@ function renderedDeckView(scope) {
 function loadDeckById(id) {
   if (!id || id === 'current' || id === 'new') return;
   var generation = beginDeckOpen();
+  slidesOpenState.viewReady = false;
+  slidesOpenState.railReady = false;
+  slidesOpenState.ready = false;
   var scope = slidesScope();
   var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
     ? window.GBSidebarConvos.authHeaders()
@@ -247,7 +477,12 @@ function loadDeckById(id) {
       // #3734 — a re-open points at the new deck only after it was read, so a
       // failed re-open never retargets saves away from the edited deck.
       if (hasRenderedDeck) pointDeckAt(id);
-      applyOpenedDeck(presentation, id, { status: 'Opened deck', generation: generation });
+      applyOpenedDeck(presentation, id, {
+        status: slidesT('slides-opened', 'Opened deck'),
+        source: { kind: 'library' },
+        persisted: true,
+        generation: generation
+      });
     })
     .catch(function (err) {
       if (!deckOpenIsCurrent(generation)) return;
@@ -277,93 +512,805 @@ function loadNewBlankDeck() {
   slidesOpenState.deckId = id;
   slidesOpenState.viewDeckId = id;
   slidesOpenState.railDeckId = id;
+  slidesOpenState.viewReady = false;
+  slidesOpenState.railReady = false;
+  slidesOpenState.ready = false;
   // A blank deck is not an explicit file open: leave pendingId empty so a
   // later Files selection can adopt its own verified view.
   slidesOpenState.pendingId = '';
+  if (window.GBSlidesClose && typeof window.GBSlidesClose.resetPersistence === 'function') {
+    window.GBSlidesClose.resetPersistence();
+  }
+  // #4197/#4200 — a client-minted blank deck has no server object and no
+  // collaboration room until the user explicitly saves it.
+  slidesSetDeckMeta({
+    id: id,
+    persisted: false,
+    source: { kind: 'new' },
+    saveTarget: null,
+    notice: ''
+  });
   pointDeckAt(id);
   if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.resetDeck();
   requestDeckView(id, generation, '&new=1');
   requestDeckThumbnails(id, generation, '&new=1');
 }
 
+function slidesSignInUrl() {
+  var login = window.GB_LOGIN_URL || '/login';
+  var href = (window.location && window.location.href) || '';
+  if (!href) return login;
+  return login + (login.indexOf('?') >= 0 ? '&' : '?') +
+    'return_to=' + encodeURIComponent(href);
+}
+
+function openProgressHost(scope) {
+  scope = scope || slidesScope();
+  if (!scope || typeof scope.querySelector !== 'function') return null;
+  var existing = scope.querySelector('#gbSlidesOpenProgress');
+  if (existing) return existing;
+  if (!document.createElement) return null;
+  var host = document.createElement('div');
+  try {
+    host.id = 'gbSlidesOpenProgress';
+    host.className = 'sl-open-progress';
+    host.setAttribute('data-slides-open-progress', '1');
+    host.setAttribute('role', 'status');
+    host.setAttribute('aria-live', 'polite');
+    host.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;' +
+      'border-bottom:1px solid var(--id-line);background:var(--id-surface-alt);color:var(--id-text);' +
+      'font-size:var(--id-text-xs);';
+    var main = scope.querySelector('.slides-main');
+    if (main && main.parentNode && typeof main.parentNode.insertBefore === 'function') {
+      main.parentNode.insertBefore(host, main);
+    } else if (typeof scope.appendChild === 'function') {
+      scope.appendChild(host);
+    } else {
+      return null;
+    }
+  } catch (_) {
+    return null;
+  }
+  return host;
+}
+
+function fillOpenProgress(host, fileName, message, percent, state) {
+  if (!host || typeof document.createElement !== 'function') return;
+  try {
+    while (host.firstChild && typeof host.removeChild === 'function') {
+      host.removeChild(host.firstChild);
+    }
+    host.textContent = '';
+    if (typeof host.appendChild !== 'function') return;
+    var file = document.createElement('strong');
+    file.className = 'sl-open-progress-file';
+    file.setAttribute('data-slides-open-filename', '1');
+    file.textContent = fileName || slidesT('slides-open-file', 'Presentation');
+    host.appendChild(file);
+    var label = document.createElement('span');
+    label.className = 'sl-open-progress-state';
+    label.setAttribute('data-slides-open-state', state || 'loading');
+    label.textContent = message || slidesT('slides-open-loading', 'Opening {file}…', { file: file.textContent });
+    host.appendChild(label);
+    if (typeof document.createElement('progress') === 'function' || document.createElement) {
+      var bar = document.createElement('progress');
+      bar.className = 'sl-open-progress-bar';
+      if (bar.setAttribute) {
+        bar.setAttribute('max', '100');
+        bar.setAttribute('value', String(percent == null ? 10 : percent));
+        bar.setAttribute('aria-label', slidesT('slides-open-progress', 'Opening {file}', { file: file.textContent }));
+      }
+      host.appendChild(bar);
+    }
+    var cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'save-status-cancel';
+    if (cancel.setAttribute) cancel.setAttribute('data-slides-open-cancel', '1');
+    cancel.textContent = slidesT('action-cancel', 'Cancel');
+    cancel.style.minHeight = '44px';
+    cancel.style.minWidth = '44px';
+    if (typeof cancel.addEventListener === 'function') {
+      cancel.addEventListener('click', function () { cancelOpenProgress(); });
+    }
+    host.appendChild(cancel);
+    var retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'save-status-retry';
+    if (retry.setAttribute) retry.setAttribute('data-slides-open-retry', '1');
+    retry.textContent = slidesT('slides-retry-action', 'Try again');
+    retry.style.minHeight = '44px';
+    retry.style.minWidth = '44px';
+    retry.hidden = true;
+    if (typeof retry.addEventListener === 'function') {
+      retry.addEventListener('click', function () {
+        var pending = slidesOpenState.pendingOpen;
+        if (pending && typeof pending.retry === 'function') pending.retry();
+      });
+    }
+    host.appendChild(retry);
+    if (host.getAttribute && host.getAttribute('data-slides-open-action') === 'signin') {
+      var signin = document.createElement('button');
+      signin.type = 'button';
+      signin.className = 'save-status-signin';
+      if (signin.setAttribute) signin.setAttribute('data-slides-open-signin', '1');
+      signin.textContent = slidesT('sidebar-sign-in', 'Sign in');
+      signin.style.minHeight = '44px';
+      signin.style.minWidth = '44px';
+      if (typeof signin.addEventListener === 'function') {
+        signin.addEventListener('click', function () {
+          if (window.location) window.location.href = slidesSignInUrl();
+        });
+      }
+      host.appendChild(signin);
+    }
+  } catch (_) { /* the status line remains usable without the progress chrome */ }
+}
+
+function showOpenProgress(fileName, generation, retryFn, percent) {
+  var scope = slidesScope();
+  slidesOpenState.pendingOpen = {
+    fileName: fileName,
+    generation: generation,
+    retry: retryFn,
+    percent: percent == null ? 10 : percent
+  };
+  slidesOpenState.pendingOpenGeneration = generation;
+  var host = openProgressHost(scope);
+  if (!host) return null;
+  host.hidden = false;
+  if (host.setAttribute) {
+    host.setAttribute('data-slides-open-action', 'loading');
+    host.setAttribute('data-slides-open-generation', String(generation));
+  }
+  fillOpenProgress(host, fileName,
+    slidesT('slides-open-loading', 'Opening {file}…', { file: fileName }),
+    slidesOpenState.pendingOpen.percent, 'loading');
+  return host;
+}
+
+function updateOpenProgress(generation, message, percent) {
+  var pending = slidesOpenState.pendingOpen;
+  if (!pending || pending.generation !== generation) return;
+  if (percent != null) pending.percent = percent;
+  var scope = slidesScope();
+  var host = scope && typeof scope.querySelector === 'function'
+    ? scope.querySelector('#gbSlidesOpenProgress') : null;
+  if (!host) return;
+  fillOpenProgress(host, pending.fileName, message, pending.percent, 'loading');
+}
+
+function hideOpenProgress(generation) {
+  var scope = slidesScope();
+  var host = scope && typeof scope.querySelector === 'function'
+    ? scope.querySelector('#gbSlidesOpenProgress') : null;
+  if (host && generation !== undefined && generation !== null &&
+      host.getAttribute && host.getAttribute('data-slides-open-generation') &&
+      host.getAttribute('data-slides-open-generation') !== String(generation)) {
+    return;
+  }
+  if (host && host.parentNode && typeof host.parentNode.removeChild === 'function') {
+    host.parentNode.removeChild(host);
+  } else if (host) {
+    host.hidden = true;
+  }
+  if (generation === undefined || generation === null ||
+      (slidesOpenState.pendingOpen && slidesOpenState.pendingOpen.generation === generation)) {
+    if (!slidesOpenState.pendingOpen || slidesOpenState.pendingOpen.generation === generation) {
+      slidesOpenState.pendingOpen = null;
+    }
+  }
+}
+
+function cancelOpenProgress() {
+  var pending = slidesOpenState.pendingOpen;
+  var generation = pending ? pending.generation : slidesOpenState.generation;
+  beginDeckOpen();
+  if (slidesOpenState.openAbort && typeof slidesOpenState.openAbort.abort === 'function') {
+    try { slidesOpenState.openAbort.abort(); } catch (_) { /* ignore */ }
+  }
+  slidesOpenState.openAbort = null;
+  slidesOpenState.pendingOpen = null;
+  slidesOpenState.inFlightKey = '';
+  slidesOpenState.inFlight = null;
+  hideOpenProgress(generation);
+  var pendingDeck = slidesOpenState.pendingId;
+  if (pendingDeck) slidesOpenState.pendingId = '';
+  openedDeckStatus(slidesT('slides-open-cancelled', 'Open cancelled — your current deck was kept.'), slidesScope());
+}
+
+function openFailureMessage(file, error, sourceKind) {
+  var status = (error && error.status) || 0;
+  var label = file || slidesT('slides-open-file', 'The file');
+  if (status === 401 || status === 403) {
+    return {
+      message: slidesT('slides-open-permission', 'Sign in to open {file}. Your current deck was not changed.', { file: label }),
+      signIn: true,
+      retryable: false
+    };
+  }
+  if (status === 413) {
+    return {
+      message: slidesT('slides-open-too-large', '{file} is too large to import. Your current deck was not changed.', { file: label }),
+      retryable: false
+    };
+  }
+  if (status === 404 && sourceKind === 'drive') {
+    return {
+      message: slidesT('slides-open-drive-missing', '{file} was not found in Drive. Your current deck was not changed.', { file: label }),
+      retryable: true
+    };
+  }
+  if (!status) {
+    return {
+      message: slidesT('slides-open-offline', 'You appear to be offline. {file} was not opened and your current deck was not changed — try again when connected.', { file: label }),
+      retryable: true
+    };
+  }
+  if (status === 400 || status === 415 || status === 422) {
+    return {
+      message: slidesT('slides-open-invalid', '{file} could not be opened. It may be damaged, password-protected or not a supported presentation file. Your current deck was not changed.', { file: label }),
+      retryable: false
+    };
+  }
+  if (status === 408 || status === 429 || status >= 500) {
+    return {
+      message: slidesT('slides-open-temporary', '{file} could not be opened right now. Your current deck was not changed — try again.', { file: label }),
+      retryable: true
+    };
+  }
+  return {
+    message: slidesT('slides-open-failed', '{file} could not be opened. Your current deck was not changed.', { file: label }),
+    retryable: true
+  };
+}
+
+function showOpenFailure(file, error, sourceKind, retryFn, scope, generation) {
+  var info = openFailureMessage(file, error, sourceKind);
+  var targetScope = scope || slidesScope();
+  var progressHost = targetScope && typeof targetScope.querySelector === 'function'
+    ? targetScope.querySelector('#gbSlidesOpenProgress') : null;
+  slidesOpenState.pendingOpen = {
+    fileName: file,
+    generation: generation,
+    retry: retryFn,
+    percent: 100
+  };
+  if (progressHost) {
+    if (progressHost.setAttribute) {
+      progressHost.setAttribute('data-slides-open-generation', String(generation));
+      progressHost.setAttribute('data-slides-open-action', info.signIn ? 'signin' : 'error');
+    }
+    progressHost.hidden = false;
+    fillOpenProgress(progressHost, file, info.message, 100, 'error');
+    var retryButton = progressHost.querySelector
+      ? progressHost.querySelector('[data-slides-open-retry]') : null;
+    if (retryButton) retryButton.hidden = false;
+    openedDeckStatus('', targetScope);
+    return;
+  }
+  hideOpenProgress(generation);
+  slidesOpenState.pendingOpen = null;
+  openedDeckRetry(info.message, retryFn, targetScope);
+  if (info.signIn && typeof document.createElement === 'function') {
+    var host = targetScope.querySelector && targetScope.querySelector('#saveStatus');
+    if (!host) host = targetScope.querySelector && targetScope.querySelector('#slides-tools-status');
+    if (host && typeof host.appendChild === 'function') {
+      var signIn = document.createElement('button');
+      signIn.type = 'button';
+      signIn.className = 'save-status-signin';
+      signIn.setAttribute('data-slides-open-signin', '1');
+      signIn.textContent = slidesT('sidebar-sign-in', 'Sign in');
+      signIn.style.minHeight = '44px';
+      signIn.style.minWidth = '44px';
+      if (typeof signIn.addEventListener === 'function') {
+        signIn.addEventListener('click', function () {
+          if (window.location) window.location.href = slidesSignInUrl();
+        });
+      }
+      host.appendChild(signIn);
+    }
+  }
+}
+
+function importFidelityNotice(presentation) {
+  var slides = presentation && Array.isArray(presentation.slides) ? presentation.slides : [];
+  var known = { text: true, title: true, shape: true, image: true, table: true, chart: true };
+  var caveats = [];
+  slides.forEach(function (slide) {
+    if (!slide) return;
+    (slide.elements || []).forEach(function (element) {
+      var kind = String((element && (element.element_type || element.type)) || 'text');
+      if (!known[kind]) caveats.push(kind);
+    });
+    (slide.media || []).forEach(function (item) {
+      var kind = item && item.media_type;
+      if (kind && kind !== 'image') caveats.push(kind);
+    });
+  });
+  if (!caveats.length) return '';
+  var unique = caveats.filter(function (value, index, list) {
+    return list.indexOf(value) === index;
+  });
+  return slidesT(
+    'slides-import-export-notice',
+    'Some features in this file may be read-only, approximated or left out on export ({features}). Review them before editing.',
+    { features: unique.join(', ') }
+  );
+}
+
 function loadDrivePresentationIntoApp(linkParams) {
   var params = new URLSearchParams(window.location.search);
   var gp = linkParams || window.__gbAppParams__ || {};
-  var file = params.get('file') || gp.file;
+  var file = params.get('file') || gp.file || gp.path;
   var bucket = params.get('bucket') || gp.bucket;
   var fileIsPath = isDriveOfficePath(file);
   var deckRef = deckRefFromParams(params, gp) || (fileIsPath ? '' : file || '');
   if (deckRef && !fileIsPath) {
     loadDeckById(deckRef);
-    return;
+    return Promise.resolve(false);
   }
-  if (!file) return;
+  if (!file) return Promise.resolve(false);
+  var fileName = String(file).split('/').pop() || 'import.pptx';
+  var openKey = 'drive:' + String(bucket || '') + ':' + String(file);
+  if (slidesOpenState.inFlightKey === openKey && slidesOpenState.inFlight) {
+    return slidesOpenState.inFlight;
+  }
 
   var generation = beginDeckOpen();
+  slidesOpenState.viewReady = false;
+  slidesOpenState.railReady = false;
+  slidesOpenState.ready = false;
   var scope = document.querySelector('[id^="window-body-slides"]') || document;
-  openedDeckStatus('Opening from Drive…', scope);
-
-  fetch('/api/files/download-inline', {
+  showOpenProgress(fileName, generation, function () {
+    loadDrivePresentationIntoApp(linkParams);
+  }, 15);
+  openedDeckStatus(slidesT('slides-open-loading', 'Opening {file}…', { file: fileName }), scope);
+  var controller = typeof window.AbortController === 'function' ? new window.AbortController() : null;
+  slidesOpenState.openAbort = controller;
+  var requestInit = {
     method: 'POST',
     headers: Object.assign(
       { 'Content-Type': 'application/json' },
       (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders) ? window.GBSidebarConvos.authHeaders() : {}
     ),
     body: JSON.stringify({ bucket: bucket || '', path: file, scope: 'bot' })
-  })
+  };
+  if (controller) requestInit.signal = controller.signal;
+
+  var promise = fetch('/api/files/download-inline', requestInit)
     .then(function (r) {
       if (!r.ok) return deckReadFailure(r);
+      updateOpenProgress(generation, slidesT('slides-open-importing', 'Importing {file}…', { file: fileName }), 55);
       return r.blob();
     })
     .then(function (blob) {
       var form = new FormData();
-      form.append('file', blob, file.split('/').pop() || 'import.pptx');
+      form.append('file', blob, fileName);
       form.append('bucket', bucket || '');
       form.append('path', file);
-      return fetch('/api/slides/import', { method: 'POST', body: form });
+      form.append('source_kind', 'drive');
+      var importInit = { method: 'POST', body: form };
+      if (controller) importInit.signal = controller.signal;
+      updateOpenProgress(generation, slidesT('slides-open-importing', 'Importing {file}…', { file: fileName }), 75);
+      return fetch('/api/slides/import', importInit);
     })
     .then(function (r) {
       if (!r.ok) return deckReadFailure(r);
       return r.json();
     })
     .then(function (presentation) {
-      if (!deckOpenIsCurrent(generation)) return;
+      if (!deckOpenIsCurrent(generation)) return false;
       var id = presentation && presentation.id;
       if (!id) throw new Error('import returned no id');
-      applyOpenedDeck(presentation, id, {
+      updateOpenProgress(generation, slidesT('slides-open-finalizing', 'Preparing the deck…'), 90);
+      return applyOpenedDeck(presentation, id, {
         fallbackFile: file,
-        status: 'Opened from Drive',
+        status: slidesT('slides-open-finalizing', 'Preparing the deck…'),
+        readyStatus: slidesT('slides-opened-from-drive', 'Opened from Drive'),
+        source: { kind: 'drive', file: file, bucket: bucket || '', path: file },
+        persisted: true,
+        notice: importFidelityNotice(presentation),
         generation: generation
       });
     })
     .catch(function (err) {
-      if (!deckOpenIsCurrent(generation)) return;
+      if (!deckOpenIsCurrent(generation)) return false;
       // #3734 — an import/read failure must not replace the deck being edited.
       // Nothing below this point changes __SLIDES_PRESENTATION_ID or the
       // rendered view; the status line offers the retry.
-      var retryable = !!(err && err.retryable);
-      var message = retryable
-        ? (window.gbT ? window.gbT('slides-deck-open-from-drive-retry', 'Could not open the file from Drive. Your current deck was not changed — try again.')
-          : 'Could not open the file from Drive. Your current deck was not changed — try again.')
-        : 'Failed to open from Drive: ' + (err && err.message ? err.message : 'unknown error');
-      openedDeckRetry(message, function () { loadDrivePresentationIntoApp(linkParams); }, scope);
+      showOpenFailure(fileName, err, 'drive', function () {
+        loadDrivePresentationIntoApp(linkParams);
+      }, scope, generation);
+      return false;
+    })
+    .then(function (result) {
+      if (slidesOpenState.inFlight === promise) {
+        slidesOpenState.inFlight = null;
+        slidesOpenState.inFlightKey = '';
+      }
+      if (slidesOpenState.openAbort === controller) slidesOpenState.openAbort = null;
+      return result;
     });
+  slidesOpenState.inFlightKey = openKey;
+  slidesOpenState.inFlight = promise;
+  return promise;
+}
+
+/// #4200 — open a PPTX chosen on this device through the same import endpoint
+/// and guards as Drive. The current deck stays on screen until the matching
+/// first page and rail are ready; slow double-clicks share one import.
+function openDevicePresentation(file) {
+  if (!file || !file.name) return Promise.resolve(false);
+  var fileName = String(file.name);
+  if (!/\.(pptx|md|json)$/i.test(fileName)) {
+    var scope = slidesScope();
+    var message = slidesT(
+      'slides-open-unsupported',
+      '{file} is not a supported presentation file. Choose a .pptx file.',
+      { file: fileName }
+    );
+    openedDeckStatus(message, scope);
+    return Promise.resolve(false);
+  }
+  var openKey = 'device:' + fileName + ':' + String(file.size || '') + ':' + String(file.lastModified || '');
+  if (slidesOpenState.inFlightKey === openKey && slidesOpenState.inFlight) {
+    return slidesOpenState.inFlight;
+  }
+  var generation = beginDeckOpen();
+  slidesOpenState.viewReady = false;
+  slidesOpenState.railReady = false;
+  slidesOpenState.ready = false;
+  var openScope = slidesScope();
+  showOpenProgress(fileName, generation, function () {
+    openDevicePresentation(file);
+  }, 20);
+  openedDeckStatus(slidesT('slides-open-loading', 'Opening {file}…', { file: fileName }), openScope);
+  var controller = typeof window.AbortController === 'function' ? new window.AbortController() : null;
+  slidesOpenState.openAbort = controller;
+  var form = new FormData();
+  form.append('file', file, fileName);
+  form.append('source_kind', 'device');
+  form.append('path', fileName);
+  var init = { method: 'POST', body: form };
+  if (controller) init.signal = controller.signal;
+  var promise = fetch('/api/slides/import', init)
+    .then(function (r) {
+      if (!r.ok) return deckReadFailure(r);
+      updateOpenProgress(generation, slidesT('slides-open-finalizing', 'Preparing the deck…'), 90);
+      return r.json();
+    })
+    .then(function (presentation) {
+      if (!deckOpenIsCurrent(generation)) return false;
+      var id = presentation && presentation.id;
+      if (!id) throw new Error('import returned no id');
+      return applyOpenedDeck(presentation, id, {
+        fallbackFile: fileName,
+        status: slidesT('slides-open-finalizing', 'Preparing the deck…'),
+        readyStatus: slidesT('slides-opened-from-device', 'Opened from device'),
+        source: { kind: 'device', file: fileName },
+        persisted: true,
+        notice: importFidelityNotice(presentation),
+        generation: generation
+      });
+    })
+    .catch(function (err) {
+      if (!deckOpenIsCurrent(generation)) return false;
+      showOpenFailure(fileName, err, 'device', function () {
+        openDevicePresentation(file);
+      }, openScope, generation);
+      return false;
+    })
+    .then(function (result) {
+      if (slidesOpenState.inFlight === promise) {
+        slidesOpenState.inFlight = null;
+        slidesOpenState.inFlightKey = '';
+      }
+      if (slidesOpenState.openAbort === controller) slidesOpenState.openAbort = null;
+      return result;
+    });
+  slidesOpenState.inFlightKey = openKey;
+  slidesOpenState.inFlight = promise;
+  return promise;
+}
+
+/// #4197 — local preview runs directly from the scene on screen; it never
+/// asks the server for a stored deck or blocks on collaboration.
+window.GBSlidesPresent = function () {
+  if (typeof window.GBSlidesStartPresent === 'function') {
+    window.GBSlidesStartPresent();
+  } else {
+    return false;
+  }
+  var meta = slidesDeckMeta();
+  if (meta.id && meta.persisted !== false && !slidesDeckIsLocal()) {
+    var headers = { 'Content-Type': 'application/json' };
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === 'function') {
+      headers = security.buildAuthHeaders(headers);
+    }
+    fetch('/api/slides/presenter/start', {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify({ presentation_id: meta.id })
+    }).catch(function () { /* local preview already started */ });
+  }
+  return true;
+};
+
+/// #4197 — capture the current scene as a save payload so a local deck can be
+/// persisted only after the explicit Save-and-continue destination choice.
+window.gbSlidesCaptureDeckPayload = function (id, titleText) {
+  var scope = slidesScope();
+  var canvas = (window.SlideCanvas && typeof window.SlideCanvas.activeCanvas === 'function' &&
+      window.SlideCanvas.activeCanvas()) ||
+    (scope && scope.querySelector ? scope.querySelector('#slide-canvas') : null);
+  var titleEl = scope && scope.querySelector ? scope.querySelector('#presTitle') : null;
+  var name = String(titleText || (titleEl && titleEl.value) || '').trim() || 'Untitled Presentation';
+  if (name === 'Untitled Presentation' && deckDisplayName(null, metaFileName())) name = deckDisplayName(null, metaFileName());
+  var elements = [];
+  if (canvas && typeof canvas.querySelectorAll === 'function') {
+    var list = canvas.querySelectorAll('.sl-element');
+    for (var i = 0; i < list.length; i += 1) elements.push(slideElementFromDom(list[i], i));
+  }
+  var currentIndex = canvas && canvas.dataset ? parseInt(canvas.dataset.slideId, 10) || 0 : 0;
+  var count = 1;
+  var rail = scope && scope.querySelector ? scope.querySelector('#sidebar-thumbs') : null;
+  var thumbs = rail && rail.querySelectorAll ? rail.querySelectorAll('.sl-thumb') : [];
+  if (thumbs && thumbs.length) count = Math.max(count, thumbs.length);
+  count = Math.max(count, currentIndex + 1);
+  var bg = canvas && canvas.dataset && canvas.dataset.bg ? canvas.dataset.bg : '#ffffff';
+  var slides = [];
+  for (var index = 0; index < count; index += 1) {
+    if (index === currentIndex) {
+      slides.push({
+        id: canvas && canvas.dataset && canvas.dataset.slideId &&
+          String(canvas.dataset.slideId) !== '' ? ('slide-' + index + '-' + id) : ('slide-' + index),
+        layout: 'blank',
+        elements: elements,
+        background: { bg_type: 'solid', color: bg }
+      });
+    } else {
+      slides.push({
+        id: 'slide-' + index + '-' + id,
+        layout: 'blank',
+        elements: [],
+        background: { bg_type: 'solid', color: bg }
+      });
+    }
+  }
+  return { id: id, name: name, slides: slides };
+};
+
+function metaFileName() {
+  var meta = slidesDeckMeta();
+  return (meta.source && (meta.source.file || meta.source.path)) || '';
+}
+
+function slideElementFromDom(el, index) {
+  if (!el) return null;
+  var type = (el.dataset && el.dataset.type) || 'text';
+  if (type === 'title') type = 'text';
+  var host = el.querySelector ? el.querySelector('p, h1, h2, h3, span') : null;
+  var text = (host ? host.textContent : el.textContent) || '';
+  var content = { text: text };
+  if (host && type === 'text') content.html = host.innerHTML || host.textContent || '';
+  if (type === 'shape') {
+    content.shape_type = (el.getAttribute && (el.getAttribute('data-shape-type') || el.getAttribute('data-shape'))) ||
+      'rectangle';
+  }
+  if (type === 'image') {
+    var img = el.querySelector ? el.querySelector('img') : null;
+    content.src = img && img.getAttribute ? (img.getAttribute('src') || '') : '';
+  }
+  var style = {};
+  if (el.style) {
+    if (el.style.color) style.color = el.style.color;
+    if (el.style.backgroundColor) style.fill = el.style.backgroundColor;
+    else if (el.style.background) style.fill = el.style.background;
+    var fontSize = parseFloat(el.style.fontSize);
+    if (isFinite(fontSize)) style.font_size = fontSize;
+    if (el.style.fontFamily) style.font_family = String(el.style.fontFamily).replace(/["']/g, '');
+    if (el.style.fontWeight) style.font_weight = el.style.fontWeight;
+    if (el.style.fontStyle) style.font_style = el.style.fontStyle;
+    if (el.style.textAlign) style.text_align = el.style.textAlign;
+  }
+  var id = (el.dataset && el.dataset.id) || ('el-' + index);
+  return {
+    id: id,
+    element_type: type,
+    x: parseFloat(el.style && el.style.left) || 0,
+    y: parseFloat(el.style && el.style.top) || 0,
+    width: parseFloat(el.style && el.style.width) || parseFloat(el.offsetWidth) || 120,
+    height: parseFloat(el.style && el.style.height) || parseFloat(el.offsetHeight) || 80,
+    rotation: parseFloat(el.dataset && el.dataset.rotation) || 0,
+    content: content,
+    style: style,
+    animations: [],
+    z_index: parseInt(el.style && el.style.zIndex, 10) || 0,
+    locked: false
+  };
 }
 
 window.gbSlidesOpenDeck = function (id) { loadDeckById(id); };
 window.gbSlidesOpenDeckById = loadDeckById;
 window.gbSlidesOpenFromDrive = loadDrivePresentationIntoApp;
+window.gbSlidesOpenFromDevice = openDevicePresentation;
+window.gbSlidesOpenFromDeviceFile = openDevicePresentation;
+window.gbSlidesNewDeck = loadNewBlankDeck;
+window.gbSlidesPresent = window.GBSlidesPresent;
+window.gbSlidesCancelOpen = cancelOpenProgress;
 window.gbSlidesSyncOpenedView = syncOpenedDeckView;
 window.gbSlidesRailOpened = noteOpenedRail;
 window.gbSlidesRequestThumbnails = requestDeckThumbnails;
+
+var gbSlidesOriginalRebindCollab = window.gbSlidesRebindCollab;
+
+function disconnectSlidesCollab() {
+  if (window.GBCollab && typeof window.GBCollab.disconnect === 'function') {
+    try { window.GBCollab.disconnect(); } catch (_) { /* presence is optional */ }
+  }
+  if (window.SlidesPresence && typeof window.SlidesPresence.clearAll === 'function') {
+    try { window.SlidesPresence.clearAll(); } catch (_) { /* ignore */ }
+  }
+}
+
+function connectSlidesCollab() {
+  if (!window.GBCollab && !gbSlidesOriginalRebindCollab) return;
+  if (slidesDeckIsLocal()) {
+    disconnectSlidesCollab();
+    return;
+  }
+  var id = (window.getSlidesPresentationId && window.getSlidesPresentationId()) ||
+    slidesOpenState.deckId;
+  if (!id || id === 'current' || id === 'new') return;
+  if (window.GBCollab && window.GBCollab.docId === id && window.GBCollab.connected) return;
+  try {
+    if (gbSlidesOriginalRebindCollab) {
+      gbSlidesOriginalRebindCollab();
+      return;
+    }
+    if (typeof initCollab === 'function') {
+      initCollab();
+      return;
+    }
+    if (window.GBCollab && typeof window.GBCollab.connect === 'function') {
+      window.GBCollab.connect({ app: 'slides', docId: id });
+    }
+  } catch (_) {
+    // Presence is optional: unavailable collaboration must never stop local
+    // editing or saving.
+    disconnectSlidesCollab();
+  }
+}
+
+/// #4197 — a client-minted local deck has no collaboration room; never open a
+/// socket for it and never let an unavailable presence surface block editing.
+window.gbSlidesRebindCollab = function () {
+  if (slidesDeckIsLocal()) {
+    disconnectSlidesCollab();
+    return;
+  }
+  if (typeof gbSlidesOriginalRebindCollab === 'function') gbSlidesOriginalRebindCollab();
+};
+
+function ensureSlidesDevicePicker(scope) {
+  scope = scope || slidesScope();
+  if (!scope || typeof scope.querySelector !== 'function') return null;
+  var existing = scope.querySelector('#gbSlidesDevicePicker');
+  if (existing) return existing;
+  if (typeof document.createElement !== 'function') return null;
+  var input = document.createElement('input');
+  input.type = 'file';
+  input.id = 'gbSlidesDevicePicker';
+  if (input.setAttribute) {
+    input.setAttribute('class', 'gb-visually-hidden');
+    input.setAttribute('accept', '.pptx,.md,.json,application/vnd.openxmlformats-officedocument.presentationml.presentation');
+    input.setAttribute('data-slides-device-picker', '1');
+    input.setAttribute('aria-label', slidesT('slides-open-device', 'Open from device'));
+  }
+  if (input.style) {
+    input.style.position = 'fixed';
+    input.style.left = '-9999px';
+    input.style.width = '1px';
+    input.style.height = '1px';
+    input.style.opacity = '0';
+  }
+  if (typeof input.addEventListener === 'function') {
+    input.addEventListener('change', function () {
+      var files = input.files;
+      if (files && files[0]) openDevicePresentation(files[0]);
+      try { input.value = ''; } catch (_) { /* ignore */ }
+    });
+  }
+  var host = scope.querySelector('.slides-toolbar') || scope;
+  if (host && typeof host.appendChild === 'function') host.appendChild(input);
+  else if (typeof scope.appendChild === 'function') scope.appendChild(input);
+  return input;
+}
+
+window.gbSlidesOpenFromDevicePicker = function () {
+  var input = ensureSlidesDevicePicker();
+  if (input && typeof input.click === 'function') input.click();
+};
+
+function isSlidesScopeTarget(target) {
+  if (target && target.closest) {
+    if (target.closest('[data-gb-app="slides"]') || target.closest('[id^="window-body-slides"]')) return true;
+  }
+  var focused = document.querySelector ? document.querySelector('.window-focused') : null;
+  if (focused && focused.querySelector) {
+    return !!focused.querySelector('[data-gb-app="slides"]');
+  }
+  if (document.querySelector) return !!document.querySelector('[data-gb-app="slides"]');
+  return true;
+}
+
+function bindSlidesCommands() {
+  if (window.__gbSlidesCommandsBound || typeof document.addEventListener !== 'function') return;
+  window.__gbSlidesCommandsBound = true;
+  document.addEventListener('click', function (event) {
+    var target = event.target;
+    var button = target && target.closest
+      ? target.closest('button[hx-post="/api/slides/presenter/start"], button[data-slides-present]')
+      : null;
+    if (!button) return;
+    if (event.preventDefault) event.preventDefault();
+    if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+    else if (event.stopPropagation) event.stopPropagation();
+    window.GBSlidesPresent();
+  }, true);
+  document.addEventListener('keydown', function (event) {
+    var target = event.target;
+    if (target && target.closest && target.closest('input,textarea,select,[contenteditable="true"]')) {
+      var modKey = event.ctrlKey || event.metaKey;
+      if (!(modKey && String(event.key || '').toLowerCase() === 'o')) return;
+    }
+    var key = String(event.key || '').toLowerCase();
+    var mod = event.ctrlKey || event.metaKey;
+    if (mod && !event.altKey && !event.shiftKey && key === 'o') {
+      if (!isSlidesScopeTarget(target)) return;
+      if (event.preventDefault) event.preventDefault();
+      window.gbSlidesOpenFromDevicePicker();
+      return;
+    }
+    if (key === 'f5' && !event.altKey && !mod) {
+      if (!isSlidesScopeTarget(target)) return;
+      if (event.preventDefault) event.preventDefault();
+      window.GBSlidesPresent();
+    }
+  });
+}
+
+function bindSlidesFileDrop() {
+  var scope = slidesScope();
+  if (!scope || scope.__gbSlidesDropBound || typeof scope.addEventListener !== 'function') return;
+  scope.__gbSlidesDropBound = true;
+  scope.addEventListener('dragover', function (event) {
+    if (event.dataTransfer && event.dataTransfer.types &&
+        Array.prototype.indexOf.call(event.dataTransfer.types, 'Files') >= 0 &&
+        event.preventDefault) {
+      event.preventDefault();
+    }
+  });
+  scope.addEventListener('drop', function (event) {
+    var files = event.dataTransfer && event.dataTransfer.files;
+    if (!files || !files.length) return;
+    if (event.preventDefault) event.preventDefault();
+    openDevicePresentation(files[0]);
+  });
+}
 
 function slidesInit() {
   injectCanvasStyles();
   initSidebar();
   initAuth();
   bindDeckCardOpener();
+  bindSlidesCommands();
+  bindSlidesFileDrop();
+  ensureSlidesDevicePicker();
   window.SlidesCanvas = SlideCanvas;
-  if (window.SlidesPresenter && window.SlidesPresenter.refreshPresenterStatus) {
+  if (!slidesDeckIsLocal() && window.SlidesPresenter &&
+      window.SlidesPresenter.refreshPresenterStatus) {
     window.SlidesPresenter.refreshPresenterStatus();
   }
   var initialView = document.querySelector(".sl-view[data-presentation-id]");
@@ -387,7 +1334,18 @@ function slidesInit() {
   } else {
     loadNewBlankDeck();
   }
-  initCollab();
+  connectSlidesCollab();
+  if (!window.__gbSlidesHeaderSyncBound) {
+    window.__gbSlidesHeaderSyncBound = true;
+    document.addEventListener('htmx:afterSwap', function (event) {
+      var target = (event && event.detail && event.detail.target) || (event && event.target);
+      if (!target) return;
+      var host = target.id === 'slides-content' ? target :
+        (target.closest ? target.closest('#slides-content') : null);
+      if (!host) return;
+      updateSlidesDeckHeader();
+    });
+  }
   // #3270 — the deck title posts to /api/slides/save through htmx; show the
   // write target and fidelity it returns instead of dropping the response.
   if (!window.__gbSlidesSaveNoticeBound) {

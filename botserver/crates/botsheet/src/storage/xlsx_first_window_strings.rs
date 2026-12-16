@@ -13,13 +13,17 @@ use quick_xml::Reader;
 use std::collections::{HashMap, HashSet};
 use std::io::BufReader;
 
+/// Matches the workbook-level scan cap: a hostile shared-string table cannot
+/// turn one deep-window preview into an unbounded parse.
+const MAX_SHARED_STRING_ENTRIES: usize = 250_000;
+
 pub(super) fn fill_shared_strings(
     bytes: &[u8],
     cells: &mut HashMap<String, CellData>,
     refs: &[(String, usize)],
-) -> Result<usize, String> {
+) -> Result<(usize, bool), String> {
     if refs.is_empty() {
-        return Ok(0);
+        return Ok((0, false));
     }
     let needed: HashSet<usize> = refs.iter().map(|(_, index)| *index).collect();
     let max_needed = needed.iter().copied().max().unwrap_or(0);
@@ -28,7 +32,7 @@ pub(super) fn fill_shared_strings(
         for (key, _) in refs {
             cells.remove(key);
         }
-        return Ok(0);
+        return Ok((0, false));
     };
 
     let mut reader = Reader::from_reader(BufReader::new(entry));
@@ -38,6 +42,7 @@ pub(super) fn fill_shared_strings(
     let mut in_text = false;
     let mut text = String::new();
     let mut found: HashMap<usize, String> = HashMap::new();
+    let mut bounded_out = false;
 
     loop {
         match reader.read_event_into(&mut buf) {
@@ -56,6 +61,10 @@ pub(super) fn fill_shared_strings(
                     }
                     index = index.saturating_add(1);
                     if index > max_needed {
+                        break;
+                    }
+                    if index >= MAX_SHARED_STRING_ENTRIES {
+                        bounded_out = true;
                         break;
                     }
                 }
@@ -90,6 +99,10 @@ pub(super) fn fill_shared_strings(
                     if index > max_needed {
                         break;
                     }
+                    if index >= MAX_SHARED_STRING_ENTRIES {
+                        bounded_out = true;
+                        break;
+                    }
                 }
                 _ => {}
             },
@@ -112,6 +125,6 @@ pub(super) fn fill_shared_strings(
             }
         }
     }
-    Ok(index)
+    Ok((index, bounded_out))
 }
 

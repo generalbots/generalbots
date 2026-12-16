@@ -1,5 +1,5 @@
 use crate::auth::SlidesUser;
-use crate::storage::{load_presentation_by_id, DriveOps};
+use crate::storage::{load_presentation_by_id, DriveOps, PRESENTATION_NOT_FOUND};
 use botsecurity_core::artifact_classification::{
     evaluate, read_ooxml_classification, stamp_ooxml_classification, ArtifactDecision,
     ArtifactGrant, ArtifactKind, ArtifactMetadata, Classification,
@@ -20,21 +20,56 @@ pub async fn handle_export_presentation<D: DriveOps>(
 ) -> Result<impl IntoResponse, (StatusCode, Json<serde_json::Value>)> {
     let user_id = user.owner_id().to_string();
 
+    // #4197 — a client-minted/blank deck has no server object yet. Answer a
+    // typed refusal instead of a raw 404 so the client can offer Save and
+    // continue (or Cancel) without creating a Drive file silently.
+    let requested_id = req.id.trim();
+    if requested_id.is_empty() || requested_id == "current" || requested_id == "new" {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": "Save the presentation before exporting it.",
+                "code": "slides_export_unsaved",
+                "retryable": false
+            })),
+        ));
+    }
+
     let drive = state.drive.as_ref().ok_or_else(|| {
         (
             StatusCode::SERVICE_UNAVAILABLE,
-            Json(serde_json::json!({ "error": "Drive not configured" })),
+            Json(serde_json::json!({
+                "error": "Presentation storage is unavailable. Your deck is still here — try again.",
+                "code": "slides_export_unavailable",
+                "retryable": true
+            })),
         )
     })?;
 
-    let presentation = load_presentation_by_id(drive, &user_id, &req.id)
-        .await
-        .map_err(|e| {
-            (
+    let presentation = match load_presentation_by_id(drive, &user_id, &req.id).await {
+        Ok(presentation) => presentation,
+        Err(error) if error == PRESENTATION_NOT_FOUND => {
+            return Err((
                 StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": e })),
-            )
-        })?;
+                Json(serde_json::json!({
+                    "error": "This presentation was deleted or is no longer available.",
+                    "code": "slides_export_not_found",
+                    "retryable": false
+                })),
+            ))
+        }
+        Err(error) => {
+            log::warn!("slides export: refusing missing read failure as not found: {error}");
+            return Err((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({
+                    "error": "Could not read the presentation. Your deck is unchanged — try again.",
+                    "code": "slides_export_read_failed",
+                    "retryable": true
+                })),
+            ));
+        }
+    };
 
     if req.format == "svg" && presentation.slides.is_empty() {
         return Err((

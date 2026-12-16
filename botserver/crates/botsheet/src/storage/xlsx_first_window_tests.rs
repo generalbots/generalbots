@@ -167,3 +167,80 @@ fn preview_marker_is_server_only() {
     assert!(!is_preview_sheet(&sheet));
     assert!(sheet.source_bytes.is_none());
 }
+
+
+#[test]
+fn deep_row_window_is_not_stopped_by_earlier_skipped_cells() {
+    // 31_252 rows × 8 columns is just past the 250,000-cell scan budget that
+    // used to be consumed by rows before the requested window.
+    let rows = 31_252usize;
+    let cols = 8usize;
+    let mut xml = String::from("<worksheet><sheetData>");
+    for row in 0..rows {
+        xml.push_str(&format!("<row r=\"{}\">", row + 1));
+        for col in 0..cols {
+            xml.push_str(&format!(
+                "<c r=\"{}{}\"><v>{}</v></c>",
+                (b'A' + col as u8) as char,
+                row + 1,
+                row * 100 + col
+            ));
+        }
+        xml.push_str("</row>");
+    }
+    xml.push_str("</sheetData></worksheet>");
+    let range = XlsxWindowRange::bounded(31_192, 0, 31_251, 7).expect("valid range");
+    let mut cells = HashMap::new();
+    let mut shared_refs = Vec::new();
+    let mut stats = ScanStats::default();
+    super::scan::scan_worksheet(
+        std::io::BufReader::new(std::io::Cursor::new(xml.into_bytes())),
+        range,
+        &mut cells,
+        &mut shared_refs,
+        &mut stats,
+    )
+    .expect("scan");
+    assert!(!stats.scan_budget_hit, "skipped rows must not consume the window budget");
+    assert_eq!(
+        cells.get("31251,7").and_then(|cell| cell.value.clone()),
+        Some("3125107".to_string())
+    );
+    assert!(stats.cells_examined < MAX_SCAN_CELLS);
+}
+
+#[test]
+fn scan_budget_stop_reports_explicit_pending_state() {
+    let mut xml = String::from("<worksheet><sheetData><row r=\"1\">");
+    for _ in 0..250_001 {
+        xml.push_str("<c/>");
+    }
+    xml.push_str("</row></sheetData></worksheet>");
+    let range = XlsxWindowRange::bounded(0, 0, 0, 255).expect("valid range");
+    let mut cells = HashMap::new();
+    let mut shared_refs = Vec::new();
+    let mut stats = ScanStats::default();
+    super::scan::scan_worksheet(
+        std::io::BufReader::new(std::io::Cursor::new(xml.into_bytes())),
+        range,
+        &mut cells,
+        &mut shared_refs,
+        &mut stats,
+    )
+    .expect("scan");
+    assert!(stats.scan_budget_hit);
+    let window = XlsxFirstWindow {
+        worksheet_index: 0,
+        worksheet_name: "Data".to_string(),
+        sheets: Vec::new(),
+        cells,
+        truncated: true,
+        pending: true,
+        continuation: WindowContinuation { next_row: Some(0), next_col: None },
+        rows_examined: stats.rows_examined,
+        cells_examined: stats.cells_examined,
+        shared_strings_examined: 0,
+    };
+    assert!(!window.complete());
+    assert_eq!(window.status(), "pending");
+}

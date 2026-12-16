@@ -10,23 +10,24 @@ var SlidesInsertHub = {
   optionCache: null,
   mediaGeneration: 0,
   mediaSourceChoice: "",
+  pendingApply: null,
 };
-
 SlidesInsertHub.el = function (tag, className, text) {
   var node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined && text !== null) node.textContent = text;
   return node;
 };
-
 SlidesInsertHub.open = function (opener) {
   if (this.dialog) return;
   this.resetReuse();
+  if (typeof SlidesInsertPlace !== "undefined" && SlidesInsertPlace && typeof SlidesInsertPlace.clearUndo === "function") SlidesInsertPlace.clearUndo();
   this.opener = opener || document.activeElement;
   this.category = "recent";
   this.query = "";
   this.selectedId = null;
   this.optionCache = null;
+  this.pendingApply = null;
   this.mediaGeneration += 1;
   this.mediaSourceChoice = "";
   this.dialog = this.build();
@@ -37,13 +38,12 @@ SlidesInsertHub.open = function (opener) {
   this.search.focus();
   this.setStatus(siT("slides-insert-status-ready", "Choose an item to preview"));
 };
-
-SlidesInsertHub.close = function () {
+SlidesInsertHub.close = function (skipRestore) {
   this.resetReuse();
-  if (!this.dialog) return;
-  this.dialog.remove();
+  this.pendingApply = null;
+  if (this.dialog) this.dialog.remove();
   this.dialog = null;
-  if (this.opener && this.opener.focus) {
+  if (!skipRestore && this.opener && this.opener.focus) {
     try { this.opener.focus(); } catch (e) {   }
   }
   this.opener = null;
@@ -51,7 +51,6 @@ SlidesInsertHub.close = function () {
   this.mediaGeneration += 1;
   this.mediaSourceChoice = "";
 };
-
 SlidesInsertHub.build = function () {
   var self = this;
   var backdrop = this.el("div", "sl-insert-backdrop");
@@ -97,6 +96,7 @@ SlidesInsertHub.build = function () {
   body.appendChild(side);
 
   var footer = this.el("div", "sl-insert-footer");
+  this.footer = footer;
   this.status = this.el("p", "sl-insert-status");
   this.status.setAttribute("role", "status");
   this.status.setAttribute("aria-live", "polite");
@@ -118,6 +118,7 @@ SlidesInsertHub.build = function () {
 
   this.search.addEventListener("input", function () {
     self.query = self.search.value || "";
+    self.clearPendingApply();
     self.renderGrid();
   });
   this.search.addEventListener("keydown", function (event) {
@@ -168,6 +169,7 @@ SlidesInsertHub.renderCategories = function () {
 SlidesInsertHub.setCategory = function (id) {
   var changed = id !== this.category;
   this.category = id;
+  this.clearPendingApply();
   Array.prototype.forEach.call(this.cats.children, function (btn) {
     var active = btn.dataset.category === id;
     btn.setAttribute("aria-selected", active ? "true" : "false");
@@ -182,35 +184,83 @@ SlidesInsertHub.setCategory = function (id) {
 };
 
 SlidesInsertHub.items = function () {
+  var query = (this.query || "").trim();
   if (this.category === "reuse") {
-    var self = this;
+    var needle = siNorm(query);
     return this.reuseItems.filter(function (item) {
-      var haystack = siT(item.key, item.fallback) + " " + item.keywords + " " + item.labelSuffix;
-      return haystack.toLowerCase().indexOf(self.query.toLowerCase().trim()) >= 0;
+      var haystack = siNorm(siT(item.key, item.fallback) + " " + item.keywords + " " + item.labelSuffix);
+      return haystack.indexOf(needle) >= 0;
     });
   }
-  return siItemsFor(this.category, this.query);
+  if (query) return siSearchAll(query);
+  var items = siItemsFor(this.category, "");
+  if (this.category === "recent" && !items.length) return siStarterItems();
+  return items;
+};
+
+SlidesInsertHub.addOnboarding = function (kind) {
+  var self = this;
+  var box = this.el("div", "sl-insert-onboarding sl-insert-" + kind + "-empty");
+  var labelKey = kind === "favorites" ? "slides-insert-favorites" : "slides-insert-recent";
+  var labelFallback = kind === "favorites" ? "Favourites" : "Recent";
+  box.appendChild(this.el("p", "sl-insert-onboarding-title", siT(labelKey, labelFallback)));
+  box.appendChild(this.el("p", "sl-insert-onboarding-desc",
+    siT("gb-state-empty-title", "Nothing here yet") + " · " +
+    siT("gb-state-empty-desc", "There is nothing to show here yet.")));
+  var browse = this.el("button", "sl-insert-browse-all", siT("slides-insert-cat-layouts", "Layouts"));
+  browse.type = "button";
+  browse.dataset.target = "layouts";
+  browse.addEventListener("click", function () {
+    self.setCategory("layouts");
+    var target = self.cats.querySelector('[data-category="layouts"]');
+    if (target) target.focus();
+  });
+  box.appendChild(browse);
+  this.grid.appendChild(box);
+  return box;
 };
 
 SlidesInsertHub.renderGrid = function () {
   var self = this;
   this.grid.textContent = "";
+  this.clearPendingApply();
   if (this.category === "reuse" && this.reuseStatus !== "ready") {
     this.renderReuseState();
     return;
   }
+  var query = (this.query || "").trim();
   var items = this.items();
+  var onboarding = this.category === "recent" && !query && !siItemsFor("recent", "").length;
+  var favoritesEmpty = this.category === "favorites" && !query && !siItemsFor("favorites", "").length;
+  if (favoritesEmpty) {
+    this.addOnboarding("favorites");
+    this.reconcileSelection([]);
+    return;
+  }
+  if (onboarding) {
+    this.addOnboarding("recent");
+    // Keep the description visible next to the starter cards, not as a
+    // no-match error: the empty history is an onboarding state, not a search.
+    this.grid.appendChild(this.el("p", "sl-insert-group-label", siT("label-new", "New")));
+  }
   if (!items.length) {
     this.grid.appendChild(this.el("p", "sl-insert-empty", siT("slides-insert-empty", "No matches. Try a different search.")));
   }
   items.forEach(function (item) {
-    var card = self.el("div", "sl-insert-card");
+    var card = self.el("div", "sl-insert-card" + (item.kind === "layout" ? " sl-insert-card-layout" : "") +
+      (onboarding ? " sl-insert-starter-card" : "") + (item.id === "text-body" ? " sl-insert-text-box" : ""));
     card.setAttribute("role", "option");
     card.setAttribute("aria-selected", "false");
     card.tabIndex = -1;
     card.dataset.itemId = item.id;
+    card.dataset.kind = item.kind;
     card.draggable = true;
-    card.appendChild(self.previewGlyph(item, "sl-insert-card-glyph"));
+    if (onboarding) card.dataset.starter = "true";
+    if (item.kind === "layout" && typeof self.layoutMiniature === "function") {
+      card.appendChild(self.layoutMiniature(item, "sl-insert-card-layout"));
+    } else {
+      card.appendChild(self.previewGlyph(item, "sl-insert-card-glyph"));
+    }
     var label = item.kind === "reuse"
       ? siT(item.key, item.fallback) + " · " + item.labelSuffix
       : siLabel(item);
@@ -235,7 +285,7 @@ SlidesInsertHub.renderGrid = function () {
 };
 
 SlidesInsertHub.markSelected = function (id) {
-  Array.prototype.forEach.call(this.grid.children, function (card) {
+  Array.prototype.forEach.call(this.grid.querySelectorAll(".sl-insert-card"), function (card) {
     var active = card.dataset.itemId === id;
     card.setAttribute("aria-selected", active ? "true" : "false");
     card.classList.toggle("selected", active);
@@ -267,7 +317,7 @@ SlidesInsertHub.previewGlyph = function (item, className) {
 SlidesInsertHub.renderPreview = function (item) {
   var self = this;
   this.preview.textContent = "";
-  var frame = this.el("div", "sl-insert-preview-frame");
+  var frame = this.el("div", "sl-insert-preview-frame" + (item.kind === "layout" ? " sl-insert-preview-frame-layout" : ""));
   var stage = this.el("div", "sl-insert-preview-stage");
   if (item.kind === "image") {
     var src = this.stagedSrc(item);
@@ -297,10 +347,13 @@ SlidesInsertHub.renderPreview = function (item) {
       }
     }
   } else if (item.kind === "layout") {
-    var mini = this.el("div", "sl-insert-mini-layout sl-insert-mini-" + item.layout);
-    ["sl-insert-mini-a", "sl-insert-mini-b", "sl-insert-mini-c"].forEach(function (c) {
-      mini.appendChild(self.el("div", c));
+    var mini = this.layoutMiniature(item, "sl-insert-preview-layout", {
+      detailed: true,
+      interactive: true,
+      sample: this.layoutSample(item),
+      legacy: "sl-insert-mini-a sl-insert-mini-b sl-insert-mini-c",
     });
+    if (mini.className.indexOf("sl-insert-mini-layout") < 0) mini.className += " sl-insert-mini-layout";
     stage.appendChild(mini);
   } else if (item.kind === "table") {
     var table = this.el("div", "sl-insert-mini-table");
@@ -325,124 +378,72 @@ SlidesInsertHub.renderPreview = function (item) {
   }
   frame.appendChild(stage);
   this.preview.appendChild(frame);
-};
-
-SlidesInsertHub.fieldPreview = function (item) {
-  if (item.field === "slide-number") return String(SlidesInsertPlace.slide() + 1);
-  if (item.field === "date") return typeof window.gbFormatDate === "function" ? window.gbFormatDate(new Date()) : "";
-  return siT(item.valueKey, item.fallback);
-};
-
-SlidesInsertHub.renderOptions = function (item) {
-  var self = this;
-  this.options.textContent = "";
-  var list = item.options || [];
-  list.forEach(function (option) {
-    var wrap = self.el("label", "sl-insert-field");
-    wrap.appendChild(self.el("span", "sl-insert-field-label", siT(option.key, option.fallback)));
-    var field;
-    if (option.type === "textarea") {
-      field = self.el("textarea", "sl-insert-input");
-      field.rows = 3;
-    } else if (option.type === "select") {
-      field = self.el("select", "sl-insert-input");
-      option.choices.forEach(function (choice) {
-        var opt = self.el("option", "", siT(choice[1], choice[2]));
-        opt.value = choice[0];
-        field.appendChild(opt);
-      });
-      field.value = option.value;
-    } else if (option.type === "file") {
-      field = self.el("input", "sl-insert-input");
-      field.type = "file";
-      field.accept = "image/png,image/jpeg,image/gif,image/webp";
-    } else {
-      field = self.el("input", "sl-insert-input");
-      field.type = option.type === "number" ? "number" : option.type === "url" ? "url" : "text";
-      if (option.min !== undefined) field.min = option.min;
-      if (option.max !== undefined) field.max = option.max;
-      if (option.value !== undefined) field.value = option.value;
-    }
-    field.dataset.siName = option.name;
-    if (option.placeholderKey) {
-      field.setAttribute("placeholder", siT(option.placeholderKey, option.placeholderFallback));
-    }
-    if (option.type === "file") {
-      field.addEventListener("change", function () {
-        var file = field.files && field.files[0];
-        if (!file) {
-          // A cancelled pick clears the previous local image instead of
-          // leaving it staged behind an empty file input.
-          self.stageSource("file", "");
-          self.renderPreview(item);
-          self.syncInsertState(item);
-          return;
-        }
-        self.stageSource("file", "");
-        if (file.size > 1024 * 1024) {
-          self.setStatus(siT("slides-insert-file-too-large", "Images larger than 1 MB cannot be inserted offline."));
-          field.value = "";
-          self.renderPreview(item);
-          self.syncInsertState(item);
-          return;
-        }
-        var generation = self.mediaGeneration;
-        var reader = new FileReader();
-        reader.onload = function () {
-          if (generation !== self.mediaGeneration || !self.dialog) return;
-          self.optionCache = { source: "file", src: String(reader.result || "") };
-          self.renderPreview(item);
-          self.syncInsertState(item);
-        };
-        reader.readAsDataURL(file);
-      });
-    } else {
-      field.addEventListener("input", function () {
-        self.syncInsertState(item);
-        if (option.type === "drive") {
-          self.stageSource("drive", "");
-          self.renderPreview(item);
-          self.syncInsertState(item);
-          return;
-        }
-        if (option.name === "url" || option.name === "src") {
-          self.stageSource("url", field.value);
-          self.renderPreview(item);
-          self.syncInsertState(item);
-        }
-      });
-    }
-    wrap.appendChild(field);
-    self.options.appendChild(wrap);
-    if (option.type === "drive") {
-      var resolve = self.el("button", "sl-insert-resolve", siT("slides-insert-resolve-drive", "Attach Drive file"));
-      resolve.type = "button";
-      resolve.addEventListener("click", function () {
-        var generation = self.mediaGeneration;
-        SlidesInsertPlace.resolveDrive(field.value).then(function (url) {
-          if (generation !== self.mediaGeneration || !self.dialog || self.selectedId !== item.id) return;
-          if (!url) throw new Error("missing link");
-          self.stageSource("drive", url);
-          self.renderPreview(item);
-          self.syncInsertState(item);
-          self.setStatus(siT("slides-insert-drive-attached", "Drive file attached."));
-        }).catch(function () {
-          if (generation !== self.mediaGeneration || !self.dialog) return;
-          self.setStatus(siT("slides-insert-drive-link-failed", "Could not create a Drive link for this file."));
-        });
-      });
-      self.options.appendChild(resolve);
-    }
-  });
-  if (item.kind === "layout") {
-    this.options.appendChild(this.el("p", "sl-insert-layout-note",
-      siT("slides-insert-insert-after", "New slides are added after the current slide.")));
+  if (item.kind === "text") {
+    var placeStage = this.el("button", "sl-insert-place-stage", siT("action-add", "Add to slide"));
+    placeStage.type = "button";
+    placeStage.setAttribute("aria-label", siT("action-add", "Add to slide"));
+    placeStage.addEventListener("click", function () { self.placeTextOnStage(item); });
+    this.preview.appendChild(placeStage);
   }
-  if (!list.length) {
-    this.options.appendChild(this.el("p", "sl-insert-layout-note",
-      siT("slides-insert-drop-hint", "Drop the card on the slide to place it at the pointer.")));
-  }
-  // #3822 — explicit state instead of :has(): the narrow sheet hides the pane
-  // until the selected item really has fields, then reveals it.
-  if (this.shell) this.shell.classList.toggle("sl-insert-has-fields", list.length > 0);
 };
+// #4196 — insertion focus flow: put the caret in the new title/body/text box
+// so the author can type immediately; Escape ends the edit, and a refresh that
+// arrives after the request (htmx swap) applies the same pending focus.
+function siInsertFocusCaret(role, elementId, slideIndex) {
+  var canvas = (SlidesInsertHub.canvasElement && SlidesInsertHub.canvasElement()) || document.getElementById("slide-canvas");
+  if (!canvas) return false;
+  var target = null;
+  if (elementId && window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
+    target = window.SlideCanvas.elementById(elementId);
+  }
+  if (!target && elementId && canvas.querySelector) {
+    target = canvas.querySelector('[data-id="' + String(elementId).replace(/"/g, '\\"') + '"]');
+  }
+  if (!target && canvas.querySelectorAll) {
+    var list = Array.prototype.slice.call(canvas.querySelectorAll(".sl-element"));
+    var texts = list.filter(function (node) {
+      var type = (node.dataset && node.dataset.type) || (node.getAttribute && node.getAttribute("data-type")) || "";
+      type = String(type).toLowerCase();
+      return type === "text" || type === "title";
+    });
+    if (role === "body") target = texts[1] || texts[0] || null;
+    else target = texts[0] || null;
+  }
+  if (!target) return false;
+  var editable = target.querySelector ? (target.querySelector("p,h1,h2,h3") || target) : target;
+  try {
+    editable.contentEditable = "true";
+    editable.focus();
+  } catch (e) {   }
+  if (editable.addEventListener) {
+    editable.addEventListener("keydown", function onEscape(event) {
+      if (event.key !== "Escape") return;
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+      editable.contentEditable = "false";
+      if (editable.blur) editable.blur();
+      if (window.SlideCanvas && typeof window.SlideCanvas.persistElement === "function") {
+        window.SlideCanvas.persistElement(target, editable.textContent || "");
+      }
+      editable.removeEventListener("keydown", onEscape);
+    });
+  }
+  return true;
+}
+
+function siInsertFocusAfterRefresh(slideIndex, role, elementId) {
+  siInsertPendingFocus = { slideIndex: slideIndex, role: role || "title", elementId: elementId || "" };
+  var canvas = (SlidesInsertHub.canvasElement && SlidesInsertHub.canvasElement()) || document.getElementById("slide-canvas");
+  var current = canvas && canvas.dataset ? parseInt(canvas.dataset.slideId, 10) : NaN;
+  if (canvas && (isNaN(current) || current === slideIndex)) {
+    return siInsertFocusCaret(role, elementId, slideIndex);
+  }
+  return false;
+}
+
+function siInsertApplyPendingFocus() {
+  if (!siInsertPendingFocus) return false;
+  var pending = siInsertPendingFocus;
+  siInsertPendingFocus = null;
+  return siInsertFocusCaret(pending.role, pending.elementId, pending.slideIndex);
+}

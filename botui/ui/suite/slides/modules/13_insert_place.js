@@ -99,17 +99,17 @@ SlidesInsertPlace.payload = function (item, options, at, overrides) {
     element_type: this.typeOf(item),
     x: point.x,
     y: point.y,
-    width: item.w || 200,
-    height: item.h || 120,
+    width: options.width || item.w || 200,
+    height: options.height || item.h || 120,
     rotation: 0,
   };
   var text = "";
-  if (item.kind === "text") text = options.text || siT("slides-insert-sample-text", "Your text here");
+  if (item.kind === "text") text = options.text != null ? String(options.text) : "";
   else if (item.kind === "icon") text = options.text || siT(item.key, item.fallback);
   else if (item.kind === "equation") text = siT(item.formulaKey, item.formula);
   else if (item.kind === "field") text = this.fieldValue(item);
   else if (item.kind === "shape") text = options.text || "";
-  if (text) payload.text = text;
+  if (text || item.kind === "text") payload.text = text;
   if (item.fontSize) payload.font_size = item.fontSize;
   if (item.weight) payload.font_weight = item.weight;
   if (item.style === "italic") payload.font_style = "italic";
@@ -342,15 +342,29 @@ SlidesInsertPlace.place = function (item, options, at) {
   var self = this;
   if (item.kind === "layout") {
     var at = this.slide() + 1;
-    return this.post("/api/slides/slide/add", {
+    var body = {
       presentation_id: this.deck(),
       layout: item.layout || "content",
       position: at,
-    }).then(function () {
+    };
+    if (Object.prototype.hasOwnProperty.call(options, "title") && options.title !== undefined) {
+      body.title = String(options.title == null ? "" : options.title).trim();
+    }
+    if (Object.prototype.hasOwnProperty.call(options, "body") && options.body !== undefined) {
+      body.body = String(options.body == null ? "" : options.body).trim();
+    }
+    return this.post("/api/slides/slide/add", body).then(function (saved) {
       // #3210 — the new slide shifts every anchor after it (undo entries
       // recorded on a later slide must follow it, not keep a stale index).
       if (window.SlidesAnchors) window.SlidesAnchors.shift("insertSpace", at);
+      if (typeof siInsertRecordUndo === "function") {
+        siInsertRecordUndo({ type: "slide", position: at, deck: body.presentation_id });
+      }
       self.refresh(at);
+      if (typeof siInsertFocusAfterRefresh === "function") {
+        siInsertFocusAfterRefresh(at, "title", "");
+      }
+      return saved;
     });
   }
   if (item.kind === "reuse") {
@@ -374,6 +388,43 @@ SlidesInsertPlace.place = function (item, options, at) {
 
 SlidesInsertPlace.placeSingle = function (item, options, at) {
   var self = this;
-  return this.post("/api/slides/element/add", this.payload(item, options, at))
-    .then(function () { self.refresh(); });
+  var payload = this.payload(item, options, at);
+  return this.post("/api/slides/element/add", payload)
+    .then(function (saved) {
+      if (typeof siInsertRecordUndo === "function") {
+        siInsertRecordUndo({
+          type: "element", elementId: payload.element_id,
+          slideIndex: payload.slide_index, deck: payload.presentation_id,
+        });
+      }
+      self.refresh();
+      if (item.kind === "text" && typeof siInsertFocusAfterRefresh === "function") {
+        siInsertFocusAfterRefresh(payload.slide_index, "text", payload.element_id);
+      }
+      return saved;
+    });
+};
+
+// #4196 — small wrappers keep the insertion undo/focus tool available from
+// the placement module (including to tests and other slides lanes).
+SlidesInsertPlace.clearUndo = function () {
+  if (typeof siInsertClearUndo === "function") siInsertClearUndo();
+};
+SlidesInsertPlace.recordInsertion = function (action) {
+  if (typeof siInsertRecordUndo === "function") siInsertRecordUndo(action);
+};
+SlidesInsertPlace.canUndoInsert = function () {
+  return typeof siInsertCanUndo === "function" && siInsertCanUndo();
+};
+SlidesInsertPlace.undoLast = function () {
+  return typeof siInsertUndoLast === "function" ? siInsertUndoLast() : Promise.resolve(false);
+};
+SlidesInsertPlace.focusCaret = function (role, elementId, slideIndex) {
+  return typeof siInsertFocusCaret === "function" ? siInsertFocusCaret(role, elementId, slideIndex) : false;
+};
+SlidesInsertPlace.applyPendingFocus = function () {
+  return typeof siInsertApplyPendingFocus === "function" ? siInsertApplyPendingFocus() : false;
+};
+SlidesInsertPlace.armTextBox = function (item, options) {
+  return typeof siInsertArmTextBox === "function" ? siInsertArmTextBox(item, options) : false;
 };

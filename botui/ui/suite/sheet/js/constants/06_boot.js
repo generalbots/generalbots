@@ -539,7 +539,6 @@
 
     initSidebar(myBody || inst);
     initAuth(myBody || inst);
-    initCollab(myBody || inst);
     initToolbar(myBody || inst);
 
     var bootPromise = (inst && inst.bootPromise) || (myData && myData.boot) || window.__SHEET_BOOT || Promise.resolve();
@@ -569,11 +568,20 @@
         var bootId = (inst && inst.loadedSheet && inst.loadedSheet.id) ||
           (inst && inst.sheetId) || (myData && myData.loadedSheet && myData.loadedSheet.id) || "";
         var realBoot = D.isRealSheetId ? D.isRealSheetId(bootId) : (bootId && bootId !== "current" && bootId !== "loading");
+        var loaded = (inst && inst.loadedSheet) || (myData && myData.loadedSheet) || window.__LOADED_SHEET;
         if (inst && !realBoot) grid.skipFirstRange = true;
+        // #4180 — reuse the bounded first tile supplied by the open response;
+        // do not immediately ask the server for the same first viewport.
+        if (realBoot && loaded && window.SheetOpenPipeline &&
+            typeof window.SheetOpenPipeline.coversFirstViewport === "function") {
+          var bootIndex = inst && typeof inst.worksheetIndex === "number" ? inst.worksheetIndex : 0;
+          if (window.SheetOpenPipeline.coversFirstViewport(loaded, grid, { worksheetIndex: bootIndex })) {
+            grid.skipFirstRange = true;
+          }
+        }
         grid.init(host);
         if (inst && D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
 
-        var loaded = (inst && inst.loadedSheet) || (myData && myData.loadedSheet) || window.__LOADED_SHEET;
         if (loaded && loaded.worksheets && loaded.worksheets.length > 0) {
           var savedIndex = 0;
           try {
@@ -602,6 +610,9 @@
           grid.totalRows = Math.max(grid.totalRows, 50);
           grid.render();
         }
+        // #4180 — optional panels/collaboration start after the grid has a
+        // populated first paint instead of delaying the initial frame.
+        initCollab(myBody || inst);
         if (window.SheetAdvanced && window.SheetAdvanced.init) {
           var sid = (host.dataset.sheetId || (inst && inst.sheetId) || (loaded && loaded.id) || window.__SHEET_INITIAL_ID || "current");
           var adv = window.SheetAdvanced.init(host, D.isRealSheetId && D.isRealSheetId(sid) ? { sheetId: sid } : {});

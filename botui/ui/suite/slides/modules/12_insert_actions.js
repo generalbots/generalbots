@@ -90,6 +90,7 @@ SlidesInsertHub.syncInsertState = function (item) {
   if (!this.insertBtn) return false;
   var ready = this.isSelectionReady(item);
   this.insertBtn.disabled = !ready;
+  if (this.applyBtn) this.applyBtn.disabled = !ready;
   var invalid = this.validation(item);
   if (invalid) {
     this.setStatus(siT(invalid[0], invalid[1]));
@@ -104,6 +105,7 @@ SlidesInsertHub.syncInsertState = function (item) {
 SlidesInsertHub.select = function (id) {
   var item = this.findItem(id);
   if (!item) return;
+  if (this.clearPendingApply) this.clearPendingApply(false);
   // Every card selection starts a new choice: a re-click must not keep a
   // resolved A behind an empty form.
   this.resetMedia();
@@ -176,13 +178,14 @@ SlidesInsertHub.doInsert = function () {
   SlidesInsertPlace.place(item, options).then(function () {
     siRemember(item.id);
     var name = item.kind === "reuse" ? siT(item.key, item.fallback) : siLabel(item);
-    self.close();
+    self.close(item.kind === "layout" || item.kind === "text");
     if (window.GBToasts && window.GBToasts.show) {
       window.GBToasts.show(siT("slides-insert-title", "Insert"),
         siT("slides-insert-status-inserted", "{name} inserted", { name: name }), "success");
     }
   }).catch(function (error) {
     self.insertBtn.disabled = false;
+    if (self.applyBtn) self.applyBtn.disabled = false;
     self.setStatus(siT("slides-insert-status-failed", "Insert failed: {error}", { error: error.message }));
   });
 };
@@ -198,6 +201,10 @@ SlidesInsertHub.focusables = function () {
 SlidesInsertHub.onKeyDown = function (event) {
   if (event.key === "Escape") {
     event.preventDefault();
+    if (this.pendingApply) {
+      this.clearPendingApply(true);
+      return;
+    }
     this.close();
     return;
   }
@@ -358,6 +365,45 @@ SlidesInsertHub.adoptLegacy = function () {
     }
   );
 };
+
+// #4196 — apply-layout planning: reflow existing element boxes into layout
+// roles without deleting elements or changing their text; fill an empty
+// slide with empty placeholder boxes (no hint text that could print/export).
+function siInsertElementType(node) {
+  var type = (node.dataset && node.dataset.type) || (node.getAttribute && node.getAttribute("data-type")) || "";
+  return String(type || "").toLowerCase();
+}
+
+function siInsertLayoutPlan(item, elements) {
+  var def = siLayoutDefinition(item.layout);
+  var textNodes = [];
+  var mediaNodes = [];
+  elements.forEach(function (node) {
+    var type = siInsertElementType(node);
+    if (type === "image" || type === "video" || type === "chart" || type === "table") mediaNodes.push(node);
+    else textNodes.push(node);
+  });
+  var updates = [];
+  var adds = [];
+  def.roles.forEach(function (role) {
+    var node = role.role === "picture" ? mediaNodes.shift() : textNodes.shift();
+    if (node) {
+      var id = (node.dataset && node.dataset.id) || (node.getAttribute && node.getAttribute("data-id")) || "";
+      if (!id) return;
+      var style = {};
+      if (role.fontSize) style.font_size = role.fontSize;
+      if (role.bold) style.font_weight = "bold";
+      if (role.align) style.text_align = role.align;
+      updates.push({
+        elementId: id, x: role.x, y: role.y, width: role.w, height: role.h,
+        style: Object.keys(style).length ? style : null,
+      });
+    } else if (!elements.length) {
+      adds.push(role);
+    }
+  });
+  return { definition: def, updates: updates, adds: adds };
+}
 
 (function () {
   function init() {

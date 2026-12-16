@@ -1,7 +1,7 @@
 "use strict";
 (function (window) {
   var D = (window.GBSlidesDelivery = window.GBSlidesDelivery || {});
-  var dialogSeq = 0;
+  var slideWaiters = [];
 
   D.tr = function (key, fallback, params) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -21,6 +21,37 @@
       window.getSlidesPresentationId()) || window.__SLIDES_PRESENTATION_ID || "current";
   };
   D.storeKey = function () { return "slides-delivery:" + D.deck(); };
+  D.revision = function () {
+    var raw = window.__SLIDES_REVISION__;
+    if (raw === undefined || raw === null || raw === "") raw = window.__SLIDES_DECK_REVISION__;
+    if (raw === undefined || raw === null || raw === "") raw = "draft";
+    return String(raw);
+  };
+  D.deckVersion = function () { return D.deck() + ":" + D.revision(); };
+  D.authHeaders = function (json) {
+    var headers = {};
+    if (json) headers["Content-Type"] = "application/json";
+    try {
+      if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
+        return window.GBShared.auth.headers(headers);
+      }
+      if (window.GBSidebarConvos && typeof window.GBSidebarConvos.authHeaders === "function") {
+        return Object.assign(headers, window.GBSidebarConvos.authHeaders());
+      }
+    } catch (error) { /* fall back to same-origin cookies */ }
+    return headers;
+  };
+  D.reducedMotion = function () {
+    try {
+      var A = window.SlidesAnimation;
+      if (A && typeof A.reduced === "function" && A.reduced()) return true;
+      if (typeof window.matchMedia === "function") {
+        var mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+        if (mq && mq.matches) return true;
+      }
+    } catch (error) { /* no motion query */ }
+    return false;
+  };
 
   function blank() {
     return {
@@ -28,7 +59,7 @@
       sections: [],
       notes: {},
       captions: { on: false, style: { color: "", background: "", size: 20 } },
-      rehearsal: { targets: {}, actual: {}, appliedAt: 0 },
+      rehearsal: { targets: {}, actual: {}, targetKeys: {}, actualKeys: {}, appliedAt: 0 },
       handouts: { perPage: 4 },
       recording: { active: false, startedAt: 0, duration: 0 }
     };
@@ -41,6 +72,13 @@
       var raw = window.localStorage.getItem(D.storeKey());
       var stored = raw ? JSON.parse(raw) : null;
       if (!stored || typeof stored !== "object") return fresh;
+      // Preserve fields this build does not understand (for example original
+      // timing data written by a newer/imported deck) instead of dropping them
+      // on the next local save.
+      Object.keys(stored).forEach(function (key) {
+        if (key === "__proto__" || key === "constructor" || key === "prototype") return;
+        if (!(key in fresh)) fresh[key] = stored[key];
+      });
       ["shows", "sections"].forEach(function (field) {
         if (Array.isArray(stored[field])) fresh[field] = stored[field];
       });
@@ -52,12 +90,11 @@
         }
       }
       if (stored.rehearsal && typeof stored.rehearsal === "object") {
-        if (stored.rehearsal.targets && typeof stored.rehearsal.targets === "object") {
-          fresh.rehearsal.targets = stored.rehearsal.targets;
-        }
-        if (stored.rehearsal.actual && typeof stored.rehearsal.actual === "object") {
-          fresh.rehearsal.actual = stored.rehearsal.actual;
-        }
+        ["targets", "actual", "targetKeys", "actualKeys"].forEach(function (field) {
+          if (stored.rehearsal[field] && typeof stored.rehearsal[field] === "object") {
+            fresh.rehearsal[field] = stored.rehearsal[field];
+          }
+        });
         if (Object.prototype.hasOwnProperty.call(stored.rehearsal, "appliedAt")) {
           fresh.rehearsal.appliedAt = Number(stored.rehearsal.appliedAt) || 0;
         }
@@ -99,11 +136,146 @@
     return text;
   };
 
+  function attr(node, name) {
+    return node && typeof node.getAttribute === "function" ? node.getAttribute(name) : null;
+  }
+  function railHost() { return document.getElementById("sidebar-thumbs") || null; }
+  function railNodes() {
+    if (window.GBSlidesThumbWindow && typeof window.GBSlidesThumbWindow.railNodes === "function") {
+      var rail = window.GBSlidesThumbWindow.railNodes();
+      if (rail && rail.length) return Array.prototype.slice.call(rail);
+    }
+    var host = railHost();
+    if (host && host.querySelectorAll) {
+      var list = host.querySelectorAll(".sl-thumb");
+      if (list && list.length) return Array.prototype.slice.call(list);
+    }
+    return Array.prototype.slice.call(document.querySelectorAll(".sl-thumb"));
+  }
+  function railTotal() {
+    var host = railHost();
+    if (!host) return 0;
+    var W = window.GBSlidesThumbWindow;
+    if (W && typeof W.stateOf === "function") {
+      var state = W.stateOf(host);
+      if (state && state.records && state.records.length) return state.records.length;
+    }
+    var raw = attr(host, "data-window-total") || attr(host, "data-thumb-total");
+    if (!raw && host.querySelector) {
+      var rail = host.querySelector(".sl-thumb-rail[data-thumb-total]");
+      raw = attr(rail, "data-thumb-total");
+    }
+    if (!raw) {
+      var nodes = railNodes();
+      var first = nodes[0];
+      raw = attr(first, "data-thumb-total");
+      if (!raw && first && first.querySelector) {
+        var railNode = first.parentNode && first.parentNode.getAttribute
+          ? first.parentNode : null;
+        raw = attr(railNode, "data-thumb-total");
+      }
+    }
+    var total = parseInt(raw, 10);
+    return isFinite(total) && total > 0 ? total : 0;
+  }
+  function thumbFor(index) {
+    var list = railNodes();
+    for (var i = 0; i < list.length; i += 1) {
+      var node = list[i];
+      var rawIndex = attr(node, "data-index");
+      var rawSlide = attr(node, "data-slide");
+      var parsed = rawIndex !== null && rawIndex !== "" ? parseInt(rawIndex, 10) : parseInt(rawSlide, 10);
+      if (isFinite(parsed) && parsed === index) return node;
+    }
+    return null;
+  }
+  function pageFrom(node, fallbackNode) {
+    var source = node || fallbackNode;
+    var w = parseFloat(attr(source, "data-page-width"));
+    var h = parseFloat(attr(source, "data-page-height"));
+    if ((!(w > 0) || !(h > 0)) && source && source.dataset) {
+      w = parseFloat(source.dataset.pageWidth) || w;
+      h = parseFloat(source.dataset.pageHeight) || h;
+    }
+    return { width: w > 0 ? w : 0, height: h > 0 ? h : 0 };
+  }
+  function dimsFor(index, thumb) {
+    var node = thumb || (index === D.currentSlide() ? document.getElementById("slide-canvas") : null);
+    var page = pageFrom(node);
+    if (!(page.width > 0) || !(page.height > 0)) {
+      var any = railNodes()[0];
+      page = pageFrom(any);
+    }
+    if (!(page.width > 0) || !(page.height > 0)) page = pageFrom(document.getElementById("slide-canvas"));
+    if (!(page.width > 0)) page.width = Number(window.SLIDE_W) || 960;
+    if (!(page.height > 0)) page.height = Number(window.SLIDE_H) || 540;
+    return page;
+  }
+
   D.slideCount = function () {
-    var thumbs = window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.railNodes
-      ? window.GBSlidesThumbWindow.railNodes()
-      : document.querySelectorAll(".sl-thumb");
-    return thumbs.length || 1;
+    var total = railTotal();
+    var nodes = railNodes();
+    if (!total) total = nodes.length;
+    return Math.max(1, total || 1);
+  };
+  D.slideKey = function (target) {
+    var index = typeof target === "number" ? Math.floor(target) : parseInt(target, 10);
+    if (!isFinite(index)) return "";
+    var thumb = thumbFor(index);
+    var key = attr(thumb, "data-thumb-key") || attr(thumb, "data-slide-key");
+    if (key) return String(key);
+    var canvas = document.getElementById("slide-canvas");
+    if (parseInt(attr(canvas, "data-slide-id"), 10) === index) {
+      var canvasKey = attr(canvas, "data-slide-key");
+      if (canvasKey) return String(canvasKey);
+    }
+    return "s:" + index;
+  };
+  D.slideIndex = function (target) {
+    if (target === null || target === undefined || target === "") return -1;
+    if (typeof target === "object") return D.slideIndex(target.key || target.index);
+    if (typeof target === "number") {
+      var n = Math.floor(target);
+      return isFinite(n) && n >= 0 && n < D.slideCount() ? n : -1;
+    }
+    var key = String(target);
+    var list = railNodes();
+    for (var i = 0; i < list.length; i += 1) {
+      var node = list[i];
+      var stable = attr(node, "data-thumb-key") || attr(node, "data-slide-key");
+      if (stable && String(stable) === key) {
+        var raw = attr(node, "data-index") || attr(node, "data-slide");
+        var parsed = parseInt(raw, 10);
+        return isFinite(parsed) ? parsed : i;
+      }
+    }
+    var canvas = document.getElementById("slide-canvas");
+    if (canvas && attr(canvas, "data-slide-key") === key) return D.currentSlide();
+    var fallback = /^s:(\d+)$/.exec(key);
+    if (fallback) return D.slideIndex(parseInt(fallback[1], 10));
+    if (/^\d+$/.test(key)) return D.slideIndex(parseInt(key, 10));
+    return -1;
+  };
+  D.slideInfo = function (target) {
+    var index = typeof target === "number" ? D.slideIndex(target) : D.slideIndex(target);
+    if (index < 0 || index >= D.slideCount()) return null;
+    var thumb = thumbFor(index);
+    var page = dimsFor(index, thumb);
+    return {
+      index: index,
+      key: D.slideKey(index),
+      deck: D.deck(),
+      revision: D.revision(),
+      count: D.slideCount(),
+      thumb: thumb,
+      pageWidth: page.width,
+      pageHeight: page.height
+    };
+  };
+  D.resolveSlide = function (target) {
+    if (target === null || target === undefined || target === "") return null;
+    if (typeof target === "object" && target.index === undefined && target.key === undefined) return null;
+    return D.slideInfo(target);
   };
   D.currentSlide = function () {
     var canvas = document.getElementById("slide-canvas");
@@ -111,194 +283,144 @@
     var index = parseInt(raw, 10);
     return isFinite(index) ? index : 0;
   };
-  D.jump = function (index) {
+  D.currentSlideKey = function () {
+    var canvas = document.getElementById("slide-canvas");
+    var explicit = attr(canvas, "data-slide-key");
+    return explicit ? String(explicit) : D.slideKey(D.currentSlide());
+  };
+  D.currentInfo = function () { return D.slideInfo(D.currentSlide()); };
+  D.jump = function (target) {
+    var info = D.resolveSlide(target);
     var count = D.slideCount();
-    var target = Math.max(0, Math.min(count - 1, Number(index) || 0));
-    var thumbs = window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.railNodes
-      ? window.GBSlidesThumbWindow.railNodes()
-      : document.querySelectorAll(".sl-thumb");
-    if (thumbs[target] && typeof thumbs[target].click === "function") {
-      thumbs[target].click();
+    var index = info ? info.index : (typeof target === "number" ? target : NaN);
+    if (!isFinite(index)) return false;
+    var resolved = Math.max(0, Math.min(count - 1, index));
+    var thumbs = railNodes();
+    var thumb = thumbFor(resolved) || thumbs[resolved];
+    if (thumb && typeof thumb.click === "function") {
+      if (typeof thumb.scrollIntoView === "function") {
+        try { thumb.scrollIntoView({ block: "nearest" }); } catch (error) { /* detached */ }
+      }
+      thumb.click();
       return true;
     }
     if (window.GBSlidesOutline && typeof window.GBSlidesOutline.jump === "function") {
-      window.GBSlidesOutline.jump(target);
+      window.GBSlidesOutline.jump(resolved);
       return true;
     }
     if (typeof window.refreshSlideView === "function") {
-      window.refreshSlideView(target);
+      window.refreshSlideView(resolved);
       return true;
     }
     return false;
   };
 
-  D.labelled = function (el, attr, key, fallback) {
-    el.setAttribute(attr, key);
-    var value = D.tr(key, fallback);
-    if (attr === "data-i18n") el.textContent = value;
-    else if (attr === "data-i18n-placeholder") el.setAttribute("placeholder", value);
-    else if (attr === "data-i18n-title") el.setAttribute("title", value);
-    else if (attr === "data-i18n-aria-label") el.setAttribute("aria-label", value);
-    return el;
+  // Notes belong to the stable slide id, never the current rail position. A
+  // numeric key written by older builds is still read once as a fallback.
+  D.noteKey = function (target) {
+    var info = D.resolveSlide(target);
+    if (info) return info.key;
+    return String(target === undefined || target === null ? "" : target);
   };
-  D.el = function (tag, cls, key, fallback) {
-    var node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (key) D.labelled(node, "data-i18n", key, fallback);
-    return node;
+  D.noteFor = function (target) {
+    var data = D.load();
+    var info = D.resolveSlide(target);
+    var key = info ? info.key : String(target === undefined || target === null ? "" : target);
+    if (typeof data.notes[key] === "string") return data.notes[key];
+    if (info && typeof data.notes[String(info.index)] === "string") return data.notes[String(info.index)];
+    if (typeof data.notes[String(target)] === "string") return data.notes[String(target)];
+    return null;
   };
-  D.button = function (key, fallback, onClick, variant) {
-    var node = D.el("button", "sd-btn" + (variant ? " sd-btn-" + variant : ""), key, fallback);
-    node.type = "button";
-    if (typeof onClick === "function") node.addEventListener("click", onClick);
-    return node;
-  };
-  // Keep the localized caption in its own span: the label text must survive a
-  // locale refresh and the control must stay a child, never a text overwrite.
-  D.caption = function (key, fallback) {
-    return D.el("span", "sd-field-label", key, fallback);
-  };
-
-  // HTMLLabelElement.control is a read-only getter: assigning it throws in
-  // strict mode and aborted every delivery dialog (#3895). Append the control,
-  // read the native association back, and expose it as a custom property.
-  D.associate = function (label, control) {
-    if (control.parentNode !== label) label.appendChild(control);
-    label.controlNode = label.control || control;
-    return label;
-  };
-
-  D.field = function (key, fallback, value, placeholderKey, placeholderFallback) {
-    var label = D.el("label", "sd-field");
-    var input = document.createElement("input");
-    input.type = "text";
-    input.value = value === undefined || value === null ? "" : String(value);
-    if (placeholderKey) D.labelled(input, "data-i18n-placeholder", placeholderKey, placeholderFallback);
-    label.appendChild(D.caption(key, fallback));
-    return D.associate(label, input);
-  };
-
-  D.select = function (key, fallback, values, current) {
-    var label = D.el("label", "sd-field");
-    var select = document.createElement("select");
-    D.labelled(select, "data-i18n-aria-label", key, fallback);
-    (values || []).forEach(function (value) {
-      var option = document.createElement("option");
-      option.value = String(value);
-      option.textContent = String(value);
-      select.appendChild(option);
+  D.saveNote = function (target, text) {
+    var info = D.resolveSlide(target);
+    var key = info ? info.key : String(target === undefined || target === null ? "" : target);
+    D.patch(function (data) {
+      data.notes[key] = String(text === undefined || text === null ? "" : text);
+      if (info && String(info.index) !== key) delete data.notes[String(info.index)];
     });
-    select.value = String(current === undefined || current === null ? "" : current);
-    label.appendChild(D.caption(key, fallback));
-    return D.associate(label, select);
+    return key;
   };
-  D.localNote = function () {
-    return D.el("p", "sd-local-note", "slides-delivery-local-only", "Local only — not saved to the server");
-  };
-
-  D.formatTime = function (ms) {
-    var total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
-    var minutes = Math.floor(total / 60);
-    var seconds = total % 60;
-    return minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
-  };
-
-  function focusables(root) {
-    return Array.prototype.slice.call(root.querySelectorAll(
-      "button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex=\"-1\"])"
-    ));
-  }
-
-  D.openDialog = function (options) {
-    options = options || {};
-    var previous = document.activeElement;
-    var overlay = document.createElement("div");
-    overlay.className = "sd-overlay";
-    var dialog = document.createElement("div");
-    dialog.className = "sd-dialog";
-    dialog.setAttribute("role", "dialog");
-    dialog.setAttribute("aria-modal", "true");
-    var titleId = "sd-title-" + (++dialogSeq);
-    dialog.setAttribute("aria-labelledby", titleId);
-
-    var header = document.createElement("div");
-    header.className = "sd-dialog-head";
-    var title = D.el("h2", "sd-dialog-title", options.titleKey || "slides-delivery-tools-title",
-      options.titleFallback || "Delivery tools");
-    title.id = titleId;
-    header.appendChild(title);
-    var close = document.createElement("button");
-    close.type = "button";
-    close.className = "sd-dialog-close";
-    close.textContent = "\u00d7";
-    D.labelled(close, "data-i18n-aria-label", "slides-delivery-close", "Close");
-    close.addEventListener("click", function () { api.close(); });
-    header.appendChild(close);
-    dialog.appendChild(header);
-
-    var body = document.createElement("div");
-    body.className = "sd-dialog-body";
-    dialog.appendChild(body);
-    var status = document.createElement("div");
-    status.className = "sd-dialog-status";
-    status.setAttribute("role", "status");
-    status.setAttribute("aria-live", "polite");
-    dialog.appendChild(status);
-    var footer = document.createElement("div");
-    footer.className = "sd-dialog-foot";
-    dialog.appendChild(footer);
-
-    var closed = false;
-    var api = {
-      root: dialog,
-      body: body,
-      footer: footer,
-      setStatus: function (key, fallback, params) {
-        status.textContent = D.tr(key, fallback, params);
-        return api;
-      },
-      addButton: function (key, fallback, onClick, variant) {
-        var button = D.button(key, fallback, onClick, variant);
-        footer.appendChild(button);
-        return button;
-      },
-      close: function () {
-        if (closed) return;
-        closed = true;
-        document.removeEventListener("keydown", onKeyDown, true);
-        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-        if (previous && typeof previous.focus === "function") previous.focus();
-      }
-    };
-
-    function onKeyDown(event) {
-      if (closed) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        api.close();
-      } else if (event.key === "Tab") {
-        var items = focusables(dialog);
-        if (!items.length) { event.preventDefault(); return; }
-        var first = items[0];
-        var last = items[items.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
+  // Wait until the editor's live canvas is showing the requested stable slide
+  // for the same deck revision. A mismatching or stale response resolves null
+  // so callers keep the last good slide instead of committing a wrong index.
+  D.notifySlideChanged = function () {
+    for (var i = slideWaiters.length - 1; i >= 0; i -= 1) {
+      slideWaiters[i].check();
     }
-
-    overlay.appendChild(dialog);
-    document.body.appendChild(overlay);
-    document.addEventListener("keydown", onKeyDown, true);
-    if (typeof options.onBuild === "function") options.onBuild(api);
-    var initial = focusables(dialog);
-    if (initial.length) initial[0].focus();
-    else { dialog.setAttribute("tabindex", "-1"); dialog.focus(); }
-    return api;
+  };
+  D.waitForSlide = function (target, options) {
+    options = options || {};
+    var expected = D.resolveSlide(target);
+    var startDeck = D.deck();
+    var startRevision = options.revision === undefined ? D.revision() : String(options.revision);
+    var strictRevision = options.strictRevision === true;
+    var timeout = options.timeout === undefined ? 1500 : Number(options.timeout);
+    function cancelled() {
+      if (options.isCancelled && options.isCancelled()) return true;
+      if (options.token !== undefined && options.currentToken &&
+          String(options.currentToken()) !== String(options.token)) return true;
+      return false;
+    }
+    function match() {
+      if (cancelled()) return { done: true, value: null };
+      if (D.deck() !== startDeck) return { done: true, value: null };
+      if (strictRevision && D.revision() !== startRevision) return { done: true, value: null };
+      var canvas = document.getElementById("slide-canvas");
+      if (!canvas || !canvas.getAttribute) return { done: false };
+      var raw = canvas.getAttribute("data-slide-id");
+      if (raw === null || raw === undefined || String(raw).trim() === "") return { done: false };
+      var current = parseInt(raw, 10);
+      if (!isFinite(current) || current < 0) return { done: false };
+      if (expected) {
+        if (current !== expected.index) return { done: false };
+        var currentKey = canvas.getAttribute("data-slide-key") || D.slideKey(current);
+        if (expected.key && currentKey && String(currentKey) !== String(expected.key) &&
+            D.slideKey(current) !== expected.key) return { done: false };
+        return { done: true, value: D.slideInfo(current) };
+      }
+      var wantedKey = typeof target === "string" ? target : (target && target.key);
+      if (wantedKey && String(D.slideKey(current)) !== String(wantedKey) &&
+          attr(canvas, "data-slide-key") !== wantedKey) return { done: false };
+      return { done: true, value: D.slideInfo(current) };
+    }
+    var first = match();
+    if (first.done) return Promise.resolve(first.value);
+    return new Promise(function (resolve) {
+      var finished = false;
+      var timer = null;
+      var observer = null;
+      var waiter = {};
+      function finish(value) {
+        if (finished) return;
+        finished = true;
+        var at = slideWaiters.indexOf(waiter);
+        if (at >= 0) slideWaiters.splice(at, 1);
+        if (timer !== null && typeof window.clearTimeout === "function") window.clearTimeout(timer);
+        if (observer && typeof observer.disconnect === "function") observer.disconnect();
+        resolve(value);
+      }
+      waiter.check = function () {
+        var result = match();
+        if (result.done) { finish(result.value); return true; }
+        return false;
+      };
+      slideWaiters.push(waiter);
+      if (typeof window.MutationObserver === "function" && document.documentElement) {
+        try {
+          observer = new window.MutationObserver(function () { D.notifySlideChanged(); });
+          observer.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ["data-slide-id", "data-slide-key"],
+            childList: true,
+            subtree: true
+          });
+        } catch (error) { observer = null; }
+      }
+      if (timeout > 0 && typeof window.setTimeout === "function") {
+        timer = window.setTimeout(function () {
+          if (!waiter.check()) finish(null);
+        }, timeout);
+      }
+    });
   };
 })(window);

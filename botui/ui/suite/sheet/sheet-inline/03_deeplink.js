@@ -27,6 +27,24 @@
       console.warn('[sheet] deep link names no workbook (file_id/id or bucket+file):', appId, params);
       return;
     }
+    // #4180 — the boot block already owns the per-window Drive load (and the
+    // Drive open path may have supplied it). Never issue a second POST.
+    var existingEntry = window.__SHEET_DATA_MAP && window.__SHEET_DATA_MAP[appId];
+    if (existingEntry && existingEntry.requestedBucket === bucket &&
+        existingEntry.requestedPath === path &&
+        (existingEntry.boot || existingEntry.loadedSheet || existingEntry.loadError || existingEntry.state)) {
+      if (cell) {
+        var wait = existingEntry.boot && typeof existingEntry.boot.then === 'function'
+          ? existingEntry.boot : Promise.resolve();
+        wait.then(function () {
+          if (existingEntry.loadedSheet && typeof gbSheetGotoCell === 'function') {
+            if (inst && D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
+            gbSheetGotoCell(cell, inst);
+          }
+        });
+      }
+      return;
+    }
     var token = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) || '';
     fetch('/api/sheet/load-from-drive', {
       method: 'POST',

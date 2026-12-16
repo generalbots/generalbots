@@ -91,6 +91,23 @@ pub fn parse_xlsx_to_worksheets(
     bytes: &[u8],
     ext: &str,
 ) -> Result<Vec<crate::types::Worksheet>, String> {
+    parse_xlsx_to_worksheets_inner(bytes, ext, false)
+}
+
+/// Same parser for callers that already ran the row/cell preflight
+/// (`needs_first_window`) and must not repeat the streaming row pass.
+pub(crate) fn parse_xlsx_to_worksheets_after_preflight(
+    bytes: &[u8],
+    ext: &str,
+) -> Result<Vec<crate::types::Worksheet>, String> {
+    parse_xlsx_to_worksheets_inner(bytes, ext, true)
+}
+
+fn parse_xlsx_to_worksheets_inner(
+    bytes: &[u8],
+    ext: &str,
+    preflight_done: bool,
+) -> Result<Vec<crate::types::Worksheet>, String> {
     if ext == "ods" {
         // #2463 — route the drive-open path through the hardened ODF parser
         // too. The legacy `storage/import_ods.rs` ignores repeated
@@ -105,13 +122,15 @@ pub fn parse_xlsx_to_worksheets(
         // the worksheet parts, so the check costs kilobytes, not the hundreds
         // of megabytes the parse would allocate.
         let budget = crate::handlers::admission::import_budget(WorkClass::SheetsImport);
-        let rows = count_rows_streaming(bytes, budget.max_rows);
-        if let Err(error) = budget.check(ImportSize {
-            bytes: bytes.len() as u64,
-            rows,
-            ..ImportSize::default()
-        }) {
-            return Err(error.message());
+        if !preflight_done {
+            let rows = count_rows_streaming(bytes, budget.max_rows);
+            if let Err(error) = budget.check(ImportSize {
+                bytes: bytes.len() as u64,
+                rows,
+                ..ImportSize::default()
+            }) {
+                return Err(error.message());
+            }
         }
 
         // Repair the OOXML forms the reader cannot parse (self-closing

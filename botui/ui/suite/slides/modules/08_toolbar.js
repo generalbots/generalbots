@@ -364,13 +364,147 @@ window.GBSlidesPrint = {
   buildDocument: gbBuildSlidesPrintDocument
 };
 
+var __gbSlidesExportInFlight = window.__gbSlidesExportInFlight || (window.__gbSlidesExportInFlight = {});
+
+function gbSlidesExportT(key, fallback, params) {
+  var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  if (text == null || text === key) text = fallback || key;
+  if (params && typeof text === "string") {
+    Object.keys(params).forEach(function (name) {
+      text = String(text).split("{" + name + "}").join(String(params[name]))
+        .split("{ $" + name + " }").join(String(params[name]));
+    });
+  }
+  return text;
+}
+
+function gbSlidesScopeFor(node) {
+  if (node && node.closest) {
+    var scope = node.closest('[data-gb-app="slides"]') ||
+      node.closest('[id^="window-body-slides"]');
+    if (scope) return scope;
+  }
+  if (typeof document.querySelector === "function") {
+    var found = document.querySelector('[id^="window-body-slides"]');
+    if (found) return found;
+  }
+  return document;
+}
+
+function gbSlidesActiveDeckId(form) {
+  var id = (form && form.dataset && form.dataset.presentationId) || "";
+  if (id && id !== "current" && id !== "new") return id;
+  if (typeof window.gbSlidesDeckMeta === "function") {
+    var meta = window.gbSlidesDeckMeta();
+    if (meta && meta.id) return meta.id;
+  }
+  if (window.__SLIDES_PRESENTATION_ID && window.__SLIDES_PRESENTATION_ID !== "current" &&
+      window.__SLIDES_PRESENTATION_ID !== "new") {
+    return window.__SLIDES_PRESENTATION_ID;
+  }
+  if (typeof window.getSlidesPresentationId === "function") {
+    return window.getSlidesPresentationId();
+  }
+  return id;
+}
+
+function gbSlidesSetExportProgress(form, message, percent, state) {
+  if (!form || typeof form.querySelector !== "function") return null;
+  var host = form.querySelector('[data-slides-export-progress]') ||
+    form.querySelector('[data-slides-export-error]') ||
+    form.querySelector('[role="status"]');
+  if (!host) return null;
+  if (host.setAttribute) {
+    host.setAttribute("data-state", state || "busy");
+    host.setAttribute("role", "status");
+    host.setAttribute("aria-live", "polite");
+  }
+  if (typeof host === "object") host.textContent = message || "";
+  if (host.hidden !== undefined) host.hidden = false;
+  var bar = form.querySelector && form.querySelector('[data-slides-export-bar]');
+  if (bar && bar.setAttribute && percent != null) {
+    bar.setAttribute("value", String(percent));
+    bar.setAttribute("max", "100");
+  }
+  return host;
+}
+
+function gbSlidesSetExportBusy(form, busy) {
+  if (!form) return;
+  var submit = typeof form.querySelector === "function"
+    ? form.querySelector('[type="submit"]') : null;
+  if (submit) submit.disabled = !!busy;
+  var close = typeof form.querySelector === "function"
+    ? form.querySelector('[data-slides-export-close]') : null;
+  if (close) close.disabled = false;
+  if (form.setAttribute) form.setAttribute("aria-busy", busy ? "true" : "false");
+}
+
+function gbSlidesExportFailureMessage(error, format) {
+  var status = error && error.status ? error.status : 0;
+  var body = (error && error.body) || {};
+  var code = (error && error.code) || body.code || "";
+  if (code === "slides_export_unsaved") {
+    return gbSlidesExportT("slides-export-unsaved",
+      "Save the presentation before exporting it. Choose Save and continue to keep your deck, or Cancel to keep editing.");
+  }
+  if (code === "slides_export_not_found" || status === 404) {
+    return gbSlidesExportT("slides-export-not-found",
+      "This presentation was deleted or is no longer available. Your edits are kept here.");
+  }
+  if (status === 401 || status === 403) {
+    return gbSlidesExportT("slides-export-denied",
+      "You do not have permission to export this presentation.");
+  }
+  if (code === "slides_export_unavailable" || status === 503 || status === 408 ||
+      status === 429 || status >= 500) {
+    return gbSlidesExportT("slides-export-unavailable",
+      "Presentation storage is temporarily unavailable. Your deck is still here — try again.");
+  }
+  if (!status) {
+    return gbSlidesExportT("slides-export-offline",
+      "You appear to be offline. The export could not be generated — reconnect and try again.");
+  }
+  if (status === 413) {
+    return gbSlidesExportT("slides-export-too-large",
+      "This presentation is too large to export. Your deck is unchanged.");
+  }
+  if (status === 422) {
+    return gbSlidesExportT("slides-export-refused",
+      "This presentation cannot be exported in the selected format. Review the export notice and try another format.");
+  }
+  return gbSlidesExportT("slides-export-failed",
+    "The export could not be completed. Your deck is unchanged — try again.");
+}
+
+function gbSlidesReportExportFailure(form, message) {
+  gbSlidesSetExportBusy(form, false);
+  var inline = gbSlidesSetExportProgress(form, message, null, "error");
+  if (inline) return;
+  if (window.GBToasts && typeof window.GBToasts.show === "function") {
+    window.GBToasts.show(gbSlidesExportT("action-export", "Export"), message, "error");
+  }
+}
+
+function gbSlidesCloseExportForm(form) {
+  var modal = form && form.closest ? form.closest(".sl-modal") : null;
+  if (modal && modal.remove) {
+    modal.remove();
+    return;
+  }
+  var scope = gbSlidesScopeFor(form);
+  var container = form && form.closest ? form.closest("#slides-modal-container") : null;
+  if (!container && scope && scope.querySelector) container = scope.querySelector("#slides-modal-container");
+  if (container) container.innerHTML = "";
+}
+
 window.GBSlidesExport = function (event) {
-  event.preventDefault();
-  var form = event.target;
-  var formatSelect = form.querySelector('[name="format"]');
-  var format = formatSelect ? formatSelect.value : "pptx";
-  var deck = (form.dataset && form.dataset.presentationId) ||
-    window.__SLIDES_PRESENTATION_ID || "current";
+  if (event && event.preventDefault) event.preventDefault();
+  var form = (event && event.target) || null;
+  var formatSelect = form && typeof form.querySelector === "function"
+    ? form.querySelector('[name="format"]') : null;
+  var format = formatSelect && formatSelect.value ? formatSelect.value : "pptx";
+  var deck = gbSlidesActiveDeckId(form);
   var headers = { "Content-Type": "application/json" };
   var security = window.GBSecurity;
   if (security && typeof security.buildAuthHeaders === "function") {
@@ -391,29 +525,20 @@ window.GBSlidesExport = function (event) {
   }
   function discloseAnimationExport() {
     if (!deckHasAnimationData() || !window.GBToasts) return;
-    var message = window.gbT
-      ? window.gbT("slides-export-animations-omitted",
-        "Animation timing and slide transitions stay in the deck; this export does not include them.")
-      : "Animation timing and slide transitions stay in the deck; this export does not include them.";
-    window.GBToasts.show(window.gbT ? window.gbT("action-export", "Export") : "Export", message, "warn");
-  }
-
-  function closeExportModal() {
-    var modal = form.closest ? form.closest(".sl-modal") : null;
-    if (modal) modal.remove();
-    else {
-      var container = form.closest ? form.closest("#slides-modal-container") : null;
-      if (container) container.innerHTML = "";
-    }
+    var message = gbSlidesExportT("slides-export-animations-omitted",
+      "Animation timing and slide transitions stay in the deck; this export does not include them.");
+    window.GBToasts.show(gbSlidesExportT("action-export", "Export"), message, "warn");
   }
 
   // #4194 — the file name defaults to the deck's own name; a copied package
   // keeps the same stem so the destination is unambiguous.
   function exportFilename(format) {
-    var field = form.querySelector('[name="filename"]');
+    var field = form && typeof form.querySelector === "function"
+      ? form.querySelector('[name="filename"]') : null;
+    var scope = gbSlidesScopeFor(form);
+    var titleEl = scope && scope.querySelector ? scope.querySelector("#presTitle") : null;
     var raw = (field && field.value ? field.value : "") ||
-      ((document.getElementById("presTitle") || {}).value || "") ||
-      "presentation";
+      ((titleEl && titleEl.value) || "") || "presentation";
     var base = String(raw).trim().replace(/\.(pptx|pdf|html|svg|png|odp|md)$/i, "")
       .replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, " ").slice(0, 120) || "presentation";
     var ext = format === "md" ? "md" : format;
@@ -449,9 +574,9 @@ window.GBSlidesExport = function (event) {
   }
 
   function confirmDegradedDownload(details) {
-    var title = window.gbT ? window.gbT("slides-export-degraded-title", "Save a separate copy?") : "Save a separate copy?";
-    var proceed = window.gbT ? window.gbT("slides-export-degraded-confirm", "Save a separate copy") : "Save a separate copy";
-    var cancel = window.gbT ? window.gbT("action-cancel", "Cancel") : "Cancel";
+    var title = gbSlidesExportT("slides-export-degraded-title", "Save a separate copy?");
+    var proceed = gbSlidesExportT("slides-export-degraded-confirm", "Save a separate copy");
+    var cancel = gbSlidesExportT("action-cancel", "Cancel");
     if (window.GBModal && typeof window.GBModal.confirm === "function") {
       return new Promise(function (resolve) {
         var answered = false;
@@ -488,6 +613,10 @@ window.GBSlidesExport = function (event) {
       }
       // Never block print forever on a missing font or broken image.
       var timer = setTimeout(finish, 3500);
+      if (typeof document.createElement !== "function") {
+        finish();
+        return;
+      }
       var holder = document.createElement("div");
       holder.innerHTML = html;
       var images = holder.querySelectorAll ? holder.querySelectorAll("img") : [];
@@ -510,7 +639,8 @@ window.GBSlidesExport = function (event) {
       if (pending === 0) {
         Promise.resolve(document.fonts && document.fonts.ready).then(function () {
           if (failed && window.GBToasts) {
-            window.GBToasts.show("Export", "Some images could not be loaded for print.", "warn");
+            window.GBToasts.show(gbSlidesExportT("action-export", "Export"),
+              gbSlidesExportT("slides-export-images-warn", "Some images could not be loaded for print."), "warn");
           }
           finish();
         }, finish);
@@ -518,94 +648,205 @@ window.GBSlidesExport = function (event) {
     });
   }
 
-  async function runExport() {
-    try {
-      if (window.GBSlidesClose && typeof window.GBSlidesClose.flush === "function") {
-        await window.GBSlidesClose.flush();
-      }
-    } catch (_) { /* keep exporting what is on screen */ }
+  function readResponseFailure(response) {
+    if (response && typeof response.json === "function") {
+      return response.json().catch(function () { return null; }).then(function (body) {
+        var error = new Error((body && (body.message || body.error)) || "export failed");
+        error.status = response.status;
+        error.body = body || {};
+        error.code = body && body.code;
+        return error;
+      });
+    }
+    var error = new Error("export failed");
+    error.status = response && response.status ? response.status : 0;
+    error.body = {};
+    return Promise.resolve(error);
+  }
+
+  async function runExport(deckId, targetForm) {
     discloseAnimationExport();
-    if (format === "pdf") {
-      if (typeof gbPrintHtml !== "function") {
-        if (window.gbLogError) gbLogError(new Error("gbPrintHtml unavailable"), "GBSlidesExport");
+    gbSlidesSetExportBusy(targetForm, true);
+    gbSlidesSetExportProgress(targetForm,
+      gbSlidesExportT("slides-export-preparing", "Preparing {format} export…", { format: format.toUpperCase() }),
+      15, "busy");
+    try {
+      if (format === "pdf") {
+        if (typeof gbPrintHtml !== "function") {
+          if (window.gbLogError) gbLogError(new Error("gbPrintHtml unavailable"), "GBSlidesExport");
+          gbSlidesReportExportFailure(targetForm,
+            gbSlidesExportT("slides-export-print-unavailable", "Printing is unavailable in this window. Try another format."));
+          return false;
+        }
+        try {
+          gbSlidesSetExportProgress(targetForm,
+            gbSlidesExportT("slides-export-generating-html", "Generating printable HTML…"), 35, "busy");
+          var response = await fetch("/api/slides/export", {
+            method: "POST",
+            headers: headers,
+            body: JSON.stringify({ presentation_id: deckId, format: "html" }),
+          });
+          if (!response.ok) throw await readResponseFailure(response);
+          var html = await response.text();
+          gbSlidesSetExportProgress(targetForm,
+            gbSlidesExportT("slides-export-preparing-print", "Preparing the print document…"), 75, "busy");
+          var documentHtml = window.GBSlidesPrint.buildDocument(html);
+          await waitForPrintAssets(documentHtml);
+          gbPrintHtml(documentHtml);
+          gbSlidesSetExportBusy(targetForm, false);
+          gbSlidesCloseExportForm(targetForm);
+        } catch (error) {
+          gbSlidesReportExportFailure(targetForm, gbSlidesExportFailureMessage(error, format));
+        }
         return false;
       }
+
+      var exportHeaders = null;
       try {
-        var response = await fetch("/api/slides/export", {
+        gbSlidesSetExportProgress(targetForm,
+          gbSlidesExportT("slides-export-generating", "Generating {format} export…", { format: format.toUpperCase() }),
+          45, "busy");
+        var exportResponse = await fetch("/api/slides/export", {
           method: "POST",
           headers: headers,
-          body: JSON.stringify({ presentation_id: deck, format: "html" }),
+          body: JSON.stringify({ presentation_id: deckId, format: format }),
         });
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        var html = await response.text();
-        var documentHtml = window.GBSlidesPrint.buildDocument(html);
-        await waitForPrintAssets(documentHtml);
-        gbPrintHtml(documentHtml);
-        closeExportModal();
+        if (!exportResponse.ok) throw await readResponseFailure(exportResponse);
+        exportHeaders = exportResponse.headers;
+        // #4194 — read the fidelity before the browser starts the download. A
+        // degraded package is named explicitly and can be cancelled so the user
+        // keeps editing instead of silently losing content.
+        var degraded = degradedExportDetails(exportHeaders, format);
+        if (degraded) {
+          gbSlidesSetExportProgress(targetForm, degraded, 70, "confirm");
+          var proceed = await confirmDegradedDownload(degraded);
+          if (!proceed) {
+            gbSlidesSetExportBusy(targetForm, false);
+            gbSlidesSetExportProgress(targetForm,
+              gbSlidesExportT("slides-export-cancelled", "Export cancelled — your deck is unchanged."), null, "idle");
+            return false;
+          }
+        }
+        gbSlidesSetExportProgress(targetForm,
+          gbSlidesExportT("slides-export-downloading", "Preparing the download…"), 85, "busy");
+        var blob = await exportResponse.blob();
+        var filename = exportFilename(format);
+        if (typeof document.createElement === "function") {
+          var link = document.createElement("a");
+          link.href = URL.createObjectURL(blob);
+          link.download = filename;
+          if (document.body && document.body.appendChild) document.body.appendChild(link);
+          if (typeof link.click === "function") link.click();
+          if (link.remove) link.remove();
+          else if (link.parentNode && link.parentNode.removeChild) link.parentNode.removeChild(link);
+          setTimeout(function () { URL.revokeObjectURL(link.href); }, 4000);
+        }
+        if (window.GBOfficeSaveNotice && exportHeaders) {
+          window.GBOfficeSaveNotice.fromHeaders(exportHeaders, {
+            filename: filename,
+            app: "slides"
+          });
+        }
+        gbSlidesSetExportBusy(targetForm, false);
+        gbSlidesCloseExportForm(targetForm);
       } catch (error) {
-        if (window.GBToasts && GBToasts.show) GBToasts.show("Export", error.message, "error");
+        gbSlidesReportExportFailure(targetForm, gbSlidesExportFailureMessage(error, format));
       }
-      return false;
-    }
-
-    var exportHeaders = null;
-    try {
-      var exportResponse = await fetch("/api/slides/export", {
-        method: "POST",
-        headers: headers,
-        body: JSON.stringify({ presentation_id: deck, format: format }),
-      });
-      if (!exportResponse.ok) throw new Error("HTTP " + exportResponse.status);
-      exportHeaders = exportResponse.headers;
-      // #4194 — read the fidelity before the browser starts the download. A
-      // degraded package is named explicitly and can be cancelled so the user
-      // keeps editing instead of silently losing content.
-      var degraded = degradedExportDetails(exportHeaders, format);
-      if (degraded) {
-        var proceed = await confirmDegradedDownload(degraded);
-        if (!proceed) return false;
-      }
-      var blob = await exportResponse.blob();
-      var filename = exportFilename(format);
-      var link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(function () { URL.revokeObjectURL(link.href); }, 4000);
-      if (window.GBOfficeSaveNotice && exportHeaders) {
-        window.GBOfficeSaveNotice.fromHeaders(exportHeaders, {
-          filename: filename,
-          app: "slides"
-        });
-      }
-      closeExportModal();
-    } catch (error) {
-      if (window.GBOfficeSaveNotice) {
-        window.GBOfficeSaveNotice.show(
-          { success: false, message: error.message },
-          { kind: "export", app: "slides" }
-        );
-      }
-      if (window.GBToasts && GBToasts.show) GBToasts.show("Export", error.message, "error");
+    } finally {
+      gbSlidesSetExportBusy(targetForm, false);
     }
     return false;
   }
 
-  runExport();
+  function clearExportInFlight() {
+    __gbSlidesExportInFlight[(form && form.id) || "quick-pptx"] = false;
+  }
+
+  function ensureThenExport() {
+    var local = ((typeof window.gbSlidesDeckIsLocal === "function" && window.gbSlidesDeckIsLocal()) ||
+      (window.GBSlidesClose && typeof window.GBSlidesClose.notPersisted === "function" &&
+        window.GBSlidesClose.notPersisted()));
+    var ensure = (window.GBSlidesClose && typeof window.GBSlidesClose.ensurePersisted === "function")
+      ? window.GBSlidesClose.ensurePersisted
+      : (typeof window.gbSlidesEnsurePersisted === "function" ? window.gbSlidesEnsurePersisted : null);
+    if (ensure && (local || window.GBSlidesClose)) {
+      gbSlidesSetExportProgress(form,
+        local ? gbSlidesExportT("slides-export-waiting-save", "Waiting for the presentation to be saved…")
+          : gbSlidesExportT("slides-export-flushing", "Saving pending changes…"),
+        10, "busy");
+      var pending = ensure({ purpose: format });
+      function finishEnsure(result) {
+        if (!result || !result.ok) {
+          clearExportInFlight();
+          if (result && result.cancelled) {
+            gbSlidesSetExportBusy(form, false);
+            gbSlidesSetExportProgress(form,
+              gbSlidesExportT("slides-export-cancelled", "Export cancelled — your deck is unchanged."), null, "idle");
+            return;
+          }
+          gbSlidesSetExportBusy(form, false);
+          gbSlidesSetExportProgress(form,
+            (result && result.message) || gbSlidesExportFailureMessage(result, format), null, "error");
+          return;
+        }
+        if (result.id) {
+          deck = result.id;
+          if (form && form.dataset) form.dataset.presentationId = deck;
+        }
+        runExport(deck, form).then(clearExportInFlight, clearExportInFlight);
+      }
+      if (pending && typeof pending.then === "function") {
+        pending.then(finishEnsure, function (error) {
+          clearExportInFlight();
+          gbSlidesReportExportFailure(form, gbSlidesExportFailureMessage(error, format));
+        });
+        return false;
+      }
+      if (pending) {
+        finishEnsure(pending);
+        return false;
+      }
+    } else if (local) {
+      clearExportInFlight();
+      gbSlidesReportExportFailure(form,
+        gbSlidesExportFailureMessage({ code: "slides_export_unsaved" }, format));
+      return false;
+    }
+    runExport(deck, form).then(clearExportInFlight, clearExportInFlight);
+    return false;
+  }
+
+  // A double submit reuses the in-flight export instead of starting a second
+  // one; the format and filename fields keep their selection on retry.
+  var inFlightKey = (form && form.id) || "quick-pptx";
+  if (__gbSlidesExportInFlight[inFlightKey]) return false;
+  __gbSlidesExportInFlight[inFlightKey] = true;
+  ensureThenExport();
   return false;
 };
 
-// #4194 — a direct Save PPTX action (button and Ctrl/Cmd+Shift+S). It flushes
-// pending writes, reads fidelity before download, and keeps the same copy
-// confirmation as the export form.
+// #4200 — the export dialog Close control is scoped to its own Slides window.
+if (typeof document !== "undefined" && typeof document.addEventListener === "function" &&
+    !window.__gbSlidesExportCloseBound) {
+  window.__gbSlidesExportCloseBound = true;
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    var close = target && target.closest ? target.closest("[data-slides-export-close]") : null;
+    if (!close) return;
+    if (event.preventDefault) event.preventDefault();
+    gbSlidesCloseExportForm(close.closest("form") || close);
+  });
+}
+
+// #4194/#4197 — a direct Save PPTX action (button and Ctrl/Cmd+Shift+S). It
+// flows through the same export implementation: resolves the active deck,
+// flushes or asks for a destination, reads fidelity before download, and keeps
+// the same copy confirmation as the export form.
 window.GBSlidesSavePptx = function () {
   var quickForm = {
+    id: "gb-slides-quick-pptx",
     dataset: {
-      presentationId: (window.__SLIDES_PRESENTATION_ID && window.__SLIDES_PRESENTATION_ID !== "current")
-        ? window.__SLIDES_PRESENTATION_ID
-        : ((window.getSlidesPresentationId && window.getSlidesPresentationId()) || "current")
+      presentationId: gbSlidesActiveDeckId(null)
     },
     querySelector: function (selector) {
       if (selector.indexOf('name="format"') >= 0) return { value: "pptx" };

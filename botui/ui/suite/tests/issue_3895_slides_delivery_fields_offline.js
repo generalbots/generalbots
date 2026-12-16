@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 "use strict";
-
 /*
  * #3895 — the five Delivery tools stopped rendering before their first input.
  *
@@ -17,11 +16,9 @@
  *
  * Run: node botui/ui/suite/tests/issue_3895_slides_delivery_fields_offline.js
  */
-
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
-
 const SUITE = path.resolve(__dirname, "..");
 const MODULE_DIR = path.join(SUITE, "slides", "modules");
 const CSS_PATH = path.join(SUITE, "slides", "slides-delivery.css");
@@ -33,13 +30,11 @@ const MODULES = [
 const LABELABLE = ["INPUT", "SELECT", "TEXTAREA"];
 let passed = 0;
 let failed = 0;
-
 function check(condition, label, detail) {
   if (!condition) {
     throw new Error(label + (detail === undefined ? "" : " :: " + JSON.stringify(detail)));
   }
 }
-
 function test(name, fn) {
   try {
     fn();
@@ -50,9 +45,7 @@ function test(name, fn) {
     console.error("[FAIL] " + name + " :: " + (error && error.message ? error.message : error));
   }
 }
-
 /* ---------- minimal DOM, with a getter-only label.control ---------- */
-
 function Element(tag) {
   this.nodeType = 1;
   this.tagName = String(tag || "div").toUpperCase();
@@ -67,7 +60,6 @@ function Element(tag) {
   this.min = "";
   this.max = "";
 }
-
 Object.defineProperty(Element.prototype, "control", {
   // Read-only, exactly like HTMLLabelElement.control. Any strict-mode write
   // throws, which is the regression this test locks down.
@@ -78,7 +70,6 @@ Object.defineProperty(Element.prototype, "control", {
     return null;
   }
 });
-
 Object.defineProperty(Element.prototype, "textContent", {
   get: function () {
     return this.children.map(function (child) {
@@ -91,14 +82,11 @@ Object.defineProperty(Element.prototype, "textContent", {
     if (text) this.children.push({ nodeType: 3, data: text });
   }
 });
-
 Object.defineProperty(Element.prototype, "id", {
   get: function () { return this.getAttribute("id") || ""; },
   set: function (value) { this.setAttribute("id", value); }
 });
-
 function proto(name, fn) { Element.prototype[name] = fn; }
-
 proto("appendChild", function (child) {
   child.parentNode = this;
   this.children.push(child);
@@ -139,7 +127,6 @@ proto("elements", function () {
 });
 proto("querySelectorAll", function (selector) { return queryAll(this, selector); });
 proto("querySelector", function (selector) { return queryAll(this, selector)[0] || null; });
-
 function attrMatches(el, cond) {
   const match = cond.match(/^([a-zA-Z-]+)(?:="([^"]*)")?$/);
   if (!match) return false;
@@ -147,7 +134,6 @@ function attrMatches(el, cond) {
     ? el.hasAttribute(match[1])
     : el.getAttribute(match[1]) === match[2];
 }
-
 function matchesSimple(el, part) {
   if (part[0] === ".") {
     return String(el.className || "").split(/\s+/).indexOf(part.slice(1)) >= 0;
@@ -168,14 +154,12 @@ function matchesSimple(el, part) {
   for (const cond of nots) if (attrMatches(el, cond)) return false;
   return true;
 }
-
 function queryAll(root, selector) {
   const parts = String(selector).split(",").map(function (part) { return part.trim(); });
   return root.elements().filter(function (el) {
     return parts.some(function (part) { return matchesSimple(el, part); });
   });
 }
-
 const document = {
   readyState: "complete",
   activeElement: null,
@@ -197,7 +181,6 @@ const document = {
   }
 };
 document.body.parentNode = document;
-
 function fire(target, type, init) {
   const event = Object.assign({ type: type, target: target, defaultPrevented: false }, init || {});
   event.preventDefault = function () { event.defaultPrevented = true; };
@@ -212,9 +195,7 @@ function fire(target, type, init) {
   }
   return event;
 }
-
 /* ---------- load the shipped modules ---------- */
-
 function makeWorld() {
   const thumbs = new Element("div");
   thumbs.id = "thumbs";
@@ -224,11 +205,9 @@ function makeWorld() {
     thumbs.appendChild(thumb);
   }
   document.body.appendChild(thumbs);
-
   const toolsButton = new Element("button");
   toolsButton.id = "slDeliveryToolsBtn";
   document.body.appendChild(toolsButton);
-
   const store = {};
   const sandbox = {
     window: {
@@ -252,32 +231,26 @@ function makeWorld() {
   });
   return { D: sandbox.window.GBSlidesDelivery, toolsButton: toolsButton };
 }
-
 const world = makeWorld();
 function overlays() {
   return document.body.elements().filter(function (el) { return el.className === "sd-overlay"; });
 }
-
 function dialogRoot() {
   const all = overlays();
   const overlay = all[all.length - 1];
   return overlay ? overlay.children[0] : null;
 }
-
 function controlsOf(root) {
   return root.elements().filter(function (el) { return LABELABLE.indexOf(el.tagName) >= 0; });
 }
-
 function byKey(root, key) {
   return root.elements().filter(function (el) {
     return el.getAttribute("data-i18n") === key;
   })[0] || null;
 }
-
 function byTag(root, tag) {
   return root.elements().filter(function (el) { return el.tagName === tag; });
 }
-
 const MENU = [
   ["slides-delivery-section-shows", "Custom shows"],
   ["slides-delivery-section-sections", "Sections"],
@@ -285,7 +258,6 @@ const MENU = [
   ["slides-delivery-section-rehearsal", "Rehearsal"],
   ["slides-delivery-section-handouts", "Handouts"]
 ];
-
 function openTool(menuKey) {
   world.toolsButton.focus();
   fire(world.toolsButton, "click");
@@ -296,14 +268,12 @@ function openTool(menuKey) {
   fire(entry, "click");
   return dialogRoot();
 }
-
 function closeDialog(root) {
   const button = byKey(root, "slides-delivery-close");
   check(button, "dialog has no footer Close");
   fire(button, "click");
   check(overlays().length === 0, "footer Close left a stale overlay");
 }
-
 function assertFieldWrappers(root, tool) {
   const controls = controlsOf(root);
   check(controls.length > 0, tool + " rendered a shell with no controls");
@@ -330,9 +300,7 @@ function assertFieldWrappers(root, tool) {
     tool + " controls share a caption", captions);
   return controls;
 }
-
 /* ---------- tests ---------- */
-
 test("no delivery module assigns the read-only label.control property", function () {
   MODULES.slice(0, 8).forEach(function (rel) {
     const src = fs.readFileSync(path.join(MODULE_DIR, rel), "utf8");
@@ -421,6 +389,17 @@ test("opening every Delivery command leaves no stale overlay or page error", fun
   });
   check(overlays().length === 0, "a Delivery command left an overlay open");
 });
+test("#4202 present actions are discoverable in Delivery tools", function () {
+  world.toolsButton.focus();
+  fire(world.toolsButton, "click");
+  const root = dialogRoot();
+  check(root, "Delivery tools did not open");
+  ["slides-present-from-beginning", "slides-present-from-current",
+    "slides-present-view", "slides-present-exit"].forEach(function (key) {
+    check(byKey(root, key), "Delivery tools has no " + key + " entry");
+  });
+  closeDialog(root);
+});
 test("Escape dismisses a Delivery dialog and restores focus", function () {
   world.toolsButton.focus();
   fire(world.toolsButton, "click");
@@ -444,6 +423,5 @@ test("44px touch targets are declared for every delivery field", function () {
     "caption colour swatch is shorter than 44px");
   check(/\.sd-field-label\{/.test(css), "caption span has no style hook");
 });
-
 console.log("\nTOTAL: " + (passed + failed) + " | PASS: " + passed + " | FAIL: " + failed);
 process.exitCode = failed > 0 ? 1 : 0;

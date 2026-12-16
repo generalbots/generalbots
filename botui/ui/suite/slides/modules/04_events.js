@@ -255,6 +255,363 @@ function gbSlidesMarkTransition() {
   if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("slides", "slide");
 }
 
+// #4199 — thumbnail navigation is separate from bulk selection/reorder. A plain
+// click or key activates one slide; the active key stays tied to the stable
+// thumb key, and an older completion cannot replace a newer selection.
+var slidesThumbNav = { seq: 0, pending: null, confirmedKey: "", confirmedSlide: "" };
+
+function slidesThumbHost() { return document.getElementById("sidebar-thumbs"); }
+
+function slidesThumbKeyOf(thumb) {
+  if (!thumb || !thumb.getAttribute) return "";
+  return String(thumb.getAttribute("data-thumb-key") || thumb.getAttribute("data-slide") ||
+    thumb.getAttribute("data-index") || "");
+}
+
+function slidesThumbSlideOf(thumb) {
+  if (!thumb || !thumb.getAttribute) return "";
+  var raw = thumb.getAttribute("data-slide");
+  if (raw === null || raw === "") raw = thumb.getAttribute("data-index");
+  return raw === null ? "" : String(raw);
+}
+
+function slidesThumbNodes(host) {
+  if (!host) return [];
+  if (window.GBSlidesThumbWindow && typeof window.GBSlidesThumbWindow.nodes === "function") {
+    return window.GBSlidesThumbWindow.nodes(host, ".sl-thumb");
+  }
+  return Array.prototype.slice.call(host.querySelectorAll(".sl-thumb"));
+}
+
+function slidesThumbByKey(host, key) {
+  if (!key) return null;
+  var list = slidesThumbNodes(host);
+  for (var i = 0; i < list.length; i += 1) {
+    if (slidesThumbKeyOf(list[i]) === key) return list[i];
+  }
+  return null;
+}
+
+function slidesThumbBySlide(host, slide) {
+  if (slide === null || slide === undefined || slide === "") return null;
+  var list = slidesThumbNodes(host);
+  for (var i = 0; i < list.length; i += 1) {
+    if (slidesThumbSlideOf(list[i]) === String(slide)) return list[i];
+  }
+  return null;
+}
+
+function slidesActiveThumb() {
+  var host = slidesThumbHost();
+  var strip = window.GBSlidesFilmstrip;
+  if (strip && typeof strip.current === "function") {
+    var current = strip.current();
+    var found = current ? slidesThumbByKey(host, current) : null;
+    if (found) return found;
+  }
+  if (!host || !host.querySelector) return null;
+  var active = host.querySelector(".sl-thumb.active");
+  if (active) return active;
+  var nodes = slidesThumbNodes(host);
+  for (var i = 0; i < nodes.length; i += 1) {
+    if (nodes[i].getAttribute("aria-current") === "true") return nodes[i];
+  }
+  return null;
+}
+
+function slidesMarkActiveThumb(thumb) {
+  var strip = window.GBSlidesFilmstrip;
+  if (strip && typeof strip.setCurrent === "function") {
+    strip.setCurrent(thumb || "");
+    return thumb || null;
+  }
+  var host = slidesThumbHost();
+  var nodes = slidesThumbNodes(host);
+  var key = thumb ? slidesThumbKeyOf(thumb) : "";
+  nodes.forEach(function (node) {
+    var on = !!thumb && (node === thumb || (key && slidesThumbKeyOf(node) === key));
+    if (node.classList) {
+      if (on) node.classList.add("active");
+      else node.classList.remove("active");
+    }
+    if (node.setAttribute) {
+      if (on) node.setAttribute("aria-current", "true");
+      else node.removeAttribute("aria-current");
+      node.setAttribute("tabindex", on ? "0" : "-1");
+    }
+  });
+  return thumb || null;
+}
+
+function slidesViewHtmlValid(html, deckId) {
+  if (typeof html !== "string" || !html) return false;
+  var parsed = null;
+  try {
+    if (typeof document.createElement === "function") {
+      var temp = document.createElement("div");
+      temp.innerHTML = html;
+      parsed = temp.querySelector ? temp.querySelector(".sl-view[data-presentation-id]") : null;
+    }
+  } catch (error) { parsed = null; }
+  if (parsed) {
+    var id = parsed.getAttribute("data-presentation-id") || "";
+    if (!id || id === "current" || id === "new") return false;
+    if (deckId && deckId !== "current" && id !== deckId) return false;
+    return true;
+  }
+  if (html.indexOf("sl-view") === -1 || html.indexOf("data-presentation-id=") === -1) return false;
+  if (/id="sl-error"|gb-state-error/.test(html)) return false;
+  if (deckId && deckId !== "current" && html.indexOf('data-presentation-id="' + deckId + '"') === -1) return false;
+  return true;
+}
+
+function slidesClearNavMessage() {
+  var host = document.getElementById("slides-tools-status");
+  if (!host || !host.__gbSlidesNavMessage) return;
+  var stale = host.querySelector && host.querySelector(".sl-nav-retry");
+  if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+  host.textContent = "";
+  host.__gbSlidesNavMessage = false;
+}
+
+function slidesNavMessage(message, retry) {
+  var strip = window.GBSlidesFilmstrip;
+  if (strip && typeof strip.announceMessage === "function") strip.announceMessage(message);
+  var host = document.getElementById("slides-tools-status");
+  if (!host) return;
+  host.textContent = message;
+  host.hidden = false;
+  host.__gbSlidesNavMessage = true;
+  if (!retry || typeof host.appendChild !== "function" || typeof document.createElement !== "function") return;
+  var stale = host.querySelector && host.querySelector(".sl-nav-retry");
+  if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+  var button = document.createElement("button");
+  button.type = "button";
+  button.className = "save-status-retry sl-nav-retry";
+  button.textContent = typeof window.gbT === "function" ? window.gbT("slides-retry-action", "Try again") : "Try again";
+  button.setAttribute("aria-label", button.textContent);
+  button.addEventListener("click", function () {
+    slidesClearNavMessage();
+    retry();
+  });
+  host.appendChild(button);
+}
+
+function slidesNavSuccess(token) {
+  var pending = slidesThumbNav.pending;
+  if (!pending || pending.seq !== token) return;
+  slidesThumbNav.confirmedKey = pending.key;
+  slidesThumbNav.confirmedSlide = pending.slideId;
+  slidesThumbNav.pending = null;
+  slidesClearNavMessage();
+}
+
+function slidesNavFail(token) {
+  var pending = slidesThumbNav.pending;
+  if (!pending || pending.seq !== token) return;
+  slidesThumbNav.pending = null;
+  var host = slidesThumbHost();
+  var previous = slidesThumbByKey(host, pending.previousKey) ||
+    slidesThumbBySlide(host, pending.previousSlide) || slidesActiveThumb();
+  slidesMarkActiveThumb(previous);
+  if (previous && document.activeElement && host && host.contains &&
+      host.contains(document.activeElement) && typeof previous.focus === "function") {
+    previous.focus();
+  }
+  var message = typeof window.gbT === "function"
+    ? window.gbT("slides-deck-read-retry", "Could not read the presentation. Your current deck was not changed — try again.")
+    : "Could not read the presentation. Your current deck was not changed — try again.";
+  slidesNavMessage(message, function () {
+    var live = slidesThumbByKey(slidesThumbHost(), pending.key) || pending.thumb;
+    gbSlidesNavigateThumb(live);
+  });
+}
+
+function gbSlidesBindContentView(viewHost) {
+  var view = document.getElementById("slides-view");
+  if (!view && viewHost.querySelector) {
+    view = viewHost.querySelector(".sl-view[data-presentation-id]") || viewHost.querySelector(".sl-view");
+  }
+  if (view && view.dataset && view.dataset.presentationId) {
+    if (window.gbSlidesSyncOpenedView) {
+      window.gbSlidesSyncOpenedView(view);
+    } else {
+      var adopted = view.dataset.presentationId;
+      if (adopted && adopted !== "current" && adopted !== "new") {
+        window.__SLIDES_PRESENTATION_ID = adopted;
+        var titleInput = document.getElementById("presTitle");
+        if (titleInput) {
+          titleInput.setAttribute("hx-vals", JSON.stringify({ id: adopted, action: "rename" }));
+          if (window.htmx && typeof htmx.process === "function") htmx.process(titleInput);
+        }
+        if (window.gbSlidesRequestThumbnails) window.gbSlidesRequestThumbnails(adopted);
+      }
+    }
+  }
+  if (window.SlideCanvas && typeof window.SlideCanvas.attach === "function") window.SlideCanvas.attach(viewHost);
+  if (typeof checkSlidesDraftOnLoad === "function") checkSlidesDraftOnLoad();
+}
+
+function slidesApplyViewHtml(html) {
+  var target = document.getElementById("slides-content");
+  if (!target) return false;
+  target.innerHTML = html;
+  gbSlidesBindContentView(target);
+  if (window.htmx && typeof window.htmx.process === "function") {
+    try { window.htmx.process(target); } catch (error) { /* optional */ }
+  }
+  return true;
+}
+
+function slidesFetchView(seq, url, deckId) {
+  var fetchFn = typeof window.fetch === "function" ? window.fetch.bind(window)
+    : (typeof fetch === "function" ? fetch : null);
+  if (!fetchFn) { slidesNavFail(seq); return Promise.resolve(false); }
+  return Promise.resolve(fetchFn(url, { credentials: "same-origin" }))
+    .then(function (response) {
+      if (!response || !response.ok) throw new Error("HTTP " + (response ? response.status : 0));
+      return response.text ? response.text() : "";
+    })
+    .then(function (html) {
+      if (seq !== slidesThumbNav.seq) return false;
+      if (!slidesViewHtmlValid(html, deckId)) throw new Error("invalid slide fragment");
+      if (!slidesApplyViewHtml(html)) throw new Error("invalid slide fragment");
+      slidesNavSuccess(seq);
+      return true;
+    })
+    .catch(function () {
+      if (seq === slidesThumbNav.seq) slidesNavFail(seq);
+      return false;
+    });
+}
+
+function gbSlidesNavigateThumb(thumb) {
+  if (!thumb) return Promise.resolve(false);
+  var host = slidesThumbHost();
+  var slideId = slidesThumbSlideOf(thumb);
+  var key = slidesThumbKeyOf(thumb);
+  if (slideId === "") return Promise.resolve(false);
+  var previous = slidesActiveThumb();
+  if (!previous) {
+    var canvas = gbSlidesActiveCanvas();
+    var currentSlide = canvas && canvas.dataset ? canvas.dataset.slideId : null;
+    if (currentSlide !== null && currentSlide !== undefined) previous = slidesThumbBySlide(host, currentSlide);
+  }
+  if (!slidesThumbNav.pending && previous) {
+    slidesThumbNav.confirmedKey = slidesThumbKeyOf(previous);
+    slidesThumbNav.confirmedSlide = slidesThumbSlideOf(previous);
+  }
+  if (!slidesThumbNav.confirmedKey) {
+    slidesThumbNav.confirmedKey = previous ? slidesThumbKeyOf(previous) : key;
+    slidesThumbNav.confirmedSlide = previous ? slidesThumbSlideOf(previous) : slideId;
+  }
+  var seq = (slidesThumbNav.seq += 1);
+  slidesThumbNav.pending = {
+    seq: seq, key: key, slideId: slideId, thumb: thumb,
+    previousKey: slidesThumbNav.confirmedKey,
+    previousSlide: slidesThumbNav.confirmedSlide
+  };
+  slidesMarkActiveThumb(thumb);
+  slidesClearNavMessage();
+  gbSlidesMarkTransition();
+  var strip = window.GBSlidesFilmstrip;
+  if (strip && typeof strip.announce === "function") strip.announce(thumb);
+  var deckId = (typeof getSlidesPresentationId === "function" && getSlidesPresentationId()) ||
+    window.__SLIDES_PRESENTATION_ID || "current";
+  var url = "/suite/slides/fragments/presentation-view?id=" + encodeURIComponent(deckId) +
+    "&slide=" + encodeURIComponent(slideId);
+  if (window.htmx && typeof window.htmx.ajax === "function") {
+    try {
+      window.htmx.ajax("GET", url, {
+        source: "#slides-content",
+        target: "#slides-content",
+        swap: "innerHTML",
+        headers: { "X-GB-Slides-Nav": String(seq) }
+      });
+      return Promise.resolve(true);
+    } catch (error) {
+      if (seq === slidesThumbNav.seq) slidesNavFail(seq);
+      return Promise.resolve(false);
+    }
+  }
+  return slidesFetchView(seq, url, deckId);
+}
+window.gbSlidesNavigateThumb = gbSlidesNavigateThumb;
+
+function slidesOnThumbClick(event) {
+  var target = event.target;
+  if (!target || !target.closest) return;
+  var host = slidesThumbHost();
+  if (!host) return;
+  var thumb = target.closest(".sl-thumb");
+  if (!thumb || (host.contains && !host.contains(thumb))) return;
+  if (target.closest("button, .sl-thumb-actions")) return;
+  var strip = window.GBSlidesFilmstrip;
+  if (strip && typeof strip.consumeClickSuppression === "function" && strip.consumeClickSuppression()) {
+    if (event.preventDefault) event.preventDefault();
+    if (event.stopPropagation) event.stopPropagation();
+    return;
+  }
+  if (strip && typeof strip.isDragging === "function" && strip.isDragging()) return;
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.preventDefault) event.preventDefault();
+  gbSlidesNavigateThumb(thumb);
+  if (window.SlidesPresenter && window.SlidesPresenter.isPresenter && window.SlidesPresenter.isPresenter()) {
+    var all = slidesThumbNodes(host);
+    var idx = all.indexOf(thumb);
+    if (idx >= 0 && window.GBCollab) window.GBCollab.send("remote_nav", { slide_index: idx });
+  }
+}
+
+function bindSlidesThumbNavigation() {
+  if (document.__gbSlidesThumbNavBound || typeof document.addEventListener !== "function") return;
+  document.__gbSlidesThumbNavBound = true;
+  document.addEventListener("click", slidesOnThumbClick);
+  document.addEventListener("htmx:configRequest", function (event) {
+    var detail = event.detail || {};
+    var headers = detail.headers || {};
+    var raw = headers["X-GB-Slides-Nav"] || headers["x-gb-slides-nav"];
+    if (raw === undefined || raw === null || raw === "") return;
+    detail.__gbSlidesNavToken = parseInt(raw, 10);
+  });
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var detail = event.detail || {};
+    var config = detail.requestConfig || {};
+    var token = config.__gbSlidesNavToken;
+    if (token === undefined || token === null || isNaN(Number(token))) return;
+    token = Number(token);
+    var target = detail.target;
+    if (!target || target.id !== "slides-content") return;
+    if (token !== slidesThumbNav.seq) {
+      detail.shouldSwap = false;
+      return;
+    }
+    var deckId = (typeof getSlidesPresentationId === "function" && getSlidesPresentationId()) ||
+      window.__SLIDES_PRESENTATION_ID || "current";
+    if (detail.isError || (detail.xhr && detail.xhr.status >= 400) ||
+        !slidesViewHtmlValid(detail.serverResponse, deckId)) {
+      detail.shouldSwap = false;
+      slidesNavFail(token);
+    }
+  });
+  document.addEventListener("htmx:afterRequest", function (event) {
+    var detail = event.detail || {};
+    var config = detail.requestConfig || {};
+    var token = config.__gbSlidesNavToken;
+    if (token === undefined || token === null || isNaN(Number(token))) return;
+    token = Number(token);
+    if (!detail.successful) {
+      slidesNavFail(token);
+      return;
+    }
+    if (token === slidesThumbNav.seq && slidesThumbNav.pending &&
+        slidesThumbNav.pending.seq === token) {
+      slidesNavSuccess(token);
+    }
+  });
+}
+bindSlidesThumbNavigation();
+
 window.refreshSlideView = function (slideIndex) {
   var canvas = gbSlidesActiveCanvas();
   var index = (slideIndex !== undefined && slideIndex !== null)
@@ -460,35 +817,15 @@ document.addEventListener("htmx:afterSwap", function (e) {
     ? target
     : (target.closest ? target.closest("#slides-content") : null);
   if (viewHost) {
-    var view = document.getElementById("slides-view");
-    if (!view && viewHost.querySelector) {
-      view = viewHost.querySelector(".sl-view[data-presentation-id]") ||
-        viewHost.querySelector(".sl-view");
+    gbSlidesBindContentView(viewHost);
+    var detail = (e && e.detail) || {};
+    var config = detail.requestConfig || {};
+    var navToken = config.__gbSlidesNavToken;
+    if (navToken !== undefined && navToken !== null && !isNaN(Number(navToken)) &&
+        Number(navToken) === slidesThumbNav.seq && slidesThumbNav.pending &&
+        slidesThumbNav.pending.seq === Number(navToken)) {
+      slidesNavSuccess(Number(navToken));
     }
-    if (view && view.dataset.presentationId) {
-      // #3756 — a metadata-card swap must bind the title, save target and
-      // filmstrip together. The explicit open path also lands here and is
-      // idempotent, so both paths share this sync.
-      if (window.gbSlidesSyncOpenedView) {
-        window.gbSlidesSyncOpenedView(view);
-      } else {
-        var adopted = view.dataset.presentationId;
-        if (adopted && adopted !== "current" && adopted !== "new") {
-          window.__SLIDES_PRESENTATION_ID = adopted;
-          var titleInput = document.getElementById("presTitle");
-          if (titleInput) {
-            titleInput.setAttribute(
-              "hx-vals",
-              JSON.stringify({ id: adopted, action: "rename" })
-            );
-            if (window.htmx && typeof htmx.process === "function") htmx.process(titleInput);
-          }
-          if (window.gbSlidesRequestThumbnails) window.gbSlidesRequestThumbnails(adopted);
-        }
-      }
-    }
-    SlideCanvas.attach(viewHost);
-    if (typeof checkSlidesDraftOnLoad === "function") checkSlidesDraftOnLoad();
   }
   var thumbsHost = target.id === "sidebar-thumbs"
     ? target
@@ -498,26 +835,8 @@ document.addEventListener("htmx:afterSwap", function (e) {
     var railId = rail && rail.getAttribute ? rail.getAttribute("data-deck-id") : "";
     // Reject a late blank-deck rail; the requested deck is fetched again.
     if (railId && window.gbSlidesRailOpened && window.gbSlidesRailOpened(railId) === false) return;
-    $$(".sl-thumb", thumbsHost).forEach(function (thumb) {
-      thumb.addEventListener("click", function () {
-        var slideId = thumb.dataset.slide;
-        var view = document.getElementById("slides-content");
-        if (view && slideId) {
-          gbSlidesMarkTransition();
-          htmx.ajax("GET", "/suite/slides/fragments/presentation-view", {
-            target: "#slides-content",
-            swap: "innerHTML",
-            values: { id: getSlidesPresentationId(), slide: slideId }
-          });
-        }
-        if (window.SlidesPresenter && window.SlidesPresenter.isPresenter && window.SlidesPresenter.isPresenter()) {
-          var all = window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.nodes
-            ? window.GBSlidesThumbWindow.nodes(thumbsHost, ".sl-thumb")
-            : $$(".sl-thumb");
-          var idx = all.indexOf(thumb);
-          if (idx >= 0 && window.GBCollab) window.GBCollab.send("remote_nav", { slide_index: idx });
-        }
-      });
-    });
+    if (window.GBSlidesFilmstrip && typeof window.GBSlidesFilmstrip.refresh === "function") {
+      window.GBSlidesFilmstrip.refresh();
+    }
   }
 });

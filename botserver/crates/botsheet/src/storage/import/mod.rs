@@ -5,6 +5,7 @@ mod xlsx;
 pub use csv::parse_csv_to_worksheets;
 pub use odf::{is_odf_spreadsheet, parse_ods_to_worksheets};
 pub use xlsx::parse_xlsx_to_worksheets;
+pub(crate) use xlsx::parse_xlsx_to_worksheets_after_preflight;
 
 use crate::types::Spreadsheet;
 use botcore::{ImportSize, WorkClass};

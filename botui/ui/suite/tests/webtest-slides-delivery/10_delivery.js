@@ -1,12 +1,10 @@
 "use strict";
-
 var h = require("./00_harness");
 var test = h.test;
 var assert = h.assert;
 var g = h.loadModules();
 var D = g.D;
 var state = g.state;
-
 function lastKey() {
   return state.statuses.length ? state.statuses[state.statuses.length - 1].key : null;
 }
@@ -25,7 +23,6 @@ function sectionDeck() {
   D.sections.create("B", 3);
   return D.sections.ordered();
 }
-
 test("all eight shipped modules bind one shared delivery namespace", function () {
   ["tr", "escapeHtml", "formatTime", "blank", "load", "save", "patch",
     "customShows", "sections", "captions", "rehearsal", "handouts", "recording"
@@ -34,7 +31,6 @@ test("all eight shipped modules bind one shared delivery namespace", function ()
   });
   assert(D.console && typeof D.console.elapsed === "function", "D.console missing");
 });
-
 test("pure helper entry points are functions", function () {
   ["parseOrder", "create", "find", "list", "remove", "start", "advance",
     "finish", "nextIndex", "prevIndex", "isActive"].forEach(function (name) {
@@ -57,7 +53,6 @@ test("pure helper entry points are functions", function () {
     assert(typeof D.recording[name] === "function", "recording." + name + " missing");
   });
 });
-
 test("blank() has the documented empty shape and deck storage key is stable", function () {
   g.reset();
   var fresh = D.blank();
@@ -67,13 +62,11 @@ test("blank() has the documented empty shape and deck storage key is stable", fu
   assert(fresh.recording.active === false && fresh.recording.duration === 0, "blank recording");
   assert(D.storeKey() === "slides-delivery:demo-deck", "unexpected deck storage key");
 });
-
 test("escapeHtml escapes all five HTML-sensitive characters", function () {
   assert(D.escapeHtml("<a href='x'>&\"") === "&lt;a href=&#39;x&#39;&gt;&amp;&quot;",
     "escapeHtml output mismatch");
   assert(D.escapeHtml(null) === "" && D.escapeHtml(7) === "7", "escapeHtml coercion");
 });
-
 test("formatTime clamps negative and invalid input and formats minutes", function () {
   assert(D.formatTime(0) === "0:00", "zero time");
   assert(D.formatTime(59999) === "0:59", "sub-minute time");
@@ -81,7 +74,6 @@ test("formatTime clamps negative and invalid input and formats minutes", functio
   assert(D.formatTime(3661000) === "61:01", "large duration");
   assert(D.formatTime(-5) === "0:00" && D.formatTime("bad") === "0:00", "clamped time");
 });
-
 test("load() round-trips a saved document through the storage stub", function () {
   g.reset();
   var data = D.blank();
@@ -93,7 +85,6 @@ test("load() round-trips a saved document through the storage stub", function ()
   assert(loaded.shows.length === 1 && loaded.shows[0].order[0] === 2, "shows not reloaded");
   assert(loaded.captions.on === true, "caption flag not reloaded");
 });
-
 test("load() falls back on corrupt JSON and merges partial persisted fields", function () {
   g.reset();
   g.storage.setRaw("{not json");
@@ -111,7 +102,6 @@ test("load() falls back on corrupt JSON and merges partial persisted fields", fu
   assert(merged.handouts.perPage === 6 && merged.recording.duration === 1234, "handout/recording merge");
   assert(merged.shows.length === 0, "absent arrays stay empty");
 });
-
 test("[UAT:SLIDE-09] console next/previous indices clamp at both deck bounds", function () {
   g.reset();
   state.slideCount = 5;
@@ -122,7 +112,6 @@ test("[UAT:SLIDE-09] console next/previous indices clamp at both deck bounds", f
   state.current = 4;
   assert(D.console.previousIndex() === 3 && D.console.nextIndex() === 4, "upper bound");
 });
-
 test("[UAT:SLIDE-09] console timer accumulates only running time across pause and reset", function () {
   g.reset();
   assert(D.console.elapsed() === 0, "initial elapsed");
@@ -140,7 +129,6 @@ test("[UAT:SLIDE-09] console timer accumulates only running time across pause an
   assert(D.console.elapsed() === 2000, "restarted elapsed");
   D.console.pause();
 });
-
 test("parseOrder preserves an explicit slide subset order", function () {
   g.reset();
   var result = D.customShows.parseOrder("3, 1; 5", 6);
@@ -148,7 +136,6 @@ test("parseOrder preserves an explicit slide subset order", function () {
   assert(result.order.join(",") === "2,0,4", "order not preserved");
   assert(D.customShows.parseOrder("2\n4", 6).order.join(",") === "1,3", "newline separator");
 });
-
 test("parseOrder rejects out-of-range, duplicate and non-numeric entries", function () {
   g.reset();
   ["7", "2, 2", "abc", "", "0"].forEach(function (text) {
@@ -156,7 +143,6 @@ test("parseOrder rejects out-of-range, duplicate and non-numeric entries", funct
     assert(result.invalid === true && result.order.length === 0, "accepted " + text);
   });
 });
-
 test("create/find/remove keep an ordered subset with a defensive copy", function () {
   g.reset();
   var input = [2, 0, 4];
@@ -168,7 +154,6 @@ test("create/find/remove keep an ordered subset with a defensive copy", function
   D.customShows.remove(show.id);
   assert(D.customShows.list().length === 0 && D.customShows.find(show.id) === null, "remove failed");
 });
-
 test("start() plays the subset first slide and records the return slide", function () {
   var show = activeShow([2, 0, 4], 1);
   assert(D.customShows.isActive() === true, "show not active");
@@ -178,7 +163,6 @@ test("start() plays the subset first slide and records the return slide", functi
   assert(state.renderCalls > 0, "console was not asked to re-render");
   assert(lastKey() === "slides-delivery-shows-started", "start status missing");
 });
-
 test("next/prev indices walk the show order then return to the deck", function () {
   activeShow([2, 0, 4], 1);
   assert(D.customShows.nextIndex(2) === 0, "second show slide");
@@ -188,7 +172,6 @@ test("next/prev indices walk the show order then return to the deck", function (
   assert(D.customShows.prevIndex(0) === 2, "previous from second show slide");
   assert(D.customShows.prevIndex(4) === 0, "previous from last show slide");
 });
-
 test("advance() on the last show slide finishes and returns to the original slide", function () {
   activeShow([2, 0, 4], 1);
   D.customShows.advance();
@@ -200,21 +183,18 @@ test("advance() on the last show slide finishes and returns to the original slid
   assert(state.current === 1 && state.jumps[state.jumps.length - 1] === 1, "deck not restored");
   assert(lastKey() === "slides-delivery-shows-finished", "finish status missing");
 });
-
 test("ordered() sorts sections deterministically by start", function () {
   var all = sectionDeck();
   assert(all.map(function (s) { return s.start; }).join(",") === "0,3,7", "start order");
   assert(D.sections.ordered().map(function (s) { return s.id; }).join(",") ===
     all.map(function (s) { return s.id; }).join(","), "ordering is not deterministic");
 });
-
 test("owner() maps every slide to exactly one section", function () {
   var all = sectionDeck();
   assert(D.sections.owner(0, all).start === 0 && D.sections.owner(2, all).start === 0, "first section");
   assert(D.sections.owner(3, all).start === 3 && D.sections.owner(6, all).start === 3, "second section");
   assert(D.sections.owner(7, all).start === 7 && D.sections.owner(9, all).start === 7, "last section");
 });
-
 test("bounds() partitions the deck with no gaps or overlaps", function () {
   var all = sectionDeck();
   var ranges = all.map(function (section) { return D.sections.bounds(section, all); });
@@ -225,7 +205,6 @@ test("bounds() partitions the deck with no gaps or overlaps", function () {
     if (index > 0) assert(range.from === ranges[index - 1].to + 1, "partition gap/overlap");
   });
 });
-
 test("section neighbours drive navigation and the default section is protected", function () {
   sectionDeck();
   state.current = 4;
@@ -240,7 +219,6 @@ test("section neighbours drive navigation and the default section is protected",
   assert(D.sections.jumpNext() === false, "jumpNext at last section");
   assert(D.sections.remove("default") === false, "default section was removable");
 });
-
 test("caption style sanitizes colours and clamps size to the supported range", function () {
   g.reset();
   var style = D.captions.style();
@@ -260,7 +238,6 @@ test("caption style sanitizes colours and clamps size to the supported range", f
   style = D.captions.style();
   assert(style.color === "#abc" && style.size === 10, "lower clamp");
 });
-
 test("toggle() switches captions on/off and reports each state", function () {
   g.reset();
   assert(D.captions.isOn() === false, "initial caption state");
@@ -270,7 +247,6 @@ test("toggle() switches captions on/off and reports each state", function () {
   assert(lastKey() === "slides-delivery-captions-off", "off status missing");
   assert(D.load().captions.on === false, "toggle not persisted");
 });
-
 test("setTarget() stores floored non-negative seconds per slide", function () {
   g.reset();
   assert(D.rehearsal.setTarget(2, "45.9") === 45, "fractional target");
@@ -278,7 +254,6 @@ test("setTarget() stores floored non-negative seconds per slide", function () {
   assert(D.rehearsal.targets()[2] === 45 && D.rehearsal.targets()[0] === 0, "targets not stored");
   assert(D.rehearsal.targets()[1] === undefined, "unset slide gained a target");
 });
-
 test("lap() records per-slide durations and cumulative totals", function () {
   g.reset();
   state.slideCount = 10;
@@ -297,7 +272,6 @@ test("lap() records per-slide durations and cumulative totals", function () {
   Object.keys(actual).forEach(function (key) { total += actual[key]; });
   assert(total === 10, "total duration mismatch");
 });
-
 test("rows() computes per-slide delta and over/under/missing status", function () {
   g.reset();
   D.rehearsal.setTarget(0, 5);
@@ -310,7 +284,6 @@ test("rows() computes per-slide delta and over/under/missing status", function (
   assert(rows[2].index === 2 && rows[2].target === null && rows[2].actual === 3 &&
     rows[2].status === "missing", "missing-target row");
 });
-
 test("apply() records a local appliedAt timestamp and reports status", function () {
   g.reset();
   g.setClock(12345);
@@ -318,7 +291,6 @@ test("apply() records a local appliedAt timestamp and reports status", function 
   assert(D.load().rehearsal.appliedAt === 12345, "appliedAt not persisted");
   assert(lastKey() === "slides-delivery-rehearsal-applied", "apply status missing");
 });
-
 test("[UAT:SLIDE-06] pageCount() computes pages for 1/2/4/6-up layouts", function () {
   assert(D.handouts.ALLOWED.join(",") === "1,2,4,6", "allowed layout set");
   assert(D.handouts.pageCount(10, 1) === 10, "1-up");
@@ -328,7 +300,6 @@ test("[UAT:SLIDE-06] pageCount() computes pages for 1/2/4/6-up layouts", functio
   assert(D.handouts.pageCount(6, 6) === 1 && D.handouts.pageCount(7, 6) === 2, "exact fill");
   assert(D.handouts.pageCount(0, 4) === 0 && D.handouts.pageCount("bad", 4) === 0, "empty deck");
 });
-
 test("setPerPage() persists allowed values and rejects unsupported ones", function () {
   g.reset();
   assert(D.handouts.perPage() === 4, "default layout");
@@ -339,7 +310,6 @@ test("setPerPage() persists allowed values and rejects unsupported ones", functi
   D.patch(function (data) { data.handouts.perPage = 3; });
   assert(D.handouts.perPage() === 4, "corrupt stored layout not fallback");
 });
-
 test("start/stop toggle recording state and account for duration", function () {
   g.reset();
   g.setClock(1000);
@@ -355,7 +325,6 @@ test("start/stop toggle recording state and account for duration", function () {
   assert(D.recording.elapsed() === 10000, "duration kept growing after stop");
   assert(D.recording.stop() === false, "double stop accepted");
 });
-
 test("resume() restores an active recording from persisted state", function () {
   g.reset();
   D.patch(function (data) {
@@ -370,13 +339,11 @@ test("resume() restores an active recording from persisted state", function () {
   assert(D.load().recording.duration === 2500, "resume overwrote stored duration");
   D.recording.stop();
 });
-
 test("STATIC: jump() clamps the target before navigating", function () {
   var src = g.source("slides/modules/51_delivery_state.js");
   assert(/D\.jump = function/.test(src), "jump definition missing");
   assert(/Math\.max\(0,\s*Math\.min\(count - 1,/.test(src), "bounds clamp missing in jump()");
 });
-
 test("STATIC: captions render one sample cue; no timed cue lookup ships", function () {
   var src = g.source("slides/modules/55_delivery_captions.js");
   assert(/stm-transcript-cue sd-caption-cue/.test(src), "sample cue markup missing");
@@ -384,10 +351,90 @@ test("STATIC: captions render one sample cue; no timed cue lookup ships", functi
   assert(typeof D.captions.cueAt === "undefined", "unexpected runtime cue lookup");
   assert(!/parseVtt|cueAt|activeCue/.test(src), "timed cue engine unexpectedly in delivery module");
 });
-
 test("STATIC: handout render lays out page*size+cell and marks empty slots", function () {
   var src = g.source("slides/modules/57_delivery_handouts.js");
   assert(/Math\.ceil\(count \/ size\)/.test(src), "page count formula missing");
   assert(/page \* size \+ cell/.test(src), "slide-to-cell mapping missing");
   assert(/cell < size/.test(src) && /sd-handout-cell-empty/.test(src), "empty-slot handling missing");
+});
+test("#4202 stable slide keys drive notes storage and local state revision", function () {
+  g.reset();
+  assert(D.slideKey(2) === "s:2", "numeric fallback key is stable per slide");
+  var key = D.saveNote(2, "speaker-only note");
+  assert(key === "s:2", "note saved under stable slide key");
+  assert(D.load().notes["s:2"] === "speaker-only note", "note not stored by stable key");
+  assert(D.load().notes[2] === undefined, "note leaked back to numeric index");
+  assert(D.noteFor({ index: 2, key: "s:2" }) === "speaker-only note", "note lookup by stable key");
+  D.saveNote(2, "moved with the slide");
+  assert(D.load().notes["s:2"] === "moved with the slide", "note update kept stable key");
+  D.storeKey();
+  D.patch(function (data) { data.timing = { raw: "original" }; });
+  assert(D.load().timing.raw === "original", "unknown timing payload was dropped by load()");
+});
+test("#4202 custom show and section entries remember slide identities", function () {
+  g.reset();
+  var show = D.customShows.create("Ordered", [2, 0, 4]);
+  assert(show.orderKeys.join(",") === "s:2,s:0,s:4", "custom show lost slide keys");
+  var section = D.sections.create("Start", 3);
+  assert(section.startKey === "s:3", "section lost its start slide key");
+  assert(D.sections.owner(4).id === section.id, "section owner lookup changed");
+});
+test("#4202 console countdown is separate from elapsed and resets cleanly", function () {
+  g.reset();
+  g.setClock(1000);
+  D.console.setCountdown(5000);
+  assert(D.console.countdown() === 5000, "countdown did not start");
+  g.advanceClock(2000);
+  assert(D.console.countdown() === 3000, "countdown did not tick down");
+  D.console.reset();
+  assert(D.console.countdown() === 0, "reset did not clear countdown");
+});
+test("#4202 pre-show summary reports unsupported builds, transitions, media and timing", function () {
+  var model = {
+    slides: [{
+      elements: [{ id: "el1", animations: [{ animation_type: "paragraph-build", trigger: "on_click" }] }],
+      transition: { transition_type: "morph" },
+      timing: { original: true },
+      media: [{ media_type: "video" }]
+    }]
+  };
+  var summary = D.presenterSupport.summary(model);
+  assert(summary.builds.length === 1, "build summary missing");
+  assert(summary.transitions.length === 1, "transition summary missing");
+  assert(summary.media.length === 1, "media summary missing");
+  assert(summary.timing.length === 1, "timing summary missing");
+  assert(summary.staticFallback === true, "unsupported timing must request static fallback");
+  assert(typeof D.presenterInput.keyDown === "function" &&
+    typeof D.presenterInput.bindAudience === "function", "presenter input helpers missing");
+});
+test("STATIC: #4202 previews and touch use shared scene, never thumb chrome or fixed 960x540", function () {
+  var consoleSrc = g.source("slides/modules/52_delivery_console.js");
+  var sceneSrc = g.source("slides/modules/53_delivery_shows.js");
+  var touchSrc = g.source("slides/modules/99_present_touch.js");
+  var notesSrc = g.source("slides/modules/91c_present_notes_review.js");
+  var initSrc = g.source("slides/modules/59_delivery_init.js");
+  var stateSrc = g.source("slides/modules/51_delivery_state.js");
+  assert(consoleSrc.indexOf('querySelectorAll(".sl-thumb")') === -1, "console still indexes mounted thumbs");
+  assert(consoleSrc.indexOf("D.renderScene") !== -1, "console previews do not use the shared scene");
+  assert(consoleSrc.indexOf("D.waitForSlide") !== -1 && consoleSrc.indexOf("D.preloadScene") !== -1,
+    "console navigation does not wait/preload");
+  assert(sceneSrc.indexOf("cleanRoot") !== -1 && sceneSrc.indexOf("sl-notes") !== -1,
+    "shared scene does not strip editor chrome");
+  assert(sceneSrc.indexOf("aspectRatio") !== -1, "shared scene ignores authored aspect ratio");
+  assert(sceneSrc.indexOf("data-page-width") !== -1 && sceneSrc.indexOf("data-page-height") !== -1,
+    "shared scene ignores authored page dimensions");
+  assert(!/setTimeout\(\s*render\s*,\s*260\s*\)/.test(touchSrc) && touchSrc.indexOf("RERENDER_MS") === -1,
+    "touch present still waits a fixed 260ms");
+  assert(touchSrc.indexOf('width = "960px"') === -1 && touchSrc.indexOf('height = "540px"') === -1,
+    "touch present still clones a fixed 960x540 canvas");
+  assert(touchSrc.indexOf("waitForSlide") !== -1 && touchSrc.indexOf("renderScene") !== -1,
+    "touch present does not wait for the matching slide scene");
+  assert(notesSrc.indexOf("slide_id=") !== -1 && notesSrc.indexOf("AbortController") !== -1,
+    "notes review is not keyed/cancellable");
+  assert(initSrc.indexOf("Present from beginning") !== -1 &&
+    initSrc.indexOf("Present from current slide") !== -1 &&
+    initSrc.indexOf("Presenter View") !== -1 && initSrc.indexOf("Exit presentation") !== -1,
+    "presenter actions are not discoverable");
+  assert(stateSrc.indexOf("D.waitForSlide") !== -1 && stateSrc.indexOf("D.saveNote") !== -1,
+    "state module lacks stable-key resolution helpers");
 });
