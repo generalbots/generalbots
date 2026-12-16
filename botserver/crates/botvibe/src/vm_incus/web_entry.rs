@@ -182,21 +182,25 @@ pub(crate) fn resolve_web_entry(files: &[serde_json::Value]) -> WebEntry {
     }
 }
 
-/// Same TCP :3000 liveness probe in Python for runtime-python projects (the
-/// base image may not have node installed, so the node probe would always
-/// fail and wrongly trigger a static fallback).
-pub(crate) const HEALTH_PROBE_PYTHON: &str = r#"import socket, sys, time
-attempts = int(sys.argv[1] if len(sys.argv) > 1 else 20)
-tried = 0
-while tried < attempts:
-    try:
-        s = socket.create_connection(('127.0.0.1', 3000), timeout=1)
-    except OSError:
-        tried += 1
-        time.sleep(1)
-        continue
-    s.close()
+/// Readiness probe for containers that have Python without Node.
+pub(crate) const HEALTH_PROBE_PYTHON: &str = r#"import http.client, socket, sys, time
+mode = sys.argv[1] if len(sys.argv) > 1 else "20"
+if mode == "port-free":
+    with socket.socket() as listener:
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", 3000))
     sys.exit(0)
+for _ in range(int(mode)):
+    connection = http.client.HTTPConnection("127.0.0.1", 3000, timeout=1)
+    try:
+        connection.request("GET", "/")
+        if 200 <= connection.getresponse().status < 500:
+            sys.exit(0)
+    except (OSError, http.client.HTTPException):
+        pass
+    finally:
+        connection.close()
+    time.sleep(1)
 sys.exit(1)
 "#;
 

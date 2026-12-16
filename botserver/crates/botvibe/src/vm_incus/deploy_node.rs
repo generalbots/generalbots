@@ -211,17 +211,4 @@ impl VmLifecycle {
         result
     }
 
-    /// Windows variant: the existing `deploy_node_files` flow already runs
-    /// the app in the WSL-hosted Incus container; `run_dev_app` is the
-    /// platform-neutral entry point used by the projects API.
-    #[cfg(target_os = "windows")]
-    pub(crate) fn run_dev_app(
-        &self,
-        name: &str,
-        files: &[serde_json::Value],
-        host_port: u16,
-        database_url: Option<&str>,
-    ) -> Result<String, String> {
-        self.deploy_node_files(name, files, host_port, database_url)
-    }
 }

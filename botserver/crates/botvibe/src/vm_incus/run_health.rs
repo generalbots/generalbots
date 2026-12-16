@@ -10,7 +10,6 @@ impl VmLifecycle {
     /// Python apps check for `python3` (and pip so `requirements.txt` deps
     /// resolve before the service starts); node apps check for
     /// `nodejs`/`npm`; static fallbacks run with node.
-    #[cfg(not(target_os = "windows"))]
     pub(crate) fn install_run_dependencies(
         &self,
         name: &str,
@@ -215,15 +214,14 @@ impl VmLifecycle {
         Ok(format!("/opt/vibe/{probe_file}"))
     }
 
-    /// Run the pushed health probe; true when something listens on :3000.
-    #[cfg(not(target_os = "windows"))]
-    pub(crate) fn run_is_listening(
+    /// Run the bounded HTTP or port availability probe in the container.
+    pub(crate) fn run_health_probe(
         &self,
         name: &str,
         interpreter: &str,
         probe: &str,
-        attempts: u32,
-    ) -> bool {
+        mode: &str,
+    ) -> Result<(), String> {
         self.incus_run(
             &[
                 "exec".to_string(),
@@ -231,11 +229,12 @@ impl VmLifecycle {
                 "--".to_string(),
                 interpreter.to_string(),
                 probe.to_string(),
-                attempts.to_string(),
+                mode.to_string(),
             ],
             60,
         )
-        .is_ok()
+        .map(|_| ())
+        .map_err(|error| format!("VM app readiness probe: {error}"))
     }
 
     /// Run a sequence of `systemctl` commands inside the dev container.

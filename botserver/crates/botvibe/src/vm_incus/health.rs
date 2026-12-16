@@ -3,23 +3,37 @@
 use super::*;
 
 /// Health-check probe pushed into the dev container and run with `node`.
-/// Exits 0 as soon as something listens on 127.0.0.1:3000, otherwise after
-/// `attempts` tries with a 1s pause each. Kept as a FILE (not a `bash -c`
+/// Checks for a free port before startup or waits for a usable HTTP response.
+/// Kept as a FILE (not a `bash -c`
 /// string) because the command guard rejects shell metacharacters in
 /// arguments: `;`, `$`, `>` and `&` would make an inline probe fail to
 /// spawn and wrongly classify every app as "not listening".
 pub(crate) const HEALTH_PROBE_JS: &str = r#"'use strict';
 const net = require('net');
-const attempts = Number(process.argv[2] || 20);
-let tried = 0;
-function probe() {
-  if (tried >= attempts) { process.exit(1); }
-  tried += 1;
-  const sock = net.connect(3000, '127.0.0.1');
-  sock.on('connect', () => { sock.destroy(); process.exit(0); });
-  sock.on('error', () => { sock.destroy(); setTimeout(probe, 1000); });
+const http = require('http');
+const mode = process.argv[2];
+if (mode === 'port-free') {
+  const listener = net.createServer();
+  listener.on('error', () => process.exit(1));
+  listener.listen(3000, '127.0.0.1', () => listener.close(() => process.exit(0)));
+} else {
+  let remaining = Number(mode || 20);
+  function retry() {
+    if (remaining <= 0) process.exit(1);
+    else setTimeout(probe, 1000);
+  }
+  function probe() {
+    remaining -= 1;
+    const request = http.get({host: '127.0.0.1', port: 3000, timeout: 1000}, (response) => {
+      if (response.statusCode >= 200 && response.statusCode < 500) process.exit(0);
+      response.destroy();
+      retry();
+    });
+    request.on('timeout', () => request.destroy(new Error('timeout')));
+    request.on('error', retry);
+  }
+  probe();
 }
-probe();
 "#;
 
 pub(crate) fn checked_run(
