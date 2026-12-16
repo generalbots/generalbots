@@ -12,23 +12,25 @@ fn the_demo_flag_is_off_by_default_and_off_for_unexpected_values() {
     assert!(demo_flag(Some("1")));
     assert!(demo_flag(Some(" TRUE ")));
     assert!(demo_flag(Some("on")));
+}
+
+#[test]
+fn run_mode_from_label_accepts_normalized_input_and_defaults_to_real() {
     assert_eq!(RunMode::from_label("demo"), RunMode::Demo);
+    assert_eq!(RunMode::from_label(" DeMo "), RunMode::Demo);
     assert_eq!(RunMode::from_label("real"), RunMode::Real);
+    assert_eq!(RunMode::from_label(" REAL "), RunMode::Real);
     assert_eq!(RunMode::from_label("anything-else"), RunMode::Real);
-    assert_eq!(RunMode::parse_label(" real "), None);
-    assert_eq!(RunMode::parse_label("DEMO"), None);
-    assert_eq!(RunMode::parse_label("anything-else"), None);
-    assert_eq!(RunMode::parse_label(""), None);
+    assert_eq!(RunMode::from_label(""), RunMode::Real);
 }
 
 #[test]
 fn persisted_run_modes_require_canonical_labels_and_reject_unknown_values() {
     // Persisted values are written by this crate in canonical lowercase; a
     // corrupt or newer-schema value must fail closed instead of becoming Real.
-    for label in ["real", "demo"] {
-        assert!(RunMode::parse_label(label).is_some(), "label: {label:?}");
-    }
-    for label in ["", " REAL ", " DeMo ", "production", "real-mode", "demo "] {
+    assert_eq!(RunMode::parse_label("real"), Some(RunMode::Real));
+    assert_eq!(RunMode::parse_label("demo"), Some(RunMode::Demo));
+    for label in ["", "REAL", "DEMO", " real ", " DeMo ", "demo ", "future", "real-mode"] {
         assert_eq!(RunMode::parse_label(label), None, "label: {label:?}");
     }
 }
@@ -118,17 +120,6 @@ fn demo_arithmetic_matches_the_retired_runner_rules() {
     assert_eq!(progress_percent(0.0, 10.0, 12.0), 100);
     assert_eq!(progress_percent(5.0, 5.0, 5.0), 100);
 }
-
-#[test]
-fn persisted_run_modes_require_canonical_labels() {
-    assert_eq!(RunMode::parse_label("real"), Some(RunMode::Real));
-    assert_eq!(RunMode::parse_label("demo"), Some(RunMode::Demo));
-    assert_eq!(RunMode::parse_label(" REAL"), None);
-    assert_eq!(RunMode::parse_label("demo "), None);
-    assert_eq!(RunMode::parse_label("DEMO"), None);
-    assert_eq!(RunMode::parse_label("future"), None);
-}
-
 
 #[test]
 fn historical_completed_runs_are_flagged_without_restarting_automation() {
