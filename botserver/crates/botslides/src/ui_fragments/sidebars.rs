@@ -245,8 +245,21 @@ fn render_table_html(data: &crate::types::TableData) -> String {
         html.push_str("<tr>");
         for cell in row {
             let tag = if row_index == 0 { "th" } else { "td" };
+            let span = format!(
+                "{}{}",
+                if cell.colspan > 1 {
+                    format!(" colspan=\"{}\"", cell.colspan)
+                } else {
+                    String::new()
+                },
+                if cell.rowspan > 1 {
+                    format!(" rowspan=\"{}\"", cell.rowspan)
+                } else {
+                    String::new()
+                }
+            );
             html.push_str(&format!(
-                r#"<{tag} style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;">{}</{tag}>"#,
+                r#"<{tag}{span} style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;">{}</{tag}>"#,
                 html_escape(&cell.content)
             ));
         }
@@ -441,8 +454,31 @@ pub(crate) fn render_slide_preview(slide: &Slide) -> String {
     render_slide_mode(slide, false)
 }
 
+fn luminance_is_dark(color: &str) -> bool {
+    let hex = color.trim().trim_start_matches('#');
+    if hex.len() != 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return false;
+    }
+    let channel = |range: std::ops::Range<usize>| {
+        u8::from_str_radix(&hex[range], 16).unwrap_or(255) as f64 / 255.0
+    };
+    let linear = |value: f64| {
+        if value <= 0.03928 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(channel(0..2)) + 0.7152 * linear(channel(2..4)) + 0.0722 * linear(channel(4..6)) < 0.35
+}
+
 fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
     let mut html = String::new();
+    let fallback_ink = if luminance_is_dark(slide.background.color.as_deref().unwrap_or("#ffffff")) {
+        "#f8fafc"
+    } else {
+        "#0f172a"
+    };
     for e in &slide.elements {
         let style = format!(
             "position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;transform:rotate({r}deg);transform-origin:center center;z-index:{z};",
@@ -455,8 +491,8 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
             .clone()
             .unwrap_or_else(|| "transparent".to_string());
         // #4187/#4198 — a shape with an authored fill paints it; text without
-        // a resolved colour uses a legible ink instead of near-white.
-        let color = css_color(e.style.color.as_deref(), "#0f172a");
+        // a resolved colour uses a legible ink against the effective page.
+        let color = css_color(e.style.color.as_deref(), fallback_ink);
         let font_size = e.style.font_size.unwrap_or(16.0);
         let font_family = e
             .style

@@ -1257,7 +1257,8 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
             None => 0,
         };
         println!(
-            "OK: 8 catalogues / {key_count} keys, {} pages, skip link, one h1, sequential headings, details/summary, authoritative marker, contact link, contrast and focus",
+            "OK: {} catalogues / {key_count} keys, {} pages, skip link, one h1, sequential headings, details/summary, authoritative marker, contact link, contrast and focus",
+            catalogs.len(),
             files.len()
         );
         Ok(ExitCode::SUCCESS)

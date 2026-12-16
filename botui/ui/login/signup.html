@@ -335,8 +335,22 @@
 <div class="bottombar"></div>
 
 <script>
+function gbCloudBaseUrl() {
+  if (window.GB_CLOUD_URL) return window.GB_CLOUD_URL;
+  try {
+    var u = new URL(window.location.origin);
+    if (u.port === '5000') { u.port = '4000'; return u.origin; }
+    if (/^login\./i.test(u.hostname)) {
+      u.hostname = 'cloud.' + u.hostname.slice('login.'.length);
+      return u.origin;
+    }
+    return u.origin;
+  } catch (_) {
+    return window.location.origin;
+  }
+}
 window.CLOUD_CONFIG = {
-  baseUrl: window.GB_CLOUD_URL || window.location.origin.replace(/:(\d+)$/, function(_, p) { return p === '5000' ? ':4000' : ':' + p }),
+  baseUrl: gbCloudBaseUrl(),
   contactUrl: 'https://pragmatismo.com.br/contact',
   docsUrl: 'https://docs.generalbots.org',
   salesEmail: 'sales@pragmatismo.com.br',

@@ -156,11 +156,37 @@ function announce(liveEl, msg) {
   if (liveEl) liveEl.textContent = msg || '';
 }
 function showFormError(errEl, liveEl, msg) {
+  var text = msg == null ? '' : String(msg);
   if (errEl) {
-    errEl.textContent = msg;
-    errEl.style.display = 'block';
+    /* One visible error surface; #login-live is kept for progress only so
+     * screen readers and sighted users do not get the failure twice. */
+    errEl.textContent = text;
+    errEl.style.display = text ? 'block' : 'none';
   }
-  announce(liveEl, msg);
+  if (liveEl) liveEl.textContent = errEl ? '' : text;
+}
+
+function isBackendUnavailable(status, data) {
+  if (status >= 500) return true;
+  if (!data || typeof data !== 'object') return false;
+  var code = String(data.error_code || data.code || data.error || '');
+  if (/^(proxy_error|backend_unavailable|service_unavailable)$/i.test(code)) return true;
+  var detail = String(data.detail || data.message || '');
+  return /proxy error|error sending request|backend[_ ]unavailable|service[_ ]unavailable/i.test(detail) ||
+    /\b(?:localhost|127\.0\.0\.1|\[::1\]):\d+\b/i.test(detail);
+}
+
+function authErrorMessage(status, data, fallbackKey, fallbackText) {
+  if (isBackendUnavailable(status, data)) {
+    var signup = fallbackKey === 'signup-error-failed';
+    return _t(signup ? 'signup-error-service-unavailable' : 'login-error-service-unavailable',
+      signup
+        ? 'The account service is temporarily unavailable. Try again in a moment; if it persists, contact your administrator.'
+        : 'The sign-in service is temporarily unavailable. Try again in a moment; if it persists, contact your administrator.');
+  }
+  var raw = data && typeof data === 'object' ? (data.detail || data.error || '') : '';
+  if (typeof raw === 'string' && raw.trim()) return raw.trim();
+  return _t(fallbackKey, fallbackText);
 }
 
 /* #4145 — a phone suspends a request when the app is backgrounded or the
@@ -178,6 +204,8 @@ function authRequestPath(path, payload) {
   var controller = typeof AbortController === 'function' ? new AbortController() : null;
   var options = {
     method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   };
@@ -252,7 +280,8 @@ async function handleLogin(e) {
     let data = {};
     try { data = JSON.parse(text); } catch (_) { data = { detail: text }; }
     if (!res.ok) {
-      showFormError(errEl, liveEl, data.detail || data.error || _t('login-error-failed', 'Login failed. Check your credentials.'));
+      showFormError(errEl, liveEl, authErrorMessage(
+        res.status, data, 'login-error-failed', 'Login failed. Check your credentials.'));
       return;
     }
     if (data.redirect) {
@@ -364,7 +393,8 @@ async function handleSignup(e) {
     let data = {};
     try { data = JSON.parse(text); } catch (_) { data = { detail: text }; }
     if (!res.ok) {
-      showFormError(errEl, liveEl, data.detail || _t('signup-error-failed', 'Signup failed.'));
+      showFormError(errEl, liveEl, authErrorMessage(
+        res.status, data, 'signup-error-failed', 'Signup failed.'));
       return;
     }
     const token = data.token;
@@ -548,6 +578,8 @@ if (typeof module !== 'undefined' && module.exports) {
     resolveRedirect: resolveRedirect,
     runRedirectSelfTest: runRedirectSelfTest,
     buildAuthDestination: buildAuthDestination,
-    cloudTargetOrigin: cloudTargetOrigin
+    cloudTargetOrigin: cloudTargetOrigin,
+    isBackendUnavailable: isBackendUnavailable,
+    authErrorMessage: authErrorMessage
   };
 }

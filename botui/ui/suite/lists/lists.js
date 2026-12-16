@@ -6,359 +6,429 @@ function escapeHtml(str) {
     if (window.GBShared && window.GBShared.html && window.GBShared.html.escape) return window.GBShared.html.escape(str);
     return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
+function t(key, fallback, params) {
+    let text = typeof window.gbT === 'function' ? window.gbT(key, fallback) : (fallback === undefined ? key : fallback);
+    if (params) Object.keys(params).forEach(function(name) { text = String(text).split('{' + name + '}').join(String(params[name])); });
+    return text;
+}
+function toast(message, kind) {
+    if (message && window.GBToasts && typeof window.GBToasts.show === 'function') window.GBToasts.show('Lists', message, kind || 'success');
+}
 function csvCell(v) {
     var s = String(v == null ? '' : v);
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
-    if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g,'""') + '"';
-    return '"' + s.replace(/"/g,'""') + '"';
+    return '"' + s.replace(/"/g, '""') + '"';
 }
 function parseCsvLine(line) {
-    const cells = [];
-    let value = '', quoted = false;
+    const cells = []; let value = '', quoted = false;
     for (let i = 0; i < line.length; i += 1) {
         const ch = line[i];
-        if (ch === '"') {
-            if (quoted && line[i + 1] === '"') { value += '"'; i += 1; }
-            else { quoted = !quoted; }
-        } else if (ch === ',' && !quoted) {
-            cells.push(value.trim()); value = '';
-        } else value += ch;
+        if (ch === '"') { if (quoted && line[i + 1] === '"') { value += '"'; i += 1; } else quoted = !quoted; }
+        else if (ch === ',' && !quoted) { cells.push(value.trim()); value = ''; }
+        else value += ch;
     }
     cells.push(value.trim());
     return cells;
 }
-let allLists = [];
-let currentFilter = 'all';
-let currentSearch = '';
-let editingListId = null;
-let membersListId = null;
+async function readResponse(resp) {
+    let raw = ''; try { if (resp && typeof resp.text === 'function') raw = await resp.text(); } catch (e) { void e; }
+    let body = null; if (raw) { try { body = JSON.parse(raw); } catch (e) { body = null; } }
+    return { raw: raw, body: body };
+}
+function responseError(resp, raw, body, fallback) {
+    if (body && typeof body === 'object') return String(body.message || body.error || body.code || fallback);
+    const text = String(raw || '').trim();
+    if (text && text.charAt(0) !== '<' && text.length <= 300) return text;
+    return resp && resp.status ? fallback + ' (' + resp.status + ')' : fallback;
+}
+let allLists = [], currentFilter = 'all', currentSearch = '', selectedListId = null;
+let listModalOpener = null, deleteConfirmHandler = null, importBusy = false;
 
+function selectedList() {
+    return selectedListId ? allLists.find(function(l) { return String(l.id) === String(selectedListId); }) || null : null;
+}
+function syncCardSelection() {
+    const grid = document.getElementById('listsList');
+    if (!grid) return;
+    grid.querySelectorAll('.list-card').forEach(function(card) {
+        const on = !!selectedListId && card.getAttribute('data-id') === String(selectedListId);
+        card.classList.toggle('is-selected', on);
+        card.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+}
+function renderListDetail() {
+    if (window.GBListsDetail && typeof window.GBListsDetail.render === 'function') {
+        window.GBListsDetail.render(selectedList(), {
+            t: t, escapeHtml: escapeHtml, edit: showListModal,
+            members: function(id) { if (typeof window.showMembersModal === 'function') window.showMembersModal(id); },
+            exportList: exportSingleList, remove: showDeleteModal
+        });
+    }
+}
+function selectList(listId) {
+    const list = allLists.find(function(l) { return String(l.id) === String(listId); });
+    selectedListId = list ? String(list.id) : null;
+    syncCardSelection();
+    renderListDetail();
+    const panel = document.getElementById('lists-detail');
+    if (panel && !panel.hidden && typeof panel.scrollIntoView === 'function') {
+        try { panel.scrollIntoView({ block: 'nearest' }); } catch (e) { void e; }
+    }
+}
+function setFormStatus(message, kind) {
+    const status = document.getElementById('list-form-status');
+    if (status) { status.textContent = message || ''; status.className = 'lists-form-status' + (kind ? ' is-' + kind : ''); }
+}
+function setDeleteStatus(message, kind) {
+    const status = document.getElementById('delete-modal-status');
+    if (status) { status.textContent = message || ''; status.className = 'lists-form-status' + (kind ? ' is-' + kind : ''); }
+}
+function syncQueryGroup() {
+    const select = document.getElementById('list-form-type');
+    const group = document.getElementById('query-group');
+    if (group) group.style.display = select && select.value === 'dynamic' ? 'block' : 'none';
+}
+function updateSegmentSummary() {
+    const summary = document.getElementById('lists-segment-summary');
+    if (!summary) return;
+    const hidden = document.getElementById('list-form-segment-json');
+    const ns = window.GBSegments;
+    if (ns && typeof ns.renderSummary === 'function') ns.renderSummary(hidden ? hidden.value : '');
+    else if (!hidden || !hidden.value) summary.textContent = t('segments-summary-empty', 'No structured segment yet.');
+}
 function showListModal(listId) {
     const modal = document.getElementById('list-modal');
+    if (!modal) return;
     const title = document.getElementById('list-modal-title');
     const submit = document.getElementById('list-form-submit');
-    editingListId = listId || null;
-
+    const nameInput = document.getElementById('list-form-name');
+    const typeSelect = document.getElementById('list-form-type');
+    const queryInput = document.getElementById('list-form-query');
+    const segInput = document.getElementById('list-form-segment-json');
+    listModalOpener = document.activeElement;
     if (listId) {
-        title.textContent = 'Edit List';
-        submit.textContent = 'Save Changes';
-        const list = allLists.find(l => l.id === listId);
+        if (title) title.textContent = t('lists-edit-title', 'Edit List');
+        if (submit) submit.textContent = t('lists-save-changes', 'Save Changes');
+        const list = allLists.find(function(l) { return String(l.id) === String(listId); });
         if (list) {
-            document.getElementById('list-form-id').value = list.id;
-            document.getElementById('list-form-name').value = list.name;
-            document.getElementById('list-form-type').value = list.list_type || 'static';
-            document.getElementById('list-form-query').value = list.query_text || '';
+            document.getElementById('list-form-id').value = list.id || listId;
+            if (nameInput) nameInput.value = list.name || '';
+            if (typeSelect) typeSelect.value = list.list_type || 'static';
+            if (queryInput) queryInput.value = list.query_text || '';
+            if (segInput) segInput.value = list.criteria ? JSON.stringify(list.criteria) : '';
+            selectedListId = String(list.id);
+            syncCardSelection();
+            renderListDetail();
         }
     } else {
-        title.textContent = 'Create List';
-        submit.textContent = 'Create List';
-        document.getElementById('list-form').reset();
+        if (title) title.textContent = t('lists-create-title', 'Create List');
+        if (submit) submit.textContent = t('lists-create-submit', 'Create List');
+        const form = document.getElementById('list-form');
+        if (form && typeof form.reset === 'function') form.reset();
         document.getElementById('list-form-id').value = '';
+        if (segInput) segInput.value = '';
     }
+    syncQueryGroup();
+    updateSegmentSummary();
+    setFormStatus('', '');
+    if (submit) submit.disabled = false;
     modal.style.display = 'flex';
+    if (nameInput && typeof nameInput.focus === 'function') nameInput.focus();
 }
-
 function hideListModal() {
-    document.getElementById('list-modal').style.display = 'none';
-    editingListId = null;
+    const modal = document.getElementById('list-modal');
+    if (modal) modal.style.display = 'none';
+    setFormStatus('', '');
+    const target = listModalOpener;
+    listModalOpener = null;
+    if (target && typeof target.focus === 'function') { try { target.focus(); } catch (e) { void e; } }
 }
-
 function showMembersModal(listId) {
-    const modal = document.getElementById('members-modal');
-    const list = allLists.find(l => l.id === listId);
-    membersListId = listId || null;
-    document.getElementById('members-modal-title').textContent = (list ? list.name : 'List') + ' Members';
-    modal.style.display = 'flex';
-    loadMembers(listId);
+    if (window.GBListsMembers && typeof window.GBListsMembers.open === 'function') return window.GBListsMembers.open(listId);
 }
-
-function hideMembersModal() { membersListId = null; document.getElementById('members-modal').style.display = 'none'; }
-
+function hideMembersModal() {
+    if (window.GBListsMembers && typeof window.GBListsMembers.close === 'function') return window.GBListsMembers.close();
+}
+function loadMembers(listId) {
+    if (window.GBListsMembers && typeof window.GBListsMembers.load === 'function') return window.GBListsMembers.load(listId);
+    return Promise.resolve();
+}
+function addMemberToList() {
+    return window.GBListsMembers && typeof window.GBListsMembers.add === 'function' ? window.GBListsMembers.add() : Promise.resolve();
+}
 function showDeleteModal(listId) {
-    const list = allLists.find(l => l.id === listId);
-    document.getElementById('delete-list-name').textContent = list ? list.name : '';
-    document.getElementById('delete-modal').style.display = 'flex';
-    document.getElementById('btn-confirm-delete').onclick = function() { deleteList(listId); };
+    const list = allLists.find(function(l) { return String(l.id) === String(listId); });
+    const nameEl = document.getElementById('delete-list-name');
+    if (nameEl) nameEl.textContent = list ? list.name : '';
+    setDeleteStatus('', '');
+    const btn = document.getElementById('btn-confirm-delete');
+    if (btn) {
+        btn.disabled = false;
+        if (deleteConfirmHandler && typeof btn.removeEventListener === 'function') btn.removeEventListener('click', deleteConfirmHandler);
+        deleteConfirmHandler = function() { deleteList(listId); };
+        if (typeof btn.addEventListener === 'function') btn.addEventListener('click', deleteConfirmHandler);
+        else btn.onclick = deleteConfirmHandler;
+    }
+    const modal = document.getElementById('delete-modal');
+    if (modal) modal.style.display = 'flex';
 }
-
-function hideDeleteModal() { document.getElementById('delete-modal').style.display = 'none'; }
-
+function hideDeleteModal() {
+    const modal = document.getElementById('delete-modal');
+    if (modal) modal.style.display = 'none'; setDeleteStatus('', '');
+}
 function showImportModal() {
     const sel = document.getElementById('import-target-list');
-    sel.innerHTML = allLists.map(l => '<option value="' + escapeHtml(String(l.id || '')) + '">' + escapeHtml(l.name || '') + '</option>').join('');
-    document.getElementById('import-modal').style.display = 'flex';
+    if (sel) {
+        sel.innerHTML = allLists.map(function(l) {
+            return '<option value="' + escapeHtml(String(l.id || '')) + '">' + escapeHtml(l.name || '') + '</option>';
+        }).join('');
+        if (selectedListId) sel.value = String(selectedListId);
+    }
+    const preview = document.getElementById('import-preview');
+    if (preview) preview.innerHTML = '';
+    const modal = document.getElementById('import-modal');
+    if (modal) modal.style.display = 'flex';
 }
-
-function hideImportModal() { document.getElementById('import-modal').style.display = 'none'; }
-
+function hideImportModal() {
+    const modal = document.getElementById('import-modal');
+    if (modal) modal.style.display = 'none';
+}
 function filterLists(view, btn) {
     currentFilter = view;
-    document.querySelectorAll('.xrm-tab').forEach(t => t.classList.remove('active'));
-    if (btn) btn.classList.add('active');
-    renderLists();
+    document.querySelectorAll('.xrm-tab').forEach(function(tab) { tab.classList.remove('active'); });
+    if (btn) btn.classList.add('active'); renderLists();
 }
-
-function searchLists(q) {
-    currentSearch = String(q || '').toLowerCase();
-    renderLists();
-}
-
+function searchLists(q) { currentSearch = String(q || '').toLowerCase(); renderLists(); }
 function renderLists(searchQuery) {
     searchQuery = searchQuery == null ? currentSearch : searchQuery;
     window.allLists = allLists;
     const grid = document.getElementById('listsList');
+    if (!grid) return;
     let filtered = allLists;
-    if (currentFilter !== 'all') {
-        filtered = filtered.filter(l => l.list_type === currentFilter);
-    }
-    if (searchQuery) {
-        filtered = filtered.filter(l => l.name.toLowerCase().includes(searchQuery));
-    }
+    if (currentFilter !== 'all') filtered = filtered.filter(function(l) { return l.list_type === currentFilter; });
+    if (searchQuery) filtered = filtered.filter(function(l) { return String(l.name || '').toLowerCase().includes(searchQuery); });
     if (filtered.length === 0) {
         grid.innerHTML = '<div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--text-secondary)">No lists found.</div>';
+        renderListDetail();
         return;
     }
-    grid.innerHTML = filtered.map(list => {
+    grid.innerHTML = filtered.map(function(list) {
         const id = String(list.id || '');
-        const name = list.name || 'Unnamed';
+        const name = list.name || t('lists-unnamed', 'Unnamed');
         const type = list.list_type || 'static';
-        return '<div class="list-card" data-action="open" data-id="' + escapeHtml(id) + '" role="button" tabindex="0" aria-label="' + escapeHtml(name) + '">'
-        + '<div class="list-card-header">'
-        + '<h3 class="list-card-title">' + escapeHtml(name) + '</h3>'
-        + '<span class="list-type ' + escapeHtml(type) + '">' + escapeHtml(type) + '</span>'
-        + '</div>'
-        + '<div class="list-stats">'
-        + '<div class="list-stat"><span class="list-stat-value">' + escapeHtml(String(list.member_count || 0)) + '</span><span class="list-stat-label">Members</span></div>'
-        + '</div>'
-        + '<div class="list-card-actions" data-stop="1">'
-        + '<button type="button" data-action="edit" data-id="' + escapeHtml(id) + '">Edit</button>'
-        + '<button type="button" data-action="export" data-id="' + escapeHtml(id) + '">Export</button>'
-        + '<button type="button" class="danger" data-action="delete" data-id="' + escapeHtml(id) + '">Delete</button>'
-        + '</div>'
-        + '</div>';
+        const on = !!selectedListId && selectedListId === id;
+        return '<div class="list-card' + (on ? ' is-selected' : '') + '" data-action="open" data-id="' + escapeHtml(id)
+            + '" role="button" tabindex="0" aria-pressed="' + (on ? 'true' : 'false') + '" aria-controls="lists-detail" aria-label="'
+            + escapeHtml(name) + '"><div class="list-card-header"><h3 class="list-card-title">' + escapeHtml(name)
+            + '</h3><span class="list-type ' + escapeHtml(type) + '">' + escapeHtml(type) + '</span></div>'
+            + '<div class="list-stats"><div class="list-stat"><span class="list-stat-value">'
+            + escapeHtml(String(list.member_count || 0)) + '</span><span class="list-stat-label">Members</span></div></div>'
+            + '<div class="list-card-actions" data-stop="1">'
+            + '<button type="button" data-action="edit" data-id="' + escapeHtml(id) + '">Edit</button>'
+            + '<button type="button" data-action="export" data-id="' + escapeHtml(id) + '">Export</button>'
+            + '<button type="button" class="danger" data-action="delete" data-id="' + escapeHtml(id) + '">Delete</button>'
+            + '</div></div>';
     }).join('');
-    grid.querySelectorAll('[data-action="open"]').forEach(function(card){
-        var openCard = function(){
-            var openMembers = window.showMembersModal || showMembersModal;
-            openMembers.call(window, card.getAttribute('data-id'));
-        };
+    grid.querySelectorAll('[data-action="open"]').forEach(function(card) {
+        const openCard = function() { selectList(card.getAttribute('data-id')); };
         card.addEventListener('click', openCard);
-        card.addEventListener('keydown', function(event){
+        card.addEventListener('keydown', function(event) {
             if (event.target !== card) return;
-            if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
-                event.preventDefault();
-                openCard();
-            }
+            if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') { event.preventDefault(); openCard(); }
         });
     });
-    grid.querySelectorAll('[data-action="edit"]').forEach(function(btn){
-        btn.addEventListener('click', function(e){ e.stopPropagation(); showListModal(this.getAttribute('data-id')); });
+    grid.querySelectorAll('[data-action="edit"]').forEach(function(btn) {
+        btn.addEventListener('click', function(e) { e.stopPropagation(); showListModal(this.getAttribute('data-id')); });
     });
-    grid.querySelectorAll('[data-action="export"]').forEach(function(btn){
-        btn.addEventListener('click', function(e){ e.stopPropagation(); exportSingleList(this.getAttribute('data-id')); });
+    grid.querySelectorAll('[data-action="export"]').forEach(function(btn) {
+        btn.addEventListener('click', function(e) { e.stopPropagation(); exportSingleList(this.getAttribute('data-id')); });
     });
-    grid.querySelectorAll('[data-action="delete"]').forEach(function(btn){
-        btn.addEventListener('click', function(e){ e.stopPropagation(); showDeleteModal(this.getAttribute('data-id')); });
+    grid.querySelectorAll('[data-action="delete"]').forEach(function(btn) {
+        btn.addEventListener('click', function(e) { e.stopPropagation(); showDeleteModal(this.getAttribute('data-id')); });
     });
+    renderListDetail();
 }
-
+function renderListLoadError(grid) {
+    if (!grid) return;
+    grid.innerHTML = '<div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--id-danger-icon)">'
+        + escapeHtml(t('lists-load-failed', 'Failed to load lists.')) + ' <button type="button" id="lists-retry-btn" style="margin-left:8px;">'
+        + escapeHtml(t('action-retry', 'Retry')) + '</button></div>';
+    const btn = document.getElementById('lists-retry-btn');
+    if (btn) btn.addEventListener('click', loadLists);
+}
 async function loadLists() {
     const grid = document.getElementById('listsList');
     try {
         const resp = await fetch('/api/xrm/lists');
         if (resp.ok) {
-            allLists = await resp.json();
-            if (!Array.isArray(allLists)) allLists = [];
+            const data = await resp.json();
+            allLists = Array.isArray(data) ? data : (data && Array.isArray(data.lists) ? data.lists : []);
+            if (selectedListId && !selectedList()) selectedListId = null;
             renderLists();
-        } else {
-            if (grid) grid.innerHTML = '<div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--id-danger-icon)">' + (typeof window.gbT === "function" ? window.gbT("lists-load-failed", "Failed to load lists.") : "Failed to load lists.") + ' <button type="button" id="lists-retry-btn" style="margin-left:8px;">' + (typeof window.gbT === "function" ? window.gbT("action-retry", "Retry") : "Retry") + '</button></div>';
-            var btn = document.getElementById('lists-retry-btn');
-            if (btn) btn.addEventListener('click', loadLists);
-        }
+        } else renderListLoadError(grid);
     } catch (e) {
         console.error('loadLists:', e);
-        if (grid) grid.innerHTML = '<div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--id-danger-icon)">' + (typeof window.gbT === "function" ? window.gbT("lists-load-failed", "Failed to load lists.") : "Failed to load lists.") + ' <button type="button" id="lists-retry-btn" style="margin-left:8px;">' + (typeof window.gbT === "function" ? window.gbT("action-retry", "Retry") : "Retry") + '</button></div>';
-        var btn2 = document.getElementById('lists-retry-btn');
-        if (btn2) btn2.addEventListener('click', loadLists);
+        renderListLoadError(grid);
     }
 }
-
-async function loadMembers(listId) {
-    const content = document.getElementById('members-content');
-    try {
-        const resp = await fetch('/api/xrm/lists/' + listId + '/members');
-        if (resp.ok) {
-            const members = await resp.json();
-            if (!Array.isArray(members) || members.length === 0) {
-                content.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:20px">No members yet.</div>';
-                return;
-            }
-            content.innerHTML = members.map(m => '<div class="member-row">'
-                + '<div><div class="member-name">' + escapeHtml(m.name || m.email || 'Unknown') + '</div>'
-                + '<div class="member-email">' + escapeHtml(m.email || '') + '</div></div>'
-                + '<button class="btn-secondary" style="padding:4px 8px;font-size: var(--id-text-xs)" data-remove-list="' + escapeHtml(String(listId||'')) + '" data-remove-id="' + escapeHtml(String(m.id||'')) + '">Remove</button>'
-                + '</div>').join('');
-            content.querySelectorAll('[data-remove-list]').forEach(function(btn){
-                btn.addEventListener('click', function(){
-                    removeMember(this.getAttribute('data-remove-list'), this.getAttribute('data-remove-id'));
-                });
-            });
-        }
-    } catch (e) { content.innerHTML = '<div style="color:var(--id-danger-icon)">Error loading members.</div>'; }
-}
-
 async function deleteList(listId) {
     try {
-        const resp = await fetch('/api/xrm/lists/' + listId, { method: 'DELETE' });
+        const resp = await fetch('/api/xrm/lists/' + encodeURIComponent(listId), { method: 'DELETE' });
         if (resp.ok) {
-            allLists = allLists.filter(l => l.id !== listId);
-            renderLists();
+            allLists = allLists.filter(function(l) { return String(l.id) !== String(listId); });
+            if (String(selectedListId) === String(listId)) selectedListId = null;
             hideDeleteModal();
+            renderLists();
+            toast(t('lists-delete-success', 'List deleted.'), 'success');
         } else {
-            const msg = await resp.text().catch(function(){return '';});
-            if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Lists', msg || ('Delete failed (' + resp.status + ')'), 'error');
+            const parsed = await readResponse(resp);
+            const msg = responseError(resp, parsed.raw, parsed.body, t('lists-delete-failed', 'Delete failed.'));
+            setDeleteStatus(msg, 'error');
+            toast(msg, 'error');
         }
-    } catch (e) { console.error('deleteList:', e); if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Lists', 'Delete failed', 'error'); }
+    } catch (e) {
+        console.error('deleteList:', e);
+        toast(t('lists-delete-failed', 'Delete failed.'), 'error');
+    }
 }
-
-async function removeMember(listId, contactId) {
-    try {
-        const resp = await fetch('/api/xrm/lists/' + listId + '/members/' + contactId, { method: 'DELETE' });
-        if (!resp.ok) {
-            const msg = await resp.text().catch(function(){return '';});
-            if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Lists', msg || ('Request failed (' + resp.status + ')'), 'error');
-            return;
-        }
-        loadMembers(listId);
-    } catch (e) { console.error('removeMember:', e); if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Lists', 'Remove failed', 'error'); }
-}
-
-async function addMemberToList() {
-    const input = document.getElementById('add-member-search');
-    const email = input.value.trim();
-    if (!email) return;
-    const listId = membersListId;
-    if (!listId) { if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Lists', 'No list selected', 'error'); return; }
-    try {
-        const resp = await fetch('/api/xrm/lists/' + listId + '/members', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: email })
-        });
-        if (!resp.ok) {
-            const msg = await resp.text().catch(function(){return '';});
-            if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Lists', msg || ('Request failed (' + resp.status + ')'), 'error');
-            return;
-        }
-        input.value = '';
-        loadMembers(listId);
-    } catch (e) { console.error('addMember:', e); if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Lists', 'Add failed', 'error'); }
-}
-
 function exportLists() {
-    const csv = 'Name,Type,Members\n' + allLists.map(l => csvCell(l.name||'') + ',' + csvCell(l.list_type||'') + ',' + csvCell(l.member_count||0)).join('\n');
+    const csv = 'Name,Type,Members\n' + allLists.map(function(l) {
+        return csvCell(l.name || '') + ',' + csvCell(l.list_type || '') + ',' + csvCell(l.member_count || 0);
+    }).join('\n');
     downloadFile(csv, 'lists-export.csv', 'text/csv');
+    toast(t('lists-export-success', 'Export started.'), 'success');
 }
-
 function exportSingleList(listId) {
-    const list = allLists.find(l => l.id === listId);
+    const list = allLists.find(function(l) { return String(l.id) === String(listId); });
     if (!list) return;
-    const csv = 'Name,Type,Members\n' + csvCell(list.name||'') + ',' + csvCell(list.list_type||'') + ',' + csvCell(list.member_count||0);
-    var fname = String(list.name || 'list').replace(/[^a-zA-Z0-9._-]+/g, '_');
-    downloadFile(csv, fname + '.csv', 'text/csv');
+    const csv = 'Name,Type,Members\n' + csvCell(list.name || '') + ',' + csvCell(list.list_type || '') + ',' + csvCell(list.member_count || 0);
+    downloadFile(csv, String(list.name || 'list').replace(/[^a-zA-Z0-9._-]+/g, '_') + '.csv', 'text/csv');
+    toast(t('lists-export-success', 'Export started.'), 'success');
 }
-
 function downloadFile(content, filename, mime) {
     const blob = new Blob([content], { type: mime });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    a.href = URL.createObjectURL(blob); a.download = filename;
+    a.click(); URL.revokeObjectURL(a.href);
 }
-
 function importLists() { showImportModal(); }
-
 function processImport() {
-    const file = document.getElementById('import-csv-file').files[0];
-    const listId = document.getElementById('import-target-list').value;
-    if (!file || !listId) return;
+    const fileInput = document.getElementById('import-csv-file');
+    const file = fileInput && fileInput.files && fileInput.files[0];
+    const sel = document.getElementById('import-target-list');
+    const listId = sel && sel.value;
+    const preview = document.getElementById('import-preview');
+    if (!file) {
+        const msg = t('lists-import-no-file', 'Choose a CSV file to import.');
+        if (preview) preview.textContent = msg;
+        toast(msg, 'error');
+        return;
+    }
+    if (!listId) {
+        const msg = t('lists-import-no-list', 'Choose a target list.');
+        if (preview) preview.textContent = msg;
+        toast(msg, 'error');
+        return;
+    }
+    if (importBusy) return;
+    importBusy = true;
+    if (preview) preview.textContent = t('lists-import-running', 'Importing…');
     const reader = new FileReader();
     reader.onload = async function(e) {
-        const lines = e.target.result.split('\n').filter(l => l.trim());
-        var added = 0, failed = 0;
-        for (let i = 1; i < lines.length; i++) {
-            const cols = parseCsvLine(lines[i]);
-            if (cols[0]) {
-                try {
-                    const resp = await fetch('/api/xrm/lists/' + listId + '/members', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ name: cols[0], email: cols[1] || '' })
-                    });
-                    if (resp.ok) added++; else failed++;
-                } catch (err) { failed++; }
+        try {
+            const lines = String(e.target.result || '').split(/\r?\n/).filter(function(l) { return l.trim(); });
+            let added = 0, failed = 0;
+            for (let i = 1; i < lines.length; i++) {
+                const cols = parseCsvLine(lines[i]);
+                if (cols[0] || cols[1]) {
+                    try {
+                        const resp = await fetch('/api/xrm/lists/' + encodeURIComponent(listId) + '/members', {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ name: cols[0] || '', email: cols[1] || '' })
+                        });
+                        if (resp.ok) added++; else failed++;
+                    } catch (err) { failed++; }
+                }
             }
-        }
-        hideImportModal();
-        if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Lists', 'Imported ' + added + (failed ? ', failed ' + failed : ''), failed ? 'error' : 'success');
-        loadMembers(listId);
+            hideImportModal();
+            const msg = failed
+                ? t('lists-import-complete-partial', 'Imported {added}, failed {failed}', { added: added, failed: failed })
+                : t('lists-import-complete', 'Imported {added}', { added: added });
+            toast(msg, failed ? 'error' : 'success');
+            await loadLists();
+        } catch (err) {
+            console.error('processImport:', err);
+            toast(t('lists-import-failed', 'Import failed.'), 'error');
+        } finally { importBusy = false; }
+    };
+    reader.onerror = function() {
+        importBusy = false;
+        const msg = t('lists-import-failed', 'Import failed.');
+        if (preview) preview.textContent = msg;
+        toast(msg, 'error');
     };
     reader.readAsText(file);
 }
-
-// #3363 — the fragment ships this script ABOVE its markup, and the desktop
-// shell re-runs it whenever the app is reopened over live nodes. A form-level
-// binding either missed the form entirely (script ran first) or stacked a
-// second listener on the same live form (two submit handlers -> two POSTs).
-// One delegated listener per document fixes both: it is attached before the
-// form exists and re-running the module is a no-op.
 async function saveListForm(form) {
     const data = Object.fromEntries(new FormData(form));
-    const id = data.id;
-    const url = id ? '/api/xrm/lists/' + id : '/api/xrm/lists';
-    const method = id ? 'PUT' : 'POST';
+    const id = String(data.id || '').trim();
+    const name = String(data.name || '').trim();
+    if (!name) {
+        setFormStatus(t('lists-name-required', 'Enter a name for this list.'), 'error');
+        const input = document.getElementById('list-form-name');
+        if (input && typeof input.focus === 'function') input.focus();
+        return;
+    }
+    const payload = { name: name, list_type: data.list_type === 'dynamic' ? 'dynamic' : 'static', query_text: data.query_text || '' };
+    const submit = document.getElementById('list-form-submit');
+    const original = submit ? submit.textContent : '';
+    if (submit) { submit.disabled = true; submit.textContent = t('lists-saving', 'Saving…'); }
+    setFormStatus(t('lists-saving', 'Saving…'), '');
+    const url = id ? '/api/xrm/lists/' + encodeURIComponent(id) : '/api/xrm/lists';
     try {
         const resp = await fetch(url, {
-            method: method,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
+            method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         });
-        if (resp.ok) {
-            hideListModal();
-            loadLists();
+        const parsed = await readResponse(resp);
+        if (!resp.ok) {
+            const msg = responseError(resp, parsed.raw, parsed.body, t('lists-save-failed', 'Could not save the list. Check the details and try again.'));
+            setFormStatus(msg, 'error');
+            toast(msg, 'error');
+            return;
         }
-    } catch (err) { console.error('saveList:', err); }
+        const savedId = parsed.body && parsed.body.id ? String(parsed.body.id) : id;
+        hideListModal();
+        toast(id ? t('segments-save-success', 'List saved.') : t('lists-create-success', 'List created.'), 'success');
+        if (savedId) selectedListId = savedId;
+        await loadLists();
+        if (savedId && selectedList()) selectList(savedId);
+    } catch (err) {
+        console.error('saveList:', err);
+        const msg = t('lists-save-failed', 'Could not save the list. Check the details and try again.');
+        setFormStatus(msg, 'error');
+        toast(msg, 'error');
+    } finally {
+        if (submit) { submit.disabled = false; submit.textContent = original; }
+    }
 }
-
 function onListsSubmit(event) {
     const form = event && event.target;
     if (!form || form.id !== 'list-form') return;
     event.preventDefault();
-    // Capture phase means this runs before the form's own htmx submit
-    // listener; stopping propagation keeps htmx from issuing a second POST
-    // for the same submit (the form also carries hx-post).
     if (typeof event.stopPropagation === 'function') event.stopPropagation();
     saveListForm(form);
 }
-
 function onListsTypeChange(event) {
     const select = event && event.target;
-    if (!select || select.id !== 'list-form-type') return;
-    const group = document.getElementById('query-group');
-    if (group) group.style.display = select.value === 'dynamic' ? 'block' : 'none';
+    if (select && select.id === 'list-form-type') syncQueryGroup();
 }
-
 if (!document.__gbListsDelegated) {
     document.__gbListsDelegated = true;
     document.addEventListener('submit', onListsSubmit, true);
     document.addEventListener('change', onListsTypeChange);
 }
-
 window.GBListsRefresh = loadLists;
-// #3363 — every control in lists.html is an inline onclick. The handlers used
-// to live only inside this IIFE, so filter/create/import/export/members threw
-// ReferenceError as soon as the fragment was mounted in the full shell.
+window.selectList = selectList;
 window.showListModal = showListModal;
 window.hideListModal = hideListModal;
 window.showMembersModal = showMembersModal;

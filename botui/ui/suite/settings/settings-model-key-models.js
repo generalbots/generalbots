@@ -6,7 +6,7 @@
   function esc(value) { return C.esc(value); }
 
   function mount(box, ctx) {
-    var all = [], on = {}, filter = "", available = true;
+    var all = [], on = {}, filter = "", available = true, account = null;
     box.innerHTML = '<section class="gb-km">' +
       '<div class="gb-km-head"><div class="gb-prov-title gb-km-title">' + esc(t("mdl-km-title", "Models for this key")) + "</div>" +
       '<button type="button" class="btn-secondary btn-sm" id="gbKmFetch">' + esc(t("mdl-km-fetch", "Fetch models")) + "</button></div>" +
@@ -23,9 +23,13 @@
       fetchBtn.disabled = true;
       body.innerHTML = '<p class="mdl-hint">' + esc(t("mdl-km-unavailable", "Model discovery is not available on this server.")) + "</p>";
     }
+    function storedKey() {
+      if (account && account.has_key) return true;
+      return typeof ctx.storedKey === "function" && !!ctx.storedKey();
+    }
     function ready() {
       if (!ctx.url()) { say("gb-prov-warn", t("mdl-prov-url-needed", "Enter the server address.")); return false; }
-      if (!ctx.key() && !ctx.keyOptional) {
+      if (!ctx.key() && !ctx.keyOptional && !storedKey()) {
         say("gb-prov-warn", t("mdl-prov-key-needed", "Paste the API key."));
         return false;
       }
@@ -112,7 +116,10 @@
       btn.disabled = true;
       say("", t("mdl-km-saving", "Saving…"));
       C.json("/api/llm/accounts", { method: "PUT", body: JSON.stringify(r) })
-        .then(function () { say("gb-prov-ok", t("mdl-km-saved", "Models saved. The ones switched on appear in the chat menu.")); })
+        .then(function () {
+          account = { id: ctx.id, has_key: !!ctx.key() || storedKey(), enabled: r.enabled };
+          say("gb-prov-ok", t("mdl-km-saved", "Models saved. The ones switched on appear in the chat menu."));
+        })
         .catch(function (e) {
           if (missing(e)) { unavailable(); return; }
           say("gb-prov-warn", t("mdl-km-save-fail", "Could not save (%e).").replace("%e", (e && (e.error || e.message)) || String(e)));
@@ -122,7 +129,7 @@
     fetchBtn.addEventListener("click", fetchModels);
     if (document.body.classList.contains("is-admin")) C.json("/api/llm/accounts")
       .then(function (d) {
-        var account = ((d && d.accounts) || []).filter(function (a) { return a.id === ctx.id; })[0] || null;
+        account = ((d && d.accounts) || []).filter(function (a) { return a.id === ctx.id; })[0] || null;
         if (!account) return;
         if (account.has_key) {
           box.querySelector("#gbKmHint").textContent += " " + t("mdl-km-stored", "With the key field empty, the search uses the stored key.");

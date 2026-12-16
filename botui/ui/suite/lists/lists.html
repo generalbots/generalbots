@@ -2,9 +2,9 @@
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
-<link rel="stylesheet" href="/suite/lists/lists.css?v=3">
+<link rel="stylesheet" href="/suite/lists/lists.css?v=4">
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1">
-<link rel="stylesheet" href="/suite/lists/lists-membership.css?v=1">
+<link rel="stylesheet" href="/suite/lists/lists-membership.css?v=2">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
@@ -14,7 +14,7 @@
 <script src="/suite/js/security-bootstrap/01a_token_storage.js?v=1"></script>
 <script src="/suite/js/security-bootstrap/02_interceptors.js"></script>
 <script src="/suite/js/security-bootstrap/99_init.js"></script>
-<script src="/suite/lists/lists.js"></script>
+<script src="/suite/lists/lists.js?v=4"></script>
 
 <div class="xrm-container">
     <header class="xrm-header">
@@ -79,15 +79,16 @@
             <p data-i18n="gb-state-loading">Loading&hellip;</p>
         </div>
     </div>
+    <section id="lists-detail" class="lists-detail" hidden aria-live="polite" aria-label="List details" data-i18n-aria-label="lists-detail-title"></section>
 </div>
 
 <!-- Create/Edit List Modal -->
 <div id="list-modal" class="xrm-modal" style="display: none;">
     <div class="xrm-modal-overlay" onclick="hideListModal()"></div>
-    <div class="xrm-modal-content">
+    <div class="xrm-modal-content" role="dialog" aria-modal="true" aria-labelledby="list-modal-title">
         <div class="xrm-modal-header">
             <h2 id="list-modal-title">Create List</h2>
-            <button class="xrm-modal-close" onclick="hideListModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
+            <button type="button" class="xrm-modal-close" onclick="hideListModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
@@ -96,18 +97,18 @@
         <form id="list-form" hx-post="/api/xrm/lists" hx-swap="none">
             <input type="hidden" name="id" id="list-form-id" value="">
             <div class="xrm-form-group">
-                <label>List Name</label>
+                <label for="list-form-name">List Name</label>
                 <input type="text" name="name" id="list-form-name" required data-i18n-placeholder="lists-name-placeholder">
             </div>
             <div class="xrm-form-group">
-                <label>List Type</label>
+                <label for="list-form-type">List Type</label>
                 <select name="list_type" id="list-form-type" required>
                     <option value="static">Static</option>
                     <option value="dynamic">Dynamic</option>
                 </select>
             </div>
             <div class="xrm-form-group" id="query-group" style="display:none">
-                <label>Query (for dynamic lists)</label>
+                <label for="list-form-query">Query (for dynamic lists)</label>
                 <textarea name="query_text" id="list-form-query" rows="3" data-i18n-placeholder="lists-query-placeholder"></textarea>
                 <input type="hidden" name="segment_json" id="list-form-segment-json" value="">
                 <div class="lists-segment-authoring">
@@ -115,9 +116,10 @@
                     <span id="lists-segment-summary" class="lists-segment-summary" data-i18n="segments-summary-empty">No structured segment yet.</span>
                 </div>
             </div>
+            <p id="list-form-status" class="lists-form-status" role="status" aria-live="polite"></p>
             <div class="xrm-form-actions">
-                <button type="button" class="btn-secondary" onclick="hideListModal()">Cancel</button>
-                <button type="submit" class="btn-primary" id="list-form-submit">Create List</button>
+                <button type="button" class="btn-secondary" onclick="hideListModal()" data-i18n="action-cancel">Cancel</button>
+                <button type="submit" class="btn-primary" id="list-form-submit" data-i18n="lists-create-submit">Create List</button>
             </div>
         </form>
     </div>
@@ -148,16 +150,17 @@
 <!-- Delete Confirmation Modal -->
 <div id="delete-modal" class="xrm-modal" style="display: none;">
     <div class="xrm-modal-overlay" onclick="hideDeleteModal()"></div>
-    <div class="xrm-modal-content" style="max-width: 400px;">
+    <div class="xrm-modal-content" style="max-width: 400px;" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
         <div class="xrm-modal-header">
-            <h2>Confirm Delete</h2>
+            <h2 id="delete-modal-title">Confirm Delete</h2>
         </div>
         <div style="padding: 16px;">
             <p>Are you sure you want to delete <strong id="delete-list-name"></strong>? This action cannot be undone.</p>
+            <p id="delete-modal-status" class="lists-form-status" role="status" aria-live="polite"></p>
         </div>
         <div class="xrm-form-actions" style="padding: 0 16px 16px;">
-            <button class="btn-secondary" onclick="hideDeleteModal()">Cancel</button>
-            <button class="btn-danger" id="btn-confirm-delete">Delete List</button>
+            <button type="button" class="btn-secondary" onclick="hideDeleteModal()">Cancel</button>
+            <button type="button" class="btn-danger" id="btn-confirm-delete">Delete List</button>
         </div>
     </div>
 </div>
@@ -267,9 +270,11 @@
 <script src="/suite/lists/modules/04_preview.js"></script>
 <script src="/suite/lists/modules/05_render.js"></script>
 <script src="/suite/lists/modules/06_dialog.js"></script>
+<script src="/suite/lists/modules/06b_members_fallback.js?v=1"></script>
 <script src="/suite/lists/modules/07_membership.js?v=2"></script>
 <script src="/suite/lists/modules/08_membership_panel.js?v=1"></script>
 <script src="/suite/lists/modules/09_membership_import.js?v=1"></script>
+<script src="/suite/lists/modules/10_lists_detail.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/lists/modules/99_init.js"></script>
 <!-- Every other suite app registers its delta renderer; the lists fragment did

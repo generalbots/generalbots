@@ -7,7 +7,7 @@
 //! EMU per editor pixel, so the assertion compares the imported extent against
 //! `source_emu / 12 700` within half an editor pixel.
 
-use super::test_support::{full_deck, package, part, text_box};
+use super::test_support::{full_deck, package, part, table, text_box};
 use super::{
     export_to_pptx, load_pptx, model_slides, preserve_pptx, read_pptx_slide_size, PreservedPptx,
     SourceTexts,
@@ -246,4 +246,112 @@ fn a_model_shape_rotation_is_refused_instead_of_labeled_preserved() {
         ),
         other => panic!("a rotated shape must not be reported preserved: {other:?}"),
     }
+}
+
+#[test]
+fn pptx_tables_and_charts_import_as_selectable_elements() {
+    let body = table(&[&["Sales", "4"], &["Region", "Qty"]]);
+    let deck = full_deck(&[body.as_str()], &[None]);
+    let imported = load_pptx(&deck).expect("import must parse");
+    let element = imported.slides[0].elements.first().expect("table element");
+    assert_eq!(element.element_type, "table");
+    let data = element.content.table_data.as_ref().expect("table_data");
+    assert_eq!(data.cells[0][0].content, "Sales");
+    assert_eq!(data.cells[0][1].content, "4");
+
+    let chart_frame = "<p:graphicFrame><p:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"3810000\" cy=\"2286000\"/></p:xfrm>\
+        <a:graphic><a:graphicData uri=\"chart\"><c:chart r:id=\"rId2\"/></a:graphicData></a:graphic></p:graphicFrame>";
+    let slide = format!(
+        "<p:sld><p:cSld><p:spTree>{chart_frame}</p:spTree></p:cSld></p:sld>"
+    );
+    let presentation = "<p:presentation><p:sldIdLst><p:sldId id=\"256\" r:id=\"rId1\"/></p:sldIdLst></p:presentation>";
+    let pres_rels = "<Relationships><Relationship Id=\"rId1\" Type=\"slide\" Target=\"slides/slide1.xml\"/></Relationships>";
+    let slide_rels = "<Relationships><Relationship Id=\"rId2\" Type=\"chart\" Target=\"../charts/chart1.xml\"/></Relationships>";
+    let chart = "<c:chartSpace><c:chart><c:title><c:tx><c:rich><a:p><a:r><a:t>Quarterly</a:t></a:r></a:p></c:rich></c:tx></c:title>\
+        <c:plotArea><c:barChart><c:ser><c:tx><c:strRef><c:strCache><c:pt idx=\"0\"><c:v>Sales</c:v></c:pt></c:strCache></c:strRef></c:tx>\
+        <c:cat><c:strRef><c:strCache><c:pt idx=\"0\"><c:v>Jan</c:v></c:pt><c:pt idx=\"1\"><c:v>Feb</c:v></c:pt></c:strCache></c:strRef></c:cat>\
+        <c:val><c:numRef><c:numCache><c:pt idx=\"0\"><c:v>1</c:v></c:pt><c:pt idx=\"1\"><c:v>4</c:v></c:pt></c:numCache></c:numRef></c:val>\
+        </c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>";
+    let package_bytes = package(&[
+        ("ppt/presentation.xml".to_string(), presentation.to_string()),
+        ("ppt/_rels/presentation.xml.rels".to_string(), pres_rels.to_string()),
+        ("ppt/slides/slide1.xml".to_string(), slide),
+        ("ppt/slides/_rels/slide1.xml.rels".to_string(), slide_rels.to_string()),
+        ("ppt/charts/chart1.xml".to_string(), chart.to_string()),
+    ]);
+    let imported = load_pptx(&package_bytes).expect("chart package must parse");
+    let element = imported.slides[0].elements.first().expect("chart element");
+    assert_eq!(element.element_type, "chart");
+    let chart = element.content.chart_data.as_ref().expect("chart_data");
+    assert_eq!(chart.chart_type, "bar");
+    assert_eq!(chart.labels, vec!["Jan".to_string(), "Feb".to_string()]);
+    assert_eq!(chart.datasets[0].data, vec![1.0, 4.0]);
+    assert_eq!(element.content.text.as_deref(), Some("Quarterly"));
+}
+
+#[test]
+fn imported_slides_inherit_layout_and_master_background() {
+    let body = text_box(0, 0, 200, 40, &["Inherited"], false);
+    let slide = format!("<p:sld><p:cSld><p:spTree>{body}</p:spTree></p:cSld></p:sld>");
+    let presentation = "<p:presentation><p:sldIdLst><p:sldId id=\"256\" r:id=\"rId1\"/></p:sldIdLst></p:presentation>";
+    let pres_rels = "<Relationships><Relationship Id=\"rId1\" Type=\"slide\" Target=\"slides/slide1.xml\"/></Relationships>";
+    let slide_rels = "<Relationships><Relationship Id=\"rId2\" Type=\"slideLayout\" Target=\"../slideLayouts/slideLayout1.xml\"/></Relationships>";
+    let layout = "<p:sldLayout><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"102030\"/></a:solidFill></p:bgPr></p:bg></p:cSld></p:sldLayout>";
+    let bytes = package(&[
+        ("ppt/presentation.xml".to_string(), presentation.to_string()),
+        ("ppt/_rels/presentation.xml.rels".to_string(), pres_rels.to_string()),
+        ("ppt/slides/slide1.xml".to_string(), slide.clone()),
+        ("ppt/slides/_rels/slide1.xml.rels".to_string(), slide_rels.to_string()),
+        ("ppt/slideLayouts/slideLayout1.xml".to_string(), layout.to_string()),
+    ]);
+    let imported = load_pptx(&bytes).expect("layout background must parse");
+    assert_eq!(
+        imported.slides[0].background.color.as_deref(),
+        Some("#102030"),
+        "a slide without a background inherits its layout background"
+    );
+
+    let override_slide = slide.replace(
+        "<p:spTree>",
+        "<p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"FFFFFF\"/></a:solidFill></p:bgPr></p:bg><p:spTree>",
+    );
+    let bytes = package(&[
+        ("ppt/presentation.xml".to_string(), presentation.to_string()),
+        ("ppt/_rels/presentation.xml.rels".to_string(), pres_rels.to_string()),
+        ("ppt/slides/slide1.xml".to_string(), override_slide),
+        ("ppt/slides/_rels/slide1.xml.rels".to_string(), slide_rels.to_string()),
+        ("ppt/slideLayouts/slideLayout1.xml".to_string(), layout.to_string()),
+    ]);
+    let imported = load_pptx(&bytes).expect("slide override must parse");
+    assert_eq!(
+        imported.slides[0].background.color.as_deref(),
+        Some("#ffffff"),
+        "a slide-level background overrides the layout"
+    );
+}
+
+#[test]
+fn pictures_keep_their_authored_paint_order() {
+    let first = text_box(0, 0, 100, 40, &["Before"], false);
+    let third = text_box(0, 100, 100, 40, &[], false);
+    let pic = "<p:pic><p:spPr><a:xfrm><a:off x=\"0\" y=\"50\"/><a:ext cx=\"127000\" cy=\"127000\"/></a:xfrm></p:spPr>\
+        <p:blipFill><a:blip r:embed=\"rId2\"/></p:blipFill></p:pic>";
+    let body = format!("{first}{pic}{third}");
+    let slide = format!("<p:sld><p:cSld><p:spTree>{body}</p:spTree></p:cSld></p:sld>");
+    let presentation = "<p:presentation><p:sldIdLst><p:sldId id=\"256\" r:id=\"rId1\"/></p:sldIdLst></p:presentation>";
+    let pres_rels = "<Relationships><Relationship Id=\"rId1\" Type=\"slide\" Target=\"slides/slide1.xml\"/></Relationships>";
+    let slide_rels = "<Relationships><Relationship Id=\"rId2\" Type=\"image\" Target=\"../media/image1.png\"/></Relationships>";
+    let bytes = package(&[
+        ("ppt/presentation.xml".to_string(), presentation.to_string()),
+        ("ppt/_rels/presentation.xml.rels".to_string(), pres_rels.to_string()),
+        ("ppt/slides/slide1.xml".to_string(), slide),
+        ("ppt/slides/_rels/slide1.xml.rels".to_string(), slide_rels.to_string()),
+        ("ppt/media/image1.png".to_string(), "not-a-real-png".to_string()),
+    ]);
+    let imported = load_pptx(&bytes).expect("picture package must parse");
+    let slides = &imported.slides[0];
+    let types: Vec<&str> = slides.elements.iter().map(|e| e.element_type.as_str()).collect();
+    assert_eq!(types, vec!["text", "image", "shape"]);
+    let z: Vec<i32> = slides.elements.iter().map(|e| e.z_index).collect();
+    assert_eq!(z, vec![0, 1, 2]);
 }

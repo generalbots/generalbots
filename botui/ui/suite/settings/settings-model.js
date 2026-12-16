@@ -245,7 +245,7 @@
       return;
     }
     var cfg = state.cfg || {};
-    var endpoint = cfg.mode === "own_key" && cfg.endpoint_host ? cfg.endpoint_host : "";
+    var endpoint = cfg.mode === "own_key" ? (cfg.endpoint || cfg.endpoint_host || "") : "";
     var model = cfg.mode === "own_key" ? cfg.model || "" : "";
     detail.innerHTML = '<div class="mdl-form">' +
       '<label class="mdl-label" for="mdl-endpoint">' + esc(t("mdl-endpoint", "Endpoint URL")) + "</label>" +

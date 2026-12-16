@@ -15,8 +15,21 @@ fn table_html(data: &TableData, theme: &PresentationTheme) -> String {
         html.push_str("<tr>");
         for cell in row {
             let tag = if row_index == 0 { "th" } else { "td" };
+            let span = format!(
+                "{}{}",
+                if cell.colspan > 1 {
+                    format!(" colspan=\"{}\"", cell.colspan)
+                } else {
+                    String::new()
+                },
+                if cell.rowspan > 1 {
+                    format!(" rowspan=\"{}\"", cell.rowspan)
+                } else {
+                    String::new()
+                }
+            );
             html.push_str(&format!(
-                r#"<{tag} style="border:1px solid {};padding:3px 6px;text-align:left;">{}</{tag}>"#,
+                r#"<{tag}{span} style="border:1px solid {};padding:3px 6px;text-align:left;">{}</{tag}>"#,
                 theme.colors.text_light,
                 xml_escape(&cell.content)
             ));
