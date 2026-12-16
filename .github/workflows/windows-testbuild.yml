@@ -250,104 +250,20 @@ jobs:
             if ($redisSvc -and $redisSvc.Status -ne 'Running') { Start-Service $redisSvc.Name -ErrorAction SilentlyContinue }
           } catch { Write-Host "::warning::Redis unavailable, continuing: $($_.Exception.Message)" }
 
-          # #2166/#2173 — deterministic local OpenAI-compatible mock LLM (no paid providers).
-          # Prefer the repo-hardened script (aligned with harness expectations); fall back
-          # to a minimal embedded copy if the checkout layout differs in CI artifacts.
-          $mockScript = Join-Path (Get-Location) 'scripts\mock_llm.py'
-          if (-not (Test-Path $mockScript)) {
-            $mockScript = Join-Path $env:RUNNER_TEMP 'mock_llm.py'
-            @'
-          import json, os, time
-          from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-          REPLY = os.environ.get('MOCK_REPLY', 'Hello from mock LLM.')
-          MODEL = os.environ.get('MOCK_MODEL', 'mock-gpt')
-          STATE = {'requests': 0, 'chat_requests': 0, 'embedding_requests': 0, 'stream_requests': 0, 'non_stream_requests': 0, 'errors': 0, 'started_at': int(time.time())}
-          class H(BaseHTTPRequestHandler):
-              protocol_version = 'HTTP/1.1'
-              def log_message(self, *a): pass
-              def _send(self, code, obj, ctype='application/json'):
-                  body = json.dumps(obj, separators=(',', ':')).encode('utf-8')
-                  try:
-                      self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Cache-Control','no-store'); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
-                  except Exception:
-                      STATE['errors'] += 1
-              def _read(self):
-                  try:
-                      l = int(self.headers.get('Content-Length', '0') or 0)
-                      return self.rfile.read(l) if l > 0 else b''
-                  except Exception:
-                      STATE['errors'] += 1
-                      return b''
-              def do_GET(self):
-                  STATE['requests'] += 1
-                  p = self.path.split('?', 1)[0].rstrip('/') or '/'
-                  if p in ('/', '/health', '/ready', '/v1/health'):
-                      self._send(200, {'status': 'ok', 'ready': True, 'mock': True, 'model': MODEL, **STATE})
-                  elif p in ('/v1/models', '/models'):
-                      self._send(200, {'object': 'list', 'data': [{'id': MODEL, 'object': 'model', 'owned_by': 'mock'}]})
-                  else:
-                      self._send(404, {'error': {'message': f'not found: {p}', 'type': 'not_found'}})
-              def do_POST(self):
-                  STATE['requests'] += 1
-                  p = self.path.split('?', 1)[0].rstrip('/') or '/'
-                  raw = self._read()
-                  try:
-                      body = json.loads(raw.decode('utf-8') or '{}') if raw else {}
-                  except Exception:
-                      body = {}
-                      STATE['errors'] += 1
-                  if p.endswith('/embeddings'):
-                      STATE['embedding_requests'] += 1
-                      inp = body.get('input', '')
-                      n = len(inp) if isinstance(inp, list) else 1
-                      n = max(1, n)
-                      self._send(200, {'object': 'list', 'data': [{'object': 'embedding', 'index': i, 'embedding': [0.0] * 8} for i in range(n)], 'model': body.get('model') or MODEL, 'usage': {'prompt_tokens': n, 'total_tokens': n}})
-                      return
-                  STATE['chat_requests'] += 1
-                  stream = bool(body.get('stream', False))
-                  created = int(time.time())
-                  msg = {'role': 'assistant', 'content': REPLY}
-                  if stream:
-                      STATE['stream_requests'] += 1
-                      try:
-                          self.send_response(200); self.send_header('Content-Type', 'text/event-stream; charset=utf-8'); self.send_header('Cache-Control', 'no-cache'); self.send_header('Connection', 'close'); self.end_headers()
-                          def chunk(delta, finish=None):
-                              payload = {'id': 'chatcmpl-mock', 'object': 'chat.completion.chunk', 'created': created, 'model': body.get('model') or MODEL, 'choices': [{'index': 0, 'delta': delta, 'finish_reason': finish}]}
-                              self.wfile.write(('data: ' + json.dumps(payload, separators=(',', ':')) + '\n\n').encode('utf-8'))
-                          chunk({'role': 'assistant', 'content': ''}, None)
-                          chunk({'content': REPLY}, None)
-                          chunk({}, 'stop')
-                          self.wfile.write(b'data: [DONE]\n\n'); self.wfile.flush()
-                      except Exception:
-                          STATE['errors'] += 1
-                      finally:
-                          self.close_connection = True
-                      return
-                  STATE['non_stream_requests'] += 1
-                  self._send(200, {'id': 'chatcmpl-mock', 'object': 'chat.completion', 'created': created, 'model': body.get('model') or MODEL, 'choices': [{'index': 0, 'message': msg, 'finish_reason': 'stop'}], 'usage': {'prompt_tokens': 1, 'completion_tokens': max(1, len(REPLY.split())), 'total_tokens': max(2, len(REPLY.split()) + 1)}})
-          srv = ThreadingHTTPServer(('127.0.0.1', int(os.environ.get('MOCK_PORT', '18080'))), H)
-          srv.daemon_threads = True
-          srv.allow_reuse_address = True
-          srv.serve_forever()
-          '@ | Set-Content -Encoding UTF8 $mockScript
-            Write-Host "::warning::scripts/mock_llm.py not found; using embedded fallback mock"
-          } else {
-            Write-Host "Using repo mock LLM script: $mockScript"
-          }
+          # #2166/#2173 — deterministic local OpenAI-compatible mock LLM (Rust port).
           $mockLog = Join-Path (Get-Location) 'mock-llm.log'
           $mockErr = Join-Path (Get-Location) 'mock-llm.log.err'
-          $py = if (Get-Command python -ErrorAction SilentlyContinue) { 'python' } elseif (Get-Command py -ErrorAction SilentlyContinue) { 'py' } else { $null }
-          if (-not $py) { throw 'Python not found on PATH; required for deterministic local mock LLM' }
+          cargo build --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ci-tools
+          if ($LASTEXITCODE -ne 0) { throw 'ci-tools build failed for deterministic local mock LLM' }
+          $mockTool = Join-Path (Get-Location) 'scripts\botcheck\target\debug\ci-tools.exe'
+          if (-not (Test-Path $mockTool)) { throw "ci-tools binary not found at $mockTool" }
           $env:MOCK_HOST = '127.0.0.1'
           $env:MOCK_PORT = '18080'
           $env:MOCK_MODEL = 'mock-gpt'
           $env:MOCK_REPLY = 'Hello from mock LLM.'
           $env:MOCK_MODE = 'answer'
-          $env:PYTHONUNBUFFERED = '1'
-          $env:PYTHONIOENCODING = 'utf-8'
           $env:MOCK_LOG = (Join-Path (Get-Location) 'mock-llm-requests.log')
-          $pyArgs = if ($py -eq 'py') { @('-3', '-u', $mockScript) } else { @('-u', $mockScript) }
-          $mockProc = Start-Process -FilePath $py -ArgumentList $pyArgs -PassThru -RedirectStandardOutput $mockLog -RedirectStandardError $mockErr -WindowStyle Hidden
+          $mockProc = Start-Process -FilePath $mockTool -ArgumentList @('mock_llm') -PassThru -RedirectStandardOutput $mockLog -RedirectStandardError $mockErr -WindowStyle Hidden
           # Readiness probe (hardened for windows-latest startup jitter).
           $mockReady = $false
           for ($m = 0; $m -lt 30; $m++) {
@@ -364,8 +280,8 @@ jobs:
             if ($mockProc -and -not $mockProc.HasExited) { Stop-Process -Id $mockProc.Id -Force -ErrorAction SilentlyContinue }
             throw "Mock LLM did not become ready on http://127.0.0.1:18080/health"
           }
-          Write-Host "Mock LLM ready (pid=$($mockProc.Id)) on 127.0.0.1:18080 via $py script=$mockScript"
-          "mock_url=http://127.0.0.1:18080/v1`nreply=Hello from mock LLM.`nscript=$mockScript" | Set-Content "smoke-artifacts/mock-info.txt"
+          Write-Host "Mock LLM ready (pid=$($mockProc.Id)) on 127.0.0.1:18080 via Rust ci-tools mock_llm"
+          "mock_url=http://127.0.0.1:18080/v1`nreply=Hello from mock LLM.`ntool=ci-tools mock_llm" | Set-Content "smoke-artifacts/mock-info.txt"
 
           $log = Join-Path (Get-Location) 'botserver-testbuild.log'
           # No Vault/CSRF secret in the runner: dev posture lets the smoke boot
@@ -399,7 +315,7 @@ jobs:
               Write-Host "Saved failure screenshot: smoke-artifacts/failure-screenshot.png"
             } catch { Write-Host "::warning::Could not capture failure screenshot: $($_.Exception.Message)" }
             try {
-              Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'botserver|python|py' } |
+              Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'botserver|ci-tools' } |
                 Select-Object Id, ProcessName, CPU, StartTime | Format-Table -AutoSize | Out-String |
                 Set-Content "smoke-artifacts/processes.txt"
             } catch {}
@@ -585,7 +501,7 @@ jobs:
           } else {
             Write-Host "mock_chat_requests=$mockCalls (deterministic local mock exercised)"
           }
-          "status=ok`nendpoint=/api/chat`nmode=local-mock-llm`nmock_chat_requests=$mockCalls`nmock_script=$mockScript" | Set-Content "smoke-artifacts/smoke-summary.txt"
+          "status=ok`nendpoint=/api/chat`nmode=local-mock-llm`nmock_chat_requests=$mockCalls`nmock_tool=ci-tools mock_llm" | Set-Content "smoke-artifacts/smoke-summary.txt"
           Write-Host "Smoke boot + HTTP assertions + chat e2e smoke OK (mock_chat_requests=$mockCalls)"
 
 
