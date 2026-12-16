@@ -96,11 +96,11 @@ fn problems_for_lines(workflow_name: &str, lines: &[String], rules: &Rules, allo
 
 fn self_test(rules: &Rules) -> bool {
     let bad = vec![
-        "      - run: |".to_string(),
+        "      run: |".to_string(),
         "          curl -fsSL https://example.test/tool -o /tmp/tool".to_string(),
     ];
     let good = vec![
-        "      - run: |".to_string(),
+        "      run: |".to_string(),
         "          curl -fsSL https://example.test/tool -o /tmp/tool".to_string(),
         "          echo \"abc  /tmp/tool\" | sha256sum -c -".to_string(),
     ];
@@ -186,8 +186,8 @@ mod tests {
     #[test]
     fn unverified_download_fails_and_verified_passes() -> Result<(), regex::Error> {
         let rules = Rules::new()?;
-        let bad = vec!["      - run: |".to_string(), "          curl -fsSL https://example.test/x -o /tmp/x".to_string()];
-        let good = vec!["      - run: |".to_string(), "          curl -fsSL https://example.test/x -o /tmp/x".to_string(), "          echo \"x  /tmp/x\" | sha256sum -c -".to_string()];
+        let bad = vec!["      run: |".to_string(), "          curl -fsSL https://example.test/x -o /tmp/x".to_string()];
+        let good = vec!["      run: |".to_string(), "          curl -fsSL https://example.test/x -o /tmp/x".to_string(), "          echo \"x  /tmp/x\" | sha256sum -c -".to_string()];
         let empty = HashSet::new();
         assert_eq!(problems_for_lines("probe.yml", &bad, &rules, &empty).len(), 1);
         assert!(problems_for_lines("probe.yml", &good, &rules, &empty).is_empty());
