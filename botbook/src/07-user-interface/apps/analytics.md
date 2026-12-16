@@ -64,6 +64,31 @@ records. The table lists each record's time, role, session,
 latency and model; message text stays encrypted at rest, so it is not rendered in
 the drill-down.
 
+### Comparable periods and contributing segments
+
+Each timeseries panel offers **Compare similar periods** for the selected
+interval. The investigation matches the same weekday and local hour in the
+reporting time zone over earlier complete days, then shows the median as the
+typical value, the observed value, the difference, the percentage change, the
+sample dates and the configured alert rule.
+
+Only complete buckets with a value (and, for a rate, a denominator greater than
+zero) enter the cohort. Incomplete hours, missing buckets and zero denominators
+are listed as excluded instead of becoming `0`. A percentage is left undefined
+when the typical value is zero. The panel states the minimum-history rule (three
+intervals by default) and reports insufficient history instead of inventing a
+typical value.
+
+When the series payload carries segment values, the contribution table
+reconciles each segment against that same cohort: it shows the segment's
+observed value, its typical value, its contribution, the explained sum and the
+residual left over. For a rate, the numerator and the denominator contributions
+are shown separately and the rate change is only shown when both denominators
+are positive. The arithmetic explains the numbers; it never asserts that a
+segment caused the change. Records for the selected interval are loaded on
+demand, and **Back to the selected interval** closes the panel without changing
+the brush selection or the rest of the dashboard.
+
 ### Dashboard Overview
 
 Dashboards are collections of widgets that display your data visually.
