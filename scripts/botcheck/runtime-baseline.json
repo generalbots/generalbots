@@ -3146,7 +3146,6 @@
   "python-artifact 6761b40f80b92d5b scripts/botbook_svgs/locales.py": 1,
   "python-artifact 67de6dead22216e8 bottest/tools/interop/ix_fixtures.py": 1,
   "python-artifact 6930a85e0b95c1a4 scripts/app_contracts.py": 1,
-  "python-artifact 69aecc685fac3ff8 scripts/check_container_runtime.py": 1,
   "python-artifact 6a56d561e79f88bd scripts/pilot_capacity_snapshot.py": 1,
   "python-artifact 6b48ce67bfdb82d7 scripts/pilot_signoff/cli.py": 1,
   "python-artifact 6b86fca3e44364fa scripts/check_office_enterprise_audit.py": 1,

@@ -762,8 +762,8 @@ jobs:
       - name: "Guard: container runtime is Incus via SafeCommand (#2126)"
         run: |
           set -euo pipefail
-          python3 scripts/check_container_runtime.py --self-test
-          python3 scripts/check_container_runtime.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-container-runtime -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-container-runtime -- --check
 
       # #2132 — every upload entry point (Multipart or raw body) must call the
       # shared magic-byte/extension/size validator before persisting anything.

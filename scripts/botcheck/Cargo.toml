@@ -205,3 +205,8 @@ required-features = ["tools"]
 name = "check-jwt-secret"
 path = "src/bin/check-jwt-secret.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "check-container-runtime"
+path = "src/bin/check-container-runtime.rs"
+required-features = ["tools"]
