@@ -1046,6 +1046,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     state.selectionFile = null;
     state.reviewId = null;
     if (selection) selection.disable();
+    var clearProgress = document.getElementById("progressBar");
+    if (clearProgress) clearProgress.classList.remove("active");
     renderHistory();
     var resultsBody = document.getElementById("resultsBody");
     if (resultsBody) {
