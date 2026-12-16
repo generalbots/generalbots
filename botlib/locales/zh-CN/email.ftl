@@ -399,6 +399,7 @@ mail-signature-preview-placeholder = 预览使用示例值；占位符绝不会�
 mail-signature-saved = 签名已保存
 mail-signature-name-required = 请为签名命名。
 mail-signature-load-failed = 无法加载签名。
+mail-signature-none = 尚未设置默认签名。请在“签名”中选择默认签名，然后重新插入。
 mail-signature-insert = 插入签名
 mail-signature-default = 默认
 mail-signature-preview = 签名预览

@@ -280,6 +280,32 @@ vibe-mcp-servers = 🔌 MCP Servers
 # semantic i18n key (#2542)
 vibe-loading-servers = Loading servers...
 
+vibe-mcp-check-all = Check all
+vibe-mcp-check = Check
+vibe-mcp-select-project = Select a project to manage MCP servers.
+vibe-mcp-no-bot-mapping = No bot is linked to this project.
+vibe-mcp-project-map-failed = Could not resolve the bot linked to this project.
+vibe-mcp-load-failed = MCP servers unavailable
+vibe-mcp-toggle-failed = MCP server update failed
+vibe-mcp-check-failed = MCP check failed
+vibe-mcp-status-disabled = Disabled
+vibe-mcp-status-connected = Connected
+vibe-mcp-status-unavailable = Unavailable
+vibe-mcp-status-stale = Stale
+vibe-mcp-status-unchecked = Not checked
+vibe-mcp-tools-unknown = Tools unknown — not checked
+vibe-mcp-tools-unavailable = Tools unavailable
+vibe-mcp-tools-stale = Previous discovery is stale; re-check to validate
+vibe-mcp-tools-zero = 0 tools
+vibe-mcp-tools-count = {count} tools
+vibe-mcp-empty = No MCP servers configured for the selected bot.
+vibe-mcp-last-checked = Last checked {time}
+vibe-mcp-response-time = {ms} ms
+vibe-mcp-disabled-no-probe = MCP server is disabled; no probe was sent
+vibe-mcp-invalid-response = Server returned an invalid response
+vibe-mcp-request-failed = Request failed
+vibe-mcp-http-error = Request failed (HTTP {status})
+
 # semantic i18n key (#2542)
 pos-title = Point of Sale
 
@@ -1693,8 +1719,6 @@ canvas-retry = Retry
 
 # --- #3424/#3430/#3432/#3436 launcher cleanup ---
 app-removed-title = App removed
-app-removed-concierge = Concierge was removed. Ask the assistant in Chat to plan a goal.
-app-removed-compliance = Compliance was removed. Audit data stays available to the server features that use it.
 app-admin-only-title = Administrator only
 app-admin-only-body = This console is available to administrator accounts only.
 
@@ -2026,7 +2050,6 @@ notes-find-hidden = Show the board to see search results.
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
-concierge-planning-prompt = Help me break down a goal into concrete steps.
 
 # #3536 — resume at the exact lesson and trustworthy progress
 learn-app-ai-apply = Use suggestion

@@ -78,13 +78,13 @@ has("pos/pos.html", "pos-sample-banner", "POS shows the sample banner where it i
 check(/role="status"[^>]*aria-live="polite"[^>]*sample|sample[^>]*role="status"/i.test(suite("pos/pos.html")), "POS sample banner is announced as status");
 has("migration/modules/07_exec_preview.js", "REVIEW ONLY", "preview fixture is explicitly gated to review");
 
-/* ── #3555 retired entries and aliases ──────────────────────────────────── */
+/* ── #3555 live registry ids only ────────────────────────────────────────── */
 const ownership = read("botserver/src/apps/registry/ownership_guard_tests.rs");
-check(/clock-widget/.test(registry) && /"clock-widget": "clock"/.test(registry), "clock-widget is an alias, not a second tile");
-check(/\btemplates:\s*"campaigns"/.test(registry), "templates deep links route to Campaigns");
-check(/concierge:/.test(registry) && /compliance:/.test(registry), "removed apps have a dismissible explanation");
-check(/RETIRED_IDS/.test(ownership) && /"clock-widget"/.test(ownership), "server guard pins the same retired ids");
-check(/removed_apps_are_not_registered/.test(read("botserver/src/apps/registry/launcher_split_tests.rs")), "server test proves retired ids are not launched");
+check(!/(APP_ALIASES|APP_ALIAS_PARAMS|PIN_ALIASES|REMOVED_APPS)\s*=/.test(registry),
+  "browser registry carries no legacy alias or removed-app maps");
+check(!/RETIRED_IDS/.test(ownership), "server guard tests carry no retired-id table");
+check(!/removed_apps_are_not_registered/.test(read("botserver/src/apps/registry/launcher_split_tests.rs")),
+  "server tests assert only live registry ids");
 
 /* ── #3592 forms keep a name after the placeholder disappears ───────────── */
 function namedById(rel, ids) {

@@ -2,15 +2,32 @@
 pub mod chart_read;
 #[cfg(all(test, feature = "xlsx"))]
 mod chart_rich_tests;
+#[cfg(feature = "xlsx")]
+pub mod xlsx_chart_drawing;
+#[cfg(feature = "xlsx")]
+pub mod xlsx_chart_patch;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_chart_patch_tests;
+#[cfg(feature = "xlsx")]
+pub mod xlsx_chart_xml;
 pub mod drive_ops;
 #[cfg(feature = "xlsx")]
 pub mod format_codes;
 pub mod import;
 pub mod import_binary;
 pub mod import_ods;
+mod xlsx_cell_build;
+mod xlsx_cell_dimension;
 mod xlsx_cell_emit;
+mod xlsx_cell_match;
 mod xlsx_cell_patch;
+mod xlsx_cell_scan;
+mod xlsx_cell_shared;
+mod xlsx_chart_cache;
 pub mod xlsx_comments;
+pub mod xlsx_external_links;
+pub mod xlsx_formula;
+pub mod xlsx_pivot_refresh;
 #[cfg(test)]
 mod xlsx_dirty_patch_tests;
 #[cfg(test)]
@@ -27,20 +44,26 @@ pub mod xlsx_passthrough;
 mod xlsx_passthrough_tests;
 #[cfg(feature = "xlsx")]
 pub mod xlsx_pivots;
+#[cfg(feature = "xlsx")]
+pub mod xlsx_pivots_emit;
 #[cfg(all(test, feature = "xlsx"))]
 mod xlsx_pivots_tests;
+#[cfg(feature = "xlsx")]
+pub mod xlsx_pivots_write;
 #[cfg(feature = "xlsx")]
 pub mod xlsx_pivots_xml;
 pub mod xlsx_read;
 pub mod xlsx_rename;
 pub mod xlsx_rich_text;
 pub mod xlsx_rules;
+pub mod xlsx_rules_context;
 pub mod xlsx_shared_strings;
 pub mod xlsx_source;
 pub mod xlsx_workbook;
 pub mod xlsx_workbook_patch;
 pub mod xlsx_write;
 pub mod xlsx_write_charts;
+pub mod xlsx_xml;
 pub mod xlsx_zip_preserve;
 #[cfg(test)]
 mod xlsx_zip_preserve_tests;

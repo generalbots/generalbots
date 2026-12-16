@@ -35,7 +35,15 @@ assert(source.includes('return "expired"'), "stale consent is shown as expired")
 assert(source.includes('stateEl.setAttribute("aria-atomic", "true")'), "discard/stale status updates are announced atomically");
 assert(source.includes('discardBtn = makeButton("chat-autotask-draft-discard"'), "discard has an accessible named control");
 assert(serverSource.includes('if user == scope.owner_id'), "server permits the key-result owner");
-assert(serverSource.includes('role.eq_ignore_ascii_case("admin")'), "server permits admins");
+const roleSource = fs.readFileSync(
+    path.join(__dirname, "..", "..", "..", "..", "..", "botserver", "src", "security", "user_role.rs"),
+    "utf8"
+);
+const bindSource = serverSource.slice(serverSource.indexOf("fn ensure_may_bind"), serverSource.indexOf("fn draft_json"));
+assert(bindSource.includes("resolve_user_role_for_bot"), "server resolves the admin role for the target bot");
+assert(bindSource.includes("ROLE_ADMIN"), "server compares against the canonical admin role constant");
+assert(/role\.eq_ignore_ascii_case\([^)]*ROLE_ADMIN/.test(bindSource), "server permits admins in bot scope");
+assert(roleSource.includes('ROLE_ADMIN: &str = "admin"'), "canonical admin role is admin");
 assert(serverSource.includes('StatusCode::FORBIDDEN'), "server refuses unauthorized binders");
 assert(serverSource.includes('error-goals-automation-forbidden'), "permission refusal has a stable error code");
 console.log("#3228 approval/refusal live states passed");

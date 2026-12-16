@@ -46,6 +46,9 @@ pub struct ModelTable {
 /// One slide of the editor model, in presentation order.
 #[derive(Debug, Clone)]
 pub struct ModelSlide {
+    /// Stable source identity carried from import (#4259).
+/// `None` for slides created in the editor.
+    pub source_id: Option<String>,
     pub shapes: Vec<ModelShape>,
     pub tables: Vec<ModelTable>,
     pub pictures: usize,
@@ -144,6 +147,7 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
             let mut chart_parts = Vec::new();
             let part_xml = super::export::slide_xml(slide, &mut images, &mut chart_parts);
             ModelSlide {
+                source_id: Some(slide.id.clone()),
                 shapes,
                 tables,
                 pictures,

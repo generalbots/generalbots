@@ -79,7 +79,6 @@ pub(super) fn build_plan(goal: &str, app_hint: Option<&str>) -> Vec<serde_json::
         ("install", "store", "Open App Store", None),
         ("app", "store", "Open App Store", None),
         ("assistant", "chat", "Open Chat", None),
-        ("concierge", "chat", "Open Chat", None),
     ];
 
     for (keyword, app_id, label, params) in rules {
@@ -89,8 +88,8 @@ pub(super) fn build_plan(goal: &str, app_hint: Option<&str>) -> Vec<serde_json::
     }
 
     if steps.is_empty() {
-        // #3430 — the Concierge app is gone. An unmatched goal lands in Chat,
-        // where the assistant can refine it, instead of the removed wrapper.
+        // #3430 — an unmatched goal lands in Chat, where the assistant can
+        // refine it instead of a removed wrapper.
         steps.push(step("chat", "Chat", "Refine the goal in Chat", None));
     }
 

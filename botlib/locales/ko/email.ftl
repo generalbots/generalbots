@@ -399,6 +399,7 @@ mail-signature-preview-placeholder = 미리보기는 예시 값을 사용하며 
 mail-signature-saved = 서명 저장됨
 mail-signature-name-required = 서명에 이름을 지정하세요.
 mail-signature-load-failed = 서명을 불러올 수 없습니다.
+mail-signature-none = 기본 서명이 설정되어 있지 않습니다. 서명에서 기본 서명을 선택한 다음 다시 삽입하세요.
 mail-signature-insert = 서명 삽입
 mail-signature-default = 기본
 mail-signature-preview = 서명 미리보기

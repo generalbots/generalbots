@@ -1,6 +1,7 @@
 //! Split from `api.rs` per #1443 (AGENTS.md 450-line rule).
 
 mod core;
+mod mcp;
 mod metrics;
 mod run;
 mod run_metrics;

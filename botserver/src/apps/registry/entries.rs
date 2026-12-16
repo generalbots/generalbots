@@ -4,9 +4,9 @@ use super::*;
 pub(super) fn entries() -> Vec<AppDefinition> {
     vec![
         // #3424 — Clock and its widget are one surface, id `clock`
-        // (entries_extra.rs). The duplicate `clock-widget` tile and
-        // `/suite/widgets/clock.html` are gone; stored widget layouts migrate
-        // to `clock` in the client (widget-registry.js).
+        // (entries_extra.rs). The duplicate tile and `/suite/widgets/clock.html`
+        // are gone; stored widget layouts migrate to `clock` in the client
+        // (widget-registry.js).
         // #2503 / #2501 — approval routing ships as a preview app: no
         // `.product*` profile lists it in `apps=`.
         // #3436 — the "Events" tile was never a calendar: it is the admin
@@ -279,8 +279,7 @@ pub(super) fn entries() -> Vec<AppDefinition> {
             icon: "<rect x=\"2\" y=\"2\" width=\"9\" height=\"9\"/><rect x=\"13\" y=\"2\" width=\"9\" height=\"9\"/><rect x=\"2\" y=\"13\" width=\"9\" height=\"9\"/><rect x=\"13\" y=\"13\" width=\"9\" height=\"9\"/>",
         }),
         // #3376 — Message Templates are no longer a standalone app: the
-        // catalog editor lives in Campaigns' Templates tab, and the legacy id
-        // resolves there through APP_ALIASES in the suite registry.
+        // catalog editor lives in Campaigns' Templates tab.
         app(AppSpec {
             id: "designer",
             title: "Designer",

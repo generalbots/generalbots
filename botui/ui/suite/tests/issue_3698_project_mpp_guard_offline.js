@@ -295,10 +295,12 @@ function makeSandbox(doc, input, state) {
   const rust = read("botserver/crates/botproject/src/import/import_ms_project_mpp.rs");
   const packageJson = JSON.parse(read("botui/package.json"));
 
-  await step("the picker advertises only formats the importer can read", () => {
-    assert(/accept="\.xml,\.csv,\.json"/.test(html), "accept excludes .mpp");
-    assert(!/accept="[^"]*\.mpp/.test(html), "no .mpp in accept");
-    assert(/Native \.mpp files must be saved as XML first/.test(html), "help names the alternative");
+  await step("the picker advertises only formats the importer can read directly", () => {
+    assert(/accept="\.xml,\.csv,\.json"/.test(html), "accept excludes .mpp from the default picker");
+    assert(!/accept="[^"]*\.mpp/.test(html), "no .mpp in default accept");
+    assert(/id="project-import-mpp-menu-btn"/.test(html), "the dedicated .mpp entry exists");
+    assert(/data-i18n="project-import-mpp-action"/.test(html), "the .mpp entry is localized");
+    assert(/File > Save As > XML/.test(html), "help names the older-version XML alternative");
     assert(/id="project-import-notice"/.test(html), "the inline notice exists");
   });
 

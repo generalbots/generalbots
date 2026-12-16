@@ -24,6 +24,7 @@ impl ProjectImportService {
 
         result.map(|mut r| {
             r.stats.import_duration_ms = start_time.elapsed().as_millis() as u64;
+            r.project.settings.import_key = options.idempotency_key.clone();
             r
         })
     }
@@ -53,6 +54,9 @@ impl ProjectImportService {
             created_at: Utc::now(),
             updated_at: Utc::now(),
             settings: ProjectSettings::default(),
+            status_date: None,
+            revision: 0,
+            baselines: Vec::new(),
         };
 
         Ok(ImportResult {

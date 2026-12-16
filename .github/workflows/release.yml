@@ -1236,7 +1236,8 @@ jobs:
           test -x "$ROOT/python/bin/python3"
 
           cp -r botmodels/src "$ROOT/src"
-          cp botmodels/requirements.txt botmodels/requirements-barcode.txt "$ROOT/"
+          cp botmodels/requirements.txt botmodels/requirements-barcode.txt \
+            botmodels/requirements-jupyter.txt "$ROOT/"
           cp botmodels/.env.example "$ROOT/.env.example" 2>/dev/null || true
           # The CPU-tier wheelhouse makes `./install.sh` offline by default.
           cp -r "$RUNNER_TEMP/botmodels-wheelhouse" "$ROOT/wheelhouse"
@@ -1245,14 +1246,9 @@ jobs:
           cp botmodels/scripts/wheelhouse.py "$ROOT/scripts/wheelhouse.py"
 
           # Optional extras: services a desktop user may want on top of the
-          # BotModels runtime (JupyterLab is the reference case). The name must
-          # match `--with jupyter` (requirements-NAME.txt).
-          cat > "$ROOT/requirements-jupyter.txt" <<'EOF'
-          # Installed by `./install.sh --with jupyter`
-          jupyterlab>=4.2
-          notebook>=7.2
-          ipykernel>=6.29
-          EOF
+          # BotModels runtime (JupyterLab is the reference case). The source is
+          # botmodels/requirements-jupyter.txt (shared with the Windows box,
+          # #4164), so the two platform bundles cannot drift.
 
           cat > "$ROOT/install.sh" <<'EOF'
           #!/usr/bin/env bash
@@ -1669,7 +1665,7 @@ jobs:
           if (-not (Test-Path $python)) { throw "bundled interpreter missing at $python" }
 
           Copy-Item -Recurse botmodels\src (Join-Path $root 'src')
-          Copy-Item botmodels\requirements.txt, botmodels\requirements-barcode.txt $root
+          Copy-Item botmodels\requirements.txt, botmodels\requirements-barcode.txt, botmodels\requirements-jupyter.txt $root
           if (Test-Path botmodels\.env.example) {
             Copy-Item botmodels\.env.example (Join-Path $root '.env.example')
           }
@@ -1684,13 +1680,8 @@ jobs:
           Copy-Item botmodels\packaging\windows\install.ps1 (Join-Path $root 'install.ps1')
           Copy-Item botmodels\packaging\windows\run.ps1 (Join-Path $root 'run.ps1')
 
-          @(
-            '# Installed by .\install.ps1 -With jupyter'
-            'jupyterlab>=4.2'
-            'notebook>=7.2'
-            'ipykernel>=6.29'
-          ) | Set-Content (Join-Path $root 'requirements-jupyter.txt') -Encoding ascii
-
+          # requirements-jupyter.txt was copied from botmodels/ above so the
+          # Linux and Windows bundles share the same reviewed optional manifest.
           @(
             'BotModels pythonbox (Windows x86_64)'
             '===================================='

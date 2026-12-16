@@ -1,6 +1,7 @@
 //! Local and CI entry point for offline suite checks. No test path comes from argv.
 mod catalog;
 mod guard;
+mod offline;
 mod process;
 mod runtimes;
 mod settings;
@@ -13,8 +14,9 @@ use std::{env, path::Path, process::ExitCode, time::Instant};
 
 const HELP: &str = "Run at the General Bots repository root:
   botcheck list [--json]
-  botcheck test <feature|feature.case|--all|--changed> [--json]
+  botcheck test <feature|feature.case|--all|--changed> [--shard PART/TOTAL] [--json]
   botcheck guard [inventory|runtimes] [--strict] [--json]
+  botcheck offline-inventory [--json]
   botcheck inventory [--json]
 
 --all covers registered offline cases. Pending migration inputs have no execution rights.
@@ -71,6 +73,11 @@ fn run(args: &[&str], json: bool) -> Result<bool, String> {
     paths.dedup();
     match args {
         ["inventory"] => guard::inventory(&root, &paths, json),
+        ["offline-inventory"] => {
+            let report = offline::validate(&root, &paths)?;
+            offline::print_report(&report, json)?;
+            Ok(true)
+        }
         ["guard", options @ ..] => guard::check(&root, &paths, options, json),
         ["list"] => {
             let pending = catalog::validate(&paths, &root)?;
@@ -95,10 +102,43 @@ fn run(args: &[&str], json: bool) -> Result<bool, String> {
                 changes = SafeCommand::Changed.paths(&root)?;
                 changes.extend(SafeCommand::New.paths(&root)?);
             }
-            run_tests(&root, selector, &changes, pending.len(), json)
+            run_tests(&root, selector, &changes, pending.len(), None, json)
+        }
+        ["test", selector, "--shard", spec] => {
+            let pending = catalog::validate(&paths, &root)?;
+            let mut changes = Vec::new();
+            if selector == &"--changed" {
+                changes = SafeCommand::Changed.paths(&root)?;
+                changes.extend(SafeCommand::New.paths(&root)?);
+            }
+            let (part, total) = parse_shard(spec)?;
+            run_tests(
+                &root,
+                selector,
+                &changes,
+                pending.len(),
+                Some((part, total)),
+                json,
+            )
         }
         _ => Err(HELP.into()),
     }
+}
+
+fn parse_shard(spec: &str) -> Result<(usize, usize), String> {
+    let (part, total) = spec
+        .split_once('/')
+        .ok_or_else(|| format!("shard must be PART/TOTAL, got {spec:?}"))?;
+    let part: usize = part
+        .parse()
+        .map_err(|_| format!("invalid shard part in {spec:?}"))?;
+    let total: usize = total
+        .parse()
+        .map_err(|_| format!("invalid shard total in {spec:?}"))?;
+    if total == 0 || part == 0 || part > total {
+        return Err(format!("shard {spec:?} must satisfy 1 <= PART <= TOTAL"));
+    }
+    Ok((part, total))
 }
 
 fn run_tests(
@@ -106,9 +146,14 @@ fn run_tests(
     selector: &str,
     changes: &[String],
     pending: usize,
+    shard_spec: Option<(usize, usize)>,
     json: bool,
 ) -> Result<bool, String> {
-    let cases = catalog::select(selector, changes)?;
+    let selected = catalog::select(selector, changes)?;
+    let cases = match shard_spec {
+        Some((part, total)) => catalog::shard(selected, part, total),
+        None => selected,
+    };
     if cases.is_empty() {
         return Err("empty selection".into());
     }
@@ -138,7 +183,8 @@ fn run_tests(
         println!(
             "{}",
             json!({"scope":"registered-offline","selected":selected, "passed":passed, "failed":failed,
-            "skipped":0,"pending_files":pending,"cases":results})
+            "skipped":0,"pending_files":pending,"shard":shard_spec.map(|(part,total)|format!("{part}/{total}")),
+            "cases":results})
         );
     } else {
         println!(
@@ -146,4 +192,18 @@ fn run_tests(
         );
     }
     Ok(failed == 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_shard;
+
+    #[test]
+    fn shard_spec_is_one_based_and_bounded() {
+        assert_eq!(parse_shard("1/3").expect("valid shard"), (1, 3));
+        assert_eq!(parse_shard("3/3").expect("last shard"), (3, 3));
+        for invalid in ["0/3", "4/3", "1/0", "1", "x/2", "-1/2"] {
+            assert!(parse_shard(invalid).is_err(), "{invalid} must be rejected");
+        }
+    }
 }

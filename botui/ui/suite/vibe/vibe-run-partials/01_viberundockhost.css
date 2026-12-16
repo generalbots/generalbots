@@ -200,8 +200,16 @@
     background: transparent;
 }
 
-.vibe-stage-chip.active { border-color: var(--id-accent); color: var(--id-accent-text); }
-.vibe-stage-chip.done { background: rgba(132, 214, 105, 0.18); border-color: var(--id-accent); color: var(--id-success-text); }
+.vibe-stage-chip.active,
+.vibe-stage-chip.running { border-color: var(--id-accent); color: var(--id-accent-text); }
+.vibe-stage-chip.done,
+.vibe-stage-chip.completed { background: rgba(132, 214, 105, 0.18); border-color: var(--id-accent); color: var(--id-success-text); }
+.vibe-stage-chip.failed,
+.vibe-stage-chip.timed_out { border-color: var(--id-danger-icon); color: var(--id-danger-text); }
+.vibe-stage-chip.skipped { border-style: dashed; color: var(--id-muted); }
+.vibe-rc-detail { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: var(--id-text-xs); color: var(--id-muted); }
+.vibe-run-current-operation { color: var(--id-ink); font-weight: 600; }
+.vibe-run-last-result { color: var(--id-muted); }
 
 .vibe-approval-card {
     border: 1px solid var(--id-warn);

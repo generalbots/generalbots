@@ -4,12 +4,8 @@
   var WM = window.__GBWindowManager;
   if (WM.resolveAppId) return;
 
-  // #3555 — one reconciliation table for every id a stored session, a saved
-  // pin, a deep link, the launcher, search or the App Store can carry.
-  //
-  // Compatibility links (APP_ALIASES in 01_registry.js) name an app id that
-  // was retired into a surviving app: templates/templates-app -> Campaigns,
-  // clock-widget -> Clock, crm/sales -> XRM, admin -> Settings.
+  // #3555 — one resolver for every id a stored session, a saved pin, a deep
+  // link, the launcher, search or the App Store can carry.
   //
   // The routes below are HOST-ONLY: the suite host serves them, but the
   // catalog never classified them as applications. `app` names the permitted
@@ -56,7 +52,7 @@
 
   /**
    * Resolves any stored/navigated id to the surface that owns it.
-   * Status: registered | alias | host-only | removed | unknown.
+   * Status: registered | host-only | unknown.
    * An unknown id is reported, never silently ignored.
    */
   function resolveAppId(appId, params, surface) {
@@ -65,16 +61,6 @@
     if (!raw) {
       reportUnmatchedAppId("", surface);
       return { id: "", params: next, status: "unknown", from: raw };
-    }
-    var aliases = WM.APP_ALIASES || {};
-    if (Object.prototype.hasOwnProperty.call(aliases, raw)) {
-      var aliasParams = (WM.APP_ALIAS_PARAMS || {})[raw];
-      return {
-        id: aliases[raw],
-        params: Object.assign({}, aliasParams || {}, next),
-        status: "alias",
-        from: raw,
-      };
     }
     var hostOnly = HOST_ONLY_ROUTES[raw];
     if (hostOnly) {
@@ -89,9 +75,6 @@
         from: raw,
         url: hostOnly.url,
       };
-    }
-    if ((WM.REMOVED_APPS || {})[raw]) {
-      return { id: raw, params: next, status: "removed", from: raw };
     }
     if (registryEntry(raw) || (WM.isCoreAppId && WM.isCoreAppId(raw))) {
       return { id: raw, params: next, status: "registered", from: raw };
@@ -115,26 +98,17 @@
     return true;
   }
 
-  /** Migrates one stored pin; drops ids with no surviving surface. */
+  /** Drops stored pins whose app no longer exists. */
   WM.migratePinnedItem = function (item) {
     if (!item || typeof item !== "object") return null;
     if (item.kind === "app") {
       var id = String(item.appId || "");
       if (!id || id === "vibe" || id.indexOf("vibe-") === 0) return null;
-      var pinAliases = WM.PIN_ALIASES || {};
-      if (pinAliases[id] && pinAliases[id] !== id) {
-        return { kind: "app", appId: pinAliases[id], title: null };
-      }
       // Preview is a contextual viewer (#3378), never a stored pin.
       if (id === "preview") return null;
       var resolved = resolveAppId(id, {}, "pin");
-      if (resolved.status === "removed" || resolved.status === "unknown" || resolved.url) return null;
-      if (resolved.id !== id) return { kind: "app", appId: resolved.id, title: null };
+      if (resolved.status === "unknown" || resolved.url) return null;
       return item;
-    }
-    if (item.kind === "widget" && item.appId === "clock-widget") {
-      item.appId = "clock";
-      if (item.id === "app-clock-widget") item.id = "app-clock";
     }
     return item;
   };

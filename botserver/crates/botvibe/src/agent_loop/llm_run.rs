@@ -205,13 +205,21 @@ impl AgentLoop {
 
             let mut step_mutated = false;
             let mut cap_reached = false;
-            for tc in &tool_calls {
+            let mut skipped_this_turn: Vec<String> = Vec::new();
+            for (index, tc) in tool_calls.iter().enumerate() {
                 if (run.tool_calls.len() as u32) >= max_steps {
                     info!(
                         "Vibe run {} reached tool-call cap ({max_steps}) at step {}",
                         run.run_id, step
                     );
                     cap_reached = true;
+                    skipped_this_turn.extend(tool_calls[index..].iter().map(|call| {
+                        if call.tool_name.trim().is_empty() {
+                            "<unnamed>".to_string()
+                        } else {
+                            call.tool_name.clone()
+                        }
+                    }));
                     break;
                 }
                 match self
@@ -233,20 +241,7 @@ impl AgentLoop {
             }
 
             if cap_reached {
-                // Tool-call budget exhausted: the work requested is bounded,
-                // so finish the run instead of looping into the timeout.
-                run.transition(VibeRunState::Completed);
-                self.sync_active_run(run).await;
-                self.telemetry
-                    .record_run_completion(run, 0, None, 0.0)
-                    .await;
-                self.broadcast_event(
-                    run,
-                    "completed",
-                    "Tool-call cap reached — run finished with the work produced so far",
-                    100,
-                );
-                return;
+                run.skipped_tool_calls.extend(skipped_this_turn);
             }
 
             if step_mutated {
@@ -288,6 +283,19 @@ impl AgentLoop {
                 } else {
                     verify_failures = 0;
                 }
+            }
+
+            if cap_reached {
+                // Budget exhaustion goes through the same truthful terminal
+                // verdict as ordinary completion: produced files are retained,
+                // skipped work is reported, and an unfulfilled requested edit
+                // can never produce Completed or a success telemetry record.
+                self.finish_truthfully(
+                    run,
+                    "Tool-call limit reached — run finished with the work produced so far",
+                )
+                .await;
+                return;
             }
 
             tokio::task::yield_now().await;

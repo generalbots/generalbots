@@ -111,7 +111,6 @@ compliance-coverage = Abdeckung
 compliance-no-frameworks = Noch keine Frameworks konfiguriert.
 
 # semantic i18n key (#2542)
-admin-compliance-dashboard-title = Compliance-Dashboard
 
 # semantic i18n key (#2542)
 admin-compliance-subtitle = SOC 2 Typ II-Compliance-Status, Kontrollüberwachung und Auditnachweise

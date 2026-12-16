@@ -47,6 +47,7 @@ events-occurs = Avvenuto alle
 events-enqueued = Consegnato alla coda alle
 events-delivery-queued = In coda per gli abbonati
 events-delivery-dead = Lettera morta
+events-delivery-delivered = Consegnato
 events-correlation = Riferimento di correlazione
 events-inspector-empty = Seleziona un evento per ispezionarlo.
 events-subscription = Sottoscrizione

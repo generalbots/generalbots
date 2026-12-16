@@ -399,6 +399,7 @@ mail-signature-preview-placeholder = La vista previa usa valores de ejemplo; los
 mail-signature-saved = Firma guardada
 mail-signature-name-required = Dale un nombre a la firma.
 mail-signature-load-failed = No se pudo cargar la firma.
+mail-signature-none = No hay una firma predeterminada configurada. Elige una firma predeterminada en Firmas y vuelve a insertarla.
 mail-signature-insert = Insertar firma
 mail-signature-default = Predeterminada
 mail-signature-preview = Vista previa de la firma

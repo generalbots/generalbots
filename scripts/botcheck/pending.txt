@@ -1089,3 +1089,10 @@ botui/ui/suite/tests/issue_4185_lists_detail_offline.js
 botui/ui/suite/tests/issue_4197_4200_slides_local_deck_offline.js
 botui/ui/suite/tests/issue_4199_slides_filmstrip_navigation_offline.js
 botui/ui/suite/tests/webtest-slides-insert/13_issue4196.js
+botui/ui/suite/tests/issue_4195_slides_workspace_shell_offline.js
+botui/ui/suite/tests/issue_4208_docs_table_preservation_offline.js
+botui/ui/suite/tests/issue_4211_4214_sheet_chart_offline.js
+botui/ui/suite/tests/issue_4215_pivot_field_list_preview_offline.js
+botui/ui/suite/tests/issue_4216_pivot_preview_insert_offline.js
+botui/ui/suite/tests/issue_4230_signup_resume_offline.js
+botui/ui/suite/tests/issue_4232_bot_create_offline.js

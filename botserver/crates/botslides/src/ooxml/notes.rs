@@ -12,7 +12,7 @@
 
 use super::paragraphs::plan_shape;
 use super::plan::ShapePatch;
-use super::scan::{attribute_text, find_open, scan_shapes, Shape};
+use super::scan::{find_open, scan_shapes, Shape};
 
 /// Placeholder types that carry no speaker text.
 const NON_TEXT_PLACEHOLDERS: [&str; 5] = ["sldNum", "sldImg", "hdr", "ftr", "dt"];
@@ -70,22 +70,30 @@ pub fn is_notes_text(shape: &Shape) -> bool {
 /// emit both, so the decision is made on the target: a relationship naming a
 /// `notesSlides/` part is the notes page.
 pub fn notes_part(rels_xml: &str, slide_part: &str) -> Option<String> {
-    let base = slide_part.rsplit('/').next()?;
-    let dir = slide_part.strip_suffix(base)?;
-    let mut cursor = 0;
-    while let Some(start) = find_open(rels_xml, cursor, "<Relationship") {
-        let Some(end) = rels_xml[start..].find('>').map(|offset| start + offset + 1) else {
-            break;
-        };
-        let tag = &rels_xml[start..end];
-        cursor = end;
-        let Some(target) = attribute_text(tag, "Target") else {
-            continue;
-        };
-        if !target.contains("notesSlides/") {
+    let document = crate::ooxml::xml::Document::parse(rels_xml).ok()?;
+    for element in &document.elements {
+        if !crate::ooxml::xml::element_matches(
+            element,
+            "Relationship",
+            crate::ooxml::xml::PACKAGE_REL_NS,
+        ) {
             continue;
         }
-        return Some(normalize(&target, dir));
+        if crate::ooxml::xml::attr_unprefixed(element, "TargetMode")
+            .is_some_and(|mode| mode.eq_ignore_ascii_case("External"))
+        {
+            continue;
+        }
+        let Some(target) = crate::ooxml::xml::attr_unprefixed(element, "Target")
+            .or_else(|| crate::ooxml::xml::attr_any_local(element, "Target"))
+        else {
+            continue;
+        };
+        let resolved = crate::ooxml::xml::resolve_part_target(slide_part, target);
+        if !resolved.contains("notesSlides/") {
+            continue;
+        }
+        return Some(resolved);
     }
     None
 }
@@ -159,26 +167,6 @@ pub fn plan_notes(body: &[(usize, Shape)], model: &[String]) -> NotesPlan {
         offset = end;
     }
     plan
-}
-
-/// Resolves a relationship target against the directory that holds the source
-/// part (`ppt/slides/`), collapsing `../` and `.` segments.
-fn normalize(target: &str, dir: &str) -> String {
-    if let Some(absolute) = target.strip_prefix('/') {
-        return absolute.to_string();
-    }
-    let joined = format!("{dir}{target}");
-    let mut segments: Vec<&str> = Vec::new();
-    for segment in joined.split('/') {
-        match segment {
-            "" | "." => {}
-            ".." => {
-                segments.pop();
-            }
-            other => segments.push(other),
-        }
-    }
-    segments.join("/")
 }
 
 #[cfg(test)]

@@ -41,12 +41,14 @@ pub fn plan_slide(
         report.warn(PptxPatchWarning::ElementAdded { slide: index, kind });
         return None;
     }
-    if let Some(kind) = model.other.first() {
-        report.warn(PptxPatchWarning::ElementAdded {
-            slide: index,
-            kind: kind.clone(),
-        });
-        return None;
+    if model.other.len() > source.graphic_frames {
+        if let Some(kind) = model.other.first() {
+            report.warn(PptxPatchWarning::ElementAdded {
+                slide: index,
+                kind: kind.clone(),
+            });
+            return None;
+        }
     }
     // #4194 — picture geometry/rotation is outside the positional shape patch;
     // a moved, resized or rotated picture must not be reported as preserved.
@@ -102,6 +104,41 @@ pub fn plan_slide(
     let shapes = plan_shapes(index, source, model, report)?;
     let tables = plan_tables(index, source, model, report)?;
 
+    // #4260 — a structural edit must not silently detach timing references or
+    // split paragraph ranges. Text rewrites inside the same paragraphs are safe.
+    for removed in &shapes.structure.removed {
+        if let Some(id) = source.shapes.get(*removed).and_then(|shape| shape.id) {
+            if source.timing.is_animated(id) {
+                report.warn(PptxPatchWarning::AnimationDependencyUnsupported {
+                    slide: index,
+                    shape: *removed,
+                });
+                return None;
+            }
+        }
+    }
+    for patch in &shapes.patches {
+        let changes_paragraph_count = patch.paragraphs.iter().any(|op| {
+            matches!(
+                op,
+                crate::ooxml::ParagraphOp::Remove { .. }
+                    | crate::ooxml::ParagraphOp::Insert { .. }
+            )
+        });
+        if !changes_paragraph_count {
+            continue;
+        }
+        let shape_id = source.shapes.get(patch.shape).and_then(|shape| shape.id);
+        if let Some(id) = shape_id {
+            if source.timing.paragraph_edit_forbidden(id) {
+                report.warn(PptxPatchWarning::AnimationDependencyUnsupported {
+                    slide: index,
+                    shape: patch.shape,
+                });
+                return None;
+            }
+        }
+    }
     let mut edits = SlideEdits::default();
     let slide_patch = SlidePatch {
         part: source.part.clone(),

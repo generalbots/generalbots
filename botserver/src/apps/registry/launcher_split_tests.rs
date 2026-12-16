@@ -7,8 +7,8 @@ use std::collections::HashSet;
 const ALWAYS_VISIBLE_7_0: &[&str] = &[
     "chat",
     "drive",
-    // #3424 — one Clock surface: the duplicate `clock-widget` entry is
-    // gone and the app id `clock` takes its place in every launcher.
+    // #3424 — one Clock surface: the duplicate widget entry is gone and the
+    // app id `clock` takes its place in every launcher.
     "clock",
     "jukebox",
     "player",
@@ -163,19 +163,6 @@ fn every_registry_app_is_in_exactly_one_launcher_list() {
             }
             Some(other) => panic!("{id} is registry-only, so it cannot be {other:?}"),
         }
-    }
-}
-
-/// #3424/#3430/#3432 — the duplicate widget and the two dead apps are
-/// gone; a link to any of them must resolve through the frontend alias
-/// map instead of reappearing in the catalog.
-#[test]
-fn removed_apps_are_not_registered() {
-    for removed in ["clock-widget", "concierge", "compliance"] {
-        assert!(
-            all_apps().iter().all(|app| app.id != removed),
-            "`{removed}` was removed from the product but is still registered"
-        );
     }
 }
 

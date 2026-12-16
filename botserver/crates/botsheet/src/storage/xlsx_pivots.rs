@@ -72,11 +72,15 @@ pub fn extract_pivots(bytes: &[u8]) -> Result<Vec<PivotTable>, String> {
         .ok_or_else(|| "missing xl/workbook.xml".to_string())?;
     let rels = files
         .get("xl/_rels/workbook.xml.rels")
-        .map(|xml| relationships_by_id(xml))
+        .map(|xml| parse_relationships(xml))
         .unwrap_or_default();
+    let rels_by_id: HashMap<String, super::xlsx_pivots_xml::Relationship> = rels
+        .into_iter()
+        .map(|relationship| (relationship.id.clone(), relationship))
+        .collect();
 
-    let sheets = sheet_parts(workbook, &rels);
-    let caches = cache_parts(workbook, &rels);
+    let sheets = sheet_parts(workbook, &rels_by_id);
+    let caches = cache_parts(workbook, &rels_by_id);
     let owners = pivot_owners(&files);
 
     let mut pivots = Vec::new();
@@ -257,21 +261,22 @@ fn read_entries(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>, String> {
     Ok(files)
 }
 
-fn relationships_by_id(xml: &[u8]) -> HashMap<String, String> {
-    parse_relationships(xml)
-        .into_iter()
-        .map(|relationship| (relationship.id, relationship.target))
-        .collect()
-}
-
 /// Maps each worksheet part path to its document position and sheet name.
-fn sheet_parts(workbook: &[u8], rels: &HashMap<String, String>) -> HashMap<String, SheetRef> {
+/// Chart/dialog/macro sheet relationships are not worksheets and are skipped
+/// so they are never misclassified as grid sheets (#4254).
+fn sheet_parts(
+    workbook: &[u8],
+    rels: &HashMap<String, super::xlsx_pivots_xml::Relationship>,
+) -> HashMap<String, SheetRef> {
     let mut sheets = HashMap::new();
     for (index, (name, rid)) in sheet_entries(workbook).into_iter().enumerate() {
-        let Some(target) = rels.get(&rid) else {
+        let Some(relationship) = rels.get(&rid) else {
             continue;
         };
-        let Some(part) = normalize_path("xl", target) else {
+        if relationship.external || !relationship.kind.ends_with("/worksheet") {
+            continue;
+        }
+        let Some(part) = normalize_path("xl", &relationship.target) else {
             continue;
         };
         sheets.insert(part, SheetRef { index, name });
@@ -280,13 +285,19 @@ fn sheet_parts(workbook: &[u8], rels: &HashMap<String, String>) -> HashMap<Strin
 }
 
 /// Maps each `cacheId` to its `pivotCacheDefinition` part path.
-fn cache_parts(workbook: &[u8], rels: &HashMap<String, String>) -> HashMap<u32, String> {
+fn cache_parts(
+    workbook: &[u8],
+    rels: &HashMap<String, super::xlsx_pivots_xml::Relationship>,
+) -> HashMap<u32, String> {
     let mut caches = HashMap::new();
     for (cache_id, rid) in cache_entries(workbook) {
-        let Some(target) = rels.get(&rid) else {
+        let Some(relationship) = rels.get(&rid) else {
             continue;
         };
-        if let Some(part) = normalize_path("xl", target) {
+        if relationship.external {
+            continue;
+        }
+        if let Some(part) = normalize_path("xl", &relationship.target) {
             caches.insert(cache_id, part);
         }
     }

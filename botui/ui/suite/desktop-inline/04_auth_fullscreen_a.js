@@ -159,7 +159,7 @@
                 const pathParts = window.location.pathname.split('/');
                 const pathName = pathParts[1] || '';
                 let routeName = pathName === 'sources' ? 'integrations' : pathName;
-                const SUITE_APP_ROUTES = new Set(['chat', 'browser', 'terminal', 'drive', 'docs', 'sheet', 'slides', 'paper', 'notepad', 'notes', 'minutes', 'tasks', 'admin', 'mail', 'calendar', 'meet', 'research', 'learn', 'analytics', 'dashboards', 'monitoring', 'governance', 'people', 'xrm', 'tickets', 'billing', 'products', 'video', 'player', 'canvas', 'social', 'project', 'goals', 'workspace', 'designer', 'vibe', 'integrations', 'erp', 'fraud', 'attendant', 'banking', 'biometry', 'brazil', 'campaigns', 'database', 'desktop', 'email', 'handoff', 'hr', 'itsm', 'kyc', 'lists', 'o365', 'plan', 'plugins', 'pos', 'retail', 'sales', 'tax', 'templates', 'templates-app', 'timeclock', 'tools', 'vision', 'sources', 'settings', 'about', 'assistant', 'audit', 'automations', 'calculator', 'clock', 'clock-widget', 'editor', 'jukebox', 'memory', 'photos', 'recycle', 'snapshot', 'store', 'timer', 'weather', 'widgets']);
+                const SUITE_APP_ROUTES = new Set(['chat', 'browser', 'terminal', 'drive', 'docs', 'sheet', 'slides', 'paper', 'notepad', 'notes', 'minutes', 'tasks', 'mail', 'calendar', 'meet', 'research', 'learn', 'analytics', 'dashboards', 'monitoring', 'governance', 'people', 'xrm', 'tickets', 'billing', 'products', 'video', 'player', 'canvas', 'social', 'project', 'goals', 'workspace', 'designer', 'vibe', 'integrations', 'erp', 'fraud', 'attendant', 'banking', 'biometry', 'brazil', 'campaigns', 'database', 'desktop', 'email', 'handoff', 'hr', 'itsm', 'kyc', 'lists', 'o365', 'plan', 'plugins', 'pos', 'retail', 'tax', 'timeclock', 'tools', 'vision', 'sources', 'settings', 'about', 'assistant', 'audit', 'automations', 'calculator', 'clock', 'editor', 'jukebox', 'memory', 'photos', 'recycle', 'snapshot', 'store', 'timer', 'weather', 'widgets']);
                 var allApps = (window.__GBWindowManager && window.__GBWindowManager.APPS_REGISTRY) || [];
                 let routeApp = (window.APPS_REGISTRY || []).find(
                     (app) => app.id === routeName,
@@ -171,9 +171,9 @@
                           hxGet: "/suite/" + routeName + "/" + routeName + ".html",
                         }
                       : null);
-                // #3533 — the old `/widgets` and `/clock-widget` entries go
-                // through the same compatibility table as deep links, so they
-                // focus or open the single Clock instead of a blank shell.
+                // #3533 — path routes resolve through the same resolver as deep
+                // links, so they focus or open the registered app instead of a
+                // blank shell.
                 const compat = window.__GBWindowManager;
                 if (compat && typeof compat.resolveAppId === "function" && routeName) {
                     const resolvedRoute = compat.resolveAppId(routeName, {}, "route");

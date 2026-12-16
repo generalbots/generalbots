@@ -1,0 +1,281 @@
+//! Minimal chart part XML for create/patch on the preserve path (#4214).
+
+use crate::storage::chart_read::resolve_chart_data;
+use crate::types::{ChartConfig, Worksheet};
+
+const C_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+const A_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const R_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+pub(super) fn chart_type_tag(chart_type: &str) -> &'static str {
+    match chart_type.trim().to_ascii_lowercase().as_str() {
+        "line" | "line_chart" => "lineChart",
+        "area" | "area_chart" => "areaChart",
+        "scatter" | "scatter_chart" => "scatterChart",
+        "radar" | "radar_chart" => "radarChart",
+        "pie" | "pie_chart" => "pieChart",
+        "donut" | "doughnut" | "donut_chart" | "doughnut_chart" => "doughnutChart",
+        _ => "barChart",
+    }
+}
+
+fn escape_xml(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+struct SeriesXml {
+    name: Option<String>,
+    name_ref: Option<String>,
+    categories_ref: Option<String>,
+    values_ref: String,
+}
+
+fn series_for(chart: &ChartConfig, worksheets: &[Worksheet], sheet_index: usize) -> Vec<SeriesXml> {
+    if let Some(definition) = chart.definition.as_ref() {
+        let specs: Vec<SeriesXml> = definition
+            .series
+            .iter()
+            .enumerate()
+            .filter_map(|(index, series)| {
+                let values_ref = series
+                    .values_ref
+                    .clone()
+                    .filter(|value| !value.trim().is_empty())?;
+                let fallback_name = chart
+                    .datasets
+                    .get(index)
+                    .map(|dataset| dataset.label.clone())
+                    .filter(|label| !label.trim().is_empty());
+                Some(SeriesXml {
+                    name: series.name.clone().or(fallback_name),
+                    name_ref: series.name_ref.clone(),
+                    categories_ref: series.categories_ref.clone(),
+                    values_ref,
+                })
+            })
+            .collect();
+        if !specs.is_empty() {
+            return specs;
+        }
+    }
+    let label_range = {
+        let trimmed = chart.label_range.trim();
+        if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed)
+        }
+    };
+    let resolved = resolve_chart_data(&chart.data_range, label_range, sheet_index, worksheets);
+    resolved
+        .series
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, series)| {
+            let values_ref = series.values_ref?;
+            let fallback_name = chart
+                .datasets
+                .get(index)
+                .map(|dataset| dataset.label.clone())
+                .filter(|label| !label.trim().is_empty());
+            Some(SeriesXml {
+                name: series.name.or(fallback_name),
+                name_ref: series.name_ref,
+                categories_ref: series.categories_ref,
+                values_ref,
+            })
+        })
+        .collect()
+}
+
+fn series_xml(series: &[SeriesXml]) -> String {
+    let mut out = String::new();
+    for (index, item) in series.iter().enumerate() {
+        out.push_str("<c:ser>");
+        out.push_str(&format!(r#"<c:idx val="{index}"/><c:order val="{index}"/>"#));
+        if let Some(name_ref) = item.name_ref.as_deref().filter(|value| !value.trim().is_empty()) {
+            out.push_str(&format!(
+                r#"<c:tx><c:strRef><c:f>{}</c:f></c:strRef></c:tx>"#,
+                escape_xml(name_ref.trim())
+            ));
+        } else if let Some(name) = item.name.as_deref().filter(|value| !value.trim().is_empty()) {
+            out.push_str(&format!(
+                r#"<c:tx><c:v>{}</c:v></c:tx>"#,
+                escape_xml(name.trim())
+            ));
+        }
+        if let Some(reference) = item
+            .categories_ref
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+        {
+            out.push_str(&format!(
+                r#"<c:cat><c:strRef><c:f>{}</c:f></c:strRef></c:cat>"#,
+                escape_xml(reference.trim())
+            ));
+        }
+        out.push_str(&format!(
+            r#"<c:val><c:numRef><c:f>{}</c:f></c:numRef></c:val></c:ser>"#,
+            escape_xml(item.values_ref.trim())
+        ));
+    }
+    out
+}
+
+fn title_xml(title: &str) -> String {
+    let trimmed = title.trim();
+    if trimmed.is_empty() {
+        return "<c:autoTitleDeleted val=\"1\"/>".to_string();
+    }
+    format!(
+        "<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang=\"en-US\"/><a:t>{}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title><c:autoTitleDeleted val=\"0\"/>",
+        escape_xml(trimmed)
+    )
+}
+
+fn axes_xml() -> &'static str {
+    r#"<c:catAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="2"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="1"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>"#
+}
+
+fn extract_hole_size(original: Option<&str>) -> String {
+    original
+        .and_then(|xml| {
+            let start = xml.find("<c:holeSize")?;
+            let end = xml[start..].find("/>").map(|offset| start + offset + 2)?;
+            Some(xml[start..end].to_string())
+        })
+        .unwrap_or_else(|| r#"<c:holeSize val="50"/>"#.to_string())
+}
+
+pub(super) fn chart_xml(
+    chart: &ChartConfig,
+    worksheets: &[Worksheet],
+    sheet_index: usize,
+    original: Option<&str>,
+) -> String {
+    let series = series_for(chart, worksheets, sheet_index);
+    let series_body = series_xml(&series);
+    let tag = chart_type_tag(&chart.chart_type);
+    let plot = match tag {
+        "doughnutChart" => format!(
+            r#"<c:doughnutChart><c:varyColors val="0"/>{series_body}{hole}</c:doughnutChart>"#,
+            hole = extract_hole_size(original)
+        ),
+        "pieChart" => format!(
+            r#"<c:pieChart><c:varyColors val="0"/>{series_body}</c:pieChart>"#
+        ),
+        "lineChart" => format!(
+            r#"<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>{series_body}<c:marker val="1"/><c:axId val="1"/><c:axId val="2"/></c:lineChart>"#
+        ),
+        "areaChart" => format!(
+            r#"<c:areaChart><c:grouping val="standard"/><c:varyColors val="0"/>{series_body}<c:axId val="1"/><c:axId val="2"/></c:areaChart>"#
+        ),
+        "scatterChart" => format!(
+            r#"<c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>{series_body}<c:axId val="1"/><c:axId val="2"/></c:scatterChart>"#
+        ),
+        "radarChart" => format!(
+            r#"<c:radarChart><c:radarStyle val="marker"/><c:varyColors val="0"/>{series_body}<c:axId val="1"/><c:axId val="2"/></c:radarChart>"#
+        ),
+        _ => format!(
+            r#"<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>{series_body}<c:axId val="1"/><c:axId val="2"/></c:barChart>"#
+        ),
+    };
+    let axes = if matches!(tag, "pieChart" | "doughnutChart") {
+        ""
+    } else {
+        axes_xml()
+    };
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="{C_NS}" xmlns:a="{A_NS}" xmlns:r="{R_NS}"><c:roundedCorners val="0"/><c:chart>{title}<c:plotArea><c:layout/>{plot}{axes}</c:plotArea><c:legend><c:legendPos val="r"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>"#,
+        title = title_xml(&chart.title)
+    )
+}
+
+fn extract_title(xml: &str) -> Option<String> {
+    let start = xml.find("<c:title")?;
+    let end = xml[start..].find("</c:title>")? + start;
+    let block = &xml[start..end];
+    let text_start = block.find("<a:t")?;
+    let after_open = block[text_start..].find('>')? + text_start + 1;
+    let text_end = block[after_open..].find("</a:t>")? + after_open;
+    Some(block[after_open..text_end].trim().to_string())
+}
+
+pub(super) fn title_only_patch(xml: &str, title: &str) -> Option<String> {
+    let desired = title.trim();
+    let current = extract_title(xml);
+    if current.as_deref() == Some(desired) {
+        return None;
+    }
+    if let Some(start) = xml.find("<c:title") {
+        if let Some(relative_end) = xml[start..].find("</c:title>") {
+            let block_end = start + relative_end + "</c:title>".len();
+            let block = &xml[start..block_end];
+            if let Some(text_start) = block.find("<a:t") {
+                if let Some(greater) = block[text_start..].find('>') {
+                    if let Some(text_end_rel) = block[text_start + greater..].find("</a:t>") {
+                        let absolute_start = start + text_start + greater + 1;
+                        let absolute_end =
+                            start + text_start + greater + text_end_rel;
+                        let mut out = String::with_capacity(xml.len() + desired.len());
+                        out.push_str(&xml[..absolute_start]);
+                        out.push_str(&escape_xml(desired));
+                        out.push_str(&xml[absolute_end..]);
+                        return Some(out);
+                    }
+                }
+            }
+        }
+    }
+    if desired.is_empty() {
+        return None;
+    }
+    let chart_open_end = xml.find("<c:chart>")? + "<c:chart>".len();
+    let insertion = title_xml(desired);
+    let mut out = String::with_capacity(xml.len() + insertion.len());
+    out.push_str(&xml[..chart_open_end]);
+    out.push_str(&insertion);
+    out.push_str(&xml[chart_open_end..]);
+    Some(out)
+}
+
+pub(super) fn matches_model(
+    xml: &str,
+    chart: &ChartConfig,
+    worksheets: &[Worksheet],
+    sheet_index: usize,
+) -> bool {
+    let tag = chart_type_tag(&chart.chart_type);
+    let has_type = xml.contains(&format!("<c:{tag}")) || xml.contains(&format!("<{tag}"));
+    if !has_type {
+        return false;
+    }
+    let series = series_for(chart, worksheets, sheet_index);
+    let count = xml.matches("<c:ser").count().max(xml.matches("<ser").count());
+    if count != series.len() {
+        return false;
+    }
+    for item in &series {
+        let values_ok = xml.contains(&item.values_ref)
+            || xml.contains(&escape_xml(&item.values_ref));
+        if !values_ok {
+            return false;
+        }
+        if let Some(reference) = item.categories_ref.as_deref() {
+            if !(xml.contains(reference) || xml.contains(&escape_xml(reference))) {
+                return false;
+            }
+        }
+        if let Some(reference) = item.name_ref.as_deref() {
+            if !(xml.contains(reference) || xml.contains(&escape_xml(reference))) {
+                return false;
+            }
+        }
+    }
+    true
+}

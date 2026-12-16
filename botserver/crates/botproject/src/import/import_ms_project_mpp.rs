@@ -1,22 +1,67 @@
 use super::*;
 use super::mpp_support::MPP_SUPPORT_MATRIX;
+use alterion_mpp_parser::MppError;
 
-/// #3698 — native `.mpp` is a binary container this importer does not read
-/// yet. Refusing the format here runs before `ProjectService::import_data`, so
-/// an unsupported upload can never create an empty project that looks like a
-/// successful import. The message names only the supported alternative.
-pub(super) const MPP_UNSUPPORTED_MESSAGE: &str = "Native Microsoft Project (.mpp) files cannot be read here yet. In Microsoft Project, choose File > Save As > XML, then import the saved .xml file. No project was created.";
+/// #3698 / #4267 — an upload that cannot be read must fail before
+/// `ProjectService::import_data`, so an unsupported plan can never create an
+/// empty project that looks like a successful import. #4267 restores the
+/// compiled MPP14 decoder while keeping every unreadable input refused by name.
+pub(super) const MPP_UNSUPPORTED_MESSAGE: &str = "This Microsoft Project (.mpp) file cannot be read here. Supported: MPP14 (Microsoft Project 2010 and later). In Microsoft Project, choose File > Save As > XML, then import the saved .xml file. No project was created.";
+pub(super) const MPP_PASSWORD_MESSAGE: &str = "This Microsoft Project (.mpp) file is password protected, so its contents cannot be read. Remove the password in Microsoft Project, then try again or save it as XML. No project was created.";
+pub(super) const MPP_NOT_COMPOUND_MESSAGE: &str = "This file is not a Microsoft Project (.mpp) compound document. It may be renamed or damaged. In Microsoft Project, choose File > Save As > XML. No project was created.";
+pub(super) const MPP_TRUNCATED_MESSAGE: &str = "This Microsoft Project (.mpp) file is truncated or incomplete. Open it in Microsoft Project and save it again, or choose File > Save As > XML. No project was created.";
+pub(super) const MPP_PARSE_FAILED_MESSAGE: &str = "This Microsoft Project (.mpp) file could not be read. In Microsoft Project, choose File > Save As > XML, then import the saved .xml file. No project was created.";
+
+/// An OLE Compound File always starts with this signature (MS-CFB).
+const CFB_SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+/// A compound file carries a full 512-byte header. Anything shorter is a
+/// truncated upload, not a plan that can be parsed.
+const CFB_HEADER_BYTES: usize = 512;
 
 impl ProjectImportService {
+    /// #4267 — read MPP14 (Project 2010 and later) directly. Earlier
+    /// generations, password-protected files and damaged containers are named
+    /// and refused before any project is built. The container generation is
+    /// detected from the file contents, never from the upload extension or the
+    /// authoring product branding.
     pub(super) fn import_ms_project_mpp<R: Read>(
         &self,
-        _reader: R,
-        _options: &ImportOptions,
+        mut reader: R,
+        options: &ImportOptions,
     ) -> Result<ImportResult, String> {
-        // Keep the refusal tied to the same version inventory the preview and
-        // future decoder will consume; a file extension alone is not support.
-        let _known_generations = MPP_SUPPORT_MATRIX.len();
-        Err(MPP_UNSUPPORTED_MESSAGE.to_string())
+        let mut bytes = Vec::new();
+        reader
+            .read_to_end(&mut bytes)
+            .map_err(|error| format!("Failed to read Microsoft Project (.mpp) content: {error}"))?;
+
+        if bytes.len() < CFB_HEADER_BYTES {
+            return Err(MPP_TRUNCATED_MESSAGE.to_string());
+        }
+        if bytes.get(..CFB_SIGNATURE.len()) != Some(CFB_SIGNATURE.as_slice()) {
+            return Err(MPP_NOT_COMPOUND_MESSAGE.to_string());
+        }
+
+        match alterion_mpp_parser::read_from(std::io::Cursor::new(bytes.as_slice())) {
+            Ok(plan) => super::mpp_plan::plan_to_import_result(self, plan, options),
+            Err(MppError::UnsupportedGeneration { found }) => {
+                Err(super::mpp_plan::unsupported_generation_message(&found))
+            }
+            Err(MppError::PasswordProtected) => Err(MPP_PASSWORD_MESSAGE.to_string()),
+            Err(MppError::Malformed(_)) | Err(MppError::MissingStream(_)) => {
+                Err(MPP_PARSE_FAILED_MESSAGE.to_string())
+            }
+            Err(error) => {
+                let supported = MPP_SUPPORT_MATRIX
+                    .iter()
+                    .find(|entry| entry.read)
+                    .map(|entry| entry.id)
+                    .unwrap_or("none");
+                log::warn!(
+                    "Microsoft Project (.mpp) import refused after container validation (supported={supported}): {error}"
+                );
+                Err(MPP_UNSUPPORTED_MESSAGE.to_string())
+            }
+        }
     }
 
     pub(super) fn import_json<R: Read>(
@@ -35,6 +80,12 @@ impl ProjectImportService {
             name: String,
             description: Option<String>,
             start_date: Option<String>,
+            #[serde(default)]
+            status_date: Option<String>,
+            #[serde(default)]
+            settings: Option<ProjectSettings>,
+            #[serde(default)]
+            baselines: Option<Vec<ProjectBaselineSlot>>,
             tasks: Option<Vec<JsonTask>>,
         }
 
@@ -45,6 +96,34 @@ impl ProjectImportService {
             end_date: Option<String>,
             duration: Option<u32>,
             progress: Option<u8>,
+            #[serde(default)]
+            wbs: Option<String>,
+            #[serde(default)]
+            outline_level: Option<u32>,
+            #[serde(default)]
+            is_summary: Option<bool>,
+            #[serde(default)]
+            is_milestone: Option<bool>,
+            #[serde(default)]
+            actual_start: Option<String>,
+            #[serde(default)]
+            actual_finish: Option<String>,
+            #[serde(default)]
+            actual_hours: Option<f32>,
+            #[serde(default)]
+            remaining_duration_days: Option<u32>,
+            #[serde(default)]
+            remaining_work_hours: Option<f32>,
+            #[serde(default)]
+            physical_percent_complete: Option<u8>,
+            #[serde(default)]
+            percent_work_complete: Option<u8>,
+            #[serde(default)]
+            actual_work: Vec<DailyActualWork>,
+            #[serde(default)]
+            fixed_cost: Option<f64>,
+            #[serde(default)]
+            dependencies: Vec<TaskDependency>,
         }
 
         let json_project: JsonProject =
@@ -64,8 +143,14 @@ impl ProjectImportService {
             status: ProjectStatus::Planning,
             owner_id: options.owner_id,
             created_at: Utc::now(),
+            status_date: json_project
+                .status_date
+                .as_ref()
+                .and_then(|s| parse_date_flexible(s)),
+            revision: 0,
+            baselines: json_project.baselines.unwrap_or_default(),
             updated_at: Utc::now(),
-            settings: ProjectSettings::default(),
+            settings: json_project.settings.unwrap_or_default(),
         };
 
         let mut tasks = Vec::new();
@@ -93,33 +178,65 @@ impl ProjectImportService {
                     .and_then(|s| parse_date_flexible(s))
                     .unwrap_or(start_date);
 
+                let percent_complete = json_task.progress.unwrap_or(0).min(100);
                 let task = ProjectTask {
                     id: Uuid::new_v4(),
                     project_id: project.id,
                     parent_id: None,
                     name: json_task.name.clone(),
                     description: None,
-                    task_type: TaskType::Task,
+                    task_type: if json_task.is_milestone.unwrap_or(false) {
+                        TaskType::Milestone
+                    } else if json_task.is_summary.unwrap_or(false) {
+                        TaskType::Summary
+                    } else {
+                        TaskType::Task
+                    },
                     start_date,
                     end_date,
                     duration_days: json_task.duration.unwrap_or(1),
                     duration_working_minutes: None,
-                    percent_complete: json_task.progress.unwrap_or(0),
-                    status: TaskStatus::NotStarted,
+                    percent_complete,
+                    status: if percent_complete >= 100 {
+                        TaskStatus::Completed
+                    } else if percent_complete > 0 {
+                        TaskStatus::InProgress
+                    } else {
+                        TaskStatus::NotStarted
+                    },
                     priority: TaskPriority::Normal,
                     assigned_to: Vec::new(),
-                    dependencies: Vec::new(),
+                    dependencies: json_task.dependencies.clone(),
                     estimated_hours: None,
-                    actual_hours: None,
+                    actual_hours: json_task.actual_hours,
                     cost: None,
                     notes: None,
-                    wbs: format!("{}", idx + 1),
-                    outline_level: 1,
-                    is_milestone: false,
-                    is_summary: false,
+                    wbs: json_task
+                        .wbs
+                        .clone()
+                        .unwrap_or_else(|| format!("{}", idx + 1)),
+                    outline_level: json_task.outline_level.unwrap_or(1).max(1),
+                    is_milestone: json_task.is_milestone.unwrap_or(false),
+                    is_summary: json_task.is_summary.unwrap_or(false),
                     is_critical: false,
                     created_at: Utc::now(),
                     updated_at: Utc::now(),
+                    actual_start: json_task
+                        .actual_start
+                        .as_ref()
+                        .and_then(|s| parse_date_flexible(s)),
+                    actual_finish: json_task
+                        .actual_finish
+                        .as_ref()
+                        .and_then(|s| parse_date_flexible(s)),
+                    remaining_duration_days: json_task.remaining_duration_days,
+                    remaining_work_hours: json_task.remaining_work_hours,
+                    physical_percent_complete: json_task.physical_percent_complete,
+                    percent_work_complete: json_task.percent_work_complete,
+                    actual_work: json_task.actual_work.clone(),
+                    fixed_cost: json_task.fixed_cost,
+                    is_manual: None,
+                    meta: Default::default(),
                 };
 
                 tasks.push(task);
@@ -146,16 +263,52 @@ impl ProjectImportService {
 mod tests {
     use super::*;
 
-    #[test]
-    fn mpp_is_refused_before_any_project_is_built() {
-        let service = ProjectImportService::new();
-        let options = ImportOptions {
+    fn mpp_options() -> ImportOptions {
+        ImportOptions {
             format: ImportFormat::MsProjectMpp,
             ..ImportOptions::default()
-        };
+        }
+    }
 
-        let result = service.import(std::io::empty(), options);
+    #[test]
+    fn an_empty_upload_is_refused_as_truncated_before_any_project_is_built() {
+        let service = ProjectImportService::new();
 
-        assert_eq!(result.err(), Some(MPP_UNSUPPORTED_MESSAGE.to_string()));
+        let result = service.import(std::io::empty(), mpp_options());
+
+        assert_eq!(result.err(), Some(MPP_TRUNCATED_MESSAGE.to_string()));
+    }
+
+    #[test]
+    fn a_file_without_the_compound_signature_is_refused_by_name() {
+        let service = ProjectImportService::new();
+        let bytes = vec![0u8; CFB_HEADER_BYTES];
+
+        let result = service.import(bytes.as_slice(), mpp_options());
+
+        assert_eq!(result.err(), Some(MPP_NOT_COMPOUND_MESSAGE.to_string()));
+    }
+
+    #[test]
+    fn a_damaged_compound_container_is_refused_without_a_project() {
+        let service = ProjectImportService::new();
+        let mut bytes = vec![0u8; CFB_HEADER_BYTES];
+        bytes[..CFB_SIGNATURE.len()].copy_from_slice(&CFB_SIGNATURE);
+
+        let result = service.import(bytes.as_slice(), mpp_options());
+
+        assert_eq!(result.err(), Some(MPP_PARSE_FAILED_MESSAGE.to_string()));
+    }
+
+    #[test]
+    fn a_legacy_generation_names_the_supported_version_and_xml_route() {
+        let message = super::super::mpp_plan::unsupported_generation_message(
+            "MPP12 (Project 2007)",
+        );
+
+        assert!(message.contains("MPP12 (Project 2007)"), "{message}");
+        assert!(message.contains(crate::import::mpp_plan::MPP_SUPPORTED_VERSIONS), "{message}");
+        assert!(message.contains("File > Save As > XML"), "{message}");
+        assert!(message.contains("No project was created"), "{message}");
     }
 }

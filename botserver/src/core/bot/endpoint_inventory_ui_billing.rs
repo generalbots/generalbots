@@ -176,6 +176,8 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "GET", path: "/api/vibe/runs", summary: "registered in crates/botvibe/src/api.rs" },
     ApiEndpoint { method: "GET", path: "/api/vibe/tools", summary: "registered in crates/botvibe/src/api.rs" },
     ApiEndpoint { method: "GET", path: "/api/vibe/tools/:use_case", summary: "registered in crates/botvibe/src/api.rs" },
+    ApiEndpoint { method: "GET", path: "/api/vibe/mcp", summary: "discovery document for the authenticated Vibe MCP surface" },
+    ApiEndpoint { method: "POST", path: "/api/vibe/mcp", summary: "authenticated Vibe MCP JSON-RPC surface (initialize, tools/list, tools/call; MCP 2025-06-18/2025-03-26/2024-11-05)" },
     ApiEndpoint { method: "POST", path: "/api/jukebox/generate", summary: "Create an ACE-Step music generation job." },
     ApiEndpoint { method: "POST", path: "/api/jukebox/format", summary: "Enhance a music prompt and lyrics." },
     ApiEndpoint { method: "GET", path: "/api/jukebox/jobs/{job_id}", summary: "Get an ACE-Step music generation job." },

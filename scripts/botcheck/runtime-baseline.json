@@ -3369,7 +3369,9 @@
   "python-rust-spawn b31a00e6bf8423d2 botserver/crates/botmodelsbridge/src/python_bridge/python_bridge_config.rs": 1,
   "python-rust-spawn ec377d36d558e0b9 botserver/crates/botvibe/src/proxy_sites/caddy.rs": 1,
   "python-rust-spawn ec377d36d558e0b9 botserver/crates/botvibe/src/proxy_sites/caddy_deploy.rs": 2,
+  "python-workflow 5fd10c1b3ba5f1cb .github/workflows/ci.yml": 1,
   "python-workflow 5fd10c1b3ba5f1cb .github/workflows/security.yml": 1,
+  "python-workflow 6ef06ae359cfc932 .github/workflows/ci.yml": 1,
   "python-workflow 6ef06ae359cfc932 .github/workflows/release.yml": 1,
   "python-workflow 6ef06ae359cfc932 .github/workflows/security.yml": 1,
   "python-workflow bfa62ef85b0b6c86 .github/workflows/release.yml": 1

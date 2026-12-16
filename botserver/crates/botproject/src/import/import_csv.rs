@@ -76,6 +76,9 @@ impl ProjectImportService {
             created_at: Utc::now(),
             updated_at: Utc::now(),
             settings: ProjectSettings::default(),
+            status_date: None,
+            revision: 0,
+            baselines: Vec::new(),
         };
 
         let mut stats = ImportStats {
@@ -196,6 +199,16 @@ impl ProjectImportService {
                 is_critical: false,
                 created_at: Utc::now(),
                 updated_at: Utc::now(),
+                actual_start: None,
+                actual_finish: None,
+                remaining_duration_days: None,
+                remaining_work_hours: None,
+                physical_percent_complete: None,
+                percent_work_complete: None,
+                actual_work: Vec::new(),
+                fixed_cost: None,
+                is_manual: None,
+                meta: Default::default(),
             });
             stats.tasks_imported += 1;
         }

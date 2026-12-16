@@ -83,6 +83,41 @@ Press `Cmd+K` (or `Ctrl+K`) to open the command palette:
 
 Press `Escape` to close.
 
+### MCP Servers Panel and Vibe MCP Endpoint
+
+The Vibe toolbar and palette include **MCP**, which mounts the existing MCP
+Servers panel once inside a Vibe shell window. The panel reads the selected
+project's linked bot from the project record (`payload.bot_id`); a project with
+no linked bot shows an unavailable state rather than asking the default bot's
+configuration. Enable/disable requests carry that `bot_id`, verify the JSON
+response body, revert the switch and offer Retry on failure, then read the
+persisted configuration back. Enabling or disabling rewrites only the enabled
+column with proper CSV quoting and pads short rows without changing the other
+columns.
+
+Configured servers are not treated as connected merely because a row exists.
+`GET /api/sources/mcp?bot_id=...` reports `enabled` separately from verified
+`health` (`unchecked`, `connected`, `unavailable`, `stale` or `disabled`) and
+keeps the tool count unknown until discovery completes. `POST
+/api/sources/mcp/:name/test?bot_id=...` performs a bounded real MCP exchange
+(`initialize`, `notifications/initialized`, and paginated `tools/list`) and
+reports actual elapsed time, last-checked time and discovered tools; disabled
+servers are never probed. Previous results become visibly stale when the
+configuration changes, and failures do not expose credentials or connection
+details.
+
+Vibe Code also exposes its initialized command registry over an authenticated
+MCP Streamable HTTP endpoint at `POST /api/vibe/mcp` (`GET` returns the
+discovery document). It supports MCP protocol versions `2025-06-18`,
+`2025-03-26` and `2024-11-05` with `initialize`, `ping`, `tools/list` (paginated)
+and `tools/call`, plus JSON-RPC error responses for malformed requests, unknown
+methods and invalid calls. Tool names are wire-safe (`__` for `/`), retain
+their original name in discovery metadata, and dispatch through the existing
+handlers with project and use-case checks. Handlers that report failure or no
+recorded result return MCP tool errors (`isError: true`); direct-only VM tools
+such as `shell/run` and `test/run` are not advertised. The existing generated
+app resource endpoint `/api/mcp/apps` is unchanged.
+
 ### Monaco Editor
 Full code editor with:
 - File tree sidebar → `GET /api/editor/files`

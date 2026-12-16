@@ -18,6 +18,8 @@ impl ProjectService {
             resources: Arc::new(RwLock::new(HashMap::new())),
             assignments: Arc::new(RwLock::new(HashMap::new())),
             pool,
+            commit_gate: Arc::new(tokio::sync::Mutex::new(())),
+            org_revisions: Arc::new(RwLock::new(HashMap::new())),
         }
     }
 
@@ -60,6 +62,13 @@ impl ProjectService {
                     continue;
                 }
             };
+            if let Some(org_id) = snap.projects.first().map(|p| p.organization_id) {
+                let mut revisions = self.org_revisions.write().await;
+                let slot = revisions.entry(org_id).or_insert(0);
+                if snap.revision > *slot {
+                    *slot = snap.revision;
+                }
+            }
             {
                 let mut projects = self.projects.write().await;
                 for p in snap.projects {
@@ -88,26 +97,29 @@ impl ProjectService {
     }
 
     /// Persist the whole in-memory store as one JSONB row per organization.
-    /// Called after every mutation; failures are logged, never fatal (the
-    /// in-memory store stays authoritative for the live UI).
+    /// Kept for compatibility; durable mutations call
+    /// [`ProjectService::commit_org_snapshot`] and propagate errors instead.
     pub async fn persist_all(&self) {
-        let Some(pool) = self.pool.clone() else { return; };
+        if let Err(error) = self.persist_all_checked().await {
+            warn!("project persist_all failed: {error}");
+        }
+    }
 
-        let grouped: HashMap<Uuid, OrgSnapshot> = {
+    pub async fn persist_all_checked(&self) -> Result<(), ProjectStoreError> {
+        let Some(pool) = self.pool.clone() else { return Ok(()); };
+        let gate = self.commit_gate.lock().await;
+        let grouped: HashMap<Uuid, (u64, OrgSnapshot)> = {
             let projects = self.projects.read().await;
             let tasks = self.tasks.read().await;
             let resources = self.resources.read().await;
             let assignments = self.assignments.read().await;
+            let revisions = self.org_revisions.read().await;
 
             let mut by_org: HashMap<Uuid, OrgSnapshot> = HashMap::new();
             let mut project_org: HashMap<Uuid, Uuid> = HashMap::new();
             for p in projects.values() {
                 project_org.insert(p.id, p.organization_id);
-                by_org
-                    .entry(p.organization_id)
-                    .or_default()
-                    .projects
-                    .push(p.clone());
+                by_org.entry(p.organization_id).or_default().projects.push(p.clone());
             }
             let mut task_org: HashMap<Uuid, Uuid> = HashMap::new();
             for t in tasks.values() {
@@ -127,36 +139,59 @@ impl ProjectService {
                 }
             }
             by_org
+                .into_iter()
+                .map(|(org, mut snap)| {
+                    let next = revisions.get(&org).copied().unwrap_or(0).saturating_add(1);
+                    snap.revision = next;
+                    (org, (next, snap))
+                })
+                .collect()
         };
+        let result = Self::write_org_rows(pool, grouped).await;
+        if result.is_ok() {
+            let mut revisions = self.org_revisions.write().await;
+            for (org, (next, _)) in grouped {
+                revisions.insert(org, next);
+            }
+        }
+        drop(gate);
+        result
+    }
 
-        let rows: Vec<(Uuid, serde_json::Value)> = grouped
-            .into_iter()
-            .filter_map(|(org, snap)| serde_json::to_value(&snap).ok().map(|v| (org, v)))
-            .collect();
-
-        let res = tokio::task::spawn_blocking(move || {
-            let mut conn = match pool.get() {
-                Ok(c) => c,
-                Err(e) => return Err(e.to_string()),
-            };
-            for (org, payload) in rows {
-                diesel::sql_query(
+    pub(super) async fn write_org_rows(
+        pool: DbPool,
+        grouped: HashMap<Uuid, (u64, OrgSnapshot)>,
+    ) -> Result<(), ProjectStoreError> {
+        let mut rows = Vec::with_capacity(grouped.len());
+        for (org, (revision, snap)) in grouped {
+            let payload = serde_json::to_value(&snap)
+                .map_err(|error| ProjectStoreError::Storage(error.to_string()))?;
+            rows.push((org, revision, payload));
+        }
+        let joined = tokio::task::spawn_blocking(move || {
+            let mut conn = pool.get().map_err(|e| e.to_string())?;
+            for (org, revision, payload) in rows {
+                let affected = diesel::sql_query(
                     "INSERT INTO project_snapshots (org_id, payload, updated_at) \
                      VALUES ($1, $2, NOW()) \
-                     ON CONFLICT (org_id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()",
+                     ON CONFLICT (org_id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW() \
+                     WHERE COALESCE((project_snapshots.payload->>'revision')::bigint, 0) < $3",
                 )
                 .bind::<diesel::sql_types::Uuid, _>(org)
                 .bind::<diesel::sql_types::Jsonb, _>(payload)
+                .bind::<diesel::sql_types::BigInt, _>(revision as i64)
                 .execute(&mut conn)
                 .map_err(|e| e.to_string())?;
+                if affected == 0 {
+                    return Err(format!("stale snapshot revision {revision} for org {org}"));
+                }
             }
-            Ok(())
+            Ok::<(), String>(())
         })
-        .await;
-
-        if let Err(e) = res {
-            warn!("project persist_all failed: {e}");
-        }
+        .await
+        .map_err(|error| ProjectStoreError::Storage(error.to_string()))?
+        .map_err(ProjectStoreError::Storage);
+        joined
     }
 
     pub async fn create_project(&self, project: Project) -> Project {

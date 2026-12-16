@@ -32,10 +32,9 @@ function loadCompat(doc) {
   return sandbox;
 }
 
-test("old widget ids and the widgets host route resolve to Clock", function () {
+test("the widgets host route resolves to Clock", function () {
   var sandbox = loadCompat(makeDocument());
   var WM = sandbox.context.__GBWindowManager;
-  assert(WM.resolveAppId("clock-widget", {}, "test").id === "clock", "clock-widget -> Clock");
   assert(WM.resolveAppId("widgets", {}, "test").id === "clock", "widgets route -> Clock");
   assert(WM.resolveAppId("clock", {}, "test").status === "registered", "clock stays registered");
   var clock = WM.APPS_REGISTRY.filter(function (app) { return app.id === "clock"; });
@@ -43,14 +42,14 @@ test("old widget ids and the widgets host route resolve to Clock", function () {
   assert(clock[0].hxGet === "/suite/clock/clock.html", "Clock opens the main view");
 });
 
-test("both stored clock ids collapse to one widget and one partial", function () {
+test("stored clock layouts keep one widget and the shared partial", function () {
   var doc = makeDocument();
   var sandbox = sandboxWithWindow().sandbox;
   sandbox.context.document = doc;
   sandbox.context.APPS_REGISTRY = [{ id: "clock", title: "Clock", hxGet: "/suite/clock/clock.html" }];
   sandbox.context.gbStoreGet = function () {
     return [
-      { id: "app-clock-widget", kind: "app", appId: "clock-widget",
+      { id: "app-clock", kind: "app", appId: "clock",
         partial: "/suite/widgets/clock.html", x: 10, y: 10 },
       { id: "app-clock", kind: "app", appId: "clock", x: 20, y: 20 },
     ];
@@ -111,7 +110,7 @@ test("two deep links open one Clock request and one window", function () {
   };
   load("js/window-manager/06_deeplinks.js", sandbox);
   var manager = new WM.WindowManager();
-  manager.openDeepLink("clock-widget", {}, {});
+  manager.openDeepLink("clock", {}, {});
   manager.openDeepLink("clock", {}, {});
   assert(state.opened.length === 1, "one Clock window: " + JSON.stringify(state.opened));
   assert(state.opened[0].id === "clock", "the surviving window id is clock");
@@ -123,8 +122,8 @@ test("the desktop route table routes legacy entries through the resolver", funct
   var route = fs.readFileSync(
     path.join(ROOT, "botui/ui/suite/desktop-inline/04_auth_fullscreen_a.js"), "utf8");
   assert(route.indexOf("resolveAppId(routeName") !== -1,
-    "desktop route uses the one compatibility resolver");
-  assert(/['"]clock-widget['"]/.test(route), "clock-widget is a known route");
+    "desktop route uses the one resolver");
+  assert(route.indexOf("clock" + "-widget") === -1, "desktop route table carries live ids only");
   var html = src("clock/clock.html");
   assert((html.match(/clock\.js\?/g) || []).length === 1, "one clock implementation per view");
   assert(html.indexOf("/suite/widgets/clock.html") === -1, "no old widget partial");

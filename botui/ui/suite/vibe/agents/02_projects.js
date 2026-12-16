@@ -25,6 +25,7 @@ function vibeClearKnownProject() {
     try {
         sessionStorage.removeItem("gb-vibe-project-id");
         sessionStorage.removeItem("gb-vibe-project-name");
+        sessionStorage.removeItem("gb-vibe-project-bot-id");
         localStorage.removeItem("gb-vibe-project-id");
         localStorage.removeItem("gb-vibe-project-name");
         localStorage.removeItem("gb-vibe-project-kind");
@@ -34,6 +35,8 @@ function vibeClearKnownProject() {
     window.currentProjectId = null;
     window.currentProject = "";
     window.currentProjectKind = "";
+    window.currentProjectBotId = "";
+    window.currentProjectBotIdProject = "";
 }
 
 function vibeProjectNotice(kind, message, actions) {
@@ -69,8 +72,11 @@ function applyProjectSelection(p, persist) {
     if (typeof currentProject !== "undefined") currentProject = name;
     if (typeof currentProjectId !== "undefined") currentProjectId = id;
     window.currentProjectKind = String(p.project_type || "").toLowerCase();
+    var projectBotId = p.bot_id || (p.payload && (p.payload.bot_id || p.payload.botId)) || "";
     window.currentProject = name;
     window.currentProjectId = id;
+    window.currentProjectBotId = projectBotId ? String(projectBotId) : "";
+    window.currentProjectBotIdProject = projectBotId ? String(id || "") : "";
     if (persist !== false) {
         try {
             localStorage.setItem("gb-vibe-project-id", String(id || ""));
@@ -78,12 +84,14 @@ function applyProjectSelection(p, persist) {
             localStorage.setItem("gb-vibe-project-kind", String(p.project_type || ""));
             sessionStorage.setItem("gb-vibe-project-id", String(id || ""));
             sessionStorage.setItem("gb-vibe-project-name", String(name));
+            if (projectBotId) sessionStorage.setItem("gb-vibe-project-bot-id", String(projectBotId));
+            else sessionStorage.removeItem("gb-vibe-project-bot-id");
         } catch (e) { /* private mode */ }
     }
     var trail = document.querySelector(".vibe-trail");
     if (trail) trail.textContent = "// " + String(name).toUpperCase();
     document.dispatchEvent(
-        new CustomEvent("gb:vibe-project", { detail: { id: id, project: name, previousId: previousId } }),
+        new CustomEvent("gb:vibe-project", { detail: { id: id, project: name, botId: projectBotId || "", previousId: previousId } }),
     );
 }
 

@@ -399,6 +399,7 @@ mail-signature-preview-placeholder = Preview uses sample values; placeholders ar
 mail-signature-saved = Signature saved
 mail-signature-name-required = Give the signature a name.
 mail-signature-load-failed = The signature could not be loaded.
+mail-signature-none = No default signature is set. Choose a default in Signatures, then insert it again.
 mail-signature-insert = Insert signature
 mail-signature-default = Default
 mail-signature-preview = Signature preview

@@ -106,7 +106,7 @@ impl ProjectImportService {
             fidelity.note_task_time();
         }
 
-        let project = Project {
+        let mut project = Project {
             id: Uuid::new_v4(),
             organization_id: options.organization_id,
             name: project_name,
@@ -126,6 +126,12 @@ impl ProjectImportService {
                 source_calendar_name: calendar.name.clone(),
                 ..ProjectSettings::default()
             },
+            status_date: ms_project
+                .status_date
+                .as_ref()
+                .and_then(|s| parse_ms_date(s)),
+            revision: 0,
+            baselines: Vec::new(),
         };
 
         let mut tasks = Vec::new();
@@ -234,6 +240,46 @@ impl ProjectImportService {
                     TaskType::Task
                 };
 
+                let actual_work: Vec<DailyActualWork> = ms_task
+                    .actuals
+                    .as_ref()
+                    .map(|actuals| {
+                        actuals
+                            .actual_work_entry
+                            .iter()
+                            .filter_map(|entry| {
+                                let date = entry.date.as_deref().and_then(parse_ms_date)?;
+                                let hours = entry.hours.unwrap_or(0.0);
+                                Some(DailyActualWork { date, hours })
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let actual_hours = parse_ms_work(&ms_task.actual_work).or_else(|| {
+                    if actual_work.is_empty() {
+                        None
+                    } else {
+                        Some(actual_work.iter().map(|entry| entry.hours).sum())
+                    }
+                });
+                let remaining_duration_days = ms_task
+                    .remaining_duration
+                    .as_deref()
+                    .and_then(|value| parse_ms_duration_minutes(Some(value), hours_per_day))
+                    .map(|minutes| {
+                        if minutes <= 0.0 {
+                            0
+                        } else {
+                            ((minutes / day_minutes).ceil() as u32).max(1)
+                        }
+                    });
+                let physical_percent_complete = ms_task
+                    .physical_percent_complete
+                    .map(|value| value.clamp(0, 100) as u8);
+                let percent_work_complete = ms_task
+                    .percent_work_complete
+                    .map(|value| value.clamp(0, 100) as u8);
+
                 let task = ProjectTask {
                     id: task_id,
                     project_id: project.id,
@@ -257,7 +303,7 @@ impl ProjectImportService {
                     assigned_to: Vec::new(),
                     dependencies: Vec::new(),
                     estimated_hours: parse_ms_work(&ms_task.work),
-                    actual_hours: None,
+                    actual_hours,
                     cost: ms_task.cost,
                     notes: ms_task.notes.clone(),
                     wbs: ms_task.wbs.clone().unwrap_or_default(),
@@ -267,6 +313,16 @@ impl ProjectImportService {
                     is_critical: ms_task.critical.unwrap_or(false),
                     created_at: Utc::now(),
                     updated_at: Utc::now(),
+                    actual_start: ms_task.actual_start.as_deref().and_then(parse_ms_date),
+                    actual_finish: ms_task.actual_finish.as_deref().and_then(parse_ms_date),
+                    remaining_duration_days,
+                    remaining_work_hours: parse_ms_work(&ms_task.remaining_work),
+                    physical_percent_complete,
+                    percent_work_complete,
+                    actual_work,
+                    fixed_cost: ms_task.fixed_cost,
+                    is_manual: None,
+                    meta: Default::default(),
                 };
 
                 tasks.push(task);
@@ -337,6 +393,7 @@ impl ProjectImportService {
                         cost_per_use: Some(ms_resource.cost_per_use.unwrap_or(0.0)),
                         calendar_id: None,
                         created_at: Utc::now(),
+                        meta: Default::default(),
                     };
 
                     resources.push(resource);
@@ -388,6 +445,7 @@ impl ProjectImportService {
                                 start_date: assignment_start,
                                 end_date: assignment_end,
                                 cost: ms_assignment.cost.unwrap_or(0.0),
+                                meta: Default::default(),
                             };
 
                             if let Some(task) = tasks.iter_mut().find(|t| t.id == *tid) {
@@ -414,6 +472,276 @@ impl ProjectImportService {
                             });
                         }
                     }
+                }
+            }
+        }
+
+        // #4278 — preserve approved baseline slots and their revisions on XML
+        // exchange. The task-level `<Baseline>` elements are a fallback for
+        // files written by Microsoft Project without the ProjectBaselines block.
+        if let Some(slots) = &ms_project.baseline_slots {
+            for slot in &slots.baseline_slot {
+                let slot_number = slot.number.clamp(0, 10) as u8;
+                let mut revisions = Vec::new();
+                for revision in &slot.revision {
+                    let mut baseline_tasks = Vec::new();
+                    for baseline_task in &revision.task {
+                        let task_id = baseline_task
+                            .uid
+                            .as_deref()
+                            .and_then(|value| Uuid::parse_str(value).ok())
+                            .or_else(|| task_uid_map.get(&baseline_task.task_uid).copied());
+                        let Some(task_id) = task_id else {
+                            continue;
+                        };
+                        let source_task = tasks.iter().find(|task| task.id == task_id);
+                        let start_date = baseline_task
+                            .start
+                            .as_deref()
+                            .and_then(parse_ms_date)
+                            .or_else(|| source_task.map(|task| task.start_date))
+                            .unwrap_or(project.start_date);
+                        let end_date = baseline_task
+                            .finish
+                            .as_deref()
+                            .and_then(parse_ms_date)
+                            .or_else(|| source_task.map(|task| task.end_date))
+                            .unwrap_or(start_date);
+                        let duration_minutes = baseline_task
+                            .duration
+                            .as_deref()
+                            .and_then(|value| parse_ms_duration_minutes(Some(value), hours_per_day));
+                        let duration_days = duration_minutes
+                            .map(|minutes| {
+                                if minutes <= 0.0 {
+                                    0
+                                } else {
+                                    ((minutes / day_minutes).ceil() as u32).max(1)
+                                }
+                            })
+                            .unwrap_or_else(|| source_task.map(|task| task.duration_days).unwrap_or(1));
+                        let time_phased = baseline_task
+                            .time_phased
+                            .iter()
+                            .filter_map(|entry| {
+                                let date = entry.date.as_deref().and_then(parse_ms_date)?;
+                                Some(TimePhasedValue {
+                                    date,
+                                    planned_work_hours: parse_ms_work(&entry.planned_work).unwrap_or(0.0),
+                                    actual_work_hours: parse_ms_work(&entry.actual_work).unwrap_or(0.0),
+                                    planned_cost: entry.planned_cost.unwrap_or(0.0),
+                                    earned_cost: 0.0,
+                                    actual_cost: entry.actual_cost.unwrap_or(0.0),
+                                })
+                            })
+                            .collect::<Vec<_>>();
+                        baseline_tasks.push(BaselineTask {
+                            task_id,
+                            name: baseline_task
+                                .name
+                                .clone()
+                                .or_else(|| source_task.map(|task| task.name.clone()))
+                                .unwrap_or_default(),
+                            wbs: baseline_task
+                                .wbs
+                                .clone()
+                                .or_else(|| source_task.map(|task| task.wbs.clone()))
+                                .unwrap_or_default(),
+                            outline_level: baseline_task
+                                .outline_level
+                                .map(|value| value.max(1) as u32)
+                                .or_else(|| source_task.map(|task| task.outline_level))
+                                .unwrap_or(1),
+                            start_date,
+                            end_date,
+                            duration_days,
+                            duration_working_minutes: duration_minutes
+                                .map(|minutes| minutes.round().clamp(0.0, u32::MAX as f64) as u32),
+                            work_hours: parse_ms_work(&baseline_task.work).unwrap_or(0.0),
+                            actual_hours: parse_ms_work(&baseline_task.actual_work).unwrap_or(0.0),
+                            cost: baseline_task.cost.unwrap_or(0.0),
+                            percent_complete: baseline_task.percent_complete.unwrap_or(0).clamp(0, 100) as u8,
+                            is_summary: baseline_task.summary.unwrap_or(false),
+                            is_milestone: baseline_task.milestone.unwrap_or(false),
+                            time_phased,
+                        });
+                    }
+                    let mut baseline_assignments = Vec::new();
+                    for assignment in &revision.assignment {
+                        let Some(task_id) = task_uid_map.get(&assignment.task_uid).copied() else {
+                            continue;
+                        };
+                        let Some(resource_id) = resource_uid_map.get(&assignment.resource_uid).copied() else {
+                            continue;
+                        };
+                        let start_date = assignment
+                            .start
+                            .as_deref()
+                            .and_then(parse_ms_date)
+                            .unwrap_or(project.start_date);
+                        let end_date = assignment
+                            .finish
+                            .as_deref()
+                            .and_then(parse_ms_date)
+                            .unwrap_or(start_date);
+                        let resource = resources.iter().find(|item| item.id == resource_id);
+                        baseline_assignments.push(BaselineAssignment {
+                            assignment_id: Uuid::new_v4(),
+                            task_id,
+                            resource_id,
+                            resource_name: assignment
+                                .resource_name
+                                .clone()
+                                .or_else(|| resource.map(|item| item.name.clone()))
+                                .unwrap_or_default(),
+                            units: assignment.units.unwrap_or(1.0) as f32,
+                            work_hours: parse_ms_work(&assignment.work).unwrap_or(0.0),
+                            cost: assignment.cost.unwrap_or(0.0),
+                            start_date,
+                            end_date,
+                            standard_rate: resource.and_then(|item| item.standard_rate),
+                            overtime_rate: resource.and_then(|item| item.overtime_rate),
+                        });
+                    }
+                    let parse_timestamp = |value: Option<&str>| {
+                        value
+                            .and_then(|raw| chrono::DateTime::parse_from_rfc3339(raw).ok())
+                            .map(|parsed| parsed.with_timezone(&Utc))
+                            .unwrap_or_else(Utc::now)
+                    };
+                    let approved_at = parse_timestamp(revision.approved_at.as_deref());
+                    let effective_at = parse_timestamp(revision.effective_at.as_deref());
+                    let captured_at = parse_timestamp(revision.captured_at.as_deref());
+                    revisions.push(BaselineRevision {
+                        id: Uuid::new_v4(),
+                        revision: revision.number.max(1),
+                        author: revision.author.clone().unwrap_or_else(|| "Imported".to_string()),
+                        reason: revision.reason.clone().unwrap_or_else(|| "Imported baseline".to_string()),
+                        approval: BaselineApproval {
+                            approved: true,
+                            approved_by: revision
+                                .approved_by
+                                .clone()
+                                .unwrap_or_else(|| "Imported".to_string()),
+                            approver_id: None,
+                            approved_at,
+                            effective_at,
+                        },
+                        captured_at,
+                        project_start: revision
+                            .project_start
+                            .as_deref()
+                            .and_then(parse_ms_date)
+                            .unwrap_or(project.start_date),
+                        project_finish: revision.project_finish.as_deref().and_then(parse_ms_date),
+                        currency: revision
+                            .currency
+                            .clone()
+                            .unwrap_or_else(|| project.settings.currency.clone()),
+                        tasks: baseline_tasks,
+                        assignments: baseline_assignments,
+                    });
+                }
+                project.baselines.push(ProjectBaselineSlot {
+                    slot: slot_number,
+                    name: slot
+                        .name
+                        .clone()
+                        .unwrap_or_else(|| baseline_slot_name(slot_number)),
+                    revisions,
+                });
+            }
+        } else if let Some(ms_tasks) = &ms_project.tasks {
+            let mut baseline_tasks = Vec::new();
+            for ms_task in &ms_tasks.task {
+                let Some(task_id) = task_uid_map.get(&ms_task.uid).copied() else {
+                    continue;
+                };
+                for baseline in &ms_task.baseline {
+                    let start_date = baseline
+                        .start
+                        .as_deref()
+                        .and_then(parse_ms_date)
+                        .or_else(|| tasks.iter().find(|task| task.id == task_id).map(|task| task.start_date));
+                    let end_date = baseline
+                        .finish
+                        .as_deref()
+                        .and_then(parse_ms_date)
+                        .or_else(|| tasks.iter().find(|task| task.id == task_id).map(|task| task.end_date));
+                    let Some(start_date) = start_date else {
+                        continue;
+                    };
+                    let end_date = end_date.unwrap_or(start_date);
+                    let duration_minutes = baseline
+                        .duration
+                        .as_deref()
+                        .and_then(|value| parse_ms_duration_minutes(Some(value), hours_per_day));
+                    let source_task = tasks.iter().find(|task| task.id == task_id);
+                    baseline_tasks.push((
+                        baseline.number.clamp(0, 10) as u8,
+                        BaselineTask {
+                            task_id,
+                            name: source_task.map(|task| task.name.clone()).unwrap_or_default(),
+                            wbs: source_task.map(|task| task.wbs.clone()).unwrap_or_default(),
+                            outline_level: source_task.map(|task| task.outline_level).unwrap_or(1),
+                            start_date,
+                            end_date,
+                            duration_days: duration_minutes
+                                .map(|minutes| {
+                                    if minutes <= 0.0 {
+                                        0
+                                    } else {
+                                        ((minutes / day_minutes).ceil() as u32).max(1)
+                                    }
+                                })
+                                .unwrap_or(1),
+                            duration_working_minutes: duration_minutes
+                                .map(|minutes| minutes.round().clamp(0.0, u32::MAX as f64) as u32),
+                            work_hours: parse_ms_work(&baseline.work).unwrap_or(0.0),
+                            actual_hours: 0.0,
+                            cost: baseline.cost.unwrap_or(0.0),
+                            percent_complete: source_task.map(|task| task.percent_complete).unwrap_or(0),
+                            is_summary: source_task.map(|task| task.is_summary).unwrap_or(false),
+                            is_milestone: source_task.map(|task| task.is_milestone).unwrap_or(false),
+                            time_phased: Vec::new(),
+                        },
+                    ));
+                }
+            }
+            if !baseline_tasks.is_empty() {
+                let now = Utc::now();
+                for slot_number in 0..=10u8 {
+                    let slot_tasks: Vec<BaselineTask> = baseline_tasks
+                        .iter()
+                        .filter(|(slot, _)| *slot == slot_number)
+                        .map(|(_, task)| task.clone())
+                        .collect();
+                    if slot_tasks.is_empty() {
+                        continue;
+                    }
+                    project.baselines.push(ProjectBaselineSlot {
+                        slot: slot_number,
+                        name: baseline_slot_name(slot_number),
+                        revisions: vec![BaselineRevision {
+                            id: Uuid::new_v4(),
+                            revision: 1,
+                            author: "Imported".to_string(),
+                            reason: "Imported from Microsoft Project XML".to_string(),
+                            approval: BaselineApproval {
+                                approved: true,
+                                approved_by: "Imported".to_string(),
+                                approver_id: None,
+                                approved_at: now,
+                                effective_at: now,
+                            },
+                            captured_at: now,
+                            project_start: project.start_date,
+                            project_finish: slot_tasks.iter().map(|task| task.end_date).max(),
+                            currency: project.settings.currency.clone(),
+                            tasks: slot_tasks,
+                            assignments: Vec::new(),
+                        }],
+                    });
                 }
             }
         }

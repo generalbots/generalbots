@@ -13,6 +13,13 @@ pub struct BotQuery {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct McpToolView {
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct McpServerResponse {
     pub id: String,
     pub name: String,
@@ -20,12 +27,31 @@ pub struct McpServerResponse {
     pub server_type: String,
     pub status: String,
     pub enabled: bool,
-    pub tools_count: usize,
+    #[serde(default)]
+    pub tools_count: Option<usize>,
     pub source: String,
     pub tags: Vec<String>,
     pub requires_approval: bool,
     #[serde(default)]
     pub ui_resources: Vec<McpUiResourceView>,
+    /// Verified discovery state (#4339): unchecked | connected | unavailable |
+    /// stale | disabled. Saved configuration alone is never "connected".
+    #[serde(default)]
+    pub health: String,
+    #[serde(default)]
+    pub reachable: Option<bool>,
+    #[serde(default)]
+    pub stale: bool,
+    #[serde(default)]
+    pub tools: Vec<McpToolView>,
+    #[serde(default)]
+    pub tools_active: bool,
+    #[serde(default)]
+    pub last_checked: Option<String>,
+    #[serde(default)]
+    pub response_time_ms: Option<u64>,
+    #[serde(default)]
+    pub error: Option<String>,
 }
 
 /// A UI resource declared for an MCP server. `pin_changed` is set when the

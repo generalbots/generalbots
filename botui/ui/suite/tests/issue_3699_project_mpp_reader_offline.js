@@ -372,10 +372,14 @@ function makeSandbox(doc, state) {
     assert(/projectImportMppVersion/.test(frontend), "a server-reported generation is shown");
   });
 
-  await step("native MPP support is versioned and fails closed until a decoder is shipped", () => {
+  await step("native MPP support is versioned with MPP14 readable and write unverified", () => {
     assert(/MPP_SUPPORT_MATRIX/.test(supportMatrix), "the importer has a version matrix");
-    assert((supportMatrix.match(/status: \"unsupported\"/g) || []).length === 7,
-      "all known MPP generations remain explicitly unsupported");
+    assert((supportMatrix.match(/status: "unsupported"/g) || []).length === 6,
+      "older and unverified MPP generations remain explicitly unsupported");
+    assert(/id: "MPP14"[\s\S]*?status: "supported"/.test(supportMatrix),
+      "MPP14 is the tested readable generation");
+    assert(/id: "MPP14"[\s\S]*?write: false/.test(supportMatrix),
+      "a reader does not claim native write support");
     assert(/Save as Project XML/.test(supportMatrix), "the safe alternative is recorded");
     assert(/MPP_SUPPORT_MATRIX/.test(importer) || /mpp_support/.test(importer),
       "the importer module is adjacent to the matrix");

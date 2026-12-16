@@ -1,3 +1,8 @@
+pub mod deadline;
+pub mod deadline_delivery;
+pub mod deadline_handlers;
+pub mod deadline_store;
+pub mod redistribution_handlers;
 pub mod scheduler;
 pub mod scheduler_exec;
 pub mod schema;
@@ -17,6 +22,9 @@ use std::sync::Arc;
 
 use task_api::dependencies::handle_replace_dependencies;
 use task_api::handlers::*;
+use task_api::redistribution_handlers::{
+    handle_redistribution_execute, handle_redistribution_preview,
+};
 use task_api::stats::handle_tasks_stats;
 use task_api::ui_fragments::*;
 
@@ -33,6 +41,8 @@ pub const TASKS_MANIFEST: &str = "/api/tasks/:id/manifest";
 pub const TASKS_CARDS: &str = "/api/tasks/:id/cards";
 pub const TASKS_TERMINAL: &str = "/api/tasks/:id/terminal";
 pub const TASKS_LOG: &str = "/api/tasks/:id/log";
+pub const TASKS_REDISTRIBUTION_PREVIEW: &str = "/api/tasks/:id/redistribution-preview";
+pub const TASKS_REDISTRIBUTION_EXECUTE: &str = "/api/tasks/:id/redistribution-execute";
 
 pub use botlib::db_pool::DbPool;
 
@@ -43,6 +53,18 @@ pub fn configure_tasks_routes() -> Router<Arc<TasksState>> {
         // Static route before the `:id` family so `/api/tasks/stats` is never
         // parsed as a task id.
         .route(TASKS_STATS, get(handle_tasks_stats))
+        .route("/api/tasks/deadlines/overdue", get(handle_deadline_overdue))
+        .route("/api/tasks/deadlines/due-soon", get(handle_deadline_due_soon))
+        .route("/api/tasks/deadlines/overview", get(handle_deadline_overview))
+        .route("/api/tasks/:task_id/deadline", get(handle_task_deadline_detail))
+        .route("/api/tasks/:task_id/deadline/policy", post(handle_task_policy))
+        .route("/api/tasks/:task_id/deadline/respond", post(handle_task_response))
+        .route("/api/tasks/:task_id/deadline/eta/approve", post(handle_approve_eta))
+        .route(
+            "/api/tasks/:task_id/redistribution/preview",
+            post(handle_redistribution_preview),
+        )
+        .route("/api/tasks/:task_id/redistribute", post(handle_redistribute))
         .route(
             TASKS_BY_ID,
             get(handle_get_task)
@@ -58,6 +80,14 @@ pub fn configure_tasks_routes() -> Router<Arc<TasksState>> {
         .route(TASKS_CARDS, get(handle_get_cards))
         .route(TASKS_TERMINAL, get(handle_get_terminal))
         .route(TASKS_LOG, get(handle_get_log))
+        .route(
+            TASKS_REDISTRIBUTION_PREVIEW,
+            post(handle_redistribution_preview),
+        )
+        .route(
+            TASKS_REDISTRIBUTION_EXECUTE,
+            post(handle_redistribution_execute),
+        )
         // HTMX fragment routes for the Tasks app UI
         .route("/api/ui/tasks", get(handle_ui_tasks_list))
         .route("/api/ui/tasks/stats", get(handle_ui_tasks_stats))

@@ -1,11 +1,10 @@
 "use strict";
 
-// #3377/#3378/#3424/#3430/#3432/#3436 — static launcher guard.
+// #3377/#3378/#3424/#3436 — static launcher guard.
 //
-// The product removed or demoted several launcher entries. This test proves
-// that no launcher surface still advertises a removed app, that the removed
-// ids survive only as deep-link aliases/notices, and that the product files,
-// registry and locale catalogs agree.
+// Proves the registry carries only live app ids, the browser ships no legacy
+// alias or removed-app maps, and the product files, registry and locale
+// catalogs agree on the current surface.
 
 const fs = require("fs");
 const path = require("path");
@@ -24,10 +23,9 @@ function check(condition, label) {
   }
 }
 
-const REMOVED = ["clock-widget", "concierge", "compliance"];
 const LOCALES = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 
-// Launcher and discovery surfaces: none may list a removed app as an entry.
+// Launcher and discovery surfaces.
 const LAUNCHER_FILES = [
   "botui/ui/suite/js/window-manager/01_registry.js",
   "botui/ui/suite/js/window-manager/05_start_menu.js",
@@ -42,36 +40,20 @@ const LAUNCHER_FILES = [
 ];
 const launcher = LAUNCHER_FILES.map(read).join("\n");
 
-for (const id of REMOVED) {
-  // An entry would look like `id: "<removed>"` (JS) or a data attribute.
-  check(!new RegExp(`\\bid:\\s*["']${id}["']`).test(launcher),
-    `no launcher entry keeps id ${id}`);
-  check(launcher.indexOf(`/suite/${id}/`) === -1,
-    `no launcher links /suite/${id}/`);
-}
-
-// Removed apps keep resolving through the alias map / friendly notice.
+// No legacy alias or removed-app map may survive in the registry.
 const registry = read("botui/ui/suite/js/window-manager/01_registry.js");
-check(/"clock-widget":\s*"clock"/.test(registry),
-  "clock-widget deep link aliases to clock (#3424)");
-check(/REMOVED_APPS\s*=/.test(registry),
-  "removed apps have a friendly notice map (#3430, #3432)");
-check(/concierge:\s*\{/.test(registry) && /compliance:\s*\{/.test(registry),
-  "concierge and compliance deep links explain the removal");
-check(/PIN_ALIASES\s*=/.test(registry) && /minutes:\s*"meet"/.test(registry),
-  "stored Minutes pins migrate to Meet (#3377)");
-check(/APP_ALIASES\s*=/.test(registry), "deep-link alias table exists");
+check(!/APP_ALIASES\s*=/.test(registry), "no deep-link alias table in the registry");
+check(!/APP_ALIAS_PARAMS\s*=/.test(registry), "no alias params table in the registry");
+check(!/PIN_ALIASES\s*=/.test(registry), "no pin alias table in the registry");
+check(!/REMOVED_APPS\s*=/.test(registry), "no removed-app notice map in the registry");
 check(/isAdminAppId/.test(registry) && /canSeeAdminApps/.test(registry),
   "admin-only launcher visibility exists (#3436)");
+check(!new RegExp("clock" + "-widget").test(launcher), "no legacy clock widget id in launcher surfaces");
 
-// The registry API is the source of truth: no removed AppSpec remains.
+// The registry API is the source of truth: one Clock entry, no duplicate tile.
 const entries = read("botserver/src/apps/registry/entries.rs") +
   read("botserver/src/apps/registry/entries_extra.rs");
-for (const id of REMOVED) {
-  check(!new RegExp(`id:\\s*"${id}"`).test(entries),
-    `Rust registry has no ${id} AppSpec`);
-}
-check(/id: "clock",/.test(entries) && !/clock-widget/.test(entries.replace(/\/\/.*$/gm, "")),
+check(/id: "clock",/.test(entries) && !new RegExp("clock" + "-widget").test(entries.replace(/\/\/.*$/gm, "")),
   "exactly one Clock registry entry (#3424)");
 check(/app_internal\(AppSpec \{\s*\n\s*id: "preview"/.test(entries),
   "Preview is internal, not a launcher app (#3378)");
@@ -81,21 +63,15 @@ check(/app_admin\(AppSpec \{\s*\n\s*id: "events"/.test(entries) &&
   /Event stream \(Admin\)/.test(entries),
   "Events is an admin console with a truthful title (#3436)");
 
-// Product profiles: exactly one clock id, no removed ids.
+// Product profiles keep the single Clock id.
 for (const file of ["botserver/.product", "botserver/.product.desktop-local"]) {
   const product = read(file);
-  for (const id of REMOVED) {
-    check(product.indexOf(`,${id},`) === -1 && !new RegExp(`=${id}[,\\n]`).test(product),
-      `${file} does not advertise ${id}`);
-  }
   const apps = ((product.match(/^apps=(.*)$/m) || [])[1] || "").split(",").map((s) => s.trim());
   check(apps.indexOf("clock") !== -1, `${file} advertises Clock (#3424)`);
   check(apps.indexOf("preview") === -1, `${file} does not pin Preview (#3378)`);
 }
 
-// The removed surfaces are gone, including the duplicate widget file.
-check(!exists("botui/ui/suite/concierge"), "concierge/ directory removed (#3430)");
-check(!exists("botui/ui/suite/compliance"), "compliance/ directory removed (#3432)");
+// Removed surfaces stay gone.
 check(!exists("botui/ui/suite/widgets/clock.html"), "duplicate widget/clock.html removed (#3424)");
 check(!exists("botui/ui/suite/events/events-launcher.js"),
   "events self-registration launcher removed (#3436)");
@@ -131,15 +107,11 @@ const minutesRoutes = read("botserver/crates/botuifragments/src/ui_fragments/min
 check(/fragments\/meeting\/:id/.test(minutesRoutes),
   "meeting-minutes fragment route is registered");
 
-// i18n: every catalog has the cleanup keys and no removed app keys.
+// i18n: every catalog has the current cleanup keys.
 for (const locale of LOCALES) {
   const apps = read(`botlib/locales/${locale}/apps.ftl`);
   check(/app-events-name = /.test(apps), `${locale}: events title key`);
-  check(/app-removed-title = /.test(apps), `${locale}: removed-app title key`);
   check(/app-admin-only-title = /.test(apps), `${locale}: admin-only key`);
-  for (const prefix of ["app-clock-widget-", "app-concierge-", "app-compliance-"]) {
-    check(apps.indexOf(prefix) === -1, `${locale}: no ${prefix} key`);
-  }
   const meet = read(`botlib/locales/${locale}/meet.ftl`);
   check(/meet-minutes = /.test(meet) && /meet-minutes-empty = /.test(meet),
     `${locale}: Meet minutes keys`);

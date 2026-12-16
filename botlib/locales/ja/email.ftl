@@ -399,6 +399,7 @@ mail-signature-preview-placeholder = プレビューはサンプル値を使用�
 mail-signature-saved = 署名を保存しました
 mail-signature-name-required = 署名に名前を付けてください。
 mail-signature-load-failed = 署名を読み込めませんでした。
+mail-signature-none = 既定の署名が設定されていません。署名で既定の署名を選択してから、もう一度挿入してください。
 mail-signature-insert = 署名を挿入
 mail-signature-default = 既定
 mail-signature-preview = 署名プレビュー

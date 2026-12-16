@@ -75,18 +75,188 @@ fn check_contract(mut read: impl FnMut(&str) -> Option<String>) -> Vec<String> {
     problems
 }
 
+//! #4278 / #4279 / #4281 — static contract for approved baselines, status-date
+//! actuals, earned value, handover report and the keyboard-editable task sheet.
+fn check_engineering_contract(mut read: impl FnMut(&str) -> Option<String>) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut require = |file: &str, needles: &[&str]| {
+        let text = read(file).unwrap_or_default();
+        if text.is_empty() {
+            problems.push(format!("{file}: file is missing or unreadable"));
+            return;
+        }
+        for needle in needles {
+            if !text.contains(needle) {
+                problems.push(format!("{file}: expected to find {needle:?}"));
+            }
+        }
+    };
+    require(
+        "botserver/crates/botproject/src/tracking.rs",
+        &[
+            "capture_baseline_revision",
+            "apply_task_tracking",
+            "reschedule_remaining_work",
+            "calculate_variance",
+            "calculate_earned_value",
+            "constant_cpi",
+            "overdue_milestone",
+            "original_task_count",
+            "baseline_slot_name",
+            "signed_working_delta",
+            "calculate indices from",
+        ],
+    );
+    require(
+        "botserver/crates/botproject/src/types.rs",
+        &[
+            "ProjectBaselineSlot",
+            "BaselineRevision",
+            "BaselineApproval",
+            "status_date",
+            "actual_start",
+            "actual_finish",
+            "remaining_work_hours",
+            "physical_percent_complete",
+            "percent_work_complete",
+            "DailyActualWork",
+            "TimePhasedValue",
+        ],
+    );
+    require(
+        "botserver/crates/botproject/src/export.rs",
+        &[
+            "export_handover_report",
+            "BaselineSlots",
+            "<ActualStart>",
+            "<ActualFinish>",
+            "<Actuals>",
+            "<Baseline>",
+            "original task count",
+        ],
+    );
+    require(
+        "botserver/crates/botproject/src/import/import_ms_project_xml.rs",
+        &[
+            "baseline_slots",
+            "status_date",
+            "actual_start",
+            "actual_work",
+            "BaselineRevision",
+        ],
+    );
+    require(
+        "botserver/crates/botproject/src/import/import_xml_fidelity.rs",
+        &["UNSUPPORTED_ELEMENTS"],
+    );
+    require(
+        "botui/ui/suite/project/project-task-sheet.js",
+        &[
+            "project-sheet-cell",
+            "data-sheet-toggle",
+            "selectedTask",
+            "visibleTasks",
+        ],
+    );
+    require(
+        "botui/ui/suite/project/project-task-sheet-edit.js",
+        &[
+            "parsePredecessorExpression",
+            "lag_working_ticks",
+            "handlePaste",
+            "nudgeTask",
+            "undo",
+            "redo",
+            "linkTasks",
+            "indentTask",
+            "project-predecessor-cycle",
+        ],
+    );
+    require(
+        "botui/ui/suite/project/project-tracking-ui.js",
+        &[
+            "renderVariance",
+            "renderEarnedValue",
+            "openBaselineDialog",
+            "openRescheduleDialog",
+            "exportHandover",
+            "applyPreset",
+            "resetToDefault",
+            "/status-date",
+            "/baselines",
+            "/reschedule-remaining",
+            "/earned-value",
+        ],
+    );
+    require(
+        "botui/ui/suite/project/project.html",
+        &[
+            "project-preset-select",
+            "project-cmd-insert",
+            "project-cmd-indent",
+            "project-cmd-outdent",
+            "project-cmd-link",
+            "project-cmd-unlink",
+            "project-cmd-undo",
+            "project-cmd-redo",
+            "project-col-wbs",
+            "project-col-predecessors",
+            "project-col-resources",
+            "project-col-mode",
+            "project-tracking-toolbar",
+            "variance-view",
+            "earned-value-view",
+            "project-task-sheet.js",
+            "project-tracking-ui.js",
+            "project-engineering.css",
+        ],
+    );
+    require(
+        "botui/ui/suite/project/project-gantt.js",
+        &[
+            "ganttBaselineMap",
+            "gantt-baseline-bar",
+            "gantt-progress-line",
+            "tabindex=\"0\"",
+            "data-gantt-sync",
+        ],
+    );
+    for locale in [
+        "en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN",
+    ] {
+        require(
+            &format!("botlib/locales/{locale}/ui-apps-runtime.ftl"),
+            &[
+                "project-preset-tracking =",
+                "project-save-baseline =",
+                "project-evc-spi =",
+                "project-cmd-indent =",
+                "project-baseline-slot =",
+            ],
+        );
+    }
+    problems
+}
+
 fn main() -> ExitCode {
     let problems = check_contract(|file| {
         fs::read(file)
             .ok()
             .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
     });
-    if problems.is_empty() {
-        println!("Project CSV contract: ok (quoted fields + progress round-trip)");
+    let mut engineering = check_engineering_contract(|file| {
+        fs::read(file)
+            .ok()
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    });
+    let mut all = problems;
+    all.append(&mut engineering);
+    if all.is_empty() {
+        println!("Project contract: ok (CSV quoted fields + baselines/actuals/earned value/task sheet)");
         ExitCode::SUCCESS
     } else {
-        eprintln!("Project CSV contract: FAIL");
-        for problem in problems {
+        eprintln!("Project contract: FAIL");
+        for problem in all {
             eprintln!("  - {problem}");
         }
         ExitCode::FAILURE

@@ -185,29 +185,62 @@ fn empty_paragraph() -> String {
 
 /// Adds one `<Relationship>` before the closing tag, keeping every other byte.
 pub fn add_relationship(rels: &str, kind: &str, target: &str) -> String {
-    let tag = format!(
-        "<Relationship Id=\"{}\" Type=\"{kind}\" Target=\"{target}\"/>",
-        next_relationship_id(rels)
-    );
-    match rels.find("</Relationships>") {
-        Some(position) => format!("{}{}{}", &rels[..position], tag, &rels[position..]),
-        None => format!("{rels}{tag}"),
+    let id = next_relationship_id(rels);
+    let tag = if let Ok(document) = crate::ooxml::xml::Document::parse(rels) {
+        if let Some(root) = document.root() {
+            let prefix = if root.prefix.is_empty() {
+                String::new()
+            } else {
+                format!("{}:", root.prefix)
+            };
+            format!(
+                "<{prefix}Relationship Id=\"{id}\" Type=\"{}\" Target=\"{}\"/>",
+                crate::ooxml::xml::escape_attr(kind),
+                crate::ooxml::xml::escape_attr(target)
+            )
+        } else {
+            format!(
+                "<Relationship Id=\"{id}\" Type=\"{}\" Target=\"{}\"/>",
+                crate::ooxml::xml::escape_attr(kind),
+                crate::ooxml::xml::escape_attr(target)
+            )
+        }
+    } else {
+        format!(
+            "<Relationship Id=\"{id}\" Type=\"{}\" Target=\"{}\"/>",
+            crate::ooxml::xml::escape_attr(kind),
+            crate::ooxml::xml::escape_attr(target)
+        )
+    };
+    match rels.rfind("</") {
+        Some(position) if rels[position..].contains('>') => {
+            format!("{}{}{}", &rels[..position], tag, &rels[position..])
+        }
+        _ => format!("{rels}{tag}"),
     }
 }
 
 /// The `Target` of the first relationship whose `Type` ends with `suffix`.
 fn relationship_target(rels: &str, suffix: &str) -> Option<String> {
-    let mut cursor = 0usize;
-    while let Some(start) = crate::ooxml::scan::find_open(rels, cursor, "<Relationship") {
-        let end = rels.get(start..)?.find('>')?.saturating_add(start).saturating_add(1);
-        let tag = rels.get(start..end)?;
-        cursor = end;
-        let kind = crate::ooxml::scan::attribute_text(tag, "Type").unwrap_or_default();
+    let document = crate::ooxml::xml::Document::parse(rels).ok()?;
+    for element in &document.elements {
+        if !crate::ooxml::xml::element_matches(
+            element,
+            "Relationship",
+            crate::ooxml::xml::PACKAGE_REL_NS,
+        ) {
+            continue;
+        }
+        let kind = crate::ooxml::xml::attr_unprefixed(element, "Type")
+            .or_else(|| crate::ooxml::xml::attr_any_local(element, "Type"))
+            .unwrap_or_default();
         if !kind.ends_with(suffix) {
             continue;
         }
-        if let Some(target) = crate::ooxml::scan::attribute_text(tag, "Target") {
-            return Some(target);
+        if let Some(target) = crate::ooxml::xml::attr_unprefixed(element, "Target")
+            .or_else(|| crate::ooxml::xml::attr_any_local(element, "Target"))
+        {
+            return Some(target.to_string());
         }
     }
     None

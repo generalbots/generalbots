@@ -8,10 +8,11 @@
 #
 # This workflow is the ALM half of the gate. It runs the SAME blocking audits
 # as the GitHub workflow (the tools are checksum-pinned static binaries and the
-# checks are plain scripts, so they are host-independent). Only SARIF / Security
-# tab uploads, the SBOM artifact upload and the advisory header probe stay on
-# GitHub. `scripts/check_supply_chain_gates.py` enforces this parity and runs in
-# the workflow-lint job of BOTH manifests.
+# checks are plain Rust/offline tools, so they are host-independent). Only
+# SARIF / Security tab uploads, the SBOM artifact upload and the advisory
+# header probe stay on GitHub. `check-supply-chain-gates` and
+# `check-dependency-audit` in scripts/botcheck enforce parity and input
+# reconciliation in the workflow-lint job of BOTH manifests (#2744, #4164).
 #
 # Runs on `gbo`, the host executor the deploy repo already uses. No secrets,
 # no network build, no `gh release`, no windows/macOS runners.
@@ -118,6 +119,7 @@ jobs:
           osv-scanner scan source \
             --lockfile botui/package-lock.json \
             --lockfile botui/ui/suite/js/vendor/package-lock.json \
+            --lockfile botbook/site/package-lock.json \
             --format json \
             --output-file /tmp/osv-npm.json \
             || true
@@ -171,11 +173,14 @@ jobs:
           set -euo pipefail
           python3 -m venv /tmp/audit-venv
           /tmp/audit-venv/bin/pip install --quiet --disable-pip-version-check "pip-audit==2.10.1"
-          # Whole requirements file, no grep for '==' and no --no-deps:
-          # pip-audit must resolve every >= / ~= / unpinned line to what pip
-          # would actually install, or an advisory escapes the audit.
+          # Whole requirements files (base, optional barcode, optional
+          # notebook), no grep for '==' and no --no-deps: pip-audit must
+          # resolve every >= / ~= / unpinned line to what pip would actually
+          # install, or an advisory escapes the audit.
           /tmp/audit-venv/bin/pip-audit \
             --requirement botmodels/requirements.txt \
+            --requirement botmodels/requirements-barcode.txt \
+            --requirement botmodels/requirements-jupyter.txt \
             --progress-spinner off \
             --ignore-vuln GHSA-4j2p-28q2-5m79 \
             --ignore-vuln PYSEC-2026-3804
@@ -242,3 +247,10 @@ jobs:
         # server_url-gated, a SARIF upload loses its GitHub-only guard, or the
         # two manifests drift apart in the audit set they enforce.
         run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-supply-chain-gates
+      - name: Dependency audit inputs match the reviewed inventory (#4164)
+        # Same fail-closed inventory/workflow check as GitHub. The report is
+        # printed in the job log (no artifact upload on ALM).
+        run: |
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-dependency-audit -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-dependency-audit -- --report /tmp/dependency-audit-coverage.json
+          cat /tmp/dependency-audit-coverage.json

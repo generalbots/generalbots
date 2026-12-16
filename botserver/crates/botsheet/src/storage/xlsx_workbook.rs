@@ -2,10 +2,19 @@
 //!
 //! The model keeps no stable per-sheet id, so reconciliation is name-first
 //! (handles add/delete) with a positional fallback for renames. Patching the
-//! package parts lives in [`xlsx_workbook_patch`].
+//! package parts lives in [`xlsx_workbook_patch`]. Workbook sheets and
+//! relationships are read with namespace-aware XML scanning (#4249): `x:sheet`
+//! and arbitrary prefixes bind to the same worksheet part as the default
+//! namespace, while foreign-namespace elements are ignored and ambiguous or
+//! missing targets never create a replacement sheet.
 
 use crate::types::{Spreadsheet, Worksheet};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+
+use super::xlsx_xml::{
+    is_package_relationship_tag, is_spreadsheet_tag, plain_attr, relationship_attr,
+    resolve_package_target, XmlScanner,
+};
 
 const WORKSHEET_REL_SUFFIX: &str = "/worksheet";
 
@@ -15,6 +24,11 @@ struct OrigSheet {
     sheet_id: String,
     rid: String,
     raw: String,
+}
+
+struct WorkbookRels {
+    worksheet_targets: HashMap<String, String>,
+    ambiguous: HashSet<String>,
 }
 
 /// How a model worksheet binds to a worksheet part in the original package.
@@ -39,7 +53,8 @@ pub struct WorkbookResolution {
     /// Worksheet parts of deleted sheets.
     pub deleted_targets: Vec<String>,
     /// True when the workbook has chart/dialog/macro sheets the model cannot
-    /// represent — structural changes are skipped to avoid dropping them.
+    /// represent, or an ambiguous relationship target — structural changes are
+    /// skipped to avoid dropping or duplicating parts.
     pub(crate) preserve_structure: bool,
 }
 
@@ -55,16 +70,15 @@ pub fn resolve_bindings(
         log::warn!("sheets: workbook relationships unreadable: {error}");
         String::new()
     });
-    let rid_to_target = parse_worksheet_rels(&rels_xml);
+    let rels = parse_workbook_rels(&rels_xml);
 
-    // Chart/dialog/macro sheets are not modelled; preserve the whole structure
-    // and only patch cells for sheets matched by name (never drop them).
-    let has_non_worksheet = !rels_xml.is_empty()
-        && orig
-            .iter()
-            .any(|o| !o.rid.is_empty() && !rid_to_target.contains_key(&o.rid));
-    if has_non_worksheet {
-        return Ok(preserve_only_bindings(&orig, &rid_to_target, sheet));
+    let unresolved = orig.iter().any(|o| {
+        o.rid.is_empty()
+            || rels.ambiguous.contains(&o.rid)
+            || !rels.worksheet_targets.contains_key(&o.rid)
+    });
+    if unresolved {
+        return Ok(preserve_only_bindings(&orig, &rels, sheet));
     }
 
     let mut max_sheet_num = max_sheet_number(entries);
@@ -89,7 +103,7 @@ pub fn resolve_bindings(
             used[i] = true;
             bindings.push(bind_reused(
                 &orig[i],
-                &rid_to_target,
+                &rels,
                 &ws.name,
                 ws.sheet_state.as_deref(),
                 i,
@@ -109,7 +123,7 @@ pub fn resolve_bindings(
             unused.remove(0);
             let name = binding.name.clone();
             let sheet_state = binding.sheet_state.clone();
-            *binding = bind_reused(&orig[oi], &rid_to_target, &name, sheet_state.as_deref(), oi);
+            *binding = bind_reused(&orig[oi], &rels, &name, sheet_state.as_deref(), oi);
             used[oi] = true;
         }
     }
@@ -130,7 +144,7 @@ pub fn resolve_bindings(
         .iter()
         .enumerate()
         .filter(|(i, _)| !used[*i])
-        .filter_map(|(_, o)| rid_to_target.get(&o.rid).map(|t| part_from_target(t)))
+        .filter_map(|(_, o)| rels.worksheet_targets.get(&o.rid).cloned())
         .collect();
 
     Ok(WorkbookResolution {
@@ -144,18 +158,18 @@ pub fn resolve_bindings(
 /// skipped and nothing is deleted, so unmodelled sheets survive untouched.
 fn preserve_only_bindings(
     orig: &[OrigSheet],
-    rid_to_target: &HashMap<String, String>,
+    rels: &WorkbookRels,
     sheet: &Spreadsheet,
 ) -> WorkbookResolution {
     let mut bindings = Vec::with_capacity(sheet.worksheets.len());
     for ws in &sheet.worksheets {
         let hit = orig.iter().enumerate().find(|(_, o)| {
-            (o.rid.is_empty() || rid_to_target.contains_key(&o.rid)) && o.name == ws.name
+            rels.worksheet_targets.contains_key(&o.rid) && o.name == ws.name
         });
         match hit {
             Some((i, o)) => bindings.push(bind_reused(
                 o,
-                rid_to_target,
+                rels,
                 &ws.name,
                 ws.sheet_state.as_deref(),
                 i,
@@ -173,72 +187,83 @@ fn preserve_only_bindings(
 // === Parsing ===
 
 fn parse_sheets(workbook_xml: &str) -> Result<Vec<OrigSheet>, String> {
-    let sheet_re = crate::re_cache::cached_re!(r#"<sheet\b[^>]*/?>"#)
-        .ok_or_else(|| "sheet regex".to_string())?;
-    let name_re =
-        crate::re_cache::cached_re!(r#"name="([^"]*)""#).ok_or_else(|| "name regex".to_string())?;
-    let sid_re = crate::re_cache::cached_re!(r#"sheetId="([^"]*)""#)
-        .ok_or_else(|| "sid regex".to_string())?;
-    let rid_re =
-        crate::re_cache::cached_re!(r#"r:id="([^"]*)""#).ok_or_else(|| "rid regex".to_string())?;
-
-    Ok(sheet_re
-        .find_iter(workbook_xml)
-        .map(|tag| {
-            let raw = tag.as_str().to_string();
-            OrigSheet {
-                name: first_capture(name_re, &raw).unwrap_or_else(String::new),
-                sheet_id: first_capture(sid_re, &raw).unwrap_or_else(String::new),
-                rid: first_capture(rid_re, &raw).unwrap_or_else(String::new),
-                raw,
-            }
-        })
-        .collect())
-}
-
-fn parse_worksheet_rels(rels_xml: &str) -> HashMap<String, String> {
-    let Some(rel_re) = crate::re_cache::cached_re!(r#"<Relationship\b[^>]*/?>"#) else {
-        return HashMap::new();
-    };
-    let Some(id_re) = crate::re_cache::cached_re!(r#"Id="([^"]*)""#) else {
-        return HashMap::new();
-    };
-    let Some(type_re) = crate::re_cache::cached_re!(r#"Type="([^"]*)""#) else {
-        return HashMap::new();
-    };
-    let Some(target_re) = crate::re_cache::cached_re!(r#"Target="([^"]*)""#) else {
-        return HashMap::new();
-    };
-
-    let mut map = HashMap::new();
-    for tag in rel_re.find_iter(rels_xml) {
-        let raw = tag.as_str();
-        if !first_capture(type_re, raw)
-            .unwrap_or_else(String::new)
-            .ends_with(WORKSHEET_REL_SUFFIX)
-        {
+    let mut scanner = XmlScanner::new(workbook_xml);
+    let mut sheets = Vec::new();
+    while let Some(tag) = scanner.next_tag()? {
+        if !is_spreadsheet_tag(&tag, "sheet") {
             continue;
         }
-        if let (Some(id), Some(target)) = (first_capture(id_re, raw), first_capture(target_re, raw))
-        {
-            map.insert(id, target);
+        let name = plain_attr(&tag, "name").unwrap_or_default().to_string();
+        let sheet_id = plain_attr(&tag, "sheetId").unwrap_or_default().to_string();
+        let rid = relationship_attr(&tag, "id").unwrap_or_default().to_string();
+        let raw = workbook_xml[tag.start..tag.end].to_string();
+        sheets.push(OrigSheet {
+            name,
+            sheet_id,
+            rid,
+            raw,
+        });
+    }
+    Ok(sheets)
+}
+
+fn parse_workbook_rels(rels_xml: &str) -> WorkbookRels {
+    let mut scanner = XmlScanner::new(rels_xml);
+    let mut seen: HashMap<String, (String, String, bool)> = HashMap::new();
+    let mut ambiguous: HashSet<String> = HashSet::new();
+    loop {
+        let tag = match scanner.next_tag() {
+            Ok(Some(tag)) => tag,
+            Ok(None) | Err(_) => break,
+        };
+        if !is_package_relationship_tag(&tag, "Relationship") {
+            continue;
+        }
+        let Some(id) = plain_attr(&tag, "Id").map(str::to_string) else {
+            continue;
+        };
+        let target = plain_attr(&tag, "Target").unwrap_or_default().to_string();
+        let kind = plain_attr(&tag, "Type").unwrap_or_default().to_string();
+        let external = plain_attr(&tag, "TargetMode")
+            .is_some_and(|mode| mode.eq_ignore_ascii_case("External"));
+        let is_worksheet = !external && kind.ends_with(WORKSHEET_REL_SUFFIX);
+        let previous = (target, kind, is_worksheet);
+        if let Some(existing) = seen.get(&id) {
+            if existing != &previous {
+                ambiguous.insert(id.clone());
+            }
+        } else {
+            seen.insert(id, previous);
         }
     }
-    map
+    let mut worksheet_targets = HashMap::new();
+    for (id, (target, _, is_worksheet)) in seen {
+        if !is_worksheet || ambiguous.contains(&id) {
+            continue;
+        }
+        if let Some(part) = resolve_package_target("xl", &target) {
+            worksheet_targets.insert(id, part);
+        }
+    }
+    WorkbookRels {
+        worksheet_targets,
+        ambiguous,
+    }
 }
 
 // === Binding helpers ===
 
 fn bind_reused(
     orig: &OrigSheet,
-    rid_to_target: &HashMap<String, String>,
+    rels: &WorkbookRels,
     name: &str,
     sheet_state: Option<&str>,
     index: usize,
 ) -> SheetBinding {
-    let target = rid_to_target
+    let target = rels
+        .worksheet_targets
         .get(&orig.rid)
-        .map(|t| part_from_target(t))
+        .cloned()
         .unwrap_or_else(|| format!("xl/worksheets/sheet{}.xml", index + 1));
     SheetBinding {
         name: name.to_string(),
@@ -283,12 +308,8 @@ impl SheetBinding {
 
 /// Normalizes a relationship `Target` (relative to `xl/`) into a zip part path.
 pub(crate) fn part_from_target(target: &str) -> String {
-    let trimmed = target.trim_start_matches('/');
-    if trimmed.starts_with("xl/") {
-        trimmed.to_string()
-    } else {
-        format!("xl/{trimmed}")
-    }
+    resolve_package_target("xl", target)
+        .unwrap_or_else(|| target.trim_start_matches('/').to_string())
 }
 
 fn max_sheet_number(entries: &[(String, Vec<u8>)]) -> u64 {
@@ -304,14 +325,17 @@ fn max_sheet_number(entries: &[(String, Vec<u8>)]) -> u64 {
 }
 
 fn max_rid_number(rels_xml: &str) -> u64 {
-    let Some(re) = crate::re_cache::cached_re!(r#"Id="rId(\d+)""#) else {
-        return 0;
-    };
-    re.captures_iter(rels_xml)
-        .filter_map(|c| c.get(1))
-        .filter_map(|m| m.as_str().parse::<u64>().ok())
-        .max()
-        .unwrap_or(0)
+    let mut maximum = 0u64;
+    let mut scanner = XmlScanner::new(rels_xml);
+    while let Ok(Some(tag)) = scanner.next_tag() {
+        let Some(id) = plain_attr(&tag, "Id") else {
+            continue;
+        };
+        if let Some(number) = id.strip_prefix("rId").and_then(|n| n.parse::<u64>().ok()) {
+            maximum = maximum.max(number);
+        }
+    }
+    maximum
 }
 
 // === Small helpers ===

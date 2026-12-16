@@ -67,6 +67,10 @@
     }
 
     function resolvedProjectKind() {
+        if (window.VibeShell && window.VibeShell.toolbar &&
+            typeof window.VibeShell.toolbar.projectKindForSelection === "function") {
+            return window.VibeShell.toolbar.projectKindForSelection();
+        }
         if (typeof window.currentProjectKind !== "undefined" && window.currentProjectKind) {
             return String(window.currentProjectKind).toLowerCase();
         }

@@ -145,6 +145,8 @@
     this.cache = [];
     this.counts = {};
     this.lastKey = "";
+    this.deliveredEvents = {};
+    this.deliveredKeys = {};
   }
   ApiDelivery.prototype.list = function () {
     return this.cache;
@@ -152,7 +154,19 @@
   ApiDelivery.prototype.refresh = function () {
     var self = this;
     return list().then(function (letters) {
-      self.cache = letters || [];
+      var seen = {};
+      var unique = [];
+      (letters || []).forEach(function (letter) {
+        var key = letter && letter.idempotency_key;
+        if (!key || seen[key]) return;
+        seen[key] = true;
+        unique.push(letter);
+        if (letter.event_id && self.deliveredEvents[letter.event_id]) {
+          delete self.deliveredEvents[letter.event_id];
+          delete self.deliveredKeys[letter.event_id];
+        }
+      });
+      self.cache = unique;
       if (self.cache.length) self.lastKey = self.cache[0].idempotency_key;
       return self.cache;
     });
@@ -161,20 +175,30 @@
     var self = this;
     return replay(idempotencyKey).then(function (result) {
       self.lastKey = idempotencyKey;
-      if (!result.deduped) {
-        self.counts[idempotencyKey] = 1 + (self.counts[idempotencyKey] || 0);
+      var current = self.counts[idempotencyKey] || 0;
+      self.counts[idempotencyKey] = result.deduped ? Math.max(1, current) : Math.max(1, current + 1);
+      if (result.event_id) {
+        self.deliveredEvents[result.event_id] = true;
+        self.deliveredKeys[result.event_id] = idempotencyKey;
       }
       return self.refresh().then(function () {
         return {
           status: result.deduped ? "idempotent" : "delivered",
           key: idempotencyKey,
-          count: self.counts[idempotencyKey]
+          count: self.counts[idempotencyKey],
+          event_id: result.event_id || ""
         };
       });
     });
   };
   ApiDelivery.prototype.countFor = function (idempotencyKey) {
     return this.counts[idempotencyKey] || 0;
+  };
+  ApiDelivery.prototype.isDelivered = function (eventId) {
+    return !!this.deliveredEvents[eventId];
+  };
+  ApiDelivery.prototype.deliveredKeyFor = function (eventId) {
+    return this.deliveredKeys[eventId] || "";
   };
 
   function ApiQueue() {

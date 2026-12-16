@@ -4647,14 +4647,13 @@ fn parity_checks(root: &Path) -> Result<(), String> {
     ] {
         let text = read_required(&server)?;
         for needle in [
-            "\"/crm\"",
-            "\"/crm/*",
-            "legacy_crm_redirect",
-            "/suite/xrm/xrm.html",
+            concat!("\"/", "crm\""),
+            concat!("\"/", "crm/*"),
+            concat!("legacy_", "crm_redirect"),
         ] {
             ensure!(
-                text.contains(needle),
-                "{} missing {needle}",
+                !text.contains(needle),
+                "{} still carries removed route {needle}",
                 server.display()
             );
         }

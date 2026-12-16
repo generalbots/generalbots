@@ -320,16 +320,22 @@
                 return response.json();
             })
             .then(function (data) {
+                if (state.controller !== controller) return;
                 if (data && data.id === state.current) render(data);
             })
             .catch(function (error) {
-                if (error && error.name === "AbortError" && state.controller !== controller) return;
+                if (state.controller !== controller) return;
                 if (state.current === id) renderFailure();
             })
             .finally(function () {
                 clearTimeout(timeout);
                 if (state.controller === controller) state.controller = null;
             });
+    }
+
+    function refresh() {
+        if (!state.current || !state.panel || state.panel.hidden) return;
+        fetchTile(state.current);
     }
 
     function open(id, node) {
@@ -410,6 +416,8 @@
         state.panel = panel;
         state.bound = false;
     }
+    state.refresh = refresh;
+    if (window.__gbLiveDrilldown) window.__gbLiveDrilldown.refresh = refresh;
     markDrillable();
     bind();
 })();

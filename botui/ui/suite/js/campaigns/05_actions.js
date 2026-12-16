@@ -347,11 +347,20 @@ window.CampStudio.actions = {
     }
 
     say(campaignsT("campaigns-publishing", "Publishing…"));
-    // #3363 — one key per publish intent: a retry after a failed or lost
-    // response reuses it (the server replays the prior result). It is rotated
-    // only once the server accepted the publish, so a deliberate new send gets
-    // a new key and is not deduped.
-    if (!st.publishIdempotencyKey) st.publishIdempotencyKey = campaignsPublishKey();
+    // #3363/#4310 — one key per publish intent: a retry after a failed or
+    // lost response reuses it (the server replays the prior result). The
+    // fingerprint binds the key to this campaign/list/channel choice, so a
+    // deliberately changed publication never inherits a stale key; it rotates
+    // only once the server accepted the publish.
+    var intentFingerprint = [
+      String(st.publishingId),
+      String(listId),
+      channels.slice().sort().join(","),
+    ].join("|");
+    if (!st.publishIdempotencyKey || st.publishIntentFingerprint !== intentFingerprint) {
+      st.publishIdempotencyKey = campaignsPublishKey();
+      st.publishIntentFingerprint = intentFingerprint;
+    }
     var idempotencyKey = st.publishIdempotencyKey;
     try {
       var resp = await fetch("/api/xrm/campaigns/" + encodeURIComponent(st.publishingId) + "/publish", {
@@ -367,6 +376,7 @@ window.CampStudio.actions = {
       if (!resp.ok) throw new Error(data.error || ("Publish failed: " + resp.status));
       if (st.publishIdempotencyKey === idempotencyKey) {
         st.publishIdempotencyKey = null;
+        st.publishIntentFingerprint = null;
       }
       if (status) status.style.display = "none";
       this.closePublish();

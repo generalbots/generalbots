@@ -40,10 +40,8 @@ test("the standalone Templates launcher is retired into Campaigns", function () 
   assert(WM, "window-manager registry loaded");
   assert(!(WM.APPS_REGISTRY || []).some(function (app) { return app.id === "templates"; }),
     "templates is not a launcher app");
-  assert(WM.APP_ALIASES.templates === "campaigns", "templates aliases to campaigns");
-  assert(WM.APP_ALIASES["templates-app"] === "campaigns", "templates-app aliases to campaigns");
-  assert(WM.APP_ALIAS_PARAMS.templates.tab === "templates", "alias opens the Templates tab");
-  assert(WM.APP_ALIAS_PARAMS["templates-app"].tab === "templates", "second spelling opens it too");
+  assert(!WM.APP_ALIASES && !WM.APP_ALIAS_PARAMS && !WM.REMOVED_APPS,
+    "no legacy alias or removed-app maps are exported");
 });
 
 test("campaigns exposes a Templates tab and mounts the shared editor there", function () {
@@ -57,30 +55,7 @@ test("campaigns exposes a Templates tab and mounts the shared editor there", fun
   assert(/data-i18n="campaigns-templates"/.test(html), "tab label localised");
 });
 
-test("the legacy /templates fragment forwards to the Campaigns tab", function () {
-  var js = src("templates/templates.js");
-  assert(js.indexOf('params.get("template")') >= 0, "reads the template id");
-  assert(js.indexOf('params.get("template_id")') >= 0, "accepts the legacy key");
-  assert(js.indexOf('"/campaigns" + query') >= 0, "forwards to /campaigns");
-  assert(js.indexOf('"?tab=templates"') >= 0, "targets the Templates tab");
-  assert(js.indexOf('&template=" + encodeURIComponent(templateId)') >= 0, "keeps the template id");
-  assert(js.indexOf('&mode=" + mode') >= 0, "keeps preview mode");
-  var html = src("templates/templates.html");
-  assert(/href="\/campaigns\?tab=templates"/.test(html), "fallback link keeps working");
-});
-
-test("the server redirects /templates before the desktop shell boots", function () {
-  var mod = readRepo("botui/src/ui_server/mod.rs");
-  assert(mod.indexOf('route("/templates", get(legacy_templates_redirect))') >= 0, "GET /templates");
-  assert(mod.indexOf('route("/templates-app", get(legacy_templates_redirect))') >= 0, "GET /templates-app");
-  var suite = readRepo("botui/src/ui_server/suite.rs");
-  assert(suite.indexOf("pub fn templates_redirect_target") >= 0, "target builder exported");
-  assert(suite.indexOf('"/campaigns?tab=templates"') >= 0, "canonical target");
-  assert(suite.indexOf('"template" | "template_id" | "id"') >= 0, "legacy keys canonicalised");
-  assert(suite.indexOf('Redirect::temporary(&templates_redirect_target') >= 0, "temporary redirect");
-});
-
-test("templates-* and campaigns-* labels exist in every locale", function () {
+test("campaigns exposes a Templates tab and mounts the shared editor there", function () {
   var keys = [
     "campaign-new",
     "campaigns-all",

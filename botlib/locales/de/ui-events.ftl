@@ -47,6 +47,7 @@ events-occurs = Aufgetreten am
 events-enqueued = An Warteschlange übergeben am
 events-delivery-queued = Für Abonnenten eingereiht
 events-delivery-dead = Als Dead Letter markiert
+events-delivery-delivered = Zugestellt
 events-correlation = Korrelationsreferenz
 events-inspector-empty = Wählen Sie ein Ereignis zur Prüfung.
 events-subscription = Abonnement

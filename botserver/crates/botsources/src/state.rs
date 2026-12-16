@@ -46,6 +46,13 @@ pub struct McpServerInfo {
     pub status: String,
     pub enabled: bool,
     pub tools: Vec<McpToolInfo>,
+    /// Connection details used by the verified discovery probe (#4339).
+    pub connection_type: String,
+    pub url: String,
+    pub timeout_seconds: u64,
+    pub auth_type: String,
+    pub auth_header: String,
+    pub auth_ref: String,
 }
 
 #[derive(Debug, Clone)]

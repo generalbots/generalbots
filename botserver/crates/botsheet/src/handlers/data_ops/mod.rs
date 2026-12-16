@@ -2,6 +2,7 @@
 
 mod charts;
 mod charts_model;
+mod charts_persist;
 mod conditional_format;
 mod sort_filter;
 

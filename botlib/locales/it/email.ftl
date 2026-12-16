@@ -399,6 +399,7 @@ mail-signature-preview-placeholder = L'anteprima usa valori di esempio; i segnap
 mail-signature-saved = Firma salvata
 mail-signature-name-required = Dai un nome alla firma.
 mail-signature-load-failed = Impossibile caricare la firma.
+mail-signature-none = Nessuna firma predefinita è impostata. Scegli una firma predefinita in Firme, quindi inseriscila di nuovo.
 mail-signature-insert = Inserisci firma
 mail-signature-default = Predefinita
 mail-signature-preview = Anteprima firma

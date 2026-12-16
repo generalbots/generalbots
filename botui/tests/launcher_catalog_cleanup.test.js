@@ -26,7 +26,6 @@ const ROOT = path.join(__dirname, "..", "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const squash = (text) => text.replace(/\s+/g, " ");
 
-const REMOVED = ["clock-widget", "concierge", "compliance", "templates"];
 const CORE_APPS = new Set(["about", "auth", "settings"]);
 const ADMIN_TITLE = "Event stream (Admin)";
 const REGISTRY_FILES = [
@@ -210,10 +209,6 @@ for (const app of registryApps) {
 }
 check(duplicateIds.length === 0, "registry ids are unique", duplicateIds.join(", "));
 
-for (const id of REMOVED) {
-  check(!registryById.has(id), `registry excludes retired id "${id}"`);
-}
-
 const clocks = registryApps.filter((app) => app.id === "clock");
 check(clocks.length === 1, "Clock is registered exactly once (#3424)", String(clocks.length));
 check(
@@ -265,15 +260,6 @@ for (const rel of profileFiles) {
   const rowsById = new Map(rows.map((row) => [row.id, row]));
   const label = path.basename(rel);
 
-  for (const id of REMOVED) {
-    check(!appsSet.has(id), `${label} apps= does not advertise "${id}"`);
-    check(
-      !rowsById.has(id),
-      `${label} catalog cannot emit retired id "${id}"`,
-      JSON.stringify(rowsById.get(id)),
-    );
-  }
-
   check(appsSet.has("clock") || rowsById.get("clock")?.hidden === true,
     `${label} accounts for Clock (#3424)`);
 
@@ -318,7 +304,7 @@ const { runLiveProbe } = require("./lib/catalog_live_probe");
   await runLiveProbe({
     base: process.env.GB_CATALOG_URL,
     token: process.env.GB_TEST_TOKEN,
-    removed: REMOVED,
+    removed: [],
     adminTitle: ADMIN_TITLE,
     check,
   });

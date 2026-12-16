@@ -9,7 +9,10 @@ pub async fn handle_disable_mcp_server(
     let work_path = get_work_path_or_default(&state.get_work_path);
 
     match set_mcp_server_enabled(&work_path, &bot_id, &name, false) {
-        Ok(()) => Json(ApiResponse::success(format!("MCP server '{}' disabled", name))),
+        Ok(()) => {
+            crate::mcp_discovery::invalidate_server(&bot_id, &name);
+            Json(ApiResponse::success(format!("MCP server '{}' disabled", name)))
+        }
         Err(e) => Json(ApiResponse::<String>::error(&e)),
     }
 }
@@ -25,15 +28,26 @@ pub async fn handle_list_mcp_server_tools(
 
     match loader.load_server(&name) {
         Some(server) => {
-            let tools: Vec<McpToolResponse> = server
+            let discovery = crate::mcp_discovery::snapshot(&bot_id, &server);
+            if !discovery.tools_active {
+                return (
+                    StatusCode::CONFLICT,
+                    Json(ApiResponse::<Vec<McpToolResponse>>::error(&format!(
+                        "MCP server '{}' has no verified tool discovery ({})",
+                        name, discovery.health
+                    ))),
+                )
+                    .into_response();
+            }
+            let tools: Vec<McpToolResponse> = discovery
                 .tools
                 .iter()
-                .map(|t| McpToolResponse {
-                    name: t.name.clone(),
-                    description: t.description.clone(),
+                .map(|tool| McpToolResponse {
+                    name: tool.name.clone(),
+                    description: tool.description.clone(),
                     server_name: server.name.clone(),
-                    risk_level: t.risk_level.clone(),
-                    requires_approval: t.requires_approval,
+                    risk_level: "medium".to_string(),
+                    requires_approval: server.tools.iter().any(|item| item.requires_approval),
                     source: "mcp".to_string(),
                 })
                 .collect();
@@ -55,23 +69,90 @@ pub async fn handle_test_mcp_server(
 ) -> impl IntoResponse {
     let bot_id = safe_bot_id(params.bot_id.as_deref());
     let work_path = get_work_path_or_default(&state.get_work_path);
-
     let loader = make_mcp_loader(&state.mcp_loader, &work_path, &bot_id);
 
-    match loader.load_server(&name) {
-        Some(_server) => Json(ApiResponse::success(serde_json::json!({
-            "status": "ok",
-            "message": format!("MCP server '{}' is reachable", name),
-            "response_time_ms": 45
-        })))
-        .into_response(),
-        None => (
+    let Some(server) = loader.load_server(&name) else {
+        return (
             StatusCode::NOT_FOUND,
             Json(ApiResponse::<serde_json::Value>::error(&format!(
                 "MCP server '{}' not found", name
             ))),
         )
-            .into_response(),
+            .into_response();
+    };
+    if !server.enabled {
+        let disabled = crate::mcp_discovery::snapshot(&bot_id, &server);
+        return Json(ApiResponse {
+            success: false,
+            data: Some(serde_json::json!({
+                "name": server.name,
+                "status": "disabled",
+                "health": disabled.health,
+                "reachable": false,
+                "message": "MCP server is disabled; no probe was sent",
+                "last_checked": disabled.last_checked,
+                "response_time_ms": null,
+                "tools": [],
+                "tools_count": null,
+            })),
+            error: Some(format!("MCP server '{}' is disabled; no probe was sent", name)),
+        })
+        .into_response();
+    }
+    let snapshot = crate::mcp_discovery::probe_and_record(&bot_id, &server).await;
+    let status = if snapshot.health == "connected" {
+        "ok"
+    } else {
+        "error"
+    };
+    let message = if snapshot.health == "connected" {
+        format!(
+            "MCP server '{}' connected — discovered {} tool(s)",
+            name,
+            snapshot.tools_count.unwrap_or(0)
+        )
+    } else {
+        format!(
+            "MCP server '{}' unavailable: {}",
+            name,
+            snapshot
+                .error
+                .as_deref()
+                .unwrap_or("discovery did not complete")
+        )
+    };
+    let data = serde_json::json!({
+        "name": server.name,
+        "status": status,
+        "message": message,
+        "health": snapshot.health,
+        "reachable": snapshot.reachable.unwrap_or(false),
+        "stale": snapshot.stale,
+        "response_time_ms": snapshot.response_time_ms,
+        "last_checked": snapshot.last_checked,
+        "tools_count": snapshot.tools_count,
+        "tools": snapshot.tools.clone(),
+        "tools_active": snapshot.tools_active,
+        "error": snapshot.error.clone(),
+    });
+    if snapshot.health == "connected" {
+        Json(ApiResponse {
+            success: true,
+            data: Some(data),
+            error: None,
+        })
+        .into_response()
+    } else {
+        let error = snapshot
+            .error
+            .clone()
+            .unwrap_or_else(|| "MCP discovery did not complete".to_string());
+        Json(ApiResponse {
+            success: false,
+            data: Some(data),
+            error: Some(error),
+        })
+        .into_response()
     }
 }
 pub async fn handle_scan_mcp_directory(
@@ -93,11 +174,15 @@ pub async fn handle_scan_mcp_directory(
             "message": e.message,
             "recoverable": e.recoverable
         })).collect::<Vec<_>>(),
-        "servers": result.servers.iter().map(|s| serde_json::json!({
-            "name": s.name,
-            "type": s.server_type,
-            "tools_count": s.tools.len()
-        })).collect::<Vec<_>>()
+        "servers": result.servers.iter().map(|s| {
+            let snapshot = crate::mcp_discovery::snapshot(&bot_id, s);
+            serde_json::json!({
+                "name": s.name,
+                "type": s.server_type,
+                "tools_count": snapshot.tools_count,
+                "health": snapshot.health
+            })
+        }).collect::<Vec<_>>()
     })))
 }
 pub async fn handle_get_mcp_examples(
@@ -134,17 +219,22 @@ pub async fn handle_list_all_tools(
     let scan_result = loader.load();
 
     for server in scan_result.servers {
-        if server.enabled {
-            for tool in server.tools {
-                all_tools.push(McpToolResponse {
-                    name: format!("{}.{}", server.name, tool.name),
-                    description: tool.description,
-                    server_name: server.name.clone(),
-                    risk_level: tool.risk_level,
-                    requires_approval: tool.requires_approval,
-                    source: "mcp".to_string(),
-                });
-            }
+        if !server.enabled {
+            continue;
+        }
+        let discovery = crate::mcp_discovery::snapshot(&bot_id, &server);
+        if !discovery.tools_active {
+            continue;
+        }
+        for tool in discovery.tools {
+            all_tools.push(McpToolResponse {
+                name: format!("{}.{}", server.name, tool.name),
+                description: tool.description,
+                server_name: server.name.clone(),
+                risk_level: "medium".to_string(),
+                requires_approval: server.tools.iter().any(|item| item.requires_approval),
+                source: "mcp".to_string(),
+            });
         }
     }
 

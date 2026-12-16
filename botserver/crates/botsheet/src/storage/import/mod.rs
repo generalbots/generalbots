@@ -139,7 +139,8 @@ pub fn import_spreadsheet_bytes_with_report(
     let mut import_report = None;
     let mut worksheets = match detected {
         "xlsx" | "xlsm" => {
-            let worksheets = parse_xlsx_to_worksheets(bytes, "xlsx")?;
+            let mut worksheets = parse_xlsx_to_worksheets(bytes, "xlsx")?;
+            super::xlsx_rules_context::resolve_workbook_rules(bytes, &mut worksheets);
             // #3192/#3193 — pivots, charts and rich text are modelled now. The
             // response names which features reached the model and which survive
             // only as passthrough bytes.

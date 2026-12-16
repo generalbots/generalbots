@@ -44,11 +44,13 @@
 <script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
 <script src="/suite/goals/modules/11_goal_picker_dom.js?v=1"></script>
 <script src="/suite/goals/modules/12_goal_picker_surfaces.js?v=1"></script>
-<script src="/suite/tasks/tasks-scoped-decisions.js?v=1"></script><script src="/suite/tasks/tasks-edit-save.js?v=1"></script>
+<script src="/suite/tasks/tasks-scoped-decisions.js?v=1"></script><script src="/suite/tasks/tasks-edit-save.js?v=2"></script>
 <script src="/suite/tasks/tasks-scoped-actions.js?v=1"></script>
-<script src="/suite/tasks/tasks-scoped-filters.js?v=6"></script>
+<script src="/suite/tasks/tasks-filter-state.js?v=1"></script>
+<script src="/suite/tasks/tasks-scoped-filters.js?v=7"></script>
 <script src="/suite/tasks/tasks-assignees-capacity.js?v=1"></script><script src="/suite/tasks/tasks-assignees-capacity-view.js?v=1"></script>
 <script src="/suite/tasks/tasks-assignees.js?v=1"></script><script src="/suite/tasks/tasks-recurrence-boot.js?v=1"></script>
+<script src="/suite/tasks/tasks-redistribution.js?v=1"></script>
 <script src="/suite/tasks/tasks-pending-fill.js?v=1"></script>
 <script src="/suite/tasks/tasks-autotask-api.js?v=1"></script>
 <div class="gb-app tasks-app" data-gb-app="tasks">
@@ -104,10 +106,22 @@
 </button>
 <!-- #3211 — Tasks had no create affordance at all; a task could only be born
      from a chat intent. This opens the title + person picker modal. -->
-<button class="filter-pill tasks-new-task" type="button" id="tasks-new-task-btn" onclick="openTaskCreate()" >
+<button class="filter-pill" type="button" id="tasks-new-task-btn" onclick="openTaskCreate()" >
 <span class="pill-icon" data-icon="plus" aria-hidden="true"></span>
 <span class="pill-label" data-i18n="tasks-new-task">New task</span>
 </button>
+<button class="filter-pill" type="button" id="tasks-redistribute-btn" onclick="openTaskRedistribution()" >
+<span class="pill-icon" data-icon="refresh" aria-hidden="true"></span>
+<span class="pill-label" data-i18n="tasks-redistribute-action">Redistribute</span>
+</button>
+<div class="task-filter-controls">
+<label for="task-filter-owner" data-i18n="tasks-assignee">Assignee</label>
+<select id="task-filter-owner"><option value="" data-i18n="tasks-filter-any">Anyone</option><option value="me" data-i18n="tasks-assigned-to-me">Assigned to me</option></select>
+<label for="task-filter-priority" data-i18n="label-priority">Priority</label>
+<select id="task-filter-priority"><option value="" data-i18n="tasks-filter-any">Anyone</option><option value="low" data-i18n="tasks-priority-low">Low Priority</option><option value="medium" data-i18n="tasks-priority-medium">Medium Priority</option><option value="high" data-i18n="tasks-priority-high">High Priority</option><option value="urgent" data-i18n="tasks-priority-urgent">Urgent</option></select>
+<label for="task-filter-stage" data-i18n="tasks-filter-stage">Stage</label>
+<select id="task-filter-stage"><option value="" data-i18n="tasks-filter-any">Anyone</option><option value="plan" data-i18n="tasks-stage-plan">Plan</option><option value="build" data-i18n="tasks-stage-build">Build</option><option value="review" data-i18n="tasks-stage-review">Review</option><option value="deploy" data-i18n="tasks-stage-deploy">Deploy</option><option value="monitor" data-i18n="tasks-stage-monitor">Monitor</option></select>
+</div>
 <div class="time-saved-badge">
 <span class="time-label" data-i18n="tasks-time-saved" >Active Time Saved:</span >
 <span class="time-value" id="time-saved-value" aria-live="polite" aria-atomic="true">-</span>
@@ -410,7 +424,36 @@ Confirm Decision
 <button class="btn-secondary" onclick="closeTaskEditor()" data-i18n="action-cancel">
 Cancel
 </button>
-<button class="btn-primary" onclick="saveTaskEdit()" data-i18n="action-save">Save</button>
+<button class="btn-primary" id="task-edit-save-btn" onclick="saveTaskEdit()" data-i18n="action-save">Save</button>
+</div>
+</div>
+</div>
+<!-- Redistribution Modal (#4311) -->
+<div class="modal" id="task-redistribute-modal" style="display:none">
+<div class="modal-backdrop" onclick="closeTaskRedistribution()"></div>
+<div class="modal-content">
+<div class="modal-header">
+<h3 data-i18n="tasks-redistribute-title">Redistribute overdue work</h3>
+<button class="btn-close" onclick="closeTaskRedistribution()" data-i18n-aria-label="action-close" aria-label="Close">×</button>
+</div>
+<div class="modal-div">
+<div class="form-group">
+<label for="task-redistribute-mode" data-i18n="tasks-redistribute-mode">Handoff mode</label>
+<select id="task-redistribute-mode">
+<option value="propose" data-i18n="tasks-redistribute-propose">Propose for approval</option>
+<option value="automatic" data-i18n="tasks-redistribute-automatic">Automatic handoff (delegated)</option>
+</select>
+</div>
+<label class="task-all-day-toggle"><input type="checkbox" id="task-redistribute-active" /> <span data-i18n="tasks-redistribute-active">Delegation active</span></label>
+<div id="task-redistribute-status" class="status-text" role="status" aria-live="polite"></div>
+<div id="task-redistribute-preview" class="task-capacity-panel" role="status" aria-live="polite"></div>
+</div>
+<div class="modal-footer">
+<button type="button" class="btn-secondary" onclick="rejectTaskRedistribution()" data-i18n="tasks-redistribute-reject">Reject</button>
+<button type="button" class="btn-secondary" onclick="deferTaskRedistribution()" data-i18n="tasks-redistribute-defer">Defer</button>
+<button type="button" class="btn-secondary" onclick="closeTaskRedistribution()" data-i18n="tasks-redistribute-close">Close</button>
+<button type="button" class="btn-secondary" id="task-redistribute-preview-btn" onclick="previewTaskRedistribution()" data-i18n="tasks-redistribute-preview">Preview</button>
+<button type="button" class="btn-primary" id="task-redistribute-accept-btn" onclick="acceptTaskRedistribution()" data-i18n="tasks-redistribute-accept">Move task</button>
 </div>
 </div>
 </div>

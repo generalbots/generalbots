@@ -67,13 +67,17 @@ jobs:
           osv-scanner scan source \
             --lockfile botui/package-lock.json \
             --lockfile botui/ui/suite/js/vendor/package-lock.json \
+            --lockfile botbook/site/package-lock.json \
             --format json --output-file /tmp/osv-npm.json || true
           python3 -m venv /tmp/audit-venv
           /tmp/audit-venv/bin/pip install --quiet --disable-pip-version-check "pip-audit==2.10.1"
-          # Whole requirements file: >= / ~= / unpinned lines resolve to what
-          # pip would actually install (#2675), so no dependency line escapes.
+          # Whole requirements profiles: >= / ~= / unpinned lines resolve to
+          # what pip would actually install (#2675), so no dependency line
+          # escapes (base, optional barcode and optional notebook extra).
           /tmp/audit-venv/bin/pip-audit \
             --requirement botmodels/requirements.txt \
+            --requirement botmodels/requirements-barcode.txt \
+            --requirement botmodels/requirements-jupyter.txt \
             --format json --output /tmp/pip-audit.json \
             --progress-spinner off || true
           cargo-deny --all-features --format json check advisories > /tmp/deny.json || true

@@ -47,6 +47,7 @@ events-occurs = 발생 시각
 events-enqueued = 큐 전달 시각
 events-delivery-queued = 구독자용 큐 대기
 events-delivery-dead = 전달 실패
+events-delivery-delivered = 전달됨
 events-correlation = 상관 참조
 events-inspector-empty = 이벤트를 선택해 검사하세요.
 events-subscription = 구독

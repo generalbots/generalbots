@@ -18,6 +18,7 @@ pub async fn create_product(
 
     let id = Uuid::new_v4();
     let now = Utc::now();
+    let is_active = status_is_active(req.is_active, req.status.as_deref(), true);
 
     let product = Product {
         id,
@@ -35,7 +36,7 @@ pub async fn create_product(
         unit: req.unit.unwrap_or_else(|| "unit".to_string()),
         stock_quantity: req.stock_quantity.unwrap_or(0),
         low_stock_threshold: req.low_stock_threshold.unwrap_or(10),
-        is_active: true,
+        is_active,
         images: serde_json::json!(req.images.unwrap_or_else(Vec::new)),
         attributes: serde_json::json!({}),
         created_at: now,
@@ -197,6 +198,9 @@ pub async fn update_product(
     // Object-level authorization: only the owning branch may modify a product.
     let branch_id = verified_branch(&headers, &state.pool).ok_or_else(|| unauthorized(&locale))?;
     let now = Utc::now();
+    let active_update = req
+        .is_active
+        .or_else(|| req.status.as_deref().and_then(parse_active_status));
 
     diesel::update(products::table.filter(products::id.eq(id).and(products::branch_id.eq(branch_id))))
         .set(products::updated_at.eq(now))
@@ -206,6 +210,14 @@ pub async fn update_product(
     if let Some(name) = req.name {
         diesel::update(products::table.filter(products::id.eq(id).and(products::branch_id.eq(branch_id))))
             .set(products::name.eq(name))
+            .execute(&mut conn)
+            .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    }
+
+    if let Some(sku) = req.sku {
+        let sku = if sku.trim().is_empty() { None } else { Some(sku) };
+        diesel::update(products::table.filter(products::id.eq(id).and(products::branch_id.eq(branch_id))))
+            .set(products::sku.eq(sku))
             .execute(&mut conn)
             .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     }
@@ -224,6 +236,27 @@ pub async fn update_product(
             .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     }
 
+    if let Some(cost) = req.cost {
+        diesel::update(products::table.filter(products::id.eq(id).and(products::branch_id.eq(branch_id))))
+            .set(products::cost.eq(Some(bd(cost))))
+            .execute(&mut conn)
+            .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    }
+
+    if let Some(tax_rate) = req.tax_rate {
+        diesel::update(products::table.filter(products::id.eq(id).and(products::branch_id.eq(branch_id))))
+            .set(products::tax_rate.eq(bd(tax_rate)))
+            .execute(&mut conn)
+            .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    }
+
+    if let Some(unit) = req.unit {
+        diesel::update(products::table.filter(products::id.eq(id).and(products::branch_id.eq(branch_id))))
+            .set(products::unit.eq(unit))
+            .execute(&mut conn)
+            .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    }
+
     if let Some(stock_quantity) = req.stock_quantity {
         diesel::update(products::table.filter(products::id.eq(id).and(products::branch_id.eq(branch_id))))
             .set(products::stock_quantity.eq(stock_quantity))
@@ -231,7 +264,14 @@ pub async fn update_product(
             .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     }
 
-    if let Some(is_active) = req.is_active {
+    if let Some(low_stock_threshold) = req.low_stock_threshold {
+        diesel::update(products::table.filter(products::id.eq(id).and(products::branch_id.eq(branch_id))))
+            .set(products::low_stock_threshold.eq(low_stock_threshold))
+            .execute(&mut conn)
+            .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    }
+
+    if let Some(is_active) = active_update {
         diesel::update(products::table.filter(products::id.eq(id).and(products::branch_id.eq(branch_id))))
             .set(products::is_active.eq(is_active))
             .execute(&mut conn)
@@ -241,6 +281,26 @@ pub async fn update_product(
     if let Some(category) = req.category {
         diesel::update(products::table.filter(products::id.eq(id).and(products::branch_id.eq(branch_id))))
             .set(products::category.eq(category))
+            .execute(&mut conn)
+            .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    }
+
+    if let Some(barcode) = req.barcode {
+        let current_attrs: Option<serde_json::Value> = products::table
+            .filter(products::id.eq(id).and(products::branch_id.eq(branch_id)))
+            .select(products::attributes)
+            .first(&mut conn)
+            .ok();
+        let mut attributes = current_attrs.unwrap_or_else(|| serde_json::json!({}));
+        if let Some(map) = attributes.as_object_mut() {
+            if barcode.trim().is_empty() {
+                map.remove("barcode");
+            } else {
+                map.insert("barcode".to_string(), serde_json::json!(barcode));
+            }
+        }
+        diesel::update(products::table.filter(products::id.eq(id).and(products::branch_id.eq(branch_id))))
+            .set(products::attributes.eq(attributes))
             .execute(&mut conn)
             .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     }

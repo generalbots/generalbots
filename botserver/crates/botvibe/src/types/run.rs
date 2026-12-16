@@ -137,6 +137,12 @@ pub struct VibeRun {
     /// runs still executing or terminated by a tool/while-loop failure.
     #[serde(default)]
     pub final_response: Option<String>,
+    /// Tool requests the loop refused to dispatch because the configured
+    /// tool-call limit was already exhausted. Kept separate from
+    /// `tool_calls` so executed history stays truthful while the skipped work
+    /// remains visible to the terminal API, MCP result and durable record.
+    #[serde(default)]
+    pub skipped_tool_calls: Vec<String>,
 }
 
 impl VibeRun {
@@ -163,6 +169,7 @@ impl VibeRun {
             completed_at: None,
             error: None,
             final_response: None,
+            skipped_tool_calls: Vec::new(),
         }
     }
 
@@ -238,6 +245,39 @@ impl VibeToolCall {
             approved: false,
             internal: false,
             created_at: chrono::Utc::now(),
+        }
+    }
+
+    /// True only when the executor recorded a handler result that explicitly
+    /// reported success. Dispatch completion (`execute -> Ok(())`) alone is
+    /// not success, and a missing result is never treated as success.
+    pub fn handler_succeeded(&self) -> bool {
+        self.result.as_ref().is_some_and(|result| result.success)
+    }
+
+    /// Actionable, caller-safe reason the recorded handler result is not a
+    /// success. `None` means a successful handler result was recorded.
+    pub fn recorded_failure(&self) -> Option<String> {
+        match self.result.as_ref() {
+            None => Some(format!(
+                "tool '{}' completed dispatch without recording a result",
+                self.tool_name
+            )),
+            Some(result) if result.success => None,
+            Some(result) => Some(
+                result
+                    .error
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|message| !message.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| {
+                        format!(
+                            "tool '{}' reported failure without a diagnostic",
+                            self.tool_name
+                        )
+                    }),
+            ),
         }
     }
 }

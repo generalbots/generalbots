@@ -113,6 +113,12 @@
                         <span data-icon="folderOpen" aria-hidden="true"></span>
                         <span data-i18n="project-action-open">Open</span>
                     </button>
+                    <button type="button" role="menuitem" id="project-import-mpp-menu-btn"
+                            title="Open Microsoft Project 2010 or later (.mpp) directly; older versions: File > Save As > XML."
+                            data-i18n-title="project-import-mpp-help">
+                        <span data-icon="folderOpen" aria-hidden="true"></span>
+                        <span data-i18n="project-import-mpp-action">Microsoft Project (.mpp)</span>
+                    </button>
                     <button type="button" role="menuitem" id="project-export-menu-btn">
                         <span data-icon="download" aria-hidden="true"></span>
                         <span data-i18n="project-action-export">Export</span>
@@ -162,6 +168,8 @@
                         <option value="list" data-i18n="project-view-list">List</option>
                         <option value="board" data-i18n="project-view-board">Board</option>
                         <option value="resource" data-i18n="project-view-resources">Resources</option>
+                        <option value="variance" data-i18n="project-view-variance">Variance</option>
+                        <option value="earned-value" data-i18n="project-view-earned-value">Earned Value</option>
                     </select>
                 </div>
                 <div class="view-toggle">
@@ -180,6 +188,12 @@
                     <button class="view-btn" data-view="resource" onclick="switchView('resource')">
                         <span data-icon="users" aria-hidden="true"></span> Resources
                     </button>
+                    <button class="view-btn" data-view="variance" onclick="switchView('variance')">
+                        <span data-i18n="project-view-variance">Variance</span>
+                    </button>
+                    <button class="view-btn" data-view="earned-value" onclick="switchView('earned-value')">
+                        <span data-i18n="project-view-earned-value">Earned Value</span>
+                    </button>
                 </div>
                 <button
                     class="btn-secondary"
@@ -197,9 +211,18 @@
                     class="btn-secondary"
                     id="project-import-btn"
                     onclick="triggerImportPicker()"
-                    title="Open an MS Project XML (.xml), CSV, or JSON file. Native .mpp files must be saved as XML first; no project is created from an unsupported .mpp."
+                    title="Open an MS Project XML (.xml), CSV, or JSON file."
                  >
                     <span data-icon="folderOpen" aria-hidden="true"></span> <span data-i18n="project-action-open">Open</span>
+                </button>
+                <button
+                    class="btn-secondary"
+                    id="project-import-mpp-btn"
+                    onclick="triggerMppImportPicker()"
+                    title="Open Microsoft Project 2010 or later (.mpp) directly; older versions: File > Save As > XML."
+                    data-i18n-title="project-import-mpp-help"
+                 >
+                    <span data-icon="folderOpen" aria-hidden="true"></span> <span data-i18n="project-import-mpp-action">Microsoft Project (.mpp)</span>
                 </button>
                 <button
                     class="btn-secondary"
@@ -221,6 +244,17 @@
             </div>
         </header>
 
+        <!-- #4266 — inline export/save-copy notice: unsupported native writer,
+             unsupported fields and the explicit Project XML action. -->
+        <div
+            id="project-export-notice"
+            class="project-import-notice"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            hidden
+        ></div>
+
         <!-- #3698 — inline import refusal/alternative, never a blocking modal. -->
         <div
             id="project-import-notice"
@@ -235,7 +269,26 @@
         <div class="project-views">
             <!-- Gantt Chart View -->
             <div id="gantt-view" class="view-container active">
-                <div class="gantt-toolbar">
+                <div class="gantt-toolbar project-command-bar" role="toolbar" aria-label="Project commands" data-i18n-aria-label="project-command-bar">
+                    <div class="gantt-zoom">
+                        <label class="project-preset-label" for="project-preset-select" data-i18n="project-presets-label">Engineering view</label>
+                        <select id="project-preset-select" class="form-input project-preset-select" aria-label="Engineering view" data-i18n-aria-label="project-presets-label">
+                            <option value="entry" data-i18n="project-preset-entry">Entry</option>
+                            <option value="tracking" data-i18n="project-preset-tracking">Tracking Gantt</option>
+                            <option value="variance" data-i18n="project-preset-variance">Variance</option>
+                            <option value="resource-usage" data-i18n="project-preset-resource-usage">Resource Usage</option>
+                        </select>
+                        <button type="button" class="btn-secondary" id="project-reset-default-btn" data-i18n="project-reset-default">Reset to default</button>
+                    </div>
+                    <div class="project-command-group" role="group" aria-label="Task commands" data-i18n-aria-label="project-task-commands">
+                        <button type="button" class="zoom-btn" id="project-cmd-insert" data-i18n="project-cmd-insert">Insert</button>
+                        <button type="button" class="zoom-btn" id="project-cmd-indent" data-i18n="project-cmd-indent">Indent</button>
+                        <button type="button" class="zoom-btn" id="project-cmd-outdent" data-i18n="project-cmd-outdent">Outdent</button>
+                        <button type="button" class="zoom-btn" id="project-cmd-link" data-i18n="project-cmd-link">Link</button>
+                        <button type="button" class="zoom-btn" id="project-cmd-unlink" data-i18n="project-cmd-unlink">Unlink</button>
+                        <button type="button" class="zoom-btn" id="project-cmd-undo" data-i18n="project-cmd-undo">Undo</button>
+                        <button type="button" class="zoom-btn" id="project-cmd-redo" data-i18n="project-cmd-redo">Redo</button>
+                    </div>
                     <div class="gantt-zoom">
                         <button class="zoom-btn" onclick="zoomGantt('day')">Day</button>
                         <button class="zoom-btn active" onclick="zoomGantt('week')" data-i18n="calendar-week">Week</button>
@@ -257,19 +310,42 @@
                     </button>
                 </div>
 
+                <div class="project-tracking-toolbar" role="toolbar" aria-label="Baseline and actuals" data-i18n-aria-label="project-tracking-toolbar">
+                    <label class="project-tracking-field">
+                        <span data-i18n="project-status-date">Status date</span>
+                        <input type="date" id="project-status-date-input" class="form-input" />
+                    </label>
+                    <label class="project-tracking-field">
+                        <span data-i18n="project-baseline-slot">Baseline slot</span>
+                        <select id="project-baseline-slot" class="form-input" aria-label="Baseline slot" data-i18n-aria-label="project-baseline-slot"></select>
+                    </label>
+                    <button type="button" class="btn-secondary" id="project-save-baseline-btn" data-i18n="project-save-baseline">Save approved baseline</button>
+                    <button type="button" class="btn-secondary" id="project-reschedule-btn" data-i18n="project-reschedule-remaining">Move remaining work</button>
+                    <button type="button" class="btn-secondary" id="project-handover-btn" data-i18n="project-handover-report">Handover report</button>
+                    <button type="button" class="btn-secondary" id="project-import-csv-btn" data-i18n="project-import-csv">Open</button>
+                    <div id="project-tracking-status" class="project-tracking-status" role="status" aria-live="polite" aria-atomic="true"></div>
+                </div>
+
                 <div class="gantt-container">
                     <div class="gantt-table">
-                        <div class="gantt-table-header">
-                            <div class="col-name" data-i18n="project-col-task-name">Task Name</div>
-                            <div class="col-start" data-i18n="action-start">Start</div>
-                            <div class="col-end">End</div>
-                            <div class="col-duration" data-i18n="project-col-duration">Duration</div>
-                            <div class="col-progress" data-i18n="project-col-progress">Progress</div>
-                            <div class="col-assignee" data-i18n="project-col-assignee">Assignee</div>
+                        <div class="gantt-table-header" role="row">
+                            <div class="col-id" role="columnheader" data-i18n="project-col-id">ID</div>
+                            <div class="col-indicators" role="columnheader" data-i18n="project-col-indicators">Indicators</div>
+                            <div class="col-mode" role="columnheader" data-i18n="project-col-mode">Task mode</div>
+                            <div class="col-wbs" role="columnheader" data-i18n="project-col-wbs">WBS</div>
+                            <div class="col-name" role="columnheader" data-i18n="project-col-task-name">Task Name</div>
+                            <div class="col-duration" role="columnheader" data-i18n="project-col-duration">Duration</div>
+                            <div class="col-start" role="columnheader" data-i18n="project-col-start">Start</div>
+                            <div class="col-end" role="columnheader" data-i18n="project-col-finish">Finish</div>
+                            <div class="col-predecessors" role="columnheader" data-i18n="project-col-predecessors">Predecessors</div>
+                            <div class="col-assignee" role="columnheader" data-i18n="project-col-resources">Resource names</div>
+                            <div class="col-progress" role="columnheader" data-i18n="project-col-progress">Progress</div>
                         </div>
                         <div
                             id="gantt-table-body"
                             class="gantt-table-body"
+                            role="grid"
+                            aria-multiselectable="true"
                             aria-live="polite"
                         >
                             <div class="empty-state-inline" role="status" data-i18n="project-select-to-view-tasks">
@@ -341,6 +417,20 @@
                     <div class="empty-state-inline" role="status" data-i18n="project-select-project-resources">Select a project to view resources</div>
                 </div>
             </div>
+
+            <!-- Variance View -->
+            <div id="variance-view" class="view-container">
+                <div id="variance-container" class="project-report-container" aria-live="polite">
+                    <div class="empty-state-inline" role="status" data-i18n="project-select-to-view-variance">Select a project with an approved baseline to view variance</div>
+                </div>
+            </div>
+
+            <!-- Earned Value View -->
+            <div id="earned-value-view" class="view-container">
+                <div id="earned-value-container" class="project-report-container" aria-live="polite">
+                    <div class="empty-state-inline" role="status" data-i18n="project-select-to-view-earned-value">Select a project to view earned value</div>
+                </div>
+            </div>
         </div>
 
         <!-- Empty State -->
@@ -390,6 +480,7 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/project/project-layout.css?v=2" />
 <link rel="stylesheet" href="/suite/project/project-views.css?v=2" />
+<link rel="stylesheet" href="/suite/project/project-engineering.css?v=1" />
 <link rel="stylesheet" href="/suite/project/project-status-panel.css?v=1" />
 <link rel="stylesheet" href="/suite/project/project-simulation.css?v=1" />
 <link rel="stylesheet" href="/suite/project/project-modals.css?v=1" />
@@ -405,6 +496,9 @@
 <script src="/suite/project/project-gantt.js?v=4"></script>
 <script src="/suite/project/project-analysis.js?v=1"></script>
 <script src="/suite/project/project-state_a.js?v=3"></script>
+<script src="/suite/project/project-task-sheet.js?v=1"></script>
+<script src="/suite/project/project-task-sheet-edit.js?v=1"></script>
+<script src="/suite/project/project-tracking-ui.js?v=1"></script>
 <script src="/suite/project/project-simulation.js?v=1"></script>
 <script src="/suite/project/project-simulation-preview.js?v=1"></script>
 <script src="/suite/project/project-simulation-view.js?v=1"></script>

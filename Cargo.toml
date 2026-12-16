@@ -398,6 +398,8 @@ tar = "0.4"
 zstd = "0.14"
 
 # ─── DOCUMENT PROCESSING ───
+# License-compatible native Microsoft Project (.mpp) reader (reads MPP14).
+alterion-mpp-parser = "0.1.1"
 # Vendored from crates.io with only the `zip` requirement raised to 9.x; see
 # `3rdparty/docx-rs/` and `3rdparty/umya-spreadsheet/`. Swap back to a registry
 # requirement once upstream ships a stable release that accepts zip >= 9.

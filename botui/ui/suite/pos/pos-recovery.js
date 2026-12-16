@@ -38,6 +38,18 @@
         return Boolean(item && (item.sample === true || /^sample-/.test(String(item.id || ''))));
     }
 
+    function storageUndo(entries) {
+        var out = [];
+        (entries || []).forEach(function (entry) {
+            if (!entry || entry.mode !== 'normal') return;
+            out.push({
+                cart: cloneCart(entry.cart).filter(function (line) { return !isSampleLine(line); }),
+                mode: 'normal'
+            });
+        });
+        return out.slice(-20);
+    }
+
     function applyPaymentMethod(target) {
         var buttons = document.querySelectorAll ? document.querySelectorAll('.pos-pay-btn') : [];
         Array.prototype.forEach.call(buttons, function (button) {
@@ -86,9 +98,10 @@
 
     function restoredLine(item) {
         if (!item || typeof item.id !== 'string' || isSampleLine(item)) return null;
-        var qty = Math.floor(Number(item.qty));
-        if (!Number.isFinite(qty) || qty <= 0) return null;
-        return { id: item.id, name: String(item.name || ''), price: Number(item.price) || 0, qty: qty };
+        var qty = Number(item.qty);
+        if (!Number.isSafeInteger(qty) || qty <= 0) return null;
+        var price = Number(item.price);
+        return { id: item.id, name: String(item.name || ''), price: Number.isFinite(price) ? price : 0, qty: qty };
     }
 
     app.bindSearch = function () {
@@ -219,7 +232,17 @@
             this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
             return;
         }
-        if (!this.state.cart.some(function (item) { return item.id === id; })) return;
+        var item = this.state.cart.find(function (line) { return line.id === id; });
+        if (!item) return;
+        var product = this.state.products.find(function (line) { return line.id === id; });
+        var stock = product ? Number(product.stock) : NaN;
+        var max = Number.isSafeInteger(stock) && stock > 0 ? stock : null;
+        if (max !== null && item.qty + delta > max) {
+            // Let the base handler announce the stock limit without recording
+            // an undo snapshot for a change that never happened.
+            baseUpdate.call(this, id, delta);
+            return;
+        }
         mutate(this, function () { return baseUpdate.call(this, id, delta); });
     };
 
@@ -403,7 +426,8 @@
                 cart: this.state.cart,
                 pendingOrder: this.state.pendingOrder,
                 checkoutReference: this.state.checkoutReference || null,
-                paymentMethod: this.state.paymentMethod || 'cash'
+                paymentMethod: this.state.paymentMethod || 'cash',
+                undo: storageUndo(undo)
             }));
         } catch (error) { /* storage unavailable: the in-memory cart still works */ }
     };
@@ -427,6 +451,16 @@
         }
         if (data.pendingOrder && data.pendingOrder.order) this.state.pendingOrder = data.pendingOrder;
         if (!this.state.cart.length && !this.state.pendingOrder) return;
+        undo.length = 0;
+        if (Array.isArray(data.undo)) {
+            data.undo.slice(-20).forEach(function (entry) {
+                if (!entry || entry.mode === 'sample' || !Array.isArray(entry.cart)) return;
+                undo.push({
+                    cart: entry.cart.map(restoredLine).filter(Boolean),
+                    mode: 'normal'
+                });
+            });
+        }
         this.renderCart();
         if (this.state.pendingOrder) {
             this.announce(t('pos-pending-restored',

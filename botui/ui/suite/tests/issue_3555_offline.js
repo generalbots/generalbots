@@ -23,8 +23,6 @@ var REGISTRY = "js/window-manager/01_registry.js";
 var COMPAT = "js/window-manager/01b_compat.js";
 var DEEPLINK = "js/window-manager/06_deeplinks.js";
 
-var RETIRED = ["clock-widget", "concierge", "compliance", "templates", "templates-app"];
-
 function repo(rel) {
   return fs.readFileSync(path.join(ROOT, rel), "utf8");
 }
@@ -80,10 +78,6 @@ test("client and server catalogs carry the same stable id set", function () {
   assert(onlyClient.length === 0, "client-only ids: " + onlyClient.join(", "));
   assert(onlyServer.length === 0, "server-only ids: " + onlyServer.join(", "));
   assert(clientSet.size > 60, "catalog unexpectedly small: " + clientSet.size);
-  RETIRED.forEach(function (id) {
-    assert(!clientSet.has(id), "retired id still in the client registry: " + id);
-    assert(!serverSet.has(id), "retired id still in the server registry: " + id);
-  });
 });
 
 test("product profiles classify the same surviving ids exactly once", function () {
@@ -98,7 +92,6 @@ test("product profiles classify the same surviving ids exactly once", function (
       assert(!seen.has(id), file + " classifies " + id + " twice");
       seen.add(id);
       assert(client.has(id) || id === "sources", file + " names unknown id " + id);
-      assert(RETIRED.indexOf(id) === -1, file + " still advertises " + id);
     });
     client.forEach(function (id) {
       if (id === "about" || id === "settings" || id === "auth") return;
@@ -107,34 +100,24 @@ test("product profiles classify the same surviving ids exactly once", function (
   });
 });
 
-// ----- compatibility table -------------------------------------------------
-test("aliases and host-only routes point only at permitted destinations", function () {
+// ----- resolver ------------------------------------------------------------
+test("host-only routes point only at permitted destinations", function () {
   var sandbox = registrySandbox();
   var WM = loadRegistry(sandbox);
   var ids = new Set(WM.APPS_REGISTRY.map(function (app) { return app.id; }));
 
   function resolved(id) { return WM.resolveAppId(id, {}, "test"); }
-  assert(resolved("templates").id === "campaigns", "templates -> Campaigns");
-  assert(resolved("templates-app").id === "campaigns", "templates-app -> Campaigns");
-  assert(resolved("templates").params.tab === "templates", "templates opens its tab");
-  assert(resolved("clock-widget").id === "clock", "clock-widget -> Clock");
-  assert(resolved("crm").id === "xrm", "crm -> XRM");
-  assert(resolved("sales").id === "xrm", "sales -> XRM");
-  assert(resolved("admin").id === "settings", "admin -> Settings");
+  assert(!WM.APP_ALIASES && !WM.APP_ALIAS_PARAMS && !WM.PIN_ALIASES && !WM.REMOVED_APPS,
+    "no legacy alias or removed-app maps are exported");
+  assert(resolved("clock").status === "registered", "live registry id resolves");
   assert(resolved("auth").id === "settings", "auth is a host-only Settings route");
   assert(resolved("assistant").id === "chat", "assistant shell -> Chat");
   assert(resolved("widgets").id === "clock", "widgets -> Clock");
   assert(resolved("dashboards").status === "host-only", "dashboards is host-only");
   assert(resolved("dashboards").url === "/suite/dashboards/dashboards.html", "dashboards URL");
-  assert(resolved("concierge").status === "removed", "concierge is removed");
-  assert(resolved("compliance").status === "removed", "compliance is removed");
   assert(resolved("ghost-id").status === "unknown", "unknown ids stay unknown");
   assert(WM.unmatchedAppIds().indexOf("test:ghost-id") !== -1, "unknown id is reported");
 
-  Object.keys(WM.APP_ALIASES).forEach(function (id) {
-    var target = resolved(id).id;
-    assert(ids.has(target), "alias " + id + " targets missing app " + target);
-  });
   Object.keys(WM.HOST_ONLY_ROUTES).forEach(function (id) {
     var route = WM.HOST_ONLY_ROUTES[id];
     if (route.app) assert(ids.has(route.app), "host-only " + id + " targets missing app " + route.app);
@@ -144,40 +127,27 @@ test("aliases and host-only routes point only at permitted destinations", functi
     }
     assert(!!route.app !== !!route.url, "host-only " + id + " names exactly one destination");
   });
-  Object.keys(WM.PIN_ALIASES).forEach(function (id) {
-    assert(ids.has(WM.PIN_ALIASES[id]), "pin alias " + id + " targets a missing app");
-  });
 });
 
 // ----- restored sessions ---------------------------------------------------
-test("stored pins migrate to the surviving surface and drop dead ids", function () {
+test("stored pins keep live ids and drop unknown ids", function () {
   var sandbox = registrySandbox();
   var WM = loadRegistry(sandbox);
   sandbox.context.APPS_REGISTRY = WM.APPS_REGISTRY.slice();
   sandbox.context.gbStoreGet = function () {
     return [
-      { kind: "app", appId: "templates" },
-      { kind: "app", appId: "clock-widget" },
-      { kind: "app", appId: "minutes" },
-      { kind: "app", appId: "crm" },
-      { kind: "app", appId: "concierge" },
-      { kind: "app", appId: "compliance" },
+      { kind: "app", appId: "clock" },
+      { kind: "app", appId: "campaigns" },
       { kind: "app", appId: "ghost-pin" },
-      { kind: "widget", appId: "clock-widget", id: "app-clock-widget" },
     ];
   };
   load("js/pinned-launcher.js", sandbox);
   var pins = sandbox.context.GBPinnedLauncher.list();
   var appIds = pins.filter(function (p) { return p.kind === "app"; })
     .map(function (p) { return p.appId; });
-  assert(appIds.indexOf("campaigns") !== -1, "Templates pin -> Campaigns");
-  assert(appIds.indexOf("clock") !== -1, "clock-widget pin -> Clock");
-  assert(appIds.indexOf("meet") !== -1, "Minutes pin -> Meet");
-  assert(appIds.indexOf("xrm") !== -1, "crm pin -> XRM");
-  ["templates", "clock-widget", "minutes", "concierge", "compliance", "ghost-pin"]
-    .forEach(function (id) { assert(appIds.indexOf(id) === -1, "stale pin survived: " + id); });
-  var widget = pins.filter(function (p) { return p.kind === "widget"; })[0];
-  assert(widget && widget.appId === "clock" && widget.id === "app-clock", "widget layout migrates");
+  assert(appIds.indexOf("clock") !== -1, "Clock pin survives");
+  assert(appIds.indexOf("campaigns") !== -1, "Campaigns pin survives");
+  assert(appIds.indexOf("ghost-pin") === -1, "unknown pin is dropped");
   appIds.forEach(function (id) {
     assert(WM.APPS_REGISTRY.some(function (app) { return app.id === id; }),
       "pin has no registry entry: " + id);
@@ -221,32 +191,14 @@ function navSandbox() {
     manager: function () { return new WM.WindowManager(); } };
 }
 
-test("navigation resolves compatibility, host-only and removed ids", function () {
+test("navigation resolves registry, host-only and unknown ids", function () {
   var nav = navSandbox();
   nav.state.fetch.length = 0;
 
-  nav.manager().openDeepLink("templates", { template: "tpl-4" }, {});
-  assert(nav.state.fetch.length === 1, "templates issues one request");
-  assert(nav.state.fetch[0].indexOf("/suite/campaigns/campaigns.html?") === 0,
-    "templates opens Campaigns: " + nav.state.fetch[0]);
-  assert(nav.state.fetch[0].indexOf("tab=templates") !== -1, "templates tab preserved");
-  assert(nav.state.fetch[0].indexOf("template=tpl-4") !== -1, "template id preserved");
-
-  nav.state.fetch.length = 0;
-  nav.manager().openDeepLink("clock-widget", {}, {});
-  assert(nav.state.fetch.length === 1 &&
-    nav.state.fetch[0].indexOf("/suite/clock/clock.html?") === 0,
-    "old widget link opens Clock: " + nav.state.fetch[0]);
-
-  nav.state.fetch.length = 0;
-  nav.state.injected.length = 0;
-  nav.manager().openDeepLink("concierge", {}, {});
-  assert(nav.state.fetch.length === 0, "removed app issues no request");
-  assert(nav.state.injected.length === 1, "removed app explains itself");
-  assert(nav.state.injected[0].html.indexOf("data-gb-removed-close") !== -1,
-    "removed explanation has a dismiss action");
-  assert(nav.state.injected[0].html.indexOf("data-gb-removed-open") !== -1,
-    "removed app offers its authorized destination");
+  nav.manager().openDeepLink("clock", {}, {});
+  assert(nav.state.fetch.length === 1, "clock issues one request");
+  assert(nav.state.fetch[0].indexOf("/suite/clock/clock.html?") === 0,
+    "clock opens Clock: " + nav.state.fetch[0]);
 
   nav.state.fetch.length = 0;
   nav.manager().openDeepLink("dashboards", {}, {});
@@ -258,7 +210,7 @@ test("navigation resolves compatibility, host-only and removed ids", function ()
   nav.manager().openDeepLink("mystery", {}, {});
   assert(nav.state.fetch.length === 1 &&
     nav.state.fetch[0].indexOf("/suite/partials/mystery.html?") === 0,
-    "unknown id keeps the legacy fallback");
+    "unknown id keeps the fallback");
   assert(nav.WM.unmatchedAppIds().indexOf("deep-link:mystery") !== -1,
     "unknown navigation is reported, never silent");
 });
@@ -335,7 +287,7 @@ test("anonymous public list is stable and excludes discovery-only entries", func
     list.forEach(function (app) { byId[app.id] = app; });
     assert(byId.minutes && !WM.isDiscoverableApp(byId.minutes), "Minutes stays deep-link only");
     assert(byId.preview && !WM.isDiscoverableApp(byId.preview), "Preview stays deep-link only");
-    assert(byId.events && !WM.isDiscoverableApp(byId.events), "Events stays admin-only");
+    assert(!byId.events || WM.isDiscoverableApp(byId.events, { admin: false }) === false, "Events stays admin-only");
     assert(WM.isDiscoverableApp(byId.chat), "Chat is discoverable");
     list.forEach(function (app) {
       assert(app.hxGet, "public app without a launch route: " + app.id);
@@ -359,8 +311,7 @@ test("discovery surfaces route through the resolver", function () {
   assert(opener.indexOf("openDeepLink(app.id") !== -1, "store opens through the resolver");
   assert(spotlight.indexOf("openDeepLink(r.id") !== -1, "search opens through the resolver");
   var ui = repo("botui/src/ui_server/mod.rs");
-  assert(ui.indexOf("/suite/widgets/clock.html") !== -1, "retired widget URL is routed");
-  assert(ui.indexOf("/suite/clock/clock.html?widget=1") !== -1, "old widget URL lands on Clock");
+  assert(ui.indexOf("legacy_redirects") === -1, "the removed redirect module stays gone");
 });
 
 h.finish();

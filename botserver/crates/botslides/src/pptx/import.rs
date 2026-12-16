@@ -28,7 +28,7 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
     let reader = Cursor::new(bytes);
     let mut archive = ZipArchive::new(reader).map_err(|e| format!("open pptx: {e}"))?;
 
-    let slide_names = super::order::slide_part_names(bytes)?;
+    let slide_order = crate::pptx::order::slide_order(bytes)?;
 
     // #2530 — shared pure budget gate, applied before any slide part is read
     // into a String. The slide count is available cheaply from the presentation
@@ -36,7 +36,7 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
     let budget = crate::handlers::admission::import_budget(WorkClass::SlidesImport);
     if let Err(error) = budget.check(ImportSize {
         bytes: bytes.len() as u64,
-        pages: slide_names.len() as u64,
+        pages: slide_order.len() as u64,
         ..ImportSize::default()
     }) {
         return Err(error.message());
@@ -53,7 +53,8 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
     // lives in the deck's own theme part, so read it once for every slide.
     let source_theme = ThemeColors::load(&mut archive);
     let mut slides = Vec::new();
-    for name in slide_names {
+    for slide_ref in slide_order {
+        let name = slide_ref.part;
         let mut content = String::new();
         {
             let mut file = archive
@@ -65,6 +66,7 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
         let rels = slide_rels(&mut archive, &name);
         slides.push(parse_slide_xml(
             &name,
+            slide_ref.key(),
             &content,
             &mut archive,
             &rels,
@@ -198,6 +200,7 @@ fn apply_placeholder_inheritance(
 
 fn parse_slide_xml(
     slide_part: &str,
+    slide_id: String,
     xml: &str,
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     rels: &HashMap<String, String>,
@@ -238,7 +241,7 @@ fn parse_slide_xml(
         .map(|resolved| resolved.background.to_slide_background())
         .unwrap_or_else(|| inherited_slide_background(xml, archive, rels, theme));
     Slide {
-        id: uuid::Uuid::new_v4().to_string(),
+        id: slide_id,
         layout: "blank".to_string(),
         elements,
         background,
@@ -289,25 +292,33 @@ fn rels_for_part(archive: &mut ZipArchive<Cursor<&[u8]>>, part_name: &str) -> Ve
     let Some(content) = read_part_string(archive, &rels_name) else {
         return Vec::new();
     };
+    parse_rels(content.as_str(), part_name)
+}
+
+fn parse_rels(content: &str, owner_part: &str) -> Vec<String> {
+    let Ok(document) = crate::ooxml::xml::Document::parse(content) else {
+        return Vec::new();
+    };
     let mut targets = Vec::new();
-    let mut cursor = 0;
-    while let Some(pos) = content[cursor..].find("<Relationship ") {
-        let start = cursor + pos;
-        let Some(tag_end) = content[start..].find('>') else {
-            break;
-        };
-        let tag = &content[start..start + tag_end + 1];
-        if let Some(target) = attr_value(tag, "Target") {
-            let normalised = if target.starts_with("../") {
-                format!("ppt/{}", target.trim_start_matches("../"))
-            } else if target.starts_with('/') {
-                target.trim_start_matches('/').to_string()
-            } else {
-                format!("{dir}/{target}")
-            };
-            targets.push(normalised);
+    for element in &document.elements {
+        if !crate::ooxml::xml::element_matches(
+            element,
+            "Relationship",
+            crate::ooxml::xml::PACKAGE_REL_NS,
+        ) {
+            continue;
         }
-        cursor = start + tag_end + 1;
+        if crate::ooxml::xml::attr_unprefixed(element, "TargetMode")
+            .is_some_and(|mode| mode.eq_ignore_ascii_case("External"))
+        {
+            continue;
+        }
+        let Some(target) = crate::ooxml::xml::attr_unprefixed(element, "Target")
+            .or_else(|| crate::ooxml::xml::attr_any_local(element, "Target"))
+        else {
+            continue;
+        };
+        targets.push(crate::ooxml::xml::resolve_part_target(owner_part, target));
     }
     targets
 }
@@ -1070,7 +1081,7 @@ fn extract_drawing_text(xml: &str) -> String {
     paragraph_texts(xml).join("\n")
 }
 
-/// Map `rId` -> `ppt/media/...` for one slide.
+/// Map `rId` -> package part name for one slide.
 fn slide_rels(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     slide_name: &str,
@@ -1085,26 +1096,32 @@ fn slide_rels(
     if file.read_to_string(&mut content).is_err() {
         return map;
     }
-    let mut cursor = 0;
-    while let Some(pos) = content[cursor..].find("<Relationship ") {
-        let start = cursor + pos;
-        let Some(tag_end) = content[start..].find('>') else {
-            break;
-        };
-        let tag = &content[start..start + tag_end + 1];
-        let id = attr_value(tag, "Id");
-        let target = attr_value(tag, "Target");
-        if let (Some(id), Some(target)) = (id, target) {
-            let normalised = if target.starts_with("../") {
-                format!("ppt/{}", target.trim_start_matches("../"))
-            } else if target.starts_with('/') {
-                target.trim_start_matches('/').to_string()
-            } else {
-                format!("ppt/slides/{target}")
-            };
-            map.insert(id, normalised);
+    let Ok(document) = crate::ooxml::xml::Document::parse(&content) else {
+        return map;
+    };
+    for element in &document.elements {
+        if !crate::ooxml::xml::element_matches(
+            element,
+            "Relationship",
+            crate::ooxml::xml::PACKAGE_REL_NS,
+        ) {
+            continue;
         }
-        cursor = start + tag_end + 1;
+        if crate::ooxml::xml::attr_unprefixed(element, "TargetMode")
+            .is_some_and(|mode| mode.eq_ignore_ascii_case("External"))
+        {
+            continue;
+        }
+        let id = crate::ooxml::xml::attr_unprefixed(element, "Id")
+            .or_else(|| crate::ooxml::xml::attr_any_local(element, "Id"));
+        let target = crate::ooxml::xml::attr_unprefixed(element, "Target")
+            .or_else(|| crate::ooxml::xml::attr_any_local(element, "Target"));
+        if let (Some(id), Some(target)) = (id, target) {
+            map.insert(
+                id.to_string(),
+                crate::ooxml::xml::resolve_part_target(slide_name, target),
+            );
+        }
     }
     map
 }

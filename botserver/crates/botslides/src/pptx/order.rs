@@ -1,4 +1,4 @@
-//! Slide part order, as the deck presents it (#2041).
+//! Slide part order, as the deck presents it (#2041, #4250).
 //!
 //! Writing text back into a package must address the same slide the editor
 //! model holds. The presentation order (`p:sldIdLst` → relationship → part) is
@@ -6,109 +6,293 @@
 //! reordered in PowerPoint, or produced by other tools, routinely disagree, so
 //! import and the text patch both resolve the order here instead of sorting by
 //! the digits in the file name.
+//!
+//! Resolution is namespace-aware and validates the complete manifest before a
+//! sequence is accepted. A legal whitespace/quote/alias variant must yield the
+//! exact same IDs and parts; a partial list, duplicate relationship ID, missing
+//! target or non-slide target is an error, never a shorter writable deck.
 
+use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read, Seek};
 use zip::ZipArchive;
 
-/// Slide part names (`ppt/slides/slideN.xml`) in presentation order.
+use crate::ooxml::xml::{
+    attr_in_ns, attr_unprefixed, resolve_part_target, Document, OFFICE_REL_NS, PACKAGE_REL_NS,
+    PRESENTATION_NS,
+};
+
+/// One slide of the presentation manifest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlideRef {
+    /// Part name inside the package (`ppt/slides/slideN.xml`).
+    pub part: String,
+    /// Persistent presentation id (`p:sldId/@id`), when the manifest names one.
+    pub presentation_id: Option<String>,
+    /// Presentation relationship id (`r:id`) that resolves to the part.
+    pub relationship_id: Option<String>,
+}
+
+impl SlideRef {
+    /// Stable identity persisted in the editor model and matched on save.
+    pub fn key(&self) -> String {
+        slide_key(self.presentation_id.as_deref(), &self.part)
+    }
+}
+
+/// Stable slide identity used by import and preserve: persistent presentation
+/// id plus the resolved part name. Both survive reorders and hide flags.
+pub fn slide_key(presentation_id: Option<&str>, part: &str) -> String {
+    match presentation_id {
+        Some(id) if !id.trim().is_empty() => format!("pptx:{}:{}", id.trim(), part),
+        _ => format!("pptx:part:{}", part),
+    }
+}
+
+/// Slide parts and persistent IDs in presentation order.
 ///
-/// Falls back to the numeric file-name order when `presentation.xml` or its
-/// relationships are missing or unreadable, which is what the importer did
-/// before; a package without a usable slide list still has to open.
-pub fn slide_part_names(bytes: &[u8]) -> Result<Vec<String>, String> {
+/// Falls back to the numeric file-name order only when the presentation
+/// manifest itself is absent (no `presentation.xml` or no `p:sldIdLst`), which
+/// is what the importer did before; a package with a manifest that cannot be
+/// resolved completely is rejected instead of writing the wrong slide.
+pub fn slide_order(bytes: &[u8]) -> Result<Vec<SlideRef>, String> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|e| format!("open pptx: {e}"))?;
 
-    let mut names = presentation_order(&mut archive);
-    names.retain(|name| archive.by_name(name).is_ok());
-    if names.is_empty() {
-        names = by_file_name(&mut archive);
+    if let Some(order) = presentation_order(&mut archive)? {
+        return Ok(order);
     }
-    Ok(names)
+    Ok(by_file_name(&mut archive)
+        .into_iter()
+        .map(|part| SlideRef {
+            part,
+            presentation_id: None,
+            relationship_id: None,
+        })
+        .collect())
 }
 
-fn presentation_order<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Vec<String> {
-    let (Some(presentation), Some(rels)) = (
-        read_part(archive, "ppt/presentation.xml"),
-        read_part(archive, "ppt/_rels/presentation.xml.rels"),
-    ) else {
-        return Vec::new();
+/// Slide part names (`ppt/slides/slideN.xml`) in presentation order.
+pub fn slide_part_names(bytes: &[u8]) -> Result<Vec<String>, String> {
+    Ok(slide_order(bytes)?
+        .into_iter()
+        .map(|slide| slide.part)
+        .collect())
+}
+
+fn presentation_order<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+) -> Result<Option<Vec<SlideRef>>, String> {
+    let Some(presentation) = read_part(archive, "ppt/presentation.xml")? else {
+        return Ok(None);
     };
-
-    let targets = relationship_targets(&rels);
-    let mut names = Vec::new();
-    for id in slide_ids(&presentation) {
-        let Some(target) = targets
-            .iter()
-            .find(|(rel_id, _)| *rel_id == id)
-            .map(|(_, target)| target.clone())
-        else {
+    let document = Document::parse(&presentation)
+        .map_err(|error| format!("ppt/presentation.xml: {error}"))?;
+    let Some((presentation_id, _presentation_el)) =
+        document.root_in_ns("presentation", PRESENTATION_NS)
+    else {
+        return Ok(None);
+    };
+    if !children_have_slide_list(&document, presentation_id) {
+        return Ok(None);
+    }
+    let Some(rels) = read_part(archive, "ppt/_rels/presentation.xml.rels")? else {
+        return Err(
+            "ppt/presentation.xml lists slides but ppt/_rels/presentation.xml.rels is missing"
+                .to_string(),
+        );
+    };
+    let rels_doc = Document::parse(&rels).map_err(|error| {
+        format!("ppt/_rels/presentation.xml.rels: {error}")
+    })?;
+    let (rels_root_id, _rels_root) = rels_doc
+        .root_in_ns("Relationships", PACKAGE_REL_NS)
+        .ok_or_else(|| "ppt/_rels/presentation.xml.rels has no Relationships root".to_string())?;
+    let mut relationships: HashMap<String, RelationshipEntry> = HashMap::new();
+    for (_, rel) in rels_doc.children(rels_root_id) {
+        if !crate::ooxml::xml::element_matches(rel, "Relationship", PACKAGE_REL_NS) {
             continue;
-        };
-        names.push(normalize_target(&target));
+        }
+        let id = attr_unprefixed(rel, "Id")
+            .or_else(|| crate::ooxml::xml::attr_any_local(rel, "Id"))
+            .ok_or_else(|| "a presentation relationship has no Id".to_string())?;
+        if relationships.contains_key(id) {
+            return Err(format!("duplicate presentation relationship Id {id}"));
+        }
+        let target = attr_unprefixed(rel, "Target")
+            .or_else(|| crate::ooxml::xml::attr_any_local(rel, "Target"))
+            .ok_or_else(|| format!("relationship {id} has no Target"))?;
+        let kind = attr_unprefixed(rel, "Type")
+            .or_else(|| crate::ooxml::xml::attr_any_local(rel, "Type"))
+            .ok_or_else(|| format!("relationship {id} has no Type"))?;
+        let external = attr_unprefixed(rel, "TargetMode")
+            .is_some_and(|mode| mode.eq_ignore_ascii_case("External"));
+        relationships.insert(
+            id.to_string(),
+            RelationshipEntry {
+                id: id.to_string(),
+                target: target.to_string(),
+                kind: kind.to_string(),
+                external,
+            },
+        );
     }
-    names
+
+    let Some(list_id) = find_slide_list(&document, presentation_id) else {
+        return Ok(None);
+    };
+    let list = document
+        .element(list_id)
+        .ok_or_else(|| "p:sldIdLst is outside presentation.xml".to_string())?;
+    let list_children: Vec<usize> = list.children.clone();
+    let mut out = Vec::new();
+    let mut persistent_ids = HashSet::new();
+    let mut target_parts = HashSet::new();
+    let mut found_entry = false;
+    for child_id in list_children {
+        let entry = document
+            .element(child_id)
+            .ok_or_else(|| "p:sldIdLst child is outside presentation.xml".to_string())?;
+        if !crate::ooxml::xml::element_matches(entry, "sldId", PRESENTATION_NS) {
+            continue;
+        }
+        found_entry = true;
+        let persistent = attr_unprefixed(entry, "id")
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| "a p:sldId entry has no persistent id".to_string())?;
+        if !persistent_ids.insert(persistent.to_string()) {
+            return Err(format!("duplicate persistent slide id {persistent}"));
+        }
+        let relationship_id = attr_in_ns(entry, "id", OFFICE_REL_NS)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| format!("p:sldId {persistent} has no r:id"))?;
+        let rel = relationships.get(relationship_id).ok_or_else(|| {
+            format!(
+                "p:sldId {persistent} references missing presentation relationship {relationship_id}"
+            )
+        })?;
+        if !relationship_is_slide(&rel.kind) {
+            return Err(format!(
+                "presentation relationship {relationship_id} has type '{}', not slide",
+                rel.kind
+            ));
+        }
+        if rel.external {
+            return Err(format!(
+                "presentation slide relationship {relationship_id} is external"
+            ));
+        }
+        let part = resolve_part_target("ppt/presentation.xml", &rel.target);
+        if !target_parts.insert(part.clone()) {
+            return Err(format!(
+                "slide part {part} is referenced by more than one p:sldId"
+            ));
+        }
+        if archive.by_name(&part).is_err() {
+            return Err(format!(
+                "slide relationship {relationship_id} targets missing part {part}"
+            ));
+        }
+        validate_slide_part(archive, &part, relationship_id)?;
+        out.push(SlideRef {
+            part,
+            presentation_id: Some(persistent.to_string()),
+            relationship_id: Some(rel.id.clone()),
+        });
+    }
+    if !found_entry {
+        return Ok(None);
+    }
+    Ok(Some(out))
 }
 
-fn read_part<R: Read + Seek>(archive: &mut ZipArchive<R>, name: &str) -> Option<String> {
-    let mut file = archive.by_name(name).ok()?;
+struct RelationshipEntry {
+    id: String,
+    target: String,
+    kind: String,
+    external: bool,
+}
+
+fn children_have_slide_list(document: &Document, presentation_id: usize) -> bool {
+    find_slide_list(document, presentation_id).is_some()
+}
+
+fn find_slide_list(document: &Document, presentation_id: usize) -> Option<usize> {
+    let direct = document
+        .children(presentation_id)
+        .find(|(_, element)| {
+            crate::ooxml::xml::element_matches(element, "sldIdLst", PRESENTATION_NS)
+        })
+        .map(|(index, _)| index);
+    if direct.is_some() {
+        return direct;
+    }
+    // A few producers wrap the slide list in an extension; accept a descendant
+    // only when it is the sole list with slide entries.
+    let mut found = None;
+    for element in &document.elements {
+        if !crate::ooxml::xml::element_matches(element, "sldIdLst", PRESENTATION_NS) {
+            continue;
+        }
+        let index = document
+            .elements
+            .iter()
+            .position(|candidate| std::ptr::eq(candidate, element))?;
+        if found.replace(index).is_some() {
+            return None;
+        }
+    }
+    found
+}
+
+fn relationship_is_slide(kind: &str) -> bool {
+    let trimmed = kind.trim_end_matches('/');
+    trimmed.rsplit('/').next() == Some("slide")
+}
+
+fn validate_slide_part<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    part: &str,
+    relationship_id: &str,
+) -> Result<(), String> {
+    let bytes = read_part_bytes(archive, part)?
+        .ok_or_else(|| format!("slide relationship {relationship_id} targets missing part {part}"))?;
+    let xml = String::from_utf8_lossy(&bytes);
+    let document = Document::parse(&xml)
+        .map_err(|error| format!("slide part {part} is not readable XML: {error}"))?;
+    let Some((_, root)) = document.root_in_ns("sld", PRESENTATION_NS) else {
+        return Err(format!(
+            "slide relationship {relationship_id} targets {part}, which is not a slide part"
+        ));
+    };
+    let _ = root;
+    Ok(())
+}
+
+fn read_part<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    name: &str,
+) -> Result<Option<String>, String> {
+    let Ok(mut file) = archive.by_name(name) else {
+        return Ok(None);
+    };
     let mut buf = Vec::new();
-    file.read_to_end(&mut buf).ok()?;
-    Some(String::from_utf8_lossy(&buf).into_owned())
+    file.read_to_end(&mut buf)
+        .map_err(|error| format!("read {name}: {error}"))?;
+    Ok(Some(String::from_utf8_lossy(&buf).into_owned()))
 }
 
-/// `r:id` of every `<p:sldId>` in document order.
-fn slide_ids(presentation: &str) -> Vec<String> {
-    let mut ids = Vec::new();
-    let mut cursor = 0;
-    while let Some(offset) = presentation[cursor..].find("<p:sldId ") {
-        let start = cursor + offset;
-        let Some(close) = presentation[start..].find('>') else {
-            break;
-        };
-        let tag = &presentation[start..start + close];
-        if let Some(id) = attribute(tag, "r:id") {
-            ids.push(id);
-        }
-        cursor = start + close;
-    }
-    ids
-}
-
-/// `(Id, Target)` of every relationship in a `.rels` part.
-fn relationship_targets(rels: &str) -> Vec<(String, String)> {
-    let mut targets = Vec::new();
-    let mut cursor = 0;
-    while let Some(offset) = rels[cursor..].find("<Relationship ") {
-        let start = cursor + offset;
-        let Some(close) = rels[start..].find('>') else {
-            break;
-        };
-        let tag = &rels[start..start + close];
-        if let (Some(id), Some(target)) = (attribute(tag, "Id"), attribute(tag, "Target")) {
-            targets.push((id, target));
-        }
-        cursor = start + close;
-    }
-    targets
-}
-
-fn attribute(tag: &str, name: &str) -> Option<String> {
-    let needle = format!("{name}=\"");
-    let start = tag.find(&needle)? + needle.len();
-    let end = tag[start..].find('"')? + start;
-    Some(tag[start..end].to_string())
-}
-
-/// A relationship target is relative to `ppt/` and may be absolute or carry a
-/// fragment; parts are addressed by their full name inside the package.
-fn normalize_target(target: &str) -> String {
-    let target = target.split('#').next().unwrap_or(target);
-    let target = target.trim_start_matches('/');
-    if target.starts_with("ppt/") {
-        target.to_string()
-    } else {
-        format!("ppt/{target}")
-    }
+fn read_part_bytes<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    name: &str,
+) -> Result<Option<Vec<u8>>, String> {
+    let Ok(mut file) = archive.by_name(name) else {
+        return Ok(None);
+    };
+    let mut buf = Vec::new();
+    file.read_to_end(&mut buf)
+        .map_err(|error| format!("read {name}: {error}"))?;
+    Ok(Some(buf))
 }
 
 fn by_file_name<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Vec<String> {
@@ -126,7 +310,10 @@ fn by_file_name<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Vec<String> {
                 String::new()
             }
         };
-        if name.starts_with("ppt/slides/slide") && name.ends_with(".xml") && !name.contains("_rels")
+        if name.starts_with("ppt/slides/")
+            && name.starts_with("ppt/slides/slide")
+            && name.ends_with(".xml")
+            && !name.contains("_rels")
         {
             names.push(name);
         }
@@ -163,7 +350,10 @@ mod tests {
     fn deck(slide_ids: &[(&str, &str)]) -> Vec<u8> {
         let ids: String = slide_ids
             .iter()
-            .map(|(id, _)| format!("<p:sldId id=\"256\" r:id=\"{id}\"/>"))
+            .enumerate()
+            .map(|(index, (id, _))| {
+                format!("<p:sldId id=\"{}\" r:id=\"{id}\"/>", 256 + index)
+            })
             .collect();
         let presentation =
             format!("<p:presentation><p:sldIdLst>{ids}</p:sldIdLst></p:presentation>");
@@ -200,6 +390,83 @@ mod tests {
             slide_part_names(&bytes).expect("order"),
             vec!["ppt/slides/slide1.xml".to_string()]
         );
+    }
+
+    #[test]
+    fn whitespace_quotes_and_namespace_aliases_keep_the_same_order() {
+        let presentation = "<x:presentation xmlns:x=\"http://schemas.openxmlformats.org/presentationml/2006/main\" \
+            xmlns:r2=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">\
+            <x:sldIdLst>\n<x:sldId\tid='256' r2:id = 'rId2'/>\n<x:sldId id='257' r2:id='rId1'/></x:sldIdLst></x:presentation>";
+        let rels = "<r:Relationships xmlns:r=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+            <r:Relationship\n Id='rId1'\n Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide' Target='slides/slide1.xml'/>\
+            <r:Relationship Id='rId2' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide' Target='slides/slide2.xml'/></r:Relationships>";
+        let bytes = package(&[
+            ("ppt/presentation.xml", presentation),
+            ("ppt/_rels/presentation.xml.rels", rels),
+            ("ppt/slides/slide1.xml", "<p:sld>one</p:sld>"),
+            ("ppt/slides/slide2.xml", "<p:sld>two</p:sld>"),
+        ]);
+        let order = slide_order(&bytes).expect("order");
+        assert_eq!(
+            order.iter().map(|slide| slide.part.as_str()).collect::<Vec<_>>(),
+            vec!["ppt/slides/slide2.xml", "ppt/slides/slide1.xml"]
+        );
+        assert_eq!(
+            order
+                .iter()
+                .map(|slide| slide.presentation_id.as_deref())
+                .collect::<Vec<_>>(),
+            vec![Some("256"), Some("257")]
+        );
+    }
+
+    #[test]
+    fn a_partial_manifest_is_an_error_not_a_shorter_deck() {
+        let presentation = "<p:presentation><p:sldIdLst>\
+            <p:sldId id=\"256\" r:id=\"rId1\"/><p:sldId id=\"257\" r:id=\"rId9\"/>\
+            </p:sldIdLst></p:presentation>";
+        let rels = "<Relationships><Relationship Id=\"rId1\" Type=\"slide\" Target=\"slides/slide1.xml\"/></Relationships>";
+        let bytes = package(&[
+            ("ppt/presentation.xml", presentation),
+            ("ppt/_rels/presentation.xml.rels", rels),
+            ("ppt/slides/slide1.xml", "<p:sld>one</p:sld>"),
+        ]);
+        let error = slide_order(&bytes).expect_err("missing relationship must fail");
+        assert!(error.contains("rId9"), "{error}");
+    }
+
+    #[test]
+    fn duplicate_relationship_ids_and_non_slide_targets_fail() {
+        let duplicate = package(&[
+            (
+                "ppt/presentation.xml",
+                "<p:presentation xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><p:sldIdLst><p:sldId id=\"256\" r:id=\"rId1\"/></p:sldIdLst></p:presentation>",
+            ),
+            (
+                "ppt/_rels/presentation.xml.rels",
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide1.xml\"/><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide1.xml\"/></Relationships>",
+            ),
+            ("ppt/slides/slide1.xml", "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">one</p:sld>"),
+        ]);
+        let error = slide_order(&duplicate).expect_err("duplicate id must fail");
+        assert!(error.contains("duplicate"), "{error}");
+
+        let non_slide = package(&[
+            (
+                "ppt/presentation.xml",
+                "<p:presentation xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><p:sldIdLst><p:sldId id=\"256\" r:id=\"rId1\"/></p:sldIdLst></p:presentation>",
+            ),
+            (
+                "ppt/_rels/presentation.xml.rels",
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slideLayouts/slideLayout1.xml\"/></Relationships>",
+            ),
+            (
+                "ppt/slideLayouts/slideLayout1.xml",
+                "<p:sldLayout xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\"/>",
+            ),
+        ]);
+        let error = slide_order(&non_slide).expect_err("non-slide target must fail");
+        assert!(error.contains("not a slide"), "{error}");
     }
 
     #[test]

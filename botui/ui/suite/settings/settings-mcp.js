@@ -50,14 +50,20 @@
     else if (Array.isArray(payload)) { items = payload; }
     return items.filter(function (item) { return item && typeof item === "object"; })
       .map(function (server) {
-        var tools = Number(server.tools_count);
+        var rawTools = server.tools_count;
+        var tools = rawTools === null || typeof rawTools === "undefined" || rawTools === ""
+          ? null
+          : Number(rawTools);
         var resources = Array.isArray(server.ui_resources) ? server.ui_resources : [];
+        var health = String(server.health || "").toLowerCase();
+        if (!health) health = server.enabled === true ? "unchecked" : "disabled";
         return {
           name: String(server.name || "Unnamed server"),
           description: String(server.description || ""),
           server_type: String(server.server_type || "stdio"),
           enabled: server.enabled === true,
-          tools_count: Number.isFinite(tools) ? tools : 0,
+          health: health,
+          tools_count: tools !== null && Number.isFinite(tools) ? tools : null,
           ui_resources: resources.filter(function (resource) {
             return resource && typeof resource === "object" && resource.uri;
           }).map(function (resource) {
@@ -76,9 +82,18 @@
   }
 
   function serverRow(server) {
-    var state = server.enabled
-      ? badge("Active", "healthy")
-      : badge("Disabled", "error");
+    var stateText = !server.enabled ? "Disabled"
+      : server.health === "connected" ? "Connected"
+      : server.health === "unavailable" ? "Unavailable"
+      : server.health === "stale" ? "Stale"
+      : "Not checked";
+    var stateTone = !server.enabled ? "error"
+      : server.health === "connected" ? "healthy"
+      : server.health === "unchecked" ? "neutral" : "error";
+    var state = badge(stateText, stateTone);
+    var countText = server.tools_count === null
+      ? "tools unknown"
+      : server.tools_count + " tool" + (server.tools_count === 1 ? "" : "s");
     var drift = server.ui_resources.some(function (resource) { return resource.hash_changed; })
       ? badge("Changed since approval", "error")
       : "";
@@ -89,8 +104,7 @@
     return '<div class="connection-item settings-mcp-row">' +
       '<div class="connection-info">' +
       '<span class="connection-name">' + escapeHtml(server.name) +
-      ' <span class="connection-status">' + escapeHtml(server.server_type) + " · " + server.tools_count + " tool" +
-      (server.tools_count === 1 ? "" : "s") + "</span></span>" +
+      ' <span class="connection-status">' + escapeHtml(server.server_type) + " · " + escapeHtml(countText) + "</span></span>" +
       '<span class="connection-status settings-mcp-desc">' + escapeHtml(server.description || "No description provided.") + "</span>" +
       "</div>" +
       '<div class="settings-mcp-actions">' + state + drift + toggles +

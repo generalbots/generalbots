@@ -194,11 +194,7 @@ fn preview_json(result: Value, plan: &PivotPlan) -> Value {
 }
 
 fn committed_json(outcome: commit::CommitOutcome, result: Value) -> Value {
-    let destination_type = if outcome.sheet.worksheets.get(outcome.worksheet_index).is_some() {
-        "existing"
-    } else {
-        "removed"
-    };
+    let destination_type = if outcome.deleted { "removed" } else { "existing" };
     json!({
         "result": result,
         "pivot_id": &outcome.pivot_id,
@@ -432,7 +428,7 @@ mod tests {
             value_formats: Vec::new(),
             filters: Vec::new(),
             row_label: "Region".to_string(),
-            options: resolve::PivotOptions::default(),
+            options: super::resolve::PivotOptions::default(),
         };
         let body = preview_json(result, &plans);
         assert_eq!(body["preview"], json!(true));

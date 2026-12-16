@@ -81,7 +81,7 @@ pub static ALL_COMMANDS_CORE: &[AppCommand] = &[
     cmd("docs", "docs.search", "Search documents", "Search documents by title or topic and return matching document ids.", &[("query", "search text, e.g. Q3 report")], Some("app://docs?id={id?}"), false),
     cmd("docs", "docs.open", "Open document", "Open a document by id in the Docs app.", &[("id", "document id")], Some("app://docs?id={id}"), false),
     cmd("sheet", "sheet.open", "Open spreadsheet", "Open a spreadsheet and read cells.", &[("file_id", "spreadsheet id"), ("cell", "optional A1 cell")], Some("app://sheet?file_id={file_id}&cell={cell?}"), false),
-    cmd("tasks", "tasks.list", "List tasks", "List tasks and their status.", &[("filter", "all/active/completed")], Some("app://tasks?task_id={task_id?}"), false),
+    cmd("tasks", "tasks.list", "List tasks", "List tasks and their status. Risk filters exclude terminal and paused work.", &[("filter", "all/active/completed/overdue/due-soon")], Some("app://tasks?task_id={task_id?}"), false),
     cmd("tasks", "tasks.autotask.create", "Create automated task", "Turn a plain-language request into an automated task and run it (classify, plan, generate BASIC script, execute).", &[("intent", "what should be automated")], Some("app://tasks"), true),
     cmd("tasks", "tasks.autotask.list", "List automated tasks", "List AutoTask runs, their status and pending approvals.", &[("filter", "all/active/completed")], Some("app://tasks?task_id={task_id?}"), false),
     cmd("tasks", "tasks.autotask.approve", "Approve automated task", "Approve a pending automated task for execution.", &[("task_id", "task id")], Some("app://tasks?task_id={task_id}"), true),

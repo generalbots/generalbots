@@ -6,6 +6,18 @@
     color: var(--id-accent-text);
     font-size: var(--id-text-sm);
 }
+.compose-toolbar .btn-icon[aria-pressed="true"],
+.compose-toolbar .toolbar-btn[aria-pressed="true"] {
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+.compose-status .mail-signature-retry {
+    display: inline-flex;
+    align-items: center;
+    margin-inline-start: var(--id-space-2);
+    padding: 0;
+    vertical-align: middle;
+}
 
 /* #4141 — the composer owns a visible header (title + 44px Close) and a
  * sticky action row. The header sits outside the scrolling form, so a tall

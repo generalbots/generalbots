@@ -34,30 +34,6 @@
       appId = resolved.id;
       params = resolved.params;
     }
-    // #3377/#3378/#3424/#3430/#3432 — removed registry ids keep resolving:
-    // aliases open the surface that replaced them, and an id with no
-    // replacement explains the removal in a normal window.
-    const removed = WM.REMOVED_APPS && WM.REMOVED_APPS[appId];
-    if (removed) {
-      const t = window.gbT ? window.gbT : function (k, f) { return f; };
-      this.closeStartMenu();
-      this.open(appId, t("app-removed-title", "App removed"), "", { ownerId: opts.ownerId || null });
-      const body = document.getElementById(`window-body-${appId}`);
-      if (body) {
-        this._injectBodyContent(appId,
-          '<div class="gb-state gb-state-empty" role="status" aria-live="polite"><p>' +
-          t(removed.key, removed.fallback) + "</p>" +
-          this._removedActionsHtml(removed, t) + "</div>");
-        this._bindRemovedActions(appId, removed, opts);
-      }
-      return;
-    }
-    const alias = WM.APP_ALIASES && WM.APP_ALIASES[appId];
-    if (alias) {
-      const aliasParams = WM.APP_ALIAS_PARAMS && WM.APP_ALIAS_PARAMS[appId];
-      params = Object.assign({}, aliasParams || {}, params || {});
-      appId = alias;
-    }
     params = normalizeContextParams(appId, params);
     // #3378 — an internal surface belongs to the window the user came from.
     // Callers that do not name an owner (toast actions, server links) inherit
@@ -189,50 +165,6 @@
     this._injectBodyContent(appId, '<div style="padding:20px"><p>' +
       t("cloud-appstores-login-first", "Please login first") + '</p><a href="' + url + '">' +
       t("auth-go-to-login", "Go to Login") + '</a></div>');
-  },
-
-  // #3555 — a removed app offers a permitted destination (when one exists) and
-  // a dismissible explanation. No blank shell, no second request.
-  _removedActionsHtml(removed, t) {
-    t = t || function (k, f) { return f; };
-    const parts = [];
-    const target = removed && removed.destination;
-    if (target && target.app) {
-      const appTitle = t(target.titleKey || "app-chat-name", "Chat");
-      const label = target.actionKey
-        ? t(target.actionKey, "Plan in Chat")
-        : window["gbT"]
-          ? window["gbT"]("palette-open-app", "Open {app}", { app: appTitle })
-          : "Open " + appTitle;
-      parts.push('<button type="button" class="gb-btn gb-btn-primary" data-gb-removed-open="1">' +
-        label + "</button>");
-    }
-    parts.push('<button type="button" class="gb-btn" data-gb-removed-close="1">' +
-      t("action-close", "Close") + "</button>");
-    return '<p class="gb-state-actions">' + parts.join(" ") + "</p>";
-  },
-
-  _bindRemovedActions(appId, removed, opts) {
-    const body = document.getElementById(`window-body-${appId}`);
-    if (!body || typeof body.querySelector !== "function") return;
-    const closeBtn = body.querySelector("[data-gb-removed-close]");
-    if (closeBtn) closeBtn.addEventListener("click", () => this.close(appId));
-    const target = removed && removed.destination;
-    const openBtn = body.querySelector("[data-gb-removed-open]");
-    if (openBtn && target && target.app) {
-      openBtn.addEventListener("click", (event) => {
-        if (event && event.preventDefault) event.preventDefault();
-        this.close(appId);
-        if (target.handoff === "goal" && window.GBEntityChat &&
-            typeof window.GBEntityChat.planGoal === "function") {
-          // #3542 — the shared handoff inserts an editable draft, keeps the
-          // existing one and never calls the retired planner or sends a turn.
-          window.GBEntityChat.planGoal();
-          return;
-        }
-        this.openDeepLink(target.app, target.params || {}, { ownerId: opts.ownerId || null });
-      });
-    }
   },
 
   offerPreviewApp(appId, params, opts) {

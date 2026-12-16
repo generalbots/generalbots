@@ -116,6 +116,26 @@
   <div id="vibeMetricsBody" style="flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; font-size: 12px; color: var(--text, var(--id-gray-100));"></div>
 </div>
 
+<!-- Vibe MCP Servers panel (#4338/#4339): one instance mounted by the shell palette. -->
+<link rel="stylesheet" href="/suite/vibe/mcp-panel.css?v=2" />
+<div class="mcp-panel" id="vibeMcpPanel">
+  <div class="mcp-panel-header">
+    <h3><span data-icon="terminal" aria-hidden="true"></span> <span data-i18n="vibe-mcp-servers">MCP Servers</span></h3>
+    <div class="mcp-panel-actions">
+      <button type="button" class="mcp-btn" onclick="vibeMcp.checkAll()" data-i18n="vibe-mcp-check-all">Check all</button>
+      <button type="button" class="mcp-btn-icon" onclick="vibeMcp.refreshServers()" title="Refresh List" data-i18n-title="action-refresh" aria-label="Refresh" data-i18n-aria-label="action-refresh">
+        <span data-icon="refresh" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
+  <div id="mcpPanelStatus" class="mcp-panel-status" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div class="mcp-list-container">
+    <div id="mcpServerList" class="mcp-server-list">
+      <div class="mcp-loading" data-i18n="vibe-loading-servers">Loading servers...</div>
+    </div>
+  </div>
+</div>
+
 <script src="/suite/vibe/vibe-state.js?v=5"></script>
 <script src="/suite/vibe/vibe-windows.js?v=26"></script>
 <script src="/suite/vibe/vibe-broadcast.js?v=1"></script>
@@ -171,6 +191,7 @@
 <script src="/suite/vibe/dialog-deploy/03_actions.js?v=47"></script>
 <script src="/suite/vibe/dialog-deploy/04_completion.js?v=47"></script>
 <script src="/suite/vibe/dialog-deploy/99_register.js?v=47"></script>
+<script src="/suite/js/vibe-mcp.js?v=2"></script>
 <script src="/suite/vibe/vibe-shell/00_shell_state.js?v=3"></script>
 <script src="/suite/vibe/vibe-shell/toolbar/01_shared.js?v=44"></script>
 <script src="/suite/vibe/vibe-shell/toolbar/02_chat_info.js?v=44"></script>

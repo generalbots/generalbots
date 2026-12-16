@@ -190,6 +190,12 @@ diesel::table! {
         stage -> Text,
         // Subtask hierarchy (issue #878); added by migration 6.7.11-tasks-parent-id.
         parent_id -> Nullable<Uuid>,
+        // Deadline contract and reminder invalidation (#4303/#4305); added by
+        // migration 6.10.2-tasks-deadlines.
+        due_all_day -> Bool,
+        due_timezone -> Nullable<Text>,
+        due_date_only -> Nullable<Date>,
+        due_revision -> Int4,
     }
 }
 

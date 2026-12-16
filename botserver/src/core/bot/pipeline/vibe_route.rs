@@ -72,10 +72,91 @@ pub(super) async fn route_vibe_project(
             return Ok(true);
         }
         let project_name = routed_project_name;
+        let mut effective_intent = user_text.to_string();
+        #[cfg(feature = "consent")]
+        {
+            let detail = serde_json::json!({
+                "command": "vibe.run",
+                "project_id": pid,
+                "project_name": project_name,
+                "scope": "project",
+                "operation": "Start Vibe agent run",
+                "intent": user_text,
+                "params": {
+                    "method": "POST",
+                    "path": "/api/vibe/run",
+                    "project_id": pid,
+                    "project_name": project_name,
+                    "intent": user_text,
+                    "use_case": "software_development"
+                },
+                "resume": {
+                    "kind": "vibe_run",
+                    "method": "POST",
+                    "path": "/api/vibe/run"
+                }
+            });
+            let gate = crate::core::bot::consent_gate::check_with_context(
+                user_id,
+                "vibe",
+                "create",
+                detail,
+                Some(session_id.to_string()),
+                None,
+            )
+            .await;
+            if !gate.allowed {
+                let message = match gate.pending_request.as_ref() {
+                    Some(request) => crate::core::bot::consent_gate::marker_content(request),
+                    None => crate::core::bot::consent_gate::deny_message("vibe"),
+                };
+                let resp = botlib::models::BotResponse::new(
+                    bot_uuid.to_string(),
+                    session_id.to_string(),
+                    user_id.to_string(),
+                    &message,
+                    "web",
+                );
+                if let Err(e) = sink.send_bot_response(&resp).await {
+                    log::warn!("vibe route: consent response not delivered: {e}");
+                }
+                return Ok(true);
+            }
+            // A one-shot approval restores the originally reviewed intent and
+            // project, but still refuses to start if the caller's selection
+            // no longer matches what the user approved.
+            if let Some(approved) = gate.approved_detail.as_ref() {
+                let approved_pid = approved
+                    .pointer("/params/project_id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("");
+                if !approved_pid.is_empty() && approved_pid != pid {
+                    let message = "The selected project changed after approval, so no run was started.";
+                    let resp = botlib::models::BotResponse::new(
+                        bot_uuid.to_string(),
+                        session_id.to_string(),
+                        user_id.to_string(),
+                        message,
+                        "web",
+                    );
+                    if let Err(e) = sink.send_bot_response(&resp).await {
+                        log::warn!("vibe route: changed-project notice not delivered: {e}");
+                    }
+                    return Ok(true);
+                }
+                if let Some(approved_intent) = approved
+                    .pointer("/params/intent")
+                    .and_then(|v| v.as_str())
+                    .filter(|value| !value.trim().is_empty())
+                {
+                    effective_intent = approved_intent.to_string();
+                }
+            }
+        }
         let mut run_params = serde_json::Map::new();
         run_params.insert(
             "intent".to_string(),
-            serde_json::Value::String(user_text.to_string()),
+            serde_json::Value::String(effective_intent),
         );
         run_params.insert(
             "project_id".to_string(),
@@ -91,7 +172,7 @@ pub(super) async fn route_vibe_project(
             "use_case".to_string(),
             serde_json::Value::String("software_development".to_string()),
         );
-        let result = crate::core::bot::api_exec::exec_endpoint(
+        let result = crate::core::bot::api_exec::exec_endpoint_trusted(
             state,
             user_id,
             Some(bot_uuid),

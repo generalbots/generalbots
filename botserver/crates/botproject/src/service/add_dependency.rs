@@ -8,6 +8,18 @@ impl ProjectService {
         dependency_type: DependencyType,
         lag_days: i32,
     ) -> Option<ProjectTask> {
+        self.add_dependency_exact(task_id, predecessor_id, dependency_type, lag_days, None)
+            .await
+    }
+
+    pub async fn add_dependency_exact(
+        &self,
+        task_id: Uuid,
+        predecessor_id: Uuid,
+        dependency_type: DependencyType,
+        lag_days: i32,
+        lag_working_ticks: Option<i32>,
+    ) -> Option<ProjectTask> {
         let result = {
             let mut tasks = self.tasks.write().await;
             if let Some(task) = tasks.get_mut(&task_id) {
@@ -15,7 +27,7 @@ impl ProjectService {
                     predecessor_id,
                     dependency_type,
                     lag_days,
-                    lag_working_ticks: None,
+                    lag_working_ticks,
                 };
                 // Re-linking the same predecessor updates the existing edge
                 // instead of stacking duplicates (a task can only depend on a
@@ -162,6 +174,7 @@ impl ProjectService {
                 start_date: task.start_date,
                 end_date: task.end_date,
                 cost: cost as f64,
+                meta: Default::default(),
             }
         };
 

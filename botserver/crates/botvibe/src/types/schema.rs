@@ -69,8 +69,11 @@ CREATE TABLE IF NOT EXISTS vibe_runs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     completed_at TIMESTAMPTZ,
-    error TEXT
+    error TEXT,
+    skipped_tool_calls JSONB NOT NULL DEFAULT '[]'
 );
+
+ALTER TABLE vibe_runs ADD COLUMN IF NOT EXISTS skipped_tool_calls JSONB NOT NULL DEFAULT '[]';
 
 CREATE TABLE IF NOT EXISTS vibe_telemetry (
     event_id UUID PRIMARY KEY,

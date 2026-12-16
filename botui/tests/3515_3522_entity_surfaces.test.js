@@ -31,7 +31,6 @@ check(/window\.GBEntityChat/.test(entityChat), "shared helper is exported");
 const SURFACES = [
   ["tickets", "tickets/tickets.html", "tickets/tickets-pane.js"],
   ["social", "social/social.html", "social/social-inline.js"],
-  ["compliance", "admin/compliance-dashboard.html", "admin/compliance-dashboard.html"],
   ["tax", "tax/tax.html", "tax/tax-validation.js"],
   ["video", "video/video.html", "video/video.js"],
   ["jukebox", "jukebox/jukebox.html", "jukebox/jukebox.js"],
@@ -115,21 +114,11 @@ check(/fraud-readonly-notice/.test(fraudReview) && /isReadOnly/.test(fraudReview
 check(/fraud-evidence-unavailable/.test(fraudReview), "fraud: missing evidence is unavailable");
 check(/fraud-consequence-/.test(fraudReview), "fraud: consequences are visible before confirmation");
 
-// Compliance: retired shell, no invented status, dismissal returns focus.
-const compliance = read("botui/ui/suite/admin/compliance-dashboard.html");
-check(!/91%|156 \/ 171|Overall Compliance Score/.test(compliance),
-  "compliance: invented dashboard status is gone");
-check(/complianceRetiredDismiss/.test(compliance), "compliance: dismissal control exists");
-check(fs.existsSync(path.join(ROOT, "botui/ui/suite/compliance-redirect.html")),
-  "compliance: legacy redirect note exists");
-check(!fs.existsSync(path.join(ROOT, "botui/ui/suite/compliance")),
-  "compliance: no launcher app directory is reintroduced");
-
 // i18n: every new key exists in all ten catalogs.
 const KEYS = [
   "entity-chat-title", "entity-chat-open", "jukebox-retry", "jukebox-tune", "vision-status-empty",
   "fraud-conflict", "tax-state-accepted", "tickets-mode-note", "social-publish-denied",
-  "video-state-stale", "compliance-retired-dismiss"
+  "video-state-stale"
 ];
 for (const locale of LOCALES) {
   const catalog = read(`botlib/locales/${locale}/suite-apps-extra.ftl`);

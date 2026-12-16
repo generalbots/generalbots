@@ -107,6 +107,15 @@ pub enum DocxPatchWarning {
     /// including empty ones. The paragraph patcher cannot write a structural
     /// table edit safely, so the package is left untouched instead.
     TableStructureChange { table: usize },
+    /// #4255 — an imported package existed but reading it failed. The source
+    /// bytes are not replaced with regenerated text.
+    SourceReadFailed { detail: String },
+    /// #4255 — the source package for an imported document is missing from
+    /// storage while its source history marker still exists.
+    SourceMissing { detail: String },
+    /// #4256/#4257 — applying the text edit would detach protected review,
+    /// field, bookmark or note markup, so the package is refused untouched.
+    PreservationConflict { detail: String },
 }
 
 impl DocxPatchWarning {
@@ -117,6 +126,9 @@ impl DocxPatchWarning {
             Self::PackageUnreadable { .. } => "package_unreadable",
             Self::TableStyleChange { .. } => "table_style_change",
             Self::TableStructureChange { .. } => "table_structure_change",
+            Self::SourceReadFailed { .. } => "docx_source_read_failed",
+            Self::SourceMissing { .. } => "docx_source_missing",
+            Self::PreservationConflict { .. } => "docx_preservation_conflict",
         }
     }
 }
@@ -226,6 +238,16 @@ fn finish_patch(
             bytes: Some(original.to_vec()),
         });
     }
+    // #4256/#4257/#4258 — a body edit must never detach review/field/note
+    // anchors, section properties, list references or floating anchors. If the
+    // structural snapshot moved, refuse the whole package untouched.
+    if let Err(detail) = crate::docx_fidelity::validate_document_preservation(&xml, &patched) {
+        log::warn!("docs: refusing DOCX patch that would violate preservation: {detail}");
+        return Ok(DocxPatchOutcome {
+            report: DocxPatchReport::refused(DocxPatchWarning::PreservationConflict { detail }),
+            bytes: None,
+        });
+    }
     let bytes = rewrite_package(original, &patched)?;
     Ok(DocxPatchOutcome {
         report,
@@ -293,9 +315,55 @@ fn patch_document_xml_with_baseline(
         return (None, report);
     }
 
+    let rich_paragraphs = content_html.map(crate::docx_fidelity::parse_editor_paragraphs);
+    let rich_paragraphs = rich_paragraphs
+        .as_ref()
+        .filter(|rich| rich.len() == model_paragraphs.len());
     let mut splices: Vec<runs::Splice> = Vec::new();
     for (slot, index) in targets.iter().enumerate() {
-        let new_text = &model_paragraphs[slot];
+        let span = &spans[*index];
+        let mut new_text = model_paragraphs[slot].as_str();
+        if let Some(rich) = rich_paragraphs.and_then(|items| items.get(slot)) {
+            let source = crate::docx_fidelity::parse_source_paragraph(xml, span.start, span.end);
+            if !source.runs.is_empty()
+                && !source.has_special_tokens
+            {
+                if source.display_text == rich.text && source.styles == rich.styles {
+                    report.preserved += 1;
+                    continue;
+                }
+                match crate::docx_fidelity::patch_rich_paragraph(xml, &source, rich) {
+                    crate::docx_fidelity::RichPatchResult::Splices(found) => {
+                        for item in found {
+                            splices.push(runs::Splice {
+                                start: item.start,
+                                end: item.end,
+                                replacement: item.replacement,
+                            });
+                        }
+                        report.re_emitted += 1;
+                        continue;
+                    }
+                    crate::docx_fidelity::RichPatchResult::Refuse => {
+                        report
+                            .warnings
+                            .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
+                        return (None, report);
+                    }
+                    crate::docx_fidelity::RichPatchResult::Fallback => {
+                        new_text = rich.text.as_str();
+                    }
+                }
+            } else if source.runs.is_empty()
+                && source.display_text == rich.text
+                && source.styles == rich.styles
+            {
+                report.preserved += 1;
+                continue;
+            } else if !source.runs.is_empty() {
+                new_text = rich.text.as_str();
+            }
+        }
         let source_text = &source_texts[slot];
         if source_text.is_empty() {
             // No `w:t` run to write: only a no-op is safe here.
@@ -317,8 +385,38 @@ fn patch_document_xml_with_baseline(
         // The visible text is the same key without them: an untouched paragraph
         // keeps its bytes instead of being re-emitted (#3811).
         if normalise(&visible_texts[slot]) == normalise(new_text) {
+            if let Err(detail) =
+                crate::docx_fidelity::validate_text_edit_allowed(
+                    xml,
+                    span.start,
+                    span.end,
+                    source_text,
+                    new_text,
+                )
+            {
+                report
+                    .warnings
+                    .push(DocxPatchWarning::PreservationConflict { detail });
+                return (None, report);
+            }
+            if source_text == new_text && rich_paragraphs.is_some() {
+                report.preserved += 1;
+                continue;
+            }
             report.preserved += 1;
             continue;
+        }
+        if let Err(detail) = crate::docx_fidelity::validate_text_edit_allowed(
+            xml,
+            span.start,
+            span.end,
+            source_text,
+            new_text,
+        ) {
+            report
+                .warnings
+                .push(DocxPatchWarning::PreservationConflict { detail });
+            return (None, report);
         }
         match paragraph_splices(xml, &spans, *index, new_text) {
             Some(found) => {

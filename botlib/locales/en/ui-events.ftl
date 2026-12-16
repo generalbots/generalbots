@@ -47,6 +47,7 @@ events-occurs = Occurred at
 events-enqueued = Delivered to queue at
 events-delivery-queued = Queued for subscribers
 events-delivery-dead = Dead-lettered
+events-delivery-delivered = Delivered
 events-correlation = Correlation reference
 events-inspector-empty = Select an event to inspect it.
 events-subscription = Subscription

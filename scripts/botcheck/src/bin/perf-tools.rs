@@ -929,6 +929,7 @@ fn class_allowed(klass: &str) -> Option<&'static [&'static str]> {
         "chat" => Some(
             &[
                 "chat.first_token_ms",
+                "chat.complete_ms",
                 "chat.tool_call_ms",
                 "ws.unexpected_disconnect_pct",
                 "turn.error_pct",

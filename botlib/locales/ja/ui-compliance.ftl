@@ -111,7 +111,6 @@ compliance-coverage = 適用範囲
 compliance-no-frameworks = まだフレームワークが構成されていません。
 
 # semantic i18n key (#2542)
-admin-compliance-dashboard-title = コンプライアンスダッシュボード
 
 # semantic i18n key (#2542)
 admin-compliance-subtitle = SOC 2 Type II コンプライアンス状況、コントロール監視、監査証跡

@@ -9,9 +9,10 @@
         "invoice", "product", "price_list", "source", "metric", "list", "template"]);
     const excluded = new Set(["chat", "vault", "login", "auth", "terminal", "browser"]);
     const t = (key, fallback, params) => {
-        const text = window.gbT?.(key, fallback, params) || fallback;
-        return Object.keys(params || {}).reduce(
-            (out, name) => out.split("{" + name + "}").join(String(params[name])), text);
+        let text = window.gbT?.(key, fallback, params);
+        if (text == null) text = fallback == null ? key : fallback;
+        return String(text).replace(/\{\s*\$?\s*([^{}]+?)\s*\}/g, (token, name) =>
+            params && Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token);
     };
     let pending;
     let handoffSequence = 0;

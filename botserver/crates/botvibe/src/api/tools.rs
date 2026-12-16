@@ -109,6 +109,9 @@ pub struct GetRunResponse {
     pub created_at: String,
     pub completed_at: Option<String>,
     pub error: Option<String>,
+    /// Tool requests skipped when the configured tool-call limit was reached.
+    #[serde(default)]
+    pub skipped_tool_calls: Vec<String>,
     /// Run budget in cents (from `VibeRunConfig`) so the Run Dock budget
     /// meter survives a page reload / persisted-run re-focus (#930).
     pub budget_cents: u64,
@@ -229,6 +232,11 @@ pub fn router(deps: VibeApiDeps) -> axum::Router {
             "/api/vibe/tools/:use_case",
             axum::routing::get(list_tools_for_use_case),
         )
+        // #4337 — authenticated MCP surface for the live Vibe command registry.
+        .route(
+            "/api/vibe/mcp",
+            axum::routing::get(super::mcp::vibe_mcp_info).post(super::mcp::vibe_mcp_rpc),
+        )
         .route("/api/vibe/metrics", axum::routing::get(get_global_metrics))
         .route(
             "/api/vibe/metrics/:run_id",
@@ -334,7 +342,8 @@ pub(crate) async fn execute_tool_direct(
             Json(serde_json::json!({
                 "success": false,
                 "tool": tool_name,
-                "error": "this tool executes commands and is only available through an authorized project run"
+                "error": "this tool executes commands and is only available through an authorized project run",
+                "failure_kind": "refused"
             })),
         )
             .into_response();
@@ -370,22 +379,59 @@ pub(crate) async fn execute_tool_direct(
         )
         .await;
     match result {
-        Ok(()) => {
-            let payload = call
-                .result
-                .as_ref()
-                .map(|r| r.data.clone())
-                .unwrap_or_else(|| serde_json::json!({ "executed": true }));
-            Json(serde_json::json!({ "success": true, "tool": tool_name, "result": payload }))
-                .into_response()
-        }
+        Ok(()) => match call.result.as_ref() {
+            Some(recorded) if recorded.success => Json(serde_json::json!({
+                "success": true,
+                "tool": tool_name,
+                "result": recorded.data,
+                "latency_ms": recorded.latency_ms,
+            }))
+            .into_response(),
+            recorded => {
+                let failure_kind = if recorded.is_some() {
+                    "handler_failed"
+                } else {
+                    "missing_result"
+                };
+                let error = call
+                    .recorded_failure()
+                    .unwrap_or_else(|| format!("tool '{tool_name}' failed without a result"));
+                let latency_ms = recorded.map(|r| r.latency_ms).unwrap_or(0);
+                warn!("Vibe direct tool '{tool_name}' failed: {error}");
+                (
+                    axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(serde_json::json!({
+                        "success": false,
+                        "tool": tool_name,
+                        "result": recorded.map(|r| r.data.clone()),
+                        "error": error,
+                        "latency_ms": latency_ms,
+                        "requires_approval": call.requires_approval,
+                        "failure_kind": failure_kind,
+                    })),
+                )
+                    .into_response()
+            }
+        },
         Err(e) => {
-            let needs_approval = call.requires_approval;
             warn!("Vibe direct tool '{tool_name}' failed: {e}");
-            let status = if needs_approval {
-                axum::http::StatusCode::ACCEPTED
+            let failure_kind = if e.contains("não registrada") || e.contains("não encontrada") {
+                "unknown_tool"
+            } else if e.contains("não disponível para caso de uso") {
+                "unavailable_capability"
+            } else if e.contains("Parâmetro obrigatório")
+                || e.contains("Parâmetro desconhecido")
+                || e.contains("Argument '")
+                || e.contains("Required argument")
+            {
+                "invalid_arguments"
             } else {
-                axum::http::StatusCode::UNPROCESSABLE_ENTITY
+                "execution_failed"
+            };
+            let status = match failure_kind {
+                "unknown_tool" => axum::http::StatusCode::NOT_FOUND,
+                "invalid_arguments" => axum::http::StatusCode::BAD_REQUEST,
+                _ => axum::http::StatusCode::UNPROCESSABLE_ENTITY,
             };
             (
                 status,
@@ -393,7 +439,8 @@ pub(crate) async fn execute_tool_direct(
                     "success": false,
                     "tool": tool_name,
                     "error": e,
-                    "requires_approval": needs_approval,
+                    "requires_approval": call.requires_approval,
+                    "failure_kind": failure_kind,
                 })),
             )
                 .into_response()
@@ -414,6 +461,7 @@ pub(crate) fn run_to_response(run: &VibeRun) -> GetRunResponse {
         created_at: run.created_at.to_rfc3339(),
         completed_at: run.completed_at.map(|t| t.to_rfc3339()),
         error: run.error.clone(),
+        skipped_tool_calls: run.skipped_tool_calls.clone(),
         budget_cents: run.config.budget_cents,
         lang: run.config.lang.clone(),
         model: run.config.model.clone(),

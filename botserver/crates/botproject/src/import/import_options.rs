@@ -14,6 +14,7 @@ impl Default for ImportOptions {
             default_resource_rate: 50.0,
             preserve_task_ids: false,
             conflict_resolution: ConflictResolution::CreateNew,
+            idempotency_key: None,
         }
     }
 }

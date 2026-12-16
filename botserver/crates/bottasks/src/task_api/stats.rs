@@ -82,12 +82,13 @@ pub(crate) async fn load_task_stats(state: &Arc<TasksState>, headers: &HeaderMap
             .map(|r| r.n)
             .sum();
 
-        let at_risk = diesel::sql_query(
+        let at_risk = diesel::sql_query(format!(
             "SELECT \
-               count(*) FILTER (WHERE status NOT IN ('done','complete','completed','resolved') AND due_date IS NOT NULL AND due_date < NOW()) AS overdue, \
-               count(*) FILTER (WHERE status NOT IN ('done','complete','completed','resolved') AND due_date IS NOT NULL AND due_date >= NOW() AND due_date <= NOW() + INTERVAL '24 hours') AS due_soon \
+               count(*) FILTER (WHERE status NOT IN ({excluded}) AND due_date IS NOT NULL AND due_date < NOW()) AS overdue, \
+               count(*) FILTER (WHERE status NOT IN ({excluded}) AND due_date IS NOT NULL AND due_date >= NOW() AND due_date <= NOW() + INTERVAL '24 hours') AS due_soon \
              FROM tasks WHERE branch_id = $1",
-        )
+            excluded = crate::task_api::deadline_rules::RISK_EXCLUDED_STATUS_SQL,
+        ))
         .bind::<diesel::sql_types::Uuid, _>(branch_id)
         .get_result::<AtRiskRow>(&mut conn)
         .map_err(|e| e.to_string())?;

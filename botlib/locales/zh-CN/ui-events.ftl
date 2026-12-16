@@ -47,6 +47,7 @@ events-occurs = 发生时间
 events-enqueued = 进入队列时间
 events-delivery-queued = 已为订阅者排队
 events-delivery-dead = 投递失败
+events-delivery-delivered = 已投递
 events-correlation = 关联参考
 events-inspector-empty = 选择一个事件进行检查。
 events-subscription = 订阅

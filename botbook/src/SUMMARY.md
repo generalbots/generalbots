@@ -390,7 +390,6 @@
    - [POS - Point of Sale](./07-user-interface/apps/pos.md)
    - [Sales - CRM Pipeline](./07-user-interface/apps/sales.md)
    - [Tax - Fiscal Management](./07-user-interface/apps/tax.md)
-   - [Bot Templates - Starter Catalog](./07-user-interface/apps/templates-app.md)
    - [Timeclock - Time Tracking](./07-user-interface/apps/timeclock.md)
    - [Vision - Image Recognition](./07-user-interface/apps/vision.md)
    - [Suite Apps](./07-user-interface/apps/README.md)

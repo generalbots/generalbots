@@ -29,6 +29,12 @@ window.CampStudio.authHeaders = function (extra) {
   return headers;
 };
 
+function campaignApiError(message, status) {
+  var error = new Error(message);
+  error.status = status;
+  return error;
+}
+
 window.CampStudio.state = {
   channel: "email",
   device: "desktop",
@@ -42,6 +48,7 @@ window.CampStudio.state = {
   // #3363 — idempotency of the current publish intent. Kept across a retry
   // after a failed/lost response and rotated once the server accepted it.
   publishIdempotencyKey: null,
+  publishIntentFingerprint: null,
 };
 
 window.CampStudio.api = {
@@ -50,7 +57,7 @@ window.CampStudio.api = {
 
   async lists() {
     const resp = await fetch("/api/xrm/lists", { headers: window.CampStudio.authHeaders() });
-    if (!resp.ok) throw new Error("Failed to list audiences: " + resp.status);
+    if (!resp.ok) throw campaignApiError("Failed to list audiences: " + resp.status, resp.status);
     return resp.json();
   },
 
@@ -71,13 +78,15 @@ window.CampStudio.api = {
 
   async list() {
     const resp = await fetch(this.baseUrl, { headers: window.CampStudio.authHeaders() });
-    if (!resp.ok) throw new Error("Failed to list campaigns: " + resp.status);
+    // #4310 — keep the HTTP status on the error so recovery can distinguish a
+    // 401/403 permission denial from a temporary outage.
+    if (!resp.ok) throw campaignApiError("Failed to list campaigns: " + resp.status, resp.status);
     return resp.json();
   },
 
   async get(id) {
     const resp = await fetch(this.baseUrl + "/" + id, { headers: window.CampStudio.authHeaders() });
-    if (!resp.ok) throw new Error("Failed to get campaign: " + resp.status);
+    if (!resp.ok) throw campaignApiError("Failed to get campaign: " + resp.status, resp.status);
     return resp.json();
   },
 
@@ -87,7 +96,7 @@ window.CampStudio.api = {
       headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(data),
     });
-    if (!resp.ok) throw new Error("Failed to create campaign: " + resp.status);
+    if (!resp.ok) throw campaignApiError("Failed to create campaign: " + resp.status, resp.status);
     return resp.json();
   },
 
@@ -97,7 +106,7 @@ window.CampStudio.api = {
       headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(data),
     });
-    if (!resp.ok) throw new Error("Failed to update campaign: " + resp.status);
+    if (!resp.ok) throw campaignApiError("Failed to update campaign: " + resp.status, resp.status);
     return resp.json();
   },
 
@@ -106,7 +115,7 @@ window.CampStudio.api = {
       method: "DELETE",
       headers: window.CampStudio.authHeaders(),
     });
-    if (!resp.ok) throw new Error("Failed to delete campaign: " + resp.status);
+    if (!resp.ok) throw campaignApiError("Failed to delete campaign: " + resp.status, resp.status);
   },
 
   async approval(id, action) {
@@ -115,7 +124,7 @@ window.CampStudio.api = {
       headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ action: action }),
     });
-    if (!resp.ok) throw new Error("Approval failed: " + resp.status);
+    if (!resp.ok) throw campaignApiError("Approval failed: " + resp.status, resp.status);
     return resp.json();
   },
 
@@ -123,13 +132,13 @@ window.CampStudio.api = {
     const resp = await fetch(this.baseUrl + "/" + id + "/recipients", {
       headers: window.CampStudio.authHeaders(),
     });
-    if (!resp.ok) throw new Error("Recipient preview failed: " + resp.status);
+    if (!resp.ok) throw campaignApiError("Recipient preview failed: " + resp.status, resp.status);
     return resp.json();
   },
 
   async listInstagram() {
     const response = await fetch(this.instagramUrl, { headers: window.CampStudio.authHeaders() });
-    if (!response.ok) throw new Error("Instagram campaigns unavailable");
+    if (!response.ok) throw campaignApiError("Instagram campaigns unavailable", response.status);
     const body = await response.json();
     const campaigns = Array.isArray(body) ? body : body?.campaigns;
     if (!Array.isArray(campaigns)) throw new Error("Invalid Instagram campaign list");
@@ -142,7 +151,7 @@ window.CampStudio.api = {
       headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ prompt: prompt, num_images: numImages, scheduled_at: schedule }),
     });
-    if (!resp.ok) throw new Error("Failed to create Instagram campaign: " + resp.status);
+    if (!resp.ok) throw campaignApiError("Failed to create Instagram campaign: " + resp.status, resp.status);
     return resp.json();
   },
 };

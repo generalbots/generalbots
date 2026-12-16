@@ -194,11 +194,25 @@ function toggleAgentLogPause() {
 function editTask(taskId) {
   if (!taskId) return;
 
+  // #4313 — each open is a distinct editor instance; a late GET from a
+  // previously opened task must never overwrite the newer draft.
+  const openInstance = (TasksState.editingTaskInstance || 0) + 1;
+  TasksState.editingTaskInstance = openInstance;
+  TasksState.editingTaskId = taskId;
+  TasksState.editingTaskRevision = "";
+  TasksState.savingTaskEdit = false;
+  TasksState.editingSaveToken = null;
+
   fetch(`/api/tasks/${taskId}`, {
+    credentials: "same-origin",
     headers: authHeaders({ "Content-Type": "application/json" }),
   })
-    .then((response) => response.json())
+    .then((response) => {
+      if (!response.ok) throw new Error("Failed to load task (" + response.status + ")");
+      return response.json();
+    })
     .then((data) => {
+      if (TasksState.editingTaskInstance !== openInstance) return;
       const task = data.task || data;
       if (!task) {
         showToast("Task not found", "error");
@@ -257,6 +271,7 @@ function editTask(taskId) {
       document.getElementById("task-edit-modal").style.display = "flex";
     })
     .catch((error) => {
+      if (TasksState.editingTaskInstance !== openInstance) return;
       showToast("Failed to load task", "error");
       console.error("[TASK] editTask error:", error);
     });
@@ -267,7 +282,18 @@ function closeTaskEditor() {
   if (modal) modal.style.display = "none";
   const conflict = document.getElementById("task-edit-conflict");
   if (conflict) conflict.remove();
+  // Invalidate any in-flight preflight/save from this editor instance so a
+  // late response cannot close or mutate the next draft (#4313).
+  TasksState.editingTaskInstance = (TasksState.editingTaskInstance || 0) + 1;
   TasksState.editingTaskId = null;
+  TasksState.editingTaskRevision = "";
+  TasksState.savingTaskEdit = false;
+  TasksState.editingSaveToken = null;
+  const saveButton = document.getElementById("task-edit-save-btn");
+  if (saveButton) {
+    saveButton.disabled = false;
+    saveButton.setAttribute("aria-busy", "false");
+  }
 }
 
 function completeTaskFromEditor() {

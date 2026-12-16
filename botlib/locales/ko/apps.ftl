@@ -280,6 +280,32 @@ vibe-mcp-servers = 🔌 MCP 서버
 # semantic i18n key (#2542)
 vibe-loading-servers = 서버 불러오는 중...
 
+vibe-mcp-check-all = Check all
+vibe-mcp-check = Check
+vibe-mcp-select-project = Select a project to manage MCP servers.
+vibe-mcp-no-bot-mapping = No bot is linked to this project.
+vibe-mcp-project-map-failed = Could not resolve the bot linked to this project.
+vibe-mcp-load-failed = MCP servers unavailable
+vibe-mcp-toggle-failed = MCP server update failed
+vibe-mcp-check-failed = MCP check failed
+vibe-mcp-status-disabled = Disabled
+vibe-mcp-status-connected = Connected
+vibe-mcp-status-unavailable = Unavailable
+vibe-mcp-status-stale = Stale
+vibe-mcp-status-unchecked = Not checked
+vibe-mcp-tools-unknown = Tools unknown — not checked
+vibe-mcp-tools-unavailable = Tools unavailable
+vibe-mcp-tools-stale = Previous discovery is stale; re-check to validate
+vibe-mcp-tools-zero = 0 tools
+vibe-mcp-tools-count = {count} tools
+vibe-mcp-empty = No MCP servers configured for the selected bot.
+vibe-mcp-last-checked = Last checked {time}
+vibe-mcp-response-time = {ms} ms
+vibe-mcp-disabled-no-probe = MCP server is disabled; no probe was sent
+vibe-mcp-invalid-response = Server returned an invalid response
+vibe-mcp-request-failed = Request failed
+vibe-mcp-http-error = Request failed (HTTP {status})
+
 # semantic i18n key (#2542)
 pos-title = 판매 시점 관리
 
@@ -1693,8 +1719,6 @@ canvas-retry = 다시 시도
 
 # --- #3424/#3430/#3432/#3436 launcher cleanup ---
 app-removed-title = 앱이 제거되었습니다
-app-removed-concierge = Concierge가 제거되었습니다. Chat의 어시스턴트에게 목표 계획을 요청하세요.
-app-removed-compliance = Compliance가 제거되었습니다. 감사 데이터는 이를 사용하는 서버 기능에서 계속 사용할 수 있습니다.
 app-admin-only-title = 관리자 전용
 app-admin-only-body = 이 콘솔은 관리자 계정에서만 사용할 수 있습니다.
 
@@ -2026,7 +2050,6 @@ notes-find-hidden = 보드를 표시하면 검색 결과를 볼 수 있습니다
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
-concierge-planning-prompt = 목표를 구체적인 단계로 나누도록 도와주세요.
 
 # #3536 — resume at the exact lesson and trustworthy progress
 learn-app-ai-apply = 제안 사용

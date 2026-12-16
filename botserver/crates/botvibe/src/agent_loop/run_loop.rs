@@ -22,35 +22,74 @@ impl AgentLoop {
                     | "shell/run"
                     | "git/commit"
                     | "publish/project"
-            ) && call.result.as_ref().is_some_and(|result| result.success)
+            ) && call.handler_succeeded()
         });
-        let failure = if run.tool_calls.is_empty() {
-            Some("Agent produced no tool calls — no work was executed")
+        let unsuccessful_actions: Vec<String> = run
+            .tool_calls
+            .iter()
+            .filter(|call| !call.handler_succeeded())
+            .map(|call| {
+                let reason = call.recorded_failure().unwrap_or_else(|| "no result".to_string());
+                format!("{} ({})", call.tool_name, truncate(&reason, 160))
+            })
+            .collect();
+        let skipped = !run.skipped_tool_calls.is_empty();
+        let skipped_detail = run.skipped_tool_calls.join(", ");
+        let failure = if run.tool_calls.is_empty() && !skipped {
+            Some("Agent produced no tool calls — no work was executed".to_string())
+        } else if skipped && (requires_mutation || !successful_mutation) {
+            let mut message = format!(
+                "Tool-call limit ({}) reached — skipped requested tool call(s): {}",
+                run.config.max_tool_calls, skipped_detail
+            );
+            if requires_mutation && !successful_mutation {
+                message.push_str("; requested edit was not applied");
+            }
+            if !unsuccessful_actions.is_empty() {
+                message.push_str("; failed or unverified action(s): ");
+                message.push_str(&unsuccessful_actions.join(", "));
+            }
+            Some(message)
         } else if requires_mutation && !successful_mutation {
-            Some("Agent did not complete a successful mutation — requested edit was not applied")
+            let mut message =
+                "Agent did not complete a successful mutation — requested edit was not applied"
+                    .to_string();
+            if !unsuccessful_actions.is_empty() {
+                message.push_str("; failed or unverified action(s): ");
+                message.push_str(&unsuccessful_actions.join(", "));
+            }
+            Some(message)
         } else {
             None
         };
         if let Some(error) = failure {
             run.transition(VibeRunState::Failed);
-            run.error = Some(error.to_string());
+            run.error = Some(error);
             self.sync_active_run(run).await;
             self.telemetry
                 .record_run_completion(run, 0, None, 0.0)
                 .await;
-            self.broadcast_event(
-                run,
-                "failed",
-                "Requested work was not successfully applied",
-                100,
-            );
+            let event_message = if skipped {
+                format!("Requested work was not successfully applied — skipped: {skipped_detail}")
+            } else {
+                "Requested work was not successfully applied".to_string()
+            };
+            self.broadcast_event(run, "failed", &event_message, 100);
         } else {
             run.transition(VibeRunState::Completed);
             self.sync_active_run(run).await;
             self.telemetry
                 .record_run_completion(run, 0, None, 0.0)
                 .await;
-            self.broadcast_event(run, "completed", completed_msg, 100);
+            let message = if skipped {
+                format!(
+                    "{completed_msg} (tool-call limit {} reached; skipped: {skipped_detail})",
+                    run.config.max_tool_calls
+                )
+            } else {
+                completed_msg.to_string()
+            };
+            self.broadcast_event(run, "completed", &message, 100);
         }
     }
 

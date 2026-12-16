@@ -177,28 +177,14 @@ assert(html.indexOf("entity-chat.css") !== -1, "Chat loads the shared chip/quest
 assert(html.indexOf("entity-chat-goal.js") > html.indexOf("entity-chat.js"),
   "the goal adapter loads after the shared handoff");
 
-// 3. The retired deep link explains itself and uses the reviewed handoff.
+// 3. The registry exports no legacy alias or removed-app maps.
 const registry = src("js/window-manager/01_registry.js");
 const deeplinks = src("js/window-manager/06_deeplinks.js");
-const conciergeLine = registry.split("\n").find((line) => line.trim().startsWith("concierge:"));
-assert(conciergeLine && conciergeLine.indexOf('handoff: "goal"') !== -1,
-  "Concierge destination declares the goal handoff");
-assert(registry.indexOf("chat-plan-goal-open") !== -1, "the action label is catalogued");
-assert(deeplinks.indexOf("GBEntityChat.planGoal") !== -1,
-  "the removed-app action hands the old shortcut to Chat");
-assert(deeplinks.indexOf("/api/agent/plan") === -1, "the removed-app action never calls the endpoint");
-assert(deeplinks.indexOf("concierge-planning-prompt") === -1,
-  "the old duplicated planning prompt is gone");
-
-// 4. Saved URLs land on Chat instead of a blank or a bot-name guess.
-const server = read("botui/src/ui_server/mod.rs") +
-  read("botui/src/ui_server/legacy_redirects.rs");
-assert(server.indexOf('"/suite/desktop.html?app=chat&plan=goal"') !== -1,
-  "the legacy route targets Chat with the planning control");
-assert(server.indexOf('route("/suite/concierge/*path"') !== -1,
-  "old /suite/concierge paths are redirected");
-assert(server.indexOf('route("/concierge/*path"') !== -1,
-  "old host-root /concierge paths are redirected");
+assert(registry.indexOf("REMOVED_APPS") === -1, "removed-app map stays gone");
+assert(registry.indexOf("APP_ALIASES") === -1, "alias map stays gone");
+assert(deeplinks.indexOf("GBEntityChat.planGoal") === -1,
+  "deeplinks carry no removed-app handoff");
+assert(deeplinks.indexOf("/api/agent/plan") === -1, "deeplinks never call the endpoint");
 
 // 5. The query only names the control; the resolver never auto-sends.
 const resolver = src("chat/chat-goal-plan.js");

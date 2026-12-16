@@ -378,6 +378,16 @@ pub async fn load_docx_from_drive(
     .await
     {
         log::warn!("docs: could not persist the opened DOCX: {error}");
+        if let Err(marker_error) = crate::storage_docx_source::mark_docx_source_history(
+            state,
+            user_identifier,
+            &doc.id,
+            &doc.content,
+        )
+        .await
+        {
+            log::warn!("docs: could not persist the opened DOCX origin marker: {marker_error}");
+        }
     }
     Ok(doc)
 }

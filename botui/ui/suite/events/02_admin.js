@@ -145,6 +145,7 @@
   function keyToReplay() {
     var letters = NS.delivery ? NS.delivery.list() : [];
     if (letters.length) return letters[0].idempotency_key;
+    if (NS.delivery && NS.delivery.lastKey) return NS.delivery.lastKey;
     return "";
   }
 
@@ -166,7 +167,12 @@
         render();
       }).catch(function (error) {
         var status = error && error.status;
-        message({ status: status === 401 || status === 403 ? "denied" : "unavailable", key: key });
+        if (status === 401 || status === 403) {
+          NS.admin.setState("denied", contract.tr("events-state-denied",
+            "Replay requires an administrator account. Nothing can be delivered from here."), init);
+          return;
+        }
+        message({ status: "unavailable", key: key });
         render();
       });
     });

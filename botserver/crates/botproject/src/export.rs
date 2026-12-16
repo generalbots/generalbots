@@ -8,6 +8,9 @@ use uuid::Uuid;
 
 use crate::types::*;
 
+pub mod mpp;
+pub use mpp::*;
+
 /// Map a task dependency type to the MS Project `PredecessorLink` `Type`
 /// integer. See the reverse mapping in [`crate::import`]: 0=FF, 1=FS, 2=SF,
 /// 3=SS.
@@ -85,6 +88,150 @@ pub fn export_ms_project_xml(
     out.push_str(&format!("<StartDate>{}</StartDate>\n", ms_date(project.start_date)));
     if let Some(end) = project.end_date {
         out.push_str(&format!("<FinishDate>{}</FinishDate>\n", ms_date(end)));
+    }
+    if let Some(status) = project.status_date {
+        out.push_str(&format!("<StatusDate>{}</StatusDate>\n", ms_date(status)));
+    }
+    if !project.baselines.is_empty() {
+        out.push_str("<BaselineSlots>\n");
+        for slot in &project.baselines {
+            out.push_str("<BaselineSlot>\n");
+            out.push_str(&format!("<Number>{}</Number>\n", slot.slot));
+            out.push_str(&format!("<Name>{}</Name>\n", escape_xml(&slot.name)));
+            for revision in &slot.revisions {
+                out.push_str("<Revision>\n");
+                out.push_str(&format!("<Number>{}</Number>\n", revision.revision));
+                out.push_str(&format!("<Author>{}</Author>\n", escape_xml(&revision.author)));
+                out.push_str(&format!("<Reason>{}</Reason>\n", escape_xml(&revision.reason)));
+                out.push_str(&format!(
+                    "<ApprovedBy>{}</ApprovedBy>\n",
+                    escape_xml(&revision.approval.approved_by)
+                ));
+                out.push_str(&format!(
+                    "<ApprovedAt>{}</ApprovedAt>\n",
+                    revision.approval.approved_at.to_rfc3339()
+                ));
+                out.push_str(&format!(
+                    "<EffectiveAt>{}</EffectiveAt>\n",
+                    revision.approval.effective_at.to_rfc3339()
+                ));
+                out.push_str(&format!(
+                    "<CapturedAt>{}</CapturedAt>\n",
+                    revision.captured_at.to_rfc3339()
+                ));
+                out.push_str(&format!(
+                    "<ProjectStart>{}</ProjectStart>\n",
+                    ms_date(revision.project_start)
+                ));
+                if let Some(finish) = revision.project_finish {
+                    out.push_str(&format!(
+                        "<ProjectFinish>{}</ProjectFinish>\n",
+                        ms_date(finish)
+                    ));
+                }
+                out.push_str(&format!(
+                    "<Currency>{}</Currency>\n",
+                    escape_xml(&revision.currency)
+                ));
+                for task in &revision.tasks {
+                    out.push_str("<BaselineTask>\n");
+                    out.push_str(&format!(
+                        "<TaskUID>{}</TaskUID>\n",
+                        task_uid.get(&task.task_id).copied().unwrap_or(0)
+                    ));
+                    out.push_str(&format!("<UID>{}</UID>\n", task.task_id));
+                    out.push_str(&format!("<Name>{}</Name>\n", escape_xml(&task.name)));
+                    out.push_str(&format!("<WBS>{}</WBS>\n", escape_xml(&task.wbs)));
+                    out.push_str(&format!(
+                        "<OutlineLevel>{}</OutlineLevel>\n",
+                        task.outline_level
+                    ));
+                    out.push_str(&format!("<Start>{}</Start>\n", ms_date(task.start_date)));
+                    out.push_str(&format!("<Finish>{}</Finish>\n", ms_date(task.end_date)));
+                    out.push_str(&format!(
+                        "<Duration>{}</Duration>\n",
+                        match task.duration_working_minutes {
+                            Some(minutes) => ms_duration_minutes(minutes),
+                            None => ms_duration_days(task.duration_days, hours_per_day),
+                        }
+                    ));
+                    out.push_str(&format!("<Work>{}</Work>\n", ms_hours(task.work_hours)));
+                    out.push_str(&format!(
+                        "<ActualWork>{}</ActualWork>\n",
+                        ms_hours(task.actual_hours)
+                    ));
+                    out.push_str(&format!("<Cost>{}</Cost>\n", task.cost));
+                    out.push_str(&format!(
+                        "<PercentComplete>{}</PercentComplete>\n",
+                        task.percent_complete
+                    ));
+                    if task.is_summary {
+                        out.push_str("<Summary>1</Summary>\n");
+                    }
+                    if task.is_milestone {
+                        out.push_str("<Milestone>1</Milestone>\n");
+                    }
+                    for value in &task.time_phased {
+                        out.push_str("<BaselineTimephasedData>\n");
+                        out.push_str(&format!("<Date>{}</Date>\n", ms_date(value.date)));
+                        out.push_str(&format!(
+                            "<PlannedWork>{}</PlannedWork>\n",
+                            ms_hours(value.planned_work_hours)
+                        ));
+                        out.push_str(&format!(
+                            "<ActualWork>{}</ActualWork>\n",
+                            ms_hours(value.actual_work_hours)
+                        ));
+                        out.push_str(&format!(
+                            "<PlannedCost>{}</PlannedCost>\n",
+                            value.planned_cost
+                        ));
+                        out.push_str(&format!(
+                            "<ActualCost>{}</ActualCost>\n",
+                            value.actual_cost
+                        ));
+                        out.push_str("</BaselineTimephasedData>\n");
+                    }
+                    out.push_str("</BaselineTask>\n");
+                }
+                for assignment in &revision.assignments {
+                    out.push_str("<BaselineAssignment>\n");
+                    out.push_str(&format!(
+                        "<TaskUID>{}</TaskUID>\n",
+                        task_uid.get(&assignment.task_id).copied().unwrap_or(0)
+                    ));
+                    out.push_str(&format!(
+                        "<ResourceUID>{}</ResourceUID>\n",
+                        resource_uid
+                            .get(&assignment.resource_id)
+                            .copied()
+                            .unwrap_or(0)
+                    ));
+                    out.push_str(&format!(
+                        "<ResourceName>{}</ResourceName>\n",
+                        escape_xml(&assignment.resource_name)
+                    ));
+                    out.push_str(&format!("<Units>{}</Units>\n", assignment.units));
+                    out.push_str(&format!(
+                        "<Work>{}</Work>\n",
+                        ms_hours(assignment.work_hours)
+                    ));
+                    out.push_str(&format!("<Cost>{}</Cost>\n", assignment.cost));
+                    out.push_str(&format!(
+                        "<Start>{}</Start>\n",
+                        ms_date(assignment.start_date)
+                    ));
+                    out.push_str(&format!(
+                        "<Finish>{}</Finish>\n",
+                        ms_date(assignment.end_date)
+                    ));
+                    out.push_str("</BaselineAssignment>\n");
+                }
+                out.push_str("</Revision>\n");
+            }
+            out.push_str("</BaselineSlot>\n");
+        }
+        out.push_str("</BaselineSlots>\n");
     }
 
     // #3726 — working hours and the project calendar round-trip through the
@@ -165,11 +312,76 @@ pub fn export_ms_project_xml(
             "<PercentComplete>{}</PercentComplete>\n",
             task.percent_complete
         ));
+        if let Some(value) = task.percent_work_complete {
+            out.push_str(&format!("<PercentWorkComplete>{value}</PercentWorkComplete>\n"));
+        }
+        if let Some(value) = task.physical_percent_complete {
+            out.push_str(&format!(
+                "<PhysicalPercentComplete>{value}</PhysicalPercentComplete>\n"
+            ));
+        }
+        if let Some(value) = task.actual_start {
+            out.push_str(&format!("<ActualStart>{}</ActualStart>\n", ms_date(value)));
+        }
+        if let Some(value) = task.actual_finish {
+            out.push_str(&format!("<ActualFinish>{}</ActualFinish>\n", ms_date(value)));
+        }
+        if let Some(value) = task.remaining_duration_days {
+            out.push_str(&format!(
+                "<RemainingDuration>{}</RemainingDuration>\n",
+                ms_duration_days(value, hours_per_day)
+            ));
+        }
+        if let Some(value) = task.remaining_work_hours {
+            out.push_str(&format!(
+                "<RemainingWork>{}</RemainingWork>\n",
+                ms_hours(value)
+            ));
+        }
+        if let Some(value) = task.fixed_cost {
+            out.push_str(&format!("<FixedCost>{value}</FixedCost>\n"));
+        }
+        if let Some(value) = task.actual_hours {
+            out.push_str(&format!("<ActualWork>{}</ActualWork>\n", ms_hours(value)));
+        }
+        if !task.actual_work.is_empty() {
+            out.push_str("<Actuals>\n");
+            for entry in &task.actual_work {
+                out.push_str("<ActualWorkEntry>\n");
+                out.push_str(&format!("<Date>{}</Date>\n", ms_date(entry.date)));
+                out.push_str(&format!("<Hours>{}</Hours>\n", entry.hours));
+                out.push_str("</ActualWorkEntry>\n");
+            }
+            out.push_str("</Actuals>\n");
+        }
         if task.is_milestone {
             out.push_str("<Milestone>1</Milestone>\n");
         }
         if task.is_summary {
             out.push_str("<Summary>1</Summary>\n");
+        }
+        // MS Project-compatible task-level baseline bars for the latest
+        // approved revision of each slot.
+        for slot in &project.baselines {
+            if let Some(revision) = slot.latest() {
+                if let Some(baseline) = revision.tasks.iter().find(|value| value.task_id == task.id) {
+                    out.push_str("<Baseline>\n");
+                    out.push_str(&format!("<Number>{}</Number>\n", slot.slot));
+                    out.push_str(&format!("<Start>{}</Start>\n", ms_date(baseline.start_date)));
+                    out.push_str(&format!("<Finish>{}</Finish>\n", ms_date(baseline.end_date)));
+                    out.push_str(&format!("<Work>{}</Work>\n", ms_hours(baseline.work_hours)));
+                    out.push_str(&format!("<ActualWork>{}</ActualWork>\n", ms_hours(baseline.actual_hours)));
+                    out.push_str(&format!("<Cost>{}</Cost>\n", baseline.cost));
+                    out.push_str(&format!(
+                        "<Duration>{}</Duration>\n",
+                        match baseline.duration_working_minutes {
+                            Some(minutes) => ms_duration_minutes(minutes),
+                            None => ms_duration_days(baseline.duration_days, hours_per_day),
+                        }
+                    ));
+                    out.push_str("</Baseline>\n");
+                }
+            }
         }
         for dep in &task.dependencies {
             out.push_str("<PredecessorLink>\n");
@@ -278,34 +490,158 @@ pub fn export_json(project: &Project, tasks: &[ProjectTask]) -> String {
         name: &'a str,
         description: Option<&'a String>,
         start_date: NaiveDate,
+        status_date: Option<NaiveDate>,
+        settings: &'a ProjectSettings,
+        baselines: &'a Vec<ProjectBaselineSlot>,
         tasks: Vec<JsonTask<'a>>,
     }
     #[derive(serde::Serialize)]
     struct JsonTask<'a> {
+        id: Uuid,
         name: &'a str,
+        wbs: &'a str,
+        outline_level: u32,
+        is_summary: bool,
+        is_milestone: bool,
         start_date: NaiveDate,
         end_date: NaiveDate,
         duration: u32,
         progress: u8,
+        actual_start: Option<NaiveDate>,
+        actual_finish: Option<NaiveDate>,
+        actual_hours: Option<f32>,
+        remaining_duration_days: Option<u32>,
+        remaining_work_hours: Option<f32>,
+        physical_percent_complete: Option<u8>,
+        percent_work_complete: Option<u8>,
+        actual_work: &'a Vec<DailyActualWork>,
+        fixed_cost: Option<f64>,
+        dependencies: &'a Vec<TaskDependency>,
     }
 
     let payload = JsonProject {
         name: &project.name,
         description: project.description.as_ref(),
         start_date: project.start_date,
+        status_date: project.status_date,
+        settings: &project.settings,
+        baselines: &project.baselines,
         tasks: tasks
             .iter()
             .map(|t| JsonTask {
+                id: t.id,
                 name: &t.name,
+                wbs: &t.wbs,
+                outline_level: t.outline_level,
+                is_summary: t.is_summary,
+                is_milestone: t.is_milestone,
                 start_date: t.start_date,
                 end_date: t.end_date,
                 duration: t.duration_days,
                 progress: t.percent_complete,
+                actual_start: t.actual_start,
+                actual_finish: t.actual_finish,
+                actual_hours: t.actual_hours,
+                remaining_duration_days: t.remaining_duration_days,
+                remaining_work_hours: t.remaining_work_hours,
+                physical_percent_complete: t.physical_percent_complete,
+                percent_work_complete: t.percent_work_complete,
+                actual_work: &t.actual_work,
+                fixed_cost: t.fixed_cost,
+                dependencies: &t.dependencies,
             })
             .collect(),
     };
 
     serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
+}
+
+/// #4278 — dated handover report showing the approved baseline slot/revision,
+/// the original task count clearly labelled, status date, variance rows and
+/// overdue milestones with accountable owners.
+pub fn export_handover_report(
+    project: &Project,
+    tasks: &[ProjectTask],
+    assignments: &[ResourceAssignment],
+    variance: &crate::tracking::VarianceReport,
+) -> String {
+    let mut out = String::new();
+    let status = project
+        .status_date
+        .map(|value| value.to_string())
+        .unwrap_or_else(|| "Not set".to_string());
+    out.push_str(&format!("# Handover report — {}\n\n", project.name));
+    out.push_str(&format!("- Status date: {status}\n"));
+    out.push_str(&format!(
+        "- Approved baseline: {} (slot {}, revision {})\n",
+        variance.baseline_name, variance.baseline_slot_name, variance.baseline_revision
+    ));
+    out.push_str(&format!(
+        "- Approved by: {} at {}\n",
+        variance.baseline_approved_by, variance.baseline_approved_at
+    ));
+    out.push_str(&format!("- Approval reason: {}\n", variance.baseline_reason));
+    out.push_str(&format!(
+        "- Original task count (baseline): {}\n",
+        variance.original_task_count
+    ));
+    out.push_str(&format!(
+        "- Current task count: {}\n",
+        variance.current_task_count
+    ));
+    out.push_str(&format!("- Currency: {}\n", variance.currency));
+    out.push_str(&format!(
+        "- Total finish variance: {} working day(s)\n",
+        variance.total_finish_working_days_delta
+    ));
+    out.push_str(&format!(
+        "- Total work variance: {:.2} h\n",
+        variance.total_work_hours_delta
+    ));
+    out.push_str(&format!(
+        "- Total cost variance: {:.2}\n\n",
+        variance.total_cost_delta
+    ));
+
+    if !variance.overdue_milestones.is_empty() {
+        out.push_str("## Overdue milestones\n\n");
+        for row in &variance.overdue_milestones {
+            out.push_str(&format!(
+                "- {} (baseline {}, forecast {}) — accountable owner: {}\n",
+                row.name, row.baseline_finish, row.current_finish, row.accountable_owner
+            ));
+        }
+        out.push_str("\n");
+    }
+
+    out.push_str("## Task variance\n\n");
+    out.push_str("| WBS | Task | Baseline start | Baseline finish | Forecast start | Forecast finish | Working-day delta | Work delta (h) | Cost delta | Owner |\n");
+    out.push_str("| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- |\n");
+    for row in &variance.rows {
+        out.push_str(&format!(
+            "| {} | {} | {} | {} | {} | {} | {:+} | {:+.2} | {:+.2} | {} |\n",
+            row.wbs,
+            row.name.replace('|', "/"),
+            row.baseline_start,
+            row.baseline_finish,
+            row.current_start,
+            row.current_finish,
+            row.finish_working_days_delta,
+            row.work_hours_delta,
+            row.cost_delta,
+            row.accountable_owner.replace('|', "/")
+        ));
+    }
+    let actual_work_rows = tasks
+        .iter()
+        .filter(|task| !task.actual_work.is_empty() || task.actual_hours.unwrap_or(0.0) > 0.0)
+        .count();
+    out.push_str(&format!(
+        "\nActual history rows: {} task(s) · assignment rows: {}\n",
+        actual_work_rows,
+        assignments.len()
+    ));
+    out
 }
 
 #[cfg(test)]

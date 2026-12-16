@@ -6,7 +6,9 @@ use botsources::state::McpLoadError;
 use diesel::r2d2::{ConnectionManager, Pool};
 use diesel::PgConnection;
 
-use botbasic_ai::keywords::mcp_client::McpServer;
+use botbasic_ai::keywords::mcp_client::{
+    ConnectionType, McpAuthType, McpCredentials, McpServer,
+};
 use botbasic_ai::keywords::mcp_directory::McpCsvLoader;
 
 pub struct SourcesConfigManager {
@@ -48,6 +50,37 @@ fn server_type_label(server: &McpServer) -> String {
 }
 
 fn server_info(server: &McpServer) -> McpServerInfo {
+    let connection_type = match server.connection.connection_type {
+        ConnectionType::Http => "http",
+        ConnectionType::Stdio => "stdio",
+        ConnectionType::WebSocket => "websocket",
+        ConnectionType::Grpc => "grpc",
+        ConnectionType::UnixSocket => "unix_socket",
+        ConnectionType::Tcp => "tcp",
+    }
+    .to_string();
+    let (auth_type, auth_header, auth_ref) = match (&server.auth.credentials, &server.auth.auth_type) {
+        (McpCredentials::ApiKey { header_name, key_ref }, _) => (
+            "api_key".to_string(),
+            header_name.clone(),
+            key_ref.clone(),
+        ),
+        (McpCredentials::Bearer { token_ref }, _) => {
+            ("bearer".to_string(), "Authorization".to_string(), token_ref.clone())
+        }
+        (McpCredentials::Basic { username_ref, .. }, _) => (
+            "basic".to_string(),
+            "Authorization".to_string(),
+            username_ref.clone(),
+        ),
+        (_, McpAuthType::ApiKey) => ("api_key".to_string(), "X-API-Key".to_string(), String::new()),
+        (_, McpAuthType::Bearer) => (
+            "bearer".to_string(),
+            "Authorization".to_string(),
+            String::new(),
+        ),
+        _ => ("none".to_string(), String::new(), String::new()),
+    };
     McpServerInfo {
             id: server.id.clone(),
             name: server.name.clone(),
@@ -76,6 +109,12 @@ fn server_info(server: &McpServer) -> McpServerInfo {
                     requires_approval: tool.requires_approval,
                 })
                 .collect(),
+            connection_type,
+            url: server.connection.url.clone(),
+            timeout_seconds: server.connection.timeout_seconds.clamp(1, 60) as u64,
+            auth_type,
+            auth_header,
+            auth_ref,
     }
 }
 

@@ -51,6 +51,42 @@ pub(super) fn validated_mcp_csv_path(
     guard.validate_relative_under(root, &relative)
 }
 
+fn map_server_response(
+    info: &crate::state::McpServerInfo,
+    bot_id: &str,
+    catalog: &crate::mcp_ui::UiCatalog,
+) -> McpServerResponse {
+    let discovery = crate::mcp_discovery::snapshot(bot_id, info);
+    McpServerResponse {
+        id: info.id.clone(),
+        name: info.name.clone(),
+        description: info.description.clone(),
+        server_type: info.server_type.clone(),
+        status: discovery.health.clone(),
+        enabled: info.enabled,
+        tools_count: discovery.tools_count,
+        source: "directory".to_string(),
+        tags: Vec::new(),
+        requires_approval: info.tools.iter().any(|tool| tool.requires_approval),
+        ui_resources: crate::mcp_ui::views(&crate::mcp_ui::entries_for(catalog, &info.name)),
+        health: discovery.health,
+        reachable: discovery.reachable,
+        stale: discovery.stale,
+        tools: discovery
+            .tools
+            .into_iter()
+            .map(|tool| McpToolView {
+                name: tool.name,
+                description: tool.description,
+            })
+            .collect(),
+        tools_active: discovery.tools_active,
+        last_checked: discovery.last_checked,
+        response_time_ms: discovery.response_time_ms,
+        error: discovery.error,
+    }
+}
+
 pub async fn handle_list_mcp_servers_json(
     State(state): State<Arc<AppState>>,
     Query(params): Query<BotQuery>,
@@ -65,19 +101,7 @@ pub async fn handle_list_mcp_servers_json(
     let servers: Vec<McpServerResponse> = scan_result
         .servers
         .iter()
-        .map(|s| McpServerResponse {
-            id: s.id.clone(),
-            name: s.name.clone(),
-            description: s.description.clone(),
-            server_type: s.server_type.clone(),
-            status: s.status.clone(),
-            enabled: s.enabled,
-            tools_count: s.tools.len(),
-            source: "directory".to_string(),
-            tags: Vec::new(),
-            requires_approval: s.tools.iter().any(|t| t.requires_approval),
-            ui_resources: crate::mcp_ui::views(&crate::mcp_ui::entries_for(&catalog, &s.name)),
-        })
+        .map(|server| map_server_response(server, &bot_id, &catalog))
         .collect();
 
     Json(ApiResponse::success(servers))
@@ -127,6 +151,7 @@ pub async fn handle_add_mcp_server(
 
     match loader.add_server(&row) {
         Ok(()) => {
+            crate::mcp_discovery::invalidate_server(&bot_id, &request.name);
             log::info!("Added MCP server '{}' to mcp.csv", request.name);
             Json(ApiResponse::success(format!(
                 "MCP server '{}' created successfully",
@@ -159,19 +184,7 @@ pub async fn handle_get_mcp_server(
     match loader.load_server(&name) {
         Some(server) => {
             let catalog = crate::mcp_ui::load_catalog(&work_path, &bot_id);
-            let response = McpServerResponse {
-                id: server.id,
-                name: server.name.clone(),
-                description: server.description,
-                server_type: server.server_type,
-                status: server.status,
-                enabled: server.enabled,
-                tools_count: server.tools.len(),
-                source: "directory".to_string(),
-                tags: Vec::new(),
-                requires_approval: server.tools.iter().any(|t| t.requires_approval),
-                ui_resources: crate::mcp_ui::views(&crate::mcp_ui::entries_for(&catalog, &server.name)),
-            };
+            let response = map_server_response(&server, &bot_id, &catalog);
             Json(ApiResponse::success(response)).into_response()
         }
         None => (
@@ -231,6 +244,7 @@ pub async fn handle_update_mcp_server(
         requires_approval: request.requires_approval.unwrap_or(false),
     };
 
+    crate::mcp_discovery::invalidate_server(&bot_id, &request.name);
     match loader.add_server(&row) {
         Ok(()) => Json(ApiResponse::success(format!(
             "MCP server '{}' updated successfully", request.name
@@ -251,10 +265,13 @@ pub async fn handle_delete_mcp_server(
     let loader = make_mcp_loader(&state.mcp_loader, &work_path, &bot_id);
 
     match loader.remove_server(&name) {
-        Ok(true) => Json(ApiResponse::success(format!(
-            "MCP server '{}' deleted successfully", name
-        )))
-        .into_response(),
+        Ok(true) => {
+            crate::mcp_discovery::invalidate_server(&bot_id, &name);
+            Json(ApiResponse::success(format!(
+                "MCP server '{}' deleted successfully", name
+            )))
+            .into_response()
+        }
         Ok(false) => (
             StatusCode::NOT_FOUND,
             Json(ApiResponse::<String>::error(&format!(
@@ -295,14 +312,20 @@ pub(super) fn set_mcp_server_enabled(work_path: &str, bot_id: &str, name: &str, 
 
         if server_name == name {
             found = true;
-            let new_columns: Vec<String> = columns.iter().enumerate().map(|(idx, col)| {
-                if idx == 5 {
-                    enabled.to_string()
-                } else {
-                    col.to_string()
-                }
-            }).collect();
-            lines.push(new_columns.join(","));
+            let mut new_columns = columns;
+            while new_columns.len() < 6 {
+                new_columns.push(String::new());
+            }
+            if let Some(enabled_column) = new_columns.get_mut(5) {
+                *enabled_column = enabled.to_string();
+            }
+            lines.push(
+                new_columns
+                    .iter()
+                    .map(|column| csv_escape_column(column))
+                    .collect::<Vec<_>>()
+                    .join(","),
+            );
         } else {
             lines.push(line.to_string());
         }
@@ -315,6 +338,14 @@ pub(super) fn set_mcp_server_enabled(work_path: &str, bot_id: &str, name: &str, 
     std::fs::write(&csv_path, lines.join("\n") + "\n").map_err(|e| e.to_string())?;
     Ok(())
 }
+fn csv_escape_column(value: &str) -> String {
+    if value.contains(',') || value.contains('"') || value.contains('\n') || value.contains('\r') {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_string()
+    }
+}
+
 pub(super) fn parse_csv_columns(line: &str) -> Vec<String> {
     let mut columns = Vec::new();
     let mut current = String::new();
@@ -351,7 +382,10 @@ pub async fn handle_enable_mcp_server(
     let work_path = get_work_path_or_default(&state.get_work_path);
 
     match set_mcp_server_enabled(&work_path, &bot_id, &name, true) {
-        Ok(()) => Json(ApiResponse::success(format!("MCP server '{}' enabled", name))),
+        Ok(()) => {
+            crate::mcp_discovery::invalidate_server(&bot_id, &name);
+            Json(ApiResponse::success(format!("MCP server '{}' enabled", name)))
+        }
         Err(e) => Json(ApiResponse::<String>::error(&e)),
     }
 }

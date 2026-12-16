@@ -97,7 +97,7 @@ fn g_schema_guard(root: &Path) -> CheckResult {
         r#"die "manifest schema mismatch"#, r"actual_schema:-<missing>"];
     let mut missing = missing_fragments(&text, &parts)?;
     let declared: Vec<String> = manifest_rows(root).into_iter()
-        .filter(|(key, _)| key == "schema").map(|(_, value)| value).collect();
+        .filter(|(key, _)| key.as_str() == "schema").map(|(_, value)| value).collect();
     if !(declared.len() == 1 && declared.first().map(String::as_str) == Some(EXPECTED_SCHEMA)) {
         missing.push(format!("manifest schema={}, expected ['{EXPECTED_SCHEMA}']", py_repr_list(&declared)));
     }
@@ -144,7 +144,7 @@ fn g_enabled_unit_check(root: &Path) -> CheckResult {
     let skip_pattern = r"skip unit\.enabled .*root\.mount FAIL";
     if find_skip(&text, skip_pattern)?.is_none() { missing.push(skip_pattern.to_string()); }
     let declared: Vec<String> = manifest_rows(root).into_iter()
-        .filter(|(key, _)| key == "unit.enabled_path").map(|(_, value)| value).collect();
+        .filter(|(key, _)| key.as_str() == "unit.enabled_path").map(|(_, value)| value).collect();
     if declared.len() != 1 || declared.first().map_or(true, |value| value.is_empty()) {
         missing.push(format!("manifest unit.enabled_path={}, expected exactly one non-empty value", py_repr_list(&declared)));
     }

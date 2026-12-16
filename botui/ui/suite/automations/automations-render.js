@@ -332,6 +332,10 @@ async function runScheduleNow(scheduleId) {
 async function toggleScheduleEnabled(scheduleId) {
     const schedule = AutoState.schedules.find(s => s.id === scheduleId);
     if (!schedule) return;
+    if (AutoState.toggleInFlight[scheduleId]) return;
+    AutoState.toggleInFlight[scheduleId] = true;
+    const toggleButton = document.querySelector('[data-auto-toggle-enable="' + scheduleId + '"]');
+    if (toggleButton) toggleButton.disabled = true;
     try {
         await autoApi("/api/automations/schedules/" + encodeURIComponent(scheduleId), {
             method: "PUT",
@@ -340,6 +344,9 @@ async function toggleScheduleEnabled(scheduleId) {
         await loadSchedulesAndRender();
     } catch (err) {
         autoSetState(autoT("ann-update-failed", "Update failed: {error}", { error: err.message }), true);
+    } finally {
+        delete AutoState.toggleInFlight[scheduleId];
+        if (toggleButton && toggleButton.isConnected !== false) toggleButton.disabled = false;
     }
 }
 

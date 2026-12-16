@@ -209,6 +209,8 @@ pub struct CreateProductRequest {
     pub stock_quantity: Option<i32>,
     pub low_stock_threshold: Option<i32>,
     pub images: Option<Vec<String>>,
+    pub status: Option<String>,
+    pub is_active: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -224,6 +226,8 @@ pub struct UpdateProductRequest {
     pub stock_quantity: Option<i32>,
     pub low_stock_threshold: Option<i32>,
     pub is_active: Option<bool>,
+    pub status: Option<String>,
+    pub barcode: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -231,11 +235,16 @@ pub struct CreateServiceRequest {
     pub name: String,
     pub description: Option<String>,
     pub category: Option<String>,
+    #[serde(default, alias = "billing_type")]
     pub service_type: Option<String>,
     pub hourly_rate: Option<f64>,
     pub fixed_price: Option<f64>,
+    pub price: Option<f64>,
     pub currency: Option<String>,
     pub duration_minutes: Option<i32>,
+    pub unit: Option<String>,
+    pub status: Option<String>,
+    pub is_active: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -243,10 +252,16 @@ pub struct UpdateServiceRequest {
     pub name: Option<String>,
     pub description: Option<String>,
     pub category: Option<String>,
+    #[serde(default, alias = "billing_type")]
+    pub service_type: Option<String>,
     pub hourly_rate: Option<f64>,
     pub fixed_price: Option<f64>,
+    pub price: Option<f64>,
+    pub currency: Option<String>,
     pub duration_minutes: Option<i32>,
+    pub unit: Option<String>,
     pub is_active: Option<bool>,
+    pub status: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -285,6 +300,9 @@ pub struct ListQuery {
     pub low_stock: Option<bool>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
+    #[serde(rename = "type", alias = "service_type")]
+    pub service_type: Option<String>,
+    pub currency: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -292,6 +310,9 @@ pub struct ProductQuery {
     pub category: Option<String>,
     pub status: Option<String>,
     pub limit: Option<i64>,
+    #[serde(rename = "type", alias = "service_type")]
+    pub service_type: Option<String>,
+    pub currency: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -315,6 +336,53 @@ pub struct ProductStats {
 pub struct ProductWithVariants {
     pub product: Product,
     pub variants: Vec<ProductVariant>,
+}
+
+/// Parse the `status` values used by the Products forms (`active`/`inactive`,
+/// also legacy yes/no and boolean spellings) into `is_active`.
+pub(crate) fn parse_active_status(status: &str) -> Option<bool> {
+    match status.trim().to_ascii_lowercase().as_str() {
+        "active" | "yes" | "true" | "1" | "enabled" => Some(true),
+        "inactive" | "no" | "false" | "0" | "disabled" => Some(false),
+        _ => None,
+    }
+}
+
+pub(crate) fn status_is_active(
+    is_active: Option<bool>,
+    status: Option<&str>,
+    fallback: bool,
+) -> bool {
+    match is_active {
+        Some(value) => value,
+        None => status
+            .and_then(parse_active_status)
+            .unwrap_or(fallback),
+    }
+}
+
+/// Normalize a 3-letter ISO currency code submitted by the form (`usd` -> `USD`).
+pub(crate) fn normalize_currency(raw: Option<&str>, default: &str) -> Result<String, ()> {
+    let value = raw
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or(default)
+        .to_ascii_uppercase();
+    if value.len() == 3 && value.bytes().all(|byte| byte.is_ascii_uppercase()) {
+        Ok(value)
+    } else {
+        Err(())
+    }
+}
+
+/// Unlimited stock uses a negative sentinel (`-1`); only finite quantities
+/// contribute to stock valuation and low-stock alerts.
+pub(crate) fn finite_stock_value(price: &BigDecimal, stock_quantity: i32) -> f64 {
+    if stock_quantity < 0 {
+        0.0
+    } else {
+        bd_to_f64(price) * f64::from(stock_quantity)
+    }
 }
 
 mod get_bot_context;

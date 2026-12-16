@@ -181,7 +181,7 @@ async fn run_pivot_request(
             .expect("saved workbook exists"),
     )
     .expect("saved workbook parses");
-    (answer.result, saved)
+    (answer["result"].clone(), saved)
 }
 
 #[tokio::test]

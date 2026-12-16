@@ -57,6 +57,18 @@ window.submitCheckIn = function (event, keyResultId) {
     if (event && event.preventDefault) event.preventDefault();
     var form = event && event.target ? event.target : document.querySelector('.check-in-form');
     if (!form || !keyResultId) return;
+    if (form.__checkInInFlight) return;
+    var modalHost = document.getElementById('goals-modal');
+    var modalHtml = modalHost && typeof modalHost.innerHTML === 'string' ? modalHost.innerHTML : null;
+    if (modalHost) {
+        modalHost.__checkInForm = form;
+        modalHost.__checkInHtml = modalHtml;
+    }
+    form.__checkInInFlight = true;
+    if (typeof form.setAttribute === 'function') form.setAttribute('aria-busy', 'true');
+    var controls = typeof form.querySelectorAll === 'function'
+        ? form.querySelectorAll('button[type="submit"], button:not([type])') : [];
+    Array.prototype.forEach.call(controls, function (button) { button.disabled = true; });
     var headers = { 'Content-Type': 'application/json' };
     if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === 'function') {
         headers = window.GBSecurity.buildAuthHeaders(headers);
@@ -67,6 +79,42 @@ window.submitCheckIn = function (event, keyResultId) {
         confidence: (form.elements.confidence && form.elements.confidence.value) || 'medium',
         blockers: (form.elements.blockers && form.elements.blockers.value) || ''
     };
+    function newCheckInKey() {
+        try {
+            if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+        } catch (error) { /* fallback below */ }
+        return 'checkin-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+    }
+    var payloadKey = JSON.stringify(payload);
+    if (!form.__checkInKey || form.__checkInPayload !== payloadKey) {
+        form.__checkInKey = newCheckInKey();
+        form.__checkInPayload = payloadKey;
+    }
+    payload.idempotency_key = form.__checkInKey;
+    function tr(key, fallback) {
+        return typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback;
+    }
+    function setStatus(text) {
+        if (typeof form.querySelector !== 'function') return;
+        var status = form.querySelector('.check-in-status');
+        if (!status && typeof document.createElement === 'function') {
+            status = document.createElement('p');
+            status.className = 'check-in-status';
+            form.appendChild(status);
+        }
+        if (status) status.textContent = text;
+    }
+    function originatingFormIsCurrent() {
+        var host = document.getElementById('goals-modal');
+        if (!host) return false;
+        if (typeof host.contains === 'function') return host.contains(form);
+        return host.__checkInForm === form && host.innerHTML === host.__checkInHtml;
+    }
+    function restoreControls() {
+        form.__checkInInFlight = false;
+        if (typeof form.removeAttribute === 'function') form.removeAttribute('aria-busy');
+        Array.prototype.forEach.call(controls, function (button) { button.disabled = false; });
+    }
     fetch('/api/goals/key-results/' + encodeURIComponent(keyResultId) + '/check-in', {
         method: 'POST',
         credentials: 'include',
@@ -74,24 +122,18 @@ window.submitCheckIn = function (event, keyResultId) {
         body: JSON.stringify(payload)
     }).then(function (response) {
         if (!response.ok) throw new Error('HTTP ' + response.status);
-        if (typeof window.closeModal === 'function') window.closeModal();
+        restoreControls();
+        form.__checkInKey = null;
+        form.__checkInPayload = null;
+        if (originatingFormIsCurrent() && typeof window.closeModal === 'function') {
+            window.closeModal();
+        }
         document.body.dispatchEvent(new Event('objectiveCreated'));
         if (window.GBToasts && window.GBToasts.show) {
-            var tr = function (key, fallback) {
-                return typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback;
-            };
             window.GBToasts.show(tr('goals-title', 'Goals'), tr('goals-check-in-saved', 'Check-in saved.'), 'success');
         }
     }).catch(function (error) {
-        var status = form.querySelector('.check-in-status');
-        if (!status) {
-            status = document.createElement('p');
-            status.className = 'check-in-status';
-            form.appendChild(status);
-        }
-        var tr = function (key, fallback) {
-            return typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback;
-        };
-        status.textContent = tr('goals-check-in-failed', 'Could not save the check-in') + ': ' + error.message;
+        restoreControls();
+        setStatus(tr('goals-check-in-failed', 'Could not save the check-in') + ': ' + error.message);
     });
 };

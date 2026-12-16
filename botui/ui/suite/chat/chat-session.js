@@ -214,7 +214,6 @@ window.ChatSwitchBot = function (botName) {
     }
     scrollToBottom(false);
     if (typeof scheduleScrollbarMarkers === "function") scheduleScrollbarMarkers();
-    if (typeof stickToBottom === "function") stickToBottom(2500);
   }
 
   var HISTORY_PAGE_TURNS = 500;
@@ -379,10 +378,12 @@ window.ChatSwitchBot = function (botName) {
         ChatState.historyHasMore = (data.has_more === true) ||
           (data.has_more === undefined && data.messages.length >= HISTORY_PAGE_TURNS * 2);
         scrollToBottom(false);
-        setTimeout(snapToBottom, 250);
+        // Opening history pins once; it must not keep following layout changes
+        // for seconds, which made the scrollbar climb on its own.
+        setTimeout(function () {
+          if (ChatState.isUserAtBottom !== false) snapToBottom();
+        }, 250);
         if (typeof scheduleScrollbarMarkers === "function") scheduleScrollbarMarkers();
-        if (typeof followLiveEdge === "function") followLiveEdge(3000);
-        else if (typeof stickToBottom === "function") stickToBottom(2500);
         insertShowMoreControl(sessionId);
       })
       .catch(function () { restoreLocalHistory(); });

@@ -8,6 +8,7 @@ pub mod auth;
 pub mod collab_state;
 pub mod collaboration;
 pub mod doc_format_gate;
+pub mod docx_fidelity;
 pub mod docx_patch;
 pub mod docx_table;
 pub mod export_isolation;

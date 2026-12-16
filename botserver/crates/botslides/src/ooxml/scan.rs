@@ -64,6 +64,8 @@ pub struct Shape {
     pub format: ShapeFormat,
     /// Authored rotation in degrees (`a:xfrm/@rot`), for change detection.
     pub rotation: f64,
+    /// Nonvisual shape id (`p:cNvPr/@id`) when present (#4260).
+    pub id: Option<u32>,
 }
 
 /// Every paragraph of a slide (or of a shape fragment) in document order.
@@ -74,11 +76,29 @@ pub fn paragraphs(xml: &str) -> Vec<Paragraph> {
 /// Pictures (`p:pic`) of a slide: content the shape scan does not model, so a
 /// picture added by the editor makes the patch refuse instead of dropping it.
 pub fn count_pictures(xml: &str) -> usize {
+    if let Ok(document) = super::xml::Document::parse(xml) {
+        return document
+            .elements
+            .iter()
+            .filter(|element| {
+                super::xml::element_matches(element, "pic", super::xml::PRESENTATION_NS)
+            })
+            .count();
+    }
     block_ranges(xml, "<p:pic", "</p:pic>").len()
 }
 
 /// Chart references (`c:chart`) of a slide, counted the same way.
 pub fn count_charts(xml: &str) -> usize {
+    if let Ok(document) = super::xml::Document::parse(xml) {
+        return document
+            .elements
+            .iter()
+            .filter(|element| {
+                super::xml::element_matches(element, "chart", super::xml::CHART_NS)
+            })
+            .count();
+    }
     xml.matches("<c:chart ").count()
 }
 
@@ -130,9 +150,23 @@ pub fn scan_shapes(xml: &str) -> Vec<Shape> {
                 placeholder: placeholder_type(block),
                 format: scan_format(xml, start, end),
                 rotation: shape_rotation(block),
+                id: shape_id(block),
             }
         })
         .collect()
+}
+
+fn shape_id(block: &str) -> Option<u32> {
+    super::xml::Document::parse(block)
+        .ok()
+        .and_then(|document| {
+            document
+                .elements
+                .iter()
+                .find(|element| element.local == "cNvPr")
+                .and_then(|element| super::xml::attr_unprefixed(element, "id"))
+                .and_then(|value| value.trim().parse::<u32>().ok())
+        })
 }
 
 fn shape_rotation(block: &str) -> f64 {

@@ -110,7 +110,8 @@ check("inclusive duration: Jan 5 through Jan 7 is three days", () => {
 check("display duration: stored duration wins, date span is the fallback", () => {
   assert.strictEqual(schedule.taskDurationDays({ duration_days: 3 }), 3);
   assert.strictEqual(schedule.taskDurationDays({ start_date: "2026-01-05", end_date: "2026-01-07" }), 3);
-  assert.strictEqual(schedule.taskDurationDays({ is_milestone: true, duration_days: 0 }), 1);
+  assert.strictEqual(schedule.taskDurationDays({ is_milestone: true, duration_days: 0 }), 0);
+  assert.strictEqual(schedule.taskDurationDays({ is_milestone: true, duration_days: 2 }), 2);
   assert.strictEqual(schedule.taskDurationDays({}), null);
 });
 

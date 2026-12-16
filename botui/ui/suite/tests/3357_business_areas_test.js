@@ -55,11 +55,6 @@ has(vaultCss, /\.vault-main\.has-drawer \.vault-table-wrap \{ display: none; \}/
   "Vault turns the drawer into the phone view");
 has(vaultCss, /min-height: 44px/, "Vault controls keep a 44px touch target");
 
-const sales = read("sales/sales.html");
-has(sales, /url=\/suite\/xrm\/xrm\.html\?view=quotes/, "Sales lands on the XRM quotes view");
-has(sales, /window\.location\.replace\("\/suite\/xrm\/xrm\.html\?view=quotes"\)/,
-  "Sales has a scripted fallback for old links");
-
 // 2 — Detail, pipeline, campaign and prompt edits persist --------------------
 
 const xrmRecords = read("xrm/xrm-records.js");

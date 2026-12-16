@@ -168,6 +168,15 @@ pub fn select(selector: &str, changes: &[String]) -> Result<Vec<&'static Case>, 
     }
 }
 
+pub fn shard<'a>(cases: Vec<&'a Case>, part: usize, total: usize) -> Vec<&'a Case> {
+    cases
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| index % total == part.saturating_sub(1))
+        .map(|(_, case)| case)
+        .collect()
+}
+
 pub fn execute(root: &Path, id: &str) -> Result<String, String> {
     let case = CASES
         .iter()
@@ -213,5 +222,20 @@ mod tests {
         );
         assert_eq!(select("settings.model-key", &[]).unwrap().len(), 1);
         assert!(execute(Path::new("."), "../../file.js").is_err());
+    }
+
+    #[test]
+    fn shards_partition_registered_cases_exactly_once() {
+        for total in 1..=5 {
+            let mut ids = BTreeSet::new();
+            for part in 1..=total {
+                for case in shard(CASES.iter().collect(), part, total) {
+                    assert!(ids.insert(case.id), "duplicate case in shard partition");
+                }
+            }
+            assert_eq!(ids.len(), CASES.len());
+        }
+        let empty = shard(CASES.iter().collect(), 99, 100);
+        assert!(empty.is_empty());
     }
 }

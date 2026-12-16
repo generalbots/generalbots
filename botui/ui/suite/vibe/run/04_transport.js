@@ -11,10 +11,16 @@
         state.metrics = null;
         state.events = [];
         state.loadedPipeline = false;
+        state.pipelineMode = "";
+        state.pipelineKey = "";
+        state.pipeline = null;
         state.progress = 0;
         state.phase = "planning";
         state.stageDone = {};
+        state.stageStates = {};
         state.stageActive = null;
+        state.currentOperation = "";
+        state.runWaitCondition = "";
         var card = q("vibeRunCard");
         if (card) card.classList.remove("visible");
         var sources = q("vibeSourcesSection");

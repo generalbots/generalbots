@@ -5,6 +5,9 @@
         var pid = S.projectId();
         var name = S.projectName();
         var kind = String(
+            (window.VibeShell && window.VibeShell.toolbar &&
+                typeof window.VibeShell.toolbar.projectKindForSelection === "function" &&
+                window.VibeShell.toolbar.projectKindForSelection()) ||
             (typeof window.currentProjectKind !== "undefined" && window.currentProjectKind) ||
             (function () { try { return localStorage.getItem("gb-vibe-project-kind") || ""; } catch (e) { return ""; } })()
         ).toLowerCase();

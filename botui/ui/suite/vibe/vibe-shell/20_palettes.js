@@ -9,6 +9,7 @@
         { id: "vibe-palette-deploy", root: "vibeDialogMask", title: "Deploy", icon: "", svg: "Deploy", kind: "dialog", dialog: ["deploy", "Deploy"], activate: function () { if (window.VibeDialogs) window.VibeDialogs.open("deploy", "Deploy"); } },
         { id: "vibe-palette-metrics", root: "vibeMetricsPanel", title: "Metrics", icon: "", svg: "Metrics", kind: "panel", activate: function () { if (window.VibeMetrics) window.VibeMetrics.open(); } },
         { id: "vibe-palette-members", root: "vibeMembersModal", title: "Members", icon: "", svg: "Members", kind: "modal", activate: function () { if (window.VibeMembers) window.VibeMembers.open(); } },
+        { id: "vibe-palette-mcp", root: "vibeMcpPanel", title: window.gbT ? window.gbT("vibe-mcp-servers", "MCP Servers") : "MCP Servers", icon: "", svg: "MCP", kind: "panel", activate: function () { if (window.vibeMcp) window.vibeMcp.refreshServers(); } },
     ];
 
     function paletteIcon(def) {

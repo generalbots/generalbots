@@ -20,6 +20,7 @@
   }
 
   var current = { state: null, section: null };
+  var lastGood = { key: null, state: null, at: null };
 
   function t(key, fallback, params) {
     if (typeof root.gbT === "function") return root.gbT(key, fallback, params);
@@ -66,6 +67,17 @@
     return "";
   }
 
+  function conflictLine(model) {
+    var row = (model.rows || []).find(function (item) { return item.overload > 0; });
+    if (!row) return '';
+    var tasks = (row.tasks || []).map(function (task) { return task.name; }).join(', ');
+    return '<p class="project-load-conflict" role="status">' +
+      esc(t("project-load-conflict",
+        "{resource} on {date}: capacity {capacity}, allocated {allocated}, excess {excess}. Contributing tasks: {tasks}.",
+        { resource: row.resource_name, date: row.date, capacity: hours(row.capacity),
+          allocated: hours(row.allocated), excess: hours(row.overload), tasks: tasks })) + '</p>';
+  }
+
   function renderSummary(model) {
     if (!model) return "";
     var unknown = (model.unknown_tasks || []).length;
@@ -79,7 +91,7 @@
       '<div class="project-load-card"><span class="project-load-card-label">' +
         esc(t("project-load-missing", "Missing estimates")) + '</span><strong class="project-load-card-value">' +
         esc(String(unknown)) + '</strong></div>' +
-      '</div>';
+      '</div>' + conflictLine(model);
   }
 
   function taskCell(row) {
@@ -312,30 +324,47 @@
   }
 
   function fetchJson(url) {
-    if (typeof root.fetch !== "function") return Promise.resolve(null);
+    if (typeof root.fetch !== "function") return Promise.reject(new Error("unavailable"));
     return root.fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (response) {
-        return response && response.ok ? response.json() : null;
-      })
-      .catch(function () { return null; });
+        if (!response || !response.ok) throw new Error("HTTP " + (response && response.status));
+        return response.json();
+      });
   }
 
-  function fetchAssignments(tasks) {
-    var assigned = tasks.filter(function (task) {
-      var ids = task && (task.assigned_to || task.assignedTo);
-      return Array.isArray(ids) && ids.length > 0;
-    });
-    var candidates = (assigned.length ? assigned : tasks).slice(0, 40);
-    return Promise.all(candidates.map(function (task) {
-      return fetchJson("/api/tasks/" + encodeURIComponent(String(task.id)) + "/assignments")
-        .then(function (list) { return Array.isArray(list) ? list : []; });
-    })).then(function (lists) {
-      var out = [];
-      lists.forEach(function (list) {
-        list.forEach(function (entry) { out.push(entry); });
+  function fetchAssignments(projectId, expectedRevision, isCurrent) {
+    var all = [];
+    var seenCursors = {};
+    var seenIds = {};
+    function page(cursor) {
+      if (cursor && seenCursors[cursor]) return Promise.reject(new Error("duplicate cursor"));
+      if (cursor) seenCursors[cursor] = true;
+      var url = "/api/projects/" + encodeURIComponent(projectId) + "/assignments?limit=1000" +
+        (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
+      return fetchJson(url).then(function (payload) {
+        if (!isCurrent()) { var superseded = new Error("superseded"); superseded.superseded = true; throw superseded; }
+        if (Array.isArray(payload)) return { assignments: payload, complete: true, revision: expectedRevision };
+        if (!payload || !Array.isArray(payload.assignments)) throw new Error("invalid assignment page");
+        if (payload.revision != null && expectedRevision != null &&
+            String(payload.revision) !== String(expectedRevision)) {
+          var stale = new Error("stale revision"); stale.stale = true; throw stale;
+        }
+        payload.assignments.forEach(function (entry) {
+          var id = entry && entry.id != null ? String(entry.id) : "";
+          if (id && seenIds[id]) return;
+          if (id) seenIds[id] = true;
+          all.push(entry);
+        });
+        if (payload.next_cursor) return page(String(payload.next_cursor));
+        if (payload.complete === false ||
+            (payload.coverage && payload.coverage.complete === false)) {
+          var incomplete = new Error("incomplete coverage"); incomplete.incomplete = true; throw incomplete;
+        }
+        return { assignments: all, complete: true, coverage: payload.coverage || null,
+          revision: payload.revision != null ? payload.revision : expectedRevision };
       });
-      return out;
-    });
+    }
+    return page("");
   }
 
   function clearPanel(container) {
@@ -345,6 +374,37 @@
     current.section = null;
   }
 
+  function renderIncomplete(container, state) {
+    var doc = root.document;
+    if (!doc || !container) return;
+    var section = container.querySelector(".project-load");
+    if (!section) {
+      section = doc.createElement("section");
+      section.className = "project-load";
+      section.id = "project-load";
+      container.appendChild(section);
+    }
+    var stamp = state.lastGoodAt || "";
+    section.innerHTML = '<header class="project-load-header"><h3 id="project-load-title">' +
+      esc(t("project-load-title", "Resource load")) + '</h3></header>' +
+      '<p class="project-load-incomplete" role="alert" data-tone="error">' +
+      esc(t("project-load-incomplete",
+        "Resource load is incomplete. Decisions that require complete data are disabled.")) +
+      (stamp ? ' <span class="project-load-dated">' +
+        esc(t("project-load-last-good", "Last complete view: {date}", { date: stamp })) + '</span>' : '') +
+      '</p>' +
+      '<button type="button" class="btn-secondary" id="project-load-retry-btn">' +
+      esc(t("action-retry", "Retry")) + '</button>' +
+      (state.model ? renderSummary(state.model) + renderLoadTable(state.model) : '') +
+      '<div id="project-load-preview" class="project-load-preview"></div>';
+    var retry = section.querySelector("#project-load-retry-btn");
+    if (retry && retry.addEventListener) {
+      retry.addEventListener("click", function () { refresh(); });
+    }
+    current.state = state;
+    current.section = section;
+  }
+
   function refresh() {
     var doc = root.document;
     var container = doc && doc.getElementById("resource-container");
@@ -352,35 +412,67 @@
     if (!root.currentProjectData || root.currentTasksLoaded === false) return Promise.resolve();
     var projectId = String(root.currentProjectId);
     var revision = revisionFor();
+    var serverRevision = root.currentProjectData && root.currentProjectData.revision != null
+      ? root.currentProjectData.revision : revision;
     var tasks = Array.isArray(root.currentTasks) ? root.currentTasks.slice() : [];
     var isCurrent = function () {
       return projectId === String(root.currentProjectId) && revision === revisionFor();
     };
-    return Promise.all([
+    var request = Promise.all([
       fetchJson("/api/projects/" + encodeURIComponent(projectId) + "/resources"),
-      fetchAssignments(tasks),
-    ]).then(function (results) {
+      fetchAssignments(projectId, serverRevision, isCurrent)
+    ]);
+    return request.then(function (results) {
       if (!isCurrent()) return;
       var resources = Array.isArray(results[0]) ? results[0] : [];
-      if (!resources.length) {
+      var assignmentPage = results[1];
+      if (!assignmentPage || assignmentPage.complete !== true) {
+        var incomplete = new Error("incomplete");
+        incomplete.incomplete = true;
+        throw incomplete;
+      }
+      if (!resources.length && !assignmentPage.assignments.length) {
+        lastGood = { key: null, state: null, at: null };
         clearPanel(container);
         return;
       }
-      var assignments = results[1] || [];
       var options = projectOptions(revision);
-      var model = core.simulate(tasks, resources, assignments, options);
+      var model = core.simulate(tasks, resources, assignmentPage.assignments, options);
       if (!model) return;
-      mount(container, {
+      var state = {
         projectId: projectId,
         revision: revision,
         tasks: tasks,
         resources: resources,
-        assignments: assignments,
+        assignments: assignmentPage.assignments,
         options: options,
         model: model,
-      });
+        complete: true,
+        coverage: assignmentPage.coverage,
+        lastGoodAt: new Date().toISOString(),
+      };
+      lastGood = { key: projectId + ':' + serverRevision, state: state, at: state.lastGoodAt };
+      mount(container, state);
     }).catch(function () {
-      if (isCurrent()) clearPanel(container);
+      if (!isCurrent()) return;
+      if (!(root.ProjectResourceSimulation && root.ProjectResourceSimulation._retryable !== false)) {
+        /* Any failure on the current selection is incomplete, never an empty list. */
+      }
+      var retained = lastGood && lastGood.key && lastGood.key.indexOf(projectId + ':') === 0
+        ? lastGood.state : null;
+      var incompleteState = {
+        projectId: projectId,
+        revision: revision,
+        tasks: tasks,
+        resources: retained ? retained.resources : [],
+        assignments: retained ? retained.assignments : [],
+        options: projectOptions(revision),
+        model: retained ? retained.model : null,
+        complete: false,
+        incomplete: true,
+        lastGoodAt: retained ? retained.lastGoodAt : null,
+      };
+      renderIncomplete(container, incompleteState);
     });
   }
 

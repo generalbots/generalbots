@@ -322,6 +322,7 @@ async function loadProjectData(projectId) {
         renderBoardView(tasks);
         renderTimelineView(tasks);
         renderResourceView();
+        if (window.ProjectTrackingUI) window.ProjectTrackingUI.refresh();
         if (window.ProjectStatusPanel) window.ProjectStatusPanel.render();
         bindProjectCommentsBadge();
     } catch (e) {
@@ -437,7 +438,13 @@ function renderProjectHeader(project, tasks) {
     if (progressEl && tasks && tasks.length > 0) {
         const completed = tasks.filter(t => t.status === 'Completed' || t.percent_complete === 100).length;
         const pct = Math.round((completed / tasks.length) * 100);
-        progressEl.querySelector('.progress-value').textContent = `${pct}%`;
+        const workPct = Math.round(tasks.reduce((sum, t) => sum + Number(t.percent_complete != null ? t.percent_complete : (t.percentComplete || 0)), 0) / tasks.length);
+        const physical = tasks.some(t => t.physical_percent_complete != null)
+            ? Math.round(tasks.reduce((sum, t) => sum + Number(t.physical_percent_complete || 0), 0) / tasks.length)
+            : null;
+        progressEl.querySelector('.progress-value').textContent = physical != null
+            ? `${physical}% ${projectT('project-physical-short', 'phys')} · ${workPct}% ${projectT('project-work-short', 'work')}`
+            : `${pct}% (${completed}/${tasks.length})`;
     } else if (progressEl) {
         progressEl.querySelector('.progress-value').textContent = '--';
     }
@@ -449,6 +456,12 @@ function renderGanttTable(tasks) {
 
     if (!tasks || tasks.length === 0) {
         body.innerHTML = '<div class="empty-state-inline">' + projectT('project-empty-tasks', 'No tasks in this project') + '</div>';
+        return;
+    }
+
+    if (window.ProjectTaskSheet && typeof window.ProjectTaskSheet.render === 'function') {
+        window.ProjectTaskSheet.init();
+        window.ProjectTaskSheet.render(tasks);
         return;
     }
 

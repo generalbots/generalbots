@@ -359,16 +359,15 @@ fn text_of(fragment: &str, tags: &Regex) -> String {
 }
 
 fn page_rows(page: &str, patterns: &Patterns) -> Vec<Vec<String>> {
-    let body = match patterns
-        .tbody
-        .captures(page)
-        .and_then(|captures| captures.get(1))
-    {
-        Some(found) => found.as_str(),
+    let body = match patterns.tbody.captures(page) {
+        Some(captures) => match captures.get(1) {
+            Some(found) => found.as_str().to_string(),
+            None => return Vec::new(),
+        },
         None => return Vec::new(),
     };
     let mut rows = Vec::new();
-    for row_caps in patterns.tr.captures_iter(body) {
+    for row_caps in patterns.tr.captures_iter(&body) {
         let row = match row_caps.get(1) {
             Some(found) => found.as_str(),
             None => continue,
@@ -423,7 +422,7 @@ fn check_incidents(
     patterns: &Patterns,
 ) {
     gate.check(
-        matches!(incidents.get("schema"), Some(Value::String(schema)) if schema == "generalbots.security.incident-index/1.0"),
+        matches!(incidents.get("schema"), Some(Value::String(schema)) if schema.as_str() == "generalbots.security.incident-index/1.0"),
         "incident index: unexpected schema version".to_string(),
     );
     gate.check(
@@ -450,8 +449,8 @@ fn check_incidents(
                 Some(value) => value.clone(),
                 None => Value::Null,
             };
-            match by_id.iter_mut().find(|(existing, _)| *existing == key) {
-                Some(slot) => slot.1 = record,
+            match by_id.iter().position(|entry| entry.0 == key) {
+                Some(index) => by_id[index].1 = record,
                 None => by_id.push((key, record)),
             }
         }
@@ -480,11 +479,11 @@ fn check_incidents(
         gate.check(!duplicate, format!("{label}: duplicate row"));
         seen.insert(rid.clone());
         gate.check(
-            matches!(row.get("status"), Some(Value::String(value)) if value == "resolved"),
+            matches!(row.get("status"), Some(Value::String(value)) if value.as_str() == "resolved"),
             format!("{label}: status must be resolved"),
         );
         gate.check(
-            matches!(row.get("embargo"), Some(Value::String(value)) if value == "ended"),
+            matches!(row.get("embargo"), Some(Value::String(value)) if value.as_str() == "ended"),
             format!("{label}: embargo has not ended"),
         );
         let has_fix = row.get("fixed_version").map(py_truthy).unwrap_or(false);
@@ -525,10 +524,10 @@ fn check_incidents(
             );
         }
 
-        let original = by_id
-            .iter()
-            .find(|entry| matches!(&entry.0, Value::String(value) if value == &rid))
-            .map(|entry| entry.1);
+        let original = by_id.iter().find_map(|entry| match &entry.0 {
+            Value::String(value) if value.as_str() == rid.as_str() => Some(entry.1),
+            _ => None,
+        });
         gate.check(
             original.is_some(),
             format!("{label}: no canonical advisory with this id"),
@@ -596,7 +595,7 @@ fn check_incidents(
 
     for (aid, _) in &by_id {
         let present = match aid {
-            Value::String(value) => seen.contains(value),
+            Value::String(value) => seen.contains(value.as_str()),
             _ => false,
         };
         gate.check(
@@ -649,7 +648,7 @@ fn check_hall(gate: &mut Gate, hall: &Map<String, Value>, patterns: &Patterns) {
             format!("{label}: invalid date"),
         );
         gate.check(
-            matches!(record.get("role"), Some(Value::String(role)) if role == "reporter" || role == "researcher" || role == "internal"),
+            matches!(record.get("role"), Some(Value::String(role)) if role.as_str() == "reporter" || role.as_str() == "researcher" || role.as_str() == "internal"),
             format!("{label}: invalid role"),
         );
         for private in [
@@ -725,7 +724,7 @@ fn check_catalogs(gate: &mut Gate, root: &Path) -> Vec<(String, Catalog)> {
 fn catalog_for<'a>(catalogs: &'a [(String, Catalog)], locale: &str) -> Option<&'a Catalog> {
     catalogs
         .iter()
-        .find(|(name, _)| name == locale)
+        .find(|(name, _)| name.as_str() == locale)
         .map(|(_, catalog)| catalog)
 }
 
@@ -836,7 +835,7 @@ fn check_page(
                 .map(|found| found.as_str().to_lowercase())
                 .collect();
             let email_ok =
-                emails.is_empty() || emails.iter().all(|item| item == PUBLIC_MAILBOX);
+                emails.is_empty() || emails.iter().all(|item| item.as_str() == PUBLIC_MAILBOX);
             gate.check(
                 email_ok,
                 format!("{label} catalogue: private email address"),
@@ -901,7 +900,7 @@ fn check_page(
                 row[0].contains(rid.as_str()),
                 format!("{label}: row advisory id mismatch ({rid})"),
             );
-            let date = value_str_or(record_map, "date", "");
+            let date = value_str_or(record_map, "date", "None");
             gate.check(
                 row[1].contains(date.as_str()),
                 format!("{label}: row date mismatch ({rid})"),
@@ -918,8 +917,8 @@ fn check_page(
                 severity_ok,
                 format!("{label}: row severity mismatch ({rid})"),
             );
-            let product = value_str_or(record_map, "product", "");
-            let component = value_str_or(record_map, "component", "");
+            let product = value_str_or(record_map, "product", "None");
+            let component = value_str_or(record_map, "component", "None");
             gate.check(
                 row[1].contains(product.as_str()) && row[1].contains(component.as_str()),
                 format!("{label}: row product mismatch ({rid})"),
@@ -954,7 +953,7 @@ fn check_page(
                     _ => {}
                 }
             }
-            let fixed = value_str_or(record_map, "fixed_version", "");
+            let fixed = value_str_or(record_map, "fixed_version", "None");
             gate.check(
                 row[2].contains(fixed.as_str()),
                 format!("{label}: fixed version mismatch ({rid})"),

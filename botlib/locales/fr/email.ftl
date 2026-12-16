@@ -399,6 +399,7 @@ mail-signature-preview-placeholder = L’aperçu utilise des valeurs d’exemple
 mail-signature-saved = Signature enregistrée
 mail-signature-name-required = Donnez un nom à la signature.
 mail-signature-load-failed = La signature n’a pas pu être chargée.
+mail-signature-none = Aucune signature par défaut n’est définie. Choisissez une signature par défaut dans Signatures, puis insérez-la à nouveau.
 mail-signature-insert = Insérer la signature
 mail-signature-default = Par défaut
 mail-signature-preview = Aperçu de la signature

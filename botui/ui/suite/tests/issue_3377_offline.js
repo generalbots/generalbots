@@ -45,7 +45,7 @@ test("registry keeps Minutes internal and migrates pins to Meet", function () {
   assert(WM.isInternalAppId("minutes") === true, "Minutes is internal");
   assert(WM.isInternalAppId("meet") === false, "Meet is a normal app");
   assert(WM.isPreviewId("minutes") === false, "internal is never Preview-mode");
-  assert(WM.PIN_ALIASES && WM.PIN_ALIASES.minutes === "meet", "Minutes pins migrate to Meet");
+  assert(!WM.PIN_ALIASES && !WM.APP_ALIASES, "no legacy alias tables are exported");
   var entry = (WM.APPS_REGISTRY || []).filter(function (app) { return app.id === "minutes"; })[0];
   assert(entry && entry.internal === true, "embedded registry entry is marked internal");
   assert(entry.hxGet === "/suite/minutes/minutes.html", "deep link still resolves the full app");

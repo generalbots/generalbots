@@ -128,14 +128,18 @@
             app.announce(app.t('pos-qty-stock-limit', 'Only {max} in stock for {name}.', { max: max, name: item.name }), 'alert');
             return;
         }
-        item.qty += delta;
+        var next = item.qty + delta;
+        if (max !== null && next > max) {
+            app.announce(app.t('pos-qty-stock-limit', 'Only {max} in stock for {name}.', { max: max, name: item.name }), 'alert');
+            return;
+        }
+        item.qty = next;
         if (item.qty <= 0) {
             app.state.cart = app.state.cart.filter(i => i.id !== id);
             app.renderCart();
             app.announce(app.t('pos-qty-removed', '{name} was removed from the cart.', { name: item.name }), 'status');
             return;
         }
-        if (max !== null && item.qty > max) item.qty = max;
         app.renderCart();
     };
 

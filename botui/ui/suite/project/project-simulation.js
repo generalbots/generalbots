@@ -63,12 +63,19 @@
     return value > 0 ? value : 8;
   }
 
-  /* A resource may be capped below 100% and may carry per-resource hours. */
+  function recordedPercent(value) {
+    return value != null && isFinite(Number(value)) ? Math.max(0, Number(value)) : 100;
+  }
+
+  /* A resource may be capped below 100% and may carry per-resource hours.
+   * Internal units are percentage points (100 = one full-time person). A source
+   * payload can declare its own versioned unit explicitly; never guess by
+   * magnitude, because 1 may mean 1% or 100%. */
   function resourceUnits(resource) {
-    var value = toNumber(
-      resource && (resource.max_units != null ? resource.max_units : resource.maxUnits),
-      100
-    );
+    var raw = resource && (resource.max_units != null ? resource.max_units : resource.maxUnits);
+    var version = resource && (resource.units_version != null ? resource.units_version : resource.unitsVersion);
+    var value = recordedPercent(raw);
+    if (version === "ratio" || version === 1 || version === "1") value *= 100;
     return Math.max(0, value) / 100;
   }
 
@@ -170,6 +177,11 @@
         NaN
       );
       var units = toNumber(assignment.units, NaN);
+      var unitVersion = assignment.units_version != null
+        ? assignment.units_version : assignment.unitsVersion;
+      if (isFinite(units) && (unitVersion === "ratio" || unitVersion === 1 || unitVersion === "1")) {
+        units *= 100;
+      }
       var knownWork = isFinite(work) && work > 0;
       var knownUnits = isFinite(units) && units > 0;
       var perDay = 0;

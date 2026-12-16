@@ -18,6 +18,9 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // inside the handlers (RBAC + metering), so the route opens to any
         // authenticated user here.
         RoutePermission::new("/api/vibe/tools/**", "POST", ""),
+        // #4337 — authenticated Vibe MCP endpoint (initialize/tools/list/tools/call).
+        RoutePermission::new("/api/vibe/mcp", "GET", ""),
+        RoutePermission::new("/api/vibe/mcp", "POST", ""),
         RoutePermission::new("/api/vibe/events/**", "GET", ""),
         RoutePermission::new("/api/vibe/teams/**", "GET", ""),
         RoutePermission::new("/api/vibe/run/**", "POST", ""),

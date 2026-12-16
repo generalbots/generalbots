@@ -24,6 +24,9 @@ fn project() -> Project {
         created_at: Utc::now(),
         updated_at: Utc::now(),
         settings: ProjectSettings::default(),
+        status_date: None,
+        revision: 0,
+        baselines: Vec::new(),
     }
 }
 
@@ -55,6 +58,16 @@ fn task(project_id: Uuid, name: &str, uid_seed: u8) -> ProjectTask {
         is_critical: false,
         created_at: Utc::now(),
         updated_at: Utc::now(),
+        actual_start: None,
+        actual_finish: None,
+        remaining_duration_days: None,
+        remaining_work_hours: None,
+        physical_percent_complete: None,
+        percent_work_complete: None,
+        actual_work: Vec::new(),
+        fixed_cost: None,
+        is_manual: None,
+        meta: Default::default(),
     }
 }
 
@@ -72,6 +85,7 @@ fn resource(project_id: Uuid) -> Resource {
         cost_per_use: None,
         calendar_id: None,
         created_at: Utc::now(),
+        meta: Default::default(),
     }
 }
 
@@ -222,6 +236,7 @@ fn xml_export_round_trips_through_the_importer() {
         start_date: date(2026, 9, 1),
         end_date: date(2026, 9, 3),
         cost: 960.0,
+        meta: Default::default(),
     };
 
     let xml = export_ms_project_xml(&project, &[design, build], &[resource], &[assignment]);

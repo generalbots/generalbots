@@ -14,25 +14,112 @@ Object.assign(app, {
         }
     },
 
-    renderSummary() {
-        const txs = this.state.transactions;
+    ranges: {
+        startOfToday() {
+            const now = new Date();
+            return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        },
+        bounds(range) {
+            const start = new Date(this.startOfToday());
+            const end = new Date(this.startOfToday());
+            end.setDate(end.getDate() + 1);
+            if (range === '7d') start.setDate(start.getDate() - 6);
+            else if (range === '30d') start.setDate(start.getDate() - 29);
+            else if (range === '90d') start.setDate(start.getDate() - 89);
+            else if (range === 'mtd') start.setDate(1);
+            else if (range === 'ytd') { start.setMonth(0); start.setDate(1); }
+            else if (range === 'custom') {
+                const from = document.getElementById('bankingDateFrom');
+                const to = document.getElementById('bankingDateTo');
+                const fromDate = from && from.value ? new Date(from.value + 'T00:00:00') : null;
+                const toDate = to && to.value ? new Date(to.value + 'T00:00:00') : null;
+                if (toDate && !isNaN(toDate.getTime())) {
+                    end.setTime(toDate.getTime());
+                    end.setDate(end.getDate() + 1);
+                }
+                if (fromDate && !isNaN(fromDate.getTime())) return { from: fromDate, to: end };
+                return { from: null, to: end };
+            } else {
+                return null;
+            }
+            return { from: start, to: end };
+        }
+    },
+
+    transactionQuery() {
+        return String(this.state.transactionQuery || '').toLowerCase();
+    },
+
+    transactionAccount() {
+        return String(this.state.transactionAccount || '');
+    },
+
+    transactionRange() {
+        const select = document.getElementById('bankingDateRange');
+        const range = this.state.transactionRange || (select ? select.value : '');
+        return String(range || '');
+    },
+
+    transactionInRange(tx, range) {
+        const bounds = this.ranges.bounds(range);
+        if (!bounds) return true;
+        const raw = tx.date || tx.created_at || '';
+        if (!raw) return false;
+        const date = new Date(raw);
+        if (isNaN(date.getTime())) return false;
+        if (bounds.from && date < bounds.from) return false;
+        if (bounds.to && date >= bounds.to) return false;
+        return true;
+    },
+
+    filteredTransactions() {
+        const query = this.transactionQuery();
+        const account = this.transactionAccount();
+        const range = this.transactionRange();
+        return (this.state.transactions || []).filter(t => {
+            if (query) {
+                const haystack = [t.description || '', t.platform || '', t.date || t.created_at || '']
+                    .join(' ').toLowerCase();
+                if (!haystack.includes(query)) return false;
+            }
+            if (account && String(t.account_id || '') !== account) return false;
+            if (range && !this.transactionInRange(t, range)) return false;
+            return true;
+        });
+    },
+
+    renderAccountFilter() {
+        const select = document.getElementById('bankingAccountFilter');
+        if (!select) return;
+        const current = String(this.state.transactionAccount || '');
+        const accounts = this.state.accounts || [];
+        const allLabel = window.gbT ? window.gbT('banking-all-accounts', 'All accounts') : 'All accounts';
+        select.innerHTML = '<option value="">' + this.esc(allLabel) + '</option>' + accounts.map(account => {
+            const label = [account.bank, account.account_number].filter(Boolean).join(' · ');
+            return '<option value="' + this.esc(account.id) + '">' + this.esc(label || account.id) + '</option>';
+        }).join('');
+        select.value = current;
+    },
+
+    renderSummary(txs) {
+        const list = txs || this.filteredTransactions();
         const amountOf = value => {
             if (value === null || value === undefined || value === '') return null;
             const n = Number(value);
             return Number.isFinite(n) ? n : null;
         };
-        const amounts = txs.map(t => amountOf(t.amount));
-        const platformAmounts = txs.map(t => amountOf(t.platform_amount));
-        const total = txs.length === 0 ? 0 : amounts.every(value => value !== null)
+        const amounts = list.map(t => amountOf(t.amount));
+        const platformAmounts = list.map(t => amountOf(t.platform_amount));
+        const total = list.length === 0 ? 0 : amounts.every(value => value !== null)
             ? amounts.reduce((sum, value) => sum + value, 0) : null;
-        const matched = txs.filter(t => t.matched).length;
-        const unmatched = txs.length - matched;
-        const platformTotal = txs.length === 0 ? 0 : platformAmounts.every(value => value !== null)
+        const matched = list.filter(t => t.matched).length;
+        const unmatched = list.length - matched;
+        const platformTotal = list.length === 0 ? 0 : platformAmounts.every(value => value !== null)
             ? platformAmounts.reduce((sum, value) => sum + value, 0) : null;
         const el = document.getElementById('tx-summary');
         if (!el) return;
         el.innerHTML = `
-            <div class="summary-card"><span class="label">Total Transactions</span><span class="value">${txs.length}</span></div>
+            <div class="summary-card"><span class="label">Total Transactions</span><span class="value">${list.length}</span></div>
             <div class="summary-card"><span class="label">Total Amount</span><span class="value">${this.fmtBRL(total)}</span></div>
             <div class="summary-card"><span class="label">Matched</span><span class="value positive">${matched}</span></div>
             <div class="summary-card"><span class="label">Unmatched</span><span class="value negative">${unmatched}</span></div>
@@ -40,15 +127,14 @@ Object.assign(app, {
         `;
     },
 
-    renderTransactions() {
-        const txs = this.state.transactions;
+    renderTransactionRows(txs, emptyMessage) {
         const body = document.getElementById('tx-body');
         if (!body) return;
-        if (!txs.length) { body.innerHTML = '<tr><td colspan="8" class="loading-row">No transactions found</td></tr>'; return; }
+        if (!txs.length) { body.innerHTML = '<tr><td colspan="8" class="loading-row">' + emptyMessage + '</td></tr>'; return; }
         body.innerHTML = txs.map(t => `
             <tr>
                 <td><input type="checkbox" class="tx-check" value="${this.esc(t.id)}"></td>
-                <td>${this.esc(t.date || '-')}</td>
+                <td>${this.esc(t.date || t.created_at || '-')}</td>
                 <td>${this.esc(t.description || '-')}</td>
                 <td style="font-weight:600;color:${Number(t.amount)<0?'var(--id-danger-icon)':'var(--id-success)'}">${this.fmtBRL(t.amount)}</td>
                 <td>${this.esc(t.platform || '-')}</td>
@@ -59,28 +145,16 @@ Object.assign(app, {
         `).join('');
     },
 
+    renderTransactions() {
+        const txs = this.filteredTransactions();
+        const filtered = Boolean(this.transactionQuery() || this.transactionAccount() || this.transactionRange());
+        this.renderTransactionRows(txs, filtered ? 'No matches' : 'No transactions found');
+    },
+
     filterTransactions(query) {
-        const q = (query || '').toLowerCase();
-        const filtered = this.state.transactions.filter(t =>
-            (t.description || '').toLowerCase().includes(q) ||
-            (t.platform || '').toLowerCase().includes(q) ||
-            (t.date || '').toLowerCase().includes(q)
-        );
-        const tbody = document.getElementById('tx-body');
-        if (!tbody) return;
-        if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="8" class="loading-row">No matches</td></tr>'; return; }
-        tbody.innerHTML = filtered.map(t => `
-            <tr>
-                <td><input type="checkbox" class="tx-check" value="${this.esc(t.id)}"></td>
-                <td>${this.esc(t.date || '-')}</td>
-                <td>${this.esc(t.description || '-')}</td>
-                <td style="font-weight:600;color:${Number(t.amount)<0?'var(--id-danger-icon)':'var(--id-success)'}">${this.fmtBRL(t.amount)}</td>
-                <td>${this.esc(t.platform || '-')}</td>
-                <td><span class="badge ${t.matched?'matched':'unmatched'}">${t.matched?'Matched':'Unmatched'}</span></td>
-                <td><span class="badge ${(t.status||'').toLowerCase()==='reconciled'?'matched':'pending'}">${this.esc(t.status||'pending')}</span></td>
-                <td><button class="btn-secondary" style="padding:4px 10px;font-size: var(--id-text-xs)" onclick="BankingApp.viewTransaction('${t.id}')">View</button></td>
-            </tr>
-        `).join('');
+        this.state.transactionQuery = String(query || '');
+        this.renderSummary();
+        this.renderTransactions();
     },
 
     async loadStats() {
@@ -122,6 +196,7 @@ Object.assign(app, {
     },
 
     renderAccounts() {
+        this.renderAccountFilter();
         const b = document.getElementById('accounts-body');
         if (!b) return;
         if (!this.state.accounts.length) { b.innerHTML = '<tr><td colspan="8" class="loading-row">' + window.gbT("banking-accounts-empty", "No accounts. Click \"+ Add account\".") + '</td></tr>'; return; }

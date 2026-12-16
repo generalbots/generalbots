@@ -105,6 +105,13 @@ pub(super) fn build_pivot_worksheet(
                     let values = aggregated
                         .cells
                         .get(&(row_key.clone(), col_key.clone()));
+                    if values.is_none() {
+                        // Keep the matrix sparse (#4215): unobserved
+                        // combinations stay absent instead of becoming
+                        // explicit blank cells.
+                        column += measure_count as u32;
+                        continue;
+                    }
                     for measure in 0..measure_count {
                         data.insert(
                             format!("{row},{column}"),

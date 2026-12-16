@@ -33,6 +33,8 @@ pub struct ImportOptions {
     pub default_resource_rate: f64,
     pub preserve_task_ids: bool,
     pub conflict_resolution: ConflictResolution,
+    #[serde(default)]
+    pub idempotency_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -101,6 +103,10 @@ struct MsProjectXml {
     minutes_per_day: Option<i32>,
     #[serde(rename = "CalendarUID", default)]
     calendar_uid: Option<i32>,
+    #[serde(rename = "StatusDate", default)]
+    status_date: Option<String>,
+    #[serde(rename = "BaselineSlots", default)]
+    baseline_slots: Option<MsProjectBaselineSlots>,
     #[serde(rename = "Calendars", default)]
     calendars: Option<MsProjectCalendars>,
     #[serde(rename = "Tasks", default)]
@@ -115,6 +121,148 @@ struct MsProjectXml {
 struct MsProjectTasks {
     #[serde(rename = "Task", default)]
     task: Vec<MsProjectTask>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct MsProjectBaselineSlots {
+    #[serde(rename = "BaselineSlot", default)]
+    baseline_slot: Vec<MsProjectBaselineSlot>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct MsProjectBaselineSlot {
+    #[serde(rename = "Number", default)]
+    number: i32,
+    #[serde(rename = "Name", default)]
+    name: Option<String>,
+    #[serde(rename = "Revision", default)]
+    revision: Vec<MsProjectBaselineRevision>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct MsProjectBaselineRevision {
+    #[serde(rename = "Number", default)]
+    number: i32,
+    #[serde(rename = "Author", default)]
+    author: Option<String>,
+    #[serde(rename = "Reason", default)]
+    reason: Option<String>,
+    #[serde(rename = "ApprovedBy", default)]
+    approved_by: Option<String>,
+    #[serde(rename = "ApprovedAt", default)]
+    approved_at: Option<String>,
+    #[serde(rename = "EffectiveAt", default)]
+    effective_at: Option<String>,
+    #[serde(rename = "CapturedAt", default)]
+    captured_at: Option<String>,
+    #[serde(rename = "ProjectStart", default)]
+    project_start: Option<String>,
+    #[serde(rename = "ProjectFinish", default)]
+    project_finish: Option<String>,
+    #[serde(rename = "Currency", default)]
+    currency: Option<String>,
+    #[serde(rename = "BaselineTask", default)]
+    task: Vec<MsProjectBaselineTask>,
+    #[serde(rename = "BaselineAssignment", default)]
+    assignment: Vec<MsProjectBaselineAssignment>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct MsProjectBaselineTask {
+    #[serde(rename = "TaskUID", default)]
+    task_uid: i32,
+    #[serde(rename = "UID", default)]
+    uid: Option<String>,
+    #[serde(rename = "Name", default)]
+    name: Option<String>,
+    #[serde(rename = "WBS", default)]
+    wbs: Option<String>,
+    #[serde(rename = "OutlineLevel", default)]
+    outline_level: Option<i32>,
+    #[serde(rename = "Start", default)]
+    start: Option<String>,
+    #[serde(rename = "Finish", default)]
+    finish: Option<String>,
+    #[serde(rename = "Duration", default)]
+    duration: Option<String>,
+    #[serde(rename = "Work", default)]
+    work: Option<String>,
+    #[serde(rename = "ActualWork", default)]
+    actual_work: Option<String>,
+    #[serde(rename = "Cost", default)]
+    cost: Option<f64>,
+    #[serde(rename = "PercentComplete", default)]
+    percent_complete: Option<i32>,
+    #[serde(rename = "Summary", default)]
+    summary: Option<bool>,
+    #[serde(rename = "Milestone", default)]
+    milestone: Option<bool>,
+    #[serde(rename = "BaselineTimephasedData", default)]
+    time_phased: Vec<MsProjectBaselineTimephased>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct MsProjectBaselineTimephased {
+    #[serde(rename = "Date", default)]
+    date: Option<String>,
+    #[serde(rename = "PlannedWork", default)]
+    planned_work: Option<String>,
+    #[serde(rename = "ActualWork", default)]
+    actual_work: Option<String>,
+    #[serde(rename = "PlannedCost", default)]
+    planned_cost: Option<f64>,
+    #[serde(rename = "ActualCost", default)]
+    actual_cost: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct MsProjectBaselineAssignment {
+    #[serde(rename = "TaskUID", default)]
+    task_uid: i32,
+    #[serde(rename = "ResourceUID", default)]
+    resource_uid: i32,
+    #[serde(rename = "ResourceName", default)]
+    resource_name: Option<String>,
+    #[serde(rename = "Units", default)]
+    units: Option<f64>,
+    #[serde(rename = "Work", default)]
+    work: Option<String>,
+    #[serde(rename = "Cost", default)]
+    cost: Option<f64>,
+    #[serde(rename = "Start", default)]
+    start: Option<String>,
+    #[serde(rename = "Finish", default)]
+    finish: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+struct MsTaskActuals {
+    #[serde(rename = "ActualWorkEntry", default)]
+    actual_work_entry: Vec<MsActualWorkEntry>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct MsActualWorkEntry {
+    #[serde(rename = "Date", default)]
+    date: Option<String>,
+    #[serde(rename = "Hours", default)]
+    hours: Option<f32>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct MsTaskBaseline {
+    #[serde(rename = "Number", default)]
+    number: i32,
+    #[serde(rename = "Start", default)]
+    start: Option<String>,
+    #[serde(rename = "Finish", default)]
+    finish: Option<String>,
+    #[serde(rename = "Work", default)]
+    work: Option<String>,
+    #[serde(rename = "Cost", default)]
+    cost: Option<f64>,
+    #[serde(rename = "Duration", default)]
+    duration: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -141,6 +289,22 @@ struct MsProjectTask {
     work: Option<String>,
     #[serde(rename = "PercentComplete", default)]
     percent_complete: Option<i32>,
+    #[serde(rename = "PercentWorkComplete", default)]
+    percent_work_complete: Option<i32>,
+    #[serde(rename = "PhysicalPercentComplete", default)]
+    physical_percent_complete: Option<i32>,
+    #[serde(rename = "ActualStart", default)]
+    actual_start: Option<String>,
+    #[serde(rename = "ActualFinish", default)]
+    actual_finish: Option<String>,
+    #[serde(rename = "RemainingDuration", default)]
+    remaining_duration: Option<String>,
+    #[serde(rename = "RemainingWork", default)]
+    remaining_work: Option<String>,
+    #[serde(rename = "ActualWork", default)]
+    actual_work: Option<String>,
+    #[serde(rename = "FixedCost", default)]
+    fixed_cost: Option<f64>,
     #[serde(rename = "Cost", default)]
     cost: Option<f64>,
     #[serde(rename = "Milestone", default)]
@@ -153,6 +317,10 @@ struct MsProjectTask {
     notes: Option<String>,
     #[serde(rename = "PredecessorLink", default)]
     predecessor_links: Vec<MsPredecessorLink>,
+    #[serde(rename = "Actuals", default)]
+    actuals: Option<MsTaskActuals>,
+    #[serde(rename = "Baseline", default)]
+    baseline: Vec<MsTaskBaseline>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -237,6 +405,7 @@ pub use limits::{
 mod import;
 mod import_csv;
 mod import_ms_project_mpp;
+mod mpp_plan;
 mod mpp_support;
 mod import_ms_project_xml;
 mod import_xml_dependencies;

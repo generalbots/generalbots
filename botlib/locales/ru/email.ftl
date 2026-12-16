@@ -399,6 +399,7 @@ mail-signature-preview-placeholder = В предпросмотре исполь�
 mail-signature-saved = Подпись сохранена
 mail-signature-name-required = Дайте подписи название.
 mail-signature-load-failed = Не удалось загрузить подпись.
+mail-signature-none = Подпись по умолчанию не задана. Выберите подпись по умолчанию в разделе «Подписи», затем вставьте её снова.
 mail-signature-insert = Вставить подпись
 mail-signature-default = По умолчанию
 mail-signature-preview = Предпросмотр подписи

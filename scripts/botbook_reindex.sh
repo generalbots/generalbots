@@ -25,7 +25,7 @@ mdbook build botbook
 
 # Build every edition in every public locale. The localized HTML lives under
 # botbook/book/<edition>/<locale>/ and is deployed with the root book.
-python3 scripts/build_botbook_editions_i18n.py
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- build_botbook_editions_i18n
 
 index="$(find botbook/book -maxdepth 1 -name 'searchindex-*.js' -print -quit)"
 if [ -z "$index" ]; then
@@ -89,6 +89,6 @@ PY
 # A retired page keeps its URL through botbook/redirects.caddy (#3007). The
 # snippet is generated from botbook/redirects.json and imported by the deploy
 # script; a stale snippet publishes 404s (or the home page) for old links.
-python3 scripts/gen_botbook_redirects.py --check
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- gen_botbook_redirects --check
 
 echo "botbook_reindex: book and search index rebuilt"

@@ -211,6 +211,11 @@
   transform: rotate(-90deg);
 }
 
+#vibeReviewWrap[hidden],
+#vibeOutputWrap[hidden] {
+  display: none !important;
+}
+
 @media (max-width: 640px) {
   .vibe-run-context-text {
     display: none;

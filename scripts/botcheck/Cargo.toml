@@ -137,6 +137,11 @@ path = "src/bin/check-security-dependency-pins.rs"
 required-features = ["tools"]
 
 [[bin]]
+name = "check-dependency-audit"
+path = "src/bin/check-dependency-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
 name = "check-dependency-pins"
 path = "src/bin/check-dependency-pins.rs"
 required-features = ["tools"]
@@ -179,6 +184,11 @@ required-features = ["tools"]
 [[bin]]
 name = "check-workflow-pinning"
 path = "src/bin/check-workflow-pinning.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-botmodels-tests"
+path = "src/bin/check-botmodels-tests.rs"
 required-features = ["tools"]
 
 [[bin]]
@@ -562,6 +572,11 @@ path = "src/bin/quality-tools.rs"
 required-features = ["tools"]
 
 [[bin]]
+name = "check-workspace-tests"
+path = "src/bin/check-workspace-tests.rs"
+required-features = ["tools"]
+
+[[bin]]
 name = "office-tools"
 path = "src/bin/office-tools.rs"
 required-features = ["tools"]
@@ -610,3 +625,8 @@ required-features = ["tools", "audit"]
 name = "last30days"
 path = "src/bin/last30days.rs"
 required-features = ["tools", "audit"]
+
+[[bin]]
+name = "check-release-evidence-inventory"
+path = "src/bin/check-release-evidence-inventory.rs"
+required-features = ["tools"]

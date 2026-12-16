@@ -224,7 +224,29 @@ function ganttRenderHeader(range, pxPerDay, zoom) {
   return html;
 }
 
-function ganttRenderRow(task, range, pxPerDay, totalWidth, criticalMap, analysis, spanDays) {
+function ganttBaselineMap() {
+  var project = window.currentProjectData || {};
+  var map = {};
+  (project.baselines || []).forEach(function (slot) {
+    var revisions = slot.revisions || [];
+    if (!revisions.length) return;
+    var latest = revisions.slice().sort(function (a, b) {
+      return (b.revision || 0) - (a.revision || 0);
+    })[0];
+    (latest.tasks || []).forEach(function (task) {
+      map[String(task.task_id)] = {
+        startDate: task.start_date,
+        endDate: task.end_date,
+        slot: slot.slot,
+        slotName: slot.name,
+        revision: latest.revision
+      };
+    });
+  });
+  return map;
+}
+
+function ganttRenderRow(task, range, pxPerDay, totalWidth, criticalMap, analysis, spanDays, baselineMap) {
   var s = ganttDayNum(ganttTaskStart(task));
   var e = ganttDayNum(ganttTaskEnd(task));
   var hasEnd = !isNaN(e);
@@ -242,11 +264,40 @@ function ganttRenderRow(task, range, pxPerDay, totalWidth, criticalMap, analysis
     (isMilestone ? "" : " (" + pct + "% · " + durationText + ")") +
     (isCritical ? " — " + ganttT("project-critical-task", "Critical") : "") +
     ganttAnalysisText(analysis, spanDays);
+  var baseline = baselineMap && baselineMap[String(task.id)];
+  var baselineHtml = "";
+  if (baseline) {
+    var bs = ganttDayNum(baseline.startDate);
+    var be = ganttDayNum(baseline.endDate);
+    if (!isNaN(bs) && !isNaN(be)) {
+      var bLeft = (bs - range.start) * pxPerDay;
+      var bWidth = Math.max(2, (Math.max(1, be - bs + 1)) * pxPerDay);
+      var bTitle = ganttT("project-baseline-bar-label", "Baseline {slot} r{revision}: {start} → {end}", {
+        slot: baseline.slotName || baseline.slot,
+        revision: baseline.revision,
+        start: baseline.startDate,
+        end: baseline.endDate
+      });
+      baselineHtml = '<div class="gantt-baseline-bar" style="left:' + bLeft + 'px;width:' + bWidth + 'px" title="' +
+        ganttEscape(bTitle) + '" aria-label="' + ganttEscape(bTitle) + '" role="img"></div>';
+    }
+  }
+  var rowClass = "gantt-row";
+  var selected = window.ProjectTaskSheet && typeof window.ProjectTaskSheet.selectedTask === "function"
+    ? window.ProjectTaskSheet.selectedTask() : null;
+  if (selected && String(selected.id) === String(task.id)) rowClass += " selected";
+  var aria = ganttT("project-gantt-bar-aria", "{name}, {start} to {finish}, {percent}% complete", {
+    name: task.name || "Task",
+    start: ganttTaskStart(task) || "",
+    finish: ganttTaskEnd(task) || "",
+    percent: pct
+  });
 
   if (isMilestone) {
     return (
-      '<div class="gantt-row" style="height:' + GANTT_ROW_HEIGHT + 'px;position:relative;width:' + totalWidth + 'px">' +
-      '<div class="gantt-milestone ' + (isCritical ? "critical" : "") + '" style="left:' + left + 'px" title="' +
+      '<div class="' + rowClass + '" data-task-id="' + ganttEscape(task.id) + '" style="height:' + GANTT_ROW_HEIGHT + 'px;position:relative;width:' + totalWidth + 'px">' +
+      baselineHtml +
+      '<div class="gantt-milestone ' + (isCritical ? "critical" : "") + '" data-task-id="' + ganttEscape(task.id) + '" tabindex="0" role="button" aria-label="' + ganttEscape(aria) + '" style="left:' + left + 'px" title="' +
       ganttEscape(title) + '"></div></div>'
     );
   }
@@ -256,8 +307,9 @@ function ganttRenderRow(task, range, pxPerDay, totalWidth, criticalMap, analysis
   if (isSummary) cls += " summary";
 
   return (
-    '<div class="gantt-row" style="height:' + GANTT_ROW_HEIGHT + 'px;position:relative;width:' + totalWidth + 'px">' +
-    '<div class="' + cls + '" style="left:' + left + 'px;width:' + width + 'px" title="' +
+    '<div class="' + rowClass + '" data-task-id="' + ganttEscape(task.id) + '" style="height:' + GANTT_ROW_HEIGHT + 'px;position:relative;width:' + totalWidth + 'px">' +
+    baselineHtml +
+    '<div class="' + cls + '" data-task-id="' + ganttEscape(task.id) + '" tabindex="0" role="button" aria-label="' + ganttEscape(aria) + '" style="left:' + left + 'px;width:' + width + 'px" title="' +
     ganttEscape(title) + '">' +
     (isCritical ? '<span class="gantt-critical-mark" aria-hidden="true"></span>' : '') +
     '<span class="gantt-bar-label">' + ganttEscape(task.name || "Task") + "</span>" +
@@ -342,12 +394,16 @@ function renderGantt(tasks, zoom) {
   if (!headerEl || !bodyEl) return;
 
   zoom = zoom || "week";
-  tasks = tasks || [];
+  var allTasks = tasks || [];
+  tasks = window.ProjectTaskSheet && typeof window.ProjectTaskSheet.visibleTasks === "function"
+    ? window.ProjectTaskSheet.visibleTasks(allTasks)
+    : allTasks;
   var pxPerDay = GANTT_PX_PER_DAY[zoom] || GANTT_PX_PER_DAY.week;
-  var range = ganttDateRange(tasks);
+  var range = ganttDateRange(allTasks);
   var totalWidth = range.days * pxPerDay;
   var schedule = ganttSchedule(tasks);
   var criticalMap = ganttCriticalMap(schedule);
+  var baselineMap = ganttBaselineMap();
 
   headerEl.innerHTML = ganttRenderHeader(range, pxPerDay, zoom);
   headerEl.style.width = totalWidth + "px";
@@ -359,7 +415,7 @@ function renderGantt(tasks, zoom) {
   tasks.forEach(function (t) {
     var analysis = schedule && schedule.tasks ? schedule.tasks[String(t.id)] : null;
     rowsHtml += ganttRenderRow(t, range, pxPerDay, totalWidth, criticalMap, analysis,
-      schedule ? schedule.spanDays : null);
+      schedule ? schedule.spanDays : null, baselineMap);
   });
 
   if (!tasks.length) {
@@ -368,7 +424,20 @@ function renderGantt(tasks, zoom) {
     return;
   }
 
-  bodyEl.innerHTML = rowsHtml + ganttRenderArrows(tasks, range, pxPerDay, rowIndexById, criticalMap);
+  var progressLine = "";
+  var project = window.currentProjectData || {};
+  var statusDate = project.status_date || project.statusDate;
+  if (statusDate) {
+    var statusDay = ganttDayNum(statusDate);
+    if (!isNaN(statusDay)) {
+      var lineLeft = (statusDay - range.start + 0.5) * pxPerDay;
+      var lineTitle = ganttT("project-status-line-label", "Status date {date}", { date: statusDate });
+      progressLine = '<div class="gantt-progress-line" style="left:' + lineLeft + 'px" title="' +
+        ganttEscape(lineTitle) + '" aria-label="' + ganttEscape(lineTitle) + '" role="img"></div>';
+    }
+  }
+
+  bodyEl.innerHTML = progressLine + rowsHtml + ganttRenderArrows(tasks, range, pxPerDay, rowIndexById, criticalMap);
   bodyEl.style.width = totalWidth + "px";
   var showCritical = document.getElementById("show-critical");
   bodyEl.setAttribute("data-show-critical", !showCritical || showCritical.checked ? "true" : "false");
@@ -382,6 +451,8 @@ function syncGanttScroll() {
   var table = document.querySelector(".gantt-table");
   var chart = document.querySelector(".gantt-chart");
   if (!table || !chart) return;
+  if (table.getAttribute("data-gantt-sync") === "1") return;
+  table.setAttribute("data-gantt-sync", "1");
 
   var syncing = false;
   table.addEventListener("scroll", function () {

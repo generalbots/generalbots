@@ -197,6 +197,9 @@
         } else {
             setStatus("unknown", t("monitoring-telemetry-unknown", "No samples yet"), stamp);
         }
+        if (window.__gbLiveDrilldown && typeof window.__gbLiveDrilldown.refresh === "function") {
+            window.__gbLiveDrilldown.refresh();
+        }
     }
 
     // A failed poll is a state change like any other. While paused it must be
@@ -264,6 +267,7 @@
                 return response.json();
             })
             .then(function (snapshot) {
+                if (state.controller !== controller) return;
                 if (!snapshot || snapshot.connection !== "connected") {
                     throw new Error("telemetry disconnected");
                 }
@@ -275,7 +279,7 @@
                 if (core) core.textContent = t("monitoring-telemetry-live", "Live telemetry");
             })
             .catch(function (error) {
-                if (error && error.name === "AbortError" && state.controller !== controller) return;
+                if (state.controller !== controller) return;
                 if (!state.root || !state.root.isConnected) return;
                 // Paused views stay frozen: hold the offline transition in the
                 // coalesced queue instead of mutating status now. On resume the

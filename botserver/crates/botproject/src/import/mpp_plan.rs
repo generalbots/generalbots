@@ -164,6 +164,9 @@ pub(super) fn plan_to_import_result(
             hours_per_day,
             ..ProjectSettings::default()
         },
+        status_date: None,
+        revision: 0,
+        baselines: Vec::new(),
     };
 
     let mut stats = ImportStats {
@@ -277,6 +280,16 @@ pub(super) fn plan_to_import_result(
             is_critical: false,
             created_at: Utc::now(),
             updated_at: Utc::now(),
+            actual_start: None,
+            actual_finish: None,
+            remaining_duration_days: None,
+            remaining_work_hours: None,
+            physical_percent_complete: None,
+            percent_work_complete: None,
+            actual_work: Vec::new(),
+            fixed_cost: None,
+            is_manual: None,
+            meta: Default::default(),
         });
         stats.tasks_imported += 1;
     }
@@ -347,6 +360,7 @@ pub(super) fn plan_to_import_result(
                 cost_per_use: None,
                 calendar_id: None,
                 created_at: Utc::now(),
+                meta: Default::default(),
             });
             stats.resources_imported += 1;
         }
@@ -375,6 +389,7 @@ pub(super) fn plan_to_import_result(
                         start_date,
                         end_date,
                         cost: 0.0,
+                        meta: Default::default(),
                     });
                     if let Some(task) = tasks.iter_mut().find(|task| task.id == *task_id) {
                         if !task.assigned_to.contains(resource_id) {

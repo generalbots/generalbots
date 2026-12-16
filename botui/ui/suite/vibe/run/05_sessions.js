@@ -68,21 +68,64 @@
 
 
 
+    var runsListSeq = 0;
+
+    function runsListMessage(text, isError, retry) {
+        var list = q("vibeRunsList");
+        if (!list) return;
+        list.textContent = "";
+        var box = document.createElement("div");
+        box.className = "vibe-rd-empty";
+        if (isError) box.dataset.state = "error";
+        box.setAttribute("role", "status");
+        box.setAttribute("aria-live", "polite");
+        var label = document.createElement("span");
+        label.textContent = text;
+        box.appendChild(label);
+        if (retry) {
+            var button = document.createElement("button");
+            button.type = "button";
+            button.className = "btn-secondary";
+            button.textContent = vibeT("action-retry", "Retry");
+            button.addEventListener("click", function () { loadRuns(); });
+            box.appendChild(button);
+        }
+        list.appendChild(box);
+    }
+
     function loadRuns() {
-        api("/api/vibe/runs?limit=8").then(function (data) {
-            var list = q("vibeRunsList");
-            if (!list) return;
-            var runs = Array.isArray(data) ? data : [];
+        var list = q("vibeRunsList");
+        if (!list) return;
+        var pid = activeProjectId();
+        var sequence = ++runsListSeq;
+        if (!pid) {
+            runsListMessage(vibeT("vibe-run-select-project", "Select a project to see its run history."), false, null);
+            return;
+        }
+        runsListMessage(vibeT("vibe-run-history-loading", "Loading runs…"), false, null);
+        api("/api/vibe/runs?limit=8&project_id=" + encodeURIComponent(pid)).then(function (data) {
+            if (sequence !== runsListSeq || String(activeProjectId() || "") !== String(pid)) return;
+            if (!Array.isArray(data)) {
+                runsListMessage(vibeT("vibe-run-history-unavailable", "Could not load run history."), true, true);
+                return;
+            }
+            var runs = data.filter(function (r) {
+                return r && (!r.project_id || String(r.project_id) === String(pid));
+            });
             if (!runs.length) {
-                list.innerHTML = '<div class="vibe-rd-empty">No runs yet.</div>';
+                runsListMessage(vibeT("vibe-run-history-empty", "No runs for this project yet."), false, null);
                 return;
             }
             list.innerHTML = runs.map(function (r) {
                 var chip = vibeStaleChip(vibeStaleReason(r)) || r.state;
-                return '<div class="vibe-run-item" style="cursor:pointer" data-run="' + vibeRunEsc(r.run_id) + '">' +
+                var countLabel = typeof r.tool_call_count === "number"
+                    ? r.tool_call_count + " " + vibeT("vibe-run-calls", "calls")
+                    : vibeT("vibe-run-calls-unknown", "calls —");
+                var activeClass = state.runId && String(state.runId) === String(r.run_id) ? " active" : "";
+                return '<div class="vibe-run-item' + activeClass + '" style="cursor:pointer" data-run="' + vibeRunEsc(r.run_id) + '">' +
                     '<span class="vibe-chip ' + chipState(r.state) + '">' + vibeRunEsc(chip) + "</span>" +
                     '<span class="meta" title="' + vibeRunEsc(r.intent) + '">' + vibeRunEsc(r.intent || "run") + "</span>" +
-                    '<span class="meta" style="flex:0">' + (r.tool_call_count || 0) + " calls</span>" +
+                    '<span class="meta" style="flex:0">' + vibeRunEsc(countLabel) + "</span>" +
                     "</div>";
             }).join("");
             list.querySelectorAll("[data-run]").forEach(function (el) {
@@ -106,6 +149,9 @@
                 });
                 if (active && active.run_id) runFocus(active.run_id);
             }
+        }).catch(function () {
+            if (sequence !== runsListSeq || String(activeProjectId() || "") !== String(pid)) return;
+            runsListMessage(vibeT("vibe-run-history-unavailable", "Could not load run history."), true, true);
         });
     }
 
@@ -186,24 +232,32 @@
             }
         }
 
-        if (typeof eventData.progress === "number") {
-            state.progress = Math.max(state.progress, eventData.progress);
+        var liveStage = parseLiveStageEvent(eventData);
+        if (liveStage) {
+            mergeStageState(liveStage.stageId, liveStage.status, liveStage.sequence, liveStage.error, liveStage.name);
+            recomputePipelineProgress();
+            if (state.pipeline) renderPipelineStrip();
+            renderRunCard();
+        } else if (typeof eventData.progress === "number") {
+            var nextProgress = Math.min(100, Math.max(0, eventData.progress));
+            if (state.pipeline && Array.isArray(state.pipeline.stages) && state.pipeline.stages.length) {
+                recomputePipelineProgress();
+            } else {
+                if (state.run && ["running", "pending", "awaiting_approval"].indexOf(String(state.run.state)) !== -1) {
+                    nextProgress = Math.min(99, nextProgress);
+                }
+                state.progress = Math.max(state.progress, nextProgress);
+            }
         } else if (eventData.current_step && eventData.total_steps) {
             state.progress = Math.max(state.progress, Math.round((eventData.current_step / eventData.total_steps) * 100));
         }
 
         var phase = phaseForStep(step);
         if (phase) state.phase = phase;
-
-        if (String(step).indexOf("pipeline:") === 0) {
-            var stageId = String(step).replace("pipeline:", "");
-            if (state.pipeline) {
-                var st = state.pipeline.stages.find(function (s) { return s.id === stageId; }) ||
-                    state.pipeline.stages.find(function (s) { return s.kind && stageKindTool(s.kind) === stageId; });
-                if (st) state.stageDone[st.id] = true;
-                state.stageActive = null;
-                renderPipelineStrip();
-            }
+        if (step === "executing_tool" || String(step).indexOf("tool") === 0) {
+            state.phase = "acting";
+            var match = String(eventData.message || "").match(/Executing:\s*([^\s]+)/);
+            if (match) state.currentOperation = match[1];
         }
         renderRunCard();
         if (String(step).indexOf("team:member:") === 0) {

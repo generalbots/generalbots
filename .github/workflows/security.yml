@@ -10,9 +10,9 @@ name: Security
 #
 # What each job protects:
 #   supply-chain   Rust advisories / yanked crates / licenses / sources (deny.toml)
-#   osv            OSV enrichment for Cargo.lock + botui npm lockfiles, published as SARIF
+#   osv            OSV enrichment for Cargo.lock + reviewed npm lockfiles, published as SARIF
 #   secrets        committed credentials across the whole history (.gitleaks.toml)
-#   python         botmodels Python pins (pip-audit)
+#   python         botmodels Python profiles (pip-audit)
 #   sbom           SPDX inventory of the shipped tree, kept as an artifact
 #   workflow-lint  actionlint + "every `uses:` is a commit SHA"
 #   headers        the six IMP-09 headers on the public origin (advisory)
@@ -162,6 +162,7 @@ jobs:
           osv-scanner scan source \
             --lockfile botui/package-lock.json \
             --lockfile botui/ui/suite/js/vendor/package-lock.json \
+            --lockfile botbook/site/package-lock.json \
             --format sarif \
             --output-file /tmp/osv-npm.sarif \
             || true
@@ -180,6 +181,7 @@ jobs:
           osv-scanner scan source \
             --lockfile botui/package-lock.json \
             --lockfile botui/ui/suite/js/vendor/package-lock.json \
+            --lockfile botbook/site/package-lock.json \
             --format json \
             --output-file /tmp/osv-npm.json \
             || true
@@ -252,8 +254,9 @@ jobs:
           set -euo pipefail
           python3 -m venv /tmp/audit-venv
           /tmp/audit-venv/bin/pip install --quiet --disable-pip-version-check "pip-audit==2.10.1"
-          # Feed the WHOLE requirements file to pip-audit. We deliberately do
-          # NOT grep for `==` and do NOT pass `--disable-pip`/`--no-deps`:
+          # Feed EVERY packaged requirements profile (base, optional barcode,
+          # optional notebook extra) WHOLE to pip-audit. We deliberately do NOT
+          # grep for `==` and do NOT pass `--disable-pip`/`--no-deps`:
           # pip-audit rejects non-pinned lines under those flags
           # ("requirement X is not pinned to an exact version"), so the old
           # filter silently skipped every >= / ~= / < / unpinned dependency.
@@ -262,9 +265,11 @@ jobs:
           # no runtime dependency escapes the audit. A new advisory still
           # fails this step; the two accelerate aliases remain the only
           # accepted ignores. Coverage of this command is guarded by
-          # scripts/check_pip_audit_coverage.py in the workflow-lint job.
+          # check-pip-audit-coverage and check-dependency-audit in workflow-lint.
           /tmp/audit-venv/bin/pip-audit \
             --requirement botmodels/requirements.txt \
+            --requirement botmodels/requirements-barcode.txt \
+            --requirement botmodels/requirements-jupyter.txt \
             --progress-spinner off \
             --ignore-vuln GHSA-4j2p-28q2-5m79 \
             --ignore-vuln PYSEC-2026-3804
@@ -354,6 +359,20 @@ jobs:
         # loses its GitHub-only guard, or if the Forgejo mirror drifts from the
         # audit set enforced here.
         run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-supply-chain-gates
+      - name: Dependency audit inputs match the reviewed inventory (#4164)
+        # Fails closed when a tracked manifest/lockfile/requirements input lacks
+        # a disposition, an owner/update decision is missing, or a workflow
+        # (security or advisory draft, GitHub or Forgejo) drifts on its actual
+        # scanner input arguments. Writes only the sanitized coverage summary.
+        run: |
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-dependency-audit -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-dependency-audit -- --report /tmp/dependency-audit-coverage.json
+      - name: Attach sanitized dependency-audit coverage summary (#4164)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-audit-coverage
+          path: /tmp/dependency-audit-coverage.json
+          retention-days: 30
 
   headers:
     name: Public origin headers (advisory)

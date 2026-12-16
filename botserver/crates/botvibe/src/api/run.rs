@@ -342,14 +342,19 @@ pub(crate) async fn list_runs(
     let limit = query.limit.unwrap_or(50).min(200) as usize;
     let offset = query.offset.unwrap_or(0) as usize;
 
-    let (live, persisted) = {
+    let (live, active, persisted) = {
         let runs = api.runs.read().await;
+        let active = api.state.active_runs().read().await;
         (
             runs.clone(),
+            active.clone(),
             api.runs_store.list_runs((limit + offset) as i64),
         )
     };
 
+    // Merge precedence: live active snapshot > in-memory run map > persisted
+    // row. This keeps the card, history and dock on the same ordered snapshot
+    // while the agent loop is still executing.
     let mut merged: Vec<VibeRun> = persisted;
     for run in live.into_values() {
         if let Some(existing) = merged.iter_mut().find(|r| r.run_id == run.run_id) {
@@ -358,12 +363,17 @@ pub(crate) async fn list_runs(
             merged.push(run);
         }
     }
+    for run in active.into_values() {
+        if let Some(existing) = merged.iter_mut().find(|r| r.run_id == run.run_id) {
+            *existing = run;
+        } else {
+            merged.push(run);
+        }
+    }
     merged.sort_by_key(|r| std::cmp::Reverse(r.created_at));
 
-    let filtered: Vec<GetRunResponse> = merged
+    let selected: Vec<GetRunResponse> = merged
         .iter()
-        .skip(offset)
-        .take(limit)
         .filter(|r| {
             query
                 .state
@@ -376,8 +386,25 @@ pub(crate) async fn list_runs(
                 .as_ref()
                 .is_none_or(|f| r.use_case.to_string() == *f)
         })
+        .filter(|r| {
+            query.project_id.as_ref().is_none_or(|pid| {
+                r.config.project_id.as_deref() == Some(pid.as_str())
+            })
+        })
+        .skip(offset)
+        .take(limit)
         .map(run_to_response)
         .collect();
+
+    let mut filtered = Vec::with_capacity(selected.len());
+    for mut response in selected {
+        let events = api
+            .telemetry
+            .get_events_for_run(response.run_id, 300)
+            .await;
+        super::run_metrics::apply_event_summary(&mut response, &events);
+        filtered.push(response);
+    }
 
     Json(filtered)
 }
@@ -412,7 +439,11 @@ pub(crate) async fn get_run_events(
         return run_not_found();
     }
     let events = api.telemetry.get_events_for_run(run_id, 100).await;
-    Json(events).into_response()
+    // Telemetry stores newest-first; the dock/history consume chronological
+    // event order so ordering stays stable across reconnect/replay.
+    let mut ordered = events;
+    ordered.reverse();
+    Json(ordered).into_response()
 }
 
 /// Cuts `text` on a character boundary (not a byte boundary) so logging a

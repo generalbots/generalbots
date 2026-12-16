@@ -53,7 +53,43 @@
     return Array.isArray(task.dependencies) ? task.dependencies : [];
   }
 
-  function blockers(projectTasks) {
+  function progressOf(task) {
+    var pct = task && (task.percent_complete != null ? task.percent_complete : task.percentComplete);
+    return Math.max(0, Math.min(100, Number(pct) || 0));
+  }
+
+  function linkTypeOf(dep) {
+    var key = String(dep && (dep.dependency_type || dep.dependencyType || "finish_to_start"))
+      .trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (key === "ss" || key === "startstart") return "start_to_start";
+    if (key === "ff" || key === "finishfinish") return "finish_to_finish";
+    if (key === "sf" || key === "startfinish") return "start_to_finish";
+    return "finish_to_start";
+  }
+
+  /* Classify each link as upcoming, satisfied or actually blocking. A
+   * start-to-start link is satisfied once its predecessor has started, even
+   * while both tasks are still open. */
+  function dependencyState(task, predecessor, dep) {
+    if (!task || !predecessor) return null;
+    if (!isOpen(task)) return { state: "satisfied", reason: "task-complete" };
+    var type = linkTypeOf(dep);
+    var predPct = progressOf(predecessor);
+    var taskPct = progressOf(task);
+    var predDone = !isOpen(predecessor);
+    if (predDone) return { state: "satisfied", reason: "predecessor-complete" };
+    if (type === "start_to_start" || type === "start_to_finish") {
+      if (predPct > 0) return { state: "satisfied", reason: "predecessor-started" };
+      if (taskPct > 0) return { state: "blocking", reason: "successor-started-before-predecessor" };
+      return { state: "upcoming", reason: "predecessor-not-started" };
+    }
+    if (taskPct > 0 || predPct > 0) {
+      return { state: "blocking", reason: "predecessor-not-finished" };
+    }
+    return { state: "upcoming", reason: "predecessor-not-started" };
+  }
+
+  function linkAudit(projectTasks) {
     var byId = {};
     projectTasks.forEach(function (task) { byId[task.id] = task; });
     var out = [];
@@ -61,10 +97,80 @@
       dependencies(task).forEach(function (dep) {
         var predecessor = byId[dep.predecessor_id || dep.id];
         if (!predecessor) return;
-        if (isOpen(predecessor) && isOpen(task)) out.push({ task: task, blockedBy: predecessor });
+        var status = dependencyState(task, predecessor, dep);
+        if (!status) return;
+        out.push({
+          task: task,
+          blockedBy: predecessor,
+          type: linkTypeOf(dep),
+          lag: dep.lag_days != null ? dep.lag_days : (dep.lagDays || 0),
+          state: status.state,
+          reason: status.reason,
+        });
       });
     });
     return out;
+  }
+
+  function blockers(projectTasks) {
+    return linkAudit(projectTasks).filter(function (row) {
+      return row.state === "blocking";
+    });
+  }
+
+  function inspectTask(projectTasks, taskId, options) {
+    var list = Array.isArray(projectTasks) ? projectTasks : [];
+    var wanted = String(taskId);
+    var task = list.find(function (item) { return String(item.id) === wanted; });
+    if (!task) return null;
+    var links = linkAudit(list);
+    var mine = links.filter(function (row) { return row.task === task; });
+    var scheduleApi = window.GBProjectSchedule;
+    var schedule = scheduleApi && typeof scheduleApi.schedule === "function"
+      ? scheduleApi.schedule(list, Object.assign({
+          working_days: (project() && project().settings && project().settings.working_days) || undefined,
+          holidays: project() && project().settings && project().settings.holidays
+        }, options || {})) : null;
+    var row = schedule && schedule.tasks ? schedule.tasks[wanted] : null;
+    var driving = row && row.isCritical ? mine.find(function (item) { return item.state === "blocking"; }) : null;
+    var downstream = list.filter(function (item) {
+      return isMilestone(item) && isOpen(item) && item.id !== task.id;
+    }).map(function (item) {
+      var dates = schedule && schedule.tasks ? schedule.tasks[String(item.id)] : null;
+      return {
+        id: item.id,
+        name: item.name || item.title || item.id,
+        date: dates ? dates.earlyFinishDate : dateOf(item.end_date || item.endDate),
+        delayedByTask: !!(row && dates && dates.isCritical && row.isCritical)
+      };
+    });
+    return {
+      taskId: task.id,
+      taskName: task.name || task.title || String(task.id),
+      drivingPredecessor: driving ? {
+        id: driving.blockedBy.id,
+        name: driving.blockedBy.name || driving.blockedBy.title || driving.blockedBy.id,
+        type: driving.type,
+        state: driving.state,
+      } : null,
+      restriction: {
+        taskMode: task.task_mode || (task.is_manual ? "manual" : "auto"),
+        constraintType: task.constraint_type || task.constraintType || task.constraint || "as_soon_as_possible",
+        constraintDate: dateOf(task.constraint_date || task.constraintDate),
+        deadline: dateOf(task.deadline),
+      },
+      calendar: (project() && project().settings && (project().settings.source_calendar_name ||
+        project().settings.source_calendar_uid != null ? "project:" + project().settings.source_calendar_uid : "project")) || "project",
+      remainingFloat: row ? row.totalFloatDays : null,
+      negativeFloat: !!(row && row.negativeFloat),
+      conflicts: sampleableConflicts(schedule, wanted),
+      dependencies: mine,
+      downstreamMilestones: downstream,
+    };
+  }
+  function sampleableConflicts(schedule, taskId) {
+    if (!schedule || !Array.isArray(schedule.conflicts)) return [];
+    return schedule.conflicts.filter(function (row) { return String(row.task_id) === String(taskId); });
   }
 
   // The panel and the Chat handoff share this selector, so it must only return
@@ -370,5 +476,8 @@
     render: render,
     requestStatus: requestStatus,
     nextMilestone: nextMilestone,
+    blockers: blockers,
+    linkAudit: linkAudit,
+    inspectTask: inspectTask,
   };
 })(window);

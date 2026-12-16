@@ -107,6 +107,96 @@ fn content_fingerprint(content: &str) -> String {
     format!("{hash:016x}")
 }
 
+fn doc_meta_path(user_identifier: &str, doc_id: &str) -> String {
+    format!("{}/{}.meta.json", get_user_docs_path(user_identifier), doc_id)
+}
+
+fn error_looks_missing(error: &str) -> bool {
+    let lower = error.to_ascii_lowercase();
+    lower.contains("missing")
+        || lower.contains("not found")
+        || lower.contains("no such")
+        || lower.contains("nosuch")
+        || lower.contains("404")
+}
+
+/// Whether any durable source history exists for this document. The source
+/// fingerprint sidecar (or the document metadata origin marker) survives a
+/// process restart even when the package object itself is temporarily
+/// unreadable, so an empty in-memory cache is never mistaken for a new file.
+async fn source_history_exists(
+    store: &dyn DocxSourceStore,
+    user_identifier: &str,
+    doc_id: &str,
+) -> bool {
+    if let Ok(bytes) = store.read(&source_fingerprint_path(user_identifier, doc_id)).await {
+        if !bytes.is_empty() {
+            return true;
+        }
+    }
+    if let Ok(bytes) = store.read(&doc_meta_path(user_identifier, doc_id)).await {
+        if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) {
+            if value.get("docx_origin").is_some() {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+pub(crate) async fn has_source_history(
+    state: &DocState,
+    user_identifier: &str,
+    doc_id: &str,
+) -> bool {
+    let store = DriveDocxSourceStore::from_state(state);
+    source_history_exists(&store, user_identifier, doc_id).await
+}
+
+enum SourceLookup {
+    Found(Vec<u8>),
+    None,
+    Unavailable(DocxPatchWarning),
+}
+
+async fn lookup_original_docx(
+    store: &dyn DocxSourceStore,
+    user_identifier: &str,
+    doc_id: &str,
+) -> SourceLookup {
+    if let Some(bytes) = get_cached_document_bytes(doc_id).await {
+        return SourceLookup::Found(bytes);
+    }
+    match store.read(&docx_path(user_identifier, doc_id)).await {
+        Ok(bytes) => {
+            cache_document_bytes(doc_id, bytes.clone()).await;
+            SourceLookup::Found(bytes)
+        }
+        Err(error) => {
+            if source_history_exists(store, user_identifier, doc_id).await {
+                log::warn!("docs: stored source for {doc_id} is unavailable: {error}");
+                if error_looks_missing(&error) {
+                    SourceLookup::Unavailable(DocxPatchWarning::SourceMissing {
+                        detail: "stored package missing".to_string(),
+                    })
+                } else {
+                    SourceLookup::Unavailable(DocxPatchWarning::SourceReadFailed {
+                        detail: "stored package read failed".to_string(),
+                    })
+                }
+            } else if error_looks_missing(&error) {
+                log::debug!("docs: no stored DOCX for {doc_id}: {error}");
+                SourceLookup::None
+            } else {
+                log::warn!("docs: package read failed for {doc_id} without cached origin: {error}");
+                SourceLookup::Unavailable(DocxPatchWarning::SourceReadFailed {
+                    detail: "stored package read failed".to_string(),
+                })
+            }
+        }
+    }
+}
+
 /// The stored package for a document: the process cache first, then the Drive
 /// copy written beside the HTML. The Drive copy is what survives a restart.
 async fn original_docx(
@@ -114,18 +204,9 @@ async fn original_docx(
     user_identifier: &str,
     doc_id: &str,
 ) -> Option<Vec<u8>> {
-    if let Some(bytes) = get_cached_document_bytes(doc_id).await {
-        return Some(bytes);
-    }
-    match store.read(&docx_path(user_identifier, doc_id)).await {
-        Ok(bytes) => {
-            cache_document_bytes(doc_id, bytes.clone()).await;
-            Some(bytes)
-        }
-        Err(error) => {
-            log::debug!("docs: no stored DOCX for {doc_id}: {error}");
-            None
-        }
+    match lookup_original_docx(store, user_identifier, doc_id).await {
+        SourceLookup::Found(bytes) => Some(bytes),
+        SourceLookup::None | SourceLookup::Unavailable(_) => None,
     }
 }
 
@@ -183,7 +264,8 @@ pub(crate) async fn bytes_with_fidelity_from(
 ) -> Result<DocxBytes, DocxSourceError> {
     let mut report = DocxPatchReport::default();
     let mut stored_package = false;
-    if let Some(original_bytes) = original_docx(store, user_identifier, doc_id).await {
+    match lookup_original_docx(store, user_identifier, doc_id).await {
+        SourceLookup::Found(original_bytes) => {
         stored_package = true;
         // #2044 — untouched save: the HTML is exactly what the import produced,
         // so return the source package instead of rewriting its XML.
@@ -239,6 +321,19 @@ pub(crate) async fn bytes_with_fidelity_from(
         log::warn!(
             "docs: rebuilding {doc_id} from the text model on the caller's explicit request"
         );
+        }
+        SourceLookup::Unavailable(warning) => {
+            // #4255 — a source history exists but the package could not be
+            // read. Never replace it with regenerated text, even on an explicit
+            // rebuild request; keep the stored bytes/fingerprint untouched.
+            let report = DocxPatchReport::refused(warning);
+            log::warn!(
+                "docs: source for {doc_id} is unavailable ({}); refusing to regenerate over it",
+                report.warning_codes()
+            );
+            return Err(DocxSourceError::Refused(report));
+        }
+        SourceLookup::None => {}
     }
     let bytes = convert_html_to_docx(title, content).map_err(DocxSourceError::Rebuild)?;
     let fidelity = if stored_package {
@@ -276,16 +371,56 @@ pub(crate) async fn persist_original_to(
     bytes: &[u8],
     source_content: &str,
 ) -> Result<(), String> {
-    store
+    let fingerprint = serde_json::json!({
+        "content_hash": content_fingerprint(source_content),
+        "docx_source": true,
+    });
+    let fingerprint_bytes = fingerprint.to_string().into_bytes();
+    if let Err(error) = store
         .write(
             &docx_path(user_identifier, doc_id),
             bytes.to_vec(),
             DOCX_CONTENT_TYPE,
         )
         .await
-        .map_err(|e| format!("Failed to store the original DOCX: {e}"))?;
+    {
+        // #4255 — even when persisting the package fails, leave the origin
+        // marker so a later cold save cannot mistake the imported document for
+        // a brand new one and overwrite recoverable bytes.
+        let _ = store
+            .write(
+                &source_fingerprint_path(user_identifier, doc_id),
+                fingerprint_bytes,
+                "application/json",
+            )
+            .await;
+        return Err(format!("Failed to store the original DOCX: {error}"));
+    }
     cache_document_bytes(doc_id, bytes.to_vec()).await;
-    let fingerprint = serde_json::json!({ "content_hash": content_fingerprint(source_content) });
+    store
+        .write(
+            &source_fingerprint_path(user_identifier, doc_id),
+            fingerprint_bytes,
+            "application/json",
+        )
+        .await
+        .map_err(|e| format!("Failed to store the DOCX fingerprint: {e}"))?;
+    Ok(())
+}
+
+/// Records that a document came from an imported DOCX even if the package
+/// write failed. Best effort: callers log the error and keep the import.
+pub async fn mark_docx_source_history(
+    state: &DocState,
+    user_identifier: &str,
+    doc_id: &str,
+    source_content: &str,
+) -> Result<(), String> {
+    let store = DriveDocxSourceStore::from_state(state);
+    let fingerprint = serde_json::json!({
+        "content_hash": content_fingerprint(source_content),
+        "docx_source": true,
+    });
     store
         .write(
             &source_fingerprint_path(user_identifier, doc_id),
@@ -293,8 +428,7 @@ pub(crate) async fn persist_original_to(
             "application/json",
         )
         .await
-        .map_err(|e| format!("Failed to store the DOCX fingerprint: {e}"))?;
-    Ok(())
+        .map_err(|e| format!("Failed to store the DOCX source marker: {e}"))
 }
 
 #[cfg(test)]

@@ -926,7 +926,7 @@ fn check_metadata(
         "mail" => &MAIL_KEYS,
         _ => &[],
     };
-    for key in keys {
+    for &key in keys {
         if !has(metadata, key) {
             findings.push(missing(side, item, &format!("metadata.{key}")));
         }

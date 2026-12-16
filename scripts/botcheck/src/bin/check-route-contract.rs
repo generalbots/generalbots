@@ -299,7 +299,7 @@ fn resolve_path(
         if let Some(inner) = formatted.get(1) {
             let replaced = resolvers.placeholder.replace_all(
                 inner.as_str(),
-                |captures: &Captures| match captures
+                |captures: &Captures<'_>| match captures
                     .get(1)
                     .and_then(|found| consts.get(found.as_str()))
                 {

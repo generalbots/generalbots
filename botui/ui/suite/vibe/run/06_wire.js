@@ -1,185 +1,154 @@
 
 
-    function wire() {
-        var toggle = q("vibeRunDockToggle");
+    var runDockRoot = null;
+    var runDockObserver = null;
+    var runDockDocumentWired = false;
+
+    function mountRunDock(root) {
+        if (!root || root.dataset.runDockMounted === "1") {
+            if (root && runDockRoot === root) refreshRunDockView();
+            return;
+        }
+        root.dataset.runDockMounted = "1";
+        runDockRoot = root;
+        bindRunDock(root);
+        refreshRunDockView();
+        loadRuns();
+        loadSessions();
+        loadTeams();
+        if (window.VibeRunReview && typeof window.VibeRunReview.mount === "function") {
+            window.VibeRunReview.mount();
+        }
+        if (window.VibeRunContext && typeof window.VibeRunContext.refresh === "function") {
+            window.VibeRunContext.refresh();
+        }
+    }
+
+    function refreshRunDockView() {
+        if (state.run) {
+            renderRunCard();
+            renderEventLog();
+            if (state.run.state === "running" || state.run.state === "pending" ||
+                state.run.state === "awaiting_approval") {
+                startPolling();
+                startTicker();
+            } else {
+                freezeElapsed();
+            }
+        } else {
+            var log = q("vibeRunnerLogList");
+            if (log && !log.children.length) {
+                var runEmpty = window.gbT
+                    ? window.gbT("vibe-run-empty", "Run events appear here — use the Chat button to talk to the agent.")
+                    : "Run events appear here — use the Chat button to talk to the agent.";
+                log.innerHTML = '<div class="vibe-rd-empty">' + runEmpty + '</div>';
+            }
+        }
+    }
+
+    function unmountRunDock() {
+        stopPolling();
+        stopTicker();
+        if (state.teamTimer) {
+            clearInterval(state.teamTimer);
+            state.teamTimer = null;
+        }
+        runDockRoot = null;
+    }
+
+    function bindRunDock(root) {
+        var toggle = root.querySelector("#vibeRunDockToggle") || q("vibeRunDockToggle");
         if (toggle) {
             toggle.addEventListener("click", function () {
-                var dock = q("vibeRunDock");
+                var dock = root.querySelector("#vibeRunDock") || q("vibeRunDock");
+                if (!dock) return;
                 var collapsed = dock.classList.toggle("collapsed");
-                var dockArrow = q("vibeRunDockArrow");
+                var dockArrow = root.querySelector("#vibeRunDockArrow") || q("vibeRunDockArrow");
                 if (dockArrow) {
                     dockArrow.innerHTML = window.GBIcons
                         ? window.GBIcons.html(collapsed ? "chevronRight" : "chevronDown", 13) : "";
                 }
             });
         }
-        document.querySelectorAll("[data-rd-collapse]").forEach(function (h) {
-            h.addEventListener("click", function () {
+        root.querySelectorAll("[data-rd-collapse]").forEach(function (h) {
+            if (h.dataset.collapseBound === "1") return;
+            h.dataset.collapseBound = "1";
+            function act(event) {
+                if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+                event.preventDefault();
                 var wrap = q(h.getAttribute("data-rd-collapse"));
                 if (!wrap) return;
                 var open = wrap.style.display !== "none";
                 wrap.style.display = open ? "none" : "";
+                h.setAttribute("aria-expanded", open ? "false" : "true");
                 var arrow = h.querySelector(".vibe-rd-arrow");
                 if (arrow) {
                     arrow.innerHTML = window.GBIcons
                         ? window.GBIcons.html(open ? "chevronRight" : "chevronDown", 13) : "";
                 }
-            });
+            }
+            h.addEventListener("click", act);
+            h.addEventListener("keydown", act);
         });
-        var previewBtn = q("vibePreviewBtn");
+        var previewBtn = root.querySelector("#vibePreviewBtn") || q("vibePreviewBtn");
         if (previewBtn) previewBtn.addEventListener("click", previewProject);
+    }
+
+    function wireDocument() {
+        if (runDockDocumentWired) return;
+        runDockDocumentWired = true;
         document.addEventListener("gb:vibe-run", function (e) {
             if (e.detail && e.detail.run_id) runFocus(e.detail.run_id);
         });
-        if (!document.documentElement.dataset.vibeRunDoneWired) {
-            document.documentElement.dataset.vibeRunDoneWired = "true";
-            document.addEventListener("click", function (event) {
-                var link = event.target && typeof event.target.closest === "function"
-                    ? event.target.closest("a[data-vibe-open-app], a[data-vibe-open-prod]")
-                    : null;
-                if (!link) return;
-                event.preventDefault();
-                var pid = link.getAttribute("data-vibe-open-app") || link.getAttribute("data-vibe-open-prod");
-                if (!pid) return;
-                if (link.hasAttribute("data-vibe-open-app")) {
-                    if (window.VibeShell && window.VibeShell.toolbar &&
-                        typeof window.VibeShell.toolbar.openProjectApp === "function") {
-                        window.VibeShell.toolbar.openProjectApp(pid);
-                    }
-                } else {
-                    openProdTab(link.getAttribute("data-vibe-open-prod-name") || "", pid, state.runId);
+        document.addEventListener("gb:vibe-project", function () {
+            if (q("vibeRunsList")) loadRuns();
+        });
+        document.addEventListener("click", function (event) {
+            var link = event.target && typeof event.target.closest === "function"
+                ? event.target.closest("a[data-vibe-open-app], a[data-vibe-open-prod]")
+                : null;
+            if (!link) return;
+            event.preventDefault();
+            var pid = link.getAttribute("data-vibe-open-app") || link.getAttribute("data-vibe-open-prod");
+            if (!pid) return;
+            if (link.hasAttribute("data-vibe-open-app")) {
+                if (window.VibeShell && window.VibeShell.toolbar &&
+                    typeof window.VibeShell.toolbar.openProjectApp === "function") {
+                    window.VibeShell.toolbar.openProjectApp(pid);
                 }
-            });
+            } else {
+                openProdTab(link.getAttribute("data-vibe-open-prod-name") || "", pid, state.runId);
+            }
+        });
+        document.addEventListener("gb-window-close", function (event) {
+            var id = event && event.detail && event.detail.id;
+            if (id === "vibe-run" || id === "vibe") unmountRunDock();
+        });
+    }
+
+    function observeRunDock() {
+        if (runDockObserver || typeof MutationObserver !== "function") return;
+        function check() {
+            var root = document.getElementById("vibeRunDock");
+            if (root && root !== runDockRoot) mountRunDock(root);
         }
+        runDockObserver = new MutationObserver(function () {
+            check();
+        });
+        runDockObserver.observe(document.body, { childList: true, subtree: true });
+        check();
+    }
+
+    function wire() {
+        wireDocument();
+        observeRunDock();
         loadRuns();
         loadSessions();
         loadTeams();
     }
 
     function init() {
-        if (document.readyState === "loading") {
-            document.addEventListener("DOMContentLoaded", wire);
-        } else {
-            wire();
-        }
-    }
-
-
-    function transportStatus() {
-        if (!state.runId || !state.run) return "IDLE";
-        if (state.paused) return "PAUSED";
-        var s = String(state.run.state || "").toUpperCase();
-        return s === "PENDING" ? "ACTIVE" : s;
-    }
-
-    function play() {
-        if (state.paused) {
-            state.paused = false;
-            uiMsg("▶ Run resumed.");
-            updateRibbonStatus("RESUMED", "ok");
-            pollRun();
-            return;
-        }
-        if (state.runId && hasActiveRun()) {
-            updateRibbonStatus("RUNNING", "running");
-            if (window.VibeWindows) window.VibeWindows.openRunDock();
-            return;
-        }
-        var projectName = typeof currentProject !== "undefined" && currentProject ? String(currentProject) : "";
-        var text = projectName
-            ? "Run and verify the selected project " + projectName
-            : "Run and verify the selected project";
-        start(text, { auto_approve: true }).then(function () {
-            updateRibbonStatus("RUNNING", "running");
-            if (window.VibeWindows && typeof window.VibeWindows.openRunDock === "function") {
-                window.VibeWindows.openRunDock();
-            }
-            var pid = typeof currentProjectId !== "undefined" ? currentProjectId : null;
-            if (pid && window.VibeShell && window.VibeShell.toolbar &&
-                typeof window.VibeShell.toolbar.openProjectApp === "function") {
-                window.VibeShell.toolbar.openProjectApp(pid);
-            }
-        }).catch(function () {
-            updateRibbonStatus("START FAILED", "error");
-        });
-    }
-
-    function pause() {
-        if (!state.runId || !state.run) {
-            updateRibbonStatus("NO RUN TO PAUSE", "hint");
-            return;
-        }
-        state.paused = true;
-        uiMsg("⏸ Paused — the run will hold at its next checkpoint.");
-        updateRibbonStatus("PAUSED — HOLDS AT NEXT CHECKPOINT", "paused");
-    }
-
-    function deploy() {
-        if (state.runId && hasActiveRun()) {
-            uiMsg("⏳ A run is already active — stop it before deploying.");
-            updateRibbonStatus("RUN IN PROGRESS", "hint");
-            return;
-        }
-        var projectName = typeof currentProject !== "undefined" && currentProject ? String(currentProject) : "";
-        var text = projectName
-            ? "Deploy the project " + projectName + " to production"
-            : "Deploy the selected project to production";
-        uiMsg("🚀 Deploying " + projectName + " to production…");
-        start(text, { pipeline_mode: "deploy", auto_approve: true }).then(function () {
-            updateRibbonStatus("DEPLOYING", "running");
-            if (window.VibeWindows && typeof window.VibeWindows.openRunDock === "function") {
-                window.VibeWindows.openRunDock();
-            }
-        }).catch(function () {
-            updateRibbonStatus("DEPLOY FAILED", "error");
-        });
-    }
-
-    function hasActiveRun() {
-        if (!state.runId || !state.run) return false;
-        return ["pending", "running"].indexOf(String(state.run.state)) !== -1;
-    }
-
-    function runStop() {
-        if (!state.runId) {
-            updateRibbonStatus("NO RUN TO STOP", "hint");
-            return;
-        }
-        state.paused = false;
-        api("/api/vibe/run/" + state.runId + "/cancel", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ reason: "Stopped by user" }),
-        }).then(function () {
-            uiMsg("\u23F9 Run stopped.");
-            pollRun();
-        });
-        runClosePreview();
-        updateRibbonStatus("STOPPED", "stop");
+        wire();
     }
 
     init();
-
-    var _origPollRun = pollRun;
-    pollRun = function () {
-        _origPollRun();
-        updateRibbonStatus(state.paused ? "PAUSED" : transportStatus(), state.paused ? "paused" : undefined);
-    };
-
-    window.VibeRun = {
-        start: start,
-        focus: runFocus,
-        onProgress: onProgress,
-        preview: previewProject,
-        play: play,
-        deploy: deploy,
-        pause: pause,
-        stop: runStop,
-    };
-    window.VibeTransport = {
-        play: play,
-        deploy: deploy,
-        pause: pause,
-        stop: runStop,
-        hasActiveRun: hasActiveRun,
-    };

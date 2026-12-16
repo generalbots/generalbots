@@ -399,6 +399,7 @@ mail-signature-preview-placeholder = A prévia usa valores de exemplo; os espaç
 mail-signature-saved = Assinatura salva
 mail-signature-name-required = Dê um nome à assinatura.
 mail-signature-load-failed = Não foi possível carregar a assinatura.
+mail-signature-none = Nenhuma assinatura padrão está definida. Escolha uma assinatura padrão em Assinaturas e insira-a novamente.
 mail-signature-insert = Inserir assinatura
 mail-signature-default = Padrão
 mail-signature-preview = Prévia da assinatura

@@ -326,7 +326,7 @@ pub async fn handle_load_from_drive(
         preflight_passed = true;
     }
 
-    let worksheets = match ext.as_str() {
+    let mut worksheets = match ext.as_str() {
         "csv" | "tsv" => {
             let delimiter = if ext == "tsv" { b'\t' } else { b',' };
             parse_csv_to_worksheets(&bytes, delimiter, &sheet_name).map_err(|e| {
@@ -359,6 +359,10 @@ pub async fn handle_load_from_drive(
             ));
         }
     };
+
+    if matches!(ext.as_str(), "xlsx" | "xlsm") {
+        crate::storage::xlsx_rules_context::resolve_workbook_rules(&bytes, &mut worksheets);
+    }
 
     let sheet = Spreadsheet {
         id: sheet_id.clone(),

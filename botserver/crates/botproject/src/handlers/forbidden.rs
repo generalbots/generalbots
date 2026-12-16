@@ -18,6 +18,36 @@ pub(super) fn bad_request(what: &str) -> ApiError {
         Json(serde_json::json!({ "error": what })),
     )
 }
+
+/// #4273 — durable write failures are never reported as success. Conflicts
+/// return 409 with the current revision so the planner can keep their draft;
+/// storage failures return 500 with a safe message.
+pub(super) fn store_error(error: ProjectStoreError) -> ApiError {
+    match error {
+        ProjectStoreError::NotFound => not_found("Not found"),
+        ProjectStoreError::Conflict { project_id, expected, actual } => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": "The project changed since this edit was prepared.",
+                "code": "revision_conflict",
+                "project_id": project_id,
+                "expected_revision": expected,
+                "current_revision": actual,
+            })),
+        ),
+        ProjectStoreError::Storage(message) => {
+            log::warn!("project durable storage failure: {message}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({
+                    "error": "The change was not saved. The last saved project is unchanged; retry.",
+                    "code": "storage_error",
+                    "durable": false,
+                })),
+            )
+        }
+    }
+}
 /// Detect the import format from a file extension, defaulting to MS Project
 /// XML (the interchange format MS Project writes via File > Save As > XML).
 pub(super) fn format_from_filename(filename: &str) -> ImportFormat {
@@ -117,9 +147,15 @@ pub async fn create_project(
         created_at: Utc::now(),
         updated_at: Utc::now(),
         settings: ProjectSettings::default(),
+        status_date: None,
+        revision: 0,
+        baselines: Vec::new(),
     };
 
-    let created = service.create_project(project).await;
+    let created = match service.create_project_durable(project).await {
+        Ok(project) => project,
+        Err(error) => return Err(store_error(error)),
+    };
     Ok(Json(created))
 }
 pub async fn list_projects(
@@ -146,10 +182,10 @@ pub async fn delete_project(
     Path(project_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     require_project(&service, &user, project_id).await?;
-    if service.delete_project(project_id).await {
-        Ok(Json(serde_json::json!({ "success": true })))
-    } else {
-        Err(not_found("Project not found"))
+    match service.delete_project_durable(project_id).await {
+        Ok(true) => Ok(Json(serde_json::json!({ "success": true }))),
+        Ok(false) => Err(not_found("Project not found")),
+        Err(error) => Err(store_error(error)),
     }
 }
 /// Applies a partial update to a project (issue #873). Loads the project,
@@ -181,11 +217,11 @@ pub async fn update_project(
     }
     project.updated_at = Utc::now();
 
-    service
-        .update_project(project)
-        .await
-        .map(Json)
-        .ok_or_else(|| not_found("Project not found"))
+    match service.update_project_durable(project, req.base_revision).await {
+        Ok(Some(updated)) => Ok(Json(updated)),
+        Ok(None) => Err(not_found("Project not found")),
+        Err(error) => Err(store_error(error)),
+    }
 }
 /// Single-purpose lifecycle transition endpoint (issue #873).
 pub async fn update_project_status(
@@ -199,11 +235,11 @@ pub async fn update_project_status(
     project.status = req.status;
     project.updated_at = Utc::now();
 
-    service
-        .update_project(project)
-        .await
-        .map(Json)
-        .ok_or_else(|| not_found("Project not found"))
+    match service.update_project_durable(project, None).await {
+        Ok(Some(updated)) => Ok(Json(updated)),
+        Ok(None) => Err(not_found("Project not found")),
+        Err(error) => Err(store_error(error)),
+    }
 }
 pub async fn create_task(
     State(service): State<Arc<ProjectService>>,
@@ -211,12 +247,58 @@ pub async fn create_task(
     Path(project_id): Path<Uuid>,
     Json(req): Json<CreateTaskRequest>,
 ) -> Result<Json<ProjectTask>, ApiError> {
-    require_project(&service, &user, project_id).await?;
+    let project = require_project(&service, &user, project_id).await?;
 
-    // #3745 — `duration_days` is an inclusive count: a task from Jan 5 through
-    // Jan 7 is three days, so its stored end date is start + (duration - 1).
-    let end_date = req.start_date
-        + chrono::Duration::days(i64::from(req.duration_days.saturating_sub(1)));
+    // #4277 — duration days are working days on the project calendar: Friday
+    // through Monday is two working days, and a closed Monday moves the finish.
+    let duration_days = req.duration_days;
+    let span = duration_days.max(1).saturating_sub(1);
+    let mut end_date = crate::work_time::working_end_date(
+        &project.settings,
+        req.start_date,
+        span,
+    );
+    let start_datetime = req.start_datetime;
+    let duration_minutes = req.duration_working_minutes;
+    let elapsed = req.elapsed_duration.unwrap_or(false);
+    let mut end_datetime = req.end_datetime;
+    if let Some(minutes) = duration_minutes {
+        let start_at = start_datetime.unwrap_or_else(|| {
+            crate::work_time::datetime_from_date_and_minute(req.start_date, 9 * 60)
+        });
+        let finish_at = crate::work_time::add_working_minutes(
+            &project.settings,
+            start_at,
+            minutes,
+            elapsed,
+        );
+        end_datetime = Some(finish_at);
+        end_date = finish_at.date();
+    } else if start_datetime.is_some() && end_datetime.is_none() {
+        let start_at = start_datetime.unwrap_or_else(|| {
+            crate::work_time::datetime_from_date_and_minute(req.start_date, 9 * 60)
+        });
+        let minutes = (f64::from(duration_days.max(1))
+            * f64::from(project.settings.hours_per_day.max(0.1)) * 60.0)
+            .round() as u32;
+        end_datetime = Some(crate::work_time::add_working_minutes(
+            &project.settings,
+            start_at,
+            minutes,
+            elapsed,
+        ));
+        if let Some(finish) = end_datetime {
+            end_date = finish.date();
+        }
+    }
+    let task_mode = req.task_mode.unwrap_or_else(|| {
+        if req.constraint_type == Some(TaskConstraintType::AsLateAsPossible) {
+            TaskMode::Auto
+        } else {
+            TaskMode::Auto
+        }
+    });
+    let constraint_type = req.constraint_type.unwrap_or_default();
 
     let task = ProjectTask {
         id: Uuid::new_v4(),
@@ -227,8 +309,8 @@ pub async fn create_task(
         task_type: req.task_type.unwrap_or(TaskType::Task),
         start_date: req.start_date,
         end_date,
-        duration_days: req.duration_days,
-        duration_working_minutes: None,
+        duration_days,
+        duration_working_minutes: duration_minutes,
         percent_complete: 0,
         status: TaskStatus::NotStarted,
         priority: req.priority.unwrap_or(TaskPriority::Normal),
@@ -238,17 +320,38 @@ pub async fn create_task(
         actual_hours: None,
         cost: None,
         notes: None,
-        wbs: "1".to_string(),
-        outline_level: 1,
+        wbs: req.wbs.unwrap_or_else(|| "1".to_string()),
+        outline_level: req.outline_level.unwrap_or(1).max(1),
         is_milestone: req.is_milestone.unwrap_or(false),
         is_summary: false,
         is_critical: false,
         created_at: Utc::now(),
         updated_at: Utc::now(),
+        actual_start: None,
+        actual_finish: None,
+        remaining_duration_days: None,
+        remaining_work_hours: None,
+        physical_percent_complete: None,
+        percent_work_complete: None,
+        actual_work: Vec::new(),
+        fixed_cost: None,
+        is_manual: Some(task_mode == TaskMode::Manual),
+        meta: TaskMeta {
+            task_mode: Some(task_mode),
+            constraint_type: Some(constraint_type),
+            constraint_date: req.constraint_date,
+            deadline: req.deadline,
+            start_datetime,
+            end_datetime,
+            elapsed_duration: elapsed,
+            ..TaskMeta::default()
+        },
     };
 
-    let created = service.create_task(task).await;
-    Ok(Json(created))
+    match service.create_task_durable(task).await {
+        Ok(created) => Ok(Json(created)),
+        Err(error) => Err(store_error(error)),
+    }
 }
 pub async fn get_tasks(
     State(service): State<Arc<ProjectService>>,
@@ -266,9 +369,10 @@ pub async fn update_task_progress(
     Json(req): Json<UpdateProgressRequest>,
 ) -> Result<Json<ProjectTask>, ApiError> {
     require_task(&service, &user, task_id).await?;
-    match service.update_task_progress(task_id, req.percent_complete).await {
-        Some(task) => Ok(Json(task)),
-        None => Err(not_found("Task not found")),
+    match service.update_task_progress_durable(task_id, req.percent_complete).await {
+        Ok(Some(task)) => Ok(Json(task)),
+        Ok(None) => Err(not_found("Task not found")),
+        Err(error) => Err(store_error(error)),
     }
 }
 pub async fn add_dependency(
@@ -279,11 +383,18 @@ pub async fn add_dependency(
 ) -> Result<Json<ProjectTask>, ApiError> {
     require_task(&service, &user, task_id).await?;
     match service
-        .add_dependency(task_id, req.predecessor_id, req.dependency_type, req.lag_days.unwrap_or(0))
+        .add_dependency_durable(
+            task_id,
+            req.predecessor_id,
+            req.dependency_type,
+            req.lag_days.unwrap_or(0),
+            req.lag_working_ticks,
+        )
         .await
     {
-        Some(task) => Ok(Json(task)),
-        None => Err(not_found("Task not found")),
+        Ok(Some(task)) => Ok(Json(task)),
+        Ok(None) => Err(not_found("Task not found")),
+        Err(error) => Err(store_error(error)),
     }
 }
 pub async fn get_gantt_chart(

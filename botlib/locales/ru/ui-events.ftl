@@ -47,6 +47,7 @@ events-occurs = Произошло в
 events-enqueued = Передано в очередь в
 events-delivery-queued = В очереди для подписчиков
 events-delivery-dead = Не доставлено
+events-delivery-delivered = Доставлено
 events-correlation = Ссылка корреляции
 events-inspector-empty = Выберите событие для проверки.
 events-subscription = Подписка

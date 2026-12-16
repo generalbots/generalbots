@@ -146,11 +146,8 @@ impl AgentLoop {
                     }
 
                     let latency = start.elapsed().as_millis() as u64;
-                    let success = tool_call
-                        .result
-                        .as_ref()
-                        .map(|r| r.success)
-                        .unwrap_or(false);
+                    let success = tool_call.handler_succeeded();
+                    let failure_diagnostic = tool_call.recorded_failure();
 
                     self.telemetry
                         .record_tool_call(ToolCallRecord {
@@ -161,29 +158,30 @@ impl AgentLoop {
                             tokens: None,
                             cost: 0.0,
                             success,
-                            error: tool_call.result.as_ref().and_then(|r| r.error.clone()),
+                            error: failure_diagnostic.clone(),
                             metadata: std::collections::HashMap::new(),
                         })
                         .await;
 
-                    let result_summary = tool_call
-                        .result
-                        .as_ref()
-                        .map(|r| {
-                            if r.success {
-                                let data = if r.data.is_null()
-                                    || r.data.as_object().is_some_and(|m| m.is_empty())
-                                {
-                                    "no data returned".to_string()
-                                } else {
-                                    r.data.to_string()
-                                };
-                                format!("Success: {data}")
+                    let result_summary = match (tool_call.result.as_ref(), success) {
+                        (Some(r), true) => {
+                            let data = if r.data.is_null()
+                                || r.data.as_object().is_some_and(|m| m.is_empty())
+                            {
+                                "no data returned".to_string()
                             } else {
-                                format!("Failed: {}", r.error.as_deref().unwrap_or("unknown"))
-                            }
-                        })
-                        .unwrap_or_else(|| "No result".to_string());
+                                r.data.to_string()
+                            };
+                            format!("Success: {data}")
+                        }
+                        (_, false) => format!(
+                            "Failed: {}",
+                            failure_diagnostic
+                                .as_deref()
+                                .unwrap_or("unknown failure")
+                        ),
+                        (None, true) => "Success: no data returned".to_string(),
+                    };
 
                     context.add_assistant_message(format!(
                         "Tool {} result: {}",

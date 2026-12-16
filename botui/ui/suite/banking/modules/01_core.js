@@ -7,6 +7,7 @@ Object.assign(app, {
         transactions: [], platforms: [], reconcilePairs: [],
         accounts: [], accountsLoaded: false, accountsLoading: null, accountsError: null,
         pix: [], statements: [], settings: null,
+        transactionQuery: '', transactionAccount: '', transactionRange: '',
         selectedBank: null, selectedPlat: null, transferDirection: 'out'
     },
 
@@ -23,6 +24,20 @@ Object.assign(app, {
         });
         const search = document.getElementById('bankingSearch');
         if (search) search.addEventListener('input', e => this.filterTransactions(e.target.value));
+        const range = document.getElementById('bankingDateRange');
+        if (range) range.addEventListener('change', e => {
+            this.state.transactionRange = e.target.value;
+            this.renderSummary();
+            this.renderTransactions();
+        });
+        const accountFilter = document.getElementById('bankingAccountFilter');
+        if (accountFilter) accountFilter.addEventListener('change', e => {
+            this.state.transactionAccount = e.target.value;
+            this.renderSummary();
+            this.renderTransactions();
+        });
+        this.renderAccountFilter();
+        if (accountFilter) this.loadAccounts().then(() => this.renderAccountFilter()).catch(() => {});
         this.refresh();
         const params = window.__gbAppParams__ || {};
         if (params.transaction_id) {

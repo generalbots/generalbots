@@ -16,6 +16,7 @@ pub struct CreateRunResponse {
 pub struct ListRunsQuery {
     pub state: Option<String>,
     pub use_case: Option<String>,
+    pub project_id: Option<String>,
     pub limit: Option<u32>,
     pub offset: Option<u32>,
 }

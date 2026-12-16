@@ -201,25 +201,48 @@ fn non_empty(s: &str) -> Option<String> {
     }
 }
 
-/// Expands a literal (comma-separated) list validation into its allowed values.
-fn list_values(validation_type: &str, formula1: &str) -> Option<Vec<String>> {
-    if validation_type != "list" || formula1.is_empty() {
+/// Expands a literal quoted list validation (`"Yes,No"`) into its allowed
+/// values. Named ranges, direct ranges, structured references and expressions
+/// return `None` so a formula token is never turned into a selectable literal
+/// (#4262).
+pub(crate) fn literal_list_values(formula1: &str) -> Option<Vec<String>> {
+    let trimmed = formula1.trim();
+    let body = trimmed.strip_prefix('=').unwrap_or(trimmed).trim();
+    if body.len() < 2 || !body.starts_with('"') || !body.ends_with('"') {
         return None;
     }
-    // A range-backed list ("$A$1:$A$5") is resolved at render time, not here.
-    if formula1.contains('$') || formula1.contains(':') {
-        return None;
+    let inner = &body[1..body.len() - 1];
+    let mut unescaped = String::with_capacity(inner.len());
+    let mut chars = inner.chars();
+    while let Some(ch) = chars.next() {
+        if ch == '"' {
+            if chars.next() == Some('"') {
+                unescaped.push('"');
+            } else {
+                return None;
+            }
+        } else {
+            unescaped.push(ch);
+        }
     }
-    let values: Vec<String> = formula1
+    let values: Vec<String> = unescaped
         .split(',')
-        .map(|v| v.trim().trim_matches('"').to_string())
-        .filter(|v| !v.is_empty())
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
         .collect();
     if values.is_empty() {
         None
     } else {
         Some(values)
     }
+}
+
+/// Expands a literal (comma-separated) list validation into its allowed values.
+fn list_values(validation_type: &str, formula1: &str) -> Option<Vec<String>> {
+    if validation_type != "list" || formula1.is_empty() {
+        return None;
+    }
+    literal_list_values(formula1)
 }
 
 /// Parses an A1 range (`A1:B10`) into zero-based (start_row, start_col, end_row, end_col).

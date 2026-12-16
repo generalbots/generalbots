@@ -57,20 +57,38 @@ struct Edge {
     lag: i64,
 }
 
-/// Inclusive working-day duration. A milestone occupies one day; a task
-/// without a stored duration falls back to its stored date span.
+/// Inclusive working-day duration. A zero-duration milestone contributes no
+/// working day. A task marked as a milestone with an explicit positive
+/// duration keeps that duration; a task without a stored duration falls back
+/// to its stored date span.
 fn duration_days(task: &ProjectTask) -> u32 {
-    if task.is_milestone || matches!(task.task_type, TaskType::Milestone) {
-        return 1;
-    }
     if task.duration_days > 0 {
         return task.duration_days;
+    }
+    if task.is_milestone || matches!(task.task_type, TaskType::Milestone) {
+        return 0;
     }
     let span = (task.end_date - task.start_date).num_days();
     if span >= 0 {
         (span + 1).min(i64::from(u32::MAX)) as u32
     } else {
         1
+    }
+}
+
+/// Working days between start and finish for inclusive day durations. A
+/// zero-duration milestone starts and finishes on the same working day.
+fn finish_offset(duration: u32) -> i64 {
+    i64::from(duration.saturating_sub(1))
+}
+
+/// Finish-to-start successors move to the next working day, except a
+/// zero-duration milestone gate which sits at its predecessor's finish.
+fn fs_start_offset(successor_duration: u32) -> i64 {
+    if successor_duration > 0 {
+        1
+    } else {
+        0
     }
 }
 
@@ -149,7 +167,7 @@ pub(super) fn build_schedule(
             let start = boundary_start(&calendar, origin, task.start_date, None);
             EarlyDates {
                 early_start: start,
-                early_finish: calendar.shift(start, i64::from(duration) - 1),
+                early_finish: calendar.shift(start, finish_offset(duration)),
                 duration,
             }
         });
@@ -165,18 +183,19 @@ pub(super) fn build_schedule(
                 continue;
             };
             let succ_duration = duration_days(succ_task);
-            let succ_days = i64::from(succ_duration) - 1;
+            let succ_span = finish_offset(succ_duration);
             let need_start = match edge.kind {
                 DependencyType::StartToStart => calendar.shift(pred.early_start, edge.lag),
                 DependencyType::FinishToFinish => {
-                    calendar.shift(calendar.shift(pred.early_finish, edge.lag), -succ_days)
+                    calendar.shift(calendar.shift(pred.early_finish, edge.lag), -succ_span)
                 }
                 DependencyType::StartToFinish => {
-                    calendar.shift(calendar.shift(pred.early_start, edge.lag), -succ_days)
+                    calendar.shift(calendar.shift(pred.early_start, edge.lag), -succ_span)
                 }
-                DependencyType::FinishToStart => {
-                    calendar.shift(pred.early_finish, 1 + edge.lag)
-                }
+                DependencyType::FinishToStart => calendar.shift(
+                    pred.early_finish,
+                    fs_start_offset(succ_duration) + edge.lag,
+                ),
             };
             let succ_start = boundary_start(
                 &calendar,
@@ -184,7 +203,7 @@ pub(super) fn build_schedule(
                 succ_task.start_date,
                 Some(need_start),
             );
-            let succ_finish = calendar.shift(succ_start, succ_days);
+            let succ_finish = calendar.shift(succ_start, succ_span);
             let replace = match early.get(&edge.succ_id) {
                 None => true,
                 Some(current) => {
@@ -228,7 +247,7 @@ pub(super) fn build_schedule(
             let start = boundary_start(&calendar, origin, task.start_date, None);
             EarlyDates {
                 early_start: start,
-                early_finish: calendar.shift(start, i64::from(duration) - 1),
+                early_finish: calendar.shift(start, finish_offset(duration)),
                 duration,
             }
         });
@@ -263,7 +282,7 @@ pub(super) fn build_schedule(
             *id,
             LateDates {
                 late_finish: project_end,
-                late_start: calendar.shift(project_end, -(i64::from(duration) - 1)),
+                late_start: calendar.shift(project_end, -finish_offset(duration)),
             },
         );
     }
@@ -274,33 +293,38 @@ pub(super) fn build_schedule(
             None => continue,
         };
         let edges = incoming.get(succ_id).cloned().unwrap_or_default();
+        let Some(succ_task) = by_id.get(succ_id).copied() else {
+            continue;
+        };
+        let succ_duration = duration_days(succ_task);
         for edge in edges {
             let Some(pred_task) = by_id.get(&edge.pred_id).copied() else {
                 continue;
             };
-            let pred_days = i64::from(duration_days(pred_task)) - 1;
+            let pred_span = finish_offset(duration_days(pred_task));
             let bound_finish = match edge.kind {
                 DependencyType::StartToStart => calendar.shift(
                     calendar.shift(succ_late.late_start, -edge.lag),
-                    pred_days,
+                    pred_span,
                 ),
                 DependencyType::FinishToFinish => {
                     calendar.shift(succ_late.late_finish, -edge.lag)
                 }
                 DependencyType::StartToFinish => calendar.shift(
                     calendar.shift(succ_late.late_finish, -edge.lag),
-                    pred_days,
+                    pred_span,
                 ),
-                DependencyType::FinishToStart => {
-                    calendar.shift(succ_late.late_start, -(1 + edge.lag))
-                }
+                DependencyType::FinishToStart => calendar.shift(
+                    succ_late.late_start,
+                    -(fs_start_offset(succ_duration) + edge.lag),
+                ),
             };
             if let Some(pred_late) = late.get_mut(&edge.pred_id) {
                 if bound_finish < pred_late.late_finish {
                     pred_late.late_finish = bound_finish;
-                    pred_late.late_start = calendar.shift(bound_finish, -pred_days);
+                    pred_late.late_start = calendar.shift(bound_finish, -pred_span);
                 } else {
-                    let candidate_start = calendar.shift(bound_finish, -pred_days);
+                    let candidate_start = calendar.shift(bound_finish, -pred_span);
                     if candidate_start < pred_late.late_start {
                         pred_late.late_start = candidate_start;
                     }
@@ -320,6 +344,7 @@ pub(super) fn build_schedule(
         let mut free_float = total_float;
         if let Some(edges) = outgoing.get(id).filter(|edges| !edges.is_empty()) {
             let mut tightest = i64::MAX;
+            let pred_span = finish_offset(dates.duration);
             for edge in edges {
                 let Some(succ) = early.get(&edge.succ_id) else {
                     continue;
@@ -327,18 +352,19 @@ pub(super) fn build_schedule(
                 let allowed_finish = match edge.kind {
                     DependencyType::StartToStart => calendar.shift(
                         calendar.shift(succ.early_start, -edge.lag),
-                        i64::from(dates.duration) - 1,
+                        pred_span,
                     ),
                     DependencyType::FinishToFinish => {
                         calendar.shift(succ.early_finish, -edge.lag)
                     }
                     DependencyType::StartToFinish => calendar.shift(
                         calendar.shift(succ.early_finish, -edge.lag),
-                        i64::from(dates.duration) - 1,
+                        pred_span,
                     ),
-                    DependencyType::FinishToStart => {
-                        calendar.shift(succ.early_start, -(1 + edge.lag))
-                    }
+                    DependencyType::FinishToStart => calendar.shift(
+                        succ.early_start,
+                        -(fs_start_offset(succ.duration) + edge.lag),
+                    ),
                 };
                 let gap = calendar.count_working_days(
                     add_days(dates.early_finish, 1),
@@ -426,3 +452,6 @@ pub(super) fn build_critical_path_analysis(
 #[cfg(test)]
 #[path = "schedule_tests.rs"]
 mod schedule_tests;
+#[cfg(test)]
+#[path = "milestone_schedule_tests.rs"]
+mod milestone_schedule_tests;

@@ -381,37 +381,11 @@ async function testLists() {
 /* ── Row 9: Message Templates forwarding ──────────────────────────────── */
 
 function testTemplatesForward() {
-    const cases = [
-        ["", "/campaigns?tab=templates"],
-        ["?template=tpl-4", "/campaigns?tab=templates&template=tpl-4"],
-        ["?template_id=tpl-5", "/campaigns?tab=templates&template=tpl-5"],
-        ["?id=tpl-6", "/campaigns?tab=templates&template=tpl-6"],
-        ["?template=tpl-7&mode=preview", "/campaigns?tab=templates&template=tpl-7&mode=preview"],
-    ];
-
-    cases.forEach(([search, expected]) => {
-        const doc = createDocument();
-        const replaced = [];
-        const sandbox = baseSandbox(doc, {
-            location: {
-                search,
-                href: "http://localhost:3000/templates",
-                replace(url) { replaced.push(url); },
-            },
-            URLSearchParams,
-        });
-        run(sandbox, "templates/templates.js");
-        check(replaced.length === 1, "templates redirects once for " + (search || "no query"));
-        check(replaced[0] === expected, "templates forwards " + (search || "no query") + " to " + expected,
-            "got " + replaced[0]);
-    });
-
-    /* #3376 retired the standalone launcher entry; the forwarding page is the
-     * only /templates surface left. */
+    /* #3376 retired the standalone launcher entry, its forwarding page and
+     * the server redirect; only the live Campaigns tab remains. */
     const registry = src("js/window-manager/01_registry.js");
     check(registry.indexOf('id: "templates"') === -1, "the shared registry has no Templates launcher entry");
-    check(src("templates/templates.html").indexOf("/suite/templates/templates.js") !== -1,
-        "the /templates fragment loads the forwarding script");
+    check(registry.indexOf("APP_ALIASES") === -1, "the shared registry has no legacy alias map");
 }
 
 /* ── Row 11: Assistant recovery banner ────────────────────────────────── */

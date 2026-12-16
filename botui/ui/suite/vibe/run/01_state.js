@@ -8,10 +8,15 @@
         metrics: null,
         events: [],
         pipeline: null,
+        pipelineMode: "",
+        pipelineKey: "",
         progress: 0,
         phase: "planning",
         stageDone: {},
+        stageStates: {},
         stageActive: null,
+        currentOperation: "",
+        runWaitCondition: "",
         pollTimer: null,
         tickTimer: null,
         teamTimer: null,
@@ -50,10 +55,15 @@
             metrics: state.metrics,
             events: state.events.slice(),
             pipeline: state.pipeline,
+            pipelineMode: state.pipelineMode,
+            pipelineKey: state.pipelineKey,
             progress: state.progress,
             phase: state.phase,
             stageDone: Object.assign({}, state.stageDone),
+            stageStates: Object.assign({}, state.stageStates),
             stageActive: state.stageActive,
+            currentOperation: state.currentOperation,
+            runWaitCondition: state.runWaitCondition,
             paused: state.paused,
         };
     }
@@ -78,10 +88,15 @@
         state.metrics = null;
         state.events = [];
         state.loadedPipeline = false;
+        state.pipelineMode = "";
+        state.pipelineKey = "";
         state.progress = 0;
         state.phase = "planning";
         state.stageDone = {};
+        state.stageStates = {};
         state.stageActive = null;
+        state.currentOperation = "";
+        state.runWaitCondition = "";
         state.paused = false;
         var card = q("vibeRunCard");
         if (card) card.classList.remove("visible");
@@ -115,11 +130,16 @@
         state.metrics = saved.metrics;
         state.events = saved.events.slice();
         state.pipeline = saved.pipeline;
+        state.pipelineMode = saved.pipelineMode || "";
+        state.pipelineKey = saved.pipelineKey || "";
         state.loadedPipeline = !!saved.pipeline;
         state.progress = saved.progress;
         state.phase = saved.phase;
         state.stageDone = Object.assign({}, saved.stageDone);
+        state.stageStates = Object.assign({}, saved.stageStates || {});
         state.stageActive = saved.stageActive;
+        state.currentOperation = saved.currentOperation || "";
+        state.runWaitCondition = saved.runWaitCondition || "";
         state.paused = saved.paused;
         renderRunCard();
         renderEventLog();

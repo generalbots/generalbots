@@ -148,9 +148,57 @@ pub fn extract_images(sheet: &umya_spreadsheet::Worksheet) -> Option<Vec<SheetIm
     }
 }
 
+/// Splits a defined-name union on commas outside quoted sheet names. A quoted
+/// sheet name may contain commas and doubled apostrophes (#4264).
+pub(crate) fn split_defined_union(address: &str) -> Vec<&str> {
+    let bytes = address.as_bytes();
+    let mut parts = Vec::new();
+    let mut start = 0usize;
+    let mut quoted = false;
+    let mut index = 0usize;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if byte == b'\'' {
+            if quoted && bytes.get(index + 1) == Some(&b'\'') {
+                index += 2;
+                continue;
+            }
+            quoted = !quoted;
+        } else if byte == b',' && !quoted {
+            parts.push(&address[start..index]);
+            start = index + 1;
+        }
+        index += 1;
+    }
+    parts.push(&address[start..]);
+    parts
+}
+
+/// Returns the part after the `!` that separates a (possibly quoted) sheet
+/// name from its A1 range; a `!` inside a quoted sheet name is ignored.
+pub(crate) fn strip_defined_name_sheet(part: &str) -> &str {
+    let bytes = part.as_bytes();
+    let mut quoted = false;
+    let mut index = 0usize;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if byte == b'\'' {
+            if quoted && bytes.get(index + 1) == Some(&b'\'') {
+                index += 2;
+                continue;
+            }
+            quoted = !quoted;
+        } else if byte == b'!' && !quoted {
+            return &part[index + 1..];
+        }
+        index += 1;
+    }
+    part
+}
+
 /// Reads the `_xlnm.Print_Titles` defined names (E11), keyed by the 0-based
 /// worksheet index. The address is normalised from `'Sheet1'!$1:$3,'Sheet1'!$A:$B`
-/// to `rows = "1:3"`, `columns = "A:B"`.
+/// to `rows = "1:3"`, `columns = "A:B"`, splitting only outside quoted names.
 pub fn extract_print_titles(workbook: &umya_spreadsheet::Workbook) -> HashMap<usize, PrintTitles> {
     let mut map: HashMap<usize, PrintTitles> = HashMap::new();
     for name in workbook.defined_names() {
@@ -159,35 +207,43 @@ pub fn extract_print_titles(workbook: &umya_spreadsheet::Workbook) -> HashMap<us
         }
         let sheet_index = name.local_sheet_id() as usize;
         let titles = map.entry(sheet_index).or_default();
-        for part in name.address().split(',') {
-            let range = part.rsplit('!').next().unwrap_or(part).replace('$', "");
+        for part in split_defined_union(name.address()) {
+            let range = strip_defined_name_sheet(part).trim().replace('$', "");
             if range.is_empty() {
                 continue;
             }
             // Row ranges are all digits ("1:3"); column ranges contain letters ("A:B").
             if range.chars().any(|c| c.is_ascii_alphabetic()) {
-                titles.columns = Some(range);
+                titles.columns = Some(join_range(titles.columns.take(), &range));
             } else {
-                titles.rows = Some(range);
+                titles.rows = Some(join_range(titles.rows.take(), &range));
             }
         }
     }
     map
 }
 
+fn join_range(existing: Option<String>, range: &str) -> String {
+    match existing {
+        Some(existing) if !existing.is_empty() => format!("{existing},{range}"),
+        _ => range.to_string(),
+    }
+}
+
 /// Reads the `_xlnm.Print_Area` defined names (E11), keyed by the 0-based
 /// worksheet index. The address is normalised from `Sheet1!$A$1:$D$10` to the
-/// bare A1 range `A1:D10`; comma-separated multi-areas are split.
+/// bare A1 range `A1:D10`; comma-separated multi-areas are split only outside
+/// quoted sheet names, so `'Revenue, West'!$A$6:$J$78,'Revenue, West'!$M$6:$O$20`
+/// yields two areas.
 pub fn extract_print_areas(workbook: &umya_spreadsheet::Workbook) -> HashMap<usize, Vec<String>> {
     let mut map: HashMap<usize, Vec<String>> = HashMap::new();
     for name in workbook.defined_names() {
         if name.name() != "_xlnm.Print_Area" {
             continue;
         }
-        let address = name.address();
         let sheet_index = name.local_sheet_id() as usize;
-        for part in address.split(',') {
-            let range = part.rsplit('!').next().unwrap_or(part).replace('$', "");
+        for part in split_defined_union(name.address()) {
+            let range = strip_defined_name_sheet(part).trim().replace('$', "");
             if !range.is_empty() {
                 map.entry(sheet_index).or_default().push(range);
             }

@@ -38,6 +38,21 @@ updates:
       - dependency-name: "gtk*"
         update-types: ["version-update:semver-major"]
 
+  # Offline checker tools have their own pinned lockfile (#4164).
+  - package-ecosystem: cargo
+    directory: "/scripts/botcheck"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:05"
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - ci
+    commit-message:
+      prefix: "chore(tools)"
+
   # The workflow files themselves are supply chain: a stale action is an
   # unaudited action. Dependabot rewrites the SHA and keeps the `# vX` comment.
   - package-ecosystem: github-actions
@@ -55,7 +70,9 @@ updates:
     commit-message:
       prefix: "chore(ci)"
 
-  # botmodels is the Python tooling that runs the model server.
+  # botmodels is the Python tooling that runs the model server. The directory
+  # covers every reviewed profile: requirements.txt (base),
+  # requirements-barcode.txt (optional) and requirements-jupyter.txt (optional).
   - package-ecosystem: pip
     directory: "/botmodels"
     schedule:
@@ -85,3 +102,35 @@ updates:
       - frontend
     commit-message:
       prefix: "chore(ui)"
+
+  # Vendored browser package metadata lockfile; the copied bundles themselves
+  # stay hash-pinned in botui/ui/suite/js/vendor/vendored-js.toml (#2742).
+  - package-ecosystem: npm
+    directory: "/botui/ui/suite/js/vendor"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:35"
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - frontend
+    commit-message:
+      prefix: "chore(vendor)"
+
+  # Published documentation site build (botbook/site/package.json, npm ci in
+  # ci.yml docs-publish). Its lockfile is audited by OSV (#4164).
+  - package-ecosystem: npm
+    directory: "/botbook/site"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:40"
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - docs
+    commit-message:
+      prefix: "chore(docs)"

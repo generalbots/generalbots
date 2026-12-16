@@ -47,6 +47,7 @@ events-occurs = 発生時刻
 events-enqueued = キュー投入時刻
 events-delivery-queued = 購読者向けにキュー済み
 events-delivery-dead = デッドレター
+events-delivery-delivered = 配信済み
 events-correlation = 相関参照
 events-inspector-empty = イベントを選択して検査します。
 events-subscription = 購読

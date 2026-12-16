@@ -8,10 +8,8 @@
   var strip = null;
   var items = readStore();
 
-  // #3377/#3378/#3424/#3430/#3432/#3555 — stored pins must not outlive the app
-  // they point at. The one compatibility table (window-manager/01b_compat.js)
-  // migrates aliases (`clock-widget`→Clock, Minutes→Meet, Templates→Campaigns)
-  // and drops ids with no surviving surface, reporting each unmatched id.
+  // Stored pins that point at a missing app are dropped by the shared
+  // resolver (window-manager/01b_compat.js), reporting each unmatched id.
   function migrateItem(item) {
     var WM = window.__GBWindowManager || {};
     if (WM.migratePinnedItem) return WM.migratePinnedItem(item);

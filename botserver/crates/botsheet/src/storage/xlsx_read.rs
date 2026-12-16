@@ -25,6 +25,7 @@ pub fn load_xlsx_from_bytes(
     // Single source of truth for worksheet extraction (iterates umya's
     // actual-cell map, not the bounding box — see `import.rs`).
     let mut worksheets = super::import::parse_xlsx_to_worksheets(bytes, "xlsx")?;
+    super::xlsx_rules_context::resolve_workbook_rules(bytes, &mut worksheets);
 
     // umya-only extras: per-sheet protection, keyed by worksheet index (both
     // paths iterate `get_sheet_collection()` in document order).

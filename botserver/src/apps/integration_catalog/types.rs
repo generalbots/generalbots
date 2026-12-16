@@ -10,12 +10,13 @@ pub enum Category {
     Startups,
     SmallBusiness,
     Finance,
+    Banking,
     SocialMessaging,
     Lifestyle,
 }
 
 impl Category {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Featured,
         Self::Llm,
         Self::Productivity,
@@ -23,6 +24,7 @@ impl Category {
         Self::Startups,
         Self::SmallBusiness,
         Self::Finance,
+        Self::Banking,
         Self::SocialMessaging,
         Self::Lifestyle,
     ];
@@ -36,6 +38,7 @@ impl Category {
             Self::Startups => "startups",
             Self::SmallBusiness => "small_business",
             Self::Finance => "finance",
+            Self::Banking => "banking",
             Self::SocialMessaging => "social_messaging",
             Self::Lifestyle => "lifestyle",
         }
@@ -50,6 +53,7 @@ impl Category {
             Self::Startups => "Startups",
             Self::SmallBusiness => "Small Business",
             Self::Finance => "Finance",
+            Self::Banking => "Banking",
             Self::SocialMessaging => "Social & Messaging",
             Self::Lifestyle => "Lifestyle",
         }

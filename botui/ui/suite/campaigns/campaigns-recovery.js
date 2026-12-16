@@ -63,6 +63,10 @@
   // administrator can fix.
   function failure(error) {
     var status = error && error.status;
+    if (!status && error && error.message) {
+      var match = /(?:API error:|:)\s*(401|403)\b/.exec(String(error.message));
+      if (match) status = Number(match[1]);
+    }
     if (status === 401 || status === 403) {
       return {
         state: "permission",
@@ -115,6 +119,12 @@
           // list on screen and announce the partial failure instead of leaving
           // the loading row behind.
           api.list = originalList;
+          if (listFailure) {
+            // #4310 — never paint old campaign data or Instagram rows behind a
+            // permission denial; clear both collections before rendering.
+            studio.state.campaigns = [];
+            studio.state.igCampaigns = [];
+          }
           if (typeof studio.monitor.render === "function") studio.monitor.render();
           if (listFailure) {
             var denied = failure(listFailure);

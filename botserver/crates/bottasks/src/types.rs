@@ -1,9 +1,24 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use diesel::{Insertable, Queryable};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use uuid::Uuid;
 
 use crate::schema::{auto_tasks, tasks};
+
+/// Decodes a nullable PATCH field while preserving the three wire states:
+/// absent (`None`), explicit `null` (`Some(None)`) and replacement
+/// (`Some(Some(value))`). Serde's plain nested `Option` collapses absent and
+/// `null` to `None`, which made clearing a deadline or owner a silent no-op
+/// (#4303).
+fn deserialize_present_nullable<'de, D, T>(
+    deserializer: D,
+) -> Result<Option<Option<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
 
 #[derive(Debug, Clone, Queryable, Insertable, Serialize, Deserialize)]
 #[diesel(table_name = tasks)]
@@ -28,6 +43,10 @@ pub struct Task {
     pub branch_id: Uuid,
     pub stage: String,
     pub parent_id: Option<Uuid>,
+    pub due_all_day: bool,
+    pub due_timezone: Option<String>,
+    pub due_date_only: Option<NaiveDate>,
+    pub due_revision: i32,
 }
 
 #[derive(Debug, Clone, Insertable)]
@@ -44,6 +63,10 @@ pub struct NewTask {
     pub completed_at: Option<DateTime<Utc>>,
     pub parent_id: Option<Uuid>,
     pub estimated_hours: Option<f64>,
+    pub due_all_day: bool,
+    pub due_timezone: Option<String>,
+    pub due_date_only: Option<NaiveDate>,
+    pub due_revision: i32,
 }
 
 #[derive(Debug, Clone, Queryable, Insertable, Serialize, Deserialize)]
@@ -103,28 +126,49 @@ pub struct CreateTaskRequest {
     /// Manually estimated human effort in hours (#4111). `None` means the
     /// estimator could not size the task; capacity previews call that unknown.
     pub estimated_hours: Option<f64>,
+    /// Deadline contract (#4303): RFC3339 instant, `YYYY-MM-DD` all-day date
+    /// or `{date|instant, timezone}`. Omitted/null means no deadline;
+    /// recurrence is independent from this field.
+    #[serde(default)]
+    pub due_date: Option<serde_json::Value>,
+    #[serde(default)]
+    pub due_all_day: Option<bool>,
+    #[serde(default)]
+    pub due_timezone: Option<String>,
+    #[serde(default)]
+    pub project_id: Option<Uuid>,
 }
 
 /// Partial update payload for a task (issue #877).
 ///
-/// Semantics follow the double-`Option` pattern so the API can distinguish
-/// three states for nullable columns:
-/// * `None`        — leave the column unchanged,
-/// * `Some(None)`  — clear the column (set it to `NULL`),
-/// * `Some(value)` — set the column to `value`.
-///
-/// `title` is non-nullable, so `Some(title)` replaces it (blank titles are
-/// ignored) and `None` leaves it unchanged.
+/// Every nullable field distinguishes the three PATCH states explicitly:
+/// absent leaves the value unchanged, `null` clears it, and a value replaces
+/// it (#4303). `title` and `priority` are non-nullable, so omission leaves
+/// them unchanged and a blank title is ignored.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateTaskRequest {
     pub title: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
     pub description: Option<Option<String>>,
     pub priority: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
     pub assignee_id: Option<Option<Uuid>>,
-    pub due_date: Option<Option<DateTime<Utc>>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    pub due_date: Option<Option<serde_json::Value>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    pub due_all_day: Option<Option<bool>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    pub due_timezone: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
     pub parent_id: Option<Option<Uuid>>,
     /// `None` leaves the estimate unchanged; `Some(value)` replaces it (#4111).
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
     pub estimated_hours: Option<Option<f64>>,
+    /// #4313 — optimistic concurrency guard: the `updated_at` revision read
+    /// when the editor opened. When present the write only succeeds while the
+    /// stored row still has that revision; otherwise the handler answers 409.
+    #[serde(default, alias = "expected_revision")]
+    pub expected_updated_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

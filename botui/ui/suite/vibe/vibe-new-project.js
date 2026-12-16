@@ -31,9 +31,16 @@
     }
 
     function npText(key, fallback, params) {
-        if (typeof window.gbT !== "function") return fallback;
-        var value = window.gbT(key, fallback, params || {});
-        return value == null ? fallback : String(value);
+        var value = typeof window.gbT === "function"
+            ? window.gbT(key, fallback, params || {})
+            : fallback;
+        if (value == null) value = fallback;
+        var text = String(value);
+        Object.keys(params || {}).forEach(function (name) {
+            var pattern = new RegExp("\\{\\s*\\$?\\s*" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\}", "g");
+            text = text.replace(pattern, String(params[name] == null ? "" : params[name]));
+        });
+        return text;
     }
 
     function frameworkList() {
@@ -339,34 +346,64 @@
                 }
                 return;
             }
-            var project = data.project;
+            var canonical = Object.assign({}, data.project || {});
+            var canonicalId = canonical.id || canonical.project_id || project.id || project.project_id;
+            var canonicalName = canonical.name || name;
+            canonical.id = canonicalId;
+            canonical.project_id = canonicalId;
+            canonical.name = canonicalName;
+            canonical.project_type = canonical.project_type || kind.project_type;
+            canonical.framework = canonical.framework || (frameworkListNow.length ? state.framework : null);
+            canonical.environment = canonical.environment || env;
+            var previousProjectId = (typeof currentProjectId !== "undefined" && currentProjectId) ||
+                window.currentProjectId || "";
             state.creating = false;
             state.name = "";
             state.desc = "";
             state.cloneUrl = "";
             state.frameworkNotice = "";
             close();
-            npStatus("PROJECT " + name.toUpperCase() + " CREATED", "running");
-            if (typeof currentProject !== "undefined") currentProject = name;
-            if (typeof currentProjectId !== "undefined") currentProjectId = project.id;
-            document.dispatchEvent(new CustomEvent("gb:vibe-project", {
-                detail: { project: name, id: project.id }
-            }));
+            npStatus("PROJECT " + canonicalName.toUpperCase() + " CREATED", "running");
+            window.vibeEnvironment = canonical.environment;
+            window.currentEnvironment = canonical.environment;
+            window.currentProjectFramework = canonical.framework || "";
+            if (window.VibeShell && window.VibeShell.toolbar &&
+                typeof window.VibeShell.toolbar.reconcileCreatedProject === "function") {
+                window.VibeShell.toolbar.reconcileCreatedProject(canonical);
+            }
+            if (typeof applyProjectSelection === "function") {
+                applyProjectSelection(canonical, true);
+            } else {
+                if (typeof currentProject !== "undefined") currentProject = canonicalName;
+                if (typeof currentProjectId !== "undefined") currentProjectId = canonicalId;
+                window.currentProject = canonicalName;
+                window.currentProjectId = canonicalId;
+                window.currentProjectKind = String(canonical.project_type || "").toLowerCase();
+                document.dispatchEvent(new CustomEvent("gb:vibe-project", {
+                    detail: { project: canonicalName, id: canonicalId, previousId: previousProjectId }
+                }));
+            }
             document.dispatchEvent(new CustomEvent("gb:vibe-project-created", {
-                detail: { project: name, id: project.id }
+                detail: {
+                    project: canonicalName,
+                    id: canonicalId,
+                    project_type: canonical.project_type,
+                    environment: canonical.environment,
+                    framework: canonical.framework
+                }
             }));
             if (typeof vibeAddMsg === "function") {
-                vibeAddMsg("system", "Project '" + name + "' (" + kind.name + ", " + tier + ") created.");
+                vibeAddMsg("system", "Project '" + canonicalName + "' (" + kind.name + ", " + tier + ") created.");
             }
-            npStatus("STARTING RUN FOR " + name.toUpperCase() + "…", "running");
+            npStatus("STARTING RUN FOR " + canonicalName.toUpperCase() + "…", "running");
             if (source.id === "internal" && window.VibeRun && typeof window.VibeRun.start === "function") {
                 window.VibeRun.start(intent).then(function () {
-                    npStatus("RUN STARTED — " + name.toUpperCase(), "running");
+                    npStatus("RUN STARTED — " + canonicalName.toUpperCase(), "running");
                 }).catch(function () {
-                    npStatus("RUN FAILED TO START — " + name.toUpperCase(), "error");
+                    npStatus("RUN FAILED TO START — " + canonicalName.toUpperCase(), "error");
                 });
             } else {
-                npStatus("PROJECT " + name.toUpperCase() + " READY", "idle");
+                npStatus("PROJECT " + canonicalName.toUpperCase() + " READY", "idle");
             }
         } catch (e) {
             state.creating = false;

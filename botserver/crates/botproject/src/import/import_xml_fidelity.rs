@@ -11,9 +11,7 @@ use super::ms_project_calendar::CalendarSummary;
 /// XML constructs this importer recognises but does not represent. Scanning
 /// for the opening tag is deliberately conservative: a construct either
 /// round-trips through the model or is named in a warning.
-const UNSUPPORTED_ELEMENTS: [&str; 7] = [
-    "Baseline",
-    "TimephasedData",
+const UNSUPPORTED_ELEMENTS: [&str; 5] = [
     "ExtendedAttribute",
     "CostRateTable",
     "AvailabilityPeriod",

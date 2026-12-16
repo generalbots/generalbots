@@ -8,6 +8,7 @@
 use crate::ooxml::notes::NotesPart;
 use crate::ooxml::scan::Shape;
 use crate::ooxml::table::TableFrame;
+use crate::ooxml::timing::TimingInfo;
 use crate::ooxml::GeometryPx;
 use crate::ooxml::OoxmlPresentation;
 
@@ -16,6 +17,8 @@ pub struct SourceSlide {
     /// Slide part name (`ppt/slides/slideN.xml`) — the address a patch uses,
     /// because file-name order is not presentation order.
     pub part: String,
+    /// Stable source identity (persistent presentation id + resolved part).
+    pub source_id: String,
     /// Visible shape text of the slide, one entry per paragraph.
     pub texts: Vec<String>,
     /// The slide's shapes, in document order.
@@ -32,6 +35,10 @@ pub struct SourceSlide {
     pub charts: usize,
     /// Authored chart frame rotations in degrees, in document order (#4194).
     pub chart_rotations: Vec<f64>,
+    /// Non-table graphic frames (charts, diagrams, OLE) present in the slide.
+    pub graphic_frames: usize,
+    /// Animation timing/build dependencies of the slide (#4260).
+    pub timing: TimingInfo,
     /// The slide's notes page, when the package has one (#3268).
     pub notes: Option<NotesPart>,
 }
@@ -53,6 +60,7 @@ impl SourceTexts {
                 .iter()
                 .map(|slide| SourceSlide {
                     part: slide.part_name.clone(),
+                    source_id: slide.source_id.clone(),
                     texts: slide.texts.clone(),
                     shapes: slide.shapes.clone(),
                     tables: slide.tables.clone(),
@@ -61,6 +69,8 @@ impl SourceTexts {
                     picture_rotations: slide.picture_rotations.clone(),
                     charts: slide.charts,
                     chart_rotations: slide.chart_rotations.clone(),
+                    graphic_frames: slide.graphic_frames,
+                    timing: slide.timing.clone(),
                     notes: slide.notes.clone(),
                 })
                 .collect(),

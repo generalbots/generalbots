@@ -3,12 +3,13 @@
    project switcher and an explicit inline Deploy confirmation. */
 (function () {
   function t(key, fallback, params) {
-    var value = window.gbT ? window.gbT(key, fallback) : fallback;
-    if (!params) return value;
-    Object.keys(params).forEach(function (name) {
-      value = value.split("{" + name + "}").join(String(params[name]));
-    });
-    return value;
+    var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
+    if (value == null) value = fallback == null ? key : fallback;
+    if (!params) return String(value);
+    return Object.keys(params).reduce(function (out, name) {
+      var pattern = new RegExp("\\{\\s*\\$?\\s*" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\}", "g");
+      return out.replace(pattern, String(params[name] == null ? "" : params[name]));
+    }, String(value));
   }
 
   function projectName() {
@@ -232,6 +233,7 @@
     projectId: projectId,
     branchName: branchName,
     activeFile: activeFile,
+    syncProjects: syncQuickProjects,
     refresh: tick
   };
 })();

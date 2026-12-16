@@ -64,6 +64,12 @@ pub fn preserve_pptx(
 ) -> Result<PreservedPptx, String> {
     let mut report = PptxPatchReport::new();
     let alignment = align_slides(source, model);
+    if alignment.is_ambiguous() {
+        report.warn(PptxPatchWarning::SlideIdentityAmbiguous {
+            slide: alignment.ambiguous_slides.first().copied().unwrap_or_default(),
+        });
+        return Ok(refused_from(report));
+    }
 
     // #4198 — import now completes placeholder typography/colour from the
     // master/layout chain so inherited text is legible. Those completed fields
@@ -89,7 +95,14 @@ pub fn preserve_pptx(
             }
             for (index, shape) in model_slide.shapes.iter_mut().enumerate() {
                 let imported = &baseline_slide.shapes[index];
-                let authored = source_slide.shapes[index].format.baseline();
+                let source_shape = &source_slide.shapes[index];
+                let authored = source_shape.format.baseline();
+                // A placeholder without its own xfrm inherits rotation from the
+                // layout/master; that completed value is not a local edit and
+                // must not be written into the slide or trigger a refusal.
+                if source_shape.geometry.is_none() && shape.rotation == imported.rotation {
+                    shape.rotation = source_shape.rotation;
+                }
                 if authored.bold.is_none() && shape.format.bold == imported.format.bold {
                     shape.format.bold = None;
                 }

@@ -9,13 +9,18 @@
   var returnFocus = null;
   var context = null;
 
+  function applyParams(text, params) {
+    if (!params) return String(text == null ? "" : text);
+    return Object.keys(params).reduce(function (out, name) {
+      var pattern = new RegExp("\\{\\s*\\$?\\s*" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\}", "g");
+      return out.replace(pattern, String(params[name] == null ? "" : params[name]));
+    }, String(text == null ? "" : text));
+  }
+
   function t(key, fallback, params) {
-    var value = window.gbT ? window.gbT(key, fallback) : fallback;
-    if (!params) return value;
-    Object.keys(params).forEach(function (name) {
-      value = value.split("{" + name + "}").join(String(params[name]));
-    });
-    return value;
+    var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
+    if (value == null) value = fallback == null ? key : fallback;
+    return applyParams(value, params);
   }
 
   function escapeText(value) {
@@ -197,6 +202,15 @@
     });
   }
 
+  function checkRecheck() {
+    if (!context || typeof context.recheck !== "function") return Promise.resolve({ allowed: true });
+    try {
+      return Promise.resolve(context.recheck()).catch(function () { return { allowed: false }; });
+    } catch (e) {
+      return Promise.resolve({ allowed: false });
+    }
+  }
+
   function handoff() {
     if (!context) return;
     var question = (panel.querySelector("#gbContextChatQuestion").value || "").trim();
@@ -205,7 +219,14 @@
       return;
     }
     status(t("settings-context-checking", "Checking access…"), false);
-    access().then(function (allowed) {
+    checkRecheck().then(function (verdict) {
+      if (verdict === false || (verdict && verdict.allowed === false)) {
+        status((verdict && verdict.message) || t("settings-context-denied", "This selection is no longer available. Pick it again."), true);
+        return null;
+      }
+      return access();
+    }).then(function (allowed) {
+      if (allowed === null || allowed === undefined) return;
       if (!allowed) {
         status(t("settings-context-denied", "Chat is unavailable for this session. Sign in and try again."), true);
         return;
@@ -223,6 +244,8 @@
           section: escapeText(context.section || context.type || ""),
           key: escapeText(context.key || "")
         });
+        var extra = escapeText(context.context || "");
+        if (extra && extra.indexOf(marker) === -1) marker += " · " + extra;
         var previous = input.value || "";
         var separator = previous && !/\s$/.test(previous) ? "\n" : "";
         input.value = previous + separator + marker + "\n" + question;

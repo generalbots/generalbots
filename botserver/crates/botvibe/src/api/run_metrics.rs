@@ -14,9 +14,52 @@ pub(crate) async fn get_run(
 ) -> Response {
     let caller = caller_run_scope(&user, branch_from_jwt_pool(&headers, api.state.db_pool()));
     match load_owned_run(&api, run_id, &caller).await {
-        Some(run) => Json(run_to_response(&run)).into_response(),
+        Some(run) => {
+            let mut response = run_to_response(&run);
+            let events = api.telemetry.get_events_for_run(run_id, 300).await;
+            apply_event_summary(&mut response, &events);
+            Json(response).into_response()
+        }
         None => run_not_found(),
     }
+}
+
+/// Reconciles the run response with the ordered telemetry stream so the
+/// toolbar/card/history count only executed commands (excluding model turns
+/// and pipeline stage markers) even while the in-memory tool call vector lags.
+pub(crate) fn apply_event_summary(
+    response: &mut GetRunResponse,
+    events: &[crate::types::VibeTelemetryEvent],
+) {
+    use crate::types::VibeTelemetryEventType;
+    let mut executed: Vec<&crate::types::VibeTelemetryEvent> = events
+        .iter()
+        .rev()
+        .filter(|event| {
+            matches!(
+                event.event_type,
+                VibeTelemetryEventType::ToolCallCompleted
+                    | VibeTelemetryEventType::ToolCallFailed
+            )
+        })
+        .filter(|event| event.tool_name.as_deref() != Some("llm/chat"))
+        .filter(|event| !event.metadata.contains_key("pipeline_stage_id"))
+        .filter(|event| {
+            event
+                .tool_name
+                .as_deref()
+                .is_none_or(|name| !name.starts_with("pipeline/"))
+        })
+        .collect();
+    executed.sort_by_key(|event| event.timestamp);
+    if executed.is_empty() {
+        return;
+    }
+    response.tool_call_count = executed.len();
+    response.last_tool_name = executed
+        .last()
+        .and_then(|event| event.tool_name.clone())
+        .or_else(|| response.last_tool_name.clone());
 }
 
 /// Cancels a run without regressing a terminal state. The run must already

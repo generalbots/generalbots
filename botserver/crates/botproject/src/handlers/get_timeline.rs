@@ -43,7 +43,37 @@ pub async fn update_task(
     Path(task_id): Path<Uuid>,
     Json(req): Json<UpdateTaskRequest>,
 ) -> Result<Json<ProjectTask>, ApiError> {
-    let mut task = require_task(&service, &user, task_id).await?;
+    update_task_inner(&service, &user, task_id, req).await
+}
+
+/// Project-scoped task update used by the editable task sheet. Keeps the
+/// canonical `/api/tasks/:id` routes free of the bottasks collision (#3035).
+pub async fn update_project_task(
+    State(service): State<Arc<ProjectService>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path((project_id, task_id)): Path<(Uuid, Uuid)>,
+    Json(req): Json<UpdateTaskRequest>,
+) -> Result<Json<ProjectTask>, ApiError> {
+    require_project(&service, &user, project_id).await?;
+    let task = require_task(&service, &user, task_id).await?;
+    if task.project_id != project_id {
+        return Err(not_found("Task not found"));
+    }
+    update_task_inner(&service, &user, task_id, req).await
+}
+
+pub(super) async fn update_task_inner(
+    service: &ProjectService,
+    user: &AuthenticatedUser,
+    task_id: Uuid,
+    req: UpdateTaskRequest,
+) -> Result<Json<ProjectTask>, ApiError> {
+    let mut task = require_task(service, user, task_id).await?;
+    let project = service
+        .get_project(task.project_id)
+        .await
+        .ok_or_else(|| not_found("Project not found"))?;
+    let settings = project.settings.clone();
 
     if let Some(name) = req.name {
         if !name.trim().is_empty() {
@@ -56,21 +86,106 @@ pub async fn update_task(
     if let Some(task_type) = req.task_type {
         task.task_type = task_type;
     }
+    let mut recompute_finish = false;
+    let mut duration_days_changed = false;
     if let Some(start_date) = req.start_date {
         task.start_date = start_date;
-        // #3726 — a user edit replaces the source schedule value; do not keep
-        // exporting a minute-precise duration the edit no longer describes.
-        task.duration_working_minutes = None;
+        if let Some(start_at) = task.meta.start_datetime {
+            task.meta.start_datetime = Some(start_date.and_time(start_at.time()));
+        }
+        // #4277 — a start-only move keeps the exact working duration (for
+        // example four hours) and recomputes the finish; it must not clear it.
+        recompute_finish = true;
+    }
+    if let Some(start_datetime) = req.start_datetime {
+        task.meta.start_datetime = start_datetime;
+        if let Some(start_at) = start_datetime {
+            task.start_date = start_at.date();
+            recompute_finish = true;
+        }
+    }
+    if let Some(duration_working_minutes) = req.duration_working_minutes {
+        task.duration_working_minutes = duration_working_minutes;
+        recompute_finish = true;
     }
     if let Some(duration_days) = req.duration_days {
         task.duration_days = duration_days;
-        task.duration_working_minutes = None;
-        // #3745 — duration is inclusive; keep the stored end date inside it.
-        task.end_date = task.start_date
-            + chrono::Duration::days(i64::from(duration_days.saturating_sub(1)));
+        if req.duration_working_minutes.is_none() {
+            task.duration_working_minutes = None;
+        }
+        duration_days_changed = true;
+        recompute_finish = true;
     }
     if let Some(end_date) = req.end_date {
         task.end_date = end_date;
+        if let Some(end_at) = task.meta.end_datetime {
+            task.meta.end_datetime = Some(end_date.and_time(end_at.time()));
+        }
+        recompute_finish = false;
+    }
+    if let Some(end_datetime) = req.end_datetime {
+        task.meta.end_datetime = end_datetime;
+        if let Some(end_at) = end_datetime {
+            task.end_date = end_at.date();
+        }
+        recompute_finish = false;
+    }
+    if let Some(elapsed) = req.elapsed_duration {
+        task.meta.elapsed_duration = elapsed;
+    }
+    if let Some(mode) = req.task_mode {
+        task.meta.task_mode = Some(mode);
+        task.is_manual = Some(mode == TaskMode::Manual);
+    }
+    if let Some(constraint_type) = req.constraint_type {
+        task.meta.constraint_type = Some(constraint_type);
+    }
+    if let Some(constraint_date) = req.constraint_date {
+        task.meta.constraint_date = constraint_date;
+    }
+    if let Some(deadline) = req.deadline {
+        task.meta.deadline = deadline;
+    }
+    if recompute_finish {
+        if let Some(minutes) = task.duration_working_minutes {
+            let start_at = task.meta.start_datetime.unwrap_or_else(|| {
+                crate::work_time::datetime_from_date_and_minute(task.start_date, 9 * 60)
+            });
+            let finish = crate::work_time::add_working_minutes(
+                &settings,
+                start_at,
+                minutes,
+                task.meta.elapsed_duration,
+            );
+            task.meta.start_datetime = Some(start_at);
+            task.meta.end_datetime = Some(finish);
+            task.end_date = finish.date();
+        } else if task.meta.start_datetime.is_some() {
+            let start_at = task.meta.start_datetime.or_else(|| {
+                Some(crate::work_time::datetime_from_date_and_minute(task.start_date, 9 * 60))
+            });
+            if let Some(start_at) = start_at {
+                let minutes = (f64::from(task.duration_days.max(1))
+                    * f64::from(settings.hours_per_day.max(0.1)) * 60.0)
+                    .round() as u32;
+                let finish = crate::work_time::add_working_minutes(
+                    &settings,
+                    start_at,
+                    minutes,
+                    task.meta.elapsed_duration,
+                );
+                task.meta.end_datetime = Some(finish);
+                task.end_date = finish.date();
+            }
+        } else if duration_days_changed || task.duration_days > 0 {
+            // #3745 — duration is inclusive; keep the stored end date inside it,
+            // #4277 — using the project working calendar, not civil days.
+            task.end_date = crate::work_time::working_end_date(
+                &settings,
+                task.start_date,
+                task.duration_days.max(1).saturating_sub(1),
+            );
+        }
     }
     if let Some(status) = req.status {
         task.status = status;
@@ -96,13 +211,25 @@ pub async fn update_task(
     if let Some(is_milestone) = req.is_milestone {
         task.is_milestone = is_milestone;
     }
+    if let Some(parent_id) = req.parent_id {
+        task.parent_id = parent_id;
+    }
+    if let Some(wbs) = req.wbs {
+        task.wbs = wbs;
+    }
+    if let Some(outline_level) = req.outline_level {
+        task.outline_level = outline_level.max(1);
+    }
+    if let Some(is_summary) = req.is_summary {
+        task.is_summary = is_summary;
+    }
     task.updated_at = Utc::now();
 
-    service
-        .update_task(task)
-        .await
-        .map(Json)
-        .ok_or_else(|| not_found("Task not found"))
+    match service.update_task_durable(task, req.base_revision).await {
+        Ok(Some(updated)) => Ok(Json(updated)),
+        Ok(None) => Err(not_found("Task not found")),
+        Err(error) => Err(store_error(error)),
+    }
 }
 pub async fn remove_dependency(
     State(service): State<Arc<ProjectService>>,
@@ -138,6 +265,7 @@ pub async fn create_resource(
         cost_per_use: req.cost_per_use,
         calendar_id: None,
         created_at: Utc::now(),
+        meta: Default::default(),
     };
     Ok(Json(service.create_resource(resource).await))
 }
@@ -181,6 +309,59 @@ pub async fn list_assignments(
 ) -> Result<Json<Vec<ResourceAssignment>>, ApiError> {
     require_task(&service, &user, task_id).await?;
     Ok(Json(service.get_assignments_for_task(task_id).await))
+}
+
+/// #4272 — viewer-scoped bulk assignment read for the resource load view.
+/// Returns every assignment row belonging to the project (not one request per
+/// task, and independent of the task's assignee display field), with a
+/// revision and coverage marker plus stable id-cursor pagination.
+pub async fn list_project_assignments(
+    State(service): State<Arc<ProjectService>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(project_id): Path<Uuid>,
+    Query(query): Query<AssignmentPageQuery>,
+) -> Result<Json<ProjectAssignmentsResponse>, ApiError> {
+    let project = require_project(&service, &user, project_id).await?;
+    let tasks = service.get_tasks_for_project(project_id).await;
+    let mut assignments = service.get_assignments_for_project(project_id).await;
+    assignments.sort_by_key(|item| item.id.to_string());
+    let limit = query.limit.unwrap_or(1000).clamp(1, 5000);
+    let start = match query.cursor.as_deref() {
+        Some(cursor) if !cursor.is_empty() => assignments
+            .iter()
+            .position(|item| item.id.to_string().as_str() > cursor)
+            .unwrap_or(assignments.len()),
+        _ => 0,
+    };
+    let end = start.saturating_add(limit).min(assignments.len());
+    let next_cursor = if end < assignments.len() {
+        assignments.get(end.saturating_sub(1)).map(|item| item.id.to_string())
+    } else {
+        None
+    };
+    let page = assignments.get(start..end).map(|slice| slice.to_vec()).unwrap_or_default();
+    let revision = format!(
+        "{}:{}:{}:{}",
+        project_id,
+        project.revision,
+        project.updated_at.timestamp_millis(),
+        tasks.len()
+    );
+    let coverage = AssignmentCoverage {
+        complete: true,
+        project_id,
+        task_count: tasks.len(),
+        assignment_count: assignments.len(),
+        source: "project_assignments".to_string(),
+    };
+    Ok(Json(ProjectAssignmentsResponse {
+        project_id,
+        revision,
+        complete: true,
+        coverage,
+        assignments: page,
+        next_cursor,
+    }))
 }
 /// Import a project from an uploaded file (MS Project XML/MPP, CSV, JSON).
 /// Multipart fields: `file` (required) and optional `format` override.

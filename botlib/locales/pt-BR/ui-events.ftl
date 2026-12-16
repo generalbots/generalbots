@@ -47,6 +47,7 @@ events-occurs = Ocorreu em
 events-enqueued = Entregue à fila em
 events-delivery-queued = Na fila para assinantes
 events-delivery-dead = Marcado como falha
+events-delivery-delivered = Entregue
 events-correlation = Referência de correlação
 events-inspector-empty = Selecione um evento para inspecionar.
 events-subscription = Assinatura

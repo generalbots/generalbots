@@ -77,6 +77,9 @@
 
   function deliveryStatus(event) {
     if (!event) return "";
+    if (NS.delivery && typeof NS.delivery.isDelivered === "function" && NS.delivery.isDelivered(event.id)) {
+      return tr("events-delivery-delivered", "Delivered");
+    }
     return deadLetterFor(event.id)
       ? tr("events-delivery-dead", "Dead-lettered")
       : tr("events-delivery-queued", "Queued for subscribers");
@@ -227,7 +230,10 @@
     fact(tr("events-col-event", "Event"), event.id, true);
     fact(tr("events-col-status", "Delivery status"), deliveryStatus(event));
     fact(tr("events-col-attempts", "Attempts"), String((deadLetterFor(event.id) || {}).attempts || 0));
-    fact(tr("events-col-key", "Idempotency key"), (deadLetterFor(event.id) || {}).idempotency_key, true);
+    var deliveredKey = NS.delivery && typeof NS.delivery.deliveredKeyFor === "function"
+      ? NS.delivery.deliveredKeyFor(event.id) : "";
+    fact(tr("events-col-key", "Idempotency key"),
+      (deadLetterFor(event.id) || {}).idempotency_key || deliveredKey, true);
     fact(tr("events-subscription", "Subscription"), event.subscription, true);
     host.appendChild(table);
 
@@ -316,13 +322,14 @@
     }
     button.disabled = true;
     NS.delivery.replay(letter.idempotency_key).then(function (result) {
-      if (status) {
-        status.textContent = result.status === "delivered"
-          ? tr("events-replay-delivered", "Delivered once for {key} (total {count}).", { key: result.key, count: result.count })
-          : tr("events-replay-idempotent", "Already delivered for {key} — no second delivery (total {count}).", { key: result.key, count: result.count });
-      }
+      var text = result.status === "delivered"
+        ? tr("events-replay-delivered", "Delivered once for {key} (total {count}).", { key: result.key, count: result.count })
+        : tr("events-replay-idempotent", "Already delivered for {key} — no second delivery (total {count}).", { key: result.key, count: result.count });
+      if (status) status.textContent = text;
       renderInspector();
       renderTimeline();
+      var nextStatus = document.getElementById("events-inspector-status");
+      if (nextStatus) nextStatus.textContent = text;
       if (NS.streamView) NS.streamView.focusInspectorAction();
       if (NS.admin && typeof NS.admin.render === "function") NS.admin.render();
     }).catch(function (error) {

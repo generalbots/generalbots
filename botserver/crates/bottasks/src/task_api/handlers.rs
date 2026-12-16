@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use crate::scheduler_exec;
 use crate::state::TasksState;
-use crate::task_api::engine::{TaskEngine, TASK_NOT_FOUND};
+use crate::task_api::engine::{TaskEngine, TASK_CONFLICT, TASK_NOT_FOUND};
 use crate::task_api::engine_persist::EnginePersistence;
 use crate::types::{CreateTaskRequest, TaskManifest, UpdateTaskRequest};
 
@@ -68,6 +68,12 @@ pub(crate) fn internal_error_response(message: String) -> Response {
 pub(crate) fn engine_error_response(error: String) -> Response {
     if error == TASK_NOT_FOUND {
         task_not_found_response()
+    } else if error == TASK_CONFLICT {
+        (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({"error": "conflict", "message": "conflict"})),
+        )
+            .into_response()
     } else {
         internal_error_response(error)
     }

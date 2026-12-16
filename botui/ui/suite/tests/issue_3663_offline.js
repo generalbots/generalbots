@@ -120,7 +120,7 @@ test("every capability verb and api command is mapped with a reason", function (
   var known = ["public", "authenticated", "role", "inherited", "inapplicable"];
   assert(mapping.unknown.length === 0, "no unmapped operations: " + mapping.unknown.join(", "));
   Object.keys(capabilities).forEach(function (rawApp) {
-    var app = env.policy.ALIASES[rawApp] || rawApp;
+    var app = rawApp;
     (capabilities[rawApp].ops || []).forEach(function (verb) {
       var entry = mapping.commands[app + "." + verb];
       assert(entry, "capability command is mapped: " + app + "." + verb);
@@ -161,8 +161,7 @@ test("admin-only apps and signed-out gate differentiate the two synthetic users"
   assert(policy.reason("drive", { session: signedOut() }) === "login", "drive needs a sign-in");
   assert(policy.reason("drive", { session: userSession("user") }) === "", "member reaches drive");
   assert(policy.reason("store", { session: userSession("user") }) === "", "store surface stays authenticated");
-  assert(policy.reason("clock-widget", { session: userSession("user") }) === "", "alias resolves");
-  assert(policy.reason("admin", { session: userSession("user") }) === "", "admin alias resolves to settings");
+  assert(policy.reason("clock", { session: userSession("user") }) === "", "live clock id resolves");
 });
 
 test("host-only surfaces inherit their parent instead of owning a grant", function () {

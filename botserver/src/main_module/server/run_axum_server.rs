@@ -373,13 +373,6 @@ pub(super) fn build_base_router(
     #[cfg(not(feature = "vibe"))]
     let base_router = base_router.nest_service("/static", ServeDir::new(site_path));
 
-    // #3327 — the pre-#3329 CRM deep link at the host root (`/crm`) lands on
-    // XRM in every UI profile: the ServeDir tree, the embedded tree and the
-    // desktop-local build. `/suite/crm` is redirected by the nested UI router.
-    let base_router = base_router
-        .route("/crm", axum::routing::get(legacy_crm_redirect))
-        .route("/crm/*rest", axum::routing::get(legacy_crm_redirect));
-
     let ui_path = std::env::var("BOTUI_PATH").unwrap_or_else(|_| {
         if std::path::Path::new("./botui/ui/suite").exists() {
             "./botui/ui/suite".to_string()
@@ -396,8 +389,6 @@ pub(super) fn build_base_router(
         // #3087 — ServeDir answers `text/html` with no charset; declare UTF-8.
         let utf8_router = |dir: ServeDir| {
             axum::Router::new()
-                .route("/crm", axum::routing::get(legacy_crm_redirect))
-                .route("/crm/*rest", axum::routing::get(legacy_crm_redirect))
                 .fallback_service(dir)
                 .layer(axum::middleware::map_response(with_utf8_charset))
         };
@@ -447,12 +438,6 @@ pub(super) fn build_base_router(
         base_router
     }
 }
-/// Permanent redirect for the pre-#3329 CRM deep links.
-async fn legacy_crm_redirect() -> axum::response::Response {
-    use axum::response::IntoResponse;
-    axum::response::Redirect::permanent("/suite/xrm/xrm.html").into_response()
-}
-
 /// A path that belongs to a machine-facing surface — the API, the DAV router,
 /// an inbound webhook or well-known discovery — rather than an application
 /// route. Such a caller expects JSON, DAV XML or an acknowledgement, never the

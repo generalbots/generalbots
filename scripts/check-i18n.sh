@@ -16,11 +16,11 @@ cd "$(dirname "$0")/.."
 
 mode="${1:-}"
 if [[ "$mode" == "--report" ]]; then
-  python3 scripts/i18n_lint.py
-  python3 scripts/i18n_pseudo.py --check
+  cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- i18n_lint
+  cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- i18n_pseudo --check
   exit 0
 fi
 
-python3 scripts/i18n_lint.py --check
-python3 scripts/i18n_pseudo.py --check
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- i18n_lint --check
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- i18n_pseudo --check
 echo "i18n gate: OK"

@@ -294,6 +294,19 @@ pub async fn handle_import_document(
         .await
         {
             log::warn!("docs import: could not store the original DOCX: {e}");
+            // #4255 — preserve the origin marker even when the package write
+            // failed, so a later save refuses instead of regenerating over an
+            // imported document's recoverable source.
+            if let Err(marker_error) = crate::storage_docx_source::mark_docx_source_history(
+                &state,
+                &user_id,
+                &doc.id,
+                &doc.content,
+            )
+            .await
+            {
+                log::warn!("docs import: could not store the DOCX origin marker: {marker_error}");
+            }
         }
     }
 

@@ -137,6 +137,10 @@ pub struct CreateCheckInRequest {
     pub note: Option<String>,
     pub confidence: Option<Confidence>,
     pub blockers: Option<String>,
+    /// Optional client key for retrying one logical submission after a lost
+    /// response. Distinct later check-ins use a new key even with the same value.
+    #[serde(default)]
+    pub idempotency_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

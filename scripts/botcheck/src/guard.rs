@@ -69,6 +69,11 @@ pub fn check(root: &Path, paths: &[String], options: &[&str], json: bool) -> Res
     } else {
         None
     };
+    let offline_report = if ui {
+        Some(crate::offline::validate(root, paths)?)
+    } else {
+        None
+    };
     let findings = if runtimes {
         runtimes::scan(root, paths)?
     } else {
@@ -81,11 +86,17 @@ pub fn check(root: &Path, paths: &[String], options: &[&str], json: bool) -> Res
         Counts::new()
     };
     let failures = regressions(&findings, allowed);
-    let pass = failures.is_empty() && (!strict || pending.unwrap_or_default() == 0);
+    let offline_pending = offline_report
+        .as_ref()
+        .map(|report| report.pending_review)
+        .unwrap_or(0);
+    let pass = failures.is_empty()
+        && (!strict || (pending.unwrap_or_default() == 0 && offline_pending == 0));
     if json {
         println!(
             "{}",
             json!({"pass":pass,"strict":strict,"pending_files":pending,
+            "offline_inventory":offline_report,
             "runtime_findings":findings.len(),"violations":failures})
         );
     } else {
@@ -94,6 +105,9 @@ pub fn check(root: &Path, paths: &[String], options: &[&str], json: bool) -> Res
                 "UI inventory: {} registered cases, {count} pending files",
                 catalog::CASES.len()
             );
+        }
+        if let Some(report) = &offline_report {
+            crate::offline::print_report(report, false)?;
         }
         if runtimes {
             println!(

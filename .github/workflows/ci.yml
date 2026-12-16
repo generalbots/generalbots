@@ -909,6 +909,16 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-admission-fairness --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-admission-fairness
 
+      # #4169 — the #3727 reporter stays offline and offline-only: its Rust
+      # fixture suite proves that a verified CI receipt can satisfy only the
+      # Project runtime claim, while missing, stale, skipped, zero-test, wrong
+      # target or failed results stay non-pass. The inventory view is read-only
+      # and never executes commands or fetches external records.
+      - name: "Guard: Office readiness reporter and CI result ingestion (#4169)"
+        run: |
+          set -euo pipefail
+          cargo test --locked --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin office-tools -- tests_readiness
+
       # #2481 — the OS image must keep Mesa/VA-API packages and the software
       # (swrast/GBM) fallback for WebKit. The guard's self-test covers its own
       # parsing; this step runs it against the shipped image recipe.
@@ -1169,6 +1179,7 @@ jobs:
           fi
           diesel --version
       - name: Apply every migration to an empty database
+        id: migrations
         working-directory: botserver
         run: diesel migration run
       - name: Assert the 6.8.x schema and the goal_runs instruction
@@ -1273,6 +1284,7 @@ jobs:
           fi
           echo "dataset loaded: $loaded orgs"
       - name: Migrations, schema, tenancy and restore drill
+        id: integrity
         run: |
           cargo test -p bottest --features integration --test integration data_integrity \
             -- --nocapture --test-threads=1
@@ -1283,13 +1295,96 @@ jobs:
       # cross-tenant probe per scoped column (each must return zero rows). The
       # throwaway database is dropped afterwards; --self-test first proves the
       # assertions fail on a short table and on a cross-tenant row, offline.
-      - name: Restore drill (#2117) — dump, restore, counts, tenancy
+      - name: Restore drill self-tests (#2117)
+        id: restore_selftest
         run: |
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin recovery-tools -- restore_drill_checks --self-test
           scripts/restore_drill.sh --self-test
-          scripts/restore_drill.sh --dsn "$DATABASE_URL" --report /tmp/gb-restore-drill.md
+      - name: Restore drill (#2117) — dump, restore, counts, tenancy
+        id: restore_drill
+        run: |
+          set -euo pipefail
+          scripts/restore_drill.sh --dsn "$DATABASE_URL" --report /tmp/gb-restore-drill.md 2>&1 | tee /tmp/gb-restore-drill.log
           cat /tmp/gb-restore-drill.md
+      # #4160 — write an allowlisted, redacted execution receipt for the
+      # readiness report. It carries commit, run ID, job conclusion, nonzero
+      # check counts and distinct migration/restore/tenancy results only; never
+      # dump contents, connection strings, tenant rows or raw logs. The step
+      # runs even after an earlier failure so a failed drill propagates as FAIL.
+      - name: Write production-readiness receipt (#4160)
+        if: always()
+        env:
+          RECEIPT_COMMIT: ${{ github.sha }}
+          RECEIPT_RUN_ID: ${{ github.run_id }}
+          MIGRATIONS_OUTCOME: ${{ steps.migrations.outcome }}
+          INTEGRITY_OUTCOME: ${{ steps.integrity.outcome }}
+          RESTORE_SELFTEST_OUTCOME: ${{ steps.restore_selftest.outcome }}
+          RESTORE_OUTCOME: ${{ steps.restore_drill.outcome }}
+        run: |
+          set -euo pipefail
+          report=/tmp/gb-restore-drill.md
+          log=/tmp/gb-restore-drill.log
+          migrations=0
+          tables=0
+          rows=0
+          probes=0
+          if [ -f "$report" ]; then
+            migrations="$(sed -n 's/^- migrations applied: \([0-9][0-9]*\).*/\1/p' "$report" | head -1)"
+            tables="$(sed -n 's/^- tables compared: \([0-9][0-9]*\).*/\1/p' "$report" | head -1)"
+            rows="$(sed -n 's/^- tables compared: [0-9][0-9]* (\([0-9][0-9]*\) rows).*/\1/p' "$report" | head -1)"
+            probes="$(sed -n 's/^- tenant probes: [0-9][0-9]*, \([0-9][0-9]*\).*/\1/p' "$report" | head -1)"
+          fi
+          migrations="${migrations:-0}"
+          tables="${tables:-0}"
+          rows="${rows:-0}"
+          probes="${probes:-0}"
+          map_outcome() {
+            case "$1" in
+              success) printf 'pass' ;;
+              failure) printf 'fail' ;;
+              cancelled) printf 'cancelled' ;;
+              *) printf 'skipped' ;;
+            esac
+          }
+          migration_result="$(map_outcome "${MIGRATIONS_OUTCOME:-skipped}")"
+          restore_result="$(map_outcome "${RESTORE_OUTCOME:-skipped}")"
+          if grep -q "outside their own tenant" "$log" 2>/dev/null; then
+            tenancy_result="fail"
+          elif [ "${INTEGRITY_OUTCOME:-skipped}" = "success" ] && [ "$restore_result" != "cancelled" ]; then
+            tenancy_result="pass"
+          else
+            tenancy_result="$(map_outcome "${INTEGRITY_OUTCOME:-skipped}")"
+          fi
+          if [ "$migration_result" = "pass" ] && [ "$restore_result" = "pass" ] \
+             && [ "$tenancy_result" = "pass" ] && [ "${RESTORE_SELFTEST_OUTCOME:-skipped}" = "success" ]; then
+            conclusion="success"
+          else
+            case " ${MIGRATIONS_OUTCOME:-} ${INTEGRITY_OUTCOME:-} ${RESTORE_SELFTEST_OUTCOME:-} ${RESTORE_OUTCOME:-} " in
+              *cancelled*) conclusion="cancelled" ;;
+              *) conclusion="failure" ;;
+            esac
+          fi
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- prod_readiness_receipt \
+            --output /tmp/prod-readiness-receipt.json \
+            --commit "$RECEIPT_COMMIT" \
+            --run-id "$RECEIPT_RUN_ID" \
+            --job-conclusion "$conclusion" \
+            --migrations "$migration_result" \
+            --restore "$restore_result" \
+            --tenancy "$tenancy_result" \
+            --count-migrations "$migrations" \
+            --count-tables "$tables" \
+            --count-rows "$rows" \
+            --count-tenant-probes "$probes"
+      - name: Upload production-readiness receipt (#4160)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prod-readiness-data-integrity-receipt
+          path: /tmp/prod-readiness-receipt.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   check:
     name: Verify product profiles
@@ -1449,6 +1544,18 @@ jobs:
           # shuffles and duplicates, and no winner is declared before the
           # observation window and sample size are satisfied.
           node botui/ui/suite/tests/issue_4100_ab_holdout_offline.js
+
+      # #4167 — reviewed offline regression inventory and the first three
+      # selected standalone cases (shared-device draft lifecycle, Docs startup
+      # recovery and Office save receipt scope). Validation reads metadata and
+      # files only; the selected cases run in Node with no server or browser.
+      - name: "Guard: reviewed offline regression inventory (#4167)"
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features runner --bin botcheck -- offline-inventory
+          node botui/ui/suite/tests/issue_3723_offline_draft_retention_offline.js
+          node botui/ui/suite/tests/issue_3866_docs_startup_recovery_offline.js
+          node botui/ui/suite/tests/issue_4137_office_save_receipt_scope_offline.js
 
       # #2457 — Office fidelity gate. The harness scores the docx/pptx/xlsx
       # corpus and prints a per-app fidelity matrix on every PR. It exits
@@ -1792,23 +1899,75 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- flake_report --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- flake_report --quarantine-only
 
-  # #2121 — one gate over every readiness check. The table, the JSON and the
-  # BotBook scoreboard all come from `scripts/prod_readiness.py`, so a check that
-  # is missing shows up as SKIP with its issue instead of disappearing, and a
-  # check that regresses fails here. The job also fails when the committed
-  # scoreboard no longer matches the gate output (regenerate it, never hand-edit).
-  prod-readiness:
-    name: Production readiness gate (#2121)
+  # #4168 — independently named bounded offline CPU job for BotModels. pytest
+  # collects both unittest classes and plain pytest functions from the reviewed
+  # 13-file selection in botmodels/tests/offline-profile.json. The rust runner
+  # enforces the manifest, per-file counts/reasons, mandatory cases, optional
+  # native skips, time and RSS budgets, and disables external model downloads.
+  botmodels-tests:
+    name: BotModels offline CPU tests (#4168)
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: botmodels-tests
+      - name: Prepare reviewed CPU test profile (#4168)
+        run: bash botmodels/scripts/prepare_test_env.sh /tmp/botmodels-test-venv
+      - name: Demonstrate failure and optional-dependency reporting (#4168)
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-botmodels-tests -- --self-test
+      - name: Run reviewed BotModels offline CPU tests (#4168)
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-botmodels-tests -- --python /tmp/botmodels-test-venv/bin/python --profile cpu --group all --json
+
+  # #2121/#4160 — one gate over every readiness check. The table, the JSON, the
+  # CI summary and the BotBook scoreboard all come from the same `ops-tools
+  # prod_readiness` model: source evidence is PRESENT, missing/unexecuted
+  # evidence is GAP, failures are FAIL, and PASS is only claimed where evidence
+  # actually ran. The data-integrity job uploads an allowlisted receipt that is
+  # consumed here for this commit/run; committed Markdown remains deterministic.
+  prod-readiness:
+    name: Production readiness gate (#2121)
+    if: ${{ always() && github.server_url == 'https://github.com' }}
+    needs: [data-integrity]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Download data-integrity receipt (#4160)
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: prod-readiness-data-integrity-receipt
+          path: /tmp/prod-readiness
       - name: Run every readiness check and verify the scoreboard
         run: |
           set -euo pipefail
-          python3 --version
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- prod_readiness --check-markdown
+          receipt=/tmp/prod-readiness/prod-readiness-receipt.json
+          args=(--commit "${{ github.sha }}" --run-id "${{ github.run_id }}" --summary "$GITHUB_STEP_SUMMARY" --check-markdown)
+          if [ -f "$receipt" ]; then
+            args+=(--receipt "$receipt")
+          fi
+          set +e
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- prod_readiness --json "${args[@]}" > /tmp/prod-readiness-report.json
+          status=$?
+          set -e
+          cat /tmp/prod-readiness-report.json
+          exit "$status"
+      - name: Upload current-run readiness report (#4160)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prod-readiness-report
+          path: /tmp/prod-readiness-report.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   # #3557 — consolidated enterprise-readiness verification. One runner executes
   # the offline source gates from the security, audit, suite/BASIC and BotBook
@@ -2483,6 +2642,40 @@ jobs:
       - name: Run botserver unit tests
         run: cargo test -p botserver --bin botserver
 
+  # #4162 — reconcile declared Cargo workspace members with CI Rust test
+  # selection. Offline source/config checks only; the checker never invokes
+  # cargo. Publishes the selection report as an artifact.
+  workspace-test-matrix:
+    name: Workspace test matrix (#4162)
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: workspace-test-matrix
+      - name: Checker self-test (offline fixtures)
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workspace-tests -- --self-test
+      - name: Rust unit tests for selector checker
+        run: cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workspace-tests
+      - name: Reconcile workspace members, selectors and dispositions
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workspace-tests -- \
+            --check --report /tmp/workspace-test-matrix.json
+      - name: Generated BotBook coverage page is current
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- unit_coverage_report --check
+      - name: Upload selector report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: workspace-test-matrix
+          path: /tmp/workspace-test-matrix.json
+          if-no-files-found: warn
+
   # #2074 — the binary job above only runs botserver's tests. Every other
   # crate's unit tests were never invoked, so a regression in a library shipped
   # green. This matrix runs the crates that have offline tests; `bottest` runs
@@ -2491,8 +2684,14 @@ jobs:
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      # #4162 — per-crate memory budget: one crate per matrix entry and one
+      # Cargo build job at a time; matrix fan-out is capped below.
+      CARGO_BUILD_JOBS: "1"
     strategy:
       fail-fast: false
+      # #4162 — cap matrix fan-out; each job keeps the per-crate memory budget.
+      max-parallel: 6
       matrix:
         crate:
           - botlib
@@ -2547,6 +2746,48 @@ jobs:
       - name: Unit tests (${{ matrix.crate }})
         run: cargo test -p ${{ matrix.crate }} --lib
 
+      # #4169 — the Project XML fidelity claim needs an executed Rust result,
+      # not a source comment or a passing unrelated target. Run the named
+      # fidelity module, capture the real cargo test output and emit a small
+      # redacted receipt for this exact commit/run. The offline readiness
+      # reporter consumes the uploaded artifact through --ci-evidence-dir.
+      - name: Project XML fidelity tests and CI receipt (#3726/#4169)
+        if: matrix.crate == 'botproject'
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt_dir="${RUNNER_TEMP}/office-readiness-3727"
+          mkdir -p "$receipt_dir"
+          log="$receipt_dir/botproject-fidelity.log"
+          set +e
+          cargo test --color never -p botproject --lib import_xml_fidelity_tests 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          dirty=false
+          if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
+            dirty=true
+          fi
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin office-tools -- office_readiness_ci_receipt \
+            --manifest ops/office-readiness-3727.yaml \
+            --evidence-id ev-rust-project-xml \
+            --log "$log" \
+            --out "$receipt_dir/botproject-ci-result.json" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --run-attempt "${GITHUB_RUN_ATTEMPT}" \
+            --commit "${GITHUB_SHA}" \
+            --dirty "$dirty" \
+            --workflow "CI" \
+            --job "workspace-tests" \
+            --cargo-exit "$status"
+          exit "$status"
+      - name: Upload Project XML CI receipt (#4169)
+        if: always() && matrix.crate == 'botproject'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: office-readiness-3727-botproject-ci-result
+          path: ${{ runner.temp }}/office-readiness-3727/botproject-ci-result.json
+          if-no-files-found: warn
+
   # #2497 — the desktop shell's file commands and IPC origin ACL are a security
   # boundary. The integration tests need Tauri's Linux system libraries, which
   # the plain workspace-tests runner does not install; run them in a dedicated
@@ -2592,13 +2833,85 @@ jobs:
           cargo test -p botdocs --lib hostile_
           cargo test -p botsheet --lib hostile_
       - name: In-process SLO budgets (#2115)
-        # The budgets live in ops/slo.yaml (profile `hotpath`); the Rust test
-        # fails fast with the measured number and emits target/slo/hotpath.json,
-        # which the checker then validates against the ratified targets.
+        # The budgets live in ops/slo.yaml (profile `hotpath`, microsecond
+        # `threshold_us`); the Rust test fails fast with the measured number and
+        # emits target/slo/hotpath.json, which the Rust checker validates against
+        # the ratified targets and whose expected IDs/counts are asserted below.
         run: |
           set -euo pipefail
           cargo test -p bottest --test slo_budget_test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo --profile hotpath --snapshot target/slo/hotpath.json
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo \
+            --profile hotpath --snapshot target/slo/hotpath.json \
+            --expect-id hotpath_locale_parse_us \
+            --expect-id hotpath_locale_negotiate_us \
+            --expect-id hotpath_i18n_message_us \
+            --expect-id hotpath_regex_cache_us \
+            --json > /tmp/slo-hotpath-report.json
+          jq -e '
+            (.selected_ids | sort) == ["hotpath_i18n_message_us","hotpath_locale_negotiate_us","hotpath_locale_parse_us","hotpath_regex_cache_us"]
+            and (.evaluated_ids | sort) == ["hotpath_i18n_message_us","hotpath_locale_negotiate_us","hotpath_locale_parse_us","hotpath_regex_cache_us"]
+            and .selected == 4 and .evaluated == 4 and .skipped == 0 and .breached == 0
+            and .complete == true and .completeness == "complete"
+            and .snapshot.profile == "hotpath" and .snapshot.provisional == true
+            and ([.slos[].unit] | unique) == ["us"]
+          ' /tmp/slo-hotpath-report.json
+          jq -r '"SLO hotpath summary: selected=\(.selected) evaluated=\(.evaluated) skipped=\(.skipped) breached=\(.breached) completeness=\(.completeness) ids=\(.evaluated_ids|sort|join(",")) units=\([.slos[].unit]|unique|join(","))"' /tmp/slo-hotpath-report.json
+
+  # #4162 — deterministic offline fixtures for the memory-admission and Office
+  # events tenant-isolation evidence. Neither job enables live providers,
+  # evaluation runs or desktop dependencies; each verifies a nonzero executed
+  # count and writes a revision-scoped run report artifact.
+  botcore-admission-tests:
+    name: Offline admission fixture (botcore) (#4162)
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: botcore-admission-tests
+      - name: Run admission gate fixture
+        run: |
+          set -euo pipefail
+          log=/tmp/botcore-admission-tests.log
+          cargo test -p botcore --lib --no-default-features --features chat shared::memory_admission::gate::tests:: 2>&1 | tee "$log"
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workspace-tests -- verify-run --fixture admission --log "$log" --revision "$GITHUB_SHA" --out /tmp/workspace-test-admission.json
+      - name: Upload admission run report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: workspace-test-admission
+          path: /tmp/workspace-test-admission.json
+          if-no-files-found: warn
+
+  botevents-fixture-tests:
+    name: Offline events fixture (botevents) (#4162)
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: botevents-fixture-tests
+      - name: Run Office events tenant-isolation fixture
+        run: |
+          set -euo pipefail
+          log=/tmp/botevents-fixture-tests.log
+          cargo test -p botevents --lib office::runtime_tenant_tests:: 2>&1 | tee "$log"
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workspace-tests -- verify-run --fixture events --log "$log" --revision "$GITHUB_SHA" --out /tmp/workspace-test-events.json
+      - name: Upload events run report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: workspace-test-events
+          path: /tmp/workspace-test-events.json
+          if-no-files-found: warn
 
   # #2602 — a real ClamAV scan on a hostile-file upload. Deliberately has NO
   # `github.server_url` guard: this gate must run on every host that executes
@@ -2650,8 +2963,9 @@ jobs:
 
   # #2115 — performance budgets. The numbers live in `ops/slo.yaml`, the table
   # in `botbook/src/11-hardware-scaling/slo.md`; this job proves the gate fails
-  # closed and that the committed baseline still satisfies every budget. It runs
-  # no cargo and calls no provider, so it is cheap enough for every pull request.
+  # closed and that the committed baseline still satisfies every budget. It
+  # builds only the offline Rust botcheck tools and calls no provider, so it is
+  # cheap enough for every pull request.
   slo:
     name: SLO budgets
     if: ${{ github.server_url == 'https://github.com' }}
@@ -2686,24 +3000,49 @@ jobs:
       - name: Committed baseline satisfies every budget
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo --snapshot perf/baselines/local-mock.json --json \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo \
+            --snapshot perf/baselines/local-mock.json \
+            --expect-id api_p95 --expect-id rest_p95 --json \
             > /tmp/slo-report.json
-          python3 -c 'import json; report = json.load(open("/tmp/slo-report.json")); print("checked", report["checked"], "SLOs, breaches", len(report["breaches"]))'
+          jq -e '
+            .snapshot.profile == "local-mock" and .snapshot.status == "provisional" and .snapshot.provisional == true
+            and .selected == 14 and .evaluated == 14 and .skipped == 0 and .breached == 0
+            and .complete == true and .completeness == "complete"
+            and (.evaluated_ids | index("api_p95")) != null
+            and (.evaluated_ids | index("rest_p95")) != null
+          ' /tmp/slo-report.json
+          jq -r '"SLO baseline summary: selected=\(.selected) evaluated=\(.evaluated) skipped=\(.skipped) breached=\(.breached) completeness=\(.completeness) provisional=\(.snapshot.provisional) ids=\(.evaluated_ids|sort|join(","))"' /tmp/slo-report.json
       - name: k6 summary converts into a checkable snapshot
         # Proves the load pipeline (k6 -> adapter -> gate) without running k6:
         # the summary shape is the one `--summary-export` writes.
         run: |
           set -euo pipefail
-          python3 -c 'import json; json.dump({"metrics": {"http_req_duration": {"values": {"p(50)": 70, "p(95)": 210, "p(99)": 480}}, "http_req_failed": {"values": {"rate": 0.003}}}}, open("/tmp/k6-summary.json", "w"))'
+          cat > /tmp/k6-summary.json <<'JSON'
+          {"metrics":{"http_req_duration":{"values":{"p(50)":70,"p(95)":210,"p(99)":480}},"http_req_failed":{"values":{"rate":0.003}}}}
+          JSON
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin perf-tools -- k6_to_snapshot --summary /tmp/k6-summary.json \
             --out /tmp/slo-api.json --class api
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo --snapshot /tmp/slo-api.json --class api
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo \
+            --snapshot /tmp/slo-api.json --class api \
+            --expect-id api_p95 --expect-id rest_p95 --json \
+            > /tmp/slo-api-report.json
+          jq -e '
+            .profile == "local-mock" and .class == "api"
+            and (.selected_ids | sort) == ["api_p95","rest_p95"]
+            and (.evaluated_ids | sort) == ["api_p95","rest_p95"]
+            and .selected == 2 and .evaluated == 2 and .skipped == 0 and .breached == 0
+            and .complete == true and .completeness == "complete"
+            and .snapshot.source == "k6"
+          ' /tmp/slo-api-report.json
+          jq -r '"SLO API summary: selected=\(.selected) evaluated=\(.evaluated) skipped=\(.skipped) breached=\(.breached) completeness=\(.completeness) ids=\(.evaluated_ids|sort|join(","))"' /tmp/slo-api-report.json
       - name: Upload the SLO report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: slo-report
-          path: /tmp/slo-report.json
+          path: |
+            /tmp/slo-report.json
+            /tmp/slo-api-report.json
           if-no-files-found: warn
 
   # #2074 — coverage measurement. The crate matrix is generated from
@@ -2737,6 +3076,8 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      # #4162 — cap matrix concurrency alongside the per-crate memory budget.
+      max-parallel: 6
       matrix:
         crate: ${{ fromJSON(needs.coverage-plan.outputs.crates) }}
     env:

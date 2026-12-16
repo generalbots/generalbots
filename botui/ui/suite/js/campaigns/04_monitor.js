@@ -52,8 +52,12 @@ window.CampStudio.monitor = {
     try {
       st.campaigns = await window.CampStudio.api.list();
     } catch (e) {
+      // #4310 — a denied/failed list must not leave old campaign data on
+      // screen or fetch Instagram rows beside a permission denial.
       st.campaigns = [];
+      st.igCampaigns = [];
       console.error("Monitor: failed to list campaigns", e);
+      throw e;
     }
     var ig = await window.CampStudio.api.listInstagram();
     st.igCampaigns = Array.isArray(ig.campaigns) ? ig.campaigns : [];

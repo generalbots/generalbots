@@ -13,6 +13,8 @@ botcheck test settings.model-key
 botcheck test chat
 botcheck test --changed
 botcheck test --all --json
+botcheck test --all --shard 2/4 --json
+botcheck offline-inventory --json
 botcheck guard
 ```
 
@@ -36,6 +38,35 @@ discovery alone. Remove its exact path from `pending.txt` after reviewing
 the port. A new required case must have a runner. Keep legacy coverage active
 while comparing results. The two Chat cases exercise source assertions only.
 Their original DOM and rendering checks remain separate.
+
+`botcheck test` accepts an optional deterministic `--shard PART/TOTAL` after
+the selector. Shards are zero-based modulo the selected catalog order, so every
+selected case runs in exactly one shard and the union accounts for the full
+selection. Each worker still runs in a fresh bounded process with a timeout.
+
+## Offline regression inventory (#4167)
+
+`scripts/botcheck/offline-inventory/*.tsv` is the reviewed inventory for direct
+children of `botui/ui/suite/tests/` matching `issue_*offline*.js`. The header is
+`path`, `classification`, `owner`, `execution`, `parent`, `disposition`. Keep
+every row explicit: a new candidate without a row fails `botcheck guard` and
+`botcheck offline-inventory`; a missing file, stale path, duplicate row, missing
+parent or cyclic parent reference also fails without importing or executing any
+test code.
+
+Classifications are `standalone-offline`, `transitive-with-parent`, `helper`,
+`browser`, `integration`, `retired-with-replacement` and `pending-review`.
+Every row needs an owner and a non-empty disposition. `execution` is a comma
+list of `npm`, `ci`, `botcheck:<case-id>` or `none`; scheduled rows must match
+their actual package/CI/catalog membership and non-scheduled rows must not name a
+runner. The report derives all counts during the check and lists every
+npm-only, CI-only and neither-list path so local/CI differences are explained
+rather than frozen as constants. `pending.txt` remains the botcheck migration
+catalog and must still match the full UI test inventory.
+
+The first reviewed standalone cases selected for both npm and CI are #3723
+(shared-device draft retention), #3866 (Docs startup recovery) and #4137
+(Office save receipt scope). Browser behavior stays a separate UAT claim.
 
 The Settings worker loads the shipped modules, fixtures and test code into a
 bounded QuickJS context. The shared UI worker handles read-only suite fixtures
@@ -67,9 +98,16 @@ Use `cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --no-default
 
 | Feature | Binaries |
 | --- | --- |
-| tools | `check-app-manifest`, `check-project-csv-contract`, `offline-payload` |
+| tools | `check-app-manifest`, `check-project-csv-contract`, `offline-payload`, `check-botmodels-tests` |
 | site | `prepare-content`, `fix-routes`, `verify-site` |
 | audit | `a11y-perf-gate` |
+
+`check-botmodels-tests --self-test` validates the reviewed 13-file/103-definition
+BotModels offline CPU profile, its failure/optional-dependency report behavior,
+and both CI manifests. The normal `--profile cpu --group all --json` mode runs
+pytest over `botmodels/tests/test_*.py` with a bounded time/RSS budget and
+sanitized counts only; prepare the pinned test environment with
+`bash botmodels/scripts/prepare_test_env.sh`.
 
 The audit still invokes Lighthouse through npm and needs a real browser.
 BotBook still builds with Astro and Pagefind. The loopback-only desktop
