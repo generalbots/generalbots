@@ -130,13 +130,11 @@ pub async fn get_product_stats(
     headers: HeaderMap,
 ) -> Result<Json<ProductStats>, ApiError> {
     let locale = locale_from_headers(&headers);
+    let branch_id = verified_branch(&headers, &state.pool).ok_or_else(|| unauthorized(&locale))?;
     let mut conn = state
         .pool
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.pool)
-        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
 
     let total_products: i64 = products::table
         .filter(products::branch_id.eq(branch_id))
@@ -171,11 +169,10 @@ pub async fn get_product_stats(
     let low_stock_count: i64 = products::table
         .filter(products::branch_id.eq(branch_id))
         .filter(products::is_active.eq(true))
-        .filter(products::stock_quantity.ge(0))
-        .filter(products::stock_quantity.le(products::low_stock_threshold))
+        .filter(low_stock())
         .count()
         .get_result(&mut conn)
-        .unwrap_or(0);
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     let categories_count: i64 = product_categories::table
         .filter(product_categories::branch_id.eq(branch_id))
@@ -193,20 +190,20 @@ pub async fn get_product_stats(
         .get_result(&mut conn)
         .unwrap_or(0);
 
-    let all_products: Vec<Product> = products::table
+    let finite_lines: Vec<(BigDecimal, i32)> = products::table
         .filter(products::branch_id.eq(branch_id))
         .filter(products::is_active.eq(true))
-        .filter(products::stock_quantity.ge(0))
+        .filter(finite_stock())
+        .select((products::price, products::stock_quantity))
         .load(&mut conn)
-        .unwrap_or_else(|err| {
-            log::warn!("failed to load products for stats: {err}");
-            Vec::new()
-        });
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let total_stock_value: f64 = all_products
-        .iter()
-        .map(|p| finite_stock_value(&p.price, p.stock_quantity))
-        .sum();
+    let stock_total = finite_lines
+        .into_iter()
+        .fold(BigDecimal::from(0), |total, (price, quantity)| {
+            total + price * BigDecimal::from(quantity)
+        });
+    let total_stock_value = bd_to_f64(&stock_total);
 
     let stats = ProductStats {
         total_products,
@@ -226,19 +223,16 @@ pub async fn list_low_stock(
     headers: HeaderMap,
 ) -> Result<Json<Vec<Product>>, ApiError> {
     let locale = locale_from_headers(&headers);
+    let branch_id = verified_branch(&headers, &state.pool).ok_or_else(|| unauthorized(&locale))?;
     let mut conn = state
         .pool
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.pool)
-        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
-
     let prods: Vec<Product> = products::table
         .filter(products::branch_id.eq(branch_id))
         .filter(products::is_active.eq(true))
-        .filter(products::stock_quantity.ge(0))
-        .filter(products::stock_quantity.le(products::low_stock_threshold))
+        .filter(low_stock())
         .order(products::stock_quantity.asc())
         .load(&mut conn)
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;

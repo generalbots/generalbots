@@ -375,14 +375,16 @@ pub(crate) fn normalize_currency(raw: Option<&str>, default: &str) -> Result<Str
     }
 }
 
-/// Unlimited stock uses a negative sentinel (`-1`); only finite quantities
-/// contribute to stock valuation and low-stock alerts.
-pub(crate) fn finite_stock_value(price: &BigDecimal, stock_quantity: i32) -> f64 {
-    if stock_quantity < 0 {
-        0.0
-    } else {
-        bd_to_f64(price) * f64::from(stock_quantity)
-    }
+/// The negative sentinel is unlimited. Zero is a finite stock quantity.
+fn finite_stock() -> diesel::dsl::Ge<products::stock_quantity, i32> {
+    products::stock_quantity.ge(0)
+}
+
+fn low_stock() -> diesel::dsl::And<
+    diesel::dsl::Ge<products::stock_quantity, i32>,
+    diesel::dsl::Le<products::stock_quantity, products::low_stock_threshold>,
+> {
+    finite_stock().and(products::stock_quantity.le(products::low_stock_threshold))
 }
 
 mod get_bot_context;
