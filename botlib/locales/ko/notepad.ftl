@@ -33,6 +33,7 @@ notepad-recovery-full = 최근 삭제 항목이 가득 찼습니다. 다른 메�
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 notepad-find = 찾기
+notepad-more = More
 notepad-find-replace = 찾기 및 바꾸기
 notepad-find-placeholder = 찾기
 notepad-find-prev = 이전

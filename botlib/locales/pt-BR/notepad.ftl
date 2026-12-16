@@ -33,6 +33,7 @@ notepad-recovery-full = A área de excluídas recentemente está cheia. Exclua u
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 notepad-find = Localizar
+notepad-more = Mais
 notepad-find-replace = Localizar e substituir
 notepad-find-placeholder = Localizar
 notepad-find-prev = Anterior

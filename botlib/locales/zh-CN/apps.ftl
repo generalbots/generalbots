@@ -1990,6 +1990,8 @@ learn-app-error-request = 无法完成请求。请重试。
 # ---------------------------------------------------------------------------
 notes-arrange = 排列
 notes-list-view = 列表视图
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = 隐藏看板
 notes-show-board = 显示看板
 notes-board-hidden = 看板已隐藏。你的便签仍已保存。

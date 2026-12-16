@@ -1993,6 +1993,8 @@ learn-app-error-request = The request could not be completed. Please try again.
 # ---------------------------------------------------------------------------
 notes-arrange = Arrange
 notes-list-view = List view
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = Hide board
 notes-show-board = Show board
 notes-board-hidden = The board is hidden. Your notes are still saved.

@@ -1988,6 +1988,8 @@ learn-app-error-request = No se pudo completar la solicitud. Inténtalo de nuevo
 # ---------------------------------------------------------------------------
 notes-arrange = Organizar
 notes-list-view = Vista de lista
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = Ocultar tablero
 notes-show-board = Mostrar tablero
 notes-board-hidden = El tablero está oculto. Tus notas siguen guardadas.

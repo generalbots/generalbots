@@ -33,6 +33,7 @@ notepad-recovery-full = Les éléments supprimés récemment sont pleins. Suppri
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 notepad-find = Rechercher
+notepad-more = More
 notepad-find-replace = Rechercher et remplacer
 notepad-find-placeholder = Rechercher
 notepad-find-prev = Précédent

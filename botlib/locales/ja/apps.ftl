@@ -1990,6 +1990,8 @@ learn-app-error-request = リクエストを完了できませんでした。も
 # ---------------------------------------------------------------------------
 notes-arrange = 整列
 notes-list-view = リスト表示
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = ボードを隠す
 notes-show-board = ボードを表示
 notes-board-hidden = ボードは非表示です。ノートは保存されています。

@@ -1993,6 +1993,8 @@ learn-app-error-request = 요청을 완료할 수 없습니다. 다시 시도하
 # ---------------------------------------------------------------------------
 notes-arrange = 정렬
 notes-list-view = 목록 보기
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = 보드 숨기기
 notes-show-board = 보드 표시
 notes-board-hidden = 보드가 숨겨져 있습니다. 노트는 계속 저장되어 있습니다.

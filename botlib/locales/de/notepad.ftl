@@ -33,6 +33,7 @@ notepad-recovery-full = Zuletzt gelöschte Notizen sind voll. Löschen Sie ein E
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 notepad-find = Suchen
+notepad-more = More
 notepad-find-replace = Suchen und ersetzen
 notepad-find-placeholder = Suchen
 notepad-find-prev = Zurück

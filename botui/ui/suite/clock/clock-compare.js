@@ -118,9 +118,39 @@
         }
     }
 
+    // #3684 — one concise working-hours band: 09:00-17:00 in each pinned
+    // zone, with that zone's current time and whether the shared instant is
+    // inside it. Kept next to the zone list so a meeting time is readable.
+    function zoneTime(zone, instant) {
+        try {
+            return new Intl.DateTimeFormat("en-GB", {
+                timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false
+            }).format(instant);
+        } catch (error) { return ""; }
+    }
+
+    function renderWorkband() {
+        var host = el("gb-clock-workband");
+        if (!host) return;
+        var zones = state.zones.length
+            ? state.zones.map(function (item) { return item.id; })
+            : [localZone()];
+        var start = "09:00";
+        var end = "17:00";
+        host.textContent = t("clock-workband-label", "Working hours") + " " + start + "–" + end + " · " +
+            zones.map(function (zone) {
+                var now = zoneTime(zone, state.instant);
+                var hour = parseInt(String(now).slice(0, 2), 10);
+                var inside = !isNaN(hour) && hour >= 9 && hour < 17;
+                return zone + " " + now + " " + t(inside ? "clock-workband-in" : "clock-workband-out",
+                    inside ? "within" : "outside");
+            }).join(" · ");
+    }
+
     function render() {
         renderZones();
         syncInputs();
+        renderWorkband();
     }
 
     function pinZone() {

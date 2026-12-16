@@ -1990,6 +1990,8 @@ learn-app-error-request = La demande n'a pas pu aboutir. Réessayez.
 # ---------------------------------------------------------------------------
 notes-arrange = Organiser
 notes-list-view = Vue liste
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = Masquer le tableau
 notes-show-board = Afficher le tableau
 notes-board-hidden = Le tableau est masqué. Vos notes sont toujours enregistrées.

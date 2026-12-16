@@ -33,6 +33,7 @@ notepad-recovery-full = 最近削除した項目が満杯です。別のノー�
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 notepad-find = 検索
+notepad-more = More
 notepad-find-replace = 検索と置換
 notepad-find-placeholder = 検索
 notepad-find-prev = 前へ

@@ -1991,6 +1991,8 @@ learn-app-error-request = Não foi possível concluir a solicitação. Tente nov
 # ---------------------------------------------------------------------------
 notes-arrange = Organizar
 notes-list-view = Exibição em lista
+notes-pin = Fixar nota: {title}
+notes-unpin = Desafixar nota: {title}
 notes-hide-board = Ocultar quadro
 notes-show-board = Mostrar quadro
 notes-board-hidden = O quadro está oculto. Suas notas continuam salvas.

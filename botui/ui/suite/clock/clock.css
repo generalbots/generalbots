@@ -312,3 +312,6 @@
 .gb-clock-chat-host{margin-top:10px}
 .gb-clock-compact-view .gb-clock-compare{display:none}
 @media(max-width:520px){.gb-clock-compare-head{flex-direction:column;align-items:stretch}.gb-clock-compare-actions .gb-clock-btn{flex:1 1 auto}.gb-clock-zones{grid-template-columns:1fr}}
+
+/* #3684 — concise working-hours band under the shared zones. */
+.gb-clock-workband { margin: 0; padding: var(--id-space-1) var(--id-space-2); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); background: var(--id-fill); color: var(--id-muted); font-size: var(--id-text-xs); overflow-wrap: anywhere; }
