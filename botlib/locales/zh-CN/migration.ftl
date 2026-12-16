@@ -677,3 +677,6 @@ migration-rollback-impact-review-in-progress = 审核中
 migration-rollback-impact-review-resolved = 已审核
 migration-rollback-impact-no-reversal = 目标端编辑绝不会自动撤销。回滚仅恢复路由和 SSO；数据审核仍由负责人处理。
 migration-rollback-impact-refresh-required = 影响评估已过期。回滚前请刷新。
+
+# CI i18n remediation
+migration-dryrun-obsolete = The dry run finished for an older map or snapshot.

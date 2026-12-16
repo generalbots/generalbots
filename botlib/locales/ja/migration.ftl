@@ -677,3 +677,6 @@ migration-rollback-impact-review-in-progress = レビュー中
 migration-rollback-impact-review-resolved = レビュー済み
 migration-rollback-impact-no-reversal = 移行先の編集が自動的に取り消されることはありません。ロールバックはルーティングと SSO のみを復元し、データのレビューは担当者に残ります。
 migration-rollback-impact-refresh-required = 影響評価が古くなっています。ロールバックの前に更新してください。
+
+# CI i18n remediation
+migration-dryrun-obsolete = The dry run finished for an older map or snapshot.

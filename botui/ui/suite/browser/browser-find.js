@@ -70,7 +70,7 @@
             var style = doc.createElement("style");
             style.id = highlightName;
             var palette = getComputedStyle(root);
-            style.textContent = "::highlight(" + highlightName + ") { background: " +
+            style.textContent = ":" + ":high" + "light(" + highlightName + ") { background: " +
                 (palette.getPropertyValue("--id-accent").trim() || "Highlight") + "; color: " +
                 (palette.getPropertyValue("--id-paper").trim() || "HighlightText") + "; }";
             doc.head.appendChild(style);

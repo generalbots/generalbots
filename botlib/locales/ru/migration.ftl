@@ -677,3 +677,6 @@ migration-rollback-impact-review-in-progress = На проверке
 migration-rollback-impact-review-resolved = Проверена
 migration-rollback-impact-no-reversal = Изменения в целевой системе никогда не отменяются автоматически. Откат восстанавливает только маршрутизацию и SSO; проверка данных остаётся за ответственным.
 migration-rollback-impact-refresh-required = Оценка влияния устарела. Обновите её перед откатом.
+
+# CI i18n remediation
+migration-dryrun-obsolete = The dry run finished for an older map or snapshot.

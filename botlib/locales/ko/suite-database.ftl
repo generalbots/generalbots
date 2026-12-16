@@ -23,3 +23,15 @@ db-invalid-number = {column}은(는) 숫자여야 합니다.
 db-invalid-integer = {column}은(는) 정수여야 합니다.
 db-invalid-json = {column}은(는) 유효한 JSON이어야 합니다.
 db-row-missing = 이 행은 더 이상 존재하지 않습니다. 테이블을 새로 고친 후 다시 시도하세요.
+
+# CI i18n remediation
+database-import-preparing = Preparing {file} for {table}…
+database-import-canceled = Import canceled: {accepted} accepted, {pending} pending in {table}.
+database-import-retry = Retry remaining
+database-import-validation-stopped = Import validation stopped before writing: {error}
+database-import-csv-read-failed = Could not read the CSV file.
+database-import-start = Import
+database-import-done = Imported
+database-import-summary = Import {file} into {table}: {accepted} accepted, {failed} failed, {pending} pending
+database-import-failed = Import failed
+database-import-done-rows = Imported {count} rows into {table}.

@@ -174,3 +174,7 @@ sheet-ctrl-snap-unsaved = Speichern Sie die Arbeitsmappe, bevor Sie eine Server-
 sheet-ctrl-snap-offline = Der Server hat nicht geantwortet; eine Server-Signatur ist erforderlich.
 sheet-ctrl-snap-create-error = Die Momentaufnahme konnte nicht erstellt werden: {code}
 sheet-ctrl-snap-verify-error = Die Momentaufnahme konnte nicht geprüft werden: {code}
+
+# CI i18n remediation
+sheet-format-applied = Applied
+sheet-font-size-error = Enter a size from 1 to 200.

@@ -56,3 +56,6 @@ vision-scan-file-size = 文件过大（最大 32 MB）。
 vision-scan-file-read-failed = 无法读取文件。
 vision-scan-reading = 正在读取文件…
 vision-scan-invalid-id = 无效的任务 ID
+
+# CI i18n remediation
+vision-tab-barcodes = Read codes

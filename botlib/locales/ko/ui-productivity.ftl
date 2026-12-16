@@ -1028,3 +1028,8 @@ tasks-dependency-loading = 종속성 불러오는 중…
 tasks-dependency-load-failed = 종속성을 불러올 수 없습니다.
 tasks-dependency-retry = 다시 시도
 tasks-dependency-return = {task}의 저장되지 않은 초안으로 돌아가기
+
+# CI i18n remediation
+tasks-save-failed = Failed to save task
+tasks-save-failed-reason = Failed to save task: {error}
+tasks-save-saved = Task saved

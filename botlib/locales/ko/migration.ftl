@@ -677,3 +677,6 @@ migration-rollback-impact-review-in-progress = 검토 중
 migration-rollback-impact-review-resolved = 검토됨
 migration-rollback-impact-no-reversal = 대상 편집은 절대 자동으로 되돌려지지 않습니다. 롤백은 라우팅과 SSO만 복원하며 데이터 검토는 담당자에게 남습니다.
 migration-rollback-impact-refresh-required = 영향 평가가 오래되었습니다. 롤백 전에 새로 고치세요.
+
+# CI i18n remediation
+migration-dryrun-obsolete = The dry run finished for an older map or snapshot.

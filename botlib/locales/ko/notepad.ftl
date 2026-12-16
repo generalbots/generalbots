@@ -59,3 +59,6 @@ notepad-export-done = { $filename }을(를) 내보냈습니다
 notepad-export-empty-selection = 선택 항목을 내보내기 전에 텍스트를 선택하세요.
 notepad-export-unsupported = 직접 다운로드를 사용할 수 없습니다. 아래의 내보낸 텍스트를 복사하세요.
 notepad-export-manual = 복사할 텍스트
+
+# CI i18n remediation
+notepad-recovery-failed = Recovery could not be completed.

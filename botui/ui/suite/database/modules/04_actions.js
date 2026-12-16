@@ -323,7 +323,7 @@
             var status = document.getElementById('db-import-status');
             if (status) status.textContent = '';
             var runButton = document.querySelector('.db-import-run');
-            if (runButton) { runButton.disabled = false; runButton.textContent = 'Import'; }
+            if (runButton) { runButton.disabled = false; runButton.textContent = window.gbT('database-import-start','Import'); }
             document.getElementById('db-import-modal').style.display = 'flex';
         },
 
@@ -352,13 +352,13 @@
                 job.canceled = false;
             }
             job.fileKey = fileKey;
-            if (status) status.textContent = 'Preparing ' + file.name + ' for ' + job.table + '…';
+            if (status) status.textContent = window.gbT('database-import-preparing','Preparing {file} for {table}…',{file:file.name,table:job.table});
 
             var updateProgress = function () {
                 if (!status) return;
                 var pending = job.rows ? job.rows.filter(function (item) { return item.state === 'pending' || item.state === 'failed'; }).length : job.pending;
                 job.pending = pending;
-                var text = 'Import ' + file.name + ' into ' + job.table + ': ' + job.accepted + ' accepted, ' + job.failed + ' failed, ' + job.pending + ' pending';
+                var text = window.gbT('database-import-summary','Import {file} into {table}: {accepted} accepted, {failed} failed, {pending} pending',{file:file.name,table:job.table,accepted:job.accepted,failed:job.failed,pending:job.pending});
                 if (job.uncertain) text += ', ' + job.uncertain + ' with unknown outcome';
                 status.textContent = text + '.';
             };
@@ -459,7 +459,7 @@
                             job.pending -= 1;
                             updateProgress();
                         } catch (error) {
-                            item.error = error.message || 'Import failed';
+                            item.error = error.message || window.gbT('database-import-failed','Import failed');
                             if (/^HTTP\s|status\s*4\d\d|status\s*5\d\d/i.test(item.error)) {
                                 item.state = 'failed';
                                 job.failed += 1;
@@ -473,7 +473,7 @@
                     }
                     if (!isCurrentJob()) return;
                     if (job.canceled) {
-                        if (status) status.textContent = 'Import canceled: ' + job.accepted + ' accepted, ' + job.pending + ' pending in ' + job.table + '.';
+                        if (status) status.textContent = window.gbT('database-import-canceled','Import canceled: {accepted} accepted, {pending} pending in {table}.',{accepted:job.accepted,pending:job.pending,table:job.table});
                         return;
                     }
                     if (job.uncertain) {
@@ -481,17 +481,17 @@
                         return;
                     }
                     if (job.pending || job.failed) {
-                        if (runButton) runButton.textContent = 'Retry remaining';
+                        if (runButton) runButton.textContent = window.gbT('database-import-retry','Retry remaining');
                         if (status) status.textContent += ' Correct the failed row or retry the remaining rows.';
                         return;
                     }
                     job.completed = true;
-                    if (status) status.textContent = 'Imported ' + job.accepted + ' rows into ' + job.table + '.';
+                    if (status) status.textContent = window.gbT('database-import-done-rows','Imported {count} rows into {table}.',{count:job.accepted,table:job.table});
                     DBApp.hideImportModal();
                     if (DB.currentTable === job.table) DB.loadTableData(job.table);
                 } catch (error) {
                     if (isCurrentJob()) {
-                        if (status) status.textContent = 'Import validation stopped before writing: ' + error.message;
+                        if (status) status.textContent = window.gbT('database-import-validation-stopped','Import validation stopped before writing: {error}',{error:error.message});
                         if (runButton) runButton.disabled = false;
                     }
                     return;
@@ -504,7 +504,7 @@
                 job.running = false;
                 if (DB.importJob !== job) return;
                 if (runButton) runButton.disabled = false;
-                if (status) status.textContent = 'Could not read the CSV file.';
+                if (status) status.textContent = window.gbT('database-import-csv-read-failed','Could not read the CSV file.');
             };
             reader.readAsText(file);
         },

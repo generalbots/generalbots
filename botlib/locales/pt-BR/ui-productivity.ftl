@@ -1032,3 +1032,8 @@ tasks-dependency-loading = Carregando dependências…
 tasks-dependency-load-failed = Não foi possível carregar as dependências.
 tasks-dependency-retry = Tentar novamente
 tasks-dependency-return = Voltar ao rascunho não salvo de {task}
+
+# CI i18n remediation
+tasks-save-failed = Failed to save task
+tasks-save-failed-reason = Failed to save task: {error}
+tasks-save-saved = Task saved

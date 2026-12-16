@@ -1032,3 +1032,8 @@ tasks-dependency-loading = Loading dependencies…
 tasks-dependency-load-failed = Could not load dependencies.
 tasks-dependency-retry = Retry
 tasks-dependency-return = Return to unsaved draft for {task}
+
+# CI i18n remediation
+tasks-save-failed = Failed to save task
+tasks-save-failed-reason = Failed to save task: {error}
+tasks-save-saved = Task saved

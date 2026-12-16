@@ -174,3 +174,7 @@ sheet-ctrl-snap-unsaved = 서버 스냅샷을 만들기 전에 통합 문서를 
 sheet-ctrl-snap-offline = 서버가 응답하지 않았습니다. 서버 서명이 필요합니다.
 sheet-ctrl-snap-create-error = 스냅샷을 만들 수 없습니다: {code}
 sheet-ctrl-snap-verify-error = 스냅샷을 확인할 수 없습니다: {code}
+
+# CI i18n remediation
+sheet-format-applied = Applied
+sheet-font-size-error = Enter a size from 1 to 200.

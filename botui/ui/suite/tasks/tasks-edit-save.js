@@ -43,10 +43,10 @@ function saveTaskEdit() {
       .then((response) => response.json())
       .then((result) => {
         if (result.error) {
-          showToast("Failed to save task: " + result.error, "error");
+          showToast(window.gbT("tasks-save-failed-reason", "Failed to save task: {error}", { error: result.error }), "error");
           return;
         }
-        showToast("Task saved", "success");
+        showToast(window.gbT("tasks-save-saved", "Task saved"), "success");
         if (window.GBTasksCapacityView) window.GBTasksCapacityView.invalidate();
         closeTaskEditor();
         htmx.trigger(document.body, "taskCreated");
@@ -55,7 +55,7 @@ function saveTaskEdit() {
         }
       })
       .catch((error) => {
-        showToast("Failed to save task", "error");
+        showToast(window.gbT("tasks-save-failed", "Failed to save task"), "error");
         console.error("[TASK] saveTaskEdit error:", error);
       });
   };

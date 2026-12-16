@@ -1022,3 +1022,8 @@ tasks-dependency-loading = Cargando dependencias…
 tasks-dependency-load-failed = No se pudieron cargar las dependencias.
 tasks-dependency-retry = Reintentar
 tasks-dependency-return = Volver al borrador sin guardar de {task}
+
+# CI i18n remediation
+tasks-save-failed = Failed to save task
+tasks-save-failed-reason = Failed to save task: {error}
+tasks-save-saved = Task saved

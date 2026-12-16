@@ -100,3 +100,6 @@ browser-copy-address-failed = Could not copy the address
 browser-bookmark-not-saved = Bookmark was not saved. Retry or copy the address.
 browser-help-find = Find text without leaving this page
 browser-help-collections = Save and reopen selected tabs
+
+# CI i18n remediation
+browser-find-label = Find in page
