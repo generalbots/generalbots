@@ -690,8 +690,8 @@ jobs:
       - name: LocalStorage read guard (#2310)
         run: |
           set -euo pipefail
-          python3 scripts/check_storage_reads.py --self-test
-          python3 scripts/check_storage_reads.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-storage-reads -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-storage-reads -- --check
 
       # #2340 — deprecated web APIs. `document.write` and `String#substr` are
       # gone from the UI, and editing commands go through gbFormat() so the move

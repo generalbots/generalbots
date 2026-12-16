@@ -348,7 +348,7 @@ jobs:
         # on used to be unverified (mdBook, relocatable CPython). Fail a step
         # that writes a downloaded file without a `sha256sum -c` against a
         # literal digest or the release's SHA256SUMS asset.
-        run: python3 scripts/check_workflow_downloads.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workflow-downloads
       - name: Supply-chain audits are not skipped on non-GitHub CI (#2744)
         # Fails if an audit job is gated on github.server_url, if a SARIF upload
         # loses its GitHub-only guard, or if the Forgejo mirror drifts from the

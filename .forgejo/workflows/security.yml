@@ -236,7 +236,7 @@ jobs:
       - name: Every bundled component has a license entry
         run: python3 scripts/check_third_party_licenses.py
       - name: Every workflow download is verified
-        run: python3 scripts/check_workflow_downloads.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workflow-downloads
       - name: Supply-chain audits are not skipped on non-GitHub CI (#2744)
         # Guards the GitHub manifest AND this mirror: fails if a job is
         # server_url-gated, a SARIF upload loses its GitHub-only guard, or the
