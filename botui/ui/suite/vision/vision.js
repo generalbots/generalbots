@@ -789,6 +789,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     });
     var preview = previewNodes().preview;
     if (preview) preview.hidden = true;
+    if (selection) selection.disable();
     sourceFocus(null);
     if (back) back.hidden = false;
     if (resultsTitle) {
@@ -950,6 +951,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       tab.classList.add("active");
       tab.setAttribute("aria-selected", "true");
       state.tab = tab.dataset.tab;
+      if (selection) {
+        // Writing alternative text describes the whole picture, so the area
+        // controls stay out of that tab; other tabs restore the frame.
+        if (state.tab === "describe") selection.disable();
+        else if (state.file) selection.enable();
+      }
       // Switching mode is browsing, not a request: show the editable panel
       // without asking the caption service for a draft.
       if (state.tab === "describe" && state.file && state.reviewId === null) {
