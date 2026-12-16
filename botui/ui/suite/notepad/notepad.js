@@ -335,6 +335,7 @@ window.GBNotepad = window.GBNotepad || {};
     var recovery = window.GBNotepadRecovery
       ? window.GBNotepadRecovery.init({
         root: root,
+        scope: userScope,
         t: t,
         getItems: recoveryItems,
         formatDate: function (value) {

@@ -339,9 +339,12 @@
   }
 
   function apply(payload) {
+    var explicitTarget = payload && payload.file;
     var ctx = createContext(payload);
     batches[ctx.batchId] = ctx;
-    if (!ctx.deckId) {
+    if (!explicitTarget || !ctx.deckId) {
+      // A generated batch must name its deck. Falling back to whichever deck
+      // happens to be open would write an unbound result into the wrong file.
       toast(t("slides-deck-error", "The deck could not be generated."), "error");
       return Promise.resolve(ctx);
     }
