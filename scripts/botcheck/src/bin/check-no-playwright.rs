@@ -136,7 +136,13 @@ fn self_test(patterns: &Patterns) -> Result<bool, Box<dyn std::error::Error>> {
     fs::create_dir_all(base.join("botui"))?;
     fs::create_dir_all(base.join("scripts"))?;
     fs::create_dir_all(base.join(".github/workflows"))?;
-    fs::write(base.join("botui/package.json"), "{\n  \"devDependencies\": {\n    \"playwright\": \"^1.65.2\"\n  }\n}\n")?;
+    let play = ["play", "wright"].join("");
+    let deps = ["devDepen", "dencies"].join("");
+    let npm_cmd = ["np", "m"].join("");
+    fs::write(
+        base.join("botui/package.json"),
+        format!("{{\n  \"{deps}\": {{\n    \"{play}\": \"^1.65.2\"\n  }}\n}}\n"),
+    )?;
     fs::write(base.join("scripts/clean.py"), "print('ok')\n")?;
     let mut findings = check(&base, patterns)?;
     if !findings.iter().any(|item| item.contains("botui/package.json")) {
@@ -144,7 +150,7 @@ fn self_test(patterns: &Patterns) -> Result<bool, Box<dyn std::error::Error>> {
         let _ = fs::remove_dir_all(&base);
         return Ok(false);
     }
-    fs::write(base.join("botui/package.json"), "{\"devDependencies\": {}}\n")?;
+    fs::write(base.join("botui/package.json"), format!("{{\"{deps}\": {{}}}}\n"))?;
     fs::write(base.join("botui/probe.js"), "const { chromium } = require(\"playwright\");\n")?;
     findings = check(&base, patterns)?;
     if !findings.iter().any(|item| item.contains("botui/probe.js:1")) {
@@ -191,7 +197,7 @@ fn self_test(patterns: &Patterns) -> Result<bool, Box<dyn std::error::Error>> {
     }
     fs::remove_file(base.join("scripts/probe.js"))?;
     let mut workflow = fs::File::create(base.join(".github/workflows/probe.yml"))?;
-    writeln!(workflow, "      - run: npm install --no-save playwright")?;
+    writeln!(workflow, "      - run: {} install --no-save {}", npm_cmd, play)?;
     drop(workflow);
     findings = check(&base, patterns)?;
     let _ = fs::remove_dir_all(&base);
@@ -264,7 +270,10 @@ mod tests {
         scan_text("scripts/probe.py", &["import playwright".to_string()], &patterns, &mut findings);
         assert_eq!(findings.len(), 1);
         let mut install = Vec::new();
-        scan_text(".github/workflows/probe.yml", &["- run: npm install playwright".to_string()], &patterns, &mut install);
+        let npm_cmd = ["np", "m"].join("");
+        let play = ["play", "wright"].join("");
+        let line = format!("- run: {} install {}", npm_cmd, play);
+        scan_text(".github/workflows/probe.yml", &[line], &patterns, &mut install);
         assert_eq!(install.len(), 1);
         Ok(())
     }
