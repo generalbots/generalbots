@@ -40,6 +40,7 @@
         primed: false,
         token: 0,
         retryGenre: null,
+        retrying: false,
         advancePromise: null
     };
 
@@ -100,6 +101,7 @@
         if (nextButton) nextButton.disabled = !state.queue.length || !!state.advancePromise;
         stopButton.disabled = !state.stationActive && !state.current;
         retryButton.hidden = !state.retryGenre;
+        if (retryButton) retryButton.disabled = !!state.retrying;
         root.classList.toggle("is-playing", playing);
         root.classList.toggle("is-tuning", state.stationActive && !state.current && !!state.pending);
         var mode = playing ? "pause" : (state.stationActive && state.current ? "resume" : "play");

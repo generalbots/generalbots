@@ -38,6 +38,14 @@
   }
 
   function bindKeyboard(app) {
+    /* Find owns Escape while it is open: close it on the selected tab before
+     * xterm can forward the key to the shell. */
+    app.root.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || !app.findBar || app.findBar.hidden) return;
+      event.preventDefault();
+      event.stopPropagation();
+      app.closeFind();
+    }, true);
     app.root.addEventListener("keydown", function (event) {
       var mod = event.ctrlKey || event.metaKey;
       var key = event.key;

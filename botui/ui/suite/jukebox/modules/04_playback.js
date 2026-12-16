@@ -93,6 +93,7 @@
         state.retryGenre = pending.genre;
         showMessage(error.message || "ACE-Step could not finish this track.");
         setStatus("TRACK FAILED", "PRESS PLAY TO TRY ANOTHER INSTRUMENTAL");
+        setBuffer("");
         renderQueue();
         setControls();
       }
@@ -156,6 +157,7 @@
           showMessage(error.message || "Generated audio could not be played.");
           state.retryGenre = track.genre || state.genre;
           state.current = null;
+          audio.pause();
           setStatus("TRACK UNAVAILABLE", "PRESS RETRY TO REQUEST THE STATION AGAIN");
           setBuffer("");
           renderQueue();
@@ -269,28 +271,32 @@
     }
 
     async function retryStation() {
-      if (typeof deps.checkEngine === "function") await deps.checkEngine();
-      if (!state.engineReady && !state.current) {
-        setControls();
-        return;
-      }
-      var genre = state.retryGenre || state.highlighted || state.genre;
-      if (!GENRES[genre]) genre = state.genre;
-      state.retryGenre = null;
-      state.token += 1;
-      state.queue = [];
-      state.pending = null;
-      state.primed = false;
-      state.genre = genre;
-      state.highlighted = genre;
-      saveGenre();
-      showMessage("");
-      setStatus(t("jukebox-retrying", "RETRYING {station} STATION",
-        { station: GENRES[genre].label.toUpperCase() }), "");
-      updateGenreDisplay();
-      renderQueue();
+      if (state.retrying) return;
+      state.retrying = true;
       setControls();
-      await startStation();
+      try {
+        if (typeof deps.checkEngine === "function") await deps.checkEngine();
+        if (!state.engineReady && !state.current) return;
+        var genre = state.retryGenre || state.highlighted || state.genre;
+        if (!GENRES[genre]) genre = state.genre;
+        state.retryGenre = null;
+        state.token += 1;
+        state.queue = [];
+        state.pending = null;
+        state.primed = false;
+        state.genre = genre;
+        state.highlighted = genre;
+        saveGenre();
+        showMessage("");
+        setStatus(t("jukebox-retrying", "RETRYING {station} STATION",
+          { station: GENRES[genre].label.toUpperCase() }), "");
+        updateGenreDisplay();
+        renderQueue();
+        await startStation();
+      } finally {
+        state.retrying = false;
+        setControls();
+      }
     }
 
     function clearCurrentAudio() {
@@ -332,6 +338,12 @@
           { station: GENRES[value].label.toUpperCase() }));
       state.stationActive = wasActive;
       if (wasActive) generateNext();
+      else if (!state.engineReady && !state.current) {
+        state.retryGenre = value;
+        setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"),
+          t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
+        showMessage(t("jukebox-engine-unavailable-message", "The music engine is unavailable. Your station is preserved; retry when it is ready."));
+      }
       setControls();
     }
 

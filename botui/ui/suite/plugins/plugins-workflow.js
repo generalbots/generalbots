@@ -11,6 +11,7 @@
     var lastFocus = null;
     var lastFocusName = "";
     var pluginQuery = "";
+    var installing = false;
 
     function t(key, fallback, params) {
         var text = fallback;
@@ -278,8 +279,9 @@
     }
 
     function installPending() {
-        if (!pendingFile || !supported()) return;
+        if (installing || !pendingFile || !supported()) return;
         if (signingMissing()) { refuseSigning(); return; }
+        installing = true;
         var file = pendingFile;
         var name = pendingName;
         var version = pendingVersion;
@@ -298,12 +300,14 @@
                 var parsed = parseListHtml(html);
                 if (!parsed) throw new Error(t('plugins-upload-bad-response', 'Upload response invalid'));
                 if (uploadOutcome(parsed.root, name, version) === 'installed') {
+                    installing = false;
                     commitList(parsed);
                     closePreview();
                     setStatus(t('plugins-installed', 'Plugin installed. Activation is a separate step.'), 'success');
                     return;
                 }
                 if (parsed.root.getAttribute('data-signing') === 'missing') {
+                    installing = false;
                     commitList(parsed);
                     closePreview();
                     setStatus(t('plugins-signing-blocked',
@@ -312,10 +316,12 @@
                 }
                 /* A rejected manifest keeps the list: only the status region
                  * changes, so installed capabilities stay visible. */
+                installing = false;
                 setStatus(t('plugins-upload-denied',
                     'The server did not accept the manifest. Nothing was installed.'), 'error');
                 if (install) install.disabled = false;
             }).catch(function (error) {
+                installing = false;
                 setStatus(t('plugins-upload-failed', 'Upload failed') + ': ' + (error && error.message ? error.message : String(error)), 'error');
                 if (install && !signingMissing()) install.disabled = false;
             });

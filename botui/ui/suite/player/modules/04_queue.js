@@ -213,7 +213,8 @@ function plQueueMoveBefore(draggedId, targetId) {
     if (from === -1 || to === -1 || from === to) return;
     const previous = plQueueSnapshot();
     const moved = items.splice(from, 1)[0];
-    items.splice(to, 0, moved);
+    const insertAt = from < to ? to - 1 : to;
+    items.splice(insertAt, 0, moved);
     PL.playlist.items = items;
     plRenderQueue();
     plPersistOrder(previous, items.map((item) => item.id));

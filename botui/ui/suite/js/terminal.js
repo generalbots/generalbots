@@ -268,10 +268,14 @@
     },
 
     updateStatus: function (size) {
-      var el = document.getElementById("termDimensions");
-      if (el && size) el.textContent = size.cols + "x" + size.rows;
-      var state = document.getElementById("termConnectionState");
       var tab = this.activeTab();
+      var el = document.getElementById("termDimensions");
+      if (el) {
+        var dims = size || (tab && tab.term && typeof tab.term.cols === "number"
+          ? { cols: tab.term.cols, rows: tab.term.rows } : null);
+        if (dims) el.textContent = dims.cols + "x" + dims.rows;
+      }
+      var state = document.getElementById("termConnectionState");
       if (state && tab) state.textContent = this.stateText(tab.state);
     },
 

@@ -61,8 +61,12 @@ function plStopPlayback() {
         if (!media) return;
         media.onerror = null;
         media.onended = null;
+        media.onplay = null;
+        media.onpause = null;
         media.ontimeupdate = null;
         media.onloadedmetadata = null;
+        media.onratechange = null;
+        media.onvolumechange = null;
         try {
             media.pause();
         } catch (e) {
@@ -112,6 +116,7 @@ function plResetProgress() {
 function plBindMedia(media) {
     media.playbackRate = PL.playbackRate || 1;
     media.onloadedmetadata = () => {
+        if (PL.player !== media) return;
         const total = plElement("total-time");
         const duration = plElement("file-duration");
         if (total) total.textContent = plFormatTime(media.duration);
@@ -124,31 +129,36 @@ function plBindMedia(media) {
         plUpdateSeekAvailability(media);
     };
     media.ontimeupdate = () => {
+        if (PL.player !== media) return;
         plUpdateProgress(media);
         plMaybeSavePosition(media);
     };
     media.onplay = () => {
+        if (PL.player !== media) return;
         const icon = plElement("play-icon");
         if (icon) icon.innerHTML = window.GBIcons ? window.GBIcons.html("pause", 18) : "❚❚";
         plAnnounce(plTr("player-now-playing", "Now playing: {name}", { name: PL.current ? PL.current.name : "" }));
     };
     media.onpause = () => {
+        if (PL.player !== media) return;
         const icon = plElement("play-icon");
         if (icon) icon.innerHTML = window.GBIcons ? window.GBIcons.html("play", 18) : "▶";
         plSaveCurrentPosition();
     };
     media.onended = () => {
+        if (PL.player !== media) return;
         if (PL.current) plClearPosition(PL.current.path);
         plQueueStep(1, true);
     };
     media.onerror = () => {
-        if (!PL.current) return;
+        if (PL.player !== media || !PL.current) return;
         plShowError(
             plTr("player-unsupported", "This file type cannot be played here. Download it to open it."),
         );
         plAnnounce(plTr("player-unsupported", "This file type cannot be played here. Download it to open it."), "error");
     };
     media.onvolumechange = () => {
+        if (PL.player !== media) return;
         const slider = plElement("volume-slider");
         if (slider && Math.abs(Number(slider.value) - media.volume * 100) > 1) {
             slider.value = String(Math.round(media.volume * 100));
@@ -334,7 +344,7 @@ async function plPlayEntry(entry) {
             } catch (error) {
                 throw new Error(plTr("player-text-invalid-utf8", "This text file is not valid UTF-8. Download it to open it."));
             }
-            plShowTextDocument(value);
+            plShowTextDocument(value, entry.name);
             plAnnounce(plTr("player-document-ready", "Showing {name}.", { name: entry.name }));
             return;
         }

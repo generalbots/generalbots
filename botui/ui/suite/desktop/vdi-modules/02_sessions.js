@@ -38,13 +38,15 @@ function clearReconnect(session) {
 }
 
 function teardownTransport(session) {
-    if (session.adapter) {
-        try { session.adapter.disconnect(); } catch (e) { /* already closed */ }
-        session.adapter = null;
+    var adapter = session.adapter;
+    session.adapter = null;
+    if (adapter) {
+        try { adapter.disconnect(); } catch (e) { /* already closed */ }
     }
-    if (session.ws) {
-        try { session.ws.close(); } catch (e) { /* already closed */ }
-        session.ws = null;
+    var ws = session.ws;
+    session.ws = null;
+    if (ws) {
+        try { ws.close(); } catch (e) { /* already closed */ }
     }
     session.connected = false;
 }
@@ -147,6 +149,7 @@ function openTransport(session) {
 }
 
 function markReady(session, label) {
+    if (session.manualClose) return;
     var loadingEl = document.getElementById("vnc-loading");
     if (loadingEl) loadingEl.style.display = "none";
     var statusEl = document.getElementById("connection-status");
@@ -161,6 +164,9 @@ function markReady(session, label) {
 
 function dropTransport(session, reason) {
     if (session.manualClose) return;
+    if (session.reconnectTimer) return;
+    session.adapter = null;
+    session.ws = null;
     session.connected = false;
     if (session.attempts >= RECONNECT_LIMIT) {
         setState(session, "ended", reason || "");
@@ -196,14 +202,17 @@ function connectWithNoVNC(session, wsUrl) {
     session.adapter = adapter;
 
     adapter.addEventListener("connect", function () {
+        if (session.adapter !== adapter || session.manualClose) return;
         markReady(session, t("vdi-connected-host", "Connected to {host}:{port}", {
             host: session.host, port: session.port
         }));
     });
     adapter.addEventListener("disconnect", function () {
+        if (session.adapter !== adapter || session.manualClose) return;
         dropTransport(session, t("vdi-connection-lost", "Connection lost"));
     });
     adapter.addEventListener("error", function (e) {
+        if (session.adapter !== adapter || session.manualClose) return;
         var loadingEl = document.getElementById("vnc-loading");
         if (loadingEl) loadingEl.style.display = "none";
         var statusEl = document.getElementById("connection-status");
@@ -226,14 +235,17 @@ function connectWithRDP(session, wsUrl) {
     session.adapter = adapter;
 
     adapter.addEventListener("connect", function () {
+        if (session.adapter !== adapter || session.manualClose) return;
         markReady(session, t("vdi-connected-rdp", "Connected to {host}:{port} (RDP)", {
             host: session.host, port: session.port
         }));
     });
     adapter.addEventListener("disconnect", function () {
+        if (session.adapter !== adapter || session.manualClose) return;
         dropTransport(session, t("vdi-connection-lost", "Connection lost"));
     });
     adapter.addEventListener("error", function (e) {
+        if (session.adapter !== adapter || session.manualClose) return;
         var loadingEl = document.getElementById("vnc-loading");
         if (loadingEl) loadingEl.style.display = "none";
         var statusEl = document.getElementById("connection-status");
@@ -262,9 +274,11 @@ function connectRawProxy(session, wsUrl) {
     var canvasEl = document.getElementById("vnc-canvas");
 
     ws.onopen = function () {
+        if (session.ws !== ws || session.manualClose) return;
         ws.send(JSON.stringify({ host: session.host, port: session.port }));
     };
     ws.onmessage = function (event) {
+        if (session.ws !== ws || session.manualClose) return;
         if (typeof event.data === "string") {
             try {
                 var msg = JSON.parse(event.data);
@@ -290,8 +304,12 @@ function connectRawProxy(session, wsUrl) {
             }
         }
     };
-    ws.onclose = function () { dropTransport(session, t("vdi-connection-lost", "Connection lost")); };
+    ws.onclose = function () {
+        if (session.ws !== ws) return;
+        dropTransport(session, t("vdi-connection-lost", "Connection lost"));
+    };
     ws.onerror = function () {
+        if (session.ws !== ws) return;
         toast(t("vdi-websocket-error", "WebSocket error"), "error");
         dropTransport(session, "websocket");
     };

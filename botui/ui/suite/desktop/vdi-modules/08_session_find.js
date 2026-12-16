@@ -43,6 +43,11 @@ function matches(values, needle) {
     return values.join(" ").toLocaleLowerCase().indexOf(needle) !== -1;
 }
 
+function stateLabel(state) {
+    var key = VDI.sessionStateLabels && VDI.sessionStateLabels[state];
+    return key ? t(key, state) : state;
+}
+
 function sessionMatches(session) {
     var running = session.connected === true || session.state === "ready";
     if (runningOnly() && !running) return false;
@@ -51,7 +56,8 @@ function sessionMatches(session) {
         session.name,
         session.host,
         session.protocol,
-        session.state
+        session.state,
+        stateLabel(session.state)
     ], query());
 }
 
@@ -117,6 +123,20 @@ function renderFind() {
     if (dashboard) dashboard.classList.toggle("hidden", active);
     panel.hidden = !active;
     if (!active) {
+        if (currentList) currentList.innerHTML = "";
+        if (savedList) savedList.innerHTML = "";
+        if (currentGroup) currentGroup.hidden = true;
+        if (savedGroup) savedGroup.hidden = true;
+        if (empty) {
+            empty.hidden = true;
+            empty.textContent = "";
+        }
+        if (summary) summary.textContent = "";
+        var confirm = document.getElementById("vdi-find-confirm");
+        if (confirm) {
+            confirm.classList.add("hidden");
+            confirm.textContent = "";
+        }
         if (typeof VDI.renderSessionDetail === "function") VDI.renderSessionDetail();
         return;
     }
