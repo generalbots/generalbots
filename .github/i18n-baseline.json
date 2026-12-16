@@ -315,7 +315,6 @@
   "HARDCODED|No MCP servers connected.|botui/ui/suite/js/vibe-mcp.js",
   "HARDCODED|No MCP servers registered|botui/ui/suite/settings/settings-mcp.js",
   "HARDCODED|No PIX transactions.|botui/ui/suite/banking/modules/04_pix_statements.js",
-  "HARDCODED|No accounts. Click \"+ Add account\".|botui/ui/suite/banking/modules/02_transactions_accounts.js",
   "HARDCODED|No active bot \u2014 connect a bot first.|botui/ui/suite/settings/settings-vibe-slots.js",
   "HARDCODED|No active bot/workspace context|botui/ui/suite/integrations/modules/02_render.js",
   "HARDCODED|No announcements yet.|botui/ui/suite/social/social.js",

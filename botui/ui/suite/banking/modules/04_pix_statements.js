@@ -80,14 +80,14 @@ Object.assign(app, {
         try { this.state.statements = await this.api('/api/banking/statements'); this.renderStatements(); }
         catch (e) {
             const b = document.getElementById('statements-body');
-            if (b) b.innerHTML = '<tr><td colspan="7" class="loading-row">Failed to load statements</td></tr>';
+            if (b) b.innerHTML = '<tr><td colspan="7" class="loading-row">' + (typeof window.gbT === 'function' ? window.gbT('banking-statement-load-failed', 'Could not load statements. Reopen Statements to retry.') : 'Could not load statements. Reopen Statements to retry.') + '</td></tr>';
         }
     },
 
     renderStatements() {
         const b = document.getElementById('statements-body');
         if (!b) return;
-        if (!this.state.statements.length) { b.innerHTML = '<tr><td colspan="7" class="loading-row">No statements generated.</td></tr>'; return; }
+        if (!this.state.statements.length) { b.innerHTML = '<tr><td colspan="7" class="loading-row">' + (typeof window.gbT === 'function' ? window.gbT('banking-statement-empty', 'No statements generated.') : 'No statements generated.') + '</td></tr>'; return; }
         b.innerHTML = this.state.statements.map(s => `
             <tr>
                 <td>${this.esc(s.period)}</td>
@@ -118,7 +118,7 @@ Object.assign(app, {
             a.href = url; a.download = fileName;
             document.body.appendChild(a); a.click(); a.remove();
             URL.revokeObjectURL(url);
-        } catch (e) { this.toast('Download failed: ' + e.message); }
+        } catch (e) { this.toast((typeof window.gbT === 'function' ? window.gbT('banking-statement-download-failed', 'Could not download the statement. Try again.') : 'Could not download the statement. Try again.') + ' ' + e.message); }
     },
 
     async showNewStatement() {
@@ -166,7 +166,7 @@ Object.assign(app, {
             body: JSON.stringify({ account_id: accountId, period: period, format: 'txt' })
         })
         .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-        .then(() => { this.closeStatementModal(); this.toast('Statement generated'); this.loadStatements(); })
+        .then(() => { this.closeStatementModal(); this.toast(typeof window.gbT === 'function' ? window.gbT('banking-statement-created', 'Statement generated.') : 'Statement generated.'); this.loadStatements(); })
         .catch(err => this.toast('Failed: ' + err.message));
     }
 });
