@@ -35,7 +35,7 @@ impl AgentLoop {
                 .await
             {
                 ToolStep::Executed | ToolStep::Skipped => {
-                    self.finish_truthfully(run, "Local project action completed")
+                    self.finish_truthfully(run, "Local project action completed", false)
                         .await;
                 }
             }
@@ -172,8 +172,9 @@ impl AgentLoop {
                 {
                     run.final_response = Some(llm_response.clone());
                     context.add_assistant_message(llm_response);
-                    self.finish_truthfully(run, "Agent finished — no more tool calls")
-                        .await;
+                    self.finish_truthfully(
+                        run, "Agent finished — no more tool calls", verify_failures > 0,
+                    ).await;
                     return;
                 }
                 empty_parse_rounds += 1;
@@ -293,6 +294,7 @@ impl AgentLoop {
                 self.finish_truthfully(
                     run,
                     "Tool-call limit reached — run finished with the work produced so far",
+                    verify_failures > 0,
                 )
                 .await;
                 return;
@@ -302,8 +304,9 @@ impl AgentLoop {
         }
 
         if run.state == VibeRunState::Running {
-            self.finish_truthfully(run, "Max steps reached — loop completed")
-                .await;
+            self.finish_truthfully(
+                run, "Max steps reached — loop completed", verify_failures > 0,
+            ).await;
         }
     }
 
