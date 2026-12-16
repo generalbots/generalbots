@@ -1070,7 +1070,7 @@ fn original_specs() -> Vec<Spec> {
     ]
 }
 
-fn clone_spec_with(spec: &Spec, overrides: &[(&str, i64)]) -> Spec {
+fn clone_spec_with(spec: &Spec, overrides: &[(&'static str, i64)]) -> Spec {
     let mut vals = spec.vals.clone();
     for (ok, ov) in overrides {
         let mut set = false;
