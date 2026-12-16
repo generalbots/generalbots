@@ -120,22 +120,65 @@
           : t("fraud-review-state-dismissed", "Dismissed");
     }
 
+    var HISTORY_KEY = "gbFraudEventId";
+
+    function historyStateFor(id, current) {
+      var next = {};
+      if (current && typeof current === "object") {
+        Object.keys(current).forEach(function (key) { next[key] = current[key]; });
+      }
+      if (id) next[HISTORY_KEY] = String(id);
+      else delete next[HISTORY_KEY];
+      return next;
+    }
+
+    function readHistoryId(state) {
+      return state && typeof state === "object" && state[HISTORY_KEY] != null
+        ? String(state[HISTORY_KEY]) : null;
+    }
+
+    function rememberSelection(id, push) {
+      var history = window.history;
+      if (!history) return;
+      try {
+        var current = history.state;
+        var next = historyStateFor(id, current);
+        var url = window.location && typeof window.location.href === "string"
+          ? window.location.href : undefined;
+        if (push && typeof history.pushState === "function") {
+          if (readHistoryId(current) === (id ? String(id) : null)) return;
+          if (url) history.pushState(next, "", url);
+          else history.pushState(next, "");
+        } else if (typeof history.replaceState === "function") {
+          if (url) history.replaceState(next, "", url);
+          else history.replaceState(next, "");
+        }
+      } catch (error) { /* sandboxed frames may not expose session history */ }
+    }
+
     function renderQueue() {
       if (loadError) {
         countEl.textContent = t("fraud-queue-error-count", "Signals unavailable");
-        if (states) {
-          var block = states.error(queueEl, retryAction || function () {}, "list", {
-            errorTitleKey: "fraud-queue-error",
-            errorTitleFallback: loadError,
-          });
-          var retry = block && block.querySelector(".empty-state-action");
-          if (retry) retry.setAttribute("data-retry-events", "1");
-          return;
-        }
-        queueEl.innerHTML = '<div class="empty-state gb-state-error" role="alert" aria-live="assertive">' +
+        var bannerHtml = '<div class="empty-state gb-state-error" role="alert" aria-live="assertive">' +
           '<span>' + esc(loadError) + "</span>" +
           '<button type="button" class="btn btn-secondary btn-sm" data-retry-events>' +
             esc(t("action-retry", "Try again")) + "</button></div>";
+        if (!events.length) {
+          if (states) {
+            var block = states.error(queueEl, retryAction || function () {}, "list", {
+              errorTitleKey: "fraud-queue-error",
+              errorTitleFallback: loadError,
+            });
+            var retry = block && block.querySelector(".empty-state-action");
+            if (retry) retry.setAttribute("data-retry-events", "1");
+            return;
+          }
+          if (queueEl.removeAttribute) queueEl.removeAttribute("aria-busy");
+          queueEl.innerHTML = bannerHtml;
+          return;
+        }
+        if (queueEl.removeAttribute) queueEl.removeAttribute("aria-busy");
+        queueEl.innerHTML = bannerHtml + queueHtml();
         return;
       }
       countEl.textContent = events.length
@@ -149,10 +192,16 @@
           });
           return;
         }
+        if (queueEl.removeAttribute) queueEl.removeAttribute("aria-busy");
         queueEl.innerHTML = '<div class="empty-state">' + esc(t("fraud-queue-empty", "No flagged transactions.")) + "</div>";
         return;
       }
-      queueEl.innerHTML = events.map(function (event) {
+      if (queueEl.removeAttribute) queueEl.removeAttribute("aria-busy");
+      queueEl.innerHTML = queueHtml();
+    }
+
+    function queueHtml() {
+      return events.map(function (event) {
         var active = String(event.id) === String(selectedId);
         return '<button type="button" class="fraud-queue-item' + (active ? " is-selected" : "") + '" ' +
           'data-event-id="' + esc(event.id) + '" aria-pressed="' + String(active) + '">' +
@@ -307,6 +356,7 @@
       var item = event.target.closest("[data-event-id]");
       if (!item) return;
       selectedId = item.getAttribute("data-event-id");
+      rememberSelection(selectedId, true);
       renderQueue();
       renderDetail();
     });
@@ -319,6 +369,12 @@
         return event && (event.risk_score != null || event.action_taken === "review" ||
           (Array.isArray(event.triggered_rules) && event.triggered_rules.length));
       }) : [];
+      if (!selectedId) {
+        var restored = readHistoryId(window.history && window.history.state);
+        if (restored && events.some(function (event) { return String(event.id) === restored; })) {
+          selectedId = restored;
+        }
+      }
       if (selectedId && !events.some(function (event) { return String(event.id) === String(selectedId); })) {
         selectedId = null;
       }
@@ -326,9 +382,33 @@
       renderDetail();
     }
 
-    window.__fraudReviewMounted = { reload: reload, loading: loading };
+    function applyHistorySelection(id) {
+      selectedId = id && events.some(function (event) {
+        return String(event.id) === String(id);
+      }) ? id : null;
+      renderQueue();
+      renderDetail();
+    }
+
+    if (window.addEventListener && typeof window.addEventListener === "function") {
+      window.addEventListener("popstate", function (event) {
+        var state = event && event.state !== undefined
+          ? event.state : (window.history && window.history.state);
+        applyHistorySelection(readHistoryId(state));
+      });
+    }
+
+    window.__fraudReviewMounted = { reload: reload, loading: loading, select: function (id) {
+      if (!events.some(function (event) { return String(event.id) === String(id); })) return;
+      selectedId = String(id);
+      rememberSelection(selectedId, true);
+      renderQueue();
+      renderDetail();
+    } };
     loading();
     reload(pendingEvents, pendingOptions);
+    var initialHistoryId = readHistoryId(window.history && window.history.state);
+    if (initialHistoryId) applyHistorySelection(initialHistoryId);
     return window.__fraudReviewMounted;
   }
 

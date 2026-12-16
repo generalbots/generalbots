@@ -70,6 +70,8 @@
         <div hx-get="/suite/settings/partials/20_sandbox.html" hx-trigger="load" hx-swap="outerHTML"></div>
         <!-- #4244 — Settings → Sample templates. -->
         <div hx-get="/suite/settings/partials/22_sample.html" hx-trigger="load" hx-swap="outerHTML"></div>
+        <!-- #4179 — Settings → File associations (Desktop Edition). -->
+        <div hx-get="/suite/settings/partials/23_file_associations.html" hx-trigger="load" hx-swap="outerHTML"></div>
 
         <!-- #3470 — Apply / Revert / Cancel for previewed appearance changes.
              Always visible so pending work can never look saved by accident. -->
@@ -118,6 +120,9 @@
 <script src="/suite/settings/settings-licenses.js?v=1"></script>
 <script src="/suite/js/free-model-disclosure.js?v=1"></script> <script src="/suite/settings/settings-free-disclosure.js?v=1"></script>
 <script src="/suite/settings/settings-sample.js?v=1"></script>
+<link rel="stylesheet" href="/suite/settings/settings-file-associations.css?v=1" />
+<script src="/suite/js/window-manager/01c_desktop_catalog.js?v=1"></script>
+<script src="/suite/settings/settings-file-associations.js?v=1"></script>
 
 <!-- Sidebar overlay for mobile -->
 <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSettingsSidebar()"></div>

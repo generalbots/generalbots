@@ -45,6 +45,7 @@ pub enum RunningMode {
 #[derive(Debug, Clone, Copy)]
 pub enum TrayEvent {
     NewChat,
+    Launcher,
     Files,
     Open,
     Settings,
@@ -123,6 +124,20 @@ impl TrayManager {
                     return;
                 }
             };
+            let launcher = match MenuItem::with_id(app, menu::LAUNCHER_ID, crate::desktop::i18n::t("tray-launcher"), true, None::<&str>) {
+                Ok(item) => item,
+                Err(e) => {
+                    log::error!("Failed to create tray Launcher item: {e}");
+                    return;
+                }
+            };
+            let search = match MenuItem::with_id(app, menu::SEARCH_ID, crate::desktop::i18n::t("tray-search"), true, None::<&str>) {
+                Ok(item) => item,
+                Err(e) => {
+                    log::error!("Failed to create tray Search item: {e}");
+                    return;
+                }
+            };
             let drive_sync =
                 match MenuItem::with_id(app, menu::SYNC_ID, crate::desktop::i18n::t("tray-drive-sync"), true, None::<&str>) {
                     Ok(item) => item,
@@ -171,6 +186,8 @@ impl TrayManager {
             let tray_menu = match Menu::with_items(
                 app,
                 &[
+                    &launcher,
+                    &search,
                     &new_chat,
                     &files,
                 &drive_sync,
@@ -210,13 +227,15 @@ impl TrayManager {
                             button: MouseButton::Left,
                             button_state: MouseButtonState::Up,
                             ..
-                        } => menu::toggle_main_window(app),
-                        // #1940 — a double click is the "search" gesture:
-                        // show the suite and focus the omnibox, not a new chat.
+                        } => menu::handle_tray_click(app),
+                        // #4179 — double-click and the prominent menu action
+                        // both open the shared General Bots launcher. The
+                        // suite's own omnibox search remains a separate tray
+                        // action instead of owning the double-click gesture.
                         TrayIconEvent::DoubleClick {
                             button: MouseButton::Left,
                             ..
-                        } => menu::focus_search(app),
+                        } => menu::handle_tray_double_click(app),
                         _ => {}
                     }
                 });
@@ -344,12 +363,26 @@ impl TrayManager {
         result
     }
 
+    /// Synchronous check used by the exit handler to keep the host reachable
+    /// in tray mode after the final window closes.
+    #[must_use]
+    pub fn active_now(&self) -> bool {
+        self.tray_active
+            .try_read()
+            .map(|active| *active)
+            .unwrap_or(false)
+    }
+
     pub fn handle_event(&self, app: &AppHandle, event: TrayEvent) {
         let mode = self.get_mode_string();
         match event {
             TrayEvent::NewChat => {
                 log::info!("Tray event: New Chat (mode: {mode})");
                 menu::new_chat(app);
+            }
+            TrayEvent::Launcher => {
+                log::info!("Tray event: Open launcher (mode: {mode})");
+                menu::open_launcher(app);
             }
             TrayEvent::Files => {
                 log::info!("Tray event: Files (mode: {mode})");

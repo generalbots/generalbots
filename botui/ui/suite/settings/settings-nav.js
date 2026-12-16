@@ -153,6 +153,10 @@
         typeof window.GBSettingsSample.activate === "function") {
       try { window.GBSettingsSample.activate(); } catch (e) {   }
     }
+    if (section === "file-associations" && window.GBFileAssociations &&
+        typeof window.GBFileAssociations.activate === "function") {
+      try { window.GBFileAssociations.activate(); } catch (e) {   }
+    }
     if (section === "updates" && window.GBUpdate &&
         typeof window.GBUpdate.renderSettings === "function") {
       try { window.GBUpdate.renderSettings(); } catch (e) {   }

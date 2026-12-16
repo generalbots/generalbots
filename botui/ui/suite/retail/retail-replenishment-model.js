@@ -91,6 +91,7 @@
         });
         var windowDays = finite(input.windowDays);
         if (windowDays === null) windowDays = finite(input.assumptions && input.assumptions.windowDays);
+        if (windowDays === null) windowDays = DEFAULTS.windowDays;
         if (windowDays !== null && windowDays > measured.length) {
             missingDays = Math.max(missingDays, windowDays - measured.length);
         }
@@ -125,9 +126,10 @@
             basis.confidence = "medium";
         }
         if (!measured.length) return basis;
-        if (values.every(function (value) { return value === 0; }) && missingDays === 0) {
+        if (values.every(function (value) { return value === 0; }) &&
+            missingDays === 0 && measured.length >= minHistoryDays) {
             basis.state = "zero"; basis.confidence = "confirmed"; basis.demandPerDay = 0;
-        } else if (measured.length < minHistoryDays) {
+        } else if (measured.length < minHistoryDays || missingDays > 0) {
             basis.state = "insufficient";
             basis.confidence = basis.source === "provided" ? "medium" : "low";
         } else {
@@ -318,12 +320,12 @@
             if (!row || !matchesBranch(row, keys)) return;
             var sku = String(pick(row, ["sku", "product_id", "id"]) || "");
             if (!sku) return;
-            var inlineArrivals = Array.isArray(row.arrivals) ? row.arrivals
-                : Array.isArray(row.inbound) ? row.inbound
-                : Array.isArray(row.confirmed_arrivals) ? row.confirmed_arrivals : null;
-            var inlineSales = Array.isArray(row.sales) ? row.sales
-                : Array.isArray(row.sales_history) ? row.sales_history
-                : Array.isArray(row.history) ? row.history : null;
+            var inlineArrivals = Array.isArray(row.arrivals) && row.arrivals.length ? row.arrivals
+                : Array.isArray(row.inbound) && row.inbound.length ? row.inbound
+                : Array.isArray(row.confirmed_arrivals) && row.confirmed_arrivals.length ? row.confirmed_arrivals : null;
+            var inlineSales = Array.isArray(row.sales) && row.sales.length ? row.sales
+                : Array.isArray(row.sales_history) && row.sales_history.length ? row.sales_history
+                : Array.isArray(row.history) && row.history.length ? row.history : null;
             plans.push(calculate({
                 row: row, now: source.now, assumptions: source.assumptions,
                 windowDays: source.windowDays, spikeFactor: source.spikeFactor,

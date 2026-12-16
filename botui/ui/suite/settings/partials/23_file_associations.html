@@ -1,0 +1,45 @@
+<!-- #4179 — Desktop Edition: File associations.
+     Choosing formats here only changes what happens after Apply; defaults are
+     never touched during setup or when merely browsing this page. -->
+<section id="file-associations-section" class="settings-section" data-desktop-only="true">
+    <div class="section-header">
+        <h1 data-i18n="file-assoc-title">File associations</h1>
+        <p class="subtitle" data-i18n="file-assoc-subtitle">Choose which local files open in General Bots apps. This does not change your defaults until you confirm.</p>
+    </div>
+
+    <div class="setting-card" id="file-assoc-unavailable-card" hidden>
+        <div class="card-header">
+            <div>
+                <h2 data-i18n="file-assoc-unavailable-title">Desktop integration unavailable</h2>
+                <p id="file-assoc-unavailable-reason" data-i18n="file-assoc-unavailable-desc">Open Settings from the installed General Bots desktop app to manage file associations.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="setting-card file-assoc-controls" id="file-assoc-controls">
+        <div class="file-assoc-family-actions" role="group" aria-label="Select formats">
+            <button type="button" class="btn-secondary btn-sm" id="file-assoc-all-office" data-i18n="file-assoc-all-office">All office files</button>
+            <button type="button" class="btn-secondary btn-sm" id="file-assoc-all-images" data-i18n="file-assoc-all-images">All image files</button>
+            <button type="button" class="btn-secondary btn-sm" id="file-assoc-select-all" data-i18n="file-assoc-select-all">Select all supported types</button>
+            <button type="button" class="btn-secondary btn-sm" id="file-assoc-clear-all" data-i18n="file-assoc-clear-all">Clear selection</button>
+            <button type="button" class="btn-secondary btn-sm" id="file-assoc-manage-system" data-i18n="file-assoc-manage-system">Manage in system settings</button>
+        </div>
+        <p class="file-assoc-status" id="file-assoc-status" role="status" aria-live="polite"></p>
+        <p class="file-assoc-hint" data-i18n="file-assoc-open-with-hint">Selecting a format makes General Bots available in Open With. Making it the default is a separate, explicit choice.</p>
+        <div id="file-assoc-families" class="file-assoc-families"></div>
+    </div>
+
+    <div class="setting-card file-assoc-review" id="file-assoc-review" hidden>
+        <div class="card-header">
+            <div>
+                <h2 data-i18n="file-assoc-review-title">Review changes</h2>
+                <p id="file-assoc-review-summary"></p>
+            </div>
+        </div>
+        <ul id="file-assoc-review-list" class="file-assoc-review-list"></ul>
+        <div class="file-assoc-actions">
+            <button type="button" class="btn-secondary btn-sm" id="file-assoc-cancel" data-i18n="action-cancel">Cancel</button>
+            <button type="button" class="btn-primary btn-sm" id="file-assoc-apply" data-i18n="file-assoc-apply">Apply changes</button>
+        </div>
+    </div>
+</section>

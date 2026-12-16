@@ -108,7 +108,8 @@
     function handleAction(action, api) {
         if (action === 'pending-only') { toggleFilter(); api.render(api.allRows()); return; }
         if (action === 'return-case') {
-            if (api.selectedId()) { api.hideDetail(); var id = api.selectedId(); focusRow(id, api.document); }
+            var id = api.selectedId();
+            if (id) { api.hideDetail(); focusRow(id, api.document); }
             return;
         }
         if (action === 'next-pending') {

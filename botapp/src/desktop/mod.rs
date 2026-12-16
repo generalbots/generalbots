@@ -18,6 +18,7 @@ pub mod activity;
 pub mod app;
 #[cfg(feature = "gblite")]
 pub mod app_lite;
+pub mod associations;
 pub mod commands;
 #[cfg(feature = "desktop-local")]
 pub(crate) mod exit_decision;
@@ -50,6 +51,7 @@ pub mod i18n;
 pub mod open_download;
 pub mod payload;
 pub(crate) mod no_window;
+pub mod requests;
 pub mod safe_command;
 pub mod single_instance;
 #[cfg(feature = "desktop-local")]

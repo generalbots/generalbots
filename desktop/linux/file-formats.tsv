@@ -1,0 +1,30 @@
+ext	mime	uti	family	target	capability	available	reason
+docx	application/vnd.openxmlformats-officedocument.wordprocessingml.document	org.openxmlformats.wordprocessingml.document	documents	docs	editable	true	
+doc	application/msword	com.microsoft.word.doc	documents	docs	imported	true	
+odt	application/vnd.oasis.opendocument.text	org.oasis-open.opendocument.text	documents	docs	imported	true	
+rtf	application/rtf	public.rtf	documents	docs	imported	true	
+txt	text/plain	public.plain-text	documents	docs	editable	true	
+md	text/markdown	net.daringfireball.markdown	documents	docs	editable	true	
+pdf	application/pdf	com.adobe.pdf	documents	docs	view-only	false	PDF opening is not available in Docs yet.
+xlsx	application/vnd.openxmlformats-officedocument.spreadsheetml.sheet	org.openxmlformats.spreadsheetml.sheet	spreadsheets	sheet	editable	true	
+xls	application/vnd.ms-excel	com.microsoft.excel.xls	spreadsheets	sheet	imported	true	
+ods	application/vnd.oasis.opendocument.spreadsheet	org.oasis-open.opendocument.spreadsheet	spreadsheets	sheet	imported	true	
+csv	text/csv	public.comma-separated-values-text	spreadsheets	sheet	editable	true	
+tsv	text/tab-separated-values	public.tab-separated-values-text	spreadsheets	sheet	editable	true	
+xlsb	application/vnd.ms-excel.sheet.binary.macroEnabled.12	com.microsoft.excel.sheet.binary.macroenabled.12	spreadsheets	sheet	imported	false	Binary Excel workbooks (.xlsb) are not supported yet.
+pptx	application/vnd.openxmlformats-officedocument.presentationml.presentation	org.openxmlformats.presentationml.presentation	presentations	slides	editable	true	
+ppt	application/vnd.ms-powerpoint	com.microsoft.powerpoint.ppt	presentations	slides	imported	true	
+odp	application/vnd.oasis.opendocument.presentation	org.oasis-open.opendocument.presentation	presentations	slides	imported	true	
+ppsx	application/vnd.openxmlformats-officedocument.presentationml.slideshow	org.openxmlformats.presentationml.slideshow	presentations	slides	view-only	false	Slideshow files (.ppsx) are not supported yet.
+jpg	image/jpeg	public.jpeg	images	photos	editable	true	
+jpeg	image/jpeg	public.jpeg	images	photos	editable	true	
+png	image/png	public.png	images	photos	editable	true	
+gif	image/gif	com.compuserve.gif	images	photos	view-only	true	
+webp	image/webp	org.webmproject.webp	images	photos	editable	true	
+bmp	image/bmp	com.microsoft.bmp	images	photos	imported	true	
+tiff	image/tiff	public.tiff	images	photos	imported	true	
+tif	image/tiff	public.tiff	images	photos	imported	true	
+svg	image/svg+xml	public.svg-image	images	photos	view-only	true	
+heic	image/heic	public.heic	images	photos	imported	true	
+avif	image/avif	public.avif	images	photos	editable	true	
+raw	image/x-dcraw	public.camera-raw-image	images	photos	imported	false	Camera RAW photos are not supported yet.

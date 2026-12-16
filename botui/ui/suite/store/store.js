@@ -10,6 +10,7 @@
   let query = "";
   let selectedId = null;
   let detailOpener = null;
+  let catalogStatus = "idle";
 
   function t(key, fallback, params) {
     if (typeof window.gbT !== "function") return fallback;
@@ -180,6 +181,7 @@
   function loadCatalog() {
     const grid = document.getElementById("storeGrid");
     if (!grid) return;
+    catalogStatus = "loading";
     grid.innerHTML = '<div class="store-loading" role="status" aria-live="polite">' +
       escapeHtml(t("store-loading", "Loading the store…")) + "</div>";
     Promise.all([
@@ -230,9 +232,11 @@
             };
           });
         renderCats();
+        catalogStatus = "ready";
         render();
       })
       .catch(function (error) {
+        catalogStatus = "error";
         renderCatalogError(grid, error);
       });
   }
@@ -270,6 +274,7 @@
   function render() {
     const grid = document.getElementById("storeGrid");
     if (!grid) return;
+    if (catalogStatus !== "ready") return;
     const q = query.toLowerCase();
     const search = window.GBStoreSearch;
     const entries = search
@@ -281,6 +286,7 @@
         }).map(function (a) { return { app: a, match: null }; });
     if (!entries.length) {
       grid.innerHTML = '<div class="store-empty">' + escapeHtml(t("store-empty-search", "No apps match your search.")) + "</div>";
+      if (selectedId) closeDetail();
       return;
     }
     grid.innerHTML = entries
@@ -292,7 +298,7 @@
         const iconColor = a.color || "var(--id-accent)";
         const matched = search ? search.renderMatch(a, entry.match, verdict, blockerLabel) : "";
         return (
-          '<div class="store-card" data-detail="' + escapeHtml(a.id) + '">' +
+          '<div class="store-card" data-detail="' + escapeHtml(a.id) + '" tabindex="0">' +
           '<div class="store-card-top">' +
           '<div class="store-app-icon" style="background:color-mix(in srgb, ' + iconColor + ' 14%, transparent);color:' + iconColor + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (a.icon || "") + "</svg></div>" +
           '<div><div class="store-app-name">' + escapeHtml(a.title) + '</div><div class="store-app-cat">' + escapeHtml(a.category) + "</div>" + matched + "</div>" +
@@ -338,13 +344,25 @@
         const id = node.dataset.detail;
         const app = catalog.find(function (a) { return a.id === id; });
         if (app) {
-          detailOpener = node.querySelector(".store-detail-btn") || node;
+          detailOpener = node;
+          renderDetail(app);
+        }
+      });
+      node.addEventListener("keydown", function (event) {
+        if (!event || (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar")) return;
+        if (event.target && event.target !== node) return;
+        event.preventDefault();
+        const id = node.dataset.detail;
+        const app = catalog.find(function (a) { return a.id === id; });
+        if (app) {
+          detailOpener = node;
           renderDetail(app);
         }
       });
     });
     if (selectedId) {
-      const current = catalog.find(function (a) { return a.id === selectedId; });
+      const current = entries.map(function (entry) { return entry.app; })
+        .find(function (a) { return a.id === selectedId; });
       if (current) renderDetail(current); else closeDetail();
     }
   }
@@ -432,15 +450,21 @@
     }
     selectedId = null;
     const grid = document.getElementById("storeGrid");
+    const card = grid && previous ? grid.querySelector('[data-detail="' + previous + '"]') : null;
+    if (card && typeof card.focus === "function") {
+      card.focus();
+      detailOpener = null;
+      return;
+    }
     if (detailOpener && detailOpener.isConnected) {
       detailOpener.focus();
       detailOpener = null;
       return;
     }
-    if (grid && previous) {
-      const card = grid.querySelector('[data-detail="' + previous + '"]');
-      if (card) card.focus();
+    if (detailOpener && typeof detailOpener.focus === "function") {
+      detailOpener.focus();
     }
+    detailOpener = null;
   }
 
   function askAbout(app) {

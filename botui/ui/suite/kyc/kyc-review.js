@@ -211,6 +211,8 @@
         var navHost = document.getElementById('kyc-review-nav');
         if (nav && navHost) nav.renderBar(navHost, { rows: all, selectedId: selectedId, M: M, t: t, esc: esc, reliableCount: opts.reliableCount !== false });
         if (!rows.length) {
+            selectedId = null;
+            if (nav && navHost) nav.renderBar(navHost, { rows: all, selectedId: null, M: M, t: t, esc: esc, reliableCount: opts.reliableCount !== false });
             if (all.length && nav) {
                 grid.innerHTML = '<div class="kyc-empty"><h3>' +
                     esc(t('xrm-kyc-no-verifications', 'No Verifications')) + '</h3><p>' +

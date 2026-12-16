@@ -9,6 +9,9 @@ Contents
   .product.desktop-local   desktop profile: Chat + Drive, single-user sign-in
   start.sh                 launcher (also the entry point of the desktop file)
   install.sh               per-user installer, no root required
+  uninstall.sh             removes installer-owned entries and program files
+  desktop-apps.tsv         shared General Bots app catalog (one entry per app)
+  desktop-file-formats.tsv supported file formats for Open With
 
 Release naming
 --------------
@@ -129,6 +132,17 @@ There is no in-app auto-updater in this build. Supported upgrades:
             desktop/macos/README.md.
 
 On arm64 replace x86_64 with aarch64 in the file names above.
+
+Uninstalling
+------------
+Run `install.sh` with a normal install and then `~/.local/opt/general-bots/uninstall.sh`
+(or `./uninstall.sh --prefix <prefix>`). It removes only the entries listed in
+`~/.local/state/general-bots/desktop-artifacts.tsv`: the General Bots launcher,
+one entry per app, icons, menu metadata, the desktop shortcut, the `general-bots`
+symlink and the install folder. User data in `~/.local/share/generalbots` is
+kept. File associations are restored only when General Bots is still the
+default and the previous handler is installed; later choices are preserved and
+the remaining cleanup points to the system default-apps chooser.
 
 The running version is reported by the local API:
 

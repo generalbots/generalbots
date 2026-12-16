@@ -188,6 +188,12 @@ pub(crate) fn is_agent_runtime_remove_silent(args: &[String]) -> bool {
     args.len() == 2 && args[1] == "--agent-runtime-remove-silent"
 }
 
+/// Hidden uninstall switch (#4179): restore/clear only the file associations
+/// this installation still owns, then exit without opening a window.
+pub(crate) fn is_desktop_uninstall_clean(args: &[String]) -> bool {
+    args.len() == 2 && args[1] == "--desktop-uninstall-clean"
+}
+
 /// Handles the offline inspection flags before Tauri starts. Returns the exit
 /// code when one of them was used, `None` for a normal launch.
 pub fn handle_cli() -> Option<i32> {
@@ -199,6 +205,10 @@ pub fn handle_cli() -> Option<i32> {
     #[cfg(feature = "desktop-local")]
     if is_agent_runtime_remove_silent(&args) {
         return Some(handle_agent_runtime_remove_silent());
+    }
+    if is_desktop_uninstall_clean(&args) {
+        let _ = crate::desktop::associations::cleanup_owned_associations();
+        return Some(0);
     }
 
     if args.iter().any(|arg| arg == "--version") {

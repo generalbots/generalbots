@@ -34,6 +34,8 @@
   "splash-starting-services": "Starting services…",
   "sync-already-running": "Sync is already running.",
   "tray-about": "About",
+  "tray-launcher": "Open Launcher",
+  "tray-search": "Search",
   "tray-drive-sync": "Drive Sync…",
   "tray-files": "Files",
   "tray-new-chat": "New Chat",

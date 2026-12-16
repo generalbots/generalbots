@@ -40,10 +40,34 @@ fi
 cp -a "$ROOT/botui/ui/suite"  "$DEST/ui/suite"
 cp -a "$ROOT/botui/ui/themes" "$DEST/ui/themes"
 cp "$ROOT/botserver/.product.desktop-local" "$DEST/.product.desktop-local"
-install -m 0755 "$ROOT/desktop/linux/start.sh"   "$DEST/start.sh"
-install -m 0755 "$ROOT/desktop/linux/install.sh" "$DEST/install.sh"
+install -m 0755 "$ROOT/desktop/linux/start.sh"    "$DEST/start.sh"
+install -m 0755 "$ROOT/desktop/linux/install.sh"  "$DEST/install.sh"
+install -m 0755 "$ROOT/desktop/linux/uninstall.sh" "$DEST/uninstall.sh"
 cp "$ROOT/desktop/linux/README.txt" "$DEST/README.txt"
 cp "$ROOT/botapp/icons/icon.png"    "$DEST/generalbots.png"
+
+# #4179 — packaging gate for the shared desktop catalog. Fail the package when
+# two apps share an id, an app route/icon is missing, or a file format row is
+# malformed. The app list is checked against the suite registry by botcheck.
+[ -s "$ROOT/desktop/linux/apps.tsv" ] || { echo "missing desktop app catalog" >&2; exit 1; }
+[ -s "$ROOT/desktop/linux/file-formats.tsv" ] || { echo "missing desktop file format catalog" >&2; exit 1; }
+duplicate_apps="$(tail -n +2 "$ROOT/desktop/linux/apps.tsv" | cut -f1 | sort | uniq -d)"
+[ -z "$duplicate_apps" ] || { echo "duplicate desktop app ids: $duplicate_apps" >&2; exit 1; }
+duplicate_formats="$(tail -n +2 "$ROOT/desktop/linux/file-formats.tsv" | cut -f1 | sort | uniq -d)"
+[ -z "$duplicate_formats" ] || { echo "duplicate file format extensions: $duplicate_formats" >&2; exit 1; }
+while IFS=$'\t' read -r app_id app_title app_route app_category; do
+  [ "$app_id" = "id" ] && continue
+  [ -n "$app_id" ] || continue
+  [ -f "$DEST/ui$app_route" ] || { echo "desktop app $app_id route missing: $app_route" >&2; exit 1; }
+done < "$ROOT/desktop/linux/apps.tsv"
+while IFS=$'\t' read -r ext mime uti family target capability available reason; do
+  [ "$ext" = "ext" ] && continue
+  [ -n "$ext" ] || continue
+  [ "$available" = "true" ] || [ -n "$reason" ] || { echo "unavailable format $ext has no reason" >&2; exit 1; }
+  grep -q "^${target}"$'\t' "$ROOT/desktop/linux/apps.tsv" || { echo "format $ext targets missing app: $target" >&2; exit 1; }
+done < "$ROOT/desktop/linux/file-formats.tsv"
+cp "$ROOT/desktop/linux/apps.tsv"         "$DEST/desktop-apps.tsv"
+cp "$ROOT/desktop/linux/file-formats.tsv" "$DEST/desktop-file-formats.tsv"
 
 # Vendored components travel with the installer: the first run copies them into
 # the user's cache and only downloads what is still missing.

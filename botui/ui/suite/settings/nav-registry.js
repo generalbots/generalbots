@@ -41,6 +41,7 @@
 
     { id: "storage", group: "workspace", depth: "advanced", editions: ALL, scope: "personal" },
     { id: "sample", group: "workspace", depth: "essential", editions: ALL, scope: "personal" },
+    { id: "file-associations", group: "personal", depth: "essential", editions: ["desktop", "os"], scope: "personal", requires: "desktop-host" },
     { id: "network", group: "workspace", depth: "advanced", editions: ["os"], scope: "personal", control: "shell" },
     { id: "shared-links", group: "workspace", depth: "essential", editions: ["os"], scope: "personal", control: "shell", requires: "p2p" },
     { id: "integrations", group: "workspace", depth: "essential", editions: ALL, scope: "personal" },
@@ -320,6 +321,7 @@
       return false;
     }
     if (node.requires === "p2p" && peerMode() !== "p2p") { return false; }
+    if (node.requires === "desktop-host" && !tauriPresent()) { return false; }
     if (node.scope === "admin" && !(opts.isAdmin === undefined ? isAdmin() : opts.isAdmin)) {
       return false;
     }

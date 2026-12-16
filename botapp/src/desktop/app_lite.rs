@@ -49,7 +49,8 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     let builder = builder.plugin(crate::desktop::webkit_permissions::plugin());
 
-    let builder = builder.manage(tray_manager).manage(service_monitor);
+    let builder = builder.manage(tray_manager).manage(service_monitor)
+        .manage(crate::desktop::requests::DesktopLaunchQueue::from_env());
 
     #[cfg(feature = "desktop-local")]
     let builder = builder
@@ -95,6 +96,10 @@ pub fn run() {
         crate::desktop::commands::create_tray_with_mode,
         crate::desktop::update::check_release_update,
         crate::desktop::update::open_release_url,
+        crate::desktop::requests::desktop_take_requests,
+        crate::desktop::associations::desktop_file_association_status,
+        crate::desktop::associations::desktop_set_file_associations,
+        crate::desktop::associations::desktop_open_file_association_settings,
         crate::desktop::wizard::wizard_context,
         crate::desktop::wizard::wizard_save_draft,
         crate::desktop::wizard::wizard_load_draft,
@@ -164,6 +169,10 @@ pub fn run() {
         crate::desktop::commands::create_tray_with_mode,
         crate::desktop::update::check_release_update,
         crate::desktop::update::open_release_url,
+        crate::desktop::requests::desktop_take_requests,
+        crate::desktop::associations::desktop_file_association_status,
+        crate::desktop::associations::desktop_set_file_associations,
+        crate::desktop::associations::desktop_open_file_association_settings,
     ]);
 
     let app = builder
@@ -283,9 +292,22 @@ pub fn run() {
                         );
                         match action {
                             ExitAction::Exit => {
-                                info!("quitting: stopping the sidecar");
-                                sidecar.stop();
-                                crate::desktop::stack_stop::stop_stack();
+                                let tray_mode = !crate::desktop::wizard::is_first_run()
+                                    && !crate::desktop::tray::quit_requested()
+                                    && app
+                                        .try_state::<TrayManager>()
+                                        .map(|tray| tray.active_now())
+                                        .unwrap_or(false);
+                                if tray_mode {
+                                    // #4179 — in tray mode the host stays
+                                    // reachable after the final view closes.
+                                    info!("keeping the host alive for tray activation");
+                                    api.prevent_exit();
+                                } else {
+                                    info!("quitting: stopping the sidecar");
+                                    sidecar.stop();
+                                    crate::desktop::stack_stop::stop_stack();
+                                }
                             }
                             ExitAction::KeepAlive => {
                                 info!(
