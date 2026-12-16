@@ -1201,6 +1201,7 @@ o365-integration-managed = o365 連携はワークスペースによって管理
 
 # semantic i18n key (#2542)
 o365-create-meeting = 会議を作成
+o365-calendar-create-unavailable = カレンダーの予定作成は現在利用できません。
 
 # semantic i18n key (#2542)
 retail-management-title = 小売管理

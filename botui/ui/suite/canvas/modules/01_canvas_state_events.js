@@ -391,6 +391,25 @@
         var target = e.target || {};
         var tag = String(target.tagName || "").toUpperCase();
         var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+        // Tool hints are active only while focus belongs to this Canvas app.
+        // Keep the toolbar and drawing surface in scope, but leave other suite
+        // apps, browser shortcuts, editable labels and IME composition alone.
+        var root = document.getElementById("canvas-app-root");
+        var inModal = target.closest && target.closest('[role="dialog"], .modal, [aria-modal="true"]');
+        if (!e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey && !typing && root &&
+            !inModal && root.contains && root.contains(target)) {
+            var toolByKey = {
+                v: "select", h: "pan", p: "pencil", b: "brush", e: "eraser",
+                r: "rectangle", o: "ellipse", l: "line", a: "arrow", t: "text",
+                s: "sticky", i: "image", c: "connector", f: "frame"
+            };
+            var tool = toolByKey[String(e.key || "").toLowerCase()];
+            if (tool) {
+                C.selectTool(tool);
+                e.preventDefault();
+                return;
+            }
+        }
         if (!typing && C.nudgeSelection && C.selectedElements && C.selectedElements.size &&
             ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].indexOf(e.key) !== -1) {
             e.preventDefault();

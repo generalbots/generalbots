@@ -1201,6 +1201,7 @@ o365-integration-managed = o365 integrazione gestita dal tuo spazio di lavoro
 
 # semantic i18n key (#2542)
 o365-create-meeting = Crea riunione
+o365-calendar-create-unavailable = La creazione di eventi del calendario non è attualmente disponibile.
 
 # semantic i18n key (#2542)
 retail-management-title = Gestione al dettaglio

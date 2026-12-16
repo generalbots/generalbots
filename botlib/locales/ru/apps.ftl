@@ -1201,6 +1201,7 @@ o365-integration-managed = О365 Интеграция, управляемая в
 
 # semantic i18n key (#2542)
 o365-create-meeting = Создать встречу
+o365-calendar-create-unavailable = Создание событий календаря сейчас недоступно.
 
 # semantic i18n key (#2542)
 retail-management-title = Управление розничной торговлей

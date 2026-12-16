@@ -1201,6 +1201,7 @@ o365-integration-managed = o365 통합은 작업 공간에서 관리됩니다
 
 # semantic i18n key (#2542)
 o365-create-meeting = 회의 만들기
+o365-calendar-create-unavailable = 현재 캘린더 일정을 만들 수 없습니다.
 
 # semantic i18n key (#2542)
 retail-management-title = 소매 관리

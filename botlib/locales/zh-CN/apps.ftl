@@ -1201,6 +1201,7 @@ o365-integration-managed = o365 集成由您的工作区管理
 
 # semantic i18n key (#2542)
 o365-create-meeting = 创建会议
+o365-calendar-create-unavailable = 当前无法创建日历事件。
 
 # semantic i18n key (#2542)
 retail-management-title = 零售管理
