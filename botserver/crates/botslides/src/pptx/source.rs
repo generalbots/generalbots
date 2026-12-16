@@ -8,6 +8,7 @@
 use crate::ooxml::notes::NotesPart;
 use crate::ooxml::scan::Shape;
 use crate::ooxml::table::TableFrame;
+use crate::ooxml::GeometryPx;
 use crate::ooxml::OoxmlPresentation;
 
 /// One slide of the original package, in presentation order.
@@ -23,6 +24,8 @@ pub struct SourceSlide {
     pub tables: Vec<TableFrame>,
     /// Pictures of the slide (content the patch path does not model).
     pub pictures: usize,
+    /// Authored picture frames in document order (#4194).
+    pub picture_frames: Vec<GeometryPx>,
     /// Chart references of the slide (content the patch path does not model).
     pub charts: usize,
     /// The slide's notes page, when the package has one (#3268).
@@ -50,6 +53,7 @@ impl SourceTexts {
                     shapes: slide.shapes.clone(),
                     tables: slide.tables.clone(),
                     pictures: slide.pictures,
+                    picture_frames: slide.picture_frames.clone(),
                     charts: slide.charts,
                     notes: slide.notes.clone(),
                 })

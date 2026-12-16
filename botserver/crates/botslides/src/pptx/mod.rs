@@ -72,7 +72,7 @@ mod issue_3812_tests;
 mod test_support;
 
 pub use export::export_to_pptx;
-pub use import::load_pptx;
+pub use import::{load_pptx, read_pptx_slide_size};
 pub use model::{model_slides, slide_paragraphs, ModelShape, ModelSlide, ModelTable};
 pub use notes_create::notes_master;
 pub use alignment::{align_slides, SlideAlignment};

@@ -21,6 +21,10 @@
   function findElement(action) {
     var id = action && action.elementId;
     if (!id) return null;
+    if (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
+      var resolved = window.SlideCanvas.elementById(id);
+      if (resolved) return resolved;
+    }
     var escaped = window.CSS && typeof window.CSS.escape === "function"
       ? window.CSS.escape(String(id)) : String(id).replace(/"/g, '\\"');
     return document.querySelector('#slide-canvas [data-id="' + escaped + '"]') ||

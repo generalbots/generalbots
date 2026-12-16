@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
 
+use crate::ooxml::plan::EMU_PER_PX;
 use crate::ooxml::{paragraph_texts, shape_blocks};
 use crate::types::{
     ElementContent, ElementStyle, Presentation, Slide, SlideBackground, SlideElement,
@@ -11,12 +12,6 @@ use crate::types::{
 
 use super::geometry::shape_type_from_preset;
 use super::paint::{attr_value, frame, shape_fill, FillColor, ThemeColors};
-
-/// Default room for a text frame whose authored extent cannot hold type. These
-/// are defaults for text only: every other shape keeps the size the package
-/// states (#3812).
-pub(super) const TEXT_MIN_WIDTH_PX: f64 = 100.0;
-pub(super) const TEXT_MIN_HEIGHT_PX: f64 = 40.0;
 
 /// The fill of a shape whose fill cannot be resolved (#3812). Only data the
 /// importer cannot express (a gradient, or a scheme colour with no theme part)
@@ -65,6 +60,7 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
         slides.push(parse_slide_xml(&content, &mut archive, &rels, &source_theme));
     }
 
+    let slide_size = read_slide_size(&mut archive);
     Ok(Presentation {
         id: uuid::Uuid::new_v4().to_string(),
         name: "Imported Presentation".to_string(),
@@ -75,11 +71,40 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
         updated_at: chrono::Utc::now(),
         source_bucket: None,
         source_path: None,
+        slide_size,
         // #3718 — keep the source package label with the model.
         classification: botsecurity_core::artifact_classification::read_ooxml_classification(bytes)
             .ok()
             .and_then(|classification| serde_json::to_value(classification).ok()),
     })
+}
+
+/// #4192 — authored page size (`p:sldSz`) in editor pixels. A package with no
+/// readable size keeps the default 16:9 model dimensions (None).
+pub fn read_pptx_slide_size(bytes: &[u8]) -> Option<(f64, f64)> {
+    let reader = Cursor::new(bytes);
+    let mut archive = ZipArchive::new(reader).ok()?;
+    read_slide_size(&mut archive).map(|size| (size.width, size.height))
+}
+
+fn read_slide_size(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Option<crate::types::SlideSize> {
+    let mut xml = String::new();
+    archive
+        .by_name("ppt/presentation.xml")
+        .ok()?
+        .read_to_string(&mut xml)
+        .ok()?;
+    let start = xml.find("<p:sldSz")?;
+    let tag = &xml[start..];
+    let tag = &tag[..tag.find('>')?];
+    let cx = super::paint::attr_value(tag, "cx")?.trim().parse::<f64>().ok()?;
+    let cy = super::paint::attr_value(tag, "cy")?.trim().parse::<f64>().ok()?;
+    let (width, height) = (cx / EMU_PER_PX, cy / EMU_PER_PX);
+    if width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0 {
+        Some(crate::types::SlideSize::new(width, height))
+    } else {
+        None
+    }
 }
 
 fn parse_slide_xml(
@@ -156,8 +181,10 @@ fn parse_shape_element(sp_xml: &str, theme: &ThemeColors) -> Option<SlideElement
             element_type: "text".to_string(),
             x: frame.x,
             y: frame.y,
-            width: frame.width.max(TEXT_MIN_WIDTH_PX),
-            height: frame.height.max(TEXT_MIN_HEIGHT_PX),
+            // #4187 — keep the authored frame bounds; the old minimum inflated
+            // 93 of 131 real text frames and made them overflow.
+            width: frame.width,
+            height: frame.height,
             // #3812 — a rotated text box keeps its authored angle too.
             rotation: frame.rotation,
             content: ElementContent {

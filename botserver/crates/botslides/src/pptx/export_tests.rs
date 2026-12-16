@@ -46,6 +46,7 @@ fn deck(elements: Vec<SlideElement>) -> Presentation {
         updated_at: Utc::now(),
         source_bucket: None,
         source_path: None,
+        slide_size: None,
         classification: None,
     }
 }

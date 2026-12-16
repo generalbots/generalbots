@@ -7,8 +7,12 @@
 //! EMU per editor pixel, so the assertion compares the imported extent against
 //! `source_emu / 12 700` within half an editor pixel.
 
-use super::test_support::{full_deck, part};
-use super::{export_to_pptx, load_pptx, model_slides, preserve_pptx, PreservedPptx, SourceTexts};
+use super::test_support::{full_deck, package, part, text_box};
+use super::{
+    export_to_pptx, load_pptx, model_slides, preserve_pptx, read_pptx_slide_size, PreservedPptx,
+    SourceTexts,
+};
+use crate::types::SlideSize;
 use crate::ooxml::plan::{EMU_PER_PX, MIN_EXTENT_PX};
 use crate::ooxml::load_pptx_preserving;
 
@@ -178,4 +182,68 @@ fn a_thin_colored_divider_round_trips_extent_and_fill() {
         slide.contains("<a:srgbClr val=\"4f81bd\"/>"),
         "the rebuilt rule must keep its fill color, got: {slide}"
     );
+}
+
+#[test]
+fn authored_text_frames_keep_their_size_without_inflation() {
+    let body = text_box(0, 0, 200, 30, &["A tight frame"], false);
+    let deck = full_deck(&[body.as_str()], &[None]);
+    let imported = load_pptx(&deck).expect("import must parse");
+    let element = imported.slides[0].elements.first().expect("text element");
+    assert_eq!(element.element_type, "text");
+    assert!(
+        (element.height - 30.0).abs() < 0.01,
+        "authored 30 px frame must not be inflated to 40 px, got {}",
+        element.height
+    );
+    let source = load_pptx_preserving(&deck).expect("source must parse");
+    let model = model_slides(&imported);
+    match preserve_pptx(&deck, &SourceTexts::of(&source), &model).expect("preserve") {
+        PreservedPptx::Unchanged(bytes, report) => {
+            assert_eq!(bytes, deck, "an untouched tight frame keeps its bytes");
+            assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+        }
+        other => panic!("an untouched tight frame must not be rewritten: {other:?}"),
+    }
+}
+
+#[test]
+fn pptx_slide_size_follows_sld_sz() {
+    let wide = full_deck(&[text_box(0, 0, 100, 40, &["A"], false).as_str()], &[None]);
+    assert_eq!(
+        read_pptx_slide_size(&wide),
+        Some((960.0, 540.0)),
+        "a wide deck carries its authored 16:9 size"
+    );
+    let imported = load_pptx(&wide).expect("import must parse");
+    assert_eq!(
+        imported.slide_size,
+        Some(SlideSize::new(960.0, 540.0))
+    );
+    let four_three = package(&[(
+        "ppt/presentation.xml".to_string(),
+        "<p:presentation><p:sldSz cx=\"9144000\" cy=\"6858000\"/></p:presentation>".to_string(),
+    )]);
+    assert_eq!(
+        read_pptx_slide_size(&four_three),
+        Some((720.0, 540.0)),
+        "4:3 keeps its authored page instead of becoming 16:9"
+    );
+}
+
+#[test]
+fn a_model_shape_rotation_is_refused_instead_of_labeled_preserved() {
+    let deck = full_deck(&[text_box(0, 0, 100, 40, &["Rotate me"], false).as_str()], &[None]);
+    let source = load_pptx_preserving(&deck).expect("source must parse");
+    let imported = load_pptx(&deck).expect("import must parse");
+    let mut model = model_slides(&imported);
+    model[0].shapes[0].rotation = 15.0;
+    match preserve_pptx(&deck, &SourceTexts::of(&source), &model).expect("preserve") {
+        PreservedPptx::Refused(report) => assert!(
+            report.warning_codes().contains("shape_rotation_unsupported"),
+            "rotation change must be reported, got {}",
+            report.warning_codes()
+        ),
+        other => panic!("a rotated shape must not be reported preserved: {other:?}"),
+    }
 }

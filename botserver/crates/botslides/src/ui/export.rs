@@ -1,5 +1,6 @@
 use crate::identity::{first_family, DEFAULT_INK, DEFAULT_SURFACE, DEFAULT_TEXT};
 use crate::types::{Presentation, PresentationTheme, Slide, TableData};
+use crate::ui_fragments::sidebars::css_color;
 
 fn table_html(data: &TableData, theme: &PresentationTheme) -> String {
     // The table follows the deck theme, so a generated deck exports in the same
@@ -61,8 +62,9 @@ body {{ font-family: {}, sans-serif; background: {}; }}
             .as_deref()
             .unwrap_or(&presentation.theme.colors.background);
         // A poster page is a print sheet; the exported page carries its own size
-        // so the printed sheet keeps the 1:√2 aspect ratio (#3095).
-        let page = crate::layouts::page_for_slide(slide);
+        // so the printed sheet keeps the 1:√2 aspect ratio (#3095). Imported
+        // decks keep their authored PowerPoint page size (#4192).
+        let page = crate::layouts::page_for_slide_in(presentation, slide);
         html.push_str(&format!(
             r#" <div class="slide" style="background-color: {}; width: {}px; height: {}px;">
 "#,
@@ -70,12 +72,24 @@ body {{ font-family: {}, sans-serif; background: {}; }}
         ));
 
         for element in &slide.elements {
-            let style = format!(
+            let mut style = format!(
                 "left: {}px; top: {}px; width: {}px; height: {}px;",
                 element.x, element.y, element.width, element.height
             );
-
-            let content = match element.element_type.as_str() {
+            if element.rotation != 0.0 {
+                style.push_str(&format!(
+                    " transform: rotate({}deg); transform-origin: center center;",
+                    element.rotation
+                ));
+            }
+            if element.z_index != 0 {
+                style.push_str(&format!(" z-index: {};", element.z_index));
+            }
+            if let Some(opacity) = element.style.opacity {
+                style.push_str(&format!(" opacity: {};", opacity.clamp(0.0, 1.0)));
+            }
+            let kind = element.element_type.as_str();
+            let content = match kind {
                 "table" => match element
                     .content
                     .table_data
@@ -103,19 +117,106 @@ body {{ font-family: {}, sans-serif; background: {}; }}
                     Some(content) => content,
                     None => String::new(),
                 },
-                _ => element
-                    .content
-                    .html
-                    .as_deref()
-                    .or(element.content.text.as_deref())
-                    .unwrap_or("")
-                    .to_string(),
+                "image" => {
+                    // #4193 — imported pictures live in `content.src`; the old
+                    // writer fell through to html/text and emitted an empty box.
+                    match element.content.src.as_deref() {
+                        Some(src) if !src.is_empty() => format!(
+                            r#"<img src="{}" alt="" style="width:100%;height:100%;object-fit:contain;display:block;"/>"#,
+                            xml_escape(src)
+                        ),
+                        _ => String::new(),
+                    }
+                }
+                "shape" => {
+                    let shape_type = element
+                        .content
+                        .shape_type
+                        .as_deref()
+                        .unwrap_or("rectangle");
+                    let fill = css_color(element.style.fill.as_deref(), "transparent");
+                    style.push_str(&format!(" background: {fill};"));
+                    if let Some(stroke) = element.style.stroke.as_deref() {
+                        let width = element.style.stroke_width.unwrap_or(1.0);
+                        let stroke_color = css_color(Some(stroke), "transparent");
+                        style.push_str(&format!(" border: {width}px solid {stroke_color};"));
+                    }
+                    match shape_type {
+                        "circle" | "ellipse" | "oval" => style.push_str(" border-radius: 50%;"),
+                        "rounded" | "roundrect" | "roundRect" => {
+                            let radius = element.style.border_radius.unwrap_or(12.0);
+                            style.push_str(&format!(" border-radius: {radius}px;"));
+                        }
+                        "triangle" => {
+                            style.push_str(" clip-path: polygon(50% 0%, 0% 100%, 100% 100%);")
+                        }
+                        "diamond" => style.push_str(
+                            " clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);",
+                        ),
+                        "line" => {
+                            style.push_str(" background: transparent; border-top: 1px solid currentColor;")
+                        }
+                        _ => {
+                            if let Some(radius) = element.style.border_radius {
+                                style.push_str(&format!(" border-radius: {radius}px;"));
+                            }
+                        }
+                    }
+                    element
+                        .content
+                        .text
+                        .as_deref()
+                        .map(xml_escape)
+                        .unwrap_or_default()
+                }
+                _ => {
+                    let color =
+                        css_color(element.style.color.as_deref(), DEFAULT_INK);
+                    style.push_str(&format!(
+                        " color: {}; font-size: {}px;",
+                        color,
+                        element.style.font_size.unwrap_or(18.0)
+                    ));
+                    if let Some(family) = element.style.font_family.as_deref() {
+                        if !family.trim().is_empty() {
+                            style.push_str(&format!(" font-family: {};", family));
+                        }
+                    }
+                    if let Some(weight) = element.style.font_weight.as_deref() {
+                        if !weight.is_empty() {
+                            style.push_str(&format!(" font-weight: {};", weight));
+                        }
+                    }
+                    if let Some(font_style) = element.style.font_style.as_deref() {
+                        if !font_style.is_empty() {
+                            style.push_str(&format!(" font-style: {};", font_style));
+                        }
+                    }
+                    if let Some(align) = element.style.text_align.as_deref() {
+                        if !align.is_empty() {
+                            style.push_str(&format!(" text-align: {};", align));
+                        }
+                    }
+                    if let Some(line_height) = element.style.line_height {
+                        style.push_str(&format!(" line-height: {};", line_height));
+                    }
+                    style.push_str(" white-space: pre-wrap; overflow: hidden;");
+                    match element.content.html.as_deref() {
+                        Some(html) if !html.is_empty() => html.to_string(),
+                        _ => element
+                            .content
+                            .text
+                            .as_deref()
+                            .map(xml_escape)
+                            .unwrap_or_default(),
+                    }
+                }
             };
 
             html.push_str(&format!(
                 r#" <div class="element element-{}" style="{}">{}</div>
 "#,
-                element.element_type, style, content
+                kind, style, content
             ));
         }
 

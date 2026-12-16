@@ -21,10 +21,14 @@ SlideCanvas.bindCanvasClick = function () {
 SlideCanvas.deselectAll = function () {
   var self = this;
   this.selectedId = null;
-  $$(".sl-element", this.canvas).forEach(function (el) {
+  var canvas = this.activeCanvas ? this.activeCanvas() : this.canvas;
+  $$(".sl-element", canvas).forEach(function (el) {
     el.style.outline = "none";
     self.removeHandles(el);
   });
+  if (canvas && canvas.querySelectorAll) {
+    $$(".sl-handles-container", canvas).forEach(function (node) { node.remove(); });
+  }
   var rg = document.getElementById("rotation-group");
   if (rg) rg.style.display = "none";
   if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
@@ -63,30 +67,69 @@ SlideCanvas.selectElement = function (el) {
 SlideCanvas.bindElement = function (el) {
   var self = this;
   el.addEventListener("pointerdown", function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (e.target.isContentEditable) return;
+    if (e.target.closest && e.target.closest("[contenteditable=true]")) return;
     if (e.target.closest(".sl-handle") || e.target.closest(".sl-rotator")) return;
+    var canvas = self.activeCanvas ? self.activeCanvas() : self.canvas;
+    if (canvas && el.closest && !canvas.contains(el)) return;
     self.selectElement(el);
     var rect = el.getBoundingClientRect();
-    var cRect = self.canvas.getBoundingClientRect();
-    var z = self.scale || 1;
+    var cRect = canvas ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
+    var scale = self.scale || 1;
+    if (!(scale > 0)) scale = 1;
     var start = {
       x: e.clientX,
       y: e.clientY,
-      left: (rect.left - cRect.left) / z,
-      top: (rect.top - cRect.top) / z
+      left: parseFloat(el.style.left) || ((rect.left - cRect.left) / scale),
+      top: parseFloat(el.style.top) || ((rect.top - cRect.top) / scale),
+      moved: false
     };
     var onMove = function (ev) {
-      var dx = (ev.clientX - start.x) / self.scale;
-      var dy = (ev.clientY - start.y) / self.scale;
+      var dxPx = ev.clientX - start.x;
+      var dyPx = ev.clientY - start.y;
+      if (!start.moved && Math.sqrt(dxPx * dxPx + dyPx * dyPx) < 3) return;
+      start.moved = true;
+      var dx = dxPx / scale;
+      var dy = dyPx / scale;
       el.style.left = (start.left + dx) + "px";
       el.style.top = (start.top + dy) + "px";
+      if (self.syncHandles) self.syncHandles(el);
     };
-    var onUp = function () {
+    var finish = function (commit) {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
-      self.persistElement(el);
+      window.removeEventListener("pointercancel", onCancel);
+      if (el.releasePointerCapture && start.pointerId !== undefined) {
+        try { el.releasePointerCapture(start.pointerId); } catch (err) { /* not captured */ }
+      }
+      if (!start.moved) return;
+      if (!commit) {
+        el.style.left = start.left + "px";
+        el.style.top = start.top + "px";
+        if (self.syncHandles) self.syncHandles(el);
+        return;
+      }
+      var nextLeft = parseFloat(el.style.left) || 0;
+      var nextTop = parseFloat(el.style.top) || 0;
+      if (nextLeft === start.left && nextTop === start.top) return;
+      var changed = {};
+      if (nextLeft !== start.left) changed.x = true;
+      if (nextTop !== start.top) changed.y = true;
+      self.persistElement(el, null, changed, {
+        left: start.left + "px",
+        top: start.top + "px"
+      });
     };
+    var onUp = function () { finish(true); };
+    var onCancel = function () { finish(false); };
+    start.pointerId = e.pointerId;
+    if (el.setPointerCapture && e.pointerId !== undefined) {
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    }
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
     e.stopPropagation();
   });
   el.addEventListener("dblclick", function (e) {
@@ -115,17 +158,25 @@ SlideCanvas.bindElement = function (el) {
 
 SlideCanvas.deleteElement = function (el) {
   if (!el) return;
-  var slide = this.canvas ? this.canvas.dataset.slideId : "0";
+  var canvas = (el.closest && el.closest(".sl-canvas")) ||
+    (this.activeCanvas ? this.activeCanvas() : this.canvas);
+  var slide = canvas ? canvas.dataset.slideId : "0";
   var deck = (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "";
   var elementId = el.dataset.id;
   var slideIndex = parseInt(slide, 10) || 0;
+  var parent = el.parentNode;
+  var nextSibling = el.nextSibling;
+  var wasSelected = this.selectedId === elementId;
   if (window.SlidesUndo && typeof window.SlidesUndo.recordDelete === "function" && !(window.SlidesUndo.isApplying && window.SlidesUndo.isApplying())) {
     window.SlidesUndo.recordDelete(elementId, el, slideIndex);
   }
+  this.removeHandles(el);
   el.remove();
-  this.selectedId = null;
-  var rg = document.getElementById("rotation-group");
-  if (rg) rg.style.display = "none";
+  if (wasSelected) {
+    this.selectedId = null;
+    var rg = document.getElementById("rotation-group");
+    if (rg) rg.style.display = "none";
+  }
   fetch("/api/slides/element/delete", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -136,10 +187,20 @@ SlideCanvas.deleteElement = function (el) {
     })
   }).catch(function (err) {
     console.error("[gb-slides] Failed to delete element:", err);
-    if (window.GBToasts && window.GBToasts.show) {
-      window.GBToasts.show("Slides", "Could not save element deletion", "error");
+    // #4190 — a failed delete restores the object, selection and preview so
+    // the user never sees a ghost deletion the server rejected.
+    if (parent && parent.isConnected !== false) {
+      try { parent.insertBefore(el, nextSibling); } catch (_) { parent.appendChild(el); }
+      if (wasSelected && this && typeof this.selectElement === "function") this.selectElement(el);
     }
-  });
+    if (window.GBToasts && window.GBToasts.show) {
+      window.GBToasts.show(
+        siT("slides-delete-failed-title", "Delete failed"),
+        siT("slides-delete-failed", "Could not delete the element — try again."),
+        "error"
+      );
+    }
+  }.bind(this));
   if (window.recordSlidesEdit) window.recordSlidesEdit();
   if (window.recordSlidesSnapshot) window.recordSlidesSnapshot();
 };
@@ -152,11 +213,16 @@ SlideCanvas.bindGlobalKeys = function () {
     if (e.target.isContentEditable) return;
     if (e.target.closest && e.target.closest("input,textarea,select,[contenteditable=true]")) return;
     if (!self.selectedId) return;
-    var el = document.querySelector('[data-id="' + self.selectedId + '"]');
-    if (!el) return;
+    var el = self.elementById(self.selectedId);
+    if (!el) {
+      self.selectedId = null;
+      var rg = document.getElementById("rotation-group");
+      if (rg) rg.style.display = "none";
+      return;
+    }
     var step = e.shiftKey ? 10 : 1;
-    var x = parseInt(el.style.left, 10) || 0;
-    var y = parseInt(el.style.top, 10) || 0;
+    var x = parseFloat(el.style.left) || 0;
+    var y = parseFloat(el.style.top) || 0;
     if (e.key === "ArrowLeft") { x -= step; e.preventDefault(); }
     else if (e.key === "ArrowRight") { x += step; e.preventDefault(); }
     else if (e.key === "ArrowUp") { y -= step; e.preventDefault(); }
@@ -168,7 +234,8 @@ SlideCanvas.bindGlobalKeys = function () {
     } else { return; }
     el.style.left = x + "px";
     el.style.top = y + "px";
-    self.persistElement(el);
+    if (self.syncHandles) self.syncHandles(el);
+    self.persistElement(el, null, { x: true, y: true });
   });
 };
 
@@ -181,16 +248,8 @@ SlideCanvas.bindCanvasScroll = function (host) {
   c.addEventListener("wheel", function (e) {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
-      var newScale = Math.max(SCALE_MIN, Math.min(SCALE_MAX, self.scale * (e.deltaY < 0 ? 1.1 : 0.9)));
-      self.scale = newScale;
-      var cv = c.querySelector(".sl-canvas");
-      if (cv) {
-        cv.style.width = (SLIDE_W * newScale) + "px";
-        cv.style.height = (SLIDE_H * newScale) + "px";
-        $$(".sl-element", cv).forEach(function (el) {
-          el.style.transformOrigin = "0 0";
-          el.style.transform = "scale(" + newScale + ")";
-        });
+      if (window.GBSlidesZoom && typeof window.GBSlidesZoom.zoomBy === "function") {
+        window.GBSlidesZoom.zoomBy(e.deltaY < 0 ? 1.1 : 0.9);
       }
     }
   }, { passive: false });
@@ -259,26 +318,45 @@ SlideCanvas.insertShape = function (type) {
   }
 };
 
-SlideCanvas.persistElement = function (el, text) {
-  var slide = this.canvas ? this.canvas.dataset.slideId : null;
-  if (!slide) return;
+SlideCanvas.persistElement = function (el, text, changed, previous) {
+  var canvas = (el && el.closest && el.closest(".sl-canvas")) ||
+    (this.activeCanvas ? this.activeCanvas() : this.canvas);
+  var slide = canvas ? canvas.dataset.slideId : null;
+  if (!slide) return Promise.resolve();
+  var zoom = this.scale || 1;
+  if (!(zoom > 0)) zoom = 1;
   var payload = {
     presentation_id: (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "",
     slide_id: slide,
-    element_id: el.dataset.id,
-    x: parseInt(el.style.left, 10) || 0,
-    y: parseInt(el.style.top, 10) || 0,
-    width: el.offsetWidth,
-    height: el.offsetHeight,
-    rotation: parseFloat(el.dataset.rotation || "0")
+    element_id: el.dataset.id
   };
+  var all = !changed || changed === true;
+  var hasChange = typeof text === "string";
+  if (all || changed.x) { payload.x = parseFloat(el.style.left) || 0; hasChange = true; }
+  if (all || changed.y) { payload.y = parseFloat(el.style.top) || 0; hasChange = true; }
+  if (all || changed.width) { payload.width = parseFloat(el.style.width) || (el.offsetWidth / zoom); hasChange = true; }
+  if (all || changed.height) { payload.height = parseFloat(el.style.height) || (el.offsetHeight / zoom); hasChange = true; }
+  if (all || changed.rotation) { payload.rotation = parseFloat(el.dataset.rotation || "0"); hasChange = true; }
   if (typeof text === "string") payload.text = text;
-  fetch("/api/slides/element/update", {
+  if (!hasChange) return Promise.resolve();
+  var self = this;
+  var restore = function () {
+    if (!previous) return;
+    if (previous.left !== undefined) el.style.left = previous.left;
+    if (previous.top !== undefined) el.style.top = previous.top;
+    if (previous.width !== undefined) el.style.width = previous.width;
+    if (previous.height !== undefined) el.style.height = previous.height;
+    if (previous.rotation !== undefined) el.dataset.rotation = previous.rotation;
+    if (previous.transform !== undefined) el.style.transform = previous.transform;
+    if (self && self.syncHandles) self.syncHandles(el);
+  };
+  var request = fetch("/api/slides/element/update", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   }).then(function (response) {
     if (response.status === 403 || response.status === 401) {
+      restore();
       if (window.GBToasts && window.GBToasts.show) {
         window.GBToasts.show(
           siT("slides-readonly-title", "Read-only"),
@@ -293,10 +371,11 @@ SlideCanvas.persistElement = function (el, text) {
     if (!response.ok) throw new Error("HTTP " + response.status);
   }).catch(function (err) {
     console.error("[gb-slides] Failed to persist element update:", err);
+    restore();
     if (window.GBToasts && window.GBToasts.show) {
       window.GBToasts.show(
-        siT("slides-readonly-title", "Read-only"),
-        siT("slides-shared-save-failed", "Could not save element changes"),
+        siT("slides-save-failed-title", "Not saved"),
+        siT("slides-shared-save-failed", "Could not save element changes — try again."),
         "error"
       );
     }
@@ -306,12 +385,14 @@ SlideCanvas.persistElement = function (el, text) {
   if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
     window.GBCollab.send("slide_update", { data: { content: JSON.stringify(payload) }, slide_index: parseInt(slide, 10) || 0, element_id: el.dataset.id });
   }
+  return request;
 };
 
 SlideCanvas.persistSlide = function () {
-  if (!this.canvas) return;
-  var slide = this.canvas.dataset.slideId;
-  var elements = $$(".sl-element", this.canvas).map(function (el) { return el.dataset.id; });
+  var canvas = this.activeCanvas ? this.activeCanvas() : this.canvas;
+  if (!canvas) return;
+  var slide = canvas.dataset.slideId;
+  var elements = $$(".sl-element", canvas).map(function (el) { return el.dataset.id; });
   fetch("/api/slides/element/add", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -331,23 +412,33 @@ SlideCanvas.bindRotationInput = function () {
   if (inp && !inp.dataset.gbRotBound) {
     inp.dataset.gbRotBound = "1";
     inp.addEventListener("input", function () {
-      var el = document.querySelector('[data-id="' + self.selectedId + '"]');
+      var el = self.elementById(self.selectedId);
       if (!el) return;
       var v = parseFloat(inp.value) || 0;
       el.dataset.rotation = v;
       el.style.transform = "rotate(" + v + "deg)";
-      self.persistElement(el);
+      if (self.syncHandles) self.syncHandles(el);
+    });
+    inp.addEventListener("change", function () {
+      var el = self.elementById(self.selectedId);
+      if (!el) return;
+      var v = parseFloat(inp.value) || 0;
+      el.dataset.rotation = v;
+      el.style.transform = "rotate(" + v + "deg)";
+      if (self.syncHandles) self.syncHandles(el);
+      self.persistElement(el, null, { rotation: true });
     });
   }
   if (rst && !rst.dataset.gbRotBound) {
     rst.dataset.gbRotBound = "1";
     rst.addEventListener("click", function () {
-      var el = document.querySelector('[data-id="' + self.selectedId + '"]');
+      var el = self.elementById(self.selectedId);
       if (!el) return;
       el.dataset.rotation = 0;
       el.style.transform = "rotate(0deg)";
       if (inp) inp.value = 0;
-      self.persistElement(el);
+      if (self.syncHandles) self.syncHandles(el);
+      self.persistElement(el, null, { rotation: true });
     });
   }
 };

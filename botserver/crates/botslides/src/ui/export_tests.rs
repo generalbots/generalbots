@@ -38,6 +38,7 @@ fn presentation(name: &str, slides: Vec<Slide>) -> Presentation {
         updated_at: Utc::now(),
         source_bucket: None,
         source_path: None,
+        slide_size: None,
         classification: None,
     }
 }
@@ -527,4 +528,56 @@ fn a_mixed_deck_gets_one_page_per_slide_in_each_own_size() {
             "page {index} must keep the slide's width/height ratio"
         );
     }
+}
+
+#[test]
+fn html_export_paints_pictures_shapes_css_colors_and_authored_pages() {
+    let mut picture = image("https://x.test/photo.png");
+    picture.x = 40.0;
+    picture.y = 30.0;
+    picture.width = 200.0;
+    picture.height = 100.0;
+    let mut shape = element(
+        "shape",
+        ElementContent {
+            shape_type: Some("circle".to_string()),
+            ..Default::default()
+        },
+    );
+    shape.style.fill = Some("336699".to_string());
+    shape.style.opacity = Some(0.5);
+    let mut headed = text("Hello", Some(24.0));
+    headed.style.color = Some("0f3d2e".to_string());
+    headed.rotation = 15.0;
+    let mut s = slide(vec![picture, shape, headed]);
+    s.background.color = Some("#ffffff".to_string());
+    let mut deck = presentation("Fidelity", vec![s]);
+    deck.slide_size = Some(SlideSize::new(720.0, 540.0));
+
+    let html = export_to_html(&deck);
+    assert!(
+        html.contains("width: 720px; height: 540px;"),
+        "the authored 4:3 page must be used: {html}"
+    );
+    assert!(
+        html.contains("<img src=\"https://x.test/photo.png\""),
+        "imported pictures must render as images: {html}"
+    );
+    assert!(
+        html.contains("background: #336699"),
+        "shapes must keep their fill: {html}"
+    );
+    assert!(html.contains("border-radius: 50%"), "circle geometry missing");
+    assert!(
+        html.contains("color: #0f3d2e"),
+        "OOXML colour must get its CSS hash: {html}"
+    );
+    assert!(
+        html.contains("transform: rotate(15deg)"),
+        "rotation must reach the printed page: {html}"
+    );
+    assert!(
+        !html.contains("element-image\"></div>"),
+        "an imported picture must never become an empty box: {html}"
+    );
 }

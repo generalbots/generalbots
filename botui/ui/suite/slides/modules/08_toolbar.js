@@ -11,6 +11,10 @@
   function selectedElement() {
     var id = window.SlideCanvas && window.SlideCanvas.selectedId;
     if (!id) return null;
+    if (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
+      var resolved = window.SlideCanvas.elementById(id);
+      if (resolved) return resolved;
+    }
     return document.querySelector('#slide-canvas [data-id="' + id + '"]');
   }
 
@@ -24,7 +28,8 @@
     var host = node.nodeType === 1 ? node : node.parentNode;
     if (!host || typeof host.closest !== "function") return null;
     var owner = host.closest(".sl-element");
-    var canvas = document.getElementById("slide-canvas");
+    var canvas = (window.SlideCanvas && window.SlideCanvas.activeCanvas && window.SlideCanvas.activeCanvas()) ||
+      document.getElementById("slide-canvas");
     return owner && canvas && canvas.contains(owner) ? owner : null;
   }
 
@@ -116,7 +121,8 @@
     if (window.SlidesUndo && typeof window.SlidesUndo.recordStyleChange === "function") {
       window.SlidesUndo.recordStyleChange(el.dataset.id, before, after);
     }
-    var canvas = document.getElementById("slide-canvas");
+    var canvas = (window.SlideCanvas && window.SlideCanvas.activeCanvas && window.SlideCanvas.activeCanvas()) ||
+      document.getElementById("slide-canvas");
     var slide = canvas ? parseInt(canvas.dataset.slideId, 10) || 0 : 0;
     fetch("/api/slides/element/update", {
       method: "POST",
@@ -258,6 +264,25 @@
 
     bindColor("slTextColor", "color");
     bindColor("slFillColor", "fill");
+
+    var savePptxButton = document.getElementById("slidesSavePptxBtn");
+    if (savePptxButton) {
+      savePptxButton.addEventListener("click", function () {
+        if (window.GBSlidesSavePptx) window.GBSlidesSavePptx();
+      });
+    }
+    if (!window.__slidesSavePptxKeyBound) {
+      window.__slidesSavePptxKeyBound = true;
+      document.addEventListener("keydown", function (event) {
+        var target = event.target;
+        if (target && target.nodeType === 1 && (target.isContentEditable ||
+          (target.closest && target.closest("input,textarea,select,[contenteditable='true']")))) return;
+        if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) return;
+        if (String(event.key || "").toLowerCase() !== "s") return;
+        event.preventDefault();
+        if (window.GBSlidesSavePptx) window.GBSlidesSavePptx();
+      });
+    }
   }
 
   if (document.readyState === "loading") {
@@ -382,61 +407,181 @@ window.GBSlidesExport = function (event) {
     }
   }
 
-  discloseAnimationExport();
-  if (format === "pdf") {
-    if (typeof gbPrintHtml !== "function") {
-      if (window.gbLogError) gbLogError(new Error("gbPrintHtml unavailable"), "GBSlidesExport");
-      return false;
-    }
-    fetch("/api/slides/export", {
-      method: "POST",
-      headers: headers,
-      body: JSON.stringify({ presentation_id: deck, format: "html" }),
-    })
-      .then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        return response.text();
-      })
-      .then(function (html) {
-        gbPrintHtml(window.GBSlidesPrint.buildDocument(html));
-        closeExportModal();
-      })
-      .catch(function (error) {
-        if (window.GBToasts && GBToasts.show) GBToasts.show("Export", error.message, "error");
-      });
-    return false;
+  // #4194 — the file name defaults to the deck's own name; a copied package
+  // keeps the same stem so the destination is unambiguous.
+  function exportFilename(format) {
+    var field = form.querySelector('[name="filename"]');
+    var raw = (field && field.value ? field.value : "") ||
+      ((document.getElementById("presTitle") || {}).value || "") ||
+      "presentation";
+    var base = String(raw).trim().replace(/\.(pptx|pdf|html|svg|png|odp|md)$/i, "")
+      .replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, " ").slice(0, 120) || "presentation";
+    var ext = format === "md" ? "md" : format;
+    return base + "." + ext;
   }
 
-  var exportHeaders = null;
-  fetch("/api/slides/export", {
-    method: "POST",
-    headers: headers,
-    body: JSON.stringify({ presentation_id: deck, format: format }),
-  })
-    .then(function (response) {
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      // #3270 — the PPTX export reports whether the package was preserved or
-      // rebuilt (and why) in headers; show it once the file is handed over.
-      exportHeaders = response.headers;
-      return response.blob();
-    })
-    .then(function (blob) {
+  function headerValue(headers, name) {
+    if (!headers) return "";
+    if (typeof headers.get === "function") return headers.get(name) || "";
+    return headers[name] || "";
+  }
+
+  function degradedExportDetails(headers, format) {
+    if (format !== "pptx") return null;
+    var fidelity = headerValue(headers, "x-gb-pptx-fidelity") || "preserved";
+    var reason = headerValue(headers, "x-gb-pptx-fidelity-reason") || "";
+    var codes = headerValue(headers, "x-gb-pptx-warning-codes") || "";
+    if (codes === "none") codes = "";
+    if (fidelity === "preserved" && !codes) return null;
+    var reasonLabel = {
+      structural_change: "the slide structure changed",
+      patch_refused: "the original package cannot hold this edit",
+      text_patch_failed: "the original package could not be patched",
+      source_unreadable: "the original package could not be read",
+      no_source_package: "no original package was retained"
+    }[reason] || reason || "some features cannot be written into PowerPoint";
+    var details = "This download will be rebuilt from the editor model (" + reasonLabel + ").";
+    if (codes) details += " Unsupported changes: " + codes.split(",").map(function (code) {
+      return code.trim();
+    }).filter(Boolean).join(", ") + ".";
+    details += " Choose Cancel to keep editing, or continue to save a separate copy.";
+    return details;
+  }
+
+  function confirmDegradedDownload(details) {
+    var title = window.gbT ? window.gbT("slides-export-degraded-title", "Save a separate copy?") : "Save a separate copy?";
+    var proceed = window.gbT ? window.gbT("slides-export-degraded-confirm", "Save a separate copy") : "Save a separate copy";
+    var cancel = window.gbT ? window.gbT("action-cancel", "Cancel") : "Cancel";
+    if (window.GBModal && typeof window.GBModal.confirm === "function") {
+      return new Promise(function (resolve) {
+        var answered = false;
+        function finish(value) {
+          if (answered) return;
+          answered = true;
+          resolve(value === true);
+        }
+        var result = window.GBModal.confirm(details, {
+          title: title,
+          confirmLabel: proceed,
+          cancelLabel: cancel
+        }, function () { finish(true); }, function () { finish(false); });
+        if (result && typeof result.then === "function") {
+          result.then(finish, function () { finish(false); });
+        }
+      });
+    }
+    try {
+      return Promise.resolve(typeof window.confirm === "function" ? window.confirm(title + "\n\n" + details) : false);
+    } catch (_) {
+      return Promise.resolve(false);
+    }
+  }
+
+  function waitForPrintAssets(html) {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve();
+      }
+      // Never block print forever on a missing font or broken image.
+      var timer = setTimeout(finish, 3500);
+      var holder = document.createElement("div");
+      holder.innerHTML = html;
+      var images = holder.querySelectorAll ? holder.querySelectorAll("img") : [];
+      var pending = 0;
+      var failed = 0;
+      function settle() {
+        pending -= 1;
+        if (pending <= 0) finish();
+      }
+      for (var i = 0; i < images.length; i += 1) {
+        var img = images[i];
+        if (img.complete) continue;
+        pending += 1;
+        img.addEventListener("load", settle, { once: true });
+        img.addEventListener("error", function () {
+          failed += 1;
+          settle();
+        }, { once: true });
+      }
+      if (pending === 0) {
+        Promise.resolve(document.fonts && document.fonts.ready).then(function () {
+          if (failed && window.GBToasts) {
+            window.GBToasts.show("Export", "Some images could not be loaded for print.", "warn");
+          }
+          finish();
+        }, finish);
+      }
+    });
+  }
+
+  async function runExport() {
+    try {
+      if (window.GBSlidesClose && typeof window.GBSlidesClose.flush === "function") {
+        await window.GBSlidesClose.flush();
+      }
+    } catch (_) { /* keep exporting what is on screen */ }
+    discloseAnimationExport();
+    if (format === "pdf") {
+      if (typeof gbPrintHtml !== "function") {
+        if (window.gbLogError) gbLogError(new Error("gbPrintHtml unavailable"), "GBSlidesExport");
+        return false;
+      }
+      try {
+        var response = await fetch("/api/slides/export", {
+          method: "POST",
+          headers: headers,
+          body: JSON.stringify({ presentation_id: deck, format: "html" }),
+        });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        var html = await response.text();
+        var documentHtml = window.GBSlidesPrint.buildDocument(html);
+        await waitForPrintAssets(documentHtml);
+        gbPrintHtml(documentHtml);
+        closeExportModal();
+      } catch (error) {
+        if (window.GBToasts && GBToasts.show) GBToasts.show("Export", error.message, "error");
+      }
+      return false;
+    }
+
+    var exportHeaders = null;
+    try {
+      var exportResponse = await fetch("/api/slides/export", {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify({ presentation_id: deck, format: format }),
+      });
+      if (!exportResponse.ok) throw new Error("HTTP " + exportResponse.status);
+      exportHeaders = exportResponse.headers;
+      // #4194 — read the fidelity before the browser starts the download. A
+      // degraded package is named explicitly and can be cancelled so the user
+      // keeps editing instead of silently losing content.
+      var degraded = degradedExportDetails(exportHeaders, format);
+      if (degraded) {
+        var proceed = await confirmDegradedDownload(degraded);
+        if (!proceed) return false;
+      }
+      var blob = await exportResponse.blob();
+      var filename = exportFilename(format);
       var link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = "presentation." + format;
+      link.download = filename;
       document.body.appendChild(link);
       link.click();
       link.remove();
       setTimeout(function () { URL.revokeObjectURL(link.href); }, 4000);
       if (window.GBOfficeSaveNotice && exportHeaders) {
         window.GBOfficeSaveNotice.fromHeaders(exportHeaders, {
-          filename: "presentation." + format,
+          filename: filename,
           app: "slides"
         });
       }
       closeExportModal();
-    })
-    .catch(function (error) {
+    } catch (error) {
       if (window.GBOfficeSaveNotice) {
         window.GBOfficeSaveNotice.show(
           { success: false, message: error.message },
@@ -444,6 +589,29 @@ window.GBSlidesExport = function (event) {
         );
       }
       if (window.GBToasts && GBToasts.show) GBToasts.show("Export", error.message, "error");
-    });
+    }
+    return false;
+  }
+
+  runExport();
   return false;
+};
+
+// #4194 — a direct Save PPTX action (button and Ctrl/Cmd+Shift+S). It flushes
+// pending writes, reads fidelity before download, and keeps the same copy
+// confirmation as the export form.
+window.GBSlidesSavePptx = function () {
+  var quickForm = {
+    dataset: {
+      presentationId: (window.__SLIDES_PRESENTATION_ID && window.__SLIDES_PRESENTATION_ID !== "current")
+        ? window.__SLIDES_PRESENTATION_ID
+        : ((window.getSlidesPresentationId && window.getSlidesPresentationId()) || "current")
+    },
+    querySelector: function (selector) {
+      if (selector.indexOf('name="format"') >= 0) return { value: "pptx" };
+      return null;
+    },
+    closest: function () { return null; }
+  };
+  return window.GBSlidesExport({ preventDefault: function () {}, target: quickForm });
 };

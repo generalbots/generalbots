@@ -34,7 +34,14 @@ var SlideCanvas = {
     var c = host.querySelector(".sl-canvas");
     if (!c) return;
     this.canvas = c;
+    this.selectedId = null;
+    var rg = document.getElementById("rotation-group");
+    if (rg) rg.style.display = "none";
     this.elements = $$(".sl-element", c);
+    this.pageWidth = parseFloat(c.dataset.pageWidth) || SLIDE_W;
+    this.pageHeight = parseFloat(c.dataset.pageHeight) || SLIDE_H;
+    SLIDE_W = this.pageWidth;
+    SLIDE_H = this.pageHeight;
     var self = this;
     this.elements.forEach(function (el) { self.bindElement(el); });
     this.bindGlobalKeys();
@@ -42,5 +49,41 @@ var SlideCanvas = {
     this.bindQuickShapes();
     this.bindRotationInput();
     this.bindCanvasClick();
+    if (window.GBSlidesZoom && typeof window.GBSlidesZoom.bind === "function") {
+      window.GBSlidesZoom.bind(c);
+    }
+  },
+
+  /* #4190 — resolve editing commands against the active/focused Slides
+   * window and its live editable canvas, never a thumbnail, sorter or
+   * presenter clone carrying the same data-id. */
+  activeScope: function () {
+    var focused = document.querySelector(".window-element-glass.window-focused, .window-element.window-focused");
+    if (focused && focused.querySelector("#slide-canvas")) return focused;
+    var scope = document.querySelector('[id^="window-body-slides"]');
+    if (scope && scope.querySelector("#slide-canvas")) return scope;
+    return document;
+  },
+
+  activeCanvas: function () {
+    if (this.canvas && this.canvas.isConnected !== false &&
+        (!document.contains || document.contains(this.canvas))) {
+      var focused = document.querySelector(".window-element-glass.window-focused, .window-element.window-focused");
+      if (!focused || focused.contains(this.canvas)) return this.canvas;
+    }
+    var scope = this.activeScope();
+    return scope.querySelector ? scope.querySelector("#slide-canvas") : null;
+  },
+
+  elementById: function (id) {
+    if (!id) return null;
+    var canvas = this.activeCanvas();
+    if (!canvas || !canvas.querySelectorAll) return null;
+    var list = canvas.querySelectorAll(".sl-element");
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].dataset && list[i].dataset.id === id) return list[i];
+      if (list[i].getAttribute && list[i].getAttribute("data-id") === id) return list[i];
+    }
+    return null;
   }
 };

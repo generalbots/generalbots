@@ -309,6 +309,9 @@ pub async fn handle_import_presentation<D: DriveOps>(
         updated_at: Utc::now(),
         source_bucket: Some(source_bucket.clone()).filter(|value| !value.is_empty()),
         source_path: Some(source_path.clone()).filter(|value| !value.is_empty()),
+        slide_size: pptx_bytes
+            .and_then(crate::pptx::read_pptx_slide_size)
+            .map(|(width, height)| crate::types::SlideSize::new(width, height)),
         // #3718 — the imported package keeps its own label.
         classification: pptx_bytes
             .and_then(|bytes| {

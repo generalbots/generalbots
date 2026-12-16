@@ -156,7 +156,10 @@ SlidesInsertPlace.applyImageExtras = function () {
     seen[id] = true;
     var extra = SlidesInsertPlace.pendingImages[id] || SlidesInsertPlace.readImages()[id];
     if (!extra) return;
-    var img = document.querySelector('#slide-canvas [data-id="' + id + '"] img');
+    var img = (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function"
+      ? window.SlideCanvas.elementById(id)
+      : document.querySelector('#slide-canvas [data-id="' + id + '"]'));
+    img = img && img.tagName === "IMG" ? img : (img ? img.querySelector("img") : null);
     if (!img) return;
     img.setAttribute("alt", extra.alt || "");
     var fit = extra.fit || "contain";

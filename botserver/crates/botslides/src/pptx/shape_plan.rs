@@ -19,7 +19,6 @@ use crate::ooxml::scan::Shape;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
 use super::alignment::align_entries;
-use super::import::{TEXT_MIN_HEIGHT_PX, TEXT_MIN_WIDTH_PX};
 use super::model::{ModelShape, ModelSlide};
 use super::source::SourceSlide;
 
@@ -69,6 +68,13 @@ pub fn plan_shapes(
             });
             return None;
         };
+        if (source_shape.rotation - model_shape.rotation).abs() > 0.01 {
+            report.warn(PptxPatchWarning::ShapeRotationUnsupported {
+                slide: index,
+                shape: model_index,
+            });
+            return None;
+        }
         let plan = plan_shape(source_shape, &model_shape.paragraphs);
         if let Some(paragraph) = plan.unanchored {
             report.warn(PptxPatchWarning::ParagraphUnanchored {
@@ -205,19 +211,11 @@ fn moved_geometry(
 fn model_rect(shape: &Shape) -> Option<GeometryPx> {
     let geometry = shape.geometry.as_ref()?;
     let (x, y, cx, cy) = geometry.emu;
-    let (width, height) = if shape.text_shape {
-        (
-            px(cx).max(TEXT_MIN_WIDTH_PX),
-            px(cy).max(TEXT_MIN_HEIGHT_PX),
-        )
-    } else {
-        (extent_px(cx), extent_px(cy))
-    };
     Some(GeometryPx {
         x: px(x),
         y: px(y),
-        width,
-        height,
+        width: extent_px(cx),
+        height: extent_px(cy),
     })
 }
 

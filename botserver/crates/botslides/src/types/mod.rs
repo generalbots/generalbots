@@ -138,6 +138,18 @@ pub struct Collaborator {
     pub connected_at: DateTime<Utc>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct SlideSize {
+    pub width: f64,
+    pub height: f64,
+}
+
+impl SlideSize {
+    pub const fn new(width: f64, height: f64) -> Self {
+        Self { width, height }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Presentation {
     pub id: String,
@@ -147,6 +159,9 @@ pub struct Presentation {
     pub theme: PresentationTheme,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// #4192 — the authored PowerPoint page (`p:sldSz`) in editor pixels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slide_size: Option<SlideSize>,
     /// Drive object the deck was imported from, when the opener supplied its
     /// identity. Saving the deck writes the exported .pptx back to this object
     /// so the Office file stays the single source of truth (#1710).

@@ -7,6 +7,10 @@
 
   function elById(id) {
     if (!id) return null;
+    if (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
+      const active = window.SlideCanvas.elementById(id);
+      if (active) return active;
+    }
     const inCanvas = document.querySelector('#slide-canvas [data-id="' + id + '"]');
     if (inCanvas) return inCanvas;
     return document.querySelector('#slides-content [data-id="' + id + '"]');

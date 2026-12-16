@@ -32,6 +32,8 @@ pub struct ModelShape {
     /// Text formatting the canvas holds for this shape (#3268). Import fills
     /// it from the package, so an untouched deck compares equal on both sides.
     pub format: TextFormat,
+    /// Authored rotation in degrees (#4194).
+    pub rotation: f64,
 }
 
 /// One native table of the editor model.
@@ -44,6 +46,8 @@ pub struct ModelSlide {
     pub shapes: Vec<ModelShape>,
     pub tables: Vec<ModelTable>,
     pub pictures: usize,
+    /// Picture frames in document order, for change detection (#4194).
+    pub picture_frames: Vec<GeometryPx>,
     pub charts: usize,
     /// Element types the patch path does not model (a media clip, an embed).
     /// Their presence on a slide with a source package is refused, never
@@ -85,12 +89,21 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
             let mut shapes = Vec::new();
             let mut tables = Vec::new();
             let mut pictures = 0usize;
+            let mut picture_frames = Vec::new();
             let mut charts = 0usize;
             let mut other = Vec::new();
             for element in &slide.elements {
                 match element.element_type.as_str() {
                     "text" | "shape" => shapes.push(model_shape(element)),
-                    "image" => pictures = pictures.saturating_add(1),
+                    "image" => {
+                        pictures = pictures.saturating_add(1);
+                        picture_frames.push(GeometryPx {
+                            x: element.x,
+                            y: element.y,
+                            width: element.width,
+                            height: element.height,
+                        });
+                    }
                     "chart" => charts = charts.saturating_add(1),
                     "table" => {
                         if let Some(table) = &element.content.table_data {
@@ -117,6 +130,7 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                 shapes,
                 tables,
                 pictures,
+                picture_frames,
                 charts,
                 other,
                 notes: slide
@@ -157,6 +171,7 @@ fn model_shape(element: &SlideElement) -> ModelShape {
             height: element.height,
         },
         format: text_format(element),
+        rotation: element.rotation,
     }
 }
 

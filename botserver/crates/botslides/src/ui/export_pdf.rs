@@ -107,8 +107,8 @@ pub fn export_to_pdf(presentation: &Presentation) -> Result<Vec<u8>, String> {
         // A poster is a print sheet, not a 16:9 slide: the page size follows the
         // slide's own layout (#3095).
         let page = match slides.get(i) {
-            Some(slide) => crate::layouts::page_for_slide(slide),
-            None => crate::layouts::WIDE_PAGE,
+            Some(slide) => crate::layouts::page_for_slide_in(presentation, slide),
+            None => crate::layouts::page_for_presentation(presentation),
         };
         let page_w = page.width as f32;
         let page_h = page.height as f32;

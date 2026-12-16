@@ -73,10 +73,15 @@
     if (!scroll) { setTimeout(fit, 200); return; }
     var canvas = scroll.querySelector(".sl-canvas");
     if (!canvas) { setTimeout(fit, 200); return; }
-    var available = Math.max(240, scroll.clientWidth - 24);
-    var maxScale = available / 960;
-    var s = Math.max(0.25, Math.min(maxScale * userZoom, 2));
+    var pageW = parseFloat(canvas.dataset && canvas.dataset.pageWidth) || 960;
+    var pageH = parseFloat(canvas.dataset && canvas.dataset.pageHeight) || 540;
+    var availableW = Math.max(160, scroll.clientWidth - 24);
+    var availableH = scroll.clientHeight ? Math.max(120, scroll.clientHeight - 24) : Infinity;
+    var maxScale = Math.min(availableW / pageW, availableH / pageH);
+    var s = Math.max(0.1, Math.min(maxScale * userZoom, 3));
     if (!isFinite(s) || s <= 0) s = 1;
+    canvas.style.width = pageW + "px";
+    canvas.style.height = pageH + "px";
     canvas.style.zoom = String(s);
     if (window.SlideCanvas) window.SlideCanvas.scale = s;
   }

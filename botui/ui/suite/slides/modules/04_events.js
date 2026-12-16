@@ -1,12 +1,20 @@
 "use strict";
 
+function gbSlidesActiveCanvas() {
+  if (window.SlideCanvas && typeof window.SlideCanvas.activeCanvas === "function") {
+    var active = window.SlideCanvas.activeCanvas();
+    if (active) return active;
+  }
+  return document.getElementById("slide-canvas");
+}
+
 document.addEventListener("htmx:configRequest", function (event) {
   var detail = event.detail || {};
   var path = detail.path ||
     (detail.pathInfo && detail.pathInfo.requestPath) || "";
   if (path.indexOf("/slides/") === -1) return;
   var parameters = detail.parameters || {};
-  var canvas = document.getElementById("slide-canvas");
+  var canvas = gbSlidesActiveCanvas();
   var visibleSlide = canvas && canvas.dataset.slideId ? canvas.dataset.slideId : "0";
   ["slide", "slide_index", "current_slide"].forEach(function (key) {
     if (parameters[key] === "current") {
@@ -32,7 +40,7 @@ document.addEventListener("htmx:afterSwap", function (event) {
   if (!container) return;
   var position = container.querySelector('input[name="position"]');
   if (!position) return;
-  var canvas = document.getElementById("slide-canvas");
+  var canvas = gbSlidesActiveCanvas();
   var current = canvas && canvas.dataset.slideId ? parseInt(canvas.dataset.slideId, 10) : 0;
   if (isNaN(current)) current = 0;
   position.value = String(current + 1);
@@ -154,7 +162,7 @@ document.addEventListener("htmx:afterRequest", function (event) {
     if (window.SlidesAI && typeof window.SlidesAI.resultContext === "function") {
       context = window.SlidesAI.resultContext(snapshot);
     } else {
-      var canvas = document.getElementById("slide-canvas");
+      var canvas = gbSlidesActiveCanvas();
       var liveIndex = canvas ? parseInt(canvas.dataset.slideId, 10) : NaN;
       context = {
         deckId: getSlidesPresentationId(),
@@ -248,7 +256,7 @@ function gbSlidesMarkTransition() {
 }
 
 window.refreshSlideView = function (slideIndex) {
-  var canvas = document.getElementById("slide-canvas");
+  var canvas = gbSlidesActiveCanvas();
   var index = (slideIndex !== undefined && slideIndex !== null)
     ? String(slideIndex)
     : ((canvas && canvas.dataset.slideId) || "0");
@@ -288,15 +296,20 @@ function injectCanvasStyles() {
   var style = document.createElement("style");
   style.id = "slides-canvas-styles";
   style.textContent =
-    ".sl-canvas-scroll{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;background:var(--id-ink);padding:32px;}"+
-    ".sl-canvas{position:relative;width:960px;height:540px;background:var(--id-gray-100);border-radius:6px;box-shadow:0 8px 32px color-mix(in srgb, var(--id-ink) 40%, transparent);transform-origin:center center;}"+
+    ".sl-canvas-scroll{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;background:var(--id-ink);padding:24px;min-height:0;}"+
+    ".sl-canvas{position:relative;background:var(--id-gray-100);border-radius:6px;box-shadow:0 8px 32px color-mix(in srgb, var(--id-ink) 40%, transparent);transform-origin:top left;flex:0 0 auto;}"+
     ".sl-element{position:absolute;cursor:move;user-select:none;box-sizing:border-box;outline:none;}"+
+    ".sl-preview-element{cursor:default !important;pointer-events:none !important;}"+
     ".sl-element[data-type='title'] h1,.sl-element[data-type='text'] p{margin:0;padding:4px 8px;}"+
     ".sl-thumb{background:var(--id-ink);border:1px solid var(--id-ink);border-radius:4px;padding:8px;cursor:pointer;transition:border-color 0.15s;}"+
     ".sl-thumb:hover{border-color:var(--id-accent);}"+
     ".sl-thumb.active{border-color:var(--id-accent);background:var(--id-accent-text);}"+
-    ".sl-thumb-preview{position:relative;width:100%;aspect-ratio:16/9;background:var(--id-gray-100);border-radius:2px;overflow:hidden;}"+
-    ".sl-thumb-num{font-size:11px;color:var(--id-gray-400);margin-top:4px;text-align:center;}";
+    ".sl-thumb-preview{position:relative;width:100%;background:var(--id-gray-100);border-radius:2px;overflow:hidden;}"+
+    ".sl-thumb-num{font-size:11px;color:var(--id-gray-400);margin-top:4px;text-align:center;}"+
+    ".sl-zoom-controls{display:inline-flex;align-items:center;gap:2px;}"+
+    ".sl-zoom-pct{min-width:46px;font-size:var(--id-text-xs);font-variant-numeric:tabular-nums;border:0;background:transparent;color:var(--id-muted);cursor:pointer;padding:4px 6px;border-radius:var(--id-radius-sm);}"+
+    ".sl-zoom-pct:hover{background:var(--id-fill);color:var(--id-ink);}"+
+    "#slZoomFitBtn.is-active{background:var(--id-accent-soft);color:var(--id-accent-text);}";
   document.head.appendChild(style);
 }
 
@@ -316,7 +329,7 @@ function getSlidesPresentationId() {
 window.getSlidesPresentationId = getSlidesPresentationId;
 
 function gbSlidesParams() {
-  var canvas = document.getElementById("slide-canvas");
+  var canvas = gbSlidesActiveCanvas();
   var slide = canvas ? parseInt(canvas.dataset.slideId, 10) || 0 : 0;
   var selected = window.SlideCanvas && window.SlideCanvas.selectedId
     ? window.SlideCanvas.selectedId
@@ -335,7 +348,7 @@ document.addEventListener("htmx:configRequest", function (event) {
   var path = detail.path || "";
   if (path.indexOf("/slides/") === -1) return;
   var params = detail.parameters || {};
-  var canvas = document.getElementById("slide-canvas");
+  var canvas = gbSlidesActiveCanvas();
   var current = canvas ? parseInt(canvas.dataset.slideId, 10) || 0 : 0;
   if (params.presentation_id === "current" || params.presentation_id === "new") {
     params.presentation_id = getSlidesPresentationId();
@@ -416,8 +429,9 @@ function initCollab() {
       try {
         var update = JSON.parse(raw);
         if (update.element_id && update.x !== undefined && update.y !== undefined) {
-          var el = document.querySelector('#slide-canvas [data-id="' + update.element_id + '"]')
-            || document.querySelector('#slides-content [data-id="' + update.element_id + '"]');
+          var el = window.SlideCanvas && typeof window.SlideCanvas.elementById === "function"
+            ? window.SlideCanvas.elementById(update.element_id)
+            : document.querySelector('#slide-canvas [data-id="' + update.element_id + '"]');
           if (el) {
             el.style.left = update.x + "px";
             el.style.top = update.y + "px";

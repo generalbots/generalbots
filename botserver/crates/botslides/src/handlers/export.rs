@@ -104,7 +104,7 @@ pub async fn handle_export_presentation<D: DriveOps>(
                     Json(serde_json::json!({ "error": "No slides to export" })),
                 ));
             };
-            let page = crate::layouts::page_for_slide(first);
+            let page = crate::layouts::page_for_slide_in(&presentation, first);
             (
                 "image/svg+xml",
                 axum::body::Body::from(export_to_svg(first, page.width as u32, page.height as u32)),

@@ -70,6 +70,11 @@ pub enum PptxPatchWarning {
         row: usize,
         column: usize,
     },
+    /// The model moved/resized a picture, which the preserve path cannot patch
+    /// without rewriting the picture XML (#4194).
+    PictureTransformUnsupported { slide: usize, picture: usize },
+    /// The model rotated a shape, which the preserve path cannot patch (#4194).
+    ShapeRotationUnsupported { slide: usize, shape: usize },
 }
 
 impl PptxPatchWarning {
@@ -92,6 +97,8 @@ impl PptxPatchWarning {
             Self::TableStructureChanged { .. } => "table_structure_changed",
             Self::TableGridMerged { .. } => "table_grid_merged",
             Self::TableCellUnanchored { .. } => "table_cell_unanchored",
+            Self::PictureTransformUnsupported { .. } => "picture_transform_unsupported",
+            Self::ShapeRotationUnsupported { .. } => "shape_rotation_unsupported",
         }
     }
 }

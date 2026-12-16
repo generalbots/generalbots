@@ -62,6 +62,8 @@ pub struct Shape {
     /// Run and paragraph formatting of the shape, with the byte ranges a
     /// formatting patch rewrites (#3268).
     pub format: ShapeFormat,
+    /// Authored rotation in degrees (`a:xfrm/@rot`), for change detection.
+    pub rotation: f64,
 }
 
 /// Every paragraph of a slide (or of a shape fragment) in document order.
@@ -127,9 +129,69 @@ pub fn scan_shapes(xml: &str) -> Vec<Shape> {
                 grouped: group_depth_before(xml, start) > 0,
                 placeholder: placeholder_type(block),
                 format: scan_format(xml, start, end),
+                rotation: shape_rotation(block),
             }
         })
         .collect()
+}
+
+fn shape_rotation(block: &str) -> f64 {
+    let Some(start) = find_open(block, 0, "<a:xfrm") else {
+        return 0.0;
+    };
+    let Some(tag_end) = block[start..].find('>') else {
+        return 0.0;
+    };
+    attribute_text(&block[start..start + tag_end + 1], "rot")
+        .and_then(|value| value.trim().parse::<f64>().ok())
+        .map(|value| value / 60_000.0)
+        .unwrap_or(0.0)
+}
+
+/// Authored frames of every picture (`p:pic`) in a slide, in document order.
+pub fn scan_picture_frames(xml: &str) -> Vec<crate::ooxml::GeometryPx> {
+    let mut frames = Vec::new();
+    for (start, end) in block_ranges(xml, "<p:pic", "</p:pic>") {
+        let block = &xml[start..end];
+        let Some(x) = picture_coord(block, "<a:off", "x") else {
+            continue;
+        };
+        let Some(y) = picture_coord(block, "<a:off", "y") else {
+            continue;
+        };
+        let Some(cx) = picture_coord(block, "<a:ext", "cx") else {
+            continue;
+        };
+        let Some(cy) = picture_coord(block, "<a:ext", "cy") else {
+            continue;
+        };
+        frames.push(crate::ooxml::GeometryPx {
+            x,
+            y,
+            width: extent_px(cx),
+            height: extent_px(cy),
+        });
+    }
+    frames
+}
+
+fn picture_coord(block: &str, tag: &str, attr: &str) -> Option<f64> {
+    let start = find_open(block, 0, tag)?;
+    let tag_end = block[start..].find('>')?;
+    let value = attribute_text(&block[start..start + tag_end + 1], attr)?
+        .trim()
+        .parse::<f64>()
+        .ok()?;
+    Some(value / crate::ooxml::EMU_PER_PX)
+}
+
+fn extent_px(emu: f64) -> f64 {
+    let px = emu / crate::ooxml::EMU_PER_PX;
+    if px > 0.0 {
+        px
+    } else {
+        crate::ooxml::MIN_EXTENT_PX
+    }
 }
 
 /// The visible paragraph texts, trimmed, in document order. Empty paragraphs

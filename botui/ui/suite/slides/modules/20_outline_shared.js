@@ -131,7 +131,7 @@ function soElementRefs() {
       soTextFields(element).forEach(function (field) {
         refs.push({
           kind: "element", slideIndex: slide.index,
-          elementId: element.getAttribute("data-id") || "", elementIndex: position,
+          elementId: element.getAttribute("data-id") || element.getAttribute("data-preview-id") || "", elementIndex: position,
           elementType: element.getAttribute("data-type") || "", field: field.field,
           node: field.node, text: field.text
         });
@@ -167,7 +167,8 @@ function soWriteText(ref, value) {
   soSlides().forEach(function (slide) {
     if (slide.index !== ref.slideIndex) return;
     slide.elements.concat(slide.canvasElements).forEach(function (element, position) {
-      if (ref.elementId && element.getAttribute("data-id") !== ref.elementId) return;
+      if (ref.elementId && element.getAttribute("data-id") !== ref.elementId &&
+          element.getAttribute("data-preview-id") !== ref.elementId) return;
       if (!ref.elementId && position !== ref.elementIndex) return;
       soTextFields(element).forEach(function (field) {
         if (field.field === ref.field && field.node.textContent === ref.before) {

@@ -48,6 +48,20 @@ pub fn plan_slide(
         });
         return None;
     }
+    // #4194 — picture geometry is outside the positional shape patch; a moved
+    // or resized picture must not be reported as a preserved package.
+    if let Some(picture) = source
+        .picture_frames
+        .iter()
+        .zip(model.picture_frames.iter())
+        .position(|(source_rect, model_rect)| model_rect.differs_from(source_rect))
+    {
+        report.warn(PptxPatchWarning::PictureTransformUnsupported {
+            slide: index,
+            picture,
+        });
+        return None;
+    }
 
     let shapes = plan_shapes(index, source, model, report)?;
     let tables = plan_tables(index, source, model, report)?;
