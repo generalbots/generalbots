@@ -459,3 +459,5 @@ banking-all-accounts = All accounts
 banking-account-gone = That account is no longer available. Choose again.
 banking-statement-create = Create statement
 banking-account-label = Account
+
+pos-sale-submitting = 销售正在提交。请等待完成后再更改购物车。

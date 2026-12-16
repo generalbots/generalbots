@@ -459,3 +459,5 @@ banking-all-accounts = All accounts
 banking-account-gone = That account is no longer available. Choose again.
 banking-statement-create = Create statement
 banking-account-label = Account
+
+pos-sale-submitting = 판매가 전송되는 중입니다. 완료될 때까지 장바구니를 변경하지 마세요.

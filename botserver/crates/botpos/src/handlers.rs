@@ -12,7 +12,7 @@ use crate::branch_scope::resolve_branch;
 use crate::db;
 use crate::storage::ensure_schema_sync;
 
-const ORDER_COLUMNS: &str = "id, items, total, status, payment_method, created_at, client_reference";
+const ORDER_COLUMNS: &str = "id, items, tax, total, status, payment_method, created_at, client_reference";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Product {
@@ -37,6 +37,7 @@ pub struct OrderItem {
 pub struct Order {
     pub id: Uuid,
     pub items: Vec<OrderItem>,
+    pub tax: String,
     pub total: String,
     pub status: String,
     pub payment_method: String,
@@ -141,6 +142,8 @@ struct OrderRow {
     #[diesel(sql_type = diesel::sql_types::Jsonb)]
     items: serde_json::Value,
     #[diesel(sql_type = diesel::sql_types::Numeric)]
+    tax: Decimal,
+    #[diesel(sql_type = diesel::sql_types::Numeric)]
     total: Decimal,
     #[diesel(sql_type = diesel::sql_types::Text)]
     status: String,
@@ -156,6 +159,7 @@ fn order_from_row(row: OrderRow) -> Order {
     Order {
         id: row.id,
         items: items_from_json(&row.items),
+        tax: row.tax.to_string(),
         total: row.total.to_string(),
         status: row.status,
         payment_method: row.payment_method,
@@ -182,26 +186,58 @@ fn find_order_by_reference(
     Ok(row.map(order_from_row))
 }
 
-/// Accepts an idempotent retry only when it carries the same money as the
-/// recorded order. A reused key with a different total is a client bug, not a
-/// sale to replay, and is refused instead of returning the wrong receipt.
-fn existing_order_with_total(
+fn normalized_items(
+    items: &[OrderItem],
+) -> Result<Vec<(Uuid, i64, Decimal)>, (StatusCode, String)> {
+    let mut normalized = Vec::with_capacity(items.len());
+    for item in items {
+        let price = parse_decimal(&item.unit_price)?;
+        normalized.push((item.product_id, item.quantity, price));
+    }
+    normalized.sort_by(|left, right| {
+        left.0
+            .cmp(&right.0)
+            .then(left.1.cmp(&right.1))
+            .then(left.2.cmp(&right.2))
+    });
+    Ok(normalized)
+}
+
+fn stored_decimal(value: &str, label: &str) -> Result<Decimal, (StatusCode, String)> {
+    Decimal::from_str(value).map_err(|error| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Stored order {label} is invalid: {error}"),
+        )
+    })
+}
+
+/// Accepts an idempotent retry only when every part of the purchase snapshot
+/// matches the recorded sale. A reused key with different lines, quantities,
+/// prices, payment method, tax or total is refused instead of replaying the
+/// wrong receipt.
+fn existing_order_with_snapshot(
     conn: &mut diesel::PgConnection,
     branch: Uuid,
     reference: &str,
+    items: &[OrderItem],
+    tax: Decimal,
     total: Decimal,
+    payment_method: &str,
 ) -> Result<Option<Order>, (StatusCode, String)> {
     let existing = match find_order_by_reference(conn, branch, reference)? {
         Some(order) => order,
         None => return Ok(None),
     };
-    let stored = Decimal::from_str(&existing.total).map_err(|error| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Stored order total is invalid: {error}"),
-        )
-    })?;
-    if stored != total {
+    let stored_total = stored_decimal(&existing.total, "total")?;
+    let stored_tax = stored_decimal(&existing.tax, "tax")?;
+    let requested_items = normalized_items(items)?;
+    let stored_items = normalized_items(&existing.items)?;
+    let same = stored_total == total
+        && stored_tax == tax
+        && existing.payment_method == payment_method
+        && stored_items == requested_items;
+    if !same {
         return Err((
             StatusCode::CONFLICT,
             "client_reference already used for a different order".to_string(),
@@ -335,7 +371,15 @@ pub async fn create_order(headers: HeaderMap, Json(req): Json<NewOrder>) -> Resu
     // recorded, not insert a second one. The unique index covers the race
     // between this lookup and the insert.
     if let Some(reference) = reference.as_deref() {
-        if let Some(existing) = existing_order_with_total(&mut conn, branch, reference, total)? {
+        if let Some(existing) = existing_order_with_snapshot(
+            &mut conn,
+            branch,
+            reference,
+            &req.items,
+            tax,
+            total,
+            &req.payment_method,
+        )? {
             return Ok(Json(existing));
         }
     }
@@ -345,11 +389,12 @@ pub async fn create_order(headers: HeaderMap, Json(req): Json<NewOrder>) -> Resu
         (StatusCode::INTERNAL_SERVER_ERROR, format!("Serialize: {e}"))
     })?;
     let inserted = diesel::sql_query(
-        "INSERT INTO pos_orders (id, items, total, status, payment_method, created_at, branch_id, client_reference)
-         VALUES ($1, $2, $3, 'created', $4, $5, $6, $7)",
+        "INSERT INTO pos_orders (id, items, tax, total, status, payment_method, created_at, branch_id, client_reference)
+         VALUES ($1, $2, $3, $4, 'created', $5, $6, $7, $8)",
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Jsonb, _>(&items_json)
+    .bind::<diesel::sql_types::Numeric, _>(tax)
     .bind::<diesel::sql_types::Numeric, _>(total)
     .bind::<diesel::sql_types::Text, _>(&req.payment_method)
     .bind::<diesel::sql_types::Timestamptz, _>(now)
@@ -358,14 +403,22 @@ pub async fn create_order(headers: HeaderMap, Json(req): Json<NewOrder>) -> Resu
     .execute(&mut conn);
     if let Err(error) = inserted {
         if let Some(reference) = reference.as_deref() {
-            if let Some(existing) = existing_order_with_total(&mut conn, branch, reference, total)? {
+            if let Some(existing) = existing_order_with_snapshot(
+                &mut conn,
+                branch,
+                reference,
+                &req.items,
+                tax,
+                total,
+                &req.payment_method,
+            )? {
                 return Ok(Json(existing));
             }
         }
         return Err(db::map_diesel_err(error));
     }
     Ok(Json(Order {
-        id, items: req.items, total: total.to_string(), status: "created".to_string(),
+        id, items: req.items, tax: tax.to_string(), total: total.to_string(), status: "created".to_string(),
         payment_method: req.payment_method, created_at: now, client_reference: reference,
     }))
 }

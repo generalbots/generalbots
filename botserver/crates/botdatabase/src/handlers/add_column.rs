@@ -51,148 +51,7 @@ pub async fn add_column(
         message: format!("Column {col_name} added to {safe_name}"),
     }))
 }
-pub async fn update_row(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-    Path(name): Path<String>,
-    Json(payload): Json<UpdateRowRequest>,
-) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
-    let bot_id = extract_bot_id(&headers)?;
-    let safe_name = sanitize_identifier(&name);
-    if safe_name != name {
-        return Err(error_response("Invalid table name"));
-    }
 
-    let mut conn = get_bot_conn_for_env(&state, bot_id, &headers)?;
-
-    let pk_info: Vec<PkInfo> = sql_query(
-        "SELECT a.attrelid::regclass::text AS table_name,
-                a.attname AS column_name
-         FROM pg_index i
-         JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
-         WHERE i.indisprimary AND a.attrelid::regclass::text = $1",
-    )
-    .bind::<diesel::sql_types::Text, _>(&safe_name)
-    .get_results(&mut conn)
-    .map_err(|e| internal_error(&format!("Failed to query primary keys: {e}")))?;
-
-    if pk_info.is_empty() {
-        return Err(error_response("Table has no primary key"));
-    }
-
-    let pk_col = sanitize_identifier(&pk_info[0].column_name);
-    let safe_pk = payload.pk_value.replace('\'', "''");
-
-    let obj = payload
-        .data
-        .as_object()
-        .ok_or_else(|| error_response("Request body must be a JSON object"))?;
-
-    if obj.is_empty() {
-        return Err(error_response("No columns to update"));
-    }
-
-    let set_clauses: Vec<String> = obj
-        .iter()
-        .map(|(k, v)| {
-            let col = sanitize_identifier(k);
-            let val = match v {
-                serde_json::Value::String(s) => format!("'{}'", s.replace('\'', "''")),
-                serde_json::Value::Null => "NULL".to_string(),
-                serde_json::Value::Number(n) => n.to_string(),
-                serde_json::Value::Bool(b) => {
-                    if *b { "TRUE".to_string() } else { "FALSE".to_string() }
-                }
-                other => format!("'{}'", other.to_string().replace('\'', "''")),
-            };
-            format!("{col} = {val}")
-        })
-        .collect();
-
-    let sql = format!(
-        "UPDATE {safe_name} SET {} WHERE {pk_col} = '{safe_pk}'",
-        set_clauses.join(", ")
-    );
-
-    let affected = diesel::sql_query(sql)
-        .execute(&mut conn)
-        .map_err(|e| internal_error(&format!("Update failed: {e}")))?;
-
-    if affected == 0 {
-        return Err(error_response("Row not found"));
-    }
-
-    Ok(Json(ApiResult {
-        success: true,
-        message: format!("Row updated in {safe_name}"),
-    }))
-}
-pub(super) fn json_literal(v: &serde_json::Value) -> String {
-    match v {
-        serde_json::Value::String(s) => format!("'{}'", s.replace('\'', "''")),
-        serde_json::Value::Null => "NULL".to_string(),
-        serde_json::Value::Number(n) => n.to_string(),
-        serde_json::Value::Bool(b) => {
-            if *b { "TRUE".to_string() } else { "FALSE".to_string() }
-        }
-        other => format!("'{}'", other.to_string().replace('\'', "''")),
-    }
-}
-pub async fn update_row_by_pk(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-    Path((name, id)): Path<(String, String)>,
-    Json(payload): Json<UpdateCellRequest>,
-) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
-    let bot_id = extract_bot_id(&headers)?;
-    let safe_name = sanitize_identifier(&name);
-    if safe_name != name {
-        return Err(error_response("Invalid table name"));
-    }
-
-    let column = sanitize_identifier(&payload.column);
-    if column != payload.column || column.is_empty() {
-        return Err(error_response("Invalid column name"));
-    }
-
-    let mut conn = get_bot_conn_for_env(&state, bot_id, &headers)?;
-
-    let pk_info: Vec<PkInfo> = sql_query(
-        "SELECT a.attrelid::regclass::text AS table_name,
-                a.attname AS column_name
-         FROM pg_index i
-         JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
-         WHERE i.indisprimary AND a.attrelid::regclass::text = $1",
-    )
-    .bind::<diesel::sql_types::Text, _>(&safe_name)
-    .get_results(&mut conn)
-    .map_err(|e| internal_error(&format!("Failed to query primary keys: {e}")))?;
-
-    if pk_info.is_empty() {
-        return Err(error_response("Table has no primary key"));
-    }
-
-    let pk_col = sanitize_identifier(&pk_info[0].column_name);
-    let safe_id = id.replace('\'', "''");
-    let value = payload.value.as_ref().map(json_literal).unwrap_or_else(|| "NULL".to_string());
-
-    let sql = format!(
-        "UPDATE {safe_name} SET {column} = {value} WHERE {pk_col} = '{safe_id}'"
-    );
-
-    let affected = diesel::sql_query(sql)
-        .execute(&mut conn)
-        .map_err(|e| internal_error(&format!("Update failed: {e}")))?;
-
-    if affected == 0 {
-        return Err(error_response("Row not found"));
-    }
-
-    Ok(Json(ApiResult {
-        success: true,
-        message: format!("Row updated in {safe_name}"),
-    }))
-}
 pub async fn export_table_csv(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -244,6 +103,7 @@ pub async fn export_table_csv(
         .body(axum::body::Body::from(csv))
         .map_err(|e| internal_error(&format!("Export failed: {e}")))
 }
+
 pub(super) fn csv_escape(value: &serde_json::Value) -> String {
     let text = match value {
         serde_json::Value::Null => String::new(),

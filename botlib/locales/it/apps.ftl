@@ -2198,3 +2198,5 @@ plan-empty-unreadable-body = Impossibile leggere il piano salvato su questo disp
 plan-empty-retry = Riprova
 plan-empty-reset = Inizia un nuovo piano
 plan-empty-reset-confirm = Iniziare un nuovo piano? Il piano salvato su questo dispositivo verrà sostituito.
+
+learn-app-unavailable = Non disponibile

@@ -83,12 +83,16 @@ pub struct InsertRowRequest {
 pub struct UpdateCellRequest {
     pub column: String,
     pub value: Option<serde_json::Value>,
+    #[serde(default)]
+    pub expected: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
 pub struct UpdateRowRequest {
     pub pk_value: String,
     pub data: serde_json::Value,
+    #[serde(default)]
+    pub expected: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -220,6 +224,7 @@ mod pool_budget;
 mod postgres_pool_stash;
 mod insert_row;
 mod add_column;
+mod row_update;
 mod batch_delete;
 mod query_admin;
 mod sql_policy;
@@ -235,4 +240,5 @@ pub use pool_budget::pool_budget_snapshot;
 pub use postgres_pool_stash::*;
 pub use insert_row::*;
 pub use add_column::*;
+pub use row_update::*;
 pub use batch_delete::*;

@@ -2195,3 +2195,5 @@ plan-empty-unreadable-body = 无法读取此设备上保存的计划。未覆盖
 plan-empty-retry = 重试
 plan-empty-reset = 开始新计划
 plan-empty-reset-confirm = 开始新计划？此设备上保存的计划将被替换。
+
+learn-app-unavailable = 不可用

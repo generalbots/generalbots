@@ -2195,3 +2195,5 @@ plan-empty-unreadable-body = Der auf diesem Gerät gespeicherte Plan konnte nich
 plan-empty-retry = Erneut versuchen
 plan-empty-reset = Neuen Plan starten
 plan-empty-reset-confirm = Neuen Plan starten? Der auf diesem Gerät gespeicherte Plan wird ersetzt.
+
+learn-app-unavailable = Nicht verfügbar

@@ -1,11 +1,15 @@
 pub mod basic_storage;
 pub mod certification;
+pub mod content_items;
 pub mod content_store;
+pub mod durability;
 pub mod course;
 pub mod gamification;
 pub use gamification::GamificationService;
 pub mod models;
 pub mod routes_learn;
+pub mod routes_learn_durable;
+pub mod routes_learn_extra;
 pub mod routes_learn_auth;
 pub mod schema;
 pub mod types;

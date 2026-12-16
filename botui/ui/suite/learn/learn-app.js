@@ -119,8 +119,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     var badges = document.getElementById("la-stat-badges");
     if (hours) hours.textContent = (progress.hours_learned || 0).toFixed(1);
     if (completed) completed.textContent = progress.courses_completed || 0;
-    if (streak) streak.textContent = (progress.streak || 0) + " " + t("learn-app-days", "days");
-    if (badges) badges.textContent = (progress.badges || []).length;
+    var unavailable = t("learn-app-unavailable", "Unavailable");
+    if (streak) streak.textContent = progress.streak == null ? unavailable : (progress.streak + " " + t("learn-app-days", "days"));
+    if (badges) {
+      if (progress.badges == null) badges.textContent = unavailable;
+      else badges.textContent = (progress.badges || []).length;
+    }
   }
 
   function learnIcon(value, fallback, size) {
@@ -209,13 +213,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   function renderProgress() {
     var statsList = document.getElementById("la-stats-list");
     if (statsList) {
+      var unavailable = t("learn-app-unavailable", "Unavailable");
       var stats = [
         { label: t("learn-app-hours-learned", "Hours Learned"), value: (progress.hours_learned || 0).toFixed(1) + "h" },
         { label: t("learn-app-courses-done", "Courses Done"), value: progress.courses_completed || 0 },
         { label: t("learn-app-courses-in-progress", "Courses In Progress"), value: progress.courses_in_progress || 0 },
-        { label: t("learn-app-current-streak", "Current Streak"), value: (progress.streak || 0) + " " + t("learn-app-days", "days") },
-        { label: t("learn-app-longest-streak", "Longest Streak"), value: (progress.longest_streak || 0) + " " + t("learn-app-days", "days") },
-        { label: t("learn-app-avg-session", "Avg Session"), value: (progress.avg_session || 0) + " " + t("learn-app-minutes", "min") },
+        { label: t("learn-app-current-streak", "Current Streak"), value: progress.streak == null ? unavailable : (progress.streak + " " + t("learn-app-days", "days")) },
+        { label: t("learn-app-longest-streak", "Longest Streak"), value: progress.longest_streak == null ? unavailable : (progress.longest_streak + " " + t("learn-app-days", "days")) },
+        { label: t("learn-app-avg-session", "Avg Session"), value: progress.avg_session == null ? unavailable : (progress.avg_session + " " + t("learn-app-minutes", "min")) },
       ];
       statsList.innerHTML = stats.map(function (stat) {
         return '<div class="learn-app-stat-row"><span class="learn-app-stat-row-label">' + stat.label + '</span><span class="learn-app-stat-row-value">' + stat.value + "</span></div>";

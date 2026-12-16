@@ -35,3 +35,5 @@ database-import-done = Imported
 database-import-summary = Import {file} into {table}: {accepted} accepted, {failed} failed, {pending} pending
 database-import-failed = Import failed
 database-import-done-rows = Imported {count} rows into {table}.
+
+db-composite-key-unsupported = 此表具有复合主键。由于编辑器无法安全地识别单行，这些行是只读的。

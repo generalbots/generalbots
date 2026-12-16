@@ -2198,3 +2198,5 @@ plan-empty-unreadable-body = 이 기기에 저장된 계획을 읽을 수 없습
 plan-empty-retry = 다시 시도
 plan-empty-reset = 새 계획 시작
 plan-empty-reset-confirm = 새 계획을 시작하시겠습니까? 이 기기에 저장된 계획이 대체됩니다.
+
+learn-app-unavailable = 사용할 수 없음

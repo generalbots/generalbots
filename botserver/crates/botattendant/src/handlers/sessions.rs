@@ -5,6 +5,7 @@ use axum::{
 };
 use chrono::Utc;
 use diesel::prelude::*;
+use diesel::OptionalExtension;
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -169,68 +170,169 @@ pub async fn assign_session(
     Ok(Json(updated))
 }
 
+#[derive(Debug)]
+enum TransferError {
+    Http(StatusCode, String),
+    Db(diesel::result::Error),
+}
+
+impl From<diesel::result::Error> for TransferError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Db(error)
+    }
+}
+
+impl TransferError {
+    fn into_http(self) -> (StatusCode, String) {
+        match self {
+            Self::Http(status, message) => (status, message),
+            Self::Db(error) => (StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {error}")),
+        }
+    }
+}
+
+fn transfer_http(status: StatusCode, message: impl Into<String>) -> TransferError {
+    TransferError::Http(status, message.into())
+}
+
 pub async fn transfer_session(
     State(config): State<Arc<crate::AttendantConfig>>,
     Path(id): Path<Uuid>,
     Json(req): Json<TransferSessionRequest>,
 ) -> Result<Json<AttendantSession>, (StatusCode, String)> {
     let mut conn = db_conn!(config);
-
-    let now = Utc::now();
-
-    let session: AttendantSession = attendant_sessions::table
-        .filter(attendant_sessions::id.eq(id))
-        .first(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Session not found".to_string()))?;
-
-    let transfer = SessionTransfer {
-        id: Uuid::new_v4(),
-        session_id: id,
-        from_agent_id: session.agent_id,
-        to_agent_id: req.to_agent_id,
-        to_queue_id: req.to_queue_id,
-        reason: req.reason,
-        notes: req.notes,
-        created_at: now,
-    };
-
-    diesel::insert_into(attendant_transfers::table)
-        .values(&transfer)
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert error: {e}")))?;
-
-    match crate::lifecycle::transfer_target(req.to_agent_id, req.to_queue_id) {
-        crate::lifecycle::TransferTarget::Agent(to_agent_id) => {
-            diesel::update(attendant_sessions::table.filter(attendant_sessions::id.eq(id)))
-                .set((
-                    attendant_sessions::agent_id.eq(Some(to_agent_id)),
-                    attendant_sessions::transfer_count.eq(session.transfer_count + 1),
-                ))
-                .execute(&mut conn)
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-        }
-        crate::lifecycle::TransferTarget::Queue(to_queue_id) => {
-            diesel::update(attendant_sessions::table.filter(attendant_sessions::id.eq(id)))
-                .set((
-                    attendant_sessions::agent_id.eq(None::<Uuid>),
-                    attendant_sessions::queue_id.eq(Some(to_queue_id)),
-                    attendant_sessions::status.eq(crate::lifecycle::SessionStatus::Waiting.as_str()),
-                    attendant_sessions::transfer_count.eq(session.transfer_count + 1),
-                ))
-                .execute(&mut conn)
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-        }
-        // Neither destination supplied: the transfer is recorded for the audit
-        // trail and the session keeps its current owner.
-        crate::lifecycle::TransferTarget::Unrouted => {}
+    let branch_id = get_bot_context(&config);
+    let target = crate::lifecycle::transfer_target(req.to_agent_id, req.to_queue_id);
+    let audit_only = req.audit_only.unwrap_or(false);
+    if matches!(target, crate::lifecycle::TransferTarget::Unrouted) && !audit_only {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "A transfer needs to_agent_id, to_queue_id, or audit_only: true".to_string(),
+        ));
     }
+    let now = Utc::now();
+    let saved = conn
+        .transaction::<AttendantSession, TransferError, _>(|tx| {
+            let session: Option<AttendantSession> = attendant_sessions::table
+                .filter(attendant_sessions::id.eq(id))
+                .filter(attendant_sessions::branch_id.eq(Some(branch_id)))
+                .for_update()
+                .first(tx)
+                .optional()?;
+            let Some(session) = session else {
+                return Err(transfer_http(
+                    StatusCode::NOT_FOUND,
+                    "Session not found",
+                ));
+            };
 
-    let updated: AttendantSession = attendant_sessions::table
-        .filter(attendant_sessions::id.eq(id))
-        .first(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Session not found".to_string()))?;
+            // Idempotent repeat: when the destination already owns the
+            // session, return it without appending history or counting again.
+            let already_destined = match target {
+                crate::lifecycle::TransferTarget::Agent(agent_id) => {
+                    session.agent_id == Some(agent_id)
+                }
+                crate::lifecycle::TransferTarget::Queue(queue_id) => {
+                    session.queue_id == Some(queue_id)
+                        && session.agent_id.is_none()
+                        && session.status == crate::lifecycle::SessionStatus::Waiting.as_str()
+                }
+                crate::lifecycle::TransferTarget::Unrouted => false,
+            };
+            if already_destined && !audit_only {
+                return Ok(session);
+            }
 
-    Ok(Json(updated))
+            if !audit_only && !crate::lifecycle::accepts_work(&session.status) {
+                return Err(transfer_http(
+                    StatusCode::CONFLICT,
+                    format!("Session {id} has ended and cannot be transferred"),
+                ));
+            }
+            if !audit_only {
+                if let Some(expected_from) = req.from_agent_id {
+                    if session.agent_id != Some(expected_from) {
+                        return Err(transfer_http(
+                            StatusCode::CONFLICT,
+                            format!("Session {id} owner changed before the transfer"),
+                        ));
+                    }
+                }
+                if let Some(expected_count) = req.expected_transfer_count {
+                    if session.transfer_count != expected_count {
+                        return Err(transfer_http(
+                            StatusCode::CONFLICT,
+                            format!("Session {id} transfer count changed before the transfer"),
+                        ));
+                    }
+                }
+            }
+
+            let transfer = SessionTransfer {
+                id: Uuid::new_v4(),
+                session_id: id,
+                from_agent_id: session.agent_id,
+                to_agent_id: req.to_agent_id,
+                to_queue_id: req.to_queue_id,
+                reason: req.reason.clone(),
+                notes: req.notes.clone(),
+                created_at: now,
+            };
+
+            if !audit_only {
+                let next_count = session.transfer_count.saturating_add(1);
+                let updated_rows = match target {
+                    crate::lifecycle::TransferTarget::Agent(to_agent_id) => {
+                        diesel::update(
+                            attendant_sessions::table
+                                .filter(attendant_sessions::id.eq(id))
+                                .filter(attendant_sessions::branch_id.eq(Some(branch_id))),
+                        )
+                        .set((
+                            attendant_sessions::agent_id.eq(Some(to_agent_id)),
+                            attendant_sessions::status
+                                .eq(crate::lifecycle::SessionStatus::Active.as_str()),
+                            attendant_sessions::transfer_count.eq(next_count),
+                        ))
+                        .execute(tx)?
+                    }
+                    crate::lifecycle::TransferTarget::Queue(to_queue_id) => {
+                        diesel::update(
+                            attendant_sessions::table
+                                .filter(attendant_sessions::id.eq(id))
+                                .filter(attendant_sessions::branch_id.eq(Some(branch_id))),
+                        )
+                        .set((
+                            attendant_sessions::agent_id.eq(None::<Uuid>),
+                            attendant_sessions::queue_id.eq(Some(to_queue_id)),
+                            attendant_sessions::status
+                                .eq(crate::lifecycle::SessionStatus::Waiting.as_str()),
+                            attendant_sessions::transfer_count.eq(next_count),
+                        ))
+                        .execute(tx)?
+                    }
+                    crate::lifecycle::TransferTarget::Unrouted => 0,
+                };
+                if updated_rows != 1 {
+                    return Err(transfer_http(
+                        StatusCode::CONFLICT,
+                        format!("Session {id} changed while it was being transferred"),
+                    ));
+                }
+            }
+
+            diesel::insert_into(attendant_transfers::table)
+                .values(&transfer)
+                .execute(tx)?;
+
+            let updated: AttendantSession = attendant_sessions::table
+                .filter(attendant_sessions::id.eq(id))
+                .filter(attendant_sessions::branch_id.eq(Some(branch_id)))
+                .first(tx)?;
+            Ok(updated)
+        })
+        .map_err(TransferError::into_http)?;
+    Ok(Json(saved))
 }
 
 pub async fn end_session(

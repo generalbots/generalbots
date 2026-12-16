@@ -2195,3 +2195,5 @@ plan-empty-unreadable-body = このデバイスに保存されたプランを読
 plan-empty-retry = 再試行
 plan-empty-reset = 新しいプランを開始
 plan-empty-reset-confirm = 新しいプランを開始しますか？このデバイスに保存されたプランは置き換えられます。
+
+learn-app-unavailable = 利用できません

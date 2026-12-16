@@ -459,3 +459,5 @@ banking-all-accounts = All accounts
 banking-account-gone = That account is no longer available. Choose again.
 banking-statement-create = Create statement
 banking-account-label = Account
+
+pos-sale-submitting = 販売を送信中です。完了するまでカートを変更しないでください。

@@ -25,10 +25,11 @@
         }
     }
 
-    function collectPending(modal, snapshot) {
+    function collectPending(modal, snapshot, columns) {
         var pending = [];
-        DB.columns.forEach(function (col) {
-            if (DB.isPK(col.name) || V.isGenerated(col)) return;
+        var activeColumns = columns && columns.length ? columns : DB.columns;
+        activeColumns.forEach(function (col) {
+            if (col.is_pk || V.isGenerated(col)) return;
             var rowEl = rowElement(modal, col.name);
             if (!rowEl) return;
             var next = V.readValue(col, rowEl);
@@ -81,7 +82,15 @@
         DB.rowEditSaving = saving;
         modal.setAttribute('aria-busy', saving ? 'true' : 'false');
         var save = modal.querySelector('.db-save-btn');
-        if (save) save.disabled = saving;
+        if (save) save.disabled = saving || !DB.rowEditSnapshot;
+    }
+
+    function showBanner(text) {
+        var banner = document.getElementById('db-stale-banner');
+        if (!banner) return;
+        banner.hidden = false;
+        banner.setAttribute('role', 'alert');
+        banner.textContent = text;
     }
 
     function closeNow(modal) {
@@ -91,13 +100,22 @@
         DB.rowEditSnapshot = null;
         DB.rowEditIndex = null;
         DB.rowEditSaving = false;
+        DB.rowEditToken = (DB.rowEditToken || 0) + 1;
+        DB.rowEditTable = null;
+        DB.rowEditColumns = [];
+        var banner = document.getElementById('db-stale-banner');
+        if (banner) {
+            banner.hidden = true;
+            banner.textContent = '';
+        }
     }
 
     DBApp.hideCellEdit = function hideCellEdit(force) {
         var modal = modalEl();
         if (!modal || DB.rowEditSaving) return;
         if (!force && modal.style.display !== 'none' && DB.rowEditSnapshot) {
-            var changed = collectPending(modal, DB.rowEditSnapshot);
+            var columns = DB.rowEditColumns && DB.rowEditColumns.length ? DB.rowEditColumns : DB.columns;
+            var changed = collectPending(modal, DB.rowEditSnapshot, columns);
             if (changed.length) {
                 var discard = function () { closeNow(modal); };
                 var question = t('db-discard-changes', 'Discard the unsaved changes to this row?');
@@ -116,10 +134,10 @@
         closeNow(modal);
     };
 
-    async function fetchCurrentRow(pkValue) {
-        if (!DB.pkColumn) return null;
-        var url = DB.API + '/table/' + encodeURIComponent(DB.currentTable) + '/data?page=1&page_size=1'
-            + '&filter_col=' + encodeURIComponent(DB.pkColumn)
+    async function fetchCurrentRow(table, pkColumn, pkValue) {
+        if (!table || !pkColumn) return null;
+        var url = DB.API + '/table/' + encodeURIComponent(table) + '/data?page=1&page_size=1'
+            + '&filter_col=' + encodeURIComponent(pkColumn)
             + '&filter_op=eq&filter_val=' + encodeURIComponent(pkValue);
         var data = await DB.fetchJson(url);
         return (data && data.rows && data.rows[0]) || null;
@@ -150,16 +168,27 @@
     DBApp.saveRowEdit = async function saveRowEdit() {
         var modal = modalEl();
         if (!modal || !DB.rowEditSnapshot || DB.rowEditSaving) return;
+        var targetTable = DB.rowEditTable || DB.currentTable;
+        var columns = (DB.rowEditColumns && DB.rowEditColumns.length ? DB.rowEditColumns : DB.columns).slice();
+        var token = DB.rowEditToken;
         var index = DB.rowEditIndex;
-        var snapshot = DB.rowEditSnapshot;
-        var pkValue = snapshot[DB.pkColumn];
-        if (pkValue == null && DB.rows[index]) pkValue = DB.rows[index][DB.pkColumn];
-        if (!DB.pkColumn || pkValue == null) {
+        var snapshot = Object.assign({}, DB.rowEditSnapshot);
+        var pkColumns = columns.filter(function (col) { return !!col.is_pk; });
+        if (!targetTable || pkColumns.length !== 1) {
+            showBanner(t('db-composite-key-unsupported', 'This table has a composite primary key. Rows are read-only because the editor cannot identify one row safely.'));
+            return;
+        }
+        var pkColumn = pkColumns[0].name;
+        var pkValue = snapshot[pkColumn];
+        if (pkValue == null && targetTable === DB.currentTable && DB.rows[index]) {
+            pkValue = DB.rows[index][pkColumn];
+        }
+        if (pkValue == null) {
             notify(t('db-row-missing', 'This row no longer exists. Refresh the table and try again.'));
             return;
         }
 
-        var pending = collectPending(modal, snapshot);
+        var pending = collectPending(modal, snapshot, columns);
         if (pending.some(function (item) { return !!item.error; })) {
             showErrors(modal, pending);
             return;
@@ -170,41 +199,61 @@
             return;
         }
 
+        var data = {};
+        var expected = {};
+        pending.forEach(function (item) {
+            data[item.col.name] = item.value;
+            expected[item.col.name] = snapshot[item.col.name];
+        });
+
         setSaving(modal, true);
         try {
-            var current = await fetchCurrentRow(pkValue);
-            if (!current) {
-                throw new Error(t('db-row-missing', 'This row no longer exists. Refresh the table and try again.'));
-            }
-            var stale = pending.some(function (item) {
-                return !V.sameValue(item.col, current[item.col.name], snapshot[item.col.name]);
+            await DB.fetchJson(DB.API + '/table/' + encodeURIComponent(targetTable) + '/row', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pk_value: String(pkValue), data: data, expected: expected })
             });
-            if (stale) {
-                DB.rowEditSnapshot = Object.assign({}, current);
-                DB.renderRowEditor(index, current, 'edit');
-                applyPending(modal, pending);
-                var banner = document.getElementById('db-stale-banner');
-                if (banner) {
-                    banner.hidden = false;
-                    banner.setAttribute('role', 'alert');
-                    banner.textContent = t('db-stale-row', 'This row changed since you opened it. The current values are shown in Before; your edits were kept for review.');
+            if (token === DB.rowEditToken) {
+                var refreshTarget = DB.currentTable === targetTable;
+                closeNow(modal);
+                if (refreshTarget) DB.loadTableData(targetTable);
+            }
+        } catch (e) {
+            if (token !== DB.rowEditToken) return;
+            var code = e && e.code;
+            var conflictStatus = e && e.status === 409;
+            if (code === 'composite_key_unsupported' || code === 'ambiguous_row') {
+                showBanner(e.message || t('db-save-failed', 'Could not save the row:'));
+                return;
+            }
+            if (code === 'row_missing') {
+                showBanner(t('db-row-missing', 'This row no longer exists. Refresh the table and try again.'));
+                return;
+            }
+            if (code === 'stale_row' || conflictStatus) {
+                try {
+                    var current = await fetchCurrentRow(targetTable, pkColumn, pkValue);
+                    if (token !== DB.rowEditToken) return;
+                    if (!current) {
+                        showBanner(t('db-row-missing', 'This row no longer exists. Refresh the table and try again.'));
+                        return;
+                    }
+                    DB.rowEditTable = targetTable;
+                    DB.rowEditColumns = columns;
+                    DB.rowEditSnapshot = Object.assign({}, current);
+                    DB.renderRowEditor(index, current, 'edit', columns);
+                    applyPending(modal, pending);
+                    showBanner(t('db-stale-row', 'This row changed since you opened it. The current values are shown in Before; your edits were kept for review.'));
+                } catch (refreshError) {
+                    if (token === DB.rowEditToken) {
+                        notify(t('db-save-failed', 'Could not save the row:') + ' ' + refreshError.message);
+                    }
                 }
                 return;
             }
-
-            var data = {};
-            pending.forEach(function (item) { data[item.col.name] = item.value; });
-            await DB.fetchJson(DB.API + '/table/' + encodeURIComponent(DB.currentTable) + '/row', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ pk_value: String(pkValue), data: data })
-            });
-            closeNow(modal);
-            DB.loadTableData(DB.currentTable);
-        } catch (e) {
-            notify(t('db-save-failed', 'Could not save the row:') + ' ' + e.message);
+            notify(t('db-save-failed', 'Could not save the row:') + ' ' + ((e && e.message) || ''));
         } finally {
-            if (DB.rowEditSnapshot) setSaving(modal, false);
+            if (token === DB.rowEditToken && DB.rowEditSnapshot) setSaving(modal, false);
         }
     };
 

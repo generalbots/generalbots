@@ -35,3 +35,5 @@ database-import-done = Imported
 database-import-summary = Import {file} into {table}: {accepted} accepted, {failed} failed, {pending} pending
 database-import-failed = Import failed
 database-import-done-rows = Imported {count} rows into {table}.
+
+db-composite-key-unsupported = 이 테이블에는 복합 기본 키가 있습니다. 편집기에서 한 행을 안전하게 식별할 수 없으므로 행은 읽기 전용입니다.

@@ -2198,3 +2198,5 @@ plan-empty-unreadable-body = Не удалось прочитать сохран
 plan-empty-retry = Повторить
 plan-empty-reset = Начать новый план
 plan-empty-reset-confirm = Начать новый план? Сохранённый на этом устройстве план будет заменён.
+
+learn-app-unavailable = Недоступно

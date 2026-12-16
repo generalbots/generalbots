@@ -2195,3 +2195,5 @@ plan-empty-unreadable-body = Le plan enregistré sur cet appareil n'a pas pu êt
 plan-empty-retry = Réessayer
 plan-empty-reset = Commencer un nouveau plan
 plan-empty-reset-confirm = Commencer un nouveau plan ? Le plan enregistré sur cet appareil sera remplacé.
+
+learn-app-unavailable = Indisponible

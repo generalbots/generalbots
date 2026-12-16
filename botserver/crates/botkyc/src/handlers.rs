@@ -8,6 +8,7 @@ use axum::extract::{Json, Path};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
 use diesel::prelude::*;
+use diesel::OptionalExtension;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -127,33 +128,57 @@ fn validate_decision(
     Ok(reason)
 }
 
-/// Stored status of one case of the tenant branch.
-fn current_status(
+#[derive(Debug)]
+enum KycUpdateError {
+    Http(StatusCode, String),
+    Db(diesel::result::Error),
+}
+
+impl From<diesel::result::Error> for KycUpdateError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Db(error)
+    }
+}
+
+impl From<(StatusCode, String)> for KycUpdateError {
+    fn from(error: (StatusCode, String)) -> Self {
+        Self::Http(error.0, error.1)
+    }
+}
+
+impl KycUpdateError {
+    fn into_http(self) -> (StatusCode, String) {
+        match self {
+            Self::Http(status, message) => (status, message),
+            Self::Db(error) => db::map_diesel_err(error),
+        }
+    }
+}
+
+fn http_error(status: StatusCode, message: impl Into<String>) -> KycUpdateError {
+    KycUpdateError::Http(status, message.into())
+}
+
+/// Locks and returns the stored status of one case of the tenant branch.
+fn lock_current_status(
     conn: &mut PgConnection,
     branch: Uuid,
     case_id: Uuid,
-) -> Result<String, (StatusCode, String)> {
+) -> Result<Option<String>, diesel::result::Error> {
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Text)]
         status: String,
     }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT status FROM identity_kyc_workflows WHERE id = $1 AND branch_id = $2",
+    let row: Option<Row> = diesel::sql_query(
+        "SELECT status FROM identity_kyc_workflows \
+         WHERE id = $1 AND branch_id = $2 FOR UPDATE",
     )
     .bind::<diesel::sql_types::Uuid, _>(case_id)
     .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(conn)
-    .map_err(db::map_diesel_err)?;
-    rows.into_iter()
-        .next()
-        .map(|row| row.status)
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                format!("Verification {case_id} not found"),
-            )
-        })
+    .get_result(conn)
+    .optional()?;
+    Ok(row.map(|row| row.status))
 }
 
 pub async fn list_verifications(
@@ -184,8 +209,13 @@ pub async fn update_verification(
     // statuses are rejected here and terminal cases cannot be reopened.
     let state = lifecycle::resolve_requested(&req.status)
         .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+    let reason = validate_decision(parsed, state, &req)?;
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers)?;
+    let actor = audit_actor_from_claim(botcore::shared::tenant::user_id_from_claims(&headers));
+    let fallback_reviewer = botcore::shared::tenant::email_from_claims(&headers)
+        .map(|label| label.trim().to_string())
+        .filter(|label| !label.is_empty());
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| {
         (
@@ -193,116 +223,140 @@ pub async fn update_verification(
             format!("Pool error: {e}"),
         )
     })?;
-    let current = current_status(&mut conn, branch, parsed)?;
-    if let Err(error) = lifecycle::check_transition(&current, state) {
-        return Err((StatusCode::CONFLICT, format!("KYC case {id} is {error}")));
-    }
-    let reason = validate_decision(parsed, state, &req)?;
-    // Snapshot the facts the reviewer is deciding on: the score stored in the
-    // decision trail must be the one visible *before* the status changes.
-    let seen = verification::load_one(&mut conn, branch, parsed)
-        .map_err(db::map_diesel_err)?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                format!("Verification {id} not found"),
+    type Decision = (Verification, Option<(String, chrono::DateTime<Utc>)>);
+    let (decided, audit) = conn
+        .transaction::<Decision, KycUpdateError, _>(|tx| {
+            let Some(current) = lock_current_status(tx, branch, parsed)? else {
+                return Err(http_error(
+                    StatusCode::NOT_FOUND,
+                    format!("Verification {id} not found"),
+                ));
+            };
+            // An identical repeat of a terminal decision is a read of the
+            // already recorded case: no second decision row, timeline entry or
+            // audit event is appended.
+            if state.is_terminal() && current == state.as_status() {
+                let existing = verification::load_one(tx, branch, parsed)?
+                    .ok_or_else(|| {
+                        http_error(
+                            StatusCode::NOT_FOUND,
+                            format!("Verification {id} not found"),
+                        )
+                    })?;
+                return Ok((existing, None));
+            }
+            if let Err(error) = lifecycle::check_transition(&current, state) {
+                return Err(http_error(
+                    StatusCode::CONFLICT,
+                    format!("KYC case {id} is {error}"),
+                ));
+            }
+            // Snapshot the facts the reviewer is deciding on inside the lock:
+            // the score stored in the decision trail is the one visible before
+            // the status changes.
+            let seen = verification::load_one(tx, branch, parsed)?
+                .ok_or_else(|| {
+                    http_error(
+                        StatusCode::NOT_FOUND,
+                        format!("Verification {id} not found"),
+                    )
+                })?;
+            let now = Utc::now();
+            let completed_at = if state.is_terminal() { Some(now) } else { None };
+            let updated = diesel::sql_query(
+                "UPDATE identity_kyc_workflows SET status = $1, \
+                 completed_at = COALESCE($2, completed_at) \
+                 WHERE id = $3 AND branch_id = $4",
             )
-        })?;
-    // Server clock drives every timestamp in this handler (completion and audit).
-    let now = Utc::now();
-    let completed_at = if state.is_terminal() { Some(now) } else { None };
-    let updated = diesel::sql_query(
-        "UPDATE identity_kyc_workflows SET status = $1, \
-         completed_at = COALESCE($2, completed_at) WHERE id = $3 AND branch_id = $4",
-    )
-    .bind::<diesel::sql_types::Text, _>(state.as_status())
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(completed_at)
-    .bind::<diesel::sql_types::Uuid, _>(parsed)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    if updated == 0 {
-        return Err((
-            StatusCode::NOT_FOUND,
-            format!("Verification {id} not found"),
-        ));
+            .bind::<diesel::sql_types::Text, _>(state.as_status())
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(completed_at)
+            .bind::<diesel::sql_types::Uuid, _>(parsed)
+            .bind::<diesel::sql_types::Uuid, _>(branch)
+            .execute(tx)?;
+            if updated != 1 {
+                return Err(http_error(
+                    StatusCode::CONFLICT,
+                    format!("KYC case {id} changed while it was being decided"),
+                ));
+            }
+            if let Some(documents) = req.documents.as_ref() {
+                let value = serde_json::to_value(documents).map_err(|e| {
+                    http_error(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        format!("Encode documents: {e}"),
+                    )
+                })?;
+                let stored = diesel::sql_query(
+                    "UPDATE identity_kyc_workflows SET steps_completed = $1 \
+                     WHERE id = $2 AND branch_id = $3",
+                )
+                .bind::<diesel::sql_types::Jsonb, _>(value)
+                .bind::<diesel::sql_types::Uuid, _>(parsed)
+                .bind::<diesel::sql_types::Uuid, _>(branch)
+                .execute(tx)?;
+                if stored != 1 {
+                    return Err(http_error(
+                        StatusCode::CONFLICT,
+                        format!("KYC case {id} changed while it was being decided"),
+                    ));
+                }
+            }
+            // Bind the audit actor to the authenticated principal, not to the
+            // PUT body.
+            let reviewer = actor::display_name(tx, branch, Some(&actor))
+                .or_else(|| fallback_reviewer.clone())
+                .map(|label| label.trim().to_string())
+                .filter(|label| !label.is_empty())
+                .unwrap_or_else(|| "system".to_string());
+            decisions::insert(
+                tx,
+                branch,
+                parsed,
+                &actor,
+                &current,
+                state.as_status(),
+                reason.as_deref(),
+                seen.risk_score,
+            )?;
+            // A terminal decision also persists the facts it decided on: the
+            // covered documents become verified and the risk is recomputed
+            // from the new facts (#3080).
+            if state.is_terminal() {
+                let mut covered = seen.documents.clone();
+                if let Some(documents) = req.documents.as_ref() {
+                    covered.extend(documents.iter().cloned());
+                }
+                approval::apply_decision(tx, branch, seen.user_id, &covered, state.as_status())?;
+            }
+            if let Some(contact_id) = seen.contact_id {
+                let subject = timeline::subject(state);
+                let description =
+                    timeline::description(state, seen.risk_score, reason.as_deref(), &reviewer);
+                timeline::record_checked(tx, branch, contact_id, subject, &description)?;
+            }
+            let result = verification::load_one(tx, branch, parsed)?
+                .ok_or_else(|| {
+                    http_error(
+                        StatusCode::NOT_FOUND,
+                        format!("Verification {id} not found"),
+                    )
+                })?;
+            Ok((result, Some((current, now))))
+        })
+        .map_err(KycUpdateError::into_http)?;
+    // The structured biometric audit event is logged only after the decision
+    // transaction commits, so a rolled-back write is never audited.
+    if let Some((current, now)) = audit {
+        let event = build_state_change_audit(&actor, branch, parsed, &current, state.as_status(), now);
+        log::info!(
+            "biometric audit: action={:?} id={} tenant={} actor={} payload={}",
+            event.action,
+            event.id,
+            event.tenant_id,
+            event.actor_id,
+            event.payload_json
+        );
     }
-    // The PUT body used to drop `documents` on the floor; persist them so the
-    // documents the reviewer saw are the documents the next reader sees.
-    if let Some(documents) = req.documents.as_ref() {
-        let value = serde_json::to_value(documents).map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Encode documents: {e}"),
-            )
-        })?;
-        diesel::sql_query(
-            "UPDATE identity_kyc_workflows SET steps_completed = $1 WHERE id = $2 AND branch_id = $3",
-        )
-        .bind::<diesel::sql_types::Jsonb, _>(value)
-        .bind::<diesel::sql_types::Uuid, _>(parsed)
-        .bind::<diesel::sql_types::Uuid, _>(branch)
-        .execute(&mut conn)
-        .map_err(db::map_diesel_err)?;
-    }
-    // Bind the audit actor to the authenticated principal, not to the PUT body.
-    let actor = audit_actor_from_claim(botcore::shared::tenant::user_id_from_claims(&headers));
-    // The timeline names the reviewer, so the subject is resolved inside the
-    // branch; the verified e-mail claim is the fallback when the directory row
-    // is not visible yet. A raw UUID is never written to the contact timeline.
-    let reviewer = actor::display_name(&mut conn, branch, Some(&actor))
-        .or_else(|| botcore::shared::tenant::email_from_claims(&headers))
-        .map(|label| label.trim().to_string())
-        .filter(|label| !label.is_empty())
-        .unwrap_or_else(|| "system".to_string());
-    decisions::insert(
-        &mut conn,
-        branch,
-        parsed,
-        &actor,
-        &current,
-        state.as_status(),
-        reason.as_deref(),
-        seen.risk_score,
-    )
-    .map_err(db::map_diesel_err)?;
-    // A terminal decision also persists the facts it decided on: the covered
-    // documents become verified and the risk is recomputed from the new facts
-    // (#3080). Without this the panel kept showing the pre-decision document
-    // state and score.
-    if state.is_terminal() {
-        let mut covered = seen.documents.clone();
-        if let Some(documents) = req.documents.as_ref() {
-            covered.extend(documents.iter().cloned());
-        }
-        approval::apply_decision(&mut conn, branch, seen.user_id, &covered, state.as_status())?;
-    }
-    if let Some(contact_id) = seen.contact_id {
-        let subject = timeline::subject(state);
-        let description =
-            timeline::description(state, seen.risk_score, reason.as_deref(), &reviewer);
-        timeline::record(&mut conn, branch, contact_id, subject, &description);
-    }
-    // Structured biometric audit trail for the state change. The actor is the
-    // verified principal and the timestamp is the server clock — neither can be
-    // forged by the request body (#2873).
-    let event = build_state_change_audit(&actor, branch, parsed, &current, state.as_status(), now);
-    log::info!(
-        "biometric audit: action={:?} id={} tenant={} actor={} payload={}",
-        event.action,
-        event.id,
-        event.tenant_id,
-        event.actor_id,
-        event.payload_json
-    );
-    let decided = verification::load_one(&mut conn, branch, parsed)
-        .map_err(db::map_diesel_err)?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                format!("Verification {id} not found"),
-            )
-        })?;
     Ok(Json(decided))
 }
 

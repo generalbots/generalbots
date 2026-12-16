@@ -353,16 +353,20 @@ const PosApp = {
 
     async checkSaleStatus() {
         const pending = this.state.pendingOrder;
-        if (!pending) return;
+        if (!pending || !pending.order) return;
+        if (this.state.sampleMode || (this.state.cart || []).some((line) => line.sample === true || /^sample-/.test(String(line.id || '')))) return;
+        const reference = pending.order.client_reference || this.state.checkoutReference || '';
+        const sequence = (this.state.statusSequence || 0) + 1;
+        this.state.statusSequence = sequence;
+        const cartSnapshot = JSON.stringify(this.state.cart || []);
+        const url = '/api/pos/orders' + (reference ? '?client_reference=' + encodeURIComponent(reference) : '');
         this.announce(this.t('pos-checking-sale', 'Checking whether the sale was recorded…'), 'status');
         try {
-            const data = await this.api('/api/pos/orders');
+            const data = await this.api(url);
+            if (this.state.statusSequence !== sequence || this.state.pendingOrder !== pending) return;
+            if (this.state.sampleMode || JSON.stringify(this.state.cart || []) !== cartSnapshot) return;
             const orders = Array.isArray(data) ? data : (data.items || []);
-            const wanted = pending.order.total;
-            const match = orders.filter((o) => {
-                const total = Number(o.total);
-                return Number.isFinite(total) && Math.abs(total - Number(wanted)) < 0.005;
-            })[0];
+            const match = reference ? orders.find((o) => String(o.client_reference || '') === String(reference)) : null;
             if (match) {
                 this.markSold(match.id);
                 return;
@@ -370,6 +374,7 @@ const PosApp = {
             this.state.pendingOrder = null;
             this.announce(this.t('pos-sale-not-found', 'No sale was found for this cart. You can retry the confirmation.'), 'status');
         } catch (e) {
+            if (this.state.statusSequence !== sequence) return;
             this.announce(this.t('pos-check-failed', 'The sale status could not be checked. The cart is preserved.'), 'alert');
         }
     },

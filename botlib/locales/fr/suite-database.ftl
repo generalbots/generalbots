@@ -35,3 +35,5 @@ database-import-done = Imported
 database-import-summary = Import {file} into {table}: {accepted} accepted, {failed} failed, {pending} pending
 database-import-failed = Import failed
 database-import-done-rows = Imported {count} rows into {table}.
+
+db-composite-key-unsupported = Cette table possède une clé primaire composite. Les lignes sont en lecture seule car l’éditeur ne peut pas identifier une ligne en toute sécurité.

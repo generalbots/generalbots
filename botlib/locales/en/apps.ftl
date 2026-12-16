@@ -2198,3 +2198,5 @@ plan-empty-unreadable-body = The saved plan on this device couldn't be read. Not
 plan-empty-retry = Try again
 plan-empty-reset = Start a new plan
 plan-empty-reset-confirm = Start a new plan? The saved plan on this device will be replaced.
+
+learn-app-unavailable = Unavailable

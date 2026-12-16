@@ -228,6 +228,12 @@ pub struct TransferSessionRequest {
     pub to_queue_id: Option<Uuid>,
     pub reason: Option<String>,
     pub notes: Option<String>,
+    #[serde(default)]
+    pub from_agent_id: Option<Uuid>,
+    #[serde(default)]
+    pub expected_transfer_count: Option<i32>,
+    #[serde(default)]
+    pub audit_only: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]

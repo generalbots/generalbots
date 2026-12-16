@@ -25,6 +25,7 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
         "CREATE TABLE IF NOT EXISTS pos_orders (
             id UUID PRIMARY KEY,
             items JSONB NOT NULL,
+            tax NUMERIC(18,2) NOT NULL DEFAULT 0,
             total NUMERIC(18,2) NOT NULL DEFAULT 0,
             status VARCHAR(30) NOT NULL DEFAULT 'created',
             payment_method VARCHAR(50) NOT NULL DEFAULT 'cash',
@@ -37,6 +38,11 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     // #3528 — the register's recovery key. A confirmation whose response was
     // lost can be retried with the same key; the unique index lets the order
     // route return the recorded sale instead of charging a second time.
+    diesel::sql_query(
+        "ALTER TABLE pos_orders ADD COLUMN IF NOT EXISTS tax NUMERIC(18,2) NOT NULL DEFAULT 0",
+    )
+    .execute(&mut conn)
+    .map_err(db::map_diesel_err)?;
     diesel::sql_query(
         "ALTER TABLE pos_orders ADD COLUMN IF NOT EXISTS client_reference TEXT",
     )
