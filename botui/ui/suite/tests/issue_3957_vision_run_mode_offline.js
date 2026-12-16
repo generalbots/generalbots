@@ -32,6 +32,9 @@ check(/request\.file === state\.file &&\s*state\.reviewId === null/.test(source.
   "the completion guard no longer compares the live tab");
 check(/tabLabel\(request\.tab\)/.test(source), "the result heading names the request mode");
 check(/state\.runTab = item\.kind/.test(source), "a reviewed record adopts its own kind for Back");
+check(/state\.uploadRunTab = state\.runTab/.test(source), "reviewing keeps the upload run's own mode");
+check(/state\.runTab = state\.uploadRunTab \|\| state\.tab/.test(source),
+  "Back restores the upload run's mode, not the reviewed record's");
 check(/processQueue\(queueToken, mode, startIndex\)/.test(source), "the queue carries one mode across files");
 check(/enqueueFiles\(files, mode\)/.test(source), "the batch captures its mode");
 check(/clearProgress\.classList\.remove\("active"\)/.test(source), "Clear stops the progress bar");

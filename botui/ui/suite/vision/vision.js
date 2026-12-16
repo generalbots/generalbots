@@ -545,6 +545,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       state.reviewId = null;
       renderHistory();
     }
+    state.uploadRunTab = null;
     if (back) back.hidden = true;
     setPreview(file);
     if (resultsArea) resultsArea.style.display = "grid";
@@ -774,6 +775,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     var progressBar = document.getElementById("progressBar");
     if (progressBar) progressBar.classList.remove("active");
     state.reviewId = item.id;
+    state.uploadRunTab = state.runTab;
     state.runTab = item.kind || state.runTab || state.tab;
     renderHistory();
     var resultsArea = document.getElementById("resultsArea");
@@ -811,6 +813,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
 
   function restoreCurrent() {
     state.reviewId = null;
+    state.runTab = state.uploadRunTab || state.tab;
+    state.uploadRunTab = null;
     renderHistory();
     var back = document.getElementById("btnBackToUpload");
     if (back) back.hidden = true;
@@ -1049,6 +1053,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     state.selectionFile = null;
     state.reviewId = null;
     state.runTab = null;
+    state.uploadRunTab = null;
     if (selection) selection.disable();
     var clearProgress = document.getElementById("progressBar");
     if (clearProgress) clearProgress.classList.remove("active");
