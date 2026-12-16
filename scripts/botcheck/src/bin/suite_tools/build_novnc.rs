@@ -45,16 +45,16 @@ pub(crate) fn strip_es_module(content: &str) -> String {
     let export_word = Regex::new(r"\bexport\s+").ok();
     let mut lines = Vec::new();
     for original in content.split('\n') {
-        let mut line = original.to_string();
-        let stripped = line.trim();
+        let stripped = original.trim();
         if stripped.starts_with("import ") {
             continue;
         }
-        if stripped.starts_with("export default ") {
-            line = line.replace("export default ", "");
-        }
         if stripped.starts_with("export {") || stripped == "export {" {
             continue;
+        }
+        let mut line = original.to_string();
+        if stripped.starts_with("export default ") {
+            line = line.replace("export default ", "");
         }
         if Regex::new(r"^\s*export\s+")
             .map(|rx| rx.is_match(stripped))
@@ -76,7 +76,7 @@ pub(crate) fn get_export_name(content: &str) -> Option<String> {
         .map(|matched| matched.as_str().to_string())
 }
 
-pub(crate) fn build(core: &Path, output: &Path) -> Result<usize, String> {
+pub(crate) fn build(core: &Path, output: &Path) -> Result<i32, String> {
     if let Some(parent) = output.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }

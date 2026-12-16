@@ -9,7 +9,7 @@
 use regex::Regex;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -2098,9 +2098,10 @@ mod schema {
                 ""
             };
             let mut cols = Vec::new();
-            for cm in arrow_rx.find_iter(inner) {
+            for cm in arrow_rx.captures_iter(inner) {
                 let cname = cm.get(1).map_or("", |x| x.as_str()).to_string();
-                let type_start = cm.end();
+                let Some(full) = cm.get(0) else { continue };
+                let type_start = full.end();
                 let bytes = inner.as_bytes();
                 let mut pos = type_start;
                 if pos >= bytes.len() || !(bytes[pos].is_ascii_alphabetic() || bytes[pos] == b'_') {
@@ -2941,6 +2942,7 @@ mod api {
         sanitize_family(name)
     }
 
+    #[derive(Clone)]
     struct Row {
         method: String,
         path: String,
@@ -3458,12 +3460,12 @@ mod api {
                 _ => return arg_error("gen_api_reference", &format!("unrecognized argument {a}")),
             }
         }
-        let (mut pages, stats) = match build_rest() {
+        let (pages, stats) = match build_rest() {
             Ok(v) => v,
             Err(e) => { eprintln!("{e}"); return 1; }
         };
         let mut adjusted: BTreeMap<String, String> = BTreeMap::new();
-        for (p, c) in pages.drain() {
+        for (p, c) in pages {
             adjusted.insert(p, catalog::insert_toc(&c));
         }
         match build_ws() {
@@ -4100,7 +4102,7 @@ mod release {
         Ok(names)
     }
 
-    fn git_product_tags(root: &Path) -> Vec<Ver> {
+    fn git_product_versions(root: &Path) -> Vec<Ver> {
         let out = Command::new("git").args(["tag", "--list", "v*"]).current_dir(root).output();
         let Ok(out) = out else { return Vec::new() };
         if !out.status.success() { return Vec::new(); }
@@ -4231,7 +4233,7 @@ mod release {
     fn command_next(root: &Path, bump: &str) -> i32 {
         let cargo = match read_utf8(&root.join("Cargo.toml")) { Ok(c) => c, Err(e) => { eprintln!("{e}"); return 1; } };
         let workspace = match workspace_version(&cargo) { Ok(v) => v, Err(e) => { eprintln!("{e}"); return 1; } };
-        let tags = git_product_tags(root);
+        let tags = git_product_versions(root);
         let latest = tags.into_iter().max();
         if latest.is_none() || Some(workspace) > latest {
             println!("{}", format_tag(workspace));
@@ -6469,7 +6471,7 @@ mod bulletin {
                     let mut i = 0usize;
                     while i < rest.len() {
                         let a = rest[i].as_str();
-                        let mut take = |i: &mut usize| -> Option<String> { *i += 1; rest.get(*i).cloned() };
+                        let take = |i: &mut usize| -> Option<String> { *i += 1; rest.get(*i).cloned() };
                         if a == "--source" { source = take(&mut i); }
                         else if a == "--revision" { revision = take(&mut i); }
                         else if a == "--out" { out = take(&mut i); }

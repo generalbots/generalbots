@@ -63,7 +63,7 @@ fn dispatch(command: &str, args: &[String]) -> i32 {
         "publication_rules" | "publication-rules" => iso::run_publication_rules(args),
         "self_test" | "iso27001_self_test" | "self-test" => iso::run_self_test(),
         "check_iso27001_assurance" | "check-iso27001-assurance" => iso::run_cli(args),
-        "import_credentials" | "import-credentials" => vault_import::run(args),
+        "import_credentials" | "import-credentials" => vault_import::run_command(args),
         "test_vault_import_credentials" | "test-vault-import-credentials" => {
             vault_import::run_test_mode()
         }

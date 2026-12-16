@@ -1438,7 +1438,7 @@ fn run_self_test() -> i32 {
         }
     }
 
-    let (parsed, _, _, fixtures) =
+    let (_, parsed, _, fixtures) =
         validate_synthetic(&good, &apps, &owners, &manifest, &contracts, &sources);
     let report = build_report(&apps, contracts.len(), &owners, &parsed, &manifest, &fixtures);
     let resources = report

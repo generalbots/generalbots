@@ -488,7 +488,7 @@ pub(crate) fn run_cli(raw: &[String]) -> i32 {
     0
 }
 
-pub(crate) fn run(args: &[String]) -> i32 {
+pub(crate) fn run_command(args: &[String]) -> i32 {
     run_cli(args)
 }
 
