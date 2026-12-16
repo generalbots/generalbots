@@ -26,15 +26,9 @@
 
   function authHeaders() {
     const headers = { "Content-Type": "application/json" };
-    try {
-      const token =
-        localStorage.getItem("gb-access-token") ||
-        sessionStorage.getItem("gb-access-token") ||
-        (window.GBSecurity && typeof window.GBSecurity.getToken === "function" ? window.GBSecurity.getToken() : "") ||
-        (window.GBAuthGuard && typeof window.GBAuthGuard.getToken === "function" ? window.GBAuthGuard.getToken() : "");
-      if (token) headers.Authorization = "Bearer " + token;
-    } catch (_) { window.gbLogError ? gbLogError(_, "authHeaders") : console.error("authHeaders", _); }
-    return headers;
+    const security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
   }
 
   function mimeFromName(name) {
@@ -85,6 +79,11 @@
     inFlight.clear();
     grid.innerHTML = '<div class="photos-empty" role="status" aria-live="polite">' +
       escapeHtml(t("photos-loading", "Loading your images from Drive…")) + "</div>";
+    if (window.GBPhotosGallery) {
+      // #4010 — a refresh replaces the tiles, never the selection.
+      window.GBPhotosGallery.resetChecks();
+      window.GBPhotosGallery.sync();
+    }
     const count = document.getElementById("photosCount");
     if (count) count.textContent = "";
 
@@ -130,6 +129,8 @@
     if (renderedCount === 0) grid.innerHTML = "";
     const frag = document.createDocumentFragment();
     next.forEach(function (f) {
+      const cell = document.createElement("div");
+      cell.className = "photo-tile-cell";
       const tile = document.createElement("button");
       tile.type = "button";
       tile.className = "photo-tile";
@@ -139,16 +140,24 @@
       tile.title = name;
       tile.setAttribute("aria-label", name);
       tile.innerHTML = '<div class="photo-tile-placeholder" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("image", 26) : "🖼") + '</div>';
-      tile.addEventListener("click", function () { openLightbox(tile, f); });
-      frag.appendChild(tile);
+      tile.addEventListener("click", function (event) {
+        // #4010 — in Select mode the tile toggles the stable reference; the
+        // lightbox still opens normally when Select is off.
+        if (window.GBPhotosGallery && window.GBPhotosGallery.handleTileClick(event, f)) return;
+        openLightbox(tile, f);
+      });
+      cell.appendChild(tile);
+      if (window.GBPhotosGallery) window.GBPhotosGallery.decorate(cell, tile, f);
+      frag.appendChild(cell);
     });
     grid.appendChild(frag);
     renderedCount += next.length;
     bindLazyLoading(generation);
-    maybeAddLoadMore();
+    maybeAddLoadMore(generation);
+    if (window.GBPhotosGallery) window.GBPhotosGallery.sync();
   }
 
-  function maybeAddLoadMore() {
+  function maybeAddLoadMore(generation) {
     const grid = document.getElementById("photosGrid");
     if (!grid) return;
     const existing = document.getElementById("photosLoadMore");
@@ -332,6 +341,7 @@
     teardownObserver();
     const grid = document.getElementById("photosGrid");
     if (!grid) return;
+    if (window.GBPhotosGallery) window.GBPhotosGallery.resetChecks();
     const msg = (err && err.message) ? err.message : t("photos-drive-error", "Could not reach your Drive.");
     grid.innerHTML =
       '<div class="photos-empty photos-error" role="alert">' +
@@ -358,6 +368,9 @@
   function bootPhotos() {
     if (window.GBPhotosWallpapers && typeof window.GBPhotosWallpapers.init === "function") {
       window.GBPhotosWallpapers.init();
+    }
+    if (window.GBPhotosGallery && typeof window.GBPhotosGallery.init === "function") {
+      window.GBPhotosGallery.init();
     }
     const lbImg = document.getElementById("photosLbImg");
     if (lbImg) lbImg.alt = t("photos-preview-alt", "Preview");
@@ -404,5 +417,10 @@
     bootPhotos();
   }
 
-  window.GBPhotos = { load: load, blobUrlFor: blobUrlFor };
+  window.GBPhotos = {
+    load: load,
+    blobUrlFor: blobUrlFor,
+    images: function () { return allImages.slice(); },
+    rendered: function () { return renderedCount; },
+  };
 })();
