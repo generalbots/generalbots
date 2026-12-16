@@ -166,6 +166,28 @@ SlidesInsertHub.requestApplyLayout = function (item) {
   confirm.focus();
 };
 
+function siInsertLayoutSnapshot(node) {
+  var snap = {};
+  if (!node || !node.style) return snap;
+  var left = parseFloat(node.style.left);
+  var top = parseFloat(node.style.top);
+  var width = parseFloat(node.style.width);
+  var height = parseFloat(node.style.height);
+  if (isFinite(left)) snap.x = left;
+  if (isFinite(top)) snap.y = top;
+  if (isFinite(width)) snap.width = width;
+  if (isFinite(height)) snap.height = height;
+  var style = {};
+  var fontSize = parseFloat(node.style.fontSize);
+  if (isFinite(fontSize)) style.font_size = fontSize;
+  if (node.style.fontWeight) style.font_weight = node.style.fontWeight === "normal" ? "" : node.style.fontWeight;
+  if (node.style.fontStyle) style.font_style = node.style.fontStyle === "normal" ? "" : node.style.fontStyle;
+  if (node.style.textAlign) style.text_align = node.style.textAlign;
+  if (node.style.color) style.color = node.style.color;
+  if (Object.keys(style).length) snap.style = style;
+  return snap;
+}
+
 SlidesInsertHub.confirmApplyLayout = function (item) {
   var self = this;
   item = item || (this.pendingApply && this.pendingApply.item);
@@ -180,6 +202,13 @@ SlidesInsertHub.confirmApplyLayout = function (item) {
   }
   var deck = SlidesInsertPlace.deck();
   var slideIndex = SlidesInsertPlace.slide();
+  var snapshots = {};
+  plan.updates.forEach(function (update) {
+    var node = canvas && canvas.querySelector
+      ? canvas.querySelector('[data-id="' + String(update.elementId).replace(/"/g, '\\"') + '"]')
+      : null;
+    snapshots[update.elementId] = siInsertLayoutSnapshot(node);
+  });
   if (this.insertBtn) this.insertBtn.disabled = true;
   if (this.applyBtn) this.applyBtn.disabled = true;
   this.setStatus(siT("slides-insert-inserting", "Inserting…"));
@@ -193,12 +222,15 @@ SlidesInsertHub.confirmApplyLayout = function (item) {
     if (update.style) payload.style = update.style;
     return SlidesInsertPlace.post("/api/slides/element/update", payload);
   });
+  var addedIds = [];
   plan.adds.forEach(function (role) {
+    var elementId = SlidesInsertPlace.newId();
+    addedIds.push(elementId);
     var payload = {
       presentation_id: deck,
       slide_index: slideIndex,
       slide_id: String(slideIndex),
-      element_id: SlidesInsertPlace.newId(),
+      element_id: elementId,
       element_type: "text",
       x: role.x, y: role.y, width: role.w, height: role.h,
       rotation: 0, text: "",
@@ -217,6 +249,17 @@ SlidesInsertHub.confirmApplyLayout = function (item) {
         node.style.top = update.y + "px";
         node.style.width = update.width + "px";
         node.style.height = update.height + "px";
+      });
+    }
+    if (typeof siInsertRecordUndo === "function") {
+      siInsertRecordUndo({
+        type: "layout",
+        deck: deck,
+        slideIndex: slideIndex,
+        updates: plan.updates.map(function (update) {
+          return { elementId: update.elementId, before: snapshots[update.elementId] || {} };
+        }),
+        added: addedIds,
       });
     }
     SlidesInsertPlace.refresh(slideIndex);
@@ -262,10 +305,22 @@ function siInsertCanUndo() {
 
 function siInsertUndoLast() {
   if (!siInsertUndoStack.length) return Promise.resolve(false);
-  var action = siInsertUndoStack.pop();
+  var action = siInsertUndoStack[siInsertUndoStack.length - 1];
   var place = SlidesInsertPlace;
   var deck = action.deck || place.deck();
   if (action.deck && action.deck !== place.deck()) return Promise.resolve(false);
+  siInsertUndoStack.pop();
+  function keepAction() { siInsertUndoStack.push(action); }
+  function findNode(elementId) {
+    if (!elementId) return null;
+    if (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
+      var found = window.SlideCanvas.elementById(elementId);
+      if (found) return found;
+    }
+    var canvas = (SlidesInsertHub.canvasElement && SlidesInsertHub.canvasElement()) || document.getElementById("slide-canvas");
+    if (!canvas || !canvas.querySelector) return null;
+    return canvas.querySelector('[data-id="' + String(elementId).replace(/"/g, '\\"') + '"]');
+  }
   if (action.type === "slide") {
     return place.post("/api/slides/slide/delete", {
       presentation_id: deck,
@@ -276,6 +331,9 @@ function siInsertUndoLast() {
       }
       place.refresh(Math.max(0, action.position - 1));
       return true;
+    }, function (error) {
+      keepAction();
+      throw error;
     });
   }
   if (action.type === "element") {
@@ -284,12 +342,66 @@ function siInsertUndoLast() {
       slide_index: action.slideIndex,
       element_id: action.elementId,
     }).then(function () {
-      if (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
-        var node = window.SlideCanvas.elementById(action.elementId);
-        if (node && node.remove) node.remove();
-      }
+      var node = findNode(action.elementId);
+      if (node && node.remove) node.remove();
       place.refresh(action.slideIndex);
       return true;
+    }, function (error) {
+      keepAction();
+      throw error;
+    });
+  }
+  if (action.type === "layout") {
+    var slideIndex = action.slideIndex;
+    var jobs = [];
+    (action.added || []).forEach(function (elementId) {
+      jobs.push(place.post("/api/slides/element/delete", {
+        presentation_id: deck,
+        slide_index: slideIndex,
+        element_id: elementId,
+      }));
+    });
+    (action.updates || []).forEach(function (update) {
+      var before = update.before || {};
+      var payload = {
+        presentation_id: deck,
+        slide_index: slideIndex,
+        element_id: update.elementId,
+      };
+      var hasChange = false;
+      ["x", "y", "width", "height"].forEach(function (key) {
+        if (isFinite(before[key])) { payload[key] = before[key]; hasChange = true; }
+      });
+      if (before.style && Object.keys(before.style).length) {
+        payload.style = before.style;
+        hasChange = true;
+      }
+      if (!hasChange) return;
+      jobs.push(place.post("/api/slides/element/update", payload));
+    });
+    if (!jobs.length) {
+      place.refresh(slideIndex);
+      return Promise.resolve(true);
+    }
+    return Promise.all(jobs).then(function () {
+      (action.added || []).forEach(function (elementId) {
+        var node = findNode(elementId);
+        if (node && node.remove) node.remove();
+      });
+      (action.updates || []).forEach(function (update) {
+        var before = update.before || {};
+        var node = findNode(update.elementId);
+        if (!node || !node.style) return;
+        if (isFinite(before.x)) node.style.left = before.x + "px";
+        if (isFinite(before.y)) node.style.top = before.y + "px";
+        if (isFinite(before.width)) node.style.width = before.width + "px";
+        if (isFinite(before.height)) node.style.height = before.height + "px";
+      });
+      place.refresh(slideIndex);
+      return true;
+    }, function (error) {
+      keepAction();
+      throw error;
     });
   }
   return Promise.resolve(false);
@@ -430,7 +542,12 @@ function siInsertDragBox(drag) {
 (function () {
   siInsertBindUndoKey();
   if (typeof document !== "undefined" && document.addEventListener) {
-    document.addEventListener("htmx:afterSwap", function () {
+    document.addEventListener("htmx:afterSwap", function (event) {
+      if (!siInsertPendingFocus) return;
+      var detail = (event && event.detail) || {};
+      var target = detail.target || (event && event.target);
+      if (target && target.id !== "slides-content" && target.id !== "slide-canvas" &&
+          !(target.closest && target.closest("#slides-content, #slide-canvas"))) return;
       siInsertApplyPendingFocus();
     });
   }

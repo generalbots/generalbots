@@ -175,8 +175,10 @@ SlidesInsertHub.doInsert = function () {
   }
   this.insertBtn.disabled = true;
   this.setStatus(siT("slides-insert-inserting", "Inserting…"));
+  var dialogAtStart = this.dialog;
   SlidesInsertPlace.place(item, options).then(function () {
     siRemember(item.id);
+    if (self.dialog !== dialogAtStart) return;
     var name = item.kind === "reuse" ? siT(item.key, item.fallback) : siLabel(item);
     self.close(item.kind === "layout" || item.kind === "text");
     if (window.GBToasts && window.GBToasts.show) {
@@ -184,6 +186,7 @@ SlidesInsertHub.doInsert = function () {
         siT("slides-insert-status-inserted", "{name} inserted", { name: name }), "success");
     }
   }).catch(function (error) {
+    if (self.dialog !== dialogAtStart) return;
     self.insertBtn.disabled = false;
     if (self.applyBtn) self.applyBtn.disabled = false;
     self.setStatus(siT("slides-insert-status-failed", "Insert failed: {error}", { error: error.message }));

@@ -185,6 +185,15 @@ function releaseSlidesPresenter() {
 }
 
 window.GBSlidesEndPresent = function () {
+  var delivery = window.GBSlidesDelivery;
+  if (delivery && delivery.presenter && typeof delivery.presenter.isActive === "function" &&
+      delivery.presenter.isActive() && typeof delivery.presenter.exit === "function") {
+    delivery.presenter.exit();
+  }
+  if (window.GBTouchPresent && typeof window.GBTouchPresent.isOpen === "function" &&
+      window.GBTouchPresent.isOpen() && typeof window.GBTouchPresent.close === "function") {
+    window.GBTouchPresent.close();
+  }
   if (window.GBInputMode && window.GBInputMode.isActive("slides-present")) {
     window.GBInputMode.exit("slides-present", { reason: "api" });
     return;
@@ -199,7 +208,32 @@ window.GBSlidesEndPresent = function () {
   releaseSlidesPresenter();
 };
 
-window.GBSlidesStartPresent = function () {
+window.GBSlidesStartPresent = function (options) {
+  options = options || {};
+  var from = options.from === "beginning" ? "beginning" : "current";
+  var delivery = window.GBSlidesDelivery;
+  // #4197/#4202 — Present opens the shared presentation surface on the
+  // current scene. Audience Present stays free of notes/timers/chrome; the
+  // presenter view keeps its dock. Never fall back to a fullscreen editor.
+  if (delivery && delivery.presenter && typeof delivery.presenter.start === "function") {
+    if (delivery.presenter.start({
+      from: from,
+      presenter: options.presenter === true,
+      fullscreen: options.fullscreen !== false
+    }) === true) {
+      if (window.SlidesPresenter && window.SlidesPresenter.takePresenter) {
+        window.SlidesPresenter.takePresenter();
+      }
+      return true;
+    }
+  }
+  if (window.GBTouchPresent && typeof window.GBTouchPresent.open === "function") {
+    window.GBTouchPresent.open(from === "beginning" ? 0 : undefined);
+    if (window.SlidesPresenter && window.SlidesPresenter.takePresenter) {
+      window.SlidesPresenter.takePresenter();
+    }
+    return true;
+  }
   if (window.GBInputMode) {
     window.GBInputMode.enter({
       name: "slides-present",
@@ -228,6 +262,7 @@ window.GBSlidesStartPresent = function () {
   if (window.SlidesPresenter && window.SlidesPresenter.takePresenter) {
     window.SlidesPresenter.takePresenter();
   }
+  return true;
 };
 
 
@@ -403,6 +438,9 @@ function slidesNavSuccess(token) {
   slidesThumbNav.confirmedKey = pending.key;
   slidesThumbNav.confirmedSlide = pending.slideId;
   slidesThumbNav.pending = null;
+  var host = slidesThumbHost();
+  var current = slidesThumbByKey(host, pending.key) || slidesThumbBySlide(host, pending.slideId);
+  if (current) slidesMarkActiveThumb(current);
   slidesClearNavMessage();
 }
 
@@ -612,7 +650,8 @@ function bindSlidesThumbNavigation() {
 }
 bindSlidesThumbNavigation();
 
-window.refreshSlideView = function (slideIndex) {
+window.refreshSlideView = function (slideIndex, options) {
+  var opts = options || {};
   var canvas = gbSlidesActiveCanvas();
   var index = (slideIndex !== undefined && slideIndex !== null)
     ? String(slideIndex)
@@ -627,12 +666,14 @@ window.refreshSlideView = function (slideIndex) {
     { target: "#slides-content", swap: "innerHTML" }
   );
   var thumbs = document.getElementById("sidebar-thumbs");
-  if (thumbs) {
+  if (thumbs && !opts.skipRail) {
     // #3711 — a larger deck updates the touched preview in place; the full
-    // rail is only requested when the change is structural (no slide index).
+    // rail is only requested when the change is structural (no slide index)
+    // or when a reorder changed every slide index on the server.
     var rail = window.GBSlidesThumbWindow;
     var target = slideIndex === undefined || slideIndex === null ? null : slideIndex;
-    if (rail && rail.refreshSlide && target !== null && rail.refreshSlide(thumbs, target, deck)) return;
+    if (rail && rail.refreshSlide && target !== null && !opts.fullRail &&
+        rail.refreshSlide(thumbs, target, deck)) return;
     htmx.ajax(
       "GET",
       "/suite/slides/fragments/slide-thumbnails?id=" + encodeURIComponent(deck),
@@ -785,25 +826,40 @@ function initCollab() {
       if (!raw) return;
       try {
         var update = JSON.parse(raw);
-        if (update.element_id && update.x !== undefined && update.y !== undefined) {
-          var el = window.SlideCanvas && typeof window.SlideCanvas.elementById === "function"
-            ? window.SlideCanvas.elementById(update.element_id)
-            : document.querySelector('#slide-canvas [data-id="' + update.element_id + '"]');
-          if (el) {
-            el.style.left = update.x + "px";
-            el.style.top = update.y + "px";
-            if (update.width) el.style.width = update.width + "px";
-            if (update.height) el.style.height = update.height + "px";
-            if (update.rotation !== undefined) {
-              el.dataset.rotation = update.rotation;
-              el.style.transform = "rotate(" + update.rotation + "deg)";
-            }
-            if (typeof update.text === "string") {
-              var textHost = el.querySelector(".sl-text, p, span");
-              if (textHost) textHost.textContent = update.text;
-              else el.textContent = update.text;
-            }
+        if (!update || !update.element_id) return;
+        var canvas = gbSlidesActiveCanvas();
+        if (canvas && canvas.dataset && canvas.dataset.slideId !== undefined &&
+            msg && msg.slide_index !== undefined && msg.slide_index !== null) {
+          var liveSlide = parseInt(canvas.dataset.slideId, 10);
+          var updateSlide = parseInt(msg.slide_index, 10);
+          if (isFinite(liveSlide) && isFinite(updateSlide) && liveSlide !== updateSlide) return;
+        }
+        var el;
+        if (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
+          el = window.SlideCanvas.elementById(update.element_id);
+        } else {
+          var escapedId = String(update.element_id).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+          el = document.querySelector('#slide-canvas [data-id="' + escapedId + '"]');
+        }
+        if (!el) return;
+        if (update.x !== undefined) el.style.left = update.x + "px";
+        if (update.y !== undefined) el.style.top = update.y + "px";
+        if (update.width !== undefined) el.style.width = update.width + "px";
+        if (update.height !== undefined) el.style.height = update.height + "px";
+        if (update.rotation !== undefined) {
+          el.dataset.rotation = update.rotation;
+          el.style.transform = "rotate(" + update.rotation + "deg)";
+          if (window.SlideCanvas && typeof window.SlideCanvas.updateRotationInput === "function") {
+            window.SlideCanvas.updateRotationInput(el);
           }
+        }
+        if (typeof update.text === "string") {
+          var textHost = el.querySelector(".sl-text, p, span");
+          if (textHost) textHost.textContent = update.text;
+          else el.textContent = update.text;
+        }
+        if (window.SlideCanvas && typeof window.SlideCanvas.syncHandles === "function") {
+          window.SlideCanvas.syncHandles(el);
         }
       } catch (_) { window.gbLogError ? gbLogError(_, "onEdit") : console.error("onEdit", _); }
     }

@@ -22,12 +22,17 @@ SlidesInsertHub.open = function (opener) {
   if (this.dialog) return;
   this.resetReuse();
   if (typeof SlidesInsertPlace !== "undefined" && SlidesInsertPlace && typeof SlidesInsertPlace.clearUndo === "function") SlidesInsertPlace.clearUndo();
+  if (typeof siInsertPendingFocus !== "undefined") siInsertPendingFocus = null;
   this.opener = opener || document.activeElement;
   this.category = "recent";
   this.query = "";
   this.selectedId = null;
   this.optionCache = null;
   this.pendingApply = null;
+  this.applyBtn = null;
+  this._invalidStatus = false;
+  this._dragPayload = null;
+  this.shell = null;
   this.mediaGeneration += 1;
   this.mediaSourceChoice = "";
   this.dialog = this.build();
@@ -41,6 +46,7 @@ SlidesInsertHub.open = function (opener) {
 SlidesInsertHub.close = function (skipRestore) {
   this.resetReuse();
   this.pendingApply = null;
+  if (this.clearApplyAction) this.clearApplyAction();
   if (this.dialog) this.dialog.remove();
   this.dialog = null;
   if (!skipRestore && this.opener && this.opener.focus) {
@@ -48,6 +54,9 @@ SlidesInsertHub.close = function (skipRestore) {
   }
   this.opener = null;
   this.optionCache = null;
+  this.applyBtn = null;
+  this._invalidStatus = false;
+  this._dragPayload = null;
   this.mediaGeneration += 1;
   this.mediaSourceChoice = "";
 };
@@ -183,16 +192,28 @@ SlidesInsertHub.setCategory = function (id) {
   this.renderGrid();
 };
 
+SlidesInsertHub.reuseMatches = function (query) {
+  var needle = siNorm(query || "");
+  return this.reuseItems.filter(function (item) {
+    if (!needle) return true;
+    var haystack = siNorm(siT(item.key, item.fallback) + " " + item.keywords + " " + item.labelSuffix);
+    return haystack.indexOf(needle) >= 0;
+  });
+};
+
 SlidesInsertHub.items = function () {
   var query = (this.query || "").trim();
-  if (this.category === "reuse") {
-    var needle = siNorm(query);
-    return this.reuseItems.filter(function (item) {
-      var haystack = siNorm(siT(item.key, item.fallback) + " " + item.keywords + " " + item.labelSuffix);
-      return haystack.indexOf(needle) >= 0;
-    });
+  // #4196 — a real query searches every content category, not only the rail
+  // tab (including Reuse) that was open when the author started typing.
+  if (query) {
+    var results = siSearchAll(query);
+    if (this.reuseStatus === "ready" && this.reuseItems.length) {
+      var reuse = this.reuseMatches(query);
+      if (reuse.length) return reuse.concat(results);
+    }
+    return results;
   }
-  if (query) return siSearchAll(query);
+  if (this.category === "reuse") return this.reuseMatches("");
   var items = siItemsFor(this.category, "");
   if (this.category === "recent" && !items.length) return siStarterItems();
   return items;
@@ -224,11 +245,11 @@ SlidesInsertHub.renderGrid = function () {
   var self = this;
   this.grid.textContent = "";
   this.clearPendingApply();
-  if (this.category === "reuse" && this.reuseStatus !== "ready") {
+  var query = (this.query || "").trim();
+  if (!query && this.category === "reuse" && this.reuseStatus !== "ready") {
     this.renderReuseState();
     return;
   }
-  var query = (this.query || "").trim();
   var items = this.items();
   var onboarding = this.category === "recent" && !query && !siItemsFor("recent", "").length;
   var favoritesEmpty = this.category === "favorites" && !query && !siItemsFor("favorites", "").length;
@@ -392,6 +413,10 @@ SlidesInsertHub.renderPreview = function (item) {
 function siInsertFocusCaret(role, elementId, slideIndex) {
   var canvas = (SlidesInsertHub.canvasElement && SlidesInsertHub.canvasElement()) || document.getElementById("slide-canvas");
   if (!canvas) return false;
+  if (slideIndex !== undefined && slideIndex !== null && canvas.dataset) {
+    var live = parseInt(canvas.dataset.slideId, 10);
+    if (isFinite(live) && live !== Number(slideIndex)) return false;
+  }
   var target = null;
   if (elementId && window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
     target = window.SlideCanvas.elementById(elementId);
@@ -407,36 +432,47 @@ function siInsertFocusCaret(role, elementId, slideIndex) {
       return type === "text" || type === "title";
     });
     if (role === "body") target = texts[1] || texts[0] || null;
+    else if (role === "text") target = texts[texts.length - 1] || texts[0] || null;
     else target = texts[0] || null;
   }
   if (!target) return false;
   var editable = target.querySelector ? (target.querySelector("p,h1,h2,h3") || target) : target;
+  if (editable.__gbSlidesFocusEscape && editable.removeEventListener) {
+    try { editable.removeEventListener("keydown", editable.__gbSlidesFocusEscape); } catch (e) {   }
+  }
   try {
     editable.contentEditable = "true";
     editable.focus();
   } catch (e) {   }
   if (editable.addEventListener) {
-    editable.addEventListener("keydown", function onEscape(event) {
+    var onEscape = function onEscape(event) {
+      if (editable.__gbSlidesFocusEscape !== onEscape) return;
       if (event.key !== "Escape") return;
       if (event.preventDefault) event.preventDefault();
       if (event.stopPropagation) event.stopPropagation();
       editable.contentEditable = "false";
       if (editable.blur) editable.blur();
+      editable.__gbSlidesFocusEscape = null;
+      if (editable.removeEventListener) {
+        try { editable.removeEventListener("keydown", onEscape); } catch (e) {   }
+      }
       if (window.SlideCanvas && typeof window.SlideCanvas.persistElement === "function") {
         window.SlideCanvas.persistElement(target, editable.textContent || "");
       }
-      editable.removeEventListener("keydown", onEscape);
-    });
+    };
+    editable.__gbSlidesFocusEscape = onEscape;
+    editable.addEventListener("keydown", onEscape);
   }
   return true;
 }
 
 function siInsertFocusAfterRefresh(slideIndex, role, elementId) {
-  siInsertPendingFocus = { slideIndex: slideIndex, role: role || "title", elementId: elementId || "" };
+  var focusRole = role || "title";
+  siInsertPendingFocus = { slideIndex: slideIndex, role: focusRole, elementId: elementId || "" };
   var canvas = (SlidesInsertHub.canvasElement && SlidesInsertHub.canvasElement()) || document.getElementById("slide-canvas");
   var current = canvas && canvas.dataset ? parseInt(canvas.dataset.slideId, 10) : NaN;
-  if (canvas && (isNaN(current) || current === slideIndex)) {
-    return siInsertFocusCaret(role, elementId, slideIndex);
+  if (canvas && (isNaN(current) || current === Number(slideIndex))) {
+    return siInsertFocusCaret(focusRole, elementId, slideIndex);
   }
   return false;
 }
@@ -444,6 +480,10 @@ function siInsertFocusAfterRefresh(slideIndex, role, elementId) {
 function siInsertApplyPendingFocus() {
   if (!siInsertPendingFocus) return false;
   var pending = siInsertPendingFocus;
+  var canvas = (SlidesInsertHub.canvasElement && SlidesInsertHub.canvasElement()) || document.getElementById("slide-canvas");
+  var current = canvas && canvas.dataset ? parseInt(canvas.dataset.slideId, 10) : NaN;
+  if (canvas && isFinite(current) && typeof pending.slideIndex === "number" &&
+      current !== pending.slideIndex) return false;
   siInsertPendingFocus = null;
   return siInsertFocusCaret(pending.role, pending.elementId, pending.slideIndex);
 }
