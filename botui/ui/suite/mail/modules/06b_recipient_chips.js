@@ -180,7 +180,17 @@
         if (field) {
             var invalid = state[field].filter(function (chip) { return !chip.valid; });
             if (invalid.length) {
-                status(null, mailT("mail-recipient-invalid", "{address} is not a valid email address.", { address: invalid[0].email }));
+                var helper = window.GBPeopleAddress;
+                var input = inputFor(field);
+                var partial = helper && typeof helper.looksLikeLocalPart === "function" &&
+                    helper.looksLikeLocalPart(invalid[0].email);
+                var hasDomain = helper && typeof helper.domain === "function" && !!helper.domain(input);
+                status(null, partial && !hasDomain
+                    ? mailT("mail-recipient-domain-unknown",
+                        "{address} is not a full email address and no organization domain is configured.",
+                        { address: invalid[0].email })
+                    : mailT("mail-recipient-invalid", "{address} is not a valid email address.",
+                        { address: invalid[0].email }));
                 return;
             }
         }
@@ -191,8 +201,15 @@
         }
     }
 
+    function expandToken(raw, input) {
+        var helper = window.GBPeopleAddress;
+        return helper && typeof helper.expand === "function"
+            ? helper.expand(raw, input)
+            : String(raw == null ? "" : raw);
+    }
+
     function addChip(field, raw) {
-        var parsed = splitAddress(raw);
+        var parsed = splitAddress(expandToken(raw, inputFor(field)));
         if (!parsed.email) return false;
         var valid = isValid(parsed.email);
         if (!valid) {
@@ -215,7 +232,7 @@
     function addToken(input, email, name, source) {
         if (!input) return false;
         var field = input.name === "cc" ? "cc" : input.name === "bcc" ? "bcc" : "to";
-        var parsed = splitAddress(email);
+        var parsed = splitAddress(expandToken(email, input));
         var address = parsed.email || String(email || "");
         if (!address) return false;
         if (has(field, address)) {

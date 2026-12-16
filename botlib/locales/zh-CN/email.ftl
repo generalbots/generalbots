@@ -330,6 +330,7 @@ mail-recipient-source-recent = 最近
 mail-recipient-source-directory = 目录
 mail-recipient-scope = { $account } 的建议
 mail-recipient-invalid = { $address } 不是有效的电子邮件地址。
+mail-recipient-domain-unknown = { $address } 不是完整的电子邮件地址，且未配置组织域。
 mail-recipient-duplicate = { $address } 已经是收件人。
 mail-recipient-count = 已选择 { $count } 位收件人
 mail-recipient-added = 已添加 { $count } 个地址

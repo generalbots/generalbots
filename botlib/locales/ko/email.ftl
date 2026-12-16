@@ -330,6 +330,7 @@ mail-recipient-source-recent = 최근
 mail-recipient-source-directory = 디렉터리
 mail-recipient-scope = { $account } 추천
 mail-recipient-invalid = { $address } 은(는) 유효한 이메일 주소가 아닙니다.
+mail-recipient-domain-unknown = { $address } 은(는) 전체 이메일 주소가 아니며 조직 도메인이 설정되지 않았습니다.
 mail-recipient-duplicate = { $address } 은(는) 이미 수신자입니다.
 mail-recipient-count = { $count }명의 수신자 선택됨
 mail-recipient-added = { $count }개의 주소 추가됨

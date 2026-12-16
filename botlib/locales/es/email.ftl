@@ -330,6 +330,7 @@ mail-recipient-source-recent = Reciente
 mail-recipient-source-directory = Directorio
 mail-recipient-scope = Sugerencias para { $account }
 mail-recipient-invalid = { $address } no es una dirección de correo válida.
+mail-recipient-domain-unknown = { $address } no es una dirección de correo completa y no hay un dominio de la organización configurado.
 mail-recipient-duplicate = { $address } ya es un destinatario.
 mail-recipient-count = { $count } destinatarios seleccionados
 mail-recipient-added = { $count } direcciones añadidas

@@ -109,6 +109,10 @@
     bindReaderReveal();
     restoreScroll();
     updateFolderTitle();
+    /* A reopened Mail window calls init again with a fresh list; the window
+     * listeners belong to the desktop page, not to one window body. */
+    if (state.eventsBound) return;
+    state.eventsBound = true;
     window.addEventListener("offline", offline);
     window.addEventListener("online", online);
   }
