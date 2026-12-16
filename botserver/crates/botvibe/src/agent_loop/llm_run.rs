@@ -61,6 +61,7 @@ impl AgentLoop {
         let mut empty_parse_rounds: u32 = 0;
         let mut verify_failures: u32 = 0;
         let mut review_failure = None;
+        let mut read_progress = super::read_progress::ReadProgress::default();
         for step in 0..max_steps {
             if run.state == VibeRunState::Cancelled {
                 info!("Vibe run {} cancelled at step {}", run.run_id, step);
@@ -95,6 +96,7 @@ impl AgentLoop {
                 refs
             };
 
+            let model_started = std::time::Instant::now();
             let (llm_response, llm_usage) = match self
                 .call_llm_with_retry(&context, run, &run.intent, deadline)
                 .await
@@ -136,7 +138,7 @@ impl AgentLoop {
                         run_id: run.run_id,
                         use_case: run.use_case,
                         tool_name: "llm/chat".to_string(),
-                        latency_ms: 0,
+                        latency_ms: model_started.elapsed().as_millis() as u64,
                         tokens: Some(usage.prompt_tokens.saturating_add(usage.completion_tokens)),
                         cost,
                         success: true,
@@ -149,6 +151,7 @@ impl AgentLoop {
             let tool_calls = self.parse_tool_calls(&llm_response);
 
             if tool_calls.is_empty() {
+                read_progress.stalled(&[]);
                 // #923b — when the intent requires a mutation and none has
                 // succeeded yet, a prose-only reply is NOT completion: the
                 // model described the change instead of applying it (observed
@@ -206,6 +209,7 @@ impl AgentLoop {
             context.add_assistant_message(llm_response);
 
             let mut step_mutated = false;
+            let calls_before_turn = run.tool_calls.len();
             let mut cap_reached = false;
             let mut skipped_this_turn: Vec<String> = Vec::new();
             for (index, tc) in tool_calls.iter().enumerate() {
@@ -279,6 +283,15 @@ impl AgentLoop {
                     review_failure,
                 )
                 .await;
+                return;
+            }
+
+            if read_progress.stalled(&run.tool_calls[calls_before_turn..]) {
+                self.finish_truthfully(
+                    run,
+                    "Agent finished",
+                    Some("The agent stopped after three turns repeating unchanged file reads. Review the workspace and retry with the specific remaining task."),
+                ).await;
                 return;
             }
 

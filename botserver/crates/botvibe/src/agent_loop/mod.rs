@@ -8,6 +8,7 @@ mod llm_response;
 mod llm_run;
 mod llm_tool_calls;
 mod parsing;
+mod read_progress;
 mod run_loop;
 #[cfg(test)]
 mod tests;
