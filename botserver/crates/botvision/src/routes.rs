@@ -15,7 +15,7 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
             post(handlers::analyze_image).layer(body_limit(UploadClass::KnowledgeBase)),
         )
         .route("/api/vision/history", get(handlers::list_history))
-        .route("/api/vision/history/{id}", get(handlers::get_history_item))
+        .route("/api/vision/history/:id", get(handlers::get_history_item))
         .route(
             "/api/vision/layout",
             post(layout_handlers::submit_layout_job).layer(body_limit(UploadClass::KnowledgeBase)),
