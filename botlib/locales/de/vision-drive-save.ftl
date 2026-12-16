@@ -1,0 +1,35 @@
+## #4003 — das geprüfte Vision-Ergebnis in Drive speichern.
+
+vision-drive-save-action = Ergebnis in Drive speichern
+vision-drive-save-title = Ergebnis in Drive speichern
+vision-drive-back = Zurück zum Ergebnis
+vision-drive-save-run = Lauf {run} · {kind} · {status}
+vision-drive-original = Ursprüngliches Ergebnis
+vision-drive-reviewed = Geprüftes Ergebnis
+vision-drive-empty-text = Es gibt keinen geprüften Text zum Speichern.
+vision-drive-format = Format
+vision-drive-format-text = Reiner Text (.txt)
+vision-drive-format-markdown = Markdown (.md)
+vision-drive-format-json = JSON (.json)
+vision-drive-destination = Ziel
+vision-drive-folder-root = Meine Dateien
+vision-drive-filename = Dateiname
+vision-drive-save-summary = Lauf {run} · Revision {revision} · {format} · {folder} · {file}
+vision-drive-cancel = Abbrechen
+vision-drive-save = In Drive speichern
+vision-drive-saving = Wird in Drive gespeichert…
+vision-drive-save-failed = Speichern fehlgeschlagen: {error}
+vision-drive-failed = Speichern konnte nicht vorbereitet werden: {error}
+vision-drive-denied = Dieser Ordner erlaubt kein Schreiben.
+vision-drive-no-space = In diesem Ordner ist nicht genug Speicherplatz.
+vision-drive-uncertain = Das Speichern wurde nicht bestätigt. Erneut versuchen prüft zuerst den Ordner und dupliziert die Datei nicht.
+vision-drive-retry = Speichern erneut versuchen
+vision-drive-saved = Gespeichert {file}
+vision-drive-saved-version = Version {version}
+vision-drive-recovered = Der frühere Schreibvorgang ist bestätigt; nichts wurde dupliziert.
+vision-drive-open = Gespeicherte Datei öffnen
+vision-drive-open-failed = Gespeicherte Datei konnte nicht geöffnet werden: {error}
+vision-drive-open-verified = {file} in {folder} erneut geöffnet · {version}
+vision-drive-show-folder = Im Ordner anzeigen
+vision-drive-folder-path = Ordner: {folder}
+vision-drive-close = Schließen

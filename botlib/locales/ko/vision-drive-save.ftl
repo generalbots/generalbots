@@ -1,0 +1,35 @@
+## #4003 — 검토한 Vision 결과를 Drive에 저장합니다.
+
+vision-drive-save-action = 결과를 Drive에 저장
+vision-drive-save-title = 결과를 Drive에 저장
+vision-drive-back = 결과로 돌아가기
+vision-drive-save-run = 실행 {run} · {kind} · {status}
+vision-drive-original = 원본 결과
+vision-drive-reviewed = 검토한 결과
+vision-drive-empty-text = 저장할 검토된 텍스트가 없습니다.
+vision-drive-format = 형식
+vision-drive-format-text = 일반 텍스트 (.txt)
+vision-drive-format-markdown = Markdown (.md)
+vision-drive-format-json = JSON (.json)
+vision-drive-destination = 대상
+vision-drive-folder-root = 내 파일
+vision-drive-filename = 파일 이름
+vision-drive-save-summary = 실행 {run} · 버전 {revision} · {format} · {folder} · {file}
+vision-drive-cancel = 취소
+vision-drive-save = Drive에 저장
+vision-drive-saving = Drive에 저장 중…
+vision-drive-save-failed = 저장할 수 없습니다: {error}
+vision-drive-failed = 저장을 준비할 수 없습니다: {error}
+vision-drive-denied = 이 폴더는 쓰기를 허용하지 않습니다.
+vision-drive-no-space = 이 폴더의 공간이 부족합니다.
+vision-drive-uncertain = 저장이 확인되지 않았습니다. 다시 시도하면 폴더를 먼저 확인하므로 파일이 중복되지 않습니다.
+vision-drive-retry = 저장 다시 시도
+vision-drive-saved = {file} 저장됨
+vision-drive-saved-version = 버전 {version}
+vision-drive-recovered = 이전 쓰기를 확인했습니다. 중복된 파일은 없습니다.
+vision-drive-open = 저장된 파일 열기
+vision-drive-open-failed = 저장된 파일을 다시 열 수 없습니다: {error}
+vision-drive-open-verified = {folder}에서 {file} 다시 열림 · {version}
+vision-drive-show-folder = 폴더에서 보기
+vision-drive-folder-path = 폴더: {folder}
+vision-drive-close = 닫기

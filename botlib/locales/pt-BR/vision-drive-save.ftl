@@ -1,0 +1,35 @@
+## #4003 — salvar resultado revisado do Vision no Drive.
+
+vision-drive-save-action = Salvar resultado no Drive
+vision-drive-save-title = Salvar resultado no Drive
+vision-drive-back = Voltar ao resultado
+vision-drive-save-run = Execução {run} · {kind} · {status}
+vision-drive-original = Resultado original
+vision-drive-reviewed = Resultado revisado
+vision-drive-empty-text = Não há texto revisado para salvar.
+vision-drive-format = Formato
+vision-drive-format-text = Texto simples (.txt)
+vision-drive-format-markdown = Markdown (.md)
+vision-drive-format-json = JSON (.json)
+vision-drive-destination = Destino
+vision-drive-folder-root = Meus arquivos
+vision-drive-filename = Nome do arquivo
+vision-drive-save-summary = Execução {run} · revisão {revision} · {format} · {folder} · {file}
+vision-drive-cancel = Cancelar
+vision-drive-save = Salvar no Drive
+vision-drive-saving = Salvando no Drive…
+vision-drive-save-failed = Não foi possível salvar: {error}
+vision-drive-failed = Não foi possível preparar o salvamento: {error}
+vision-drive-denied = Esta pasta não permite gravação.
+vision-drive-no-space = Não há espaço suficiente nesta pasta.
+vision-drive-uncertain = O salvamento não foi confirmado. Tentar de novo verifica a pasta antes, para não duplicar o arquivo.
+vision-drive-retry = Tentar salvar novamente
+vision-drive-saved = Salvo {file}
+vision-drive-saved-version = versão {version}
+vision-drive-recovered = A gravação anterior foi confirmada; nada foi duplicado.
+vision-drive-open = Abrir arquivo salvo
+vision-drive-open-failed = Não foi possível reabrir o arquivo salvo: {error}
+vision-drive-open-verified = Reaberto {file} em {folder} · {version}
+vision-drive-show-folder = Mostrar na pasta
+vision-drive-folder-path = Pasta: {folder}
+vision-drive-close = Fechar

@@ -1,0 +1,35 @@
+## #4003 — сохранить проверенный результат Vision в Drive.
+
+vision-drive-save-action = Сохранить результат в Drive
+vision-drive-save-title = Сохранить результат в Drive
+vision-drive-back = Назад к результату
+vision-drive-save-run = Запуск {run} · {kind} · {status}
+vision-drive-original = Исходный результат
+vision-drive-reviewed = Проверенный результат
+vision-drive-empty-text = Нет проверенного текста для сохранения.
+vision-drive-format = Формат
+vision-drive-format-text = Простой текст (.txt)
+vision-drive-format-markdown = Markdown (.md)
+vision-drive-format-json = JSON (.json)
+vision-drive-destination = Назначение
+vision-drive-folder-root = Мои файлы
+vision-drive-filename = Имя файла
+vision-drive-save-summary = Запуск {run} · редакция {revision} · {format} · {folder} · {file}
+vision-drive-cancel = Отмена
+vision-drive-save = Сохранить в Drive
+vision-drive-saving = Сохранение в Drive…
+vision-drive-save-failed = Не удалось сохранить: {error}
+vision-drive-failed = Не удалось подготовить сохранение: {error}
+vision-drive-denied = Эта папка не разрешает запись.
+vision-drive-no-space = В этой папке недостаточно места.
+vision-drive-uncertain = Сохранение не подтверждено. Повтор сначала проверит папку и не создаст дубликат.
+vision-drive-retry = Повторить сохранение
+vision-drive-saved = Сохранено {file}
+vision-drive-saved-version = версия {version}
+vision-drive-recovered = Предыдущая запись подтверждена; дубликата нет.
+vision-drive-open = Открыть сохранённый файл
+vision-drive-open-failed = Не удалось снова открыть сохранённый файл: {error}
+vision-drive-open-verified = Файл {file} снова открыт в {folder} · {version}
+vision-drive-show-folder = Показать в папке
+vision-drive-folder-path = Папка: {folder}
+vision-drive-close = Закрыть
