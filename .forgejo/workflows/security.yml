@@ -111,7 +111,7 @@ jobs:
             || true
           test -s /tmp/osv.json
       - name: Fail on advisories outside the dated allowlist
-        run: python3 scripts/check_osv_allowlist.py --report /tmp/osv.json --allowlist scripts/osv_allowlist.txt
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-osv-allowlist -- --report /tmp/osv.json --allowlist scripts/osv_allowlist.txt
       - name: Scan npm lockfiles as JSON (allowlist gate input)
         run: |
           set -euo pipefail
@@ -126,7 +126,7 @@ jobs:
         # The SARIF upload for these lockfiles is GitHub-only; the blocking
         # baseline gate runs here too so ALM cannot deploy an npm advisory.
         run: |
-          python3 scripts/check_osv_allowlist.py \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-osv-allowlist -- \
             --report /tmp/osv-npm.json \
             --allowlist scripts/osv_allowlist_npm.txt \
             --allow-empty

@@ -3055,7 +3055,6 @@
   "python-artifact 3382105986d9fa3a botskills/research/last30days/scripts/test_device_auth.py": 1,
   "python-artifact 3387bd246005cfc3 scripts/verify_release_artifact.py": 1,
   "python-artifact 34807901447ef190 scripts/tests/test_drive_parity.py": 1,
-  "python-artifact 34c3448d8a9c6af6 scripts/check_osv_allowlist.py": 1,
   "python-artifact 352bf271bb66c11e botskills/research/last30days/scripts/lib/web_fetch_keyless.py": 1,
   "python-artifact 3554eb8bc5ec2644 scripts/check_ssrf.py": 1,
   "python-artifact 36acd58d8da7a600 botskills/research/last30days/scripts/lib/http.py": 1,

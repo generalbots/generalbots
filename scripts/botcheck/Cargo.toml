@@ -195,3 +195,8 @@ required-features = ["tools"]
 name = "check-metrics-wiring"
 path = "src/bin/check-metrics-wiring.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "check-osv-allowlist"
+path = "src/bin/check-osv-allowlist.rs"
+required-features = ["tools"]
