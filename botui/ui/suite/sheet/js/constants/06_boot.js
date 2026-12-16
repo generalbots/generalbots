@@ -541,14 +541,19 @@
     initAuth(myBody || inst);
     initToolbar(myBody || inst);
 
-    var bootPromise = (inst && inst.bootPromise) || (myData && myData.boot) || window.__SHEET_BOOT || Promise.resolve();
+    var bootPromise = (inst && inst.bootPromise) || (myData && myData.boot) ||
+      ((!inst && !myData) ? window.__SHEET_BOOT : null) || Promise.resolve();
     bootPromise.then(function () {
       var host = myBody ? myBody.querySelector('#sheet-content') : (inst && inst.body ? inst.body.querySelector('#sheet-content') : document.getElementById("sheet-content"));
       if (inst) inst.body = myBody || inst.body;
-      var loadError = (inst && inst.loadError) || (myData && myData.loadError ? { message: myData.loadError, bucket: myData.requestedBucket || '', path: myData.requestedPath || '' } : null) || window.__SHEET_LOAD_ERROR;
+      var loadError = (inst && inst.loadError) || (myData && myData.loadError ? { message: myData.loadError, bucket: myData.requestedBucket || '', path: myData.requestedPath || '' } : null) ||
+        ((!inst && !myData) ? window.__SHEET_LOAD_ERROR : null);
       if (host && loadError) {
         gbSheetShowLoadError(host, loadError);
-        if (myBody) myBody.dataset.__sheetBooted = '1';
+        if (myBody) {
+          myBody.dataset.__sheetBooted = '1';
+          myBody.dataset.__sheetBootFailed = '1';
+        }
         return;
       }
       if (host) {
@@ -568,7 +573,8 @@
         var bootId = (inst && inst.loadedSheet && inst.loadedSheet.id) ||
           (inst && inst.sheetId) || (myData && myData.loadedSheet && myData.loadedSheet.id) || "";
         var realBoot = D.isRealSheetId ? D.isRealSheetId(bootId) : (bootId && bootId !== "current" && bootId !== "loading");
-        var loaded = (inst && inst.loadedSheet) || (myData && myData.loadedSheet) || window.__LOADED_SHEET;
+        var loaded = (inst && inst.loadedSheet) || (myData && myData.loadedSheet) ||
+          ((!inst && !myData) ? window.__LOADED_SHEET : null);
         var bootIndex = 0;
         if (loaded && loaded.worksheets && loaded.worksheets.length > 0) {
           try {
@@ -622,7 +628,8 @@
           }
         }
       }
-      var bootCell = (inst && inst.bootCell) || (myData && myData.bootCell) || window.__SHEET_BOOT_CELL;
+      var bootCell = (inst && inst.bootCell) || (myData && myData.bootCell) ||
+        ((!inst && !myData) ? window.__SHEET_BOOT_CELL : null);
       if (bootCell && typeof gbSheetGotoCell === 'function') {
         if (inst && D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
         gbSheetGotoCell(bootCell);
@@ -631,7 +638,10 @@
       if (!inst) window.__SHEET_BOOT_CELL = null;
       window.SheetAPI = SheetAPI;
       if (inst && inst.grid) window.SheetVirtualGrid = inst.grid;
-      if (myBody) myBody.dataset.__sheetBooted = '1';
+      if (myBody) {
+        myBody.dataset.__sheetBooted = '1';
+        delete myBody.dataset.__sheetBootFailed;
+      }
     });
   }
 

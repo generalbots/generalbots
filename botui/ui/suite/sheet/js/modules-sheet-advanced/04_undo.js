@@ -290,6 +290,8 @@
   }
 
   window.SheetUndo = {
+    bindDocument: function () { return bindDocument(); },
+    updateButtons: function () { updateButtons(); },
     beforeBulk: function (label, keys) {
       pendingBulk = { label: label, keys: keys, old: snapshot(keys) };
     },
