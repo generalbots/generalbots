@@ -79,6 +79,11 @@
     if (view && ui()) ui().writePrefs({ thread: view.getAttribute("data-thread-id") || "" });
   }
 
+  function resetReaderScroll() {
+    var content = document.getElementById("mail-content");
+    if (content) content.scrollTop = 0;
+  }
+
   function offline() {
     setStatus(t("mail-offline-desc", "Showing the messages already downloaded. Sending and filing need a connection."), "warning");
   }
@@ -133,6 +138,7 @@
 
   function afterContentSwap() {
     trackSelection();
+    resetReaderScroll();
   }
 
   document.addEventListener("htmx:beforeSwap", function (event) {
@@ -147,7 +153,10 @@
   });
   document.addEventListener("htmx:afterRequest", function (event) {
     var target = event.detail && event.detail.target;
-    if (target && target.id === "mail-content") trackSelection();
+    if (target && target.id === "mail-content") {
+      trackSelection();
+      resetReaderScroll();
+    }
   });
 
   window.GBMailView = {
