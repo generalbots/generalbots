@@ -1284,6 +1284,52 @@ retail-placeholder-branch-code = Например, BR-01
 retail-placeholder-branch-name = В центре города
 retail-placeholder-discount = например 10% или 20 реалов
 
+# #4104 replenishment planning
+retail-replenish-tab = Пополнение
+retail-replenish-lead = Срок поставки (дни)
+retail-replenish-review = Дней между проверками
+retail-replenish-safety = Страховой запас
+retail-replenish-case = Размер упаковки
+retail-replenish-manual-demand = Ручная оценка спроса в день
+retail-replenish-apply = Пересчитать
+retail-replenish-sku = SKU
+retail-replenish-branch = Филиал
+retail-replenish-target = Целевой запас
+retail-replenish-usable = Доступный запас
+retail-replenish-shortfall = Нехватка
+retail-replenish-suggested = Предлагаемая закупка
+retail-replenish-stockout = Прогноз дефицита
+retail-replenish-basis = Основа спроса
+retail-replenish-confidence = Надёжность: {level}
+retail-replenish-demand-zero = Подтверждённый нулевой спрос
+retail-replenish-demand-unmeasured = Период не измерен
+retail-replenish-demand-manual = Ручная оценка: {value}/день
+retail-replenish-demand-insufficient = Недостаточно истории: {days} из {required} дней продаж
+retail-replenish-demand-measured = По {days} дням продаж
+retail-replenish-missing-days = {count} пропущенных дней
+retail-replenish-stockout-days = {count} дней дефицита
+retail-replenish-spike = Промо-всплеск исключён: {date}
+retail-replenish-conf-high = Высокая
+retail-replenish-conf-medium = Средняя
+retail-replenish-conf-low = Низкая
+retail-replenish-conf-none = Нет
+retail-replenish-conf-confirmed = Подтверждена
+retail-replenish-conf-manual = Ручная
+retail-replenish-empty = Для этого филиала пока нет строк запаса.
+retail-replenish-readonly = Только планирование. Без закупки, связи с поставщиком и изменения запаса.
+retail-replenish-snapshot = Снимок источника {time} · {count} строк запаса
+retail-replenish-formula-unmeasured = Нет оценки спроса, поэтому цель и закупка не предлагаются.
+retail-replenish-arrivals-counted = Учтённые поставки: {list}
+retail-replenish-arrivals-excluded = Исключённые поставки: {list}
+retail-replenish-no-inbound = Нет подтверждённой поставки в пределах горизонта
+retail-replenish-interim = Нехватка до конца горизонта.
+retail-replenish-late = поздно
+retail-replenish-unconfirmed = не подтверждена
+retail-replenish-cancelled = отменена
+retail-replenish-past = уже получена
+retail-replenish-undated = без даты
+retail-replenish-invalid = неверное количество
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)

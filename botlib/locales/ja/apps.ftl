@@ -1284,6 +1284,52 @@ retail-placeholder-branch-code = 例: BR-01
 retail-placeholder-branch-name = ダウンタウン
 retail-placeholder-discount = 例: 10% または ¥2000
 
+# #4104 replenishment planning
+retail-replenish-tab = 補充計画
+retail-replenish-lead = 仕入れリードタイム（日）
+retail-replenish-review = レビュー間隔（日）
+retail-replenish-safety = 安全在庫
+retail-replenish-case = ケース単位
+retail-replenish-manual-demand = 手動の1日需要
+retail-replenish-apply = 再計算
+retail-replenish-sku = SKU
+retail-replenish-branch = 支店
+retail-replenish-target = 目標カバー
+retail-replenish-usable = 利用可能供給
+retail-replenish-shortfall = 不足
+retail-replenish-suggested = 提案発注数
+retail-replenish-stockout = 在庫切れ予測
+retail-replenish-basis = 需要の根拠
+retail-replenish-confidence = 信頼度: {level}
+retail-replenish-demand-zero = 需要ゼロを確認
+retail-replenish-demand-unmeasured = 未測定期間
+retail-replenish-demand-manual = 手動推定: 1日 {value}
+retail-replenish-demand-insufficient = 履歴不足: 販売日 {days}/{required}
+retail-replenish-demand-measured = 販売日 {days} 日で測定
+retail-replenish-missing-days = 欠損 {count} 日
+retail-replenish-stockout-days = 在庫切れ {count} 日
+retail-replenish-spike = 販促スパイクを除外: {date}
+retail-replenish-conf-high = 高
+retail-replenish-conf-medium = 中
+retail-replenish-conf-low = 低
+retail-replenish-conf-none = なし
+retail-replenish-conf-confirmed = 確認済み
+retail-replenish-conf-manual = 手動
+retail-replenish-empty = この支店の在庫行はまだありません。
+retail-replenish-readonly = 計画のみです。発注、仕入先への連絡、在庫変更は行いません。
+retail-replenish-snapshot = ソーススナップショット {time} · 在庫行 {count}
+retail-replenish-formula-unmeasured = 需要推定がないため、目標も発注提案もありません。
+retail-replenish-arrivals-counted = 計上した入荷: {list}
+retail-replenish-arrivals-excluded = 除外した入荷: {list}
+retail-replenish-no-inbound = 期間内に確認済みの入荷はありません
+retail-replenish-interim = 期間終了前に不足します。
+retail-replenish-late = 遅延
+retail-replenish-unconfirmed = 未確認
+retail-replenish-cancelled = 取消済み
+retail-replenish-past = 受領済み
+retail-replenish-undated = 日付なし
+retail-replenish-invalid = 数量が無効です
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
