@@ -6,7 +6,6 @@
   let current = null;
   let pendingProposal = null;
   let preview = null;
-  let previewCounter = 0;
   function view() { return app.followupView || {}; }
 
   function tr(key, fallback, params) {
@@ -59,18 +58,26 @@
         expected: num(verification.expected_value),
       });
     }
+    if (status === "unverifiable") {
+      return tr("goals-followup-unverifiable", "This follow-up has no measurable target to verify.");
+    }
     return tr("goals-followup-in-progress", "In progress — completing the task alone does not verify impact");
   }
 
   function stableKey(keyResultId, fields) {
     const source = [keyResultId, fields.assignee_id, fields.due_date || "", fields.action,
       fields.expected_value, fields.expected_change || ""].join("|");
-    let hash = 0;
-    for (let index = 0; index < source.length; index += 1) {
-      hash = ((hash << 5) - hash + source.charCodeAt(index)) | 0;
-    }
-    previewCounter += 1;
-    return "followup-" + Math.abs(hash).toString(36) + "-" + previewCounter.toString(36);
+    // Deterministic FNV-1a style 32-bit hashes (two seeds) so the same
+    // proposal opened again or retried later reuses one idempotency key.
+    const hash = (seed) => {
+      let value = seed >>> 0;
+      for (let index = 0; index < source.length; index += 1) {
+        value ^= source.charCodeAt(index);
+        value = Math.imul(value, 16777619) >>> 0;
+      }
+      return value.toString(36);
+    };
+    return "followup-" + hash(2166136261) + hash(374761393);
   }
 
   function buildAssignmentPreview(context, draft, keepKey) {
@@ -245,7 +252,7 @@
 
   function showPreview(draft) {
     if (!current) return;
-    const built = buildAssignmentPreview(current.context, draft, preview ? preview.payload.idempotency_key : null);
+    const built = buildAssignmentPreview(current.context, draft, null);
     preview = built;
     const node = host();
     if (!node) return;

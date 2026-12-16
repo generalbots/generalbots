@@ -7,10 +7,11 @@
 //! execution still requires preview and explicit confirmation (#4222).
 
 use super::activity::{insert_activity, ActivityContext, ActivityDraft, OkrActivityType};
+use super::cadence::{CATEGORY_MISSING_DATA, CATEGORY_OVERDUE_CHECK_IN};
 use super::review_types::*;
 use super::*;
-use chrono::{DateTime, Datelike};
-use diesel::sql_types::{Bool, Nullable, Text, Timestamptz, Uuid as SqlUuid};
+use chrono::{DateTime, Datelike, Duration};
+use diesel::sql_types::{Array, Bool, Nullable, Text, Timestamptz, Uuid as SqlUuid};
 use serde_json::{json, Value};
 
 /// Window used to compare "since the previous review" when no explicit date is
@@ -80,6 +81,21 @@ fn first_review(conn: &mut PgConnection, org_id: Uuid, branch_id: Uuid, since: D
     .map_err(|error| GoalsError::Database(error.to_string()))
 }
 
+/// Visibility predicate for recovered rows, matching the review snapshot
+/// before its LIMIT is applied (binds $4 admin, $5 viewer ids, $6 units).
+const RECOVERED_VISIBILITY: &str = "($4::boolean OR o.owner_id = ANY($5::uuid[]) \
+    OR lower(o.visibility) = 'organization' \
+    OR (lower(o.visibility) <> 'private' AND ( \
+        (o.team_id IS NULL AND (o.department_id IS NULL OR o.department_id = ANY($6::uuid[]))) \
+        OR o.team_id = ANY($6::uuid[]) \
+    )))";
+
+const RECOVERED_ROWS_LIMIT: i64 = 500;
+
+fn render_recovered_sql(template: &str) -> String {
+    template.replace("{RECOVERED_VISIBILITY}", RECOVERED_VISIBILITY)
+}
+
 fn load_recovered(
     conn: &mut PgConnection,
     org_id: Uuid,
@@ -88,9 +104,12 @@ fn load_recovered(
     viewer_ids: &[Uuid],
     filters: &ReviewFilters,
     since: DateTime<Utc>,
+    threshold_days: i64,
     current: &[Uuid],
-) -> Result<Vec<RecoveredRisk>, GoalsError> {
-    let mut rows = diesel::sql_query(
+) -> Result<(Vec<RecoveredRisk>, bool), GoalsError> {
+    let is_admin = actor.is_admin;
+    let readable_units = actor.readable_units();
+    let mut rows = diesel::sql_query(render_recovered_sql(
         "SELECT a.key_result_id, k.title AS key_result_title, o.id AS objective_id, \
                 o.title AS objective_title, o.visibility, o.owner_id AS objective_owner, \
                 o.department_id, o.team_id, k.owner_id AS key_result_owner, \
@@ -103,17 +122,31 @@ fn load_recovered(
           WHERE a.org_id = $1 AND a.branch_id = $2 \
             AND a.state = 'resolved' AND a.resolved_at >= $3 \
             AND o.archived_at IS NULL AND k.id IS NOT NULL \
-          ORDER BY a.resolved_at DESC LIMIT 500",
-    )
+            AND {RECOVERED_VISIBILITY} \
+            AND ($7::text IS NULL OR o.period = $7) \
+            AND ($8::uuid IS NULL OR k.owner_id = $8 OR o.owner_id = $8) \
+            AND ($9::uuid IS NULL OR o.department_id = $9 OR o.team_id = $9) \
+          ORDER BY a.resolved_at DESC LIMIT 501",
+    ))
     .bind::<SqlUuid, _>(org_id)
     .bind::<SqlUuid, _>(branch_id)
     .bind::<Timestamptz, _>(since)
+    .bind::<Bool, _>(is_admin)
+    .bind::<Array<SqlUuid>, _>(viewer_ids.to_vec())
+    .bind::<Array<SqlUuid>, _>(readable_units.clone())
+    .bind::<Nullable<Text>, _>(filters.period.clone())
+    .bind::<Nullable<SqlUuid>, _>(filters.owner)
+    .bind::<Nullable<SqlUuid>, _>(filters.team)
     .load::<RecoveredRow>(conn)
     .map_err(|error| GoalsError::Database(error.to_string()))?;
+    let mut truncated = rows.len() as i64 > RECOVERED_ROWS_LIMIT;
+    rows.truncate(RECOVERED_ROWS_LIMIT as usize);
     // A stale result that later received a fresh reading is recovered even
     // when it never had an alert row: the previous reading is older than the
     // cadence window and the latest one is inside this review window.
-    let recovered_by_reading = diesel::sql_query(
+    let cutoff = since + Duration::days(BRIEFING_WINDOW_DAYS)
+        - Duration::days(threshold_days.max(1));
+    let reading_rows = diesel::sql_query(render_recovered_sql(
         "SELECT k.id AS key_result_id, k.title AS key_result_title, o.id AS objective_id, \
                 o.title AS objective_title, o.visibility, o.owner_id AS objective_owner, \
                 o.department_id, o.team_id, k.owner_id AS key_result_owner, \
@@ -127,15 +160,32 @@ fn load_recovered(
             AND latest.created_at >= $3 \
             AND EXISTS (SELECT 1 FROM okr_checkins old \
                          WHERE old.key_result_id = k.id \
-                           AND old.created_at < $3 - interval '7 days') \
-          ORDER BY latest.created_at DESC LIMIT 500",
-    )
+                           AND old.created_at < latest.created_at \
+                           AND old.created_at < $10) \
+            AND {RECOVERED_VISIBILITY} \
+            AND ($7::text IS NULL OR o.period = $7) \
+            AND ($8::uuid IS NULL OR k.owner_id = $8 OR o.owner_id = $8) \
+            AND ($9::uuid IS NULL OR o.department_id = $9 OR o.team_id = $9) \
+          ORDER BY latest.created_at DESC LIMIT 501",
+    ))
     .bind::<SqlUuid, _>(org_id)
     .bind::<SqlUuid, _>(branch_id)
     .bind::<Timestamptz, _>(since)
+    .bind::<Bool, _>(is_admin)
+    .bind::<Array<SqlUuid>, _>(viewer_ids.to_vec())
+    .bind::<Array<SqlUuid>, _>(readable_units)
+    .bind::<Nullable<Text>, _>(filters.period.clone())
+    .bind::<Nullable<SqlUuid>, _>(filters.owner)
+    .bind::<Nullable<SqlUuid>, _>(filters.team)
+    .bind::<Timestamptz, _>(cutoff)
     .load::<RecoveredRow>(conn)
     .map_err(|error| GoalsError::Database(error.to_string()))?;
-    rows.extend(recovered_by_reading);
+    let mut reading_rows = reading_rows;
+    if reading_rows.len() as i64 > RECOVERED_ROWS_LIMIT {
+        truncated = true;
+        reading_rows.truncate(RECOVERED_ROWS_LIMIT as usize);
+    }
+    rows.extend(reading_rows);
     let mut seen = std::collections::HashSet::new();
     let mut recovered = Vec::new();
     for row in rows {
@@ -180,7 +230,7 @@ fn load_recovered(
             resolved_at: row.resolved_at,
         });
     }
-    Ok(recovered)
+    Ok((recovered, truncated))
 }
 
 fn moves_away(item: &ReviewItem) -> bool {
@@ -241,6 +291,15 @@ pub(crate) fn recovery_proposal(item: &ReviewItem) -> Value {
     })
 }
 
+/// A briefing row belongs in the stale-evidence section only when the shared
+/// cadence evaluator marked its evidence stale or missing; a pending approval
+/// with a fresh reading is a decision, not stale evidence.
+pub(crate) fn needs_evidence_attention(item: &ReviewItem) -> bool {
+    item.categories.iter().any(|category| {
+        *category == CATEGORY_OVERDUE_CHECK_IN || *category == CATEGORY_MISSING_DATA
+    })
+}
+
 /// Build the briefing JSON returned both on its own endpoint and as the
 /// `briefing` section of `GET /api/goals/review`.
 pub(crate) fn build_briefing(
@@ -270,30 +329,39 @@ pub(crate) fn build_briefing(
             "recovery_proposal": proposal,
             "item": item,
         }));
-        stale_evidence.push(json!({
-            "key_result_id": item.key_result_id,
-            "key_result_title": item.key_result_title,
-            "objective_id": item.objective_id,
-            "owner_name": item.owner_name,
-            "last_evidence_at": item.last_evidence_at,
-            "last_evidence_source": item.last_evidence_source,
-            "evidence_age_days": item.evidence_age_days,
-            "next_action": item.next_action,
-            "reasons": item.reasons,
-            "run_id": item.run_id,
-            "has_data": item.has_data,
-        }));
+        if needs_evidence_attention(item) {
+            stale_evidence.push(json!({
+                "key_result_id": item.key_result_id,
+                "key_result_title": item.key_result_title,
+                "objective_id": item.objective_id,
+                "owner_name": item.owner_name,
+                "last_evidence_at": item.last_evidence_at,
+                "last_evidence_source": item.last_evidence_source,
+                "evidence_age_days": item.evidence_age_days,
+                "next_action": item.next_action,
+                "reasons": item.reasons,
+                "run_id": item.run_id,
+                "has_data": item.has_data,
+            }));
+        }
         decisions.push(json!({
             "key_result_id": item.key_result_id,
             "key_result_title": item.key_result_title,
             "objective_title": item.objective_title,
+            "owner_id": item.owner_id,
             "owner_name": item.owner_name,
             "unit": item.unit,
+            "period": item.period,
             "next_action": item.next_action,
             "categories": item.categories,
+            "reasons": item.reasons,
             "due_date": item.due_date,
+            "days_overdue": item.days_overdue,
             "last_evidence_at": item.last_evidence_at,
             "last_evidence_source": item.last_evidence_source,
+            "previous_evidence_at": item.previous_evidence_at,
+            "evidence_age_days": item.evidence_age_days,
+            "has_data": item.has_data,
             "run_id": item.run_id,
             "task_id": item.task_id,
             "carried": change == "unresolved",
@@ -311,6 +379,7 @@ pub(crate) fn build_briefing(
         "truncated": snapshot.truncated,
         "period": filters.period,
         "team": filters.team,
+        "owner": filters.owner,
         "counts": counts,
         "category_counts": snapshot.counts,
         "total_actionable": snapshot.items.len(),
@@ -341,7 +410,7 @@ pub(crate) fn briefing_for_snapshot(
 ) -> Result<Value, GoalsError> {
     let since = since_from(now);
     let current: Vec<Uuid> = snapshot.items.iter().map(|item| item.key_result_id).collect();
-    let recovered = load_recovered(
+    let (recovered, recovered_truncated) = load_recovered(
         conn,
         org_id,
         branch_id,
@@ -349,10 +418,19 @@ pub(crate) fn briefing_for_snapshot(
         viewer_ids,
         filters,
         since,
+        snapshot.threshold_days,
         &current,
     )?;
     let first = first_review(conn, org_id, branch_id, since)?;
-    Ok(build_briefing(snapshot, recovered, first, since, filters))
+    let mut briefing = build_briefing(snapshot, recovered, first, since, filters);
+    if recovered_truncated {
+        if let Some(object) = briefing.as_object_mut() {
+            object.insert("truncated".to_string(), json!(true));
+            object.insert("complete".to_string(), json!(false));
+            object.insert("recovered_truncated".to_string(), json!(true));
+        }
+    }
+    Ok(briefing)
 }
 
 /// Stable idempotency key of one weekly briefing: Monday (UTC) of the week,

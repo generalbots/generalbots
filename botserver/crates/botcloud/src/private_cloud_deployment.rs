@@ -307,6 +307,7 @@ pub fn apply_validation_result(
             now,
         )?;
         deployment.workspace_ready = false;
+        deployment.validated_at = None;
         Err(DeploymentError::ValidationFailed(failed))
     }
 }

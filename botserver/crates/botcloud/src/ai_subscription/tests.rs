@@ -4,7 +4,7 @@ use crate::ai_subscription::errors::{
 use crate::ai_subscription::policy::{
     advertised_unlimited, allocate_reservation, allowance_meter, compute_expiry, next_use_charge,
     period_for, quote_total_micros, resolve_key_ownership, settle_reservation, validate_credit_pack,
-    validate_offer, AiReservationPlan,
+    validate_offer, AiReservationPlan, MAX_EXPIRY_DAYS,
 };
 use crate::ai_subscription::types::{
     AiAdjustmentKind, AiAllowanceMode, AiBillableUnit, AiExpiryPolicy, AiNextUseCharge,
@@ -442,6 +442,8 @@ fn migration_carries_durable_idempotency_and_safeguards() {
         "CREATE TABLE IF NOT EXISTS ai_credit_buckets",
         "CREATE TABLE IF NOT EXISTS ai_usage_ledger",
         "CREATE TABLE IF NOT EXISTS ai_usage_allocations",
+        "allocation_order INTEGER NOT NULL DEFAULT 0",
+        "CHECK (allocation_order >= 0)",
         "CREATE TABLE IF NOT EXISTS ai_topup_settlements",
         "CREATE TABLE IF NOT EXISTS ai_credit_adjustments",
         "UNIQUE (operation_id, metric_component)",
@@ -453,4 +455,183 @@ fn migration_carries_durable_idempotency_and_safeguards() {
     ] {
         assert!(migration.contains(required), "migration missing: {required}");
     }
+}
+
+#[test]
+fn prepaid_expiry_days_are_bounded_without_panicking() {
+    let paid = Utc
+        .with_ymd_and_hms(2026, 1, 10, 0, 0, 0)
+        .single()
+        .expect("valid instant");
+    assert!(compute_expiry(
+        paid,
+        AiExpiryPolicy::FixedDaysFromPurchase,
+        Some(i32::MAX),
+        paid
+    )
+    .is_err());
+    assert!(compute_expiry(
+        paid,
+        AiExpiryPolicy::FixedDaysFromPurchase,
+        Some(MAX_EXPIRY_DAYS + 1),
+        paid
+    )
+    .is_err());
+    assert_eq!(
+        compute_expiry(
+            paid,
+            AiExpiryPolicy::FixedDaysFromPurchase,
+            Some(MAX_EXPIRY_DAYS),
+            paid
+        )
+        .ok()
+        .flatten(),
+        Some(paid + chrono::Duration::days(i64::from(MAX_EXPIRY_DAYS)))
+    );
+
+    let mut offer = sample_offer();
+    offer.prepaid_expiry_days = Some(i32::MAX);
+    assert!(validate_offer(&offer).is_err());
+
+    let mut non_fixed = sample_offer();
+    non_fixed.prepaid_expiry_policy = AiExpiryPolicy::Never;
+    non_fixed.prepaid_expiry_days = Some(30);
+    assert!(validate_offer(&non_fixed).is_err());
+
+    let mut pack = CreateCreditPackRequest {
+        offer_id: Uuid::from_u128(1),
+        provider_org_id: Uuid::from_u128(2),
+        sku: "pack-50".to_string(),
+        name: "50 credits".to_string(),
+        units: 50,
+        price_micros: 250_000,
+        currency: "USD".to_string(),
+        expiry_days: Some(i32::MAX),
+        expiry_policy: AiExpiryPolicy::FixedDaysFromPurchase,
+    };
+    assert!(validate_credit_pack(&pack, "USD").is_err());
+    pack.expiry_days = Some(MAX_EXPIRY_DAYS);
+    assert!(validate_credit_pack(&pack, "USD").is_ok());
+}
+
+#[test]
+fn exhausted_hard_cap_blocks_next_use_even_when_buckets_remain() {
+    assert_eq!(
+        next_use_charge(
+            KeyOwnership::ProviderPaid,
+            100,
+            50,
+            true,
+            Some(1_000),
+            Some(0),
+            "USD",
+            0,
+        ),
+        AiNextUseCharge::Blocked {
+            reason: "hard_cap_reached".to_string(),
+        }
+    );
+    assert_eq!(
+        next_use_charge(
+            KeyOwnership::ProviderPaid,
+            100,
+            50,
+            true,
+            Some(1_000),
+            Some(10),
+            "USD",
+            0,
+        ),
+        AiNextUseCharge::Included
+    );
+    assert!(!KeyOwnership::PlatformFee.consumes_hosted_credits());
+}
+
+#[test]
+fn dst_midnight_gaps_and_folds_keep_period_boundaries_monotonic() {
+    let utc = Utc;
+    // America/Sao_Paulo skipped 2018-11-04 00:00 (clocks jumped to 01:00).
+    let sao_paulo_day = period_for(
+        utc.with_ymd_and_hms(2018, 11, 4, 12, 0, 0)
+            .single()
+            .expect("valid instant"),
+        AiResetPeriod::Daily,
+        "America/Sao_Paulo",
+    )
+    .expect("gap midnight");
+    assert_eq!(
+        sao_paulo_day.0,
+        utc.with_ymd_and_hms(2018, 11, 4, 3, 0, 0)
+            .single()
+            .unwrap_or(sao_paulo_day.0)
+    );
+    assert_eq!(
+        sao_paulo_day.1,
+        utc.with_ymd_and_hms(2018, 11, 5, 2, 0, 0)
+            .single()
+            .unwrap_or(sao_paulo_day.1)
+    );
+    assert!(sao_paulo_day.1 > sao_paulo_day.0);
+
+    // America/Havana repeats 2020-11-01 00:00; earliest occurrence is chosen.
+    let havana_day = period_for(
+        utc.with_ymd_and_hms(2020, 11, 1, 12, 0, 0)
+            .single()
+            .expect("valid instant"),
+        AiResetPeriod::Daily,
+        "America/Havana",
+    )
+    .expect("fold midnight");
+    assert_eq!(
+        havana_day.0,
+        utc.with_ymd_and_hms(2020, 11, 1, 4, 0, 0)
+            .single()
+            .unwrap_or(havana_day.0)
+    );
+    assert_eq!(
+        havana_day.1,
+        utc.with_ymd_and_hms(2020, 11, 2, 5, 0, 0)
+            .single()
+            .unwrap_or(havana_day.1)
+    );
+    assert_eq!(havana_day.1 - havana_day.0, chrono::Duration::hours(25));
+}
+
+#[test]
+fn ledger_topup_and_expiry_invariants_remain_enforced() {
+    let policy = include_str!("policy.rs");
+    assert!(policy.contains("MAX_EXPIRY_DAYS"));
+    assert!(policy.contains("checked_add_signed"));
+
+    let ledger = include_str!("store_ledger.rs");
+    assert!(ledger.contains("existing.reserved_units != req.requested_units"));
+    assert!(ledger.contains("AiSubscriptionStatus::Active"));
+    assert!(ledger.contains("allocation_order"));
+    assert!(ledger.contains("status = 'active'"));
+
+    let settlement = include_str!("store_settlement.rs");
+    assert!(settlement.contains("ORDER BY allocation_order ASC, id ASC"));
+    assert!(settlement.contains("status IN ('active', 'expired')"));
+    assert!(settlement.contains("state = 'released'"));
+
+    let subscriptions = include_str!("store_subscriptions.rs");
+    assert!(subscriptions.contains("billable_source_type = 'provider_paid'"));
+    assert!(subscriptions.contains("total_units = total_units - remaining_units"));
+    assert!(subscriptions.contains("remaining_units = 0"));
+    let hard_cap_bindings = subscriptions.matches("billable_source_type = 'provider_paid'").count();
+    assert!(hard_cap_bindings >= 1);
+
+    let summary = include_str!("store_summary.rs");
+    assert!(summary.contains("billable_source_type = 'provider_paid'"));
+    assert!(summary.contains("source_timestamp >= $2 AND source_timestamp < $3"));
+
+    let topup = include_str!("store_topup.rs");
+    assert!(topup.contains("existing.pack_id != payment.pack_id"));
+    assert!(topup.contains("adjustment_replay_matches"));
+    assert!(topup.contains("FROM ai_topup_settlements WHERE id = $1 FOR UPDATE"));
+    assert!(topup.contains("WHERE id = $1 AND bucket_id = $2"));
+    assert!(topup.contains("adjustment currency must match the credit bucket"));
+
+    let offers = include_str!("store_offers.rs");
+    assert!(offers.contains("pub fn offer_provider_branch"));
 }

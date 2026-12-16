@@ -242,19 +242,20 @@ pub(super) fn can_manage(
     context: &ContextRow,
     viewer_ids: &[Uuid],
 ) -> bool {
-    if context.archived_at.is_some() {
-        return false;
-    }
-    if actor.is_admin
-        || viewer_ids.contains(&context.key_result_owner)
-        || viewer_ids.contains(&context.objective_owner)
-    {
-        return true;
-    }
-    context
+    let is_owner = viewer_ids.contains(&context.key_result_owner)
+        || viewer_ids.contains(&context.objective_owner);
+    let leads_unit = context
         .team_id
-        .or(context.department_id)
         .is_some_and(|unit| actor.leads_subtree_of(unit))
+        || context
+            .department_id
+            .is_some_and(|unit| actor.leads_subtree_of(unit));
+    super::followup_rules::manages_followup(
+        actor.is_admin,
+        is_owner,
+        leads_unit,
+        context.archived_at.is_some(),
+    )
 }
 
 pub(super) fn return_link(context: &ContextRow) -> String {
@@ -327,11 +328,33 @@ pub(super) fn verification_for_task(
 ) -> Value {
     let expected = parse_tag_value(tags, EXPECTED_PREFIX)
         .and_then(|value| value.parse::<f64>().ok())
-        .unwrap_or(0.0);
-    let direction = parse_tag_value(tags, DIRECTION_PREFIX).unwrap_or_else(|| "increase".to_string());
+        .filter(|value| value.is_finite());
+    let direction = parse_tag_value(tags, DIRECTION_PREFIX)
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| value == "increase" || value == "decrease");
     let baseline = parse_tag_value(tags, BASELINE_PREFIX)
         .and_then(|value| value.parse::<f64>().ok())
-        .unwrap_or(expected);
+        .filter(|value| value.is_finite());
+    let return_url = parse_tag_value(tags, RETURN_PREFIX).unwrap_or_default();
+    // A malformed or legacy follow-up without a measurable expectation must
+    // never be verified by a default threshold of zero.
+    let (expected_value, direction_value) = match (expected, direction) {
+        (Some(expected_value), Some(direction_value)) => (expected_value, direction_value),
+        (expected_option, direction_option) => {
+            return json!({
+                "status": "unverifiable",
+                "verified": false,
+                "verified_at": null,
+                "check_in_id": null,
+                "observed_value": null,
+                "source": null,
+                "expected_value": expected_option,
+                "baseline": baseline,
+                "direction": direction_option,
+                "return_link": return_url,
+            });
+        }
+    };
     let parsed: Vec<FollowUpReading> = readings
         .iter()
         .map(|entry| FollowUpReading {
@@ -341,7 +364,7 @@ pub(super) fn verification_for_task(
             created_at: entry.created_at,
         })
         .collect();
-    let verification = verify_impact(row.completed_at, expected, &direction, &parsed);
+    let verification = verify_impact(row.completed_at, expected_value, &direction_value, &parsed);
     json!({
         "status": verification.status,
         "verified": verification.verified,
@@ -349,10 +372,10 @@ pub(super) fn verification_for_task(
         "check_in_id": verification.check_in_id,
         "observed_value": verification.observed_value,
         "source": verification.source,
-        "expected_value": expected,
-        "baseline": baseline,
-        "direction": direction,
-        "return_link": parse_tag_value(tags, RETURN_PREFIX).unwrap_or_default(),
+        "expected_value": expected_value,
+        "baseline": baseline.unwrap_or(expected_value),
+        "direction": direction_value,
+        "return_link": return_url,
     })
 }
 

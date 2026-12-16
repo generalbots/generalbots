@@ -106,7 +106,7 @@ pub fn build_deployment(
         status: initial_state.as_str().to_string(),
         sku: validated.sku,
         region: validated.region,
-        cost_cents: Some(validated.quoted_price_cents as i64),
+        cost_cents: i64::try_from(validated.quoted_price_cents).ok(),
         currency: validated.currency,
         approved_by: None,
         approved_at: None,

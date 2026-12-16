@@ -271,23 +271,63 @@ impl PrivateCloudOffer {
             .any(|allowed| allowed.eq_ignore_ascii_case(option.trim()))
     }
 
+    fn minimum_configuration_matches(&self, minimum: &MinimumConfiguration) -> bool {
+        let sku = minimum.sku.trim();
+        minimum.purchase_mode == PurchaseMode::FixedOrder
+            && self.supports(OfferMode::new(
+                minimum.purchase_mode,
+                minimum.deployment_mode,
+            ))
+            && !sku.is_empty()
+            && !sku.eq_ignore_ascii_case(PRIVATE_CLOUD_PLAN_ID)
+            && self
+                .supported_skus
+                .iter()
+                .any(|supported| supported.trim().eq_ignore_ascii_case(sku))
+            && self.supports_region(&minimum.region)
+    }
+
+    /// Returns the published minimum configuration only when it is an actual
+    /// purchasable fixed order for this offer and matches the advertised
+    /// starting price.
+    #[must_use]
+    pub fn purchasable_minimum_configuration(&self) -> Option<&MinimumConfiguration> {
+        let minimum = self.minimum_configuration.as_ref()?;
+        let OfferPrice::StartingAt {
+            amount_cents,
+            currency,
+        } = &self.price
+        else {
+            return None;
+        };
+        if !self.minimum_configuration_matches(minimum) || minimum.currency.trim().is_empty() {
+            return None;
+        }
+        if *amount_cents != minimum.monthly_cents
+            || !currency
+                .trim()
+                .eq_ignore_ascii_case(minimum.currency.trim())
+        {
+            return None;
+        }
+        Some(minimum)
+    }
+
     /// The price actually allowed on screen: a starting price is shown only
-    /// when a purchasable minimum configuration is published for it.
+    /// when a complete, purchasable minimum configuration is published for it.
     #[must_use]
     pub fn effective_price(&self) -> OfferPrice {
-        match (&self.price, &self.minimum_configuration) {
+        match (&self.price, self.purchasable_minimum_configuration()) {
             (
                 OfferPrice::StartingAt {
                     amount_cents,
                     currency,
                 },
-                Some(minimum),
-            ) if *amount_cents == minimum.monthly_cents && currency == &minimum.currency => {
-                OfferPrice::StartingAt {
-                    amount_cents: *amount_cents,
-                    currency: currency.clone(),
-                }
-            }
+                Some(_),
+            ) => OfferPrice::StartingAt {
+                amount_cents: *amount_cents,
+                currency: currency.clone(),
+            },
             _ => OfferPrice::RequestPricing,
         }
     }

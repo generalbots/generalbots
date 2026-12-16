@@ -20,8 +20,8 @@ pub(crate) const MAX_PAGE_SIZE: i64 = 500;
 const VISIBILITY_PREDICATE: &str = " \
     ($3::boolean OR o.owner_id = ANY($4::uuid[]) OR lower(o.visibility) = 'organization' \
      OR (lower(o.visibility) <> 'private' AND ( \
-         (o.team_id IS NULL AND o.department_id IS NULL) \
-         OR o.team_id = ANY($5::uuid[]) OR o.department_id = ANY($5::uuid[]) \
+         (o.team_id IS NULL AND (o.department_id IS NULL OR o.department_id = ANY($5::uuid[]))) \
+         OR o.team_id = ANY($5::uuid[]) \
      )))";
 
 const REVIEW_ROWS_SQL: &str = "SELECT o.id AS objective_id, o.title AS objective_title, o.period, o.level, \
@@ -68,7 +68,8 @@ const REVIEW_ROWS_SQL: &str = "SELECT o.id AS objective_id, o.title AS objective
     LEFT JOIN LATERAL ( \
         SELECT t.id, t.title \
           FROM tasks t \
-         WHERE t.status NOT IN ('done', 'cancelled') \
+         WHERE t.status NOT IN ('done', 'completed', 'cancelled') \
+           AND t.branch_id = k.branch_id \
            AND t.tags @> ARRAY['key-result:' || k.id::text] \
          ORDER BY t.created_at DESC LIMIT 1 \
     ) t ON TRUE \

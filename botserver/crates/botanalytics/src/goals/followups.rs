@@ -9,8 +9,9 @@
 
 use super::followup_read::*;
 use super::followup_rules::{
-    expected_direction, resolve_expected_value, BASELINE_PREFIX, DIRECTION_PREFIX,
-    EXPECTED_PREFIX, FOLLOWUP_TAG,
+    assignee_allowed, expected_direction, fallback_idempotency_key, followup_task_id,
+    is_open_task_status, resolve_expected_value, resolve_idempotency_key, BASELINE_PREFIX,
+    DIRECTION_PREFIX, EXPECTED_PREFIX, FOLLOWUP_TAG,
 };
 use super::*;
 use chrono::{DateTime, NaiveDate};
@@ -79,12 +80,13 @@ fn resolve_assignee(
     let Some(row) = row else {
         return Err(GoalsError::Validation("assignee_unknown".to_string()));
     };
-    if !row.is_active {
-        return Err(GoalsError::Validation("assignee_inactive".to_string()));
-    }
-    if row.has_orgs && !row.in_org && !row.contact_in_branch {
-        return Err(GoalsError::Validation("assignee_not_in_branch".to_string()));
-    }
+    assignee_allowed(
+        row.is_active,
+        row.has_orgs,
+        row.in_org,
+        row.contact_in_branch,
+    )
+    .map_err(|reason| GoalsError::Validation(reason.to_string()))?;
     Ok(())
 }
 
@@ -101,6 +103,18 @@ pub async fn assign_followup(
         return Err(GoalsError::Validation(
             "preview_confirmation_required".to_string(),
         ));
+    }
+    if let Some(mode) = body
+        .mode
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        if !mode.eq_ignore_ascii_case("task") {
+            return Err(GoalsError::Validation(
+                "unsupported_followup_mode".to_string(),
+            ));
+        }
     }
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
@@ -120,13 +134,13 @@ pub async fn assign_followup(
             &viewer_ids,
             is_admin,
         )?;
-        if !can_manage(&actor, &context, &viewer_ids) {
-            return Err(GoalsError::Forbidden("followup_not_authorized".to_string()));
-        }
         if context.archived_at.is_some() {
             return Err(GoalsError::ArchivedReadOnly {
                 objective_id: context.objective_id,
             });
+        }
+        if !can_manage(&actor, &context, &viewer_ids) {
+            return Err(GoalsError::Forbidden("followup_not_authorized".to_string()));
         }
         resolve_assignee(&mut conn, org_id, branch_id, body.assignee_id)?;
         let expected = resolve_expected_value(context.target, context.baseline, body.expected_value)
@@ -140,41 +154,17 @@ pub async fn assign_followup(
             .filter(|value| !value.is_empty())
             .unwrap_or("Recover key result");
         let action = action.chars().take(200).collect::<String>();
-        let key_source = body
-            .idempotency_key
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(str::to_string)
-            .unwrap_or_else(|| {
-                format!(
-                    "{}|{}|{}|{}|{}|{}",
-                    key_result_id,
-                    body.assignee_id,
-                    expected,
-                    body.due_date.map(|date| date.to_string()).unwrap_or_default(),
-                    action,
-                    body.expected_change.as_deref().unwrap_or("")
-                )
-            });
-        let task_id = Uuid::new_v5(
-            &FOLLOWUP_NAMESPACE,
-            format!("{org_id}:{branch_id}:{key_result_id}:{key_source}").as_bytes(),
+        let key_fallback = fallback_idempotency_key(
+            key_result_id,
+            body.assignee_id,
+            expected,
+            body.due_date,
+            &action,
+            body.expected_change.as_deref(),
         );
+        let key_source = resolve_idempotency_key(body.idempotency_key.as_deref(), key_fallback);
+        let task_id = followup_task_id(org_id, branch_id, key_result_id, &key_source);
         let bot_id = super::alerts_store::bot_for_branch_ids(&mut conn, branch_id);
-        let existing = diesel::sql_query("SELECT id FROM tasks WHERE id = $1")
-            .bind::<SqlUuid, _>(task_id)
-            .get_result::<UuidRow>(&mut conn)
-            .optional()
-            .map_err(|error| GoalsError::Database(error.to_string()))?;
-        if existing.is_some() {
-            return Ok::<_, GoalsError>(json!({
-                "task_id": task_id,
-                "created": false,
-                "duplicate": true,
-                "return_link": return_link(&context),
-            }));
-        }
         let title = format!("Recovery: {action} — {}", context.key_result_title)
             .chars()
             .take(240)
@@ -184,6 +174,34 @@ pub async fn assign_followup(
             .clone()
             .unwrap_or_else(|| format!("{direction} to {expected}"));
         let return_url = return_link(&context);
+        let existing = diesel::sql_query(
+            "SELECT id FROM tasks WHERE id = $1 AND branch_id = $2",
+        )
+            .bind::<SqlUuid, _>(task_id)
+            .bind::<SqlUuid, _>(branch_id)
+            .get_result::<UuidRow>(&mut conn)
+            .optional()
+            .map_err(|error| GoalsError::Database(error.to_string()))?;
+        if existing.is_some() {
+            return Ok::<_, GoalsError>(json!({
+                "task_id": task_id,
+                "created": false,
+                "duplicate": true,
+                "idempotency_key": key_source,
+                "title": title,
+                "assignee_id": body.assignee_id,
+                "due_date": body.due_date,
+                "expected_value": expected,
+                "direction": direction,
+                "return_link": return_url,
+                "verification": {
+                    "status": "in_progress",
+                    "verified": false,
+                    "expected_value": expected,
+                    "direction": direction,
+                },
+            }));
+        }
         let description = format!(
             "Recovery follow-up for key result \"{}\" in objective \"{}\".\n\
              Proposed action: {}\nExpected measurable change: {} (baseline {}, current {}, target {}, expected {}){}\n\
@@ -369,21 +387,39 @@ pub async fn reassign_followup(
             &viewer_ids,
             is_admin,
         )?;
+        if context.archived_at.is_some() {
+            return Err(GoalsError::ArchivedReadOnly {
+                objective_id: context.objective_id,
+            });
+        }
         if !can_manage(&actor, &context, &viewer_ids) {
             return Err(GoalsError::Forbidden("followup_not_authorized".to_string()));
         }
+        if !is_open_task_status(&row.status) {
+            return Err(GoalsError::Validation("followup_not_open".to_string()));
+        }
         resolve_assignee(&mut conn, org_id, branch_id, body.assignee_id)?;
+        let reason = body
+            .reason
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(|value| value.chars().take(300).collect::<String>());
         let bot_id = super::alerts_store::bot_for_branch_ids(&mut conn, branch_id);
         conn.transaction::<(), GoalsError, _>(|conn| {
-            diesel::sql_query(
+            let updated = diesel::sql_query(
                 "UPDATE tasks SET assignee_id = $2, updated_at = NOW() \
-                  WHERE id = $1 AND branch_id = $3",
+                  WHERE id = $1 AND branch_id = $3 \
+                    AND status NOT IN ('done', 'completed', 'cancelled')",
             )
             .bind::<SqlUuid, _>(task_id)
             .bind::<SqlUuid, _>(body.assignee_id)
             .bind::<SqlUuid, _>(branch_id)
             .execute(conn)
             .map_err(|error| GoalsError::Database(error.to_string()))?;
+            if updated == 0 {
+                return Err(GoalsError::Validation("followup_not_open".to_string()));
+            }
             let draft = ActivityDraft::new(
                 ActivityContext::new(org_id, bot_id, branch_id, viewer_id),
                 OkrActivityType::FollowUpReassigned,
@@ -394,7 +430,7 @@ pub async fn reassign_followup(
             .new_value(json!({ "assignee_id": body.assignee_id }))
             .metadata(json!({
                 "task_id": task_id,
-                "reason": body.reason,
+                "reason": reason,
                 "return_link": return_link(&context),
             }));
             insert_activity(conn, draft)

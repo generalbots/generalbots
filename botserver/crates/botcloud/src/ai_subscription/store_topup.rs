@@ -21,6 +21,7 @@ struct ExistingSettlement {
     customer_org_id: Uuid,
     provider_org_id: Uuid,
     subscription_id: Uuid,
+    pack_id: Uuid,
     amount_micros: i64,
     expires_at: Option<chrono::DateTime<chrono::Utc>>,
 }
@@ -33,22 +34,51 @@ fn load_settlement_by_payment(
         "SELECT jsonb_build_object(\
          'id', s.id, 'bucket_id', s.bucket_id, 'units', s.units, 'currency', s.currency, \
          'customer_org_id', s.customer_org_id, 'provider_org_id', s.provider_org_id, \
-         'subscription_id', s.subscription_id, 'amount_micros', s.amount_micros, \
+         'subscription_id', s.subscription_id, 'pack_id', s.pack_id, \
+         'amount_micros', s.amount_micros, \
          'expires_at', b.expires_at) AS body \
          FROM ai_topup_settlements s \
          JOIN ai_credit_buckets b ON b.id = s.bucket_id \
          WHERE s.processor = $1 AND s.environment = $2 \
            AND s.settlement_account = $3 AND s.payment_id = $4",
     )
-    .bind::<Text, _>(&payment.processor)
-    .bind::<Text, _>(&payment.environment)
-    .bind::<Text, _>(&payment.settlement_account)
-    .bind::<Text, _>(&payment.payment_id)
+    .bind::<Text, _>(payment.processor.trim())
+    .bind::<Text, _>(payment.environment.trim())
+    .bind::<Text, _>(payment.settlement_account.trim())
+    .bind::<Text, _>(payment.payment_id.trim())
     .get_result::<JsonRow>(conn)
     .optional()?;
     match row {
         Some(row) => Ok(Some(decode_json(row.body, "topup_settlement")?)),
         None => Ok(None),
+    }
+}
+
+fn verify_existing_settlement(
+    existing: &ExistingSettlement,
+    payment: &VerifiedTopupPayment,
+    currency: &str,
+) -> Result<(), AiSubscriptionError> {
+    if existing.customer_org_id != payment.customer_org_id
+        || existing.provider_org_id != payment.provider_org_id
+        || existing.subscription_id != payment.subscription_id
+        || existing.pack_id != payment.pack_id
+        || existing.amount_micros != payment.amount_micros
+        || existing.currency != currency
+    {
+        return Err(AiSubscriptionError::PaymentMismatch);
+    }
+    Ok(())
+}
+
+fn replay_topup(existing: ExistingSettlement) -> AiTopupResult {
+    AiTopupResult {
+        settlement_id: existing.id,
+        bucket_id: existing.bucket_id,
+        units: existing.units,
+        currency: existing.currency,
+        expires_at: existing.expires_at,
+        replayed: true,
     }
 }
 
@@ -98,7 +128,6 @@ pub fn apply_verified_topup(
     let currency = normalize_currency(&payment.currency)?;
     let mut conn = open_conn(pool)?;
     conn.build_transaction().run::<_, AiSubscriptionError>(|conn| {
-        let pack = load_credit_pack(conn, payment.pack_id)?;
         let _: Option<JsonRow> = diesel::sql_query(
             "SELECT jsonb_build_object('id', id) AS body FROM ai_subscriptions \
              WHERE id = $1 FOR UPDATE",
@@ -108,6 +137,14 @@ pub fn apply_verified_topup(
         .optional()?
         .ok_or(AiSubscriptionError::NotFound)?;
         let subscription = load_subscription(conn, payment.subscription_id)?;
+        // Replay the durable settlement before consulting the mutable pack
+        // revision so a duplicate notification stays idempotent after the
+        // provider edits or retires a credit pack.
+        if let Some(existing) = load_settlement_by_payment(conn, payment)? {
+            verify_existing_settlement(&existing, payment, &currency)?;
+            return Ok(replay_topup(existing));
+        }
+        let pack = load_credit_pack(conn, payment.pack_id)?;
         if subscription.customer_org_id != payment.customer_org_id
             || subscription.seller_org_id != payment.provider_org_id
             || subscription.offer_id != pack.offer_id
@@ -123,24 +160,6 @@ pub fn apply_verified_topup(
             || pack.price_micros != payment.amount_micros
         {
             return Err(AiSubscriptionError::PaymentMismatch);
-        }
-        if let Some(existing) = load_settlement_by_payment(conn, payment)? {
-            if existing.customer_org_id != payment.customer_org_id
-                || existing.provider_org_id != payment.provider_org_id
-                || existing.subscription_id != payment.subscription_id
-                || existing.amount_micros != payment.amount_micros
-                || existing.currency != currency
-            {
-                return Err(AiSubscriptionError::PaymentMismatch);
-            }
-            return Ok(AiTopupResult {
-                settlement_id: existing.id,
-                bucket_id: existing.bucket_id,
-                units: existing.units,
-                currency: existing.currency,
-                expires_at: existing.expires_at,
-                replayed: true,
-            });
         }
         let expires_at = compute_expiry(
             payment.paid_at,
@@ -180,14 +199,8 @@ pub fn apply_verified_topup(
         let Some(inserted_bucket) = inserted_bucket else {
             let existing = load_settlement_by_payment(conn, payment)?
                 .ok_or(AiSubscriptionError::Conflict)?;
-            return Ok(AiTopupResult {
-                settlement_id: existing.id,
-                bucket_id: existing.bucket_id,
-                units: existing.units,
-                currency: existing.currency,
-                expires_at: existing.expires_at,
-                replayed: true,
-            });
+            verify_existing_settlement(&existing, payment, &currency)?;
+            return Ok(replay_topup(existing));
         };
         let settlement_id = Uuid::new_v4();
         let inserted_settlement: Option<IdRow> = diesel::sql_query(
@@ -235,12 +248,58 @@ struct BucketState {
     customer_org_id: Uuid,
     seller_org_id: Uuid,
     remaining_units: i64,
+    status: String,
+    currency: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct ExistingAdjustment {
     id: Uuid,
+    bucket_id: Option<Uuid>,
+    subscription_id: Uuid,
+    customer_org_id: Uuid,
+    seller_org_id: Uuid,
+    kind: String,
     units_delta: i64,
+    settlement_id: Option<Uuid>,
+    currency: Option<String>,
+    reason: String,
+}
+
+#[derive(Deserialize)]
+struct SettlementScope {
+    customer_org_id: Uuid,
+    provider_org_id: Uuid,
+    subscription_id: Uuid,
+    bucket_id: Uuid,
+}
+
+fn adjustment_replay_matches(
+    prior: &ExistingAdjustment,
+    req: &CreditAdjustmentRequest,
+    currency: &str,
+) -> bool {
+    if prior.bucket_id != Some(req.bucket_id)
+        || prior.subscription_id != req.subscription_id
+        || prior.customer_org_id != req.customer_org_id
+        || prior.seller_org_id != req.seller_org_id
+        || prior.kind != req.kind.as_str()
+        || prior.settlement_id != req.settlement_id
+        || prior.currency.as_deref() != Some(currency)
+        || prior.reason != req.reason.trim()
+    {
+        return false;
+    }
+    match req.kind {
+        AiAdjustmentKind::Expiry => prior.units_delta <= 0,
+        AiAdjustmentKind::Refund => {
+            prior.units_delta <= 0 && req.units_delta <= prior.units_delta
+        }
+        AiAdjustmentKind::Correction if req.units_delta < 0 => {
+            prior.units_delta <= 0 && req.units_delta <= prior.units_delta
+        }
+        AiAdjustmentKind::Correction => prior.units_delta == req.units_delta,
+    }
 }
 
 pub fn apply_credit_adjustment(
@@ -260,6 +319,11 @@ pub fn apply_credit_adjustment(
     if req.units_delta == 0 {
         return Err(AiSubscriptionError::Validation("adjustment must change units"));
     }
+    if req.kind == AiAdjustmentKind::Refund && req.units_delta > 0 {
+        return Err(AiSubscriptionError::Validation(
+            "refund adjustment must not add credits",
+        ));
+    }
     let currency = match req.currency.as_deref() {
         Some(raw) => Some(normalize_currency(raw)?),
         None => None,
@@ -276,9 +340,13 @@ pub fn apply_credit_adjustment(
         .ok_or(AiSubscriptionError::NotFound)?;
         let row: JsonRow = diesel::sql_query(
             "SELECT jsonb_build_object(\
-             'subscription_id', subscription_id, 'customer_org_id', customer_org_id, \
-             'seller_org_id', seller_org_id, 'remaining_units', remaining_units) AS body \
-             FROM ai_credit_buckets WHERE id = $1",
+             'subscription_id', b.subscription_id, 'customer_org_id', b.customer_org_id, \
+             'seller_org_id', b.seller_org_id, 'remaining_units', b.remaining_units, \
+             'status', b.status, \
+             'currency', (SELECT r.currency FROM ai_subscriptions s \
+               JOIN ai_offer_revisions r ON r.id = s.rate_revision_id \
+               WHERE s.id = b.subscription_id)) AS body \
+             FROM ai_credit_buckets b WHERE b.id = $1",
         )
         .bind::<SqlUuid, _>(req.bucket_id)
         .get_result::<JsonRow>(conn)?;
@@ -289,8 +357,23 @@ pub fn apply_credit_adjustment(
         {
             return Err(AiAuthorizationError::Forbidden.into());
         }
+        let bucket_currency = bucket
+            .currency
+            .clone()
+            .ok_or(AiSubscriptionError::Storage("credit_bucket_currency"))?;
+        if let Some(requested) = currency.as_deref() {
+            if requested != bucket_currency.as_str() {
+                return Err(AiSubscriptionError::Validation(
+                    "adjustment currency must match the credit bucket",
+                ));
+            }
+        }
         let existing: Option<JsonRow> = diesel::sql_query(
-            "SELECT jsonb_build_object('id', id, 'units_delta', units_delta) AS body \
+            "SELECT jsonb_build_object(\
+             'id', id, 'bucket_id', bucket_id, 'subscription_id', subscription_id, \
+             'customer_org_id', customer_org_id, 'seller_org_id', seller_org_id, \
+             'kind', kind, 'units_delta', units_delta, 'settlement_id', settlement_id, \
+             'currency', currency, 'reason', reason) AS body \
              FROM ai_credit_adjustments WHERE idempotency_key = $1",
         )
         .bind::<Text, _>(&req.idempotency_key)
@@ -298,24 +381,43 @@ pub fn apply_credit_adjustment(
         .optional()?;
         if let Some(row) = existing {
             let prior: ExistingAdjustment = decode_json(row.body, "credit_adjustment")?;
+            if !adjustment_replay_matches(&prior, req, &bucket_currency) {
+                return Err(AiSubscriptionError::Conflict);
+            }
             return Ok(AiCreditAdjustmentResult {
                 adjustment_id: prior.id,
-                bucket_id: req.bucket_id,
+                bucket_id: prior.bucket_id.unwrap_or(req.bucket_id),
                 units_delta: prior.units_delta,
                 remaining_units: bucket.remaining_units,
                 replayed: true,
             });
         }
+        if bucket.status != "active" {
+            return Err(AiSubscriptionError::Conflict);
+        }
+        if let Some(settlement_id) = req.settlement_id {
+            let row: Option<JsonRow> = diesel::sql_query(
+                "SELECT jsonb_build_object(\
+                 'customer_org_id', customer_org_id, 'provider_org_id', provider_org_id, \
+                 'subscription_id', subscription_id, 'bucket_id', bucket_id) AS body \
+                 FROM ai_topup_settlements WHERE id = $1 FOR UPDATE",
+            )
+            .bind::<SqlUuid, _>(settlement_id)
+            .get_result::<JsonRow>(conn)
+            .optional()?;
+            let row = row.ok_or(AiSubscriptionError::NotFound)?;
+            let scope: SettlementScope = decode_json(row.body, "topup_settlement_scope")?;
+            if scope.customer_org_id != req.customer_org_id
+                || scope.provider_org_id != req.seller_org_id
+                || scope.subscription_id != req.subscription_id
+                || scope.bucket_id != req.bucket_id
+            {
+                return Err(AiAuthorizationError::Forbidden.into());
+            }
+        }
         let delta = match req.kind {
             AiAdjustmentKind::Expiry => -bucket.remaining_units,
-            AiAdjustmentKind::Refund => {
-                if req.units_delta > 0 {
-                    return Err(AiSubscriptionError::Validation(
-                        "refund adjustment must not add credits",
-                    ));
-                }
-                req.units_delta.max(-bucket.remaining_units)
-            }
+            AiAdjustmentKind::Refund => req.units_delta.max(-bucket.remaining_units),
             AiAdjustmentKind::Correction => {
                 if req.units_delta < 0 {
                     req.units_delta.max(-bucket.remaining_units)
@@ -332,7 +434,8 @@ pub fn apply_credit_adjustment(
                      total_units = total_units + $2, \
                      status = CASE WHEN $3 THEN 'expired' ELSE status END, \
                      updated_at = NOW() \
-                 WHERE id = $1 AND remaining_units + $2 >= 0 AND total_units + $2 >= 0",
+                 WHERE id = $1 AND status = 'active' \
+                   AND remaining_units + $2 >= 0 AND total_units + $2 >= 0",
             )
             .bind::<SqlUuid, _>(req.bucket_id)
             .bind::<BigInt, _>(delta)
@@ -358,7 +461,7 @@ pub fn apply_credit_adjustment(
         .bind::<SqlUuid, _>(req.seller_org_id)
         .bind::<Text, _>(req.kind.as_str())
         .bind::<BigInt, _>(delta)
-        .bind::<Nullable<Text>, _>(currency.as_deref())
+        .bind::<Nullable<Text>, _>(Some(bucket_currency.as_str()))
         .bind::<Text, _>(req.reason.trim())
         .bind::<Nullable<SqlUuid>, _>(req.actor_user_id)
         .bind::<Text, _>(&req.idempotency_key)
@@ -371,9 +474,10 @@ pub fn apply_credit_adjustment(
             if let Some(settlement_id) = req.settlement_id {
                 diesel::sql_query(
                     "UPDATE ai_topup_settlements SET status = 'refunded', updated_at = NOW() \
-                     WHERE id = $1",
+                     WHERE id = $1 AND bucket_id = $2",
                 )
                 .bind::<SqlUuid, _>(settlement_id)
+                .bind::<SqlUuid, _>(req.bucket_id)
                 .execute(conn)?;
             }
         }

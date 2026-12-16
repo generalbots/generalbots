@@ -64,7 +64,7 @@ pub fn update_deployment(
     let mut conn = pool
         .get()
         .map_err(|e| DeploymentError::Db(format!("DB: {e}")))?;
-    diesel::update(
+    let affected = diesel::update(
         d::private_cloud_deployments
             .filter(d::org_id.eq(deployment.org_id))
             .filter(d::id.eq(deployment.id)),
@@ -82,8 +82,11 @@ pub fn update_deployment(
         d::updated_at.eq(deployment.updated_at),
     ))
     .execute(&mut conn)
-    .map(|_| ())
-    .map_err(|e| DeploymentError::Db(format!("Update error: {e}")))
+    .map_err(|e| DeploymentError::Db(format!("Update error: {e}")))?;
+    if affected == 0 {
+        return Err(DeploymentError::NotFound);
+    }
+    Ok(())
 }
 
 pub fn transition_deployment(
@@ -110,18 +113,30 @@ pub async fn provision_after_gate(
     let mode = DeploymentMode::parse(&deployment.deployment_mode)
         .ok_or_else(|| DeploymentError::UnknownState(deployment.deployment_mode.clone()))?;
     can_start_provisioning(mode, gate)?;
-    if deployment.external_resource_id.is_some() {
+    let current = DeploymentState::parse(&deployment.status)
+        .ok_or_else(|| DeploymentError::UnknownState(deployment.status.clone()))?;
+    if current != DeploymentState::Provisioning {
+        return Err(DeploymentError::InvalidTransition {
+            current,
+            action: DeploymentAction::BeginProvisioning,
+        });
+    }
+    let existing_resource = deployment
+        .external_resource_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+    if let Some(stored) = existing_resource {
         // Resume against the same external resource instead of creating a
         // duplicate after a timeout; validation still has to confirm health,
         // ownership and routing before Ready.
         let now = Utc::now();
-        match reconcile_external_resource(
-            deployment.external_resource_id.as_deref(),
-            deployment.external_resource_id.as_deref(),
-        )? {
+        match reconcile_external_resource(Some(stored.as_str()), Some(stored.as_str()))? {
             ExternalResourceResolution::Reuse(id) => {
                 deployment.infrastructure_ready = true;
                 deployment.workspace_ready = false;
+                deployment.validated_at = None;
                 deployment.status = DeploymentState::Validating.as_str().to_string();
                 deployment.updated_at = now;
                 append_trail(
@@ -129,7 +144,7 @@ pub async fn provision_after_gate(
                     json!({
                         "at": now,
                         "action": "reconciled_existing_resource",
-                        "from": "provisioning",
+                        "from": current.as_str(),
                         "to": "validating",
                         "actor": "system",
                         "note": format!("resumed against external resource {id}"),
@@ -141,10 +156,21 @@ pub async fn provision_after_gate(
             ExternalResourceResolution::CreateNew => {}
         }
     }
-    let sku = crate::compute_provisioning::sku_for(&deployment.sku)
-        .ok_or_else(|| DeploymentError::ProvisioningFailed(format!("unknown SKU `{}`", deployment.sku)))?;
-    let settings = crate::compute_provisioning::load_settings(pool, deployment.org_id)
-        .map_err(DeploymentError::Db)?;
+    let sku = match crate::compute_provisioning::sku_for(&deployment.sku) {
+        Some(sku) => sku,
+        None => {
+            let message = format!("unknown SKU `{}`", deployment.sku);
+            mark_provisioning_failed(pool, deployment, &message)?;
+            return Err(DeploymentError::ProvisioningFailed(message));
+        }
+    };
+    let settings = match crate::compute_provisioning::load_settings(pool, deployment.org_id) {
+        Ok(settings) => settings,
+        Err(message) => {
+            mark_provisioning_failed(pool, deployment, &message)?;
+            return Err(DeploymentError::Db(message));
+        }
+    };
     let constraints = crate::compute_provisioning::ProvisioningConstraints {
         approved_region: deployment.region.clone(),
         approved_machine: None,
@@ -165,6 +191,7 @@ pub async fn provision_after_gate(
             deployment.external_resource_id = Some(outcome.result.instance_id.clone());
             deployment.infrastructure_ready = true;
             deployment.workspace_ready = false;
+            deployment.validated_at = None;
             deployment.status = DeploymentState::Validating.as_str().to_string();
             deployment.updated_at = now;
             append_trail(
@@ -185,23 +212,33 @@ pub async fn provision_after_gate(
             Ok(())
         }
         Err(message) => {
-            deployment.status = DeploymentState::NeedsAttention.as_str().to_string();
-            deployment.updated_at = now;
-            append_trail(
-                deployment,
-                json!({
-                    "at": now,
-                    "action": "provisioning_failed",
-                    "from": "provisioning",
-                    "to": "needs_attention",
-                    "actor": "system",
-                    "note": &message,
-                }),
-            );
-            update_deployment(pool, deployment)?;
+            mark_provisioning_failed(pool, deployment, &message)?;
             Err(DeploymentError::ProvisioningFailed(message))
         }
     }
+}
+
+fn mark_provisioning_failed(
+    pool: &crate::DbPool,
+    deployment: &mut PrivateCloudDeployment,
+    message: &str,
+) -> Result<(), DeploymentError> {
+    let now = Utc::now();
+    let from = deployment.status.clone();
+    deployment.status = DeploymentState::NeedsAttention.as_str().to_string();
+    deployment.updated_at = now;
+    append_trail(
+        deployment,
+        json!({
+            "at": now,
+            "action": "provisioning_failed",
+            "from": from,
+            "to": "needs_attention",
+            "actor": "system",
+            "note": message,
+        }),
+    );
+    update_deployment(pool, deployment)
 }
 
 fn append_trail(deployment: &mut PrivateCloudDeployment, entry: serde_json::Value) {

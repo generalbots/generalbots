@@ -124,6 +124,15 @@ pub(crate) async fn transition_quote_request(
             format!("Unknown quote request action `{}`", body.action),
         )
     })?;
+    if body.billing_quote_id.is_some()
+        && action != crate::quote_request::QuoteRequestAction::MarkQuoted
+    {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "billing_quote_id can only be attached when marking a quote request quoted"
+                .to_string(),
+        ));
+    }
     let mut conn = service
         .pool()
         .get()

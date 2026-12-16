@@ -2,7 +2,8 @@ use crate::ai_subscription::errors::{
     AiAuthorizationError, AiSubscriptionError,
 };
 use crate::ai_subscription::store_offers::{
-    create_credit_pack, create_quote, list_public_offers, publish_offer,
+    create_credit_pack, create_quote, list_public_offers, offer_provider_branch,
+    publish_offer,
 };
 use crate::ai_subscription::store_settlement::{release_usage, settle_usage};
 use crate::ai_subscription::store_subscriptions::{create_subscription, set_overage_consent};
@@ -125,6 +126,16 @@ pub async fn handle_create_pack(
 ) -> Result<Json<AiCreditPack>, AiApiError> {
     let caller = require_caller(&service, &headers)?;
     require_org(&caller, body.provider_org_id)?;
+    if !caller.is_super_admin {
+        let offer_branch = offer_provider_branch(
+            service.pool(),
+            body.offer_id,
+            body.provider_org_id,
+        )?;
+        if offer_branch != caller.branch_id {
+            return Err(AiAuthorizationError::Forbidden.into());
+        }
+    }
     let pack = create_credit_pack(service.pool(), &body)?;
     Ok(Json(pack))
 }

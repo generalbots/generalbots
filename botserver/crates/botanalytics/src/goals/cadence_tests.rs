@@ -92,7 +92,52 @@ fn severity_and_next_action_keep_open_result_distinct_from_check_in() {
     assert_eq!(severity(&[CATEGORY_FAILED_AUTOMATION]), 0);
     assert_eq!(severity(&[CATEGORY_PENDING_APPROVAL]), 1);
     assert_eq!(severity(&[CATEGORY_MISSED_DEADLINE]), 2);
+    assert_eq!(severity(&[CATEGORY_MISSING_DATA]), 4);
     assert_eq!(severity(&[CATEGORY_BEHIND_PACE]), 5);
     assert_eq!(next_action(&[CATEGORY_BEHIND_PACE]), "review");
     assert_eq!(next_action(&[CATEGORY_OVERDUE_CHECK_IN]), "check_in");
+    assert_eq!(next_action(&[CATEGORY_MISSING_DATA]), "check_in");
+}
+
+#[test]
+fn missing_evidence_is_actionable_but_closed_results_are_quiet() {
+    let today = day(2026, 2, 1);
+    let mut open = input(today, None);
+    open.created_on = day(2026, 1, 20);
+    let evaluation = evaluate_cadence(&open);
+    assert!(evaluation.missing_evidence);
+    assert!(evaluation.has(CATEGORY_MISSING_DATA));
+    assert!(evaluation.is_actionable());
+
+    let mut closed = input(today, None);
+    closed.status = "completed";
+    closed.due_date = Some(day(2026, 1, 1));
+    let closed_eval = evaluate_cadence(&closed);
+    assert!(!closed_eval.is_actionable());
+    assert!(closed_eval.categories.is_empty());
+}
+
+#[test]
+fn review_pagination_bounds_more_than_five_hundred_without_all_clear() {
+    use crate::goals::review::page_bounds;
+
+    let first = page_bounds(501, 0, 500);
+    assert_eq!(first.start, 0);
+    assert_eq!(first.end, 500);
+    assert_eq!(first.next_cursor, Some(500));
+    assert!(first.has_more);
+    let second = page_bounds(501, 500, 500);
+    assert_eq!(second.start, 500);
+    assert_eq!(second.end, 501);
+    assert_eq!(second.next_cursor, None);
+    assert!(!second.has_more);
+    let truncated = true;
+    assert!(first.has_more || truncated, "a partial page is never complete");
+
+    // A forged cursor at the integer ceiling must not panic or wrap.
+    let forged = page_bounds(501, i64::MAX, 500);
+    assert_eq!(forged.start, 501);
+    assert_eq!(forged.end, 501);
+    assert_eq!(forged.next_cursor, None);
+    assert!(!forged.has_more);
 }

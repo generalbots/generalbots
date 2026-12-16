@@ -52,7 +52,7 @@ pub async fn get_review_context(
             let tags = tags_of(task);
             let is_followup = tags.iter().any(|tag| tag == FOLLOWUP_TAG);
             let overdue = task.due_date.is_some_and(|due| due < Utc::now())
-                && !matches!(task.status.as_str(), "done" | "completed" | "cancelled");
+                && super::followup_rules::is_open_task_status(&task.status);
             let mut value = json!({
                 "id": task.id,
                 "title": task.title,
@@ -80,7 +80,7 @@ pub async fn get_review_context(
                 value["return_link"] = json!(return_link(&context));
                 followups.push(value.clone());
             }
-            if !matches!(task.status.as_str(), "done" | "completed" | "cancelled") {
+            if super::followup_rules::is_open_task_status(&task.status) {
                 work.push(value);
             }
         }

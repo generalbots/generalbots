@@ -258,7 +258,7 @@ fn expire_due_buckets(
          WHERE id = (SELECT rate_revision_id FROM ai_subscriptions WHERE id = $1))) AS body \
          FROM ai_credit_buckets \
          WHERE subscription_id = $1 AND status = 'active' AND kind != 'included' \
-           AND expires_at IS NOT NULL AND expires_at <= $2",
+           AND expires_at IS NOT NULL AND expires_at <= $2 FOR UPDATE",
     )
     .bind::<SqlUuid, _>(subscription_id)
     .bind::<Timestamptz, _>(now)
@@ -277,17 +277,27 @@ fn expire_due_buckets(
             .get("remaining_units")
             .and_then(serde_json::Value::as_i64)
             .unwrap_or(0);
-        diesel::sql_query(
-            "UPDATE ai_credit_buckets SET status = 'expired', updated_at = NOW() WHERE id = $1",
+        let currency = row
+            .body
+            .get("currency")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string);
+        let updated = diesel::sql_query(
+            "UPDATE ai_credit_buckets SET status = 'expired', remaining_units = 0, \
+             total_units = total_units - remaining_units, updated_at = NOW() \
+             WHERE id = $1 AND status = 'active'",
         )
         .bind::<SqlUuid, _>(bucket_id)
         .execute(conn)?;
+        if updated != 1 {
+            return Err(AiSubscriptionError::Conflict);
+        }
         let key = format!("expiry:bucket:{bucket_id}");
         diesel::sql_query(
             "INSERT INTO ai_credit_adjustments \
              (id, bucket_id, subscription_id, customer_org_id, seller_org_id, kind, \
-              units_delta, reason, idempotency_key) \
-             VALUES ($1,$2,$3,$4,$5,'expiry',$6,'credit_expiry',$7) \
+              units_delta, currency, reason, idempotency_key) \
+             VALUES ($1,$2,$3,$4,$5,'expiry',$6,$7,'credit_expiry',$8) \
              ON CONFLICT (idempotency_key) DO NOTHING",
         )
         .bind::<SqlUuid, _>(Uuid::new_v4())
@@ -308,6 +318,7 @@ fn expire_due_buckets(
                 .unwrap_or(Uuid::nil()),
         )
         .bind::<BigInt, _>(remaining.saturating_neg())
+        .bind::<Nullable<Text>, _>(currency.as_deref())
         .bind::<Text, _>(&key)
         .execute(conn)?;
     }
@@ -335,7 +346,8 @@ pub(crate) fn rollover_if_needed(
         .bind::<Timestamptz, _>(period_end)
         .execute(conn)?;
         diesel::sql_query(
-            "UPDATE ai_credit_buckets SET status = 'expired', updated_at = NOW() \
+            "UPDATE ai_credit_buckets SET status = 'expired', remaining_units = 0, \
+             total_units = total_units - remaining_units, updated_at = NOW() \
              WHERE subscription_id = $1 AND kind = 'included' AND status = 'active' \
                AND period_end <= $2",
         )
@@ -360,6 +372,7 @@ pub(crate) fn hard_cap_used(
          CASE WHEN accepted_units IS NOT NULL THEN accepted_units ELSE reserved_units END), 0)::bigint) AS body \
          FROM ai_usage_ledger \
          WHERE subscription_id = $1 AND period_start = $2 \
+           AND billable_source_type = 'provider_paid' \
            AND state IN ('reserved', 'settled', 'pending_review')",
     )
     .bind::<SqlUuid, _>(subscription.id)
@@ -383,6 +396,9 @@ pub fn set_overage_consent(
         let existing = load_subscription(conn, subscription_id)?;
         if existing.customer_org_id != customer_org_id {
             return Err(AiAuthorizationError::Forbidden.into());
+        }
+        if existing.status == AiSubscriptionStatus::Canceled {
+            return Err(AiSubscriptionError::Conflict);
         }
         if consent && !existing.revision.overage_opt_in_allowed {
             return Err(AiSubscriptionError::Validation(
@@ -481,6 +497,15 @@ pub(crate) fn resolve_billable_source_in_tx(
     if provider.trim().is_empty() || provider.len() > 64 {
         return Err(AiSubscriptionError::Validation(
             "provider must be 1..=64 characters",
+        ));
+    }
+    if !provider
+        .trim()
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err(AiSubscriptionError::Validation(
+            "provider must contain only alphanumeric, dash or underscore characters",
         ));
     }
     let seller_org_id = subscription.seller_org_id;

@@ -30,6 +30,7 @@ pub fn submit_quote_request(
 
     if let Some(key) = &row.idempotency_key {
         if let Some(existing) = q::private_cloud_quote_requests
+            .filter(q::org_id.eq(org_id))
             .filter(q::branch_id.eq(branch_id))
             .filter(q::idempotency_key.eq(Some(key.clone())))
             .first::<QuoteRequest>(&mut conn)
@@ -46,6 +47,7 @@ pub fn submit_quote_request(
     {
         if let Some(key) = &row.idempotency_key {
             if let Ok(existing) = q::private_cloud_quote_requests
+                .filter(q::org_id.eq(org_id))
                 .filter(q::branch_id.eq(branch_id))
                 .filter(q::idempotency_key.eq(Some(key.clone())))
                 .first::<QuoteRequest>(&mut conn)
@@ -101,6 +103,11 @@ pub fn transition_quote_request(
     action: QuoteRequestAction,
     billing_quote_id: Option<Uuid>,
 ) -> Result<QuoteRequest, QuoteRequestError> {
+    if billing_quote_id.is_some() && action != QuoteRequestAction::MarkQuoted {
+        return Err(QuoteRequestError::Validation(
+            "billing_quote_id can only be attached when marking a quote request quoted".to_string(),
+        ));
+    }
     let mut conn = pool
         .get()
         .map_err(|e| QuoteRequestError::Db(format!("DB: {e}")))?;

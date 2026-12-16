@@ -132,6 +132,38 @@ fn invalid_contact_email_and_missing_contact_name_are_rejected() {
 }
 
 #[test]
+fn malformed_contact_emails_are_rejected() {
+    let catalog = default_private_cloud_catalog();
+    for email in [
+        "a@b@c.com",
+        "a@b..com",
+        "a@-b.com",
+        "a@b-.com",
+        "a@b",
+        "a@.com",
+        "a b@c.com",
+        ".a@b.com",
+    ] {
+        let mut bad = input(DeploymentMode::ProviderManaged);
+        bad.contact_email = email.to_string();
+        assert!(
+            matches!(
+                build_quote_request(
+                    Uuid::new_v4(),
+                    Uuid::new_v4(),
+                    Uuid::new_v4(),
+                    &bad,
+                    &catalog,
+                    now()
+                ),
+                Err(QuoteRequestError::Validation(_))
+            ),
+            "`{email}` must be refused"
+        );
+    }
+}
+
+#[test]
 fn a_retried_submission_normalizes_the_same_idempotency_key() {
     let catalog = default_private_cloud_catalog();
     let mut retried = input(DeploymentMode::ProviderManaged);

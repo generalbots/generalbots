@@ -52,7 +52,16 @@
   }
 
   function tasksHtml(context) {
-    const tasks = context.work_in_progress || context.existing_tasks || [];
+    const open = context.work_in_progress || context.existing_tasks || [];
+    const all = open.concat(Array.isArray(context.followups) ? context.followups : []);
+    const seen = {};
+    const tasks = all.filter((task) => {
+      const id = task && task.id;
+      if (!id) return true;
+      if (seen[id]) return false;
+      seen[id] = true;
+      return true;
+    });
     if (!tasks.length) {
       return '<p class="empty-message">' + escapeHtml(tr("goals-followup-no-tasks", "No existing tasks for this result.")) + "</p>";
     }
@@ -62,6 +71,7 @@
       if (task.blocked) flags.push(tr("goals-followup-blocked", "Blocked"));
       if (task.is_followup) flags.push(tr("goals-followup-tag", "Recovery follow-up"));
       const verification = task.verification || null;
+      const openTask = !["done", "completed", "cancelled"].includes(String(task.status || "").toLowerCase());
       return '<li class="goals-followup-row" data-followup-task="' + escapeHtml(task.id || "") +
         '" data-followup-status="' + escapeHtml(task.status || "") + '">' +
         '<a class="goals-outcome-task" href="/tasks?task_id=' + encodeURIComponent(task.id || "") +
@@ -75,7 +85,7 @@
           escapeHtml(verification.status || "") + '">' +
           escapeHtml(app.followupVerificationLabel
             ? app.followupVerificationLabel(verification) : (verification.status || "")) + "</p>" : "") +
-        (task.is_followup && context.can_manage && task.status !== "done" && task.status !== "cancelled"
+        (task.is_followup && context.can_manage && openTask
           ? '<button class="btn-run" type="button" data-followup-reassign="' + escapeHtml(task.id || "") + '">' +
             escapeHtml(tr("goals-followup-reassign", "Reassign")) + "</button>" : "") +
         "</li>";

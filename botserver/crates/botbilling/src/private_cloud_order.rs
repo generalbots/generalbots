@@ -168,12 +168,28 @@ pub(crate) fn validate_configured_order(
             return Err(OfferValidationError::UnsupportedOption(option.clone()));
         }
     }
-    let effective = offer.effective_price();
-    let (expected_cents, expected_currency) = match effective {
+    let minimum = offer
+        .purchasable_minimum_configuration()
+        .ok_or_else(|| OfferValidationError::PublishedPriceRequired(offer.id.clone()))?;
+    if minimum.deployment_mode != request.deployment_mode {
+        return Err(OfferValidationError::PublishedPriceRequired(offer.id.clone()));
+    }
+    if !minimum.sku.trim().eq_ignore_ascii_case(sku) {
+        return Err(OfferValidationError::SkuDoesNotDescribeDeployment(
+            request.sku.clone(),
+        ));
+    }
+    if !minimum.region.trim().eq_ignore_ascii_case(request.region.trim()) {
+        return Err(OfferValidationError::RegionNotApproved {
+            offer_id: offer.id.clone(),
+            region: request.region.trim().to_string(),
+        });
+    }
+    let (expected_cents, expected_currency) = match &offer.price {
         OfferPrice::StartingAt {
             amount_cents,
             currency,
-        } => (amount_cents, currency),
+        } => (*amount_cents, currency.trim().to_string()),
         OfferPrice::RequestPricing => {
             return Err(OfferValidationError::PublishedPriceRequired(offer.id.clone()));
         }
@@ -199,11 +215,11 @@ pub(crate) fn validate_configured_order(
         seller: offer.seller.clone(),
         provider: offer.provider.clone(),
         mode,
-        sku: sku.to_string(),
+        sku: minimum.sku.trim().to_string(),
         region: request.region.trim().to_string(),
         terms: offer.terms_for(mode, &request.region),
         quoted_price_cents: expected_cents,
-        currency: request.currency.trim().to_string(),
+        currency: expected_currency,
         requires_payment_gate: request.purchase_mode.requires_payment_before_provisioning(),
         provisions_infrastructure: request.deployment_mode.provisions_infrastructure(),
         missing_prerequisites,

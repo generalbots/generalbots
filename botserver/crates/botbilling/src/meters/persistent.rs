@@ -10,6 +10,10 @@ pub const AI_INPUT_TOKENS_METER: &str = "ai_input_tokens";
 pub const AI_OUTPUT_TOKENS_METER: &str = "ai_output_tokens";
 pub const AI_UNITS_METER: &str = "ai_units";
 
+/// Largest integer quantity representable by `metering_usage.amount`
+/// (`NUMERIC(18,6)` has 12 integer digits).
+pub const PERSISTENT_METER_MAX_AMOUNT: i64 = 999_999_999_999;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PersistentMeterEvent {
     pub organization_id: Uuid,
@@ -20,7 +24,12 @@ pub struct PersistentMeterEvent {
 }
 
 pub fn validate_persistent_meter_event(event: &PersistentMeterEvent) -> Result<(), BillingError> {
-    let name = event.meter.trim();
+    if event.organization_id.is_nil() {
+        return Err(BillingError::InvalidOperation(
+            "persistent meter event requires an organization".to_string(),
+        ));
+    }
+    let name = &event.meter;
     if name.is_empty() || name.len() > 32 {
         return Err(BillingError::InvalidOperation(
             "persistent meter name must be 1..=32 characters".to_string(),
@@ -34,9 +43,9 @@ pub fn validate_persistent_meter_event(event: &PersistentMeterEvent) -> Result<(
             "persistent meter name has invalid characters".to_string(),
         ));
     }
-    if event.amount < 0 {
+    if !(0..=PERSISTENT_METER_MAX_AMOUNT).contains(&event.amount) {
         return Err(BillingError::InvalidOperation(
-            "persistent meter amount must be non-negative".to_string(),
+            "persistent meter amount must be non-negative and representable".to_string(),
         ));
     }
     if event.period_end < event.period_start {
@@ -65,6 +74,11 @@ pub fn record_persistent_meter(
     if event.meter == "vm_hours" {
         return Err(BillingError::InvalidOperation(
             "AI usage cannot be posted to the vm_hours meter".to_string(),
+        ));
+    }
+    if !is_ai_meter_name(&event.meter) {
+        return Err(BillingError::InvalidOperation(
+            "persistent meter events must use an AI meter name".to_string(),
         ));
     }
     diesel::sql_query(
@@ -158,9 +172,34 @@ mod tests {
     fn invalid_meter_events_are_rejected() {
         assert!(validate_persistent_meter_event(&event("", 1)).is_err());
         assert!(validate_persistent_meter_event(&event("has space", 1)).is_err());
+        assert!(validate_persistent_meter_event(&event(" ai_units", 1)).is_err());
+        assert!(validate_persistent_meter_event(&event("ai_units ", 1)).is_err());
         assert!(validate_persistent_meter_event(&event(AI_UNITS_METER, -1)).is_err());
+        assert!(validate_persistent_meter_event(&event(
+            AI_UNITS_METER,
+            PERSISTENT_METER_MAX_AMOUNT
+        ))
+        .is_ok());
+        assert!(validate_persistent_meter_event(&event(
+            AI_UNITS_METER,
+            PERSISTENT_METER_MAX_AMOUNT + 1
+        ))
+        .is_err());
+        let mut nil_org = event(AI_UNITS_METER, 1);
+        nil_org.organization_id = Uuid::nil();
+        assert!(validate_persistent_meter_event(&nil_org).is_err());
         let mut inverted = event(AI_UNITS_METER, 1);
         inverted.period_end = inverted.period_start - chrono::Duration::seconds(1);
         assert!(validate_persistent_meter_event(&inverted).is_err());
+    }
+
+    #[test]
+    fn ai_meter_write_policy_rejects_non_ai_meter_names() {
+        for forbidden in ["vm_hours", "cpu_hours", "requests", "AI_UNITS"] {
+            assert!(!is_ai_meter_name(forbidden));
+        }
+        for allowed in [AI_INPUT_TOKENS_METER, AI_OUTPUT_TOKENS_METER, AI_UNITS_METER] {
+            assert!(is_ai_meter_name(allowed));
+        }
     }
 }

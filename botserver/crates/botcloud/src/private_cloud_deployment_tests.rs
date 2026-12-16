@@ -224,6 +224,49 @@ fn ready_requires_all_validation_checks() {
 }
 
 #[test]
+fn a_failed_revalidation_clears_the_previous_ready_stamp() {
+    let mut row = deployment(DeploymentMode::ProviderManaged);
+    apply_deployment_transition(&mut row, DeploymentAction::Approve, "admin", None, now())
+        .expect("approve");
+    apply_deployment_transition(&mut row, DeploymentAction::BeginProvisioning, "system", None, now())
+        .expect("provision");
+    apply_deployment_transition(&mut row, DeploymentAction::BeginValidation, "system", None, now())
+        .expect("validate");
+    apply_validation_result(
+        &mut row,
+        ValidationChecks {
+            health_ok: true,
+            ownership_ok: true,
+            routing_ok: true,
+        },
+        "system",
+        now(),
+    )
+    .expect("ready");
+    assert_eq!(row.validated_at, Some(now()));
+
+    apply_deployment_transition(&mut row, DeploymentAction::NeedsAttention, "system", None, now())
+        .expect("flag attention");
+    apply_deployment_transition(&mut row, DeploymentAction::ResumeValidation, "system", None, now())
+        .expect("resume validation");
+    let failed = apply_validation_result(
+        &mut row,
+        ValidationChecks {
+            health_ok: true,
+            ownership_ok: true,
+            routing_ok: false,
+        },
+        "system",
+        now(),
+    )
+    .expect_err("routing regressed");
+    assert!(matches!(failed, DeploymentError::ValidationFailed(_)));
+    assert_eq!(row.status, "needs_attention");
+    assert!(!row.workspace_ready);
+    assert!(row.validated_at.is_none());
+}
+
+#[test]
 fn cleanup_is_only_allowed_for_owned_unused_resources_with_approval() {
     assert!(cleanup_authorized(
         DeploymentOwnership::ProviderDedicated,
@@ -279,6 +322,10 @@ fn retry_reconciles_an_existing_external_resource_before_creating_another() {
     assert_eq!(
         reconcile_external_resource(None, None).expect("create"),
         ExternalResourceResolution::CreateNew
+    );
+    assert_eq!(
+        reconcile_external_resource(None, Some("i-discovered")).expect("adopt observed"),
+        ExternalResourceResolution::Reuse("i-discovered".to_string())
     );
 }
 

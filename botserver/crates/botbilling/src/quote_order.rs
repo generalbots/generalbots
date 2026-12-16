@@ -87,11 +87,15 @@ pub fn evaluate_acceptance(
 ) -> Result<QuoteStatus, QuoteTransitionError> {
     let current = QuoteStatus::parse(current_status)
         .ok_or_else(|| QuoteTransitionError::UnknownStatus(current_status.to_string()))?;
-    if current == QuoteStatus::Expired || today > valid_until {
-        return Err(QuoteTransitionError::Expired { valid_until });
-    }
     match current {
-        QuoteStatus::Draft | QuoteStatus::Sent | QuoteStatus::Revised => Ok(QuoteStatus::Accepted),
+        QuoteStatus::Draft | QuoteStatus::Sent | QuoteStatus::Revised => {
+            if today > valid_until {
+                Err(QuoteTransitionError::Expired { valid_until })
+            } else {
+                Ok(QuoteStatus::Accepted)
+            }
+        }
+        QuoteStatus::Expired => Err(QuoteTransitionError::Expired { valid_until }),
         other => Err(QuoteTransitionError::InvalidState {
             current: other,
             action: "accept",

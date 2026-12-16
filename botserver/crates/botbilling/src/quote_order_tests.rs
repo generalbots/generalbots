@@ -39,6 +39,23 @@ fn already_terminal_quotes_cannot_be_accepted_again() {
 }
 
 #[test]
+fn a_past_expiry_date_never_rewrites_a_terminal_quote() {
+    for status in ["accepted", "rejected", "converted"] {
+        let err = evaluate_acceptance(status, date(2026, 12, 15), date(2026, 12, 16))
+            .expect_err("terminal status must win over expiry");
+        assert!(matches!(err, QuoteTransitionError::InvalidState { .. }));
+        assert_eq!(status_after_expired_accept(status), None);
+    }
+}
+
+#[test]
+fn a_quote_is_still_acceptable_on_its_valid_until_date() {
+    let status = evaluate_acceptance("sent", date(2026, 12, 16), date(2026, 12, 16))
+        .expect("last valid day");
+    assert_eq!(status, QuoteStatus::Accepted);
+}
+
+#[test]
 fn unknown_status_is_refused() {
     assert!(matches!(
         evaluate_acceptance("mystery", date(2026, 12, 31), date(2026, 12, 16)),

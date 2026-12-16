@@ -52,8 +52,7 @@ fn load_allocations(
          'reserved_units', reserved_units, \
          'rate_micros_per_unit', rate_micros_per_unit) AS body \
          FROM ai_usage_allocations WHERE ledger_id = $1 \
-         ORDER BY CASE bucket_kind WHEN 'included' THEN 0 WHEN 'prepaid' THEN 1 ELSE 2 END, \
-           created_at ASC, id ASC FOR UPDATE",
+         ORDER BY allocation_order ASC, id ASC FOR UPDATE",
     )
     .bind::<SqlUuid, _>(ledger_id)
     .load::<JsonRow>(conn)?;
@@ -76,7 +75,7 @@ fn update_bucket_on_settlement(
          SET reserved_units = reserved_units - $2, \
              consumed_units = consumed_units + $3, \
              remaining_units = remaining_units + $4, updated_at = NOW() \
-         WHERE id = $1 AND reserved_units >= $2 AND status = 'active'",
+         WHERE id = $1 AND reserved_units >= $2 AND status IN ('active', 'expired')",
     )
     .bind::<SqlUuid, _>(bucket_id)
     .bind::<BigInt, _>(reserved)
@@ -135,6 +134,9 @@ pub fn settle_usage(
             return record.view(true);
         }
         let Some(actual) = accepted_units else {
+            if state == AiLedgerState::PendingReview {
+                return record.view(true);
+            }
             // Unknown final count: hold the reservation, never bill an estimate.
             diesel::sql_query(
                 "UPDATE ai_usage_ledger SET state = 'pending_review', updated_at = NOW() \
@@ -255,7 +257,7 @@ pub fn release_usage(
                     "UPDATE ai_credit_buckets \
                      SET reserved_units = reserved_units - $2, \
                          remaining_units = remaining_units + $2, updated_at = NOW() \
-                     WHERE id = $1 AND reserved_units >= $2 AND status = 'active'",
+                     WHERE id = $1 AND reserved_units >= $2 AND status IN ('active', 'expired')",
                 )
                 .bind::<SqlUuid, _>(bucket_id)
                 .bind::<BigInt, _>(allocation.reserved_units)
@@ -273,7 +275,7 @@ pub fn release_usage(
         }
         diesel::sql_query(
             "UPDATE ai_usage_ledger \
-             SET state = 'cancelled', accepted_units = NULL, charge_micros = 0, \
+             SET state = 'released', accepted_units = NULL, charge_micros = 0, \
                  platform_fee_micros = 0, updated_at = NOW() \
              WHERE id = $1",
         )

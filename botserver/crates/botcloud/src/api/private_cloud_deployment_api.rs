@@ -109,15 +109,29 @@ pub(crate) async fn create_deployment(
                     "Quote request does not belong to this organization".to_string(),
                 )
             })?;
-        let status = crate::quote_request::QuoteRequestStatus::parse(&quote.status);
-        if matches!(
-            status,
-            Some(crate::quote_request::QuoteRequestStatus::Closed)
-                | Some(crate::quote_request::QuoteRequestStatus::Withdrawn)
-        ) {
+        let status = crate::quote_request::QuoteRequestStatus::parse(&quote.status).ok_or_else(|| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Unknown quote request status `{}`", quote.status),
+            )
+        })?;
+        if status.is_terminal() {
             return Err((
                 StatusCode::CONFLICT,
                 "A closed or withdrawn quote request cannot become a deployment".to_string(),
+            ));
+        }
+        if quote.branch_id != branch_id
+            || !quote
+                .offer_id
+                .trim()
+                .eq_ignore_ascii_case(body.offer_id.trim())
+            || !quote.deployment_mode.eq_ignore_ascii_case(body.deployment_mode.as_str())
+        {
+            return Err((
+                StatusCode::CONFLICT,
+                "Quote request does not match this deployment's organization, offer or deployment mode"
+                    .to_string(),
             ));
         }
     }
@@ -200,12 +214,17 @@ pub(crate) async fn transition_deployment(
     let mut deployment = load_deployment(service.pool(), org_id, deployment_id)
         .map_err(map_deployment_error)?
         .ok_or_else(|| (StatusCode::NOT_FOUND, "Deployment not found".to_string()))?;
-    let actor = body
-        .actor
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .unwrap_or("org-admin");
+    let authenticated_actor = super::saas_provider_db::actor_email(&headers);
+    let actor = if authenticated_actor == "unknown" {
+        body.actor
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or("org-admin")
+    } else {
+        authenticated_actor.as_str()
+    };
+    let authenticated_subject = crate::branch_scope::subject_from_headers(&headers);
     let now = chrono::Utc::now();
 
     match action {
@@ -219,8 +238,8 @@ pub(crate) async fn transition_deployment(
             )
             .map_err(map_deployment_error)?;
             deployment.approved_at = Some(now);
-            deployment.approved_by = body
-                .approved_by
+            deployment.approved_by = authenticated_subject
+                .or(body.approved_by)
                 .or_else(|| Uuid::parse_str(actor).ok());
             update_deployment(service.pool(), &deployment).map_err(map_deployment_error)?;
         }

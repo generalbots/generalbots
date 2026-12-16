@@ -78,6 +78,71 @@ fn quote_requests_are_enabled_per_explicit_mode() {
 }
 
 #[test]
+fn an_unpurchasable_minimum_configuration_hides_the_starting_price() {
+    let base = fixed_managed_catalog()
+        .offers
+        .into_iter()
+        .next()
+        .expect("managed offer");
+
+    let mut modes_off = base.clone();
+    modes_off.enabled_modes = vec![OfferMode::new(
+        PurchaseMode::RequestQuote,
+        DeploymentMode::ProviderManaged,
+    )];
+    assert_eq!(modes_off.effective_price(), OfferPrice::RequestPricing);
+
+    let mut wrong_sku = base.clone();
+    if let Some(minimum) = wrong_sku.minimum_configuration.as_mut() {
+        minimum.sku = "not-in-catalog".to_string();
+    }
+    assert_eq!(wrong_sku.effective_price(), OfferPrice::RequestPricing);
+
+    let mut wrong_region = base.clone();
+    if let Some(minimum) = wrong_region.minimum_configuration.as_mut() {
+        minimum.region = "ap".to_string();
+    }
+    assert_eq!(wrong_region.effective_price(), OfferPrice::RequestPricing);
+
+    let mut quote_minimum = base.clone();
+    if let Some(minimum) = quote_minimum.minimum_configuration.as_mut() {
+        minimum.purchase_mode = PurchaseMode::RequestQuote;
+    }
+    assert_eq!(quote_minimum.effective_price(), OfferPrice::RequestPricing);
+
+    let mut wrong_currency = base;
+    if let Some(minimum) = wrong_currency.minimum_configuration.as_mut() {
+        minimum.currency = "EUR".to_string();
+    }
+    assert_eq!(wrong_currency.effective_price(), OfferPrice::RequestPricing);
+}
+
+#[test]
+fn a_configured_order_must_match_the_published_minimum_configuration() {
+    let catalog = fixed_managed_catalog();
+    let mut wrong_sku = managed_order("private-cloud-provider-managed");
+    wrong_sku.sku = "vps-large".to_string();
+    assert!(matches!(
+        catalog.validate_configured_order(&wrong_sku, &[]),
+        Err(OfferValidationError::SkuDoesNotDescribeDeployment(_))
+    ));
+
+    let mut wrong_region = managed_order("private-cloud-provider-managed");
+    wrong_region.region = "us".to_string();
+    assert!(matches!(
+        catalog.validate_configured_order(&wrong_region, &[]),
+        Err(OfferValidationError::RegionNotApproved { .. })
+    ));
+
+    let mut lower_currency = managed_order("private-cloud-provider-managed");
+    lower_currency.currency = "usd".to_string();
+    let validated = catalog
+        .validate_configured_order(&lower_currency, &[])
+        .expect("currency normalizes to the published currency");
+    assert_eq!(validated.currency, "USD");
+}
+
+#[test]
 fn a_starting_price_requires_a_published_purchasable_minimum_configuration() {
     let mut offer = default_private_cloud_catalog()
         .offers

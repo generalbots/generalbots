@@ -5,12 +5,12 @@ use crate::ai_subscription::store_subscriptions::{
     hard_cap_used, load_subscription, rollover_if_needed,
 };
 use crate::ai_subscription::types::{
-    AiAllowanceMode, AiLedgerState, BillableSourceType, LedgerEntryView, ReserveUsageRequest,
-    ReserveUsageResult, ResolvedBillableSource,
+    AiAllowanceMode, AiLedgerState, AiSubscription, AiSubscriptionStatus, BillableSourceType,
+    LedgerEntryView, ReserveUsageRequest, ReserveUsageResult, ResolvedBillableSource,
 };
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
-use diesel::sql_types::{BigInt, Jsonb, Nullable, Text, Timestamptz, Uuid as SqlUuid};
+use diesel::sql_types::{BigInt, Int4, Jsonb, Nullable, Text, Timestamptz, Uuid as SqlUuid};
 use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
@@ -175,6 +175,26 @@ fn replay_result(record: LedgerRecord, replayed: bool) -> Result<ReserveUsageRes
     })
 }
 
+fn validate_existing_replay(
+    existing: &LedgerRecord,
+    subscription: &AiSubscription,
+    resolved: &ResolvedBillableSource,
+    req: &ReserveUsageRequest,
+) -> Result<(), AiSubscriptionError> {
+    if existing.subscription_id != Some(subscription.id)
+        || existing.billable_source_id != resolved.billable_source_id
+        || existing.customer_org_id != subscription.customer_org_id
+        || existing.customer_branch_id != subscription.customer_branch_id
+        || existing.seller_org_id != subscription.seller_org_id
+        || existing.bot_id != resolved.bot_id
+        || existing.model_id != resolved.model_id
+        || existing.reserved_units != req.requested_units
+    {
+        return Err(AiSubscriptionError::Conflict);
+    }
+    Ok(())
+}
+
 #[derive(Deserialize)]
 struct BucketRow {
     id: Uuid,
@@ -226,20 +246,17 @@ pub fn reserve_usage(
         {
             return Err(AiAuthorizationError::SellerMismatch.into());
         }
-        let now = Utc::now();
-        rollover_if_needed(conn, &mut subscription, now)?;
-
         if let Some(existing) =
             load_ledger_record(conn, &req.operation_id, &req.metric_component, true)?
         {
-            if existing.subscription_id != Some(subscription.id)
-                || existing.billable_source_id != resolved.billable_source_id
-                || existing.customer_org_id != subscription.customer_org_id
-            {
-                return Err(AiSubscriptionError::Conflict);
-            }
+            validate_existing_replay(&existing, &subscription, resolved, req)?;
             return replay_result(existing, true);
         }
+        if subscription.status != AiSubscriptionStatus::Active {
+            return Err(AiQuotaError::SubscriptionInactive.into());
+        }
+        let now = Utc::now();
+        rollover_if_needed(conn, &mut subscription, now)?;
 
         let late_usage = req.source_timestamp < subscription.period_start;
         let allocation_plan = if resolved.key_ownership.consumes_hosted_credits() {
@@ -277,7 +294,7 @@ pub fn reserve_usage(
                    AND (expires_at IS NULL OR expires_at > $2) \
                    AND (kind != 'included' OR period_start = $3) \
                  ORDER BY CASE kind WHEN 'included' THEN 0 ELSE 1 END, \
-                   expires_at ASC NULLS LAST, created_at ASC FOR UPDATE",
+                   expires_at ASC NULLS LAST, created_at ASC, id ASC FOR UPDATE",
             )
             .bind::<SqlUuid, _>(subscription.id)
             .bind::<Timestamptz, _>(now)
@@ -290,13 +307,11 @@ pub fn reserve_usage(
             let available_included: i64 = buckets
                 .iter()
                 .filter(|b| b.kind == "included")
-                .map(|b| b.remaining_units)
-                .sum();
+                .fold(0i64, |total, b| total.saturating_add(b.remaining_units));
             let available_prepaid: i64 = buckets
                 .iter()
                 .filter(|b| b.kind == "prepaid")
-                .map(|b| b.remaining_units)
-                .sum();
+                .fold(0i64, |total, b| total.saturating_add(b.remaining_units));
             let plan = allocate_reservation(
                 available_included,
                 available_prepaid,
@@ -417,16 +432,12 @@ pub fn reserve_usage(
                 true,
             )?
             .ok_or(AiSubscriptionError::Conflict)?;
-            if existing.subscription_id != Some(subscription.id)
-                || existing.billable_source_id != resolved.billable_source_id
-            {
-                return Err(AiSubscriptionError::Conflict);
-            }
+            validate_existing_replay(&existing, &subscription, resolved, req)?;
             return replay_result(existing, true);
         };
 
         if let Some(writes) = allocation_plan {
-            for write in writes {
+            for (allocation_order, write) in writes.into_iter().enumerate() {
                 if let Some(bucket_id) = write.bucket_id {
                     let updated = diesel::sql_query(
                         "UPDATE ai_credit_buckets \
@@ -444,8 +455,8 @@ pub fn reserve_usage(
                 diesel::sql_query(
                     "INSERT INTO ai_usage_allocations \
                      (id, ledger_id, bucket_id, bucket_kind, reserved_units, accepted_units, \
-                      rate_micros_per_unit, charge_micros) \
-                     VALUES ($1,$2,$3,$4,$5,0,$6,$7)",
+                      rate_micros_per_unit, charge_micros, allocation_order) \
+                     VALUES ($1,$2,$3,$4,$5,0,$6,$7,$8)",
                 )
                 .bind::<SqlUuid, _>(Uuid::new_v4())
                 .bind::<SqlUuid, _>(ledger_id)
@@ -454,6 +465,7 @@ pub fn reserve_usage(
                 .bind::<BigInt, _>(write.units)
                 .bind::<BigInt, _>(write.rate)
                 .bind::<BigInt, _>(write.charge)
+                .bind::<Int4, _>(allocation_order as i32)
                 .execute(conn)?;
             }
         }

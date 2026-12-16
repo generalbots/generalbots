@@ -19,6 +19,31 @@ fn parse_cursor(raw: Option<&str>) -> i64 {
         .max(0)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ReviewPage {
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+    pub(crate) next_cursor: Option<i64>,
+    pub(crate) has_more: bool,
+}
+
+/// Bounded page of the ranked actionable snapshot. Arithmetic is saturating so
+/// a forged cursor near `i64::MAX` can never panic or wrap.
+pub(crate) fn page_bounds(total: usize, offset: i64, limit: i64) -> ReviewPage {
+    let limit = limit.clamp(1, MAX_PAGE_SIZE);
+    let offset = offset.max(0);
+    let total_i64 = total as i64;
+    let start = offset.min(total_i64) as usize;
+    let end = offset.saturating_add(limit).min(total_i64) as usize;
+    let has_more = end < total;
+    ReviewPage {
+        start,
+        end,
+        next_cursor: if has_more { Some(end as i64) } else { None },
+        has_more,
+    }
+}
+
 /// `GET /api/goals/review` — the weekly review, branch- and unit-scoped.
 pub async fn get_weekly_review(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
@@ -70,17 +95,14 @@ pub async fn get_weekly_review(
             now,
         )?;
         let total = snapshot.items.len() as i64;
-        let start = offset.min(total) as usize;
-        let end = (offset + limit).min(total) as usize;
-        let items: Vec<ReviewItem> = snapshot.items[start..end].to_vec();
-        let next_cursor = if (end as i64) < total {
-            Some(format!("c{}", end))
-        } else {
-            None
-        };
-        let has_more = next_cursor.is_some();
+        let page = page_bounds(snapshot.items.len(), offset, limit);
+        let items: Vec<ReviewItem> = snapshot.items[page.start..page.end].to_vec();
+        let next_cursor = page
+            .next_cursor
+            .map(|end| format!("c{}", end));
+        let has_more = page.has_more;
         let partial = has_more || snapshot.truncated;
-        let complete = !snapshot.truncated;
+        let complete = !partial;
         Ok::<_, GoalsError>(serde_json::json!({
             "generated_at": snapshot.generated_at,
             "total": total,

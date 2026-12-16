@@ -106,6 +106,7 @@ pub fn usage_visibility(
                      CASE WHEN accepted_units IS NOT NULL THEN accepted_units ELSE reserved_units END), 0)::bigint) AS body \
                      FROM ai_usage_ledger \
                      WHERE subscription_id = $1 AND period_start = $2 \
+                       AND billable_source_type = 'provider_paid' \
                        AND state IN ('reserved', 'settled', 'pending_review')",
                 )
                 .bind::<SqlUuid, _>(subscription.id)
@@ -202,7 +203,7 @@ pub fn provider_usage_summary(
          'currency', currency) AS body \
          FROM ai_usage_ledger \
          WHERE seller_org_id = $1 AND state = 'settled' \
-           AND period_start >= $2 AND period_start < $3 \
+           AND source_timestamp >= $2 AND source_timestamp < $3 \
          GROUP BY bot_id, model_id, billable_source_type, metric_component, currency \
          ORDER BY bot_id, model_id, billable_source_type, metric_component, currency",
     )

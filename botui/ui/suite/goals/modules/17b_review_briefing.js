@@ -73,7 +73,9 @@
 
   function decisionRows(briefing) {
     const decisions = Array.isArray(briefing.decisions) ? briefing.decisions : [];
+    const complete = briefing && briefing.complete !== false && briefing.truncated !== true;
     if (!decisions.length) {
+      if (!complete) return "";
       return '<p class="empty-message">' +
         escapeHtml(tr("goals-briefing-no-decisions", "No decisions are due in this review.")) + "</p>";
     }
@@ -116,7 +118,9 @@
 
   function staleRows(briefing) {
     const stale = Array.isArray(briefing.stale_evidence) ? briefing.stale_evidence : [];
+    const complete = briefing && briefing.complete !== false && briefing.truncated !== true;
     if (!stale.length) {
+      if (!complete) return "";
       return '<p class="empty-message">' +
         escapeHtml(tr("goals-briefing-no-stale", "No stale evidence in this review.")) + "</p>";
     }
@@ -162,9 +166,9 @@
     box.hidden = false;
     const counts = briefingCounts(briefing);
     const first = !!briefing.first_review;
-    const zeroChange = !first && counts.new === 0 && counts.worsened === 0 &&
-      counts.unresolved === 0 && counts.recovered === 0;
     const complete = briefing.complete !== false && briefing.truncated !== true;
+    const zeroChange = complete && !first && counts.new === 0 && counts.worsened === 0 &&
+      counts.unresolved === 0 && counts.recovered === 0;
     const summary = [
       ["new", tr("goals-briefing-count-new", "New"), counts.new],
       ["worsened", tr("goals-briefing-count-worsened", "Worsened"), counts.worsened],

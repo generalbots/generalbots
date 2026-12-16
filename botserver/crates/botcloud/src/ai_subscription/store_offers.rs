@@ -278,6 +278,28 @@ pub fn create_credit_pack(
     })
 }
 
+pub fn offer_provider_branch(
+    pool: &botlib::db_pool::DbPool,
+    offer_id: Uuid,
+    provider_org_id: Uuid,
+) -> Result<Uuid, AiSubscriptionError> {
+    let mut conn = open_conn(pool)?;
+    let row: Option<JsonRow> = diesel::sql_query(
+        "SELECT jsonb_build_object('provider_branch_id', provider_branch_id) AS body \
+         FROM ai_offers WHERE id = $1 AND provider_org_id = $2 AND status = 'published'",
+    )
+    .bind::<SqlUuid, _>(offer_id)
+    .bind::<SqlUuid, _>(provider_org_id)
+    .get_result::<JsonRow>(&mut conn)
+    .optional()?;
+    let row = row.ok_or(AiAuthorizationError::SellerMismatch)?;
+    row.body
+        .get("provider_branch_id")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|value| Uuid::parse_str(value).ok())
+        .ok_or(AiSubscriptionError::Storage("offer_provider_branch"))
+}
+
 pub(crate) fn load_credit_pack(
     conn: &mut diesel::PgConnection,
     pack_id: Uuid,

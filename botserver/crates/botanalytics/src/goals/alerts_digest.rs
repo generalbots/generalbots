@@ -9,6 +9,14 @@ use super::alerts_types::*;
 use super::cadence::{evaluate_cadence, is_closed_status, CadenceInput, DEFAULT_CADENCE_DAYS};
 use super::*;
 
+#[derive(Debug, diesel::QueryableByName)]
+struct SeverityCountRow {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    severity: String,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    count: i64,
+}
+
 pub(crate) fn load_digest(
     conn: &mut PgConnection,
     org_id: Uuid,
@@ -23,13 +31,20 @@ pub(crate) fn load_digest(
     let threshold = rules
         .iter()
         .find(|rule| {
-            rule.rule_kind == AlertRuleKind::CheckInOverdue.as_str() && rule.key_result_id.is_none()
+            rule.rule_kind == AlertRuleKind::CheckInOverdue.as_str()
+                && rule.key_result_id.is_none()
+                && rule.objective_id.is_none()
         })
         .and_then(|rule| rule.threshold_days)
         .unwrap_or(DEFAULT_CADENCE_DAYS as i32)
         .max(1);
     let objectives_by_id: std::collections::HashMap<Uuid, &ObjectiveScope> =
         objectives.iter().map(|objective| (objective.id, objective)).collect();
+    // Archived objectives and their key results leave every aggregate (#3249).
+    let key_results: Vec<KeyResultScope> = key_results
+        .into_iter()
+        .filter(|key_result| objectives_by_id.contains_key(&key_result.objective_id))
+        .collect();
 
     let objectives_at_risk = objectives
         .iter()
@@ -109,7 +124,6 @@ pub(crate) fn load_digest(
         .count()
         .get_result::<i64>(conn)
         .map_err(|error| GoalsError::Database(error.to_string()))?;
-    let mut alerts_by_severity: BTreeMap<String, i64> = BTreeMap::new();
     let mut new_alerts: Vec<GoalAlert> = alert_rows
         .into_iter()
         .filter(|row| {
@@ -119,9 +133,24 @@ pub(crate) fn load_digest(
         .map(GoalAlert::from)
         .collect();
     new_alerts.truncate(500);
-    alerts_by_severity.extend(super::alerts::count_by_severity(
-        new_alerts.iter().map(|alert| alert.severity.as_str()),
-    ));
+    // Severity totals cover the whole window, not just the 500 sampled rows,
+    // so a large alert burst does not under-report critical/warning counts.
+    let severity_rows = diesel::sql_query(
+        "SELECT severity, COUNT(*) AS count FROM okr_alerts \
+          WHERE org_id = $1 AND branch_id = $2 \
+            AND created_at >= $3 AND created_at <= $4 \
+          GROUP BY severity",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(org_id)
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .bind::<diesel::sql_types::Timestamptz, _>(since)
+    .bind::<diesel::sql_types::Timestamptz, _>(now)
+    .load::<SeverityCountRow>(conn)
+    .map_err(|error| GoalsError::Database(error.to_string()))?;
+    let alerts_by_severity: BTreeMap<String, i64> = severity_rows
+        .into_iter()
+        .map(|row| (row.severity, row.count))
+        .collect();
 
     Ok(GoalsDigest {
         generated_at: now,

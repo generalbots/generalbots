@@ -190,7 +190,9 @@ pub(crate) fn severity(categories: &[&str]) -> u8 {
         2
     } else if categories.contains(&CATEGORY_PENDING_TASK) {
         3
-    } else if categories.contains(&CATEGORY_OVERDUE_CHECK_IN) {
+    } else if categories.contains(&CATEGORY_OVERDUE_CHECK_IN)
+        || categories.contains(&CATEGORY_MISSING_DATA)
+    {
         4
     } else if categories.contains(&CATEGORY_BEHIND_PACE)
         || categories.contains(&CATEGORY_OFF_TRACK)

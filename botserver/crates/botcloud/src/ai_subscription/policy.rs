@@ -9,6 +9,7 @@ use chrono::{DateTime, Datelike, Days, TimeZone, Utc};
 use chrono_tz::Tz;
 
 pub const MAX_UNITS: i64 = 1_000_000_000_000;
+pub const MAX_EXPIRY_DAYS: i32 = 36_500;
 
 pub fn valid_currency(raw: &str) -> bool {
     raw.len() == 3 && raw.chars().all(|c| c.is_ascii_alphabetic())
@@ -172,14 +173,20 @@ fn validate_inline_prepaid_pack(def: &OfferDefinition) -> Result<(), AiSubscript
     }
     match def.prepaid_expiry_policy {
         AiExpiryPolicy::FixedDaysFromPurchase => match def.prepaid_expiry_days {
-            Some(days) if days > 0 => {}
+            Some(days) if (1..=MAX_EXPIRY_DAYS).contains(&days) => {}
             _ => {
                 return Err(AiSubscriptionError::Validation(
-                    "fixed-day prepaid expiry requires expiry_days > 0",
+                    "fixed-day prepaid expiry requires expiry_days in 1..=36500",
                 ))
             }
         },
-        AiExpiryPolicy::Never | AiExpiryPolicy::EndOfBillingPeriod => {}
+        AiExpiryPolicy::Never | AiExpiryPolicy::EndOfBillingPeriod => {
+            if def.prepaid_expiry_days.is_some() {
+                return Err(AiSubscriptionError::Validation(
+                    "expiry_days is only valid for fixed-day expiry",
+                ));
+            }
+        }
     }
     Ok(())
 }
@@ -221,10 +228,10 @@ pub fn validate_credit_pack(
     }
     match req.expiry_policy {
         AiExpiryPolicy::FixedDaysFromPurchase => match req.expiry_days {
-            Some(days) if days > 0 => {}
+            Some(days) if (1..=MAX_EXPIRY_DAYS).contains(&days) => {}
             _ => {
                 return Err(AiSubscriptionError::Validation(
-                    "fixed-day credit pack expiry requires expiry_days > 0",
+                    "fixed-day credit pack expiry requires expiry_days in 1..=36500",
                 ))
             }
         },
@@ -346,23 +353,25 @@ fn local_midnight_utc(
     let naive = date
         .and_hms_opt(0, 0, 0)
         .ok_or(AiSubscriptionError::Validation("invalid period boundary"))?;
-    let localized = match tz.from_local_datetime(&naive) {
-        chrono::LocalResult::Single(dt) => dt,
-        chrono::LocalResult::Ambiguous(earliest, _) => earliest,
-        chrono::LocalResult::None => {
-            let shifted = naive + chrono::Duration::hours(1);
-            match tz.from_local_datetime(&shifted) {
-                chrono::LocalResult::Single(dt) => dt,
-                chrono::LocalResult::Ambiguous(earliest, _) => earliest,
-                chrono::LocalResult::None => {
-                    return Err(AiSubscriptionError::Validation(
-                        "invalid period boundary",
-                    ))
-                }
+    // A DST transition can skip local midnight (or an entire calendar day in
+    // zones such as Pacific/Apia). Walk forward in quarter-hour steps until a
+    // real local instant exists, bounded to 24 hours so an invalid zone/date
+    // cannot loop forever.
+    for step in 0..=96i64 {
+        let candidate = naive
+            .checked_add_signed(chrono::Duration::minutes(step * 15))
+            .ok_or(AiSubscriptionError::Validation("invalid period boundary"))?;
+        match tz.from_local_datetime(&candidate) {
+            chrono::LocalResult::Single(dt) => return Ok(dt.with_timezone(&Utc)),
+            chrono::LocalResult::Ambiguous(earliest, _) => {
+                return Ok(earliest.with_timezone(&Utc))
             }
+            chrono::LocalResult::None => continue,
         }
-    };
-    Ok(localized.with_timezone(&Utc))
+    }
+    Err(AiSubscriptionError::Validation(
+        "invalid period boundary",
+    ))
 }
 
 pub fn quote_total_micros(
@@ -396,12 +405,16 @@ pub fn compute_expiry(
             let days = expiry_days.ok_or(AiSubscriptionError::Validation(
                 "fixed-day expiry requires expiry_days",
             ))?;
-            if days <= 0 {
+            if !(1..=MAX_EXPIRY_DAYS).contains(&days) {
                 return Err(AiSubscriptionError::Validation(
-                    "expiry_days must be positive",
+                    "expiry_days must be in 1..=36500",
                 ));
             }
-            Ok(Some(paid_at + chrono::Duration::days(i64::from(days))))
+            let delta = chrono::Duration::days(i64::from(days));
+            paid_at
+                .checked_add_signed(delta)
+                .map(Some)
+                .ok_or(AiSubscriptionError::Validation("expiry overflow"))
         }
         AiExpiryPolicy::EndOfBillingPeriod => Ok(Some(subscription_period_end)),
     }
@@ -553,16 +566,16 @@ pub fn next_use_charge(
             currency: currency.to_string(),
         };
     }
+    if matches!(hard_cap_remaining, Some(remaining) if remaining <= 0) {
+        return AiNextUseCharge::Blocked {
+            reason: "hard_cap_reached".to_string(),
+        };
+    }
     if included_remaining > 0 {
         return AiNextUseCharge::Included;
     }
     if prepaid_remaining > 0 {
         return AiNextUseCharge::Prepaid;
-    }
-    if matches!(hard_cap_remaining, Some(0)) {
-        return AiNextUseCharge::Blocked {
-            reason: "hard_cap_reached".to_string(),
-        };
     }
     match overage_rate_micros_per_unit {
         Some(rate) if overage_consented => AiNextUseCharge::Overage {
