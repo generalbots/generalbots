@@ -437,3 +437,18 @@
 @media (max-width: 420px) {
   [data-gb-app="fraud"] .stats-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* App windows are narrower than the browser viewport, so the compact layout
+   follows the fraud container itself, not a viewport media query. */
+[data-gb-app="fraud"] { container: fraud-content / inline-size; }
+[data-gb-app="fraud"] .stats-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+@container fraud-content (max-width: 700px) {
+  .fraud-review { grid-template-columns: minmax(0, 1fr); }
+  .fraud-queue-wrap, .fraud-detail { min-width: 0; }
+  [data-gb-app="fraud"] .tabs { flex-wrap: wrap; padding: 0 12px; }
+  [data-gb-app="fraud"] .tab { padding: 10px 12px; }
+  [data-gb-app="fraud"] .content { padding: 12px; }
+}
+@container fraud-content (max-width: 420px) {
+  [data-gb-app="fraud"] .stats-grid { grid-template-columns: minmax(0, 1fr); }
+}
