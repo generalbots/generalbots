@@ -1,0 +1,68 @@
+{
+  "project_start": "2026-01-05",
+  "working_days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+  "hours_per_day": 8,
+  "resources": [
+    {
+      "id": "40880000-0000-4000-8000-000000000001",
+      "name": "Ana",
+      "resource_type": "work",
+      "max_units": 50
+    }
+  ],
+  "tasks": [
+    {
+      "id": "40880000-0000-4000-8000-000000000101",
+      "name": "Design",
+      "start_date": "2026-01-05",
+      "duration_days": 3,
+      "dependencies": []
+    },
+    {
+      "id": "40880000-0000-4000-8000-000000000102",
+      "name": "Build",
+      "start_date": "2026-01-05",
+      "duration_days": 2,
+      "dependencies": [
+        { "predecessor_id": "40880000-0000-4000-8000-000000000101", "dependency_type": "finish_to_start", "lag_days": 0 }
+      ]
+    },
+    {
+      "id": "40880000-0000-4000-8000-000000000103",
+      "name": "Launch",
+      "start_date": "2026-01-05",
+      "duration_days": 1,
+      "is_milestone": true,
+      "dependencies": [
+        { "predecessor_id": "40880000-0000-4000-8000-000000000102", "dependency_type": "finish_to_start", "lag_days": 0 }
+      ]
+    },
+    {
+      "id": "40880000-0000-4000-8000-000000000104",
+      "name": "Review",
+      "start_date": "2026-01-05",
+      "duration_days": 4,
+      "dependencies": []
+    }
+  ],
+  "assignments": [
+    {
+      "id": "40880000-0000-4000-8000-000000000201",
+      "task_id": "40880000-0000-4000-8000-000000000104",
+      "resource_id": "40880000-0000-4000-8000-000000000001",
+      "units": 50,
+      "work_hours": 3,
+      "start_date": "2026-01-05",
+      "end_date": "2026-01-05"
+    },
+    {
+      "id": "40880000-0000-4000-8000-000000000202",
+      "task_id": "40880000-0000-4000-8000-000000000101",
+      "resource_id": "40880000-0000-4000-8000-000000000001",
+      "units": 50,
+      "work_hours": 3,
+      "start_date": "2026-01-05",
+      "end_date": "2026-01-05"
+    }
+  ]
+}
