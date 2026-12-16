@@ -61,7 +61,7 @@ fn check_boot_ready(root: &Path, failures: &mut Vec<String>) -> io::Result<()> {
     );
     require_contains(
         &tauri,
-        r#"window.location.hash === "#gb-boot-ready""#,
+        r##"window.location.hash === "#gb-boot-ready""##,
         "legacy boot fragment is only cleaned up, never written",
         failures,
     );
