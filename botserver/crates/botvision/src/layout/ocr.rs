@@ -64,6 +64,9 @@ pub struct EngineRegion {
     pub confidence: Option<f32>,
     /// Table cells, when the region is a table.
     pub cells: Vec<EngineCell>,
+    /// True when this entry came from the engine's word list (#4000). Words
+    /// feed the review queue and never become layout blocks.
+    pub word: bool,
 }
 
 /// One page of engine output.

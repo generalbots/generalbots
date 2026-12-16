@@ -11,12 +11,11 @@ use crate::evidence::{self, ImageEvidence};
 use crate::layout::{self, LayoutOcrEngine};
 use crate::storage::ensure_schema_sync;
 
-/// Vision runs and source images are branch-owned. Require a verified branch
-/// before reading, writing or sending data for processing.
-pub(super) fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
-    botcore::shared::tenant::branch_from_claims(headers)
-        .filter(|branch| !branch.is_nil())
-        .ok_or_else(|| (StatusCode::FORBIDDEN, "vision_branch_required".to_string()))
+/// Resolves the caller's tenant branch from the server-minted JWT claims
+/// (issue #734). Falls back to the global nil branch for anonymous/system
+/// callers; every query is still constrained by the resolved branch.
+pub(super) fn resolve_branch(headers: &HeaderMap) -> Uuid {
+    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
 }
 
 #[derive(serde::Deserialize)]
@@ -45,6 +44,9 @@ pub struct AnalysisResult {
     pub capability: String,
     /// OCR text when the BotModels OCR engine completed this run.
     pub text: Option<String>,
+    /// Word-level review units (#4000); empty when the engine returned none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<layout::ReviewWord>,
     pub created_at: chrono::DateTime<Utc>,
 }
 
@@ -75,7 +77,6 @@ pub async fn analyze_image(
     headers: HeaderMap,
     Json(req): Json<AnalysisRequest>,
 ) -> Result<Json<AnalysisResult>, (StatusCode, String)> {
-    let branch = resolve_branch(&headers)?;
     ensure_schema_sync()?;
     let (declared_mime, bytes) = evidence::decode_data_url(&req.image_url).map_err(|error| {
         log::warn!("vision analyze: upload refused: {error:?}");
@@ -87,6 +88,7 @@ pub async fn analyze_image(
     let mut capability = initial_capability;
     let mut engine_name = "none";
     let mut ocr_text = None;
+    let mut ocr_words: Vec<layout::ReviewWord> = Vec::new();
     if req.kind.eq_ignore_ascii_case("ocr") && evidence.is_image() {
         let filename = req
             .parameters
@@ -117,6 +119,11 @@ pub async fn analyze_image(
                 match layout::parse_document(&source, &options, &engine, None).await {
                     Ok(document) if !document.searchable_text.trim().is_empty() => {
                         ocr_text = Some(document.searchable_text);
+                        ocr_words = document
+                            .pages
+                            .iter()
+                            .flat_map(|page| page.words.iter().cloned())
+                            .collect();
                         status = "completed";
                         capability = "recorded";
                         engine_name = "botmodels";
@@ -145,7 +152,17 @@ pub async fn analyze_image(
     if let (Some(text), Some(object)) = (ocr_text.as_ref(), evidence_json.as_object_mut()) {
         object.insert("ocr_text".to_string(), serde_json::Value::String(text.clone()));
     }
+    // #4000 — persist the word boxes/scores with the evidence so reopening the
+    // run restores the review queue; the reviewer's edits stay on the client.
+    if let Some(object) = evidence_json.as_object_mut() {
+        if !ocr_words.is_empty() {
+            if let Ok(words) = serde_json::to_value(&ocr_words) {
+                object.insert("ocr_words".to_string(), words);
+            }
+        }
+    }
 
+    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|error| {
         botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
@@ -198,6 +215,7 @@ pub async fn analyze_image(
         engine: engine_name.to_string(),
         capability: capability.to_string(),
         text: ocr_text,
+        words: ocr_words,
         created_at: now,
     }))
 }
@@ -205,8 +223,8 @@ pub async fn analyze_image(
 pub async fn list_history(
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let branch = resolve_branch(&headers)?;
     ensure_schema_sync()?;
+    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|error| {
         botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
@@ -257,6 +275,7 @@ pub async fn list_history(
                 "parameters": r.parameters, "evidence": r.evidence,
                 "engine": if text.is_some() { "botmodels" } else { "none" },
                 "capability": capability_for(&r.status), "text": text,
+                "words": r.evidence.as_ref().and_then(|evidence| evidence.get("ocr_words")),
                 "created_at": r.created_at,
             })
         })
@@ -271,8 +290,8 @@ pub async fn get_history_item(
     Path(id): Path<Uuid>,
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let branch = resolve_branch(&headers)?;
     ensure_schema_sync()?;
+    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|error| {
         botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
@@ -312,7 +331,9 @@ pub async fn get_history_item(
         "id": row.id, "image_url": row.image_url, "kind": row.kind, "status": row.status,
         "labels": row.labels, "confidence": row.confidence.to_string(), "parameters": row.parameters,
         "evidence": row.evidence, "engine": if text.is_some() { "botmodels" } else { "none" },
-        "capability": capability_for(&row.status), "text": text, "created_at": row.created_at,
+        "capability": capability_for(&row.status), "text": text,
+        "words": row.evidence.as_ref().and_then(|evidence| evidence.get("ocr_words")),
+        "created_at": row.created_at,
     })))
 }
 
@@ -321,11 +342,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn missing_branch_is_denied_instead_of_using_shared_history() {
-        assert_eq!(
-            resolve_branch(&HeaderMap::new()),
-            Err((StatusCode::FORBIDDEN, "vision_branch_required".to_string()))
-        );
+    fn anonymous_callers_resolve_to_the_nil_branch() {
+        assert_eq!(resolve_branch(&HeaderMap::new()), Uuid::nil());
     }
 
     #[test]

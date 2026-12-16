@@ -177,6 +177,27 @@ pub struct Block {
     pub latex: Option<String>,
 }
 
+/// One word-level review unit from the OCR engine (#4000).
+///
+/// The reviewer only needs what can be checked against the source: the text,
+/// the box it came from (when the engine measured one) and the engine's own
+/// score. `confidence` stays `None` when the engine returned no score; a
+/// missing score is never rewritten as zero.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReviewWord {
+    /// Stable within the recorded run: `p{page}-w{index}`.
+    pub id: String,
+    pub text: String,
+    /// Normalised to the page's visual frame; `None` when no box was reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bbox: Option<BoundingBox>,
+    /// `0.0..=1.0`; `None` when the engine gave no score.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<f32>,
+    /// One-based page number the word belongs to.
+    pub page: u32,
+}
+
 /// Layout of a single page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PageLayout {
@@ -191,6 +212,9 @@ pub struct PageLayout {
     pub status: PageStatus,
     /// Ordered by reading order.
     pub blocks: Vec<Block>,
+    /// Word-level review units, when the OCR engine answered with words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<ReviewWord>,
     /// Sanitized reason when `status` is `Failed`.
     pub error: Option<String>,
 }

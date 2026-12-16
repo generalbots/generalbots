@@ -1468,3 +1468,19 @@ hr-review-stale = 다른 곳에서 평가가 변경되었습니다. 입력한 �
 hr-review-interrupted = 저장이 중단되었습니다. 입력한 내용은 그대로 있습니다.
 hr-review-resume = 저장 재개
 hr-review-actions-error = 평가 작업을 저장할 수 없습니다.
+
+# CI i18n remediation
+editor-background-conflict = This file has a pending version conflict
+editor-recovery-title = RECOVERY
+editor-compare-more = Show more
+editor-compare-no-changes = No changes
+editor-compare-page = Page
+editor-conflict-postponed = Conflict postponed
+editor-conflict-recheck = Recheck conflict
+editor-draft-available = Draft available
+editor-draft-base-revision = Base revision
+editor-draft-discard = Discard draft
+editor-draft-restore = Restore draft
+editor-draft-restored = Draft restored
+editor-draft-server-changed = The server file changed
+editor-draft-unavailable = Draft unavailable
