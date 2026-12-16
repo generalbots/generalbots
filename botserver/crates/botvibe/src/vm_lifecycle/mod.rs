@@ -13,6 +13,7 @@
 
 mod lifecycle;
 mod reap;
+mod recovery;
 #[cfg(test)]
 mod tests;
 

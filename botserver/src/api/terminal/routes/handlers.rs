@@ -116,17 +116,12 @@ pub(super) async fn create_terminal(
             // return a fixed, safe category the terminal can explain (#1841).
             log::error!("terminal create failed: {e}");
             let lower = e.to_ascii_lowercase();
-            let (status, error, message) = if lower.contains("incus")
-                && (lower.contains("not found")
-                    || lower.contains("no such file")
-                    || lower.contains("cannot find"))
-            {
-                (
-                    axum::http::StatusCode::SERVICE_UNAVAILABLE,
-                    "incus_unavailable",
-                    "Terminal needs Incus, but the incus command was not found on this machine.",
-                )
-            } else if lower.contains("instance")
+            let recover = if is_own_agent_vm {
+                "Send a message in Chat to start your workspace, then reopen Terminal."
+            } else {
+                "Use Run in the Vibe project to start its VM, then reopen Terminal."
+            };
+            let (status, error, message) = if lower.contains("instance")
                 && (lower.contains("not found")
                     || lower.contains("does not exist")
                     || lower.contains("no such"))
@@ -134,25 +129,35 @@ pub(super) async fn create_terminal(
                 (
                     axum::http::StatusCode::CONFLICT,
                     "vm_not_found",
-                    "The workspace VM was not found. Send a message in chat to start it, then reopen the terminal.",
+                    format!("The VM instance was not found. {recover}"),
+                )
+            } else if lower.contains("incus")
+                && (lower.contains("not found")
+                    || lower.contains("no such file")
+                    || lower.contains("cannot find"))
+            {
+                (
+                    axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                    "incus_unavailable",
+                    "Terminal needs Incus, but the incus command was not found on this machine.".to_string(),
                 )
             } else if lower.contains("stopped") || lower.contains("not running") {
                 (
                     axum::http::StatusCode::CONFLICT,
                     "vm_stopped",
-                    "The workspace VM is stopped. Send a message in chat to start it, then reopen the terminal.",
+                    format!("The VM is stopped. {recover}"),
                 )
             } else if lower.contains("permission denied") {
                 (
                     axum::http::StatusCode::FORBIDDEN,
                     "terminal_forbidden",
-                    "The terminal cannot access the workspace VM. Check the Incus permissions and try again.",
+                    "The terminal cannot access the workspace VM. Check the Incus permissions and try again.".to_string(),
                 )
             } else {
                 (
                     axum::http::StatusCode::SERVICE_UNAVAILABLE,
                     "terminal_unavailable",
-                    "The terminal could not start. Check that the workspace VM is running and try again.",
+                    "The terminal could not start. Check that the workspace VM is running and try again.".to_string(),
                 )
             };
             (

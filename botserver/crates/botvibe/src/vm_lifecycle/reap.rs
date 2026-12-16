@@ -1,6 +1,7 @@
 //! `vm_lifecycle::reap` — split per #1443 (AGENTS.md 450-line rule).
 
 use super::*;
+use super::recovery::vm_operation;
 
 fn check_vm_reuse(vm: &VmInstance, branch_id: Uuid, requested_tier: Option<&str>) -> Result<(), String> {
     if vm.branch_id != branch_id {
@@ -114,6 +115,7 @@ impl VmLifecycle {
         require_requested_tier: bool,
     ) -> Result<VmInstance, String> {
         let (env, tier) = Self::validate(req)?;
+        let _operation = vm_operation(project_id, &env)?;
         // #2648 — the container name embeds the tenant tag, so two branches
         // with an identically named project provision distinct instances.
         let container = Self::container_name(project_name, &env, req.runner_enabled, branch_id);
@@ -135,21 +137,6 @@ impl VmLifecycle {
             }
         }
 
-        if let Some(existing) = self.lookup_opt(&project_id, &env)? {
-            check_vm_reuse(&existing, branch_id, require_requested_tier.then_some(tier.as_str()))?;
-            if self.linux_available() {
-                if !self.linux_exists(&existing.container_name)? {
-                    self.provision_container(&existing.container_name, &existing.tier)?;
-                } else if !self.linux_running(&existing.container_name)? {
-                    self.linux_start(&existing.container_name)?;
-                }
-                self.set_status(&existing.id, "running")?;
-            } else {
-                self.set_status(&existing.id, "skipped")?;
-            }
-            return self.lookup(&project_id, &env);
-        }
-
         // Idempotent upsert against the unique `(project_id, env)` index so
         // concurrent create requests converge on one row instead of racing a
         // check-then-act insert.
@@ -168,18 +155,24 @@ impl VmLifecycle {
         .bind::<diesel::sql_types::Bool, _>(req.runner_enabled)
         .execute(&mut conn)
         .map_err(|e| format!("insert vm: {e}"))?;
+        drop(conn);
 
         let inst = self.lookup(&project_id, &env)?;
         check_vm_reuse(&inst, branch_id, require_requested_tier.then_some(tier.as_str()))?;
 
-        if !self.linux_available() {
-            self.set_status(&inst.id, "skipped")?;
-            return self.lookup(&project_id, &env);
+        if let Err(error) = self.skip_if_unavailable() {
+            self.mark_unavailable(&inst, &error)?;
+            return Err(error);
         }
 
         // A concurrent request may have inserted the winning row. Provision
         // the persisted identity and tier, so every request converges on it.
-        if let Err(e) = self.provision_container(&inst.container_name, &inst.tier) {
+        if let Err(e) = self.provision_container(&inst.container_name, &inst.tier).and_then(|()| {
+            match self.provider_state(&inst.container_name)? {
+                super::recovery::ProviderState::Running => Ok(()),
+                _ => Err("The VM provider did not confirm startup".to_string()),
+            }
+        }) {
             self.set_failed(&inst.id, &e)?;
             return Err(e);
         }
@@ -189,7 +182,9 @@ impl VmLifecycle {
 
     pub fn delete(&self, vm_id: Uuid) -> Result<(), String> {
         let inst = self.lookup_by_id(&vm_id)?;
-        if self.linux_available() && self.linux_exists(&inst.container_name)? {
+        let _operation = vm_operation(inst.project_id, &inst.env)?;
+        let inst = self.lookup_by_id(&vm_id)?;
+        if self.linux_exists(&inst.container_name)? {
             self.linux_delete(&inst.container_name)?;
         }
         let mut conn = self.conn()?;
@@ -207,19 +202,7 @@ impl VmLifecycle {
         let vms = self.list(project_id)?;
         let mut deleted = 0usize;
         for vm in &vms {
-            if self.linux_available() && self.linux_exists(&vm.container_name)? {
-                if let Err(e) = self.linux_delete(&vm.container_name) {
-                    log::error!(
-                        "Vibe: delete container {} for project {project_id} failed: {e}",
-                        vm.container_name
-                    );
-                }
-            }
-            let mut conn = self.conn()?;
-            diesel::sql_query("DELETE FROM vm_instances WHERE id = $1")
-                .bind::<diesel::sql_types::Uuid, _>(vm.id)
-                .execute(&mut conn)
-                .map_err(|e| format!("delete vm for project {project_id}: {e}"))?;
+            self.delete(vm.id)?;
             deleted += 1;
         }
         Ok(deleted)
@@ -240,6 +223,16 @@ impl VmLifecycle {
             if vm.env != "production" {
                 continue;
             }
+            let Ok(_operation) = vm_operation(vm.project_id, &vm.env) else {
+                continue;
+            };
+            let vm = match self.lookup_by_id(&vm.id) {
+                Ok(current) => current,
+                Err(error) => {
+                    log::warn!("Vibe prod-VM guard: could not reload VM {}: {error}", vm.id);
+                    continue;
+                }
+            };
             match self.linux_exists(&vm.container_name) {
                 Ok(false) => {
                     // #1444 M3 — a pruned prod container must fail honestly:

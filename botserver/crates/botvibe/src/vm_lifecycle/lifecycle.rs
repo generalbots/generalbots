@@ -1,6 +1,7 @@
 //! `vm_lifecycle::lifecycle` — split per #1443 (AGENTS.md 450-line rule).
 
 use super::*;
+use super::recovery::{vm_operation, ProviderState};
 
 pub const VM_INSTANCES_SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS vm_instances (
@@ -227,14 +228,32 @@ impl VmLifecycle {
 
     pub fn stop(&self, vm_id: Uuid) -> Result<VmInstance, String> {
         let inst = self.lookup_by_id(&vm_id)?;
-        if self.linux_available() {
-            self.linux_stop(&inst.container_name)?;
+        let _operation = vm_operation(inst.project_id, &inst.env)?;
+        let inst = self.lookup_by_id(&vm_id)?;
+        match self.provider_state(&inst.container_name) {
+            Ok(ProviderState::Stopped) => {}
+            Ok(ProviderState::Running) => {
+                if let Err(error) = self.linux_stop(&inst.container_name) {
+                    self.mark_unavailable(&inst, &error)?;
+                    return Err(error);
+                }
+                match self.provider_state(&inst.container_name) {
+                    Ok(ProviderState::Stopped) => {}
+                    observed => {
+                        self.reconcile_snapshot(inst, observed)?;
+                        return Err("The VM provider did not confirm that the instance stopped".to_string());
+                    }
+                }
+            }
+            observed => {
+                let result = self.reconcile_snapshot(inst, observed)?;
+                return Err(result.error.unwrap_or_else(|| {
+                    "The VM provider did not find a stoppable instance".to_string()
+                }));
+            }
         }
-        self.set_status(&inst.id, "stopped")?;
-        Ok(VmInstance {
-            status: "stopped".into(),
-            ..inst
-        })
+        self.update_vm_observation(&inst.id, "stopped", inst.error.as_deref())?;
+        self.lookup_by_id(&inst.id)
     }
 
     pub fn list(&self, project_id: Uuid) -> Result<Vec<VmInstance>, String> {
@@ -251,16 +270,10 @@ impl VmLifecycle {
 
     pub fn sync_status(&self, vm_id: Uuid) -> Result<VmInstance, String> {
         let inst = self.lookup_by_id(&vm_id)?;
-        if !self.linux_available() {
-            return Ok(inst);
-        }
-        let running = self.linux_running(&inst.container_name)?;
-        let wanted = if running { "running" } else { "stopped" };
-        if inst.status != wanted {
-            self.set_status(&inst.id, wanted)?;
-            return self.lookup_by_id(&vm_id);
-        }
-        Ok(inst)
+        let _operation = vm_operation(inst.project_id, &inst.env)?;
+        let vm = self.lookup_by_id(&vm_id)?;
+        let observed = self.provider_state(&vm.container_name);
+        self.reconcile_snapshot(vm, observed)
     }
 
     pub fn get(&self, vm_id: Uuid) -> Result<VmInstance, String> {
@@ -268,12 +281,22 @@ impl VmLifecycle {
     }
 
     pub(crate) fn set_status(&self, id: &Uuid, status: &str) -> Result<(), String> {
+        self.update_vm_observation(id, status, None)
+    }
+
+    pub(super) fn update_vm_observation(
+        &self,
+        id: &Uuid,
+        status: &str,
+        error: Option<&str>,
+    ) -> Result<(), String> {
         let mut conn = self.conn()?;
         diesel::sql_query(
-            "UPDATE vm_instances SET status = $2, error = NULL, updated_at = NOW() WHERE id = $1",
+            "UPDATE vm_instances SET status = $2, error = $3, updated_at = NOW() WHERE id = $1",
         )
         .bind::<diesel::sql_types::Uuid, _>(*id)
         .bind::<diesel::sql_types::Text, _>(status)
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(error)
         .execute(&mut conn)
         .map_err(|e| format!("update vm: {e}"))?;
         Ok(())
@@ -290,29 +313,6 @@ impl VmLifecycle {
         .get_result::<VmRow>(&mut conn)
         .map_err(|e| format!("lookup vm: {e}"))?;
         Ok(row.into_vm())
-    }
-
-    /// #924 — optional lookup that distinguishes "no row" (Ok(None)) from a
-    /// real database failure (Err), so callers never treat a transient DB
-    /// error as "not found".
-    pub(crate) fn lookup_opt(
-        &self,
-        project_id: &Uuid,
-        env: &str,
-    ) -> Result<Option<VmInstance>, String> {
-        let mut conn = self.conn()?;
-        let result = diesel::sql_query(
-            "SELECT id, project_id, org_id, branch_id, project_name, env, tier, status, container_name, runner_enabled, error, created_at, updated_at
-             FROM vm_instances WHERE project_id = $1 AND env = $2",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(project_id)
-        .bind::<diesel::sql_types::Text, _>(env)
-        .get_result::<VmRow>(&mut conn);
-        match result {
-            Ok(row) => Ok(Some(row.into_vm())),
-            Err(diesel::result::Error::NotFound) => Ok(None),
-            Err(e) => Err(format!("lookup vm: {e}")),
-        }
     }
 
     /// #2648 — find the tenant that owns a container name. Used before an

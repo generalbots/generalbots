@@ -481,7 +481,7 @@ pub(crate) async fn run_project_app(
             );
         }
     };
-    match lifecycle.run_dev_app(&vm.container_name, &files, port, database_url.as_deref()) {
+    match lifecycle.run_prepared_dev_app(&vm, &files, port, database_url.as_deref()) {
         Ok(url) => (
             StatusCode::OK,
             Json(serde_json::json!({

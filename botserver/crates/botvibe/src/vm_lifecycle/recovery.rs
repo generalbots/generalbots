@@ -1,0 +1,129 @@
+use super::*;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+
+/// The lifecycle driver operates on the local provider. Keep competing
+/// requests in this process from making conflicting changes to one VM.
+pub(super) fn vm_operation(project_id: Uuid, env: &str) -> Result<MutexGuard<'static, ()>, String> {
+    const SLOTS: usize = 128;
+    static LOCKS: OnceLock<[Mutex<()>; SLOTS]> = OnceLock::new();
+    let mut key = DefaultHasher::new();
+    (project_id, env).hash(&mut key);
+    LOCKS.get_or_init(|| std::array::from_fn(|_| Mutex::new(())))[key.finish() as usize % SLOTS]
+        .try_lock()
+        .map_err(|_| "A VM operation is already in progress. Try again when it finishes.".to_string())
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum ProviderState {
+    Running,
+    Stopped,
+    Missing,
+}
+
+fn instance_state(snapshot: &serde_json::Value, name: &str) -> Result<ProviderState, String> {
+    let rows = snapshot.as_array().ok_or_else(|| "Invalid VM inventory".to_string())?;
+    let Some(instance) = rows.iter().find(|row| row["name"].as_str() == Some(name)) else {
+        return Ok(ProviderState::Missing);
+    };
+    match instance["status"].as_str() {
+        Some(status) if status.eq_ignore_ascii_case("running") => Ok(ProviderState::Running),
+        Some(status) if status.eq_ignore_ascii_case("stopped") => Ok(ProviderState::Stopped),
+        _ => Err("The VM provider did not confirm a running or stopped state".to_string()),
+    }
+}
+
+impl VmLifecycle {
+    pub(super) fn provider_state(&self, name: &str) -> Result<ProviderState, String> {
+        self.skip_if_unavailable()?;
+        instance_state(&self.linux_list()?, name)
+    }
+
+    pub(crate) fn run_prepared_dev_app(
+        &self,
+        prepared: &VmInstance,
+        files: &[serde_json::Value],
+        port: u16,
+        database_url: Option<&str>,
+    ) -> Result<String, String> {
+        let _operation = vm_operation(prepared.project_id, &prepared.env)?;
+        let vm = self.lookup_by_id(&prepared.id)?;
+        if vm.updated_at != prepared.updated_at || vm.status != "running" {
+            return Err("The VM changed during startup. Run the project again.".to_string());
+        }
+        let observed = self.provider_state(&vm.container_name);
+        let vm = self.reconcile_snapshot(vm, observed)?;
+        if vm.status != "running" {
+            return Err(vm.error.unwrap_or_else(|| "The VM stopped during startup".to_string()));
+        }
+        self.run_dev_app(&vm.container_name, files, port, database_url)
+    }
+
+    pub(super) fn mark_unavailable(&self, inst: &VmInstance, error: &str) -> Result<(), String> {
+        // Preserve the last provisioning failure when we cannot inspect the
+        // provider. Once recovery succeeds, a confirmed status clears it.
+        if inst.status == "failed" && inst.error.is_some() {
+            return Ok(());
+        }
+        self.update_vm_observation(&inst.id, "unavailable", Some(error))
+    }
+
+    pub(super) fn reconcile_snapshot(
+        &self,
+        mut vm: VmInstance,
+        observation: Result<ProviderState, String>,
+    ) -> Result<VmInstance, String> {
+        let (status, error) = match observation {
+            Ok(ProviderState::Running) => ("running", None),
+            Ok(ProviderState::Stopped) if vm.status == "failed" => return Ok(vm),
+            Ok(ProviderState::Stopped) => ("stopped", None),
+            Ok(ProviderState::Missing) if vm.status == "failed" => return Ok(vm),
+            Ok(ProviderState::Missing) => (
+                "missing",
+                Some("The VM instance is missing from the provider. Run the project to recover it.".to_string()),
+            ),
+            Err(_) if vm.status == "failed" && vm.error.is_some() => return Ok(vm),
+            Err(error) => ("unavailable", Some(error)),
+        };
+        if vm.status != status || vm.error != error {
+            self.update_vm_observation(&vm.id, status, error.as_deref())?;
+            vm.status = status.to_string();
+            vm.error = error;
+        }
+        Ok(vm)
+    }
+
+    pub(crate) fn list_observed(&self, project_id: Uuid) -> Result<Vec<VmInstance>, String> {
+        let rows = self.list(project_id)?;
+        if rows.is_empty() {
+            return Ok(rows);
+        }
+        rows.into_iter().map(|vm| {
+            let Ok(_operation) = vm_operation(vm.project_id, &vm.env) else {
+                return Ok(VmInstance { status: "busy".to_string(), ..vm });
+            };
+            let current = self.lookup_by_id(&vm.id)?;
+            let observed = self.provider_state(&current.container_name);
+            self.reconcile_snapshot(current, observed)
+        }).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_stopped_and_unavailable_are_different_observations() {
+        let snapshot = serde_json::json!([
+            {"name": "online", "status": "Running"},
+            {"name": "offline", "status": "Stopped"},
+            {"name": "frozen", "status": "Frozen"}
+        ]);
+        assert_eq!(instance_state(&snapshot, "online"), Ok(ProviderState::Running));
+        assert_eq!(instance_state(&snapshot, "offline"), Ok(ProviderState::Stopped));
+        assert_eq!(instance_state(&snapshot, "absent"), Ok(ProviderState::Missing));
+        assert!(instance_state(&snapshot, "frozen").is_err());
+        assert!(instance_state(&serde_json::Value::Null, "absent").is_err());
+    }
+}

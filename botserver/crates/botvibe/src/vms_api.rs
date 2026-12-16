@@ -132,7 +132,7 @@ async fn list_vms(
         Ok(_) => {}
         Err(e) => return forbidden(e),
     }
-    match lifecycle.list(project_id) {
+    match lifecycle.list_observed(project_id) {
         Ok(vms) => ok_list(vms),
         Err(e) => err(e),
     }
@@ -152,7 +152,10 @@ async fn get_vm(
         Ok(_) => {}
         Err(e) => return forbidden(e),
     }
-    ok(vm)
+    match lifecycle.sync_status(vm_id) {
+        Ok(current) => ok(current),
+        Err(error) => err(error),
+    }
 }
 
 async fn delete_vm(
