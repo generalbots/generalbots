@@ -106,10 +106,16 @@ fn apply_conditional_key(
     let Some(conditional) = conditionals.get(key) else {
         return;
     };
-    apply_cell_props(format, &conditional.cell);
+    if !conditional.table.borders.is_empty() {
+        format.borders = format.borders.overlay(&conditional.table.borders);
+    }
+    if let Some(shading) = &conditional.table.shading {
+        format.shading = Some(shading.clone());
+    }
     if !conditional.table.cell_margins.is_empty() {
         format.margins = format.margins.overlay(&conditional.table.cell_margins);
     }
+    apply_cell_props(format, &conditional.cell);
     merge_text(&mut format.text, &conditional.text);
 }
 
@@ -135,6 +141,11 @@ fn apply_cell_props(format: &mut CellFormat, props: &CellStyleProps) {
 }
 
 pub(crate) fn apply_direct_cell(format: &mut CellFormat, cell: &DocxTableCell) {
+    let no_wrap = if cell.no_wrap_specified || cell.no_wrap {
+        Some(cell.no_wrap)
+    } else {
+        None
+    };
     apply_cell_props(
         format,
         &CellStyleProps {
@@ -143,7 +154,7 @@ pub(crate) fn apply_direct_cell(format: &mut CellFormat, cell: &DocxTableCell) {
             margins: cell.margins.clone(),
             vertical_align: cell.vertical_align.clone(),
             text_direction: cell.text_direction.clone(),
-            no_wrap: Some(cell.no_wrap),
+            no_wrap,
         },
     );
     if cell.text_align.is_some() {

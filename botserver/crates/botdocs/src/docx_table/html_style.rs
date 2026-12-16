@@ -31,8 +31,8 @@ pub(crate) fn push_text_style(style: &mut String, text: &TextStyle) {
         style.push_str(&format!("text-decoration:{};", decorations.join(" ")));
     }
     if let Some(color) = &text.color {
-        if !color.trim().is_empty() && !color.eq_ignore_ascii_case("auto") {
-            style.push_str(&format!("color:#{};", escape_html(color)));
+        if let Some(hex) = hex_color_str(color) {
+            style.push_str(&format!("color:#{};", hex));
         }
     }
     if let Some(size) = text.font_size_half_points {
@@ -54,6 +54,11 @@ pub(crate) fn push_text_style(style: &mut String, text: &TextStyle) {
     if text.small_caps == Some(true) {
         style.push_str("font-variant:small-caps;");
     }
+}
+
+pub(crate) fn hex_color_str(value: &str) -> Option<&str> {
+    let value = value.trim().trim_start_matches('#');
+    (value.len() == 6 && value.chars().all(|ch| ch.is_ascii_hexdigit())).then_some(value)
 }
 
 pub(crate) fn width_css(width: TableWidth) -> String {

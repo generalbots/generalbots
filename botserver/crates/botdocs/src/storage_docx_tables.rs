@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use docx_rs::{Table, TableCellContent, TableChild, TableRowChild};
 
-use crate::docx_table::{build_layout, TableRenderCursor};
+use crate::docx_table::{build_layout, grid_gap_cell, TableRenderCursor};
 use crate::storage_core::escape_html;
 
 /// Renders a table and its nested tables. Cell paragraphs keep one `<p>` per
@@ -24,8 +24,12 @@ pub(crate) fn push_table_html(
         html.push_str(r#"<table class="docs-table" style="border-collapse:collapse;width:auto">"#);
     }
 
-    let header_rows = layout.as_ref().map(|layout| layout.header_rows).unwrap_or(0);
     let total_rows = table.rows.len();
+    let header_rows = layout
+        .as_ref()
+        .map(|layout| layout.header_rows)
+        .unwrap_or(0)
+        .min(total_rows);
     if header_rows > 0 {
         html.push_str("<thead>");
     } else {
@@ -42,6 +46,9 @@ pub(crate) fn push_table_html(
             .and_then(|layout| layout.rows.get(row_index));
         if let Some(row_layout) = row_layout {
             html.push_str(&row_layout.open);
+            for gap_index in 0..row_layout.grid_before {
+                html.push_str(&grid_gap_cell("before", gap_index));
+            }
         } else {
             html.push_str("<tr>");
         }
@@ -49,6 +56,15 @@ pub(crate) fn push_table_html(
             let TableRowChild::TableCell(tc) = cell;
             let cell_layout = row_layout.and_then(|row| row.cells.get(cell_index));
             if cell_layout.map(|cell| cell.continuation).unwrap_or(false) {
+                if let Some(raw_table) = raw {
+                    if let Some(raw_cell) = raw_table
+                        .rows
+                        .get(row_index)
+                        .and_then(|row| row.cells.get(cell_index))
+                    {
+                        cursor.skip_nested_tables(&raw_cell.nested_tables);
+                    }
+                }
                 continue;
             }
             let tag = match cell_layout {
@@ -91,6 +107,14 @@ pub(crate) fn push_table_html(
             html.push_str("</");
             html.push_str(tag);
             html.push('>');
+        }
+        if let Some(row_layout) = row_layout {
+            for gap_index in 0..row_layout.grid_after {
+                html.push_str(&grid_gap_cell(
+                    "after",
+                    row_layout.grid_after_start + gap_index,
+                ));
+            }
         }
         html.push_str("</tr>");
     }

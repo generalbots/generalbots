@@ -3,186 +3,9 @@
 use crate::storage_core::escape_html;
 
 use super::layout::CellFormat;
-use super::model::{
-    Border, CellMargin, CellMargins, DocxTable, DocxTableCell, Shading, TableWidth, WidthKind,
-};
+use super::model::{Border, CellMargins, DocxTableCell, Shading, WidthKind};
 
-pub(crate) struct TableOpenSpec<'a> {
-    pub(crate) table: &'a DocxTable,
-    pub(crate) width: Option<TableWidth>,
-    pub(crate) justification: Option<&'a str>,
-    pub(crate) indent: Option<&'a CellMargin>,
-    pub(crate) cell_spacing: Option<&'a CellMargin>,
-    pub(crate) layout: Option<&'a str>,
-    pub(crate) grid: &'a [u32],
-    pub(crate) col_count: usize,
-    pub(crate) header_rows: usize,
-    pub(crate) repeat_header: bool,
-    pub(crate) style_id: Option<&'a str>,
-    pub(crate) any_visible_border: bool,
-    pub(crate) unsupported: &'a [String],
-}
-
-pub(crate) fn table_open_tag(spec: TableOpenSpec<'_>) -> String {
-    let mut classes = String::from("docs-table");
-    if !spec.any_visible_border {
-        classes.push_str(" docs-tbl-noborders");
-    }
-    let mut style = String::new();
-    if let Some(spacing) = spec.cell_spacing {
-        if spacing.kind == WidthKind::Dxa && spacing.value > 0 {
-            style.push_str("border-collapse:separate;");
-            style.push_str(&format!(
-                "border-spacing:{}px;",
-                num(spacing.value as f32 / 15.0)
-            ));
-        } else {
-            style.push_str("border-collapse:collapse;");
-        }
-    } else {
-        style.push_str("border-collapse:collapse;");
-    }
-    match spec.width {
-        Some(width) => style.push_str(&format!("width:{};", width_css(width))),
-        None => style.push_str("width:auto;"),
-    }
-    if spec
-        .layout
-        .map(|value| value.eq_ignore_ascii_case("fixed"))
-        .unwrap_or(false)
-    {
-        style.push_str("table-layout:fixed;");
-    }
-    if let Some(justification) = spec.justification {
-        match justification.to_ascii_lowercase().as_str() {
-            "center" => style.push_str("margin-left:auto;margin-right:auto;"),
-            "right" | "end" => style.push_str("margin-left:auto;margin-right:0;"),
-            "left" | "start" => {}
-            _ => {}
-        }
-    }
-    if let Some(indent) = spec.indent {
-        if indent.kind == WidthKind::Dxa {
-            style.push_str(&format!("margin-left:{}px;", num(indent.value as f32 / 15.0)));
-        }
-    }
-    if spec.table.bidi_visual {
-        style.push_str("direction:rtl;");
-    }
-    let grid_text = spec
-        .grid
-        .iter()
-        .map(|value| value.to_string())
-        .collect::<Vec<_>>()
-        .join(" ");
-    let mut open = format!(
-        r#"<table class="{}" style="{}" data-table-style="{}" data-width-type="{}" data-width="{}" data-layout="{}" data-grid="{}" data-grid-cols="{}" data-tbl-header-rows="{}" data-tbl-look="{:04X}""#,
-        escape_html(&classes),
-        escape_html(&style),
-        escape_html(spec.style_id.unwrap_or("")),
-        escape_html(
-            spec.width
-                .map(|width| width.kind.as_str())
-                .unwrap_or("auto")
-        ),
-        spec.width.map(|width| width.value).unwrap_or(0),
-        escape_html(spec.layout.unwrap_or("auto")),
-        escape_html(&grid_text),
-        spec.col_count,
-        spec.header_rows,
-        spec.table.look.bits,
-    );
-    if spec.repeat_header {
-        open.push_str(r#" data-docs-tbl-repeat="1""#);
-    }
-    if spec.table.look.first_row {
-        open.push_str(r#" data-tbl-look-first-row="1""#);
-    }
-    if spec.table.look.last_row {
-        open.push_str(r#" data-tbl-look-last-row="1""#);
-    }
-    if spec.table.look.first_column {
-        open.push_str(r#" data-tbl-look-first-column="1""#);
-    }
-    if spec.table.look.last_column {
-        open.push_str(r#" data-tbl-look-last-column="1""#);
-    }
-    if spec.table.look.no_h_band {
-        open.push_str(r#" data-tbl-look-no-h-band="1""#);
-    }
-    if spec.table.look.no_v_band {
-        open.push_str(r#" data-tbl-look-no-v-band="1""#);
-    }
-    if spec.table.bidi_visual {
-        open.push_str(r#" dir="rtl""#);
-    }
-    if let Some(caption) = &spec.table.caption {
-        open.push_str(&format!(r#" aria-label="{}""#, escape_html(caption)));
-    }
-    if let Some(description) = &spec.table.description {
-        open.push_str(&format!(
-            r#" data-table-description="{}" aria-description="{}" title="{}""#,
-            escape_html(description),
-            escape_html(description),
-            escape_html(description)
-        ));
-    }
-    if let Some(style_id) = spec.style_id {
-        if !style_id.is_empty() {
-            open.push_str(&format!(
-                r#" data-docx-table-style="{}" data-docx-tbl-style="{}""#,
-                escape_html(style_id),
-                escape_html(style_id)
-            ));
-        }
-    }
-    if !spec.unsupported.is_empty() {
-        open.push_str(&format!(
-            r#" data-docx-compat="{}""#,
-            escape_html(&spec.unsupported.join(","))
-        ));
-    }
-    if let Some(justification) = spec.justification {
-        open.push_str(&format!(
-            r#" data-justification="{}""#,
-            escape_html(justification)
-        ));
-    }
-    if let Some(indent) = spec.indent {
-        open.push_str(&format!(
-            r#" data-indent="{}" data-indent-type="{}""#,
-            indent.value,
-            indent.kind.as_str()
-        ));
-    }
-    if let Some(spacing) = spec.cell_spacing {
-        open.push_str(&format!(
-            r#" data-cell-spacing="{}" data-cell-spacing-type="{}""#,
-            spacing.value,
-            spacing.kind.as_str()
-        ));
-    }
-    open.push('>');
-    if let Some(caption) = &spec.table.caption {
-        open.push_str("<caption>");
-        open.push_str(&escape_html(caption));
-        open.push_str("</caption>");
-    }
-    if !spec.grid.is_empty() {
-        open.push_str("<colgroup>");
-        for twips in spec.grid {
-            let px = *twips as f32 / 15.0;
-            open.push_str(&format!(
-                r#"<col data-twips="{}" data-width="{}" style="width:{}px" />"#,
-                twips,
-                twips,
-                num(px)
-            ));
-        }
-        open.push_str("</colgroup>");
-    }
-    open
-}
+pub(crate) use super::html_table::{table_open_tag, TableOpenSpec};
 
 pub(crate) fn row_open_tag(row: &super::model::DocxTableRow) -> String {
     let mut open = String::from("<tr");
@@ -194,10 +17,12 @@ pub(crate) fn row_open_tag(row: &super::model::DocxTableRow) -> String {
         if let Some(rule) = &row.height_rule {
             open.push_str(&format!(r#" data-height-rule="{}""#, escape_html(rule)));
         }
-        open.push_str(&format!(
-            r#" style="height:{}px""#,
-            num(height as f32 / 15.0)
-        ));
+        if height > 0 {
+            open.push_str(&format!(
+                r#" style="height:{}px""#,
+                num(height as f32 / 15.0)
+            ));
+        }
     }
     if row.cant_split {
         open.push_str(r#" data-cant-split="1""#);
@@ -263,26 +88,24 @@ pub(crate) fn cell_open_tag(spec: CellTagSpec<'_>) -> String {
             r#" scope="col""#
         });
     }
+    let grid_width: u32 = spec
+        .grid
+        .iter()
+        .skip(spec.start_col)
+        .take(spec.span)
+        .copied()
+        .sum();
     if let Some(width) = cell.width {
         open.push_str(&format!(
             r#" data-width="{}" data-width-type="{}""#,
             width.value,
             width.kind.as_str()
         ));
-    } else {
-        let grid_width: u32 = spec
-            .grid
-            .iter()
-            .skip(spec.start_col)
-            .take(spec.span)
-            .copied()
-            .sum();
-        if grid_width > 0 {
-            open.push_str(&format!(
-                r#" data-width="{}" data-width-type="dxa""#,
-                grid_width
-            ));
-        }
+    } else if grid_width > 0 {
+        open.push_str(&format!(
+            r#" data-width="{}" data-width-type="dxa""#,
+            grid_width
+        ));
     }
     open.push_str(&format!(
         r#" data-grid-col="{}" data-grid-span="{}""#,
@@ -309,26 +132,19 @@ pub(crate) fn cell_open_tag(spec: CellTagSpec<'_>) -> String {
     if format.rtl {
         style.push_str("direction:rtl;");
     }
+    let fixed_layout = spec
+        .layout
+        .map(|value| value.eq_ignore_ascii_case("fixed"))
+        .unwrap_or(false);
     if let Some(width) = cell.width {
         let css = width_css(width);
         if !css.is_empty() && css != "auto" {
             style.push_str(&format!("width:{};", css));
-        }
-    } else if spec
-        .layout
-        .map(|value| value.eq_ignore_ascii_case("fixed"))
-        .unwrap_or(false)
-    {
-        let grid_width: u32 = spec
-            .grid
-            .iter()
-            .skip(spec.start_col)
-            .take(spec.span)
-            .copied()
-            .sum();
-        if grid_width > 0 {
+        } else if width.kind == WidthKind::Auto && fixed_layout && grid_width > 0 {
             style.push_str(&format!("width:{}px;", num(grid_width as f32 / 15.0)));
         }
+    } else if fixed_layout && grid_width > 0 {
+        style.push_str(&format!("width:{}px;", num(grid_width as f32 / 15.0)));
     }
     let side_names = ["top", "right", "bottom", "left"];
     for (index, side_name) in side_names.iter().enumerate() {
@@ -345,7 +161,9 @@ pub(crate) fn cell_open_tag(spec: CellTagSpec<'_>) -> String {
     }
     if let Some(shading) = &format.shading {
         if let Some(fill) = shading.visible_fill() {
-            style.push_str(&format!("background-color:#{};", escape_html(fill)));
+            if let Some(hex) = super::html_style::hex_color_str(fill) {
+                style.push_str(&format!("background-color:#{hex};"));
+            }
         }
     }
     let margin_sides = ["top", "right", "bottom", "left"];
@@ -374,16 +192,34 @@ pub(crate) fn cell_open_tag(spec: CellTagSpec<'_>) -> String {
             _ => None,
         };
         if let Some(margin) = margin {
-            if margin.kind == WidthKind::Dxa {
-                style.push_str(&format!(
-                    "padding-{}:{}px;",
-                    side,
-                    num(margin.value as f32 / 15.0)
-                ));
-                open.push_str(&format!(
-                    r#" data-margin-{}="{}""#,
-                    side, margin.value
-                ));
+            match margin.kind {
+                WidthKind::Dxa => {
+                    style.push_str(&format!(
+                        "padding-{}:{}px;",
+                        side,
+                        num(margin.value as f32 / 15.0)
+                    ));
+                    open.push_str(&format!(
+                        r#" data-margin-{}="{}""#,
+                        side, margin.value
+                    ));
+                }
+                WidthKind::Pct => {
+                    style.push_str(&format!(
+                        "padding-{}:{}%;",
+                        side,
+                        num(margin.value as f32 / 50.0)
+                    ));
+                    open.push_str(&format!(
+                        r#" data-margin-{}="{}""#,
+                        side, margin.value
+                    ));
+                }
+                WidthKind::Nil => {
+                    style.push_str(&format!("padding-{}:0px;", side));
+                    open.push_str(&format!(r#" data-margin-{}="0""#, side));
+                }
+                WidthKind::Auto => {}
             }
         }
     }
@@ -395,6 +231,11 @@ pub(crate) fn cell_open_tag(spec: CellTagSpec<'_>) -> String {
         };
         style.push_str(&format!("vertical-align:{};", css_align));
     }
+    let has_text_align = format
+        .text_align
+        .as_deref()
+        .or(format.text.alignment.as_deref())
+        .is_some();
     if let Some(align) = format
         .text_align
         .as_deref()
@@ -412,10 +253,18 @@ pub(crate) fn cell_open_tag(spec: CellTagSpec<'_>) -> String {
         }
     }
     push_text_style(&mut style, &format.text);
+    if spec.is_header_row {
+        if format.text.bold.is_none() {
+            style.push_str("font-weight:normal;");
+        }
+        if !has_text_align {
+            style.push_str("text-align:left;");
+        }
+    }
     if let Some(direction) = format.text_direction.as_deref() {
         match direction.to_ascii_lowercase().as_str() {
             "tbrl" | "tbrlv" | "btlr" => style.push_str("writing-mode:vertical-rl;"),
-            "tblr" => style.push_str("writing-mode:vertical-lr;"),
+            "tblr" | "tblrv" => style.push_str("writing-mode:vertical-lr;"),
             _ => {}
         }
     }
@@ -427,6 +276,14 @@ pub(crate) fn cell_open_tag(spec: CellTagSpec<'_>) -> String {
     }
     open.push('>');
     open
+}
+
+pub(crate) fn grid_gap_cell(gap: &str, grid_col: usize) -> String {
+    format!(
+        r#"<td class="docs-cell-grid-gap" data-grid-gap="{}" data-grid-col="{}" aria-hidden="true" style="border-top:none;border-right:none;border-bottom:none;border-left:none;padding-top:0;padding-right:0;padding-bottom:0;padding-left:0;"></td>"#,
+        escape_html(gap),
+        grid_col
+    )
 }
 
 fn push_text_style(style: &mut String, text: &super::style::TextStyle) {

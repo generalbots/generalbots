@@ -2,13 +2,16 @@
 
 mod html;
 mod html_style;
+mod html_table;
 mod layout;
 mod layout_conditions;
 mod model;
 mod parse;
+mod parse_cells;
 mod style;
 mod style_color;
 mod style_parse;
+mod style_parse_cell;
 mod xml;
 
 use std::io::{Cursor, Read};
@@ -22,6 +25,7 @@ pub use style::{
     TableStyleProps, TextStyle, ThemeColors,
 };
 
+pub(crate) use html::grid_gap_cell;
 pub(crate) use layout::{build_layout, TableLayout};
 pub(crate) use model::TableRenderCursor;
 

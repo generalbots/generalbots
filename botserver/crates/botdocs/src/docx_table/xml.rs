@@ -63,6 +63,9 @@ pub(crate) fn attributes(body: &str) -> Vec<(String, String)> {
             continue;
         }
         let raw_name = &body[name_start..pos];
+        let is_namespace_or_xml = raw_name == "xmlns"
+            || raw_name.starts_with("xmlns:")
+            || raw_name.starts_with("xml:");
         while pos < bytes.len() && bytes[pos].is_ascii_whitespace() {
             pos += 1;
         }
@@ -89,11 +92,15 @@ pub(crate) fn attributes(body: &str) -> Vec<(String, String)> {
                 let value = quick_xml::escape::unescape(raw_value)
                     .map(|decoded| decoded.into_owned())
                     .unwrap_or_else(|_| raw_value.to_string());
-                out.push((local.to_string(), value));
+                if !is_namespace_or_xml {
+                    out.push((local.to_string(), value));
+                }
                 continue;
             }
         }
-        out.push((local.to_string(), String::new()));
+        if !is_namespace_or_xml {
+            out.push((local.to_string(), String::new()));
+        }
     }
     out
 }

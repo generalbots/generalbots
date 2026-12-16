@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use super::html::{cell_open_tag, row_open_tag, table_open_tag, CellTagSpec, TableOpenSpec};
 use super::layout_conditions::{apply_conditionals, apply_direct_cell, ConditionalContext};
 pub(crate) use super::layout_conditions::CellFormat;
-use super::model::{Border, BorderSet, DocxTable, VerticalMerge, WidthKind};
+use super::model::{Border, BorderSet, DocxTable, Shading, VerticalMerge, WidthKind};
 use super::style::{CellStyleProps, StyleConditional, StyleSheet, TableStyleProps, TextStyle};
 
 pub(crate) struct TableLayout {
@@ -18,6 +18,9 @@ pub(crate) struct TableLayout {
 pub(crate) struct RowLayout {
     pub(crate) open: String,
     pub(crate) cells: Vec<CellLayout>,
+    pub(crate) grid_before: usize,
+    pub(crate) grid_after: usize,
+    pub(crate) grid_after_start: usize,
 }
 
 #[derive(Default)]
@@ -32,7 +35,17 @@ pub(crate) fn build_layout(table: &DocxTable, styles: &StyleSheet) -> TableLayou
         .style_id
         .clone()
         .or_else(|| styles.default_table_style.clone());
-    let resolved_style = style_id.as_deref().and_then(|id| styles.resolve(id));
+    let resolved_style = style_id
+        .as_deref()
+        .and_then(|id| styles.resolve(id))
+        .or_else(|| {
+            table.style_id.as_ref().and_then(|_| {
+                styles
+                    .default_table_style
+                    .as_deref()
+                    .and_then(|id| styles.resolve(id))
+            })
+        });
     let style_table: TableStyleProps = resolved_style
         .as_ref()
         .map(|style| style.table.clone())
@@ -56,10 +69,17 @@ pub(crate) fn build_layout(table: &DocxTable, styles: &StyleSheet) -> TableLayou
         .clone()
         .or_else(|| style_table.justification.clone());
     let indent = table.indent.clone().or_else(|| style_table.indent.clone());
-    let cell_spacing = table.cell_spacing.clone();
+    let cell_spacing = table
+        .cell_spacing
+        .clone()
+        .or_else(|| style_table.cell_spacing.clone());
     let layout = table.layout.clone().or_else(|| style_table.layout.clone());
     let table_borders = style_table.borders.overlay(&table.borders);
     let table_margins = style_table.cell_margins.overlay(&table.cell_margins);
+    let table_shading = table
+        .shading
+        .clone()
+        .or_else(|| style_table.shading.clone());
     let row_band_size = table
         .row_band_size
         .or(style_table.row_band_size)
@@ -94,6 +114,12 @@ pub(crate) fn build_layout(table: &DocxTable, styles: &StyleSheet) -> TableLayou
         col_band_size,
     };
 
+    let mut unsupported = table.unsupported.clone();
+    if let Some(shading) = &table_shading {
+        if has_unsupported_shading_pattern(shading) {
+            unsupported.push("shading pattern".to_string());
+        }
+    }
     let mut rows = Vec::with_capacity(row_count);
     for (row_index, row) in table.rows.iter().enumerate() {
         let mut cells = Vec::with_capacity(row.cells.len());
@@ -128,6 +154,11 @@ pub(crate) fn build_layout(table: &DocxTable, styles: &StyleSheet) -> TableLayou
                 span,
             );
             apply_direct_cell(&mut format, cell);
+            if let Some(shading) = &format.shading {
+                if has_unsupported_shading_pattern(shading) {
+                    unsupported.push("shading pattern".to_string());
+                }
+            }
 
             let top = table_border_side(
                 &table_borders,
@@ -175,25 +206,23 @@ pub(crate) fn build_layout(table: &DocxTable, styles: &StyleSheet) -> TableLayou
                 continuation: false,
             });
         }
+        let grid_after_start = col_count.saturating_sub(row.grid_after);
         rows.push(RowLayout {
             open: row_open_tag(row),
             cells,
+            grid_before: row.grid_before,
+            grid_after: row.grid_after,
+            grid_after_start,
         });
     }
 
-    let mut unsupported = table.unsupported.clone();
     for row in &table.rows {
         unsupported.extend(row.unsupported.iter().cloned());
         for cell in &row.cells {
             unsupported.extend(cell.unsupported.iter().cloned());
             if let Some(shading) = &cell.shading {
-                if let Some(pattern) = &shading.pattern {
-                    if !matches!(
-                        pattern.to_ascii_lowercase().as_str(),
-                        "clear" | "solid" | "nil" | "none"
-                    ) {
-                        unsupported.push("shading pattern".to_string());
-                    }
+                if has_unsupported_shading_pattern(shading) {
+                    unsupported.push("shading pattern".to_string());
                 }
             }
         }
@@ -220,6 +249,7 @@ pub(crate) fn build_layout(table: &DocxTable, styles: &StyleSheet) -> TableLayou
         repeat_header,
         style_id: style_id.as_deref(),
         any_visible_border,
+        shading: table_shading.as_ref(),
         unsupported: &unsupported,
     });
 
@@ -229,6 +259,21 @@ pub(crate) fn build_layout(table: &DocxTable, styles: &StyleSheet) -> TableLayou
         rows,
         compatibility_note,
     }
+}
+
+fn has_unsupported_shading_pattern(shading: &Shading) -> bool {
+    shading
+        .pattern
+        .as_deref()
+        .map(|pattern| {
+            let pattern = pattern.trim().to_ascii_lowercase();
+            !pattern.is_empty()
+                && !matches!(
+                    pattern.as_str(),
+                    "clear" | "solid" | "nil" | "none"
+                )
+        })
+        .unwrap_or(false)
 }
 
 fn table_border_side(borders: &BorderSet, side: &str, outer: bool) -> Option<Border> {
@@ -295,10 +340,10 @@ fn resolve_merges(table: &DocxTable) -> (Vec<Vec<usize>>, Vec<Vec<bool>>, Vec<Ve
         let mut next_active: Vec<(usize, usize, usize, usize)> = Vec::new();
         let mut col = row.grid_before;
         for (cell_index, cell) in row.cells.iter().enumerate() {
-            columns[row_index][cell_index] = col;
-            let span = cell.grid_span.max(1);
+            let mut span = cell.grid_span.max(1);
             if cell.v_merge == Some(VerticalMerge::Continue) {
                 if let Some(origin) = active.iter().find(|entry| entry.0 == col).copied() {
+                    span = origin.1.max(1);
                     skips[row_index][cell_index] = true;
                     if let Some(value) = rowspans
                         .get_mut(origin.2)
@@ -316,6 +361,7 @@ fn resolve_merges(table: &DocxTable) -> (Vec<Vec<usize>>, Vec<Vec<bool>>, Vec<Ve
             } else if cell.v_merge == Some(VerticalMerge::Restart) {
                 next_active.push((col, span, row_index, cell_index));
             }
+            columns[row_index][cell_index] = col;
             col += span;
         }
         active = next_active;
@@ -324,19 +370,31 @@ fn resolve_merges(table: &DocxTable) -> (Vec<Vec<usize>>, Vec<Vec<bool>>, Vec<Ve
 }
 
 fn effective_grid(table: &DocxTable, col_count: usize) -> Vec<u32> {
-    if !table.grid.is_empty() {
-        return table.grid.clone();
-    }
     let mut grid = vec![0u32; col_count];
+    for (index, width) in table.grid.iter().enumerate() {
+        if index < grid.len() {
+            grid[index] = *width;
+        }
+    }
     for row in &table.rows {
         let mut col = row.grid_before;
         for cell in &row.cells {
             let span = cell.grid_span.max(1);
             if let Some(width) = cell.width {
                 if width.kind == WidthKind::Dxa && width.value > 0 {
-                    let per_col = width.value / span as u32;
-                    for slot in grid.iter_mut().skip(col).take(span) {
-                        *slot = (*slot).max(per_col);
+                    let start = col.min(grid.len());
+                    let end = (col + span).min(grid.len());
+                    let count = end.saturating_sub(start);
+                    if count > 0 {
+                        let base = width.value / count as u32;
+                        let remainder = width.value % count as u32;
+                        for offset in 0..count {
+                            let slot = &mut grid[start + offset];
+                            if *slot == 0 {
+                                let extra = if (offset as u32) < remainder { 1 } else { 0 };
+                                *slot = base + extra;
+                            }
+                        }
                     }
                 }
             }

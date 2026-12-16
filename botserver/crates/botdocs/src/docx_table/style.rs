@@ -27,7 +27,13 @@ impl ThemeColors {
         tint: Option<&str>,
         shade: Option<&str>,
     ) -> Option<String> {
-        let base = self.colors.get(theme_color)?;
+        let key = theme_color.trim();
+        let base = self.colors.get(key).or_else(|| {
+            self.colors
+                .iter()
+                .find(|entry| entry.0.eq_ignore_ascii_case(key))
+                .map(|entry| entry.1)
+        })?;
         Some(apply_tint_shade(base, tint, shade))
     }
 }
@@ -51,11 +57,13 @@ pub struct TableStyleProps {
     pub width: Option<TableWidth>,
     pub justification: Option<String>,
     pub indent: Option<CellMargin>,
+    pub cell_spacing: Option<CellMargin>,
     pub layout: Option<String>,
     pub borders: BorderSet,
     pub cell_margins: CellMargins,
     pub row_band_size: Option<usize>,
     pub col_band_size: Option<usize>,
+    pub shading: Option<Shading>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -185,6 +193,9 @@ fn overlay_table(base: &mut TableStyleProps, over: &TableStyleProps) {
     if over.indent.is_some() {
         base.indent = over.indent.clone();
     }
+    if over.cell_spacing.is_some() {
+        base.cell_spacing = over.cell_spacing.clone();
+    }
     if over.layout.is_some() {
         base.layout = over.layout.clone();
     }
@@ -199,6 +210,9 @@ fn overlay_table(base: &mut TableStyleProps, over: &TableStyleProps) {
     }
     if over.col_band_size.is_some() {
         base.col_band_size = over.col_band_size;
+    }
+    if over.shading.is_some() {
+        base.shading = over.shading.clone();
     }
 }
 

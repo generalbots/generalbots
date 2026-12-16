@@ -73,11 +73,11 @@ impl Border {
 
     pub fn css_style(&self) -> &'static str {
         match self.style.trim().to_ascii_lowercase().as_str() {
-            "double" => "double",
-            "dashed" | "dashsmallgap" | "dashdotstrok" => "dashed",
+            "double" | "triple" => "double",
+            "dashed" | "dashsmallgap" | "dashdotstroked" | "dashdotstrok" => "dashed",
             "dotted" | "dotdash" | "dotdotdash" => "dotted",
             "thick" | "thickthin..." => "solid",
-            "inset" | "outset" => "groove",
+            "inset" | "outset" | "threedengrave" | "threedemboss" => "groove",
             _ => "solid",
         }
     }
@@ -88,10 +88,14 @@ impl Border {
     }
 
     pub fn css_color(&self) -> String {
-        match self.color.trim() {
-            "" | "auto" | "AUTO" => "#000000".to_string(),
-            value if value.starts_with('#') => value.to_string(),
-            value => format!("#{value}"),
+        let value = self.color.trim().trim_start_matches('#');
+        if value.is_empty() || value.eq_ignore_ascii_case("auto") {
+            return "#000000".to_string();
+        }
+        if value.len() == 6 && value.chars().all(|ch| ch.is_ascii_hexdigit()) {
+            format!("#{}", value.to_ascii_uppercase())
+        } else {
+            "#000000".to_string()
         }
     }
 }
@@ -145,15 +149,26 @@ pub struct Shading {
 
 impl Shading {
     pub fn visible_fill(&self) -> Option<&str> {
-        let fill = self.fill.as_deref()?.trim();
-        if fill.is_empty() || fill.eq_ignore_ascii_case("auto") {
-            return None;
-        }
-        let pattern = self.pattern.as_deref().unwrap_or("clear");
+        let pattern = self
+            .pattern
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or("clear");
         if pattern.eq_ignore_ascii_case("nil") || pattern.eq_ignore_ascii_case("none") {
             return None;
         }
-        Some(fill)
+        let usable = |value: Option<&str>| {
+            value
+                .map(str::trim)
+                .filter(|fill| !fill.is_empty() && !fill.eq_ignore_ascii_case("auto"))
+        };
+        let fill = usable(self.fill.as_deref());
+        if pattern.eq_ignore_ascii_case("solid") {
+            usable(self.color.as_deref()).or(fill)
+        } else {
+            fill
+        }
     }
 }
 
@@ -249,6 +264,9 @@ pub struct DocxTableCell {
     pub margins: CellMargins,
     pub text_direction: Option<String>,
     pub no_wrap: bool,
+    /// Whether `w:noWrap` was authored on this cell (so `w:val="0"` can clear
+    /// a style-level `noWrap`).
+    pub no_wrap_specified: bool,
     pub text_align: Option<String>,
     pub rtl: bool,
     pub nested_tables: Vec<DocxTable>,
@@ -266,6 +284,7 @@ pub struct DocxTable {
     pub look: TableLook,
     pub row_band_size: Option<usize>,
     pub col_band_size: Option<usize>,
+    pub shading: Option<Shading>,
     pub borders: BorderSet,
     pub cell_margins: CellMargins,
     pub grid: Vec<u32>,
@@ -280,13 +299,29 @@ impl DocxTable {
     /// Column count implied by tblGrid and the widest row.
     pub fn column_count(&self) -> usize {
         let mut columns = self.grid.len();
+        let mut active: Vec<(usize, usize)> = Vec::new();
         for row in &self.rows {
+            let mut next_active: Vec<(usize, usize)> = Vec::new();
             let mut count = row.grid_before;
             for cell in &row.cells {
-                count += cell.grid_span.max(1);
+                let mut span = cell.grid_span.max(1);
+                if cell.v_merge == Some(VerticalMerge::Continue) {
+                    if let Some((_, origin_span)) = active
+                        .iter()
+                        .find(|entry| entry.0 == count)
+                        .copied()
+                    {
+                        span = origin_span.max(1);
+                        next_active.push((count, span));
+                    }
+                } else if cell.v_merge == Some(VerticalMerge::Restart) {
+                    next_active.push((count, span));
+                }
+                count += span;
             }
             count += row.grid_after;
             columns = columns.max(count);
+            active = next_active;
         }
         columns
     }
@@ -345,4 +380,23 @@ impl<'a> TableRenderCursor<'a> {
         }
         table
     }
+
+    /// Drops nested tables that belong to a cell skipped by a vertical merge.
+    pub(crate) fn skip_nested_tables(&mut self, nested: &[DocxTable]) {
+        self.next = self.next.saturating_add(count_tables(nested));
+    }
+}
+
+fn count_tables(tables: &[DocxTable]) -> usize {
+    tables
+        .iter()
+        .map(|table| {
+            1 + table
+                .rows
+                .iter()
+                .flat_map(|row| row.cells.iter())
+                .map(|cell| count_tables(&cell.nested_tables))
+                .sum::<usize>()
+        })
+        .sum()
 }

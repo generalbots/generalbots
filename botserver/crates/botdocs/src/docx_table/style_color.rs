@@ -53,9 +53,12 @@ pub(crate) fn parse_theme_colors(xml: &str) -> HashMap<String, String> {
 fn theme_color_in(inner: &str) -> Option<String> {
     let mut pos = 0usize;
     while let Some(tag) = next_tag(inner, pos) {
-        if matches!(tag.local, "srgbClr" | "sysClr") {
+        if !tag.closing && matches!(tag.local, "srgbClr" | "sysClr") {
             if let Some(last) = attr(&tag.body, "lastClr") {
-                return Some(normalise_hex(&last));
+                let hex = normalise_hex(&last);
+                if hex.len() == 6 && hex.chars().all(|ch| ch.is_ascii_hexdigit()) {
+                    return Some(hex);
+                }
             }
             if let Some(value) = attr(&tag.body, "val") {
                 let value = value.trim();
@@ -106,8 +109,10 @@ pub(crate) fn resolve_color(
     theme: &ThemeColors,
 ) -> Option<String> {
     if let Some(theme_color) = theme_color {
-        if let Some(resolved) = theme.resolve(theme_color, tint, shade) {
-            return Some(resolved);
+        if !theme_color.trim().is_empty() {
+            if let Some(resolved) = theme.resolve(theme_color, tint, shade) {
+                return Some(resolved);
+            }
         }
     }
     let direct = direct?.trim();
@@ -117,5 +122,6 @@ pub(crate) fn resolve_color(
     if direct.eq_ignore_ascii_case("auto") {
         return Some("000000".to_string());
     }
-    Some(normalise_hex(direct))
+    let hex = normalise_hex(direct);
+    (hex.len() == 6 && hex.chars().all(|ch| ch.is_ascii_hexdigit())).then_some(hex)
 }

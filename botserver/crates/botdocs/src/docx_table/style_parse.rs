@@ -1,11 +1,13 @@
 use crate::math_omml_scan::next_tag;
 
-use super::model::{Border, BorderSet, CellMargin, CellMargins, Shading, TableWidth, WidthKind};
-use super::style::{
-    CellStyleProps, StyleConditional, TableStyleDef, TableStyleProps, TextStyle, ThemeColors,
-};
-use super::style_color::resolve_color;
+use super::model::CellMargin;
+use super::style::{StyleConditional, TableStyleDef, TableStyleProps, ThemeColors};
+use super::style_parse_cell::{parse_cell_props, paragraph_alignment, parse_text_style};
 use super::xml::{self, attr, attr_u32, element_inner, on_value};
+
+pub(crate) use super::style_parse_cell::{
+    parse_border_set, parse_cell_margins, parse_shading, parse_width, width_kind,
+};
 
 pub(crate) fn parse_table_style(
     tag_body: &str,
@@ -26,10 +28,16 @@ pub(crate) fn parse_table_style(
     };
     let mut pos = 0usize;
     while let Some(tag) = next_tag(inner, pos) {
+        if tag.closing {
+            pos = tag.end;
+            continue;
+        }
         match tag.local {
             "name" => {
                 if let Some((content, after)) = element_inner(inner, &tag) {
-                    def.name = xml::text_content(content);
+                    def.name = attr(&tag.body, "val")
+                        .filter(|value| !value.trim().is_empty())
+                        .unwrap_or_else(|| xml::text_content(content));
                     pos = after;
                     continue;
                 }
@@ -69,9 +77,12 @@ pub(crate) fn parse_table_style(
             }
             "tblStylePr" => {
                 if let Some((content, after)) = element_inner(inner, &tag) {
-                    if let Some(kind) = attr(&tag.body, "type").filter(|kind| !kind.is_empty()) {
+                    if let Some(kind) = attr(&tag.body, "type").filter(|kind| !kind.trim().is_empty()) {
                         let conditional = parse_conditional(content, theme);
-                        let entry = def.conditionals.entry(kind).or_default();
+                        let entry = def
+                            .conditionals
+                            .entry(normalise_conditional_kind(&kind))
+                            .or_default();
                         overlay_conditional(entry, &conditional);
                     }
                     pos = after;
@@ -85,10 +96,39 @@ pub(crate) fn parse_table_style(
     Some(def)
 }
 
+fn normalise_conditional_kind(kind: &str) -> String {
+    let key = kind.trim();
+    let known = [
+        ("wholetable", "wholeTable"),
+        ("firstrow", "firstRow"),
+        ("lastrow", "lastRow"),
+        ("firstcol", "firstCol"),
+        ("lastcol", "lastCol"),
+        ("band1horz", "band1Horz"),
+        ("band2horz", "band2Horz"),
+        ("band1vert", "band1Vert"),
+        ("band2vert", "band2Vert"),
+        ("nwcell", "nwCell"),
+        ("necell", "neCell"),
+        ("swcell", "swCell"),
+        ("secell", "seCell"),
+    ];
+    for (lower, canonical) in known {
+        if key.eq_ignore_ascii_case(lower) {
+            return canonical.to_string();
+        }
+    }
+    key.to_string()
+}
+
 fn parse_conditional(inner: &str, theme: &ThemeColors) -> StyleConditional {
     let mut conditional = StyleConditional::default();
     let mut pos = 0usize;
     while let Some(tag) = next_tag(inner, pos) {
+        if tag.closing {
+            pos = tag.end;
+            continue;
+        }
         match tag.local {
             "tblPr" => {
                 if let Some((content, after)) = element_inner(inner, &tag) {
@@ -137,6 +177,9 @@ fn overlay_conditional(base: &mut StyleConditional, over: &StyleConditional) {
     if over.table.indent.is_some() {
         base.table.indent = over.table.indent.clone();
     }
+    if over.table.cell_spacing.is_some() {
+        base.table.cell_spacing = over.table.cell_spacing.clone();
+    }
     if over.table.layout.is_some() {
         base.table.layout = over.table.layout.clone();
     }
@@ -145,6 +188,15 @@ fn overlay_conditional(base: &mut StyleConditional, over: &StyleConditional) {
     }
     if !over.table.cell_margins.is_empty() {
         base.table.cell_margins = base.table.cell_margins.overlay(&over.table.cell_margins);
+    }
+    if over.table.row_band_size.is_some() {
+        base.table.row_band_size = over.table.row_band_size;
+    }
+    if over.table.col_band_size.is_some() {
+        base.table.col_band_size = over.table.col_band_size;
+    }
+    if over.table.shading.is_some() {
+        base.table.shading = over.table.shading.clone();
     }
     if !over.cell.borders.is_empty() {
         base.cell.borders = base.cell.borders.overlay(&over.cell.borders);
@@ -200,6 +252,10 @@ fn parse_table_props(inner: &str, theme: &ThemeColors) -> TableStyleProps {
     let mut props = TableStyleProps::default();
     let mut pos = 0usize;
     while let Some(tag) = next_tag(inner, pos) {
+        if tag.closing {
+            pos = tag.end;
+            continue;
+        }
         match tag.local {
             "tblBorders" => {
                 if let Some((content, after)) = element_inner(inner, &tag) {
@@ -215,12 +271,23 @@ fn parse_table_props(inner: &str, theme: &ThemeColors) -> TableStyleProps {
                     continue;
                 }
             }
+            "shd" => props.shading = parse_shading(&tag.body, theme),
             "tblW" => props.width = parse_width(&tag.body),
             "jc" => props.justification = attr(&tag.body, "val"),
             "tblInd" => {
                 if let Some(w) = attr_u32(&tag.body, "w") {
-                    let kind = WidthKind::parse(&attr(&tag.body, "type").unwrap_or_default());
-                    props.indent = Some(CellMargin { kind, value: w });
+                    props.indent = Some(CellMargin {
+                        kind: width_kind(&tag.body),
+                        value: w,
+                    });
+                }
+            }
+            "tblCellSpacing" => {
+                if let Some(w) = attr_u32(&tag.body, "w") {
+                    props.cell_spacing = Some(CellMargin {
+                        kind: width_kind(&tag.body),
+                        value: w,
+                    });
                 }
             }
             "tblLayout" => props.layout = attr(&tag.body, "type"),
@@ -235,179 +302,4 @@ fn parse_table_props(inner: &str, theme: &ThemeColors) -> TableStyleProps {
         pos = tag.end;
     }
     props
-}
-
-fn parse_cell_props(inner: &str, theme: &ThemeColors) -> CellStyleProps {
-    let mut props = CellStyleProps::default();
-    let mut pos = 0usize;
-    while let Some(tag) = next_tag(inner, pos) {
-        match tag.local {
-            "tcBorders" => {
-                if let Some((content, after)) = element_inner(inner, &tag) {
-                    props.borders = parse_border_set(content, theme);
-                    pos = after;
-                    continue;
-                }
-            }
-            "shd" => props.shading = parse_shading(&tag.body, theme),
-            "tcMar" => {
-                if let Some((content, after)) = element_inner(inner, &tag) {
-                    props.margins = parse_cell_margins(content);
-                    pos = after;
-                    continue;
-                }
-            }
-            "vAlign" => props.vertical_align = attr(&tag.body, "val"),
-            "textDirection" => props.text_direction = attr(&tag.body, "val"),
-            "noWrap" => props.no_wrap = Some(on_value(attr(&tag.body, "val").as_deref())),
-            _ => {}
-        }
-        pos = tag.end;
-    }
-    props
-}
-
-fn parse_text_style(inner: &str, theme: &ThemeColors) -> TextStyle {
-    let mut style = TextStyle::default();
-    let mut pos = 0usize;
-    while let Some(tag) = next_tag(inner, pos) {
-        match tag.local {
-            "b" => style.bold = Some(on_value(attr(&tag.body, "val").as_deref())),
-            "i" => style.italic = Some(on_value(attr(&tag.body, "val").as_deref())),
-            "u" => style.underline = Some(on_value(attr(&tag.body, "val").as_deref())),
-            "strike" | "dstrike" => {
-                style.strike = Some(on_value(attr(&tag.body, "val").as_deref()));
-            }
-            "color" => {
-                style.color = resolve_color(
-                    attr(&tag.body, "val").as_deref(),
-                    attr(&tag.body, "themeColor").as_deref(),
-                    attr(&tag.body, "themeTint").as_deref(),
-                    attr(&tag.body, "themeShade").as_deref(),
-                    theme,
-                );
-            }
-            "sz" => style.font_size_half_points = attr_u32(&tag.body, "val"),
-            "rFonts" => {
-                style.font_family = attr(&tag.body, "ascii").or_else(|| attr(&tag.body, "hAnsi"));
-            }
-            "caps" => style.all_caps = Some(on_value(attr(&tag.body, "val").as_deref())),
-            "smallCaps" => style.small_caps = Some(on_value(attr(&tag.body, "val").as_deref())),
-            _ => {}
-        }
-        pos = tag.end;
-    }
-    style
-}
-
-fn paragraph_alignment(inner: &str) -> Option<String> {
-    let mut pos = 0usize;
-    while let Some(tag) = next_tag(inner, pos) {
-        if tag.local == "jc" {
-            return attr(&tag.body, "val");
-        }
-        pos = tag.end;
-    }
-    None
-}
-
-pub(crate) fn parse_border_set(inner: &str, theme: &ThemeColors) -> BorderSet {
-    let mut borders = BorderSet::default();
-    let mut pos = 0usize;
-    while let Some(tag) = next_tag(inner, pos) {
-        let border = parse_border(&tag.body, theme);
-        match tag.local {
-            "top" => borders.top = Some(border),
-            "left" | "start" => borders.left = Some(border),
-            "bottom" => borders.bottom = Some(border),
-            "right" | "end" => borders.right = Some(border),
-            "insideH" => borders.inside_h = Some(border),
-            "insideV" => borders.inside_v = Some(border),
-            _ => {}
-        }
-        pos = tag.end;
-    }
-    borders
-}
-
-fn parse_border(body: &str, theme: &ThemeColors) -> Border {
-    let style = attr(body, "val").unwrap_or_else(|| "single".to_string());
-    let size = attr_u32(body, "sz").unwrap_or(4);
-    let space = attr_u32(body, "space").unwrap_or(0);
-    let color = resolve_color(
-        attr(body, "color").as_deref(),
-        attr(body, "themeColor").as_deref(),
-        attr(body, "themeTint").as_deref(),
-        attr(body, "themeShade").as_deref(),
-        theme,
-    )
-    .unwrap_or_else(|| "000000".to_string());
-    Border {
-        style,
-        size,
-        color,
-        space,
-    }
-}
-
-pub(crate) fn parse_shading(body: &str, theme: &ThemeColors) -> Option<Shading> {
-    let pattern = attr(body, "val");
-    let fill_direct = attr(body, "fill");
-    let theme_fill = attr(body, "themeFill");
-    let fill = if theme_fill.is_some() {
-        resolve_color(
-            fill_direct.as_deref(),
-            theme_fill.as_deref(),
-            attr(body, "themeFillTint").as_deref(),
-            attr(body, "themeFillShade").as_deref(),
-            theme,
-        )
-    } else {
-        match fill_direct.as_deref().map(str::trim) {
-            None | Some("") | Some("auto") | Some("AUTO") => None,
-            Some(_) => resolve_color(fill_direct.as_deref(), None, None, None, theme),
-        }
-    };
-    let color = resolve_color(
-        attr(body, "color").as_deref(),
-        attr(body, "themeColor").as_deref(),
-        attr(body, "themeTint").as_deref(),
-        attr(body, "themeShade").as_deref(),
-        theme,
-    );
-    if pattern.is_none() && fill.is_none() && color.is_none() {
-        None
-    } else {
-        Some(Shading {
-            pattern,
-            color,
-            fill,
-        })
-    }
-}
-
-pub(crate) fn parse_cell_margins(inner: &str) -> CellMargins {
-    let mut margins = CellMargins::default();
-    let mut pos = 0usize;
-    while let Some(tag) = next_tag(inner, pos) {
-        if let Some(value) = attr_u32(&tag.body, "w") {
-            let kind = WidthKind::parse(&attr(&tag.body, "type").unwrap_or_default());
-            let margin = Some(CellMargin { kind, value });
-            match tag.local {
-                "top" => margins.top = margin,
-                "left" | "start" => margins.left = margin,
-                "bottom" => margins.bottom = margin,
-                "right" | "end" => margins.right = margin,
-                _ => {}
-            }
-        }
-        pos = tag.end;
-    }
-    margins
-}
-
-pub(crate) fn parse_width(body: &str) -> Option<TableWidth> {
-    let value = attr_u32(body, "w")?;
-    let kind = WidthKind::parse(&attr(body, "type").unwrap_or_default());
-    Some(TableWidth::new(kind, value))
 }
