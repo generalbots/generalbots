@@ -168,10 +168,10 @@ xcode-select --install
 
 ### Getting Started
 
-1. Clone both repositories:
+1. Clone the General Bots repository:
 ```bash
-git clone https://github.com/GeneralBots/botui.git
-git clone https://github.com/GeneralBots/botapp.git
+git clone https://github.com/GeneralBots/generalbots.git
+cd generalbots
 ```
 
 2. Run botapp in development mode:
@@ -180,12 +180,10 @@ cd botapp
 cargo tauri dev --features desktop-local
 ```
 
-`beforeDevCommand` runs the checked-in `dev-static-server.py`, a stdlib-only
-static server that serves `../botui/ui` on `127.0.0.1:3000`, so botui does not
-need a server of its own. It needs only Python 3 (no npm/npx, no network fetch,
-no CDN), keeping dev mode fully offline-first (#2695). It binds loopback only
-and exits non-zero if port 3000 is already in use, so the dev run fails loudly
-instead of quietly loading a stale server while the window still loads `:3000`.
+`beforeDevCommand` runs the standalone Rust server in
+`scripts/botcheck/static-server`. It serves `../botui/ui` on `127.0.0.1:3000`
+using the Rust standard library. Cargo runs the hook with `--offline --locked`.
+The server binds only to loopback and exits non-zero if port 3000 is already in use.
 
 The window stays hidden until `http://localhost:8080/api/product` answers, so
 start the sidecar first from the repository root:

@@ -4,7 +4,7 @@
   "version": "7.1.2",
   "identifier": "org.generalbots.botapp",
   "build": {
-    "beforeDevCommand": "python3 dev-static-server.py",
+    "beforeDevCommand": "cargo run --offline --locked --manifest-path ../scripts/botcheck/static-server/Cargo.toml -- --directory ../botui/ui",
     "beforeBuildCommand": "",
     "devUrl": "http://localhost:3000",
     "frontendDist": "../botui/ui"

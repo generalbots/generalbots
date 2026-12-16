@@ -1859,7 +1859,9 @@ jobs:
           # Keep the server alive across the steps below: record its PID so the
           # final step can stop it even when an audit fails. No new server is
           # started here — this is the same static suite origin as before.
-          nohup python3 -m http.server 3000 --directory /tmp/a11y-static >/tmp/suite-http.log 2>&1 &
+          cargo build --offline --locked --manifest-path scripts/botcheck/static-server/Cargo.toml \
+            --target-dir "$RUNNER_TEMP/botcheck-static"
+          nohup "$RUNNER_TEMP/botcheck-static/debug/dev-static-server" --port 3000 --directory /tmp/a11y-static >/tmp/suite-http.log 2>&1 &
           echo $! > /tmp/suite-http.pid
           for _ in $(seq 1 20); do
             curl -sf http://127.0.0.1:3000/suite/desktop.html >/dev/null && break
@@ -2106,7 +2108,9 @@ jobs:
       - name: Start the static botui server (cloud + login)
         run: |
           set -euo pipefail
-          nohup python3 -m http.server 3100 --directory botui/ui \
+          cargo build --offline --locked --manifest-path scripts/botcheck/static-server/Cargo.toml \
+            --target-dir "$RUNNER_TEMP/botcheck-static"
+          nohup "$RUNNER_TEMP/botcheck-static/debug/dev-static-server" --port 3100 --directory botui/ui \
             > /tmp/botui-static.log 2>&1 &
           echo $! > /tmp/botui-static.pid
           for _ in $(seq 1 30); do
