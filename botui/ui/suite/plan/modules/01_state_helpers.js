@@ -30,11 +30,20 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
   function isServerPlanId(id) { return SERVER_ID_RE.test(String(id || "")); }
   function authToken() {
     try {
-      return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-    } catch (_) { return ""; }
+      if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+        return window.GBSecurity.getToken() || "";
+      }
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        return window.GBSession.token() || "";
+      }
+    } catch (_) { /* shared session unavailable */ }
+    return "";
   }
   function authHeaders(extra) {
     const headers = Object.assign({ "Content-Type": "application/json" }, extra || {});
+    if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+      return window.GBSecurity.buildAuthHeaders(headers);
+    }
     const token = authToken();
     if (token) headers.Authorization = "Bearer " + token;
     return headers;

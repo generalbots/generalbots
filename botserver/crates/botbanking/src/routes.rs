@@ -25,7 +25,6 @@ pub fn configure() -> Router<Arc<AppState>> {
         .route("/api/banking/pix/receive", post(accounts_pix::pix_receive))
         .route("/api/banking/pix/export", get(accounts_pix::export_pix_history))
         .route("/api/banking/statements", get(accounts_pix::list_statements).post(accounts_pix::create_statement))
-        .route("/api/banking/statement-history", post(accounts_pix::import_statement_history))
         .route("/api/banking/statements/:id/download", get(accounts_pix::download_statement))
         .route("/api/banking/settings", get(accounts_pix::get_settings).put(accounts_pix::save_settings))
         .route("/api/banking/settings/reset", post(accounts_pix::reset_settings))

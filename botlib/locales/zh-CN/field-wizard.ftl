@@ -27,6 +27,7 @@ field-wizard-context-send = 发送到 GB…
 field-wizard-context-source = 来源：{ $app }
 field-wizard-empty = 没有可转换的内容
 field-wizard-filter = 筛选操作
+field-wizard-ghost-hint = Tab 接受
 field-wizard-footer-blocked = 被策略阻止
 field-wizard-footer-local = 本地 · { $model }
 field-wizard-footer-pii = 已隐藏个人信息

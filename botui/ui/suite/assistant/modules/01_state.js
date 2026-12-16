@@ -261,25 +261,19 @@ window.GBAssistant = window.GBAssistant || {};
 
 
     A.getToken = function () {
+        if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+            try {
+                var shared = window.GBSecurity.getToken();
+                if (shared) return shared;
+            } catch (e) { /* shared session unavailable */ }
+        }
         if (window.GBSession && typeof window.GBSession.token === "function") {
             try {
                 var sessionToken = window.GBSession.token();
                 if (sessionToken) return sessionToken;
             } catch (e) { /* core session unavailable */ }
         }
-        if (window.GBSecurity && window.GBSecurity.getToken) {
-            return window.GBSecurity.getToken();
-        }
-        try {
-            return (
-                localStorage.getItem("gb-access-token") ||
-                localStorage.getItem("management_token") ||
-                sessionStorage.getItem("gb-access-token") ||
-                null
-            );
-        } catch (e) {
-            return null;
-        }
+        return null;
     };
 
     /* #SSO — the HttpOnly cookie is a session even when no token is readable. */

@@ -1,20 +1,12 @@
-/* Player breakpoints follow the app window, including floating windows. */
+/* Player breakpoints — the library and the queue stay reachable at 390px. */
 
-.player-shell {
-    container: player / inline-size;
-    width: 100%;
-    height: 100%;
-    min-width: 0;
-    min-height: 0;
-}
-
-@container player (min-width: 1025px) {
+@media (min-width: 1025px) {
     .player-app.queue-collapsed {
         grid-template-columns: 292px minmax(0, 1fr);
     }
 }
 
-@container player (max-width: 1180px) {
+@media (max-width: 1180px) {
     .player-app {
         grid-template-columns: 264px minmax(0, 1fr) 288px;
     }
@@ -25,12 +17,8 @@
 }
 
 /* Two columns: the queue becomes an overlay opened by #btn-queue. */
-@container player (max-width: 1024px) {
+@media (max-width: 1024px) {
     .player-app {
-        grid-template-columns: 248px minmax(0, 1fr);
-    }
-
-    .player-app.queue-collapsed {
         grid-template-columns: 248px minmax(0, 1fr);
     }
 
@@ -66,9 +54,8 @@
 }
 
 /* 390px: one column, both rails are drawers. */
-@container player (max-width: 768px) {
-    .player-app,
-    .player-app.queue-collapsed {
+@media (max-width: 768px) {
+    .player-app {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr);
     }
@@ -130,6 +117,10 @@
         min-height: 40px;
     }
 
+    .player-container {
+        min-height: 44vh;
+    }
+
     .playback-controls {
         padding: var(--id-space-2) var(--id-space-3) var(--id-space-3);
     }
@@ -177,23 +168,13 @@
     }
 }
 
-@container player (max-width: 420px) {
+@media (max-width: 420px) {
     .file-meta #file-duration {
         display: none;
     }
 
     .player-actions .btn-icon {
         min-width: 38px;
-    }
-
-    .player-header {
-        flex-wrap: wrap;
-    }
-
-    .player-actions {
-        min-width: 0;
-        flex: 0 1 auto;
-        flex-wrap: wrap;
     }
 
     .playlist-item {

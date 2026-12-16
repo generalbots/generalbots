@@ -16,6 +16,9 @@ pub use botcore::WorkClass as SheetWorkClass;
 
 const MIB: u64 = 1024 * 1024;
 
+/// The process-wide gate (#3717). Sheets shares the budget and the tenant
+/// shares with Docs, Slides, Drive, JSON saves and exports instead of
+/// reserving its own headroom beside them.
 pub fn admission() -> &'static MemoryAdmission {
     botcore::shared::memory_admission::process_admission()
 }
@@ -272,10 +275,19 @@ mod tests {
                             | "cgroup_source"
                             | "cgroup_current_bytes"
                             | "request_budget_bytes"
+                            | "reserved_peak_bytes"
+                            | "peak_reserved_bytes"
                             | "active"
                             | "queued"
+                            | "queued_bytes"
+                            | "tenant_buckets"
+                            | "busiest_tenant_leases"
+                            | "max_leases_per_tenant"
                             | "admitted_total"
                             | "rejected_total"
+                            | "budget_refusals_total"
+                            | "tenant_refusals_total"
+                            | "queue_full_refusals_total"
                     ),
                     "unexpected snapshot field {key}"
                 );

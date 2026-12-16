@@ -5,7 +5,6 @@
 //! creator `owner`; update requires `developer+`; delete requires `owner`.
 
 mod branches;
-mod editor_shared;
 mod limits;
 mod projects;
 mod serve;

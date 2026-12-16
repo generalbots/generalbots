@@ -66,7 +66,7 @@ h.staticTest("#2922 the four required Slides paths are registered with the docum
 
 h.staticTest("#2922 every shipped caller uses the exact registered path", function () {
   var callers = [
-    ["botui/ui/suite/slides/modules/13_delta.js", 'fetch("/api/slides/slide/add"'],
+    ["botui/ui/suite/slides/modules/13_delta.js", 'request("/api/slides/slide/add"'],
     ["botui/ui/suite/slides/modules/13_insert_place.js", 'this.post("/api/slides/slide/add"'],
     ["botui/ui/suite/slides/modules/44_stm_media_controls.js", '"/api/slides/media/list?presentation_id="'],
     ["botserver/crates/botslides/src/ui_fragments/sidebars.rs", 'hx-post="/api/slides/presenter/start"'],
@@ -81,6 +81,11 @@ h.staticTest("#2922 every shipped caller uses the exact registered path", functi
     absent(src, "/api/slides/media/list/", entry[0] + " stale media/list path");
     absent(src, "/api/slides/presenter/start/", entry[0] + " stale presenter/start path");
   });
+
+  var delta = h.readRepo("botui/ui/suite/slides/modules/13_delta.js");
+  contains(delta, "return fetch(url, {",
+    "the delta request helper must POST through fetch");
+  contains(delta, 'method: "POST"', "the delta request helper must keep the POST verb");
 
   var collab = h.readRepo(COLLAB);
   h.assert(collab.length > 12000, "non-vacuity: collab.js is the shipped client");
@@ -178,4 +183,237 @@ h.test("#2947 an unrelated app's HTMX swap never calls the media/list preloader"
   swapListener({ detail: { target: { closest: function () { return null; } } } });
   h.assertEqual(timers.length, 0, "unrelated swap must not schedule a refresh");
   h.assertEqual(calls, 0, "unrelated swap must not issue GET /api/slides/media/list");
+});
+
+var DIALOG_LAYER = "botui/ui/suite/slides/modules/04d_dialog_layer.js";
+var SLIDES_HTML = "botui/ui/suite/slides/slides.html";
+var DIALOG_ADOPTERS = [
+  ["botui/ui/suite/slides/modules/40_stm_state.js",
+    "}else{document.body.appendChild(overlay);}"],
+  ["botui/ui/suite/slides/modules/49_om_dialog.js",
+    "}else{(document.body||document.documentElement).appendChild(overlay);}"],
+  ["botui/ui/suite/slides/modules/62_masters_dialog.js",
+    "}else{document.body.appendChild(overlay);}"]
+];
+
+h.staticTest("#3884 toolbar dialogs mount in the shared Slides dialog host", function () {
+  h.assert(h.fileExistsRepo(DIALOG_LAYER), "the Slides dialog layer must ship");
+  var layer = compact(h.readRepo(DIALOG_LAYER));
+  h.assert(layer.length > 3000, "non-vacuity: the dialog layer is non-trivial");
+
+  contains(layer, 'varHOST_ID="slides-modal-container";',
+    "the layer must reuse the AI dialog's host");
+  contains(layer, 'varAPP_ID="slides-app";',
+    "the layer must fall back to the Slides app root");
+  contains(layer, "if(container)returncontainer;",
+    "a mounted #slides-modal-container must win");
+  contains(layer, "if(app)returnapp;",
+    "the app root is the second choice");
+  contains(layer, "returndocument.body||document.documentElement;",
+    "body is only the last resort");
+  contains(layer, "host.appendChild(overlay);",
+    "open() must append to hostNode(), never document.body");
+  absent(layer, "document.body.appendChild",
+    "the layer must never mount an overlay on body");
+
+  var html = compact(h.readRepo(SLIDES_HTML));
+  contains(html, 'class="modal-host"id="slides-modal-container"',
+    "slides.html must own the host element");
+  contains(html, 'id="slides-app"', "the host must live inside #slides-app");
+  contains(html, '"/suite/slides/modules/04d_dialog_layer.js"',
+    "slides.html must load the dialog layer");
+  var layerAt = html.indexOf("04d_dialog_layer.js");
+  h.assert(layerAt !== -1, "the layer script tag must be found");
+  DIALOG_ADOPTERS.forEach(function (entry) {
+    var module = entry[0].split("/").pop();
+    var at = html.indexOf(module);
+    h.assert(at !== -1, module + " must be loaded by slides.html");
+    h.assert(at > layerAt, module + " must load after the dialog layer");
+  });
+});
+
+h.staticTest("#3884 dialog modules delegate the mount to the shared layer", function () {
+  DIALOG_ADOPTERS.forEach(function (entry) {
+    var file = entry[0];
+    var src = h.readRepo(file);
+    h.assert(src.length > 500, "non-vacuity: non-trivial dialog module " + file);
+    var flat = compact(src);
+
+    contains(flat, "varlayer=window.GBSlidesDialogLayer;",
+      file + " must look up the shared layer");
+    contains(flat, 'if(layer&&typeoflayer.open==="function"){',
+      file + " must open through the layer when present");
+    contains(flat, "entry=layer.open({overlay:overlay,",
+      file + " must hand its overlay to the layer");
+    contains(flat, entry[1],
+      file + " may append to body only without the layer");
+    h.assertEqual(countIn(flat, "if(entry)return;"), 1,
+      file + " must leave Escape to the owning layer");
+    contains(flat, "event.preventDefault();",
+      file + " must keep its Tab trap and fallback Escape");
+  });
+});
+
+h.staticTest("#3884 the dialog layer owns Escape for the topmost dialog only", function () {
+  var layer = compact(h.readRepo(DIALOG_LAYER));
+
+  contains(layer, 'window.addEventListener("keydown",onKeyDown,true);',
+    "Escape must be trapped at window capture, before the shell");
+  contains(layer, 'if(!event||event.key!=="Escape")return;',
+    "the capture handler must only claim Escape");
+  contains(layer, "varentry=topEntry();",
+    "the handler must resolve the top of the stack");
+  contains(layer, "if(!entry)return;",
+    "an empty stack must leave Escape to the shell");
+  contains(layer, "if(top&&top!==entry.dialog&&top!==entry.overlay)return;",
+    "a dialog above the stack keeps Escape (GBKeyboard precedence)");
+  contains(layer, "event.preventDefault();",
+    "a claimed Escape must not reach the fullscreen shell");
+  contains(layer, "event.stopImmediatePropagation();",
+    "a claimed Escape must stop the shell capture handlers");
+  contains(layer, 'closeEntry(entry,"escape",true);',
+    "only the topmost entry closes and focus is restored");
+  absent(layer, 'closeAll("escape")',
+    "Escape must never dismiss the whole stack");
+  contains(layer, "functioncloseEntry(entry,reason,restore)",
+    "every dismissal closes through one path");
+  contains(layer, "stack.splice(at,1);", "a closed entry leaves the stack");
+  contains(layer, 'document.addEventListener("fullscreenchange",onFullscreenChange);',
+    "leaving fullscreen must be observed");
+  contains(layer, 'if(reason==="fullscreen-exit"&&!entries[i].fullscreen)continue;',
+    "exit dismisses only dialogs opened on the fullscreen canvas");
+  contains(layer,
+    'if(kb&&typeofkb.registerOverlay==="function")kb.registerOverlay(entry.dialog);',
+    "the topmost dialog must register with GBKeyboard");
+});
+
+h.test("#3884 open() mounts on the shared host and Escape closes only the top dialog", function () {
+  function node(id) {
+    return {
+      id: id || "", nodeType: 1, className: "", isConnected: true,
+      children: [], parentNode: null,
+      appendChild: function (child) {
+        child.parentNode = this;
+        this.children.push(child);
+        return child;
+      },
+      removeChild: function (child) {
+        var at = this.children.indexOf(child);
+        if (at >= 0) this.children.splice(at, 1);
+        child.parentNode = null;
+        return child;
+      },
+      focus: function () {}
+    };
+  }
+
+  var body = node();
+  var app = node("slides-app");
+  var host = node("slides-modal-container");
+  body.appendChild(app);
+  app.appendChild(host);
+
+  var focusCalls = 0;
+  var opener = node();
+  opener.focus = function () { focusCalls++; };
+
+  var keydown = null;
+  var keydownCapture = false;
+  var registered = [];
+  var topDialog = null;
+
+  var documentStub = {
+    body: body,
+    documentElement: { contains: function () { return true; } },
+    activeElement: opener,
+    fullscreenElement: null,
+    getElementById: function (id) {
+      if (id === "slides-modal-container") return host;
+      if (id === "slides-app") return app;
+      return null;
+    },
+    addEventListener: function () {}
+  };
+
+  var sandbox = {
+    document: documentStub,
+    console: { error: function () {}, log: function () {}, warn: function () {} },
+    addEventListener: function (name, fn, capture) {
+      if (name === "keydown") {
+        keydown = fn;
+        keydownCapture = capture === true;
+      }
+    },
+    GBKeyboard: {
+      topDialog: function () { return topDialog; },
+      registerOverlay: function (el) { registered.push(el); },
+      unregisterOverlay: function (el) {
+        var at = registered.indexOf(el);
+        if (at >= 0) registered.splice(at, 1);
+      }
+    }
+  };
+  sandbox.window = sandbox;
+  h.loadModules(["slides/modules/04d_dialog_layer.js"], sandbox);
+
+  var layer = sandbox.GBSlidesDialogLayer;
+  h.assert(layer && typeof layer.open === "function",
+    "the shipped layer must expose open()");
+  h.assertEqual(layer.host(), host,
+    "host() must resolve #slides-modal-container");
+
+  var one = node();
+  var two = node();
+  var firstDialog = node();
+  var secondDialog = node();
+  layer.open({ overlay: one, dialog: firstDialog });
+  layer.open({ overlay: two, dialog: secondDialog });
+
+  h.assertEqual(host.children.length, 2,
+    "both overlays must mount in the shared host");
+  h.assertEqual(body.children.length, 1,
+    "no overlay may land on body");
+  h.assertEqual(registered.length, 2,
+    "each dialog must register with GBKeyboard");
+  h.assertEqual(layer.depth(), 2, "the stack must hold both dialogs");
+  h.assert(keydown !== null && keydownCapture,
+    "Escape must be captured on window");
+
+  function escape() {
+    var state = { prevented: false, stopped: false };
+    keydown({ key: "Escape",
+      preventDefault: function () { state.prevented = true; },
+      stopImmediatePropagation: function () { state.stopped = true; } });
+    return state;
+  }
+
+  topDialog = firstDialog;
+  var unowned = escape();
+  h.assertEqual(layer.depth(), 2,
+    "a dialog above the stack keeps Escape");
+  h.assert(!unowned.prevented && !unowned.stopped,
+    "an unowned Escape must pass through untouched");
+  h.assertEqual(host.children.length, 2,
+    "an unowned Escape must not dismiss anything");
+
+  topDialog = secondDialog;
+  var owned = escape();
+  h.assert(owned.prevented,
+    "a claimed Escape must not reach the fullscreen shell");
+  h.assert(owned.stopped,
+    "a claimed Escape must stop the shell capture handlers");
+  h.assertEqual(layer.depth(), 1, "only the topmost dialog closes");
+  h.assertEqual(host.children[0], one, "the lower dialog stays mounted");
+  h.assertEqual(registered.length, 1,
+    "only the closed dialog unregisters");
+
+  topDialog = null;
+  escape();
+  h.assertEqual(layer.depth(), 0,
+    "the second Escape closes the remaining dialog");
+  h.assertEqual(host.children.length, 0,
+    "the shared host must be left empty");
+  h.assertEqual(body.children.length, 1, "body never gained an overlay");
+  h.assertEqual(focusCalls, 2,
+    "each dismissal restores focus to the opener");
 });

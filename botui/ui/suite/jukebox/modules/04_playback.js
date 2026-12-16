@@ -27,7 +27,7 @@
     var closeGenreMenu = deps.closeGenreMenu;
 
     async function generateNext() {
-      if (state.replay || state.pending || state.queue.length >= BUFFER_TARGET) return;
+      if (state.pending || state.queue.length >= BUFFER_TARGET) return;
       state.sequence += 1;
       var payload = buildPayload(GENRES[state.genre], state.sequence);
       var requestedGenre = state.genre;
@@ -194,7 +194,7 @@
     }
 
     async function playNextReady() {
-      if (state.replay || !state.queue.length) {
+      if (!state.queue.length) {
         setControls();
         return;
       }
@@ -209,7 +209,6 @@
     }
 
     async function startStation() {
-      if (state.replay) return;
       if (!state.engineReady && !state.current) {
         state.retryGenre = state.genre;
         setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"),
@@ -235,16 +234,6 @@
     }
 
     async function togglePlayback() {
-      if (state.replay) {
-        if (!audio.paused && !audio.ended) audio.pause();
-        else if (state.current) {
-          if (audio.ended) audio.currentTime = 0;
-          try { await audio.play(); }
-          catch (error) { showMessage(t("jukebox-library-replay-failed", "Could not play this recording. Try again.")); }
-        }
-        setControls();
-        return;
-      }
       if (!state.stationActive) { await startStation(); return; }
       if (!audio.paused) { audio.pause(); return; }
       if (state.current && audio.src && !audio.ended) {
@@ -261,12 +250,6 @@
     }
 
     function stopStation() {
-      if (state.replay) {
-        audio.pause();
-        if (audio.currentTime) audio.currentTime = 0;
-        setControls();
-        return;
-      }
       state.token += 1;
       state.pending = null;
       state.stationActive = false;
@@ -287,7 +270,6 @@
 
     async function retryStation() {
       if (typeof deps.checkEngine === "function") await deps.checkEngine();
-      if (state.replay) return;
       if (!state.engineReady && !state.current) {
         setControls();
         return;
@@ -320,25 +302,9 @@
       state.current = null;
     }
 
-    var replay = window.GBJukeboxReplay
-      ? window.GBJukeboxReplay.create(deps, clearCurrentAudio, startStation) : null;
-
-    function dispose() {
-      state.token += 1;
-      state.pending = null;
-      state.stationActive = false;
-      if (state.replay && state.replay.station.url) URL.revokeObjectURL(state.replay.station.url);
-      state.replay = null;
-      clearCurrentAudio();
-    }
-
     function activateGenre(value) {
       if (!GENRES[value]) { closeGenreMenu(true); return; }
       closeGenreMenu(true);
-      if (state.replay) {
-        if (value === state.genre) { replay.returnToStation(); return; }
-        replay.restoreStation();
-      }
       if (value === state.genre) {
         state.highlighted = value;
         updateGenreDisplay();
@@ -379,9 +345,6 @@
       removeTrack: removeTrack,
       stopStation: stopStation,
       retryStation: retryStation,
-      replayTrack: replay && replay.replayTrack,
-      returnToStation: replay && replay.returnToStation,
-      dispose: dispose,
       activateGenre: activateGenre
     };
   }

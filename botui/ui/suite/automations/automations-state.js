@@ -11,15 +11,13 @@ const AutoState = {
     pollTimer: null
 };
 
-function autoToken() {
-    return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-}
-
 async function autoApi(endpoint, options = {}) {
-    const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
-    const token = autoToken();
-    if (token) headers["Authorization"] = "Bearer " + token;
-    const response = await fetch(endpoint, Object.assign({}, options, { headers }));
+    const raw = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+    const headers = window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function"
+        ? window.GBSecurity.buildAuthHeaders(raw)
+        : raw;
+    const send = window.GBSession && typeof window.GBSession.fetch === "function" ? window.GBSession.fetch.bind(window.GBSession) : fetch;
+    const response = await send(endpoint, Object.assign({}, options, { headers }));
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         throw new Error(body.error || autoT("ann-api-failed", "Request failed ({status})", { status: response.status }));

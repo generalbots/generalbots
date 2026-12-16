@@ -22,9 +22,10 @@
     if (cookieProbe) return cookieProbe;
     var hasToken = false;
     try {
-      hasToken = !!(localStorage.getItem("gb-access-token") ||
-        sessionStorage.getItem("gb-access-token") ||
-        localStorage.getItem("management_token"));
+      hasToken = !!(
+        (window.GBSecurity && typeof window.GBSecurity.getToken === "function" && window.GBSecurity.getToken()) ||
+        (window.GBSession && typeof window.GBSession.token === "function" && window.GBSession.token())
+      );
     } catch (e) { hasToken = false; }
     if (hasToken || window.__GB_COOKIE_SESSION__ === true) {
       cookieProbe = Promise.resolve();

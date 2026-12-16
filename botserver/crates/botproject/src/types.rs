@@ -2,13 +2,6 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-mod labor;
-pub use labor::{
-    ApprovedLaborActual, AssignmentLabor, LaborForecast, LaborForecastLine, LaborInputIssue,
-    LaborRateKind, LaborSource, ProjectLaborBudget, UpdateLaborRatesRequest,
-};
-pub(crate) use labor::{currency_fraction_digits, normalize_labor_currency, validate_assignment_labor};
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Project {
     pub id: Uuid,
@@ -47,8 +40,6 @@ pub struct ProjectSettings {
     pub auto_schedule: bool,
     pub show_critical_path: bool,
     pub currency: String,
-    #[serde(default)]
-    pub labor_budget_minor: Option<u64>,
     /// #3726 — the source calendar identity (MS Project `CalendarUID`). Kept so
     /// an exported file points at the same calendar; `None` for projects that
     /// never carried one. Defaulted for snapshots written before this field.
@@ -74,7 +65,6 @@ impl Default for ProjectSettings {
             auto_schedule: true,
             show_critical_path: true,
             currency: "USD".to_string(),
-            labor_budget_minor: None,
             source_calendar_uid: None,
             source_calendar_name: None,
         }
@@ -187,8 +177,6 @@ pub struct Resource {
     pub max_units: f32,
     pub standard_rate: Option<f64>,
     pub overtime_rate: Option<f64>,
-    #[serde(default)]
-    pub rate_currency: Option<String>,
     pub cost_per_use: Option<f64>,
     pub calendar_id: Option<Uuid>,
     pub created_at: DateTime<Utc>,
@@ -212,8 +200,6 @@ pub struct ResourceAssignment {
     pub start_date: NaiveDate,
     pub end_date: NaiveDate,
     pub cost: f64,
-    #[serde(default)]
-    pub labor: Option<AssignmentLabor>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -313,7 +299,6 @@ pub struct CreateProjectRequest {
     pub description: Option<String>,
     pub start_date: NaiveDate,
     pub end_date: Option<NaiveDate>,
-    pub labor_budget: Option<ProjectLaborBudget>,
 }
 
 /// Partial update for a project (issue #873). `None` leaves a field unchanged;
@@ -330,7 +315,6 @@ pub struct UpdateProjectRequest {
     pub end_date: Option<Option<NaiveDate>>,
     #[serde(default)]
     pub status: Option<ProjectStatus>,
-    pub labor_budget: Option<ProjectLaborBudget>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -417,7 +401,6 @@ pub struct CreateResourceRequest {
     pub standard_rate: Option<f64>,
     #[serde(default)]
     pub overtime_rate: Option<f64>,
-    pub rate_currency: Option<String>,
     #[serde(default)]
     pub cost_per_use: Option<f64>,
 }

@@ -13,12 +13,9 @@
                 { "Content-Type": "application/json" },
                 (opts && opts.headers) || {}
             );
-            var token = window.getGBAccessToken
-                ? window.getGBAccessToken()
-                : (localStorage.getItem("gb-access-token") ||
-                    sessionStorage.getItem("gb-access-token") ||
-                    localStorage.getItem("management_token") || "");
-            if (token) headers["Authorization"] = "Bearer " + token;
+            if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+                headers = window.GBSecurity.buildAuthHeaders(headers);
+            }
             return fetch(url, Object.assign({ headers: headers }, opts || {}));
         }
 

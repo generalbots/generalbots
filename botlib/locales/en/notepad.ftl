@@ -33,6 +33,7 @@ notepad-recovery-full = Recently deleted is full. Permanently delete an item bef
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 notepad-find = Find
+notepad-more = More
 notepad-find-replace = Find and replace
 notepad-find-placeholder = Find
 notepad-find-prev = Previous

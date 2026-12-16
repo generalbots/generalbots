@@ -38,17 +38,10 @@
             if (forward) forward.disabled = index >= page.history.length - 1;
         }
 
-        function resolveAccessToken() {
-            if (window.getGBAccessToken) {
-                var readable = window.getGBAccessToken();
-                if (readable) return readable;
-            }
-            return "";
-        }
-
         function authHeaders() {
-            var token = resolveAccessToken();
-            return token ? { Authorization: "Bearer " + token } : {};
+            var security = window.GBSecurity;
+            return security && typeof security.buildAuthHeaders === "function"
+                ? security.buildAuthHeaders({}) : {};
         }
 
         function cancelPage(page) {

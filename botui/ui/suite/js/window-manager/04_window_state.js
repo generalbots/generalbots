@@ -45,27 +45,16 @@
         && (!opts || opts.approvedWindow !== host)) {
       if (host.gbClosing) return host.gbClosing;
       const focused = document.activeElement;
-      const restoreFocus = focused && host.contains(focused);
-      const wasInert = host.inert;
-      if (restoreFocus) focused.blur();
+      if (focused && host.contains(focused)) focused.blur();
       host.inert = true;
       host.gbClosing = Promise.resolve().then(() => app.gbBeforeClose())
         .then(ok => {
           if (ok === true && document.getElementById(`window-${id}`) === host) {
             return this.close(id, Object.assign({}, opts, { approvedWindow: host }));
           }
-          return false;
         })
-        .catch(error => {
-          console.warn("Could not close editor", error);
-          return false;
-        })
-        .then(closed => {
-          host.inert = wasInert;
-          delete host.gbClosing;
-          if (!closed && restoreFocus && focused.isConnected) focused.focus();
-          return closed;
-        });
+        .catch(error => console.warn("Could not close editor", error))
+        .finally(() => { host.inert = false; delete host.gbClosing; });
       return host.gbClosing;
     }
     // #3379 — every close goes through the shared guard (see
@@ -73,7 +62,6 @@
     // the guard allows it; without 04b loaded it keeps the old behaviour.
     if (typeof this._requestClose === "function") return this._requestClose(id, opts);
     this._closeNow(id, opts);
-    return true;
   },
 
   _closeNow(id, opts) {

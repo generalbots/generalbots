@@ -1,0 +1,80 @@
+/* #3680 — the mail app window is narrower than the browser viewport, so the
+ * compact drawer/toolbar layout follows the mail shell container instead of
+ * the viewport media query. */
+#mailTplSlot1,
+[data-gb-window-app="mail"] #mailTplSlot1 {
+    container: mail-shell / inline-size;
+}
+
+@container mail-shell (max-width: 720px) {
+
+    /* #3814 — the drawer toggle stays in this visible toolbar; only the
+     * <aside> below is translated off-canvas. Pinned to the trailing edge so
+     * the 44px target remains reachable while the drawer covers the left
+     * 84vw of the frame. */
+    .mail-mobile-actions {
+        display: flex;
+        order: 2;
+        margin-inline-start: auto;
+    }
+
+    .mail-layout,
+    .mail-layout.is-rail-collapsed {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .mail-sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 1300;
+        width: min(84vw, 320px);
+        transform: translateX(-100%);
+        transition: transform var(--id-dur-fast) var(--id-ease);
+        box-shadow: var(--id-shadow-float);
+    }
+
+    .mail-layout.is-rail-open .mail-sidebar {
+        transform: none;
+    }
+
+    .mail-toolbar {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .mail-toolbar .mail-current {
+        max-width: 40vw;
+    }
+
+    .mail-toolbar .search-box {
+        order: 3;
+        flex-basis: 100%;
+    }
+
+    .mail-compose-fab {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        z-index: 1200;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 52px;
+        height: 52px;
+        border: 0;
+        border-radius: 50%;
+        background: var(--id-accent);
+        color: var(--id-on-accent);
+        box-shadow: var(--id-shadow-float);
+        cursor: pointer;
+    }
+
+    .mail-compose-fab:focus-visible {
+        box-shadow: var(--id-focus);
+    }
+
+    .thread-msg-actions,
+    .thread-reader-tools {
+        gap: 6px;
+    }
+}

@@ -1993,6 +1993,8 @@ learn-app-error-request = Не удалось выполнить запрос. �
 # ---------------------------------------------------------------------------
 notes-arrange = Упорядочить
 notes-list-view = Список
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = Скрыть доску
 notes-show-board = Показать доску
 notes-board-hidden = Доска скрыта. Ваши заметки по-прежнему сохранены.

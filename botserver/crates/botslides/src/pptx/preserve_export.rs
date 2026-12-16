@@ -44,18 +44,11 @@ pub async fn export_presentation_pptx<D: DriveOps>(
     presentation: &Presentation,
 ) -> Result<ExportedPptx, String> {
     let original = load_presentation_pptx(drive, user_id, &presentation.id).await;
-    export_pptx_with_original(presentation, original.as_deref())
-}
-
-pub(crate) fn export_pptx_with_original(
-    presentation: &Presentation,
-    original: Option<&[u8]>,
-) -> Result<ExportedPptx, String> {
     let mut reason: Option<&'static str> = None;
     let mut patch = PptxPatchReport::new();
     let mut refused = false;
 
-    if let Some(original) = original {
+    if let Some(original) = original.as_deref() {
         match load_pptx_preserving(original) {
             Ok(parsed) => {
                 let source = SourceTexts::of(&parsed);
@@ -102,7 +95,7 @@ pub(crate) fn export_pptx_with_original(
     }
 
     let regenerated = crate::pptx::export_to_pptx(presentation)?;
-    if let Some(original) = original {
+    if let Some(original) = original.as_deref() {
         if let Some(merged) = keep_original_theme(&regenerated, original) {
             return Ok(ExportedPptx {
                 bytes: merged,

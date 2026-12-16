@@ -33,6 +33,7 @@ notepad-recovery-full = La papelera de eliminadas recientemente está llena. Eli
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 notepad-find = Buscar
+notepad-more = More
 notepad-find-replace = Buscar y reemplazar
 notepad-find-placeholder = Buscar
 notepad-find-prev = Anterior

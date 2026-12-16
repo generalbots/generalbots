@@ -533,3 +533,26 @@
     #campaign-form > .studio-editor-area,
     #campaign-form > .studio-preview-area { grid-column: 1 / -1; }
 }
+
+/* #3686 — app windows are narrower than the browser viewport, so the compact
+   campaign layout follows the campaign container instead of a media query. */
+[data-gb-app="campaigns"] { container: campaigns-content / inline-size; }
+@container campaigns-content (max-width: 720px) {
+  .xrm-header { flex-wrap: wrap; gap: 8px; }
+  .xrm-header-left,
+  .xrm-header-right { min-width: 0; width: 100%; }
+  .xrm-header-left {
+    flex-direction: column;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .xrm-tabs {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .xrm-tab { flex: 0 0 auto; }
+  #campaigns-view .studio-monitor-toolbar { flex-wrap: wrap; padding-inline: 12px; }
+}

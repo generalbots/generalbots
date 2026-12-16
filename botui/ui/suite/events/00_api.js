@@ -7,17 +7,25 @@
   var STATUS_UNAVAILABLE = "unavailable";
 
   function token() {
-    if (typeof window.getGBAccessToken === "function") {
-      return window.getGBAccessToken() || "";
-    }
+    try {
+      if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+        return window.GBSecurity.getToken() || "";
+      }
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        return window.GBSession.token() || "";
+      }
+    } catch (e) { /* shared session unavailable */ }
     return "";
   }
 
   function requestHeaders(withBody) {
-    var value = {};
+    var value = withBody ? { "Content-Type": "application/json" } : {};
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      return security.buildAuthHeaders(value);
+    }
     var bearer = token();
     if (bearer) value.Authorization = "Bearer " + bearer;
-    if (withBody) value["Content-Type"] = "application/json";
     return value;
   }
 

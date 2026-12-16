@@ -23,14 +23,10 @@
 
     window.__gbDirectoryIssuer = null;
     (function () {
-        var token = "";
-        try {
-            token = localStorage.getItem("gb-access-token") ||
-                sessionStorage.getItem("gb-access-token") ||
-                localStorage.getItem("management_token") ||
-                "";
-        } catch (e) { token = ""; }
-        var headers = token ? { Authorization: "Bearer " + token } : {};
+        var headers = {};
+        if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+            headers = window.GBSecurity.buildAuthHeaders(headers);
+        }
         fetch('/api/auth/directory-config', { headers: headers, cache: 'no-store' })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (cfg) {

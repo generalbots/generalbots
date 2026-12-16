@@ -92,21 +92,3 @@
     background: var(--id-surface-solid);
     box-shadow: var(--id-shadow-card);
 }
-
-/* #4091 — stock exceptions and their keyboard/touch drill-down. */
-.retail-container{container-type:inline-size}
-@container (max-width:600px){
-  .retail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .retail-header,.retail-header-actions{flex-wrap:wrap}
-  .retail-scope-field{min-inline-size:0}
-}
-.retail-stat-card,.retail-card,.retail-search input,.retail-scope-field select{min-inline-size:0}
-.retail-stat-label,.retail-stock-summary,.retail-alert-link{overflow-wrap:anywhere}
-.retail-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
-.retail-stock-summary{margin:0 0 var(--id-space-2);font-size:var(--id-text-xs);color:var(--id-ink)}
-.retail-alert-link{min-block-size:44px;gap:var(--id-space-2);flex-wrap:wrap;font-size:var(--id-text-xs)}
-.retail-alert-link>span{min-inline-size:0}
-.retail-alert-branch{display:block;color:var(--id-muted);font-size:var(--text-2xs)}
-.retail-stock-table{overflow:auto}
-.retail-badge.unknown{background:var(--id-warn-soft);color:var(--id-warn-text)}
-#panel-stock :is(.retail-btn, .retail-search){min-block-size:44px}

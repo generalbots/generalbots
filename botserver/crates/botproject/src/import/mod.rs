@@ -92,8 +92,6 @@ struct MsProjectXml {
     start_date: Option<String>,
     #[serde(rename = "FinishDate", default)]
     finish_date: Option<String>,
-    #[serde(rename = "CurrencyCode", default)]
-    currency_code: Option<String>,
     /// #3726 — declared working hours per day and the project calendar.
     /// MS Project writes `MinutesPerDay`; `HoursPerDay` is accepted too so a
     /// hand-authored or previously exported file keeps its value.

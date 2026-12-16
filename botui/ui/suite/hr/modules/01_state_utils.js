@@ -6,25 +6,31 @@ const API_BASE = '/api/hr';
 
 async function fetchApi(url, options) {
 const opts = options || {};
-const headers = Object.assign({}, opts.headers || {});
-const method = String(opts.method || 'GET').toUpperCase();
-if (method !== 'GET' && method !== 'HEAD') {
-  try {
-    const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
-    if (match) headers['X-CSRF-Token'] = decodeURIComponent(match[1]);
-  } catch (e) { /* cookie access can be blocked in some shells */ }
+let headers = Object.assign({}, opts.headers || {});
+if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === 'function') {
+  headers = window.GBSecurity.buildAuthHeaders(headers);
+} else {
+  const method = String(opts.method || 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') {
+    try {
+      const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (match) headers['X-CSRF-Token'] = decodeURIComponent(match[1]);
+    } catch (e) { /* cookie access can be blocked in some shells */ }
+  }
 }
 const request = Object.assign({}, opts, { headers, credentials: 'same-origin' });
 const res = url === '/dashboard' && window.GBSession
   ? await window.GBSession.fetch(API_BASE + url, request)
   : await fetch(API_BASE + url, request);
 if (res.status === 401 && url !== '/dashboard') {
-let tok = null;
+let authenticated = false;
 try {
-tok = (window.getGBAccessToken ? window.getGBAccessToken() : null) ||
-localStorage.getItem('gb-access-token') || localStorage.getItem('management_token');
-} catch (e) { tok = null; }
-if (!tok) {
+  authenticated = !!(
+    (window.GBSecurity && typeof window.GBSecurity.getToken === 'function' && window.GBSecurity.getToken()) ||
+    (window.GBSession && typeof window.GBSession.isAuthenticated === 'function' && window.GBSession.isAuthenticated())
+  );
+} catch (e) { authenticated = false; }
+if (!authenticated) {
 const loginUrl = window.GB_LOGIN_URL || '/login';
 window.location.href = loginUrl + '?redirect=' + encodeURIComponent(window.location.href);
 throw new Error('Not authenticated');

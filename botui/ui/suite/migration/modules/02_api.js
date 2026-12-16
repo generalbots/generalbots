@@ -19,16 +19,14 @@
   var BASE = "/api/migrations";
 
   function authHeaders() {
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      return security.buildAuthHeaders({});
+    }
     if (window.GBShared && window.GBShared.auth && window.GBShared.auth.headers) {
       return window.GBShared.auth.headers(null, { management: true });
     }
-    var token =
-      (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) ||
-      localStorage.getItem("gb-access-token") ||
-      localStorage.getItem("management_token") ||
-      sessionStorage.getItem("gb-access-token") ||
-      "";
-    return token ? { Authorization: "Bearer " + token } : {};
+    return {};
   }
 
   /* The console is cookie-authenticated: the session cookie and the CSRF cookie
@@ -36,19 +34,10 @@
   function csrfToken() {
     try {
       if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === "function") {
-        var live = window.GBSecurity.getCsrfToken();
-        if (live) return live;
+        return window.GBSecurity.getCsrfToken() || "";
       }
     } catch (ignore) {   }
-    var cookies = String(document.cookie || "").split(";");
-    for (var index = 0; index < cookies.length; index += 1) {
-      var cookie = cookies[index].trim();
-      if (cookie.indexOf("csrf_token=") === 0) {
-        return decodeURIComponent(cookie.substring("csrf_token=".length));
-      }
-    }
-    var meta = document.querySelector('meta[name="csrf-token"]');
-    return meta && meta.content ? String(meta.content) : "";
+    return "";
   }
 
   function realJobId(value) {

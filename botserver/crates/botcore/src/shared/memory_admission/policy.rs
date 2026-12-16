@@ -112,6 +112,25 @@ impl MemoryPolicy {
         self.classes[class.index()]
     }
 
+    /// Heavy leases one tenant may hold at once, across every Office class.
+    ///
+    /// Derived from the configured concurrency so widening capacity widens one
+    /// tenant's share with it, and never the other way round. Clamped to at
+    /// least one, so a tenant can always start a single job.
+    pub fn max_leases_per_tenant(&self) -> usize {
+        let capacity: usize = self.classes.iter().map(|entry| entry.max_concurrency).sum();
+        (capacity / 2).max(1)
+    }
+
+    /// Compressed bytes of waiting work a class may hold at once.
+    ///
+    /// A queued request has already been buffered by its endpoint, so the
+    /// bound is one class upload: past that, another file would sit in memory
+    /// behind the same busy class and the caller gets a retryable 429 instead.
+    pub fn queue_bytes_limit(&self, class: WorkClass) -> u64 {
+        self.for_class(class).max_input_bytes
+    }
+
     pub fn classes(&self) -> &[ClassPolicy; 6] {
         &self.classes
     }
@@ -194,5 +213,28 @@ mod tests {
         assert!(large.budget_bytes > small.budget_bytes);
         assert_eq!(large.budget_bytes, 1536 * MIB);
         assert_eq!(small.budget_bytes, 384 * MIB);
+    }
+
+    #[test]
+    fn the_tenant_share_is_half_the_configured_concurrency() {
+        let policy = MemoryPolicy::from_ceiling(ceiling(4 * 1024 * MIB));
+        let capacity: usize = policy.classes().iter().map(|entry| entry.max_concurrency).sum();
+        assert_eq!(capacity, 8);
+        assert_eq!(policy.max_leases_per_tenant(), 4);
+    }
+
+    #[test]
+    fn the_queue_bound_is_one_class_upload() {
+        let policy = MemoryPolicy::from_ceiling(ceiling(4 * 1024 * MIB));
+        for class in WorkClass::ALL {
+            assert_eq!(
+                policy.queue_bytes_limit(class),
+                policy.for_class(class).max_input_bytes
+            );
+        }
+        assert_eq!(
+            policy.queue_bytes_limit(WorkClass::SheetsImport),
+            25 * MIB
+        );
     }
 }

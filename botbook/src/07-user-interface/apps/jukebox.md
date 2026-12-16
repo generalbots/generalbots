@@ -29,12 +29,6 @@ Generation uses the ACE-Step music model.
 
 JukeBox is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **JukeBox** from the app menu.
 
-## Replaying a recording
-
-**Recently played** lists recordings that started playing. Each entry shows its recording number, station and duration when known. Select **Favorite** to find the recording in **Favorites** after reopening JukeBox in the same signed-in browser.
-
-**Replay** opens the same recording. Select **Return to station** to resume the session with its existing queue. If the recording has expired, you can remove it from history or favorites. **Clear history** keeps your favorites. You can undo the last favorite removal.
-
 ## Limits
 
 - Generation is compute-heavy; expect it to take noticeably longer than a text response.

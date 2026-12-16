@@ -16,8 +16,9 @@ pub use botcore::WorkClass as DocsWorkClass;
 
 const MIB: u64 = 1024 * 1024;
 
-/// Process-wide gate. `from_system` is a one-shot cgroup read with a
-/// conservative fallback; it never panics and never starts a background task.
+/// Process-wide gate (#3717). Docs shares one budget and one tenant share with
+/// every other Office app; `from_system` is a one-shot cgroup read with a
+/// conservative fallback that never panics and never starts a background task.
 pub fn admission() -> &'static MemoryAdmission {
     botcore::shared::memory_admission::process_admission()
 }

@@ -21,24 +21,10 @@ Authority: `botui/ui/suite/editor.html`, `botui/ui/suite/js/editor.js`,
 | **Undo / redo** | session-level server actions |
 | **Format** | pretty-prints a JSON document; other content is returned unchanged |
 | **AI review** | **Magic** sends the current buffer to `/api/editor/magic` and shows improved code, an explanation and suggestions in a panel |
-| **Shared project text editing** | **Edit together** joins a file’s shared session. Participants see recent edits, their local sync state, and the names of others in the session. |
 
 Formatting is not a general formatter: `handle_format`
 (`boteditor/src/handlers/edits.rs:43-58`) only re-serialises valid JSON and
 otherwise returns the input, HTML-escaped.
-
-## Edit one project file together
-
-Open a project file and select **Edit together** to join its session. A project
-developer can edit a supported UTF-8 text file. A project viewer can follow the
-current shared text. Shared editing saves acknowledged changes to the workspace.
-
-If the connection drops, you can keep editing. The Editor reconciles independent
-changes when the connection returns. If changes overlap, compare your text with
-the **Shared version**, then use that version or sync your reviewed text. Undo
-and Redo act on your edits and leave other participants’ work in place. If a file
-moves or access ends, use **Recovery** to review the unsent draft when local
-recovery is available.
 
 ## Where the files come from
 

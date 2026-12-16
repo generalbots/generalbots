@@ -12,13 +12,14 @@
 
   function token() {
     try {
-      return localStorage.getItem("gb-access-token") ||
-        sessionStorage.getItem("gb-access-token") ||
-        localStorage.getItem("management_token") ||
-        "";
-    } catch (e) {
-      return "";
-    }
+      if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+        return window.GBSecurity.getToken() || "";
+      }
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        return window.GBSession.token() || "";
+      }
+    } catch (e) { /* shared session unavailable */ }
+    return "";
   }
 
   function headers() {

@@ -64,15 +64,11 @@
         if (typeof window.authHeaders === 'function') {
             try { return window.authHeaders(); } catch (e) { window.gbLogError ? gbLogError(e, 'settingsAuthHeaders') : console.error('settingsAuthHeaders', e); }
         }
-        var h = {};
-        try {
-            var t = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) ||
-                localStorage.getItem('gb-access-token') ||
-                sessionStorage.getItem('gb-access-token') ||
-                localStorage.getItem('gb-ws-token');
-            if (t) h.Authorization = 'Bearer ' + t;
-        } catch (e) { window.gbLogError ? gbLogError(e, 'settingsAuthHeaders') : console.error('settingsAuthHeaders', e); }
-        return h;
+        if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === 'function') {
+            try { return window.GBSecurity.buildAuthHeaders({}); }
+            catch (e) { window.gbLogError ? gbLogError(e, 'settingsAuthHeaders') : console.error('settingsAuthHeaders', e); }
+        }
+        return {};
     }
 
     applySettingsRbac();

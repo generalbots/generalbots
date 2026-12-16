@@ -88,8 +88,6 @@
       },
       send: function (payload) { return window.GBCollab.send("offline_replay", payload); },
       apply: function (cell) {
-        var sheetApi = D.SheetAPI;
-        if (sheetApi && sheetApi.acknowledgeReplay) sheetApi.acknowledgeReplay(docId, cell);
         if (!SV) return;
         SV.applyRemote(docId, gridFn(), {
           row: cell.row,

@@ -1,14 +1,5 @@
-/*
- * #4159 — universal field wizard.
- *
- * One tiny anchor, one flat menu and one ghost preview for every editable
- * field, including contenteditable surfaces. It is a thin adapter over
- * GB.ai.transform: no prompt, endpoint or model logic lives here.
- *
- * Exclusions come from GB.ai (chat composer, password/OTP, data-gb-secret,
- * data-gb-ai="off", pickers and native date controls). The chat composer has
- * zero wizard affordances.
- */
+/* #4159 — one anchor, one menu, one ghost preview for every editable field.
+   Thin adapter over GB.ai.transform; exclusions come from the catalog. */
 (function (window, document) {
   "use strict";
 
@@ -285,10 +276,15 @@
   }
 
   function applyText(field, scope, text) {
-    if (window.GBFieldEditor) return window.GBFieldEditor.applyText(field, scope, text);
-    var before = fieldValue(field);
-    field.value = before.slice(0, scope.start) + text + before.slice(scope.end);
-    return { before: before, after: fieldValue(field) };
+    return window.GBFieldEditor.applyText(field, scope, text);
+  }
+
+  function bindPreview(p) {
+    p.onKey = function (event) {
+      if (event.key === "Enter") { if (event.preventDefault) event.preventDefault(); acceptPreview(); }
+      else if (event.key === "Escape" || (event.key && event.key.length === 1)) cancelPreview(false);
+    };
+    if (p.field.addEventListener) p.field.addEventListener("keydown", p.onKey);
   }
 
   /* Preview is a dimmed overlay, never a dialog; only accept records provenance. */
@@ -302,6 +298,7 @@
     overlay.appendChild(hint);
     if (field && field.parentNode) field.parentNode.appendChild(overlay);
     state.preview = { field: field, scope: scope, result: result, action: action, beforeValue: fieldValue(field), overlay: overlay };
+    bindPreview(state.preview);
     return state.preview;
   }
 
@@ -347,12 +344,12 @@
   }
 
   function cancelPreview(announce) {
-    if (!state.preview) return false;
-    if (state.preview.overlay && state.preview.overlay.parentNode) state.preview.overlay.parentNode.removeChild(state.preview.overlay);
+    var p = state.preview;
+    if (!p) return false;
+    if (p.onKey && p.field && p.field.removeEventListener) p.field.removeEventListener("keydown", p.onKey);
+    if (p.overlay && p.overlay.parentNode) p.overlay.parentNode.removeChild(p.overlay);
     state.preview = null;
-    if (announce && document.getElementById("aria-live")) {
-      document.getElementById("aria-live").textContent = t("field-wizard-status-cancelled", "Cancelled");
-    }
+    if (announce && document.getElementById("aria-live")) document.getElementById("aria-live").textContent = t("field-wizard-status-cancelled", "Cancelled");
     return true;
   }
 
@@ -363,7 +360,6 @@
     var field = state.field;
     var scope = state.scope || fieldScope(field);
     var transform = opts.transform || bus.transform;
-    close(false);
     return Promise.resolve(transform({
       text: fieldValue(field),
       action: action,
@@ -378,12 +374,16 @@
       signal: opts.signal,
       onDelta: opts.onDelta,
     })).then(function (result) {
-      if (!result || result.status !== "ok") return result;
+      if (!result || result.status !== "ok") {
+        var footer = state.menu && state.menu.querySelector && state.menu.querySelector(".gb-field-wizard-footer");
+        if (footer) footer.textContent = result && (result.statusText || result.message || (result.reasonKey ? t(result.reasonKey, result.reason) : "")) || t("field-wizard-status-server", "The transform failed");
+        return result;
+      }
+      close(false);
       preview(field, scope, result, action);
       return result;
     });
   }
-
 
   function init() {
     if (state.initialized) return;
@@ -426,7 +426,6 @@
     state.scope = field ? fieldScope(field) : null;
     return state.scope;
   }
-
   var API = {
     MARK: MARK,
     isEligible: eligible,

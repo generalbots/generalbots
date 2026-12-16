@@ -252,6 +252,14 @@
         return sameTimeAlternatives(response, candidate, rooms, draft).concat(times).slice(0, 5);
     }
 
+    // A conflict is answered by two views: the searched room's own free
+    // windows (times) and the all-room scan (same-time room alternatives).
+    function closestAlternatives(searched, all, candidate, rooms, draft) {
+        var roomOptions = sameTimeAlternatives(all, candidate, rooms, draft);
+        var timeOptions = alternatives(searched, candidate, [], draft);
+        return roomOptions.concat(timeOptions).slice(0, 5);
+    }
+
     // Keep the human work in the draft when the room disappears. A room-only
     // change may replace the room, a cancellation clears the reservation, but
     // neither may blank the title, agenda, participants, duration or buffer.
@@ -324,7 +332,7 @@
             var outcome = interpret(response, candidate);
             if (outcome.status === "conflict" && transport.recheckAll) {
                 return Promise.resolve(transport.recheckAll(candidate)).then(function (all) {
-                    outcome.alternatives = alternatives(all, candidate, rooms, draft);
+                    outcome.alternatives = closestAlternatives(response, all, candidate, rooms, draft);
                     return outcome;
                 }, function () {
                     outcome.alternatives = [];
@@ -372,6 +380,7 @@
         checkBody: checkBody,
         interpret: interpret,
         alternatives: alternatives,
+        closestAlternatives: closestAlternatives,
         preserveDraft: preserveDraft,
         applyRoomChange: applyRoomChange,
         cancelReservation: cancelReservation,

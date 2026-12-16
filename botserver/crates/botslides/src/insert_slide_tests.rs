@@ -241,33 +241,6 @@ async fn retrying_a_generated_slide_with_the_same_operation_keeps_one_durable_sl
 }
 
 #[tokio::test]
-async fn generated_inserts_anchor_to_their_own_batch_after_interleaving() {
-    let drive = MemoryDrive::default();
-    let deck = seeded_deck(&drive).await;
-    let router = app(slides_state(drive.clone()));
-    let send = |title: &str, after: Option<&str>| {
-        let body = serde_json::json!({
-            "presentation_id": deck.id, "layout": "title_content", "title": title,
-            "operation_id": title, "after_operation_id": after,
-        }).to_string();
-        router.clone().oneshot(json_post("/api/slides/slide/add", &body))
-    };
-    let (first_a, first_b) = tokio::join!(send("A-1", None), send("B-1", None));
-    assert_eq!(first_a.expect("A first").status(), StatusCode::OK);
-    assert_eq!(first_b.expect("B first").status(), StatusCode::OK);
-    let (second_a, second_b) = tokio::join!(send("A-2", Some("A-1")), send("B-2", Some("B-1")));
-    assert_eq!(second_a.expect("A second").status(), StatusCode::OK);
-    assert_eq!(second_b.expect("B second").status(), StatusCode::OK);
-    assert_eq!(send("C-2", Some("C-1")).await.expect("missing anchor").status(), StatusCode::CONFLICT);
-
-    let saved = load_presentation_by_id(&drive, "user-a", &deck.id).await.expect("saved deck");
-    let headings: Vec<_> = saved.slides[deck.slides.len()..].iter()
-        .map(|slide| slide.elements[0].content.text.as_deref().unwrap_or_default())
-        .collect();
-    assert!(headings == ["A-1", "A-2", "B-1", "B-2"] || headings == ["B-1", "B-2", "A-1", "A-2"]);
-}
-
-#[tokio::test]
 async fn new_slide_modal_and_form_carry_the_open_deck() {
     // The toolbar button posts {presentation_id}, the modal body loads the form
     // and the form posts the insert. A missing route or an empty deck id in

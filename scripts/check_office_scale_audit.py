@@ -332,11 +332,11 @@ def audit(root: Path) -> list[Check]:
         ),
     ))
     exports = re.findall(r"admit\(\s*WorkClass::OfficeExport", routes)
-    imports = re.findall(r"admit\(WorkClass::SheetsImport", routes)
+    imports = re.findall(r"admit\(\s*WorkClass::SheetsImport", routes)
     add(Check(
         "admission.routes_gated",
-        len(exports) >= 2 and len(imports) >= 1,
-        "{} OfficeExport admits={}, SheetsImport admits={}".format(
+        len(exports) == 1 and len(imports) == 1,
+        "{} one guarded dispatch per entry point (export={}, import={})".format(
             locator(REL_EXPORT_IMPORT, routes, "WorkClass::OfficeExport"),
             len(exports), len(imports),
         ),

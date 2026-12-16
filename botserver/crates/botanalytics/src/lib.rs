@@ -14,8 +14,6 @@ pub mod insights_types;
 pub mod ops_metrics;
 pub mod ops_slo;
 pub mod ops_slo_windows;
-mod personal_kpi_samples;
-mod personal_kpis;
 pub mod reports;
 pub mod routes;
 pub mod schema;

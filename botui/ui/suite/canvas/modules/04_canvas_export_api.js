@@ -236,9 +236,9 @@
 
     function shareAudience(callback) {
         var headers = { Accept: "application/json" };
-        var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-            window.localStorage.getItem("gb-access-token") || "";
-        if (token) headers.Authorization = "Bearer " + token;
+        var security = window.GBSecurity;
+        headers = security && typeof security.buildAuthHeaders === "function"
+            ? security.buildAuthHeaders(headers) : headers;
         fetch("/api/canvas/collaborators", { headers: headers })
             .then(function (r) { return r.ok ? r.json() : []; })
             .then(function (data) {

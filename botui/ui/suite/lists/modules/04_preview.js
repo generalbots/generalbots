@@ -90,11 +90,10 @@
     activeController = controller;
     var failureStatus = 0;
     var headers = { "Content-Type": "application/json", "Accept": "application/json" };
-    var token = global.localStorage && global.localStorage.getItem("gb-access-token")
-      ? global.localStorage.getItem("gb-access-token")
-      : (global.sessionStorage && global.sessionStorage.getItem("gb-access-token")
-        ? global.sessionStorage.getItem("gb-access-token") : "");
-    if (token) headers.Authorization = "Bearer " + token;
+    var security = global.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      headers = security.buildAuthHeaders(headers);
+    }
     var options = {
       method: "POST",
       headers: headers,

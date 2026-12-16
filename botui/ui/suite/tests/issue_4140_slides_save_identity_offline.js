@@ -273,12 +273,9 @@ check(receiptFor(responses.emptyTarget, "sheet").title === "Saved",
 const prompts = [];
 let promptAnswer = false;
 sandbox.GBModal = {
-  saveAndClose: async function (flush, describe, discard) {
-    if (await flush(false)) return true;
-    prompts.push(describe());
-    if (!promptAnswer) return false;
-    discard();
-    return true;
+  confirm: function (message, options, onYes, onNo) {
+    prompts.push({ message: message, options: options });
+    setTimeout(function () { promptAnswer ? onYes() : onNo(); }, 0);
   }
 };
 
@@ -331,7 +328,7 @@ function saveRequests() {
   // 4. A legacy 200 without an identity is not a save receipt either.
   mode = "legacy";
   title.listeners.input();
-  documentListeners["htmx:beforeSend"]({
+  documentListeners["htmx:beforeRequest"]({
     detail: { path: "/api/slides/save", verb: "POST", elt: title }
   });
   documentListeners["htmx:afterRequest"]({

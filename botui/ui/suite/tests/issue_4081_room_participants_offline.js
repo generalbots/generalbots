@@ -117,7 +117,7 @@ const freeResponse = {
 assert.strictEqual(roomCheck.interpret(freeResponse, candidate).status, "candidate", "a covered free window is only a candidate");
 const roomBusy = {
     searched_calendars: searched,
-    free_slots: [],
+    free_slots: [{ start: "2026-01-15T16:00:00.000Z", end: "2026-01-15T17:00:00.000Z" }],
     busy: [{ calendar_id: "room-a", title: "Board meeting", start: "2026-01-15T10:15:00.000Z", end: "2026-01-15T11:15:00.000Z" }],
 };
 const conflict = roomCheck.interpret(roomBusy, candidate);
@@ -228,6 +228,8 @@ async function main() {
     assert.strictEqual(withAlternatives.status, "conflict");
     assert.strictEqual(askedAll, true, "a conflict asks for all-room availability before suggesting options");
     assert.strictEqual(withAlternatives.alternatives[0].roomId, "room-c");
+    assert(withAlternatives.alternatives.some((option) => option.kind === "time"),
+        "the searched room's later windows are offered next to a free room");
 }
 
 const locales = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
@@ -238,7 +240,7 @@ const keys = [
     "calendar-room-required", "calendar-room-checking", "calendar-room-available",
     "calendar-room-conflict", "calendar-room-unavailable", "calendar-room-alt-room",
     "calendar-room-alt-time", "calendar-room-candidate",
-    "calendar-room-list-unavailable", "calendar-room-none",
+    "calendar-room-list-unavailable", "calendar-room-none", "calendar-room-alternatives",
 ];
 locales.forEach((locale) => {
     const catalog = fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "botlib", "locales", locale, "ui-productivity.ftl"), "utf8");

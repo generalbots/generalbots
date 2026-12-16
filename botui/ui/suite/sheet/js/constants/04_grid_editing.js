@@ -164,7 +164,6 @@
       conflict: conflict,
       onResolve: function (kind, value) {
         if (kind === "take") {
-          if (D.SheetAPI.acceptRemoteCell) D.SheetAPI.acceptRemoteCell(ref, mine, grid.instance || grid);
           if (key && typeof conflict.current_seq === "number") {
             SV.markApplied(sheetId, key, conflict.current_seq);
             SV.observe(sheetId, conflict.current_seq);

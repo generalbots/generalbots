@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Report source coverage for the suite modernization inventory (#3655)."""
+"""Report source coverage for the suite modernization inventory (#3655).
+
+`--check-reference-apps` also rejects a new app-owned token lookup: every
+registry app must use GBSecurity/GBSession, unless it is a reviewed
+SHARED_SESSION_EXCEPTIONS entry with a named child ticket.
+"""
 
 import argparse
 import json
@@ -11,7 +16,21 @@ from check_app_transport import ROOT, REGISTRY, load
 
 SUITE = ROOT / "botui/ui/suite"
 SERVER = ROOT / "botserver/src/apps/registry"
-REFERENCE_APPS = ("docs", "xrm", "vibe", "slides", "calendar", "sheet", "mail", "drive", "tasks")
+REFERENCE_APPS = (
+    "docs", "xrm", "vibe", "slides", "calendar", "sheet", "mail", "drive", "tasks",
+    "approvals", "assistant", "automations", "banking", "browser", "canvas", "events",
+    "goals", "hr", "integrations", "links", "lists", "memory", "migration", "notes",
+    "people", "photos", "plan", "pos", "settings", "terminal", "translation",
+)
+# Reviewed exceptions: apps whose own files still read a token key directly.
+# Each entry names the child work that owns the remaining replacement; a new
+# app must use GBSecurity/GBSession instead of growing this list.
+SHARED_SESSION_EXCEPTIONS = {
+    "chat": "#3670 left the chat socket path; #3680 owns the focused chat work.",
+    "editor": "#3691 owns the editor session and change-review migration.",
+    "meet": "#3685 owns the Meet recording/signalling credential cleanup.",
+    "minutes": "#3685 owns the Minutes composer and recording credential cleanup.",
+}
 AUTH_STORAGE = re.compile(
     r"""(?:localStorage|sessionStorage)\s*\.\s*getItem\s*\(\s*['"]"""
     r"""(?:gb-access-token|gb-ws-token|management_token|token|id_token|gb_token)['"]"""
@@ -119,6 +138,20 @@ def main():
         ]
         if matches:
             parser.exit(1, "Use shared session credentials in: " + ", ".join(matches) + "\n")
+        _, ids, _, _ = load()
+        unreviewed = []
+        for app_id in sorted(ids - set(REFERENCE_APPS) - set(SHARED_SESSION_EXCEPTIONS)):
+            for path, source in ((path, path.read_text(encoding="utf-8"))
+                                 for path in source_files(app_id, ())
+                                 if path.suffix == ".js"):
+                if AUTH_STORAGE.search(source):
+                    unreviewed.append(str(path.relative_to(ROOT)))
+        if unreviewed:
+            parser.exit(
+                1,
+                "New app-owned credential lookups need a reviewed #3655 exception: "
+                + ", ".join(unreviewed) + "\n",
+            )
         return
     catalog = json.loads(args.catalog.read_text(encoding="utf-8")) if args.catalog else {}
     print(json.dumps(list(inventory(catalog)), indent=2, ensure_ascii=False))

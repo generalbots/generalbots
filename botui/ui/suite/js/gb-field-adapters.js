@@ -154,7 +154,18 @@
         if (entry.id === "keep") return;
         var scope = bridge.setField(field);
         if (entry.id === "explain") {
-          bridge.run("explain");
+          var explainScope = bridge.fieldScope(field);
+          window.GB.ai.transform({
+            text: fieldValue(field), action: "explain", scope: explainScope,
+            field: { element: field, app: "suite", semantics: window.GB.ai.semanticsOf(field) },
+            locale: field.lang || "en",
+          }).then(function (result) {
+            if (!result || result.status !== "ok") return;
+            var card = make("div", "gb-field-wizard-ghost gb-field-wizard-explain", result.text);
+            card.setAttribute("role", "status");
+            if (field.parentNode) field.parentNode.appendChild(card);
+            if (window.setTimeout) window.setTimeout(function () { if (card.parentNode) card.parentNode.removeChild(card); }, 12000);
+          });
           return;
         }
         var value = fieldValue(field);

@@ -17,3 +17,4 @@ command-share = 共有
 command-toggle-sidebar = サイドバーの表示/非表示
 command-print = 印刷
 command-find = 検索と置換
+command-export-format = エクスポート形式

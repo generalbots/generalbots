@@ -64,11 +64,6 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/ui/billing/**", "GET", ""),
         RoutePermission::new("/api/ui/products/**", "GET", ""),
         RoutePermission::new("/api/ui/tickets/**", "GET", ""),
-        // Personal KPI handlers require a verified workspace membership and
-        // scope saved definitions to that membership and the authenticated owner.
-        RoutePermission::new("/api/ui/analytics/kpis", "GET", ""),
-        RoutePermission::new("/api/ui/analytics/kpis", "PUT", ""),
-        RoutePermission::new("/api/ui/analytics/kpis/preview", "POST", ""),
         RoutePermission::new("/api/ui/learn/**", "GET", ""),
         RoutePermission::new("/api/ui/social/**", "GET", ""),
         RoutePermission::new("/api/ui/settings/**", "GET", ""),

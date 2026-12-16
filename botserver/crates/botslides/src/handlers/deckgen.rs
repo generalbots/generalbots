@@ -151,7 +151,6 @@ pub async fn handle_refine_deck<D: DriveOps>(
     }
     let storage_owner = scope.storage_owner.clone();
 
-    let _deck_write = crate::deck_write::acquire(&state, &storage_owner, &deck_id).await?;
     let mut deck = load_presentation_by_id(drive, &storage_owner, &deck_id)
         .await
         .map_err(|error| {

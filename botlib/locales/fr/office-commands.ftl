@@ -17,3 +17,4 @@ command-share = Partager
 command-toggle-sidebar = Afficher/masquer la barre latérale
 command-print = Imprimer
 command-find = Rechercher et remplacer
+command-export-format = Format d'exportation

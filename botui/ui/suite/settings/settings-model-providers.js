@@ -151,11 +151,14 @@
     var cur = current();
     var same = cur && cur.id === id;
     var savedModel = same && cfg.model ? cfg.model : "";
+    var savedEndpoint = same ? (cfg.endpoint || cfg.endpoint_host || "") : "";
     var models = p ? p.models.slice() : [];
     if (savedModel && models.indexOf(savedModel) < 0) models.unshift(savedModel);
+    var initial = savedModel || models[0] || "__other";
     var opts = models.map(function (m) {
-      return '<option value="' + esc(m) + '"' + (m === (savedModel || models[0]) ? " selected" : "") + ">" + esc(m) + "</option>";
-    }).join("") + '<option value="__other">' + esc(t("mdl-prov-other", "Other model…")) + "</option>";
+      return '<option value="' + esc(m) + '"' + (m === initial ? " selected" : "") + ">" + esc(m) + "</option>";
+    }).join("") + '<option value="__other"' + (initial === "__other" ? " selected" : "") + ">" +
+      esc(t("mdl-prov-other", "Other model…")) + "</option>";
     function link(href, key, fallback) {
       return '<a class="gb-prov-link" href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(t(key, fallback)) + " ↗</a>";
     }
@@ -171,16 +174,23 @@
       '<label class="mdl-label" for="gbProvUrl">' + esc(t("mdl-prov-address", "Address")) +
       (p ? ' <small>(' + esc(t("mdl-prov-auto", "automatic")) + ")</small>" : "") + "</label>" +
       (p ? '<div class="gb-prov-url" id="gbProvUrl">' + esc(p.url) + "</div>"
-      : '<input class="mdl-input" id="gbProvUrl" placeholder="' + esc(t("mdl-prov-url-ph", "https://server.example/v1/chat/completions")) + '"/>') +
+      : '<input class="mdl-input" id="gbProvUrl" placeholder="' + esc(t("mdl-prov-url-ph", "https://server.example/v1/chat/completions")) +
+        '" aria-label="' + esc(t("mdl-prov-address", "Address")) + '"' +
+        (savedEndpoint ? ' value="' + esc(savedEndpoint) + '"' : "") + "/>") +
       '<label class="mdl-label" for="gbProvModel">' + esc(t("mdl-model", "Model")) +
       (p ? " " + link(p.list, "mdl-prov-model-list", "Model list") : "") + "</label>" +
-      (p ? '<select class="mdl-input" id="gbProvModel">' + opts + "</select>" : "") +
-      '<input class="mdl-input" id="gbProvModelOther" placeholder="' + esc(t("mdl-prov-other-ph", "Exact model name")) + '"' +
-      (p ? " hidden" : ' value="' + esc(savedModel) + '"') + "/>" +
+      '<div class="gb-prov-model-row">' +
+      '<select class="mdl-input" id="gbProvModel" aria-label="' + esc(t("mdl-model", "Model")) + '">' + opts + "</select>" +
+      '<button type="button" class="btn-secondary btn-sm" id="gbProvModelFetch">' +
+      esc(t("mdl-km-fetch", "Fetch models")) + "</button></div>" +
+      '<input class="mdl-input" id="gbProvModelOther" placeholder="' + esc(t("mdl-prov-other-ph", "Exact model name")) +
+      '" aria-label="' + esc(t("mdl-model", "Model")) + '"' +
+      (initial === "__other" ? ' value="' + esc(savedModel) + '"' : ' hidden value="' + esc(savedModel) + '"') + "/>" +
+      '<p class="mdl-hint gb-prov-model-hint" id="gbProvModelHint" role="status" aria-live="polite"></p>' +
       '<label class="mdl-label" for="gbProvKey">' + esc(t("mdl-key", "API key")) +
       (p ? " " + link(p.keys, "mdl-prov-get-key", "Where to get the key") : "") + "</label>" +
       '<input class="mdl-input" id="gbProvKey" type="password" autocomplete="off" placeholder="' +
-      esc(t("mdl-prov-key-ph", "Paste the key here")) + '"/>' +
+      esc(t("mdl-prov-key-ph", "Paste the key here")) + '" aria-label="' + esc(t("mdl-key", "API key")) + '"/>' +
       '<p class="mdl-hint">' + esc(sent) + "</p>" +
       '<div class="mdl-actions">' +
       '<button type="button" class="btn-secondary btn-sm" id="gbProvTest">' + esc(t("mdl-prov-test", "Test connection")) + "</button>" +
@@ -190,6 +200,34 @@
 
     el.querySelector(".gb-prov-back").addEventListener("click", function () { renderOwnKey(el); });
     var sel = el.querySelector("#gbProvModel"), other = el.querySelector("#gbProvModelOther");
+    var fetchBtn = el.querySelector("#gbProvModelFetch");
+    var modelHint = el.querySelector("#gbProvModelHint");
+    var loadSeq = 0;
+    function setModelHint(text, cls) {
+      if (!modelHint) return;
+      modelHint.textContent = text || "";
+      modelHint.className = "mdl-hint gb-prov-model-hint" + (cls ? " " + cls : "");
+    }
+    function renderOptions(list, selected) {
+      var merged = list.slice();
+      if (savedModel && merged.indexOf(savedModel) < 0) merged.push(savedModel);
+      var currentSel = selected || sel.value;
+      if (currentSel && currentSel !== "__other" && merged.indexOf(currentSel) < 0) merged.unshift(currentSel);
+      if (!merged.length) {
+        sel.innerHTML = '<option value="__other" selected>' + esc(t("mdl-prov-other", "Other model…")) + "</option>";
+        try { sel.value = "__other"; } catch (e) { /* stub DOM */ }
+        other.hidden = false;
+        return;
+      }
+      var picked = currentSel && (currentSel === "__other" || merged.indexOf(currentSel) >= 0) ? currentSel
+        : (savedModel && merged.indexOf(savedModel) >= 0 ? savedModel : merged[0]);
+      sel.innerHTML = merged.map(function (m) {
+        return '<option value="' + esc(m) + '"' + (m === picked ? " selected" : "") + ">" + esc(m) + "</option>";
+      }).join("") + '<option value="__other"' + (picked === "__other" ? " selected" : "") + ">" +
+        esc(t("mdl-prov-other", "Other model…")) + "</option>";
+      try { sel.value = picked; } catch (e) { /* stub DOM */ }
+      other.hidden = picked !== "__other";
+    }
     if (sel) {
       sel.addEventListener("change", function () {
         other.hidden = sel.value !== "__other";
@@ -210,6 +248,70 @@
       if (p && !v.key) { say("gb-prov-warn", t("mdl-prov-key-needed", "Paste the API key.")); return false; }
       return true;
     }
+    function loadModels(manual) {
+      var v = read();
+      if (!v.url) {
+        if (manual) setModelHint(t("mdl-prov-url-needed", "Enter the server address."), "gb-prov-warn");
+        return Promise.resolve();
+      }
+      var stored = same && cfg.has_key;
+      if (!v.key && p && !stored) {
+        if (manual) setModelHint(t("mdl-prov-key-needed", "Paste the API key."), "gb-prov-warn");
+        return Promise.resolve();
+      }
+      var seq = ++loadSeq;
+      if (fetchBtn) fetchBtn.disabled = true;
+      setModelHint(t("mdl-km-fetching", "Fetching models…"), "");
+      var req = { id: p ? p.id : "org", url: v.url };
+      if (v.key) req.api_key = v.key;
+      return C.json("/api/llm/accounts/models", { method: "POST", body: JSON.stringify(req) })
+        .then(function (d) {
+          if (seq !== loadSeq) return;
+          var got = (d && d.models) || [];
+          if (!got.length) {
+            if (d && d.error) {
+              setModelHint(t("mdl-km-fetch-fail", "Could not fetch the models (%e).").replace("%e", reason(d.error)), "gb-prov-warn");
+            } else {
+              setModelHint(t("mdl-km-empty", "The provider returned no models."), "gb-prov-warn");
+            }
+            return;
+          }
+          renderOptions(got, null);
+          setModelHint("", "");
+        })
+        .catch(function (e) {
+          if (seq !== loadSeq) return;
+          if (e && e.status === 404) { setModelHint(t("mdl-km-unavailable", "Model discovery is not available on this server."), "gb-prov-warn"); return; }
+          if (!manual && !v.key && !stored) return;
+          var code = (e && (e.code || e.error || e.message)) || String(e);
+          setModelHint(t("mdl-km-fetch-fail", "Could not fetch the models (%e).").replace("%e", reason(code)), "gb-prov-warn");
+        })
+        .then(function () { if (seq === loadSeq && fetchBtn) fetchBtn.disabled = false; });
+    }
+    if (fetchBtn) {
+      fetchBtn.addEventListener("click", function () { loadModels(true); });
+    }
+    var urlEl = el.querySelector("#gbProvUrl");
+    var keyEl = el.querySelector("#gbProvKey");
+    var timer = null;
+    function autoNow() {
+      var v = read();
+      if (v.url && (v.key || (same && cfg.has_key))) loadModels(false);
+    }
+    function scheduleAuto() {
+      if (typeof setTimeout !== "function" || typeof clearTimeout !== "function") { autoNow(); return; }
+      clearTimeout(timer);
+      timer = setTimeout(autoNow, 450);
+    }
+    if (urlEl && !p) {
+      urlEl.addEventListener("input", scheduleAuto);
+      urlEl.addEventListener("change", autoNow);
+    }
+    keyEl.addEventListener("input", scheduleAuto);
+    keyEl.addEventListener("change", autoNow);
+    if (savedEndpoint || p) {
+      if (same && cfg.has_key) { loadModels(false); }
+    }
     el.querySelector("#gbProvTest").addEventListener("click", function () {
       var v = read();
       if (!check(v)) return;
@@ -220,6 +322,7 @@
         .then(function (d) {
           if (d.reachable && d.model_responded) {
             say("gb-prov-ok", t("mdl-test-ok", "Reachable, latency %ms ms").replace("%ms", String(d.latency_ms || "?")));
+            return d;
           } else {
             say("gb-prov-warn", t("mdl-test-fail", "Failed: %e").replace("%e", reason(d.error)) +
               (d.detail ? " " + t("mdl-prov-said", "The provider said:") + " " + d.detail : ""));
@@ -228,6 +331,7 @@
         .catch(function (e) {
           say("gb-prov-warn", t("mdl-test-fail", "Failed: %e").replace("%e", (e && e.message) || String(e)));
         });
+      if (v.key || !p || (same && cfg.has_key)) loadModels(false);
     });
     el.querySelector("#gbProvSave").addEventListener("click", function () {
       var v = read();

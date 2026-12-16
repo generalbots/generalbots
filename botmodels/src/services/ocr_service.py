@@ -39,6 +39,11 @@ def run_ocr(image_data: bytes, language: str = "eng") -> dict:
         # the field is absent rather than a fabricated constant.
         **({"confidence": result["confidence"]} if "confidence" in result else {}),
         **({"structured": True} if result.get("structured") else {}),
+        # #4000 — word-level review units. A word without a score keeps
+        # ``confidence: null``; it is never coerced to zero. ``image`` is the
+        # pixel frame the boxes are expressed in.
+        **({"words": result["words"]} if result.get("words") else {}),
+        **({"image": result["image"]} if result.get("image") else {}),
         "language": language,
         "word_count": len(text.split()),
         "backend": backend.name,

@@ -130,6 +130,3 @@ slides-insert-field-footer = 바닥글
 slides-insert-field-footer-value = Footer
 slides-insert-field-logo = 로고 자리표시자
 slides-insert-field-logo-value = Logo placeholder
-
-slides-insert-generation-progress = 생성된 슬라이드 { $total }개 중 { $saved }개를 저장했습니다.
-slides-insert-generation-stopped = 생성을 중지했습니다. 슬라이드 { $saved }개를 저장했습니다.

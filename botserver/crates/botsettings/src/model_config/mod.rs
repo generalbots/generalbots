@@ -142,6 +142,7 @@ async fn handle_get_config(
     let mut resp = json!({
         "mode": mode.as_str(),
         "provider": provider,
+        "endpoint": url,
         "endpoint_host": host,
         "endpoint_scope": scope.as_str(),
         "model": model,

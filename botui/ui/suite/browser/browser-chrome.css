@@ -190,3 +190,15 @@ button.browser-quick-link {
     .browser-findbar input { flex-basis: 100%; }
     .browser-collection-entry { align-items: flex-start; flex-direction: column; }
 }
+
+/* #3694 — the location strip must stay inside a 360px app window: put the
+   nav groups on one row and let the address bar take the next full row. */
+@media (max-width: 600px) {
+    .browser-toolbar { flex-wrap: wrap; row-gap: 6px; }
+    .browser-nav-group { order: 1; }
+    .browser-toolbar-right { order: 2; margin-left: auto; }
+    .browser-url-bar { order: 3; flex: 1 1 100%; min-width: 0; }
+    .browser-url-input { min-width: 0; width: 100%; }
+    .browser-go-btn { padding: 5px 10px; }
+    .browser-nav-text, .browser-tool-text { display: none; }
+}

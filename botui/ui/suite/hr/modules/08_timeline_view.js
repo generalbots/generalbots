@@ -175,7 +175,7 @@ function announce(entries) {
   let message;
   if (timeline.status === 'error' || timeline.status === 'denied') {
     message = t('hr-timeline-unavailable', 'The timeline source is unavailable; nothing is shown as completed.');
-  } else if (!timeline.employees.length) {
+  } else if (!timeline.employees.length || !entries.length) {
     message = t('hr-timeline-empty', 'No commitments match these filters.');
   } else {
     message = t('hr-timeline-announce', '{count} commitments shown.', { count: entries.length });

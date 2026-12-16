@@ -137,17 +137,6 @@ impl ProjectRbac {
     }
 
     pub fn resolve_role(&self, user_id: Uuid, project_id: Uuid) -> Result<ProjectRole, String> {
-        Ok(self
-            .resolve_membership_role(user_id, project_id)?
-            .unwrap_or(ProjectRole::Viewer))
-    }
-
-    /// Unlike `resolve_role`, an absent grant is distinct from an explicit viewer.
-    pub(crate) fn resolve_membership_role(
-        &self,
-        user_id: Uuid,
-        project_id: Uuid,
-    ) -> Result<Option<ProjectRole>, String> {
         let mut conn = self.conn()?;
         let direct: Option<StringCell> = diesel::sql_query(
             "SELECT role AS value FROM project_members \
@@ -160,14 +149,14 @@ impl ProjectRbac {
         .map_err(|e| format!("resolve project role: {e}"))?;
 
         if let Some(role) = direct {
-            return Ok(ProjectRole::parse(&role.value));
+            return Ok(ProjectRole::parse(&role.value).unwrap_or(ProjectRole::Viewer));
         }
 
         let groups = self.user_group_names(&mut conn, user_id)?;
         if groups.is_empty() {
-            return Ok(None);
+            return Ok(ProjectRole::Viewer);
         }
-        let mut best: Option<ProjectRole> = None;
+        let mut best = ProjectRole::Viewer;
         for name in &groups {
             let group_role: Option<StringCell> = diesel::sql_query(
                 "SELECT role AS value FROM project_members \
@@ -180,7 +169,7 @@ impl ProjectRbac {
             .map_err(|e| format!("resolve group role: {e}"))?;
             if let Some(role) = group_role {
                 if let Some(r) = ProjectRole::parse(&role.value) {
-                    best = best.max(Some(r));
+                    best = best.max(r);
                 }
             }
         }

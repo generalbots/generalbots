@@ -98,14 +98,22 @@
     C.loadCollaborators = function loadCollaborators() {
         var list = document.getElementById("collaborators-list");
         if (!list) return;
-        var token = typeof getGBAccessToken === "function" ? (getGBAccessToken() || "") : "";
-        if (!token && !window.__GB_COOKIE_SESSION__) {
+        var security = window.GBSecurity;
+        var session = window.GBSession;
+        var authenticated = !!(
+            (security && typeof security.getToken === "function" && security.getToken()) ||
+            (session && typeof session.isAuthenticated === "function" && session.isAuthenticated()) ||
+            window.__GB_COOKIE_SESSION__
+        );
+        if (!authenticated) {
             list.innerHTML = '<div class="collaborator-empty">No collaborators</div>';
             return;
         }
-        fetch("/api/canvas/collaborators", {
-            headers: token ? { Authorization: "Bearer " + token } : {},
-        })
+        var headers = security && typeof security.buildAuthHeaders === "function"
+            ? security.buildAuthHeaders({}) : {};
+        var send = session && typeof session.fetch === "function"
+            ? session.fetch.bind(session) : fetch;
+        send("/api/canvas/collaborators", { headers: headers })
             .then(function (r) {
                 if (!r.ok) throw new Error("fetch failed");
                 return r.json();

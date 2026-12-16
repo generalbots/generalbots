@@ -54,14 +54,6 @@ Banking is a financial reconciliation system within General Bots Suite. Connect 
 | **Export** | Download as PDF or Excel |
 | **Schedule** | Automated report generation |
 
-### Account statements
-
-In **Statements**, choose an account and a closed UTC calendar month. A reconciled statement shows the bank's opening balance and the closing balance after posted activity for that month. Download the same balances and the bank export reference as a UTF-8 text file. Earlier records are marked **Legacy balance snapshot**.
-
-Before generating a reconciled statement, a Banking administrator imports the complete monthly bank export with `POST /api/banking/statement-history`. Submit `account_id`, `period` in `YYYY-MM` format, `currency`, `source_reference`, `opening`, `closing` and `posted_entries`. Each entry has a unique `reference`, an RFC 3339 `booked_at` and a signed `amount`. Send amounts as decimal strings. The month starts at 00:00 UTC on its first day and ends immediately before the next month. Book a reversal at its own posting time with the opposite sign. Use an empty entries list for a bank-confirmed month with no activity.
-
-Banking verifies that the posted activity reconciles the opening and closing balances. The same import can be retried with unchanged evidence. If the selected month lacks a complete import, ask an administrator to supply the bank records and try again.
-
 ### Matching Rules
 
 | Rule Type | Description |
@@ -149,9 +141,6 @@ Banking verifies that the posted activity reconciles the opening and closing bal
 | `/api/banking/reconcile/match` | POST | Persist a manual match |
 | `/api/banking/reconcile/matches` | GET | List persisted manual matches |
 | `/api/banking/reports` | GET | List reports |
-| `/api/banking/statement-history` | POST | Import a complete account month as a Banking administrator |
-| `/api/banking/statements` | GET, POST | List account statements or generate one from reconciled history |
-| `/api/banking/statements/:id/download` | GET | Download the stored statement as UTF-8 text |
 
 ---
 

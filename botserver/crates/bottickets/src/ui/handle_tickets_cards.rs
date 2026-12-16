@@ -198,7 +198,7 @@ pub(super) async fn handle_ticket_detail(
     }
 
     let html = format!(
-        "<div class=\"ticket-detail\" data-resolution-case=\"{}\" data-resolution-status=\"{}\">\
+        "<div class=\"ticket-detail\">\
         <div class=\"ticket-detail-header\">\
         <h2>{}: {}</h2>\
         <div class=\"ticket-badges\">\
@@ -230,8 +230,8 @@ pub(super) async fn handle_ticket_detail(
         </div>\
         <div class=\"ticket-detail-actions\">\
         {}\
-        <button type=\"button\" class=\"btn btn-success\" data-resolution-action=\"resolve\" data-resolution-case=\"{}\" data-i18n=\"tickets-resolution-resolve\"></button>\
-        <button type=\"button\" class=\"btn btn-secondary\" data-resolution-action=\"close\" data-resolution-case=\"{}\" data-i18n=\"tickets-resolution-close\"></button>\
+        <button class=\"btn btn-success\" hx-put=\"/api/tickets/{}/resolve\" hx-swap=\"none\">Resolve</button>\
+        <button class=\"btn btn-secondary\" hx-put=\"/api/tickets/{}/close\" hx-swap=\"none\">Close</button>\
         <button class=\"btn btn-warning\" hx-put=\"/api/tickets/{}/reopen\" hx-swap=\"none\">Reopen</button>\
         </div>\
         <div class=\"ticket-comments\">\
@@ -249,8 +249,6 @@ pub(super) async fn handle_ticket_detail(
         </form>\
         </div>\
         </div>",
-        ticket.id,
-        html_escape(&ticket.status),
         html_escape(&ticket.ticket_number),
         html_escape(&ticket.subject),
         status_badge(&ticket.status),

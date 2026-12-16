@@ -127,6 +127,9 @@ async function rootNavigation(page, bucket, status = 200) {
       __INITIAL_BOT_NAME__: "acme",
       location: { pathname: "/acme/drive", search: "" },
       productConfig: {},
+      GBSessionCompat: {
+        headers: function (extra) { return Object.assign({}, extra || {}); },
+      },
     },
     document: {
       getElementById: function (id) {
@@ -139,6 +142,7 @@ async function rootNavigation(page, bucket, status = 200) {
     localStorage: { getItem: function () { return null; } },
     URL,
     URLSearchParams,
+    Headers,
     Date,
     console,
     fetch: async function (url) {

@@ -239,10 +239,18 @@ window.CampStudio = window.CampStudio || {};
           var members = Array.isArray(data && data.members) ? data.members : [];
           var ids = [];
           var excluded = 0;
+          var eligibility = {};
+          // Duplicate memberships and reordered rows must not change the
+          // denominator: a contact counts once and stays eligible if any row
+          // says it is subscribed (#4100).
           members.forEach(function (member) {
             if (!member || !member.id) return;
-            if (member.subscribed === false) { excluded += 1; return; }
-            ids.push(member.id);
+            var id = String(member.id);
+            eligibility[id] = eligibility[id] === true || member.subscribed !== false;
+          });
+          Object.keys(eligibility).forEach(function (id) {
+            if (eligibility[id]) ids.push(id);
+            else excluded += 1;
           });
           return { ids: ids, excluded: excluded, unique: Number(data && data.unique_count) || members.length };
         });

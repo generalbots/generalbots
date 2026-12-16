@@ -90,11 +90,3 @@
   color: var(--id-on-accent);
   font-weight: 600;
 }
-
-.sl-generation-progress:not([hidden]){
-  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
-  gap:var(--id-space-2);padding:var(--id-space-2) var(--id-space-3);
-  background:var(--id-fill);color:var(--id-text);overflow-wrap:anywhere;
-}
-.sl-generation-progress button{min-block-size:44px}
-.sl-generation-progress button:focus-visible{outline:none;box-shadow:var(--id-focus)}

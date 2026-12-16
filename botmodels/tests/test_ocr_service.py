@@ -31,6 +31,11 @@ def test_run_ocr_initializes_tesseract_before_extracting(monkeypatch):
         "success": True,
         "text": "Test OCR",
         "confidence": 0.85,
+        "words": [
+            {"id": "w0", "text": "Test", "confidence": 0.9, "box": None},
+            {"id": "w1", "text": "OCR", "confidence": 0.8, "box": None},
+        ],
+        "image": {"width": 10, "height": 10},
         "language": "eng",
         "word_count": 2,
         "backend": "tesseract",

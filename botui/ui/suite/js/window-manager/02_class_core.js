@@ -2,6 +2,7 @@
   "use strict";
   var WM = window.__GBWindowManager;
   if (!WM) return;
+  var APPS_REGISTRY = WM.APPS_REGISTRY;
   var CATEGORY_LABELS = WM.CATEGORY_LABELS;
   var isCoreAppId = WM.isCoreAppId;
   var isPreviewId = WM.isPreviewId;
@@ -35,7 +36,9 @@ class WindowManager {
   }
 
   getIconSvg(id) {
-    return window.GBIcons.app(id);
+    const app = (window.APPS_REGISTRY || APPS_REGISTRY).find((a) => a.id === id);
+    if (app) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${app.icon}</svg>`;
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>';
   }
 
   open(id, title, htmlContent, opts) {

@@ -338,9 +338,3 @@ cursor: pointer;
     scroll-behavior: auto;
   }
 }
-
-.vibe-deploy-command-icon {
-    display: inline-flex;
-    margin-inline-end: var(--id-space-1);
-    vertical-align: middle;
-}

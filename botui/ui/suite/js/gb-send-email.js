@@ -45,8 +45,8 @@
 
   function authHeaders() {
     try {
-      if (window.GBSession && typeof window.GBSession.headers === "function") {
-        return window.GBSession.headers();
+      if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+        return window.GBSecurity.buildAuthHeaders({});
       }
     } catch (error) {
       /* cookie-only sessions still work with same-origin credentials */

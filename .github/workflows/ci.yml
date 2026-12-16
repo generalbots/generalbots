@@ -903,6 +903,11 @@ jobs:
           python3 scripts/check_office_enterprise_audit.py
           python3 scripts/check_office_interop_audit.py
           python3 scripts/check_office_scale_audit.py
+          # #3717 — one process-wide gate, one shared peak budget, one tenant
+          # share and a queue bounded by bytes; the self-test proves the guard
+          # fails closed when any of those invariants is removed.
+          python3 scripts/check_office_admission_fairness.py --self-test
+          python3 scripts/check_office_admission_fairness.py
 
       # #2481 — the OS image must keep Mesa/VA-API packages and the software
       # (swrast/GBM) fallback for WebKit. The guard's self-test covers its own
@@ -1364,6 +1369,9 @@ jobs:
           node botui/ui/suite/tests/webtest-sanitize-xss.js
           node botui/ui/suite/tests/webtest-ui-aria.js
           node botui/ui/suite/tests/webtest-route-contract.js
+          # #3664 — the suite data scope inventory, resolver precedence and the
+          # isolated branch/organization/personal fixture contract.
+          node botui/ui/suite/tests/issue_3664_scope_contract_offline.js
           # #3622/#3623/#3624 — credential/session/logging source guards: no JWT
           # in storage or a navigation URL, no token in the proxy log, no tool
           # arguments or org settings at INFO, constant-time secret compares.
@@ -1434,6 +1442,13 @@ jobs:
           # #3752 — phone header keeps New Event/Find a time in frame and the
           # month grid fits without an internal 43px scroll.
           node botui/ui/suite/calendar/tests/3752_calendar_mobile_test.js
+          # #4076 — a late 30-minute result never replaces a 60-minute search,
+          # stale replies/errors are ignored and a draft is re-checked before save.
+          node botui/ui/suite/tests/issue_4076_calendar_availability_race.js
+          # #4100 — a versioned 45/45/10 split stays 450/450/100 across
+          # shuffles and duplicates, and no winner is declared before the
+          # observation window and sample size are satisfied.
+          node botui/ui/suite/tests/issue_4100_ab_holdout_offline.js
 
       # #2457 — Office fidelity gate. The harness scores the docx/pptx/xlsx
       # corpus and prints a per-app fidelity matrix on every PR. It exits
@@ -1686,6 +1701,12 @@ jobs:
           python3 scripts/check_duplicate_scripts.py
           node botui/ui/suite/tests/issue_3361_offline.js
           node botui/ui/suite/tests/issue_3361_handoff_kyc_offline.js
+          # #4103 — a delayed response for a customer the agent already left
+          # never replaces the visible handoff thread, events or scroll.
+          node botui/ui/suite/tests/issue_4103_handoff_thread_offline.js
+          # #4115 — a briefing snapshot keeps the messages that arrived after
+          # it visible until the recipient deliberately reviews them.
+          node botui/ui/suite/tests/issue_4115_handoff_briefing_catchup_offline.js
           node botui/ui/suite/tests/issue_3361_clock_o365_offline.js
           node botui/ui/suite/tests/issue_3361_banking_retail_offline.js
           node botui/ui/suite/tests/issue_3361_confirmed_rows_offline.js

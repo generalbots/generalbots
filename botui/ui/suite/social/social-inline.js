@@ -92,6 +92,7 @@
           "</button>" +
           '<span class="social-inline-status" id="socialInlineStatus" role="status" aria-live="polite"></span>' +
         "</div>" +
+        '<div class="social-inline-receipt" id="socialInlineReceipt" role="status" aria-live="polite" hidden></div>' +
         '<div class="social-inline-assist" id="socialInlineAssist" hidden></div>' +
       "</section>";
 
@@ -107,6 +108,7 @@
     var status = control("Status");
     var draftState = control("Draft");
     var count = control("Count");
+    var receipt = control("Receipt");
 
     function draftKey(id) { return DRAFT_PREFIX + (id || "organization"); }
 
@@ -168,6 +170,25 @@
       if (community && community.can_post === false) return false;
       if (community && community.permissions && community.permissions.can_post === false) return false;
       return true;
+    }
+
+    function hideReceipt() {
+      receipt.hidden = true;
+      receipt.innerHTML = "";
+    }
+
+    function showReceipt(ok, label) {
+      receipt.hidden = false;
+      receipt.innerHTML = '<span class="social-inline-receipt-item ' +
+        (ok ? "is-ok" : "is-error") + '">' + (ok ? "✓ " : "✗ ") + esc(label) + "</span>";
+      if (!ok) {
+        receipt.innerHTML += '<button type="button" class="social-inline-retry" ' +
+          'id="socialInlineRetry">' + esc(t("social-retry-failed", "Retry this destination")) + "</button>";
+        var retry = document.getElementById("socialInlineRetry");
+        if (retry) retry.addEventListener("click", function () {
+          if (!publish.disabled) publish.click();
+        });
+      }
     }
 
     function updateDestination() {
@@ -335,6 +356,7 @@
     communitySelect.addEventListener("change", function () {
       saveCurrent();
       hideAssist();
+      hideReceipt();
       current = communitySelect.value;
       restoreDraft(current);
       updateDestination();
@@ -386,12 +408,14 @@
       busy = true;
       publish.disabled = true;
       status.textContent = t("social-publishing", "Publishing…");
+      hideReceipt();
       var sent = saveCurrent(true);
       var destination = current;
       var revision = viewRevision;
       var ownsDraft = function () {
+        var audience = audienceSelect.value || "community";
         return host.isConnected && host.contains(content) && current === destination &&
-          draft.revision === sent.revision && content.value === sent.text && audienceSelect.value === sent.audience;
+          draft.revision === sent.revision && content.value === sent.text && audience === sent.audience;
       };
       var body = new URLSearchParams();
       body.set("content", text);
@@ -406,13 +430,20 @@
         if (!response.ok) throw new Error("HTTP " + response.status);
         if (readDraft(destination).revision !== sent.revision) return;
         storeSet(draftKey(destination), "");
-        if (!ownsDraft()) return;
+        if (!ownsDraft()) {
+          if (viewRevision === revision && current === destination) {
+            status.textContent = t("social-published", "Published.");
+            showReceipt(true, communityName());
+          }
+          return;
+        }
         content.value = "";
         draft = { text: "", audience: sent.audience, revision: "" };
         draftState.textContent = t("social-draft-empty", "No draft yet");
         if (viewRevision !== revision) return;
         hideAssist();
         status.textContent = t("social-published", "Published.");
+        showReceipt(true, communityName());
         var clearedDraft = draft;
         var stillOnFeed = function () {
           var tab = document.querySelector(".social-tab.active");
@@ -428,6 +459,7 @@
       } catch (error) {
         if (ownsDraft() && viewRevision === revision) {
           status.textContent = t("social-publish-failed", "Could not publish. Your text is still here.");
+          showReceipt(false, communityName());
         }
       } finally {
         busy = false;

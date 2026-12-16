@@ -236,14 +236,31 @@ function setup(options) {
     };
 }
 
-function errorPane(text) {
-    return '<div class="empty-state mail-boot-error" data-mail-boot-error="1">' +
-        '<h3 data-i18n="mail-list-error-title">' + text + "</h3><button>Retry</button></div>";
+/* ── the same mount contract at 390, 650 and desktop widths ─────────── */
+function widthModes() {
+    [390, 650, 1024].forEach((width) => {
+        const h = setup({ mobile: width <= 720 });
+        const layout = h.document.querySelector(".mail-layout");
+        const sidebar = h.document.getElementById("mail-sidebar");
+        check(!!layout, width + "px: the Mail layout mounts");
+        check(h.sandbox.GBMailUI.mountedRoot() === layout,
+            width + "px: the controller binds the current layout");
+        check(h.document.querySelectorAll("#mail-account-select option").length >= 2,
+            width + "px: the mailbox selector is populated");
+        if (width <= 720) {
+            check(sidebar && sidebar.hasAttribute("inert"),
+                width + "px: the off-canvas rail leaves the tab order");
+            check(!layout.classList.contains("is-rail-open"),
+                width + "px: the drawer starts closed");
+        } else {
+            check(sidebar && !sidebar.hasAttribute("inert"),
+                width + "px: the desktop rail stays reachable");
+        }
+    });
 }
 
 /* ── fresh launcher open: wait for session, then inbox, then Ready ───── */
-async function freshMount() {
-    const h = setup();
+async function freshMount() {    const h = setup();
     check(h.sandbox.GBMailUI && typeof h.sandbox.GBMailUI.mount === "function",
         "the shell controller mounts even though DOMContentLoaded already fired");
     check(h.sandbox.GBMailUI.mountedRoot() === h.document.querySelector(".mail-layout"),
@@ -395,6 +412,7 @@ function guardLoadedBeforeList() {
 (async function main() {
     shippedWiring();
     reusedCopy();
+    widthModes();
     await freshMount();
     await emptyInbox();
     await failureAndRetry();

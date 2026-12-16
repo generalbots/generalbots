@@ -1,54 +1,6 @@
 # General Bots - Support tickets app (#2087)
 # Keys asked for by suite/tickets/tickets.html and the new-case modal.
 
-# Resolution worksheet (#4113).
-tickets-resolution-title = Lösungscheckliste
-tickets-resolution-article = Veröffentlichter Artikel
-tickets-resolution-manual = Manueller Plan
-tickets-resolution-choose-article = Artikel auswählen
-tickets-resolution-use-article = Schritte aus dem Artikel laden
-tickets-resolution-article-empty = Keine veröffentlichten Artikel. Sie können einen manuellen Plan erstellen.
-tickets-resolution-article-unavailable = Artikel konnten nicht geladen werden. Sie können einen manuellen Plan erstellen.
-tickets-resolution-article-steps = Aus diesem Artikel konnten keine Schritte übernommen werden. Erstellen Sie einen manuellen Plan.
-tickets-resolution-article-changed = Der Artikel wurde geändert oder ist nicht verfügbar. Übernehmen Sie diese Schritte in einen manuellen Plan.
-tickets-resolution-load-first = Entfernen Sie die vorhandenen Schritte, bevor Sie einen anderen Artikel laden.
-tickets-resolution-detach = Manuellen Plan verwenden und Schritte beibehalten
-tickets-resolution-revision = Gültige Version
-tickets-resolution-step = Schritt zur Fehlerbehebung
-tickets-resolution-outcome = Ergebnis
-tickets-resolution-reason = Grund oder Ergebnis
-tickets-resolution-evidence = URL zum Nachweis
-tickets-resolution-remove = Schritt entfernen
-tickets-resolution-add = Schritt hinzufügen
-tickets-resolution-pending = Ausstehend
-tickets-resolution-tried = Versucht
-tickets-resolution-worked = Erfolgreich
-tickets-resolution-failed = Fehlgeschlagen
-tickets-resolution-skipped = Übersprungen
-tickets-resolution-summary = Interne Zusammenfassung der Lösung
-tickets-resolution-confirmed = Der Kunde hat das Ergebnis bestätigt
-tickets-resolution-unconfirmed = Bestätigung des Kunden steht aus
-tickets-resolution-reply = Erklärung für den Kunden
-tickets-resolution-insert = Markierten Text in den Antwortentwurf einfügen
-tickets-resolution-select-reply = Markieren Sie zuerst Text in der Erklärung.
-tickets-resolution-history = Vorherige Versuche
-tickets-resolution-history-empty = Noch keine Versuche erfasst.
-tickets-resolution-history-unavailable = Vorherige Versuche konnten nicht geladen werden.
-tickets-resolution-loading = Wird geladen…
-tickets-resolution-review = Entscheidung prüfen
-tickets-resolution-remaining = Offene Schritte
-tickets-resolution-remaining-empty = Keine offenen Schritte.
-tickets-resolution-back = Zurück zur Checkliste
-tickets-resolution-record = Erfassen und aktuellen Status beibehalten
-tickets-resolution-resolve = Lösen
-tickets-resolution-close = Fall schließen
-tickets-resolution-saved = Lösungsversuch erfasst.
-tickets-resolution-save-failed = Der Versuch konnte nicht gespeichert werden. Wiederholen Sie den Vorgang, um denselben Eintrag beizubehalten.
-tickets-resolution-case-changed = Der Fallstatus hat sich geändert. Öffnen Sie den Fall erneut, um den aktuellen Status zu prüfen.
-tickets-resolution-attempt-reused = Dieser Versuch ist bereits vorhanden. Die gespeicherten Angaben finden Sie unter Vorherige Versuche.
-tickets-resolution-invalid-worksheet = Fügen Sie eine Zusammenfassung oder Schritte hinzu. Begründen Sie versuchte, fehlgeschlagene oder übersprungene Schritte und verwenden Sie HTTP- oder HTTPS-URLs für Nachweise.
-tickets-resolution-retry = Erneut versuchen
-
 tickets-new-case = Neuer Supportfall
 tickets-ai-assist = KI-Assistent
 tickets-ai-will-help = analysiert Ihr Problem und schlägt Lösungen vor

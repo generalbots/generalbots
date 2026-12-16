@@ -61,44 +61,41 @@
     namespace.currentToken = function () {
         try {
             if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
-                var live = window.GBSecurity.getToken();
-                if (live) return live;
+                return window.GBSecurity.getToken() || "";
             }
         } catch (ignore) {   }
-        return localStorage.getItem("gb-access-token") ||
-            sessionStorage.getItem("gb-access-token") ||
-            localStorage.getItem("management_token") || "";
+        return "";
+    };
+
+    namespace.hasSession = function () {
+        try {
+            if (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
+                window.GBSession.isAuthenticated()) {
+                return true;
+            }
+        } catch (ignore) {   }
+        return !!namespace.currentToken() || window.__GB_COOKIE_SESSION__ === true;
     };
 
     namespace.authHeaders = function (extra) {
-        var token = namespace.currentToken();
-        var headers = { "Accept": "application/json" };
-        if (token) {
-            headers["Authorization"] = "Bearer " + token;
-        }
-        return Object.assign(headers, extra && typeof extra === "object" ? extra : {});
+        var headers = Object.assign({ "Accept": "application/json" },
+            extra && typeof extra === "object" ? extra : {});
+        var security = window.GBSecurity;
+        return security && typeof security.buildAuthHeaders === "function"
+            ? security.buildAuthHeaders(headers) : headers;
     };
 
     namespace.csrfToken = function () {
         try {
             if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === "function") {
-                var live = window.GBSecurity.getCsrfToken();
-                if (live) return live;
+                return window.GBSecurity.getCsrfToken() || "";
             }
         } catch (ignore) {   }
-        var cookies = String(document.cookie || "").split(";");
-        for (var i = 0; i < cookies.length; i++) {
-            var c = cookies[i].trim();
-            if (c.indexOf("csrf_token=") === 0) {
-                return decodeURIComponent(c.substring("csrf_token=".length));
-            }
-        }
-        var meta = document.querySelector('meta[name="csrf-token"]');
-        return meta && meta.content ? String(meta.content) : "";
+        return "";
     };
 
     namespace.waitForToken = function () {
-        if (namespace.currentToken()) return Promise.resolve(true);
+        if (namespace.hasSession()) return Promise.resolve(true);
         return new Promise(function (resolve) {
             var done = false;
             function finish(value) {
@@ -107,9 +104,9 @@
                 window.removeEventListener("gb:security:ready", onReady);
                 resolve(value);
             }
-            function onReady() { finish(!!namespace.currentToken()); }
+            function onReady() { finish(namespace.hasSession()); }
             window.addEventListener("gb:security:ready", onReady);
-            setTimeout(function () { finish(!!namespace.currentToken()); }, 1500);
+            setTimeout(function () { finish(namespace.hasSession()); }, 1500);
         });
     };
 
@@ -138,7 +135,7 @@
         if (!response.ok) {
             if ((response.status === 401 || response.status === 403) && !config.__retried) {
                 var waited = await namespace.waitForToken();
-                if (waited || namespace.currentToken()) {
+                if (waited || namespace.hasSession()) {
                     return namespace.fetchJson(url, Object.assign({}, config, { __retried: true }));
                 }
             }

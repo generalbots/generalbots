@@ -37,25 +37,16 @@ var organizationsData = [];
 
 function getAuthToken() {
   try {
+    if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+      return window.GBSecurity.getToken() || "";
+    }
     if (window.GBSession && typeof window.GBSession.token === "function") {
-      var live = window.GBSession.token();
-      if (live) return live;
+      return window.GBSession.token() || "";
     }
-    if (typeof window.getGBAccessToken === "function") {
-      var fromShell = window.getGBAccessToken();
-      if (fromShell) return fromShell;
-    }
-    return (
-      localStorage.getItem("gb-access-token") ||
-      sessionStorage.getItem("gb-access-token") ||
-      localStorage.getItem("gb-ws-token") ||
-      localStorage.getItem("gb_token") ||
-      ""
-    );
   } catch (e) {
     window.gbLogError ? gbLogError(e, "settings.getAuthToken") : console.error("settings.getAuthToken", e);
-    return "";
   }
+  return "";
 }
 
 /* #SSO — a cookie-only session has no readable token; the standalone boot
@@ -123,7 +114,8 @@ function showToast(message, type) {
 })(window);
 
 window.downloadDataExport = async function downloadDataExport() {
-  var token = (window.SettingsApp && SettingsApp.getAuthToken) ? SettingsApp.getAuthToken() : (localStorage.getItem('gb_token') || '');
+  var token = (window.__GBSettingsMain && window.__GBSettingsMain.getAuthToken)
+    ? window.__GBSettingsMain.getAuthToken() : '';
   var notify = function (msg, type) {
     if (SettingsApp.showToast) { SettingsApp.showToast(msg, type); return; }
     if (window.showToast) { window.showToast(msg, type); return; }

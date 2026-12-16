@@ -110,12 +110,6 @@
                 terminal.write('\x1b[33m[' + t('terminal-hint-chat-still-works', 'Chat and file output keep working; the terminal needs the desktop edition\'s agent VM.') + ']\x1b[0m\r\n');
                 return;
             }
-            const token =
-                (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) ||
-                localStorage.getItem('token') ||
-                localStorage.getItem('id_token') ||
-                localStorage.getItem('gb-access-token') ||
-                sessionStorage.getItem('gb-access-token');
             const container = app._vm.getSelectedContainer();
             if (!container) {
                 wsStatus.textContent = 'WS: —';
@@ -124,19 +118,15 @@
                 terminal.write('\x1b[33m[' + t('terminal-hint-start-vm', 'Send a message in chat to start your workspace VM, then reopen the terminal.') + ']\x1b[0m\r\n');
                 return;
             }
-            createSession({ container: container }, token);
+            createSession({ container: container });
         }
 
-        function createSession(body, token) {
+        function createSession(body) {
             if (connecting) return;  
             connecting = true;
             fetch('/api/terminal/create', {
                 method: 'POST',
-                headers: (function () {
-                    var headers = { 'Content-Type': 'application/json' };
-                    if (token) headers.Authorization = 'Bearer ' + token;
-                    return headers;
-                })(),
+                headers: terminalAuthHeaders(),
                 body: JSON.stringify(body),
             })
                 .then(function (r) {
@@ -155,7 +145,7 @@
                         terminal.write('\r\n\x1b[31m[' + app._vm.errorMessage(result.data, result.status) + ']\x1b[0m\r\n');
                         return;
                     }
-                    openSocket(result.data.id, result.data.capability, token);
+                    openSocket(result.data.id, result.data.capability);
                 })
                 .catch(function (e) {
                     connecting = false;
@@ -166,17 +156,20 @@
                 });
         }
 
-        function openSocket(sessionId, capability, token) {
+        function terminalAuthHeaders() {
+            var headers = { 'Content-Type': 'application/json' };
+            var security = window.GBSecurity;
+            return security && typeof security.buildAuthHeaders === 'function'
+                ? security.buildAuthHeaders(headers) : headers;
+        }
+
+        function openSocket(sessionId, capability) {
             if (openTimer) clearTimeout(openTimer);
             openTimer = null;
             if (currentSessionId && currentSessionId !== sessionId) {
                 fetch('/api/terminal/kill', {
                     method: 'POST',
-                    headers: (function () {
-                        var headers = { 'Content-Type': 'application/json' };
-                        if (token) headers.Authorization = 'Bearer ' + token;
-                        return headers;
-                    })(),
+                    headers: terminalAuthHeaders(),
                     body: JSON.stringify({ id: currentSessionId }),
                 }).catch(function () {   });
             }

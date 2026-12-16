@@ -27,6 +27,7 @@ field-wizard-context-send = GB로 보내기…
 field-wizard-context-source = 출처: { $app }
 field-wizard-empty = 변환할 내용이 없습니다
 field-wizard-filter = 작업 필터
+field-wizard-ghost-hint = Tab으로 수락
 field-wizard-footer-blocked = 정책에 의해 차단됨
 field-wizard-footer-local = 로컬 · { $model }
 field-wizard-footer-pii = 개인정보 숨김

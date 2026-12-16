@@ -28,14 +28,10 @@
   }
 
   function authHeaders() {
-    try {
-      if (window.GBSession && typeof window.GBSession.headers === "function") {
-        return window.GBSession.headers();
-      }
-    } catch (error) {
-      /* cookie sessions still authenticate the request */
-    }
-    return {};
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders({ "Content-Type": "application/json" })
+      : {};
   }
 
   function absolute(url) {

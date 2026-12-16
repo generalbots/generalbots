@@ -1990,6 +1990,8 @@ learn-app-error-request = Die Anfrage konnte nicht abgeschlossen werden. Versuch
 # ---------------------------------------------------------------------------
 notes-arrange = Anordnen
 notes-list-view = Listenansicht
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = Board ausblenden
 notes-show-board = Board anzeigen
 notes-board-hidden = Das Board ist ausgeblendet. Ihre Notizen bleiben gespeichert.

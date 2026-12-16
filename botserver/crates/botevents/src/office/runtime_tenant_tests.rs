@@ -4,11 +4,10 @@
 //! org/branch. These tests exercise both the pure ownership predicate and the
 //! two-tenant runtime behaviour without a server or a database.
 
-use super::{new_tenant_runtime, scope_owns, EventTenantScope, OfficeEventsRuntime, NIL_SCOPE_ID};
+use super::{scope_owns, EventTenantScope, OfficeEventsRuntime, NIL_SCOPE_ID};
 use crate::office::event::DomainEvent;
 use crate::office::taxonomy::OfficeEventType;
 use crate::office::ReplayError;
-use std::sync::Arc;
 
 fn tenant_scope(name: &str) -> EventTenantScope {
     EventTenantScope::new(
@@ -162,91 +161,4 @@ fn an_invalid_scope_has_no_pipeline_at_all() {
         0,
         "a nil scope performs no delivery"
     );
-}
-
-#[test]
-fn delayed_replay_keeps_its_branch_when_the_active_scope_changes() {
-    let runtime = OfficeEventsRuntime::new();
-    let first = EventTenantScope::new("org-a", "branch-a").expect("first branch");
-    let second = EventTenantScope::new("org-a", "branch-b").expect("second branch");
-    let foreign = EventTenantScope::new("org-b", "branch-c").expect("foreign branch");
-    // These scopes are supplied by the fixture after authorization. The
-    // runtime sees the selected scope, while the actor is the same in A and B.
-    let scopes = [
-        (
-            &first,
-            "event-a",
-            "actor-a",
-            "https://branch-a.example.test/hook",
-        ),
-        (
-            &second,
-            "event-b",
-            "actor-a",
-            "https://branch-b.example.test/hook",
-        ),
-        (
-            &foreign,
-            "event-c",
-            "actor-c",
-            "https://branch-c.example.test/hook",
-        ),
-    ];
-    let mut cursor = runtime.stream().len();
-    for (scope, event_id, actor, url) in scopes {
-        // Start each scoped dispatcher empty so the counts refer to the
-        // fixture events. Lazy registration would seed a demo letter.
-        runtime.register_tenant(Arc::new(new_tenant_runtime(scope)));
-        let event =
-            DomainEvent::new(event_id, OfficeEventType::DocCreated, "workspace", "doc", actor);
-        let report = runtime.publish_scoped(scope, &event, Some(url));
-        assert_eq!(report.dead_lettered, 1);
-        assert_eq!(report.native_enqueued, 1);
-
-        let (page, next_cursor) = runtime.stream().since_scoped(cursor, scope);
-        assert_eq!(next_cursor, cursor + 1);
-        assert_eq!(page.len(), 1);
-        assert_eq!(page[0].event_id, event_id);
-        cursor = next_cursor;
-    }
-    for (scope, event_id, _, url) in scopes {
-        let (events, next_cursor) = runtime.stream().since_scoped(0, scope);
-        assert_eq!(next_cursor, cursor);
-        assert_eq!(events.len(), 1);
-        assert_eq!(events[0].event_id, event_id);
-        let (remaining, _) = runtime.stream().since_scoped(next_cursor, scope);
-        assert!(remaining.is_empty());
-
-        let letters = runtime.dead_letters_scoped(scope);
-        assert_eq!(letters.len(), 1);
-        assert_eq!(letters[0].event_id, event_id);
-        assert_eq!(letters[0].url, url);
-    }
-
-    let queued = runtime
-        .dead_letters_scoped(&first)
-        .into_iter()
-        .next()
-        .expect("the first branch has a pending delivery");
-    let second_before = runtime.dead_letters_scoped(&second);
-    let foreign_before = runtime.dead_letters_scoped(&foreign);
-
-    // The same actor has selected B while A's delivery is pending. Only the
-    // issuing branch can replay the job, even though B has its own queue.
-    assert!(matches!(
-        runtime.replay_scoped(&second, &queued.idempotency_key),
-        Err(ReplayError::NotFound)
-    ));
-    assert_eq!(runtime.dead_letters_scoped(&first), vec![queued.clone()]);
-
-    let replay = runtime
-        .replay_scoped(&first, &queued.idempotency_key)
-        .expect("replay in the issuing branch");
-    assert_eq!(replay.receipt.status_code, 200);
-    assert_eq!(replay.receipt.event_id, queued.event_id);
-    assert_eq!(replay.receipt.subscription_id, queued.subscription_id);
-    assert!(!replay.deduped);
-    assert!(runtime.dead_letters_scoped(&first).is_empty());
-    assert_eq!(runtime.dead_letters_scoped(&second), second_before);
-    assert_eq!(runtime.dead_letters_scoped(&foreign), foreign_before);
 }

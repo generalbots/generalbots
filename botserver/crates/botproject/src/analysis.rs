@@ -4,7 +4,6 @@ use uuid::Uuid;
 use crate::types::*;
 use crate::service::ProjectService;
 
-mod labor_forecast;
 mod schedule;
 use schedule::{build_critical_path_analysis, build_schedule};
 

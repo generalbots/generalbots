@@ -146,6 +146,19 @@
   margin-top: var(--id-space-2);
 }
 
+/* #3684 — the command bar must wrap before the compact menu breakpoint:
+   between 521 and 900 px the full set of buttons overflowed the window. */
+@media (max-width: 900px) {
+  .gb-notepad-bar {
+    flex-wrap: wrap;
+  }
+
+  .gb-notepad-select {
+    flex: 1 1 160px;
+    max-width: none;
+  }
+}
+
 @media (max-width: 520px) {
   .gb-notepad-bar,
   .gb-notepad-find,
@@ -302,4 +315,20 @@
 @media (max-width: 520px) {
   .gb-notepad-recovery-item { align-items: stretch; flex-direction: column; }
   .gb-notepad-recovery-actions .gb-notepad-btn { flex: 1 1 auto; }
+}
+
+/* #3684 — one compact More menu owns the secondary commands in narrow windows. */
+.gb-notepad-more { display: none; }
+.gb-notepad-more-menu { position: absolute; z-index: var(--z-dropdown, 60); min-width: 180px; padding: 4px; background: var(--id-surface-solid); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); box-shadow: var(--id-shadow-float); }
+.gb-notepad-more-menu .gb-notepad-more-item { display: block; width: 100%; min-height: 44px; text-align: left; border: 0; background: transparent; color: var(--id-ink); font: inherit; font-size: var(--id-text-xs); padding: 8px 12px; border-radius: var(--id-radius-sm); cursor: pointer; }
+.gb-notepad-more-menu .gb-notepad-more-item:hover, .gb-notepad-more-menu .gb-notepad-more-item:focus-visible { background: var(--id-fill); outline: none; }
+.gb-notepad-more-menu .gb-notepad-more-item:disabled { opacity: var(--id-disabled-opacity); cursor: not-allowed; }
+.gb-notepad-more-menu .gb-notepad-more-item.warn { color: var(--id-danger-text); }
+@media (max-width: 900px) {
+  .gb-notepad-bar #gb-notepad-rewrite,
+  .gb-notepad-bar #gb-notepad-rename,
+  .gb-notepad-bar #gb-notepad-duplicate,
+  .gb-notepad-bar #gb-notepad-recovery-open,
+  .gb-notepad-bar #gb-notepad-del { display: none; }
+  .gb-notepad-more { display: inline-flex; align-items: center; }
 }

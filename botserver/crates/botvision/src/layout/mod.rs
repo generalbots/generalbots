@@ -41,7 +41,8 @@ pub use ocr::{
 };
 pub use options::{LayoutSource, ParseOptions, DEFAULT_MAX_PAGES};
 pub use types::{
-    Block, BlockKind, BoundingBox, DocumentLayout, PageLayout, PageStatus, SourceKind, TableCell,
+    Block, BlockKind, BoundingBox, DocumentLayout, PageLayout, PageStatus, ReviewWord, SourceKind,
+    TableCell,
 };
 
 use std::sync::Arc;

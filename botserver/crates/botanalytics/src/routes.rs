@@ -49,7 +49,6 @@ pub fn create_analytics_router(pool: Arc<DbPool>) -> Router {
         .route("/api/ui/analytics/drilldown", axum::routing::get(handle_metric_drilldown))
         .route("/api/analytics/drilldown", axum::routing::get(handle_metric_drilldown))
         .route("/api/ui/analytics/metrics/list", axum::routing::get(handle_metrics_list))
-        .merge(crate::personal_kpis::routes())
         // Operational view (#2116): SLO burn, traffic, endpoint classes,
         // queues and LLM cost. Same handlers under both prefixes, matching the
         // rest of this router.

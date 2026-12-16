@@ -81,6 +81,15 @@ contract.runContract("Docs multi-document save, close and formatted reopen; Shee
     window.gbT = (key, fallback) => fallback == null ? key : fallback;
     window.slideMode = "ok";
     window.slideRequests = [];
+    window.confirmCalls = [];
+    window.confirmAnswer = false;
+    window.GBModal = {
+      confirm(message, options, onYes, onNo) {
+        confirmCalls.push({ message, options });
+        setTimeout(() => confirmAnswer ? onYes() : onNo(), 0);
+        return Promise.resolve(confirmAnswer);
+      },
+    };
     window.fetch = async (url, options) => {
       slideRequests.push([url, (options && options.method) || "GET"]);
       if (url === "/api/slides/save") {
@@ -92,7 +101,6 @@ contract.runContract("Docs multi-document save, close and formatted reopen; Shee
       return Response.json({ success: true });
     };
   });
-  await load("js/gb-modal.js");
   await load("js/window-manager/04_window_state.js");
   await load("slides/modules/01b_save_close.js");
   const slidesFlush = await page.evaluate(async () => {
@@ -116,6 +124,8 @@ contract.runContract("Docs multi-document save, close and formatted reopen; Shee
   await page.evaluate(() => {
     window.slideMode = "fail";
     window.slideRequests = [];
+    window.confirmCalls = [];
+    window.confirmAnswer = false;
   });
   await load("js/window-manager/04_window_state.js");
   await load("slides/modules/01b_save_close.js");
@@ -129,27 +139,13 @@ contract.runContract("Docs multi-document save, close and formatted reopen; Shee
     });
     write.catch(() => {});
     const closing = wm.close("slides");
-    const sameClose = wm.close("slides") === closing;
-    async function waitForAction(selector) {
-      const until = Date.now() + 1500;
-      while (!document.querySelector(selector) && Date.now() < until) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      const button = document.querySelector(selector);
-      if (!button) throw new Error("Missing close action " + selector);
-      return button;
-    }
-    const keep = await waitForAction("[data-gb-modal-cancel]");
-    const focused = document.activeElement.matches("[data-gb-modal-cancel]");
-    keep.click();
-    await closing;
+    await new Promise((resolve) => setTimeout(resolve, 80));
     const kept = host.isConnected;
-    const discarding = wm.close("slides");
-    const discard = await waitForAction("[data-gb-modal-accept]");
-    discard.click();
-    await discarding;
-    return [kept, focused, sameClose, host.isConnected];
+    const asked = confirmCalls.length;
+    confirmAnswer = true;
+    await Promise.all([closing, wm.close("slides")]);
+    return [kept, asked, host.isConnected];
   });
-  assert.deepEqual(slidesCancel, [true, true, true, false]);
+  assert.deepEqual(slidesCancel, [true, 1, false]);
   assert.deepEqual(page.errors, []);
 }).catch((error) => { console.error(error); process.exitCode = 1; });

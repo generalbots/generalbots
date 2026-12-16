@@ -97,14 +97,6 @@ Access files directly:
 | Picture-in-picture | Floating window |
 | Download | Download file |
 
-### Chapters and bookmarks
-
-Open **Chapters and bookmarks** beside the queue to see the current chapter and jump to a chapter or bookmark. The drawer uses the same playback stream and keeps the selected playback speed and caption language. Chapter navigation is available for timed chapter tracks exposed by the browser and embedded Nero chapters in MP4 and MOV files.
-
-Choose **Add bookmark** to name the current point. Use **Edit** to rename it or change its media time, and **Remove** to delete it. **Undo** reverts the latest bookmark change. **Continue at…** returns to the saved playback position independently of the bookmark list.
-
-Bookmarks are saved for your account in this browser. A bookmark from an earlier file version stays visible. Edit it to set a time in the current file before using it again.
-
 ### Presentation Controls
 
 | Control | Action |

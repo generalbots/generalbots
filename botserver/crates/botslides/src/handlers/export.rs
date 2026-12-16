@@ -1,49 +1,23 @@
-use super::admission::Rejection;
-use super::export_budget::ExportBudget;
 use crate::auth::SlidesUser;
-use crate::storage::{
-    get_presentation_pptx_path, parse_owned_presentation, presentation_json_path,
-    presentation_read_error, DriveOps,
-};
-use crate::types::{ExportRequest, Presentation};
-use crate::ui::{
-    export_slide_to_png, export_to_html, export_to_json, export_to_markdown, export_to_odp,
-    export_to_pdf, export_to_svg,
-};
-use crate::SlidesState;
-use axum::{
-    body::{Body, Bytes},
-    extract::State,
-    http::StatusCode,
-    response::{IntoResponse, Response},
-    Json,
-};
-use botcore::AdmissionPermit;
+use crate::storage::{load_presentation_by_id, DriveOps};
 use botsecurity_core::artifact_classification::{
     evaluate, read_ooxml_classification, stamp_ooxml_classification, ArtifactDecision,
     ArtifactGrant, ArtifactKind, ArtifactMetadata, Classification,
 };
+use crate::types::ExportRequest;
+use crate::ui::{
+    export_slide_index_to_png, export_to_html, export_to_json, export_to_markdown, export_to_odp,
+    export_to_pdf, export_to_svg,
+};
+use crate::SlidesState;
+use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 use std::sync::Arc;
 
 pub async fn handle_export_presentation<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
     Json(req): Json<ExportRequest>,
-) -> Response {
-    match export_presentation(&state, user, req).await {
-        Err((StatusCode::TOO_MANY_REQUESTS, body)) => {
-            (StatusCode::TOO_MANY_REQUESTS, [("Retry-After", "1")], body).into_response()
-        }
-        Err(error) => error.into_response(),
-        Ok(response) => response,
-    }
-}
-
-async fn export_presentation<D: DriveOps>(
-    state: &SlidesState<D>,
-    user: SlidesUser,
-    req: ExportRequest,
-) -> Result<Response, Rejection> {
+) -> Result<impl IntoResponse, (StatusCode, Json<serde_json::Value>)> {
     let user_id = user.owner_id().to_string();
 
     let drive = state.drive.as_ref().ok_or_else(|| {
@@ -53,12 +27,14 @@ async fn export_presentation<D: DriveOps>(
         )
     })?;
 
-    let key = presentation_json_path(&user_id, &req.id).map_err(deck_not_found)?;
-    let (mut budget, bytes) = ExportBudget::load_deck(drive, &user_id, &key).await?;
-    let bytes = bytes.map_err(presentation_read_error).map_err(deck_not_found)?;
-    let presentation = parse_owned_presentation(&bytes, &user_id, &req.id)
-        .map_err(deck_not_found)?;
-    drop(bytes);
+    let presentation = load_presentation_by_id(drive, &user_id, &req.id)
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": e })),
+            )
+        })?;
 
     if req.format == "svg" && presentation.slides.is_empty() {
         return Err((
@@ -70,11 +46,7 @@ async fn export_presentation<D: DriveOps>(
     // #3718 — a deck export is a durable artifact. The model carries the label
     // read from the source package; a legacy deck without one is refused
     // instead of being exported with an implicit public classification.
-    let source = match (&presentation.classification, &presentation.source_bucket, &presentation.source_path) {
-        (None, Some(bucket), Some(path)) => budget.load_package(drive, bucket, path).await?,
-        _ => None,
-    };
-    let classification = match resolve_classification(&presentation, source.as_deref()) {
+    let classification = match resolve_classification(drive, &presentation).await {
         Ok(classification) => classification,
         Err((status, code)) => {
             return Err((
@@ -109,53 +81,20 @@ async fn export_presentation<D: DriveOps>(
         }
     };
 
-    drop(source);
-    budget.reserve(0)?;
-    let original = if req.format == "pptx" {
-        let key = get_presentation_pptx_path(&user_id, &presentation.id);
-        budget.load_package(drive, "gbo", &key).await?
-    } else {
-        None
-    };
-
-    let png_width = req.width.unwrap_or(1920).clamp(64, 8192) as u32;
-    if req.format == "png" {
-        budget.reserve_png(png_slide(&presentation, &req)?, png_width)?;
-    }
-
-    // A canceled request may leave a running blocking task. Move the permit
-    // with the work so that its buffers remain accounted for until it exits.
-    let permit = budget.into_permit();
-    tokio::task::spawn_blocking(move || {
-        render_export(req, presentation, classification, metadata, original, png_width, permit)
-    })
-    .await
-    .map_err(|error| export_failed(&error.to_string()))?
-}
-
-fn render_export(
-    req: ExportRequest,
-    presentation: Presentation,
-    classification: Classification,
-    metadata: ArtifactMetadata,
-    original: Option<Vec<u8>>,
-    png_width: u32,
-    permit: AdmissionPermit,
-) -> Result<Response, Rejection> {
     // #2041/#3270 — tells the client whether the PPTX was written back into
     // the preserved original package or regenerated for a structural edit, and
     // why when it was regenerated.
     let mut fidelity: Option<&'static str> = None;
     let mut fidelity_reason: Option<&'static str> = None;
     let mut patch: Option<crate::types::PptxPatchReport> = None;
-    let (content_type, body): (&'static str, Vec<u8>) = match req.format.as_str() {
+    let (content_type, body): (&'static str, axum::body::Body) = match req.format.as_str() {
         "html" => (
             "text/html",
-            export_to_html(&presentation).into_bytes(),
+            axum::body::Body::from(export_to_html(&presentation)),
         ),
         "json" => (
             "application/json",
-            export_to_json(&presentation).into_bytes(),
+            axum::body::Body::from(export_to_json(&presentation)),
         ),
         "svg" => {
             // A poster exports on its own print page, not on a 16:9 box (#3095).
@@ -168,26 +107,37 @@ fn render_export(
             let page = crate::layouts::page_for_slide(first);
             (
                 "image/svg+xml",
-                export_to_svg(first, page.width as u32, page.height as u32).into_bytes(),
+                axum::body::Body::from(export_to_svg(first, page.width as u32, page.height as u32)),
             )
         }
         "md" | "markdown" => (
             "text/markdown",
-            export_to_markdown(&presentation).into_bytes(),
+            axum::body::Body::from(export_to_markdown(&presentation)),
         ),
         "odp" => {
-            let bytes = export_to_odp(&presentation).map_err(|error| export_failed(&error))?;
+            let bytes = export_to_odp(&presentation).map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botslides::handlers::export", None)})),
+                )
+            })?;
             (
                 "application/vnd.oasis.opendocument.presentation",
-                bytes,
+                axum::body::Body::from(bytes),
             )
         }
         "pptx" => {
             // #2041 — write back into the preserved original package when only
             // text changed; regenerate only for structural edits.
             let exported =
-                crate::pptx::export_pptx_with_original(&presentation, original.as_deref())
-                    .map_err(|error| export_failed(&error))?;
+                crate::pptx::export_presentation_pptx(drive, &user_id, &presentation)
+                    .await
+                    .map_err(|e| {
+                        (
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botslides::handlers::export", None)})),
+                        )
+                    })?;
             fidelity = Some(exported.fidelity);
             fidelity_reason = exported.reason;
             // #3268 — the export headers mirror the patch counters, so a client
@@ -208,19 +158,42 @@ fn render_export(
             )?;
             (
                 "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                bytes,
+                axum::body::Body::from(bytes),
             )
         }
         "pdf" => {
-            let pdf = export_to_pdf(&presentation).map_err(|error| export_failed(&error))?;
-            ("application/pdf", pdf)
+            let pdf = export_to_pdf(&presentation).map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botslides::handlers::export", None)})),
+                )
+            })?;
+            ("application/pdf", axum::body::Body::from(pdf))
         }
         // #3095 — a real raster PNG of one slide (a poster exports as a single
         // image), produced offline by the crate's own rasteriser.
         "png" => {
-            let slide = png_slide(&presentation, &req)?;
-            let png = export_slide_to_png(slide, png_width).map_err(|e| export_failed(&e))?;
-            ("image/png", png)
+            if presentation.slides.is_empty() {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": "No slides to export" })),
+                ));
+            }
+            let index = req.slide_index.unwrap_or(0);
+            if index >= presentation.slides.len() {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": "Invalid slide index" })),
+                ));
+            }
+            let width = req.width.unwrap_or(1920).clamp(64, 8192) as u32;
+            let png = export_slide_index_to_png(&presentation, index, width).map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botslides::handlers::export", None)})),
+                )
+            })?;
+            ("image/png", axum::body::Body::from(png))
         }
         _ => {
             return Err((
@@ -262,57 +235,29 @@ fn render_export(
             }),
         );
     }
-    let body = Bytes::from_owner(ExportBody { bytes: body, _permit: permit });
-    Ok((headers, Body::from(body)).into_response())
+    Ok((headers, body))
 }
 
 /// #3718 — prefer the label stored with the model; fall back to the source
 /// package when a legacy JSON deck predates the field. No implicit level.
-fn resolve_classification(
-    presentation: &Presentation,
-    source: Option<&[u8]>,
+async fn resolve_classification<D: DriveOps>(
+    drive: &D,
+    presentation: &crate::types::Presentation,
 ) -> Result<Classification, (StatusCode, &'static str)> {
     if let Some(value) = presentation.classification.as_ref() {
         return Classification::from_metadata(value)
             .map_err(|_| (StatusCode::UNPROCESSABLE_ENTITY, "classification_invalid"));
     }
-    source
-        .and_then(|bytes| read_ooxml_classification(bytes).ok())
-        .ok_or((StatusCode::UNPROCESSABLE_ENTITY, "classification_missing"))
-}
-
-fn png_slide<'a>(presentation: &'a Presentation, req: &ExportRequest) -> Result<&'a crate::types::Slide, Rejection> {
-    presentation.slides.get(req.slide_index.unwrap_or(0)).ok_or_else(|| {
-        let error = if presentation.slides.is_empty() {
-            "No slides to export"
-        } else {
-            "Invalid slide index"
-        };
-        (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": error })))
-    })
-}
-
-fn deck_not_found(error: String) -> Rejection {
-    (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": error })))
-}
-
-fn export_failed(error: &str) -> Rejection {
-    let error = botsecurity_core::error_sanitizer::log_and_sanitize_json(
-        error, "botslides::handlers::export", None,
-    );
-    (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": error })))
-}
-
-// Keep the reservation while the response still owns its buffered bytes.
-struct ExportBody {
-    bytes: Vec<u8>,
-    _permit: AdmissionPermit,
-}
-
-impl AsRef<[u8]> for ExportBody {
-    fn as_ref(&self) -> &[u8] {
-        &self.bytes
+    if let (Some(bucket), Some(path)) =
+        (presentation.source_bucket.as_ref(), presentation.source_path.as_ref())
+    {
+        if let Ok(bytes) = drive.get_object(bucket, path).await {
+            if let Ok(classification) = read_ooxml_classification(&bytes) {
+                return Ok(classification);
+            }
+        }
     }
+    Err((StatusCode::UNPROCESSABLE_ENTITY, "classification_missing"))
 }
 
 /// Add the classifier headers to the PPTX download.

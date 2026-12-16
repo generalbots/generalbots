@@ -55,9 +55,9 @@
 
   function authHeaders() {
     const headers = { "Content-Type": "application/json" };
-    const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-    if (token) headers.Authorization = "Bearer " + token;
-    return headers;
+    const security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
   }
 
   function api(path, options) {

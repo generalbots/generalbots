@@ -284,7 +284,6 @@ mod list_categories;
 mod list_activities;
 mod ai_suggest_for_ticket;
 mod request_scope;
-mod resolution;
 
 pub use get_bot_context::*;
 pub use change_status::*;

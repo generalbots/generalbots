@@ -29,17 +29,6 @@ impl S3Repository {
     /// Bypasses rust-s3 entirely because rust-s3 0.37's Region::Custom.host()
     /// returns empty string for custom endpoints, producing malformed URLs.
     pub async fn get_object_direct(&self, bucket: &str, key: &str) -> Result<Vec<u8>> {
-        self.read_object(bucket, key, None)
-            .await?
-            .context("Unbounded S3 read returned no data")
-    }
-
-    pub(crate) async fn read_object(
-        &self,
-        bucket: &str,
-        key: &str,
-        limit: Option<u64>,
-    ) -> Result<Option<Vec<u8>>> {
         debug!("Downloading from S3: {}/{}", bucket, key);
 
         let region = self.bucket.region();
@@ -94,7 +83,7 @@ impl S3Repository {
             .connect_timeout(std::time::Duration::from_secs(10))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
-        let mut response = client
+        let response = client
             .get(&signed_url)
             .send()
             .await
@@ -102,9 +91,6 @@ impl S3Repository {
 
         if !response.status().is_success() {
             let status = response.status();
-            if limit.is_some() {
-                anyhow::bail!("S3 GET failed with status {status}");
-            }
             let body = match response.text().await {
                 Ok(t) => t,
                 Err(e) => {
@@ -121,29 +107,15 @@ impl S3Repository {
             ));
         }
 
-        let data = if let Some(limit) = limit {
-            if response.content_length().is_some_and(|length| length > limit) {
-                return Ok(None);
-            }
-            let mut data = Vec::new();
-            while let Some(chunk) = response.chunk().await? {
-                if (data.len() as u64).saturating_add(chunk.len() as u64) > limit {
-                    return Ok(None);
-                }
-                data.extend_from_slice(&chunk);
-            }
-            data
-        } else {
-            response
-                .bytes()
-                .await
-                .context("Failed to read response bytes")?
-                .to_vec()
-        };
+        let data = response
+            .bytes()
+            .await
+            .map_err(|e| anyhow::anyhow!("Failed to read response bytes: {}", e))?
+            .to_vec();
         self.egress.record_read(data.len() as u64);
 
         info!("Successfully downloaded from S3: {}/{}", bucket, key);
-        Ok(Some(data))
+        Ok(data)
     }
 
     /// Reads an object through the configured backend, retrying on the secondary

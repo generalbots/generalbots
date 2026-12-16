@@ -288,10 +288,6 @@ pub fn projects_router(
             "/api/vibe/projects/:project_id/files",
             post(write_project_file),
         )
-        .route(
-            "/api/vibe/projects/:project_id/files/shared",
-            post(editor_shared::sync),
-        )
         .route("/api/vibe/projects/:project_id/export", get(export_project))
         .route(
             "/api/vibe/projects/:project_id/git/pr",
@@ -357,7 +353,6 @@ pub fn projects_router(
             get(get_project_limits).put(put_project_limits),
         )
         .layer(Extension(lifecycle))
-        .layer(Extension(editor_shared::SharedFiles::default()))
         .layer(Extension(registry))
         .layer(Extension(rbac))
         .layer(Extension(metering))

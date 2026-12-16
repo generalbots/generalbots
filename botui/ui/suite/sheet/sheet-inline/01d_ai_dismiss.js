@@ -24,7 +24,6 @@
   var observeTimer = null;
   var keydownBound = false;
   var resizeBound = false;
-  var drafts = new WeakMap();
 
   function report(error, context) {
     if (typeof window.gbLogError === "function") window.gbLogError(error, context);
@@ -196,23 +195,6 @@
     releaseObserver();
   }
 
-  function draftScope(snapshot) {
-    if (!snapshot || !snapshot.sheetId || snapshot.sheetId === "current") return "";
-    return JSON.stringify([snapshot.sheetId, snapshot.worksheetIndex, snapshot.worksheetId]);
-  }
-
-  function restoreDraft(panel) {
-    var form = panel.querySelector("form");
-    var request = window.SheetAI;
-    if (!form || !request || !request.pending) return;
-    var snapshot = form.__sheetAiSnapshot || request.pending[windowIdFor(panel)];
-    if (snapshot && request.staleReason && request.staleReason(snapshot, form)) return;
-    if (!form.__sheetAiSnapshot && snapshot && request.bind) request.bind(form, snapshot);
-    var saved = drafts.get(ownerBody(panel));
-    var prompt = form.querySelector("textarea[name='command']");
-    if (prompt && saved && saved.scope === draftScope(snapshot)) prompt.value = saved.text;
-  }
-
   function enhance(panel) {
     if (!panel || panel.__sheetAiBound) return panel;
     panel.__sheetAiBound = true;
@@ -230,7 +212,6 @@
       opener.setAttribute("aria-controls", PANEL_ID);
     }
     place(panel);
-    restoreDraft(panel);
     var prompt = panel.querySelector("textarea");
     if (prompt && document.activeElement !== prompt) prompt.focus();
     releaseObserver();
@@ -248,16 +229,12 @@
     if (found) releaseObserver();
   }
 
-  function close(panel, keepPending) {
+  function close(panel) {
     if (!panel) return false;
     var opener = panel.__sheetAiOpener;
     var winId = windowIdFor(panel);
-    var form = panel.querySelector("form");
-    var prompt = form && form.querySelector("textarea[name='command']");
-    var scope = draftScope(form && form.__sheetAiSnapshot);
-    if (prompt && scope) drafts.set(ownerBody(panel), { scope: scope, text: prompt.value });
     try {
-      if (!keepPending && window.SheetAI && window.SheetAI.pending) delete window.SheetAI.pending[winId];
+      if (window.SheetAI && window.SheetAI.pending) delete window.SheetAI.pending[winId];
     } catch (error) {
       report(error, "sheet ai dismiss pending");
     }
@@ -331,7 +308,7 @@
     /* Repeated opens replace the panel instead of stacking a second copy. */
     if (detail.target && detail.target.querySelector) {
       var old = detail.target.querySelector("#" + PANEL_ID);
-      if (old) close(old, true);
+      if (old) close(old);
     }
     armObserver();
   }

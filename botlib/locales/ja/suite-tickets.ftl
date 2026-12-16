@@ -1,54 +1,6 @@
 # General Bots - Support tickets app (#2087)
 # Keys asked for by suite/tickets/tickets.html and the new-case modal.
 
-# Resolution worksheet (#4113).
-tickets-resolution-title = 解決チェックリスト
-tickets-resolution-article = 公開済みの記事
-tickets-resolution-manual = 手動プラン
-tickets-resolution-choose-article = 記事を選ぶ
-tickets-resolution-use-article = 記事の手順を読み込む
-tickets-resolution-article-empty = 公開済みの記事がありません。手動でプランを作成できます。
-tickets-resolution-article-unavailable = 記事を読み込めませんでした。手動でプランを作成できます。
-tickets-resolution-article-steps = この記事を手順として読み込めません。手動でプランを作成してください。
-tickets-resolution-article-changed = 記事が変更されたか、利用できません。手順を手動プランとして残せます。
-tickets-resolution-load-first = 別の記事を読み込む前に、既存の手順を削除してください。
-tickets-resolution-detach = 手順を残して手動プランに切り替える
-tickets-resolution-revision = 適用バージョン
-tickets-resolution-step = トラブルシューティングの手順
-tickets-resolution-outcome = 結果
-tickets-resolution-reason = 理由または結果
-tickets-resolution-evidence = 証拠のURL
-tickets-resolution-remove = 手順を削除
-tickets-resolution-add = 手順を追加
-tickets-resolution-pending = 保留
-tickets-resolution-tried = 試行済み
-tickets-resolution-worked = 成功
-tickets-resolution-failed = 失敗
-tickets-resolution-skipped = スキップ
-tickets-resolution-summary = 解決内容の内部向け要約
-tickets-resolution-confirmed = 顧客が結果を確認済み
-tickets-resolution-unconfirmed = 顧客の確認待ち
-tickets-resolution-reply = 顧客に共有する説明
-tickets-resolution-insert = 選択したテキストを返信の下書きに挿入
-tickets-resolution-select-reply = 先に説明のテキストを選択してください。
-tickets-resolution-history = 以前の試行
-tickets-resolution-history-empty = 試行の記録はまだありません。
-tickets-resolution-history-unavailable = 以前の試行を読み込めませんでした。
-tickets-resolution-loading = 読み込み中…
-tickets-resolution-review = 判断を確認
-tickets-resolution-remaining = 未解決の手順
-tickets-resolution-remaining-empty = 未解決の手順はありません。
-tickets-resolution-back = チェックリストに戻る
-tickets-resolution-record = 記録して現在のステータスを維持
-tickets-resolution-resolve = 解決する
-tickets-resolution-close = ケースを閉じる
-tickets-resolution-saved = 解決の試行を記録しました。
-tickets-resolution-save-failed = 試行を保存できませんでした。同じ記録を保持するため再試行してください。
-tickets-resolution-case-changed = ケースのステータスが変更されました。ケースを開き直して確認してください。
-tickets-resolution-attempt-reused = この試行はすでに存在します。以前の試行で保存内容を確認してください。
-tickets-resolution-invalid-worksheet = 要約または手順を追加してください。試行済み・失敗・スキップの手順には理由を入力し、証拠にはHTTPまたはHTTPSのURLを使用してください。
-tickets-resolution-retry = 再試行
-
 tickets-new-case = 新しいサポートケース
 tickets-ai-assist = AI アシスタント
 tickets-ai-will-help = 問題を分析し、解決策を提案します

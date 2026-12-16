@@ -55,21 +55,6 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
         summary: "registered in crates/bottickets/src/lib.rs",
     },
     ApiEndpoint {
-        method: "GET",
-        path: "/api/tickets/:id/resolution-articles",
-        summary: "List published case reference articles with their revision and text",
-    },
-    ApiEndpoint {
-        method: "GET",
-        path: "/api/tickets/:id/resolution-attempts",
-        summary: "List recorded case resolution attempts and source revisions",
-    },
-    ApiEndpoint {
-        method: "POST",
-        path: "/api/tickets/:id/resolution-attempts",
-        summary: "Record a reviewed worksheet with a stable attempt ID and an explicit case action",
-    },
-    ApiEndpoint {
         method: "PUT",
         path: "/api/tickets/:id/status",
         summary: "registered in crates/bottickets/src/lib.rs",

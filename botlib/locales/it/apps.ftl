@@ -1993,6 +1993,8 @@ learn-app-error-request = Impossibile completare la richiesta. Riprova.
 # ---------------------------------------------------------------------------
 notes-arrange = Disponi
 notes-list-view = Vista elenco
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = Nascondi bacheca
 notes-show-board = Mostra bacheca
 notes-board-hidden = La bacheca è nascosta. Le note sono ancora salvate.

@@ -2,8 +2,7 @@
  * Static fragments declare `data-icon="name"`; `js/gb-icons.js` hydrates the
  * geometry from the single shared path set. `currentColor` makes every icon
  * follow the active theme and the accent, so no app-level colour is needed. */
-[data-icon],
-[data-command-icon] {
+[data-icon] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -12,7 +11,6 @@
 }
 
 [data-icon] > svg,
-[data-command-icon] > svg,
 svg.gb-icon {
   display: block;
   flex: none;

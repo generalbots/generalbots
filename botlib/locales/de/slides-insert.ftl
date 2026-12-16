@@ -130,6 +130,3 @@ slides-insert-field-footer = Fußzeile
 slides-insert-field-footer-value = Footer
 slides-insert-field-logo = Logo-Platzhalter
 slides-insert-field-logo-value = Logo placeholder
-
-slides-insert-generation-progress = { $saved } von { $total } erzeugten Folien gespeichert.
-slides-insert-generation-stopped = Erstellung gestoppt. { $saved } Folien wurden gespeichert.

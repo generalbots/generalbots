@@ -17,3 +17,4 @@ command-share = Поделиться
 command-toggle-sidebar = Показать/скрыть боковую панель
 command-print = Печать
 command-find = Найти и заменить
+command-export-format = Формат экспорта

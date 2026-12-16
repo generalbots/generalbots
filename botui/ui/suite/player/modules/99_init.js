@@ -9,13 +9,10 @@ function plOn(id, event, handler) {
 }
 
 function plIsWide() {
-    const width = document.getElementById("player-app")?.clientWidth;
-    if (width > 0) return width >= 1025;
     return !window.matchMedia || window.matchMedia("(min-width: 1025px)").matches;
 }
 
 function plCloseDrawers() {
-    PL.timeline?.close();
     const app = document.getElementById("player-app");
     if (!app) return;
     app.classList.remove("library-open", "queue-open");
@@ -28,7 +25,6 @@ function plCloseDrawers() {
 }
 
 function plToggleLibrary(force) {
-    PL.timeline?.close();
     const app = document.getElementById("player-app");
     if (!app) return;
     const open = typeof force === "boolean" ? force : !app.classList.contains("library-open");
@@ -47,7 +43,6 @@ function plToggleLibrary(force) {
 }
 
 function plToggleQueue(force) {
-    PL.timeline?.close();
     const app = document.getElementById("player-app");
     if (!app) return;
     const button = document.getElementById("btn-queue");
@@ -183,12 +178,6 @@ function plAskAboutPlayback() {
 function plBindKeyboard() {
     document.addEventListener("keydown", (event) => {
         const target = event.target;
-        if (PL.timeline?.isOpen() && event.key === "Escape") {
-            event.preventDefault();
-            PL.timeline.close(true);
-            return;
-        }
-        if (target?.closest?.("#player-timeline, #btn-player-timeline")) return;
         if (target && typeof target.closest === "function" && target.closest("input, textarea, select, [contenteditable]")) return;
         if (event.key === "Escape") {
             plCloseDrawers();
@@ -233,7 +222,6 @@ function plBindKeyboard() {
 }
 
 function plBindActions() {
-    PL.timeline?.bind();
     plOn("btn-queue", "click", () => plToggleQueue());
     plOn("playlist-close", "click", () => {
         if (plIsWide()) plToggleQueue(false);
@@ -295,24 +283,10 @@ function plBindLifecycle() {
     window.addEventListener("offline", () => {
         plAnnounce(plTr("player-offline", "You are offline. Reconnect to browse your media."), "error");
     });
-    const app = document.getElementById("player-app");
-    let drawerObserver = null;
-    if (app && typeof ResizeObserver === "function") {
-        let wasWide = plIsWide();
-        drawerObserver = new ResizeObserver(() => {
-            const wide = plIsWide();
-            if (wide === wasWide) return;
-            wasWide = wide;
-            plCloseDrawers();
-            plToggleQueue(wide);
-        });
-        drawerObserver.observe(app);
-    }
     if (typeof MutationObserver === "function") {
         PL.observer = new MutationObserver(() => {
             if (!document.getElementById("player-app")) {
                 plStopPlayback();
-                drawerObserver?.disconnect();
                 if (PL.observer) PL.observer.disconnect();
                 PL.observer = null;
             }

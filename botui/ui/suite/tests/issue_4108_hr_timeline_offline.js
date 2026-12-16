@@ -303,8 +303,24 @@ async function main() {
     if (upcoming.querySelectorAll(".hr-timeline-item").length !== 3) throw new Error("upcoming group");
   });
 
-  test("the timeline only reads: no personnel action or notification is fired", () => {
-    loaded.requests.forEach((request) => {
+  test("an empty filter result says so instead of counting zero", () => {
+    const employee = doc.getElementById("timelineEmployee");
+    const department = doc.getElementById("timelineDept");
+    employee.value = "e1";
+    employee.dispatchEvent({ type: "change", target: employee });
+    department.value = "sales";
+    department.dispatchEvent({ type: "change", target: department });
+    if (doc.querySelectorAll(".hr-timeline-item").length !== 0) throw new Error("filter not applied");
+    if (doc.getElementById("timelineStatus").textContent.indexOf("No commitments match") === -1) {
+      throw new Error(doc.getElementById("timelineStatus").textContent);
+    }
+    employee.value = "";
+    employee.dispatchEvent({ type: "change", target: employee });
+    department.value = "";
+    department.dispatchEvent({ type: "change", target: department });
+  });
+
+  test("the timeline only reads: no personnel action or notification is fired", () => {    loaded.requests.forEach((request) => {
       if (request.method !== "GET") throw new Error(request.method + " " + request.url);
       if (request.url !== "/api/hr/employees" && request.url !== "/api/hr/timeline") {
         throw new Error("unexpected request " + request.url);
@@ -377,6 +393,7 @@ async function main() {
   test("the timeline markup exposes a labelled list and a polite status region", () => {
     const html = read("botui/ui/suite/hr/hr.html");
     if (html.indexOf('id="panel-timeline"') === -1) throw new Error("panel missing");
+    if (!/id="panel-timeline"[^>]*aria-labelledby="hr-timeline-heading"/.test(html)) throw new Error("panel not labelled");
     if (!/data-tab="timeline"[^>]*data-i18n="hr-timeline-tab"/.test(html)) throw new Error("tab not localized");
     if (!/id="timelineStatus"[^>]*role="status" aria-live="polite"/.test(html)) throw new Error("status region");
     if (!/data-timeline-view="manager"[^>]*aria-pressed="false"/.test(html)) throw new Error("view toggle");
@@ -392,6 +409,7 @@ async function main() {
       throw new Error("responsive breakpoints");
     }
     if (css.indexOf("min-width: 0") === -1 || css.indexOf("overflow-wrap") === -1) throw new Error("overflow guard");
+    if (!/#panel-timeline \.section-header \{[^}]*flex-wrap: wrap/.test(css)) throw new Error("header does not wrap");
     if (/!important/.test(css)) throw new Error("important override");
   });
 

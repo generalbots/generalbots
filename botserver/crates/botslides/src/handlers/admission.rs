@@ -10,8 +10,10 @@ use botcore::{
     AdmissionError, AdmissionPermit, AdmissionSnapshot, ImportBudget, MemoryAdmission, WorkClass,
 };
 
-pub(super) type Rejection = (StatusCode, Json<serde_json::Value>);
+type Rejection = (StatusCode, Json<serde_json::Value>);
 
+/// Process-wide gate (#3717): all three Office apps share the same budget,
+/// queue and tenant shares.
 pub fn admission() -> &'static MemoryAdmission {
     botcore::shared::memory_admission::process_admission()
 }
@@ -21,7 +23,7 @@ pub fn admission_snapshot() -> AdmissionSnapshot {
     admission().snapshot()
 }
 
-pub(super) fn reject(error: AdmissionError) -> Rejection {
+fn reject(error: AdmissionError) -> Rejection {
     (error.status_code(), Json(error.json_body()))
 }
 

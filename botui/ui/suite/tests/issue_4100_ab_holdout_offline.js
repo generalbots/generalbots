@@ -135,10 +135,9 @@ function memberFixture() {
     const members = fixtureIds(1000).map(function (id) {
         return { id, name: id, email: id + "@example.com", subscribed: true };
     });
-    members.push({ id: "c0001", subscribed: true });
-    members.push({ id: "c0002", subscribed: true });
-    members.push({ id: "x0001", subscribed: false });
-    members.push({ id: "x0002", subscribed: false });
+    members.push({ id: "c0001", subscribed: true }, { id: "c0002", subscribed: true });
+    members.push({ id: "x0001", subscribed: false }, { id: "x0002", subscribed: false });
+    members.push({ id: "x0001", subscribed: false }, { id: "c0002", subscribed: false });
     return { members, unique_count: members.length };
 }
 
@@ -309,6 +308,7 @@ async function testPanelRendersAccessibleSplit() {
     assert(/100/.test(rows[2].textContent), "panel: holdout count is not 100");
     assert(/1000 eligible contacts/.test(harness.document.getElementById("campaign-experiment-status").textContent),
         "panel: ready status does not report the denominator");
+    assert.strictEqual(harness.ui.plan.excluded, 2, "panel: duplicate memberships changed the excluded count");
     assert(/Plan v[0-9a-f]{8}/.test(harness.document.getElementById("campaign-experiment-version").textContent),
         "panel: version is not shown");
     assert.strictEqual(harness.document.getElementById("campaign-experiment-fields").disabled, false,

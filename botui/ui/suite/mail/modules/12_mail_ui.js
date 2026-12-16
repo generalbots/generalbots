@@ -64,6 +64,8 @@
   }
 
   function mobile() {
+    var shell = document.getElementById("mailTplSlot1") || layout();
+    if (shell && shell.clientWidth && shell.clientWidth <= 720) return true;
     return !!(window.matchMedia && window.matchMedia("(max-width: 720px)").matches);
   }
 
@@ -286,6 +288,20 @@
 
   var breakpointBound = false;
   function bindBreakpoint() {
+    if (typeof ResizeObserver === "function" && !state.shellObserver) {
+      var shell = document.getElementById("mailTplSlot1") || layout();
+      if (shell) {
+        var lastPhone = mobile();
+        state.shellObserver = new ResizeObserver(function () {
+          var phone = mobile();
+          if (phone === lastPhone) return;
+          lastPhone = phone;
+          var prefs = readPrefs();
+          applyRail(phone ? true : prefs.rail === false);
+        });
+        state.shellObserver.observe(shell);
+      }
+    }
     if (!window.matchMedia) return;
     var query = window.matchMedia("(max-width: 720px)");
     if (!query || typeof query.addEventListener !== "function") return;

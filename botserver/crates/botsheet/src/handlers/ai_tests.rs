@@ -14,12 +14,8 @@ const ACTION_COMMANDS: &[&str] = &[
 fn request(command: &str) -> SheetAiRequest {
     SheetAiRequest {
         command: command.to_string(),
-        selection: Some(serde_json::json!({
-            "range": "B2:B10",
-            "worksheet_name": "Fixture worksheet",
-            "cells": [{ "address": "B2", "value": "12", "formula": "=6+6", "row": 1, "col": 1 }]
-        })),
-        active_cell: Some(serde_json::json!({ "address": "B2" })),
+        selection: Some(serde_json::json!({"range": "B2:B10"})),
+        active_cell: Some(serde_json::json!("B11")),
         sheet_id: Some("sheet-1".to_string()),
     }
 }
@@ -79,16 +75,7 @@ fn every_action_command_reaches_the_llm_prompt() {
         );
     }
     assert!(prompt.contains("B2:B10"), "selection must reach the LLM");
-    assert_eq!(
-        selection_for_model(&request("sum column B")),
-        serde_json::json!({
-            "range": "B2:B10",
-            "cells": [{ "address": "B2", "value": "12", "formula": "=6+6" }],
-            "active_cell": "B2",
-            "truncated": false,
-        })
-    );
-    assert!(!prompt.contains("sheet-1"), "workbook id is used only by the editor");
+    assert!(prompt.contains("B11"), "active cell must reach the LLM");
     for command in ACTION_COMMANDS {
         assert!(
             build_prompt(&request(command)).contains(command),

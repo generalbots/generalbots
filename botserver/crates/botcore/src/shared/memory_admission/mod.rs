@@ -26,11 +26,13 @@
 mod budget;
 mod cgroup;
 mod error;
+mod fairness;
 mod gate;
 mod policy;
 
 pub use budget::*;
 pub use cgroup::*;
 pub use error::*;
+pub use fairness::*;
 pub use gate::*;
 pub use policy::*;

@@ -219,25 +219,17 @@
   }
 
   function authToken() {
-    if (typeof window.getGBAccessToken === "function") {
-      try {
-        var fromShell = window.getGBAccessToken();
-        if (fromShell) { return fromShell; }
-      } catch (e) {
-        report("getGBAccessToken", e);
-      }
-    }
     try {
-      var ls = window.localStorage;
-      return (ls && (ls.getItem("gb-access-token") ||
-        ls.getItem("gb-ws-token") ||
-        ls.getItem("management_token"))) ||
-        (window.sessionStorage && window.sessionStorage.getItem("gb-access-token")) ||
-        "";
+      if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+        return window.GBSecurity.getToken() || "";
+      }
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        return window.GBSession.token() || "";
+      }
     } catch (e) {
       report("auth token", e);
-      return "";
     }
+    return "";
   }
 
   function adoptRoles(roles) {

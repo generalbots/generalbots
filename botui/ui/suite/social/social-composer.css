@@ -273,3 +273,54 @@
     .social-inline textarea{resize:none;min-height:7.5em}
     .social-inline-refine,.social-inline-publish{min-height:44px}
 }
+
+/* #3686 — the publishing header, tabs and layout must follow the app window,
+   not the browser viewport, so a 360px window keeps every control reachable. */
+[data-gb-app="social"] { container: social-content / inline-size; }
+@container social-content (max-width: 900px) {
+  [data-gb-app="social"] .social-layout { grid-template-columns: minmax(0, 1fr); }
+  [data-gb-app="social"] .social-sidebar,
+  [data-gb-app="social"] .social-right-sidebar { display: none; }
+}
+@container social-content (max-width: 600px) {
+  [data-gb-app="social"] .social-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--id-space-3);
+  }
+  [data-gb-app="social"] .social-tabs {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  [data-gb-app="social"] .social-tab span { display: none; }
+  [data-gb-app="social"] .social-actions { width: 100%; }
+  [data-gb-app="social"] .btn-new-post { width: 100%; justify-content: center; }
+  [data-gb-app="social"] .btn-new-post span { display: none; }
+  [data-gb-app="social"] .modal-content {
+    margin: var(--id-space-4);
+    max-height: calc(100vh - var(--id-space-8));
+    overflow-y: auto;
+  }
+}
+@container social-content (max-width: 520px) {
+  .social-inline { padding: var(--id-space-2); }
+  .social-inline-head { flex-direction: column; align-items: flex-start; gap: var(--id-space-1); }
+  .social-inline-destination { flex-direction: column; gap: var(--id-space-2); width: 100%; }
+  .social-inline-destination label { width: 100%; }
+  .social-inline-destination select { width: 100%; max-width: 100%; }
+  .social-inline-actions { align-items: stretch; flex-wrap: wrap; }
+  .social-inline-status { flex: 1 1 100%; }
+  .social-inline-count { margin-left: 0; }
+}
+
+/* #3686 — publish feedback is a per-destination receipt, with a retry that
+   only re-sends the failed destination and leaves the draft editable. */
+.social-inline-receipt { display: flex; flex-wrap: wrap; align-items: center; gap: var(--id-space-2); font-size: var(--id-text-xs); }
+.social-inline-receipt[hidden] { display: none; }
+.social-inline-receipt-item { padding: var(--id-space-1) var(--id-space-2); border-radius: var(--id-radius-sm); border: 1px solid var(--id-line); }
+.social-inline-receipt-item.is-ok { border-color: var(--id-success-line); background: var(--id-success-soft); color: var(--id-success-text); }
+.social-inline-receipt-item.is-error { border-color: var(--id-danger-line); background: var(--id-danger-soft); color: var(--id-danger-text); }
+.social-inline-retry { min-block-size: 44px; padding: var(--id-space-1) var(--id-space-3); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); background: var(--id-surface-solid); color: var(--id-ink); font: inherit; cursor: pointer; }
+.social-inline-retry:focus-visible { box-shadow: var(--id-focus); outline: none; }

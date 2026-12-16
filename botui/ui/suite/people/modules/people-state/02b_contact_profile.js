@@ -243,7 +243,7 @@
         function hasReadableToken() {
             try {
                 if (window.GBSecurity && typeof window.GBSecurity.getToken === "function" && window.GBSecurity.getToken()) return true;
-                return !!(localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token"));
+                return !!(window.GBSession && typeof window.GBSession.isAuthenticated === "function" && window.GBSession.isAuthenticated());
             } catch (error) {
                 return false;
             }

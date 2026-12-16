@@ -7,14 +7,24 @@
 @import url("05_panels.css");
 @import url("06_panel_kit.css");
 
-/* The window state chooses which decorative glyph is displayed. */
-.window-dot-fullscreen .icon-exit,
-.btn-fullscreen .icon-exit,
-.window-fullscreen-active .window-dot-fullscreen .icon-enter,
-.window-fullscreen-active .btn-fullscreen .icon-enter { display: none; }
+/* Fullscreen control dot: expand-to-corners, mirrored while active. The
+   state class lives on the window element (08_fullscreen.js owns it).
+   #3369 — flat title-bar control; the glyph carries the state, not a fill. */
+.window-dot-fullscreen       { background: transparent; color: var(--id-muted); }
+.window-dot-fullscreen:hover { background: var(--id-fill); color: var(--id-ink); }
+.window-dot-fullscreen::after {
+  content: "⤢";
+  color: currentColor;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+}
+.window-fullscreen-active .window-dot-fullscreen::after { content: "⤡"; }
 
-.window-fullscreen-active .window-dot-fullscreen .icon-exit,
-.window-fullscreen-active .btn-fullscreen .icon-exit { display: block; }
+/* Legacy header: one icon per state, swapped by the same class. */
+.btn-fullscreen .icon-exit { display: none; }
+.window-fullscreen-active .btn-fullscreen .icon-enter { display: none; }
+.window-fullscreen-active .btn-fullscreen .icon-exit { display: inline; }
 
 /* Two entry points land in this rule:
    - :fullscreen — the Fullscreen API promoted the element to the top layer,

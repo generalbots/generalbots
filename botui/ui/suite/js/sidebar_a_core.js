@@ -10,15 +10,19 @@
   var FALLBACK_APPS = {
     chat: {
       id: "chat", title: "Chat", hxGet: "/suite/partials/chat.html",
+      icon: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
     },
     browser: {
       id: "browser", title: "Browser", hxGet: "/suite/browser/browser.html?v=2",
+      icon: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
     },
     terminal: {
       id: "terminal", title: "Terminal", hxGet: "/suite/terminal/terminal.html",
+      icon: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
     },
     drive: {
       id: "drive", title: "Drive", hxGet: "/suite/drive/drive.html",
+      icon: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
     },
   };
 
@@ -31,7 +35,8 @@
   }
 
   function appIcon(app) {
-    return app ? window.GBIcons.app(app.id) : "";
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      (app.icon || "") + "</svg>";
   }
 
   function authToken() {
@@ -219,7 +224,7 @@
 
     var settingsBtn = document.createElement("div");
     settingsBtn.style.cssText = "padding:8px 14px;cursor:pointer;font-size:13px;color:var(--text);display:flex;align-items:center;gap:8px";
-    settingsBtn.innerHTML = window.GBIcons.html("gear", 14) + 'Settings';
+    settingsBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings';
     settingsBtn.addEventListener("click", openSettingsWindow);
     menu.appendChild(settingsBtn);
 
@@ -229,7 +234,7 @@
     if (hasBilling) {
       var billingBtn = document.createElement("div");
       billingBtn.style.cssText = "padding:8px 14px;cursor:pointer;font-size:13px;color:var(--text);display:flex;align-items:center;gap:8px";
-      billingBtn.innerHTML = window.GBIcons.html("card", 14) + 'Billing';
+      billingBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>Billing';
       billingBtn.addEventListener("click", function () {
         if (window.openDeepLink) window.openDeepLink("billing", {});
       });
@@ -242,7 +247,7 @@
 
     var logoutBtn = document.createElement("div");
     logoutBtn.style.cssText = "padding:8px 14px;cursor:pointer;font-size:13px;color:#ef4444;display:flex;align-items:center;gap:8px";
-    logoutBtn.innerHTML = window.GBIcons.html("sign-out", 14) + 'Logout';
+    logoutBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Logout';
     logoutBtn.addEventListener("click", function () {
       var token = "";
       try {
@@ -358,12 +363,12 @@
     };
     if (host) {
       host.innerHTML =
-        '<span class="sidebar-user-avatar sidebar-user-avatar-anon">' + window.GBIcons.html("user", 14) + '</span>' +
+        '<span class="sidebar-user-avatar sidebar-user-avatar-anon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>' +
         '<span class="sidebar-user-name">' + t("sidebar-sign-in", "Sign in") + '</span>';
       host.onclick = goLogin;
     }
     if (collapsedHost) {
-      collapsedHost.innerHTML = window.GBIcons.html("user", 18);
+      collapsedHost.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
       collapsedHost.title = t("sidebar-sign-in", "Sign in");
       collapsedHost.onclick = goLogin;
     }

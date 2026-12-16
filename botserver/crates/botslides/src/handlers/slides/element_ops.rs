@@ -20,7 +20,6 @@ pub async fn handle_add_element<D: DriveOps>(
     let presentation_id = presentation_id_of(&payload);
     let slide_index = slide_index_of(&payload);
     let user_id = write_scope!(&state, &presentation_id, &user);
-    let _deck_write = crate::deck_write::acquire(&state, &user_id, &presentation_id).await?;
     let mut presentation = load_pres!(state, &user_id, &presentation_id);
 
     if slide_index >= presentation.slides.len() {
@@ -89,7 +88,6 @@ pub async fn handle_update_element<D: DriveOps>(
     let presentation_id = presentation_id_of(&payload);
     let slide_index = slide_index_of(&payload);
     let user_id = write_scope!(&state, &presentation_id, &user);
-    let _deck_write = crate::deck_write::acquire(&state, &user_id, &presentation_id).await?;
     let mut presentation = load_pres!(state, &user_id, &presentation_id);
 
     if slide_index >= presentation.slides.len() {
@@ -321,7 +319,6 @@ pub async fn handle_delete_element<D: DriveOps>(
     Json(req): Json<DeleteElementRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
-    let _deck_write = crate::deck_write::acquire(&state, &user_id, &req.presentation_id).await?;
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
 
     if req.slide_index >= presentation.slides.len() {

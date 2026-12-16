@@ -69,7 +69,6 @@ fn resource(project_id: Uuid) -> Resource {
         max_units: 1.0,
         standard_rate: Some(60.0),
         overtime_rate: None,
-        rate_currency: None,
         cost_per_use: None,
         calendar_id: None,
         created_at: Utc::now(),
@@ -223,7 +222,6 @@ fn xml_export_round_trips_through_the_importer() {
         start_date: date(2026, 9, 1),
         end_date: date(2026, 9, 3),
         cost: 960.0,
-        labor: None,
     };
 
     let xml = export_ms_project_xml(&project, &[design, build], &[resource], &[assignment]);

@@ -33,6 +33,7 @@ notepad-recovery-full = 最近删除列表已满。删除其他笔记前，请�
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 notepad-find = 查找
+notepad-more = More
 notepad-find-replace = 查找和替换
 notepad-find-placeholder = 查找
 notepad-find-prev = 上一个

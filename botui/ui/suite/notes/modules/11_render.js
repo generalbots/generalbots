@@ -96,6 +96,13 @@
     // Filtering hides cards, never re-arranges them: placement is computed for
     // the whole board so every note keeps its coordinates across group switches.
     var items = window.GBNotesGroups ? window.GBNotesGroups.filter(all) : all;
+    if (window.GBNotesPin) {
+      items = items.slice().sort(function (a, b) {
+        var pa = window.GBNotesPin.has(window.GBNotes.keyOf(a)) ? 1 : 0;
+        var pb = window.GBNotesPin.has(window.GBNotes.keyOf(b)) ? 1 : 0;
+        return pb - pa;
+      });
+    }
     var count = document.getElementById("notesCount");
     if (count) count.textContent = countLabel(items.length, all.length);
     if (!all.length) {
@@ -161,6 +168,14 @@
         var reminderLabel = reminder
           ? t("notes-reminder-due", "Reminder due {time}", { time: reminderTime })
           : t("notes-remind-me", "Remind me");
+        var pinned = window.GBNotesPin ? window.GBNotesPin.has(key) : false;
+        var pinLabel = pinned
+          ? t("notes-unpin", "Unpin note: {title}", { title: notePreview || t("notes-reminder-untitled", "Untitled note") })
+          : t("notes-pin", "Pin note: {title}", { title: notePreview || t("notes-reminder-untitled", "Untitled note") });
+        var pinBtn = '<button class="note-pin' + (pinned ? " is-pinned" : "") +
+          '" data-pin-key="' + escapeHtml(key) + '" aria-pressed="' + (pinned ? "true" : "false") +
+          '" title="' + escapeHtml(pinLabel) + '" aria-label="' + escapeHtml(pinLabel) + '">' +
+          (window.GBIcons ? window.GBIcons.html("pin", 14) : "★") + '</button>';
         var remindBtn = '<button class="note-remind' + (reminder ? " is-set" : "") +
           (reminderDue ? " is-overdue" : "") + '" data-remind-key="' + escapeHtml(key) +
           '" title="' + escapeHtml(reminderLabel) + '" aria-label="' + escapeHtml(reminderLabel) +
@@ -176,11 +191,12 @@
             "Move note to group: {title}", { title: notePreview || t("notes-reminder-untitled", "Untitled note") }))
           : "";
         return (
-          '<div class="note-card" style="background:' + escapeHtml(n.color || defaults[0]) + ";" + posStyle + '"' + keyAttr +
+          '<div class="note-card' + (pinned ? " is-pinned" : "") + '" style="background:' + escapeHtml(n.color || defaults[0]) + ";" + posStyle + '"' + keyAttr +
           (reminderDue ? ' data-remind-due="1"' : "") + '>' +
           '<textarea data-key="' + escapeHtml(key) + '" data-gb-field="text" placeholder="Write…"' + (editable ? "" : " readonly") + ">" + escapeHtml(n.text) + "</textarea>" +
           '<div class="note-card-footer">' +
           '<span class="note-time">' + gbFormatDateTime(new Date(n.ts)) + "</span>" +
+          pinBtn +
           remindBtn +
           shareBtn +
           '<button class="note-chat" data-chat-key="' + escapeHtml(key) + '" title="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '" aria-label="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '">' + (window.GBIcons ? window.GBIcons.html("message", 14) : "💬") + "</button>" +
@@ -204,6 +220,13 @@
         });
       });
     }
+
+    Array.from(board.querySelectorAll("[data-pin-key]")).forEach(function (btn) {
+      btn.addEventListener("click", function (event) {
+        event.preventDefault();
+        if (window.GBNotesPin) window.GBNotesPin.toggle(btn.getAttribute("data-pin-key"));
+      });
+    });
 
     Array.from(board.querySelectorAll("[data-del-key]")).forEach(function (btn) {
       btn.addEventListener("click", function () {

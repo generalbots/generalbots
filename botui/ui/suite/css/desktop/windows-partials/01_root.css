@@ -30,7 +30,7 @@
   --win-titlebar-sep: var(--id-line-soft);
   --win-titlebar-h: 34px;
   --win-control-w: 32px;
-  --win-control-h: 32px;
+  --win-control-h: 26px;
   --win-controls-w: calc(var(--win-control-w) * 4);
   --win-tool-titlebar-h: 30px;
   /* Neutral bevel colours: a fixed white inset looked like a light-theme line
@@ -365,7 +365,9 @@
   color: var(--win-titlebar-text-active);
 }
 
-/* Align the app actions with the other caption controls. */
+/* The app-actions affordance must fit the 34px bar; app-actions.css sizes it
+   as a 44px coarse-pointer target, which is correct inside the action menu
+   itself but too tall for the title bar. */
 .window-header-glass .window-sanity-btn {
   width: var(--win-control-w);
   height: var(--win-control-h);
@@ -385,12 +387,14 @@
   color: var(--id-ink);
 }
 
+.window-header-glass .window-sanity-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
 /* ── Traffic-light caption controls (flat, assistant title-bar shape) ── */
 
 .window-dot {
-  border: 0;
-  padding: 0;
-  background: transparent;
   width: var(--win-control-w);
   height: var(--win-control-h);
   border-radius: var(--id-radius-sm);

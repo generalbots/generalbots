@@ -31,12 +31,9 @@
     function api(url, opts) {
         opts = opts || {};
         var headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
-        var token = "";
-        if (window.getGBAccessToken) token = window.getGBAccessToken() || "";
-        if (!token) token = window.localStorage.getItem("gb-access-token") || "";
-        if (!token) token = window.sessionStorage.getItem("gb-access-token") || "";
-        if (window.GB_TOKEN) token = window.GB_TOKEN;
-        if (token) headers["Authorization"] = "Bearer " + token;
+        var security = window.GBSecurity;
+        headers = security && typeof security.buildAuthHeaders === "function"
+            ? security.buildAuthHeaders(headers) : headers;
         return fetch(url, {
             method: opts.method || "GET",
             headers: headers,

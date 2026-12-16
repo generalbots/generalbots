@@ -113,6 +113,17 @@ entry, and a completion updates only that row and that transcript. A result that
 arrives after the agent opened another conversation never closes, focuses or
 rewrites the newer dialog.
 
+The transfer briefing is a snapshot of the conversation as it was when the
+transfer was prepared. Messages the server returns after the briefing cursor are
+counted above the thread with their times, the first two are previewed and
+**Jump to first new message** focuses that message. **Mark briefing reviewed**
+moves the boundary deliberately and states that ownership is unchanged, so
+acknowledging reading is not accepting the conversation. A removed message or
+attachment, unreadable messages, a skipped range of messages and a handoff with
+no linked chat session are reported as explicit uncertainty, and **Request
+missing history** re-reads the thread instead of assuming the briefing is
+complete.
+
 ### Transcripts
 
 **Transcripts** lists every resolved conversation. **View** opens the stored

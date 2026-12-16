@@ -56,7 +56,6 @@ function taskLoadErrorMarkup(projectId, messageKey, fallback) {
 }
 
 function renderTaskLoadingState() {
-    window.GBProjectLabor?.reset();
     const loading = '<div class="empty-state-inline" role="status">' +
         projectT('project-loading-tasks', 'Loading tasks…') + '</div>';
     ['gantt-table-body', 'gantt-chart-body', 'list-container', 'timeline-container',
@@ -122,7 +121,6 @@ function retryProjectTasks(projectId) {
 
 function switchView(view) {
     currentView = view;
-    if (view === 'resource' && currentProjectId) window.GBProjectLabor?.load(currentProjectId);
 
     document.querySelectorAll('.view-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.view === view);
@@ -564,7 +562,6 @@ async function renderResourceView() {
     const container = document.getElementById('resource-container');
     if (!container) return;
     const projectIdAtRead = currentProjectId;
-    if (currentView === 'resource' && projectIdAtRead) window.GBProjectLabor?.load(projectIdAtRead);
     const readGeneration = ++resourceReadGeneration;
     const isCurrentRead = () => readGeneration === resourceReadGeneration &&
         String(projectIdAtRead || '') === String(currentProjectId || '');

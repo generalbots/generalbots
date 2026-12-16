@@ -65,8 +65,11 @@
         }
 
         function authHeaders(extra) {
+            if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+                try { return window.GBSecurity.buildAuthHeaders(Object.assign({}, extra || {})); }
+                catch (error) {   }
+            }
             const out = Object.assign({}, extra || {});
-            try { const token = (window.GBSecurity && typeof window.GBSecurity.getToken === "function" && window.GBSecurity.getToken()) || localStorage.getItem("gb-access-token") || localStorage.getItem("management_token") || sessionStorage.getItem("gb-access-token"); if (token) out.Authorization = "Bearer " + token; } catch (error) {   }
             if (!out.Authorization && window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") return window.GBShared.auth.headers(extra);
             return out;
         }

@@ -17,3 +17,4 @@ command-share = 공유
 command-toggle-sidebar = 사이드바 전환
 command-print = 인쇄
 command-find = 찾기 및 바꾸기
+command-export-format = 내보내기 형식

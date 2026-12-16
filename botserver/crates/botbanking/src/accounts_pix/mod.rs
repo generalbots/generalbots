@@ -85,21 +85,6 @@ pub struct Statement {
     pub closing: String,
     pub generated_at: chrono::DateTime<Utc>,
     pub format: String,
-    #[serde(default)]
-    pub kind: StatementKind,
-    pub account_id: Option<Uuid>,
-    pub currency: Option<String>,
-    pub period_start: Option<chrono::DateTime<Utc>>,
-    pub period_end: Option<chrono::DateTime<Utc>>,
-    pub source_reference: Option<String>,
-}
-
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum StatementKind {
-    Reconciled,
-    #[default]
-    LegacySnapshot,
 }
 
 #[derive(Debug, Deserialize)]
@@ -152,7 +137,6 @@ mod default_account_type;
 mod gen_end_to_end;
 mod pix_receive;
 mod default_statement_format;
-mod statement_history;
 mod default_settings;
 mod stats;
 mod generate_report;
@@ -162,7 +146,6 @@ pub use default_account_type::*;
 pub use gen_end_to_end::*;
 pub use pix_receive::*;
 pub use default_statement_format::*;
-pub use statement_history::import_statement_history;
 pub use default_settings::*;
 pub use stats::*;
 pub use generate_report::*;

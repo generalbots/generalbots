@@ -6,20 +6,14 @@
   var BASE = "/api/translation";
 
   function authHeaders() {
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      return security.buildAuthHeaders({});
+    }
     if (window.GBShared && window.GBShared.auth && window.GBShared.auth.headers) {
       return window.GBShared.auth.headers(null, {});
     }
-    var token = null;
-    if (window.GBAppKit && typeof window.GBAppKit.getAuthToken === "function") {
-      token = window.GBAppKit.getAuthToken();
-    }
-    if (!token) {
-      token =
-        localStorage.getItem("gb-access-token") ||
-        sessionStorage.getItem("gb-access-token") ||
-        "";
-    }
-    return token ? { Authorization: "Bearer " + token } : {};
+    return {};
   }
 
   function headers(extra) {

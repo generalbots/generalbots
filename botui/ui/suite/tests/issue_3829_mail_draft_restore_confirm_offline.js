@@ -415,7 +415,7 @@ test("the restore decision ships with the composer and all locale catalogs", fun
     var root = path.resolve(__dirname, "../../../..");
     var html = fs.readFileSync(path.join(root, "botui/ui/suite/mail/mail.html"), "utf8");
     assert(html.indexOf("02b_drafts_restore.js") >= 0, "the composer loads the decision module");
-    assert(html.indexOf("02b_drafts.js?v=6") >= 0, "the changed draft module is cache-busted");
+    assert(html.indexOf("02b_drafts.js?v=7") >= 0, "the changed draft module is cache-busted");
     assert(html.indexOf("gb-modal.js") >= 0, "the suite confirmation dialog is loaded");
     assert(html.indexOf("02b_drafts.js") < html.indexOf("02b_drafts_restore.js"),
         "the decision module loads after the draft module");

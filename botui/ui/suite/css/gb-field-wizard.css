@@ -200,6 +200,19 @@ textarea + .gb-field-wizard-anchor {
   font-size: 10px;
 }
 
+.gb-field-ghost {
+  position: static;
+  display: inline-block;
+  margin-inline-start: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--id-text-3, #9ca3af);
+  box-shadow: none;
+  font-style: italic;
+  white-space: pre;
+}
+
 .gb-field-wizard-context {
   grid-template-columns: 1fr;
   min-width: 200px;

@@ -122,17 +122,17 @@
     var number = expr.match(new RegExp(numberPattern + "$", "i"));
     if (!number) return expr + "(-";
 
-    var start = expr.length - number[1].length;
+    var start = expr.length - number[0].length;
     var before = expr.slice(0, start);
-    if (before.endsWith("(-")) return before.slice(0, -2) + number[1];
-    if (before === "-") return number[1];
+    if (before.endsWith("(-")) return before.slice(0, -2) + number[0];
+    if (before === "-") return number[0];
     if (before.endsWith("-")) {
       var previous = before.charAt(before.length - 2);
       if (before.length === 1 || /[+*/%^(-]/.test(previous)) {
-        return before.slice(0, -1) + number[1];
+        return before.slice(0, -1) + number[0];
       }
     }
-    return before + "(-" + number[1] + ")";
+    return before + "(-" + number[0] + ")";
   }
   app.toggleSignExpression = toggleSignExpression;
 

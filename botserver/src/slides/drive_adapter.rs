@@ -15,8 +15,6 @@ use crate::slides::storage::DriveOps;
 pub struct DriveOpsAdapter(pub Arc<dyn DriveRepository>);
 
 impl DriveOps for DriveOpsAdapter {
-    fn uses_shared_deck_storage(&self) -> bool { true }
-
     fn put_object(
         &self,
         bucket: &str,
@@ -56,25 +54,6 @@ impl DriveOps for DriveOpsAdapter {
         let bucket = bucket.to_string();
         let key = key.to_string();
         async move { repository.get_object(&bucket, &key).await }
-    }
-
-    async fn get_object_size(&self, bucket: &str, key: &str) -> Option<u64> {
-        let metadata = tokio::time::timeout(
-            std::time::Duration::from_secs(botdrive::document_import::DRIVE_READ_TIMEOUT_SECS),
-            self.0.get_object_metadata(bucket, key),
-        ).await.ok()?.ok()?;
-        metadata
-            .map(|metadata| metadata.size)
-            .filter(|size| *size > 0)
-    }
-
-    async fn get_object_bounded(
-        &self,
-        bucket: &str,
-        key: &str,
-        limit: u64,
-    ) -> Result<Option<Vec<u8>>, String> {
-        self.0.get_object_bounded(bucket, key, limit).await
     }
 
     fn list_objects(

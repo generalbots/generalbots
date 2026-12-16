@@ -212,6 +212,7 @@
               url: a.url,
               description: a.description,
               keywords: a.keywords,
+              icon: a.icon,
               enabled: a.enabled === true,
               installed: a.installed === true,
               preview: a.preview === true,
@@ -293,7 +294,7 @@
         return (
           '<div class="store-card" data-detail="' + escapeHtml(a.id) + '">' +
           '<div class="store-card-top">' +
-          '<div class="store-app-icon" style="background:color-mix(in srgb, ' + iconColor + ' 14%, transparent);color:' + iconColor + '">' + (window.GBIcons ? window.GBIcons.app(a.id) : "") + "</div>" +
+          '<div class="store-app-icon" style="background:color-mix(in srgb, ' + iconColor + ' 14%, transparent);color:' + iconColor + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (a.icon || "") + "</svg></div>" +
           '<div><div class="store-app-name">' + escapeHtml(a.title) + '</div><div class="store-app-cat">' + escapeHtml(a.category) + "</div>" + matched + "</div>" +
           "</div>" +
           '<div class="store-app-desc">' + escapeHtml(a.description || "") + "</div>" +

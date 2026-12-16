@@ -41,23 +41,14 @@
         return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
     }
 
-    function token() {
-        try {
-            var direct = (window.localStorage && localStorage.getItem("gb-access-token")) ||
-                (window.sessionStorage && sessionStorage.getItem("gb-access-token"));
-            if (direct) return direct;
-        } catch (_) {   }
-        try {
-            var match = String(document.cookie || "").match(/(?:^|;\s*)management_token=([^;]+)/);
-            if (match && match[1]) return decodeURIComponent(match[1]);
-        } catch (_) {   }
-        return "";
-    }
-
     function headers(json) {
         var value = {};
-        var access = token();
-        if (access) value.Authorization = "Bearer " + access;
+        var security = window.GBSecurity;
+        if (security && typeof security.buildAuthHeaders === "function") {
+            value = security.buildAuthHeaders(value);
+        } else if (window.GBShared && window.GBShared.auth && window.GBShared.auth.headers) {
+            value = window.GBShared.auth.headers(value, { management: true });
+        }
         if (json) value["Content-Type"] = "application/json";
         return value;
     }
@@ -140,7 +131,6 @@
     }
 
     api.t = t;
-    api.token = token;
     api.headers = headers;
     api.parseSubject = parseSubject;
     api.filterObjectives = filterObjectives;

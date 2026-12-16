@@ -21,17 +21,14 @@ Object.keys(MEM_STATE_DEFAULTS).forEach(function (key) {
     if (!(key in MemState)) MemState[key] = MEM_STATE_DEFAULTS[key];
 });
 
-function memToken() {
-    return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-}
-
 async function memApi(endpoint, options = {}) {
     const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
-    const token = memToken();
-    if (token) headers["Authorization"] = "Bearer " + token;
+    const security = window.GBSecurity;
+    const authHeaders = security && typeof security.buildAuthHeaders === "function"
+        ? security.buildAuthHeaders(headers) : headers;
     const request = (window.GBSession && typeof window.GBSession.fetch === "function")
-        ? window.GBSession.fetch(endpoint, Object.assign({}, options, { headers }))
-        : fetch(endpoint, Object.assign({ credentials: "same-origin" }, options, { headers }));
+        ? window.GBSession.fetch(endpoint, Object.assign({}, options, { headers: authHeaders }))
+        : fetch(endpoint, Object.assign({ credentials: "same-origin" }, options, { headers: authHeaders }));
     const response = await request;
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));

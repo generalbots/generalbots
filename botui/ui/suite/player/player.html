@@ -4,7 +4,6 @@
      spacing come from the `--id-*` identity tokens only.
      ============================================================================= -->
 
-<div class="player-shell">
 <div class="gb-app player-app" id="player-app" data-gb-app="player">
     <button
         type="button"
@@ -99,9 +98,6 @@
                 </button>
                 <button type="button" class="btn-icon" id="btn-queue" data-i18n-title="player-queue-toggle" data-i18n-aria-label="player-queue-toggle" aria-label="Toggle queue" aria-controls="playlist-panel" aria-expanded="false">
                     <span aria-hidden="true">☰</span>
-                </button>
-                <button type="button" class="btn-icon" id="btn-player-timeline" data-i18n-title="player-chapters-bookmarks" data-i18n-aria-label="player-chapters-bookmarks" aria-controls="player-timeline" aria-expanded="false" disabled>
-                    <span id="player-timeline-icon" aria-hidden="true">▱</span>
                 </button>
                 <button type="button" class="btn-icon" id="btn-add-playlist" data-i18n-title="player-playlist-add" data-i18n-aria-label="player-playlist-add" aria-label="Add to playlist" disabled>
                     <span aria-hidden="true">＋</span>
@@ -230,47 +226,7 @@
         </div>
     </aside>
 
-    <aside class="player-timeline" id="player-timeline" aria-labelledby="player-timeline-heading" hidden>
-        <div class="panel-header">
-            <h3 id="player-timeline-heading" data-i18n="player-chapters-bookmarks">Chapters and bookmarks</h3>
-            <button type="button" class="btn-icon" id="player-timeline-close" data-i18n-aria-label="action-close" data-i18n-title="action-close" aria-label="Close">✕</button>
-        </div>
-        <div class="player-timeline-content">
-            <p id="player-timeline-status" class="player-timeline-note" role="status" aria-live="polite"></p>
-            <button type="button" class="player-timeline-action" id="player-timeline-resume" hidden></button>
-            <p id="player-bookmark-source-unavailable" class="player-timeline-note" data-i18n="player-timeline-unseekable" hidden>That time cannot be reached in the current media.</p>
-            <section aria-labelledby="player-chapters-heading">
-                <h4 id="player-chapters-heading" data-i18n="player-chapters-heading">Chapters</h4>
-                <p id="player-current-chapter" class="player-timeline-note" hidden></p>
-                <p id="player-chapter-empty" class="player-timeline-note" data-i18n="player-chapters-empty">No chapters in this file.</p>
-                <ol class="player-timeline-list" id="player-chapter-list"></ol>
-            </section>
-            <section aria-labelledby="player-bookmarks-heading">
-                <h4 id="player-bookmarks-heading" data-i18n="player-bookmarks-heading">Bookmarks</h4>
-                <div class="player-timeline-actions">
-                    <button type="button" class="player-timeline-action" id="player-bookmark-add" data-i18n="player-bookmark-add">Add bookmark</button>
-                    <button type="button" class="player-timeline-action" id="player-bookmark-undo" data-i18n="action-undo" hidden>Undo</button>
-                </div>
-                <form class="player-bookmark-form" id="player-bookmark-form" hidden>
-                    <label for="player-bookmark-name" data-i18n="player-bookmark-name">Bookmark name</label>
-                    <input id="player-bookmark-name" type="text" maxlength="120" autocomplete="off" />
-                    <label for="player-bookmark-time" data-i18n="player-bookmark-time">Media time</label>
-                    <input id="player-bookmark-time" type="text" aria-describedby="player-bookmark-time-help" maxlength="16" autocomplete="off" />
-                    <p id="player-bookmark-time-help" class="player-timeline-note" data-i18n="player-bookmark-time-help">Use minutes:seconds, for example 2:14.</p>
-                    <div class="player-timeline-actions">
-                        <button type="button" class="player-timeline-action" id="player-bookmark-use-current" data-i18n="player-bookmark-use-current">Use current time</button>
-                        <button type="submit" class="player-timeline-action" data-i18n="action-save">Save</button>
-                        <button type="button" class="player-timeline-action" id="player-bookmark-cancel" data-i18n="action-cancel">Cancel</button>
-                    </div>
-                </form>
-                <p id="player-bookmark-empty" class="player-timeline-note" data-i18n="player-bookmarks-empty">No bookmarks for this file.</p>
-                <ol class="player-timeline-list" id="player-bookmark-list"></ol>
-            </section>
-        </div>
-    </aside>
-
     <div class="player-drawer-backdrop" id="playerDrawerBackdrop" hidden></div>
-</div>
 </div>
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
@@ -278,8 +234,7 @@
 <link rel="stylesheet" href="/suite/player/player-stage.css?v=2" />
 <link rel="stylesheet" href="/suite/player/player-controls.css?v=3" />
 <link rel="stylesheet" href="/suite/player/player-transport.css?v=1" />
-<link rel="stylesheet" href="/suite/player/player-responsive.css?v=3" />
-<link rel="stylesheet" href="/suite/player/player-timeline.css?v=1" />
+<link rel="stylesheet" href="/suite/player/player-responsive.css?v=2" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
@@ -290,12 +245,9 @@
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/player/modules/01_state.js?v=2"></script>
 <script src="/suite/player/modules/02_library.js?v=2"></script>
-<script src="/suite/player/modules/03_playback.js?v=4"></script>
-<script src="/suite/player/modules/03b_transport.js?v=2"></script>
-<script src="/suite/player/modules/03c_media_chapters.js?v=1"></script>
-<script src="/suite/player/modules/03d_bookmark_store.js?v=1"></script>
-<script src="/suite/player/modules/03e_timeline_drawer.js?v=1"></script>
+<script src="/suite/player/modules/03_playback.js?v=3"></script>
+<script src="/suite/player/modules/03b_transport.js?v=1"></script>
 <script src="/suite/player/modules/04_queue.js?v=3"></script>
 <script src="/suite/player/modules/05_playlists.js?v=2"></script>
 <script src="/suite/player/modules/06_actions.js?v=1"></script>
-<script src="/suite/player/modules/99_init.js?v=4"></script>
+<script src="/suite/player/modules/99_init.js?v=3"></script>

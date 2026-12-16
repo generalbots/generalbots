@@ -25,7 +25,6 @@
     var savedGenre = GENRES[storedGenre] ? storedGenre : "ambient";
     var assistant = window.GBJukeboxAssistantBridge || null;
     var playback = null;
-    var library = null;
 
     var state = {
         genre: savedGenre,
@@ -41,7 +40,6 @@
         primed: false,
         token: 0,
         retryGenre: null,
-        replay: null,
         advancePromise: null
     };
 
@@ -62,7 +60,6 @@
     var tuneButton = document.getElementById("jukeboxTune");
     var playIcon = document.getElementById("jukeboxPlayIcon");
     var playLabel = document.getElementById("jukeboxPlayLabel");
-    var returnButton = document.getElementById("jukeboxReturnStation");
     var emptyState = root.querySelector(".jukebox-tape .gb-state");
 
     function t(key, fallback, params) {
@@ -82,8 +79,8 @@
     function paintNowPlaying() {
         var label = document.getElementById("jukeboxNowPlaying");
         if (!label) return;
-        var playing = (state.stationActive || state.replay) && !audio.paused && !audio.ended;
-        label.textContent = nowPlayingText(state.current, playing, !!state.current && !state.stationActive && !state.replay, t);
+        var playing = state.stationActive && !audio.paused && !audio.ended;
+        label.textContent = nowPlayingText(state.current, playing, !!state.current && !state.stationActive, t);
     }
 
     function setStatus(title, detail) {
@@ -99,14 +96,13 @@
 
     function setControls() {
         var playing = !audio.paused && !audio.ended;
-        playButton.disabled = state.replay ? !state.current : !state.engineReady && !state.current;
-        if (nextButton) nextButton.disabled = !state.queue.length || !!state.advancePromise || !!state.replay;
+        playButton.disabled = !state.engineReady && !state.current;
+        if (nextButton) nextButton.disabled = !state.queue.length || !!state.advancePromise;
         stopButton.disabled = !state.stationActive && !state.current;
-        retryButton.hidden = !state.retryGenre || !!state.replay;
-        if (returnButton) returnButton.hidden = !state.replay;
+        retryButton.hidden = !state.retryGenre;
         root.classList.toggle("is-playing", playing);
         root.classList.toggle("is-tuning", state.stationActive && !state.current && !!state.pending);
-        var mode = playing ? "pause" : ((state.stationActive || state.replay) && state.current && !audio.ended ? "resume" : "play");
+        var mode = playing ? "pause" : (state.stationActive && state.current ? "resume" : "play");
         if (playIcon) {
             playIcon.setAttribute("d", mode === "pause"
                 ? "M7 5h3v14H7zM14 5h3v14h-3z"
@@ -116,13 +112,12 @@
         playButton.setAttribute("aria-label",
             t("jukebox-play-toggle-label", "Play or pause the instrumental station"));
         paintNowPlaying();
-        if (library) library.updateControls();
     }
 
     function renderQueue() {
         var list = document.getElementById("jukeboxQueue");
         var entries = [];
-        if (state.current && !state.replay) {
+        if (state.current) {
             entries.push({
                 title: state.current.title,
                 status: audio.paused ? t("jukebox-queue-ready", "READY") : t("jukebox-queue-playing", "PLAY"),
@@ -292,11 +287,6 @@
     });
 
     audio.addEventListener("play", function () { setControls(); renderQueue(); });
-    audio.addEventListener("playing", function () {
-        if (library && state.current && state.objectUrl && audio.currentSrc === state.objectUrl && !audio.paused) {
-            library.recordPlayed(state.current, audio.duration, state.objectUrl);
-        }
-    });
     audio.addEventListener("pause", function () { setControls(); renderQueue(); });
     audio.addEventListener("timeupdate", function () {
         var ratio = audio.duration ? audio.currentTime / audio.duration : 0;
@@ -304,7 +294,6 @@
         document.getElementById("jukeboxClock").textContent = HELPERS.formatTime(audio.currentTime);
     });
     audio.addEventListener("ended", function () {
-        if (state.replay) { setControls(); return; }
         state.current = null;
         progress.style.width = "0";
         document.getElementById("jukeboxClock").textContent = "00:00";
@@ -354,25 +343,6 @@
         closeGenreMenu: closeGenreMenu,
         checkEngine: checkEngine
     }) : null;
-
-    if (window.GBJukeboxLibrary && playback && playback.replayTrack && returnButton) {
-        library = window.GBJukeboxLibrary.create({
-            root: root, genres: GENRES, formatTime: HELPERS.formatTime, translate: t,
-            replay: playback.replayTrack,
-            canReplay: function () { return !state.advancePromise; }
-        });
-        returnButton.addEventListener("click", function () {
-            playback.returnToStation();
-            if (playButton.disabled) genreTrigger.focus();
-            else playButton.focus();
-        });
-        if (window.GBAppLifecycle && GBAppLifecycle.onCleanup) {
-            GBAppLifecycle.onCleanup("jukebox", function () {
-                library.dispose();
-                playback.dispose();
-            });
-        }
-    }
 
     if (window.GBJukeboxStation) {
         window.GBJukeboxStation.create({

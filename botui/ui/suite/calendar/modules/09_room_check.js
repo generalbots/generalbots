@@ -56,6 +56,15 @@
         });
     }
 
+    function syncRoomCheckbox(roomId) {
+        document.querySelectorAll("#free-slot-calendars input[type=checkbox]").forEach(function (box) {
+            var isRoomBox = state.rooms.some(function (room) {
+                return String(room.id) === String(box.value);
+            });
+            if (isRoomBox) box.checked = String(box.value) === String(roomId);
+        });
+    }
+
     function renderRooms() {
         var host = document.getElementById("free-slot-room-list");
         if (!host) return;
@@ -90,6 +99,7 @@
             }
             box.addEventListener("change", function () {
                 if (!box.checked) return;
+                syncRoomCheckbox(room.id);
                 state.draft = model.saveDraft(model.applyRoomChange(
                     model.loadDraft() || state.draft || {}, room.id, state.rooms));
                 setStatus(t("calendar-room-candidate", "Candidate time with {room}. Confirm to book.", {
@@ -306,6 +316,7 @@
             var alternatives = document.createElement("ul");
             alternatives.id = "free-slot-room-alternatives";
             alternatives.className = "free-slot-room-alternatives";
+            alternatives.setAttribute("aria-label", t("calendar-room-alternatives", "Closest alternatives"));
             alternatives.setAttribute("aria-live", "polite");
             fieldset.appendChild(legend);
             fieldset.appendChild(list);

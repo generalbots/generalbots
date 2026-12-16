@@ -23,13 +23,19 @@
 
   // HTMX keeps the previous content on a failed swap. On the initial
   // inbox request that would leave the loading spinner up indefinitely.
-  var mailList = document.getElementById("mail-list");
-  if (mailList) {
-    mailList.addEventListener("htmx:beforeSwap", function (event) {
+  // #4153 — this module loads before mail-layout.js creates #mail-list, so
+  // capture the element at load time never worked. Listen on the document
+  // and resolve the target when the request happens; a reopened window and
+  // a restored fragment get the same guard without a load-order race.
+  if (!window.__gbMailSwapGuard) {
+    window.__gbMailSwapGuard = true;
+    document.addEventListener("htmx:beforeSwap", function (event) {
       var detail = event.detail;
-      if (!detail || detail.target !== mailList || !detail.xhr || !window.gbStates) return;
+      if (!detail || !detail.target || detail.target.id !== "mail-list" || !detail.xhr) return;
+      var mailList = detail.target;
+      if (!window.gbStates) return;
       if (detail.xhr.status === 401) {
-        mailList.replaceChildren();
+        while (mailList.firstChild) mailList.removeChild(mailList.firstChild);
         window.gbStates.empty(mailList, {
           icon: "inbox",
           titleKey: "mail-inbox", titleFallback: "Inbox",
@@ -40,7 +46,7 @@
         });
       } else if (detail.xhr.status >= 400 &&
           mailList.querySelector('.loading-state, [data-gb-states-block="loading"]')) {
-        mailList.replaceChildren();
+        while (mailList.firstChild) mailList.removeChild(mailList.firstChild);
         window.gbStates.error(mailList, { retry: function () {
           window.htmx.ajax("GET", "/api/ui/email/list?folder=inbox",
             { target: mailList, swap: "innerHTML" });

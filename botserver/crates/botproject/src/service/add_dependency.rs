@@ -150,13 +150,10 @@ impl ProjectService {
 
             let task = tasks.get(&task_id)?;
             let resource = resources.get(&resource_id)?;
-            if resource.project_id != task.project_id {
-                return None;
-            }
 
             let cost = work_hours * resource.standard_rate.unwrap_or(0.0) as f32;
 
-            let assignment = ResourceAssignment {
+            ResourceAssignment {
                 id: Uuid::new_v4(),
                 task_id,
                 resource_id,
@@ -165,12 +162,13 @@ impl ProjectService {
                 start_date: task.start_date,
                 end_date: task.end_date,
                 cost: cost as f64,
-                labor: None,
-            };
+            }
+        };
+
+        {
             let mut assignments = self.assignments.write().await;
             assignments.insert(assignment.id, assignment.clone());
-            assignment
-        };
+        }
         self.persist_all().await;
         Some(assignment)
     }

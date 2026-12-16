@@ -39,14 +39,6 @@ Verified from the app's own toolbar and module layout (`botui/ui/suite/slides/`)
 | Audience and analytics | A local **Audience and analytics** workspace adds share-link engagement and audience interaction. Analytics computed from a deterministic viewer-event fixture show views, unique viewers, first/last view, per-slide dwell and drop-off, completion rate and privacy-safe device/region buckets, with CSV export. Audience Q&A supports submit, upvote, an approve/reject moderation queue and an answered archive under an attributable-or-anonymous policy. Polls move through draft/live/closed with simulated live results and response export. Follow-along tracks the presenter's slide with a reconnect simulation, and a console panel shows elapsed time, question count, poll status and devices together. A retention/anonymisation option strips personal data from exports. All data is deck-scoped browser storage under `gb-slides-analytics:<deckId>` and labelled "Local only — not saved to the server": real telemetry, live transport, multi-device sync and server persistence are not implemented |
 | Delivery tools | A local delivery workspace adds a presenter console (current/next slide previews, elapsed timer, speaker notes and a "no audience window connected" indicator), named custom shows with an explicit play order and return-to-deck, sections with jump navigation, a captions on/off toggle with a style preview, rehearsal mode with per-slide targets and an over/under summary, 1/2/4/6-per-page handout previews, and a local recording indicator with a live clock that resumes on reload. All data is deck-scoped browser storage and explicitly local-only: no real media capture, audience or second-display sync, speech recognition, PDF/PPTX export or server persistence is implemented |
 
-Generated slide inserts pause at the first failed save. Retrying resumes with
-that slide and then submits the remaining slides in order. The progress bar
-reports saved slides and lets the user stop the remaining inserts. A failure
-notification offers Retry. The server uses the
-stored predecessor to place each continuation, so another batch can write to
-the same deck without splitting the generated sequence. Slides replicas
-coordinate deck updates through their shared PostgreSQL database.
-
 ### Presenting
 
 | Capability | Notes |
@@ -55,11 +47,6 @@ coordinate deck updates through their shared PostgreSQL database.
 | **Presenter View** | The presenter's own screen, showing what the audience does not see |
 | **Laser pointer** | Point at content without changing it |
 | Export | Toolbar Export menu: PPTX, ODP (complete ODF package), HTML, SVG (first slide), Markdown and JSON |
-
-Slides downloads share a memory budget with Office imports and exports. When
-Office is busy, the export API returns a retryable response. A deck that
-exceeds the available budget needs a smaller export. For PNG, reduce the
-requested image width.
 
 ### Audience engagement
 

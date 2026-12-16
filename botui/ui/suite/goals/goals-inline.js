@@ -57,9 +57,10 @@ window.submitCheckIn = function (event, keyResultId) {
     if (event && event.preventDefault) event.preventDefault();
     var form = event && event.target ? event.target : document.querySelector('.check-in-form');
     if (!form || !keyResultId) return;
-    var token = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) ||
-        (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
-        localStorage.getItem('gb-access-token') || '';
+    var headers = { 'Content-Type': 'application/json' };
+    if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === 'function') {
+        headers = window.GBSecurity.buildAuthHeaders(headers);
+    }
     var payload = {
         new_value: Number(form.elements.new_value && form.elements.new_value.value),
         note: (form.elements.note && form.elements.note.value) || '',
@@ -69,9 +70,7 @@ window.submitCheckIn = function (event, keyResultId) {
     fetch('/api/goals/key-results/' + encodeURIComponent(keyResultId) + '/check-in', {
         method: 'POST',
         credentials: 'include',
-        headers: token
-            ? { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }
-            : { 'Content-Type': 'application/json' },
+        headers: headers,
         body: JSON.stringify(payload)
     }).then(function (response) {
         if (!response.ok) throw new Error('HTTP ' + response.status);

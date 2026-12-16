@@ -2,24 +2,21 @@
     "use strict";
 
     var MM = window.GBMeetMessaging;
-    var loadVersion = 0;
 
     MM.openThread = function (rootId) {
         if (!rootId || !MM.state.roomId) return;
         MM.state.threadRoot = rootId;
-        MM.restoreComposer(rootId);
         var panel = document.getElementById("mm-thread");
         if (panel) panel.hidden = false;
         var app = document.getElementById("meet-messaging");
         if (app) app.classList.add("mm-thread-open");
         MM.closeSearch();
         MM.refreshThread().catch(function (error) {
-            if (MM.state.threadRoot === rootId) MM.setStatus(MM.errorText(error));
+            MM.setStatus(MM.errorText(error));
         });
     };
 
     MM.closeThread = function () {
-        loadVersion++;
         MM.state.threadRoot = null;
         MM.state.threadMessages = [];
         var panel = document.getElementById("mm-thread");
@@ -31,21 +28,16 @@
     };
 
     MM.refreshThread = function () {
-        var room = MM.state.roomId;
-        var thread = MM.state.threadRoot;
-        var version = ++loadVersion;
-        if (!thread || !room) return Promise.resolve();
-        function current() {
-            return version === loadVersion && room === MM.state.roomId && thread === MM.state.threadRoot;
-        }
-        return MM.api("/" + room + "/messages?thread_root_id=" + encodeURIComponent(thread))
+        if (!MM.state.threadRoot || !MM.state.roomId) return Promise.resolve();
+        return MM.api(
+            "/" +
+                MM.state.roomId +
+                "/messages?thread_root_id=" +
+                encodeURIComponent(MM.state.threadRoot)
+        )
             .then(function (messages) {
-                if (!current()) return;
                 MM.state.threadMessages = Array.isArray(messages) ? messages : [];
                 renderThread();
-            })
-            .catch(function (error) {
-                if (current()) throw error;
             });
     };
 
@@ -74,6 +66,8 @@
             item.appendChild(text);
             list.appendChild(item);
         });
+        var input = document.getElementById("mm-thread-input");
+        if (input) input.value = MM.loadDraft(MM.state.roomId, MM.state.threadRoot);
         updateFollowState();
     }
 

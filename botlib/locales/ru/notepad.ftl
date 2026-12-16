@@ -33,6 +33,7 @@ notepad-recovery-full = Список недавно удалённых запо�
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 notepad-find = Найти
+notepad-more = More
 notepad-find-replace = Найти и заменить
 notepad-find-placeholder = Найти
 notepad-find-prev = Предыдущее

@@ -123,8 +123,7 @@ pub async fn create_resource(
     Path(project_id): Path<Uuid>,
     Json(req): Json<CreateResourceRequest>,
 ) -> Result<Json<Resource>, ApiError> {
-    let project = require_project(&service, &user, project_id).await?;
-    let rate_currency = labor_rate_currency(req.rate_currency.as_deref(), &project, req.standard_rate, req.overtime_rate)?;
+    require_project(&service, &user, project_id).await?;
 
     let resource = Resource {
         id: Uuid::new_v4(),
@@ -136,25 +135,11 @@ pub async fn create_resource(
         max_units: req.max_units.unwrap_or(100.0),
         standard_rate: req.standard_rate,
         overtime_rate: req.overtime_rate,
-        rate_currency: Some(rate_currency),
         cost_per_use: req.cost_per_use,
         calendar_id: None,
         created_at: Utc::now(),
     };
     Ok(Json(service.create_resource(resource).await))
-}
-
-pub(super) fn labor_rate_currency(
-    currency: Option<&str>,
-    project: &Project,
-    standard: Option<f64>,
-    overtime: Option<f64>,
-) -> Result<String, ApiError> {
-    if [standard, overtime].into_iter().flatten().any(|rate| !rate.is_finite() || rate < 0.0) {
-        return Err(bad_request("Labor rates must be nonnegative"));
-    }
-    normalize_labor_currency(currency.unwrap_or(&project.settings.currency))
-        .ok_or_else(|| bad_request("A three-letter rate currency is required"))
 }
 pub async fn list_resources(
     State(service): State<Arc<ProjectService>>,

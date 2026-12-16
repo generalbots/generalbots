@@ -1,11 +1,18 @@
 /* #4108 — shared employee timeline. Tokens only: the default theme owns the
    palette, and other themes may vary the accent alone. */
 
+#panel-timeline .section-header {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .hr-timeline-views {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
+  min-width: 0;
+  max-width: 100%;
   background: var(--bg-secondary);
   border-radius: var(--radius);
 }

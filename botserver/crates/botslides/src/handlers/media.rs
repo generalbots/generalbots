@@ -27,7 +27,6 @@ pub async fn handle_add_media<D: DriveOps>(
         )
     })?;
 
-    let _deck_write = crate::deck_write::acquire(&state, &user_id, &req.presentation_id).await?;
     let mut presentation = load_presentation_by_id(drive, &user_id, &req.presentation_id)
         .await
         .map_err(|e| {
@@ -118,7 +117,6 @@ pub async fn handle_update_media<D: DriveOps>(
         )
     })?;
 
-    let _deck_write = crate::deck_write::acquire(&state, &user_id, &req.presentation_id).await?;
     let mut presentation = load_presentation_by_id(drive, &user_id, &req.presentation_id)
         .await
         .map_err(|e| {
@@ -193,7 +191,6 @@ pub async fn handle_delete_media<D: DriveOps>(
         )
     })?;
 
-    let _deck_write = crate::deck_write::acquire(&state, &user_id, &req.presentation_id).await?;
     let mut presentation = load_presentation_by_id(drive, &user_id, &req.presentation_id)
         .await
         .map_err(|e| {

@@ -101,15 +101,6 @@ Resource allocation and capacity planning.
 | **Utilization** | Monitor resource usage across projects |
 | **Conflicts** | Identify over-allocated resources |
 
-Open **Resources** to compare approved actual labor and outstanding assignment
-effort with the project's labor budget. Expand **Assignment breakdown** to see
-the task, assignment, dates, hours, hourly rate, and source for each amount.
-The estimate uses the assignment's outstanding working time and the resource's
-standard or overtime rate. Fixed costs and material charges stay outside the
-forecast. Missing inputs and incompatible currencies appear with the affected
-assignments, and the summary shows the known subtotal while the estimate is
-incomplete. Select **Refresh** after changes to the underlying plan or rates.
-
 ### Milestones
 
 Track significant project achievements and deadlines.

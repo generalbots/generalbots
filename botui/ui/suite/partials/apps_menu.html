@@ -5,7 +5,7 @@
             <button class="apps-menu-close" onclick="AppsMenu.close()" data-i18n-aria-label="apps-menu-aria-close">&times;</button>
         </div>
         <div class="apps-menu-search">
-            <span data-command-icon="search" aria-hidden="true"></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input type="text" id="appsMenuSearch" data-i18n-placeholder="apps-menu-placeholder-search" data-i18n-aria-label="apps-menu-aria-search">
         </div>
     </div>
@@ -74,7 +74,7 @@
     grid.innerHTML = apps.map(function (a) {
       var color = a.color || "#88ccff";
       return '<a class="app-item" href="' + (a.url || a.hxGet || "#") + '" data-app="' + a.id + '" role="menuitem">' +
-        '<div class="app-icon" style="background:' + color + '22;color:' + color + '">' + (window.GBIcons ? window.GBIcons.app(a.id) : '') + '</div>' +
+        '<div class="app-icon" style="background:' + color + '22;color:' + color + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (a.icon || "") + '</svg></div>' +
         '<span class="app-name">' + (a.title || a.id) + '</span>' +
         "</a>";
     }).join("");

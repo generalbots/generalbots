@@ -23,8 +23,6 @@ Criteria
 ``llm_refusals``      ``llm_admission.refused_total`` never increases.
 ``llm_drained``       the last sample has no active or queued local generation.
 ``memory_drained``    the last sample has no active or queued upload/import.
-``office_reservations`` admitted estimated heap stays within the shared ceiling
-                       throughout the series and returns to zero after drain.
 ``rss_growth``        last-window median versus first-window median ≤ 5 %.
 ``rss_trend``         least-squares slope projected over the run ≤ 5 %.
 ``fd_growth``         last minus first file descriptor count ≤ 32.
@@ -315,21 +313,6 @@ def evaluate(series: dict[str, Any], min_samples: int = DEFAULT_MIN_SAMPLES) -> 
         f"active {busy}, queued {waiting} import/upload classes",
         "no import/upload holds a slot when the run ends",
     ))
-    gates = [(s.get("ready") or {}).get("admission") or {} for s in samples]
-    reserved = [(gate.get("reserved_peak_bytes"), gate.get("request_budget_bytes")) for gate in gates]
-    has_reservations = all(type(used) is int and type(limit) is int for used, limit in reserved)
-    reservation_verdict = "SKIP"
-    reservation_observed = "reservation or budget metrics missing from one or more samples"
-    if has_reservations:
-        peak = max(used for used, _ in reserved)
-        final_reserved = reserved[-1][0]
-        exceeded = sum(not 0 <= used <= limit for used, limit in reserved)
-        reservation_verdict = "PASS" if exceeded == 0 and final_reserved == 0 else "FAIL"
-        reservation_observed = f"peak estimate {peak} bytes; final {final_reserved} bytes; {exceeded} over-budget samples"
-    criteria.append(_criterion(
-        "office_reservations", reservation_verdict, reservation_observed,
-        "estimated reservations stay within the shared admission budget and release after drain",
-    ))
 
     rss = [(s.get("t_s", 0.0), float(s["rss_kb"])) for s in samples if s.get("rss_kb")]
     if len(rss) >= 2:
@@ -444,8 +427,7 @@ def self_test() -> int:
             "fds": fds,
             "ready": {
                 "status": status,
-                "admission": {"active": [active, 0, 0, 0, 0, 0], "queued": [0, 0, 0, 0, 0, 0],
-                              "reserved_peak_bytes": 0, "request_budget_bytes": 384 * 1024 * 1024},
+                "admission": {"active": [active, 0, 0, 0, 0, 0], "queued": [0, 0, 0, 0, 0, 0]},
                 "llm_admission": {
                     "interactive": {"active": active, "queued": 0},
                     "agent": {"active": 0, "queued": 0},
@@ -485,9 +467,6 @@ def self_test() -> int:
         for i in range(n)]}
     poll_error = {"profile": "laptop", "failures": 1, "samples": clean["samples"]}
     short = {"profile": "laptop", "samples": clean["samples"][:2]}
-    leaked_reservation = {"profile": "laptop", "samples": [
-        sample(i * 5.0, 512000, 210) for i in range(n)]}
-    leaked_reservation["samples"][-1]["ready"]["admission"]["reserved_peak_bytes"] = 1024
 
     expectations = [
         ("clean soak", clean, 0),
@@ -496,7 +475,6 @@ def self_test() -> int:
         ("db saturation", saturated, 1),
         ("refusals", refused, 1),
         ("queue stuck", stuck, 1),
-        ("memory reservation stuck after drain", leaked_reservation, 1),
         ("degraded last", degraded, 1),
         ("poll error", poll_error, 1),
         ("too few samples", short, 1),

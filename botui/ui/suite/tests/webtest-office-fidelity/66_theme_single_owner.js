@@ -1,6 +1,5 @@
 "use strict";
 
-const { boot } = require("../../../../tests/issue_3656_theme_state.test");
 const h = require("./00_harness");
 
 const RESOLVER = "identity/theme.js";
@@ -32,7 +31,7 @@ function section(source, start, end) {
 }
 
 function cssRule(source, selector) {
-  return section(source.replace(/\/\*[\s\S]*?\*\//g, ""), selector + " {", "}");
+  return section(source, selector + " {", "}");
 }
 
 h.staticTest("#2930/#3656 one shipped Appearance owner sets the accent and resolved scheme", function () {
@@ -40,11 +39,12 @@ h.staticTest("#2930/#3656 one shipped Appearance owner sets the accent and resol
   const themeWrite = /setAttribute\(\s*["']data-theme["']/g;
   const schemeWrite = /setAttribute\(\s*["']data-color-scheme["']/g;
   h.assertEqual(count(owner, themeWrite), 1, "exactly one root accent writer");
-  const tab = boot({ entries: { "gb-appearance": '{"version":1,"scheme":"dark","accent":"carbon"}' } });
-  tab.verify("dark", "carbon");
-  h.assertEqual(JSON.stringify(tab.paints), JSON.stringify([
-    ["data-theme", "carbon"], ["data-color-scheme", "dark"]
-  ]), "each attribute is painted once during suite boot");
+  const apply = section(owner, "function applyAttributes(", "function stylesheet(");
+  h.assertEqual(count(apply, themeWrite), 1, "the shared painter writes the root accent");
+  h.assertEqual(count(apply, schemeWrite), 1, "the shared painter writes the resolved scheme");
+  h.assert(apply.includes("root.style.colorScheme = state.resolvedScheme"), "native controls use the resolved scheme");
+  h.assert(apply.includes("window.GBIdentity?.applyChoice(root, state.custom, state.resolvedScheme)"),
+    "the same painter applies and clears inline custom accents");
 
   for (const file of CONSUMERS) {
     const source = h.readSuite(file);
@@ -53,30 +53,52 @@ h.staticTest("#2930/#3656 one shipped Appearance owner sets the accent and resol
     h.assert(!/\.dataset\.(theme|colorScheme)\s*=(?!=)/.test(source), file + " delegates dataset writes");
   }
 
+  for (const file of SHELLS) {
+    const head = section(h.readSuite(file), "<head>", "</head>");
+    const load = head.search(/<script\s+src="\/suite\/identity\/theme\.js[^"]*"\s+data-suite-appearance><\/script>/);
+    const boot = head.indexOf("window.GBThemeState.boot()");
+    h.assert(load >= 0 && boot > load, file + " loads and boots the shared resolver in its head");
+    h.assert(!head.includes("/suite/js/theme-scheme.js"), file + " does not mount a second scheme owner");
+  }
+
   for (const file of [RESOLVER, MANAGER]) {
     h.assert(h.readSuite(file).split("\n").length < 450, file + " stays under 450 lines");
   }
 });
 
-h.test("#2930/#3656 legacy migration writes only the canonical versioned preference", function () {
-  const legacy = {
-    "gb-theme": "system",
-    "gb-theme-example": "nord",
-    "gb-theme-data-example": '{"theme_base":"paper"}',
-    "gb-accent": "#123abc"
-  };
-  const tab = boot({ entries: legacy, pathname: "/bot/example", osDark: true });
-  tab.verify("dark", "custom");
-  h.assertEqual(tab.writes.join(","), "gb-appearance", "one canonical write");
-  h.assertEqual(tab.values.get("gb-appearance"),
-    '{"version":1,"scheme":"system","accent":"custom","custom":"#123ABC"}');
-  tab.flip();
-  tab.verify("light", "custom");
-  h.assertEqual(tab.writes.length, 1, "OS changes do not persist a new preference");
+h.staticTest("#2930/#3656 one versioned write path and ordered legacy migration", function () {
+  const owner = h.readSuite(RESOLVER);
+  const read = section(owner, "function read()", "function sameChoice(");
+  const write = section(owner, "function write(", "function resolve(");
+  const sources = [
+    "localStorage.getItem(STORAGE_KEY)",
+    "state?.version === VERSION",
+    'localStorage.getItem("gb-theme")',
+    'localStorage.getItem("gb-theme-" + bot)',
+    'localStorage.getItem("gb-theme-data-" + bot)',
+    'localStorage.getItem("gb-accent")',
+    "write(migrated)",
+  ];
+  let last = -1;
+  for (const source of sources) {
+    const index = read.indexOf(source);
+    h.assert(index > last, "missing or reordered migration step " + source);
+    last = index;
+  }
+
+  h.assert(owner.includes('const STORAGE_KEY = "gb-appearance"'), "scheme and accent use one storage record");
+  h.assert(write.includes("JSON.stringify({ version: VERSION, ...choice })"), "persist a versioned preference");
+  h.assertEqual(count(owner, /localStorage\.setItem\(/g), 1, "the resolver writes one key");
+  h.assert(write.includes("localStorage.setItem(STORAGE_KEY, value)"), "writes use the canonical key");
   for (const file of CONSUMERS) {
     h.assert(!/localStorage\s*\.\s*setItem\(\s*["'`]gb-(theme|accent|appearance)\b/.test(h.readSuite(file)),
       file + " cannot bypass Appearance persistence");
   }
+
+  const resolve = section(owner, "function resolve(", "function hasSheet(");
+  h.assert(resolve.includes("scheme, accent"), "scheme and accent stay independent");
+  h.assert(resolve.includes('scheme === "system"'), "only System resolves against OS polarity");
+  h.assertEqual(count(owner, /matchMedia\("\(prefers-color-scheme: dark\)"\)/g), 1, "one media query per owner");
 });
 
 h.staticTest("#2930/#3656 named accents inherit the same paper, ink, border and focus roles", function () {
@@ -109,25 +131,29 @@ h.staticTest("#2930/#3656 named accents inherit the same paper, ink, border and 
   }
 });
 
-h.test("#2930/#3656 the selector catalog and public APIs match the resolver", function () {
-  const tab = boot();
-  const { theme, manager } = tab;
-  const ids = manager.getAvailableThemes().map((entry) => entry.id);
+h.staticTest("#2930/#3656 the selector catalog and public APIs match the resolver", function () {
+  const owner = h.readSuite(RESOLVER);
+  const manager = h.readSuite(MANAGER);
+  const catalog = section(manager, "const themes = [", "];");
+  const ids = Array.from(catalog.matchAll(/\bid:\s*"([^"]+)"/g), (match) => match[1]);
+  const allowed = Array.from(section(owner, "const ACCENTS = new Set([", "]);").matchAll(/"([^"]+)"/g),
+    (match) => match[1]);
   h.assert(ids.length >= 30, "the shipped theme catalog survives the refactor");
   h.assertEqual(new Set(ids).size, ids.length, "selector IDs are unique");
+  h.assertEqual(ids.slice().sort().join(","), allowed.sort().join(","), "every selector ID is accepted by the resolver");
   for (const id of ids) {
-    h.assertEqual(theme.resolve({ scheme: "dark", accent: id }).accent, id, "resolver accepts " + id);
     h.assert(h.fileExistsRepo("botui/ui/suite/public/themes/" + id + ".css"), "missing theme asset " + id);
   }
+
+  const api = section(manager, "const api = {", "window.ThemeManager = api;");
   for (const name of ["init", "loadTheme", "setThemeFromServer", "loadSavedTheme",
     "applyCustomizations", "subscribe", "getAvailableThemes"]) {
-    h.assertEqual(typeof manager[name], "function", "preserve ThemeManager." + name);
+    h.assert(new RegExp("\\b" + name + "[(),:]").test(api), "preserve ThemeManager." + name);
   }
-  for (const name of ["get", "current", "currentScheme"]) {
-    h.assertEqual(manager[name], theme[name], "the adapter delegates " + name);
+  for (const binding of ["get: state.get", "current: state.current", "currentScheme: state.currentScheme"]) {
+    h.assert(api.includes(binding), "the adapter delegates " + binding);
   }
-  h.assertEqual(tab.alias, theme, "both globals expose the same resolver");
-  tab.storage('{"version":1,"scheme":"dark","accent":"default"}');
-  h.assertEqual(tab.changes.length, 1, "one event for the scheme switch");
-  h.assertEqual(tab.changes[0].resolvedScheme, "dark");
+  h.assert(owner.includes("window.GBThemeState = window.GBTheme = api;"), "legacy and current globals share one API");
+  h.assert(owner.includes('new CustomEvent("gb:themechange"'), "preserve the shared change event");
+  h.assert(manager.includes('translate("theme-high-contrast", theme.name)'), "preserve the translated high-contrast label");
 });

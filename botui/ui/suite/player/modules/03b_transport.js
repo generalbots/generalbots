@@ -5,10 +5,8 @@
 function plSaveCurrentPosition() {
     const media = PL.player;
     if (!media || !PL.current || !PL.current.path) return;
-    if (media.seeking || PL.markerSeekTarget != null) return;
-    const duration = media.duration;
-    if (!Number.isFinite(duration) || duration <= 0) return;
-    if (media.currentTime >= duration - 5) {
+    const duration = isFinite(media.duration) ? media.duration : 0;
+    if (duration && media.currentTime >= duration - 5) {
         plClearPosition(PL.current.path);
         return;
     }
