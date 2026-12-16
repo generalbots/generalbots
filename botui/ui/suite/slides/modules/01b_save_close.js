@@ -28,15 +28,23 @@
   }
   if (typeof state.notPersisted !== "boolean") state.notPersisted = false;
   if (state.lastSaveBody === undefined) state.lastSaveBody = null;
+  var persistEpoch = 0;
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
   }
 
+  function validDeckId(id) {
+    var value = String(id || "").trim();
+    return value && value !== "current" && value !== "new" ? value : "";
+  }
+
   function deckId() {
-    if (typeof window.getSlidesPresentationId === "function") return window.getSlidesPresentationId();
-    var id = window.__SLIDES_PRESENTATION_ID;
-    return id && id !== "current" && id !== "new" ? id : "";
+    if (typeof window.getSlidesPresentationId === "function") {
+      var presented = validDeckId(window.getSlidesPresentationId());
+      if (presented) return presented;
+    }
+    return validDeckId(window.__SLIDES_PRESENTATION_ID);
   }
 
   function root() {
@@ -125,6 +133,147 @@
         window.gbSlidesUpdateDeckHeader();
       }
     }
+  }
+
+  function persistDeck(payload, epoch) {
+    var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
+      ? window.GBSidebarConvos.authHeaders()
+      : {};
+    headers["Content-Type"] = "application/json";
+    return window.fetch("/api/slides/save", {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify(payload)
+    }).then(function (response) {
+      return response.json().catch(function () { return null; }).then(function (body) {
+        if (!response.ok) {
+          var error = new Error((body && (body.error || body.message)) || "save failed");
+          error.status = response.status;
+          error.body = body || {};
+          error.code = body && body.code;
+          error.notPersisted = true;
+          throw error;
+        }
+        if (!isDurableSave(body)) {
+          var refused = new Error("presentation not persisted");
+          refused.notPersisted = true;
+          refused.body = body || {};
+          throw refused;
+        }
+        if (epoch !== undefined && epoch !== persistEpoch) {
+          var stale = new Error("presentation changed");
+          stale.stale = true;
+          throw stale;
+        }
+        noteDurableSave(body);
+        state.titleDirty = false;
+        state.notPersisted = false;
+        return body;
+      });
+    });
+  }
+
+  /// #4197 — commands that require a durable deck call this first: an already
+  /// saved deck flushes pending edits; a local deck asks for a destination and
+  /// only then writes one object, sharing concurrent requests per deck.
+  function resetPersistence() {
+    persistEpoch += 1;
+    persistInFlight = null;
+    state.notPersisted = false;
+    state.titleDirty = false;
+    state.lastSaveBody = null;
+    state.lastError = null;
+    state.failures = 0;
+  }
+
+  async function ensurePersisted(options) {
+    options = options || {};
+    var id = deckId();
+    var meta = deckMeta();
+    var local = (meta && meta.persisted === false) ||
+      (!meta && state.notPersisted) ||
+      (typeof window.gbSlidesDeckIsLocal === "function" && window.gbSlidesDeckIsLocal());
+    if (!local && id) {
+      await flush();
+      if (state.notPersisted || state.titleDirty || state.pending > 0 || state.failures > 0) {
+        var failure = saveFailure(state.lastError || { status: 0 }, options.purpose);
+        clearSaveStatus();
+        return failure;
+      }
+      return {
+        ok: true,
+        id: id,
+        target: targetFromBody(state.lastSaveBody) || (meta && meta.saveTarget) || null
+      };
+    }
+    if (persistInFlight) return persistInFlight;
+    var epoch = persistEpoch;
+    var startedDeck = id;
+    var task = (async function () {
+      try {
+        // Let already in-flight deck writes settle, but never start a title
+        // save before the user confirms the destination (that would create a
+        // Drive file silently).
+        while (state.pending > 0) await state.quiesce;
+        if (epoch !== persistEpoch) {
+          return { ok: false, cancelled: true, reason: "stale" };
+        }
+        var destinationOk = await confirmSaveDestination(
+          id || slidesTr("slides-deck-unsaved-title", "presentation")
+        );
+        if (epoch !== persistEpoch) {
+          return { ok: false, cancelled: true, reason: "stale" };
+        }
+        if (!destinationOk) {
+          return { ok: false, cancelled: true, reason: "cancelled" };
+        }
+        if (!id) {
+          if (typeof window.getSlidesPresentationId === "function") {
+            id = validDeckId(window.getSlidesPresentationId());
+          }
+          if (!id) {
+            return {
+              ok: false, reason: "missing_id", retryable: false,
+              message: slidesTr("slides-save-failed-action",
+                "The presentation could not be saved. Your edits are kept — try again.")
+            };
+          }
+        }
+        if (startedDeck && deckId() && deckId() !== startedDeck) {
+          return { ok: false, cancelled: true, reason: "stale" };
+        }
+        var payload = buildDeckPayload(id);
+        var body = await persistDeck(payload, epoch);
+        if (epoch !== persistEpoch) {
+          return { ok: false, cancelled: true, reason: "stale" };
+        }
+        var savedId = (body && body.id) || id;
+        var target = targetFromBody(body);
+        var current = deckMeta();
+        if (current) {
+          current.id = savedId;
+          current.persisted = true;
+          if (target) current.saveTarget = target;
+          if (typeof pointDeckAt === "function") pointDeckAt(savedId);
+          if (typeof window.gbSlidesUpdateDeckHeader === "function") {
+            window.gbSlidesUpdateDeckHeader();
+          }
+        }
+        return { ok: true, id: savedId, target: target };
+      } catch (error) {
+        if (error && error.stale) {
+          return { ok: false, cancelled: true, reason: "stale" };
+        }
+        var mapped = saveFailure(error, options.purpose);
+        state.notPersisted = true;
+        state.titleDirty = true;
+        return mapped;
+      } finally {
+        if (persistInFlight === task) persistInFlight = null;
+      }
+    })();
+    persistInFlight = task;
+    return task;
   }
 
   function slidesTr(key, fallback, params) {
@@ -268,118 +417,6 @@
   }
 
   var persistInFlight = null;
-
-  function persistDeck(payload) {
-    var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
-      ? window.GBSidebarConvos.authHeaders()
-      : {};
-    headers["Content-Type"] = "application/json";
-    return window.fetch("/api/slides/save", {
-      method: "POST",
-      headers: headers,
-      body: JSON.stringify(payload)
-    }).then(function (response) {
-      return response.json().catch(function () { return null; }).then(function (body) {
-        if (!response.ok) {
-          var error = new Error((body && (body.error || body.message)) || "save failed");
-          error.status = response.status;
-          error.body = body || {};
-          error.code = body && body.code;
-          error.notPersisted = true;
-          throw error;
-        }
-        if (!isDurableSave(body)) {
-          var refused = new Error("presentation not persisted");
-          refused.notPersisted = true;
-          refused.body = body || {};
-          throw refused;
-        }
-        noteDurableSave(body);
-        state.titleDirty = false;
-        state.notPersisted = false;
-        return body;
-      });
-    });
-  }
-
-  /// #4197 — commands that require a durable deck call this first: an already
-  /// saved deck flushes pending edits; a local deck asks for a destination and
-  /// only then writes one object, sharing concurrent requests per deck.
-  function resetPersistence() {
-    state.notPersisted = false;
-    state.titleDirty = false;
-    state.lastSaveBody = null;
-    state.lastError = null;
-    state.failures = 0;
-  }
-
-  async function ensurePersisted(options) {
-    options = options || {};
-    var id = deckId();
-    var meta = deckMeta();
-    var local = (meta && meta.persisted === false) || state.notPersisted ||
-      (typeof window.gbSlidesDeckIsLocal === "function" && window.gbSlidesDeckIsLocal());
-    if (!local && id) {
-      await flush();
-      if (state.notPersisted || state.titleDirty || state.pending > 0 || state.failures > 0) {
-        var failure = saveFailure(state.lastError || { status: 0 }, options.purpose);
-        clearSaveStatus();
-        return failure;
-      }
-      return {
-        ok: true,
-        id: id,
-        target: targetFromBody(state.lastSaveBody) || (meta && meta.saveTarget) || null
-      };
-    }
-    if (persistInFlight) return persistInFlight;
-    persistInFlight = (async function () {
-      try {
-        // Let already in-flight deck writes settle, but never start a title
-        // save before the user confirms the destination (that would create a
-        // Drive file silently).
-        while (state.pending > 0) await state.quiesce;
-        var destinationOk = await confirmSaveDestination(
-          id || slidesTr("slides-deck-unsaved-title", "presentation")
-        );
-        if (!destinationOk) {
-          return { ok: false, cancelled: true, reason: "cancelled" };
-        }
-        if (!id) {
-          if (typeof window.getSlidesPresentationId === "function") id = window.getSlidesPresentationId();
-          if (!id) {
-            return {
-              ok: false, reason: "missing_id", retryable: false,
-              message: slidesTr("slides-save-failed-action",
-                "The presentation could not be saved. Your edits are kept — try again.")
-            };
-          }
-        }
-        var payload = buildDeckPayload(id);
-        var body = await persistDeck(payload);
-        var savedId = (body && body.id) || id;
-        var target = targetFromBody(body);
-        var current = deckMeta();
-        if (current) {
-          current.id = savedId;
-          current.persisted = true;
-          if (target) current.saveTarget = target;
-          if (typeof window.gbSlidesUpdateDeckHeader === "function") {
-            window.gbSlidesUpdateDeckHeader();
-          }
-        }
-        return { ok: true, id: savedId, target: target };
-      } catch (error) {
-        var mapped = saveFailure(error, options.purpose);
-        state.notPersisted = true;
-        state.titleDirty = true;
-        return mapped;
-      } finally {
-        persistInFlight = null;
-      }
-    })();
-    return persistInFlight;
-  }
 
   function clearSaveStatus() {
     var host = statusRegion();

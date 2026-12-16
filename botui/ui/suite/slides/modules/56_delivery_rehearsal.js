@@ -60,7 +60,11 @@
     if (running) return;
     running = true;
     startedAt = Date.now();
-    if (lastSlide === null) { lastSlide = D.currentSlide(); lastLapAt = Date.now(); }
+    if (lastSlide === null) {
+      lastSlide = D.currentSlide();
+      lastSlideKey = stableKeyOf(lastSlide);
+      lastLapAt = Date.now();
+    }
   }
   function pause() {
     if (!running) return;
@@ -72,6 +76,7 @@
     accumulated = 0;
     startedAt = running ? Date.now() : 0;
     lastSlide = D.currentSlide();
+    lastSlideKey = stableKeyOf(lastSlide);
     lastLapAt = Date.now();
     paint();
   }
@@ -79,13 +84,32 @@
     var now = Date.now();
     var current = D.currentSlide();
     if (lastSlide !== null && lastLapAt > 0) {
+      var recordedSlide = lastSlide;
+      var recordedKey = lastSlideKey || stableKeyOf(recordedSlide);
       var seconds = Math.max(0, Math.round((now - lastLapAt) / 1000));
       D.patch(function (data) {
-        var key = String(lastSlide);
-        data.rehearsal.actual[key] = (Number(data.rehearsal.actual[key]) || 0) + seconds;
+        if (!data.rehearsal.actual || typeof data.rehearsal.actual !== "object") {
+          data.rehearsal.actual = {};
+        }
+        if (!data.rehearsal.actualKeys || typeof data.rehearsal.actualKeys !== "object") {
+          data.rehearsal.actualKeys = {};
+        }
+        if (!isFallbackKey(recordedKey)) {
+          data.rehearsal.actualKeys[recordedKey] =
+            (Number(data.rehearsal.actualKeys[recordedKey]) || 0) + seconds;
+          delete data.rehearsal.actual[String(recordedSlide)];
+        } else {
+          var key = String(recordedSlide);
+          data.rehearsal.actual[key] = (Number(data.rehearsal.actual[key]) || 0) + seconds;
+          if (recordedKey) {
+            data.rehearsal.actualKeys[recordedKey] =
+              (Number(data.rehearsal.actualKeys[recordedKey]) || 0) + seconds;
+          }
+        }
       });
     }
     lastSlide = current;
+    lastSlideKey = stableKeyOf(current);
     lastLapAt = now;
     paint();
     return now;
@@ -93,19 +117,53 @@
   function rows() {
     var targetMap = targets();
     var actualMap = actual();
-    var keys = Object.keys(targetMap).concat(Object.keys(actualMap));
-    var unique = keys.filter(function (key, position) { return keys.indexOf(key) === position; });
-    unique.sort(function (a, b) { return (Number(a) || 0) - (Number(b) || 0); });
-    return unique.map(function (key) {
-      var target = Number(targetMap[key]);
-      var actualValue = Number(actualMap[key]);
-      var hasTarget = isFinite(target);
-      var hasActual = isFinite(actualValue);
-      var delta = hasTarget && hasActual ? actualValue - target : 0;
+    var targetKeyMap = targetKeys();
+    var actualKeyMap = actualKeys();
+    var byIndex = {};
+    var order = [];
+    function ensure(index) {
+      if (!byIndex[index]) {
+        byIndex[index] = { target: null, actual: null };
+        order.push(index);
+      }
+      return byIndex[index];
+    }
+    function applyNumeric(map, field) {
+      Object.keys(map || {}).forEach(function (key) {
+        var index = Number(key);
+        if (!isFinite(index) || index < 0) return;
+        var row = ensure(index);
+        var value = Number(map[key]);
+        if (isFinite(value)) row[field] = value;
+      });
+    }
+    function applyStable(map, field) {
+      Object.keys(map || {}).forEach(function (key) {
+        var index = typeof D.slideIndex === "function" ? D.slideIndex(key) : -1;
+        if (index < 0) {
+          var fallback = /^s:(\d+)$/.exec(String(key));
+          if (fallback) index = parseInt(fallback[1], 10);
+        }
+        if (index < 0) return;
+        var row = ensure(index);
+        var value = Number(map[key]);
+        if (isFinite(value)) row[field] = value;
+      });
+    }
+    applyNumeric(targetMap, "target");
+    applyNumeric(actualMap, "actual");
+    applyStable(targetKeyMap, "target");
+    applyStable(actualKeyMap, "actual");
+    order.sort(function (a, b) { return a - b; });
+    return order.map(function (index) {
+      var row = byIndex[index];
+      var hasTarget = row.target !== null;
+      var hasActual = row.actual !== null;
+      var delta = hasTarget && hasActual ? row.actual - row.target : 0;
       return {
-        index: Number(key) || 0,
-        target: hasTarget ? target : null,
-        actual: hasActual ? actualValue : null,
+        index: index,
+        target: row.target,
+        actual: row.actual,
         delta: delta,
         status: !hasTarget || !hasActual ? "missing" : (delta > 0 ? "over" : (delta < 0 ? "under" : "on"))
       };
@@ -127,8 +185,9 @@
       onBuild: function (api) {
         api.body.appendChild(D.localNote());
         var current = D.currentSlide();
+        var existingTarget = targetFor(current);
         var targetField = D.field("slides-delivery-rehearsal-target", "Target (s)",
-          targets()[current] === undefined ? "" : targets()[current]);
+          existingTarget === undefined ? "" : existingTarget);
         targetField.controlNode.type = "number";
         targetField.controlNode.min = "0";
         D.labelled(targetField.controlNode, "data-i18n-placeholder",
@@ -317,7 +376,8 @@
     }) : text;
   }
   function pModel() {
-    var model = window.__SLIDES_PRESENTATION__ || window.__SLIDES_DECK__ || window.SlidesDeckModel;
+    var model = window.__SLIDES_PRESENTATION__ || window.__SLIDES_DECK__ ||
+      window.__SLIDES_CURRENT_DECK__ || window.SlidesDeckModel;
     return model && typeof model === "object" ? model : null;
   }
   function pSummary(model) {
@@ -325,18 +385,24 @@
     var slides = Array.isArray(source.slides) ? source.slides : [];
     var out = { slides: slides.length, builds: [], transitions: [], media: [], timing: [] };
     var supported = { none: 1, fade: 1, wipe: 1, push: 1, cover: 1, dissolve: 1 };
+    function timingPresent(value) {
+      if (value === undefined || value === null || value === false || value === "") return false;
+      if (typeof value === "object" && !Array.isArray(value)) return Object.keys(value).length > 0;
+      return true;
+    }
     slides.forEach(function (slide, index) {
       if (!slide || typeof slide !== "object") return;
       var slideIndex = typeof slide.index === "number" ? slide.index : index;
       if (slide.builds && slide.builds.length) out.builds.push({ slide: slideIndex, count: slide.builds.length });
-      if (slide.timing || slide.original_timing || slide.raw_timing || slide.timing_raw) {
+      if (timingPresent(slide.timing) || timingPresent(slide.original_timing) ||
+          timingPresent(slide.raw_timing) || timingPresent(slide.timing_raw)) {
         out.timing.push({ slide: slideIndex });
       }
       var transition = slide.transition_config || slide.transition;
       if (transition) {
         var type = String(transition.transition_type || transition.type || "").toLowerCase();
-        if (!type || !supported[type] || transition.sound || transition.morph ||
-            transition.unsupported || transition.effects) {
+        if (!type || !Object.prototype.hasOwnProperty.call(supported, type) || supported[type] !== 1 ||
+            transition.sound || transition.morph || transition.unsupported || transition.effects) {
           out.transitions.push({ slide: slideIndex, type: type || "unknown" });
         }
       }
@@ -353,12 +419,15 @@
           }
         });
         var kindEl = String(el.element_type || el.type || "").toLowerCase();
-        if (kindEl === "video" || kindEl === "audio" || el.media) {
+        if (kindEl === "video" || kindEl === "audio" ||
+            (el.media && String(el.media.media_type || el.media.type || kindEl || "").toLowerCase() !== "image")) {
           out.media.push({ slide: slideIndex, element: el.id || "", type: kindEl || "media" });
         }
       });
       (slide.media || []).forEach(function (item) {
-        out.media.push({ slide: slideIndex, type: (item && item.media_type) || "media" });
+        var mediaType = String((item && (item.media_type || item.type)) || "media").toLowerCase();
+        if (mediaType === "image") return;
+        out.media.push({ slide: slideIndex, type: mediaType });
       });
     });
     if (!slides.length) {

@@ -28,7 +28,10 @@
     var host = canvas();
     if (!host) return null;
     var layer = host.querySelector(".sl-om-layer");
-    if (layer) return layer;
+    if (layer) {
+      updateLocalBadge(layer);
+      return layer;
+    }
     layer = el("div", "sl-om-layer");
     layer.setAttribute("role", "group");
     layer.setAttribute("aria-label", OM.t("slides-om-layer-aria", "Object layer (local only)"));
@@ -78,6 +81,7 @@
   /// #4200 — the local-only badge appears only when local tool objects exist,
   /// names the objects it covers, and stays outside the slide canvas.
   function updateLocalBadge(layer) {
+    layer = layer || ensureLayer();
     var host = canvas();
     var parent = host && host.parentNode && host.parentNode !== layer ? host.parentNode : null;
     if (!host || !parent) return null;

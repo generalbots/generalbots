@@ -46,7 +46,7 @@ pub async fn handle_export_presentation<D: DriveOps>(
         )
     })?;
 
-    let presentation = match load_presentation_by_id(drive, &user_id, &req.id).await {
+    let presentation = match load_presentation_by_id(drive, &user_id, requested_id).await {
         Ok(presentation) => presentation,
         Err(error) if error == PRESENTATION_NOT_FOUND => {
             return Err((
@@ -71,7 +71,8 @@ pub async fn handle_export_presentation<D: DriveOps>(
         }
     };
 
-    if req.format == "svg" && presentation.slides.is_empty() {
+    let req_format = req.format.trim().to_ascii_lowercase();
+    if req_format == "svg" && presentation.slides.is_empty() {
         return Err((
             StatusCode::BAD_REQUEST,
             Json(serde_json::json!({ "error": "No slides to export" })),
@@ -122,7 +123,7 @@ pub async fn handle_export_presentation<D: DriveOps>(
     let mut fidelity: Option<&'static str> = None;
     let mut fidelity_reason: Option<&'static str> = None;
     let mut patch: Option<crate::types::PptxPatchReport> = None;
-    let (content_type, body): (&'static str, axum::body::Body) = match req.format.as_str() {
+    let (content_type, body): (&'static str, axum::body::Body) = match req_format.as_str() {
         "html" => (
             "text/html",
             axum::body::Body::from(export_to_html(&presentation)),

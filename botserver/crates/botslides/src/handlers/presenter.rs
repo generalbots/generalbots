@@ -22,6 +22,17 @@ pub async fn handle_start_presenter<D: DriveOps>(
     Json(req): Json<StartPresenterRequest>,
 ) -> Result<Json<PresenterSessionResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = user.owner_id().to_string();
+    let presentation_id = req.presentation_id.trim();
+    if presentation_id.is_empty() || presentation_id == "current" || presentation_id == "new" {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": "Save the presentation before presenting it.",
+                "code": "slides_present_unsaved",
+                "retryable": false
+            })),
+        ));
+    }
 
     let drive = state.drive.as_ref().ok_or_else(|| {
         (
@@ -30,7 +41,7 @@ pub async fn handle_start_presenter<D: DriveOps>(
         )
     })?;
 
-    let _presentation = load_presentation_by_id(drive, &user_id, &req.presentation_id)
+    let _presentation = load_presentation_by_id(drive, &user_id, presentation_id)
         .await
         .map_err(|e| {
             (
@@ -45,7 +56,7 @@ pub async fn handle_start_presenter<D: DriveOps>(
 
     let session = PresenterSession {
         id: uuid::Uuid::new_v4().to_string(),
-        presentation_id: req.presentation_id,
+        presentation_id: presentation_id.to_string(),
         current_slide: 0,
         started_at: chrono::Utc::now(),
         elapsed_time: Some(0),
@@ -212,9 +223,18 @@ pub async fn handle_get_presenter_notes<D: DriveOps>(
             ));
         }
     };
-    let requested_index: Option<usize> = params
-        .get("slide_index")
-        .and_then(|value| value.trim().parse::<usize>().ok());
+    let requested_index: Option<usize> = match params.get("slide_index") {
+        Some(value) if !value.trim().is_empty() => match value.trim().parse::<usize>() {
+            Ok(index) => Some(index),
+            Err(_) => {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": "Invalid slide index" })),
+                ));
+            }
+        },
+        _ => None,
+    };
     let stable_id = params
         .get("slide_id")
         .or_else(|| params.get("slide_key"))

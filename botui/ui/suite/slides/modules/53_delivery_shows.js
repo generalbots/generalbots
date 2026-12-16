@@ -75,7 +75,10 @@
   function liveSource(info) {
     if (!info) return null;
     var canvas = document.getElementById("slide-canvas");
-    if (canvas && info.index === D.currentSlide()) return canvas;
+    if (canvas && info.index === D.currentSlide()) {
+      var canvasKey = attr(canvas, "data-slide-key");
+      if (!canvasKey || !info.key || String(canvasKey) === String(info.key)) return canvas;
+    }
     if (info.thumb && info.thumb.querySelector) {
       var preview = info.thumb.querySelector(".sl-thumb-preview");
       var scene = preview && preview.querySelector ? preview.querySelector(".sl-scene") : null;
@@ -206,11 +209,13 @@
     viewport.appendChild(stage);
     host.textContent = "";
     host.appendChild(viewport);
-    host.setAttribute("data-slide-key", info.key);
-    host.setAttribute("data-slide-index", String(info.index));
-    host.setAttribute("data-page-width", String(pageW));
-    host.setAttribute("data-page-height", String(pageH));
-    host.setAttribute("data-scene-revision", info.revision);
+    if (host.setAttribute) {
+      host.setAttribute("data-slide-key", info.key);
+      host.setAttribute("data-slide-index", String(info.index));
+      host.setAttribute("data-page-width", String(pageW));
+      host.setAttribute("data-page-height", String(pageH));
+      host.setAttribute("data-scene-revision", info.revision);
+    }
     return true;
   };
 
@@ -230,6 +235,7 @@
     var order = [];
     var count = Math.max(0, Number(slideCount) || 0);
     for (var i = 0; i < parts.length; i += 1) {
+      if (!/^\d+$/.test(parts[i])) return { order: [], invalid: true };
       var number = parseInt(parts[i], 10);
       if (!isFinite(number) || number < 1 || number > count) return { order: [], invalid: true };
       var index = number - 1;

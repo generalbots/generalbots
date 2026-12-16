@@ -103,7 +103,12 @@ pub async fn handle_notes_form(Json(payload): Json<serde_json::Value>) -> Html<S
         .unwrap_or("");
     let idx = payload
         .get("slide_index")
-        .and_then(|v| v.as_u64())
+        .and_then(|v| {
+            v.as_u64().or_else(|| {
+                v.as_str()
+                    .and_then(|text| text.trim().parse::<u64>().ok())
+            })
+        })
         .unwrap_or(0);
     let notes = payload.get("notes").and_then(|v| v.as_str()).unwrap_or("");
     let field = form_field(
@@ -237,10 +242,17 @@ pub async fn handle_animation_form(Json(payload): Json<serde_json::Value>) -> Ht
 
 pub async fn handle_export_form(Json(payload): Json<serde_json::Value>) -> Html<String> {
     let id = crate::ui_fragments::deck_id(&payload);
-    let previous_format = payload
+    let previous_format = match payload
         .get("format")
         .and_then(|value| value.as_str())
-        .unwrap_or("pptx");
+        .unwrap_or("pptx")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "markdown" => "md".to_string(),
+        other => other.to_string(),
+    };
     let previous_filename = payload
         .get("filename")
         .and_then(|value| value.as_str())

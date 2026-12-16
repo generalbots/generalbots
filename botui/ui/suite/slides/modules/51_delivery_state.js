@@ -4,7 +4,17 @@
   var slideWaiters = [];
 
   D.tr = function (key, fallback, params) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    if (text === undefined || text === null) text = fallback === undefined || fallback === null ? key : fallback;
+    if (params && typeof text === "string") {
+      Object.keys(params).forEach(function (name) {
+        var value = String(params[name]);
+        text = String(text).split("{" + name + "}").join(value)
+          .split("{ $" + name + " }").join(value)
+          .split("{$" + name + "}").join(value);
+      });
+    }
+    return text;
   };
   D.escapeHtml = function (value) {
     return String(value === null || value === undefined ? "" : value)
@@ -219,6 +229,10 @@
     return Math.max(1, total || 1);
   };
   D.slideKey = function (target) {
+    if (target && typeof target === "object") {
+      if (target.key) return String(target.key);
+      target = target.index;
+    }
     var index = typeof target === "number" ? Math.floor(target) : parseInt(target, 10);
     if (!isFinite(index)) return "";
     var thumb = thumbFor(index);
@@ -315,28 +329,40 @@
     return false;
   };
 
-  // Notes belong to the stable slide id, never the current rail position. A
-  // numeric key written by older builds is still read once as a fallback.
-  D.noteKey = function (target) {
+  function keyForTarget(target) {
     var info = D.resolveSlide(target);
     if (info) return info.key;
+    if (target && typeof target === "object") {
+      if (target.key) return String(target.key);
+      if (target.index !== undefined && target.index !== null && target.index !== "") {
+        var fromIndex = D.slideKey(target.index);
+        if (fromIndex) return fromIndex;
+      }
+    }
     return String(target === undefined || target === null ? "" : target);
+  }
+  D.noteKey = function (target) {
+    return keyForTarget(target);
   };
   D.noteFor = function (target) {
     var data = D.load();
     var info = D.resolveSlide(target);
-    var key = info ? info.key : String(target === undefined || target === null ? "" : target);
+    var key = keyForTarget(target);
     if (typeof data.notes[key] === "string") return data.notes[key];
     if (info && typeof data.notes[String(info.index)] === "string") return data.notes[String(info.index)];
+    if (target && typeof target === "object" && target.index !== undefined &&
+        typeof data.notes[String(target.index)] === "string") return data.notes[String(target.index)];
     if (typeof data.notes[String(target)] === "string") return data.notes[String(target)];
     return null;
   };
   D.saveNote = function (target, text) {
     var info = D.resolveSlide(target);
-    var key = info ? info.key : String(target === undefined || target === null ? "" : target);
+    var key = keyForTarget(target);
     D.patch(function (data) {
       data.notes[key] = String(text === undefined || text === null ? "" : text);
       if (info && String(info.index) !== key) delete data.notes[String(info.index)];
+      else if (target && typeof target === "object" && target.index !== undefined &&
+          String(target.index) !== key) delete data.notes[String(target.index)];
     });
     return key;
   };

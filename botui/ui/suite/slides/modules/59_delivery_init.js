@@ -9,7 +9,8 @@
     counterNode: null, timerNode: null, countdownNode: null, notesNode: null,
     notesSize: null, current: null, good: null, pending: null, pendingToken: 0,
     notesToken: 0, notesController: null, previousFocus: null, timerTicker: null,
-    timerStart: 0, deck: "", revision: "", summary: null, staticFallback: false, pointer: null
+    timerStart: 0, deck: "", revision: "", summary: null, staticFallback: false, pointer: null,
+    loadingKey: ""
   };
   function tr(key, fallback, params) {
     var text = D.tr(key, fallback, params);
@@ -26,17 +27,7 @@
       P.countdownNode.textContent = D.formatTime(remaining);
     }
   }
-  function commitPresenter(info) {
-    if (!info || info.deck !== D.deck() || String(info.revision) !== D.revision()) return false;
-    var painted = D.renderScene(P.audience, info, { info: info });
-    if (!painted) {
-      D.preloadScene(info, function (ok) {
-        if (ok && P.current && P.current.key === info.key && D.revision() === info.revision) {
-          D.renderScene(P.audience, info, { info: info });
-        }
-      });
-      return false;
-    }
+  function paintPresenterInfo(info, next) {
     P.current = info;
     P.good = info;
     if (P.staticFallback) {
@@ -49,7 +40,6 @@
     P.audience.setAttribute("data-deck-revision", info.revision);
     P.audience.setAttribute("data-slide-key", info.key);
     P.audience.setAttribute("data-slide-index", String(info.index));
-    var next = D.presenterSupport.nextInfo(info);
     if (P.previewCurrent) {
       if (P.previewCurrent.style && info.pageWidth > 0 && info.pageHeight > 0) {
         P.previewCurrent.style.aspectRatio = info.pageWidth + " / " + info.pageHeight;
@@ -83,6 +73,26 @@
     }
     D.presenterSupport.loadNotes(P, info);
     D.presenterSupport.preloadAdjacent(info);
+  }
+  function commitPresenter(info) {
+    if (!info || info.deck !== D.deck() || String(info.revision) !== D.revision()) return false;
+    P.loadingKey = info.key;
+    var painted = D.renderScene(P.audience, info, { info: info });
+    if (!painted) {
+      var deck = D.deck();
+      var revision = D.revision();
+      D.preloadScene(info, function (ok) {
+        if (!ok || !P.active || P.loadingKey !== info.key) return;
+        if (D.deck() !== deck || D.revision() !== revision) return;
+        if (P.pending && P.pending.key !== info.key) return;
+        if (!D.renderScene(P.audience, info, { info: info })) return;
+        P.loadingKey = "";
+        paintPresenterInfo(info, D.presenterSupport.nextInfo(info));
+      });
+      return false;
+    }
+    P.loadingKey = "";
+    paintPresenterInfo(info, D.presenterSupport.nextInfo(info));
     return true;
   }
   function presenterNavigate(target) {
@@ -103,6 +113,7 @@
     return D.waitForSlide(info, {
       timeout: 1500,
       revision: revision,
+      strictRevision: true,
       isCancelled: function () { return token !== P.pendingToken; }
     }).then(function (resolved) {
       if (token !== P.pendingToken) return null;
@@ -280,6 +291,7 @@
       P.revision = D.revision();
       P.current = null;
       P.good = null;
+      P.loadingKey = "";
       P.pending = null;
       P.pendingToken += 1;
       P.summary = D.presenterSupport.summary();
@@ -312,6 +324,7 @@
     P.active = false;
     P.pendingToken += 1;
     P.pending = null;
+    P.loadingKey = "";
     D.presenterSupport.cancelNotes(P);
     if (P.timerTicker !== null && typeof window.clearInterval === "function") {
       window.clearInterval(P.timerTicker);

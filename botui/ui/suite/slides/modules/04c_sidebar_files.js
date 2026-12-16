@@ -393,9 +393,6 @@
             { label: t("slides-files-browse", "Browse"), action: "browse" });
           return;
         }
-        var titleNode = document.createElement("h3");
-        titleNode.textContent = t("slides-open-drive", "Open from Drive");
-        list.appendChild(titleNode);
         files.forEach(function (item) {
           var path = String(item.path || item.name || "");
           var bucket = String(item.bucket || "");
@@ -416,7 +413,7 @@
           where.style.cssText = "font-size:11px;color:var(--id-muted);";
           row.appendChild(name);
           row.appendChild(where);
-          list.appendChild(row);
+          if (list) list.appendChild(row);
         });
         setStatus(panel, "info", "");
       });
@@ -472,11 +469,22 @@
       return;
     }
     if (window.GBModal && typeof window.GBModal.confirm === "function") {
-      window.GBModal.confirm(t("slides-delete-confirm", "Delete this presentation?"), {
-        title: t("slides-delete-title", "Delete presentation?"),
-        confirmLabel: t("slides-delete-action", "Delete presentation"),
-        cancelLabel: t("slides-delete-cancel", "Keep presentation"),
-        destructive: true
+      new Promise(function (resolve) {
+        var answered = false;
+        function finish(value) {
+          if (answered) return;
+          answered = true;
+          resolve(value === true);
+        }
+        var result = window.GBModal.confirm(t("slides-delete-confirm", "Delete this presentation?"), {
+          title: t("slides-delete-title", "Delete presentation?"),
+          confirmLabel: t("slides-delete-action", "Delete presentation"),
+          cancelLabel: t("slides-delete-cancel", "Keep presentation"),
+          destructive: true
+        }, function () { finish(true); }, function () { finish(false); });
+        if (result && typeof result.then === "function") {
+          result.then(finish, function () { finish(false); });
+        }
       }).then(function (confirmed) {
         if (confirmed !== true) return;
         fetch("/api/slides/delete", {
@@ -485,7 +493,12 @@
             (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
               ? window.GBSidebarConvos.authHeaders() : {}),
           body: JSON.stringify({ id: id })
-        }).then(function () { refresh(); }, function () { refresh(); });
+        }).then(function (response) {
+          if (!response || response.ok) refresh();
+          else handleListError(filesPanel(), response);
+        }, function () {
+          renderState(filesPanel(), "unavailable");
+        });
       });
     }
   }

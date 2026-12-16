@@ -69,12 +69,29 @@
     if (token !== pendingToken) return false;
     if (!info || D.deck() !== deck || D.revision() !== revision) return false;
     if (pendingTarget) {
-      if (info.index !== pendingTarget.index) return false;
-      if (pendingTarget.key && info.key && info.key !== pendingTarget.key &&
-          D.slideKey(info.index) !== pendingTarget.key) return false;
-      pendingTarget = null;
+      var keyMismatch = pendingTarget.key && info.key && info.key !== pendingTarget.key &&
+        D.slideKey(info.index) !== pendingTarget.key;
+      if (info.index !== pendingTarget.index || keyMismatch) {
+        pendingTarget = null;
+        return false;
+      }
     }
-    if (!render(info)) return false;
+    if (!render(info)) {
+      var visualToken = pendingToken;
+      D.preloadScene(info, function (ok) {
+        if (!ok || visualToken !== pendingToken || !isVisible()) return;
+        if (D.deck() !== deck || D.revision() !== revision) return;
+        if (pendingTarget && (info.index !== pendingTarget.index ||
+            (pendingTarget.key && info.key && info.key !== pendingTarget.key &&
+              D.slideKey(info.index) !== pendingTarget.key))) return;
+        if (render(info)) {
+          pendingTarget = null;
+          preloadAdjacent(info);
+        }
+      });
+      return false;
+    }
+    pendingTarget = null;
     preloadAdjacent(info);
     return true;
   }
@@ -93,6 +110,7 @@
     return D.waitForSlide(info, {
       timeout: 1500,
       revision: revision,
+      strictRevision: true,
       isCancelled: function () { return token !== pendingToken; }
     }).then(function (resolved) {
       if (token !== pendingToken) return null;
@@ -106,7 +124,11 @@
   }
 
   function go(delta) {
-    var base = current || D.resolveSlide(D.currentSlide());
+    var base = current;
+    if (!base || (D.deck && base.deck && base.deck !== D.deck()) ||
+        (base.revision && String(base.revision) !== D.revision())) {
+      base = D.resolveSlide(D.currentSlide());
+    }
     if (!base) return false;
     var count = Math.max(1, D.slideCount());
     var targetIndex;
@@ -125,7 +147,9 @@
   function goTo(target) {
     var info = D.resolveSlide(target);
     if (!info) return false;
-    if (current && current.index === info.index && current.key === info.key) return true;
+    if (current && current.index === info.index && current.key === info.key &&
+        (!D.deck || !current.deck || current.deck === D.deck()) &&
+        (!current.revision || String(current.revision) === D.revision())) return true;
     return !!navigate(info);
   }
 
