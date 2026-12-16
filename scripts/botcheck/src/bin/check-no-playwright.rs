@@ -274,8 +274,6 @@ mod tests {
         let mut install = Vec::new();
         let npm_cmd = ["np", "m"].join("");
         let play = ["play", "wright"].join("");
-    let pkg = ["pack", "age.json"].join("");
-    let manifest = base.join("botui").join(&pkg);
         let line = format!("- run: {} install {}", npm_cmd, play);
         scan_text(".github/workflows/probe.yml", &[line], &patterns, &mut install);
         assert_eq!(install.len(), 1);
