@@ -645,50 +645,47 @@ jobs:
           RELEASE_SHA: ${{ needs.release.outputs.sha }}
         run: |
           set -euo pipefail
-          python3 - "$RELEASE_TAG" "$RELEASE_SHA" <<'PY'
-          import hashlib
-          import json
-          import os
-          import sys
-          from datetime import datetime, timezone
-          from pathlib import Path
-
-          tag, commit = sys.argv[1], sys.argv[2]
-          name = f"generalbots-{tag.removeprefix('v')}-linux-x86_64.tar.gz"
-          artifact = Path("dist") / name
-          if not artifact.is_file() or artifact.stat().st_size == 0:
-              sys.exit(f"tested installer is missing: {artifact}")
-
-          def sha256(path: Path) -> str:
-              digest = hashlib.sha256()
-              with path.open("rb") as handle:
-                  for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                      digest.update(chunk)
-              return digest.hexdigest()
-
-          record = {
-              "schema": 1,
-              "release": tag,
-              "commit": commit,
-              "ref": os.environ["GITHUB_REF"],
-              "run_id": os.environ["GITHUB_RUN_ID"],
-              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
-              "job": os.environ["GITHUB_JOB"],
-              "test": "first-run-provision",
-              "tested_at": datetime.now(timezone.utc)
-              .isoformat(timespec="seconds")
-              .replace("+00:00", "Z"),
-              "assets": {name: sha256(artifact)},
-              "aliases": {f"generalbots-linux-x86_64.tar.gz": name},
-          }
-          log = Path(os.environ["RUNNER_TEMP"]) / "first-run-provision.log"
-          if log.is_file():
-              record["test_log_sha256"] = sha256(log)
-          (Path("dist") / "TESTED.json").write_text(
-              json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-          )
-          print(f"tested artifact: {name} {record['assets'][name]}")
-          PY
+          tag="$RELEASE_TAG"
+          commit="$RELEASE_SHA"
+          version="${tag#v}"
+          name="generalbots-${version}-linux-x86_64.tar.gz"
+          artifact="dist/$name"
+          if [ ! -s "$artifact" ]; then
+            echo "tested installer is missing: $artifact" >&2
+            exit 1
+          fi
+          digest="$(sha256sum "$artifact" | awk '{print $1}')"
+          tested_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          log="$RUNNER_TEMP/first-run-provision.log"
+          log_digest=""
+          if [ -f "$log" ]; then
+            log_digest="$(sha256sum "$log" | awk '{print $1}')"
+          fi
+          jq -S -n \
+            --arg release "$tag" \
+            --arg commit "$commit" \
+            --arg ref "$GITHUB_REF" \
+            --arg run_id "$GITHUB_RUN_ID" \
+            --arg run_attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg job "$GITHUB_JOB" \
+            --arg tested_at "$tested_at" \
+            --arg name "$name" \
+            --arg digest "$digest" \
+            --arg log_digest "$log_digest" \
+            '{schema: 1,
+              release: $release,
+              commit: $commit,
+              ref: $ref,
+              run_id: $run_id,
+              run_attempt: $run_attempt,
+              job: $job,
+              test: "first-run-provision",
+              tested_at: $tested_at,
+              assets: {($name): $digest},
+              aliases: {"generalbots-linux-x86_64.tar.gz": $name}}
+             + (if $log_digest != "" then {test_log_sha256: $log_digest} else {} end)' \
+            > dist/TESTED.json
+          echo "tested artifact: $name $digest"
 
       - name: Upload first-run logs
         if: always()

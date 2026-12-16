@@ -210,7 +210,7 @@ jobs:
             --exclude '**/node_modules/**' \
             --exclude './.wwebjs_cache/**' \
             -o "spdx-json=/tmp/sbom.spdx.json"
-          python3 -c "import json; d=json.load(open('/tmp/sbom.spdx.json')); print('packages:', len(d.get('packages', [])))"
+          packages=$(jq '.packages | length' /tmp/sbom.spdx.json); echo "packages: $packages"
 
   workflow-lint:
     name: Workflow pinning and syntax
