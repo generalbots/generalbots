@@ -20,12 +20,34 @@
   function t(key, fallback, params) { return M.t(key, fallback, params); }
   function esc(value) { return M.esc(value); }
 
+  function parseCsvLine(line) {
+    // RFC 4180 style: a comma inside a quoted cell is data, not a separator,
+    // and a doubled quote inside a quoted cell is a literal quote.
+    var cells = [];
+    var value = "";
+    var quoted = false;
+    for (var i = 0; i < line.length; i += 1) {
+      var ch = line.charAt(i);
+      if (ch === '"') {
+        if (quoted && line.charAt(i + 1) === '"') { value += '"'; i += 1; }
+        else { quoted = !quoted; }
+      } else if (ch === "," && !quoted) {
+        cells.push(value.trim());
+        value = "";
+      } else {
+        value += ch;
+      }
+    }
+    cells.push(value.trim());
+    return cells;
+  }
+
   function parseCsv(text) {
     var lines = String(text || "").split(/\r?\n/).filter(function (line) { return line.trim(); });
     var rows = [];
     lines.forEach(function (line, index) {
       var clean = line.replace(/^\uFEFF/, "");
-      var cols = clean.split(",").map(function (cell) { return cell.replace(/^"|"$/g, "").trim(); });
+      var cols = parseCsvLine(clean);
       if (index === 0 && /name/i.test(cols[0] || "") && /email/i.test(cols[1] || "")) return;
       rows.push({ name: cols[0] || "", email: (cols[1] || "").toLowerCase(), line: index + 1 });
     });
