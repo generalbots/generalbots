@@ -299,7 +299,7 @@
       html += "<th>" + escapeHtml(fieldLabel(field)) + "</th>";
     });
     html += "</tr></thead><tbody>";
-    preview.rows.forEach(function (row) {
+    preview.rows.slice(1).forEach(function (row) {
       html += "<tr>";
       row.slice(0, 8).forEach(function (value) { html += "<td>" + escapeHtml(value) + "</td>"; });
       html += "</tr>";
@@ -316,6 +316,7 @@
     var state = modal.__pivotState;
     var list = modal.querySelector("#pivot-field-list");
     if (!list) return;
+    renderSourcePreview(modal);
     if (state.fieldsCollapsed) {
       list.innerHTML = "";
       list.setAttribute("hidden", "hidden");
@@ -344,7 +345,6 @@
       escapeHtml(label("pivot.no_fields", "No matching fields.")) + "</li>";
     list.innerHTML = html;
     syncSelects(list);
-    renderSourcePreview(modal);
   }
   function renderAppliedFilters(modal) {
     var state = modal.__pivotState;

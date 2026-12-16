@@ -8,6 +8,9 @@
 (function () {
   var F = window.SheetPivotFields;
 
+  function nullMap() { return Object.create(null); }
+  function idKey(parts) { return JSON.stringify(parts); }
+
   function addAcc(map, key, val) {
     var acc = map[key];
     if (!acc) acc = map[key] = { p: 0, n: 0, sum: 0, min: Infinity, max: -Infinity };
@@ -22,7 +25,8 @@
 
   function accResult(acc, agg) {
     if (!acc) return null;
-    if (agg === "COUNT") return acc.p > 0 ? acc.p : null;
+    if (agg === "COUNT") return acc.p;
+    if (agg === "COUNT_NUMBERS") return acc.n;
     if (!acc.n) return null;
     if (agg === "SUM") return acc.sum;
     if (agg === "AVG") return acc.sum / acc.n;
@@ -52,8 +56,8 @@
       var found = F.findField(fields, ref.fieldId || ref.field) || { id: ref.fieldId, col: -1 };
       return Object.assign({}, ref, { _col: found.col });
     });
-    var cells = {}, rowAcc = {}, colAcc = {}, grandAcc = {}, subAcc = {};
-    var rowSet = {}, colSet = {}, rowKeys = [], colKeys = [];
+    var cells = nullMap(), rowAcc = nullMap(), colAcc = nullMap(), grandAcc = nullMap(), subAcc = nullMap(), subCellAcc = nullMap();
+    var rowSet = nullMap(), colSet = nullMap(), rowKeys = [], colKeys = [];
     var scanned = 0, accepted = 0, filteredOut = 0;
 
     function observe(r) {
@@ -76,13 +80,15 @@
       for (var m = 0; m < measures.length; m += 1) {
         var c = F.cell(ws, r, measures[m].col);
         var val = { populated: F.populated(c), num: F.numeric(c) };
-        addAcc(cells, rk + "\u0000" + ck + "\u0000" + m, val);
-        addAcc(rowAcc, rk + "\u0000" + m, val);
-        addAcc(colAcc, ck + "\u0000" + m, val);
-        addAcc(grandAcc, "g\u0000" + m, val);
+        addAcc(cells, idKey(["c", rk, ck, m]), val);
+        addAcc(rowAcc, idKey(["r", rk, m]), val);
+        addAcc(colAcc, idKey(["k", ck, m]), val);
+        addAcc(grandAcc, idKey(["g", m]), val);
         if (def.showSubtotals && rowParts.length > 1) {
           for (var p = 1; p < rowParts.length; p += 1) {
-            addAcc(subAcc, rowParts.slice(0, p).join("\u0000") + "\u0000" + p + "\u0000" + m, val);
+            var prefix = rowParts.slice(0, p).join("\u0000");
+            addAcc(subAcc, idKey(["s", prefix, p, m]), val);
+            addAcc(subCellAcc, idKey(["sc", prefix, p, ck, m]), val);
           }
         }
       }
@@ -96,8 +102,8 @@
       else if (defSort === "value-asc" || defSort === "value-desc") {
         var sign = defSort === "value-desc" ? -1 : 1;
         var firstAgg = measures[0] ? measures[0].agg : "SUM";
-        var rowValue = function (key) { return accResult(rowAcc[key + "\u00000"], firstAgg); };
-        var colValue = function (key) { return accResult(colAcc[key + "\u00000"], firstAgg); };
+        var rowValue = function (key) { return accResult(rowAcc[idKey(["r", key, 0])], firstAgg); };
+        var colValue = function (key) { return accResult(colAcc[idKey(["k", key, 0])], firstAgg); };
         rowKeys.sort(function (a, b) {
           var av = rowValue(a), bv = rowValue(b);
           if (av === null) av = -Infinity;
@@ -114,62 +120,77 @@
       var allRowCount = rowKeys.length;
       var rows = rowKeys.slice();
       if (def.topN > 0 && rows.length > def.topN) rows = rows.slice(0, def.topN);
-      var cellsOut = {}, rowTotals = {}, colTotals = {};
+      var cellsOut = nullMap(), rowTotals = nullMap(), colTotals = nullMap();
       Object.keys(cells).forEach(function (key) {
-        var parts = key.split("\u0000");
-        var rk = parts.slice(0, parts.length - 2).join("\u0000");
-        var ck = parts[parts.length - 2], m = +parts[parts.length - 1];
+        var parts = JSON.parse(key), rk = parts[1], ck = parts[2], m = parts[3];
         cellsOut[rk + "\u0000" + ck + "\u0000" + m] = accResult(cells[key], measures[m].agg);
       });
-      var rowTotalValues = {}, colTotalValues = {};
+      var rowTotalValues = nullMap(), colTotalValues = nullMap();
       rowKeys.forEach(function (rk) {
-        var arr = measures.map(function (measure, m) { return accResult(rowAcc[rk + "\u0000" + m], measure.agg); });
+        var arr = measures.map(function (measure, m) {
+          return accResult(rowAcc[idKey(["r", rk, m])], measure.agg);
+        });
         rowTotalValues[rk] = arr;
         rowTotals[rk] = measures.length === 1 ? arr[0] : arr;
       });
       colKeys.forEach(function (ck) {
-        var arr = measures.map(function (measure, m) { return accResult(colAcc[ck + "\u0000" + m], measure.agg); });
+        var arr = measures.map(function (measure, m) {
+          return accResult(colAcc[idKey(["k", ck, m])], measure.agg);
+        });
         colTotalValues[ck] = arr;
         colTotals[ck] = measures.length === 1 ? arr[0] : arr;
       });
-      var grandArr = measures.map(function (measure, m) { return accResult(grandAcc["g\u0000" + m], measure.agg); });
-      var subtotals = {};
+      var grandArr = measures.map(function (measure, m) {
+        return accResult(grandAcc[idKey(["g", m])], measure.agg);
+      });
+      var subtotals = nullMap(), subtotalCells = nullMap();
       Object.keys(subAcc).forEach(function (key) {
-        var parts = key.split("\u0000");
-        var m = +parts[parts.length - 1], p = parts[parts.length - 2];
-        var prefix = parts.slice(0, parts.length - 2).join("\u0000");
+        var parts = JSON.parse(key), prefix = parts[1], p = parts[2], m = parts[3];
         var skey = prefix + "\u0001" + p;
         if (!subtotals[skey]) subtotals[skey] = [];
         subtotals[skey][m] = accResult(subAcc[key], measures[m].agg);
       });
-      var entries = [];
+      Object.keys(subCellAcc).forEach(function (key) {
+        var parts = JSON.parse(key), prefix = parts[1], p = parts[2], ck = parts[3], m = parts[4];
+        var skey = prefix + "\u0001" + p;
+        if (!subtotalCells[skey]) subtotalCells[skey] = nullMap();
+        if (!subtotalCells[skey][ck]) subtotalCells[skey][ck] = [];
+        subtotalCells[skey][ck][m] = accResult(subCellAcc[key], measures[m].agg);
+      });
+      var entries = [], prefixTotals = nullMap(), prefixSeen = nullMap();
+      if (def.showSubtotals && rowFields.length > 1) {
+        rows.forEach(function (rk) {
+          var parts = rk === "" ? [] : rk.split("\u0000");
+          for (var p = 1; p < parts.length; p += 1) {
+            var prefix = parts.slice(0, p).join("\u0000");
+            prefixTotals[prefix] = (prefixTotals[prefix] || 0) + 1;
+          }
+        });
+      }
       rows.forEach(function (rk) {
         entries.push({ key: rk, label: rk, parts: rk === "" ? [] : rk.split("\u0000"), depth: 0, subtotal: false });
         if (def.showSubtotals && rowFields.length > 1) {
           var parts = rk === "" ? [] : rk.split("\u0000");
-          for (var p = 1; p < parts.length; p += 1) {
-            entries.push({
-              key: parts.slice(0, p).join("\u0000") + "\u0001" + p,
-              label: parts.slice(0, p).join(" / "), parts: parts.slice(0, p),
-              depth: p, subtotal: true, subtotalIndex: p,
-            });
+          for (var p = parts.length - 1; p >= 1; p -= 1) {
+            var prefix = parts.slice(0, p).join("\u0000");
+            prefixSeen[prefix] = (prefixSeen[prefix] || 0) + 1;
+            if (prefixSeen[prefix] === prefixTotals[prefix]) {
+              entries.push({
+                key: prefix + "\u0001" + p,
+                label: F.displayKey(prefix), parts: parts.slice(0, p),
+                depth: p, subtotal: true, subtotalIndex: p,
+              });
+            }
           }
         }
       });
-      if (def.showSubtotals && rowFields.length > 1) {
-        entries.sort(function (a, b) {
-          if (a.subtotal && !b.subtotal) return 1;
-          if (!a.subtotal && b.subtotal) return -1;
-          return a.key.localeCompare(b.key);
-        });
-      }
       return {
         ok: true,
         rowKeys: rowKeys, colKeys: colKeys, rows: rows, entries: entries,
         allRowCount: allRowCount, allColCount: colKeys.length,
         cells: cellsOut, rowTotals: rowTotals, colTotals: colTotals,
         rowTotalValues: rowTotalValues, colTotalValues: colTotalValues,
-        subtotals: subtotals, grandValues: grandArr,
+        subtotals: subtotals, subtotalCells: subtotalCells, grandValues: grandArr,
         grandTotal: measures.length === 1 ? grandArr[0] : grandArr,
         measures: measures,
         meta: {
@@ -195,7 +216,7 @@
       return { ok: false, blocked: true, error: est.message, estimate: est, invalidated: rec.invalidated };
     }
     var run = createRun(ws, range, def, fields, est);
-    if (opts.onProgress) opts.onProgress({ scanned: 0, total: est.sourceRows, phase: "aggregate" });
+    if (opts.onProgress) opts.onProgress({ scanned: 0, total: est.scanned, phase: "aggregate" });
     if (range && range.r2 > range.r1) {
       for (var r = range.r1 + 1; r <= range.r2; r += 1) {
         if (opts.token && opts.token.cancelled) {
@@ -206,7 +227,7 @@
         }
         run.observe(r);
         if (opts.onProgress && ((r - range.r1) % 250 === 0)) {
-          opts.onProgress({ scanned: r - range.r1, total: est.sourceRows, phase: "aggregate" });
+          opts.onProgress({ scanned: r - range.r1, total: est.scanned, phase: "aggregate" });
         }
       }
     }
@@ -231,7 +252,7 @@
     if (!est.ok) {
       return Promise.resolve({ ok: false, blocked: true, error: est.message, estimate: est, invalidated: rec.invalidated });
     }
-    if (est.sourceRows <= 500) {
+    if (est.scanned <= 500) {
       return Promise.resolve(computeSync(ws, range, def, {
         fields: fields, definition: def, onProgress: opts.onProgress, token: opts.token,
       }));
@@ -253,7 +274,7 @@
           row += 1;
         }
         if (opts.onProgress) opts.onProgress({
-          scanned: Math.min(row - range.r1 - 1, est.sourceRows), total: est.sourceRows, phase: "aggregate",
+          scanned: Math.min(row - range.r1 - 1, est.scanned), total: est.scanned, phase: "aggregate",
         });
         if (row <= range.r2) { setTimeout(step, 0); return; }
         var result = run.finish();

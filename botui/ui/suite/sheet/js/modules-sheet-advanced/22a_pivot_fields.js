@@ -13,7 +13,7 @@
   var WARN_MATRIX_CELLS = 10000;
   var PAGE_ROWS = 40;
   var PAGE_COLS = 16;
-  var AGGS = ["SUM", "COUNT", "AVG", "MIN", "MAX"];
+  var AGGS = ["SUM", "COUNT", "COUNT_NUMBERS", "AVG", "MIN", "MAX"];
 
   function colName(index) {
     var n = index + 1, out = "";
@@ -31,7 +31,7 @@
     var col = 0, letters = m[1].toUpperCase();
     for (var i = 0; i < letters.length; i += 1) col = col * 26 + letters.charCodeAt(i) - 64;
     var row = parseInt(m[2], 10);
-    if (!(row >= 1) || col > 16384) return null;
+    if (!(row >= 1) || row > 1048576 || col > 16384) return null;
     return { row: row - 1, col: col - 1 };
   }
 
@@ -137,7 +137,7 @@
 
   function extractFields(ws, range) {
     if (!ws || !range) return [];
-    var fields = [], totals = {};
+    var fields = [], totals = Object.create(null);
     for (var c = range.c1; c <= range.c2; c += 1) {
       var raw = valueString(cell(ws, range.r1, c));
       var name = raw || ("Column " + colName(c));
@@ -230,7 +230,7 @@
         };
       }),
       sort: d.sort || d.sortBy || "key-asc",
-      topN: parseInt(d.topN || d.top_n || 0, 10) || 0,
+      topN: Math.max(0, Math.min(MAX_SOURCE_ROWS, parseInt(d.topN || d.top_n || 0, 10) || 0)),
       dateGroup: d.dateGroup || d.date_group || "none",
       showSubtotals: d.showSubtotals !== undefined ? !!d.showSubtotals : (d.subtotals !== undefined ? !!d.subtotals : false),
       showRowTotals: d.showRowTotals !== undefined ? !!d.showRowTotals : true,

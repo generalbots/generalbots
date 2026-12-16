@@ -23,7 +23,7 @@
       return found ? Object.assign({}, ref, { _col: found.col }) : null;
     }).filter(Boolean);
     var measures = Math.max(1, (def.values || []).length);
-    var rowSet = {}, colSet = {}, rowCount = 0, colCount = 0, sourceRows = 0, scanned = 0, filteredOut = 0;
+    var rowSet = Object.create(null), colSet = Object.create(null), rowCount = 0, colCount = 0, sourceRows = 0, scanned = 0, filteredOut = 0;
     if (!range || range.r2 <= range.r1) {
       return {
         ok: true, sourceRows: 0, scanned: 0, filteredOut: 0, rowCount: 0, colCount: 0,
@@ -51,7 +51,7 @@
     colCount = Math.max(colCount, colFields.length ? 0 : 1);
     var possible = rowCount * colCount * measures;
     var level = "ok", message = "";
-    if (scanned >= F.MAX_SOURCE_ROWS && range.r2 - range.r1 >= F.MAX_SOURCE_ROWS) {
+    if (scanned >= F.MAX_SOURCE_ROWS && range.r2 - range.r1 > F.MAX_SOURCE_ROWS) {
       level = "block";
       message = "Source has more than " + F.MAX_SOURCE_ROWS + " rows. Narrow the source range or add a filter.";
     } else if (possible > F.MAX_MATRIX_CELLS) {
@@ -80,10 +80,11 @@
   function sourcePreview(ws, range, limit) {
     if (!ws || !range) return { rows: [], fields: [] };
     var fields = F.extractFields(ws, range);
-    var maxRows = Math.max(0, limit || 5), out = [];
+    var maxRows = limit === undefined || limit === null ? 5 : Math.max(0, Math.floor(limit) || 0);
+    var out = [], c2 = Math.min(range.c2, range.c1 + 63);
     for (var r = range.r1; r <= Math.min(range.r2, range.r1 + maxRows); r += 1) {
       var row = [];
-      for (var c = range.c1; c <= range.c2; c += 1) row.push(F.valueString(F.cell(ws, r, c)));
+      for (var c = range.c1; c <= c2; c += 1) row.push(F.valueString(F.cell(ws, r, c)));
       out.push(row);
     }
     return { rows: out, fields: fields };
@@ -91,10 +92,15 @@
 
   function fingerprint(ws, range) {
     if (!ws || !range) return "";
-    var parts = [];
-    for (var r = range.r1; r <= range.r2; r += 1) {
-      for (var c = range.c1; c <= range.c2; c += 1) parts.push(F.valueString(F.cell(ws, r, c)));
-    }
+    var parts = [range.r1 + "," + range.c1 + "," + range.r2 + "," + range.c2];
+    var data = ws.data || {};
+    Object.keys(data).sort().forEach(function (key) {
+      var pair = key.split(",");
+      if (pair.length !== 2) return;
+      var r = parseInt(pair[0], 10), c = parseInt(pair[1], 10);
+      if (isNaN(r) || isNaN(c) || r < range.r1 || r > range.r2 || c < range.c1 || c > range.c2) return;
+      parts.push(key + "=" + F.valueString(data[key]));
+    });
     var text = parts.join("\u001f"), hash = 2166136261;
     for (var i = 0; i < text.length; i += 1) {
       hash ^= text.charCodeAt(i);

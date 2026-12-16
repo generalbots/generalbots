@@ -12,8 +12,9 @@
 
   function measureValueAt(result, entry, colKey, m) {
     if (entry.subtotal) {
-      var sub = result.subtotals[entry.key + "\u0000" + m];
-      return sub === undefined ? null : sub;
+      var rowCells = result.subtotalCells && result.subtotalCells[entry.key];
+      var values = rowCells ? rowCells[colKey] : null;
+      return !values || values[m] === undefined ? null : values[m];
     }
     var val = result.cells[entry.key + "\u0000" + colKey + "\u0000" + m];
     return val === undefined ? null : val;
@@ -33,7 +34,7 @@
       else if (measure.showAs === "percentOfCol") {
         denom = context.colKey !== undefined ? (result.colTotalValues[context.colKey] || [])[m] : result.grandValues[m];
       }
-      if (denom) ratio = (value / denom) * 100;
+      if (denom !== null && denom !== undefined) ratio = denom ? (value / denom) * 100 : 0;
     }
     return M.formatValue(ratio, measure.format, pct ? measure.showAs : "");
   }
@@ -81,10 +82,15 @@
     var measures = result.measures || [];
     if (!measures.length) { box.textContent = ""; return; }
     var entries = result.entries || [];
+    var colKeys = result.colKeys || [];
+    var rowPages = Math.max(1, Math.ceil(entries.length / F.PAGE_ROWS));
+    var colPages = Math.max(1, Math.ceil(colKeys.length / F.PAGE_COLS));
+    state.pageRow = Math.max(0, Math.min(state.pageRow || 0, rowPages - 1));
+    state.pageCol = Math.max(0, Math.min(state.pageCol || 0, colPages - 1));
     var rowStart = state.pageRow * F.PAGE_ROWS;
     var visibleEntries = entries.slice(rowStart, rowStart + F.PAGE_ROWS);
     var colStart = state.pageCol * F.PAGE_COLS;
-    var visibleCols = result.colKeys.slice(colStart, colStart + F.PAGE_COLS);
+    var visibleCols = colKeys.slice(colStart, colStart + F.PAGE_COLS);
     var html = pagerHtml(state, result);
     html += '<div class="ss-pivot-table-wrap"><table class="ss-pivot-table"><caption>' +
       esc(label("pivot.preview_title", "Pivot preview")) + "</caption><thead><tr><th>" +
@@ -109,7 +115,7 @@
         esc(F.displayKey(entry.subtotal ? entry.label : entry.key)) + "</th>";
       visibleCols.forEach(function (colKey) {
         measures.forEach(function (measure, m) {
-          var val = entry.subtotal ? null : measureValueAt(result, entry, colKey, m);
+          var val = measureValueAt(result, entry, colKey, m);
           html += "<td>" + esc(displayNumber(result, val, m, { rowValues: rowValues, colKey: colKey })) + "</td>";
         });
       });
@@ -122,15 +128,18 @@
       html += "</tr>";
     });
     if (!visibleEntries.length) {
-      html += '<tr><td colspan="' + (1 + visibleCols.length * measures.length) + '">' +
+      var span = 1 + visibleCols.length * measures.length +
+        (state.definition.showRowTotals ? measures.length : 0);
+      html += '<tr><td colspan="' + span + '">' +
         esc(label("pivot.empty", "No result.")) + "</td></tr>";
     }
     var showTotalRow = state.definition.showColTotals || state.definition.showGrandTotal;
     if (showTotalRow) {
       html += '<tr class="ss-pivot-total"><th>' + esc(label("pivot.total", "Total")) + "</th>";
       visibleCols.forEach(function (colKey) {
+        var colValues = result.colTotalValues[colKey] || [];
         measures.forEach(function (measure, m) {
-          var cv = state.definition.showColTotals ? result.colTotalValues[colKey][m] : null;
+          var cv = state.definition.showColTotals ? colValues[m] : null;
           html += "<td>" + esc(displayNumber(result, cv, m, { colKey: colKey })) + "</td>";
         });
       });

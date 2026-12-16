@@ -81,7 +81,8 @@
 
   function mapAgg(token) {
     var t = String(token || "sum").toLowerCase();
-    if (t === "count" || t === "count_numbers") return "COUNT";
+    if (t === "count") return "COUNT";
+    if (t === "count_numbers" || t === "countnumbers" || t === "count_nums" || t === "countnums") return "COUNT_NUMBERS";
     if (t === "average" || t === "avg") return "AVG";
     if (t === "maximum" || t === "max") return "MAX";
     if (t === "minimum" || t === "min") return "MIN";
@@ -164,11 +165,17 @@
       !range || !src;
     var destIndex = copy.destination.worksheetName
       ? worksheetIndexByName(sheet, copy.destination.worksheetName) : -1;
-    if (destIndex < 0 && typeof copy.destination.worksheetIndex === "number" &&
+    if (destIndex < 0 && !copy.destination.worksheetName &&
+        typeof copy.destination.worksheetIndex === "number" &&
         sheet && sheet.worksheets && sheet.worksheets[copy.destination.worksheetIndex]) {
       destIndex = copy.destination.worksheetIndex;
     }
-    if (destIndex >= 0) copy.destination.worksheetIndex = destIndex;
+    if (destIndex >= 0) {
+      copy.destination.worksheetIndex = destIndex;
+      if (sheet && sheet.worksheets && sheet.worksheets[destIndex]) {
+        copy.destination.worksheetName = sheet.worksheets[destIndex].name;
+      }
+    }
     copy.destinationExists = destIndex >= 0;
     return copy;
   }
@@ -177,7 +184,7 @@
     sheet = sheet || window.__LOADED_SHEET || null;
     var id = sheetId || (sheet && sheet.id) || currentSheetId();
     var entries = readLocal(id);
-    var byId = {};
+    var byId = Object.create(null);
     entries.forEach(function (entry) { if (entry && entry.id) byId[entry.id] = entry; });
     if (sheet && Array.isArray(sheet.worksheets)) {
       sheet.worksheets.forEach(function (ws, wsIndex) {
@@ -221,6 +228,21 @@
     return entries;
   }
 
+  function activeWorksheetIndex() {
+    var inst = activeInstance();
+    if (inst && typeof inst.worksheetIndex === "number") return Math.floor(inst.worksheetIndex);
+    if (window.SheetDefaults && typeof window.SheetDefaults.WORKSHEET_INDEX === "number") {
+      return Math.floor(window.SheetDefaults.WORKSHEET_INDEX);
+    }
+    return null;
+  }
+
+  function setActiveWorksheetIndex(index) {
+    var inst = activeInstance();
+    if (inst) inst.worksheetIndex = index;
+    if (window.SheetDefaults) window.SheetDefaults.WORKSHEET_INDEX = index;
+  }
+
   function applySheet(sheet) {
     if (!sheet) return;
     window.__LOADED_SHEET = sheet;
@@ -234,11 +256,11 @@
 
   function loadFreshSheet(sheetId) {
     var id = sheetId || currentSheetId();
-    return fetch("/api/sheet/load?id=" + encodeURIComponent(id), {
-      method: "GET",
-      credentials: "same-origin",
-      headers: authHeaders(),
-    }).then(parseJson).then(function (sheet) {
+    var url = "/api/sheet/load?id=" + encodeURIComponent(id);
+    var options = { method: "GET", credentials: "same-origin", headers: authHeaders() };
+    var request = window.GBSession && typeof window.GBSession.fetch === "function"
+      ? window.GBSession.fetch(url, options) : fetch(url, options);
+    return request.then(parseJson).then(function (sheet) {
       applySheet(sheet);
       return sheet;
     });
@@ -323,5 +345,7 @@
     removeLocalEntry: removeLocalEntry,
     sourceWorksheetFor: sourceWorksheetFor,
     worksheetIndexByName: worksheetIndexByName,
+    activeWorksheetIndex: activeWorksheetIndex,
+    setActiveWorksheetIndex: setActiveWorksheetIndex,
   };
 })();

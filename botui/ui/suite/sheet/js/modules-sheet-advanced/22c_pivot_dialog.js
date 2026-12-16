@@ -8,7 +8,7 @@
   var UI = window.SheetPivotDialogUI, label = UI.label;
   function cancelPreview(modal) {
     var state = modal.__pivotState, progress = modal.querySelector("#pivot-progress");
-    if (state.previewToken) state.previewToken.cancelled = true;
+    if (state.previewToken) state.previewToken.cancelled = true; state.previewToken = null;
     state.previewSeq += 1; state.previewRunning = false;
     if (progress) progress.hidden = true;
     UI.renderPreview(modal);
@@ -19,8 +19,8 @@
     var bounds = F.parseRange(value);
     if (!bounds) {
       state.invalidated = [];
-      UI.setStatus(modal, label("pivot.invalid_range", "Enter a valid range such as A1:D4."), true);
-      return false;
+      UI.renderInvalidated(modal);
+      UI.setStatus(modal, label("pivot.invalid_range", "Enter a valid range such as A1:D4."), true); return false;
     }
     state.bounds = bounds;
     state.fields = F.extractFields(state.source.worksheet, bounds);
@@ -28,8 +28,7 @@
     state.definition = rec.definition;
     state.invalidated = rec.invalidated;
     state.rangeName = "";
-    UI.renderFieldList(modal);
-    UI.renderZones(modal);
+    UI.renderFieldList(modal); UI.renderZones(modal);
     UI.renderInvalidated(modal);
     return true;
   }
@@ -37,21 +36,26 @@
     var state = modal.__pivotState;
     if (!state) return Promise.resolve(null);
     if (state.previewToken) state.previewToken.cancelled = true;
-    state.previewSeq += 1;
-    var seq = state.previewSeq, rangeInput = modal.querySelector('[name="source_range"]');
+    state.previewToken = null; state.previewSeq += 1;
+    var seq = state.previewSeq, progress = modal.querySelector("#pivot-progress");
+    state.previewRunning = false;
+    if (progress) progress.hidden = true;
+    var rangeInput = modal.querySelector('[name="source_range"]');
     if (rangeInput && rangeInput.value.trim() !== state.rangeText) {
       syncRange(modal, rangeInput.value.trim());
     }
     if (UI.isStale(modal)) {
-      var staleBox = modal.querySelector("#pivot-result");
-      if (staleBox) staleBox.textContent = UI.staleMessage();
+      state.result = { ok: false, blocked: true, error: UI.staleMessage() };
+      state.lastEstimate = null;
+      UI.renderEstimate(modal, null); UI.renderPreview(modal);
       UI.setStatus(modal, UI.staleMessage(), true);
       return Promise.resolve(null);
     }
     var bounds = F.parseRange(state.rangeText);
     if (!bounds) {
-      var invalid = modal.querySelector("#pivot-result");
-      if (invalid) invalid.textContent = label("pivot.invalid_range", "Enter a valid range such as A1:D4.");
+      state.result = { ok: false, error: label("pivot.invalid_range", "Enter a valid range such as A1:D4.") };
+      state.lastEstimate = null;
+      UI.renderInvalidated(modal); UI.renderEstimate(modal, null); UI.renderPreview(modal);
       return Promise.resolve(null);
     }
     state.bounds = bounds;
@@ -64,16 +68,16 @@
     UI.renderInvalidated(modal);
     var token = { cancelled: false };
     state.previewToken = token; state.previewRunning = true;
-    var progress = modal.querySelector("#pivot-progress");
     if (progress) { progress.hidden = false; progress.setAttribute("aria-valuenow", "0"); }
     UI.renderPreview(modal);
     var cancelText = label("pivot.cancelled", "Preview cancelled.");
     var promise = M.computeAsync(state.source.worksheet, bounds, state.definition, {
-      fields: state.fields, token: token, cancelMessage: cancelText,
+      fields: state.fields, definition: state.definition, token: token, cancelMessage: cancelText,
       onProgress: function (info) {
         if (seq !== state.previewSeq) return;
         if (progress) {
           var pct = info.total ? Math.round((info.scanned / info.total) * 100) : 0;
+          pct = Math.max(0, Math.min(100, pct));
           progress.setAttribute("aria-valuenow", String(pct));
           var lab = progress.querySelector(".ss-pivot-progress-label");
           if (lab) lab.textContent = label("pivot.calculating", "Calculating preview\u2026") + " " + pct + "%";
@@ -87,6 +91,7 @@
       if (result && result.definition) state.definition = result.definition;
       if (result && result.invalidated && result.invalidated.length) state.invalidated = result.invalidated;
       state.previewRunning = false;
+      if (state.previewToken === token) state.previewToken = null;
       if (progress) progress.hidden = true;
       UI.renderInvalidated(modal);
       UI.renderEstimate(modal, result);
@@ -94,12 +99,14 @@
       UI.renderDestination(modal);
       return result;
     }, function (error) {
-      if (seq !== state.previewSeq) return null;
+      if (seq !== state.previewSeq || token.cancelled) return null;
       state.previewRunning = false;
+      if (state.previewToken === token) state.previewToken = null;
       if (progress) progress.hidden = true;
-      var box = modal.querySelector("#pivot-result");
-      if (box) box.textContent = label("pivot.failed", "Pivot failed: ") +
+      var text = label("pivot.failed", "Pivot failed: ") +
         (error && error.message ? error.message : error);
+      state.result = { ok: false, error: text };
+      UI.renderPreview(modal); UI.setStatus(modal, text, true);
       return null;
     });
   }
@@ -126,11 +133,9 @@
       if (!list.some(function (item) { return item.fieldId === fieldId; })) list.push(fieldObject(field, area));
     } else if (area === "values") state.definition.values.push(fieldObject(field, "values"));
     else if (area === "filters") {
-      var exists = state.definition.filters.some(function (item) {
-        return item.fieldId === fieldId && !item.values.length;
-      });
+      var exists = state.definition.filters.some(function (item) { return item.fieldId === fieldId; });
       if (!exists) state.definition.filters.push(fieldObject(field, "filters"));
-    }
+    } else return;
     UI.renderZones(modal); runPreview(modal);
   }
   function removeAt(modal, area, index) {
@@ -177,8 +182,7 @@
       return;
     }
     if (target.getAttribute("name") === "source_range") {
-      if (syncRange(modal, target.value.trim())) runPreview(modal);
-      return;
+      syncRange(modal, target.value.trim()); runPreview(modal); return;
     }
     var idx = parseInt(target.getAttribute("data-pivot-index"), 10);
     if (target.getAttribute("data-pivot-dategroup")) {
@@ -248,7 +252,7 @@
   function onClick(modal, target) {
     var state = modal.__pivotState;
     if (!state || !target || !target.closest) return;
-    if (target.closest("[data-pivot-close]")) { modal.remove(); return; }
+    if (target.closest("[data-pivot-close]")) { cancelPreview(modal); modal.remove(); return; }
     var toggle = target.closest("[data-pivot-fields-toggle]");
     if (toggle) {
       state.fieldsCollapsed = !state.fieldsCollapsed;
@@ -258,8 +262,7 @@
       UI.renderFieldList(modal); return;
     }
     if (target.closest("[data-pivot-cancel]")) {
-      cancelPreview(modal);
-      UI.setStatus(modal, label("pivot.cancelled", "Preview cancelled."), false); return;
+      cancelPreview(modal); UI.setStatus(modal, label("pivot.cancelled", "Preview cancelled."), false); return;
     }
     if (target.closest("[data-pivot-preview]")) { runPreview(modal); return; }
     var remove = target.closest("[data-pivot-remove]");
@@ -306,9 +309,8 @@
     modal.addEventListener("input", function (event) {
       var target = event.target;
       if (target && target.getAttribute && (target.getAttribute("data-pivot-search") !== null ||
-          target.getAttribute("data-pivot-filter-values") !== null)) onChange(modal, target);
-      else if (target && target.getAttribute && target.getAttribute("name") === "source_range" &&
-          F.parseRange(target.value)) onChange(modal, target);
+          target.getAttribute("data-pivot-filter-values") !== null ||
+          target.getAttribute("name") === "source_range")) onChange(modal, target);
     });
     modal.addEventListener("dragstart", function (event) {
       var item = event.target && event.target.closest ? event.target.closest("[data-pivot-field-id]") : null;
@@ -342,11 +344,13 @@
   }
   function resolveSourceForEdit(entry, base) {
     if (!entry || !entry.source) return base;
-    var sheet = base.sheet;
+    var sheet = base.sheet, source = entry.source;
     var idx = window.SheetPivotSaved ?
-      window.SheetPivotSaved.worksheetIndexByName(sheet, entry.source.worksheetName) : -1;
-    if (idx < 0 && typeof entry.source.worksheetIndex === "number" && sheet.worksheets &&
-        sheet.worksheets[entry.source.worksheetIndex]) idx = entry.source.worksheetIndex;
+      window.SheetPivotSaved.worksheetIndexByName(sheet, source.worksheetName) : -1;
+    if (idx < 0 && typeof source.worksheetIndex === "number" && sheet.worksheets) {
+      var candidate = sheet.worksheets[source.worksheetIndex];
+      if (candidate && (!source.worksheetName || candidate.name === source.worksheetName)) idx = source.worksheetIndex;
+    }
     if (idx < 0) return base;
     var ws = sheet.worksheets[idx];
     return {
@@ -372,7 +376,7 @@
     }
     var host = document.getElementById("sheet-modal-container") || document.body;
     var existing = document.getElementById("pivot-modal");
-    if (existing) existing.remove();
+    if (existing) { if (existing.__pivotState) cancelPreview(existing); existing.remove(); }
     var modal = document.createElement("div");
     modal.className = "ss-modal ss-pivot-modal";
     modal.id = "pivot-modal";
@@ -384,7 +388,7 @@
       worksheetIndex: source.worksheetIndex, worksheetName: source.worksheetName,
       sheetId: source.sheetId, version: source.version,
     };
-    var inferred = editing && editing.source && editing.source.range && F.parseRange(editing.source.range)
+    var inferred = editing && editing.source && editing.source.range
       ? { range: editing.source.range, bounds: F.parseRange(editing.source.range), name: "", kind: "range" }
       : F.inferRange(source.worksheet);
     var sourceForState = Object.assign({}, source, {
@@ -392,15 +396,13 @@
       rangeName: inferred.name || "", rangeSource: inferred.kind,
     });
     var fields = F.extractFields(source.worksheet, inferred.bounds);
-    var definition;
+    var definition, initialInvalidated = [];
     if (editing && editing.definition) {
       var rec = F.reconcile(editing.definition, fields);
-      definition = rec.definition;
+      definition = rec.definition; initialInvalidated = rec.invalidated;
       definition.id = editing.id || definition.id;
       definition.name = editing.name || definition.name;
-    } else {
-      definition = F.normalizeDefinition({}, fields);
-    }
+    } else definition = F.normalizeDefinition({}, fields);
     var dest = editing && editing.destination ? Object.assign({}, editing.destination) : {
       type: "new", worksheetIndex: null, worksheetName: "", startCell: "A1", overwrite: false,
     };
@@ -419,11 +421,11 @@
     var state = {
       source: sourceForState, rangeText: inferred.range, bounds: inferred.bounds,
       rangeName: inferred.name || "", rangeSource: inferred.kind,
-      fields: fields, definition: definition, invalidated: [],
+      fields: fields, definition: definition, invalidated: initialInvalidated,
       result: null, lastEstimate: null, pageRow: 0, pageCol: 0,
       previewRunning: false, previewSeq: 0, previewToken: null,
       editingEntry: editing || null, destination: dest,
-      name: editing ? (editing.name || "") : "",
+      name: editing ? (editing.name || definition.name || "") : (definition.name || ""),
       search: "", fieldsCollapsed: false, busy: false, lastDeleted: null,
     };
     modal.__pivotState = state;
@@ -433,10 +435,8 @@
     UI.renderAll(modal);
     modal.__pivotPreviewPromise = runPreview(modal);
     if (window.SheetPivotSavedUI) window.SheetPivotSavedUI.renderSaved(modal);
-    if (opts.focus === "saved") {
-      var saved = modal.querySelector("#pivot-saved");
-      if (saved && saved.scrollIntoView) saved.scrollIntoView();
-    }
+    var saved = opts.focus === "saved" ? modal.querySelector("#pivot-saved") : null;
+    if (saved && saved.scrollIntoView) saved.scrollIntoView();
     return modal;
   }
   window.SheetPivotDialog = {

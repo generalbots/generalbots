@@ -43,11 +43,14 @@
   function rangeHasData(ws, startCell, height, width) {
     if (!ws || !ws.data) return false;
     var start = F.parseRef(startCell || "A1") || { row: 0, col: 0 };
-    for (var r = start.row; r < start.row + height; r += 1) {
-      for (var c = start.col; c < start.col + width; c += 1) {
-        var cell = ws.data[r + "," + c];
-        if (cell && F.populated(cell)) return true;
-      }
+    var rEnd = start.row + Math.max(1, height), cEnd = start.col + Math.max(1, width);
+    var keys = Object.keys(ws.data);
+    for (var i = 0; i < keys.length; i += 1) {
+      var pair = keys[i].split(",");
+      if (pair.length !== 2) continue;
+      var r = parseInt(pair[0], 10), c = parseInt(pair[1], 10);
+      if (isNaN(r) || isNaN(c) || r < start.row || r >= rEnd || c < start.col || c >= cEnd) continue;
+      if (F.populated(ws.data[keys[i]])) return true;
     }
     return false;
   }
@@ -59,27 +62,28 @@
     var summary = modal.querySelector("[data-pivot-destination-summary]");
     var insert = modal.querySelector("[data-pivot-insert]");
     var sheet = currentSheet(modal);
+    var sheets = sheet && Array.isArray(sheet.worksheets) ? sheet.worksheets : [];
     if (dest.type === "existing") {
-      if (!sheet.worksheets[dest.worksheetIndex] && sheet.worksheets.length) {
+      if (!sheets[dest.worksheetIndex] && sheets.length) {
         dest.worksheetIndex = 0;
-        dest.worksheetName = sheet.worksheets[0].name;
-      } else if (sheet.worksheets[dest.worksheetIndex]) {
-        dest.worksheetName = sheet.worksheets[dest.worksheetIndex].name;
+        dest.worksheetName = sheets[0].name;
+      } else if (sheets[dest.worksheetIndex]) {
+        dest.worksheetName = sheets[dest.worksheetIndex].name;
       }
     }
+    var target = dest.type === "existing" ? sheets[dest.worksheetIndex] : null;
     var startValid = !!F.parseRef(dest.startCell || "A1");
     var overlap = false;
-    if (dest.type === "existing" && startValid && sheet.worksheets[dest.worksheetIndex]) {
+    if (dest.type === "existing" && target && startValid) {
       var rect = targetRect(state.result, state);
-      overlap = rangeHasData(sheet.worksheets[dest.worksheetIndex], dest.startCell, rect.height, rect.width);
+      overlap = rangeHasData(target, dest.startCell, rect.height, rect.width);
     }
-    var blocked = dest.type === "existing" && (!startValid || (overlap && !dest.overwrite));
+    var blocked = dest.type === "existing" && (!target || !startValid || (overlap && !dest.overwrite));
     if (summary) {
       if (dest.type === "new") {
         summary.textContent = label("pivot.dest_summary_new", "Destination: new worksheet") +
           (state.name ? " \u2014 " + state.name : "");
       } else {
-        var target = sheet.worksheets[dest.worksheetIndex];
         summary.textContent = label("pivot.dest_summary_existing", "Destination: existing worksheet") + " " +
           (target ? target.name : dest.worksheetName || ("#" + (dest.worksheetIndex + 1))) +
           " @ " + (dest.startCell || "A1") +
@@ -195,6 +199,15 @@
       D.setStatus(modal, D.staleMessage(), true);
       return Promise.resolve(null);
     }
+    var sheet = currentSheet(modal);
+    var liveSource = S.sourceWorksheetFor(sheet, state.source);
+    if (liveSource) {
+      state.source.sheet = sheet;
+      state.source.worksheet = liveSource;
+      state.source.worksheetIndex = S.worksheetIndexByName(sheet, liveSource.name);
+      state.source.worksheetName = liveSource.name;
+      state.source.version = sheet.version || state.source.version;
+    }
     var rangeInput = modal.querySelector('[name="source_range"]');
     var rangeText = rangeInput ? rangeInput.value.trim() : state.rangeText;
     var bounds = F.parseRange(rangeText);
@@ -208,6 +221,11 @@
     var rec = F.reconcile(state.definition, state.fields);
     state.definition = rec.definition;
     state.invalidated = rec.invalidated;
+    if (window.SheetPivotDialogUI) {
+      window.SheetPivotDialogUI.renderFieldList(modal);
+      window.SheetPivotDialogUI.renderZones(modal);
+      window.SheetPivotDialogUI.renderInvalidated(modal);
+    }
     var estimate = F.estimate(state.source.worksheet, bounds, state.definition, state.fields);
     state.lastEstimate = estimate;
     if (!estimate.ok) {
@@ -228,8 +246,8 @@
         D.setStatus(modal, label("pivot.bad_location", "Enter a valid start cell such as A1."), true);
         return Promise.resolve(null);
       }
-      var sheet = currentSheet(modal);
-      var target = sheet.worksheets[dest.worksheetIndex];
+      var sheets = sheet && Array.isArray(sheet.worksheets) ? sheet.worksheets : [];
+      var target = sheets[dest.worksheetIndex];
       if (!target) {
         D.setStatus(modal, label("pivot.dest_missing", "Choose an existing worksheet."), true);
         return Promise.resolve(null);
@@ -252,16 +270,33 @@
     renderDestination(modal);
     D.setStatus(modal, label("pivot.saving", "Saving pivot\u2026"), false);
     var editing = state.editingEntry;
-    var action = editing
-      ? S.updateEntry(editing, source, state.definition, dest, { name: state.name, preserveFormatting: true })
-      : S.sendCommit("insert", source, state.definition, dest, { name: state.name, preserveFormatting: true });
+    var action = Promise.resolve().then(function () {
+      return editing
+        ? S.updateEntry(editing, source, state.definition, dest, { name: state.name, preserveFormatting: true })
+        : S.sendCommit("insert", source, state.definition, dest, { name: state.name, preserveFormatting: true });
+    });
     return action.then(function (outcome) {
       state.busy = false;
       state.editingEntry = outcome.entry || editing;
       state.definition = outcome.entry && outcome.entry.definition ? outcome.entry.definition : state.definition;
       state.name = outcome.entry && outcome.entry.name ? outcome.entry.name : state.name;
       state.destination = outcome.entry && outcome.entry.destination ?
-        Object.assign({}, outcome.entry.destination, { type: "existing" }) : state.destination;
+        Object.assign({}, state.destination, outcome.entry.destination, { type: "existing", overwrite: true }) :
+        state.destination;
+      var latest = currentSheet(modal);
+      var rebound = S.sourceWorksheetFor(latest, state.source);
+      if (rebound) {
+        state.source.sheet = latest; state.source.worksheet = rebound;
+        state.source.worksheetIndex = S.worksheetIndexByName(latest, rebound.name);
+        state.source.worksheetName = rebound.name;
+        state.source.version = latest.version || state.source.version;
+        state.source.sheetId = latest.id || state.source.sheetId;
+        modal.__pivotSource.sheet = latest; modal.__pivotSource.worksheet = rebound;
+        modal.__pivotSource.worksheetIndex = state.source.worksheetIndex;
+        modal.__pivotSource.worksheetName = rebound.name;
+        modal.__pivotSource.version = state.source.version;
+        modal.__pivotSource.sheetId = state.source.sheetId;
+      }
       announceSheet(modal, outcome);
       renderDestination(modal);
       renderSaved(modal);
@@ -280,18 +315,24 @@
     });
   }
 
-  function runSavedAction(modal, promise, doneText, errorPrefix) {
+  function runSavedAction(modal, action, doneText, errorPrefix) {
     var state = modal.__pivotState;
     if (!state || state.busy) return Promise.resolve(null);
     state.busy = true;
+    renderDestination(modal);
     D.setStatus(modal, label("pivot.working", "Working\u2026"), false);
+    var promise = Promise.resolve().then(function () {
+      return typeof action === "function" ? action() : action;
+    });
     return promise.then(function (result) {
       state.busy = false;
+      renderDestination(modal);
       if (doneText) D.setStatus(modal, doneText(result), false);
       renderSaved(modal);
       return result;
     }, function (error) {
       state.busy = false;
+      renderDestination(modal);
       var msg = errorPrefix + (error && error.message ? error.message : error);
       D.setStatus(modal, msg, true);
       S.notify(msg, true);
@@ -326,7 +367,7 @@
         D.setStatus(modal, label("pivot.source_missing", "The pivot source worksheet is no longer available."), true);
         return;
       }
-      runSavedAction(modal, S.refreshEntry(fentry, currentSheet(modal)),
+      runSavedAction(modal, function () { return S.refreshEntry(fentry, currentSheet(modal)); },
         function () { return label("pivot.refreshed", "Pivot refreshed in place:") + " " + fentry.name; },
         label("pivot.refresh_failed", "Could not refresh the pivot: "));
       return;
@@ -335,7 +376,7 @@
     if (del) {
       var dentry = findEntry(modal, del.getAttribute("data-pivot-delete"));
       if (!dentry) return;
-      runSavedAction(modal, S.deleteEntry(dentry, currentSheet(modal)),
+      runSavedAction(modal, function () { return S.deleteEntry(dentry, currentSheet(modal)); },
         function (outcome) { state.lastDeleted = dentry; renderUndo(modal); return label("pivot.deleted", "Deleted") + " " + dentry.name; },
         label("pivot.delete_failed", "Could not delete the pivot: "));
       return;
@@ -343,7 +384,7 @@
     var undo = target.closest("[data-pivot-undo]");
     if (undo && state.lastDeleted) {
       var restore = state.lastDeleted;
-      runSavedAction(modal, S.restoreEntry(restore, currentSheet(modal)),
+      runSavedAction(modal, function () { return S.restoreEntry(restore, currentSheet(modal)); },
         function () { state.lastDeleted = null; renderUndo(modal); return label("pivot.restored", "Restored") + " " + restore.name; },
         label("pivot.restore_failed", "Could not restore the pivot: "));
     }
