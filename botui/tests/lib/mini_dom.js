@@ -355,6 +355,13 @@ class MiniNode {
     this._text = null;
     return child;
   }
+  replaceChildren(...nodes) {
+    for (const child of this.children) child.parentNode = null;
+    this.children = [];
+    this._text = null;
+    this._innerHTML = null;
+    for (const node of nodes) this.appendChild(node);
+  }
   remove() { if (this.parentNode) this.parentNode.removeChild(this); }
   replaceWith(node) {
     if (!this.parentNode) return;
