@@ -5692,8 +5692,8 @@ mod signoff {
                 );
                 let allowed_cohort_fields: HashSet<&str> = aliases("id")
                     .iter()
-                    .chain(aliases("max_accounts"))
-                    .chain(aliases("external"))
+                    .chain(aliases("max_accounts").iter())
+                    .chain(aliases("external").iter())
                     .copied()
                     .collect();
                 let mut extra_cohort_fields: Vec<&String> = cohort
@@ -6013,34 +6013,44 @@ mod signoff {
                 .iter()
                 .copied()
                 .filter_map(|alias| {
-                    map.get(alias).and_then(|value| {
-                        if blank_alias_value(value) {
-                            None
-                        } else {
-                            Some((alias, value.clone()))
-                        }
-                    })
+                    map.get(alias)
+                        .map(|value| (alias, value.clone()))
                 })
                 .collect();
             if present.is_empty() {
                 continue;
             }
-            if present.len() > 1 {
-                let names: Vec<&str> = present.iter().map(|(name, _)| *name).collect();
+            let non_blank: Vec<(&'static str, Value)> = present
+                .iter()
+                .filter(|(_, value)| !blank_alias_value(value))
+                .cloned()
+                .collect();
+            if non_blank.len() > 1 {
+                let names: Vec<&str> = non_blank.iter().map(|(name, _)| *name).collect();
                 errors.push(format!(
                     "{where_}: mixed or conflicting aliases for {key}: {}",
                     names.join(", ")
                 ));
                 continue;
             }
-            let (alias, value) = present.into_iter().next().unwrap();
-            if alias != *key {
-                map.remove(alias);
+            let chosen = non_blank
+                .first()
+                .cloned()
+                .or_else(|| present.first().cloned());
+            let Some((source_alias, value)) = chosen else {
+                continue;
+            };
+            for (alias, _) in &present {
+                if *alias != *key {
+                    map.remove(*alias);
+                }
+            }
+            if source_alias != *key {
                 map.insert((*key).to_string(), value);
                 normalized.push(obj(vec![
                     (
                         "from",
-                        Value::String(format!("{where_}.{alias}")),
+                        Value::String(format!("{where_}.{source_alias}")),
                     ),
                     ("to", Value::String(format!("{where_}.{key}"))),
                 ]));
@@ -6050,6 +6060,7 @@ mod signoff {
 
     fn normalize_candidate_object(
         value: &Value,
+        legacy: bool,
         errors: &mut Vec<String>,
         normalized: &mut Vec<Value>,
     ) -> Value {
@@ -6064,21 +6075,23 @@ mod signoff {
             errors,
             normalized,
         );
-        if let Some(Value::String(cohort_id)) = map.get("cohort").cloned() {
-            if !cohort_id.trim().is_empty() {
-                let mut cohort = object();
-                cohort.insert("id".to_string(), Value::String(cohort_id));
-                map.insert("cohort".to_string(), Value::Object(cohort));
-                normalized.push(obj(vec![
-                    (
-                        "from",
-                        Value::String("candidate.cohort".to_string()),
-                    ),
-                    (
-                        "to",
-                        Value::String("candidate.cohort.id".to_string()),
-                    ),
-                ]));
+        if legacy {
+            if let Some(Value::String(cohort_id)) = map.get("cohort").cloned() {
+                if !cohort_id.trim().is_empty() {
+                    let mut cohort = object();
+                    cohort.insert("id".to_string(), Value::String(cohort_id));
+                    map.insert("cohort".to_string(), Value::Object(cohort));
+                    normalized.push(obj(vec![
+                        (
+                            "from",
+                            Value::String("candidate.cohort".to_string()),
+                        ),
+                        (
+                            "to",
+                            Value::String("candidate.cohort.id".to_string()),
+                        ),
+                    ]));
+                }
             }
         }
         if let Some(Value::Object(cohort)) = map.get("cohort").cloned() {
@@ -6139,6 +6152,62 @@ mod signoff {
         Value::Object(map)
     }
 
+    fn normalize_supported_record(
+        record: &Value,
+        errors: &mut Vec<String>,
+        normalized: &mut Vec<Value>,
+    ) -> Value {
+        let Some(map) = record.as_object() else {
+            return record.clone();
+        };
+        let mut target = map.clone();
+        if let Some(candidate) = target.remove("candidate") {
+            target.insert(
+                "candidate".to_string(),
+                normalize_candidate_object(&candidate, false, errors, normalized),
+            );
+        }
+        if let Some(lanes_value) = target.remove("lanes") {
+            let mapped = match lanes_value.as_array() {
+                Some(items) => {
+                    let mut out = Vec::with_capacity(items.len());
+                    for (index, item) in items.iter().enumerate() {
+                        let where_ = format!("lane {}", index + 1);
+                        out.push(normalize_lane_object(
+                            item,
+                            &where_,
+                            errors,
+                            normalized,
+                        ));
+                    }
+                    Value::Array(out)
+                }
+                None => lanes_value,
+            };
+            target.insert("lanes".to_string(), mapped);
+        }
+        if let Some(risks_value) = target.remove("residual_risks") {
+            let mapped = match risks_value.as_array() {
+                Some(risks) => {
+                    let mut out = Vec::with_capacity(risks.len());
+                    for (index, item) in risks.iter().enumerate() {
+                        let where_ = format!("residual risk {}", index + 1);
+                        out.push(normalize_risk_object(
+                            item,
+                            &where_,
+                            errors,
+                            normalized,
+                        ));
+                    }
+                    Value::Array(out)
+                }
+                None => risks_value,
+            };
+            target.insert("residual_risks".to_string(), mapped);
+        }
+        Value::Object(target)
+    }
+
     fn validate_legacy_required_lanes(value: &Value, errors: &mut Vec<String>) -> bool {
         let Some(items) = value.as_array() else {
             errors.push("required_lanes must be a list of exactly the five pilot lanes".to_string());
@@ -6191,7 +6260,6 @@ mod signoff {
     ) -> Value {
         let same_candidate = match (source_build_digest, target_build_digest) {
             (Some(source), Some(target)) => source == target,
-            (None, None) => true,
             _ => false,
         };
         obj(vec![
@@ -6316,6 +6384,8 @@ mod signoff {
                     ),
                 ]));
             }
+        } else {
+            errors.push("required_lanes is missing in legacy record".to_string());
         }
         let controls = target.remove("controls");
         let existing_lanes = target.remove("lanes");
@@ -6379,7 +6449,7 @@ mod signoff {
             Some(candidate) => {
                 target.insert(
                     "candidate".to_string(),
-                    normalize_candidate_object(&candidate, &mut errors, &mut normalized),
+                    normalize_candidate_object(&candidate, true, &mut errors, &mut normalized),
                 );
             }
             None => errors.push("legacy record is missing candidate".to_string()),
@@ -6447,18 +6517,27 @@ mod signoff {
         };
         match map.get("schema") {
             Some(Value::String(schema)) if schema.as_str() == SCHEMA => {
-                let errors = validate_bundle(record);
+                let mut errors: Vec<String> = Vec::new();
+                let mut normalized: Vec<Value> = Vec::new();
+                let normalized_record =
+                    normalize_supported_record(record, &mut errors, &mut normalized);
+                for error in validate_bundle(&normalized_record) {
+                    if !errors.contains(&error) {
+                        errors.push(error);
+                    }
+                }
+                let target_build = raw_build_digest(&normalized_record);
                 let report = migration_report(
                     "versioned-1.0",
                     &source_digest,
                     source_build.as_deref(),
-                    source_build.as_deref(),
-                    &[],
+                    target_build.as_deref(),
+                    &normalized,
                     &[],
                     &errors,
                 );
                 Migration {
-                    record: record.clone(),
+                    record: normalized_record,
                     report,
                     errors,
                 }
@@ -7182,7 +7261,19 @@ mod signoff {
                     item.as_str()
                         .map(|s| lane_ids().contains(&s))
                         .unwrap_or(false)
-                }) => {}
+                }) =>
+            {
+                let mut seen_untested: HashSet<&str> = HashSet::new();
+                for item in items {
+                    if let Some(id) = item.as_str() {
+                        if !seen_untested.insert(id) {
+                            problems.push(format!(
+                                "untested contains duplicate lane id: {id}"
+                            ));
+                        }
+                    }
+                }
+            }
             _ => problems.push("untested must be a list of required lane ids".to_string()),
         }
         let mut strings: Vec<(String, String)> = Vec::new();
@@ -7196,7 +7287,9 @@ mod signoff {
             {
                 problems.push(format!("{path}: IP address in public record"));
             }
-            if regex_search(r"https?://", &text) {
+            if !regex_fullmatch(r"^restricted://pilot/[0-9a-f]{16}$", &text)
+                && regex_search(r"\b[A-Za-z][A-Za-z0-9+.-]*://", &text)
+            {
                 problems.push(format!("{path}: URL in public record"));
             }
             if text.contains("restricted://")
@@ -7205,10 +7298,19 @@ mod signoff {
                 problems.push(format!("{path}: non-opaque restricted reference"));
             }
             if regex_search(
-                r#"(?:^|[\s"'])/(?:home|Users|tmp|var|etc|opt|srv)/\S*"#,
+                r#"(^|[^A-Za-z0-9._/-])/(?:home|Users|tmp|var|etc|opt|srv)/[^\s"']*"#,
+                &text,
+            ) || regex_search(
+                r#"(^|[^A-Za-z0-9._-])[A-Za-z]:\\[^\s"']*"#,
                 &text,
             ) {
                 problems.push(format!("{path}: filesystem path in public record"));
+            }
+            if regex_search(
+                r"(?i)\b(?:asset|tenant|doc|document|session|user)[-_]?id[:=]\S+",
+                &text,
+            ) {
+                problems.push(format!("{path}: identifier assignment in public record"));
             }
         }
         problems
@@ -10912,5 +11014,384 @@ mod tests {
         assert_eq!(field_names.len(), 7);
         assert!(!field_names.contains(&"raw_trace"));
         assert!(!field_names.contains(&"findings"));
+    }
+
+    #[test]
+    fn signoff_migration_requires_legacy_required_lanes_and_fails_closed() {
+        let mut legacy = legacy_complete_record();
+        if let Some(map) = legacy.as_object_mut() {
+            map.remove("required_lanes");
+        }
+        let snapshot = legacy.clone();
+        let migration = signoff::migrate_record(&legacy);
+        assert_eq!(legacy, snapshot, "migration must not mutate its input");
+        assert_eq!(
+            migration.report.get("status").and_then(Value::as_str),
+            Some("incomplete")
+        );
+        assert!(migration
+            .errors
+            .iter()
+            .any(|error| error.contains("required_lanes")));
+        let migrated_errors = migration
+            .record
+            .get("migration_errors")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        assert!(migrated_errors
+            .iter()
+            .any(|error| error.as_str().map(|text| text.contains("required_lanes")).unwrap_or(false)));
+        assert_ne!(
+            signoff::evaluate(&migration.record, Some(signoff_today())).decision,
+            "go"
+        );
+
+        let source = serde_json::json!(["not", "an", "object"]);
+        let source_snapshot = source.clone();
+        let non_object = signoff::migrate_record(&source);
+        assert_eq!(source, source_snapshot);
+        assert_eq!(
+            non_object.report.get("source_format").and_then(Value::as_str),
+            Some("not-an-object")
+        );
+        assert_eq!(
+            non_object.report.get("same_candidate").and_then(Value::as_bool),
+            Some(false)
+        );
+        assert_eq!(
+            non_object.report.get("status").and_then(Value::as_str),
+            Some("incomplete")
+        );
+    }
+
+    #[test]
+    fn signoff_alias_normalization_is_exact_and_conflicts_stay_incomplete() {
+        assert_eq!(
+            signoff::normalize_lane_id("identity_organization"),
+            "identity_boundaries"
+        );
+        assert_eq!(
+            signoff::normalize_lane_id(" identity_organization "),
+            "identity_boundaries"
+        );
+        assert_eq!(
+            signoff::normalize_lane_id(" unknown_lane "),
+            " unknown_lane "
+        );
+
+        let mut legacy = legacy_complete_record();
+        set_legacy_control(&mut legacy, 0, "status", Value::String("pass".to_string()));
+        let migration = signoff::migrate_record(&legacy);
+        assert_eq!(
+            migration.report.get("status").and_then(Value::as_str),
+            Some("incomplete")
+        );
+        assert!(migration.errors.iter().any(|error| {
+            error.contains("mixed or conflicting aliases for status")
+                && error.contains("status")
+                && error.contains("result")
+        }));
+        assert_ne!(
+            signoff::evaluate(&migration.record, Some(signoff_today())).decision,
+            "go"
+        );
+    }
+
+    #[test]
+    fn signoff_migration_normalizes_supported_versioned_and_blank_aliases() {
+        let mut record = signoff_bundle();
+        if let Some(candidate) = record.get_mut("candidate").and_then(Value::as_object_mut) {
+            if let Some(value) = candidate.remove("build_id") {
+                candidate.insert("buildId".to_string(), value);
+            }
+            if let Some(cohort) = candidate.get_mut("cohort").and_then(Value::as_object_mut) {
+                if let Some(value) = cohort.remove("max_accounts") {
+                    cohort.insert("maxAccounts".to_string(), value);
+                }
+            }
+        }
+        if let Some(Value::Array(lanes)) = record.get_mut("lanes") {
+            if let Some(lane) = lanes.get_mut(0).and_then(Value::as_object_mut) {
+                if let Some(value) = lane.remove("status") {
+                    lane.insert("result".to_string(), value);
+                }
+                if let Some(value) = lane.remove("expires") {
+                    lane.insert("expiresAt".to_string(), value);
+                }
+            }
+        }
+        let snapshot = record.clone();
+        let migration = signoff::migrate_record(&record);
+        assert_eq!(record, snapshot);
+        assert_eq!(
+            migration.report.get("status").and_then(Value::as_str),
+            Some("complete"),
+            "{}",
+            migration.report
+        );
+        assert!(migration.errors.is_empty(), "{:?}", migration.errors);
+        let candidate = migration
+            .record
+            .get("candidate")
+            .and_then(Value::as_object)
+            .expect("candidate object");
+        assert!(candidate.contains_key("build_id"));
+        assert!(!candidate.contains_key("buildId"));
+        let cohort = candidate
+            .get("cohort")
+            .and_then(Value::as_object)
+            .expect("cohort object");
+        assert!(cohort.contains_key("max_accounts"));
+        assert!(!cohort.contains_key("maxAccounts"));
+        let first_lane = migration
+            .record
+            .get("lanes")
+            .and_then(Value::as_array)
+            .and_then(|lanes| lanes.first())
+            .and_then(Value::as_object)
+            .expect("first lane");
+        assert!(first_lane.contains_key("status"));
+        assert!(!first_lane.contains_key("result"));
+        assert!(first_lane.contains_key("expires"));
+        assert!(!first_lane.contains_key("expiresAt"));
+        let normalized = migration
+            .report
+            .get("normalized_fields")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        assert!(normalized.iter().any(|entry| {
+            entry.get("from").and_then(Value::as_str) == Some("candidate.buildId")
+                && entry.get("to").and_then(Value::as_str) == Some("candidate.build_id")
+        }));
+        assert!(normalized.iter().any(|entry| {
+            entry.get("from").and_then(Value::as_str) == Some("candidate.cohort.maxAccounts")
+                && entry.get("to").and_then(Value::as_str) == Some("candidate.cohort.max_accounts")
+        }));
+        assert!(normalized.iter().any(|entry| {
+            entry.get("from").and_then(Value::as_str) == Some("lane 1.result")
+                && entry.get("to").and_then(Value::as_str) == Some("lane 1.status")
+        }));
+        assert_eq!(
+            signoff::evaluate(&migration.record, Some(signoff_today())).decision,
+            "go"
+        );
+
+        let mut legacy = legacy_complete_record();
+        set_legacy_control(&mut legacy, 0, "result", Value::String(String::new()));
+        if let Some(controls) = legacy.get_mut("controls").and_then(Value::as_array_mut) {
+            if let Some(control) = controls.get_mut(1).and_then(Value::as_object_mut) {
+                control.remove("expires_at");
+                control.insert("expiresAt".to_string(), Value::String(String::new()));
+            }
+        }
+        let migration = signoff::migrate_record(&legacy);
+        let lanes = migration
+            .record
+            .get("lanes")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let first = lanes[0].as_object().expect("first lane");
+        assert_eq!(first.get("status"), Some(&Value::String(String::new())));
+        assert!(!first.contains_key("result"));
+        let second = lanes[1].as_object().expect("second lane");
+        assert_eq!(second.get("expires"), Some(&Value::String(String::new())));
+        assert!(!second.contains_key("expiresAt"));
+        assert_eq!(
+            signoff::evaluate(&migration.record, Some(signoff_today())).decision,
+            "no_go"
+        );
+    }
+
+    #[test]
+    fn signoff_validators_reject_public_risk_refs_unknown_cohort_fields_and_bad_migration_errors() {
+        let mut risk_bundle = signoff_bundle();
+        if let Some(map) = risk_bundle.as_object_mut() {
+            map.insert(
+                "residual_risks".to_string(),
+                serde_json::json!([{
+                    "severity": "high",
+                    "scope": "synthetic export",
+                    "approved_by": "Security lead",
+                    "expires": "2027-01-31",
+                    "private_evidence_ref": "https://example.com/evidence"
+                }]),
+            );
+        }
+        let risk_errors = signoff::validate_bundle(&risk_bundle);
+        assert!(risk_errors.iter().any(|error| {
+            error.contains("residual risk 1") && error.contains("restricted://")
+        }));
+        assert_eq!(
+            signoff::evaluate(&risk_bundle, Some(signoff_today())).decision,
+            "no_go"
+        );
+
+        if let Some(map) = risk_bundle.as_object_mut() {
+            map.insert(
+                "residual_risks".to_string(),
+                serde_json::json!([{
+                    "severity": "high",
+                    "scope": "synthetic export",
+                    "approved_by": "Security lead",
+                    "expires": "2027-01-31",
+                    "private_evidence_ref": "restricted://assurance/pilot/risk"
+                }]),
+            );
+        }
+        assert_eq!(
+            signoff::evaluate(&risk_bundle, Some(signoff_today())).decision,
+            "go"
+        );
+
+        let mut unknown_cohort = signoff_bundle();
+        if let Some(candidate) = unknown_cohort
+            .get_mut("candidate")
+            .and_then(Value::as_object_mut)
+        {
+            if let Some(cohort) = candidate.get_mut("cohort").and_then(Value::as_object_mut) {
+                cohort.insert(
+                    "unexpected".to_string(),
+                    Value::String("synthetic".to_string()),
+                );
+            }
+        }
+        let cohort_errors = signoff::validate_bundle(&unknown_cohort);
+        assert!(cohort_errors
+            .iter()
+            .any(|error| error.contains("cohort: unexpected fields unexpected")));
+        assert_eq!(
+            signoff::evaluate(&unknown_cohort, Some(signoff_today())).decision,
+            "no_go"
+        );
+
+        let mut bad_migration = signoff_bundle();
+        if let Some(map) = bad_migration.as_object_mut() {
+            map.insert(
+                "migration_errors".to_string(),
+                serde_json::json!([""]),
+            );
+        }
+        let migration_errors = signoff::validate_bundle(&bad_migration);
+        assert!(migration_errors
+            .iter()
+            .any(|error| error.contains("migration_errors[0]")));
+        assert_eq!(
+            signoff::evaluate(&bad_migration, Some(signoff_today())).decision,
+            "no_go"
+        );
+    }
+
+    #[test]
+    fn signoff_residual_risk_expiry_boundary_blocks_from_expiry_day() {
+        let mut bundle = signoff_bundle();
+        if let Some(map) = bundle.as_object_mut() {
+            map.insert(
+                "residual_risks".to_string(),
+                serde_json::json!([{
+                    "severity": "high",
+                    "scope": "synthetic export",
+                    "approved_by": "Security lead",
+                    "expires": "2026-12-15",
+                    "private_evidence_ref": "restricted://assurance/pilot/risk"
+                }]),
+            );
+        }
+        for (date, expected_decision) in [
+            ("2026-12-14", "go"),
+            ("2026-12-15", "no_go"),
+            ("2026-12-16", "no_go"),
+        ] {
+            let today = Date::parse(date).expect("date");
+            assert_eq!(
+                signoff::evaluate(&bundle, Some(today)).decision,
+                expected_decision,
+                "{date}"
+            );
+        }
+    }
+
+    #[test]
+    fn signoff_redaction_hardens_structured_labels_schemes_paths_and_public_safety() {
+        let mut bundle = signoff_bundle();
+        set_candidate_field(
+            &mut bundle,
+            "build_id",
+            serde_json::json!({"email": "secret@example.com", "tenant_id": "doc-42"}),
+        );
+        set_candidate_field(
+            &mut bundle,
+            "review_owner",
+            Value::String("restricted://assurance/private/acme".to_string()),
+        );
+        let public = signoff::public_report(&bundle, None, Some(signoff_today()))
+            .expect("safe structured public");
+        let rendered = serde_json::to_string(&public).expect("render public");
+        for secret in [
+            "secret@example.com",
+            "tenant_id",
+            "doc-42",
+            "restricted://assurance",
+            "private/acme",
+        ] {
+            assert!(!rendered.contains(secret), "leaked {secret}");
+        }
+        assert!(signoff::public_safety_problems(&public).is_empty());
+
+        let label = signoff::safe_label(Some(&Value::String(
+            r"token=abc path=/home/private/x C:\Users\alice\secret secret@example.com file:///home/x/secret"
+                .to_string(),
+        )));
+        assert!(!label.contains("/home/private"));
+        assert!(!label.contains(r"C:\Users"));
+        assert!(!label.contains("secret@example.com"));
+        assert!(!label.contains("file://"));
+
+        let mut unsafe_public =
+            signoff::public_report(&signoff_bundle(), None, Some(signoff_today()))
+                .expect("public");
+        if let Some(map) = unsafe_public.as_object_mut() {
+            map.insert(
+                "untested".to_string(),
+                serde_json::json!(["durable_data", "durable_data"]),
+            );
+        }
+        assert!(signoff::public_safety_problems(&unsafe_public)
+            .iter()
+            .any(|problem| problem.contains("duplicate lane id")));
+
+        let mut unsafe_public =
+            signoff::public_report(&signoff_bundle(), None, Some(signoff_today()))
+                .expect("public");
+        if let Some(decision) = unsafe_public
+            .get_mut("decision")
+            .and_then(Value::as_object_mut)
+        {
+            decision.insert(
+                "owner".to_string(),
+                Value::String("tenant_id=doc-42".to_string()),
+            );
+        }
+        assert!(signoff::public_safety_problems(&unsafe_public)
+            .iter()
+            .any(|problem| problem.contains("identifier assignment")));
+
+        let mut unsafe_public =
+            signoff::public_report(&signoff_bundle(), None, Some(signoff_today()))
+                .expect("public");
+        if let Some(decision) = unsafe_public
+            .get_mut("decision")
+            .and_then(Value::as_object_mut)
+        {
+            decision.insert(
+                "owner".to_string(),
+                Value::String("file:///home/private/x".to_string()),
+            );
+        }
+        assert!(signoff::public_safety_problems(&unsafe_public)
+            .iter()
+            .any(|problem| problem.contains("URL in public record")));
     }
 }
