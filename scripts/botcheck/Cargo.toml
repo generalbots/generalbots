@@ -125,3 +125,18 @@ required-features = ["tools"]
 name = "check-console-log"
 path = "src/bin/check-console-log.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "check-security-workflow-host-neutral"
+path = "src/bin/check-security-workflow-host-neutral.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-security-dependency-pins"
+path = "src/bin/check-security-dependency-pins.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-dependency-pins"
+path = "src/bin/check-dependency-pins.rs"
+required-features = ["tools"]

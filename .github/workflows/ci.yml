@@ -721,8 +721,8 @@ jobs:
       - name: Dependency exact-pin guard (IMP-10)
         run: |
           set -euo pipefail
-          python3 scripts/check_dependency_pins.py
-          python3 scripts/check_dependency_pins.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-dependency-pins
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-dependency-pins -- --self-test
 
       # #2545 — the three app manifests must agree: every APPS_REGISTRY id is
       # classified in .product (apps/preview/hidden or core), every listed id
