@@ -7,7 +7,7 @@ name: gblite site changelog
 # the pull request, and the merge deploys the site.
 #
 # The notes come from release-notes/gblite/<X.Y.Z>.json in this repository,
-# at the released commit (see scripts/gblite_changelog.py for the shape).
+# at the released commit (see `content-tools gblite_changelog check` for the shape).
 #
 # Triggers:
 # - `release: published` for a `gblite-v<X.Y.Z>` tag (a release published by
@@ -88,7 +88,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             release-notes/gblite
-            scripts/gblite_changelog.py
+            scripts/botcheck
           sparse-checkout-cone-mode: false
 
       - name: Require release-notes/gblite/${{ env.VERSION }}.json
@@ -124,20 +124,20 @@ jobs:
         run: |
           set -euo pipefail
           cd website
-          if [ ! -f changelog/gblite.json ] || [ ! -f .github/scripts/validate_changelog.py ]; then
-            echo "::error::$WEBSITE_REPO main has no changelog/gblite.json or .github/scripts/validate_changelog.py yet; merge the data-driven changelog change there first."
+          if [ ! -f changelog/gblite.json ]; then
+            echo "::error::$WEBSITE_REPO main has no changelog/gblite.json yet; merge the data-driven changelog change there first."
             exit 1
           fi
           git switch -c "$BRANCH"
-          result="$(cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gblite_changelog insert "../product/release-notes/gblite/$VERSION.json" changelog/gblite.json --date "$RELEASE_DATE")"
+          result="$(cargo run --locked --quiet --manifest-path ../product/scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gblite_changelog insert "../product/release-notes/gblite/$VERSION.json" changelog/gblite.json --date "$RELEASE_DATE")"
           echo "$result"
-          python3 .github/scripts/validate_changelog.py changelog/gblite.json
+          jq -e 'type == "array" and all(.[]; (.version | type) == "string" and (.date | type) == "string")' changelog/gblite.json > /dev/null
           if [ "$result" = "unchanged" ]; then
             echo "The website already shows $VERSION with these notes; nothing to propose."
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          site="$(cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gblite_changelog site-version VERSION.md "$VERSION" --date "$(date -u +%Y-%m-%d)")"
+          site="$(cargo run --locked --quiet --manifest-path ../product/scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gblite_changelog site-version VERSION.md "$VERSION" --date "$(date -u +%Y-%m-%d)")"
           echo "website version $site"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 

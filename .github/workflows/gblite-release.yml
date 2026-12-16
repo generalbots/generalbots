@@ -537,7 +537,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             release-notes/gblite
-            scripts/gblite_changelog.py
           sparse-checkout-cone-mode: false
 
       - name: Write the release text

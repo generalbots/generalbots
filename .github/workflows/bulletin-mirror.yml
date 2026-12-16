@@ -97,7 +97,7 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- bulletin_mirror build \
             --source website --revision "$WEBSITE_REF" --out /tmp/bulletin
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- bulletin_mirror verify --bundle /tmp/bulletin
-          prefix=$(python3 -c 'import json; print(json.load(open("/tmp/bulletin/manifest.json"))["tree_digest"][:16])')
+          prefix=$(jq -r '.tree_digest[:16]' /tmp/bulletin/manifest.json)
           echo "BULLETIN_PREFIX=$prefix" >> "$GITHUB_ENV"
           {
             echo "### Bulletin mirror"
@@ -135,7 +135,7 @@ jobs:
           tag="bulletin-${BULLETIN_PREFIX}"
           gh release create "$tag" /tmp/bulletin/* \
             --repo "$GH_REPO" --title "Security bulletin $tag" \
-            --notes "Immutable advisory tree, revision $WEBSITE_REF. Verify with scripts/bulletin_mirror.py."
+            --notes "Immutable advisory tree, revision $WEBSITE_REF. Verify with the Rust content-tools bulletin_mirror verify command."
           echo "published $tag to $GH_REPO"
       - name: Publish to independent second surface
         env:
