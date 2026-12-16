@@ -7,7 +7,7 @@
 //!
 //! * CSP is delivered as `Content-Security-Policy-Report-Only`. The suite still
 //!   ships roughly a thousand inline `on*=` handlers (tracked by the
-//!   `scripts/check_inline_handlers.py` ratchet), so enforcing
+//!   `check-suite-assets inline-handlers` ratchet), so enforcing
 //!   `script-src 'self'` today would blank the app. Report-only gives us the
 //!   violations without breaking chat, Drive or the desktop shell.
 //!   A handler-scoped policy that carries `sandbox` (a published WebA document

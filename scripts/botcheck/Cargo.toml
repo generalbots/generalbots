@@ -65,3 +65,38 @@ required-features = ["site"]
 name = "offline-payload"
 path = "src/bin/offline-payload.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "check-dev-env-release"
+path = "src/bin/check-dev-env-release.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-router-merges"
+path = "src/bin/check-router-merges.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-suite-assets"
+path = "src/bin/check-suite-assets.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-target-blank"
+path = "src/bin/check-target-blank.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-tauri-ipc-hygiene"
+path = "src/bin/check-tauri-ipc-hygiene.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-suite-i18n-pt-strings"
+path = "src/bin/check-suite-i18n-pt-strings.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-botbook-identity"
+path = "src/bin/check-botbook-identity.rs"
+required-features = ["tools"]

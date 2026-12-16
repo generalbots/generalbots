@@ -569,8 +569,8 @@ jobs:
       - name: Reverse-tabnabbing guard (#2327)
         run: |
           set -euo pipefail
-          python3 scripts/check_target_blank.py --self-test
-          python3 scripts/check_target_blank.py --check
+          cargo test --locked --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-target-blank
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-target-blank -- --check
 
       # #2295 — native alert()/confirm()/prompt() are blocked in the desktop
       # webview and bypass the themed, accessible GBModal contract. The guard
@@ -685,7 +685,7 @@ jobs:
       # boot chain and leave the user with no way to clear it. Every JSON read
       # must go through gbStoreGet(), which self-heals and logs the dropped key.
       - name: Tauri IPC hygiene guard (#2497)
-        run: python3 scripts/check-tauri-ipc-hygiene.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-tauri-ipc-hygiene
 
       - name: LocalStorage read guard (#2310)
         run: |
@@ -791,8 +791,8 @@ jobs:
       - name: "Guard: BotBook product identity (#3274)"
         run: |
           set -euo pipefail
-          python3 scripts/check_botbook_identity.py --self-test
-          python3 scripts/check_botbook_identity.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-botbook-identity -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-botbook-identity
 
       # #2459 — the four office metric hooks were once exported but never
       # called, so /metrics silently showed no samples. This gate fails when a
@@ -1038,8 +1038,8 @@ jobs:
         # status 101 before listening, which took production down on 2026-12-07.
         run: |
           set -euo pipefail
-          python3 scripts/check_router_merges.py --self-test
-          python3 scripts/check_router_merges.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-router-merges -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-router-merges
       - name: BotBook redirect map (#3007)
         # botbook/redirects.json is the source of truth for retired pages;
         # redirects.caddy is generated from it. A stale map means a deleted page
@@ -1364,7 +1364,7 @@ jobs:
           python3 scripts/check_app_transport.py
           python3 scripts/check_suite_infrastructure.py --check-reference-apps
           python3 botui/ui/suite/audit/app-404-smoke.py --self-test
-          python3 scripts/check_suite_js_size.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-assets -- js-size
           node botui/ui/suite/tests/webtest-ui-bootbudget.js
           node botui/ui/suite/tests/webtest-sanitize-xss.js
           node botui/ui/suite/tests/webtest-ui-aria.js
@@ -1698,7 +1698,7 @@ jobs:
       - name: "Guard: app audits, campaigns and per-app workflows (#3361/#3363/#3383/#3464/#3614)"
         run: |
           set -euo pipefail
-          python3 scripts/check_duplicate_scripts.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-assets -- duplicate-scripts
           node botui/ui/suite/tests/issue_3361_offline.js
           node botui/ui/suite/tests/issue_3361_handoff_kyc_offline.js
           # #4103 — a delayed response for a customer the agent already left
