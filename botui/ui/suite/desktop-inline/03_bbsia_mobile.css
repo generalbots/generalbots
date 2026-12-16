@@ -1,6 +1,36 @@
     /* BBSIA mobile: the chat is the product. Hide the rail and give the
        conversation the full viewport instead of a 90px sliver. */
     @media (max-width: 768px) {
+        /* #4333 — the suite behaves like a fixed app shell on a phone. Pull-to-
+           refresh at the page edge must never reload the shell; each inner pane
+           contains its own vertical overscroll instead of chaining to the browser. */
+        html,
+        body {
+            overscroll-behavior-y: none;
+            overscroll-behavior-x: none;
+        }
+        .window-body,
+        .window-body-glass,
+        .main-wrapper,
+        .workspace-v15,
+        #desktop-content,
+        .chat-content-wrapper,
+        #chat-app,
+        #chat-app .chat-content-wrapper,
+        #chat-app #messages,
+        #chat-app .chat-pane,
+        #chat-app .chat-pane-messages,
+        .gb-chat-view,
+        .gb-conversation,
+        .gb-empty-state,
+        .chat-sidebar-conversations,
+        .gb-rail-middle,
+        .content-section,
+        .gb-drive-view,
+        .gb-settings-view {
+            overscroll-behavior-y: contain;
+            overscroll-behavior-x: none;
+        }
         /* #2416 — the rail is a drawer, not a deleted element. `display:none`
            could never be undone by the toggle, so the
            history and the Apps rail were unreachable on a phone. */

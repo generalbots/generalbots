@@ -69,6 +69,15 @@ html[data-color-scheme="dark"][data-gb-chat-pattern="image"] #chat-app {
     background-blend-mode: normal;
 }
 
+/* #4331 — on a phone the transcript gets the space: tighter gutters and gaps,
+   keeping the reading column and message content unchanged. */
+@media (max-width: 768px) {
+    #chat-app #messages {
+        padding: 12px 12px 6px;
+        gap: var(--id-space-4);
+    }
+}
+
 html[data-gb-chat-pattern="dots"] #chat-app {
     background-image: radial-gradient(color-mix(in srgb, var(--id-accent) 34%, transparent) 1px, transparent 1px);
     background-size: 12px 12px;

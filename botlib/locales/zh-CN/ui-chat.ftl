@@ -603,7 +603,6 @@ chat-controls-agent-label = 代理（虚拟机）
 chat-controls-agent-hint = 允许在工作区/虚拟机中执行
 chat-controls-live-label = 实时生成
 chat-controls-live-hint = 通过界面提示在应用（文档/画布）中生成
-chat-controls-live-blocked = 需要代理（虚拟机）— 虚拟机关闭时禁用
 chat-controls-media-label = 媒体类型
 chat-controls-media-hint = 所需的输出/产物
 chat-controls-usage-section = 用量与速度

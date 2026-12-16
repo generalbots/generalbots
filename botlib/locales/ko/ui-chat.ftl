@@ -626,7 +626,6 @@ chat-controls-agent-label = 에이전트(VM)
 chat-controls-agent-hint = 워크스페이스/VM 실행 허용
 chat-controls-live-label = 라이브 생성
 chat-controls-live-hint = UI 힌트로 앱(문서/캔버스)에서 생성
-chat-controls-live-blocked = 에이전트(VM) 필요 — VM이 꺼져 있는 동안 비활성화됨
 chat-controls-media-label = 미디어 유형
 chat-controls-media-hint = 원하는 출력/결과물
 chat-controls-usage-section = 사용량 및 속도

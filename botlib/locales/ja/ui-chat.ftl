@@ -603,7 +603,6 @@ chat-controls-agent-label = エージェント（VM）
 chat-controls-agent-hint = ワークスペース/VM での実行を許可
 chat-controls-live-label = ライブ生成
 chat-controls-live-hint = UI ヒントでアプリ（ドキュメント/キャンバス）内に生成
-chat-controls-live-blocked = エージェント（VM）が必要です — VM がオフの間は無効です
 chat-controls-media-label = メディアの種類
 chat-controls-media-hint = 希望する出力/成果物
 chat-controls-usage-section = 使用量と速度

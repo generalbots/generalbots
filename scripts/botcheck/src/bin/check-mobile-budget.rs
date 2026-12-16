@@ -169,6 +169,114 @@ fn measure(root: &Path, rules: &Rules) -> Result<BTreeMap<String, i64>, Box<dyn 
     Ok(measure_files(&files, rules))
 }
 
+fn read_suite_file(root: &Path, rel: &str) -> Result<String, Box<dyn std::error::Error>> {
+    Ok(fs::read_to_string(root.join(rel))?)
+}
+
+fn require_check(failures: &mut Vec<String>, condition: bool, label: &str) {
+    if !condition {
+        failures.push(label.to_string());
+    }
+}
+
+fn mobile_shell_regressions(root: &Path) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let mut failures = Vec::new();
+
+    // #4327 — compact phone launcher without changing the desktop geometry.
+    let start_css = read_suite_file(root, "botui/ui/suite/css/desktop/start-menu.css")?;
+    require_check(
+        &mut failures,
+        start_css.contains("minmax(64px, 1fr)") && start_css.contains("min-height: 68px"),
+        "launcher mobile compact tile grid",
+    );
+    require_check(
+        &mut failures,
+        start_css.contains("width: 660px")
+            && start_css.contains("grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));"),
+        "launcher desktop geometry preserved",
+    );
+    let menu_js = read_suite_file(
+        root,
+        "botui/ui/suite/js/window-manager/05a_start_menu_user.js",
+    )?;
+    require_check(
+        &mut failures,
+        menu_js.contains("function fitMobileMenu()")
+            && menu_js.contains("removeProperty(\"left\")"),
+        "launcher mobile anchor reset",
+    );
+
+    // #4332 — Live generation is independent from Agent (VM).
+    let core = read_suite_file(root, "botui/ui/suite/chat/modules/46_chat_controls_core.js")?;
+    require_check(
+        &mut failures,
+        !core.contains("agent && wanted")
+            && !core.contains("!!state.agent &&")
+            && core.contains("appAutomation: appAutomation"),
+        "live generation state independent of agent",
+    );
+    let controls =
+        read_suite_file(root, "botui/ui/suite/chat/modules/46_chat_controls.js")?;
+    require_check(
+        &mut failures,
+        !controls.contains("app.disabled = !s.agent")
+            && !controls.contains("Requires Agent")
+            && !controls.contains("if (!P.getState().agent)"),
+        "live generation control independent of agent",
+    );
+
+    // #4331 — compact mobile chat top and composer height.
+    let composer =
+        read_suite_file(root, "botui/ui/suite/chat/chat-composer-actions.css")?;
+    require_check(
+        &mut failures,
+        composer.contains("padding: 6px 6px 4px")
+            && composer.contains("min-height: 32px")
+            && composer.contains("margin-block: -6px"),
+        "chat mobile composer compact height",
+    );
+    require_check(
+        &mut failures,
+        composer.contains(".gb-parity-engine-status")
+            && composer[composer.find(".gb-parity-engine-status").unwrap_or(0)..]
+                .contains("display: none"),
+        "chat mobile duplicate status hidden",
+    );
+    let header =
+        read_suite_file(root, "botui/ui/suite/chat/chat-conversation-header.css")?;
+    require_check(
+        &mut failures,
+        header.contains("@media (max-width: 768px)")
+            && header.contains("padding: 2px 72px 2px 6px"),
+        "chat mobile header compact",
+    );
+    let look = read_suite_file(root, "botui/ui/suite/chat/chat-assistant-look.css")?;
+    require_check(
+        &mut failures,
+        look.contains("padding: 12px 12px 6px"),
+        "chat mobile transcript gains space",
+    );
+
+    // #4333 — fixed mobile app shell, no browser pull-to-refresh.
+    let bbsia =
+        read_suite_file(root, "botui/ui/suite/desktop-inline/03_bbsia_mobile.css")?;
+    require_check(
+        &mut failures,
+        bbsia.contains("overscroll-behavior-y: none")
+            && bbsia.contains("overscroll-behavior-y: contain"),
+        "mobile shell pull-to-refresh prevention",
+    );
+    let global = read_suite_file(root, "botui/ui/suite/css/global.css")?;
+    require_check(
+        &mut failures,
+        global.contains("overscroll-behavior-y: none")
+            && global.contains("overscroll-behavior: contain"),
+        "global scroll containment",
+    );
+
+    Ok(failures)
+}
+
 fn json_to_int(value: &Value) -> Option<i64> {
     match value {
         Value::Number(number) => number
@@ -336,7 +444,7 @@ fn self_test(rules: &Rules) -> Result<bool, Box<dyn std::error::Error>> {
 }
 
 fn usage() -> &'static str {
-    "usage: check-mobile-budget [-h] (--check | --write-baseline | --self-test)\n"
+    "usage: check-mobile-budget [-h] (--check | --write-baseline | --self-test | --mobile-shell)\n"
 }
 
 fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
@@ -347,11 +455,13 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let mut want_check = false;
     let mut want_write = false;
     let mut want_self_test = false;
+    let mut want_mobile_shell = false;
     for arg in &args {
         match arg.as_str() {
             "--check" => want_check = true,
             "--write-baseline" => want_write = true,
             "--self-test" => want_self_test = true,
+            "--mobile-shell" => want_mobile_shell = true,
             "-h" | "--help" => {
                 print!("{}", usage());
                 println!();
@@ -362,6 +472,7 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
                 println!("  --check         fail if a count rose above baseline");
                 println!("  --write-baseline  record the current counts");
                 println!("  --self-test     prove the ratchet logic offline");
+                println!("  --mobile-shell  verify #4327/#4331/#4332/#4333 UI regressions");
                 return Ok(ExitCode::SUCCESS);
             }
             other => {
@@ -371,16 +482,31 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
             }
         }
     }
-    let selected = [want_check, want_write, want_self_test].iter().filter(|flag| **flag).count();
+    let selected = [want_check, want_write, want_self_test, want_mobile_shell]
+        .iter()
+        .filter(|flag| **flag)
+        .count();
     if selected == 0 {
         eprint!("{}", usage());
-        eprintln!("check-mobile-budget: error: one of the arguments --check --write-baseline --self-test is required");
+        eprintln!("check-mobile-budget: error: one of the arguments --check --write-baseline --self-test --mobile-shell is required");
         return Ok(ExitCode::from(2));
     }
     if selected > 1 {
         eprint!("{}", usage());
-        eprintln!("check-mobile-budget: error: the arguments --check --write-baseline --self-test are mutually exclusive");
+        eprintln!("check-mobile-budget: error: the arguments --check --write-baseline --self-test --mobile-shell are mutually exclusive");
         return Ok(ExitCode::from(2));
+    }
+
+    if want_mobile_shell {
+        let failures = mobile_shell_regressions(&root)?;
+        if failures.is_empty() {
+            println!("mobile-shell: OK (#4327 #4331 #4332 #4333)");
+            return Ok(ExitCode::SUCCESS);
+        }
+        for failure in &failures {
+            println!("mobile-shell FAIL: {failure}");
+        }
+        return Ok(ExitCode::FAILURE);
     }
 
     let rules = Rules::new()?;
@@ -419,6 +545,17 @@ mod tests {
         assert_eq!(interactive_selector("button svg", &rules), "");
         assert_eq!(interactive_selector(".close::before", &rules), "");
         assert_eq!(interactive_selector("button, .tab", &rules), "button , .tab");
+        Ok(())
+    }
+
+    #[test]
+    fn mobile_shell_regressions_hold_in_checkout() -> Result<(), Box<dyn std::error::Error>> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let failures = mobile_shell_regressions(&root)?;
+        assert!(
+            failures.is_empty(),
+            "mobile shell regressions: {failures:?}"
+        );
         Ok(())
     }
 }

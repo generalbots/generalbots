@@ -250,9 +250,14 @@
     .gb-motor { border-left: 0; }
     .gb-motor > .gb-engine-label { display: none; }
     .gb-composer-keyhint { font-size: 0; }
-    .gb-conversation { padding: 16px 12px; }
+    .gb-conversation { padding: 14px 12px 24px; }
     .gb-msg-user { max-width: 88%; }
     .gb-chat-view .gb-block-header { flex-wrap: wrap; }
+    /* #4331 — compact phone composer and transcript spacing. */
+    .gb-composer-fields textarea { min-height: 44px; max-height: 140px; padding: 6px 6px; }
+    .gb-chat-view .gb-motor { flex: 1 1 auto; width: 100%; min-height: 0; }
+    .gb-engine-toggles { gap: 4px 10px; padding: 4px 8px; }
+    .gb-dock-above { padding: var(--id-space-1) var(--id-space-2) 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

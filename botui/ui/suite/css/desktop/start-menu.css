@@ -288,12 +288,98 @@
 }
 
 /* ── Responsive ── */
+/* #4327 — the phone launcher is a compact bottom sheet: edge-to-edge, five
+   narrow columns at 360px, 44px icons and two-line labels. The desktop
+   launcher above is untouched. */
 @media (max-width: 768px) {
+  .start-menu-overlay {
+    align-items: flex-end;
+    justify-content: stretch;
+    padding: 0;
+    overscroll-behavior: contain;
+  }
   .start-menu {
-    width: 100vw;
-    max-height: 70vh;
-    border-radius: 20px 20px 0 0;
-    margin-top: auto;
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: 100vw;
+    max-height: min(82dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 8px));
+    border-radius: 18px 18px 0 0;
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .start-menu-search-wrap {
+    padding: 8px 10px;
+  }
+  .start-menu-search {
+    padding: var(--id-space-1) var(--id-space-2);
+  }
+  .start-menu-search input {
+    font-size: var(--id-text-base);
+  }
+  .start-menu-body {
+    padding: 4px 8px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .start-menu-body::-webkit-scrollbar {
+    width: 6px;
+  }
+  .start-menu-section-title {
+    padding: 6px 4px 4px;
+    letter-spacing: .06em;
+  }
+  .start-menu-grid {
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .start-menu-app {
+    min-height: 68px;
+    min-width: 0;
+    gap: 4px;
+    padding: 6px 4px;
+    touch-action: manipulation;
+  }
+  .start-menu-app:hover {
+    transform: none;
+  }
+  .start-menu-app-icon {
+    flex: none;
+  }
+  .start-menu-app:hover .start-menu-app-icon {
+    transform: none;
+  }
+  .start-menu-app-label {
+    width: 100%;
+    max-width: 100%;
+    font-size: var(--id-text-xs);
+    line-height: 1.2;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .start-menu-recent {
+    padding: 2px 4px 6px;
+  }
+  .start-menu-footer {
+    gap: 8px;
+    padding: 6px 10px;
+  }
+  .start-menu-power {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    touch-action: manipulation;
+  }
+  .start-menu-filter-empty {
+    padding: 20px 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

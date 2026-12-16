@@ -603,7 +603,6 @@ chat-controls-agent-label = Agente (VM)
 chat-controls-agent-hint = Permitir ejecución en workspace/VM
 chat-controls-live-label = Generación en vivo
 chat-controls-live-hint = Generar en apps (documentos/lienzo) con sugerencias de la UI
-chat-controls-live-blocked = Requiere Agente (VM) — desactivado mientras la VM está apagada
 chat-controls-media-label = Tipo de contenido
 chat-controls-media-hint = Salida/artefacto deseado
 chat-controls-usage-section = Uso y velocidad

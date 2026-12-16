@@ -626,7 +626,6 @@ chat-controls-agent-label = Агент (ВМ)
 chat-controls-agent-hint = Разрешить выполнение в рабочей области/ВМ
 chat-controls-live-label = Живая генерация
 chat-controls-live-hint = Создавать в приложениях (документы/холст) по подсказкам интерфейса
-chat-controls-live-blocked = Требуется агент (ВМ) — отключено, пока ВМ выключена
 chat-controls-media-label = Тип медиа
 chat-controls-media-hint = Желаемый вывод/артефакт
 chat-controls-usage-section = Использование и скорость

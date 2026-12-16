@@ -77,15 +77,18 @@
       }
       var parsed = JSON.parse(raw);
       var agent = typeof parsed.agent === "boolean" ? parsed.agent : DEFAULTS.agent;
-      var wanted = typeof parsed.appAutomationWanted === "boolean"
+      // #4332 — Live generation (ui_plan/UI hints) is independent of the
+      // Agent (VM) switch. appAutomationWanted is kept only to read older
+      // records that stored both fields; neither toggle gates the other.
+      var appAutomation = typeof parsed.appAutomationWanted === "boolean"
         ? parsed.appAutomationWanted
         : (typeof parsed.appAutomation === "boolean" ? parsed.appAutomation : DEFAULTS.appAutomation);
       return {
         web: typeof parsed.web === "boolean" ? parsed.web : DEFAULTS.web,
         mediaType: typeof parsed.mediaType === "string" ? parsed.mediaType : DEFAULTS.mediaType,
         agent: agent,
-        appAutomationWanted: wanted,
-        appAutomation: agent && wanted,
+        appAutomationWanted: appAutomation,
+        appAutomation: appAutomation,
       };
     } catch (e) {
       return Object.assign({}, DEFAULTS);
@@ -115,14 +118,14 @@
       }
     } catch (e) { window.gbLogError ? gbLogError(e, "getState") : console.error("getState", e); }
     var agent = !!state.agent;
-    var wanted = state.appAutomationWanted !== undefined
+    var appAutomation = state.appAutomationWanted !== undefined
       ? !!state.appAutomationWanted
       : !!state.appAutomation;
     return {
       web: !!state.web,
       mediaType: state.mediaType || "auto",
       agent: agent,
-      appAutomation: agent && wanted,
+      appAutomation: appAutomation,
     };
   }
 
@@ -142,7 +145,9 @@
     if (typeof state.appAutomationWanted !== "boolean") {
       state.appAutomationWanted = !!state.appAutomation;
     }
-    state.appAutomation = !!state.agent && !!state.appAutomationWanted;
+    // #4332 — toggling Agent never resets Live generation and toggling Live
+    // generation never changes Agent; both are independent persisted values.
+    state.appAutomation = !!state.appAutomationWanted;
     if (JSON.stringify(state) !== before) write(state);
     syncWebToggle();
     render();

@@ -250,20 +250,30 @@ test("one control change writes one preference and opening enables nothing", fun
   assert.strictEqual(f.window.GBChatControls.getState().web, false, "the one preference changes");
 });
 
-test("Live generation stays tied to Agent and cannot be turned on directly", function () {
+test("Live generation stays independent of Agent and both toggles persist separately", function () {
   var f = fixture();
   f.window.GBChatControls.setState({ agent: false, appAutomation: false });
   f.openKeyboard();
+  var agent = f.panel.querySelector("#cc-agent");
   var app = f.panel.querySelector("#cc-app");
-  assert.strictEqual(app.disabled, true, "Live generation is disabled without Agent");
-  assert.strictEqual(app.checked, false, "Live generation is off without Agent");
+  assert.strictEqual(app.disabled, false, "Live generation remains enabled without Agent");
+  assert.strictEqual(app.checked, false, "Live generation starts from its own stored value");
   app.checked = true;
   fire(app, "change", {});
-  assert.strictEqual(f.window.GBChatControls.getState().appAutomation, false,
-    "a direct change cannot enable Live generation");
-  var liveRow = app.closest(".chat-controls-row");
-  assert.strictEqual(liveRow.querySelector("small").textContent.indexOf("Requires Agent") >= 0,
-    true, "the dependency is explained inline");
+  assert.strictEqual(f.window.GBChatControls.getState().appAutomation, true,
+    "Live generation turns on while Agent (VM) is off");
+  assert.strictEqual(f.window.GBChatControls.getState().agent, false,
+    "toggling Live generation does not turn Agent on");
+  agent.checked = true;
+  fire(agent, "change", {});
+  assert.strictEqual(f.window.GBChatControls.getState().appAutomation, true,
+    "toggling Agent does not reset Live generation");
+  agent.checked = false;
+  fire(agent, "change", {});
+  assert.strictEqual(f.window.GBChatControls.getState().appAutomation, true,
+    "Agent can be switched off again without losing Live generation");
+  assert.strictEqual(f.window.GBChatControls.getState().agent, false,
+    "Agent keeps its own stored value");
 });
 
 test("the popup groups model, response settings, usage and tools", function () {
