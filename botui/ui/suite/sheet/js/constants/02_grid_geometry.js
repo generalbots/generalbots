@@ -245,6 +245,7 @@
     this.rangeInFlight = null;
     this.lastSuccessRange = null;
     this.failedRange = null;
+    this.pendingRange = null;
     this.lastRenderedRange = null;
     this.hideRangeFailure();
   };

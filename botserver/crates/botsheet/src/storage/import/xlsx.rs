@@ -26,15 +26,34 @@ fn ensure_within_cell_cap(retained: usize, sheet_name: &str) -> Result<(), Strin
 /// Counts `marker` occurrences across a chunked byte stream using only a
 /// `marker.len() - 1` byte carry. A marker split across two reads is still
 /// counted; memory is constant regardless of the part size (#2530 streaming).
+///
+/// Tag-name markers (`<row`, `<c`) require an XML name boundary after the name
+/// so `<row>`, `<row/>`, `<c>`, `<c/>` and attributed forms all count while
+/// `<cols>` or `<cfRule>` do not.
 fn count_marker_in_chunk(chunk: &[u8], marker: &[u8], carry: &mut Vec<u8>) -> u64 {
+    let boundary_required = marker
+        .last()
+        .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'-' || *byte == b':');
     let mut combined = Vec::with_capacity(carry.len().saturating_add(chunk.len()));
     combined.extend_from_slice(carry);
     combined.extend_from_slice(chunk);
 
     let mut count = 0u64;
     let mut index = 0usize;
+    let mut pending_start = None;
     while index + marker.len() <= combined.len() {
         if &combined[index..index + marker.len()] == marker {
+            if boundary_required {
+                let next = index + marker.len();
+                if next == combined.len() {
+                    pending_start = Some(index);
+                    break;
+                }
+                if !matches!(combined[next], b' ' | b'\t' | b'\r' | b'\n' | b'>' | b'/') {
+                    index += 1;
+                    continue;
+                }
+            }
             count = count.saturating_add(1);
             index += marker.len();
         } else {
@@ -43,9 +62,13 @@ fn count_marker_in_chunk(chunk: &[u8], marker: &[u8], carry: &mut Vec<u8>) -> u6
     }
 
     carry.clear();
-    let keep = marker.len().saturating_sub(1).min(combined.len());
-    let start = combined.len() - keep;
-    carry.extend_from_slice(&combined[start..]);
+    if let Some(start) = pending_start {
+        carry.extend_from_slice(&combined[start..]);
+    } else {
+        let keep = marker.len().saturating_sub(1).min(combined.len());
+        let start = combined.len() - keep;
+        carry.extend_from_slice(&combined[start..]);
+    }
     count
 }
 
@@ -78,7 +101,7 @@ fn count_rows_streaming(bytes: &[u8], limit: u64) -> u64 {
                 Err(_) => break,
             };
             total =
-                total.saturating_add(count_marker_in_chunk(&buffer[..read], b"<row ", &mut carry));
+                total.saturating_add(count_marker_in_chunk(&buffer[..read], b"<row", &mut carry));
             if total > limit {
                 return total;
             }
@@ -160,10 +183,6 @@ fn parse_xlsx_to_worksheets_inner(
                 // referenced mirrored cells and pivots summed the wrong columns
                 // (#2152).
                 for ((row, col), cell) in sheet.collection_to_hashmap() {
-                    // #2530 — fail closed before the per-cell allocations push
-                    // RSS past the admission ceiling. Count only cells that
-                    // would be retained (the empty/no-formula check below).
-                    ensure_within_cell_cap(data.len(), sheet.name())?;
                     let cell = cell.as_ref();
                     let value = cell.value().to_string();
                     let formula = if cell.formula().is_empty() {
@@ -175,6 +194,10 @@ fn parse_xlsx_to_worksheets_inner(
                     if value.is_empty() && formula.is_none() {
                         continue;
                     }
+                    // #2530 — fail closed before the per-cell allocations push
+                    // RSS past the admission ceiling. Count only cells that
+                    // are actually retained (the empty/no-formula check above).
+                    ensure_within_cell_cap(data.len(), sheet.name())?;
 
                     let key = format!("{},{}", row - 1, col - 1);
                     let style = super::super::xlsx_write::extract_cell_style(cell);
@@ -448,5 +471,18 @@ mod budget_streaming_tests {
             total += count_marker_in_chunk(chunk, b"<row ", &mut carry);
         }
         assert_eq!(total, 2);
+    }
+
+    #[test]
+    fn counts_attribute_free_and_self_closing_rows_across_chunks() {
+        let text = b"<worksheet><rows><row><row/><row r=\"3\"></rows></worksheet>";
+        for size in [1usize, 2, 3, 5] {
+            let mut carry = Vec::new();
+            let mut total = 0u64;
+            for chunk in text.chunks(size) {
+                total += count_marker_in_chunk(chunk, b"<row", &mut carry);
+            }
+            assert_eq!(total, 3, "chunk size {size}");
+        }
     }
 }

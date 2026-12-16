@@ -101,6 +101,9 @@
         entry.state = 'loading';
         entry.loadError = null;
         entry.loadedSheet = null;
+        if (entry._controller) {
+          try { entry._controller.abort(); } catch (_) { /* older engines */ }
+        }
         entry._controller = null;
         try { if (typeof AbortController === 'function') entry._controller = new AbortController(); } catch (_) { entry._controller = null; }
         var options = {
@@ -307,7 +310,6 @@
     if (entry.loadError || entry.state === 'cancelled') {
       var retry = function () {
         if (!entry.requestedBucket || !entry.requestedPath) return;
-        if (typeof entry.reload === 'function') entry.reload();
         var e = createDriveEntry(entry.requestedBucket, entry.requestedPath, fileName, entry);
         runDriveEntry(e, e.requestedBucket, e.requestedPath, fileName, nameInput);
       };

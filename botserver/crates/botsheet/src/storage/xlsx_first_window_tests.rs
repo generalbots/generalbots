@@ -244,3 +244,65 @@ fn scan_budget_stop_reports_explicit_pending_state() {
     assert!(!window.complete());
     assert_eq!(window.status(), "pending");
 }
+
+#[test]
+fn deep_row_skips_empty_cells_before_the_window_budget() {
+    let mut xml = String::from("<worksheet><sheetData><row r=\"1\">");
+    for _ in 0..250_001 {
+        xml.push_str("<c/>");
+    }
+    xml.push_str("</row><row r=\"2\"><c r=\"B2\"><v>7</v></c></row></sheetData></worksheet>");
+    let range = XlsxWindowRange::bounded(1, 1, 1, 1).expect("valid range");
+    let mut cells = HashMap::new();
+    let mut shared_refs = Vec::new();
+    let mut stats = ScanStats::default();
+    super::scan::scan_worksheet(
+        std::io::BufReader::new(std::io::Cursor::new(xml.into_bytes())),
+        range,
+        &mut cells,
+        &mut shared_refs,
+        &mut stats,
+    )
+    .expect("scan");
+    assert!(!stats.scan_budget_hit, "cells before the window are not charged");
+    assert_eq!(
+        cells.get("1,1").and_then(|cell| cell.value.clone()),
+        Some("7".to_string())
+    );
+}
+
+#[test]
+fn empty_cells_past_the_column_window_still_mark_continuation() {
+    let xml = b"<worksheet><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\"/></row></sheetData></worksheet>";
+    let range = XlsxWindowRange::bounded(0, 0, 0, 0).expect("valid range");
+    let mut cells = HashMap::new();
+    let mut shared_refs = Vec::new();
+    let mut stats = ScanStats::default();
+    super::scan::scan_worksheet(
+        std::io::BufReader::new(std::io::Cursor::new(xml.to_vec())),
+        range,
+        &mut cells,
+        &mut shared_refs,
+        &mut stats,
+    )
+    .expect("scan");
+    assert!(stats.has_more_cols);
+}
+
+#[test]
+fn push_limited_truncates_on_utf8_boundaries_without_exceeding_budget() {
+    let mut target = String::new();
+    let fits = "é".repeat(MAX_CELL_TEXT / 2);
+    let mut truncated = false;
+    super::scan::push_limited(&mut target, &fits, &mut truncated);
+    assert!(!truncated);
+    assert_eq!(target.len(), MAX_CELL_TEXT);
+
+    let mut target = String::new();
+    let over = format!("{}a", "é".repeat(MAX_CELL_TEXT / 2));
+    let mut truncated = false;
+    super::scan::push_limited(&mut target, &over, &mut truncated);
+    assert!(truncated);
+    assert!(target.len() <= MAX_CELL_TEXT);
+    assert!(target.chars().all(|ch| ch == 'é'));
+}

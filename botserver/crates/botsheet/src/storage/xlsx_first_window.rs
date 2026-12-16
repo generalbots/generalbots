@@ -204,16 +204,19 @@ pub fn read_first_window(
         )?;
     }
 
-    let (shared_strings_examined, shared_pending) =
+    let (shared_strings_examined, shared_pending, shared_text_truncated) =
         fill_shared_strings(bytes, &mut cells, &shared_refs)?;
 
     let pending = stats.scan_budget_hit || shared_pending;
-    let truncated =
-        stats.has_more_rows || stats.has_more_cols || pending || stats.text_truncated;
-    let next_row = if stats.has_more_rows {
-        Some(range.end_row.saturating_add(1))
-    } else if pending {
+    let truncated = stats.has_more_rows
+        || stats.has_more_cols
+        || pending
+        || stats.text_truncated
+        || shared_text_truncated;
+    let next_row = if pending {
         Some(stats.stopped_row.unwrap_or(range.start_row))
+    } else if stats.has_more_rows {
+        Some(range.end_row.saturating_add(1))
     } else {
         None
     };

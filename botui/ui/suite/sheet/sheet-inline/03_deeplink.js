@@ -30,7 +30,8 @@
     // #4180 — the boot block already owns the per-window Drive load (and the
     // Drive open path may have supplied it). Never issue a second POST.
     var existingEntry = window.__SHEET_DATA_MAP && window.__SHEET_DATA_MAP[appId];
-    if (existingEntry && existingEntry.requestedBucket === bucket &&
+    if (existingEntry && existingEntry.state !== 'cancelled' &&
+        existingEntry.requestedBucket === bucket &&
         existingEntry.requestedPath === path &&
         (existingEntry.boot || existingEntry.loadedSheet || existingEntry.loadError || existingEntry.state)) {
       if (cell) {
@@ -45,6 +46,12 @@
       }
       return;
     }
+    var openToken = (inst && typeof D.beginSheetOpen === 'function')
+      ? D.beginSheetOpen(inst, path) : null;
+    function isCurrent() {
+      if (openToken == null || typeof D.isSheetOpenCurrent !== 'function') return true;
+      return D.isSheetOpenCurrent(inst, openToken, path);
+    }
     var token = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) || '';
     fetch('/api/sheet/load-from-drive', {
       method: 'POST',
@@ -57,7 +64,9 @@
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     }).then(function (sheet) {
+      if (!isCurrent()) return;
       if (!sheet || !sheet.id) throw new Error('no sheet in response');
+      if (inst && typeof D.endSheetOpen === 'function') D.endSheetOpen(inst, openToken);
       if (inst) { inst.loadedSheet = sheet; inst.sheetId = sheet.id; }
       window.__LOADED_SHEET = sheet;
       window.__SHEET_INITIAL_ID = sheet.id;
@@ -66,6 +75,8 @@
       var nameInput = (body ? body.querySelector('#sheetName') : null) || document.getElementById('sheetName');
       if (nameInput && sheet.name) nameInput.value = sheet.name;
     }).catch(function (err) {
+      if (!isCurrent()) return;
+      if (inst && typeof D.endSheetOpen === 'function') D.endSheetOpen(inst, openToken);
       console.error('Sheet deep-link load error:', err);
       if (typeof sheetNotify === 'function') {
         sheetNotify('Could not open the spreadsheet from Drive (' + (err && err.message ? err.message : 'load failed') + ').', true);

@@ -108,9 +108,10 @@
 
   function windowMetadata(body) {
     var pending = body.pending === true || body.status === "pending";
-    var truncated = body.truncated === true || body.complete === false || pending;
+    var partial = body.status === "partial";
+    var truncated = body.truncated === true || body.complete === false || pending || partial;
     var complete = typeof body.complete === "boolean"
-      ? (body.complete && !pending)
+      ? (body.complete && !pending && !body.truncated)
       : (!truncated && !pending);
     var continuation = normalizeContinuation(body.continuation);
     var status = typeof body.status === "string" && body.status
@@ -168,6 +169,10 @@
         .then(function (response) {
           if (issuedScope !== sessionScope()) return null;
           if (response && response.status === 304) {
+            if (prior && prior.pending) {
+              remove(key);
+              return null;
+            }
             if (prior && prior.cells) {
               touch(key, prior);
               return withWindowMeta({
@@ -203,9 +208,11 @@
               continuation: meta.continuation,
               status: meta.status
             };
-            // An incomplete/empty tile is not evidence that the region is
-            // blank: never retain it as a cacheable empty range.
-            if (!meta.complete && Object.keys(cells).length === 0) {
+            // A pending tile is retried, never cached: retaining it with its
+            // ETag would make the retry answer 304 from the partial copy. An
+            // incomplete/empty tile is likewise not evidence that the region
+            // is blank.
+            if (meta.pending || (!meta.complete && Object.keys(cells).length === 0)) {
               remove(key);
             } else {
               touch(key, entry);

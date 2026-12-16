@@ -185,8 +185,8 @@ fn scan_part_caps<R: Read>(
     chunk_size: usize,
 ) -> bool {
     let chunk_size = chunk_size.max(1);
-    let mut row_counter = MarkerCounter::new(b"<row ");
-    let mut cell_counter = MarkerCounter::new(b"<c ");
+    let mut row_counter = MarkerCounter::new(b"<row");
+    let mut cell_counter = MarkerCounter::new(b"<c");
     let mut buffer = vec![0u8; chunk_size];
     loop {
         let read = match reader.read(&mut buffer) {
@@ -226,30 +226,64 @@ impl MarkerCounter {
 
     /// Counts markers in `chunk` and returns only the newly seen markers, never
     /// the running total. The running total is available through [`Self::total`].
+    ///
+    /// A marker that ends in a tag name (for example `<c` or `<row`) must be
+    /// followed by an XML name boundary (`>`, `/`, or whitespace), so `<cols`
+    /// and `<cfRule` are not counted as cells while `<c>`, `<c/>`, `<row>`,
+    /// `<row/>` and attributed forms all are.
     fn feed(&mut self, chunk: &[u8]) -> u64 {
         let before = self.total;
+        let marker = self.marker;
+        let boundary_required = marker_ends_in_tag_name(marker);
         let mut combined = Vec::with_capacity(self.carry.len().saturating_add(chunk.len()));
         combined.extend_from_slice(&self.carry);
         combined.extend_from_slice(chunk);
         let mut index = 0usize;
-        while index + self.marker.len() <= combined.len() {
-            if &combined[index..index + self.marker.len()] == self.marker {
+        let mut pending_start = None;
+        while index + marker.len() <= combined.len() {
+            if &combined[index..index + marker.len()] == marker {
+                if boundary_required {
+                    let next = index + marker.len();
+                    if next == combined.len() {
+                        pending_start = Some(index);
+                        break;
+                    }
+                    if !is_tag_boundary(combined[next]) {
+                        index += 1;
+                        continue;
+                    }
+                }
                 self.total = self.total.saturating_add(1);
-                index += self.marker.len();
+                index += marker.len();
             } else {
                 index += 1;
             }
         }
         self.carry.clear();
-        let keep = self.marker.len().saturating_sub(1).min(combined.len());
-        let start = combined.len().saturating_sub(keep);
-        self.carry.extend_from_slice(&combined[start..]);
+        if let Some(start) = pending_start {
+            self.carry.extend_from_slice(&combined[start..]);
+        } else {
+            let keep = marker.len().saturating_sub(1).min(combined.len());
+            let start = combined.len().saturating_sub(keep);
+            self.carry.extend_from_slice(&combined[start..]);
+        }
         self.total.saturating_sub(before)
     }
 
     fn total(&self) -> u64 {
         self.total
     }
+}
+
+fn marker_ends_in_tag_name(marker: &[u8]) -> bool {
+    matches!(
+        marker.last(),
+        Some(byte) if byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'-' || *byte == b':'
+    )
+}
+
+fn is_tag_boundary(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t' | b'\r' | b'\n' | b'>' | b'/')
 }
 
 #[cfg(test)]
@@ -333,5 +367,42 @@ mod tests {
         assert!(!scan_part_caps(exact, &mut total_rows, u64::MAX, 5, 2));
         let over = Cursor::new(xml(1, 6));
         assert!(scan_part_caps(over, &mut total_rows, u64::MAX, 5, 2));
+    }
+
+    #[test]
+    fn preflight_counts_attribute_free_and_self_closing_tags_without_prefix_false_positives() {
+        let mut total_rows = 0;
+        let body = b"<worksheet><cols><col min=\"1\" max=\"1\"/><cfRule/></cols><sheetData>\
+            <row><c/><c/></row><row><c/></row></sheetData></worksheet>";
+        assert!(!scan_part_caps(
+            Cursor::new(body.to_vec()),
+            &mut total_rows,
+            u64::MAX,
+            3,
+            3
+        ));
+        assert_eq!(total_rows, 2, "only <row> elements count as rows");
+        let mut rows = 0;
+        assert!(scan_part_caps(
+            Cursor::new(body.to_vec()),
+            &mut rows,
+            u64::MAX,
+            2,
+            3
+        ));
+        assert_eq!(rows, 2);
+    }
+
+    #[test]
+    fn marked_tag_split_at_chunk_boundary_waits_for_its_boundary() {
+        for size in [1usize, 2, 3, 4] {
+            let mut counter = MarkerCounter::new(b"<row");
+            let mut total = 0;
+            for chunk in b"<row><row/><row r=\"3\"><rows>".chunks(size) {
+                total += counter.feed(chunk);
+            }
+            assert_eq!(total, 3, "chunk size {size}");
+            assert_eq!(counter.total(), 3, "chunk size {size}");
+        }
     }
 }

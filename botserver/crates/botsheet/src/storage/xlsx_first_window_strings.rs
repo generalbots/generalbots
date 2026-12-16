@@ -21,9 +21,9 @@ pub(super) fn fill_shared_strings(
     bytes: &[u8],
     cells: &mut HashMap<String, CellData>,
     refs: &[(String, usize)],
-) -> Result<(usize, bool), String> {
+) -> Result<(usize, bool, bool), String> {
     if refs.is_empty() {
-        return Ok((0, false));
+        return Ok((0, false, false));
     }
     let needed: HashSet<usize> = refs.iter().map(|(_, index)| *index).collect();
     let max_needed = needed.iter().copied().max().unwrap_or(0);
@@ -32,7 +32,7 @@ pub(super) fn fill_shared_strings(
         for (key, _) in refs {
             cells.remove(key);
         }
-        return Ok((0, false));
+        return Ok((0, false, false));
     };
 
     let mut reader = Reader::from_reader(BufReader::new(entry));
@@ -43,12 +43,14 @@ pub(super) fn fill_shared_strings(
     let mut text = String::new();
     let mut found: HashMap<usize, String> = HashMap::new();
     let mut bounded_out = false;
+    let mut text_truncated = false;
 
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(ref e)) => match local_name(e.name().as_ref()) {
                 b"si" => {
                     in_si = true;
+                    in_text = false;
                     text.clear();
                 }
                 b"t" => in_text = true,
@@ -71,21 +73,20 @@ pub(super) fn fill_shared_strings(
             }
             Ok(Event::Text(ref value)) => {
                 if in_si && in_text {
-                    let mut ignore = false;
-                    push_limited(&mut text, &value.xml10_content(), &mut ignore);
+                    push_limited(&mut text, &value.xml10_content(), &mut text_truncated);
                 }
             }
             Ok(Event::GeneralRef(ref reference)) => {
                 if in_si && in_text {
                     let raw = format!("&{};", reference.as_ref());
                     if let Ok(decoded) = quick_xml::escape::unescape(&raw) {
-                        text.push_str(&decoded);
+                        push_limited(&mut text, &decoded, &mut text_truncated);
                     }
                 }
             }
             Ok(Event::CData(ref value)) => {
                 if in_si && in_text {
-                    text.push_str(&value.xml10_content());
+                    push_limited(&mut text, &value.xml10_content(), &mut text_truncated);
                 }
             }
             Ok(Event::End(ref e)) => match local_name(e.name().as_ref()) {
@@ -96,6 +97,7 @@ pub(super) fn fill_shared_strings(
                     }
                     index = index.saturating_add(1);
                     in_si = false;
+                    in_text = false;
                     if index > max_needed {
                         break;
                     }
@@ -106,7 +108,8 @@ pub(super) fn fill_shared_strings(
                 }
                 _ => {}
             },
-            Ok(Event::Eof) | Err(_) => break,
+            Ok(Event::Eof) => break,
+            Err(e) => return Err(format!("sharedStrings.xml is not readable: {e}")),
             _ => {}
         }
         buf.clear();
@@ -125,6 +128,6 @@ pub(super) fn fill_shared_strings(
             }
         }
     }
-    Ok((index, bounded_out))
+    Ok((index, bounded_out, text_truncated))
 }
 

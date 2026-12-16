@@ -299,13 +299,19 @@ async function openFile(path, bucket) {
                 entry.state = "loading";
                 entry.loadError = null;
                 entry.loadedSheet = null;
+                if (controller) {
+                    try { controller.abort(); } catch (_) { /* older engines */ }
+                }
                 controller = null;
                 try {
                     if (typeof AbortController === "function") controller = new AbortController();
                 } catch (_) { controller = null; }
+                var headers = { 'Content-Type': 'application/json' };
+                var token = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) || '';
+                if (token) headers.Authorization = 'Bearer ' + token;
                 var options = {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: headers,
                     body: JSON.stringify({ bucket: resolvedBucket, path: path })
                 };
                 if (controller) options.signal = controller.signal;

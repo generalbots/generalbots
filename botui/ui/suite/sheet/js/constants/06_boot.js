@@ -569,12 +569,24 @@
           (inst && inst.sheetId) || (myData && myData.loadedSheet && myData.loadedSheet.id) || "";
         var realBoot = D.isRealSheetId ? D.isRealSheetId(bootId) : (bootId && bootId !== "current" && bootId !== "loading");
         var loaded = (inst && inst.loadedSheet) || (myData && myData.loadedSheet) || window.__LOADED_SHEET;
+        var bootIndex = 0;
+        if (loaded && loaded.worksheets && loaded.worksheets.length > 0) {
+          try {
+            bootIndex = parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10) || 0;
+          } catch (_) {
+            bootIndex = 0;
+          }
+          if (inst && typeof inst.worksheetIndex === "number") bootIndex = inst.worksheetIndex;
+          if (bootIndex < 0 || bootIndex >= loaded.worksheets.length) bootIndex = 0;
+          D.WORKSHEET_INDEX = bootIndex;
+          if (inst) inst.worksheetIndex = bootIndex;
+          try { sessionStorage.setItem("sheet_active_index", String(bootIndex)); } catch (_) { window.gbLogError ? gbLogError(_, "bootSheet") : console.error("bootSheet", _); }
+        }
         if (inst && !realBoot) grid.skipFirstRange = true;
         // #4180 — reuse the bounded first tile supplied by the open response;
         // do not immediately ask the server for the same first viewport.
         if (realBoot && loaded && window.SheetOpenPipeline &&
             typeof window.SheetOpenPipeline.coversFirstViewport === "function") {
-          var bootIndex = inst && typeof inst.worksheetIndex === "number" ? inst.worksheetIndex : 0;
           if (window.SheetOpenPipeline.coversFirstViewport(loaded, grid, { worksheetIndex: bootIndex })) {
             grid.skipFirstRange = true;
           }
@@ -583,24 +595,13 @@
         if (inst && D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
 
         if (loaded && loaded.worksheets && loaded.worksheets.length > 0) {
-          var savedIndex = 0;
-          try {
-            savedIndex = parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10) || 0;
-          } catch (_) {
-            savedIndex = 0;
-          }
-          if (inst && typeof inst.worksheetIndex === "number") savedIndex = inst.worksheetIndex;
-          if (savedIndex < 0 || savedIndex >= loaded.worksheets.length) savedIndex = 0;
-          D.WORKSHEET_INDEX = savedIndex;
-          if (inst) inst.worksheetIndex = savedIndex;
-          try { sessionStorage.setItem("sheet_active_index", String(savedIndex)); } catch (_) { window.gbLogError ? gbLogError(_, "bootSheet") : console.error("bootSheet", _); }
           // #3701 — prime only the first viewport from the workbook model;
           // scrolling reads bounded ranges instead of copying every cell.
           if (window.SheetOpenPipeline && typeof window.SheetOpenPipeline.prime === "function") {
-            window.SheetOpenPipeline.prime(loaded, grid, { worksheetIndex: savedIndex, reset: true });
+            window.SheetOpenPipeline.prime(loaded, grid, { worksheetIndex: bootIndex, reset: true });
           } else {
-            var ws = loaded.worksheets[savedIndex];
-            if (ws.data) {
+            var ws = loaded.worksheets[bootIndex];
+            if (ws && ws.data) {
               for (var cellRef in ws.data) {
                 grid.cells.set(cellRef, ws.data[cellRef]);
               }

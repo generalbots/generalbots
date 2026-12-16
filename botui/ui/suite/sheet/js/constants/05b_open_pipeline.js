@@ -98,8 +98,10 @@
     }
     var rows = grid && typeof grid.visibleRowRange === "function" ? grid.visibleRowRange() : null;
     var cols = grid && typeof grid.visibleColRange === "function" ? grid.visibleColRange() : null;
-    if (!rows || rows.end <= rows.start) rows = { start: 0, end: DEFAULT_ROWS };
-    if (!cols || cols.end <= cols.start) cols = { start: 0, end: DEFAULT_COLS };
+    var rowsUnlaid = !rows || rows.end <= rows.start || (grid && grid.viewportHeight === 0);
+    var colsUnlaid = !cols || cols.end <= cols.start || (grid && grid.viewportWidth === 0);
+    if (rowsUnlaid) rows = { start: 0, end: DEFAULT_ROWS };
+    if (colsUnlaid) cols = { start: 0, end: DEFAULT_COLS };
     return {
       rows: clampSpan(rows.start, rows.end, DEFAULT_ROWS + 2 * (D.OVERSCAN || 5)),
       cols: clampSpan(cols.start, cols.end, DEFAULT_COLS + 2)
@@ -225,9 +227,13 @@
     var meta = sheet.first_viewport || sheet.firstViewport || null;
     if (!meta || typeof meta !== "object") {
       // A full workbook model carries every cell (sparse blanks are real too).
-      return Array.isArray(sheet.worksheets);
+      return Array.isArray(sheet.worksheets) && sheet.worksheets.length > 0;
     }
     if (meta.worksheet != null && Number(meta.worksheet) !== index) return false;
+    // A pending tile stopped on the server scan budget: it must be fetched
+    // again, never treated as covering the first viewport.
+    if (meta.pending === true || meta.status === "pending" ||
+        sheet.pending === true || sheet.status === "pending") return false;
     var range = meta.range;
     if (!range || typeof range !== "object") {
       var continuation = meta.continuation && typeof meta.continuation === "object"

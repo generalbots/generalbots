@@ -354,11 +354,11 @@ function gbSheetRenderWorkbook(ctx, host, sheet, cell) {
     VG.selectionOverlay = null;
     VG.headerColPool = [];
     var loaded = sheet || (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET;
+    var wsIndex = (ctx.inst && typeof ctx.inst.worksheetIndex === "number") ? ctx.inst.worksheetIndex : 0;
     // #4180 — the supplied bounded first tile is already in `loaded`; skip the
     // duplicate first-window/range request while the full model renders.
     if (loaded && window.SheetOpenPipeline &&
         typeof window.SheetOpenPipeline.coversFirstViewport === "function") {
-      var wsIndex = (ctx.inst && typeof ctx.inst.worksheetIndex === "number") ? ctx.inst.worksheetIndex : 0;
       if (window.SheetOpenPipeline.coversFirstViewport(loaded, VG, { worksheetIndex: wsIndex })) {
         VG.skipFirstRange = true;
       }
@@ -371,10 +371,10 @@ function gbSheetRenderWorkbook(ctx, host, sheet, cell) {
         // The open pipeline reads only the visible rectangle out of the model
         // and marks those cells clean, so scrolling fetches bounded ranges.
         if (window.SheetOpenPipeline && typeof window.SheetOpenPipeline.prime === "function") {
-            window.SheetOpenPipeline.prime(loaded, VG, { worksheetIndex: 0, reset: true });
+            window.SheetOpenPipeline.prime(loaded, VG, { worksheetIndex: wsIndex, reset: true });
         } else {
-            var ws = loaded.worksheets[0];
-            if (ws.data) {
+            var ws = loaded.worksheets[wsIndex] || loaded.worksheets[0];
+            if (ws && ws.data) {
                 for (var cellRef in ws.data) { VG.cells.set(cellRef, ws.data[cellRef]); }
             }
         }

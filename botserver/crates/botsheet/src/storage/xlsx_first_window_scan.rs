@@ -130,6 +130,9 @@ pub(super) fn scan_worksheet<R: BufRead>(
                             stats.stopped_row = Some(row);
                             break;
                         }
+                        if col > range.end_col {
+                            stats.has_more_cols = true;
+                        }
                     }
                 }
             }
@@ -273,11 +276,19 @@ fn store_cell(
 
 pub(super) fn push_limited(target: &mut String, text: &str, truncated: &mut bool) {
     let remaining = MAX_CELL_TEXT.saturating_sub(target.len());
-    if text.len() > remaining {
-        *truncated = true;
+    if text.len() <= remaining {
+        target.push_str(text);
+        return;
     }
-    if remaining > 0 {
-        target.push_str(&text.chars().take(remaining).collect::<String>());
+    *truncated = true;
+    let mut used = 0usize;
+    for ch in text.chars() {
+        let size = ch.len_utf8();
+        if used + size > remaining {
+            break;
+        }
+        target.push(ch);
+        used += size;
     }
 }
 
