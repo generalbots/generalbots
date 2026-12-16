@@ -1,0 +1,35 @@
+## #4003 — 将审核后的 Vision 结果保存到 Drive。
+
+vision-drive-save-action = 将结果保存到 Drive
+vision-drive-save-title = 将结果保存到 Drive
+vision-drive-back = 返回结果
+vision-drive-save-run = 运行 {run} · {kind} · {status}
+vision-drive-original = 原始结果
+vision-drive-reviewed = 审核后的结果
+vision-drive-empty-text = 没有可保存的审核文本。
+vision-drive-format = 格式
+vision-drive-format-text = 纯文本 (.txt)
+vision-drive-format-markdown = Markdown (.md)
+vision-drive-format-json = JSON (.json)
+vision-drive-destination = 目标位置
+vision-drive-folder-root = 我的文件
+vision-drive-filename = 文件名
+vision-drive-save-summary = 运行 {run} · 修订 {revision} · {format} · {folder} · {file}
+vision-drive-cancel = 取消
+vision-drive-save = 保存到 Drive
+vision-drive-saving = 正在保存到 Drive…
+vision-drive-save-failed = 无法保存：{error}
+vision-drive-failed = 无法准备保存：{error}
+vision-drive-denied = 此文件夹不允许写入。
+vision-drive-no-space = 此文件夹空间不足。
+vision-drive-uncertain = 保存未得到确认。重试会先检查文件夹，因此不会重复创建文件。
+vision-drive-retry = 重试保存
+vision-drive-saved = 已保存 {file}
+vision-drive-saved-version = 版本 {version}
+vision-drive-recovered = 已确认先前的写入，没有产生重复文件。
+vision-drive-open = 打开已保存的文件
+vision-drive-open-failed = 无法重新打开已保存的文件：{error}
+vision-drive-open-verified = 已在 {folder} 中重新打开 {file} · {version}
+vision-drive-show-folder = 在文件夹中显示
+vision-drive-folder-path = 文件夹：{folder}
+vision-drive-close = 关闭

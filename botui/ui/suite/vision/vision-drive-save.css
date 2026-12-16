@@ -1,0 +1,146 @@
+/* #4003 — Vision → Drive save dialog. Identity tokens only; no ad-hoc colour,
+ * radius or shadow. The dialog stacks on compact screens and keeps every
+ * action at least 44 px tall. */
+[data-gb-app="vision"] .vision-drive-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--id-space-4);
+  background: var(--id-overlay);
+}
+
+[data-gb-app="vision"] .vision-drive-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-3);
+  inline-size: min(72rem, 100%);
+  max-block-size: calc(100vb - var(--id-space-8));
+  overflow-y: auto;
+  padding: var(--id-space-5);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  box-shadow: var(--id-shadow-float);
+}
+
+[data-gb-app="vision"] .vision-drive-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+}
+
+[data-gb-app="vision"] .vision-drive-head h2 { font-size: var(--id-text-lg); }
+[data-gb-app="vision"] .vision-drive-run { color: var(--id-muted); font-size: var(--id-text-sm); }
+
+[data-gb-app="vision"] .vision-drive-compare {
+  display: grid;
+  gap: var(--id-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+
+[data-gb-app="vision"] .vision-drive-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  min-inline-size: 0;
+}
+
+[data-gb-app="vision"] .vision-drive-label {
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+}
+
+[data-gb-app="vision"] .vision-drive-original,
+[data-gb-app="vision"] .vision-drive-reviewed,
+[data-gb-app="vision"] .vision-drive-reopened {
+  min-block-size: 10rem;
+  max-block-size: 18rem;
+  overflow: auto;
+  padding: var(--id-space-2);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-gb-app="vision"] .vision-drive-form {
+  display: grid;
+  gap: var(--id-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+[data-gb-app="vision"] .vision-drive-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+[data-gb-app="vision"] .vision-drive-field select,
+[data-gb-app="vision"] .vision-drive-field input {
+  min-block-size: 44px;
+  padding: 0 var(--id-space-2);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  font: inherit;
+}
+
+[data-gb-app="vision"] .vision-drive-field select:focus-visible,
+[data-gb-app="vision"] .vision-drive-field input:focus-visible,
+[data-gb-app="vision"] .vision-drive-reviewed:focus-visible,
+[data-gb-app="vision"] .vision-drive-original:focus-visible,
+[data-gb-app="vision"] .vision-drive-reopened:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+[data-gb-app="vision"] .vision-drive-summary { color: var(--id-ink); }
+[data-gb-app="vision"] .vision-drive-status[data-tone="error"] { color: var(--id-danger-text); }
+[data-gb-app="vision"] .vision-drive-status[data-tone="warn"] { color: var(--id-warn-text); }
+[data-gb-app="vision"] .vision-drive-status[data-tone="ok"] { color: var(--id-success-text); }
+[data-gb-app="vision"] .vision-drive-status[data-tone="busy"] { color: var(--id-muted); }
+
+[data-gb-app="vision"] .vision-drive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  justify-content: flex-end;
+}
+
+[data-gb-app="vision"] .vision-drive-actions .btn {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+
+[data-gb-app="vision"] .vision-drive-receipt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-paper);
+}
+
+[data-gb-app="vision"] .vision-drive-receipt[hidden] { display: none; }
+[data-gb-app="vision"] .vision-drive-receipt-title { font-size: var(--id-text-base); }
+[data-gb-app="vision"] .vision-drive-receipt-facts { color: var(--id-muted); font-size: var(--id-text-sm); }
+[data-gb-app="vision"] .vision-drive-receipt .btn { align-self: flex-start; min-block-size: 44px; }
+
+@media (max-width: 550px) {
+  [data-gb-app="vision"] .vision-drive-overlay { padding: var(--id-space-2); }
+  [data-gb-app="vision"] .vision-drive-panel { padding: var(--id-space-3); }
+  [data-gb-app="vision"] .vision-drive-compare { grid-template-columns: minmax(0, 1fr); }
+}

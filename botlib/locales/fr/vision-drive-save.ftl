@@ -1,0 +1,35 @@
+## #4003 — enregistrer le résultat révisé de Vision dans Drive.
+
+vision-drive-save-action = Enregistrer le résultat dans Drive
+vision-drive-save-title = Enregistrer le résultat dans Drive
+vision-drive-back = Retour au résultat
+vision-drive-save-run = Exécution {run} · {kind} · {status}
+vision-drive-original = Résultat d’origine
+vision-drive-reviewed = Résultat révisé
+vision-drive-empty-text = Il n’y a pas de texte révisé à enregistrer.
+vision-drive-format = Format
+vision-drive-format-text = Texte brut (.txt)
+vision-drive-format-markdown = Markdown (.md)
+vision-drive-format-json = JSON (.json)
+vision-drive-destination = Destination
+vision-drive-folder-root = Mes fichiers
+vision-drive-filename = Nom du fichier
+vision-drive-save-summary = Exécution {run} · révision {revision} · {format} · {folder} · {file}
+vision-drive-cancel = Annuler
+vision-drive-save = Enregistrer dans Drive
+vision-drive-saving = Enregistrement dans Drive…
+vision-drive-save-failed = Impossible d’enregistrer : {error}
+vision-drive-failed = Impossible de préparer l’enregistrement : {error}
+vision-drive-denied = Ce dossier n’autorise pas l’écriture.
+vision-drive-no-space = L’espace est insuffisant dans ce dossier.
+vision-drive-uncertain = L’enregistrement n’a pas été confirmé. Réessayer vérifie d’abord le dossier, pour ne pas dupliquer le fichier.
+vision-drive-retry = Réessayer l’enregistrement
+vision-drive-saved = Enregistré {file}
+vision-drive-saved-version = version {version}
+vision-drive-recovered = L’écriture précédente est confirmée ; rien n’a été dupliqué.
+vision-drive-open = Ouvrir le fichier enregistré
+vision-drive-open-failed = Impossible de rouvrir le fichier enregistré : {error}
+vision-drive-open-verified = Rouvert {file} dans {folder} · {version}
+vision-drive-show-folder = Afficher dans le dossier
+vision-drive-folder-path = Dossier : {folder}
+vision-drive-close = Fermer
