@@ -206,22 +206,6 @@
 "fixture": "CREATE FILE 1 WITH 1"
 },
 {
-"name": "CREATE SITE",
-"kind": "syntax",
-"parts": [
-"CREATE",
-"SITE",
-"$expr$",
-",",
-"$expr$",
-",",
-"$expr$"
-],
-"target": "CREATE SITE",
-"arity": 3,
-"fixture": "CREATE SITE 1 , 1 , 1"
-},
-{
 "name": "CREATE TASK",
 "kind": "alias",
 "parts": [],
@@ -472,6 +456,14 @@
 "target": "get_bot_memory",
 "arity": 1,
 "fixture": "GET BOT MEMORY \"probe\""
+},
+{
+"name": "GET REFLECTION INSIGHTS",
+"kind": "function",
+"parts": [],
+"target": "GET REFLECTION INSIGHTS",
+"arity": 0,
+"fixture": "GET REFLECTION INSIGHTS()"
 },
 {
 "name": "GET USER MEMORY",
@@ -823,6 +815,18 @@
 "fixture": "RECALL 1"
 },
 {
+"name": "REFLECT ON",
+"kind": "syntax",
+"parts": [
+"REFLECT",
+"ON",
+"$expr$"
+],
+"target": "REFLECT ON",
+"arity": 1,
+"fixture": "REFLECT ON 1"
+},
+{
 "name": "REMEMBER",
 "kind": "syntax",
 "parts": [
@@ -1029,6 +1033,19 @@
 "target": "SET BOT MEMORY",
 "arity": 2,
 "fixture": "SET BOT MEMORY 1 , 1"
+},
+{
+"name": "SET BOT REFLECTION",
+"kind": "syntax",
+"parts": [
+"SET",
+"BOT",
+"REFLECTION",
+"$expr$"
+],
+"target": "SET BOT REFLECTION",
+"arity": 1,
+"fixture": "SET BOT REFLECTION 1"
 },
 {
 "name": "SET CONTEXT",

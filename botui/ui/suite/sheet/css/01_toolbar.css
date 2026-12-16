@@ -347,6 +347,22 @@
     background: var(--id-surface-solid);
     outline: none;
 }
+/* #3825 — a command that cannot act still says why instead of closing as if
+   it had done something. */
+.toolbar-overflow-menu .tb-overflow-item[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.65;
+}
+.toolbar-overflow-menu .tb-overflow-item[aria-disabled="true"]:hover,
+.toolbar-overflow-menu .tb-overflow-item[aria-disabled="true"]:focus {
+    background: transparent;
+}
+.toolbar-overflow-menu .tb-overflow-reason {
+    margin-inline-start: auto;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+    white-space: nowrap;
+}
 .toolbar-overflow-menu .tb-overflow-group {
     display: flex;
     flex-wrap: wrap;
@@ -375,6 +391,15 @@
     .sheet-toolbar .gb-cp-trigger,
     .toolbar-overflow-btn { min-width: 44px; min-height: 44px; touch-action: manipulation; }
     .sheet-toolbar .btn-icon { height: 44px; }
+}
+
+/* #3780 — an export notice names the workbook that was exported, so a long
+   name must wrap inside the viewport instead of stretching the toast. */
+#ss-export-toast {
+    max-inline-size: min(32rem, calc(100vw - 2rem));
+    white-space: normal;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
 }
 
 @media (prefers-reduced-motion: reduce) {

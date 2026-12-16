@@ -27,6 +27,7 @@
     DB.rowEditSaving = false;
     DB.columnWidths = {};
     DB.widthKey = '';
+    DB.importJob = null;
 
     DB.sanitize = function (str) {
         var d = document.createElement('div');

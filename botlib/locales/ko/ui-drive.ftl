@@ -92,6 +92,7 @@ drive-list-error-desc = Drive가 제시간에 응답하지 않았습니다. 연�
 drive-file-too-big = exceeds the 75 MB per-file Drive limit
 drive-upload-summary-failed = {done} uploaded, {failed} failed
 drive-upload-not-completed = Upload not completed
+drive-upload-target-fixed = 업로드가 { $path }(으)로 계속됩니다. 폴더를 바꿔도 대상 위치는 변경되지 않습니다.
 drive-close = Close
 
 # Shared folder grant (#3033, #3100)
@@ -125,3 +126,29 @@ drive-link-copied = 링크를 클립보드에 복사했습니다
 drive-copy-failed = 링크를 클립보드에 복사하지 못했습니다.
 drive-link-failed = 공유 링크를 만들지 못했습니다.
 drive-share-link-title = 공유 링크
+
+# #3730 — next bounded page of immediate children
+drive-load-more = 더 불러오기
+
+# #3718 — derived Office artifact classification
+artifact-classification-downgrade = 라벨이 표시됩니다. 전체 워터마크는 미리보기와 내보내기에 적용됩니다.
+artifact-classification-missing = 원본 문서에 분류가 없습니다. 미리보기를 사용할 수 없습니다.
+artifact-classification-expired = 이 호스팅 미리보기가 만료되었습니다. 새 미리보기를 위해 원본 문서를 다시 여세요.
+artifact-classification-level-public = 공개
+artifact-classification-level-internal = 내부
+artifact-classification-level-confidential = 기밀
+artifact-classification-level-restricted = 제한
+artifact-classification-unknown = 원본 분류를 인식할 수 없습니다. 아티팩트가 생성되지 않았습니다.
+artifact-classification-view-denied = 이 문서를 볼 권한이 없습니다.
+artifact-classification-expiry-missing = 임시 내보내기는 생성 전에 만료 정책이 필요합니다.
+artifact-classification-label-missing = 원본 분류 라벨이 없습니다. 아티팩트가 생성되지 않았습니다.
+artifact-classification-label-missing-alt = 문서 소유자에게 분류 라벨을 설정하도록 요청한 후 다시 시도하세요.
+artifact-classification-search-excerpt = 검색 발췌는 필수 라벨과 워터마크를 제거합니다.
+artifact-classification-search-excerpt-alt = 발췌를 인덱싱하는 대신 라벨이 있는 미리보기를 여세요.
+artifact-classification-reshare-policy = 원본 정책은 이 파생물의 재공유를 허용하지 않습니다.
+artifact-classification-reshare-audience = 원본 정책에 이 파생물의 승인된 대상이 기록되어 있지 않습니다.
+artifact-classification-print-denied = 인쇄는 보기 또는 내보내기와 별개의 권한입니다.
+artifact-classification-download-denied = 영구 사본에는 명시적 다운로드 권한이 필요합니다.
+artifact-classification-export-denied = 내보내기는 보기, 인쇄 또는 재공유와 별개의 권한입니다.
+artifact-classification-export-policy = 원본 분류 정책이 내보내기를 승인하지 않습니다.
+artifact-classification-export-policy-alt = 문서 소유자에게 내보내기 승인 사본을 요청하세요.

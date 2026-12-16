@@ -84,10 +84,20 @@ pub(super) fn session_cookie(token: String, html: Html<String>) -> Response {
 /// relative redirect inherits the request host; an absolute one names its own
 /// host (already vetted by `sanitize_redirect`).
 pub(super) fn redirect_needs_js_token(redirect: &str, request_host: Option<&str>) -> bool {
-    let host = url::Url::parse(redirect)
+    let redirect_host = url::Url::parse(redirect)
         .ok()
-        .and_then(|parsed| parsed.host_str().map(str::to_string))
-        .or_else(|| request_host.map(str::to_string));
+        .and_then(|parsed| parsed.host_str().map(str::to_string));
+    // #3622 — a host-only `Set-Cookie` on the hop's own host already
+    // authenticates a redirect to that same host (ports do not scope cookies),
+    // so localhost must not copy the JWT into localStorage either. A relative
+    // redirect inherits the request host and is therefore always same-host.
+    let target_host = redirect_host.as_deref().or(request_host);
+    if let (Some(target), Some(request)) = (target_host, request_host) {
+        if target.eq_ignore_ascii_case(request) {
+            return false;
+        }
+    }
+    let host = redirect_host.or_else(|| request_host.map(str::to_string));
     botsecurity_auth::sso_cookie::sso_cookie_domain_for_host(host.as_deref()).is_none()
 }
 
@@ -156,11 +166,19 @@ mod redirect_tests {
             "/default",
             Some("login.generalbots.org")
         ));
-        assert!(redirect_needs_js_token(
+        // #3622 — the hop's host-only cookie covers the same host on another
+        // port, so a localhost/desktop login no longer copies the JWT.
+        assert!(!redirect_needs_js_token(
             "http://localhost:3000/default",
             Some("localhost")
         ));
-        assert!(redirect_needs_js_token("/default", Some("localhost")));
+        assert!(!redirect_needs_js_token("/default", Some("localhost")));
+        // A different host still needs the legacy hand-off: a host-only cookie
+        // on `localhost` is not sent to `127.0.0.1`.
+        assert!(redirect_needs_js_token(
+            "http://127.0.0.1:3000/default",
+            Some("localhost")
+        ));
     }
 }
 

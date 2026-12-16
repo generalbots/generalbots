@@ -128,11 +128,11 @@ error-model-not-ready = El modelo local aún no está listo. Espera un momento e
 # =============================================================================
 
 error-email-send-failed = Error al enviar correo: { $message }
-mail-ui-no-account = No hay ninguna cuenta de correo seleccionada: configura una cuenta (smtp_server, smtp_port, username, password) en Configuración › Correo.
-mail-ui-not-configured = La cuenta de correo no está configurada: define { $keys } en Configuración › Correo.
-mail-ui-unreachable = No se pudo conectar con el servidor de correo { $server } en el puerto { $port }: revisa las opciones smtp_server y smtp_port de esta cuenta.
-mail-ui-auth-failed = El servidor de correo { $server } rechazó las credenciales: revisa las opciones username y password de esta cuenta.
-mail-ui-oauth-not-connected = La cuenta de correo no tiene token OAuth2: vuelve a conectar la cuenta en Configuración › Correo (auth_mode = oauth2).
+mail-ui-no-account = Añade una cuenta de correo para enviar este mensaje. No se envió nada.
+mail-ui-not-configured = Añade una cuenta de correo para enviar este mensaje. No se envió nada.
+mail-ui-unreachable = No se pudo contactar con el servidor de correo { $server } en el puerto { $port }. Comprueba tu conexión y vuelve a intentarlo.
+mail-ui-auth-failed = El servidor de correo { $server } rechazó el inicio de sesión. Vuelve a iniciar sesión y reinténtalo.
+mail-ui-oauth-not-connected = Tu sesión de correo ha caducado o fue rechazada. No se envió nada.
 mail-ui-queued = El servidor de correo no está accesible en este momento. El mensaje quedó en cola localmente y se enviará automáticamente: no hace falta reenviarlo.
 error-email-invalid-recipient = Dirección de correo del destinatario inválida: { $email }
 error-email-attachment-failed = Error al adjuntar archivo: { $filename }
@@ -248,6 +248,7 @@ error-drive-sync-field-required = { $field } es obligatorio.
 error-drive-sync-field-absolute = { $field } debe ser una ruta absoluta.
 error-drive-sync-field-parent = { $field } no puede contener '..'.
 error-drive-sync-field-not-folder = { $field } no es una carpeta en esta máquina: { $path }
+error-drive-sync-field-outside-workspace = { $field } must be inside the caller's workspace: { $path }
 error-drive-sync-field-local-folder = La carpeta local
 error-drive-sync-field-drive-folder = La carpeta de Drive
 error-drive-sync-job-not-found = La tarea de sincronización { $id } no se encontró.
@@ -301,6 +302,8 @@ error-collab-content-required = El contenido es obligatorio.
 error-collab-content-too-large = El contenido es demasiado grande.
 error-collab-version-not-found = No se encontró la versión.
 error-collab-invalid-base-version = La versión base no es válida.
+error-collab-invalid-client-op-id = El identificador de la operación no es válido.
+error-collab-stale-base-version = El recurso cambió desde esa versión base.
 error-collab-invalid-parent = El id del padre no es válido.
 error-collab-invalid-op-type = El tipo de operación no es válido.
 error-collab-operation-not-found = No se encontró la operación.

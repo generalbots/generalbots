@@ -125,3 +125,53 @@ fn provider_crud_routes_are_inventoried_and_admin_only() {
         );
     }
 }
+
+/// #3329 — `api.find` advertises the inventory to the model, so a retired
+/// `/api/crm/*` tombstone must never be catalogued: every call would answer
+/// `410 Gone`. Campaigns and lists ship under `/api/xrm/*`; tickets is its own
+/// app on `/api/tickets` and never had an XRM prefix.
+#[test]
+fn inventory_advertises_only_canonical_campaign_list_and_ticket_routes() {
+    let retired: Vec<String> = all_routes()
+        .filter(|endpoint| endpoint.path.starts_with("/api/crm"))
+        .map(|endpoint| format!("{} {}", endpoint.method, endpoint.path))
+        .collect();
+    assert!(
+        retired.is_empty(),
+        "the retired /api/crm prefix must not be advertised:\n{}",
+        retired.join("\n")
+    );
+
+    for canonical in ["/api/xrm/campaigns", "/api/xrm/lists", "/api/tickets"] {
+        assert_eq!(
+            all_routes()
+                .filter(|endpoint| endpoint.method == "GET" && endpoint.path == canonical)
+                .count(),
+            1,
+            "GET {canonical} must be advertised exactly once"
+        );
+    }
+}
+
+/// #3329 — the inventory can only be honest if the advertised campaign and
+/// list routes are mounted. Read the marketing router so a rename cannot leave
+/// a catalog entry pointing at a path nothing registers.
+#[test]
+fn canonical_campaign_and_list_routes_are_registered() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let routes = root.join("crates/botmarketing/src/routes.rs");
+    let text = std::fs::read_to_string(&routes)
+        .unwrap_or_else(|error| panic!("cannot read {}: {error}", routes.display()));
+    for expected in [".route(\"/api/xrm/campaigns\"", ".route(\"/api/xrm/lists\""] {
+        assert!(
+            text.contains(expected),
+            "{} must register {expected}",
+            routes.display()
+        );
+    }
+    assert!(
+        !text.contains(".route(\"/api/crm"),
+        "{} must not mount a retired /api/crm route",
+        routes.display()
+    );
+}

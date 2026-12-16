@@ -10,6 +10,8 @@
  * grouped by kind, show their destination and any required selection, and the
  * list can be widened past the page limit or narrowed with an app filter.
  *
+ * Local editor toolbar actions are collected by js/command-palette-editor.js.
+ *
  * Typing only narrows the list. Nothing runs until the user presses Enter or
  * clicks a row; a command that needs a value asks for it instead of guessing,
  * and closing restores the focus and the typed draft.
@@ -61,6 +63,7 @@
     var catalog = window.GBPaletteCatalog;
     if (!catalog) return Promise.resolve(state.catalog);
     return catalog.load().then(function (data) {
+      if (data === null) return state.catalog;
       state.catalog = data;
       return data;
     });
@@ -95,13 +98,18 @@
   function computeResults(query) {
     var api = rank();
     if (!api) return [];
+    var apps = authorizedApps();
+    var focused = focusedAppId();
     var rows = api.rank({
       query: query,
-      apps: authorizedApps(),
+      apps: apps,
       catalog: state.catalog,
       tours: tours(),
-      focused: focusedAppId(),
+      focused: focused,
       appFilter: state.appFilter,
+      localCommands: window.GBPaletteEditor
+        ? window.GBPaletteEditor.collect({ focused: focused, apps: apps, appFilter: state.appFilter })
+        : [],
     });
     state.total = rows.length;
     return rows.slice(0, state.limit);
@@ -152,6 +160,8 @@
       if (disabled && r.summary) {
         html += '<span class="gb-palette-needs">' + escapeHtml(r.summary) + "</span>";
       }
+    } else if (r.type === "local") {
+      html += window.GBPaletteEditor ? window.GBPaletteEditor.rowHtml(r) : "";
     } else {
       html += '<span class="gb-palette-label"><b>' + escapeHtml(r.title) + "</b>" +
         '<span class="gb-palette-app">' + escapeHtml(r.appTitle) + "</span></span>";
@@ -165,46 +175,68 @@
     return html;
   }
 
-  function renderPalette(root) {
-    var results = computeResults(state.query);
-    state.results = results;
-    if (state.selected == null || state.selected >= results.length) {
-      state.selected = results.length ? 0 : null;
-    }
-
-    var html = '<div class="gb-palette-head">';
-    html += '<input id="gb-palette-input" type="text" role="combobox" aria-expanded="true" ' +
+  /*
+   * #3782 — the search input and its handlers must outlive a results
+   * re-render: mount the overlay once, rewrite only the body/footer, and
+   * delegate keyboard/input/change/click on the stable root exactly once.
+   */
+  function mountPalette(root) {
+    if (root.querySelector("#gb-palette-input")) return;
+    root.innerHTML = '<div class="gb-palette-head">' +
+      '<input id="gb-palette-input" type="text" role="combobox" aria-expanded="true" ' +
       'aria-controls="gb-palette-body" aria-autocomplete="list" ' +
-      'aria-activedescendant="' + (state.selected == null ? "" : "gb-palette-option-" + state.selected) + '" ' +
-      'aria-label="' + escapeHtml(tr("palette-aria-label", "Search apps, commands and tours")) + '" ' +
-      'placeholder="' + escapeHtml(tr("palette-placeholder", "Search apps and commands. Or type @ <command> to send to the assistant...")) + '" autocomplete="off"/>';
-    html += '<select id="gb-palette-app-filter" class="gb-palette-filter" aria-label="' +
-      escapeHtml(tr("palette-filter-label", "Filter by app")) + '">' + appFilterOptions(results) + "</select>";
-    html += "</div>";
-    html += '<div class="gb-palette-body" id="gb-palette-body" role="listbox" aria-label="' +
-      escapeHtml(tr("palette-results-label", "Results")) + '">';
-    if (!results.length) {
-      var emptyHint = state.query.trim() || state.appFilter
-        ? tr("palette-empty", "No matching apps or commands")
-        : tr("palette-empty-hint", "Start typing an app or command name. Nothing runs until you press Enter.");
-      html += '<div class="gb-palette-empty" role="status" aria-live="polite">' + escapeHtml(emptyHint) + "</div>";
-    } else {
-      var group = "";
-    var groupKeys = [];
-    var describedLabels = [];
-      results.forEach(function (r, i) {
-        if (r.group !== group) {
-          group = r.group;
-          groupKeys.push(group);
-          html += '<div class="gb-palette-group" role="presentation">' + escapeHtml(groupLabel(group)) + "</div>";
-        }
-        html += rowHtml(r, i);
-        describedLabels.push(r.title + (r.needs && r.needs.length
-          ? " — " + tr("palette-needs", "Needs: {fields}", { fields: r.needs.join(", ") }) : ""));
-      });
+      'aria-activedescendant="" aria-label="" placeholder="" autocomplete="off"/>' +
+      '<select id="gb-palette-app-filter" class="gb-palette-filter" aria-label=""></select>' +
+      "</div>" +
+      '<div class="gb-palette-body" id="gb-palette-body" role="listbox" aria-label=""></div>' +
+      '<div class="gb-palette-footer" id="gb-palette-footer"></div>';
+
+    root.addEventListener("keydown", function (e) { onKey(e, root); });
+    root.addEventListener("input", function (e) { onQueryInput(e, root); });
+    root.addEventListener("change", function (e) { onFilterChange(e, root); });
+    root.addEventListener("click", function (e) { onClick(e, root); });
+
+    var input = root.querySelector("#gb-palette-input");
+    if (!input) return;
+    input.value = state.query;
+    var len = input.value.length;
+    try { input.setSelectionRange(len, len); } catch (e) { /* input type differs */ }
+    if (typeof input.focus === "function") input.focus();
+  }
+
+  function onQueryInput(e, root) {
+    var target = e && e.target;
+    if (!target || target.id !== "gb-palette-input") return;
+    state.query = target.value;
+    state.selected = 0;
+    state.limit = PAGE;
+    renderPalette(root);
+  }
+
+  function onFilterChange(e, root) {
+    var target = e && e.target;
+    if (!target || target.id !== "gb-palette-app-filter") return;
+    state.appFilter = target.value || "";
+    state.selected = 0;
+    state.limit = PAGE;
+    renderPalette(root);
+  }
+
+  function onClick(e, root) {
+    var target = e && e.target;
+    if (!target || typeof target.closest !== "function") return;
+    if (target.closest("#gb-palette-more")) {
+      state.limit += PAGE;
+      renderPalette(root);
+      return;
     }
-    html += "</div>";
-    html += '<div class="gb-palette-footer">';
+    var item = target.closest(".gb-palette-item");
+    if (!item) return;
+    runResult(parseInt(item.getAttribute("data-index"), 10), root);
+  }
+
+  function footerHtml(results) {
+    var html = "";
     if (state.total > results.length) {
       html += '<button type="button" class="gb-palette-more" id="gb-palette-more">' +
         escapeHtml(tr("palette-more", "Show {count} more ({shown} of {total})", {
@@ -215,71 +247,64 @@
     }
     html += '<span class="gb-palette-count" role="status" aria-live="polite">' +
       escapeHtml(tr("palette-count", "{shown} of {total} results", { shown: results.length, total: state.total })) + "</span>";
-    html += '<span class="gb-palette-hint">' + tr("palette-hint", "↑↓ navigate · Enter run · Esc close · Ctrl+K toggle") + "</span>";
-    html += "</div>";
+    html += '<span class="gb-palette-hint">' +
+      escapeHtml(tr("palette-hint", "↑↓ navigate · Enter run · Esc close · Ctrl+K toggle")) + "</span>";
+    return html;
+  }
 
-    root.innerHTML = html;
-    // Text and accessible labels are applied as real text nodes/attributes so
-    // screen readers announce the group, the destination, the required
-    // selection and the result count, not just the visible glyphs.
-    root.querySelectorAll(".gb-palette-group").forEach(function (node, index) {
-      node.textContent = groupLabel(groupKeys[index]);
-    });
-    root.querySelectorAll(".gb-palette-item").forEach(function (node, index) {
-      var label = describedLabels[index];
-      if (label) node.setAttribute("aria-label", label);
-    });
-    var countNode = root.querySelector(".gb-palette-count");
-    if (countNode) {
-      countNode.textContent = tr("palette-count", "{shown} of {total} results", {
-        shown: results.length,
-        total: state.total,
+  function renderPalette(root) {
+    if (!root) return;
+    mountPalette(root);
+    var results = computeResults(state.query);
+    state.results = results;
+    if (state.selected == null || state.selected >= results.length) {
+      state.selected = results.length ? 0 : null;
+    }
+
+    var body = root.querySelector("#gb-palette-body");
+    var html = "";
+    if (!results.length) {
+      var reason = rank() && rank().describeEmpty
+        ? rank().describeEmpty(state.query, state.appFilter)
+        : { key: "palette-empty", fallback: "No matching apps or commands" };
+      html += '<div class="gb-palette-empty" role="status" aria-live="polite">' + escapeHtml(tr(reason.key, reason.fallback, reason.params)) + "</div>";
+    } else {
+      var group = "";
+      results.forEach(function (r, i) {
+        if (r.group !== group) {
+          group = r.group;
+          html += '<div class="gb-palette-group" role="presentation">' + escapeHtml(groupLabel(group)) + "</div>";
+        }
+        html += rowHtml(r, i);
       });
     }
-    var moreButton = root.querySelector("#gb-palette-more");
-    if (moreButton) {
-      moreButton.textContent = tr("palette-more", "Show {count} more ({shown} of {total})", {
-        count: Math.min(PAGE, state.total - results.length),
-        shown: results.length,
-        total: state.total,
-      });
+    if (body) {
+      body.setAttribute("aria-label", tr("palette-results-label", "Results"));
+      body.innerHTML = html;
     }
+    var footer = root.querySelector("#gb-palette-footer");
+    if (footer) footer.innerHTML = footerHtml(results);
+
     var input = root.querySelector("#gb-palette-input");
     if (input) {
-      if (typeof input.focus === "function") input.focus();
-      input.value = state.query;
-      var len = input.value.length;
-      try { input.setSelectionRange(len, len); } catch (e) { /* input type differs */ }
-      input.addEventListener("input", function (e) {
-        state.query = e.target.value;
-        state.selected = 0;
-        state.limit = PAGE;
-        renderPalette(root);
-      });
-      input.addEventListener("keydown", function (e) { onKey(e, root); });
+      input.setAttribute("aria-label", tr("palette-aria-label", "Search apps, commands and tours"));
+      input.setAttribute("placeholder", tr("palette-placeholder",
+        "Search apps and commands. Or type @ <command> to send to the assistant..."));
+      input.setAttribute("aria-activedescendant",
+        state.selected == null ? "" : "gb-palette-option-" + state.selected);
+      if (input.value !== state.query) {
+        input.value = state.query;
+        var len = input.value.length;
+        try { input.setSelectionRange(len, len); } catch (e) { /* input type differs */ }
+      }
     }
+
     var filter = root.querySelector("#gb-palette-app-filter");
     if (filter) {
-      filter.addEventListener("change", function (e) {
-        state.appFilter = (e && e.target ? e.target.value : filter.value) || "";
-        state.selected = 0;
-        state.limit = PAGE;
-        renderPalette(root);
-      });
+      filter.setAttribute("aria-label", tr("palette-filter-label", "Filter by app"));
+      filter.innerHTML = appFilterOptions(results);
     }
-    var more = root.querySelector("#gb-palette-more");
-    if (more) {
-      more.addEventListener("click", function () {
-        state.limit += PAGE;
-        renderPalette(root);
-      });
-    }
-    root.querySelectorAll(".gb-palette-item").forEach(function (item) {
-      item.setAttribute("role", "option");
-      item.addEventListener("click", function () {
-        runResult(parseInt(item.getAttribute("data-index"), 10), root);
-      });
-    });
+
     var active = root.querySelector(".gb-palette-item-active");
     if (active && typeof active.scrollIntoView === "function") active.scrollIntoView({ block: "nearest" });
   }
@@ -287,6 +312,31 @@
   function runResult(idx) {
     var r = state.results[idx];
     if (!r) return;
+    var policy = window.GBPaletteCatalog;
+    if (policy && policy.canOffer && !policy.canOffer(r.appId, r.command)) return;
+    if (r.command && policy && policy.commandDisposition) {
+      var overlay = window.GBCommandPalette.overlay;
+      if (!overlay || overlay.getAttribute("aria-busy") === "true") return;
+      overlay.setAttribute("aria-busy", "true");
+      policy.commandDisposition(r.command).then(function (disposition) {
+        overlay.removeAttribute("aria-busy");
+        if (overlay !== window.GBCommandPalette.overlay) return;
+        if (disposition === "stale") return;
+        if (disposition !== "route_allowed" && disposition !== "context_required") {
+          if (window.GBToasts) window.GBToasts.show(
+            tr(disposition === "denied" ? "error-permission-denied" : "app-service-unavailable",
+              disposition === "denied" ? "Permission denied" : "Service unavailable"),
+            r.title, "error");
+          return;
+        }
+        if (policy.canOffer(r.appId, r.command)) activateResult(r);
+      });
+      return;
+    }
+    activateResult(r);
+  }
+
+  function activateResult(r) {
     closePalette();
     if (r.type === "app") {
       var app = r.app || authorizedApps().filter(function (a) { return a.id === r.appId; })[0];
@@ -310,33 +360,12 @@
       tourApi.start(r.appId, tourOptions);
       return;
     }
-    if (!r.command) return;
-    if (r.deepLink) {
-      var api = rank();
-      var required = (api ? api.commandNeeds(r.command) : r.needs) || [];
-      if (!required.length) {
-        window.openDeepLink(r.appId, {});
-        return;
-      }
-      // A command that needs a selection never runs from typing alone: the
-      // value is asked for, and cancelling leaves everything untouched.
-      var params = {};
-      (function askNext(index) {
-        if (index >= required.length) { window.openDeepLink(r.appId, params); return; }
-        var key = required[index];
-        var promptText = tr("palette-value-prompt", "{name}: {summary} — value for {key}:", {
-          name: r.command.name || "",
-          summary: r.summary || "",
-          key: key,
-        });
-        GBModal.prompt(promptText, function (value) {
-          if (value === null) return;
-          if (value.trim() !== "") params[key] = value.trim();
-          askNext(index + 1);
-        });
-      })(0);
+    if (r.type === "local") {
+      if (window.GBPaletteEditor) window.GBPaletteEditor.run(r);
       return;
     }
+    if (!r.command) return;
+    if (window.GBPaletteNav && window.GBPaletteNav.run(r, tr)) return;
     if (window.GBPaletteChat) window.GBPaletteChat.send(r.command, tr);
   }
 
@@ -377,7 +406,12 @@
   }
 
   function onKey(e, overlay) {
-    if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(e, { dialog: true })) return;
+    // The palette input is an editable layer that deliberately owns its own
+    // navigation keys: opt into both the dialog and the editor precedence
+    // (#3610), otherwise GBKeyboard drops every key while the input has focus.
+    if (window.GBKeyboard &&
+        !window.GBKeyboard.commandAllowed(e, { dialog: true, editor: true })) return;
+    if (!window.GBCommandPalette.overlay) return;
     if (e.key === "Escape") { e.preventDefault(); closePalette(); }
     else if (e.key === "ArrowDown") { e.preventDefault(); move(1, overlay); }
     else if (e.key === "ArrowUp") { e.preventDefault(); move(-1, overlay); }
@@ -419,9 +453,21 @@
     }
   });
 
-  window.addEventListener("localeChanged", function () {
+  function refreshOpenPalette() {
     if (window.GBCommandPalette.overlay) renderPalette(window.GBCommandPalette.overlay);
-  });
+  }
+  function refreshSessionCatalog() {
+    var catalog = window.GBPaletteCatalog;
+    if (catalog && catalog.invalidate) catalog.invalidate();
+    state.catalog = [];
+    refreshOpenPalette();
+    if (window.GBCommandPalette.overlay) loadCatalog().then(refreshOpenPalette);
+  }
+
+  window.addEventListener("gb:session:ready", refreshSessionCatalog);
+  window.addEventListener("gb:session:cleared", refreshSessionCatalog);
+  window.addEventListener("localeChanged", refreshOpenPalette);
+  window.addEventListener("gb-apps-catalog-loaded", refreshOpenPalette);
 
   window.GBCommandPalette.toggle = toggle;
   window.GBCommandPalette.open = openPalette;

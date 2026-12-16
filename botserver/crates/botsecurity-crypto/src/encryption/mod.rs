@@ -248,6 +248,10 @@ mod encryption_tests;
 #[path = "tamper_tests.rs"]
 mod tamper_tests;
 
+#[cfg(test)]
+#[path = "key_lifecycle_tests.rs"]
+mod key_lifecycle_tests;
+
 use initialize::*;
 pub use derive_key_from_password::*;
 pub use master_key_lock::*;

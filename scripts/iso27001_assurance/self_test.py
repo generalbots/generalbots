@@ -14,13 +14,19 @@ from .publication_rules import COMPLIANCE, EDITIONS, PRODUCTION, SOC2
 DEFAULT_INDEX = Path("security/assurance/evidence-index.example.json")
 
 
-def _entry(area: str, operating: bool = False) -> dict:
+def _entry(area: str, operating: bool = False, period: dict | None = None) -> dict:
+    if period is None:
+        period = (
+            {"start": "2026-10-01", "end": "2026-12-31"}
+            if operating
+            else {"start": "2026-07-01", "end": "2026-09-30"}
+        )
     return {
         "id": f"{area}-2026Q3",
         "scope": "repository:test",
         "claim_area": area,
         "control": f"{area} control",
-        "period": {"start": "2026-07-01", "end": "2026-09-30"},
+        "period": dict(period),
         "owner_role": "Security lead",
         "test_method": "automated_test",
         "revision": "abcdef123",
@@ -42,7 +48,7 @@ def _entry(area: str, operating: bool = False) -> dict:
             "operating_record": {
                 "state": "operating_over_time" if operating else "unverified",
                 "reference": f"restricted://assurance/{area}",
-                "period": {"start": "2026-10-01", "end": "2026-12-31"},
+                "period": dict(period),
             },
         },
     }
@@ -133,6 +139,28 @@ def run_self_test(run) -> int:
         operating_path.write_text(json.dumps(operating), encoding="utf-8")
         expect("current operating evidence passes", run(root, operating_path, today) == [])
 
+        period_cases = {
+            "valid": ({"start": "2026-10-01", "end": "2026-12-31"}, None),
+            "starts today": ({"start": "2026-12-13", "end": "2026-12-31"}, None),
+            "ends today": ({"start": "2026-11-01", "end": "2026-12-13"}, None),
+            "expired": ({"start": "2026-07-01", "end": "2026-09-30"}, "expired"),
+            "future": ({"start": "2027-01-01", "end": "2027-01-10"}, "future"),
+            "inverted": ({"start": "2026-12-31", "end": "2026-10-01"}, "inverted"),
+        }
+        for name, (period, reason) in period_cases.items():
+            case = copy.deepcopy(operating)
+            case["entries"][0] = _entry("access_control", operating=True, period=period)
+            case_path = root / f"period-{name.replace(' ', '-')}.json"
+            case_path.write_text(json.dumps(case), encoding="utf-8")
+            case_errors = run(root, case_path, today)
+            if reason is None:
+                expect(f"{name} operating period passes", case_errors == [])
+            else:
+                expect(
+                    f"{name} operating period fails with explicit reason",
+                    any(reason in error for error in case_errors),
+                )
+
         expired = copy.deepcopy(operating)
         expired["entries"][0]["states"]["expired"] = True
         expired_path = root / "expired.json"
@@ -173,6 +201,46 @@ def run_self_test(run) -> int:
         )
         stale_index = _tree(root / "stale", stale_docs, good)
         expect("expired document review fails", run(root / "stale", stale_index, today) != [])
+
+        refreshed_docs = _documents()
+        refreshed_docs[PRODUCTION] = (
+            refreshed_docs[PRODUCTION]
+            .replace("Assessment date: 2026-11-06", "Assessment date: 2026-12-01")
+            .replace("Next review: 2027-05-06", "Next review: 2027-06-01")
+        )
+        refreshed_index = _tree(root / "refreshed", refreshed_docs, good)
+        expect(
+            "refreshed assessment date passes",
+            run(root / "refreshed", refreshed_index, today) == [],
+        )
+
+        invalid_date_docs = _documents()
+        invalid_date_docs[PRODUCTION] = invalid_date_docs[PRODUCTION].replace(
+            "Assessment date: 2026-11-06", "Assessment date: 2027-02-30"
+        )
+        invalid_date_index = _tree(root / "invalid-date", invalid_date_docs, good)
+        expect(
+            "invalid calendar date fails with explicit reason",
+            any(
+                "not a real ISO date" in error
+                for error in run(root / "invalid-date", invalid_date_index, today)
+            ),
+        )
+
+        for name, check_day in (
+            ("exact production review due date", date(2027, 5, 6)),
+            ("production review day after due date", date(2027, 5, 7)),
+        ):
+            overdue_docs = _documents()
+            overdue_root = root / f"overdue-{check_day.isoformat()}"
+            overdue_index = _tree(overdue_root, overdue_docs, good)
+            expect(
+                f"{name} fails",
+                any(
+                    "Next review is expired" in error
+                    for error in run(overdue_root, overdue_index, check_day)
+                ),
+            )
 
         bad_edition = _documents()
         bad_edition[EDITIONS / "ops/content.en.p09.json"] = json.dumps(

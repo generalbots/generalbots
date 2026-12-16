@@ -57,13 +57,13 @@
 
   function saveAutoResponder() {
     var form = document.getElementById("autoresponder-form");
-    if (form && typeof htmx !== "undefined") {
-      htmx.trigger(form, "submit");
-    }
-    closeAutoResponder();
-    if (typeof window.showNotification === "function") {
-      window.showNotification("Auto-reply settings saved", "success");
-    }
+    if (!form) return;
+    // #3888 — the dialog closes and announces "saved" only inside the save
+    // flow, after the server acknowledged a persisted reply. A missing module
+    // fails closed instead of reporting a save that never happened.
+    var responder = window.GBMailAutoResponder;
+    if (!responder || typeof responder.save !== "function") return;
+    return responder.save(form);
   }
 
   function openLabelManager() {
@@ -86,22 +86,54 @@
     updateBulkActions();
   }
 
+  /* #3751 — one selection state owns visibility, count and command
+   * availability. `hidden` is the switch (CSS gives it !important), never an
+   * inline `display` that can disagree with it. At zero selection the bar is
+   * gone and every command is disabled, so a stray tap cannot archive,
+   * delete or mark anything. */
   function updateBulkActions() {
     var bulkBar = document.getElementById("bulk-actions");
-    if (bulkBar) {
-      if (selectedEmails.size > 0) {
-        bulkBar.style.display = "flex";
-        var countEl = bulkBar.querySelector(".selected-count");
-        if (countEl) {
-          countEl.textContent = typeof window.mailT === "function"
-            ? window.mailT("mail-count-selected", "{count} selected", { count: selectedEmails.size })
-            : selectedEmails.size + " selected";
-        }
-      } else {
-        bulkBar.style.display = "none";
-      }
+    if (!bulkBar) return;
+    var count = selectedEmails.size;
+    if (bulkBar.style && typeof bulkBar.style.removeProperty === "function") {
+      bulkBar.style.removeProperty("display");
+    } else if (bulkBar.style) {
+      bulkBar.style.display = "";
+    }
+    bulkBar.hidden = count === 0;
+    var commands = bulkBar.querySelectorAll("button");
+    for (var i = 0; i < commands.length; i += 1) {
+      commands[i].disabled = count === 0;
+    }
+    var countEl = bulkBar.querySelector(".selected-count");
+    if (countEl) {
+      countEl.textContent = typeof window.mailT === "function"
+        ? window.mailT("mail-count-selected", "{count} selected", { count: count })
+        : count + " selected";
     }
   }
+
+  /* Clear returns focus to the row the selection started on, so keyboard and
+   * screen-reader users are not dropped at the top of the document. */
+  function mailClearSelection() {
+    var checked = typeof document.querySelector === "function"
+      ? document.querySelector("#mail-list .mail-item-checkbox:checked")
+      : null;
+    var origin = checked && checked.closest ? checked.closest(".mail-item") : null;
+    selectedEmails.clear();
+    var boxes = document.querySelectorAll("#mail-list .mail-item-checkbox");
+    for (var i = 0; i < boxes.length; i += 1) boxes[i].checked = false;
+    updateBulkActions();
+    if (origin && document.contains && document.contains(origin) && typeof origin.focus === "function") {
+      origin.focus();
+      return;
+    }
+    var list = document.getElementById("mail-list");
+    if (list && typeof list.focus === "function") list.focus();
+  }
+
+  window.updateBulkActions = updateBulkActions;
+  window.mailClearSelection = mailClearSelection;
 
   function refreshMailList() {
     var folderEl = document.querySelector(
@@ -144,6 +176,11 @@
   }
 
   function pendingAttachments() {
+    // #3826 — the picker may only add to the active composer's collection.
+    if (window.GBMailDraftAttachments &&
+        typeof window.GBMailDraftAttachments.files === "function") {
+      return window.GBMailDraftAttachments.files();
+    }
     if (!Array.isArray(window.__mailPendingAttachments)) {
       window.__mailPendingAttachments = [];
     }
@@ -221,6 +258,9 @@
     }
     chip.appendChild(remove);
     container.appendChild(chip);
+    // #3826 — keep the chip with its file so a dropped session can remove both.
+    if (file) file.__mailChip = chip;
+    return chip;
   }
 
   window.mailAddAttachmentChip = addAttachmentChip;
@@ -231,6 +271,13 @@
     input.multiple = true;
     input.onchange = function (e) {
       var files = Array.from(e.target.files || []);
+      // #3826 — stamp each selection with this composer instance and the
+      // conversation it belongs to before it can be serialized.
+      if (window.GBMailDraftAttachments &&
+          typeof window.GBMailDraftAttachments.add === "function") {
+        window.GBMailDraftAttachments.add(files);
+        return;
+      }
       var pending = pendingAttachments();
       files.forEach(function (file) {
         pending.push(file);
@@ -240,83 +287,103 @@
     input.click();
   }
 
+  // #3830 — the insert form lives inside the composer dialog (02e module).
+  // GBModal.prompt appended its backdrop to document.body, behind the modal
+  // dialog, so the field could not be reached by mouse or touch.
   function insertLink() {
-    var modal = window.GBModal;
-    if (!modal || typeof modal.prompt !== "function") {
+    if (window.GBMailInsertDialog && typeof window.GBMailInsertDialog.open === "function") {
+      return window.GBMailInsertDialog.open("link");
+    }
+    return false;
+  }
+
+  function insertImage() {
+    if (window.GBMailInsertDialog && typeof window.GBMailInsertDialog.open === "function") {
+      return window.GBMailInsertDialog.open("image");
+    }
+    return false;
+  }
+
+  // #4141 — closing is an explicit decision. The header Close button and
+  // Escape ask before dropping work; the autosaved local copy is removed only
+  // when the reader confirms. Send, Minimize and Discard keep using
+  // closeCompose() directly, so a durable save is never questioned again.
+  var composeClosePending = false;
+
+  function composeTr(key, fallback) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  }
+
+  function requestCloseCompose() {
+    if (composeClosePending) return;
+    var restore = window.GBMailDraftRestore;
+    var hasWork = !!(restore && typeof restore.inProgress === "function" && restore.inProgress());
+    if (!hasWork) {
+      closeCompose();
       return;
     }
-    var selection = window.getSelection();
-    var savedRange = null;
-    if (selection && selection.rangeCount) {
-      savedRange = selection.getRangeAt(0).cloneRange();
+    var modal = window.GBModal;
+    if (!modal || typeof modal.confirm !== "function") {
+      closeCompose();
+      return;
     }
-    modal.prompt("Enter URL:", "https://", "Insert link", function (url) {
-      if (!url) {
+    composeClosePending = true;
+    Promise.resolve(modal.confirm(
+      composeTr(
+        "mail-compose-discard-message",
+        "This closes the composer and removes the recipient, subject, text and attachments you have not sent, including the copy kept on this device."
+      ),
+      {
+        title: composeTr("mail-compose-discard-title", "Discard this draft?"),
+        confirmLabel: composeTr("mail-compose-discard-confirm", "Discard draft"),
+        cancelLabel: composeTr("mail-compose-discard-cancel", "Keep editing"),
+        destructive: true
+      }
+    )).then(function (confirmed) {
+      composeClosePending = false;
+      if (!confirmed) return;
+      if (window.GBMailDrafts && typeof window.GBMailDrafts.discard === "function") {
+        window.GBMailDrafts.discard();
         return;
       }
-      var sel = window.getSelection();
-      var range = savedRange;
-      if (!range && sel && sel.rangeCount) {
-        range = sel.getRangeAt(0).cloneRange();
-      }
-      if (!range) {
-        return;
-      }
-      var a = document.createElement("a");
-      a.href = url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      if (range.collapsed) {
-        a.textContent = url;
-        range.insertNode(a);
-      } else {
-        try {
-          range.surroundContents(a);
-        } catch (e) {
-          var contents = range.extractContents();
-          a.appendChild(contents);
-          range.insertNode(a);
-        }
-      }
-      var body = document.getElementById("compose-body");
-      if (body) {
-        body.focus();
+      closeCompose();
+    }, function () {
+      composeClosePending = false;
+    });
+  }
+
+  function composeNestedDismissalOpen() {
+    // #3830/#3819 — an inner form or recipient move menu owns Escape while it
+    // is open; that layer closes itself and the composer must stay put.
+    return !!(document.getElementById("mail-insert-dialog") ||
+      document.querySelector(".recipient-move-menu"));
+  }
+
+  function bindComposeDismiss() {
+    var modal = document.getElementById("compose-modal");
+    if (!modal || modal.getAttribute("data-dismiss-bound") === "1") return;
+    modal.setAttribute("data-dismiss-bound", "1");
+    // Escape reaches a native <dialog> as `cancel`. Ask first, then close.
+    modal.addEventListener("cancel", function (event) {
+      if (composeNestedDismissalOpen()) return;
+      if (event && typeof event.preventDefault === "function") event.preventDefault();
+      requestCloseCompose();
+    });
+    // Focus returns to the button that opened the composer.
+    modal.addEventListener("close", function () {
+      var opener = window.__mailComposeOpener;
+      window.__mailComposeOpener = null;
+      if (opener && typeof opener.focus === "function" && document.contains(opener)) {
+        opener.focus();
       }
     });
   }
 
-  function insertImage() {
-    var modal = window.GBModal;
-    if (!modal || typeof modal.prompt !== "function") {
-      return;
-    }
-    var selection = window.getSelection();
-    var savedRange = null;
-    if (selection && selection.rangeCount) {
-      savedRange = selection.getRangeAt(0).cloneRange();
-    }
-    modal.prompt("Enter image URL:", "https://", "Insert image", function (url) {
-      if (!url) {
-        return;
-      }
-      var sel = window.getSelection();
-      var range = savedRange;
-      if (!range && sel && sel.rangeCount) {
-        range = sel.getRangeAt(0).cloneRange();
-      }
-      if (!range) {
-        return;
-      }
-      var img = document.createElement("img");
-      img.src = url;
-      img.style.maxWidth = "100%";
-      range.insertNode(img);
-      var body = document.getElementById("compose-body");
-      if (body) {
-        body.focus();
-      }
-    });
-  }
+  window.requestCloseCompose = requestCloseCompose;
+
+  document.addEventListener("DOMContentLoaded", bindComposeDismiss);
+  document.addEventListener("htmx:afterSwap", bindComposeDismiss);
+  if (document.readyState !== "loading") bindComposeDismiss();
 
   function saveDraft() {
     if (window.GBMailDrafts && typeof window.GBMailDrafts.save === "function") {

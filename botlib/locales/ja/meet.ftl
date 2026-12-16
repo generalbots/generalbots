@@ -46,6 +46,8 @@ meet-msg-close = 閉じる
 meet-msg-unread = 未読
 meet-msg-reaction = リアクション
 meet-msg-sending = 送信中…
+meet-msg-send-wait = 前のメッセージを送信中です。この下書きはそのまま残ります。
+meet-msg-sent = メッセージを送信しました
 meet-msg-files-retained = 削除後もファイルは Drive に保持されます
 meet-error-empty-body = 先にメッセージを入力してください
 meet-error-empty-search = 検索語を入力してください
@@ -374,3 +376,6 @@ meet-msg-messages = messages
 meet-msg-exported = Export prepared and audited
 meet-msg-bot-token = Bot token (shown once)
 meet-msg-no-reports = No reports
+
+# CI i18n remediation
+meet-msg-send-unconfirmed = The message may not have been delivered. Check before resending.

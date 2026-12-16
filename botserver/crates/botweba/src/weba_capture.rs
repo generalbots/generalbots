@@ -92,13 +92,19 @@ impl WebaState {
     /// submissions and clicks cannot outlive the page (#3078).
     pub async fn forget_site(&self, app_id: Uuid) -> bool {
         let removed = self.apps.write().await.remove(&app_id).is_some();
-        self.pages.write().await.retain(|_, page| page.app_id != app_id);
+        self.pages
+            .write()
+            .await
+            .retain(|_, page| page.app_id != app_id);
         self.published.write().await.remove(&app_id);
         self.submissions
             .write()
             .await
             .retain(|item| item.site_id != app_id);
-        self.clicks.write().await.retain(|click| click.app_id != app_id);
+        self.clicks
+            .write()
+            .await
+            .retain(|click| click.app_id != app_id);
         if removed {
             self.persist().await;
         }
@@ -133,7 +139,10 @@ mod tests {
             found.and_then(|item| item.campaign_id),
             Some("day-16".to_string())
         );
-        assert!(state.submission("site", "other@example.com").await.is_none());
+        assert!(state
+            .submission("site", "other@example.com")
+            .await
+            .is_none());
     }
 
     #[tokio::test]

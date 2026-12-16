@@ -43,3 +43,11 @@ timeclock-day-closed = День завершён
 timeclock-timeline-title = Хронология дня
 timeclock-timeline-empty = Сегодня ещё нет отметок.
 timeclock-select-employee = Выберите сотрудника, чтобы увидеть следующую отметку.
+timeclock-overtime-close-pending = Запрос о сверхурочной работе всё ещё отправляется. Закрытие только скрыло форму.
+timeclock-overtime-sent-for = Запрос о сверхурочной работе для {employee} на {date} отправлен.
+timeclock-overtime-refused-for = Запрос о сверхурочной работе для {employee} на {date} отклонён.
+timeclock-overtime-unconfirmed-for = Не удалось подтвердить доставку для {employee} на {date}. Проверьте «Сверхурочные».
+
+# #4038 — a repeated submit reuses the pending overtime request
+timeclock-overtime-sending = Отправка запроса на сверхурочную работу. При закрытии этого окна отправка останется в ожидании.
+timeclock-overtime-unconfirmed = Не удалось подтвердить доставку. Проверьте «Сверхурочные» перед повторной отправкой.

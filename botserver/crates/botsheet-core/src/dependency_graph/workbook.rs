@@ -74,12 +74,23 @@ pub struct WorkbookDepGraph {
     dependents: HashMap<WorkbookCell, HashSet<WorkbookCell>>,
     formula_refs: HashMap<WorkbookCell, HashSet<WorkbookCell>>,
     cycles: Vec<WorkbookCell>,
+    /// Lowercased worksheet keys this graph was built from, in workbook order.
+    /// A rename, insert, delete or reorder changes this signature, so a cached
+    /// graph can tell it no longer covers the workbook (#3704).
+    sheet_keys: Vec<String>,
 }
 
 impl WorkbookDepGraph {
     /// Builds the graph and cycle list for every worksheet of a workbook.
     pub fn build(worksheets: &[Worksheet]) -> Self {
-        let mut graph = Self::default();
+        let mut graph = Self {
+            sheet_keys: worksheets
+                .iter()
+                .enumerate()
+                .map(|(index, worksheet)| sheet_key(worksheet, index))
+                .collect(),
+            ..Self::default()
+        };
         for (index, worksheet) in worksheets.iter().enumerate() {
             let cells: Vec<CellKey> = worksheet
                 .data
@@ -96,20 +107,32 @@ impl WorkbookDepGraph {
     /// formulas are removed, edges of the current formulas are added, and the
     /// cycle list is refreshed. Cells without a formula lose their old edges.
     pub fn on_edit(&mut self, worksheets: &[Worksheet], index: usize, keys: &[CellKey]) {
-        self.apply(worksheets, index, keys);
-        self.recompute_cycles();
+        if self.apply(worksheets, index, keys) {
+            self.recompute_cycles();
+        }
     }
 
     /// Edge maintenance without the cycle pass, so building a workbook does it
-    /// once instead of once per worksheet.
-    fn apply(&mut self, worksheets: &[Worksheet], index: usize, keys: &[CellKey]) {
+    /// once instead of once per worksheet. Returns true when a formula
+    /// appeared, disappeared or changed its referenced set (#3704).
+    fn apply(&mut self, worksheets: &[Worksheet], index: usize, keys: &[CellKey]) -> bool {
         let Some(worksheet) = worksheets.get(index) else {
-            return;
+            return false;
         };
         let owner = sheet_key(worksheet, index);
+        let mut changed = false;
         for &(row, col) in keys {
             let cell_id = (owner.clone(), row, col);
-            if let Some(old_refs) = self.formula_refs.remove(&cell_id) {
+            let new_refs = worksheet
+                .data
+                .get(&key_to_string((row, col)))
+                .and_then(|cell| cell.formula.as_deref())
+                .map(|formula| workbook_refs(formula, &owner));
+            let old_refs = self.formula_refs.get(&cell_id).cloned();
+            if old_refs == new_refs {
+                continue;
+            }
+            if let Some(old_refs) = old_refs {
                 for referenced in old_refs {
                     if let Some(dependents) = self.dependents.get_mut(&referenced) {
                         dependents.remove(&cell_id);
@@ -119,29 +142,48 @@ impl WorkbookDepGraph {
                     }
                 }
             }
-            let key_str = key_to_string((row, col));
-            let Some(formula) = worksheet
-                .data
-                .get(&key_str)
-                .and_then(|cell| cell.formula.as_deref())
-            else {
-                continue;
-            };
-            let new_refs = workbook_refs(formula, &owner);
-            for referenced in &new_refs {
-                self.dependents
-                    .entry(referenced.clone())
-                    .or_default()
-                    .insert(cell_id.clone());
+            match new_refs {
+                Some(new_refs) => {
+                    for referenced in &new_refs {
+                        self.dependents
+                            .entry(referenced.clone())
+                            .or_default()
+                            .insert(cell_id.clone());
+                    }
+                    self.formula_refs.insert(cell_id, new_refs);
+                }
+                None => {
+                    self.formula_refs.remove(&cell_id);
+                }
             }
-            self.formula_refs.insert(cell_id, new_refs);
+            changed = true;
         }
+        changed
     }
 
     /// Cells currently participating in reference cycles, cached since the
     /// last structural edit. Recalculation skips them.
     pub fn cycles(&self) -> &[WorkbookCell] {
         &self.cycles
+    }
+
+    /// Number of formula cells tracked by the graph. The edit path reuses this
+    /// count to price a cascade instead of walking every cell again (#3704).
+    pub fn formula_count(&self) -> usize {
+        self.formula_refs.len()
+    }
+
+    /// True when this graph was built from exactly these worksheets (same
+    /// count, order and lowercased names). A rename, insert, delete or reorder
+    /// makes a cached graph stale and forces a rebuild.
+    pub fn covers(&self, worksheets: &[Worksheet]) -> bool {
+        if self.sheet_keys.len() != worksheets.len() {
+            return false;
+        }
+        worksheets
+            .iter()
+            .enumerate()
+            .all(|(index, worksheet)| self.sheet_keys[index] == sheet_key(worksheet, index))
     }
 
     /// Number of dependent cells reachable from `roots` (cells of worksheet

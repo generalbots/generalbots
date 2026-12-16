@@ -1,0 +1,10 @@
+weather-hourly-choose = 1時間の時間帯を選択
+weather-hourly-unavailable = この日の時間別予報は利用できません。
+weather-hourly-updated = 予報の取得日時 { $time }
+weather-hourly-unknown = 不明
+weather-hourly-temperature = 気温 { $value }
+weather-hourly-rain = 降水確率 { $value }
+weather-hourly-wind = 風速 { $value }
+weather-hourly-summary = 予報の概要
+weather-hourly-copied = 予報の概要をコピーしました。
+weather-hourly-copy-manual = 選択した予報の概要を手動でコピーしてください。

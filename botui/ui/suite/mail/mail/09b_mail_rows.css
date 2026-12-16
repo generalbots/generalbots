@@ -56,7 +56,7 @@
 }
 
 .search-filters[hidden] {
-    display: none;
+    display: none !important;
 }
 
 .search-filters .filter-row {
@@ -91,10 +91,35 @@
     background: var(--id-accent-soft);
     color: var(--id-accent-text);
     font-size: var(--id-text-xs);
+    min-inline-size: 0;
 }
 
 .mail-search-chips[hidden] {
     display: none;
+}
+
+.mail-search-chips button {
+    min-block-size: 44px;
+    overflow-wrap: anywhere;
+}
+
+.mail-chip {
+    border: 1px solid var(--id-accent);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+    color: var(--id-accent-text);
+    font: 600 var(--id-text-xs) var(--id-font-sans);
+    padding: 4px 10px;
+    cursor: pointer;
+}
+
+.mail-chip:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
+/* #3746 — the category clear button is keyboard-reachable too. */
+.mail-chip-clear:focus-visible {
+    box-shadow: var(--id-focus);
 }
 
 .mail-chip-clear {
@@ -104,6 +129,16 @@
     font: 600 var(--id-text-xs) var(--id-font-sans);
     text-decoration: underline;
     cursor: pointer;
+}
+
+.search-more-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 10px 12px;
+}
+
+.search-results .result-stats {
+    white-space: normal;
 }
 
 .mail-status {

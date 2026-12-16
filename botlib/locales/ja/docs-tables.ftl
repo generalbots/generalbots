@@ -69,3 +69,14 @@ docs-tables-a11y-table-n = テーブル{$n}
 docs-tables-a11y-none = このドキュメントにはテーブルがありません
 docs-tables-shortcut = Ctrl+Alt+Tでテーブルツールを開きます
 docs-tables-toolbar-hint = テーブル編集中 — セルを選択またはカーソルを配置
+
+docs-table-insert-title = 表を挿入
+docs-table-rows = 行
+docs-table-columns = 列
+docs-table-bounds = 本文の行 1〜12（ヘッダー行が自動的に追加されます）· 列 1〜8
+docs-table-error-required = 行と列には整数を入力してください。
+docs-table-error-both = 行は 1〜12、列は 1〜8 の整数である必要があります。
+docs-table-error-rows = 行は 1〜12 の整数である必要があります。
+docs-table-error-columns = 列は 1〜8 の整数である必要があります。
+docs-table-insert = 挿入
+docs-table-header-numbered = ヘッダー {$number}

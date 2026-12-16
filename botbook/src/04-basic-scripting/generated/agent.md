@@ -11,7 +11,6 @@ Part of the [generated BASIC reference](./index.md). Status and purpose come fro
 | `ASSIGN AGENT TO` | `ASSIGN AGENT $expr$ TO $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/chatbot_handoff.rs` | — | — |
 | `CALCULATE` | `CALCULATE $expr$ , $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/llm_macros.rs` | — | — |
 | `COMPLETE HANDOFF RATING` | `COMPLETE HANDOFF $expr$ RATING $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/chatbot_handoff.rs` | — | — |
-| `CREATE SITE` | `CREATE SITE $expr$ , $expr$ , $expr$` | registered | `botserver/crates/botbasic_system/src/keywords/create_site/llm_impl/create_site_keyword.rs` | [page](../keyword-create-site.md) | — |
 | `ESCALATE PRIORITY` | `ESCALATE $expr$ PRIORITY $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/chatbot_handoff.rs` | — | — |
 | `IF THEN` | `IF $expr$ THEN $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/workflow_dag.rs` | — | `IF "condition" THEN "label"`: declares a branch in the workflow DAG. The condition is stored as a free-form string and evaluated at runtime. |
 | `LLM` | `LLM $string$` | registered | `botserver/crates/botbasic_ai/src/keywords/enhanced_llm.rs` | — | — |

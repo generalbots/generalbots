@@ -174,3 +174,7 @@ sheet-ctrl-snap-unsaved = Enregistrez le classeur avant de créer un instantané
 sheet-ctrl-snap-offline = Le serveur n'a pas répondu ; une signature serveur est requise.
 sheet-ctrl-snap-create-error = L'instantané n'a pas pu être créé : {code}
 sheet-ctrl-snap-verify-error = L'instantané n'a pas pu être vérifié : {code}
+
+# CI i18n remediation
+sheet-format-applied = Applied
+sheet-font-size-error = Enter a size from 1 to 200.

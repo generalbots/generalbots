@@ -26,6 +26,7 @@ botsecurity-crypto = { workspace = true }
 # from Vault through the one resolver; the environment is no longer read.
 botcoresecrets = { workspace = true }
 aes-gcm = { workspace = true }
+async-trait = { workspace = true }
 rand = { workspace = true }
 diesel = { workspace = true, features = ["postgres", "r2d2", "chrono", "uuid", "serde_json"] }
 serde = { workspace = true, features = ["derive"] }

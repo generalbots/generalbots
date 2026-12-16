@@ -1,5 +1,9 @@
 /* Mail app — split from mail/mail.js for #1731 */
   function initMail() {
+    if (window.GBMailBoot && typeof window.GBMailBoot.start === "function") {
+      window.GBMailBoot.start();
+      return;
+    }
     initFolderHandlers();
     document.body.removeEventListener("change", handleCheckboxChange);
     document.body.addEventListener("change", handleCheckboxChange);
@@ -9,6 +13,7 @@
     if (typeof htmx === "undefined") return;
     var win = document.getElementById("window-body-mail");
     if (win) htmx.process(win);
+    if (window.GBMailSearch && window.GBMailSearch.restore()) return;
     var list = document.getElementById("mail-list");
     if (list) {
       htmx.ajax("GET", "/api/ui/email/list?folder=inbox",
@@ -43,35 +48,27 @@
     });
   }
   function loadSmartReplies(emailId) {
-    var container = document.getElementById("smart-reply-" + emailId);
-    if (!container) return;
-    fetch("/api/ai/generate-reply", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email_id: emailId })
-    }).then(function (r) { return r.json(); }).then(function (res) {
-      if (!res || !Array.isArray(res.suggestions) || !res.suggestions.length) return;
-      // #2953: model-produced text is untrusted; escape it before it becomes
-      // markup, otherwise an <img> tracking pixel can load.
-      var chips = res.suggestions.map(function (s) {
-        return '<button class="smart-reply-chip" onclick="useSmartReply(\'' +
-          mailJs(s) + '\')">' + mailText(s) + "</button>";
-      }).join("");
-      container.innerHTML = '<div class="smart-reply-label">Smart replies</div>' + chips;
-    }).catch(function (err) {
-      /* Best-effort smart-reply suggestions; compose remains fully usable. */
-      console.debug("[gb-mail] Smart reply fetch failed:", err);
-    });
-  }
-  function useSmartReply(text) {
-    var body = document.getElementById("compose-body");
-    if (body) {
-      body.textContent = text;
-      body.focus();
+    if (window.GBMailSmartReply && typeof window.GBMailSmartReply.load === "function") {
+      window.GBMailSmartReply.load(emailId);
     }
-    if (typeof openCompose === "function") openCompose();
-    else {
-      var modal = document.getElementById("compose-modal");
-      if (modal && modal.showModal) modal.showModal();
+  }
+  function useSmartReply(text, sourceId) {
+    if (window.GBMailSmartReply && typeof window.GBMailSmartReply.use === "function") {
+      window.GBMailSmartReply.use(text, sourceId);
+      return;
+    }
+    // #3838 — the chip handler must never be a silent no-op: without the
+    // Smart Reply module, open Compose once and apply the chosen text.
+    var body = document.getElementById("compose-body");
+    var modal = document.getElementById("compose-modal");
+    var alreadyOpen = !!modal && (modal.open === true ||
+      (typeof modal.hasAttribute === "function" && modal.hasAttribute("open")));
+    if (!alreadyOpen && typeof window.openCompose === "function") window.openCompose();
+    if (!body || text == null || String(text) === "") return;
+    body.textContent = String(text);
+    if (typeof body.focus === "function") body.focus();
+    if (typeof body.dispatchEvent === "function" && typeof window.Event === "function") {
+      body.dispatchEvent(new window.Event("input", { bubbles: true }));
     }
   }
   function loadNudgesForEmail(emailId, userId) {
@@ -393,7 +390,6 @@
     parseInviteIcs: parseInviteIcs,
     signedInAddress: signedInAddress,
   };
-
   if (document.readyState === "loading") {
     (function(){ var __cb = initMail; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
   } else {
@@ -422,6 +418,10 @@
       var replyAll = button.getAttribute("data-reply-to") || "";
       var replyCc = button.getAttribute("data-reply-cc") || "";
       var inReplyTo = button.getAttribute("data-in-reply-to") || "";
+      if (!forward && window.GBMailReply && typeof window.GBMailReply.beginFromButton === "function") {
+        window.GBMailReply.beginFromButton(button);
+        return;
+      }
       window.openCompose();
       if (typeof window.loadMailAccounts === "function") window.loadMailAccounts(true);
       var sub = document.getElementById("compose-subject");

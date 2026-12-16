@@ -1,8 +1,8 @@
 "use strict";
 /* App-side panel for the shared Chat handoff (#3491-#3495).
  *
- * The handoff itself always goes through window.GBEntityChat.open(): a draft
- * placed in the Chat composer, never sent. This adapter only builds the local
+ * The handoff itself always goes through window.GBEntityChat.handoff(): a
+ * draft placed in the Chat composer, never sent. This adapter only builds the local
  * panel (removable chip + editable question), re-checks the reference and
  * passes a short context line - never ids, secrets, URLs or file bodies. */
 (function (window, document) {
@@ -22,17 +22,6 @@
     if (className) el.className = className;
     if (text != null) el.textContent = text;
     return el;
-  }
-
-  function fallbackDraft(text) {
-    var input = document.querySelector("#window-body-chat #messageInput") ||
-      document.getElementById("messageInput");
-    if (!input) return false;
-    var previous = String(input.value || "");
-    input.value = previous && !/\s$/.test(previous) ? previous + "\n" + text : previous + text;
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.focus();
-    return true;
   }
 
   function mount(root, options) {
@@ -158,16 +147,23 @@
         if (allowed === false) throw new Error(t("entity-chat-context-unavailable", "This selection is no longer available."));
         var context = attached ? contextLabel : "";
         var api = window.GBEntityChat;
-        if (api && typeof api.open === "function") {
-          api.open({
-            type: "app",
-            id: opts.app || "app",
-            name: opts.appName || String(opts.app || "App"),
-            question: question,
-            context: context
-          });
-        } else if (!fallbackDraft((context ? "[" + context + "] " : "") + question)) {
-          throw new Error(t("entity-chat-chat-unavailable", "Chat is not available here."));
+        if (!api || typeof api.handoff !== "function") {
+          throw new Error(t("entity-chat-chat-unavailable",
+            "Chat is not available here. Your question was kept."));
+        }
+        var started = api.handoff(opts.appName || String(opts.app || "App"), context, question, {
+          draftKey: opts.draftKey,
+          draftStore: opts.draftStore,
+          recheck: opts.recheck,
+          onUnavailable: function () {
+            status.dataset.state = "error";
+            status.textContent = t("entity-chat-chat-unavailable",
+              "Chat is not available here. Your question was kept.");
+          }
+        });
+        if (!started || started.ok === false) {
+          throw new Error((started && started.reason) ||
+            t("entity-chat-chat-unavailable", "Chat is not available here. Your question was kept."));
         }
         status.dataset.state = "ok";
         status.textContent = t("entity-chat-no-auto-note", "For review only. Nothing was sent or executed.");

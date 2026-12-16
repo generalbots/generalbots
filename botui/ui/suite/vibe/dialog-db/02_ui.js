@@ -72,6 +72,8 @@
         var toolbar = D.el("div", "vibe-dialog-toolbar");
         var label = D.el("span", "vibe-status info", "no table selected");
         label.id = "vibeDbTableLabel";
+        label.setAttribute("role", "status");
+        label.setAttribute("aria-live", "polite");
         var ctx = D.el("span", "vibe-status info");
         ctx.id = "vibeDbCtx";
         ctx.style.marginLeft = "10px";
@@ -80,17 +82,24 @@
         refresh.innerHTML = (window.GBIcons ? window.GBIcons.html("refresh", 14) + " " : "") + "Refresh";
         refresh.addEventListener("click", function () { M.loadSchema(true); });
         var insert = D.el("button", "vibe-btn");
+        insert.id = "vibeDbInsertBtn";
         insert.innerHTML = (window.GBIcons ? window.GBIcons.html("plus", 14) + " " : "") + "Insert Row";
+        insert.disabled = true;
         insert.addEventListener("click", M.insertRow);
         var spacer = D.el("span");
         spacer.style.flex = "1";
-        var exportBtn = D.el("button", "vibe-btn", "Export CSV");
-        exportBtn.addEventListener("click", M.exportCsv);
+        var pageExportBtn = D.el("button", "vibe-btn", envText("vibe-db-export-page", "Export current page"));
+        pageExportBtn.id = "vibeDbExportPageBtn";
+        pageExportBtn.addEventListener("click", function () { M.exportCsv("page"); });
+        var exportBtn = D.el("button", "vibe-btn", envText("vibe-db-export-all", "Export CSV"));
+        exportBtn.id = "vibeDbExportBtn";
+        exportBtn.addEventListener("click", function () { M.exportCsv("all"); });
         toolbar.appendChild(label);
         toolbar.appendChild(ctx);
         toolbar.appendChild(spacer);
         toolbar.appendChild(insert);
         toolbar.appendChild(refresh);
+        toolbar.appendChild(pageExportBtn);
         toolbar.appendChild(exportBtn);
 
         var gridWrap = D.el("div", "vibe-grid");

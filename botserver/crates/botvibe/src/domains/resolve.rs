@@ -32,6 +32,17 @@ ALTER TABLE project_domains ADD COLUMN IF NOT EXISTS tls_status VARCHAR(20) NOT 
 ALTER TABLE project_domains ADD COLUMN IF NOT EXISTS tls_error TEXT;
 ALTER TABLE project_domains ADD COLUMN IF NOT EXISTS access VARCHAR(16) NOT NULL DEFAULT 'public';
 ALTER TABLE project_domains ADD COLUMN IF NOT EXISTS allowed_emails TEXT;
+
+-- #3641 — bindings created before org/branch were populated have the nil
+-- sentinel. Forward-auth now fails closed for them, so backfill from the
+-- project they belong to. Idempotent and safe to run on every startup.
+UPDATE project_domains AS d
+SET org_id = p.org_id,
+    branch_id = p.branch_id
+FROM vibe_projects AS p
+WHERE d.project_id = p.id
+  AND (d.org_id = '00000000-0000-0000-0000-000000000000'
+       OR d.branch_id = '00000000-0000-0000-0000-000000000000');
 ";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -188,6 +199,15 @@ impl ProjectDomains {
         }
         let project = self.project_row(project_id)?;
         let branch = project.branch_id;
+        // GHSA-79rf-pwwm-hg8j: a platform-managed hostname is owned only by a
+        // project that actually owns the label (its branch-tagged slug, its own
+        // untagged slug while unambiguous, or its own bots rows). `project.name`
+        // alone is caller-chosen and unique only per branch, never sufficient.
+        if let Some(label) =
+            domain.strip_suffix(&format!(".{}", crate::publish::published_domain()))
+        {
+            self.require_owned_platform_label(&project, label)?;
+        }
         // #1288 — bindings for proxy-published projects must never carry a
         // VM container name: apply_route would then dial the project VM's
         // IP (dead upstream for a site served from the proxy websites tree)
@@ -209,6 +229,14 @@ impl ProjectDomains {
         let mut conn = self.conn()?;
         match self.select_by_domain_env(&mut conn, &domain, &env) {
             Ok(row) => {
+                // GHSA-w6fw-jch8-xj6v: an existing (domain, env) binding belongs
+                // to its project. Destination-project admin rights are not
+                // authority over another project's verified hostname.
+                if row.project_id != project_id {
+                    return Err(format!(
+                        "domain '{domain}' is already bound to another project (ownership conflict)"
+                    ));
+                }
                 let row_id = row.id;
                 diesel::sql_query(
                     "UPDATE project_domains SET project_id = $2, container = $3, verify_token = $4, access = $5, allowed_emails = $6, updated_at = NOW() WHERE id = $1",

@@ -13,9 +13,13 @@ pub(super) fn fail(name: &str, message: &str, error: &str) -> Json<SourceRespons
 /// `GET /api/autotask/source` — the committed content of a bot source file.
 pub async fn get_source(
     State(api): State<Arc<AutoTaskApi>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Query(query): Query<SourceQuery>,
 ) -> Json<SourceResponse> {
     let bot_id = canonical_bot_id(query.bot_id.clone());
+    if let Err(reason) = authorize_bot(&api, &user, bot_id, false).await {
+        return fail(&query.name, "Not authorized to read this bot", &reason);
+    }
     let sources = match api.state().source_ops() {
         Some(sources) => sources,
         None => return fail(&query.name, "No source repository for this bot", "git sources unavailable"),
@@ -40,17 +44,25 @@ pub async fn get_source(
 /// `PUT /api/autotask/source` — commit an edited revision.
 pub async fn put_source(
     State(api): State<Arc<AutoTaskApi>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<UpdateSourceRequest>,
 ) -> Json<SourceResponse> {
     let bot_id = canonical_bot_id(req.bot_id.clone());
+    if let Err(reason) = authorize_bot(&api, &user, bot_id, true).await {
+        return fail(&req.name, "Not authorized to edit this bot", &reason);
+    }
     write_source(&api, bot_id, &req.name, &req.content, req.message.as_deref(), "edit")
 }
 /// `POST /api/autotask/source/rephrase` — let the LLM rewrite the source.
 pub async fn rephrase_source(
     State(api): State<Arc<AutoTaskApi>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<RephraseSourceRequest>,
 ) -> Json<SourceResponse> {
     let bot_id = canonical_bot_id(req.bot_id.clone());
+    if let Err(reason) = authorize_bot(&api, &user, bot_id, true).await {
+        return fail(&req.name, "Not authorized to edit this bot", &reason);
+    }
     let sources = match api.state().source_ops() {
         Some(sources) => sources,
         None => return fail(&req.name, "No source repository for this bot", "git sources unavailable"),

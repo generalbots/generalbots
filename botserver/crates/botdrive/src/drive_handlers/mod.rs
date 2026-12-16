@@ -68,6 +68,7 @@ mod delete_bot;
 mod export_admission;
 mod export_archive;
 mod list_files;
+mod list_page;
 mod list_trash;
 mod move_file;
 mod open_file;

@@ -7,13 +7,16 @@
     height: 100%;
     background: transparent;
     color: var(--text, var(--id-ink));
+    container: catalog / inline-size;
 }
 
 /* Header */
 .products-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 12px 16px;
     padding: 16px 24px;
     border-bottom: 1px solid var(--border, var(--id-line));
     flex-shrink: 0;
@@ -23,6 +26,7 @@
     display: flex;
     align-items: center;
     gap: 24px;
+    min-inline-size: 0;
 }
 
 .products-header h1 {
@@ -32,15 +36,22 @@
 }
 
 .products-tabs {
-    display: flex;
-    gap: 4px;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 3px;
+    background: var(--id-fill);
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-seg);
+    min-inline-size: 0;
 }
 
 .products-tab {
-    padding: 8px 16px;
+    min-block-size: 32px;
+    padding: 6px 12px;
     background: transparent;
-    border: none;
-    border-radius: var(--id-radius-sm);
+    border: 1px solid transparent;
+    border-radius: var(--id-radius-control);
     color: var(--text-secondary, var(--id-muted));
     font-size: var(--id-text-xs);
     font-weight: 500;
@@ -56,24 +67,35 @@
 .products-tab.active {
     background: var(--id-selected-bg);
     color: var(--id-selected-text);
+    border-color: var(--id-selected-line);
+    box-shadow: var(--id-shadow-btn);
+}
+
+.products-tab:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
 }
 
 .products-header-right {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: 12px;
+    min-inline-size: 0;
 }
 
 /* Search */
 .products-search {
     display: flex;
+    flex: 0 1 20rem;
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
     background: var(--gb-field);
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    min-width: 280px;
+    min-inline-size: 0;
 }
 
 .products-search svg {
@@ -82,7 +104,8 @@
 }
 
 .products-search input {
-    flex: 1;
+    flex: 1 1 auto;
+    min-inline-size: 0;
     background: transparent;
     border: none;
     color: var(--text, var(--id-ink));
@@ -131,6 +154,78 @@
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-card);
     box-shadow: var(--id-shadow-card);
+}
+
+/* #3953 — the catalog is its own size context, so a narrow split inside a
+   wide browser wraps the header instead of pushing New Product out of the
+   window. The same rules cover the Services and Price Lists action rows. */
+@container catalog (max-width: 860px) {
+    .products-container .products-header,
+    .products-container .products-header-left {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .products-container .products-header-right {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+
+    .products-container .products-search {
+        flex: 1 1 12rem;
+        min-width: 0;
+        min-inline-size: 0;
+    }
+
+    .products-container .products-search input {
+        min-width: 0;
+    }
+
+    .products-container .products-tabs {
+        flex-wrap: wrap;
+    }
+
+    /* The primary action never shrinks below a touch target and moves to its
+       own line when the search no longer fits beside it. */
+    .products-container .products-tab,
+    .products-container .products-header-right .btn-primary,
+    .products-container .products-list-header .btn-primary {
+        min-block-size: 44px;
+    }
+
+    .products-container .products-header-right .btn-primary,
+    .products-container .products-list-header .btn-primary {
+        flex: 0 0 auto;
+    }
+
+    .products-container .products-list-header {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .products-container .list-filters {
+        flex-wrap: wrap;
+        min-inline-size: 0;
+    }
+
+    /* The results panel is positioned against the window body; clamp it to
+       the catalog width instead of a fixed 350px at right: 150px. */
+    .products-container .products-search-results {
+        inset-inline-start: 0;
+        inset-inline-end: auto;
+        width: min(350px, 100%);
+    }
+
+    .products-container .products-summary {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    }
+
+    .products-container .products-summary .summary-card {
+        min-width: 0;
+    }
 }
 
 .summary-icon {
@@ -199,8 +294,10 @@
 /* List Header */
 .products-list-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     padding: 16px 24px;
     border-bottom: 1px solid var(--border, var(--id-line));
 }

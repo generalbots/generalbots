@@ -136,7 +136,8 @@ pub(super) async fn draft(
         key_result_id: scope.key_result_id,
         description: &body.description,
     };
-    let draft = authoring::draft(&request, &body.program).map_err(|error| refusal(&locale, &error))?;
+    let draft =
+        authoring::draft(&request, &body.program).map_err(|error| refusal(&locale, &error))?;
     Ok(Json(json!({ "draft": draft_json(&draft) })))
 }
 
@@ -157,7 +158,8 @@ pub(super) async fn approve(
         description: &body.description,
     };
     // The card's code is the program: a title or body change makes it stale.
-    let draft = authoring::restore(&request, &body.code).map_err(|error| refusal(&locale, &error))?;
+    let draft =
+        authoring::restore(&request, &body.code).map_err(|error| refusal(&locale, &error))?;
     // Reject a second binding before writing the approved program.  Besides
     // avoiding a misleading successful consent, this keeps a failed
     // duplicate approval from committing an orphaned program revision.
@@ -174,13 +176,18 @@ pub(super) async fn approve(
     };
     let sources = crate::main_module::git_bot_monitor::GitBotSourceOps::new(state.conn.clone());
     let writer = SourceOpsWriter::new(&sources, scope.bot_id);
-    let outcome = approve_draft(Some(&writer), Some(&key_results), &draft, &body.approved_hash)
-        .map_err(|error| refusal(&locale, &error))?;
+    let outcome = approve_draft(
+        Some(&writer),
+        Some(&key_results),
+        &draft,
+        &body.approved_hash,
+    )
+    .map_err(|error| refusal(&locale, &error))?;
 
     let mut run_id = None;
     if let Some(key_result_id) = draft.key_result_id() {
-        let binding =
-            bind(&outcome, key_result_id, &key_results).map_err(|error| refusal(&locale, &error))?;
+        let binding = bind(&outcome, key_result_id, &key_results)
+            .map_err(|error| refusal(&locale, &error))?;
         let mut conn = state
             .conn
             .get()
@@ -294,7 +301,8 @@ fn load_scope(
 }
 
 /// Only the key result's owner (falling back to the objective owner) or an
-/// admin may author and bind an automation for it.
+/// admin **of this bot's tenant** may author and bind an automation for it
+/// (GHSA-x7gf-79ph-f85m: an admin of another tenant is a regular user here).
 fn ensure_may_bind(
     state: &Arc<AppState>,
     locale: &Locale,
@@ -304,8 +312,13 @@ fn ensure_may_bind(
     if user == scope.owner_id {
         return Ok(());
     }
-    let role = crate::security::user_role::resolve_user_role(&state.conn, user);
-    if role.eq_ignore_ascii_case("admin") {
+    let role = crate::security::user_role::resolve_user_role_for_bot(
+        &state.conn,
+        user,
+        scope.bot_id,
+        None,
+    );
+    if role.eq_ignore_ascii_case(crate::security::user_role::ROLE_ADMIN) {
         return Ok(());
     }
     Err(api_error(
@@ -342,9 +355,7 @@ fn refusal(locale: &Locale, error: &AuthoringError) -> ApiError {
     let status = match error.code() {
         REASON_DRAFT_NOT_APPROVED | REASON_PROGRAM_REPO_REQUIRED => StatusCode::CONFLICT,
         REASON_KR_NOT_FOUND => StatusCode::NOT_FOUND,
-        REASON_KR_LOOKUP_FAILED | REASON_PROGRAM_WRITE_FAILED => {
-            StatusCode::INTERNAL_SERVER_ERROR
-        }
+        REASON_KR_LOOKUP_FAILED | REASON_PROGRAM_WRITE_FAILED => StatusCode::INTERNAL_SERVER_ERROR,
         _ => StatusCode::BAD_REQUEST,
     };
     let mut body = botcore::i18n::error_body(locale, key);

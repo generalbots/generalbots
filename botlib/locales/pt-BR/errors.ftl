@@ -132,11 +132,11 @@ error-llm-empty-response = Desculpe, não consegui processar sua mensagem agora.
 # =============================================================================
 
 error-email-send-failed = Falha ao enviar e-mail: { $message }
-mail-ui-no-account = Nenhuma conta de e-mail selecionada: configure uma conta (smtp_server, smtp_port, username, password) em Configurações › Mail.
-mail-ui-not-configured = A conta de e-mail não está configurada: defina { $keys } em Configurações › Mail.
-mail-ui-unreachable = Não foi possível alcançar o servidor de e-mail { $server } na porta { $port }: verifique as configurações smtp_server e smtp_port desta conta.
-mail-ui-auth-failed = O servidor de e-mail { $server } recusou as credenciais: verifique as configurações username e password desta conta.
-mail-ui-oauth-not-connected = A conta de e-mail não tem token OAuth2: reconecte a conta em Configurações › Mail (auth_mode = oauth2).
+mail-ui-no-account = Adicione uma conta de e-mail para enviar esta mensagem. Nada foi enviado.
+mail-ui-not-configured = Adicione uma conta de e-mail para enviar esta mensagem. Nada foi enviado.
+mail-ui-unreachable = Não foi possível contactar o servidor de e-mail { $server } na porta { $port }. Verifique a ligação e tente novamente.
+mail-ui-auth-failed = O servidor de e-mail { $server } recusou a autenticação. Entre novamente e tente de novo.
+mail-ui-oauth-not-connected = A sua sessão de e-mail expirou ou foi recusada. Nada foi enviado.
 mail-ui-queued = O servidor de e-mail não está acessível no momento. A mensagem ficou em fila localmente e será enviada automaticamente: não é preciso reenviar.
 error-email-invalid-recipient = Endereço de e-mail do destinatário inválido: { $email }
 error-email-attachment-failed = Falha ao anexar arquivo: { $filename }
@@ -252,6 +252,7 @@ error-drive-sync-field-required = { $field } é obrigatório.
 error-drive-sync-field-absolute = { $field } deve ser um caminho absoluto.
 error-drive-sync-field-parent = { $field } não pode conter '..'.
 error-drive-sync-field-not-folder = { $field } não é uma pasta nesta máquina: { $path }
+error-drive-sync-field-outside-workspace = { $field } must be inside the caller's workspace: { $path }
 error-drive-sync-field-local-folder = A pasta local
 error-drive-sync-field-drive-folder = A pasta do Drive
 error-drive-sync-job-not-found = A tarefa de sincronização { $id } não foi encontrada.
@@ -305,6 +306,8 @@ error-collab-content-required = O conteúdo é obrigatório.
 error-collab-content-too-large = O conteúdo é muito grande.
 error-collab-version-not-found = A versão não foi encontrada.
 error-collab-invalid-base-version = A versão base é inválida.
+error-collab-invalid-client-op-id = O identificador da operação é inválido.
+error-collab-stale-base-version = O recurso mudou desde essa versão base.
 error-collab-invalid-parent = O id do pai é inválido.
 error-collab-invalid-op-type = O tipo de operação é inválido.
 error-collab-operation-not-found = A operação não foi encontrada.

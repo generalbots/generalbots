@@ -17,6 +17,18 @@ diesel::table! {
 }
 
 diesel::table! {
+    marketing_publish_keys (id) {
+        id -> Uuid,
+        campaign_id -> Uuid,
+        #[max_length = 200]
+        idempotency_key -> Varchar,
+        result -> Nullable<Jsonb>,
+        created_at -> Timestamptz,
+        completed_at -> Nullable<Timestamptz>,
+    }
+}
+
+diesel::table! {
     marketing_contacts (id) {
         id -> Uuid,
         branch_id -> Uuid,
@@ -138,6 +150,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     xrm_contacts,
     marketing_campaigns,
     marketing_campaign_events,
+    marketing_publish_keys,
     marketing_lists,
     marketing_templates,
     marketing_contacts,

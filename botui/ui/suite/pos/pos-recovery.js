@@ -1,15 +1,19 @@
 /* #3528 — fast scanning, cart correction and checkout recovery.
  *
  * Scanning: Enter prefers an exact SKU match (a keyboard-wedge barcode
- * scanner types the code and presses Enter) and falls back to the first
- * visible product. Focus returns to the search field so the next scan lands.
+ * scanner types the code then presses Enter) and falls back to the first
+ * visible product; focus returns to the search field for the next scan.
  *
- * Correction: quantities can be typed, and every cart change can be undone
+ * Correction: quantities can be typed and every cart change can be undone
  * until the cart is committed or cleared.
  *
- * Recovery: the cart survives a reload inside this window. A confirmation
- * without a response keeps a client_reference that is reused by the status
- * check and every retry, so the server can never record the same sale twice. */
+ * Recovery: the cart survives a reload inside this window; a confirmation
+ * without a response reuses its client_reference, so the server cannot record
+ * the same sale twice.
+ *
+ * Sample mode (#4022): the demonstration owns an empty cart, undo history,
+ * payment selection and checkout reference. Leaving it restores the working
+ * basket; no demo line, undo step or storage entry reaches a normal checkout. */
 (function () {
     'use strict';
     var app = window.PosApp;
@@ -26,7 +30,19 @@
 
     function cloneCart(cart) {
         return (cart || []).map(function (item) {
-            return { id: item.id, name: item.name, price: item.price, qty: item.qty };
+            return { id: item.id, name: item.name, price: item.price, qty: item.qty, sample: item.sample === true };
+        });
+    }
+
+    function isSampleLine(item) {
+        return Boolean(item && (item.sample === true || /^sample-/.test(String(item.id || ''))));
+    }
+
+    function applyPaymentMethod(target) {
+        var buttons = document.querySelectorAll ? document.querySelectorAll('.pos-pay-btn') : [];
+        Array.prototype.forEach.call(buttons, function (button) {
+            button.classList.toggle('active',
+                button.getAttribute('data-method') === target.state.paymentMethod);
         });
     }
 
@@ -41,7 +57,7 @@
 
     function snapshot(target) {
         if (recording) return;
-        undo.push({ cart: cloneCart(target.state.cart) });
+        undo.push({ cart: cloneCart(target.state.cart), mode: target.state.sampleMode ? 'sample' : 'normal' });
         if (undo.length > 20) undo.shift();
         // A changed cart is a new sale: the next confirmation gets a new key.
         target.state.checkoutReference = null;
@@ -61,14 +77,15 @@
     function syncConfirm(target) {
         var button = document.getElementById('pos-confirm');
         if (!button || target.state.submitting) return;
-        button.textContent = target.state.pendingOrder
-            ? t('pos-retry-confirm', 'Check status and retry')
+        // A demo or a stray demo line must never look ready for a normal sale.
+        var demo = target.state.sampleMode || (target.state.cart || []).some(isSampleLine);
+        button.textContent = target.state.pendingOrder ? t('pos-retry-confirm', 'Check status and retry')
             : t('pos-confirm-order', 'Confirm order');
-        button.disabled = !target.state.cart.length;
+        button.disabled = demo || !target.state.cart.length;
     }
 
     function restoredLine(item) {
-        if (!item || typeof item.id !== 'string') return null;
+        if (!item || typeof item.id !== 'string' || isSampleLine(item)) return null;
         var qty = Math.floor(Number(item.qty));
         if (!Number.isFinite(qty) || qty <= 0) return null;
         return { id: item.id, name: String(item.name || ''), price: Number(item.price) || 0, qty: qty };
@@ -87,9 +104,7 @@
             event.preventDefault();
             this.submitScan();
         }.bind(this));
-        document.addEventListener('keydown', function (event) {
-            this.handleShortcut(event);
-        }.bind(this));
+        document.addEventListener('keydown', function (event) { this.handleShortcut(event); }.bind(this));
         window.setTimeout(function () { input.focus({ preventScroll: true }); }, 60);
     };
 
@@ -134,8 +149,7 @@
             input.focus();
             return;
         }
-        // Leave buttons, links and role=button cards to their own Enter/Space
-        // handling; only a scan fired at the page level is redirected here.
+        // Leave buttons, links and role=button cards to their own Enter/Space handling.
         if (tag === 'button' || tag === 'a' || role === 'button' || role === 'link') return;
         if (event.ctrlKey || event.metaKey || event.altKey) return;
         if (String(event.key || '').length !== 1) return;
@@ -178,7 +192,15 @@
         }
         var product = this.state.products.find(function (item) { return item.id === id; });
         if (!product || (product.stock || 0) <= 0) return baseAdd.call(this, id);
-        mutate(this, function () { return baseAdd.call(this, id); });
+        mutate(this, function () {
+            var result = baseAdd.call(this, id);
+            if (this.state.sampleMode) {
+                this.state.cart.forEach(function (line) {
+                    if (line.id === id) line.sample = true;
+                });
+            }
+            return result;
+        });
     };
 
     var baseRemove = app.removeFromCart;
@@ -208,6 +230,13 @@
             return;
         }
         if (!this.state.cart.some(function (item) { return item.id === id; })) return;
+        // Validate the full entry before `mutate` records an undo snapshot, so an
+        // invalid or incomplete quantity leaves the undo history untouched.
+        var edit = typeof this.qtyEdit === 'function' ? this.qtyEdit(id, value) : null;
+        if (edit && !edit.ok) {
+            this.showQtyError(id, edit);
+            return;
+        }
         mutate(this, function () { return baseSetQty.call(this, id, value); });
     };
 
@@ -225,9 +254,17 @@
             this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
             return;
         }
-        var previous = undo.pop();
-        if (!previous) return;
-        this.state.cart = cloneCart(previous.cart);
+        var mode = this.state.sampleMode ? 'sample' : 'normal';
+        var previous = null;
+        while (undo.length) {
+            var candidate = undo.pop();
+            if (candidate && candidate.mode === mode) { previous = candidate; break; }
+        }
+
+        if (!previous) { syncUndo(this); return; }
+        var cart = cloneCart(previous.cart);
+        if (mode === 'normal') cart = cart.filter(function (line) { return !isSampleLine(line); });
+        this.state.cart = cart;
         this.state.checkoutReference = null;
         this.renderCart();
         this.announce(t('pos-undo-done', 'Last cart change undone.'), 'status');
@@ -253,6 +290,17 @@
         var order = baseBuildOrder.call(this);
         order.client_reference = this.state.checkoutReference;
         return order;
+    };
+
+    var baseConfirm = app.confirmOrder;
+    app.confirmOrder = function () {
+        // Recheck provenance at the last moment: Confirm never posts a demo line.
+        if (!this.state.sampleMode && (this.state.cart || []).some(isSampleLine)) {
+            this.announce(t('pos-sample-lines-blocked', 'Sample lines cannot be confirmed. Exit sample mode first.'), 'alert');
+            this.renderCart();
+            return Promise.resolve();
+        }
+        return baseConfirm.call(this);
     };
 
     var baseMarkSold = app.markSold;
@@ -297,34 +345,54 @@
     app.toggleSampleMode = function () {
         var button = document.getElementById('pos-sample-toggle');
         var banner = document.getElementById('pos-sample-banner');
-        var state = document.getElementById('pos-sample-state');
+        var badge = document.getElementById('pos-sample-state');
+        if (this.state.submitting || this.state.pendingOrder) {
+            this.announce(t('pos-sample-locked', 'Check the pending sale status before switching sample mode.'), 'alert');
+            return;
+        }
         if (!this.state.sampleMode) {
-            this.state.sampleBackup = this.state.products.slice();
+            // The demonstration owns an empty basket; everything the operator
+            // built before it is parked here and restored on exit.
+            this.state.sampleBackup = {
+                products: this.state.products.slice(), cart: cloneCart(this.state.cart),
+                paymentMethod: this.state.paymentMethod || 'cash',
+                checkoutReference: this.state.checkoutReference || null, undo: undo.slice()
+            };
+            undo.length = 0;
             this.state.sampleMode = true;
+            this.state.cart = [];
+            this.state.checkoutReference = null;
             this.state.products = [
                 { id: 'sample-1', sku: 'SAMPLE-1', name: t('pos-sample-example', 'Sample product') + ' 1', price: 9.9, stock: 10, category: 'sample' },
                 { id: 'sample-2', sku: 'SAMPLE-2', name: t('pos-sample-example', 'Sample product') + ' 2', price: 4.5, stock: 5, category: 'sample' }
             ];
-            this.buildCategories();
-            this.renderProducts();
+            this.buildCategories(); this.renderProducts(); this.renderCart();
             if (button) button.textContent = t('pos-sample-clear', 'Exit sample mode');
             if (banner) banner.hidden = false;
-            if (state) state.textContent = t('pos-sample-on', 'Sample mode');
+            if (badge) badge.textContent = t('pos-sample-mode', 'Sample mode');
+            this.announce(t('pos-sample-banner', 'Sample mode is on: these products are synthetic and no sale is recorded.'), 'status');
         } else {
+            var saved = this.state.sampleBackup || {};
             this.state.sampleMode = false;
-            this.state.products = this.state.sampleBackup || [];
+            this.state.products = Array.isArray(saved.products) ? saved.products : [];
+            this.state.cart = cloneCart(saved.cart || []).filter(function (line) { return !isSampleLine(line); });
+            this.state.paymentMethod = saved.paymentMethod || 'cash';
+            this.state.checkoutReference = saved.checkoutReference || null;
+            undo.length = 0;
+            (saved.undo || []).forEach(function (entry) { if (entry && entry.mode !== 'sample') undo.push(entry); });
             this.state.sampleBackup = null;
-            this.state.cart = [];
-            this.buildCategories();
-            this.renderCart();
-            this.renderProducts();
+            applyPaymentMethod(this);
+            this.buildCategories(); this.renderProducts(); this.renderCart();
             if (button) button.textContent = t('pos-sample-on', 'Load sample products');
             if (banner) banner.hidden = true;
-            if (state) state.textContent = '';
+            if (badge) badge.textContent = '';
+            this.announce(t('pos-sample-exited', 'Sample mode is off. The previous basket was restored.'), 'status');
         }
     };
 
     app.persistCart = function () {
+        // Ephemeral demo: the pre-demo basket stays in storage, never a demo line.
+        if (this.state.sampleMode) return;
         try {
             if (!this.state.cart.length && !this.state.pendingOrder) {
                 sessionStorage.removeItem(KEY);
@@ -355,15 +423,9 @@
         }
         if (typeof data.paymentMethod === 'string' && data.paymentMethod) {
             this.state.paymentMethod = data.paymentMethod;
-            var methods = document.querySelectorAll ? document.querySelectorAll('.pos-pay-btn') : [];
-            for (var i = 0; i < methods.length; i += 1) {
-                var method = methods[i].getAttribute ? methods[i].getAttribute('data-method') : '';
-                methods[i].classList.toggle('active', method === this.state.paymentMethod);
-            }
+            applyPaymentMethod(this);
         }
-        if (data.pendingOrder && data.pendingOrder.order) {
-            this.state.pendingOrder = data.pendingOrder;
-        }
+        if (data.pendingOrder && data.pendingOrder.order) this.state.pendingOrder = data.pendingOrder;
         if (!this.state.cart.length && !this.state.pendingOrder) return;
         this.renderCart();
         if (this.state.pendingOrder) {

@@ -107,7 +107,7 @@ $RuntimeDlls = 'libpq.dll', 'libcrypto-3-x64.dll', 'libssl-3-x64.dll', 'libiconv
 # alias, external cache and database, model settings, log filter). Then only
 # what the wizard and the shell set is given back.
 $ClearedPattern = '^(BOTSERVER_|BOTUI_|BOT_|BOOTSTRAP_|GB_|GBO_|VAULT_|CSRF|JWT|SAAS_|CORS_|LLM_|OPENAI_|ANTHROPIC_|MOCK_|AGENT_|' +
-    'DIRECTORY_|ZITADEL|DRIVE_|MINIO|S3_|QDRANT|REDIS|VALKEY|CACHE_|DATABASE_|PG|RUST_LOG$)'
+    'DIRECTORY_|ZITADEL|DRIVE_|OTTERIO|S3_|QDRANT|REDIS|VALKEY|CACHE_|DATABASE_|PG|RUST_LOG$)'
 # The wizard always starts on the free engine (botui/ui/wizard/wizard-state.js:63-86).
 $Wizard = @{
     GB_WIZARD_WORKSPACE = "$Stack\workspace"; GB_WIZARD_MODEL_MODE = 'free'; GB_WIZARD_LLM_PROVIDER = 'kilo'

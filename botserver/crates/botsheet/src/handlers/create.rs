@@ -253,6 +253,18 @@ pub async fn handle_set_cells(
         None => Vec::new(),
     };
 
+    let columns = grid.iter().map(Vec::len).max().unwrap_or(0);
+    let written_rows = grid.iter().rposition(|row| !row.is_empty()).map_or(0, |index| index + 1);
+    if written_rows > MAX_ROWS.saturating_sub(start_row) as usize
+        || columns > MAX_COLS.saturating_sub(start_col) as usize
+    {
+        return Err(bad_request("Cell out of grid bounds".to_string()));
+    }
+    let merge = req.merge.as_deref().map(str::trim).filter(|value| !value.is_empty())
+        .map(|value| botsheet_core::formulas::refs::parse_range_or_single(value)
+            .ok_or_else(|| bad_request(format!("invalid merge range '{value}'"))))
+        .transpose()?;
+
     let session = state
         .sessions
         .get_or_load(&state, &user_id, &req.sheet_id)
@@ -277,7 +289,7 @@ pub async fn handle_set_cells(
             start_row,
             start_col,
             grid.len() as u32,
-            grid.iter().map(Vec::len).max().unwrap_or(0) as u32,
+            columns as u32,
             false,
         )?;
 
@@ -287,9 +299,6 @@ pub async fn handle_set_cells(
             for (col_offset, text) in row.iter().enumerate() {
                 let row_index = start_row.saturating_add(row_offset as u32);
                 let col_index = start_col.saturating_add(col_offset as u32);
-                if row_index >= MAX_ROWS || col_index >= MAX_COLS {
-                    return Err(bad_request("Cell out of grid bounds".to_string()));
-                }
                 let mut cell = cell_from_text(text, &sheet.worksheets, req.worksheet_index);
                 let key = format!("{row_index},{col_index}");
                 let existing = sheet.worksheets[req.worksheet_index]
@@ -318,15 +327,7 @@ pub async fn handle_set_cells(
             &req.conditional,
         );
 
-        if let Some(merge_ref) = req
-            .merge
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
-            let ((sr, sc), (er, ec)) =
-                botsheet_core::formulas::refs::parse_range_or_single(merge_ref)
-                    .ok_or_else(|| bad_request(format!("invalid merge range '{merge_ref}'")))?;
+        if let Some(((sr, sc), (er, ec))) = merge {
             let ws = &mut sheet.worksheets[req.worksheet_index];
             let merged = MergedCell {
                 start_row: sr,
@@ -354,7 +355,14 @@ pub async fn handle_set_cells(
                 *graphs = sheet.worksheets.iter().map(DepGraph::build).collect();
             }
             let index = req.worksheet_index;
+            // The block write changes formulas, so the cached workbook graph
+            // must apply the same keys or the next cross-sheet edit prices a
+            // stale topology (#3704).
+            let mut workbook = session.lock_workbook_graph(&sheet.worksheets);
             graphs[index].on_edit(&sheet.worksheets[index], &written_keys);
+            if let Some(graph) = workbook.as_mut() {
+                graph.on_edit(&sheet.worksheets, index, &written_keys);
+            }
             graphs[index].recalc_cascade_typed_many(
                 &mut sheet.worksheets[index],
                 &written_keys,
@@ -363,21 +371,21 @@ pub async fn handle_set_cells(
         };
 
         sheet.updated_at = Utc::now();
+        state.sessions.record(
+            &session,
+            &state,
+            &user_id,
+            "cells_set",
+            json!({
+                "sheet_id": req.sheet_id.clone(),
+                "worksheet_index": req.worksheet_index,
+                "range": req.range,
+                "cells": written,
+            }),
+        );
         (written, recalc_outcome)
     };
 
-    state.sessions.record(
-        &session,
-        &state,
-        &user_id,
-        "cells_set",
-        json!({
-            "sheet_id": req.sheet_id.clone(),
-            "worksheet_index": req.worksheet_index,
-            "range": req.range,
-            "cells": written,
-        }),
-    );
     session
         .persist_now(&state)
         .await

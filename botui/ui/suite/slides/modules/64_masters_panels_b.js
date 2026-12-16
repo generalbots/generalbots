@@ -17,26 +17,26 @@
     nameField.className = "sm-inline-field";
     actions.appendChild(nameField);
     actions.appendChild(M.button("slides-masters-layout-add", "New layout", function () {
-      var name = nameField.control.value.trim();
+      var name = nameField.controlNode.value.trim();
       if (!name) { M.status(api, "slides-masters-status-name-required", "Please enter a name"); return; }
       M.addLayout(name);
       M.status(api, "slides-masters-status-layout-added", "Layout created");
       api.rebuild();
     }, "primary"));
     actions.appendChild(M.button("slides-masters-layout-duplicate", "Duplicate layout", function () {
-      M.duplicateLayout(picker.control.value);
+      M.duplicateLayout(picker.controlNode.value);
       M.status(api, "slides-masters-status-layout-dup", "Layout duplicated");
       api.rebuild();
     }));
     actions.appendChild(M.button("slides-masters-layout-rename", "Rename layout", function () {
-      var name = nameField.control.value.trim();
+      var name = nameField.controlNode.value.trim();
       if (!name) { M.status(api, "slides-masters-status-name-required", "Please enter a name"); return; }
-      M.renameLayout(picker.control.value, name);
+      M.renameLayout(picker.controlNode.value, name);
       M.status(api, "slides-masters-status-layout-renamed", "Layout renamed");
       api.rebuild();
     }));
     actions.appendChild(M.button("slides-masters-layout-delete", "Delete layout", function () {
-      var ok = M.deleteLayout(picker.control.value);
+      var ok = M.deleteLayout(picker.controlNode.value);
       M.status(api, ok ? "slides-masters-status-layout-deleted" : "slides-masters-status-layout-last",
         ok ? "Layout deleted" : "At least one layout is required");
       api.rebuild();
@@ -44,7 +44,7 @@
     box.appendChild(actions);
 
     var layout = null;
-    state.layouts.forEach(function (l) { if (l.id === picker.control.value) layout = l; });
+    state.layouts.forEach(function (l) { if (l.id === picker.controlNode.value) layout = l; });
     if (!layout) return box;
     var props = document.createElement("div");
     props.className = "sm-row";
@@ -61,8 +61,8 @@
     numLabel.insertBefore(num, numLabel.firstChild);
     box.appendChild(numLabel);
     box.appendChild(M.button("slides-masters-action-save", "Save", function () {
-      M.setLayoutField(layout.id, "background", bg.control.value);
-      M.setLayoutField(layout.id, "footer", footer.control.value);
+      M.setLayoutField(layout.id, "background", bg.controlNode.value);
+      M.setLayoutField(layout.id, "footer", footer.controlNode.value);
       M.setLayoutField(layout.id, "number", num.checked);
       M.status(api, "slides-masters-status-layout-saved", "Layout saved");
     }, "primary"));
@@ -118,11 +118,11 @@
     ], brand.mode);
     box.appendChild(mode);
     box.appendChild(M.button("slides-masters-action-save", "Save", function () {
-      brand.fonts = fonts.control.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-      brand.palette = palette.control.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-      brand.logoUrl = logo.control.value.trim();
+      brand.fonts = fonts.controlNode.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+      brand.palette = palette.controlNode.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+      brand.logoUrl = logo.controlNode.value.trim();
       brand.locked = lock.checked;
-      brand.mode = mode.control.value;
+      brand.mode = mode.controlNode.value;
       M.saveBrand(brand);
       M.status(api, "slides-masters-status-brand-saved", "Brand kit saved");
       api.rebuild();
@@ -136,7 +136,7 @@
     fontTest.className = "sm-inline-field"; colorTest.className = "sm-inline-field";
     test.appendChild(fontTest); test.appendChild(colorTest);
     test.appendChild(M.button("slides-masters-brand-test-run", "Check", function () {
-      var result = M.checkInsert(M.init(), { font: fontTest.control.value.trim(), color: colorTest.control.value.trim() });
+      var result = M.checkInsert(M.init(), { font: fontTest.controlNode.value.trim(), color: colorTest.controlNode.value.trim() });
       if (result.allowed && !result.reasons.length) {
         M.status(api, "slides-masters-brand-ok", "Insertion allowed");
         return;
@@ -164,7 +164,7 @@
     row.className = "sm-row";
     row.appendChild(nameField);
     row.appendChild(M.button("slides-masters-template-save", "Save template", function () {
-      var name = nameField.control.value.trim();
+      var name = nameField.controlNode.value.trim();
       if (!name) { M.status(api, "slides-masters-status-name-required", "Please enter a name"); return; }
       var entry = M.saveTemplate(name);
       M.status(api, "slides-masters-status-template-saved", "Template {name} saved", { name: entry.name });
@@ -196,6 +196,89 @@
       list.appendChild(line);
     });
     box.appendChild(list);
+    return box;
+  };
+
+  function jumpToSlide(slideKey) {
+    if (slideKey === null || slideKey === undefined) return;
+    var key = String(slideKey);
+    var thumb = document.querySelector('.sl-thumb[data-index="' + key + '"]') ||
+      document.querySelector('.sl-thumb[data-slide="' + key + '"]');
+    if (thumb && typeof thumb.click === "function") thumb.click();
+    var canvas = document.getElementById("slide-canvas");
+    if (canvas && canvas.setAttribute) canvas.setAttribute("data-slide-id", key);
+  }
+
+  M.buildReviewPanel = function (api, state) {
+    var box = M.section("slides-masters-section-review", "Quality review");
+    var live = M.reviewContent ? M.reviewContent(state) : { content: {}, media: null };
+    var findings = M.review(state, { content: live.content, media: live.media });
+    var ignored = M.reviewIgnored();
+    var ignoredCount = Object.keys(ignored).length;
+    var summary = M.el("p", "sm-hint");
+    summary.textContent = t("slides-masters-review-summary", "{n} issue(s) found", {
+      n: findings.length
+    });
+    box.appendChild(summary);
+    if (M.canUndo && M.canUndo()) {
+      box.appendChild(M.button("slides-masters-review-undo", "Undo last change", function () {
+        M.undo();
+        M.status(api, "slides-masters-status-ready", "Ready");
+        api.rebuild();
+      }));
+    }
+    if (!findings.length) {
+      box.appendChild(M.el("p", "sm-hint", "slides-masters-review-clear",
+        "No layout, brand or slide content issues detected"));
+    } else {
+      var list = document.createElement("div");
+      list.className = "sm-review-list";
+      findings.forEach(function (item) {
+        var row = document.createElement("div");
+        row.className = "sm-review-row sm-review-" + item.severity;
+        row.setAttribute("data-review-kind", item.kind);
+        row.setAttribute("data-review-id", item.id);
+        var message = document.createElement("span");
+        message.className = "sm-review-msg";
+        message.textContent = t(item.messageKey, item.fallback, item.params);
+        row.appendChild(message);
+        var actions = document.createElement("div");
+        actions.className = "sm-review-actions";
+        if (item.slideKey !== null && item.slideKey !== undefined) {
+          actions.appendChild(M.button("slides-masters-review-jump", "Go to slide", function () {
+            jumpToSlide(item.slideKey);
+          }));
+        }
+        if (item.fix) {
+          actions.appendChild(M.button("slides-masters-review-apply", "Apply suggestion", function () {
+            if (!M.applyReviewSuggestion(item)) return;
+            M.status(api, "slides-masters-review-status-applied",
+              "Suggestion applied — undo is available");
+            api.rebuild();
+          }, "primary"));
+        }
+        actions.appendChild(M.button("slides-masters-review-ignore", "Ignore", function () {
+          M.ignoreReviewFinding(item.id);
+          M.status(api, "slides-masters-review-status-ignored",
+            "Issue ignored for this deck");
+          api.rebuild();
+        }));
+        row.appendChild(actions);
+        list.appendChild(row);
+      });
+      box.appendChild(list);
+    }
+    if (ignoredCount) {
+      var line = M.el("p", "sm-hint");
+      line.textContent = t("slides-masters-review-ignored", "{n} ignored issue(s)", {
+        n: ignoredCount
+      });
+      box.appendChild(line);
+      box.appendChild(M.button("slides-masters-review-clear-ignored", "Show ignored issues", function () {
+        M.clearIgnoredReviews();
+        api.rebuild();
+      }));
+    }
     return box;
   };
 })(typeof window !== "undefined" ? window : globalThis);

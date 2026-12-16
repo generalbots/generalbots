@@ -6,8 +6,46 @@
     return document.getElementById("slide-sorter-panel");
   }
 
+  function gridOf(root) {
+    if (!root) return null;
+    if (root.classList && root.classList.contains("sl-sorter-grid")) return root;
+    return root.querySelector ? root.querySelector(".sl-sorter-grid") : null;
+  }
+
+  function windowApi() {
+    return window.GBSlidesThumbWindow || null;
+  }
+
   function items(root) {
+    var grid = gridOf(root);
+    var api = windowApi();
+    if (grid && api && typeof api.nodes === "function") {
+      return api.nodes(grid, ".sl-sorter-item");
+    }
     return Array.prototype.slice.call(root.querySelectorAll(".sl-sorter-item"));
+  }
+
+  function nextItem(node) {
+    var cursor = node ? node.nextSibling : null;
+    while (cursor) {
+      if (cursor.nodeType === 1 && cursor.classList && cursor.classList.contains("sl-sorter-item")) {
+        return cursor;
+      }
+      cursor = cursor.nextSibling;
+    }
+    return null;
+  }
+
+  function attachWindow(root, reconcile) {
+    var grid = gridOf(root);
+    var api = windowApi();
+    if (!grid || !api) return;
+    var state = typeof api.stateOf === "function" ? api.stateOf(grid) : null;
+    if (state && reconcile && typeof api.reconcile === "function") {
+      api.reconcile(grid, { selector: ".sl-sorter-item", threshold: 100, overscan: 2, itemHeight: 160 });
+    } else if (!state && typeof api.ensure === "function") {
+      api.ensure(grid, { selector: ".sl-sorter-item", threshold: 100, overscan: 2, itemHeight: 160 });
+    }
   }
 
   function syncLabels(root) {
@@ -25,20 +63,26 @@
     var from = list.indexOf(item);
     var to = from + delta;
     if (from < 0 || to < 0 || to >= list.length) return;
-    var after = delta > 0 ? list[to].nextSibling : list[to];
-    item.parentNode.insertBefore(item, after);
+    var grid = gridOf(root);
+    var api = windowApi();
+    if (grid && api && api.active && api.active(grid)) {
+      var ordered = list.slice();
+      ordered.splice(from, 1);
+      ordered.splice(to, 0, item);
+      api.setOrder(grid, ordered);
+    } else {
+      var after = delta > 0 ? list[to].nextSibling : list[to];
+      item.parentNode.insertBefore(item, after);
+    }
     syncLabels(root);
   }
 
   function authHeaders() {
-    if (window.GBShared && window.GBShared.auth) return window.GBShared.auth.headers({ "Content-Type": "application/json" });
-    var token =
-      (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-      window.localStorage.getItem("gb-access-token") ||
-      window.sessionStorage.getItem("gb-access-token") ||
-      "";
     var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      headers = security.buildAuthHeaders(headers);
+    }
     return headers;
   }
 
@@ -116,9 +160,17 @@
     var target = event.target.closest ? event.target.closest(".sl-sorter-item") : null;
     if (!target || target === dragItem) return;
     event.preventDefault();
-    var rect = target.getBoundingClientRect();
-    var after = event.clientY > rect.top + rect.height / 2;
-    target.parentNode.insertBefore(dragItem, after ? target.nextSibling : target);
+    var grid = gridOf(root);
+    var api = windowApi();
+    if (grid && api && api.active && api.active(grid)) {
+      var rect = typeof target.getBoundingClientRect === "function" ? target.getBoundingClientRect() : null;
+      var after = rect ? event.clientY > rect.top + rect.height / 2 : true;
+      api.moveBefore(grid, [dragItem], after ? nextItem(target) : target);
+    } else {
+      var targetRect = target.getBoundingClientRect();
+      var targetAfter = event.clientY > targetRect.top + targetRect.height / 2;
+      target.parentNode.insertBefore(dragItem, targetAfter ? target.nextSibling : target);
+    }
     syncLabels(root);
   });
 
@@ -136,6 +188,20 @@
 
   document.addEventListener("htmx:afterSwap", function () {
     var root = panel();
-    if (root) syncLabels(root);
+    if (root) {
+      attachWindow(root, true);
+      syncLabels(root);
+    }
   });
+
+  var attempts = 0;
+  var timer = window.setInterval(function () {
+    var root = panel();
+    if (root) {
+      attachWindow(root, false);
+      syncLabels(root);
+    }
+    attempts += 1;
+    if (attempts > 40) window.clearInterval(timer);
+  }, 250);
 })();

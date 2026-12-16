@@ -168,6 +168,30 @@
 .products-compare-status[data-tone="warn"] { color: var(--id-warn-text); }
 .products-compare-status[data-tone="error"] { color: var(--id-danger-text); }
 
+/* #3464 — price-list load failure: inline, retryable, never blocks the base price. */
+.products-compare-list-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--id-danger-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-danger-soft);
+}
+
+.products-compare-list-error[hidden] { display: none; }
+
+.products-compare-list-error-text {
+    margin: 0;
+    color: var(--id-danger-text);
+    font-size: var(--id-text-xs);
+}
+
+.products-compare-retry { flex: 0 0 auto; }
+
 @media (max-width: 767px) {
     .products-compare { margin: 12px; }
     .products-compare-result-rows { grid-template-columns: 1fr; }

@@ -133,8 +133,8 @@
     --id-pattern-grid: linear-gradient(var(--id-pattern-line) 1px, transparent 1px),
                        linear-gradient(90deg, var(--id-pattern-line) 1px, transparent 1px);
 }
-[data-identity="mantis"][data-theme="dark"],
-[data-identity="mantis"][data-theme="dark"] .gb-ap-tile {
+[data-identity="mantis"][data-color-scheme="dark"],
+[data-identity="mantis"][data-color-scheme="dark"] .gb-ap-tile {
     --id-pattern-ink: rgb(255 255 255 / calc(.11 * var(--gb-pat-strength, 1)));
     --id-pattern-line: rgb(255 255 255 / calc(.05 * var(--gb-pat-strength, 1)));
 }
@@ -269,4 +269,4 @@ html:has(.gb-sidebar.collapsed) #gbAppearanceDialog { inset: auto auto 40px 62px
 .gb-ap-slider button:hover { color: var(--id-ink); background: var(--id-fill); }
 .gb-ap-zoom .gb-ap-slider { grid-template-columns: minmax(0, 1fr) 44px 22px; }
 #gbAppearanceDialog :is(button, input):focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--id-accent-text); }
-:root[data-theme="dark"] #gbAppearanceDialog { box-shadow: 0 2px 2px rgba(0, 0, 0, .4), 0 12px 24px -6px rgba(0, 0, 0, .6); }
+:root[data-color-scheme="dark"] #gbAppearanceDialog { box-shadow: 0 2px 2px rgba(0, 0, 0, .4), 0 12px 24px -6px rgba(0, 0, 0, .6); }

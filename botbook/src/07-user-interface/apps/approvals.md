@@ -28,7 +28,12 @@ publication.
 | **Pending approvals** | Every approval visible to the caller with its state and current step |
 | **Selected approval** | Detail, the exact document revision beside the route, the signed decision trail and the actions valid for that state |
 | **Delegate** | Reassigns the current step with a required reason |
-| **SLA sweep** | Emits the reminder/escalation events for overdue steps |
+| **SLA sweep** | Emits the reminder/escalation events for overdue steps on the server clock; a preview is read-only |
+
+The sweep runs on the server clock: the toolbar sends no timestamp, so only
+steps already past their deadline emit a reminder or escalation, each marked
+once. **Simulate SLA breach** is a separate read-only preview — it asks what
+would be due at +30 days without changing any flag or timestamp.
 
 The queue is grouped by due date (overdue, today, this week, later, no due
 date), and the detail shows the active reviewer step with its approvers beside
@@ -45,11 +50,26 @@ changes remain available, and **Refresh comparison** re-reads the document.
 Approving sends the observed revision hash, so the server refuses a stale
 version even if the controls were bypassed.
 
+Opening a case is one navigation at a time. **View** and **Refresh** share a
+navigation generation: when a reviewer opens a second case before the first
+detail answers, the newer case stays selected, focused and remembered, and a
+late response or error from the case they left changes nothing. Decision
+controls stay disabled until the requested case has resolved.
+
 Decisions are typed: approve, reject, request changes, sign and publish. A
 rejection or a change request requires a reason. Approving or signing a version
 whose content hash no longer matches is refused, which is why editing content
 invalidates the approval instead of silently keeping a stale signature. A
 failed decision keeps the typed actor, reason, comment and hash in the form.
+
+**Edit content** opens a dedicated editor for the selected approval. It loads
+the live document (`/api/docs/{id}`) or, when that read is unavailable, the
+revision captured with the approval, and names the revision it is bound to.
+Saving re-reads the record, refuses a revision that moved meanwhile and sends
+only the text in the editor; the New approval draft is never read. Opening,
+cancelling or saving unchanged content sends no `update-content` request. On a
+routed approval the editor states before the save that the current review and
+signatures will no longer apply.
 
 ## Private review workspace
 

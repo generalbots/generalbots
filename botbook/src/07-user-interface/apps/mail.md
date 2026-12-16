@@ -62,13 +62,27 @@ A picked or typed address becomes an editable chip: it can be removed with
 `Backspace`, moved between To/Cc/Bcc, or pasted as a list. An address that is not
 valid stays visible with its own warning, and Send refuses it. The composer keeps
 a local snapshot per account on every change, so minimizing, closing or losing
-the network keeps the text. **Save Draft** writes the same row
+the network keeps the text. The address still being typed is part of that
+snapshot: leaving the field, rotating the phone or sending the app to the
+background writes the exact text before the page can unload, and an input method
+composition is kept as text instead of being committed as a chip. A restored
+token appears once — as the chip a blur committed or as the text still in the
+field, never both. **Save Draft** writes the same row
 (`POST /api/email/draft/auto` with `draft_id`) instead of creating a copy; the
 **Drafts** view reopens it from `GET /api/email/draft/:id`. A row deleted
 elsewhere is
 saved as a copy, and Discard or a successful Send deletes it. Attachment names
 travel with the draft; only a file that fits the snapshot budget is restored
 from the device, and the status line asks for the others to be attached again.
+
+### Formatting toolbar
+
+Bold, Italic and Underline carry the same names, tooltips and `Ctrl+B` / `Ctrl+I`
+/ `Ctrl+U` shortcuts as the Docs, Slides and Sheet toolbars; Attach, Insert link,
+Insert image, Insert signature and Insert template stay Mail-specific. Each
+icon-only button has an accessible name, and its tooltip shows the shortcut.
+Switching language relabels the composer toolbar, including one that was mounted
+after the page loaded, and a long translation wraps instead of clipping the icon.
 
 ### Reviewable tone edits
 
@@ -253,6 +267,12 @@ notification per message, honouring mute and quiet hours
 
 ### Searching Emails
 
+In the Mail app, open **Filters** beside the search box and combine free text,
+sender, folder, attachment, date and unread. Each active filter becomes a chip
+that can be removed on its own, and the same chips return when the window is
+reopened. A search loads the first 50 messages and **Load more** appends the next
+page; the count says how many are loaded, never a guessed total.
+
 <div class="wa-chat">
   <div class="wa-message user">
     <div class="wa-bubble">
@@ -433,13 +453,13 @@ email-from,Your Name <you@gmail.com>
 Hide an email until later. Click the snooze button in the toolbar to pick a time (later today, tomorrow, next week). The email reappears automatically at the chosen time via `POST /api/email/snooze`.
 
 ### CRM Panel
-When viewing an email, the CRM panel automatically looks up the sender via `GET /api/crm/contact/by-email/:email` and shows linked deals. Click **Log to CRM** to record the email against a contact or opportunity.
+When viewing an email, the CRM panel automatically looks up the sender via `GET /api/xrm/contact/by-email/:email` and shows linked deals. Click **Log to CRM** to record the email against a contact or opportunity.
 
 ### AI Lead Suggestion
 If the email looks like a sales inquiry, an AI banner appears offering to create a lead via `POST /api/ai/extract-lead`.
 
 ### Campaign Actions
-Add the sender to a marketing list directly from the email via `POST /api/crm/lists/:id`.
+Add the sender to a marketing list directly from the email via `POST /api/xrm/lists/:id/members`.
 
 ### Smart Replies
 AI-suggested short replies appear below the email content.

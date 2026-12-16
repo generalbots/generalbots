@@ -82,7 +82,10 @@ fn progress_reports_the_xp_inside_the_current_level() {
 fn progress_never_exceeds_the_next_rung() {
     for total in (0..3000).step_by(53) {
         let info = xp_progress(total);
-        assert!(info.xp_in_current_level >= 0, "negative progress at {total}");
+        assert!(
+            info.xp_in_current_level >= 0,
+            "negative progress at {total}"
+        );
         assert!(
             info.xp_in_current_level < info.xp_to_next_level,
             "progress {}/{} at total {total} overflows the level",

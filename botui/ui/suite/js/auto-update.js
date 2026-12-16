@@ -121,10 +121,10 @@
     var url = releaseUrl(info);
     if (isDesktop()) {
       invoke("open_release_url", { url: url }).catch(function () {
-        window.open(url, "_blank", "noopener,noreferrer");
+        window.GBOpen.external(url);
       });
     } else {
-      window.open(url, "_blank", "noopener,noreferrer");
+      window.GBOpen.external(url);
     }
   }
 
@@ -147,9 +147,9 @@
     banner.setAttribute("role", "status");
     banner.style.cssText =
       "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);" +
-      "background:#1e293b;border:1px solid #3b82f6;border-radius:12px;" +
-      "padding:16px 24px;z-index:var(--z-blocker);box-shadow:0 8px 32px rgba(0,0,0,0.4);" +
-      "max-width:520px;width:90%;color:#f8fafc;font-family:system-ui,sans-serif;";
+      "background:var(--id-surface-solid);border:1px solid var(--id-accent);border-radius:12px;" +
+      "padding:16px 24px;z-index:var(--z-blocker);box-shadow:var(--id-shadow-float);" +
+      "max-width:520px;width:90%;color:var(--id-ink);font-family:var(--id-font-sans);";
 
     var header = document.createElement("div");
     header.style.cssText =
@@ -165,7 +165,7 @@
 
     var close = button(
       "\u00d7",
-      "background:none;border:none;color:#64748b;font-size:18px;cursor:pointer;line-height:1;",
+      "background:none;border:none;color:var(--id-muted);font-size:18px;cursor:pointer;line-height:1;",
       function () {
         dismiss(info.latest_version);
       }
@@ -178,14 +178,14 @@
     if (notes) {
       var body = document.createElement("div");
       body.style.cssText =
-        "color:#94a3b8;font-size:12px;margin:8px 0;max-height:120px;" +
+        "color:var(--id-muted);font-size:12px;margin:8px 0;max-height:120px;" +
         "overflow-y:auto;line-height:1.5;white-space:pre-wrap;";
       body.textContent = notes;
       banner.appendChild(body);
     }
 
     var meta = document.createElement("div");
-    meta.style.cssText = "color:#64748b;font-size:11px;margin-top:6px;";
+    meta.style.cssText = "color:var(--id-muted);font-size:11px;margin-top:6px;";
     var parts = [];
     if (info.platform) parts.push(window.gbT ? window.gbT("update-platform", "Platform: " + info.platform, { name: info.platform }) : "Platform: " + info.platform);
     if (info.download_name) parts.push(window.gbT ? window.gbT("update-asset", "Asset: " + info.download_name, { name: info.download_name }) : "Asset: " + info.download_name);
@@ -200,7 +200,7 @@
     actions.appendChild(
       button(
         t("update-now", "Update now"),
-        "background:#3b82f6;border:none;border-radius:6px;color:#fff;" +
+        "background:var(--id-accent);border:none;border-radius:6px;color:#fff;" +
           "padding:8px 20px;cursor:pointer;font-weight:500;font-size:13px;",
         function () {
           openRelease(info);
@@ -211,7 +211,7 @@
     actions.appendChild(
       button(
         t("update-later", "Later"),
-        "background:#334155;border:none;border-radius:6px;color:#f8fafc;" +
+        "background:var(--id-fill);border:none;border-radius:6px;color:var(--id-ink);" +
           "padding:8px 20px;cursor:pointer;font-size:13px;",
         function () {
           dismiss(info.latest_version);
@@ -221,8 +221,8 @@
     actions.appendChild(
       button(
         t("update-skip-version", "Skip this version"),
-        "background:transparent;border:1px solid #475569;border-radius:6px;" +
-          "color:#cbd5e1;padding:8px 16px;cursor:pointer;font-size:12px;",
+        "background:transparent;border:1px solid var(--id-line);border-radius:6px;" +
+          "color:var(--id-text);padding:8px 16px;cursor:pointer;font-size:12px;",
         function () {
           skip(info.latest_version);
         }

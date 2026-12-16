@@ -25,8 +25,21 @@
 }
 
 .about-update-status[data-state="error"],
+.about-update-status[data-state="unavailable"],
 .about-build-status[data-state="error"] {
   color: var(--id-danger-text);
+}
+
+.about-update-status[data-state="checking"] {
+  color: var(--id-muted);
+}
+
+.about-update-status[data-state="current"] {
+  color: var(--id-muted);
+}
+
+.about-update-status[data-state="available"] {
+  color: var(--id-accent, var(--id-muted));
 }
 
 .about-summary {

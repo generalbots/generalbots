@@ -13,7 +13,7 @@
   var DEFERRED = {
     desktop: [
       "/suite/js/screensavers.js?v=2",
-      "/suite/js/snap-assist.js?v=1",
+      "/suite/js/snap-assist.js?v=2",
       "/suite/js/virtual-desktops.js?v=1",
       "/suite/js/control-center.js?v=1",
       "/suite/js/lock-screen.js?v=5",
@@ -31,7 +31,7 @@
       "/suite/chat/chat-artifacts.js?v=5",
       "/suite/chat/chat-live-artifact-svg.js?v=10",
       "/suite/chat/chat-artifact-overlay.js?v=1",
-      "/suite/chat/chat-live-artifact.js?v=13",
+      "/suite/chat/chat-live-artifact.js?v=14",
       "/suite/chat/modules/20_tabs.js?v=10",
       "/suite/chat/modules/20_tabs_render.js?v=10",
       "/suite/chat/modules/21_tabs_events.js?v=10",

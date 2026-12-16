@@ -1,12 +1,34 @@
+use super::command_auth::TenantRole;
 use super::*;
 
-/// Catalogued-command + endpoint search, filtered by the current user's role.
-pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str) -> Vec<Value> {
+/// True when this caller may be offered `cmd` **in the target bot's tenant**.
+///
+/// The executor applies the same rule (`authorize_admin_command`), so a row is
+/// never shown to a caller who would then be refused: an admin of tenant A is a
+/// regular user in tenant B (GHSA-x7gf-79ph-f85m).
+fn command_offered(cmd: &AppCommand, role: &TenantRole) -> bool {
+    !cmd.admin_only || role.is_admin()
+}
+
+/// Catalogued-command + endpoint search, filtered by the caller's role **inside
+/// the target bot's tenant** (GHSA-x7gf-79ph-f85m).
+///
+/// `bot_id` is the bot the session runs for — the caller's actual execution
+/// context. A tenant-A admin searching the catalog of a public tenant-B bot is
+/// a regular user here, so tenant-B admin commands and endpoints are never
+/// proposed. The role and the `rbac_api_permissions` matrix are resolved once
+/// for the whole answer.
+pub(super) fn find_api_entries(
+    state: &Arc<AppState>,
+    user_id: Uuid,
+    bot_id: Uuid,
+    query: &str,
+) -> Vec<Value> {
     let q = tokens_of(query);
     if q.is_empty() {
         return vec![find_hint("the query had no searchable words")];
     }
-    let role = crate::security::user_role::resolve_user_role(&state.conn, user_id);
+    let role = TenantRole::resolve(state, user_id, bot_id);
     let mut out: Vec<Value> = Vec::new();
     let mut scored_cmds: Vec<(i32, &AppCommand)> = commands_list()
         .iter()
@@ -21,7 +43,7 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
             if super::goals_automation::declares(cmd.name) {
                 return None;
             }
-            if cmd.admin_only && role != crate::security::user_role::ROLE_ADMIN {
+            if !command_offered(cmd, &role) {
                 return None;
             }
             let hay = format!("{} {}", cmd.name.to_lowercase(), cmd.summary.to_lowercase());
@@ -58,14 +80,7 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
             if endpoint_status(c.method, &c.path) == EndpointStatus::NotImplemented {
                 return false;
             }
-            if role != crate::security::user_role::ROLE_ADMIN
-                && crate::security::user_role::is_admin_only_endpoint(
-                    &state.conn,
-                    user_id,
-                    c.method,
-                    &c.path,
-                )
-            {
+            if role.denies_endpoint(c.method, &c.path) {
                 return false;
             }
             true
@@ -88,7 +103,7 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
             "summary": c.summary,
             "method": c.method,
             "path": c.path,
-            "admin_only": crate::security::user_role::is_admin_only_endpoint(&state.conn, user_id, c.method, &c.path),
+            "admin_only": role.denies_endpoint(c.method, &c.path),
         }));
     }
     let catalog: Vec<CatalogEndpoint> = all_endpoints()
@@ -105,12 +120,7 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
             if platform_route_known(ep.method, ep.path) {
                 return None;
             }
-            if crate::security::user_role::is_admin_only_endpoint(
-                &state.conn,
-                user_id,
-                ep.method,
-                ep.path,
-            ) {
+            if role.denies_endpoint(ep.method, ep.path) {
                 return None;
             }
             let hay = format!(
@@ -146,7 +156,7 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
     // read a document already in Drive. Declared once in `layout_verbs`, so
     // `api.find` answers with parameters and the returned JSON shape.
     out.extend(
-        layout_verbs::layout_matches(state, user_id, &role, query)
+        layout_verbs::layout_matches(&role, query)
             .into_iter()
             .take(6),
     );
@@ -154,19 +164,11 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
     // inventory, so this table is the surface `api.find` answers from. Each
     // entry carries its parameters and the JSON it answers, and the RBAC
     // filter is the same one every other entry uses.
-    out.extend(
-        migration_matches(state, user_id, &role, query)
-            .into_iter()
-            .take(6),
-    );
+    out.extend(migration_matches(&role, query).into_iter().take(6));
     // #3104 — the translation workspace, declared the same way: a conversation
     // can detect a language, create a draft, translate it, approve it and read
     // the budget without the browser.
-    out.extend(
-        translation_matches(state, user_id, &role, query)
-            .into_iter()
-            .take(6),
-    );
+    out.extend(translation_matches(&role, query).into_iter().take(6));
     // #3228 — conversational AutoTask authoring: `goals.authorize_automation`
     // with the arguments that reach the authoring pipeline, and what it
     // answers. It duplicates nothing: the catalogue row for this name is
@@ -201,4 +203,38 @@ pub(super) fn normalize_drive_path(path: &str) -> Result<String, String> {
         return Err("invalid path".to_string());
     }
     Ok(trimmed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::security::user_role::{ROLE_ADMIN, ROLE_USER};
+
+    fn command(name: &'static str, admin_only: bool) -> AppCommand {
+        AppCommand {
+            app: "test",
+            name,
+            label: "",
+            summary: "",
+            params: &[],
+            deep_link: None,
+            admin_only,
+        }
+    }
+
+    /// GHSA-x7gf-79ph-f85m — the row an admin of another tenant may run at home
+    /// is hidden from `api.find` here, while the same row stays visible to an
+    /// admin of the target bot's own tenant.
+    #[test]
+    fn admin_rows_are_hidden_from_a_tenant_scoped_user() {
+        let admin_row = command("database.connections.create", true);
+        let tenant_admin_elsewhere = TenantRole::seeded(ROLE_USER, Ok(Vec::new()));
+        assert!(!command_offered(&admin_row, &tenant_admin_elsewhere));
+
+        let bot_admin = TenantRole::seeded(ROLE_ADMIN, Ok(Vec::new()));
+        assert!(command_offered(&admin_row, &bot_admin));
+
+        let plain_row = command("drive.list", false);
+        assert!(command_offered(&plain_row, &tenant_admin_elsewhere));
+    }
 }

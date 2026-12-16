@@ -10,6 +10,51 @@ use botcore::shared::state::AppState;
 
 use crate::settings_api::{get_conn, resolve_user_id};
 
+/// Escape stored billing values before they reach the plan/invoice fragments
+/// (follow-up to #3625). Plan names, statuses and invoice numbers are written
+/// by billing rows, not hard-coded here.
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+/// The branch that owns the caller's billing rows. `None` means the session
+/// has no resolvable branch, and a caller must never fall back to a
+/// tenant-wide list (that is how six branches' placeholder invoices leaked
+/// into one account's Settings page).
+fn caller_branch_id(
+    state: &Arc<AppState>,
+    headers: &axum::http::HeaderMap,
+    conn: &mut diesel::PgConnection,
+) -> Option<uuid::Uuid> {
+    let uid = resolve_user_id(state, headers).ok()?;
+    #[derive(diesel::QueryableByName)]
+    #[diesel(check_for_backend(diesel::pg::Pg))]
+    struct BranchRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        branch_id: uuid::Uuid,
+    }
+    diesel::sql_query("SELECT branch_id FROM xrm_contacts WHERE owner_id = $1 LIMIT 1")
+        .bind::<diesel::sql_types::Uuid, _>(uid)
+        .get_result::<BranchRow>(conn)
+        .ok()
+        .map(|r| r.branch_id)
+}
+
+/// A zero-value invoice is a generated placeholder, not a charge. Settings
+/// should not present it as an invoice the account ever received.
+fn invoice_total_visible(total: Option<&bigdecimal::BigDecimal>) -> bool {
+    total.is_some_and(|value| value > &bigdecimal::BigDecimal::from(0))
+}
+
+fn empty_invoices_html() -> String {
+    r#"<div class="empty-state"><p>No invoices yet</p></div>"#.to_string()
+}
+
 /// GET /api/user/billing/plan — the caller's subscription plan, scoped to
 /// their branch so the settings page never shows another org's plan.
 pub async fn billing_plan(
@@ -21,23 +66,7 @@ pub async fn billing_plan(
         None => return Html(String::new()),
     };
 
-    let branch_id = resolve_user_id(&state, &headers).ok().and_then(|uid| {
-        #[derive(diesel::QueryableByName)]
-        #[diesel(check_for_backend(diesel::pg::Pg))]
-        struct BranchRow {
-            #[diesel(sql_type = diesel::sql_types::Uuid)]
-            branch_id: uuid::Uuid,
-        }
-        // `xrm_contacts` has no `user_id` column — the owning user is
-        // `owner_id` (#1942). The old name failed with
-        // `column "user_id" does not exist`, so every plan lookup fell back to
-        // the global branch.
-        diesel::sql_query("SELECT branch_id FROM xrm_contacts WHERE owner_id = $1 LIMIT 1")
-            .bind::<diesel::sql_types::Uuid, _>(uid)
-            .get_result::<BranchRow>(&mut conn)
-            .ok()
-            .map(|r| r.branch_id)
-    });
+    let branch_id = caller_branch_id(&state, &headers, &mut conn);
 
     #[derive(Debug, diesel::QueryableByName)]
     #[diesel(check_for_backend(diesel::pg::Pg))]
@@ -77,9 +106,9 @@ pub async fn billing_plan(
     <span class="plan-status {status}">{status}</span>
     <span class="plan-amount">{amount}</span>
 </div>"#,
-            status = p.status,
+            status = html_escape(&p.status),
             amount = p.amount.map(|a| format!("${a:.2}")).unwrap_or_else(|| "$0.00".to_string()),
-            plan = p.plan,
+            plan = html_escape(&p.plan),
         )),
         None => Html(
             r#"<div class="plan-card"><span class="plan-name">free</span><span class="plan-status active">active</span><span class="plan-amount">$0.00</span></div>"#
@@ -89,10 +118,19 @@ pub async fn billing_plan(
 }
 
 /// GET /api/user/billing/invoices — the caller's recent invoices.
-pub async fn billing_invoices(State(state): State<Arc<AppState>>) -> impl IntoResponse {
-    let mut conn = match get_conn(&state) {
-        Some(c) => c,
-        None => return Html(String::new()),
+pub async fn billing_invoices(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+) -> impl IntoResponse {
+    let Some(mut conn) = get_conn(&state) else {
+        return Html(String::new());
+    };
+
+    // Fail closed: no authenticated caller with a branch means no invoice
+    // list. The previous query had no predicate at all and returned the first
+    // eight rows of every tenant.
+    let Some(scope_branch) = caller_branch_id(&state, &headers, &mut conn) else {
+        return Html(empty_invoices_html());
     };
 
     #[derive(Debug, diesel::QueryableByName)]
@@ -109,24 +147,33 @@ pub async fn billing_invoices(State(state): State<Arc<AppState>>) -> impl IntoRe
     }
 
     let rows: Vec<InvRow> = diesel::sql_query(
-        "SELECT invoice_number AS number, total, status, created_at FROM billing_invoices ORDER BY created_at DESC LIMIT 8",
+        "SELECT invoice_number AS number, total, status, created_at \
+         FROM billing_invoices WHERE branch_id = $1 \
+         ORDER BY created_at DESC LIMIT 64",
     )
+    .bind::<diesel::sql_types::Uuid, _>(scope_branch)
     .load(&mut conn)
     .unwrap_or_else(|err| {
         log::warn!("failed to load billing invoices: {err}");
         Vec::new()
     });
 
+    let rows: Vec<InvRow> = rows
+        .into_iter()
+        .filter(|r| invoice_total_visible(r.total.as_ref()))
+        .take(8)
+        .collect();
+
     if rows.is_empty() {
-        return Html(r#"<div class="empty-state"><p>No invoices yet</p></div>"#.to_string());
+        return Html(empty_invoices_html());
     }
 
     let mut html = String::new();
     for r in rows {
         html.push_str(&format!(
             r#"<div class="invoice-item"><span class="invoice-number">#{number}</span><span class="invoice-status {status}">{status}</span><span class="invoice-total">{total}</span><span class="invoice-date">{date}</span></div>"#,
-            number = r.number,
-            status = r.status.as_deref().unwrap_or("—"),
+            number = html_escape(&r.number),
+            status = html_escape(r.status.as_deref().unwrap_or("—")),
             total = r.total.map(|t| format!("${t:.2}")).unwrap_or_else(|| "-".to_string()),
             date = r.created_at.format("%b %d, %Y"),
         ));
@@ -333,4 +380,18 @@ pub async fn data_export(
         h.insert(header::CONTENT_DISPOSITION, v);
     }
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::invoice_total_visible;
+
+    #[test]
+    fn zero_value_placeholder_invoices_are_hidden() {
+        let zero = bigdecimal::BigDecimal::from(0);
+        let one = bigdecimal::BigDecimal::from(1);
+        assert!(!invoice_total_visible(None));
+        assert!(!invoice_total_visible(Some(&zero)));
+        assert!(invoice_total_visible(Some(&one)));
+    }
 }

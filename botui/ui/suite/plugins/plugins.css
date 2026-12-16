@@ -75,6 +75,11 @@ body:has(> .container[data-gb-app="plugins"]) { background: var(--id-paper); col
 .container[data-gb-app="plugins"] .alert-success { background: var(--id-success-soft); color: var(--id-success-text); border-color: var(--id-success-line); }
 .container[data-gb-app="plugins"] .plugins-loading { text-align: center; padding: 40px; color: var(--pm-text-secondary); }
 .container[data-gb-app="plugins"] .plugins-status { margin-bottom: 16px; }
+.container[data-gb-app="plugins"] .plugins-search { display:flex; align-items:center; gap:var(--id-space-2); flex-wrap:wrap; margin-bottom:16px; }
+.container[data-gb-app="plugins"] .plugins-search label { color:var(--pm-text-secondary); font-size:var(--id-text-sm); font-weight:600; }
+.container[data-gb-app="plugins"] .plugins-search input { flex:1 1 14rem; min-inline-size:0; min-block-size:44px; padding:8px 10px; border:1px solid var(--pm-border); border-radius:var(--id-radius-control); background:var(--pm-surface); color:var(--pm-text); font:inherit; }
+.container[data-gb-app="plugins"] .plugins-search input:focus-visible { outline:none; box-shadow:var(--id-focus); }
+.container[data-gb-app="plugins"] .plugin-card[hidden] { display:none; }
 /* #3383 — runtime usage proof, signing setup and in-process audit. */
 .container[data-gb-app="plugins"] .plugin-usage { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin-bottom: 12px; padding: 8px 10px; border: 1px solid var(--pm-border); border-radius: var(--id-radius-sm); background: var(--pm-surface-2); font-size: var(--text-2xs); color: var(--pm-text-secondary); }
 .container[data-gb-app="plugins"] .plugin-usage[data-usage-state="unused"] { border-style: dashed; }

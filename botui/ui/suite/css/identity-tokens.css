@@ -12,6 +12,7 @@
  */
 
 :root {
+  color-scheme: light;
 
   /* == Accent ==========================================================
    * Reference identity values. accent.js recomputes them on theme change
@@ -182,14 +183,12 @@
 }
 
 /* == Dark palette =====================================================
- * One dark palette, keyed off data-color-scheme — set by theme-scheme.js
- * from the active theme's own background, never off a theme id. The accent
- * and surfaces are re-tuned here; accent.js may refine them inline per the
- * person's chosen accent (deriveDark). Derived aliases repeat the same var()
- * map so they resolve to these dark bases automatically.
+ * The shared appearance resolver sets data-color-scheme before paint.
+ * Derived aliases resolve to the dark bases below.
  */
 
 :root[data-color-scheme="dark"] {
+  color-scheme: dark;
   /* Accent — darker paper, brighter accent and accent text. */
   --id-accent: hsl(30 89% 55%);
   --id-accent-hover: color-mix(in srgb, hsl(30 89% 55%) 86%, #000);

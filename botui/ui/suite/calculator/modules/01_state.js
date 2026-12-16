@@ -17,25 +17,38 @@ window.GBCalc = window.GBCalc || {};
     memory: 0,
     historyOpen: false,
     lastResult: null,
+    justEvaluated: false,
     selectedHistory: -1,
+    sciMore: false,
   };
 
   function k(value, label, cls) {
     return { value: value, label: label || value, cls: cls || "" };
   }
 
+  // #3679 — the standard pad stays a plain calculator: no scientific
+  // operators such as powers, roots or constants.
   app.STANDARD_KEYS = [
-    [k("C", "C", "warn"), k("⌫", "⌫", "warn"), k("%", "%", "op"), k("/", "÷", "op"), k("^", "xʸ", "op")],
-    [k("7"), k("8"), k("9"), k("*", "×", "op"), k("(", "(", "op")],
-    [k("4"), k("5"), k("6"), k("-", "−", "op"), k(")", ")", "op")],
-    [k("1"), k("2"), k("3"), k("+", "+", "op"), k("sqrt(", "√", "fn")],
-    [k("±", "±"), k("0"), k("."), k("=", "=", "equals"), k("π", "π", "fn")],
+    [k("C", "C", "warn"), k("⌫", "⌫", "warn"), k("%", "%", "op"), k("/", "÷", "op")],
+    [k("7"), k("8"), k("9"), k("*", "×", "op")],
+    [k("4"), k("5"), k("6"), k("-", "−", "op")],
+    [k("1"), k("2"), k("3"), k("+", "+", "op")],
+    [k("±", "±"), k("0"), k("."), k("=", "=", "equals")],
   ];
 
+  // Keep the entry keys together in the compact Scientific keypad.
   app.SCI_KEYS = [
-    [k("sin(", "sin", "fn"), k("cos(", "cos", "fn"), k("tan(", "tan", "fn"), k("ln(", "ln", "fn"), k("log(", "log", "fn")],
-    [k("asin(", "sin⁻¹", "fn"), k("acos(", "cos⁻¹", "fn"), k("atan(", "tan⁻¹", "fn"), k("sqrt(", "√", "fn"), k("^2", "x²", "fn")],
-    [k("e", "e", "fn"), k("abs(", "|x|", "fn"), k("exp(", "eˣ", "fn"), k("1/", "1/x", "fn"), k("!", "n!", "fn")],
+    [k("C", "C", "warn"), k("⌫", "⌫", "warn"), k("%", "%", "op"), k("/", "÷", "op"), k("*", "×", "op")],
+    [k("7"), k("8"), k("9"), k("-", "−", "op"), k("+", "+", "op")],
+    [k("4"), k("5"), k("6"), k("±", "±"), k(".")],
+    [k("1"), k("2"), k("3"), k("0"), k("=", "=", "equals")],
+  ];
+
+  app.SCI_MORE_KEYS = [
+    [k("sin(", "sin", "fn"), k("cos(", "cos", "fn"), k("tan(", "tan", "fn"), k("(", "(", "op"), k(")", ")", "op")],
+    [k("asin(", "sin⁻¹", "fn"), k("acos(", "cos⁻¹", "fn"), k("atan(", "tan⁻¹", "fn"), k("ln(", "ln", "fn"), k("log(", "log", "fn")],
+    [k("sqrt(", "√", "fn"), k("^2", "x²", "fn"), k("^", "xʸ", "op"), k("π", "π", "fn"), k("!", "n!", "fn")],
+    [k("e", "e", "fn"), k("abs(", "|x|", "fn"), k("exp(", "eˣ", "fn"), k("1/", "1/x", "fn")],
   ];
 
   app.CONV_CATEGORIES = {

@@ -2,7 +2,7 @@
 
 # API / analytics
 
-18 routes in the `analytics` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+19 routes in the `analytics` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -13,6 +13,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/analytics/bots/performance` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/channels/distribution` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
 | POST | `/api/analytics/chat` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
+| GET | `/api/analytics/drilldown` | registered in crates/botanalytics/src/routes.rs; #3477 records behind a brushed interval | yes | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/errors/count` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/llm/tokens` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/messages/count` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |

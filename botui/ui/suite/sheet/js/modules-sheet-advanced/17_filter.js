@@ -1,7 +1,6 @@
 "use strict";
 
 (function () {
-  let menu = null;
   let hiddenRows = new Set();
   let wrapped = false;
 
@@ -190,91 +189,24 @@
   }
 
   function showFilterMenu(col, anchor) {
-    closeMenu();
+    const host = window.SheetFilterMenu;
+    if (!host || typeof host.open !== "function") return;
     const g = grid();
-    const vals = distinctValues(col);
-    const cur = currentFilters()[col];
-    menu = document.createElement("div");
-    menu.className = "ss-filter-menu";
-    menu.style.cssText =
-      "position:absolute;z-index:60;background:var(--sheet-bg-elevated, var(--id-ink));border:1px solid var(--sheet-border, var(--id-ink));border-radius: var(--id-radius-sm);" +
-      "box-shadow:0 8px 24px color-mix(in srgb, var(--id-ink) 40%, transparent);min-width:230px;max-height:320px;overflow-y:auto;padding:8px;";
-    const title = document.createElement("div");
-    title.textContent = "Filter column " + (g && g.colName ? g.colName(col) : "");
-    title.style.cssText = "color:var(--sheet-muted, var(--id-gray-400));font-size: var(--id-text-xs);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;";
-    menu.appendChild(title);
-
-    const btnRow = document.createElement("div");
-    btnRow.style.cssText = "display:flex;gap:6px;margin-bottom:8px;";
-    const applyBtn = document.createElement("button");
-    applyBtn.textContent = "Apply";
-    applyBtn.type = "button";
-    applyBtn.style.cssText = "flex:1;background:var(--id-accent);color:var(--id-surface-solid);border:none;border-radius: var(--id-radius-sm);padding:6px;font-size: var(--id-text-xs);cursor:pointer;";
-    const clearBtn = document.createElement("button");
-    clearBtn.textContent = "Clear";
-    clearBtn.type = "button";
-    clearBtn.style.cssText = "flex:1;background:var(--sheet-border, var(--id-ink));color:var(--sheet-fg, var(--id-gray-100));border:none;border-radius: var(--id-radius-sm);padding:6px;font-size: var(--id-text-xs);cursor:pointer;";
-    btnRow.appendChild(applyBtn);
-    btnRow.appendChild(clearBtn);
-    menu.appendChild(btnRow);
-
-    const checks = {};
-    const body = document.createElement("div");
-    if (cur && cur.values && cur.values.length) {
-      vals.forEach(function (v) { checks[v] = cur.values.indexOf(v) >= 0; });
-      vals.forEach(function (v) {
-        if (checks[v] === undefined) checks[v] = true;
-      });
-    } else {
-      vals.forEach(function (v) { checks[v] = true; });
-    }
-    vals.slice(0, 200).forEach(function (v) {
-      const row = document.createElement("label");
-      row.style.cssText = "display:flex;align-items:center;gap:8px;padding:3px 0;font-size: var(--id-text-xs);color:var(--sheet-fg, var(--id-gray-100));cursor:pointer;";
-      const cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.checked = checks[v] !== false;
-      cb.addEventListener("change", function () { checks[v] = cb.checked; });
-      const span = document.createElement("span");
-      span.textContent = v;
-      span.style.cssText = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;";
-      row.appendChild(cb);
-      row.appendChild(span);
-      body.appendChild(row);
+    host.open({
+      col: col,
+      anchor: anchor,
+      values: distinctValues(col),
+      current: currentFilters()[col],
+      columnName: g && g.colName ? g.colName(col) : "",
+      persist: persistFilter,
+      clear: clearFilter,
+      reload: reloadLocal,
     });
-    if (!vals.length) {
-      body.innerHTML = '<div style="color:var(--sheet-muted, var(--id-gray-400));font-size: var(--id-text-xs);padding:8px;">No values in this column.</div>';
-    }
-    menu.appendChild(body);
-
-    applyBtn.addEventListener("click", function () {
-      const selected = vals.filter(function (v) { return checks[v]; });
-      persistFilter(col, { filter_type: "list", values: selected }).then(function () {
-        reloadLocal();
-        closeMenu();
-      });
-    });
-    clearBtn.addEventListener("click", function () {
-      clearFilter(col).then(function () {
-        reloadLocal();
-        closeMenu();
-      });
-    });
-
-    document.body.appendChild(menu);
-    const rect = anchor.getBoundingClientRect();
-    let left = rect.left;
-    let top = rect.bottom + 4;
-    if (left + 250 > window.innerWidth) left = window.innerWidth - 260;
-    if (top + 320 > window.innerHeight) top = Math.max(0, rect.top - 330);
-    menu.style.left = left + "px";
-    menu.style.top = top + "px";
   }
 
   function closeMenu() {
-    if (menu) {
-      menu.remove();
-      menu = null;
+    if (window.SheetFilterMenu && typeof window.SheetFilterMenu.close === "function") {
+      window.SheetFilterMenu.close();
     }
   }
 
@@ -296,7 +228,8 @@
       }, true);
     }
     document.addEventListener("pointerdown", function (e) {
-      if (menu && !menu.contains(e.target)) closeMenu();
+      const host = window.SheetFilterMenu;
+      if (host && typeof host.contains === "function" && !host.contains(e.target)) closeMenu();
     }, true);
     renderFilterHeads();
   }
@@ -336,6 +269,7 @@
     clearFilter: clearFilter,
     hidePass: hideRowsPass,
     renderHeads: renderFilterHeads,
+    openMenu: showFilterMenu,
   };
 
   document.addEventListener("gb-sheet-tab", function () { setTimeout(wire, 60); });

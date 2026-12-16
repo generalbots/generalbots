@@ -1,0 +1,27 @@
+{
+  "reference": "DLV-2026-0142",
+  "views": [
+    {
+      "name": "carton-front.png",
+      "role": "front",
+      "data_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "name": "carton-side.png",
+      "role": "side",
+      "data_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "width": 1200,
+      "height": 900
+    }
+  ],
+  "marks": [
+    { "view": "front", "rect": { "x": 0.62, "y": 0.08, "width": 0.16, "height": 0.14 }, "label": "Torn top-right corner" },
+    { "view": "side", "rect": { "x": 0.3, "y": 0.55, "width": 0.2, "height": 0.2 }, "label": "Crushed edge" }
+  ],
+  "observations": [
+    { "view": "front", "mark": 0, "text": "Top-right corner is torn; the inner tray is visible." },
+    { "view": "side", "mark": 1, "text": "Side panel is crushed near the bottom edge." }
+  ]
+}

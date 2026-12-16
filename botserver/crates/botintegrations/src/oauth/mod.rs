@@ -19,6 +19,29 @@ pub(crate) use uuid::Uuid;
 
 const STATE_MAX_AGE_SECS: i64 = 600;
 
+/// Default catalog path when no usable `return_to` was supplied.
+pub(crate) const DEFAULT_RETURN_TO: &str = "/integrations";
+
+/// A post-OAuth return target must stay on this origin. Accept a single
+/// leading `/` followed by ordinary path text; refuse protocol-relative
+/// (`//host`), backslash (`/\host` — browsers normalize it to `//host`) and
+/// control characters, so a crafted start link cannot turn the trusted
+/// callback into an open redirect (#3628).
+pub(crate) fn safe_return_to(value: Option<&str>) -> String {
+    let Some(raw) = value else {
+        return DEFAULT_RETURN_TO.to_string();
+    };
+    let candidate = raw.trim();
+    let mut chars = candidate.chars();
+    let single_leading_slash = chars.next() == Some('/');
+    let hostile_second_char = matches!(chars.next(), Some('/') | Some('\\'));
+    let has_control = candidate.chars().any(char::is_control);
+    if !single_leading_slash || hostile_second_char || has_control {
+        return DEFAULT_RETURN_TO.to_string();
+    }
+    candidate.to_string()
+}
+
 pub(crate) struct OAuthProviderConfig {
     pub(crate) authorize_url: &'static str,
     pub(crate) token_url: &'static str,

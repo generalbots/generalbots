@@ -1,5 +1,11 @@
 async function saveSheet(arg) {
     var ctx = _sheetCtx(arg);
+    // #4133 — a Ctrl+S or close hook fired from another app's window must not
+    // save (and re-list) this workbook there.
+    if (ctx.foreign) return false;
+    // #4137 — the receipt belongs to the window that started the save, even if
+    // the user switched windows (or this one closed) before the reply landed.
+    var originRoot = ctx.body || null;
     if (ctx.inst && ctx.inst.loadError) {
         sheetNotify('Not saved: this window has no document — the file failed to load.', true);
         return;
@@ -44,12 +50,13 @@ async function saveSheet(arg) {
         // #3270 — the save response names the file written and the fidelity
         // achieved. Show that instead of a bare "✓ Sheet saved" toast.
         if (window.GBOfficeSaveNotice) {
-          window.GBOfficeSaveNotice.show(j || {}, { app: "sheet", dedupe: true });
+          window.GBOfficeSaveNotice.show(j || {}, { app: "sheet", dedupe: true, root: originRoot });
         }
 
         if (j.fidelity === "not_written") return false;
         if (revisions && revisions.get(id) === revision) revisions.delete(id);
         if (nameInput && nameInput.dataset && nameInput.value === name) delete nameInput.dataset.modified;
+        var savedId = j && j.id ? j.id : id;
         if (j && j.id) {
             if (ctx.inst) {
                 ctx.inst.sheetId = j.id;
@@ -61,13 +68,36 @@ async function saveSheet(arg) {
                 if (window.__LOADED_SHEET && window.__LOADED_SHEET.id === id) window.__LOADED_SHEET.id = j.id;
             }
         }
+        // #3754 — the durable save is acknowledged, so the workbook belongs in
+        // this window's My Sheets now. Reconcile the returned id and confirmed
+        // display name in place; a list request issued before this save must
+        // never replace it with the older catalogue.
+        if (typeof _sheetUpsertWorkbookCard === 'function' && typeof _sheetIsRealWorkbookId === 'function' &&
+                _sheetIsRealWorkbookId(savedId)) {
+            var confirmedName = (j && j.name) || name || _t('sheet-untitled', 'Untitled Spreadsheet');
+            var loadedForCount = (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET || null;
+            // #4156 — a launcher draft has no loadedSheet yet, so the card used
+            // to claim "0 sheet(s)" for a workbook whose server copy has one.
+            // Prefer the acknowledged count, then the loaded model, then the
+            // count the boot draft carried.
+            var worksheetCount = j && typeof j.worksheet_count === 'number'
+                ? j.worksheet_count
+                : ((loadedForCount && loadedForCount.worksheets) ? loadedForCount.worksheets.length
+                    : ((ctx.inst && typeof ctx.inst.worksheetCount === 'number') ? ctx.inst.worksheetCount : 0));
+            _sheetUpsertWorkbookCard(ctx, {
+                id: savedId,
+                name: confirmedName,
+                updated_at: (j && j.updated_at) || new Date().toISOString(),
+                worksheet_count: worksheetCount
+            }, id !== savedId ? id : null);
+        }
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("sheet", "save");
         return true;
     }).catch(function(err) {
         if (window.GBOfficeSaveNotice) {
           window.GBOfficeSaveNotice.show(
             { success: false, message: (err && err.message) ? err.message : null },
-            { app: "sheet" }
+            { app: "sheet", root: originRoot }
           );
         }
         sheetNotify('Save failed: ' + (err && err.message ? err.message : 'unknown error'), true);
@@ -75,9 +105,11 @@ async function saveSheet(arg) {
 }
 function GBSheetRefreshNamedRanges(sheetId) {
     var ctx = _sheetCtx();
-    var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
     var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+        headers = security.buildAuthHeaders(headers);
+    }
     fetch("/suite/sheet/fragments/named-ranges", {
         method: "POST",
         headers: headers,
@@ -118,9 +150,11 @@ function GBSheetApplyNamedRange(ctx, sheetId, name) {
         return;
     }
     var inst = ctx.inst || (window.SheetDefaults && window.SheetDefaults.getActiveSheetInstance ? window.SheetDefaults.getActiveSheetInstance() : null);
-    var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
     var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+        headers = security.buildAuthHeaders(headers);
+    }
     fetch("/api/sheet/named-range", {
         method: "POST",
         headers: headers,
@@ -175,6 +209,10 @@ function deleteCurrentSheet(arg) {
             window.__LOADED_SHEET = null;
             window.__SHEET_INITIAL_ID = null;
             if (nameInput) nameInput.value = (typeof gbT === 'function' ? gbT('sheet-untitled', 'Untitled Spreadsheet') : 'Untitled Spreadsheet');
+            // The delete is authoritative: drop the card (and any pending
+            // optimistic save) instead of letting a later catalogue fetch
+            // resurrect it.
+            if (typeof _sheetRemoveWorkbookCard === 'function') _sheetRemoveWorkbookCard(ctx, id);
             if (window.loadSheetSidebar) window.loadSheetSidebar();
             else newSheet(ctx);
         }).catch(function (err) {
@@ -190,18 +228,18 @@ function deleteCurrentSheet(arg) {
         window.gbLogError ? window.gbLogError(new Error('GBModal unavailable'), 'sheet:delete') : null;
     }
 }
-if (!window.gbSheetSaveShortcutBound) {
-window.gbSheetSaveShortcutBound = true;
 document.addEventListener('keydown', function(e) {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         var t = e.target;
-        if (!e.defaultPrevented && t && t.closest && t.closest('[data-gb-app="sheets"]')) {
-            e.preventDefault();
-            saveSheet(t);
-        }
+        var body = t && t.closest ? t.closest('[id^="window-body-"]') : null;
+        // #4133 — Ctrl+S while Slides is foreground belongs to Slides; the
+        // sheet handler used to rename the open workbook and paint My Sheets
+        // into the Slides Files panel.
+        if (!body || !_sheetOwnsBody(body)) return;
+        e.preventDefault();
+        saveSheet(t);
     }
 });
-}
 if (typeof htmx === 'undefined') {
     var s = document.createElement('script');
     s.src = '/suite/js/vendor/htmx.min.js';

@@ -286,15 +286,16 @@
         },
 
         exportTableCSV: async function () {
-            if (!DB.currentTable) return;
+            var table = DB.currentTable;
+            if (!table) return;
             try {
-                var resp = await fetch(DB.API + '/table/' + encodeURIComponent(DB.currentTable) + '/export?format=csv');
+                var resp = await fetch(DB.API + '/table/' + encodeURIComponent(table) + '/export?format=csv');
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var blob = await resp.blob();
                 var url = URL.createObjectURL(blob);
                 var a = document.createElement('a');
                 a.href = url;
-                a.download = (DB.currentTable || 'export') + '.csv';
+                a.download = table + '.csv';
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
@@ -307,33 +308,203 @@
         },
 
         importCSV: function () {
+            if (!DB.currentTable) return;
+            if (DB.importJob && DB.importJob.running) {
+                document.getElementById('db-import-modal').style.display = 'flex';
+                return;
+            }
+            if (!DB.importJob || DB.importJob.completed) {
+                DB.importJob = { table: String(DB.currentTable), canceled: false, completed: false, running: false, accepted: 0, failed: 0, uncertain: 0, pending: 0, total: 0, rows: null };
+            } else if (DB.importJob.table !== String(DB.currentTable)) {
+                DB.importJob = { table: String(DB.currentTable), canceled: false, completed: false, running: false, accepted: 0, failed: 0, uncertain: 0, pending: 0, total: 0, rows: null };
+            } else {
+                DB.importJob.canceled = false;
+            }
+            var status = document.getElementById('db-import-status');
+            if (status) status.textContent = '';
+            var runButton = document.querySelector('.db-import-run');
+            if (runButton) { runButton.disabled = false; runButton.textContent = window.gbT('database-import-start','Import'); }
             document.getElementById('db-import-modal').style.display = 'flex';
         },
 
         hideImportModal: function () {
+            if (DB.importJob && !DB.importJob.completed) DB.importJob.canceled = true;
             document.getElementById('db-import-modal').style.display = 'none';
         },
 
         processImport: async function () {
             var file = document.getElementById('db-import-file').files[0];
-            if (!file || !DB.currentTable) return;
+            var job = DB.importJob;
+            if (!file || !job || !job.table || job.canceled || job.running) return;
+            job.running = true;
+            var runButton = document.querySelector('.db-import-run');
+            if (runButton) runButton.disabled = true;
+            var status = document.getElementById('db-import-status');
+            var fileKey = [file.name, file.size, file.lastModified].join(':');
+            if (job.fileKey && job.fileKey !== fileKey) {
+                job.accepted = 0;
+                job.failed = 0;
+                job.uncertain = 0;
+                job.pending = 0;
+                job.total = 0;
+                job.rows = null;
+                job.completed = false;
+                job.canceled = false;
+            }
+            job.fileKey = fileKey;
+            if (status) status.textContent = window.gbT('database-import-preparing','Preparing {file} for {table}…',{file:file.name,table:job.table});
+
+            var updateProgress = function () {
+                if (!status) return;
+                var pending = job.rows ? job.rows.filter(function (item) { return item.state === 'pending' || item.state === 'failed'; }).length : job.pending;
+                job.pending = pending;
+                var text = window.gbT('database-import-summary','Import {file} into {table}: {accepted} accepted, {failed} failed, {pending} pending',{file:file.name,table:job.table,accepted:job.accepted,failed:job.failed,pending:job.pending});
+                if (job.uncertain) text += ', ' + job.uncertain + ' with unknown outcome';
+                status.textContent = text + '.';
+            };
+            var parseCsv = function (source) {
+                var text = String(source || '').replace(/^\uFEFF/, '');
+                var records = [], row = [], cell = '', quoted = false, afterQuote = false;
+                for (var i = 0; i < text.length; i++) {
+                    var ch = text[i];
+                    if (quoted) {
+                        if (ch === '"') {
+                            if (text[i + 1] === '"') { cell += '"'; i += 1; }
+                            else { quoted = false; afterQuote = true; }
+                        } else cell += ch;
+                    } else if (ch === '"' && cell === '') {
+                        quoted = true;
+                    } else if (ch === ',') {
+                        if (afterQuote) afterQuote = false;
+                        row.push(cell); cell = '';
+                    } else if (ch === '\r' || ch === '\n') {
+                        if (afterQuote) afterQuote = false;
+                        if (ch === '\r' && text[i + 1] === '\n') i += 1;
+                        row.push(cell); cell = '';
+                        if (row.some(function (value) { return value !== ''; })) records.push(row);
+                        row = [];
+                    } else {
+                        if (afterQuote && /\S/.test(ch)) throw new Error('Unexpected content after a quoted CSV field at character ' + i + '.');
+                        cell += ch;
+                    }
+                }
+                if (quoted) throw new Error('The CSV contains an unclosed quoted field.');
+                if (cell !== '' || row.length) {
+                    row.push(cell);
+                    if (row.some(function (value) { return value !== ''; })) records.push(row);
+                }
+                return records;
+            };
+            var prepareRows = function (source) {
+                var records = parseCsv(source);
+                if (!records.length) throw new Error('The CSV is empty.');
+                var headers = records[0].map(function (header) { return header; });
+                var seen = {};
+                headers.forEach(function (header) {
+                    var key = String(header || '').trim();
+                    if (!key) throw new Error('The CSV contains an empty header.');
+                    if (seen[key]) throw new Error('The CSV contains duplicate header: ' + key + '.');
+                    seen[key] = true;
+                });
+                var known = {};
+                (DB.columns || []).forEach(function (column) { known[column.name] = true; });
+                var unknown = headers.filter(function (header) { return Object.keys(known).length && !known[header]; });
+                if (unknown.length) throw new Error('Unknown CSV column: ' + unknown[0] + '.');
+                if (records.length === 1) return { headers: headers, rows: [] };
+                return {
+                    headers: headers,
+                    rows: records.slice(1).map(function (values, rowIndex) {
+                        if (values.length !== headers.length) {
+                            throw new Error('CSV row ' + (rowIndex + 2) + ' has ' + values.length + ' columns; expected ' + headers.length + '.');
+                        }
+                        var row = {};
+                        headers.forEach(function (header, idx) { row[header] = values[idx]; });
+                        return { index: rowIndex, row: row, state: 'pending', error: '' };
+                    })
+                };
+            };
             var reader = new FileReader();
             reader.onload = async function (e) {
-                var lines = e.target.result.split('\n').filter(function (l) { return l.trim(); });
-                if (lines.length < 2) return;
-                var headers = lines[0].split(',').map(function (h) { return h.replace(/"/g, '').trim(); });
-                for (var i = 1; i < lines.length; i++) {
-                    var cols = lines[i].split(',').map(function (c) { return c.replace(/"/g, '').trim(); });
-                    var row = {};
-                    headers.forEach(function (h, idx) { row[h] = cols[idx]; });
-                    await DB.fetchJson(DB.API + '/table/' + encodeURIComponent(DB.currentTable) + '/row', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(row)
+                var isCurrentJob = function () { return DB.importJob === job; };
+                try {
+                    if (!job.rows) {
+                        var prepared = prepareRows(e.target.result);
+                        job.rows = prepared.rows;
+                        job.total = job.rows.length;
+                        job.accepted = 0;
+                        job.failed = 0;
+                        job.uncertain = 0;
+                        job.pending = job.total;
+                        if (!job.total) throw new Error('The CSV has no data rows.');
+                    }
+                    job.rows.forEach(function (item) {
+                        if (item.state === 'failed') item.state = 'pending';
                     });
+                    job.failed = 0;
+                    job.pending = job.rows.filter(function (item) { return item.state === 'pending'; }).length;
+                    updateProgress();
+                    for (var i = 0; i < job.rows.length; i++) {
+                        if (job.canceled || !isCurrentJob()) break;
+                        var item = job.rows[i];
+                        if (item.state !== 'pending') continue;
+                        try {
+                            await DB.fetchJson(DB.API + '/table/' + encodeURIComponent(job.table) + '/row', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(item.row)
+                            });
+                            item.state = 'accepted';
+                            item.error = '';
+                            job.accepted += 1;
+                            job.pending -= 1;
+                            updateProgress();
+                        } catch (error) {
+                            item.error = error.message || window.gbT('database-import-failed','Import failed');
+                            if (/^HTTP\s|status\s*4\d\d|status\s*5\d\d/i.test(item.error)) {
+                                item.state = 'failed';
+                                job.failed += 1;
+                            } else {
+                                item.state = 'uncertain';
+                                job.uncertain += 1;
+                            }
+                            updateProgress();
+                            break;
+                        }
+                    }
+                    if (!isCurrentJob()) return;
+                    if (job.canceled) {
+                        if (status) status.textContent = window.gbT('database-import-canceled','Import canceled: {accepted} accepted, {pending} pending in {table}.',{accepted:job.accepted,pending:job.pending,table:job.table});
+                        return;
+                    }
+                    if (job.uncertain) {
+                        if (status) status.textContent += ' Reconcile the unknown outcome before retrying.';
+                        return;
+                    }
+                    if (job.pending || job.failed) {
+                        if (runButton) runButton.textContent = window.gbT('database-import-retry','Retry remaining');
+                        if (status) status.textContent += ' Correct the failed row or retry the remaining rows.';
+                        return;
+                    }
+                    job.completed = true;
+                    if (status) status.textContent = window.gbT('database-import-done-rows','Imported {count} rows into {table}.',{count:job.accepted,table:job.table});
+                    DBApp.hideImportModal();
+                    if (DB.currentTable === job.table) DB.loadTableData(job.table);
+                } catch (error) {
+                    if (isCurrentJob()) {
+                        if (status) status.textContent = window.gbT('database-import-validation-stopped','Import validation stopped before writing: {error}',{error:error.message});
+                        if (runButton) runButton.disabled = false;
+                    }
+                    return;
+                } finally {
+                    job.running = false;
+                    if (runButton) runButton.disabled = false;
                 }
-                DBApp.hideImportModal();
-                DB.loadTableData(DB.currentTable);
+            };
+            reader.onerror = function () {
+                job.running = false;
+                if (DB.importJob !== job) return;
+                if (runButton) runButton.disabled = false;
+                if (status) status.textContent = window.gbT('database-import-csv-read-failed','Could not read the CSV file.');
             };
             reader.readAsText(file);
         },

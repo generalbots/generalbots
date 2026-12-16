@@ -38,14 +38,25 @@ pub async fn handle_ai_form(Json(payload): Json<serde_json::Value>) -> Html<Stri
         .and_then(|v| v.as_str())
         .unwrap_or("");
     let prompt = payload.get("prompt").and_then(|v| v.as_str()).unwrap_or("");
+    // #3842 — `POST /api/slides/ai` takes `slide_index`, not the shell's
+    // `current_slide`. Bind the index the dialog was opened on so the form
+    // carries the contract field even before the editor module runs its stale
+    // check. The prompt stays out of `hx-vals` (#3840): the textarea is the
+    // live instruction.
+    let slide_index = crate::ui_fragments::slide_index(&payload);
+    let mut values = serde_json::json!({ "presentation_id": id });
+    if let Some(index) = slide_index {
+        values["slide_index"] = serde_json::json!(index);
+    }
+    let values = html_escape(&values.to_string());
+    let slide_attr = slide_index.map_or_else(String::new, |index| index.to_string());
     Html(format!(
-        r##"<form class="sl-form" hx-post="/api/slides/ai" hx-vals='{{"presentation_id":"{id}","prompt":"{prompt}"}}' hx-swap="none" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+        r##"<form class="sl-form" hx-post="/api/slides/ai" hx-vals='{values}' data-slide-index="{slide_attr}" hx-swap="none" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
 <label style="color:#f8fafc;font-size:13px;">O que você quer que a IA crie?
 <textarea name="prompt" rows="4" placeholder="Ex: Crie 3 slides sobre os benefícios de IA em empresas" required style="width:100%;padding:8px;background:#0f172a;border:1px solid #4338ca;border-radius:4px;color:#f8fafc;margin-top:4px;font-family:inherit;resize:vertical;">{prompt}</textarea>
 </label>
-<button type="submit" style="background:#6366f1;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">✨ Gerar Slides</button>
+<button type="submit" style="background:#6366f1;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;min-height:44px;">✨ Gerar Slides</button>
 </form>"##,
-        id = html_escape(id),
         prompt = html_escape(prompt)
     ))
 }

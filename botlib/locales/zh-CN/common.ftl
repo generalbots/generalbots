@@ -385,6 +385,9 @@ gb-state-empty-desc = 这里还没有可显示的内容。
 gb-state-error-title = 无法加载此内容
 gb-state-error-desc = 请求失败。请检查网络连接后重试。
 gb-state-retry = 重试
+gb-state-filtered-title = 没有匹配的结果
+gb-state-filtered-desc = 当前筛选条件下没有结果。
+gb-state-clear-filters = 清除筛选
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 app-not-installed = That app is not installed.
@@ -399,3 +402,6 @@ live-updates-pending = { $count } updates pending
 live-updates-paused = Updates paused — new data is still being collected.
 live-updates-resumed-applied = Updates resumed — { $count } pending updates applied.
 live-updates-resumed = Updates resumed.
+
+# CI i18n remediation
+action-load-more = Load more

@@ -14,6 +14,26 @@
     background: var(--id-paper);
     color: var(--text-primary);
     overflow: hidden;
+    /* #3749 — anchor for the phone drawer/scrim; desktop layout is unchanged. */
+    position: relative;
+}
+
+/* #3749 — phone-only affordances stay out of the desktop layout. */
+.project-mobile-bar,
+.project-view-picker,
+.project-more-wrap,
+.project-drawer-backdrop {
+    display: none;
+}
+
+.sidebar-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.project-sidebar-close {
+    display: none;
 }
 
 .project-sidebar {
@@ -83,6 +103,29 @@
     font-weight: 500;
     font-size: var(--id-text-sm);
     color: var(--text-primary);
+}
+
+.project-list-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem 0.75rem;
+}
+
+.project-list-state p {
+    margin: 0;
+}
+
+.project-list-state button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    padding: 0.5rem 1rem;
+}
+
+.project-list-state button:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
 }
 
 .project-item-meta {
@@ -228,6 +271,38 @@
     font-size: var(--id-text-xs);
     cursor: pointer;
     border-radius: var(--id-radius-sm);
+}
+
+/* #3698 — inline import notice: explains the XML alternative without
+   covering the project or turning a refusal into a success state. */
+.project-import-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-2);
+    margin: var(--id-space-2) var(--id-space-4) 0;
+    padding: var(--id-space-2) var(--id-space-3);
+    border: 1px solid var(--id-danger-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-danger-soft);
+    color: var(--id-ink);
+    font-size: var(--id-text-sm);
+}
+
+.project-import-notice[hidden] {
+    display: none;
+}
+
+.project-import-notice-text {
+    margin: 0;
+    flex: 1 1 240px;
+}
+
+.project-import-notice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
 }
 
 @media (prefers-reduced-motion: reduce) {

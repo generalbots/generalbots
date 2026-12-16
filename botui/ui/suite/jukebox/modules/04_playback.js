@@ -32,7 +32,13 @@
       var payload = buildPayload(GENRES[state.genre], state.sequence);
       var requestedGenre = state.genre;
       var token = state.token;
-      state.pending = { title: payload.title, genre: requestedGenre, status: "queued", job_id: null };
+      state.pending = {
+        id: "pending-" + String(state.sequence),
+        title: payload.title,
+        genre: requestedGenre,
+        status: "queued",
+        job_id: null
+      };
       setStatus("COMPOSING " + GENRES[requestedGenre].label.toUpperCase(),
         "INSTRUMENTAL ENGINE IS RENDERING THE NEXT TRACK");
       setBuffer(t("jukebox-buffering", "BUFFERING") + "…");
@@ -74,8 +80,8 @@
         }
         state.pending = null;
         if (pending.genre !== state.genre) return;
-        (result.tracks || []).forEach(function (track) {
-          state.queue.push(trackFromResult(track, pending));
+        (result.tracks || []).forEach(function (track, index) {
+          state.queue.push(trackFromResult(track, pending, index));
         });
         renderQueue();
         if (state.stationActive && !state.current) await playNext();
@@ -114,9 +120,9 @@
       return true;
     }
 
-    async function playNext() {
+    async function playNextInternal(forceReady) {
       if (!state.stationActive) return;
-      if (!state.primed && state.queue.length < BUFFER_TARGET) {
+      if (!forceReady && !state.primed && state.queue.length < BUFFER_TARGET) {
         setStatus("BUILDING PLAYLIST RESERVE",
           state.queue.length + " OF " + BUFFER_TARGET + " INSTRUMENTALS READY");
         await generateNext();
@@ -158,7 +164,59 @@
       setControls();
     }
 
+    function playNext(forceReady) {
+      if (state.advancePromise) return state.advancePromise;
+      var run = playNextInternal(!!forceReady);
+      state.advancePromise = run;
+      return run.finally(function () {
+        if (state.advancePromise === run) state.advancePromise = null;
+        setControls();
+        renderQueue();
+      });
+    }
+
+    function moveTrackNext(trackId) {
+      var index = state.queue.findIndex(function (track) { return track.id === trackId; });
+      if (index < 0) return false;
+      if (index > 0) state.queue.unshift(state.queue.splice(index, 1)[0]);
+      renderQueue();
+      setControls();
+      return true;
+    }
+
+    function removeTrack(trackId) {
+      var index = state.queue.findIndex(function (track) { return track.id === trackId; });
+      if (index < 0) return false;
+      state.queue.splice(index, 1);
+      renderQueue();
+      setControls();
+      return true;
+    }
+
+    async function playNextReady() {
+      if (!state.queue.length) {
+        setControls();
+        return;
+      }
+      state.stationActive = true;
+      await playNext(true);
+      updateGenreDisplay();
+    }
+
+    function queueTrackNext(trackId) {
+      if (state.advancePromise) return false;
+      return moveTrackNext(trackId);
+    }
+
     async function startStation() {
+      if (!state.engineReady && !state.current) {
+        state.retryGenre = state.genre;
+        setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"),
+          t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
+        showMessage(t("jukebox-engine-unavailable-message", "The music engine is unavailable. Your station is preserved; retry when it is ready."));
+        setControls();
+        return;
+      }
       showMessage("");
       state.stationActive = true;
       if (state.current && audio.src && !audio.ended) {
@@ -211,6 +269,11 @@
     }
 
     async function retryStation() {
+      if (typeof deps.checkEngine === "function") await deps.checkEngine();
+      if (!state.engineReady && !state.current) {
+        setControls();
+        return;
+      }
       var genre = state.retryGenre || state.highlighted || state.genre;
       if (!GENRES[genre]) genre = state.genre;
       state.retryGenre = null;
@@ -277,6 +340,9 @@
       pollPending: pollPending,
       startStation: startStation,
       togglePlayback: togglePlayback,
+      playNextReady: playNextReady,
+      queueTrackNext: queueTrackNext,
+      removeTrack: removeTrack,
       stopStation: stopStation,
       retryStation: retryStation,
       activateGenre: activateGenre

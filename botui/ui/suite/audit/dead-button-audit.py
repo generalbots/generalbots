@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """Issue #1211: Vibe dead-button sweep for suite apps.
 
-Connects to the already-running Chrome on CDP :9222, opens each suite app
-route inside the desktop shell, clicks every clickable/interactive element,
-and flags "dead buttons" — elements that produce neither a network request
-nor a DOM change when clicked.
+Connects to the already-running Chrome/Firefox on the DevTools endpoint
+(9222), opens ONE tab of its own, opens each suite app route inside the desktop
+shell, clicks every clickable/interactive element, and flags "dead buttons" —
+elements that produce neither a network request nor a DOM change when clicked.
+
+Raw CDP over a websocket (see `cdp_client.py`): no bundled browser driver and no
+third-party Python dependency. Other tabs are never navigated or closed, and
+the browser itself is never closed.
 
 Usage (from repo root):
   python3 botui/ui/suite/audit/dead-button-audit.py [--apps crm,drive] [--base URL] [--max-per-app N]
 
 Notes:
-  - Uses the running Chrome (CDP 9222). Each use-case opens a NEW tab and is
-    left open as trace evidence. Never close the browser.
-  - Apps are opened via the desktop route (e.g. /suite/desktop.html#/crm or
-    /crm) so the desktop shell bootstraps the app modules.
+  - Apps are opened via the desktop route (e.g. /crm) so the desktop shell
+    bootstraps the app modules; a direct /suite/<app>/<app>.html URL is broken.
+  - One tab is reused for every app and closed on exit, keeping the audit inside
+    AGENTS.md's four-tab limit.
   - A button is "dead" when clicking it fires no network request AND the
     visible DOM changes by less than a small threshold.
 """
@@ -21,24 +25,16 @@ Notes:
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
 import sys
-from urllib.parse import urljoin
+import time
 
-from playwright.async_api import async_playwright
+import cdp_client as cdp
 
-try:
-    import websockets  # noqa: F401  (playwright dep; imported to surface errors early)
-except ImportError:  # pragma: no cover
-    pass
-
-CDP = "http://127.0.0.1:9222"
+DEFAULT_CDP = "http://127.0.0.1:9222"
 DEFAULT_BASE = "http://localhost:3000"
 
-# Desktop routes for the most common suite apps. Each entry is (route, selector
-# used to confirm the app shell opened). Apps without a shell selector fall
-# back to just waiting for the network idle marker.
+# Desktop routes for the most common suite apps.
 APPS = {
     "about": "/about",
     "admin": "/admin",
@@ -113,166 +109,205 @@ APPS = {
 }
 
 # Interactive elements we consider "buttons" for this sweep.
-CLICKABLE = [
-    "button",
-    "a[href]",
-    "[role='button']",
-    "[onclick]",
-    "[hx-get]",
-    "[hx-post]",
-    "[hx-put]",
-    "[hx-delete]",
-    "[data-action]",
-    "input[type='submit']",
-    "input[type='button']",
-]
+CLICKABLE = (
+    "button,a[href],[role='button'],[onclick],[hx-get],[hx-post],[hx-put],"
+    "[hx-delete],[data-action],input[type='submit'],input[type='button']"
+)
+
+# Marks every visible clickable element with a stable id so it can be clicked
+# again by selector (no cached handles across CDP calls).
+COLLECT_JS = """(() => {
+  const nodes = Array.from(document.querySelectorAll(%s));
+  const seen = new Set();
+  const out = [];
+  for (const el of nodes) {
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    if (!rect.width || !rect.height) continue;
+    if (style.visibility === 'hidden' || style.display === 'none') continue;
+    const tag = el.tagName.toLowerCase();
+    const text = (el.innerText || el.textContent || '').trim() || el.getAttribute('title') || '';
+    const key = tag + ':' + text;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const id = String(out.length);
+    el.setAttribute('data-gb-audit-id', id);
+    out.push({id: id, key: key});
+  }
+  return out;
+})()""" % json.dumps(CLICKABLE)
+
+# Anchors would navigate the audit tab away and destroy the element map; the
+# capture-phase listener cancels the default navigation only (app handlers and
+# htmx requests still run). SPA routers that call location.assign themselves are
+# caught by the document-change check in _audit_one.
+GUARD_JS = """(() => {
+  if (window.__gbAuditGuard) return 'already';
+  window.__gbAuditGuard = true;
+  document.addEventListener('click', (event) => {
+    const link = event.target && event.target.closest && event.target.closest('a[href]');
+    if (!link) return;
+    const href = link.getAttribute('href') || '';
+    if (href && href.charAt(0) !== '#') event.preventDefault();
+  }, true);
+  return 'installed';
+})()"""
+
+SIGNATURE_JS = """(() => document.querySelectorAll('button,a[href],[role=button]').length
+  + document.body.innerText.length / 1000)()"""
+
+
+def rect_js(selector: str) -> str:
+    """Scroll the element into view and return its viewport-centre point."""
+    return """(() => {
+      const el = document.querySelector(%s);
+      if (!el) return null;
+      el.scrollIntoView({block: 'center', inline: 'center'});
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2};
+    })()""" % json.dumps(selector)
 
 
 class DeadButtonAudit:
-    def __init__(self, base: str, max_per_app: int) -> None:
-        self.base = base
+    def __init__(self, cdp_url: str, base: str, max_per_app: int, settle: float) -> None:
+        self.cdp_url = cdp_url
+        self.base = base.rstrip("/")
         self.max_per_app = max_per_app
+        self.settle = settle
         self.results: dict[str, list[dict]] = {}
         self.skipped: list[str] = []
 
-    async def run(self, apps: list[str]) -> dict:
-        async with async_playwright() as p:
-            browser = await p.chromium.connect_over_cdp(CDP)
-            ctx = browser.contexts[0] if browser.contexts else None
-            if ctx is None:
-                self.skipped.append("no default browser context found")
-                return self.results
-
+    def run(self, apps: list[str]) -> dict:
+        target_id, ws_url = cdp.new_tab(self.cdp_url)
+        session = cdp.Session(ws_url)
+        try:
+            session.call("Page.enable")
+            session.call("Runtime.enable")
+            session.call("Network.enable")
             for name in apps:
                 route = APPS.get(name)
                 if not route:
                     self.skipped.append(f"unknown app {name!r}")
                     continue
-                await self._audit_one(ctx, name, route)
+                self._audit_one(session, name, self.base + route)
+        finally:
+            session.close()
+            cdp.close_tab(self.cdp_url, target_id)
         return self.results
 
-    async def _audit_one(
-        self, ctx, name: str, route: str
-    ) -> None:
-        page = await ctx.new_page()
-        url = urljoin(self.base + "/", route.lstrip("/"))
+    def _open(self, session: cdp.Session, url: str) -> None:
+        session.call("Page.navigate", {"url": url})
+        session.wait_for("document.readyState === 'complete'", timeout=25)
+        time.sleep(self.settle)
+        session.evaluate(GUARD_JS)
+
+    def _audit_one(self, session: cdp.Session, name: str, url: str) -> None:
         dead: list[dict] = []
+        probed: set[str] = set()
         print(f"\n=== audit app {name!r} @ {url} ===")
         try:
-            await page.goto(url, wait_until="domcontentloaded", timeout=25000)
-            await page.wait_for_timeout(2500)
-
-            # Give the desktop shell a moment to bootstrap modules.
-            await page.wait_for_load_state("networkidle", timeout=12000)
-
-            # Collect unique clickable elements (by selector-visible text).
-            handles = await page.locator(",".join(CLICKABLE)).all()
-            seen: set[str] = set()
-            targets: list = []
-            for h in handles:
-                try:
-                    if not await h.is_visible():
-                        continue
-                    tag = await h.evaluate("el => el.tagName.toLowerCase()")
-                    txt = (await h.inner_text() or "").strip() or (
-                        await h.get_attribute("title") or ""
-                    )
-                    key = f"{tag}:{txt}"
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    targets.append((key, h))
-                except Exception:
+            self._open(session, url)
+            session.drain()
+            targets = session.evaluate(COLLECT_JS) or []
+            position = 0
+            while position < len(targets) and len(probed) < self.max_per_app:
+                element = targets[position]
+                position += 1
+                key = element["key"]
+                if key in probed:
                     continue
-
-            for key, h in targets[: self.max_per_app]:
-                result = await self._probe(page, h, key)
+                probed.add(key)
+                result = self._probe(session, element["id"], key, url)
                 if result is not None:
                     dead.append(result)
-
-        except Exception as e:  # page-level crash/timeout
-            self.skipped.append(f"{name}: page error {type(e).__name__}: {e}")
-        finally:
-            # Keep the tab open as evidence (do not close).
-            pass
-
+                if not _current_url(session).startswith(url):
+                    # A link or router escaped the app route; reopen and rebuild
+                    # the element map, skipping what was already probed.
+                    self._open(session, url)
+                    session.drain()
+                    targets = session.evaluate(COLLECT_JS) or []
+                    position = 0
+        except cdp.CdpError as error:
+            self.skipped.append(f"{name}: page error {error}")
         self.results[name] = dead
-        print(f"  -> {len(dead)} dead button(s) out of {len(targets[: self.max_per_app])} probed")
-        for d in dead:
-            print(f"     DEAD: {d['element']} :: {d['hint']}")
+        print(f"  -> {len(dead)} dead button(s) out of {len(probed)} probed")
+        for item in dead:
+            print(f"     DEAD: {item['element']} :: {item['hint']}")
 
-    async def _probe(self, page, handle, key: str) -> dict | None:
+    def _probe(self, session: cdp.Session, element_id: str, key: str, url: str) -> dict | None:
+        selector = f'[data-gb-audit-id="{element_id}"]'
         try:
-            before = await self._dom_signature(page)
-
-            async def _net_mark():
-                await page.wait_for_timeout(300)
-
-            net_fired = False
-            page.on("request", lambda req: _mark(req) if req.resource_type in (
-                "xhr", "fetch", "document",
-            ) else None)
-
-            def _mark(req):  # noqa: ANN001
-                nonlocal net_fired
-                net_fired = True
-
-            try:
-                await handle.scroll_into_view_if_needed(timeout=4000)
-            except Exception:
-                pass
-            try:
-                await handle.click(timeout=4000)
-            except Exception:
-                # Click itself failed (element not actionable) — count as suspect.
-                return {
-                    "element": key,
-                    "hint": "click raised an error / not actionable",
-                }
-
-            await page.wait_for_timeout(700)
-            after = await self._dom_signature(page)
-
-            if net_fired:
-                return None  # caused a network request -> alive
-            if abs(after - before) > 4:
-                return None  # visible DOM changed -> alive
-
-            return {
-                "element": key,
-                "hint": "no network request and no DOM change",
+            before = session.evaluate(SIGNATURE_JS) or 0.0
+            session.drain()
+            point = session.evaluate(rect_js(selector))
+            if not point:
+                return {"element": key, "hint": "not visible / not actionable"}
+            click = {
+                "x": float(point["x"]),
+                "y": float(point["y"]),
+                "button": "left",
+                "clickCount": 1,
             }
-        except Exception as e:
-            return {"element": key, "hint": f"probe error {type(e).__name__}: {e}"}
+            session.call("Input.dispatchMouseEvent", {"type": "mouseMoved", **click})
+            session.call("Input.dispatchMouseEvent", {"type": "mousePressed", **click})
+            session.call("Input.dispatchMouseEvent", {"type": "mouseReleased", **click})
+            time.sleep(0.7)
+            events = session.drain()
+            if _network_fired(events):
+                return None
+            if not _current_url(session).startswith(url):
+                return None  # navigated -> alive
+            after = session.evaluate(SIGNATURE_JS) or 0.0
+            if abs(after - before) > 4:
+                return None
+            return {"element": key, "hint": "no network request and no DOM change"}
+        except cdp.CdpError as error:
+            return {"element": key, "hint": f"probe error {error}"}
 
-    async def _dom_signature(self, page) -> float:
-        """Cheap DOM fingerprint: count of interactive nodes plus body length."""
-        try:
-            return await page.evaluate(
-                "() => document.querySelectorAll('button,a[href],[role=button]').length + document.body.innerText.length / 1000"
-            )
-        except Exception:
-            return 0.0
+
+def _current_url(session: cdp.Session) -> str:
+    """Read location.href, tolerating the brief window during a navigation."""
+    try:
+        value = session.evaluate("location.href")
+    except cdp.CdpError:
+        return ""
+    return value if isinstance(value, str) else ""
 
 
-async def main() -> int:
+def _network_fired(events: list[dict]) -> bool:
+    for event in events:
+        if event.get("method") != "Network.requestWillBeSent":
+            continue
+        kind = str(event.get("params", {}).get("type", "")).lower()
+        if kind in ("xhr", "fetch", "document"):
+            return True
+    return False
+
+
+def main() -> int:
     parser = argparse.ArgumentParser(description="Suite dead-button sweep (#1211)")
+    parser.add_argument("--cdp", default=DEFAULT_CDP, help="DevTools endpoint")
     parser.add_argument("--base", default=DEFAULT_BASE, help="suite base URL")
     parser.add_argument("--apps", default=None, help="comma-separated subset of apps")
     parser.add_argument("--max-per-app", type=int, default=40, help="buttons probed per app")
+    parser.add_argument("--settle", type=float, default=2.5, help="seconds to let the shell boot")
     parser.add_argument("--report", default="/tmp/dead-buttons-report.json", help="output JSON path")
     args = parser.parse_args()
 
-    apps = [a.strip() for a in args.apps.split(",") if a.strip()] if args.apps else list(APPS.keys())
-
-    audit = DeadButtonAudit(args.base, args.max_per_app)
-    results = await audit.run(apps)
+    apps = [a.strip() for a in args.apps.split(",") if a.strip()] if args.apps else list(APPS)
+    audit = DeadButtonAudit(args.cdp, args.base, args.max_per_app, args.settle)
+    try:
+        results = audit.run(apps)
+    except cdp.CdpError as error:
+        print(f"SKIP: DevTools endpoint {args.cdp} unavailable ({error})")
+        return 0
 
     report = {"results": results, "skipped": audit.skipped, "probed_apps": len(apps)}
-    with open(args.report, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2, ensure_ascii=False)
+    with open(args.report, "w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2, ensure_ascii=False)
 
-    total_dead = sum(len(v) for v in results.values())
+    total_dead = sum(len(items) for items in results.values())
     print(f"\n==== SUMMARY: {total_dead} dead button(s) across {len(apps)} app(s) ====")
     if audit.skipped:
         print("Skipped:", *audit.skipped, sep="\n  - ")
@@ -280,4 +315,4 @@ async def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main()))
+    sys.exit(main())

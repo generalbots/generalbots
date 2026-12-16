@@ -188,24 +188,15 @@
 
   window.GBSecurity = GBSecurity;
 
+  // #3670 — legacy aliases only. Every readable credential lookup belongs to
+  // GBSecurity.getToken()/getRefreshToken() (01_tokens.js); these wrappers keep
+  // the historic global names for callers that still feature-detect them.
   window.getGBAccessToken = function () {
-    var t = window.GBSecurity && window.GBSecurity.getToken();
-    if (t) return t;
-    t = localStorage.getItem("gb-access-token");
-    if (t) return t;
-    t = localStorage.getItem("token") || localStorage.getItem("id_token") || localStorage.getItem("gb_token");
-    if (t) return t;
-    t = localStorage.getItem("management_token");
-    if (t) return t;
-    return sessionStorage.getItem("gb-access-token") || sessionStorage.getItem("token") || null;
+    return (window.GBSecurity && window.GBSecurity.getToken()) || null;
   };
 
   window.getGBRefreshToken = function () {
-    var t = window.GBSecurity && window.GBSecurity.getRefreshToken();
-    if (t) return t;
-    t = sessionStorage.getItem("gb-refresh-token");
-    if (t) return t;
-    return localStorage.getItem("gb-refresh-token") || null;
+    return (window.GBSecurity && window.GBSecurity.getRefreshToken()) || null;
   };
 
   var LOGOUT_SIGNAL_KEY = "gb-logout-signal";

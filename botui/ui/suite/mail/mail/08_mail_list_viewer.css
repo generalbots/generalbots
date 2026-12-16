@@ -10,6 +10,24 @@
  * Shell: sidebar + main, and a list/detail split that adapts to the   *
  * window it is embedded in (container query, not viewport sniffing).  *
  * ------------------------------------------------------------------ */
+/* #3757 — the window shell gives Mail a fixed block size, but the slot that
+ * receives this layout was auto-sized. A percentage block-size inside an auto
+ * parent resolves to auto, so 150 rows stretched the whole window body to
+ * 12,215px. Give the slot a definite block size and a zero floor, then let the
+ * single grid row (minmax(0, 1fr)) and the pane flex children shrink. */
+[data-gb-window-app="mail"] #mailTplSlot1,
+:is(.window-body, .window-body-glass) #mailTplSlot1 {
+    block-size: 100%;
+    min-block-size: 0;
+    min-inline-size: 0;
+}
+
+#mailTplSlot1 > .mail-layout {
+    block-size: 100%;
+    min-block-size: 0;
+    grid-template-rows: minmax(0, 1fr);
+}
+
 .mail-layout {
     display: grid;
     grid-template-columns: 224px minmax(0, 1fr);
@@ -103,6 +121,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    min-inline-size: 0;
     padding: 10px 12px;
     background: var(--id-surface);
     border-bottom: 1px solid var(--id-line);
@@ -113,11 +132,25 @@
     align-items: center;
     gap: 6px;
     flex: 1;
+    min-inline-size: 0;
     width: auto;
     padding: 5px 8px 5px 10px;
     background: var(--id-paper);
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
+}
+
+.mail-toolbar .mail-current,
+.mail-toolbar .mail-toolbar-actions,
+.mail-toolbar .mail-mobile-actions {
+    min-inline-size: 0;
+}
+
+.mail-toolbar .mail-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
 }
 
 .mail-toolbar .search-box:focus-within {
@@ -152,19 +185,56 @@
     color: var(--id-ink);
 }
 
-.bulk-actions {
+/* #3751 — the selection bar has one owner for display, wrapping and the
+ * Clear affordance. `[hidden]` must win over the flex rule, otherwise the
+ * commands showed at zero selection even though the markup said hidden. */
+#bulk-actions {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     padding: 8px 12px;
     background: var(--id-accent-soft);
     border-bottom: 1px solid var(--id-line);
 }
 
-.bulk-actions .selected-count {
-    margin-right: auto;
+#bulk-actions[hidden] {
+    display: none !important;
+}
+
+#bulk-actions .selected-count {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    margin-inline-end: auto;
     color: var(--id-accent-text);
     font-size: var(--id-text-sm);
     font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+#bulk-actions > button {
+    flex: 0 0 auto;
+}
+
+#mail-bulk-clear {
+    position: sticky;
+    inset-inline-end: 0;
+    margin-inline-start: auto;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: var(--id-space-3);
+    background: var(--id-accent-soft);
+}
+
+#mail-bulk-clear:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
 }
 
 /* ------------------------------------------------------------------ *
@@ -172,10 +242,19 @@
  * ------------------------------------------------------------------ */
 .mail-panes {
     display: flex;
-    flex: 1;
+    flex: 1 1 auto;
     min-height: 0;
     min-width: 0;
     flex-direction: row;
+}
+
+/* #3757 — the list and reader own their scrolling. Their flex ancestors must
+ * be allowed to shrink, and overscroll stays inside the pane instead of
+ * chaining to the window body. */
+#mailTplSlot1 :is(#mail-list, #mail-content, .mail-rail-body) {
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .mail-panes > #mail-list {
@@ -193,6 +272,56 @@
 }
 
 @container mail-main (max-width: 640px) {
+    .mail-toolbar {
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .mail-toolbar .mail-current {
+        flex: 1 1 6rem;
+        min-inline-size: 0;
+    }
+
+    .mail-toolbar .mail-toolbar-actions,
+    .mail-toolbar .mail-mobile-actions {
+        flex-wrap: wrap;
+        max-inline-size: 100%;
+    }
+
+    .mail-toolbar .search-box {
+        order: 3;
+        flex: 1 1 100%;
+        box-sizing: border-box;
+    }
+
+    /* #3952 — when the Mail surface is narrower than the desk layout (a
+     * 550px window beside a document) the toolbar wraps: folder + commands
+     * keep the first line, search owns the next. Every command and the search
+     * filter stay 44px so the reader toggle, refresh and help remain
+     * reachable without horizontal scrolling or a clipped title bar. */
+    .mail-toolbar .mail-toolbar-actions .icon-btn,
+    .mail-toolbar .search-box .btn-icon {
+        inline-size: 44px;
+        block-size: 44px;
+        min-inline-size: 44px;
+        min-block-size: 44px;
+        box-sizing: border-box;
+    }
+
+    .mail-toolbar .search-box {
+        min-block-size: 44px;
+    }
+
+    #bulk-actions {
+        gap: 6px 8px;
+        padding: 8px;
+    }
+
+    #bulk-actions > button {
+        min-block-size: 44px;
+    }
+
     .mail-panes {
         flex-direction: column;
     }
@@ -216,6 +345,9 @@
 }
 
 .mail-item-thread {
+    /* Let vertical scrolling and pinch zoom win; the swipe handler owns the
+     * horizontal axis so a left drag cannot trigger browser navigation. */
+    touch-action: pan-y pinch-zoom;
     display: grid;
     grid-template-columns: 18px minmax(0, 1fr);
     column-gap: 10px;

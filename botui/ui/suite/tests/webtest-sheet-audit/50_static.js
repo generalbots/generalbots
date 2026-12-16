@@ -121,16 +121,18 @@ h.staticTest("the harness is self-contained and sets a real exit code", function
     "FAIL results produce a non-zero exit code");
 });
 
-h.knownBug("Rust find_cycles_in reports cycle dependents as members", function () {
+h.test("Rust find_cycles_in reports exact cycle membership", function () {
   var text = h.readRoot("botserver/crates/botsheet-core/src/dependency_graph/incremental.rs");
-  assert(/Kahn-style cycle detection over a `referenced -> dependents` map/.test(text),
-    "the algorithm description is present");
-  assert(/in_degree\.entry\(\*d\)\.or_insert\(0\) \+= 1/.test(text),
-    "incoming edges are counted from the dependents map");
-  assert(/filter\(\|k\| !removed\.contains\(k\)\)/.test(text),
-    "survivors after Kahn stripping are reported as cycles");
+  assert(/Exact cycle detection over a `referenced -> dependents` map/.test(text),
+    "the exact algorithm description is present");
+  assert(/component\.len\(\) > 1/.test(text),
+    "strongly connected components decide membership");
+  assert(text.indexOf("removed.contains") < 0,
+    "the Kahn survivor false positive is gone");
+  assert(/StronglyConnected|strongly connected/.test(text),
+    "the dependency on exact SCC semantics is documented");
   h.sourceHas("25a_audit_reports.js", "color\\[neighbor\\] === 1",
-    "the JS auditor uses DFS coloring instead and does not enshrine the false positive");
+    "the JS auditor's DFS coloring agrees with the backend");
 });
 
 var e = h.createEngine();

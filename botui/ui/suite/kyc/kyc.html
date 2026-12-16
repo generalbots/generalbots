@@ -1,15 +1,17 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/kyc/kyc.css?v=4">
+<link rel="stylesheet" href="/suite/kyc/kyc.css?v=5">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
+<script src="/suite/js/gb-states.js?v=1"></script>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/kyc/kyc-signature-pad.js?v=1"></script>
 <script src="/suite/kyc/kyc-signature.js?v=1"></script>
 <script src="/suite/kyc/kyc-review-model.js?v=1"></script>
-<script src="/suite/kyc/kyc-review.js?v=2"></script>
-<script src="/suite/kyc/kyc.js"></script>
+<script src="/suite/kyc/kyc-review-nav.js?v=1"></script>
+<script src="/suite/kyc/kyc-review.js?v=4"></script>
+<script src="/suite/kyc/kyc.js?v=4"></script>
 
 <div class="kyc-container" data-gb-app="kyc">
     <header class="kyc-header">
@@ -39,6 +41,7 @@
 
     <div class="kyc-content">
         <div class="kyc-panel active" id="panel-verifications" role="tabpanel" aria-labelledby="kyc-tab-verifications">
+            <div class="kyc-review-navigation" id="kyc-review-nav" data-kyc-review-nav></div>
             <div class="kyc-review-layout">
                 <div class="kyc-grid" id="verifications-grid">
                     <div class="kyc-empty"><div class="kyc-empty-icon" aria-hidden="true" data-icon="search" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="kyc-loading-verification-data">Fetching verification data</p></div>
@@ -56,7 +59,7 @@
                 <div class="kyc-table-scroll" style="overflow-x:auto">
                     <table class="kyc-table">
                         <thead><tr><th data-i18n="kyc-col-document">Document</th><th data-i18n="label-type">Type</th><th data-i18n="kyc-col-requested">Requested</th><th data-i18n="kyc-col-signer">Signer</th><th data-i18n="security-col-action">Action</th></tr></thead>
-                        <tbody id="kyc-signatures-tbody"><tr><td colspan="5" class="kyc-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
+                        <tbody id="kyc-signatures-tbody" data-gb-colspan="5"><tr><td colspan="5" class="kyc-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
                     </table>
                 </div>
             </div>

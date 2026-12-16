@@ -10,16 +10,15 @@
   }
 
   function token() {
-    if (typeof window.getGBAccessToken === "function") {
-      var value = window.getGBAccessToken();
-      if (value) return value;
-    }
-    return (
-      localStorage.getItem("gb-access-token") ||
-      sessionStorage.getItem("gb-access-token") ||
-      localStorage.getItem("management_token") ||
-      ""
-    );
+    try {
+      if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+        return window.GBSecurity.getToken() || "";
+      }
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        return window.GBSession.token() || "";
+      }
+    } catch (e) { /* shared session unavailable */ }
+    return "";
   }
 
   function api(path, options) {
@@ -205,7 +204,7 @@
       say(nextStatus === "error" ? "warn" : "info", message);
     }
     if (data && data.url) {
-      var w = window.open(data.url, "_blank", "noopener,noreferrer");
+      var w = window.GBOpen.external(data.url);
       if (w) { try { w.opener = null; } catch (e) { /* the opener is already null */ } }
     }
   }

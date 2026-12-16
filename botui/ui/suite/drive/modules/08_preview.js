@@ -89,6 +89,33 @@ function openDrivePreviewShell(options) {
   var body = document.createElement("div");
   body.className = "gb-preview-body";
 
+  // #3718 — a caller that has a classifier object gets the same banner the
+  // server renders. A missing classification is not decorated; the caller's
+  // preview request is the authority and fails closed server-side.
+  if (opts.classification && window.GBArtifactClassification) {
+    var policy = window.GBArtifactClassification;
+    var classification = policy.normalize(opts.classification);
+    var decision = policy.evaluate({
+      artifact: "preview",
+      classification: classification,
+      grant: { view: true }
+    });
+    if (decision.outcome === "deny") {
+      body.setAttribute("data-classification-blocked", decision.code);
+      var unavailable = typeof gbT === "function"
+        ? gbT("drive-preview-error", "Preview failed")
+        : "Preview failed";
+      renderDrivePreviewError(
+        body,
+        unavailable,
+        decision.explanation + (decision.alternative ? " " + decision.alternative : "")
+      );
+    } else {
+      body.insertAdjacentHTML("afterbegin", policy.bannerHtml(decision.metadata));
+      body.setAttribute("data-classification", decision.metadata.classification);
+    }
+  }
+
   shell.appendChild(header);
   shell.appendChild(body);
   overlay.appendChild(shell);
@@ -149,7 +176,7 @@ function showDrivePdfPreview(body, blob) {
   frame.src = url;
   body.appendChild(frame);
   var bar = drivePreviewNoticeBar(["Embedded PDF viewing depends on the browser."], [
-    drivePreviewButton("Open in new tab", function () { var w = window.open(url, "_blank", "noopener,noreferrer"); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "drivePreviewButton") : console.error("drivePreviewButton", e); } } })
+    drivePreviewButton("Open in new tab", function () { var w = window.GBOpen.external(url); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "drivePreviewButton") : console.error("drivePreviewButton", e); } } })
   ]);
   body.insertBefore(bar, frame);
 }
@@ -200,14 +227,15 @@ function renderDrivePreviewText(body, text, context) {
   renderDriveTextPreview(body, text, context);
 }
 
-function showPreviewModal(fileName, ext, blob, path) {
+function showPreviewModal(fileName, ext, blob, path, classification) {
   var normalizedExt = String(ext || "").toLowerCase();
   var shell = openDrivePreviewShell({
     title: fileName || "Preview",
     badge: normalizedExt || "file",
     size: blob && blob.size ? blob.size : 0,
     blob: blob,
-    path: path
+    path: path,
+    classification: classification
   });
   var body = shell.body;
   var context = { fileName: fileName, ext: normalizedExt, blob: blob, path: path };

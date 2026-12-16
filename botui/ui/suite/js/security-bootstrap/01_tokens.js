@@ -1,6 +1,10 @@
 
 (function (window, document) {
   "use strict";
+  // Standalone app fragments can reload this bundle after Fetch is intercepted.
+  // Keep the original browser transport for cookie-only requests.
+  var nativeFetch = document.__gbNativeSessionFetch || window.fetch;
+  document.__gbNativeSessionFetch = nativeFetch;
   var N = (document.__gb_mod_security_bootstrap = {});
   var S = (N.s = { _accessToken: null, _refreshToken: null, _tokenExpires: null, _sessionId: null, _userData: null });
   // #3087 — this bundle can be the first script on a standalone page (the
@@ -34,15 +38,14 @@
   Object.assign(GBSecurity, {
     initialized: false,
 
+    // #3670 — the one resolver for the whole suite. The actual storage reads
+    // (including the legacy `gb-ws-token`, `management_token`, `token`,
+    // `id_token`, `gb_token` keys) live in 01a_token_storage.js; a transport
+    // module that reads them on its own is an independent credential source
+    // again (see issue_3670_transport_offline.js).
     getToken: function () {
-      return (
-        S._accessToken ||
-        localStorage.getItem("gb-access-token") ||
-        localStorage.getItem("gb-ws-token") ||
-        localStorage.getItem("management_token") ||
-        sessionStorage.getItem("gb-access-token") ||
-        null
-      );
+      if (S._accessToken) return S._accessToken;
+      return N.tokenStorage ? N.tokenStorage.readAccessToken() : null;
     },
 
     getSessionId: function () {
@@ -158,10 +161,13 @@
       S._userData = null;
       if (N.GBSession) {
         N.GBSession.auth = null;
+        N.GBSession._probe = null;
+        N.GBSession._probeBot = "";
       }
       try {
         window.__GB_COOKIE_SESSION__ = false;
         window.__GB_SESSION__ = null;
+        window.dispatchEvent(new CustomEvent("gb:session:cleared"));
       } catch (e) { /* no window in a non-browser harness */ }
       Object.keys(AUTH_KEYS).forEach(function (key) {
         sessionStorage.removeItem(AUTH_KEYS[key]);
@@ -260,17 +266,11 @@
       if (window.__BOT_IS_PUBLIC__) return;
       console.warn("[GBSecurity] Unauthorized response from:", url);
 
-      if (
-        !S._accessToken &&
-        !localStorage.getItem("gb-access-token") &&
-        !localStorage.getItem("management_token") &&
-        !sessionStorage.getItem("gb-access-token") &&
-        !(
-          N.GBSession &&
-          typeof N.GBSession.isAuthenticated === "function" &&
-          N.GBSession.isAuthenticated()
-        )
-      ) {
+      var hasCookieSession =
+        N.GBSession &&
+        typeof N.GBSession.isAuthenticated === "function" &&
+        N.GBSession.isAuthenticated();
+      if (!this.getToken() && !hasCookieSession) {
         gbLog.debug("[GBSecurity] No token anywhere — skipping 401 (fresh visit)");
         return;
       }
@@ -336,7 +336,7 @@
       }
       var self = this;
       this._probeBot = bot;
-      this._probe = fetch(
+      var pending = fetch(
         "/api/auth?bot_name=" + encodeURIComponent(bot),
         { credentials: "same-origin" },
       )
@@ -344,6 +344,7 @@
           return response.ok ? response.json() : null;
         })
         .then(function (auth) {
+          if (self._probe !== pending) return self.auth;
           self.auth = auth || null;
           var authenticated = !!(
             auth &&
@@ -383,15 +384,19 @@
           return self.auth;
         })
         .catch(function () {
+          if (self._probe !== pending) return self.auth;
           self.auth = null;
           window.__GB_COOKIE_SESSION__ = false;
+          window.__GB_SESSION__ = null;
+          window.dispatchEvent(new CustomEvent("gb:session:cleared"));
           return null;
         })
         .then(function (auth) {
-          self._probe = null;
+          if (self._probe === pending) self._probe = null;
           return auth;
         });
-      return this._probe;
+      this._probe = pending;
+      return pending;
     },
 
     isAuthenticated: function () {
@@ -410,6 +415,23 @@
       } catch (e) {
         return null;
       }
+    },
+
+    // Cookie-authenticated callers must not pass through the legacy Bearer interceptor.
+    fetchCookie: async function (path, init) {
+      var url = new URL(path, window.location.origin);
+      if (url.origin !== window.location.origin || url.username || url.password) {
+        throw new TypeError("Expected a same-origin session request");
+      }
+      var options = Object.assign({}, init, { credentials: "same-origin", redirect: "error" });
+      var headers = new Headers(options.headers || {});
+      headers.delete("Authorization");
+      headers.delete("X-Session-ID");
+      headers.delete("X-CSRF-Token");
+      var csrf = GBSecurity.getCsrfToken();
+      if (csrf) headers.set("X-CSRF-Token", csrf);
+      options.headers = headers;
+      return nativeFetch.call(window, url.href, options);
     },
 
     fetch: function (input, init) {

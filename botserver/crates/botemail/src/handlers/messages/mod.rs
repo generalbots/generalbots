@@ -133,6 +133,7 @@ pub use labels_bulk::*;
 pub use list_folders::*;
 pub use list_messages::*;
 pub use queue_status::*;
-pub use send_email::*;
+pub(crate) use send_email::deliver_request;
+pub use send_delivery::send_email;
 #[cfg(feature = "mail")]
 pub use sync_account::*;

@@ -82,6 +82,59 @@ def require(value: Any, shape: str, label: str, problems: list[str]) -> bool:
     return True
 
 
+def seconds(value: Any) -> str:
+    """Format a measured duration without rounding a near miss into a pass."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return "unavailable"
+    return f"{value:.6f}".rstrip("0").rstrip(".") + "s"
+
+
+def dependency_state(entry: Any, verified: bool) -> str:
+    """A dependency is restored only when that fact is itself verified."""
+    if not isinstance(entry, dict):
+        return "missing"
+    if entry.get("restored") is False:
+        return "failed"
+    return "restored" if entry.get("restored") is True and verified else "unverified"
+
+
+def dependency_states(exercise: Any) -> dict[str, dict]:
+    """Derive each dependency state once, from verified data only."""
+    source = exercise.get("dependencies") if isinstance(exercise, dict) else None
+    source = source if isinstance(source, dict) else {}
+    states: dict[str, dict] = {}
+    for name in DEPENDENCIES:
+        entry = source.get(name)
+        verified = (
+            isinstance(entry, dict)
+            and moment(entry.get("verified_at")) is not None
+            and evidence(entry.get("evidence_reference"))
+        )
+        states[name] = {
+            "state": dependency_state(entry, verified),
+            "verified_at": entry.get("verified_at") if isinstance(entry, dict) else None,
+            "reference": entry.get("evidence_reference") if isinstance(entry, dict) else None,
+        }
+    return states
+
+
+def missing_measurement(objective: dict) -> dict:
+    """An identified row for a required workflow that was never observed."""
+    return {
+        "id": objective.get("id"),
+        "kind": objective.get("kind"),
+        "steps": [],
+        "missing": True,
+        "evidence_met": False,
+        "rto_seconds": None,
+        "rto_objective": objective.get("rto_seconds"),
+        "rpo_seconds": None,
+        "rpo_objective": objective.get("rpo_seconds"),
+        "rto_met": None,
+        "rpo_met": None,
+    }
+
+
 def objective_findings(objectives: Any) -> list[str]:
     """Every reason the objectives are not approved, owned and measurable."""
     problems: list[str] = []

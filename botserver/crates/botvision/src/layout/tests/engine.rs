@@ -107,6 +107,7 @@ fn engine_table_cells_win_over_geometry() {
         label: Some("table".to_string()),
         confidence: Some(0.93),
         cells,
+        word: false,
     };
     let block = tables::from_engine_region(&region, 600.0, 800.0).expect("a table block");
     let cells = block.cells.expect("cells");
@@ -137,6 +138,7 @@ fn an_engine_region_with_a_box_feeds_the_same_block_pipeline() {
                 label: Some("title".to_string()),
                 confidence: Some(0.88),
                 cells: Vec::new(),
+                word: false,
             }],
         }],
     };
@@ -232,6 +234,7 @@ fn an_engine_table_is_not_also_a_paragraph() {
                 label: Some("table".to_string()),
                 confidence: Some(0.9),
                 cells: vec![cell(0, 0, "Qty"), cell(1, 0, "2")],
+                word: false,
             }],
         }],
     };
@@ -274,6 +277,7 @@ fn a_full_transcription_does_not_duplicate_the_regions_it_repeats() {
                 label: Some("title".to_string()),
                 confidence: Some(0.9),
                 cells: Vec::new(),
+                word: false,
             }],
         }],
     };
@@ -322,6 +326,7 @@ fn a_rotated_page_maps_the_engine_box_into_the_visual_frame() {
                 label: None,
                 confidence: None,
                 cells: Vec::new(),
+                word: false,
             }],
         }],
     };
@@ -335,5 +340,45 @@ fn a_rotated_page_maps_the_engine_box_into_the_visual_frame() {
         corner.bbox.x > 0.9,
         "the top-left of the stored image is the top-right when rotated: {:?}",
         corner.bbox
+    );
+}
+
+#[test]
+fn word_boxes_and_scores_reach_the_review_list() {
+    let payload = serde_json::json!({
+        "text": "Invoice AB1O",
+        "words": [
+            {"id": "w0", "text": "Invoice", "confidence": 0.99,
+             "box": {"left": 10, "top": 10, "width": 80, "height": 20}},
+            {"id": "w1", "text": "AB1O", "confidence": 0.42,
+             "box": {"left": 100, "top": 10, "width": 60, "height": 20}}
+        ]
+    });
+    let response = crate::layout::ocr_response::parse(&payload);
+    let regions = &response.pages[0].regions;
+    assert_eq!(regions.len(), 2, "one region per engine word");
+    assert!(
+        regions[1].word,
+        "word entries are flagged apart from layout regions"
+    );
+    let source_box = regions[1].bbox.expect("a word box");
+    assert!(!source_box.normalized, "source pixels are not normalised yet");
+
+    // #4000 — the same words reach the recorded page for the review queue.
+    let built = analyze::build_page(
+        &page(Vec::new()),
+        Some(&response),
+        1,
+        &ParseOptions::default(),
+    );
+    assert_eq!(built.words.len(), 2);
+    assert_eq!(built.words[1].id, "p1-w1");
+    assert_eq!(built.words[1].text, "AB1O");
+    assert_eq!(built.words[1].confidence, Some(0.42));
+    let review_box = built.words[1].bbox.expect("the review box is normalised");
+    assert!(
+        (review_box.x - 100.0 / 600.0).abs() < 0.001,
+        "the source pixel box is normalised once: {:?}",
+        review_box
     );
 }

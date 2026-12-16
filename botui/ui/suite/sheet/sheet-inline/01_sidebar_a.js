@@ -6,6 +6,13 @@ function _t(key, fallback, params) {
     }
     return text;
 }
+function _sheetOwnsBody(body) {
+    if (!body) return false;
+    if (body.querySelector && (body.querySelector('#sheet-content') || body.querySelector('#sheet-sidebar'))) return true;
+    var id = (body.dataset && body.dataset.windowId) || String(body.id || '').replace('window-body-', '');
+    var D = window.SheetDefaults || {};
+    return !!(id && D.getSheetInstance && D.getSheetInstance(id));
+}
 function _sheetCtx(arg) {
     var D = window.SheetDefaults || {};
     var ev = (typeof event !== 'undefined') ? event : null;
@@ -13,11 +20,21 @@ function _sheetCtx(arg) {
     if (node && node.target) node = node.target;
     if (!node || !node.closest) node = ev && ev.target;
     if (!node || !node.closest) node = document.activeElement;
-    var body = node && node.closest ? node.closest('[id^="window-body-"]') : null;
+    var body = node && node.closest
+        ? (node.closest('[data-window-id]') || node.closest('[id^="window-body-"]'))
+        : null;
     if (!body && arg && arg.windowBody) body = arg.windowBody;
     if (!body && arg && arg.body) body = arg.body;
+    // #4133 — Slides, Docs and Chat live in the same desktop document and also
+    // expose a Files panel. An event or async reply that originated in another
+    // app's window must never resolve to this window's workbook.
+    if (body && !_sheetOwnsBody(body)) return { body: null, inst: null, winId: null, foreign: true };
     var winId = body ? (body.dataset.windowId || body.id.replace('window-body-', '')) : null;
-    var inst = winId && D.getSheetInstance ? D.getSheetInstance(winId) : (D.getActiveSheetInstance ? D.getActiveSheetInstance() : null);
+    var inst = winId && D.getSheetInstance ? D.getSheetInstance(winId) : null;
+    if (!inst && D.getActiveSheetInstance) {
+        var activeInst = D.getActiveSheetInstance();
+        if (!winId || (activeInst && activeInst.body === body)) inst = activeInst;
+    }
     if (!body && inst) body = inst.body;
     if (inst && D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
     return { body: body, inst: inst, winId: winId || (inst && inst.windowId) || null };
@@ -105,55 +122,290 @@ function newSheet(arg) {
                             : console.error("newSheet", fetchError);
       });
 }
-function loadSidebar(arg) {
-    var ctx = _sheetCtx(arg);
-    var el = _q(ctx, '#sidebar-files') || document.getElementById('sidebar-files');
-    if (!el) return;
-    fetch('/api/sheet/list').then(function(r){ return r.json(); }).then(function(items){
-        if (!items || items.length === 0) {
-            el.innerHTML = '<div class="ss-empty-hint" style="padding:24px;text-align:center;color:var(--sheet-muted, var(--id-gray-400));font-style:italic;">' + _t('sheet-none', 'No spreadsheets yet. Create one to start.') + '</div>';
+function _sheetCatalogState(body) {
+    if (!body) return null;
+    if (!body.__gbSheetCatalog) {
+        body.__gbSheetCatalog = {
+            items: null,
+            listSeq: 0,
+            listError: null,
+            persisted: Object.create(null)
+        };
+    }
+    return body.__gbSheetCatalog;
+}
+function _sheetIsRealWorkbookId(id) {
+    var value = String(id == null ? "" : id).trim();
+    return value !== "" && value !== "current" && value !== "loading";
+}
+function _sheetUpdatedAtMs(item) {
+    var raw = item && (item.updated_at || item.updatedAt);
+    var time = raw ? Date.parse(raw) : NaN;
+    return isNaN(time) ? 0 : time;
+}
+function _sheetSortWorkbooks(items) {
+    items.sort(function (a, b) {
+        var byTime = _sheetUpdatedAtMs(b) - _sheetUpdatedAtMs(a);
+        if (byTime) return byTime;
+        var byName = String((a && a.name) || "").localeCompare(String((b && b.name) || ""));
+        if (byName) return byName;
+        return String((a && a.id) || "").localeCompare(String((b && b.id) || ""));
+    });
+    return items;
+}
+function _sheetNormalizeWorkbooks(items) {
+    var out = [];
+    var seen = Object.create(null);
+    (Array.isArray(items) ? items : []).forEach(function (item) {
+        if (!item || !_sheetIsRealWorkbookId(item.id)) return;
+        var copy = {};
+        Object.keys(item).forEach(function (key) { copy[key] = item[key]; });
+        copy.id = String(copy.id);
+        if (!seen[copy.id]) {
+            out.push(copy);
+        } else {
+            for (var i = 0; i < out.length; i += 1) {
+                if (out[i].id === copy.id) { out[i] = copy; break; }
+            }
+        }
+        seen[copy.id] = true;
+    });
+    return out;
+}
+function _sheetMergePersistedWorkbooks(state, items) {
+    var merged = _sheetNormalizeWorkbooks(items);
+    if (!state || !state.persisted) return _sheetSortWorkbooks(merged);
+    Object.keys(state.persisted).forEach(function (id) {
+        var saved = state.persisted[id];
+        if (!saved || !_sheetIsRealWorkbookId(saved.id)) {
+            delete state.persisted[id];
             return;
         }
-        var html = '<div class="ss-sidebar"><div class="ss-sidebar-header" style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid var(--sheet-border, var(--id-ink));"><h3 style="margin:0;color:var(--sheet-fg, var(--id-gray-100));font-size: var(--id-text-sm);">' + _t('sheet-my-sheets', 'My Sheets') + '</h3><button class="btn-icon" onclick="newSheet()" style="background:var(--id-success);color:white;border:none;padding:4px 10px;border-radius: var(--id-radius-sm);cursor:pointer;font-size: var(--id-text-xs);">' + _t('sheet-new', '+ New') + '</button></div><div class="ss-sidebar-body" style="padding:8px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 200px);overflow-y:auto;">';
-        for (var i = 0; i < items.length; i++) {
-            var m = items[i];
-            html += '<div class="ss-metadata-card" onclick="loadSheet(\'' + m.id + '\')" style="padding:12px;border:1px solid var(--sheet-border, var(--id-ink));border-radius: var(--id-radius-sm);background:var(--sheet-bg-elevated, var(--id-ink));cursor:pointer;"><div style="font-weight:600;color:var(--sheet-fg, var(--id-gray-100));">' + escHtml(m.name) + '</div><div style="font-size: var(--id-text-xs);color:var(--sheet-muted, var(--id-gray-400));margin-top:4px;">' + _t('sheet-sheets-count', '{0} sheet(s)', { count: m.worksheet_count || 0 }) + '</div></div>';
+        // The save already invalidates list requests that were in flight. This
+        // one-shot merge only covers the first catalogue read issued after the
+        // save, which may still lag the sidecar write. It expires immediately
+        // after, so a later delete can never be undone by this cache.
+        if ((state.listSeq || 0) - (saved.__savedAtSeq || 0) > 1) {
+            delete state.persisted[id];
+            return;
         }
-        html += '</div></div>';
-        el.innerHTML = html;
-    }).catch(function(){
-        el.innerHTML = '<div style="padding:24px;text-align:center;color:var(--sheet-muted, var(--id-gray-400));font-style:italic;">' + _t('sheet-sidebar-load-error', 'Error loading sheets.') + '</div>';
+        var found = -1;
+        for (var i = 0; i < merged.length; i += 1) {
+            if (merged[i].id === saved.id) { found = i; break; }
+        }
+        if (found < 0) {
+            merged.push(saved);
+        } else if (_sheetUpdatedAtMs(saved) >= _sheetUpdatedAtMs(merged[found])) {
+            merged[found] = saved;
+        } else {
+            // The catalogue is at least as new as the acknowledged save; it is
+            // authoritative now and the optimistic entry can retire.
+            delete state.persisted[id];
+        }
+    });
+    return _sheetSortWorkbooks(merged);
+}
+function _sheetSidebarHeader() {
+    return '<div class="ss-sidebar-header" style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid var(--sheet-border, var(--id-ink));"><h3 style="margin:0;color:var(--sheet-fg, var(--id-gray-100));font-size: var(--id-text-sm);">' + _t('sheet-my-sheets', 'My Sheets') + '</h3><button class="btn-icon" onclick="newSheet()" style="background:var(--id-success);color:white;border:none;padding:4px 10px;border-radius: var(--id-radius-sm);cursor:pointer;font-size: var(--id-text-xs);">' + _t('sheet-new', '+ New') + '</button></div>';
+}
+function _sheetWorkbookCardHtml(m) {
+    var id = escHtml(m.id);
+    return '<div class="ss-metadata-card" role="button" tabindex="0" data-sheet-id="' + id + '" data-updated-at="' + escHtml(m.updated_at || '') + '" onclick="loadSheet(\'' + id + '\')" style="padding:12px;border:1px solid var(--sheet-border, var(--id-ink));border-radius: var(--id-radius-sm);background:var(--sheet-bg-elevated, var(--id-ink));cursor:pointer;"><div class="ss-card-name" style="font-weight:600;color:var(--sheet-fg, var(--id-gray-100));overflow-wrap:anywhere;">' + escHtml(m.name || m.id) + '</div><div style="font-size: var(--id-text-xs);color:var(--sheet-muted, var(--id-gray-400));margin-top:4px;">' + _t('sheet-sheets-count', '{0} sheet(s)', { count: m.worksheet_count || 0 }) + '</div></div>';
+}
+function _sheetRenderSidebar(ctx, state) {
+    var el = _q(ctx, '#sidebar-files');
+    if (!el) return;
+    var oldBody = el.querySelector('.ss-sidebar-body');
+    var scrollTop = oldBody ? oldBody.scrollTop : 0;
+    var active = document.activeElement;
+    var focusId = active && active.getAttribute ? active.getAttribute('data-sheet-id') : null;
+    var items = _sheetSortWorkbooks(_sheetNormalizeWorkbooks((state && state.items) || []));
+    var html = '<div class="ss-sidebar">' + _sheetSidebarHeader();
+    html += '<div class="ss-sidebar-body" style="padding:8px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 200px);overflow-y:auto;">';
+    if (!items.length) {
+        html += '<div class="ss-empty-hint" style="padding:24px;text-align:center;color:var(--sheet-muted, var(--id-gray-400));font-style:italic;">' + _t('sheet-none', 'No spreadsheets yet. Create one to start.') + '</div>';
+    } else {
+        for (var i = 0; i < items.length; i += 1) html += _sheetWorkbookCardHtml(items[i]);
+    }
+    html += '</div>';
+    if (state && state.listError) {
+        html += '<div class="ss-list-error" role="alert" style="margin:8px;padding:10px;border-radius:var(--id-radius-sm);border:1px solid var(--id-danger-border, var(--sheet-border, var(--id-ink)));color:var(--id-danger-icon);font-size:var(--id-text-xs);display:flex;align-items:center;justify-content:space-between;gap:8px;"><span>' + escHtml(state.listError.message || _t('sheet-sidebar-load-error', 'Error loading sheets.')) + '</span><button type="button" class="ss-list-retry" style="padding:4px 8px;border-radius:var(--id-radius-sm);border:1px solid var(--sheet-border, var(--id-ink));background:var(--sheet-bg-elevated, transparent);color:inherit;cursor:pointer;">' + _t('action-retry', 'Retry') + '</button></div>';
+    }
+    html += '</div>';
+    el.innerHTML = html;
+    var nextBody = el.querySelector('.ss-sidebar-body');
+    if (nextBody) nextBody.scrollTop = scrollTop;
+    var retry = el.querySelector('.ss-list-retry');
+    if (retry) retry.addEventListener('click', function () {
+        loadSidebar({ body: ctx.body, windowBody: ctx.body });
+    });
+    var cards = el.querySelectorAll('.ss-metadata-card');
+    for (var c = 0; c < cards.length; c += 1) {
+        (function (card) {
+            card.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+                    event.preventDefault();
+                    loadSheet(card.getAttribute('data-sheet-id'));
+                }
+            });
+        })(cards[c]);
+    }
+    if (focusId) {
+        var focused = el.querySelector('[data-sheet-id="' + focusId + '"]');
+        if (focused && focused.focus) focused.focus();
+    }
+}
+function _sheetUpsertWorkbookCard(ctx, item, previousId) {
+    var state = _sheetCatalogState(ctx && ctx.body);
+    if (!state || !item || !_sheetIsRealWorkbookId(item.id)) return false;
+    var copy = {};
+    Object.keys(item).forEach(function (key) { copy[key] = item[key]; });
+    copy.id = String(copy.id);
+    if (!copy.name) copy.name = copy.id;
+    if (!copy.updated_at) copy.updated_at = new Date().toISOString();
+    if (typeof copy.worksheet_count !== 'number') copy.worksheet_count = 0;
+    state.items = _sheetNormalizeWorkbooks(state.items || []);
+    if (previousId && previousId !== copy.id) {
+        delete state.persisted[previousId];
+        state.items = state.items.filter(function (entry) { return entry.id !== previousId; });
+    }
+    var replaced = false;
+    for (var i = 0; i < state.items.length; i += 1) {
+        if (state.items[i].id === copy.id) { state.items[i] = copy; replaced = true; break; }
+    }
+    if (!replaced) state.items.push(copy);
+    state.listError = null;
+    // Any list request already in flight predates this acknowledged save.
+    // Ignoring it is what keeps a stale catalogue from dropping the new row.
+    state.listSeq = (state.listSeq || 0) + 1;
+    copy.__savedAtSeq = state.listSeq;
+    state.persisted[copy.id] = copy;
+    _sheetSortWorkbooks(state.items);
+    _sheetRenderSidebar(ctx, state);
+    return true;
+}
+function _sheetRemoveWorkbookCard(ctx, id) {
+    var state = _sheetCatalogState(ctx && ctx.body);
+    if (!state || !id) return false;
+    state.items = _sheetNormalizeWorkbooks(state.items || []).filter(function (entry) { return entry.id !== id; });
+    delete state.persisted[id];
+    state.listSeq = (state.listSeq || 0) + 1;
+    _sheetRenderSidebar(ctx, state);
+    return true;
+}
+function loadSidebar(arg) {
+    var ctx = _sheetCtx(arg);
+    var el = _q(ctx, '#sidebar-files');
+    if (!el) return;
+    var state = _sheetCatalogState(ctx.body);
+    if (!state) return;
+    var seq = (state.listSeq || 0) + 1;
+    state.listSeq = seq;
+    fetch('/api/sheet/list').then(function(r){
+        return r.json().then(function(items){
+            if (!r.ok) throw new Error((items && items.error) || ('HTTP ' + r.status));
+            return items;
+        });
+    }).then(function(items){
+        if (!state || state.listSeq !== seq) return;
+        state.items = _sheetMergePersistedWorkbooks(state, items);
+        state.listError = null;
+        _sheetRenderSidebar(ctx, state);
+    }).catch(function(error){
+        if (!state || state.listSeq !== seq) return;
+        // The save may have succeeded even though the catalogue read did not.
+        // Keep the cards already shown (including an optimistic save) and
+        // offer a Retry that only re-reads the list.
+        state.listError = {
+            message: (error && error.message)
+                ? _t('sheet-sidebar-load-error', 'Error loading sheets.') + ' ' + error.message
+                : _t('sheet-sidebar-load-error', 'Error loading sheets.')
+        };
+        _sheetRenderSidebar(ctx, state);
     });
 }
 function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function openSheetPanel(panel) {
-    var ctx = _sheetCtx();
-    var sheet = (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET;
-    if (!sheet) {
-        var host = _q(ctx, '#sheet-content') || document.getElementById('sheet-content');
-        if (host) host.innerHTML = '<div style="padding:20px;color:var(--id-danger-icon);text-align:center;">' + _t('sheet-sidebar-load-first', 'Load a spreadsheet first.') + '</div>';
-        return;
+    // #3803 — sidebar tools belong in their own inspector container. The grid
+    // stays mounted, and the drawer module drops a stale response when a newer
+    // tool, a close or a workbook switch wins.
+    if (window.SheetPanelDrawer && typeof window.SheetPanelDrawer.open === 'function') {
+        return window.SheetPanelDrawer.open(panel, (typeof event !== 'undefined' ? event : null));
     }
-    var panelHost = _q(ctx, '#sheet-content') || document.getElementById('sheet-content');
-    if (!panelHost) return;
-    if (window.GBSheetRefreshPanel) {
-        window.GBSheetRefreshPanel(panel).catch(function () {
-            panelHost.innerHTML = '<div style="padding:20px;color:var(--id-danger-icon);text-align:center;">' + _t('sheet-panel-load-error', 'Error loading panel.') + '</div>';
-        });
-        return;
+    if (typeof sheetNotify === 'function') sheetNotify(_t('sheet-panel-load-error', 'Error loading panel.'), true);
+}
+function gbSheetRenderWorkbook(ctx, host, sheet, cell) {
+    if (!host) return;
+    host.innerHTML = '';
+    var VG = (ctx.inst && ctx.inst.grid) || window.SheetVirtualGrid;
+    if (!VG) return;
+    // #3701 — keep the bounded cell cache from #3702 and let the open pipeline
+    // prime only the cells the first viewport can actually show.
+    VG.cells = (window.SheetDefaults && window.SheetDefaults.createCellCache)
+        ? window.SheetDefaults.createCellCache()
+        : new Map();
+    VG.pool = [];
+    VG.usedCount = 0;
+    VG.requestSeq = (VG.requestSeq || 0) + 1;
+    VG.lastRenderedRange = null;
+    VG.selectedRow = 0;
+    VG.selectedCol = 0;
+    VG.editingCell = null;
+    VG.selectionOverlay = null;
+    VG.headerColPool = [];
+    VG.init(host);
+    if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
+    if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
+    var loaded = sheet || (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET;
+    if (loaded && loaded.worksheets && loaded.worksheets.length > 0) {
+        // #3701 — do not walk every populated cell before the first paint.
+        // The open pipeline reads only the visible rectangle out of the model
+        // and marks those cells clean, so scrolling fetches bounded ranges.
+        if (window.SheetOpenPipeline && typeof window.SheetOpenPipeline.prime === "function") {
+            window.SheetOpenPipeline.prime(loaded, VG, { worksheetIndex: 0, reset: true });
+        } else {
+            var ws = loaded.worksheets[0];
+            if (ws.data) {
+                for (var cellRef in ws.data) { VG.cells.set(cellRef, ws.data[cellRef]); }
+            }
+        }
+        VG.requestSeq++;
+        VG.totalRows = Math.max(VG.totalRows, 50);
+        VG.render();
+        if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
+        document.dispatchEvent(new CustomEvent("gb-sheet-tab", { detail: { index: 0, windowId: ctx.winId }, bubbles: true }));
     }
-    fetch('/suite/sheet/fragments/' + panel, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sheet)
-    }).then(function(r){ return r.text(); }).then(function(html){ panelHost.innerHTML = html; })
-    .catch(function(){ panelHost.innerHTML = '<div style="padding:20px;color:var(--id-danger-icon);text-align:center;">' + _t('sheet-panel-load-error', 'Error loading panel.') + '</div>'; });
+    if (window.SheetNotes && window.SheetNotes.wire) window.SheetNotes.wire();
+    if (cell) gbSheetGotoCell(cell, ctx.inst || VG);
 }
 function loadSheet(id, cell) {
     var ctx = _sheetCtx();
     var D = window.SheetDefaults || {};
     if (typeof D.isRealSheetId === "function" && !D.isRealSheetId(id)) return;
+    // #3731/#3764 — a failed read must abort the open, never replace the
+    // workbook that is already bound. Remember the last snapshot that actually
+    // loaded before the loading state clears it: while an open is in flight
+    // loadedSheet is intentionally null so range reads target the new id, but a
+    // later failure still has to restore the last good workbook.
+    if (ctx.inst && ctx.inst.loadedSheet) ctx.inst.lastLoadedSheet = ctx.inst.loadedSheet;
+    var previousPending = !!(ctx.inst && ctx.inst.openPending);
+    var previousSheet = (ctx.inst && (ctx.inst.loadedSheet || (previousPending ? ctx.inst.lastLoadedSheet : null)))
+        || window.__LOADED_SHEET || null;
+    var previousId = "";
+    if (previousSheet && previousSheet.id) {
+        previousId = String(previousSheet.id).trim();
+    } else if (ctx.inst && !previousPending) {
+        previousId = typeof D.boundSheetId === "function" ? D.boundSheetId(ctx.inst)
+            : ((ctx.inst.loadedSheet && ctx.inst.loadedSheet.id) || ctx.inst.sheetId || "");
+    }
+    // #3764 — each open gets a per-window generation token tied to its target
+    // workbook. Only the newest open may bind, clear or repaint the canvas, or
+    // surface an error.
     var openToken = (typeof D.beginSheetOpen === "function") ? D.beginSheetOpen(ctx.inst, id) : null;
+    function ownsOpen() {
+        if (typeof D.isSheetOpenCurrent !== "function") return true;
+        return D.isSheetOpenCurrent(ctx.inst, openToken, id);
+    }
     if (ctx.inst) {
         if (typeof D.bindSheet === "function") D.bindSheet(ctx.inst, id, null);
         else { ctx.inst.sheetId = id; ctx.inst.loadedSheet = null; }
@@ -167,58 +419,77 @@ function loadSheet(id, cell) {
     document.dispatchEvent(new CustomEvent("gb-sheet-tab", { detail: { index: 0, windowId: ctx.winId }, bubbles: true }));
     var host = _q(ctx, '#sheet-content') || document.getElementById('sheet-content');
     if (host) host.innerHTML = '<div style="padding:20px;color:var(--sheet-muted, var(--id-gray-400));text-align:center;">' + _t('sheet-loading', 'Loading...') + '</div>';
+    // #3701 — paint the bounded first window while the whole-workbook read is
+    // still in flight, so a large model does not keep the canvas blank until
+    // every cell has crossed the wire. The pipeline ignores a superseded open.
+    if (host && window.SheetOpenPipeline && typeof window.SheetOpenPipeline.fetchFirstViewport === "function") {
+        try {
+            window.SheetOpenPipeline.fetchFirstViewport(id, {
+                host: host,
+                grid: liveGrid,
+                instance: ctx.inst,
+                worksheetIndex: 0,
+                ownsOpen: ownsOpen
+            });
+        } catch (_) { /* the full read below remains the source of truth */ }
+    }
     fetch('/api/sheet/load?id=' + encodeURIComponent(id)).then(function(r){
         return r.json().then(function(j) {
             if (!r.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
             return j;
         });
     }).then(function(sheet){
-        if (typeof D.isSheetOpenCurrent === "function" && !D.isSheetOpenCurrent(ctx.inst, openToken)) return;
+        if (!ownsOpen()) return;
         if (ctx.inst) {
             if (typeof D.bindSheet === "function") D.bindSheet(ctx.inst, (sheet && sheet.id) || id, sheet);
             else { ctx.inst.loadedSheet = sheet; ctx.inst.sheetId = (sheet && sheet.id) || id; }
+            ctx.inst.loadError = null;
+            ctx.inst.lastLoadedSheet = sheet || null;
         }
         if (typeof D.endSheetOpen === "function") D.endSheetOpen(ctx.inst, openToken);
         window.__LOADED_SHEET = sheet;
+        window.__SHEET_LOAD_ERROR = null;
         if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(ctx.inst);
         var titleInput = _q(ctx, '#sheetName') || document.getElementById('sheetName');
         if (titleInput && sheet && sheet.name) titleInput.value = sheet.name;
-        if (!host) return;
-        host.innerHTML = '';
-        var VG = (ctx.inst && ctx.inst.grid) || window.SheetVirtualGrid;
-        if (VG) {
-            VG.cells = new Map();
-            VG.pool = [];
-            VG.usedCount = 0;
-            VG.requestSeq = (VG.requestSeq || 0) + 1;
-            VG.lastRenderedRange = null;
-            VG.selectedRow = 0;
-            VG.selectedCol = 0;
-            VG.editingCell = null;
-            VG.selectionOverlay = null;
-            VG.headerColPool = [];
-            VG.init(host);
-            if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
-            if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
-            var loaded = (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET;
-            if (loaded && loaded.worksheets && loaded.worksheets.length > 0) {
-                var ws = loaded.worksheets[0];
-                if (ws.data) {
-                    for (var cellRef in ws.data) { VG.cells.set(cellRef, ws.data[cellRef]); }
-                }
-                VG.requestSeq++;
-                VG.totalRows = Math.max(VG.totalRows, 50);
-                VG.render();
-                if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
-                document.dispatchEvent(new CustomEvent("gb-sheet-tab", { detail: { index: 0, windowId: ctx.winId }, bubbles: true }));
-            }
-            if (window.SheetNotes && window.SheetNotes.wire) window.SheetNotes.wire();
-            if (cell) gbSheetGotoCell(cell, ctx.inst || VG);
-        }
-    }).catch(function(){
+        gbSheetRenderWorkbook(ctx, host, sheet, cell);
+    }).catch(function(err){
         var De = window.SheetDefaults || {};
+        // #3764 — a failure belongs to the open that started it. If a newer
+        // open already owns the window (or has already succeeded), this reply is
+        // stale: it must not end the newer open, roll back its binding, repaint
+        // its canvas or surface an error/Retry for the older workbook.
+        if (typeof De.isSheetOpenCurrent === "function" && !De.isSheetOpenCurrent(ctx.inst, openToken, id)) return;
         if (typeof De.endSheetOpen === "function") De.endSheetOpen(ctx.inst, openToken);
-        if (host) host.innerHTML = '<div style="padding:20px;color:var(--id-danger-icon);text-align:center;">Error loading sheet.</div>';
+        var message = (err && err.message) ? err.message : "";
+        // Restore the previous binding: the failed id must not stay current or
+        // the next save/edit would target a workbook this window never loaded.
+        if (ctx.inst) {
+            var realPrevious = typeof De.isRealSheetId === "function" ? De.isRealSheetId(previousId) : !!previousId;
+            if (previousId && realPrevious && typeof De.bindSheet === "function") {
+                De.bindSheet(ctx.inst, previousId, previousSheet);
+            } else if (typeof De.clearSheetBinding === "function") {
+                De.clearSheetBinding(ctx.inst);
+            }
+        }
+        if (previousId) window.__SHEET_INITIAL_ID = previousId;
+        else window.__SHEET_INITIAL_ID = null;
+        if (previousSheet) {
+            if (ctx.inst) ctx.inst.loadError = null;
+            window.__LOADED_SHEET = previousSheet;
+            window.__SHEET_LOAD_ERROR = null;
+        } else {
+            var loadError = { message: message, requestedId: id };
+            if (ctx.inst) ctx.inst.loadError = loadError;
+            window.__SHEET_LOAD_ERROR = loadError;
+        }
+        if (previousSheet) gbSheetRenderWorkbook(ctx, host, previousSheet, null);
+        if (!host) return;
+        gbSheetShowLoadError(host, {
+            message: message || _t('sheet-sidebar-load-error', 'Error loading sheets.'),
+            preserveHost: !!previousSheet,
+            onRetry: function () { loadSheet(id, cell); }
+        });
     });
 }
 function getLiveSheetId(arg) {
@@ -231,6 +502,8 @@ function getLiveSheetId(arg) {
 document.addEventListener("htmx:configRequest", function (event) {
     var parameters = (event.detail && event.detail.parameters) || {};
     var ctx = _sheetCtx(event.detail && event.detail.elt);
+    // #4133 — do not stamp sheet ids/worksheet indexes on another app's request.
+    if (ctx.foreign) return;
     var live = getLiveSheetId(ctx);
     if (live && live !== "current") {
         ["id", "sheet_id"].forEach(function (key) {
@@ -248,20 +521,486 @@ document.addEventListener("htmx:configRequest", function (event) {
         }
     }
 });
+/* #3844 — the AI answer carries a typed proposal (action + data). Show it as a
+ * before/after preview and write only after the user approves it. The generic
+ * mutation listener below deliberately skips /api/sheet/ai: an answer is not a
+ * workbook change and must never trigger a silent reload. */
+function gbSheetAiColName(index) {
+    var n = Number(index);
+    var name = "";
+    if (!isFinite(n) || n < 0) return "A";
+    n += 1;
+    while (n > 0) {
+        var remainder = (n - 1) % 26;
+        name = String.fromCharCode(65 + remainder) + name;
+        n = Math.floor((n - 1) / 26);
+    }
+    return name;
+}
+function gbSheetAiRange(ref) {
+    var parts = String(ref || "").trim().split(":");
+    var start = gbSheetParseA1(parts[0]);
+    if (!start) return null;
+    var end = gbSheetParseA1(parts[1] || parts[0]) || start;
+    return {
+        startRow: Math.min(start.row, end.row),
+        startCol: Math.min(start.col, end.col),
+        endRow: Math.max(start.row, end.row),
+        endCol: Math.max(start.col, end.col)
+    };
+}
+function gbSheetAiCell(ctx, row, col) {
+    var inst = (ctx && ctx.inst) || (window.SheetDefaults && window.SheetDefaults.getActiveSheetInstance && window.SheetDefaults.getActiveSheetInstance()) || null;
+    var grid = (inst && inst.grid) || window.SheetVirtualGrid;
+    var key = row + "," + col;
+    var data = null;
+    if (grid && grid.cells && typeof grid.cells.get === "function") data = grid.cells.get(key) || null;
+    if (!data && inst && inst.loadedSheet) {
+        var ws = inst.loadedSheet.worksheets && inst.loadedSheet.worksheets[inst.worksheetIndex];
+        if (ws && ws.data) data = ws.data[key] || null;
+    }
+    if (!data) return { value: "", formula: "" };
+    return {
+        value: data.value != null ? String(data.value) : (data.v != null ? String(data.v) : ""),
+        formula: data.formula != null ? String(data.formula) : (data.f != null ? String(data.f) : "")
+    };
+}
+function gbSheetAiText(cell) {
+    return cell && (cell.formula || cell.value) ? String(cell.formula || cell.value) : "";
+}
+function gbSheetAiChanges(action, data, ctx) {
+    if (!data || typeof data !== "object") return { error: "invalid" };
+    var inst = (ctx && ctx.inst) || (window.SheetDefaults && window.SheetDefaults.getActiveSheetInstance && window.SheetDefaults.getActiveSheetInstance()) || null;
+    var sheetId = String((inst && ((inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId)) || window.__LOADED_SHEET && window.__LOADED_SHEET.id || "");
+    var declared = data.file_id || data.sheet_id;
+    if (declared && sheetId && String(declared) !== sheetId) return { error: "workbook" };
+    if (data.worksheet_index != null && inst && typeof inst.worksheetIndex === "number" &&
+        Number(data.worksheet_index) !== inst.worksheetIndex) return { error: "workbook" };
+    var changes = [];
+    var seen = Object.create(null);
+    function add(ref, value, formula) {
+        var pos = gbSheetParseA1(ref);
+        if (!pos) return false;
+        var before = gbSheetAiCell(ctx, pos.row, pos.col);
+        var address = gbSheetAiColName(pos.col) + (pos.row + 1);
+        if (seen[address]) return true;
+        seen[address] = true;
+        changes.push({
+            ref: address,
+            row: pos.row,
+            col: pos.col,
+            before: gbSheetAiText(before),
+            after: String(value),
+            formula: !!formula
+        });
+        return true;
+    }
+    if (action === "sheet.cell.set") {
+        if (!data.cell || !add(data.cell, data.value == null ? "" : data.value, false)) return { error: "invalid" };
+    } else if (action === "sheet.formula.set") {
+        if (!data.cell || !add(data.cell, data.formula == null ? "" : data.formula, true)) return { error: "invalid" };
+    } else if (action === "sheet.range.set" || action === "sheet.cells.set") {
+        var range = gbSheetAiRange(data.range || data.cell);
+        var rows = data.values != null ? data.values : data.rows;
+        if (!range || !Array.isArray(rows) || !rows.length) return { error: "invalid" };
+        var matrix = Array.isArray(rows[0]) ? rows : [rows];
+        for (var r = 0; r < matrix.length; r += 1) {
+            var row = matrix[r];
+            if (!Array.isArray(row)) return { error: "invalid" };
+            for (var c = 0; c < row.length; c += 1) {
+                add(gbSheetAiColName(range.startCol + c) + (range.startRow + r + 1), row[c] == null ? "" : row[c], false);
+            }
+        }
+        if (data.value != null && !changes.length) add(data.cell, data.value, false);
+    } else {
+        return { error: "unsupported" };
+    }
+    if (!changes.length) return { error: "invalid" };
+    return { changes: changes };
+}
+function gbSheetAiWriteLocal(ctx, change, text) {
+    var inst = (ctx && ctx.inst) || null;
+    var grid = (inst && inst.grid) || window.SheetVirtualGrid;
+    if (!grid || !grid.cells || typeof grid.cells.set !== "function") return;
+    var value = text == null ? "" : String(text);
+    var isFormula = value.charAt(0) === "=";
+    if (window.SheetClipboard && typeof window.SheetClipboard.writeCell === "function") {
+        window.SheetClipboard.writeCell(grid, change.row, change.col, value, isFormula);
+    } else {
+        grid.cells.set(change.row + "," + change.col, isFormula ? { value: "", formula: value } : { value: value });
+    }
+    var node = grid.bodyInner ? grid.bodyInner.querySelector('[data-row="' + change.row + '"][data-col="' + change.col + '"]') : null;
+    if (node) node.textContent = value;
+}
+/* #3844 — only an acknowledged write may claim that the proposal was applied.
+ * The shared editor commit (#3851, `commitCellEdit` in js/constants/06_boot.js)
+ * defines the contract: queued (offline), stale and unrecognised replies never
+ * count as a save. A queued write still owns its local value (the retry queue
+ * replays it) but the proposal must stay pending instead of announcing an edit
+ * the workbook never stored. */
+function gbSheetAiWriteState(result) {
+    if (!result || typeof result !== "object") return "rejected";
+    if (result.queued === true) return "queued";
+    if (result.stale === true) return "stale";
+    if (result.ok === false || result.success === false) return "rejected";
+    if (result.ok === true || result.success === true) return "committed";
+    return "rejected";
+}
+function gbSheetAiRepaint(ctx) {
+    var inst = (ctx && ctx.inst) || null;
+    var grid = (inst && inst.grid) || window.SheetVirtualGrid;
+    if (!grid) return;
+    grid.lastRenderedRange = null;
+    if (typeof grid.requestRange === "function") {
+        try { grid.requestRange(window.SheetDefaults && window.SheetDefaults.markSheetRecalc); } catch (error) { /* repaint is best effort */ }
+    }
+}
+function gbSheetAiCommit(ctx, changes, options) {
+    var inst = (ctx && ctx.inst) || null;
+    var api = window.SheetAPI || (window.SheetDefaults && window.SheetDefaults.SheetAPI);
+    if (!api || typeof api.updateCell !== "function") return Promise.reject(new Error("SheetAPI unavailable"));
+    var undo = options && options.recordUndo ? window.SheetUndo : null;
+    var keys = changes.map(function (change) { return change.row + "," + change.col; });
+    var bulk = !!(undo && typeof undo.beforeBulk === "function" && typeof undo.recordBulk === "function");
+    if (bulk) undo.beforeBulk("AI edit", keys);
+    if (bulk && typeof undo.suspend === "function") undo.suspend();
+    changes.forEach(function (change) { gbSheetAiWriteLocal(ctx, change, options && options.before ? change.before : change.after); });
+    var requests = [];
+    try {
+        requests = changes.map(function (change) {
+            return api.updateCell(change.ref, options && options.before ? change.before : change.after, inst);
+        });
+    } catch (error) {
+        if (bulk && typeof undo.resume === "function") undo.resume();
+        if (bulk && typeof undo.cancelBulk === "function") undo.cancelBulk();
+        changes.forEach(function (change) { gbSheetAiWriteLocal(ctx, change, change.before); });
+        return Promise.reject(error);
+    }
+    return Promise.all(requests).then(function (results) {
+        if (bulk && typeof undo.resume === "function") undo.resume();
+        var failed = [];
+        var queued = [];
+        results.forEach(function (result, index) {
+            var state = gbSheetAiWriteState(result);
+            if (state === "committed") return;
+            // An undo that merely queued did not revert the workbook yet, so it
+            // stays a failure like any other unacknowledged write.
+            if (state === "queued" && !(options && options.before)) {
+                queued.push({ result: result, change: changes[index], state: state });
+                return;
+            }
+            failed.push({ result: result, change: changes[index], state: state });
+        });
+        if (failed.length || queued.length) {
+            if (bulk && typeof undo.cancelBulk === "function") undo.cancelBulk();
+            failed.forEach(function (item) { gbSheetAiWriteLocal(ctx, item.change, item.change.before); });
+            gbSheetAiRepaint(ctx);
+            var first = failed[0] || queued[0];
+            var error = new Error((first.result && (first.result.error || first.result.code)) || "write failed");
+            error.state = first.state;
+            error.ref = first.change.ref;
+            throw error;
+        }
+        if (bulk) undo.recordBulk();
+        if (undo && typeof undo.updateButtons === "function") undo.updateButtons();
+        gbSheetAiRepaint(ctx);
+        return results;
+    }, function (error) {
+        if (bulk && typeof undo.resume === "function") undo.resume();
+        if (bulk && typeof undo.cancelBulk === "function") undo.cancelBulk();
+        changes.forEach(function (change) { gbSheetAiWriteLocal(ctx, change, change.before); });
+        gbSheetAiRepaint(ctx);
+        throw error;
+    });
+}
+function gbSheetAiButtons(proposal, panel) {
+    var box = proposal.element.querySelector("[data-sheet-ai-actions]");
+    if (!box) return null;
+    return box;
+}
+function gbSheetAiSetStatus(proposal, message, state) {
+    var status = proposal.element && proposal.element.querySelector("[data-sheet-ai-status]");
+    if (status) status.textContent = message || "";
+    if (proposal.element && state) proposal.element.setAttribute("data-state", state);
+}
+function gbSheetAiCreateButton(proposal, labelKey, fallback, marker, handler) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "ss-ai-action";
+    button.setAttribute("data-sheet-ai-" + marker, "");
+    button.style.cssText = "min-height:44px;padding:8px 14px;border-radius:var(--id-radius-sm);border:1px solid var(--sheet-border, #334155);background:var(--sheet-bg-elevated, #1e293b);color:inherit;cursor:pointer;font:inherit;";
+    button.textContent = _t(labelKey, fallback);
+    button.addEventListener("click", function (event) {
+        if (event && event.preventDefault) event.preventDefault();
+        handler();
+    });
+    return button;
+}
+function gbSheetAiRender(proposal, panel) {
+    var old = panel && panel.querySelector ? panel.querySelector("[data-sheet-ai-proposal]") : null;
+    if (old) old.remove ? old.remove() : old.parentNode.removeChild(old);
+    var box = document.createElement("div");
+    box.className = "ss-ai-proposal";
+    box.setAttribute("data-sheet-ai-proposal", "");
+    box.setAttribute("data-state", "pending");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", _t("sheet-ai-proposal", "Proposed change"));
+    var heading = document.createElement("div");
+    heading.className = "ss-ai-proposal-heading";
+    heading.textContent = _t("sheet-ai-proposal", "Proposed change");
+    box.appendChild(heading);
+    var diff = document.createElement("div");
+    diff.className = "ss-ai-diff";
+    diff.setAttribute("data-sheet-ai-diff", "");
+    proposal.changes.forEach(function (change) {
+        var line = document.createElement("div");
+        line.className = "ss-ai-diff-line";
+        line.setAttribute("data-sheet-ai-change", change.ref);
+        line.textContent = change.ref + " · " + (change.before || _t("sheet-ai-empty-cell", "(empty)")) + " → " + change.after;
+        diff.appendChild(line);
+    });
+    box.appendChild(diff);
+    var actions = document.createElement("div");
+    actions.className = "ss-ai-proposal-actions";
+    actions.setAttribute("data-sheet-ai-actions", "");
+    var apply = gbSheetAiCreateButton(proposal, "action-apply", "Apply", "apply", function () { gbSheetAiApply(proposal); });
+    var discard = gbSheetAiCreateButton(proposal, "sheet-ai-discard", "Discard", "discard", function () { gbSheetAiDiscard(proposal); });
+    var undo = gbSheetAiCreateButton(proposal, "action-undo", "Undo", "undo", function () { gbSheetAiUndo(proposal); });
+    undo.disabled = true;
+    undo.setAttribute("disabled", "");
+    actions.appendChild(apply);
+    actions.appendChild(discard);
+    actions.appendChild(undo);
+    box.appendChild(actions);
+    var status = document.createElement("div");
+    status.className = "ss-ai-proposal-status";
+    status.setAttribute("data-sheet-ai-status", "");
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    box.appendChild(status);
+    proposal.element = box;
+    panel.appendChild(box);
+    return box;
+}
+function gbSheetAiRefresh(proposal) {
+    var ctx = _sheetCtx(proposal.panel);
+    var parsed = gbSheetAiChanges(proposal.action, proposal.data, ctx);
+    if (parsed.error || !gbSheetAiBound(proposal, ctx)) {
+        gbSheetAiSetStatus(proposal, _t("sheet-ai-stale-workbook", "This AI request belongs to another workbook. Close and reopen the assistant."), "stale");
+        return;
+    }
+    proposal.changes = parsed.changes;
+    proposal.revision = gbSheetAiRevision(proposal.sheetId);
+    proposal.state = "pending";
+    gbSheetAiRender(proposal, proposal.renderHost || proposal.panel);
+    var apply = proposal.element.querySelector("[data-sheet-ai-apply]");
+    if (apply) apply.disabled = false;
+    gbSheetAiSetStatus(proposal, "", "pending");
+}
+function gbSheetAiRevision(sheetId) {
+    var version = window.SheetVersion;
+    return version && typeof version.cursor === "function" ? version.cursor(sheetId) : null;
+}
+function gbSheetAiBound(proposal, ctx) {
+    var inst = (ctx && ctx.inst) || proposal.inst || null;
+    var live = String((inst && ((inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId)) || (window.__LOADED_SHEET && window.__LOADED_SHEET.id) || "");
+    if (proposal.sheetId && live && proposal.sheetId !== live) return false;
+    if (inst && typeof inst.worksheetIndex === "number" && proposal.worksheetIndex != null &&
+        Number(inst.worksheetIndex) !== Number(proposal.worksheetIndex)) return false;
+    return true;
+}
+function gbSheetAiStale(proposal) {
+    proposal.state = "stale";
+    proposal.applying = false;
+    var apply = proposal.element.querySelector("[data-sheet-ai-apply]");
+    if (apply) apply.disabled = true;
+    if (apply) apply.setAttribute("disabled", "");
+    var refresh = proposal.element.querySelector("[data-sheet-ai-refresh]");
+    if (!refresh) {
+        refresh = gbSheetAiCreateButton(proposal, "sheet-ai-refresh-proposal", "Refresh proposal", "refresh", function () { gbSheetAiRefresh(proposal); });
+        var box = gbSheetAiButtons(proposal);
+        if (box) box.appendChild(refresh);
+    }
+    gbSheetAiSetStatus(proposal, _t("sheet-ai-stale-preview", "The cell changed while the proposal waited. Refresh it before applying."), "stale");
+}
+function gbSheetAiApply(proposal) {
+    if (!proposal || proposal.state !== "pending" || proposal.applying) return;
+    var ctx = _sheetCtx(proposal.panel);
+    if (!gbSheetAiBound(proposal, ctx)) {
+        gbSheetAiStale(proposal);
+        return;
+    }
+    if (proposal.revision != null) {
+        var liveRevision = gbSheetAiRevision(proposal.sheetId);
+        if (liveRevision != null && liveRevision !== proposal.revision) {
+            gbSheetAiStale(proposal);
+            return;
+        }
+    }
+    for (var i = 0; i < proposal.changes.length; i += 1) {
+        if (gbSheetAiText(gbSheetAiCell(ctx, proposal.changes[i].row, proposal.changes[i].col)) !== proposal.changes[i].before) {
+            gbSheetAiStale(proposal);
+            return;
+        }
+    }
+    var apply = proposal.element.querySelector("[data-sheet-ai-apply]");
+    var discard = proposal.element.querySelector("[data-sheet-ai-discard]");
+    if (apply) apply.disabled = true;
+    if (discard) discard.disabled = true;
+    proposal.applying = true;
+    gbSheetAiSetStatus(proposal, _t("sheet-ai-applying", "Applying the proposed change…"), "applying");
+    gbSheetAiCommit(ctx, proposal.changes, { recordUndo: true }).then(function () {
+        proposal.applying = false;
+        proposal.state = "applied";
+        proposal.element.setAttribute("data-state", "applied");
+        var undo = proposal.element.querySelector("[data-sheet-ai-undo]");
+        if (undo) { undo.disabled = false; undo.removeAttribute("disabled"); }
+        if (discard) discard.disabled = false;
+        gbSheetAiSetStatus(proposal, _t("sheet-ai-applied", "Change applied."), "applied");
+    }, function (error) {
+        proposal.applying = false;
+        // The workbook refused because it changed first: the preview is no
+        // longer the truth, so offer a refresh instead of a blind retry.
+        if (error && error.state === "stale") {
+            gbSheetAiStale(proposal);
+            return;
+        }
+        proposal.state = "pending";
+        if (apply) { apply.disabled = false; apply.removeAttribute("disabled"); }
+        if (discard) discard.disabled = false;
+        if (error && error.state === "queued") {
+            var queuedRef = error.ref || (proposal.changes[0] && proposal.changes[0].ref) || "";
+            gbSheetAiSetStatus(proposal, _t("sheet-cell-update-queued",
+                "{cell} was not saved yet — the change is queued for the next connection.",
+                { cell: queuedRef }), "queued");
+            return;
+        }
+        gbSheetAiSetStatus(proposal, _t("sheet-ai-apply-failed", "The change was not saved. Try again.") + (error && error.message ? " (" + error.message + ")" : ""), "error");
+    });
+}
+function gbSheetAiUndo(proposal) {
+    if (!proposal || proposal.state !== "applied" || proposal.applying) return;
+    var ctx = _sheetCtx(proposal.panel);
+    var undo = window.SheetUndo;
+    var handled = false;
+    if (undo && typeof undo.undo === "function") {
+        try { handled = undo.undo() === true; } catch (error) { handled = false; }
+    }
+    if (handled) {
+        proposal.state = "undone";
+        gbSheetAiSetStatus(proposal, _t("sheet-ai-undone", "Change undone."), "undone");
+        return;
+    }
+    proposal.applying = true;
+    gbSheetAiSetStatus(proposal, _t("sheet-ai-applying", "Applying the proposed change…"), "applying");
+    gbSheetAiCommit(ctx, proposal.changes, { recordUndo: false, before: true }).then(function () {
+        proposal.applying = false;
+        proposal.state = "undone";
+        gbSheetAiSetStatus(proposal, _t("sheet-ai-undone", "Change undone."), "undone");
+        var button = proposal.element.querySelector("[data-sheet-ai-undo]");
+        if (button) { button.disabled = true; button.setAttribute("disabled", ""); }
+    }, function () {
+        proposal.applying = false;
+        gbSheetAiSetStatus(proposal, _t("sheet-ai-undo-failed", "The change could not be undone. Try again."), "error");
+    });
+}
+function gbSheetAiDiscard(proposal) {
+    if (!proposal || proposal.applying) return;
+    proposal.state = "discarded";
+    if (proposal.element && proposal.element.parentNode) proposal.element.parentNode.removeChild(proposal.element);
+    var field = proposal.panel && proposal.panel.querySelector ? proposal.panel.querySelector("textarea, input[name='command']") : null;
+    if (field && typeof field.focus === "function") field.focus();
+    var notice = proposal.panel && proposal.panel.querySelector ? proposal.panel.querySelector("[data-sheet-ai-discard-note]") : null;
+    if (!notice && proposal.panel) {
+        notice = document.createElement("div");
+        notice.setAttribute("data-sheet-ai-discard-note", "");
+        notice.setAttribute("role", "status");
+        notice.setAttribute("aria-live", "polite");
+        proposal.panel.appendChild(notice);
+    }
+    if (notice) notice.textContent = _t("sheet-ai-discarded", "Proposal discarded.");
+}
+function gbSheetAiPanelFor(target) {
+    if (!target) return null;
+    if (target.closest) return target.closest("#ai-panel") || target;
+    return target;
+}
+function gbSheetAiResultSnapshot(detail) {
+    var elt = detail && detail.elt;
+    var form = elt && elt.tagName === "FORM"
+        ? elt
+        : (elt && elt.closest ? elt.closest("form") : null);
+    return form && form.__sheetAiSnapshot ? form.__sheetAiSnapshot : null;
+}
+function gbSheetAiHandleResult(detail) {
+    var ctx = _sheetCtx(detail.elt);
+    var target = _q(ctx, "#ai-response") || document.getElementById("ai-response");
+    if (!target) return;
+    // #3841 — the answer belongs to the workbook/worksheet/range captured when
+    // the dialog opened. If the user switched tabs or workbooks while the model
+    // was running, never render an Apply proposal against the new surface.
+    var snapshot = gbSheetAiResultSnapshot(detail);
+    var stale = snapshot && window.SheetAI && typeof window.SheetAI.staleReason === "function"
+        ? window.SheetAI.staleReason(snapshot, detail.elt)
+        : "";
+    if (stale) {
+        var staleProposal = target.querySelector ? target.querySelector("[data-sheet-ai-proposal]") : null;
+        if (staleProposal && staleProposal.parentNode) staleProposal.parentNode.removeChild(staleProposal);
+        target.setAttribute("role", "alert");
+        target.setAttribute("aria-live", "assertive");
+        target.setAttribute("data-state", "stale");
+        target.textContent = stale;
+        return;
+    }
+    var raw = detail.xhr && detail.xhr.responseText ? detail.xhr.responseText : "";
+    var data = null;
+    try { data = raw ? JSON.parse(raw) : null; } catch (error) { data = null; }
+    var text = data && (data.response || data.result) ? String(data.response || data.result) : raw;
+    target.textContent = text;
+    var previous = target.querySelector ? target.querySelector("[data-sheet-ai-proposal]") : null;
+    if (previous) previous.remove ? previous.remove() : previous.parentNode.removeChild(previous);
+    if (!data || (!data.action && !data.data)) return;
+    var panel = gbSheetAiPanelFor(target);
+    var inst = ctx.inst || null;
+    var parsed = gbSheetAiChanges(data.action, data.data, ctx);
+    if (parsed.error) {
+        var message = parsed.error === "unsupported"
+            ? _t("sheet-ai-unsupported", "The assistant proposed a change this dialog cannot apply.")
+            : _t("sheet-ai-invalid-proposal", "The assistant's proposal could not be read.");
+        var note = document.createElement("div");
+        note.className = "ss-ai-proposal-note";
+        note.setAttribute("data-sheet-ai-proposal-note", parsed.error);
+        note.setAttribute("role", "status");
+        note.setAttribute("aria-live", "polite");
+        note.textContent = message;
+        target.appendChild(note);
+        return;
+    }
+    var proposal = {
+        action: data.action,
+        data: data.data,
+        changes: parsed.changes,
+        inst: inst,
+        panel: panel,
+        renderHost: target,
+        sheetId: String((snapshot && snapshot.sheetId) || (inst && ((inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId)) || (window.__LOADED_SHEET && window.__LOADED_SHEET.id) || ""),
+        worksheetIndex: snapshot && snapshot.worksheetIndex != null
+            ? snapshot.worksheetIndex
+            : (inst && typeof inst.worksheetIndex === "number" ? inst.worksheetIndex : null),
+        range: snapshot && snapshot.selection ? snapshot.selection.range : "",
+        state: "pending",
+        applying: false
+    };
+    proposal.revision = gbSheetAiRevision(proposal.sheetId);
+    gbSheetAiRender(proposal, target);
+    target.setAttribute("aria-live", "polite");
+}
+
 document.addEventListener("htmx:afterRequest", function (event) {
     var detail = event.detail || {};
     var path = (detail.pathInfo && detail.pathInfo.requestPath) || "";
     if (path !== "/api/sheet/ai" || !detail.successful) return;
-    var text = "";
-    try {
-        var data = JSON.parse(detail.xhr.responseText);
-        text = data.response || data.result || "";
-    } catch (error) {
-        text = detail.xhr.responseText;
-    }
-    var ctx = _sheetCtx(detail.elt);
-    var target = _q(ctx, "#ai-response") || document.getElementById("ai-response");
-    if (target) target.textContent = text;
+    gbSheetAiHandleResult(detail);
 });
 
 document.addEventListener("htmx:afterRequest", function (event) {
@@ -270,7 +1009,11 @@ document.addEventListener("htmx:afterRequest", function (event) {
     var path = (detail.pathInfo && detail.pathInfo.requestPath) || "";
     if (path.indexOf("/api/sheet/") !== 0) return;
     if (path === "/api/sheet/load" || path === "/api/sheet/load-from-drive") return;
+    // #3844 — an AI answer is a proposal, not a sheet mutation: never reload
+    // the workbook (and drop unsaved cells) when the assistant answers.
+    if (path === "/api/sheet/ai") return;
     var ctx = _sheetCtx(detail.elt);
+    if (ctx.foreign || !ctx.inst) return;
     var live = getLiveSheetId(ctx);
     if (live && typeof loadSheet === "function") {
         if (ctx.inst && window.SheetDefaults) window.SheetDefaults.setActiveSheetInstance(ctx.inst);
@@ -322,9 +1065,35 @@ function renameSheet(arg) {
             if (!r.ok) throw new Error((j && j.error) || 'rename failed');
             return j;
         });
-    }).then(function() {
-        if (ctx.inst && ctx.inst.loadedSheet) ctx.inst.loadedSheet.name = name;
-        if (window.__LOADED_SHEET) window.__LOADED_SHEET.name = name;
+    }).then(function(j) {
+        if (j && j.success === false) throw new Error((j && j.message) || 'rename failed');
+        var renamedId = (j && j.id) || id;
+        if (ctx.inst && ctx.inst.loadedSheet) {
+            ctx.inst.loadedSheet.name = name;
+            ctx.inst.loadedSheet.id = renamedId;
+        }
+        if (ctx.inst) ctx.inst.sheetId = renamedId;
+        if (window.__LOADED_SHEET) {
+            window.__LOADED_SHEET.name = name;
+            window.__LOADED_SHEET.id = renamedId;
+        }
+        // A rejected rename never reaches this branch. A successful one is
+        // durable, so the card shows the new title immediately (and no old
+        // title is left behind) without waiting for a catalogue refresh.
+        if (typeof _sheetUpsertWorkbookCard === 'function' && typeof _sheetIsRealWorkbookId === 'function' &&
+                _sheetIsRealWorkbookId(renamedId)) {
+            var loadedForCount = (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET || null;
+            var renamedCount = j && typeof j.worksheet_count === 'number'
+                ? j.worksheet_count
+                : ((loadedForCount && loadedForCount.worksheets) ? loadedForCount.worksheets.length
+                    : ((ctx.inst && typeof ctx.inst.worksheetCount === 'number') ? ctx.inst.worksheetCount : 0));
+            _sheetUpsertWorkbookCard(ctx, {
+                id: renamedId,
+                name: name,
+                updated_at: (j && j.updated_at) || new Date().toISOString(),
+                worksheet_count: renamedCount
+            }, id !== renamedId ? id : null);
+        }
         sheetNotify('Renamed');
     }).catch(function(err) {
         sheetNotify('Rename failed: ' + (err && err.message ? err.message : 'unknown error'), true);
@@ -343,19 +1112,42 @@ function sheetNotify(message, isError) {
 function gbSheetShowLoadError(host, info) {
     info = info || {};
     if (!host) return;
-    host.innerHTML = '';
+    if (!info.preserveHost) host.innerHTML = '';
     var box = document.createElement('div');
     box.className = 'gb-sheet-load-error';
-    box.style.cssText = 'padding:24px;text-align:center;color:#f87171;';
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'padding:24px;text-align:center;color:#f87171;' +
+        (info.preserveHost ? 'position:sticky;top:0;z-index:10;background:var(--sheet-bg, var(--id-paper));' : '');
     var title = document.createElement('div');
     title.style.cssText = 'font-weight:600;margin-bottom:8px;';
     title.textContent = info.message || 'The spreadsheet could not be loaded.';
     var hint = document.createElement('div');
     hint.style.cssText = 'font-size: var(--id-text-xs);color:var(--sheet-muted, #94a3b8);margin-bottom:16px;';
-    hint.textContent = (typeof window.gbT === "function" ? window.gbT("sheet-save-nothing-open", "Nothing was opened and nothing can be saved. The Drive file is unchanged.") : "Nothing was opened and nothing can be saved. The Drive file is unchanged.");
+    // #3731 — when the previous workbook is still bound and unchanged, say so;
+    // otherwise the historical "nothing was opened" message is accurate.
+    hint.textContent = info.preserveHost
+        ? (typeof window.gbT === "function" ? window.gbT("sheet-open-failed-kept", "The previous workbook is still open and was not changed. Retry to open the requested file.") : "The previous workbook is still open and was not changed. Retry to open the requested file.")
+        : (typeof window.gbT === "function" ? window.gbT("sheet-save-nothing-open", "Nothing was opened and nothing can be saved. The Drive file is unchanged.") : "Nothing was opened and nothing can be saved. The Drive file is unchanged.");
     box.appendChild(title);
     box.appendChild(hint);
-    if (info.bucket && info.path && window.WindowManager && window.WindowManager.openDeepLink) {
+    if (typeof info.onRetry === "function") {
+        var retryLoad = document.createElement('button');
+        retryLoad.textContent = (typeof window.gbT === "function" ? window.gbT("action-retry", "Retry") : "Retry");
+        retryLoad.style.cssText = 'padding:6px 14px;border-radius: var(--id-radius-sm);border:1px solid var(--sheet-border, #334155);' +
+            'background:var(--sheet-bg-elevated, #1e293b);color:inherit;cursor:pointer;';
+        retryLoad.addEventListener('click', function () { info.onRetry(); });
+        box.appendChild(retryLoad);
+    } else if (info.id && typeof window.loadSheet === "function") {
+        var retryId = document.createElement('button');
+        retryId.textContent = (typeof window.gbT === "function" ? window.gbT("action-retry", "Retry") : "Retry");
+        retryId.style.cssText = 'padding:6px 14px;border-radius: var(--id-radius-sm);border:1px solid var(--sheet-border, #334155);' +
+            'background:var(--sheet-bg-elevated, #1e293b);color:inherit;cursor:pointer;';
+        retryId.addEventListener('click', function () {
+            window.__SHEET_LOAD_ERROR = null;
+            window.loadSheet(info.id);
+        });
+        box.appendChild(retryId);
+    } else if (info.bucket && info.path && window.WindowManager && window.WindowManager.openDeepLink) {
         var retry = document.createElement('button');
         retry.textContent = (typeof window.gbT === "function" ? window.gbT("action-retry", "Retry") : "Retry");
         retry.style.cssText = 'padding:6px 14px;border-radius: var(--id-radius-sm);border:1px solid var(--sheet-border, #334155);' +

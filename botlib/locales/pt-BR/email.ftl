@@ -97,6 +97,24 @@ mail-dialog-start-date = Data de início
 mail-dialog-end-date = Data de término
 
 # semantic i18n key (#2542)
+mail-autoreply-error-date-invalid = Informe uma data de início e uma data de término válidas.
+
+# semantic i18n key (#2542)
+mail-autoreply-error-end-before-start = Escolha uma data de término posterior à data de início.
+
+# semantic i18n key (#2542)
+mail-autoreply-error-body = Escreva a resposta que as pessoas vão receber.
+
+# semantic i18n key (#2542)
+mail-autoreply-saving = Salvando…
+
+# semantic i18n key (#2542)
+mail-autoreply-saved = Configurações de resposta automática salvas.
+
+# semantic i18n key (#2542)
+mail-autoreply-save-failed = Não foi possível salvar a resposta automática. Tente novamente.
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = Enviar apenas para pessoas da minha organização
 
 # semantic i18n key (#2542)
@@ -213,6 +231,19 @@ mail-signatures-empty-action = Criar uma assinatura
 mail-rules-empty-title = Ainda não há regras
 mail-rules-empty-desc = Uma regra arquiva, marca ou exclui e-mails recebidos automaticamente, por exemplo tudo de um remetente.
 mail-rules-empty-action = Criar uma regra
+mail-rules-error-title = Não foi possível carregar suas regras
+mail-rules-error-desc = Não foi possível carregar a lista de regras. Verifique sua conexão e tente novamente.
+mail-rule-updating = Atualizando…
+mail-rule-enabled = Regra ativada
+mail-rule-disabled = Regra desativada
+mail-rule-update-failed = Não foi possível atualizar a regra. Tente novamente.
+
+mail-rule-name-required = Dê um nome à regra.
+mail-rule-sender-required = Informe parte do endereço do remetente, por exemplo @empresa.com.
+mail-rule-scope-hint = Apenas e-mails recebidos novos são verificados. As mensagens que já estão na sua caixa não são alteradas.
+mail-rule-effect = E-mails novos que corresponderem serão definidos como: { $action }.
+mail-rule-created = Regra “{ $name }” criada
+mail-rule-create-failed = Não foi possível criar a regra. Tente novamente.
 
 mail-recipient-suggestions = Recipient suggestions
 
@@ -299,6 +330,7 @@ mail-recipient-source-recent = Recente
 mail-recipient-source-directory = Diretório
 mail-recipient-scope = Sugestões para { $account }
 mail-recipient-invalid = { $address } não é um endereço de e-mail válido.
+mail-recipient-domain-unknown = { $address } não é um endereço de e-mail completo e nenhum domínio da organização está configurado.
 mail-recipient-duplicate = { $address } já é um destinatário.
 mail-recipient-count = { $count } destinatários selecionados
 mail-recipient-added = { $count } endereços adicionados
@@ -307,17 +339,32 @@ mail-recipient-removed = { $address } removido
 mail-recipient-moved = { $address } movido para { $field }.
 mail-recipient-move = Mover destinatário
 mail-recipient-move-to = Mover para
+mail-recipient-move-heading = Mover { $address } para…
 mail-recipient-remove = Remover { $address }
 mail-recipient-required = Adicione pelo menos um destinatário.
 mail-recipient-fix-invalid = Corrija o endereço destacado antes de enviar: { $address }
 mail-compose-minimize = Minimizar
 mail-attachment-inline = Em linha
+mail-attachment-unreadable = Não foi possível ler { $name }. A mensagem não foi enviada: remova este anexo ou selecione o arquivo novamente.
+mail-attachment-unreadable-generic = Não foi possível ler um anexo. A mensagem não foi enviada: remova-o ou selecione o arquivo novamente.
 mail-schedule-date-required = Selecione uma data e hora
 mail-schedule-datetime-invalid = Selecione uma data e hora válidas
+mail-schedule-future-required = Escolha uma data e hora futuras
+mail-schedule-unavailable = O agendamento não está disponível. A mensagem continua em Rascunhos.
+mail-schedule-created = Agendado para { $when }
 mail-draft-kept = Rascunho guardado neste dispositivo
 mail-draft-restored = Rascunho restaurado
+
+mail-compose-discard-title = Descartar este rascunho?
+mail-compose-discard-message = A janela será fechada e removerá destinatários, assunto, texto e anexos não enviados, incluindo a cópia guardada neste dispositivo.
+mail-compose-discard-confirm = Descartar rascunho
+mail-compose-discard-cancel = Continuar editando
 mail-draft-unsent = Há um rascunho não enviado disponível.
 mail-draft-restore-action = Restaurar rascunho
+mail-draft-replace-title = Substituir a resposta que você está escrevendo?
+mail-draft-replace-message = Restaurar “{ $subject }”? Isso substitui destinatário, assunto e texto desta janela. Sua resposta permanece se você continuar escrevendo.
+mail-draft-replace-confirm = Substituir pelo rascunho
+mail-draft-replace-cancel = Continuar escrevendo a resposta
 mail-draft-attachment-missing = Reanexe { $name }: era grande demais para guardar.
 mail-draft-local-failed = O rascunho fica apenas nesta janela: o armazenamento do navegador está cheio.
 mail-signature-editor-title = Editor de assinatura
@@ -462,6 +509,24 @@ mail-assist-offline = Criado a partir do texto selecionado sem provedor de IA.
 mail-assist-use-draft = Usar como rascunho de resposta
 mail-assist-disclaimer = Texto de IA pode errar. Verifique fatos, nomes, datas e anexos antes de enviar.
 mail-assist-failed = O assistente não respondeu. Tente novamente.
+mail-smart-reply-title = Sugestões inteligentes
+mail-smart-reply-preparing = Preparando sugestões…
+mail-smart-reply-unavailable = Sugestões indisponíveis. Escreva uma resposta ou tente novamente.
+mail-smart-reply-templates = Modelos de resposta
+mail-smart-reply-question-1 = Sim — posso ajudar com isso.
+mail-smart-reply-question-2 = Preciso de mais um detalhe para responder com precisão. Você pode esclarecer?
+mail-smart-reply-question-3 = Vou verificar os fatos e responder com a informação exata.
+mail-smart-reply-scheduling-1 = O horário proposto funciona para mim.
+mail-smart-reply-scheduling-2 = Não consigo nesse horário. Podemos escolher outro?
+mail-smart-reply-scheduling-3 = Por favor, confirme o horário que funciona para você.
+mail-smart-reply-thanks-1 = De nada.
+mail-smart-reply-thanks-2 = Fico feliz por ter ajudado.
+mail-smart-reply-thanks-3 = Obrigado pela atualização.
+mail-smart-reply-data-1 = Posso enviar o item solicitado.
+mail-smart-reply-data-2 = Vou verificar o que tenho e compartilhar.
+mail-smart-reply-data-3 = Qual item você precisa? Quero enviar o correto.
+mail-smart-reply-stale = A mensagem mudou. Escolha uma resposta novamente.
+mail-smart-reply-ready = Resposta para { $name } pronta para revisar
 mail-followup-title = Criar a partir desta conversa
 mail-followup-status = Preparado — ainda não criado
 mail-followup-destination = Destino
@@ -500,6 +565,24 @@ mail-account-label = Caixa de correio
 mail-account-setup-hint = Use o endereço da caixa e os nomes dos servidores de entrada e saída do seu provedor. Nada é guardado antes de a ligação ser testada.
 mail-accounts = Contas
 mail-add-account = Adicionar conta
+
+# First-run sender/setup failures (#3831) — no server field names here.
+mail-setup-missing-sender = Adicione uma conta de e-mail para enviar esta mensagem. Nada foi enviado.
+mail-setup-missing-sender-detail = A sua mensagem continua aberta. Depois de configurar a conta, reveja o e-mail e toque em Enviar.
+mail-setup-auth-expired = A sua sessão de e-mail expirou ou foi recusada. Nada foi enviado.
+mail-setup-auth-expired-detail = Entre novamente na conta e tente enviar de novo. A sua mensagem continua aberta.
+mail-setup-permission = Esta conta não tem permissão para enviar correio. Nada foi enviado.
+mail-setup-permission-detail = Use outro remetente ou peça permissão a um administrador e tente novamente.
+mail-setup-load-failed = Não foi possível carregar as suas contas de e-mail. Nada foi enviado.
+mail-setup-load-failed-detail = Verifique a ligação e tente novamente.
+mail-setup-unreachable = Não foi possível contactar o servidor de e-mail. Nada foi enviado.
+mail-setup-unreachable-detail = Verifique a ligação e as definições do servidor da conta e tente novamente.
+mail-setup-choose-account = Escolha uma conta para enviar esta mensagem. Nada foi enviado.
+mail-setup-choose-account-detail = Selecione uma das suas contas de e-mail e toque em Enviar novamente.
+mail-setup-choose-account-action = Escolher conta
+mail-setup-loading = A carregar as suas contas de e-mail…
+mail-setup-unknown = O correio não conseguiu enviar esta mensagem. Nada foi enviado.
+mail-setup-unknown-detail = Tente novamente. Se continuar a acontecer, verifique a configuração da conta.
 mail-apply = Aplicar
 mail-archive-denied = A sua sessão expirou. Entre novamente para arquivar correio.
 mail-archive-done = Arquivado. { $count } conversas movidas.
@@ -538,11 +621,16 @@ mail-chat-includes = O que será adicionado
 mail-chat-insert = Adicionar ao rascunho de resposta
 mail-chat-inserted = Adicionado ao rascunho de resposta. Reveja e envie quando quiser.
 mail-chat-messages = Mensagens na conversa: { $count }
+mail-chat-opening = Abrindo a conversa…
 mail-chat-question = A sua pergunta
 mail-chat-question-prefix = Pergunta: { $question }
+mail-chat-question-required = Escreva uma pergunta primeiro.
 mail-chat-reference = Mensagem: { $subject }
 mail-chat-remove-context = Remover contexto
 mail-chat-review = Reveja o contexto e adicione-o ao rascunho do chat.
+mail-chat-review-empty = Prepare uma resposta no Chat primeiro e depois revise-a aqui.
+mail-chat-review-ready = Uma resposta está pronta. Revise-a antes de adicioná-la ao rascunho.
+mail-chat-review-stale = O rascunho mudou enquanto a resposta era preparada. Revise a sugestão novamente.
 mail-chat-sender = De: { $sender }
 mail-chat-type-mail = correio
 mail-chat-unavailable = O chat não está disponível agora. Abra o Chat e tente de novo.
@@ -554,6 +642,7 @@ mail-count-one = 1 conversa
 mail-density-comfortable = Confortável
 mail-density-compact = Compacta
 mail-draft-reply-chat = Preparar resposta a esta mensagem
+mail-reply-target-required = Escolha uma mensagem para responder.
 mail-empty-setup-action = Adicionar uma caixa
 mail-empty-setup-desc = O correio precisa de uma caixa para ler. Adicione o seu endereço e os servidores do provedor; a ligação é testada antes de ser guardada.
 mail-empty-setup-title = Ligue a sua primeira caixa
@@ -596,6 +685,14 @@ mail-reading-pane-hide = Ocultar painel de leitura
 mail-reading-pane-show = Mostrar painel de leitura
 mail-refresh = Atualizar
 mail-shortcut-archive = Arquivar conversa
+mail-forwarded-message = Mensagem encaminhada
+mail-forward-from = De: { $value }
+mail-forward-date = Data: { $value }
+mail-forward-subject = Assunto: { $value }
+mail-forward-empty = A mensagem original não tem corpo de texto.
+mail-forward-attachments = Anexos: { $value }
+mail-forward-load-failed = A mensagem original não pôde ser carregada e não foi encaminhada.
+mail-forward-attachments-unnamed = Anexos: incluídos (nomes de ficheiro indisponíveis)
 mail-shortcut-compose = Nova mensagem
 mail-shortcut-disabled-hint = Os atalhos pausam enquanto escreve num campo.
 mail-shortcut-forward = Reencaminhar
@@ -622,3 +719,19 @@ mail-tracking-prefs-saved = Configurações de notificação salvas.
 mail-tracking-prefs-failed = Configurações de notificação não foram salvas.
 mail-count-selected = { $count } selecionadas
 mail-search-results = { $count } resultados para “{ $query }”
+mail-search-load-more = Carregar mais
+mail-search-loaded = { $count } carregados para “{ $query }”
+mail-search-loaded-count = { $count } carregados
+
+# #3675 — Mail compose toolbar commands (mail keeps its own namespace).
+mail-command-attach = Anexar arquivo
+mail-command-bold = Negrito
+mail-command-italic = Itálico
+mail-command-underline = Sublinhado
+mail-command-bulleted-list = Lista com marcadores
+mail-command-numbered-list = Lista numerada
+mail-command-insert-link = Inserir link
+mail-command-insert-image = Inserir imagem
+mail-command-insert-template = Inserir modelo
+mail-command-insert-signature = Inserir assinatura
+mail-placeholder-email = voce@exemplo.com

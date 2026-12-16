@@ -4,43 +4,84 @@
 
   const { state, t, escapeHtml, formatDate, humanizeText, openGoalsPanel } = app;
 
-
   // #3251 — the request carries the header filters (level, period, status); the
   // search stays client-side.
+  // #4049 — one monotonic sequence owns the whole read, so a response that is
+  // no longer the newest selection cannot touch state, surfaces or messages.
+  let objectiveLoads = 0;
+
   async function loadObjectives() {
+    const sequence = ++objectiveLoads;
     try {
       const url = typeof app.objectivesQuery === "function"
         ? app.objectivesQuery()
         : "/api/goals/objectives";
       const response = await fetch(url);
+      if (sequence !== objectiveLoads) return;
       if (!response.ok) {
         renderObjectivesLoadFailed();
         return;
       }
-      const data = await response.json();
-      state.objectives = Array.isArray(data) ? data : (data.objectives || []);
-      document.dispatchEvent(new CustomEvent("goals:objectives-loaded"));
-      const appEl = document.querySelector(".goals-app");
-      if (appEl) appEl.classList.toggle("has-objectives", state.objectives.length > 0);
-      renderObjectives();
-      renderListTable();
-      renderDashboardCards();
+      const payload = await response.json();
+      if (sequence !== objectiveLoads) return;
+      // #3373 — a 200 with an error body is not an empty objective list.
+      const rows = Array.isArray(payload)
+        ? payload
+        : (payload && Array.isArray(payload.objectives) ? payload.objectives : null);
+      if (!rows) {
+        renderObjectivesLoadFailed();
+        return;
+      }
+      commitObjectives(rows);
     } catch (e) {
+      if (sequence !== objectiveLoads) return;
       renderObjectivesLoadFailed();
       console.error("Failed to load objectives:", e);
     }
   }
 
-  // No objectives are invented to fill the grid: a failed read says so in the
-  // three surfaces the objectives appear in.
+  // The newest payload alone writes state and resets a stale selection.
+  function commitObjectives(rows) {
+    state.objectives = rows;
+    const selected = state.selectedObjective;
+    const kept = selected && rows.filter(function (objective) {
+      return objective && objective.id === selected.id;
+    })[0];
+    if (kept) state.selectedObjective = kept;
+    else if (selected) resetSelection();
+    document.dispatchEvent(new CustomEvent("goals:objectives-loaded"));
+    const appEl = document.querySelector(".goals-app");
+    if (appEl) appEl.classList.toggle("has-objectives", rows.length > 0);
+    renderObjectives();
+    renderListTable();
+    renderDashboardCards();
+  }
+
+  function resetSelection() {
+    state.selectedObjective = null;
+    const details = document.getElementById("objective-details");
+    if (details) {
+      details.innerHTML = `<p class="empty-message">${escapeHtml(t("goals-select-objective", "Select an objective first."))}</p>`;
+    }
+    if (typeof app.closeGoalsPanel === "function") app.closeGoalsPanel();
+  }
+
+  // A failed read says so in all three surfaces, with one retry.
   function renderObjectivesLoadFailed() {
-    const message = t("goals-objectives-load-failed", "Objectives could not be loaded.");
+    const text = t("goals-objectives-load-failed", "Objectives could not be loaded.");
+    // A current failure owns every surface: no old row or detail stays behind.
+    state.objectives = [];
+    if (state.selectedObjective) resetSelection();
+    const retry = '<button class="btn-secondary btn-sm" type="button" data-goals-load-retry>' +
+      escapeHtml(t("action-retry", "Retry")) + "</button>";
+    const markup = `<p class="empty-message">${escapeHtml(text)} ${retry}</p>`;
     const sidebar = document.getElementById("objectives-list");
-    if (sidebar) sidebar.innerHTML = `<p class="empty-message">${escapeHtml(message)}</p>`;
+    if (sidebar) sidebar.innerHTML = markup;
     const grid = document.querySelector(".goals-app .objectives-grid");
-    if (grid) grid.innerHTML = `<p class="empty-message">${escapeHtml(message)}</p>`;
+    if (grid) grid.innerHTML = markup;
     const body = document.getElementById("objectives-table-body");
-    if (body) body.innerHTML = `<p class="empty-message">${escapeHtml(message)}</p>`;
+    if (body) body.innerHTML = markup;
+    if (typeof app.announce === "function") app.announce(text);
   }
 
   function progressPercent(objective) {
@@ -239,6 +280,8 @@
       if (typeof app.loadRunsFor === "function") {
         await app.loadRunsFor(objective.id);
       }
+      // #4049 — another card may have been opened while the runs were read.
+      if (state.selectedObjective !== objective) return;
       if (typeof app.bindForObjective === "function") app.bindForObjective(objective);
       const list = document.getElementById("key-results-list");
       if (list) list.innerHTML = renderKeyResults(objective.key_results);
@@ -384,6 +427,13 @@
   document.addEventListener("click", function (event) {
     const trigger = event.target.closest && event.target.closest("[data-goal-open]");
     if (trigger) selectObjective(trigger.getAttribute("data-goal-open"));
+  });
+
+  // #4049 — Retry re-reads with the filters on screen now, so period, level,
+  // status and owner stay together as the same query the failed read used.
+  document.addEventListener("click", function (event) {
+    const retry = event.target.closest && event.target.closest("[data-goals-load-retry]");
+    if (retry) { retry.disabled = true; loadObjectives(); }
   });
 
   function refreshSelected() {

@@ -150,6 +150,17 @@ migration-conflict-reason-required = 接受警告必须填写书面原因。
 migration-exec-tab = 运行
 migration-exec-start = 启动迁移
 migration-exec-pause = 暂停
+migration-exec-review-resume = 检查恢复操作
+migration-exec-review-checkpoint = 最近的检查点：{at}
+migration-exec-review-staged-retries = 排队等待重试：{ $count }
+migration-exec-review-retries-ready = 继续后将处理排队等待重试的项目和尚未处理的项目。
+migration-exec-review-counts = 已确认 {confirmed} · 未解决 {unresolved} · 未处理 {untouched} · 已跳过 {skipped} · 未知 {unknown}
+migration-exec-review-new = 已暂停计划之外的新任务：{count}
+migration-exec-review-loading = 正在读取保存的检查点…
+migration-exec-review-ready = 恢复后会继续未处理的工作。请单独重试失败的项目。
+migration-exec-review-stale = 任务或计划已更改。请刷新检查结果。
+migration-exec-review-unverified = 无法验证已暂停的计划。破折号表示未知数量。请先检查映射和清单。
+migration-exec-review-unavailable = 无法读取保存的检查点。请刷新后重试。
 migration-exec-resume = 继续
 migration-exec-retry = 重试失败项
 migration-exec-cancel = 取消迁移
@@ -506,6 +517,14 @@ migration-cutover-verify-state-none = 未验证
 migration-cutover-verify-state-running = 运行中
 migration-cutover-verify-state-passed = 已通过
 migration-cutover-verify-state-failed = 失败
+migration-rollback-impact-title = 查看切换后的更改
+migration-rollback-impact-unavailable = 此任务没有切换后的评估。
+migration-rollback-impact-assessed = 切换时间：{cutover} · 只读报告生成时间：{assessed}。
+migration-rollback-impact-expired = 记录的恢复期限已过。
+migration-rollback-impact-unknown = 无法核实记录变更。迁移管理员需要先检查两个系统，再选择恢复方案。
+migration-rollback-impact-destination = 仅在目标端更改
+migration-rollback-impact-conflicts = 两端均有更改，需要审核
+migration-rollback-impact-unchanged = 未更改
 migration-cutover-rollback-title = 回滚
 migration-cutover-rollback-hint = 回滚会恢复原有路由和 SSO，保留目标数据但不启用，通知用户并记录原因。它绝不删除目标数据。
 migration-cutover-rollback-window = 窗口 {window}
@@ -619,3 +638,45 @@ migration-exec-mode-preview = 预览夹具——不是真实运行
 migration-exec-mode-dry-run = 试运行——无写入
 migration-exec-mode-verified = 已验证执行
 migration-exec-mode-run = 执行——等待验证
+
+migration-exec-review-dry-run-stale = 保存的映射或清单在上次试运行后已更改。
+
+migration-rollback-impact-source = 仅在源端更改
+
+migration-bundle-zip = 迁移 ZIP 包
+migration-bundle-review = 上传并审核
+migration-bundle-size = 请选择不超过 25 MiB 的 ZIP 文件。
+migration-bundle-reviewed = 计划已就绪。待导入 {pending} 项，已有 {skipped} 项，拒绝 {rejected} 项。
+migration-bundle-read-failed = 无法读取 ZIP 文件。
+migration-exec-state-pause-requested = 正在完成当前项目
+
+migration-bundle-retry-staged = 已将 {count} 项添加到恢复审核。
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = 只读评估。预览、刷新或关闭此面板不会更改路由或数据。
+migration-rollback-impact-scope = 范围：{surfaces} 个表面 · {records} 条记录 · 覆盖率 {coverage}。
+migration-rollback-impact-scope-unverified = 范围：{surfaces} 个表面 · 记录数未报告 · 覆盖率 {coverage}。
+migration-rollback-impact-coverage-complete = 完整
+migration-rollback-impact-coverage-partial = 部分
+migration-rollback-impact-coverage-unknown = 未知
+migration-rollback-impact-obsolete = 此评估已过期：切换修订已更改。使用前请刷新。
+migration-rollback-impact-freshness = 此报告已超过五分钟。确认恢复计划前请刷新。
+migration-rollback-impact-partial = 覆盖范围不完整。无法核实记录更改，因此并不表示零风险：迁移管理员必须先检查两个系统，再选择恢复计划。
+migration-rollback-impact-routing-pill = 通过回滚恢复
+migration-rollback-impact-routing-detail = {count} 个已路由表面：{surfaces}。
+migration-rollback-impact-routing-none = 此任务未记录任何已切换表面。
+migration-rollback-impact-unknown-group = 范围未核实
+migration-rollback-impact-not-verified = 未核实
+migration-rollback-impact-unknown-detail = 一个或两个台账缺失、不完整或不可信。任一侧的记录仍可能已更改。
+migration-rollback-impact-destination-detail = 这些编辑保留在目标端。回滚不会撤销它们；决定前请与负责人审核。
+migration-rollback-impact-conflicts-detail = 手动核对每条记录并选择保留哪个版本。不会自动合并。
+migration-rollback-impact-owner-default = 迁移管理员
+migration-rollback-impact-owner-review = 负责人：{owner} · {review}
+migration-rollback-impact-review-open = 待处理
+migration-rollback-impact-review-in-progress = 审核中
+migration-rollback-impact-review-resolved = 已审核
+migration-rollback-impact-no-reversal = 目标端编辑绝不会自动撤销。回滚仅恢复路由和 SSO；数据审核仍由负责人处理。
+migration-rollback-impact-refresh-required = 影响评估已过期。回滚前请刷新。
+
+# CI i18n remediation
+migration-dryrun-obsolete = The dry run finished for an older map or snapshot.

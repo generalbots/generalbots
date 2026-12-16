@@ -1,5 +1,9 @@
 "use strict";
 
+function driveAuthHeaders(defaults) {
+    return window.GBSessionCompat.headers(defaults);
+}
+
 async function apiRequest(endpoint, options = {}) {
     const url = API_BASE + endpoint;
     if (window.ApiClient) {
@@ -10,14 +14,10 @@ async function apiRequest(endpoint, options = {}) {
             throw err;
         }
     }
-    const defaultHeaders = { "Content-Type": "application/json" };
-    const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-    if (token) defaultHeaders["Authorization"] = "Bearer " + token;
+    const headers = new Headers(driveAuthHeaders({ "Content-Type": "application/json" }));
+    new Headers(options.headers).forEach((value, key) => headers.set(key, value));
     try {
-        const response = await fetch(url, {
-            headers: Object.assign({}, defaultHeaders, options.headers || {}),
-            ...options,
-        });
+        const response = await fetch(url, { ...options, headers });
         if (!response.ok) {
             const error = await response.json().catch(() => ({ error: response.statusText }));
             const message = error.message || error.error || response.statusText || "Request failed";
@@ -34,25 +34,26 @@ async function apiRequest(endpoint, options = {}) {
     }
 }
 
-async function fetchUserInfo() {
+async function fetchUserInfo(mount) {
     if (window.__BOT_IS_PUBLIC__) {
         userInfo = { is_anonymous: true, name: "Local User", roles: ["user"] };
         isAdmin = false;
         return;
     }
     try {
-        const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-        const headers = {};
-        if (token) headers["Authorization"] = "Bearer " + token;
-        const res = await fetch("/api/auth/me", { headers });
+        const res = await fetch("/api/auth/me", { headers: driveAuthHeaders() });
         if (res.ok) {
-            userInfo = await res.json();
+            const profile = await res.json();
+            if (mount && !driveRootIsCurrent(mount)) return;
+            userInfo = profile;
             isAdmin = userInfo.roles && userInfo.roles.some(function(r) { return r.toLowerCase() === "admin" || r.toLowerCase() === "superadmin"; });
         } else {
+            if (mount && !driveRootIsCurrent(mount)) return;
             userInfo = { is_anonymous: true, name: "Guest", roles: [] };
             isAdmin = false;
         }
     } catch (e) {
+        if (mount && !driveRootIsCurrent(mount)) return;
         console.warn("Failed to fetch user info:", e);
         userInfo = { is_anonymous: true, name: "Guest", roles: [] };
         isAdmin = false;
@@ -77,9 +78,7 @@ async function retryWithBackoff() {
 async function downloadFile(path, bucket) {
     try {
         const fileName = path.split("/").pop() || "download";
-        const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-        const headers = { "Content-Type": "application/json" };
-        if (token) headers["Authorization"] = "Bearer " + token;
+        const headers = driveAuthHeaders({ "Content-Type": "application/json" });
         const res = await fetch(API_BASE + "/download-binary", {
             method: "POST",
             headers: headers,
@@ -129,35 +128,83 @@ function isPreviewable(path) {
     return PREVIEWABLE_EXT.indexOf(getFileExt(path)) !== -1;
 }
 
+function officePreviewRefusalMessage(body) {
+    var policy = window.GBArtifactClassification;
+    var code = body && body.code;
+    var message = policy && typeof policy.messageForCode === "function"
+        ? policy.messageForCode(code) : null;
+    return message || null;
+}
+
+function stampDriveClassification(path, classification) {
+    if (!classification || !classification.level) return;
+    var content = document.getElementById("drive-content") || document.getElementById("file-grid");
+    if (!content || !content.querySelectorAll) return;
+    var rows = content.querySelectorAll(".file-card, .drive-file-item");
+    for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if (row.getAttribute("data-path") !== path) continue;
+        row.setAttribute("data-classification", classification.level);
+        if (classification.label) row.setAttribute("data-classification-label", classification.label);
+        if (classification.watermark) row.setAttribute("data-watermark", classification.watermark);
+        row.removeAttribute("data-artifact-classified");
+    }
+    var policy = window.GBArtifactClassification;
+    if (policy && typeof policy.decorateThumbnails === "function") {
+        policy.decorateThumbnails(content);
+    }
+}
+
 async function previewFile(path, bucket) {
     try {
         var fileName = path.split("/").pop() || "preview";
         var ext = getFileExt(path);
         var previewBucket = bucket || getEffectiveBucket();
+        const previewScope = currentScope;
+        const mountGeneration = driveMountGeneration;
         showNotification("Loading preview...", "info");
-        const headers = { "Content-Type": "application/json" };
-        const token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-        if (token) headers["Authorization"] = "Bearer " + token;
+        if (window.loadDriveFeature) await window.loadDriveFeature("preview");
+        if (mountGeneration !== driveMountGeneration) return;
         if (OFFICE_PREVIEW_EXT.indexOf(ext) !== -1 && !parseLocalBucket(previewBucket)) {
             const office = await fetch(
                 "/api/files/office-preview?bucket=" + encodeURIComponent(previewBucket) +
                 "&path=" + encodeURIComponent(path),
-                { headers: token ? { "Authorization": "Bearer " + token } : {} }
+                { headers: driveAuthHeaders() }
             );
-            if (!office.ok) throw new Error("HTTP " + office.status);
-            showOfficePreviewModal(fileName, await office.text());
+            if (!office.ok) {
+                var denial = await office.json().catch(function () { return null; });
+                var refusal = new Error("HTTP " + office.status);
+                refusal.body = denial;
+                throw refusal;
+            }
+            const html = await office.text();
+            if (mountGeneration === driveMountGeneration) {
+                var officeClassification = window.GBArtifactClassification &&
+                    typeof window.GBArtifactClassification.classificationFromHtml === "function"
+                    ? window.GBArtifactClassification.classificationFromHtml(html) : null;
+                if (officeClassification) stampDriveClassification(path, officeClassification);
+                showOfficePreviewModal(fileName, html);
+            }
             return;
         }
         const response = await fetch(API_BASE + "/download-inline", {
             method: "POST",
-            headers: headers,
-            body: JSON.stringify({ bucket: previewBucket, path: path, scope: currentScope }),
+            headers: driveAuthHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ bucket: previewBucket, path: path, scope: previewScope }),
         });
         if (!response.ok) throw new Error("HTTP " + response.status);
+        var policy = window.GBArtifactClassification;
+        var classification = policy && typeof policy.readResponse === "function"
+            ? policy.readResponse(response) : null;
         const blob = await response.blob();
-        showPreviewModal(fileName, ext, blob, path);
+        if (mountGeneration === driveMountGeneration) showPreviewModal(fileName, ext, blob, path, classification);
     } catch (err) {
-        showNotification("Preview failed: " + err.message, "error");
+        var refusalText = officePreviewRefusalMessage(err && err.body);
+        if (refusalText) {
+            showNotification(refusalText, "error");
+            return;
+        }
+        if (typeof gbT === "function") showNotification(gbT("drive-preview-error", "Preview failed"), "error");
     }
 }
 

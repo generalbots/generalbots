@@ -3,10 +3,31 @@ use axum::http::HeaderMap;
 
 pub(super) async fn list_apps(
     State(state): State<Arc<WebaState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Query(query): Query<ListQuery>,
 ) -> Json<Vec<WebApp>> {
     let apps = state.apps.read().await;
-    let mut result: Vec<WebApp> = apps.values().cloned().collect();
+    // Resolve the caller's tenant once: the ownership test is per row, the
+    // credential/DB lookup behind it must not be.
+    let caller = crate::weba_scope::requester_owner(&headers);
+    let platform_admin = user.is_admin();
+    let local_owner = is_desktop_local(&user);
+    let mut result: Vec<WebApp> = apps
+        .values()
+        .filter(|app| {
+            crate::weba_scope::caller_owns_site(
+                crate::weba_scope::SiteOwner {
+                    branch_id: app.branch_id,
+                    org_id: app.org_id,
+                },
+                caller,
+                platform_admin,
+                local_owner,
+            )
+        })
+        .cloned()
+        .collect();
 
     if let Some(status) = query.status {
         result.retain(|app| {
@@ -125,6 +146,8 @@ fn unique_slug<'a>(taken: impl Iterator<Item = &'a str>, base: &str) -> String {
 
 pub(super) async fn get_app(
     State(state): State<Arc<WebaState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<WebApp>, StatusCode> {
     state
@@ -132,6 +155,7 @@ pub(super) async fn get_app(
         .read()
         .await
         .get(&id)
+        .filter(|app| may_manage_site(&headers, &user, app))
         .cloned()
         .map(Json)
         .ok_or(StatusCode::NOT_FOUND)
@@ -140,6 +164,7 @@ pub(super) async fn get_app(
 pub(super) async fn update_app(
     State(state): State<Arc<WebaState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateAppRequest>,
 ) -> Result<Json<WebApp>, StatusCode> {
@@ -154,7 +179,10 @@ pub(super) async fn update_app(
     }
 
     let mut apps = state.apps.write().await;
-    let app = apps.get_mut(&id).ok_or(StatusCode::NOT_FOUND)?;
+    let app = apps
+        .get_mut(&id)
+        .filter(|app| may_manage_site(&headers, &user, app))
+        .ok_or(StatusCode::NOT_FOUND)?;
 
     if let Some(name) = req.name {
         app.name.clone_from(&name);
@@ -179,8 +207,21 @@ pub(super) async fn update_app(
 
 pub(super) async fn delete_app(
     State(state): State<Arc<WebaState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> StatusCode {
+    // A foreign id and a missing id answer the same 404: the caller may only
+    // delete a site its tenant owns (#3629).
+    let allowed = state
+        .apps
+        .read()
+        .await
+        .get(&id)
+        .is_some_and(|app| may_manage_site(&headers, &user, app));
+    if !allowed {
+        return StatusCode::NOT_FOUND;
+    }
     // Submissions and clicks belong to the site, not to the store: deleting the
     // page must delete its captures too (#3078).
     if state.forget_site(id).await {
@@ -194,10 +235,16 @@ pub(super) async fn delete_app(
 /// owner (u2 in the XRM-D16 UAT) verifies that a public submit became a lead.
 pub(super) async fn list_submissions(
     State(state): State<Arc<WebaState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     let apps = state.apps.read().await;
-    let app = apps.get(&id).cloned().ok_or(StatusCode::NOT_FOUND)?;
+    let app = apps
+        .get(&id)
+        .filter(|app| may_manage_site(&headers, &user, app))
+        .cloned()
+        .ok_or(StatusCode::NOT_FOUND)?;
     drop(apps);
     let submissions = state.submissions.read().await;
     let mut matched: Vec<&crate::persistence::FormSubmission> = submissions
@@ -212,110 +259,6 @@ pub(super) async fn list_submissions(
     })))
 }
 
-pub(super) async fn list_pages(
-    State(state): State<Arc<WebaState>>,
-    Path(app_id): Path<Uuid>,
-) -> Json<Vec<WebAppPage>> {
-    let pages = state.pages.read().await;
-    let result: Vec<WebAppPage> = pages
-        .values()
-        .filter(|p| p.app_id == app_id)
-        .cloned()
-        .collect();
-    Json(result)
-}
-
-pub(super) async fn create_page(
-    State(state): State<Arc<WebaState>>,
-    Path(app_id): Path<Uuid>,
-    Json(req): Json<CreatePageRequest>,
-) -> Result<Json<WebAppPage>, StatusCode> {
-    let apps = state.apps.read().await;
-    if !apps.contains_key(&app_id) {
-        return Err(StatusCode::NOT_FOUND);
-    }
-    drop(apps);
-
-    let now = chrono::Utc::now();
-    let id = Uuid::new_v4();
-
-    let page = WebAppPage {
-        id,
-        app_id,
-        path: req.path,
-        title: req.title,
-        content: req.content,
-        layout: req.layout,
-        is_index: req.is_index,
-        created_at: now,
-        updated_at: now,
-    };
-
-    state.pages.write().await.insert(id, page.clone());
-    state.persist().await;
-
-    Ok(Json(page))
-}
-
-pub(super) async fn get_page(
-    State(state): State<Arc<WebaState>>,
-    Path((app_id, page_id)): Path<(Uuid, Uuid)>,
-) -> Result<Json<WebAppPage>, StatusCode> {
-    state
-        .pages
-        .read()
-        .await
-        .get(&page_id)
-        .filter(|p| p.app_id == app_id)
-        .cloned()
-        .map(Json)
-        .ok_or(StatusCode::NOT_FOUND)
-}
-
-pub(super) async fn update_page(
-    State(state): State<Arc<WebaState>>,
-    Path((app_id, page_id)): Path<(Uuid, Uuid)>,
-    Json(req): Json<CreatePageRequest>,
-) -> Result<Json<WebAppPage>, StatusCode> {
-    let mut pages = state.pages.write().await;
-    let page = pages
-        .get_mut(&page_id)
-        .filter(|p| p.app_id == app_id)
-        .ok_or(StatusCode::NOT_FOUND)?;
-
-    page.path = req.path;
-    page.title = req.title;
-    page.content = req.content;
-    page.layout = req.layout;
-    page.is_index = req.is_index;
-    page.updated_at = chrono::Utc::now();
-    let result = page.clone();
-    drop(pages);
-    state.persist().await;
-
-    Ok(Json(result))
-}
-
-pub(super) async fn delete_page(
-    State(state): State<Arc<WebaState>>,
-    Path((app_id, page_id)): Path<(Uuid, Uuid)>,
-) -> StatusCode {
-    let mut pages = state.pages.write().await;
-    let exists = pages
-        .get(&page_id)
-        .is_some_and(|page| page.app_id == app_id);
-    if exists {
-        pages.remove(&page_id);
-    }
-    drop(pages);
-    if exists {
-        state.persist().await;
-        StatusCode::NO_CONTENT
-    } else {
-        StatusCode::NOT_FOUND
-    }
-}
-
 pub(super) async fn publish_app(
     State(state): State<Arc<WebaState>>,
     Extension(user): Extension<AuthenticatedUser>,
@@ -323,6 +266,14 @@ pub(super) async fn publish_app(
     Path(id): Path<Uuid>,
 ) -> Result<Json<WebApp>, StatusCode> {
     authorize_publisher(&user)?;
+    // Publishing is also a tenant operation: an admin of another tenant may not
+    // flip this site's status or read its draft rebind (#3629).
+    {
+        let apps = state.apps.read().await;
+        apps.get(&id)
+            .filter(|app| may_manage_site(&headers, &user, app))
+            .ok_or(StatusCode::NOT_FOUND)?;
+    }
     // A site created before #3078 has no page: publishing it produced a live
     // snapshot with nothing to render. Seed the index form first (idempotent).
     ensure_index_page(&state, id).await?;
@@ -399,9 +350,16 @@ async fn ensure_index_page(state: &Arc<WebaState>, app_id: Uuid) -> Result<(), S
 pub(super) async fn unpublish_app(
     State(state): State<Arc<WebaState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, StatusCode> {
     authorize_publisher(&user)?;
+    {
+        let apps = state.apps.read().await;
+        apps.get(&id)
+            .filter(|app| may_manage_site(&headers, &user, app))
+            .ok_or(StatusCode::NOT_FOUND)?;
+    }
     if state.unpublish(id).await {
         Ok(StatusCode::NO_CONTENT)
     } else {

@@ -270,7 +270,8 @@
     }
 
     function toggleGroup(id) {
-      state.collapsed[id] = isExpanded(id, false);
+      var row = state.byId[id];
+      state.collapsed[id] = !!(row && row.expanded);
       render();
     }
 

@@ -8,7 +8,7 @@
 use crate::auth::SheetError;
 use crate::export::{
     export_to_csv, export_to_html, export_to_json, export_to_markdown, export_to_ods,
-    export_to_pdf_data_with,
+    export_to_pdf_data_with_pages,
 };
 use crate::types::{ExportRequest, Spreadsheet};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -49,6 +49,20 @@ pub fn render_export(
     req: &ExportRequest,
     watermark: Option<&str>,
 ) -> Result<(HeaderMap, Vec<u8>), SheetError> {
+    // #3701 — a first-viewport preview is not the whole workbook. Rendering it
+    // would produce a download that silently omits every unloaded cell, so the
+    // export is refused (and the source file stays untouched).
+    #[cfg(feature = "xlsx")]
+    if crate::storage::xlsx_first_window::is_preview_sheet(sheet) {
+        return Err((
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": "This sheet is still a first-viewport preview; wait for the full workbook before exporting.",
+                "code": "sheet_preview_incomplete",
+            })),
+        ));
+    }
+
     match req.format.as_str() {
         "csv" => {
             let csv = export_to_csv(sheet);
@@ -151,10 +165,18 @@ pub fn render_export(
             Ok((content_headers("text/markdown"), md.into_bytes()))
         }
         "pdf" => {
-            let pdf = export_to_pdf_data_with(sheet, false, 1.0, watermark).map_err(internal)?;
+            // #3807 — the downloaded PDF uses the same orientation and scale
+            // the dialog previewed; a preview that says landscape 150% must
+            // produce a landscape 150% file, not the old portrait 100% default.
+            let (landscape, scale) = super::print_scale::layout_from_request(
+                req.orientation.as_deref(),
+                req.scale.as_deref(),
+            )?;
+            let (pdf, _pages) =
+                export_to_pdf_data_with_pages(sheet, landscape, scale, watermark).map_err(internal)?;
             // Stream the bytes: the download UI saves the response body as a
             // file, so returning base64 here produced a corrupt PDF. The print
-            // preview builds its own data URL from `export_to_pdf_data_with`.
+            // preview builds its own data URL from the same renderer.
             Ok((content_headers("application/pdf"), pdf))
         }
         _ => Err((

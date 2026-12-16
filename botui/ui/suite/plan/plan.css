@@ -163,8 +163,18 @@
 .plan-card-progress-text { font-size: var(--text-2xs); color: var(--text-secondary); min-width: 28px; text-align: right; }
 
 /* Gantt view */
-.plan-gantt-scroll { height: 100%; overflow: auto; padding: 16px; }
+/* #3992 — the timeline owns its horizontal scroll, so the page never grows
+   sideways in a narrow app window or on a phone. */
+.plan-gantt-scroll { box-sizing: border-box; height: 100%; max-width: 100%; overflow: auto; overscroll-behavior-x: contain; padding: 16px; }
+.plan-gantt-scroll:focus-visible { box-shadow: var(--id-focus); outline: none; }
 .plan-gantt-wrap { position: relative; }
+.plan-gantt-status {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 8px 16px 0; padding: 8px 12px;
+  background: var(--id-fill); border: 1px solid var(--id-line); border-radius: var(--id-radius-control);
+  color: var(--text-primary); font-size: var(--id-text-xs);
+}
+.plan-gantt-status-message { min-width: 0; }
 .plan-gantt-header { display: flex; border-bottom: 1px solid var(--border-color); position: sticky; top: 0; background: var(--bg-primary); z-index: 4; }
 .plan-gantt-corner {
   position: sticky; left: 0; z-index: 5;
@@ -185,7 +195,7 @@
 .plan-gantt-day-num { font-weight: 600; }
 .plan-gantt-day-name { font-size: var(--text-2xs); }
 .plan-gantt-today-line { position: absolute; width: 2px; background: var(--danger); z-index: 3; pointer-events: none; }
-.plan-gantt-row { display: flex; border-bottom: 1px solid var(--bg-secondary); position: relative; }
+.plan-gantt-row { display: flex; min-height: 44px; cursor: pointer; border-bottom: 1px solid var(--bg-secondary); position: relative; }
 .plan-gantt-label {
   position: sticky; left: 0; z-index: 2;
   background: var(--bg-primary); border-right: 1px solid var(--border-color);
@@ -194,7 +204,8 @@
   font-size: var(--text-2xs);
 }
 .plan-gantt-label-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plan-gantt-label-meta { font-size: var(--text-2xs); color: var(--text-secondary); display: flex; gap: 8px; }
+.plan-gantt-label-meta { font-size: var(--text-2xs); color: var(--text-secondary); display: flex; gap: 8px; flex-wrap: wrap; }
+.plan-gantt-label-dates { font-variant-numeric: tabular-nums; }
 .plan-gantt-bar {
   position: absolute;
   height: 22px;
@@ -206,6 +217,7 @@
   transition: transform 0.15s;
 }
 .plan-gantt-bar:hover { transform: translateY(-1px); box-shadow: var(--shadow); z-index: 6; }
+.plan-gantt-bar:focus-visible { box-shadow: var(--id-focus); outline: none; }
 .plan-gantt-bar-progress { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--id-surface-solid) 25%, transparent); pointer-events: none; }
 .plan-gantt-bar-title { position: relative; padding: 0 8px; font-size: var(--text-2xs); font-weight: 500; color: var(--id-surface-solid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

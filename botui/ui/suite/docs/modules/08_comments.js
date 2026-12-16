@@ -21,9 +21,27 @@
     pending = null;
   }
 
-  function showChip(rect, start, end) {
+  /* #3709 — a virtualized article only mounts a bounded page window, so a
+   * document-wide DOM offset is not stable across a scroll. Capture the
+   * block-scoped anchor (model block id + offset) instead and key the comment
+   * resource by it. */
+  function selectionRange(a) {
+    var anchors = window.DocsLarge && window.DocsLarge.Virtual &&
+      window.DocsLarge.Virtual.Anchors;
+    var saved = anchors && a && a.__docsVirtualCtrl ? anchors.capture(a) : null;
+    if (saved) {
+      return { start: saved.startGlobal, end: saved.endGlobal, anchor: saved };
+    }
+    return getSelectionCharacterOffsets(a);
+  }
+
+  function showChip(rect, range) {
     hideChip();
-    pending = { start: start, end: end };
+    pending = {
+      start: range.start,
+      end: range.end,
+      anchor: range.anchor || null
+    };
     chip = document.createElement("button");
     chip.type = "button";
     chip.innerHTML = (window.GBIcons ? window.GBIcons.html("message", 13) : "") + " " + docsT("docs-comment", "Comment");
@@ -35,21 +53,32 @@
     chip.style.top = Math.max(8, rect.bottom + 6) + "px";
     chip.addEventListener("pointerdown", function (e) { e.preventDefault(); });
     chip.addEventListener("click", function () {
-      var sel = pending || { start: 0, end: 0 };
+      var sel = pending || { start: 0, end: 0, anchor: null };
       hideChip();
-      openRangeComments(sel.start, sel.end);
+      openRangeComments(sel);
     });
     document.body.appendChild(chip);
   }
 
-  function openRangeComments(start, end) {
+  function resourceKey(selection) {
+    var anchor = selection.anchor;
+    if (anchor && anchor.anchorId) {
+      return anchor.anchorId + "~" + anchor.offset + "-" + anchor.endOffset;
+    }
+    var s = Math.min(selection.start, selection.end);
+    var e = Math.max(selection.start, selection.end);
+    return s + "-" + e;
+  }
+
+  function openRangeComments(selection) {
     if (!window.GBCollabComments) return;
-    var s = Math.min(start, end);
-    var e = Math.max(start, end);
+    var s = Math.min(selection.start, selection.end);
+    var e = Math.max(selection.start, selection.end);
     window.GBCollabComments.open({
       resourceType: "docs:range",
-      resourceId: docId() + ":" + s + "-" + e,
+      resourceId: docId() + ":" + resourceKey(selection),
       title: "Comment on selection (" + s + "\u2013" + e + ")",
+      anchor: selection.anchor || null,
     });
   }
 
@@ -60,11 +89,11 @@
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { hideChip(); return; }
     var range = sel.getRangeAt(0);
     if (!a.contains(range.commonAncestorContainer)) { hideChip(); return; }
-    var offs = getSelectionCharacterOffsets(a);
-    if (offs.start === offs.end) { hideChip(); return; }
+    var offs = selectionRange(a);
+    if (!offs || offs.start === offs.end) { hideChip(); return; }
     var rects = range.getClientRects();
     if (!rects || !rects.length) { hideChip(); return; }
-    showChip(rects[rects.length - 1], offs.start, offs.end);
+    showChip(rects[rects.length - 1], offs);
   }
 
   function schedule() {

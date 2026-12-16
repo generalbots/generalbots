@@ -58,3 +58,6 @@ video-image-to-video-failed = The clip could not be generated.
 video-image-to-video-error = The clip request was refused.
 video-image-to-video-download = Download clip
 video-image-to-video-still-running = The clip is still rendering. Send the request again in a moment to check on it.
+
+# CI i18n remediation
+video-image-to-video-history = Recent clips

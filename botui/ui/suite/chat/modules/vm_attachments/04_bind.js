@@ -132,7 +132,7 @@ function vmBindAttachment(card) {
         .then(function (url) {
           if (inlineViewable || officeDoc) {
             return vmFetchBlobUrl(url).then(function (blobUrl) {
-              window.open(blobUrl, "_blank", "noopener");
+              window.GBOpen.external(blobUrl);
               setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 60000);
             });
           }

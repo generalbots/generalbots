@@ -46,26 +46,88 @@
             cursor: pointer;
         }
         html[data-shell-mode="compact"] .main-wrapper { width: 100vw; }
-        /* Leave room for the fixed 44px drawer button, including when the
-           active window is maximized against the left edge. */
+        /* #4144 — a phone window is the app, not a desktop frame. The title
+           row leaves the layout and becomes a small floating control cluster
+           (close/minimize stay reachable); the frame loses its inset, border,
+           radius and shadow so the app owns the whole viewport. */
         html[data-shell-mode="compact"] :is(.window-header, .window-header-glass) {
-            padding-left: calc(52px + var(--id-space-2));
-            min-height: calc(52px + env(safe-area-inset-top, 0px));
-            padding-top: env(safe-area-inset-top, 0px);
+            position: absolute;
+            top: env(safe-area-inset-top, 0px);
+            right: env(safe-area-inset-right, 0px);
+            left: auto;
+            width: auto;
+            height: auto;
+            min-height: 0;
+            display: flex;
+            grid-template-columns: none;
+            margin: 6px;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            box-shadow: none;
+            justify-content: flex-end;
+            pointer-events: none;
+            z-index: 20;
+        }
+        html[data-shell-mode="compact"] :is(.window-header-lead, .window-title) {
+            display: none;
+        }
+        html[data-shell-mode="compact"] .window-header > div:first-child {
+            display: none;
+        }
+        html[data-shell-mode="compact"] .window-dot-controls {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid var(--id-line);
+            border-radius: var(--id-radius-bar);
+            background: color-mix(in srgb, var(--id-surface-solid) 88%, transparent);
+            box-shadow: var(--id-shadow-float);
+            pointer-events: auto;
+            backdrop-filter: var(--win-blur);
+            -webkit-backdrop-filter: var(--win-blur);
+        }
+        /* Coarse-pointer phones get real touch targets even in the floating
+           cluster. The desktop keeps its compact 32x26 caption controls. */
+        html[data-shell-mode="compact"] .window-dot-controls > * {
+            min-width: 44px;
+            min-height: 44px;
+        }
+        html[data-shell-mode="compact"] .window-chat-btn-label {
+            display: none;
         }
         html[data-shell-mode="compact"] .window-element,
         html[data-shell-mode="compact"] .window-element-glass {
-            left: 0;
-            top: 0;
-            width: 100vw;
-            max-width: none;
-            height: calc(100vh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px));
-            height: calc(100dvh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px));
-            border-radius: 0;
+            left: env(safe-area-inset-left, 0px) !important;
+            top: env(safe-area-inset-top, 0px) !important;
+            width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
+            max-width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
+            /* The window surface reaches the bottom edge; the taskbar and the
+               compact app switcher float above it and the scroll padding below
+               keeps their last rows reachable. */
+            height: calc(100vh - env(safe-area-inset-top, 0px)) !important;
+            height: calc(100dvh - env(safe-area-inset-top, 0px)) !important;
+            max-height: calc(100vh - env(safe-area-inset-top, 0px)) !important;
+            max-height: calc(100dvh - env(safe-area-inset-top, 0px)) !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
         }
-        html[data-shell-mode="compact"] .window-element .window-body,
-        html[data-shell-mode="compact"] .window-element-glass .window-body {
-            height: calc(100% - 34px);
+        /* The desktop status line is chrome too; the taskbar owns status on a
+           phone and the freed row belongs to the app. */
+        html[data-shell-mode="compact"] :is(.window-element, .window-element-glass) > :is(.window-statusbar, .window-status-bar, .statusbar) {
+            display: none !important;
+        }
+        html[data-shell-mode="compact"] :is(.window-element, .window-element-glass) :is(.window-body, .window-body-glass) {
+            height: auto;
+            min-height: 0;
+            padding-bottom: calc(var(--gb-chrome-bottom, var(--taskbar-h, 30px)) + env(safe-area-inset-bottom, 0px));
+        }
+        /* The single-app switcher is 44px high plus its 8px offset: reserve it
+           inside the scroll surface, never in the window frame. */
+        html[data-shell-mode="compact"][data-gb-layout="single"] :is(.window-element, .window-element-glass) :is(.window-body, .window-body-glass) {
+            padding-bottom: calc(var(--gb-chrome-bottom, var(--taskbar-h, 30px)) + 56px + env(safe-area-inset-bottom, 0px));
         }
         /* The composer needs the width for the message, not a model legend. */
         html[data-shell-mode="compact"] #modelPicker { display: none; }

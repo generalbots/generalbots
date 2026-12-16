@@ -64,7 +64,9 @@ mod tests {
         let page = index_page(Uuid::new_v4(), "day-16", "Day 16 <Campaign>");
         assert!(page.is_index);
         assert_eq!(page.path, "/");
-        assert!(page.content.contains("action=\"/forms/day-16/submit-form\""));
+        assert!(page
+            .content
+            .contains("action=\"/forms/day-16/submit-form\""));
         assert!(page.content.contains("name=\"email\""));
         assert!(page.content.contains(CAMPAIGN_PLACEHOLDER));
         // The site name is escaped, never injected as markup.

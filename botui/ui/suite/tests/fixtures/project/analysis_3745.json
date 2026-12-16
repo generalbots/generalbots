@@ -1,0 +1,33 @@
+{
+  "project_id": "37450000-0000-4000-8000-000000000000",
+  "critical_path_tasks": [
+    "37450000-0000-4000-8000-000000000001",
+    "37450000-0000-4000-8000-000000000002"
+  ],
+  "total_duration_days": 7,
+  "float_analysis": [
+    {
+      "task_id": "37450000-0000-4000-8000-000000000001",
+      "task_name": "A",
+      "early_start": "2026-01-01",
+      "early_finish": "2026-01-03",
+      "late_start": "2026-01-01",
+      "late_finish": "2026-01-03",
+      "total_float_days": 0,
+      "free_float_days": 0,
+      "is_critical": true
+    },
+    {
+      "task_id": "37450000-0000-4000-8000-000000000002",
+      "task_name": "B",
+      "early_start": "2026-01-06",
+      "early_finish": "2026-01-07",
+      "late_start": "2026-01-06",
+      "late_finish": "2026-01-07",
+      "total_float_days": 0,
+      "free_float_days": 0,
+      "is_critical": true
+    }
+  ],
+  "calculated_at": "2026-01-10T00:00:00Z"
+}

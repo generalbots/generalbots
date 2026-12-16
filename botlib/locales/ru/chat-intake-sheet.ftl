@@ -21,3 +21,19 @@ gb-intake-recording = Запись... снова заглушить голос, 
 gb-intake-recorded = Сообщение присоединено.
 gb-intake-unsupported = Этот параметр на этом устройстве отсутствует.
 gb-intake-error = Невозможно прикрепить файл.
+
+# #3708 — one Add chooser and a visible Voice/recording surface.
+gb-intake-drive = Drive
+gb-intake-privacy = Камера и микрофон запускаются только после вашего выбора. Файлы остаются здесь до отправки.
+gb-intake-drive-unavailable = Drive недоступен в этом рабочем пространстве.
+gb-intake-camera-unavailable = Камера недоступна в этом рабочем пространстве.
+gb-voice-settings-title = Голос
+gb-voice-privacy = Доступ к микрофону начинается только после вашего выбора. Запись прикрепляется к черновику; ничего не отправляется до нажатия «Отправить».
+gb-voice-recording = Запись
+gb-voice-recording-live = Живой голос
+gb-voice-recording-stop = Остановить
+gb-voice-recording-stop-label = Остановить запись
+gb-voice-recording-started = Запись начата. Нажмите «Остановить», чтобы завершить.
+gb-voice-recording-stopped = Запись остановлена.
+chat-voice-attached = Голосовое сообщение прикреплено. Проверьте и нажмите «Отправить».
+chat-camera-attached = Фото прикреплено. Проверьте и нажмите «Отправить».

@@ -2,6 +2,7 @@
 
 desktop-document-title = General Bots 桌面
 sidebar-toggle = 切换侧边栏
+gb-frame-nav-label = 导航
 sidebar-collapsed-chat = 聊天
 sidebar-collapsed-terminal = 终端
 sidebar-collapsed-drive = 云端硬盘
@@ -110,6 +111,7 @@ sidebar-sign-in = 登录
 sidebar-add-pin = 添加 PIN
 
 collab-collaborators = 协作者({ $count })
+collab-audience-participant = 参与者
 collab-no-one-else = 没有其他人在此
 collab-unavailable = 协作不可用
 collab-retry = 重试
@@ -182,6 +184,7 @@ activity-request-failed = 请求失败({ $status })
 activity-load-more = 加载更多
 activity-loading = 正在加载…
 activity-empty = 暂无活动
+activity-hidden = 活动详情已按文档分类隐藏
 activity-action-create = 创建了
 activity-action-edit = 编辑了
 activity-action-comment = 评论了
@@ -223,7 +226,7 @@ snap-layout-top-left = 左上
 snap-layout-top = 上半部分
 snap-layout-top-right = 右上
 snap-layout-left = 左半部分
-snap-layout-full = 最大化
+snap-layout-full = 填满工作区
 snap-layout-right = 右半部分
 snap-layout-bottom-left = 左下
 snap-layout-bottom = 下半部分
@@ -231,6 +234,10 @@ snap-layout-bottom-right = 右下
 snap-layout-third-left = 左侧三分之一
 snap-layout-two-thirds = 三分之二
 snap-layout-third-right = 右侧三分之一
+snap-picker-help = 选择布局。按 Esc 键关闭。
+snap-status-applied = 已应用布局：{ $layout }
+snap-status-restored = 已恢复浮动窗口。
+snap-restore-window = 恢复浮动窗口
 
 wstabs-close-tab = 关闭标签页
 wstabs-new-tab = 新建工作区标签页
@@ -376,6 +383,25 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = 您没有权限导出此文档。
 docs-save-denied = 您没有权限编辑此文档。
+docs-save-denied-not-saved = 您没有权限编辑此文档 — 您的更改未保存。请保存副本以保留更改。
+docs-save-failed = 保存失败 — 您的更改未保存
+docs-save-draft-kept = 保存失败 — 草稿已保存在本地
+docs-save-merged = 已合并其他编辑者的更改
+docs-save-conflict = 冲突 — 已保留两个版本；请检查文档
+docs-save-version-warning = 其他编辑者先保存了 — 你的草稿仍被保留
+docs-save-draft-lost = 保存失败 — 更改未保存，且无法保留本地副本
+docs-save-retry = 重试
+docs-save-copy = 保存副本
+docs-offline-draft-saved = 您已离线 — 更改已保存在本地
+docs-local-copy-ready = 保存失败。本地草稿可用。
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = 您有来自上一会话的未保存更改
+offline-draft-restore = 恢复
+offline-draft-expired = 本地草稿已过期并被删除。
+offline-draft-legacy = 旧版本的本地草稿无法安全恢复。
+offline-draft-corrupt = 无法读取本地草稿，已将其删除。
+offline-draft-newer = 本地草稿由较新版本创建，无法在此恢复。
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = 主要应用
@@ -420,3 +446,23 @@ selection-pill-dismiss = 取消选择
 selection-pill-label = 已选择：{ $title }
 selection-opened-chat = 已将所选内容添加到聊天。未向机器人发送任何内容。
 selection-unavailable = 打开聊天以使用此选择。
+window-switcher-label = 打开的应用程序
+window-switcher-showing = 正在显示 { $app }
+window-switcher-open = 显示 { $app }
+
+# #3799 — task-specific Office close dialogs
+office-close-discard = 不保存并关闭
+office-close-keep = 继续编辑
+office-task-working = 正在处理…
+docs-close-title = 关闭文档？
+docs-close-unsaved = 更改未保存。现在关闭将丢弃这些更改。
+docs-close-degraded = 文档副本已保存，但原始文件未更新。现在关闭将丢弃剩余的更改。
+sheet-close-title = 关闭电子表格？
+sheet-close-unsaved = 无法保存更改。现在关闭将丢弃这些更改。
+modal-details = 技术详情
+slides-delete-title = 删除演示文稿？
+slides-delete-body = 演示文稿及其所有幻灯片将被永久删除。此操作无法撤销。
+slides-delete-action = 删除演示文稿
+slides-delete-cancel = 保留演示文稿
+slides-delete-untitled = 未命名演示文稿
+slides-delete-error = 无法删除演示文稿。请重试。

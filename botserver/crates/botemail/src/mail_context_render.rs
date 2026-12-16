@@ -13,6 +13,20 @@ fn escape(value: &str) -> String {
     botsecurity_core::validation::sanitize_html(value)
 }
 
+/// Percent-encodes a value placed in a query parameter (the `return` path).
+fn encode_component(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(byte as char);
+            }
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}
+
 fn kind_key(kind: &str) -> &'static str {
     match kind {
         "account" => "mail-related-account",
@@ -102,7 +116,7 @@ fn linked_html(context: &ContextData, folder: &str) -> String {
             "/xrm?record_type={}&record_id={}&return={}",
             escape(&row.kind),
             row.record_id,
-            escape(&return_path)
+            encode_component(&return_path)
         );
         if let Err(error) = write!(
             html,

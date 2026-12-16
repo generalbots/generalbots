@@ -20,8 +20,10 @@ use std::sync::Arc;
 use axum::extract::{Extension, Query};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use botsecurity_auth::access_policy::tenant_in_scope;
 use botsecurity_auth::auth_provider::AuthProvider;
 use botsecurity_auth::saas_jwt_auth::SaasJwtAuthProvider;
+use botsecurity_core::verified_jwt::verify_hs256_jwt;
 
 use crate::domains::ProjectDomains;
 use crate::types::DbPool;
@@ -80,12 +82,21 @@ async fn authorize(
     // never pass this gate.
     let secret = botsecurity_core::verified_jwt::resolve_saas_jwt_secret()
         .map_err(|error| format!("saas jwt secret unavailable: {error}"))?;
+    // #3641 — verify the tenant claims with the same verifier the rest of the
+    // server uses. The provider below repeats signature/expiry validation for
+    // its revocation check; this copy is what the binding is compared against.
+    let claims =
+        verify_hs256_jwt(token, &secret).map_err(|error| format!("invalid token: {error:?}"))?;
     let provider = SaasJwtAuthProvider::new(secret);
     let user = provider
         .authenticate(token)
         .await
         .map_err(|e| format!("invalid token: {e:?}"))?;
-    let email = user.email.unwrap_or_else(String::new);
+    let email = claims
+        .email
+        .clone()
+        .or_else(|| user.email.clone())
+        .unwrap_or_else(String::new);
     if bind.access == "rbac" {
         let allowed = bind.allowed_emails.as_deref().unwrap_or("");
         if allowed.is_empty() || !email_allowed(allowed, &email) {
@@ -94,6 +105,20 @@ async fn authorize(
                 bind.domain
             ));
         }
+    } else if !tenant_in_scope(
+        Some(bind.org_id),
+        Some(bind.branch_id),
+        claims.org_id,
+        claims.branch_id,
+    ) {
+        // An `authenticated` app belongs to one workspace. Any valid platform
+        // JWT used to pass here, so a user of tenant A could unlock tenant B's
+        // private app by forwarding their own token (#3641). Missing scope on
+        // either side is a denial, not a wildcard.
+        return Err(format!(
+            "tenant denied: token scope does not match {}",
+            bind.domain
+        ));
     }
     Ok(if email.is_empty() { None } else { Some(email) })
 }
@@ -233,13 +258,19 @@ mod tests {
         }
     }
 
-    fn mint(secret: &str, email: &str) -> String {
+    fn mint(secret: &str, email: &str, org: Option<Uuid>, branch: Option<Uuid>) -> String {
         let header = URL_SAFE_NO_PAD.encode(br#"{"alg":"HS256","typ":"JWT"}"#);
-        let payload = serde_json::json!({
+        let mut payload = serde_json::json!({
             "sub": Uuid::new_v4().to_string(),
             "email": email,
             "exp": Utc::now().timestamp() + 3600,
         });
+        if let Some(org) = org {
+            payload["org_id"] = serde_json::json!(org);
+        }
+        if let Some(branch) = branch {
+            payload["branch_id"] = serde_json::json!(branch);
+        }
         let payload = URL_SAFE_NO_PAD.encode(payload.to_string().as_bytes());
         let signing_input = format!("{header}.{payload}");
         let mut mac =
@@ -257,7 +288,12 @@ mod tests {
     #[tokio::test]
     async fn a_token_signed_with_another_secret_is_rejected() {
         let bind = binding("authenticated", "");
-        let forged = mint(ATTACKER_SECRET, "victim@example.com");
+        let forged = mint(
+            ATTACKER_SECRET,
+            "victim@example.com",
+            Some(bind.org_id),
+            Some(bind.branch_id),
+        );
         let result = authorize(&bind, &forged).await;
         assert!(result.is_err(), "forged token was accepted: {result:?}");
     }
@@ -268,15 +304,104 @@ mod tests {
             .expect("tests always resolve a secret");
 
         let rbac = binding("rbac", "boss@example.com");
-        let allowed = mint(&secret, "boss@example.com");
+        let allowed = mint(
+            &secret,
+            "boss@example.com",
+            Some(rbac.org_id),
+            Some(rbac.branch_id),
+        );
         assert_eq!(
             authorize(&rbac, &allowed).await.expect("allowed email"),
             Some("boss@example.com".to_string())
         );
-        let intruder = mint(&secret, "intruder@example.com");
+        let intruder = mint(
+            &secret,
+            "intruder@example.com",
+            Some(rbac.org_id),
+            Some(rbac.branch_id),
+        );
         assert!(authorize(&rbac, &intruder).await.is_err());
 
         let authenticated = binding("authenticated", "");
-        assert!(authorize(&authenticated, &allowed).await.is_ok());
+        let same_tenant = mint(
+            &secret,
+            "member@example.com",
+            Some(authenticated.org_id),
+            Some(authenticated.branch_id),
+        );
+        assert!(authorize(&authenticated, &same_tenant).await.is_ok());
+    }
+
+    /// #3641 — a valid JWT from tenant A must not unlock tenant B's
+    /// `authenticated` app. Both the organization and the branch are scoped.
+    #[tokio::test]
+    async fn authenticated_access_rejects_a_token_from_another_tenant() {
+        let secret = botsecurity_core::verified_jwt::resolve_saas_jwt_secret()
+            .expect("tests always resolve a secret");
+        let bind = binding("authenticated", "");
+
+        let other_org = mint(
+            &secret,
+            "attacker@example.com",
+            Some(Uuid::new_v4()),
+            Some(bind.branch_id),
+        );
+        assert!(
+            authorize(&bind, &other_org).await.is_err(),
+            "a token from another organization was accepted"
+        );
+
+        let other_branch = mint(
+            &secret,
+            "attacker@example.com",
+            Some(bind.org_id),
+            Some(Uuid::new_v4()),
+        );
+        assert!(
+            authorize(&bind, &other_branch).await.is_err(),
+            "a token from another branch was accepted"
+        );
+
+        let missing_scope = mint(&secret, "attacker@example.com", None, None);
+        assert!(
+            authorize(&bind, &missing_scope).await.is_err(),
+            "a token without tenant claims was accepted"
+        );
+    }
+
+    /// A binding created before tenant ownership was recorded has a nil scope.
+    /// It fails closed rather than accepting every platform user.
+    #[tokio::test]
+    async fn a_binding_without_a_tenant_scope_fails_closed() {
+        let secret = botsecurity_core::verified_jwt::resolve_saas_jwt_secret()
+            .expect("tests always resolve a secret");
+        let mut bind = binding("authenticated", "");
+        bind.org_id = Uuid::nil();
+        bind.branch_id = Uuid::nil();
+
+        let token = mint(
+            &secret,
+            "member@example.com",
+            Some(Uuid::new_v4()),
+            Some(Uuid::new_v4()),
+        );
+        assert!(authorize(&bind, &token).await.is_err());
+    }
+
+    /// The `rbac` policy is an explicit email allowlist: an administrator may
+    /// intentionally admit a user from another tenant. The tenant check applies
+    /// to `authenticated`, not to this opt-in path.
+    #[tokio::test]
+    async fn rbac_access_still_follows_the_explicit_allowlist() {
+        let secret = botsecurity_core::verified_jwt::resolve_saas_jwt_secret()
+            .expect("tests always resolve a secret");
+        let bind = binding("rbac", "boss@example.com");
+        let cross_tenant = mint(
+            &secret,
+            "boss@example.com",
+            Some(Uuid::new_v4()),
+            Some(Uuid::new_v4()),
+        );
+        assert!(authorize(&bind, &cross_tenant).await.is_ok());
     }
 }

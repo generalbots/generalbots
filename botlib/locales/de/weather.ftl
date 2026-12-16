@@ -1,0 +1,10 @@
+weather-hourly-choose = Stündlichen Zeitraum auswählen
+weather-hourly-unavailable = Für diesen Tag ist keine stündliche Vorhersage verfügbar.
+weather-hourly-updated = Vorhersage abgerufen am { $time }
+weather-hourly-unknown = Unbekannt
+weather-hourly-temperature = Temperatur { $value }
+weather-hourly-rain = Niederschlagswahrscheinlichkeit { $value }
+weather-hourly-wind = Wind { $value }
+weather-hourly-summary = Zusammenfassung der Vorhersage
+weather-hourly-copied = Zusammenfassung der Vorhersage kopiert.
+weather-hourly-copy-manual = Kopieren Sie die ausgewählte Zusammenfassung der Vorhersage manuell.

@@ -1,0 +1,163 @@
+"use strict";
+
+// #3710 — the save remains whole-document on the wire, but the guard checks the
+// version it is based on and merges independent blocks first. The queue above is
+// unchanged: one flush, one body captured at flush time.
+function docsConflictGuard() {
+  var guard = window.DocsConflictGuard;
+  return guard && guard.enabled !== false ? guard : null;
+}
+function docsLoadRemoteDoc(docId) {
+  return docsWriteRequest("/api/docs/load?id=" + encodeURIComponent(docId), {
+    method: "GET",
+    credentials: "same-origin"
+  }).then(function (response) {
+    return response.ok ? response.json() : null;
+  }).catch(function () { return null; });
+}
+function docsSeedConflictEntry(entry, docId) {
+  var guard = docsConflictGuard();
+  if (!guard) return;
+  var state = guard.state(docId);
+  if (entry.baseVersion === undefined || entry.baseVersion === null) {
+    entry.baseVersion = state.baseVersion;
+  }
+  if (!entry.baseContent) entry.baseContent = state.baseContent;
+  var article = typeof getActiveArticle === "function" ? getActiveArticle() : null;
+  if (article && article.dataset && String(article.dataset.docId) === String(docId)) {
+    if (entry.baseVersion === null && article.dataset.serverVersion !== undefined) {
+      entry.baseVersion = Number(article.dataset.serverVersion);
+    }
+    if (!entry.baseContent && article.dataset.serverBase === "1") {
+      entry.baseContent = article.innerHTML;
+    }
+  }
+}
+// Returns `{saved, body, prepared}`. A 409 is a real conditional-write refusal:
+// merge the refused body onto the current revision and retry, never replace it.
+function docsSendSave(docId, entry, localBody, url) {
+  var guard = docsConflictGuard();
+  var body = localBody;
+  function send(attempt, expectedVersion) {
+    var payload = JSON.stringify({
+      id: docId,
+      content: body,
+      title: entry.title,
+      expected_version: expectedVersion
+    });
+    return docsWriteRequest(url, {
+      method: "POST",
+      keepalive: document.hidden && new Blob([payload]).size < 60000,
+      headers: { "Content-Type": "application/json" },
+      body: payload
+    }).then(function (response) {
+      if (response.status === 401 || response.status === 403) {
+        var denial = new Error("denied");
+        denial.denied = true;
+        throw denial;
+      }
+      if (response.status === 409) {
+        return response.json().catch(function () { return null; }).then(function (refusal) {
+          if (!guard || attempt >= guard.MAX_RETRIES) {
+            var conflict = new Error("conflict");
+            conflict.conflict = refusal;
+            conflict.body = body;
+            throw conflict;
+          }
+          return guard.recover(docId, entry, localBody, refusal, docsLoadRemoteDoc)
+            .then(function (recovered) {
+              body = recovered.body;
+              return send(attempt + 1, recovered.expectedVersion);
+            });
+        });
+      }
+      if (!response.ok) {
+        var failure = new Error("http " + response.status);
+        failure.status = response.status;
+        throw failure;
+      }
+      return response.json();
+    });
+  }
+  var prepare = guard
+    ? guard.reconcile(docId, entry, localBody, docsLoadRemoteDoc)
+    : Promise.resolve({ body: localBody, expectedVersion: entry.baseVersion });
+  return prepare.then(function (prepared) {
+    body = prepared && prepared.body !== undefined ? prepared.body : localBody;
+    return send(0, prepared ? prepared.expectedVersion : entry.baseVersion)
+      .then(function (saved) {
+        return { saved: saved, body: body, prepared: prepared || {} };
+      });
+  });
+}
+
+// #3732 — a refused write is a real loss. The status must name the outcome and
+// offer every path that can still keep the edit: retry the server write, or
+// save the current body as a separate file the user owns. The copy path exists
+// because local storage itself can be full or blocked, so retry alone may never
+// recover.
+function docsSaveCopyName(title) {
+  var name = String(title || "").trim();
+  return name || "document";
+}
+
+function docsSaveCopyTitle(title) {
+  if (typeof title === "string" && title.trim()) return title.trim();
+  var article = typeof getActiveArticle === "function" ? getActiveArticle() : null;
+  var current = article && article.dataset ? article.dataset.title : "";
+  if (!current) {
+    var input = document.getElementById("docTitle");
+    if (input && typeof input.value === "string") current = input.value;
+  }
+  return docsSaveCopyName(current);
+}
+
+function docsSaveCopyHtml(title, content) {
+  var safeTitle = String(title).replace(/[&<>"]/g, function (ch) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch];
+  });
+  return "<!doctype html><meta charset=\"utf-8\"><title>" + safeTitle +
+    "</title>" + content;
+}
+
+// The copy is exactly the body the editor holds, never a server export that may
+// already be older than the revision the write failed to save.
+function docsSaveRecoverableCopy(content, title) {
+  if (typeof content !== "string" || !content) return false;
+  if (typeof window.gbDocsSaveBlob !== "function") return false;
+  var name = docsSaveCopyTitle(title);
+  var blob = new Blob([docsSaveCopyHtml(name, content)],
+    { type: "text/html;charset=utf-8" });
+  var slug = name.replace(/[^\w\-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || "document";
+  window.gbDocsSaveBlob(blob, slug + ".html");
+  return true;
+}
+
+function docsSaveFailureAction(el, label, handler) {
+  if (typeof handler !== "function") return;
+  var button = document.createElement("button");
+  button.type = "button";
+  button.className = "save-status-retry";
+  button.textContent = label;
+  button.addEventListener("click", function () { handler(); });
+  el.appendChild(button);
+}
+
+/**
+ * options.retry — send the pending revision again.
+ * options.copy  — hand the user a file with the body storage could not keep.
+ */
+function setSaveFailureStatus(text, options) {
+  var el = document.getElementById("saveStatus");
+  if (!el) return;
+  var o = options || {};
+  el.textContent = text;
+  el.style.color = SAVE_ERR_COLOR;
+  el.removeAttribute("data-conflict");
+  docsSaveFailureAction(el, docsT("docs-save-retry", "Retry"), o.retry);
+  // A copy button without the export helper would be a dead end; the copy
+  // action only exists when docs-export-helpers.js is loaded.
+  if (typeof window.gbDocsSaveBlob === "function") {
+    docsSaveFailureAction(el, docsT("docs-save-copy", "Save a copy"), o.copy);
+  }
+}

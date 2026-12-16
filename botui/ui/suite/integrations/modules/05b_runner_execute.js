@@ -43,12 +43,12 @@
                 payload = await namespace.fetchJson(requestUrl, { method: "POST", body: requestBody });
             } else {
                 var headers = { "Content-Type": "application/json" };
-                var token = (namespace && typeof namespace.currentToken === "function") ? namespace.currentToken() : "";
-                if (token) headers["Authorization"] = "Bearer " + token;
-                var csrf = (namespace && typeof namespace.csrfToken === "function") ? namespace.csrfToken() : "";
-                if (!csrf) throw new Error(t("integrations-runner-csrf-missing", "CSRF token is missing. Reload the page and try again."));
-                headers["X-CSRF-Token"] = csrf;
-                var response = await fetch(requestUrl, { method: "POST", credentials: "same-origin", headers: headers, body: JSON.stringify(requestBody) });
+                var securityHeaders = namespace && typeof namespace.authHeaders === "function"
+                    ? namespace.authHeaders(headers) : headers;
+                if (!securityHeaders["X-CSRF-Token"]) {
+                    throw new Error(t("integrations-runner-csrf-missing", "CSRF token is missing. Reload the page and try again."));
+                }
+                var response = await fetch(requestUrl, { method: "POST", credentials: "same-origin", headers: securityHeaders, body: JSON.stringify(requestBody) });
                 payload = await response.json().catch(function () { return null; });
                 if (!response.ok) {
                     var err = new Error(t("integrations-runner-request-failed", "request failed"));

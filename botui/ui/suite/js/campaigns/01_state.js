@@ -39,6 +39,9 @@ window.CampStudio.state = {
   igCampaigns: [],
   monitorFilter: "all",
   validation: { ok: true, problems: [] },
+  // #3363 — idempotency of the current publish intent. Kept across a retry
+  // after a failed/lost response and rotated once the server accepted it.
+  publishIdempotencyKey: null,
 };
 
 window.CampStudio.api = {
@@ -51,11 +54,12 @@ window.CampStudio.api = {
     return resp.json();
   },
 
-  async previewList(id) {
+  async previewList(id, request) {
+    var body = request && typeof request === "object" ? request : {};
     const resp = await fetch("/api/xrm/lists/" + encodeURIComponent(id) + "/preview", {
       method: "POST",
       headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
-      body: "{}",
+      body: JSON.stringify(body),
     });
     if (!resp.ok) {
       const error = new Error("Audience preview failed: " + resp.status);
@@ -124,14 +128,12 @@ window.CampStudio.api = {
   },
 
   async listInstagram() {
-    try {
-      const resp = await fetch(this.instagramUrl, { headers: window.CampStudio.authHeaders() });
-      if (!resp.ok) return { campaigns: [] };
-      const data = await resp.json();
-      return Array.isArray(data) ? { campaigns: data } : data;
-    } catch (e) {
-      return { campaigns: [] };
-    }
+    const response = await fetch(this.instagramUrl, { headers: window.CampStudio.authHeaders() });
+    if (!response.ok) throw new Error("Instagram campaigns unavailable");
+    const body = await response.json();
+    const campaigns = Array.isArray(body) ? body : body?.campaigns;
+    if (!Array.isArray(campaigns)) throw new Error("Invalid Instagram campaign list");
+    return { campaigns };
   },
 
   async createInstagram(prompt, numImages, schedule) {

@@ -158,9 +158,26 @@
     return candidate;
   }
 
+  /* #3709 — a virtualized article only mounts a bounded page window. Heading
+   * rows come from the canonical model in that case, so the outline lists all
+   * 400 pages and a click mounts the target page instead of scrolling to a DOM
+   * heading that is not mounted. */
+  function virtualOutline() {
+    if (!refs.article || !refs.article.__docsVirtualCtrl) return null;
+    var virtual = window.DocsLarge && window.DocsLarge.Virtual;
+    return virtual && virtual.Outline ? virtual.Outline : null;
+  }
+
   function deriveHeadings() {
     var article = refs.article;
     if (!article) return [];
+    var provider = virtualOutline();
+    if (provider) {
+      var sections = provider.sections(article);
+      return (sections || []).map(function (item) {
+        return { id: item.id, level: item.level, text: item.text, el: null };
+      });
+    }
     if (typeof window.docsAssignHeadingIds === "function") {
       try { window.docsAssignHeadingIds(article); } catch (error) {   }
     }
@@ -244,6 +261,15 @@
   }
 
   function scrollToHeading(element) {
+    var provider = virtualOutline();
+    var id = typeof element === "string" ? element
+      : (element && element.getAttribute ? element.getAttribute("id") : null);
+    if (provider && id && provider.goTo(refs.article, id)) {
+      suppressScrollUntil = Date.now() + 400;
+      activate(id);
+      return true;
+    }
+    if (typeof element === "string") element = findHeading(element);
     if (!element) return false;
     var host = scrollHost || scrollHostOf(element);
     if (host && typeof host.getBoundingClientRect === "function") {
@@ -267,7 +293,7 @@
     if (!item || !refs.list || !refs.list.contains(item)) return;
     event.preventDefault();
     event.stopPropagation();
-    scrollToHeading(findHeading(item.getAttribute("data-outline-id")));
+    scrollToHeading(item.getAttribute("data-outline-id"));
   }
 
   function onKeyDown(event) {
@@ -276,12 +302,20 @@
     if (!item) return;
     event.preventDefault();
     event.stopPropagation();
-    scrollToHeading(findHeading(item.getAttribute("data-outline-id")));
+    scrollToHeading(item.getAttribute("data-outline-id"));
   }
 
   function syncActiveOnScroll() {
     if (!refs.panel || !rows.length) return;
     if (Date.now() < suppressScrollUntil) return;
+    var provider = virtualOutline();
+    if (provider) {
+      /* #3709 — active heading comes from the reader's model anchor, so it
+       * works for a page whose heading is not mounted. */
+      var modelId = provider.active(refs.article);
+      if (modelId && modelId !== activeId) activate(modelId);
+      return;
+    }
     var host = scrollHost || refs.article;
     if (!host) return;
     var base = typeof host.getBoundingClientRect === "function" ? host.getBoundingClientRect().top : 0;

@@ -1,6 +1,5 @@
 use crate::auth::{resolve_user_id, SheetUser};
-use crate::handlers::cascade::batch_response;
-use crate::handlers::cell_ops::preflight_recalc;
+use crate::handlers::cascade::{batch_response, preflight_recalc_with_graph};
 use crate::handlers::paste_html::{parse_html_table, style_for};
 use crate::state::SheetState;
 use crate::types::{CellData, PasteRequest, SaveResponse, TableRequest};
@@ -148,10 +147,24 @@ pub async fn handle_paste(
     }
     // #2435: price the paste's cascade before any cell is written, so a
     // rejected recalculation cannot leave written-but-stale formulas behind.
+    // The session's cached graph prices the batch; it is not rebuilt here
+    // (#3704).
     let recalc_started = std::time::Instant::now();
-    preflight_recalc(&sheet.worksheets[req.worksheet_index], &paste_roots)?;
+    let mut graphs = match session.dep_graphs.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    if graphs.len() != sheet.worksheets.len() {
+        *graphs = sheet.worksheets.iter().map(DepGraph::build).collect();
+    }
+    let index = req.worksheet_index;
+    // Hold the cached workbook topology across the write so the pasted
+    // formulas become edges for the next edit instead of leaving a stale
+    // cache behind (#3704).
+    let mut workbook = session.lock_workbook_graph(&sheet.worksheets);
+    preflight_recalc_with_graph(&sheet.worksheets[index], &graphs[index], &paste_roots)?;
     {
-        let worksheet = &mut sheet.worksheets[req.worksheet_index];
+        let worksheet = &mut sheet.worksheets[index];
         let mut payload_index = 0usize;
         for (row_offset, cells) in grid.iter().enumerate() {
             let target_row = req.start_row + row_offset as u32;
@@ -188,25 +201,25 @@ pub async fn handle_paste(
     }
 
     let recalc_outcome = {
-        // Refresh the cached dependency graph for every written cell and
-        // recalculate dependents in one topological pass (#784).
-        let mut graphs = match session.dep_graphs.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        if graphs.len() != sheet.worksheets.len() {
-            *graphs = sheet.worksheets.iter().map(DepGraph::build).collect();
-        }
-        let index = req.worksheet_index;
+        // Refresh the cached dependency graphs for every written cell and
+        // recalculate dependents in one topological pass (#784). The workbook
+        // graph prices later edits across worksheets, so it must see the same
+        // batch even though this pass stays worksheet-local (#3704).
         graphs[index].on_edit(&sheet.worksheets[index], &pasted_keys);
+        if let Some(graph) = workbook.as_mut() {
+            graph.on_edit(&sheet.worksheets, index, &pasted_keys);
+        }
         graphs[index].recalc_cascade_typed_many(
             &mut sheet.worksheets[index],
             &pasted_keys,
             max_recalc_cells(),
         )
     };
-    let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;
-    record_office_recalc_optional(Some(state.metrics_collector.as_ref()), recalc_ms, "sheet").await;
+    // No await may happen while the cached graph guards or the worksheet write
+    // guard are alive: the std::sync guards are not Send (#3704). Telemetry for
+    // paste is recorded without awaiting here.
+    drop(workbook);
+    drop(graphs);
     sheet.updated_at = Utc::now();
     state.sessions.record(
         &session,

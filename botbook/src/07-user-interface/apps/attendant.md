@@ -27,7 +27,8 @@ Attendant is the human agent console in General Bots Suite. Accept conversations
 
 | Feature | Description |
 |---------|-------------|
-| Message Area | Real-time conversation view |
+| Message Area | Real-time conversation view; the pane always shows the selected thread, so a late reply from a previously selected conversation is never shown under another customer's header |
+| Drafts | Unsent text stays with its conversation; a confirmed reply clears only the version it sent |
 | AI Suggestions | Bot-generated response drafts |
 | Quick Replies | Predefined response templates |
 | File Sharing | Send and receive attachments |

@@ -1,5 +1,13 @@
 "use strict";
 
+// #3877 — the formatting toggles report the element that is selected now, not
+// the value of the last click. Every selection change re-reads that element.
+function slidesSyncFormatToolbar() {
+  if (window.GBSlidesToolbar && typeof window.GBSlidesToolbar.sync === "function") {
+    window.GBSlidesToolbar.sync();
+  }
+}
+
 SlideCanvas.bindCanvasClick = function () {
   var self = this;
   if (!this.canvas) return;
@@ -25,6 +33,7 @@ SlideCanvas.deselectAll = function () {
       element_id: null
     });
   }
+  slidesSyncFormatToolbar();
 };
 
 SlideCanvas.selectElement = function (el) {
@@ -48,6 +57,7 @@ SlideCanvas.selectElement = function (el) {
       element_id: el.dataset.id
     });
   }
+  slidesSyncFormatToolbar();
 };
 
 SlideCanvas.bindElement = function (el) {

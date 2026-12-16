@@ -5,6 +5,7 @@ var fs = require("fs");
 var path = require("path");
 
 var IMPORT = "botserver/crates/botslides/src/handlers/import.rs";
+var PERSIST = "botserver/crates/botslides/src/handlers/import_persist.rs";
 var NOTICE = "botserver/crates/botslides/src/import_notice.rs";
 var TESTS = "botserver/crates/botslides/src/handlers/import_persistence_tests.rs";
 var RUNNER = "botui/ui/suite/tests/webtest-office-fidelity.js";
@@ -41,10 +42,12 @@ h.staticTest("#2927 the import handler funnels every success path through one st
   var src = readSrc(IMPORT);
   h.assert(src.length > 9000, "non-vacuity: import.rs must be the real handler, got " + src.length);
   h.assert(src.split("\n").length < 450, "import.rs must stay under 450 lines");
-  var flat = compact(src);
+  var persist = readSrc(PERSIST);
+  h.assert(persist.split("\n").length < 450, "import_persist.rs must stay under 450 lines");
+  var flat = compact(src + "\n" + persist);
 
-  var persist = span(src, "async fn persist_import", "pub async fn handle_import_presentation");
   h.assert(persist.length > 600, "persist_import must be a substantial function, got " + persist.length);
+  contains(src, "use import_persist::persist_import;", "the handler must use the shared persistence gate");
   contains(persist, "save_presentation_to_drive(drive, user_id, presentation)",
     "the presentation metadata row must be written on every import");
   contains(persist, "save_presentation_pptx(drive, user_id, &presentation.id, bytes)",
@@ -103,7 +106,7 @@ h.staticTest("#2927 deterministic tests pin storage, benign imports and typed fa
   var runner = h.readRepo(RUNNER);
   contains(runner, 'require("./webtest-office-fidelity/85_slides_import_persistence")',
     "this guard must be required by the fidelity runner");
-  [IMPORT, NOTICE, TESTS].forEach(function (rel) {
+  [IMPORT, PERSIST, NOTICE, TESTS].forEach(function (rel) {
     var src = readSrc(rel);
     h.assert(!/\bhttps?:\/\//i.test(src) && !/\b(?:cdn|unpkg|jsdelivr|cdnjs)\b/i.test(src),
       rel + " must not reference an external CDN");

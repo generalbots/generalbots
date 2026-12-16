@@ -3,6 +3,7 @@
      tile is filled by live-telemetry.js. There is no decorative motion: a
      stopped feed looks stopped. -->
 <link rel="stylesheet" href="/suite/monitoring/telemetry-status.css" />
+<link rel="stylesheet" href="/suite/monitoring/telemetry-compare.css" />
 <link rel="stylesheet" href="/suite/monitoring/telemetry-drilldown.css" />
 <div class="live-visualization" id="live-view" data-telemetry-state="unknown">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 650" class="live-svg" aria-labelledby="live-view-title">
@@ -259,7 +260,18 @@
         <span class="telemetry-stamp" data-telemetry-stamp aria-hidden="true"></span>
         <span class="telemetry-window" data-telemetry-window aria-hidden="true"></span>
         <button type="button" class="telemetry-retry" data-telemetry-retry hidden data-i18n="monitoring-telemetry-retry">Retry</button>
+        <button type="button" class="telemetry-compare-btn" id="telemetry-compare-open" hidden aria-expanded="false" aria-controls="telemetry-compare" data-i18n="monitoring-compare-open">Compare updates</button>
     </div>
+
+    <!-- #3972 — paused sample vs latest sample; no fabricated values or trends. -->
+    <section class="telemetry-compare" id="telemetry-compare" hidden aria-labelledby="telemetry-compare-title">
+        <div class="telemetry-compare-head">
+            <h3 id="telemetry-compare-title" data-i18n="monitoring-compare-title">Changes while paused</h3>
+            <button type="button" class="telemetry-compare-close" id="telemetry-compare-close" data-i18n="action-close">Close</button>
+        </div>
+        <p class="telemetry-compare-times" id="telemetry-compare-times" role="status" aria-live="polite"></p>
+        <div class="telemetry-compare-body" id="telemetry-compare-body"></div>
+    </section>
 
     <!-- #3551 — timestamped drilldown behind every tile: current reading,
          its status changes, the source trace and the actions an operator can
@@ -295,6 +307,7 @@
     </aside>
 </div>
 <script src="/suite/js/live-updates.js?v=1"></script>
-<script src="/suite/monitoring/live-telemetry.js"></script>
+<script src="/suite/monitoring/telemetry-compare.js?v=1"></script>
+<script src="/suite/monitoring/live-telemetry.js?v=2"></script>
 <script src="/suite/monitoring/live-drilldown.js"></script>
 <div hx-get="/suite/monitoring/partials/02_grid_view.html" hx-trigger="load" hx-swap="outerHTML"></div>

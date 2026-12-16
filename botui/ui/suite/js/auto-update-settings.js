@@ -139,20 +139,20 @@
       modal.id = "release-notes-modal";
       modal.style.cssText =
         "position:fixed;top:0;left:0;width:100%;height:100%;" +
-        "background:rgba(15,23,42,0.85);display:flex;align-items:center;" +
+        "background:var(--id-overlay-heavy);display:flex;align-items:center;" +
         "justify-content:center;z-index:var(--z-blocker);backdrop-filter:blur(8px);";
       var text = notes || t("update-no-release-notes", "No release notes available.");
       modal.innerHTML =
-        '<div style="background:#1e293b;border:1px solid #334155;border-radius:12px;' +
+        '<div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:12px;' +
         'width:90%;max-width:560px;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;padding:16px 24px;' +
-        'border-bottom:1px solid #334155;"><h3 style="margin:0;color:#f8fafc;">' +
+        'border-bottom:1px solid var(--id-line);"><h3 style="margin:0;color:var(--id-ink);">' +
         (window.gbT
           ? window.gbT("update-release-notes-title", "Release Notes — v" + escapeHtml(version), { version: escapeHtml(version) })
           : "Release Notes — v" + escapeHtml(version)) +
         '</h3><button type="button" id="release-notes-close" style="background:none;border:none;' +
-        'color:#94a3b8;font-size:24px;cursor:pointer;">×</button></div>' +
-        '<div style="padding:24px;overflow-y:auto;flex:1;color:#cbd5e1;font-size:14px;' +
+        'color:var(--id-muted);font-size:24px;cursor:pointer;">×</button></div>' +
+        '<div style="padding:24px;overflow-y:auto;flex:1;color:var(--id-text);font-size:14px;' +
         'line-height:1.6;white-space:pre-wrap;">' +
         escapeHtml(text) +
         "</div></div>";

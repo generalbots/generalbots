@@ -440,11 +440,17 @@
   font-size: var(--id-text-sm);
 }
 
-.slides-app #saveStatus {
-  font-size: var(--id-text-sm);
-  color: var(--id-muted);
-  max-width: 24ch;
-  white-space: normal;
-  overflow-wrap: anywhere;
+/* #3711 — windowed rail/sorter spacers preserve total scroll extents while
+   only the records near the viewport stay attached. */
+.sl-thumb-window-spacer {
+  flex: 0 0 auto;
+  width: 100%;
+  pointer-events: none;
 }
-.slides-app #saveStatus:empty { display: none; }
+.sl-sorter-grid .sl-thumb-window-spacer {
+  grid-column: 1 / -1;
+  width: auto;
+}
+.sl-windowed {
+  scrollbar-gutter: stable;
+}

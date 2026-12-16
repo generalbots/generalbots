@@ -2,6 +2,7 @@
 
 desktop-document-title = Настольный стол для общих ботов
 sidebar-toggle = Боковой блок@ info: whatsthis
+gb-frame-nav-label = Навигация
 sidebar-collapsed-chat = Чат
 sidebar-collapsed-terminal = Терминал
 sidebar-collapsed-drive = Поехали.
@@ -116,6 +117,7 @@ sidebar-sign-in = Подпишитесь
 sidebar-add-pin = Добавить булавку
 
 collab-collaborators = Сотрудничающие ({ $count })
+collab-audience-participant = Участник
 collab-no-one-else = Здесь больше никого нет.
 collab-unavailable = Отсутствие сотрудничества
 collab-retry = Повторить
@@ -188,6 +190,7 @@ activity-request-failed = Запрос не удовлетворен ({ $status 
 activity-load-more = Загружай больше
 activity-loading = Загрузка...
 activity-empty = Пока не было деятельности
+activity-hidden = Детали активности скрыты классификацией документа
 activity-action-create = Создан
 activity-action-edit = Отредактировано
 activity-action-comment = замечания по поводу
@@ -229,14 +232,18 @@ snap-layout-top-left = Верхний левый
 snap-layout-top = Верхняя половина
 snap-layout-top-right = Верхний правый
 snap-layout-left = Левую половину
-snap-layout-full = Максимальное
+snap-layout-full = Заполнить рабочую область
 snap-layout-right = Правая половина
 snap-layout-bottom-left = Слева внизу
 snap-layout-bottom = Нижняя половина
 snap-layout-bottom-right = Внизу справа
-snap-layout-third-left = Третья
+snap-layout-third-left = Левая треть
 snap-layout-two-thirds = Две трети
-snap-layout-third-right = Третья
+snap-layout-third-right = Правая треть
+snap-picker-help = Выберите макет. Чтобы закрыть меню, нажмите Esc.
+snap-status-applied = Применён макет: { $layout }
+snap-status-restored = Плавающее окно восстановлено.
+snap-restore-window = Восстановить плавающее окно
 
 wstabs-close-tab = Закрыть вкладку
 wstabs-new-tab = Новая вкладка рабочего пространства
@@ -380,6 +387,25 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = У вас нет разрешения на экспорт этого документа.
 docs-save-denied = У вас нет разрешения на редактирование этого документа.
+docs-save-denied-not-saved = У вас нет разрешения на редактирование этого документа — изменения не сохранены. Сохраните копию, чтобы их сохранить.
+docs-save-failed = Не удалось сохранить — изменения не сохранены
+docs-save-draft-kept = Не удалось сохранить — черновик сохранён локально
+docs-save-merged = Объединены изменения другого редактора
+docs-save-conflict = Конфликт — сохранены обе версии; проверьте документ
+docs-save-version-warning = Другой редактор сохранил раньше — ваш черновик сохранён
+docs-save-draft-lost = Не удалось сохранить — изменения не сохранены, локальную копию сохранить не удалось
+docs-save-retry = Повторить
+docs-save-copy = Сохранить копию
+docs-offline-draft-saved = Вы не в сети — изменения сохранены локально
+docs-local-copy-ready = Не удалось сохранить. Доступен локальный черновик.
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = У вас есть несохранённые изменения из предыдущего сеанса
+offline-draft-restore = Восстановить
+offline-draft-expired = Срок хранения локального черновика истёк, и он удалён.
+offline-draft-legacy = Локальный черновик из старой версии нельзя безопасно восстановить.
+offline-draft-corrupt = Локальный черновик не удалось прочитать, и он удалён.
+offline-draft-newer = Локальный черновик создан более новой версией и не может быть восстановлен здесь.
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = Основные приложения
@@ -424,3 +450,23 @@ selection-pill-dismiss = Снять выделение
 selection-pill-label = Выбрано: { $title }
 selection-opened-chat = Выделение добавлено в чат. Боту ничего не отправлено.
 selection-unavailable = Откройте чат, чтобы использовать это выделение.
+window-switcher-label = Открытые приложения
+window-switcher-showing = Показано: { $app }
+window-switcher-open = Показать { $app }
+
+# #3799 — task-specific Office close dialogs
+office-close-discard = Закрыть без сохранения
+office-close-keep = Продолжить редактирование
+office-task-working = Выполняется…
+docs-close-title = Закрыть документ?
+docs-close-unsaved = Изменения не сохранены. При закрытии они будут потеряны.
+docs-close-degraded = Копия документа сохранена, но исходный файл не обновлён. При закрытии оставшиеся изменения будут потеряны.
+sheet-close-title = Закрыть таблицу?
+sheet-close-unsaved = Не удалось сохранить изменения. При закрытии они будут потеряны.
+modal-details = Технические подробности
+slides-delete-title = Удалить презентацию?
+slides-delete-body = Презентация и все её слайды будут удалены безвозвратно. Это действие нельзя отменить.
+slides-delete-action = Удалить презентацию
+slides-delete-cancel = Оставить презентацию
+slides-delete-untitled = Презентация без названия
+slides-delete-error = Не удалось удалить презентацию. Повторите попытку.

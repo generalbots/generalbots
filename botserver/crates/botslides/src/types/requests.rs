@@ -38,6 +38,20 @@ where
     })
 }
 
+/// #3712 - the deck revision is an epoch millisecond, so it stays `u64` even
+/// on a 32-bit build; a form may still post it as a string.
+fn deserialize_opt_u64<'de, D>(deserializer: D) -> Result<Option<u64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = <Option<serde_json::Value> as serde::Deserialize>::deserialize(deserializer)?;
+    Ok(match value {
+        Some(serde_json::Value::Number(number)) => number.as_u64(),
+        Some(serde_json::Value::String(text)) => text.trim().parse().ok(),
+        _ => None,
+    })
+}
+
 /// One slide of a `slides.create` request: a heading and an optional body.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct DeckSlideInput {
@@ -91,6 +105,43 @@ pub struct AddSlideRequest {
     pub layout: String,
     #[serde(default, deserialize_with = "deserialize_opt_usize")]
     pub position: Option<usize>,
+    /// Optional heading/body for a generated slide. They are written into the
+    /// layout's title and content elements, so a caller does not have to post
+    /// a second element request per text run (#3712).
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub body: Option<String>,
+    /// Stable identifier supplied by a generated insert when a reply may be lost.
+    #[serde(default)]
+    pub operation_id: Option<String>,
+    /// #3712 - one id per AI generation, so every queued insert of the same
+    /// batch is correlated and the deck switch is visible in the request.
+    #[serde(default)]
+    pub batch_id: Option<String>,
+    /// #3712 - the deck revision the operation was frozen against (the
+    /// `updated_at` epoch millisecond returned in `AddSlideResponse`). A
+    /// request from a stale snapshot is refused with `409 stale_revision`
+    /// instead of appending to a deck that changed underneath it. Absent means
+    /// no precondition, which is what the HTMX forms post.
+    #[serde(default, deserialize_with = "deserialize_opt_u64")]
+    pub revision: Option<u64>,
+}
+
+/// Reply to `POST /api/slides/slide/add` (#3712). `revision` is the deck's new
+/// revision, so the editor can chain the next insert of the same generation
+/// against the deck it just wrote. `replayed` marks a request whose operation
+/// id had already committed and therefore wrote nothing.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct AddSlideResponse {
+    pub id: String,
+    pub success: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
+    #[serde(default)]
+    pub replayed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -185,10 +236,17 @@ pub struct SlidesAiRequest {
     // The AI modal posts `prompt`; the compact API uses `command`.
     #[serde(alias = "prompt")]
     pub command: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_opt_usize")]
     pub slide_index: Option<usize>,
     #[serde(default)]
     pub presentation_id: Option<String>,
+    // The active slide's rendered text: title, bullets, table cells and chart
+    // labels. Speaker notes are deliberately not part of this snapshot until
+    // the presenter opts in (#3842).
+    #[serde(default)]
+    pub slide_title: Option<String>,
+    #[serde(default)]
+    pub slide_content: Option<String>,
 }
 
 #[derive(Debug, Serialize)]

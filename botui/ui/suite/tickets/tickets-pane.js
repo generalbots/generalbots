@@ -3,8 +3,21 @@
 // #3515 — focused case pane: pinned deadline/priority/owner/state, an audience
 // indicator above the editor, distinct reply vs internal note, and a reviewed
 // handoff summary that never sends automatically.
+//
+// UAT #3515 found two defects:
+//   1. The case-pane note editor was submitting the rendered form as
+//      `application/x-www-form-urlencoded`; `/api/tickets/:id/comments` only
+//      accepts JSON and answered 415. The submit is now intercepted in the
+//      capture phase (before htmx binds the form) and sent as JSON, keeping
+//      `is_internal` a real boolean.
+//   2. Resolve/Reopen/Close are `hx-swap="none"` requests, so the pane and the
+//      list kept the old state until a reload. A successful status request now
+//      refreshes `#ticket-detail` and `#tickets-list-body` (plus the SLA queue)
+//      and restores focus to the control that triggered it.
 (function (window) {
   if (window.GBTicketsPane) return;
+
+  var pendingFocus = null;
 
   function t(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -20,7 +33,8 @@
     if (!value) return t("tickets-context-none", "Not set");
     var date = new Date(value);
     if (isNaN(date.getTime())) return String(value);
-    return gbFormatDateTime(date);
+    if (typeof window.gbFormatDateTime === "function") return window.gbFormatDateTime(date);
+    return date.toLocaleString();
   }
 
   function selectedCard() {
@@ -34,6 +48,164 @@
     if (raw === "assigned") return t("tickets-queue-assigned", "Assigned");
     if (raw === "unassigned") return t("tickets-context-unassigned", "Unassigned");
     return raw;
+  }
+
+  // The one JSON body the note editor sends. `is_internal` stays a boolean
+  // because the REST route's `CreateCommentRequest` expects `Option<bool>`;
+  // htmx's json-enc would stringify it, which only the UI route tolerates.
+  function commentRequest(ticketId, content, internal, author) {
+    return {
+      url: "/api/tickets/" + ticketId + "/comments",
+      options: {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify({
+          content: content,
+          is_internal: internal === true,
+          author_name: author || "User"
+        })
+      }
+    };
+  }
+
+  // Resolve/Reopen/Close button URL -> { id, action }. Shared by the pane and
+  // the list cards, which render the same hx-put attributes.
+  function statusFromUrl(url) {
+    var match = /^\/api\/tickets\/([^/?#]+)\/(resolve|close|reopen)$/.exec(String(url || ""));
+    if (!match) return null;
+    return { id: match[1], action: match[2] };
+  }
+
+  function currentTicketId() {
+    var form = document.querySelector("#ticket-detail .comment-form");
+    return form && form.dataset ? form.dataset.ticketId || "" : "";
+  }
+
+  function refreshList() {
+    if (typeof window.refreshTicketsList === "function") {
+      window.refreshTicketsList();
+      return true;
+    }
+    var active = document.querySelector(".tickets-tab.active");
+    var status = active && active.dataset && active.dataset.view ? active.dataset.view : "all";
+    if (window.htmx) {
+      window.htmx.ajax("GET", "/api/ui/tickets?status=" + encodeURIComponent(status),
+        "#tickets-list-body");
+    }
+    return false;
+  }
+
+  // The real containers: the pane is #ticket-detail, the list is
+  // #tickets-list-body and the triage queue is #sla-queue-body.
+  function refreshCase(ticketId) {
+    if (window.htmx && ticketId && currentTicketId() === ticketId) {
+      window.htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
+    }
+    var listed = refreshList();
+    if (!listed && typeof window.refreshSlaQueue === "function") window.refreshSlaQueue();
+  }
+
+  // Only the swap that owns the pending selector may restore focus: the list
+  // refresh can land before the pane refresh and must not focus a stale button.
+  function swapOwnsFocus(targetId) {
+    if (!pendingFocus) return false;
+    if (targetId === "ticket-detail") return pendingFocus.indexOf("#ticket-detail") === 0;
+    if (targetId === "tickets-list-body") return pendingFocus.indexOf(".ticket-card") === 0;
+    return false;
+  }
+
+  function restoreFocus() {
+    if (!pendingFocus) return;
+    var target = document.querySelector(pendingFocus);
+    if (!target || typeof target.focus !== "function") return;
+    pendingFocus = null;
+    target.focus();
+  }
+
+  function statusFocusSelector(status, inPane) {
+    var button = '#ticket-detail [hx-put="/api/tickets/' + status.id + '/' + status.action + '"]';
+    if (!inPane) {
+      button = '.ticket-card[data-id="' + status.id + '"] [hx-put="/api/tickets/' +
+        status.id + '/' + status.action + '"]';
+    }
+    return button;
+  }
+
+  function submitComment(form) {
+    if (!form) return Promise.resolve(false);
+    var textarea = form.querySelector("textarea");
+    var checkbox = form.querySelector('input[name="is_internal"]');
+    if (!textarea || !checkbox) return Promise.resolve(false);
+    var ticketId = form.dataset ? form.dataset.ticketId || "" : "";
+    var content = String(textarea.value || "").trim();
+    if (!content || !ticketId) {
+      textarea.focus();
+      return Promise.resolve(false);
+    }
+    var internal = checkbox.checked === true;
+    var submit = form.querySelector('button[type="submit"]');
+    var bannerStatus = form.querySelector(".ticket-audience-text");
+    if (submit) submit.disabled = true;
+    if (bannerStatus) bannerStatus.textContent = t("tickets-saving", "Saving…");
+    var request = commentRequest(ticketId, content, internal,
+      (window.gbCurrentUser && window.gbCurrentUser.email) || "User");
+    return fetch(request.url, request.options).then(function (response) {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      textarea.value = "";
+      pendingFocus = "#ticket-detail .comment-form textarea";
+      refreshCase(ticketId);
+      return true;
+    }).catch(function (fetchError) {
+      if (submit) submit.disabled = false;
+      var banner = form.querySelector(".ticket-audience");
+      if (banner && banner.dataset) banner.dataset.mode = internal ? "internal" : "reply";
+      if (bannerStatus) {
+        bannerStatus.textContent = t("tickets-reply-failed", "Could not save the reply");
+      }
+      if (window.gbLogError) {
+        window.gbLogError(fetchError, "submitTicketReply");
+      } else {
+        console.error("submitTicketReply", fetchError);
+      }
+      return false;
+    });
+  }
+
+  // Capture phase on document: htmx binds the form's submit handler during the
+  // swap, so the pane must claim the event before it bubbles to that handler.
+  function onSubmitCapture(event) {
+    var target = event.target;
+    var form = target && target.closest ? target.closest("#ticket-detail .comment-form") : null;
+    if (!form) return;
+    event.preventDefault();
+    event.stopPropagation();
+    submitComment(form);
+  }
+
+  function statusRequestSucceeded(detail) {
+    if (detail.successful === true) return true;
+    if (detail.successful === false || detail.failed === true) return false;
+    var xhr = detail.xhr;
+    return !!(xhr && xhr.status >= 200 && xhr.status < 400);
+  }
+
+  // hx-put=".../resolve|close|reopen" requests carry hx-swap="none"; refresh
+  // the surfaces ourselves once the request succeeded.
+  function onAfterRequest(event) {
+    var detail = event && event.detail;
+    if (!detail || !detail.elt || !statusRequestSucceeded(detail)) return;
+    var button = detail.elt;
+    if (!button.getAttribute) return;
+    var raw = button.getAttribute("hx-put");
+    var status = statusFromUrl(raw);
+    if (!status) return;
+    var inPane = !!(button.closest && button.closest("#ticket-detail"));
+    pendingFocus = statusFocusSelector(status, inPane);
+    refreshCase(status.id);
   }
 
   function injectContext() {
@@ -86,18 +258,9 @@
   function injectAudience() {
     var form = document.querySelector("#ticket-detail .comment-form");
     if (!form || form.querySelector(".ticket-audience")) return;
-    // Clone the server form so htmx never posts the comment: the pane sends
-    // the audience as a real boolean and reloads the rendered case itself.
-    var clean = form.cloneNode(true);
-    ["hx-post", "hx-target", "hx-swap"].forEach(function (name) {
-      clean.removeAttribute(name);
-    });
-    form.parentNode.replaceChild(clean, form);
-    form = clean;
     var textarea = form.querySelector("textarea");
     var checkbox = form.querySelector('input[name="is_internal"]');
     if (!textarea || !checkbox) return;
-    var ticketId = form.dataset.ticketId || "";
     var banner = document.createElement("div");
     banner.className = "ticket-audience";
     banner.dataset.mode = checkbox.checked ? "internal" : "reply";
@@ -110,7 +273,7 @@
         '<button type="button" data-audience="internal">' + esc(t("tickets-mode-note", "Internal note")) + "</button>" +
       "</span>";
     form.insertBefore(banner, textarea);
-    var label = form.querySelector('input[name="is_internal"]').closest("label");
+    var label = checkbox.closest("label");
     if (label) label.classList.add("ticket-internal-checkbox");
     function paint() {
       var internal = checkbox.checked;
@@ -137,41 +300,19 @@
       });
     });
     checkbox.addEventListener("change", paint);
-    form.addEventListener("submit", function (event) {
-      event.preventDefault();
-      event.stopPropagation();
-      var content = textarea.value.trim();
-      if (!content || !ticketId) {
-        textarea.focus();
-        return;
-      }
-      var internal = checkbox.checked;
-      var submit = form.querySelector('button[type="submit"]');
-      if (submit) submit.disabled = true;
-      banner.querySelector(".ticket-audience-text").textContent = t("tickets-saving", "Saving…");
-      fetch("/api/tickets/" + ticketId + "/comments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          content: content,
-          is_internal: internal,
-          author_name: (window.gbCurrentUser && window.gbCurrentUser.email) || "User"
-        })
-      }).then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        textarea.value = "";
-        htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
-        if (window.refreshSlaQueue) window.refreshSlaQueue();
-      }).catch(function (fetchError) {
-        if (submit) submit.disabled = false;
-        banner.dataset.mode = internal ? "internal" : "reply";
-        banner.querySelector(".ticket-audience-text").textContent =
-          t("tickets-reply-failed", "Could not save the reply");
-        window.gbLogError ? gbLogError(fetchError, "submitTicketReply")
-                            : console.error("submitTicketReply", fetchError);
-      });
-    });
     paint();
+  }
+
+  function safely(name, fn) {
+    try {
+      fn();
+    } catch (error) {
+      if (window.gbLogError) {
+        window.gbLogError(error, name);
+      } else {
+        console.error(name, error);
+      }
+    }
   }
 
   function mount() {
@@ -183,17 +324,30 @@
         question: t("tickets-handoff-question", "Summarize this case for handoff.")
       });
     }
+    document.addEventListener("submit", onSubmitCapture, true);
+    document.body.addEventListener("htmx:afterRequest", onAfterRequest);
     document.body.addEventListener("htmx:afterSwap", function (event) {
       var target = event && event.detail && event.detail.target;
-      if (!target || target.id !== "ticket-detail") return;
-      injectContext();
-      injectAudience();
+      if (!target) return;
+      if (target.id === "ticket-detail") {
+        safely("injectTicketPaneContext", injectContext);
+        safely("injectTicketAudience", injectAudience);
+      }
+      if (swapOwnsFocus(target.id)) {
+        safely("restoreTicketFocus", restoreFocus);
+      }
     });
     if (document.querySelector("#ticket-detail .ticket-detail")) {
-      injectContext();
-      injectAudience();
+      safely("injectTicketPaneContext", injectContext);
+      safely("injectTicketAudience", injectAudience);
     }
   }
 
-  window.GBTicketsPane = { mount: mount };
+  window.GBTicketsPane = {
+    mount: mount,
+    commentRequest: commentRequest,
+    statusFromUrl: statusFromUrl,
+    refreshCase: refreshCase,
+    submitComment: submitComment
+  };
 })(window);

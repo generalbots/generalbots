@@ -43,3 +43,11 @@ timeclock-day-closed = 退勤済み
 timeclock-timeline-title = 一日のタイムライン
 timeclock-timeline-empty = 今日の打刻はまだありません。
 timeclock-select-employee = 次の打刻を表示するには従業員を選択してください。
+timeclock-overtime-close-pending = 残業申請はまだ送信中です。閉じてもフォームが非表示になるだけです。
+timeclock-overtime-sent-for = {employee} の {date} の残業申請を送信しました。
+timeclock-overtime-refused-for = {employee} の {date} の残業申請は拒否されました。
+timeclock-overtime-unconfirmed-for = {employee} の {date} の配信を確認できませんでした。残業を確認してください。
+
+# #4038 — a repeated submit reuses the pending overtime request
+timeclock-overtime-sending = 残業申請を送信しています。このダイアログを閉じても送信は保留されます。
+timeclock-overtime-unconfirmed = 配信を確認できませんでした。再送信する前に「残業」を確認してください。

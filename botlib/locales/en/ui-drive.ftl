@@ -93,6 +93,7 @@ drive-list-error-desc = Drive did not answer in time. Check your connection and 
 drive-file-too-big = exceeds the 75 MB per-file Drive limit
 drive-upload-summary-failed = {done} uploaded, {failed} failed
 drive-upload-not-completed = Upload not completed
+drive-upload-target-fixed = Upload continues to { $path }. Switching folders does not change the destination.
 drive-close = Close
 
 # Shared folder grant (#3033, #3100)
@@ -126,3 +127,29 @@ drive-link-copied = Link copied to clipboard
 drive-copy-failed = Could not copy the link to the clipboard.
 drive-link-failed = Could not create the share link.
 drive-share-link-title = Share link
+
+# #3730 — next bounded page of immediate children
+drive-load-more = Load more
+
+# #3718 — derived Office artifact classification
+artifact-classification-downgrade = Label shown; the full watermark applies to the preview and export.
+artifact-classification-missing = The source document has no classification; the preview is unavailable.
+artifact-classification-expired = This hosted preview has expired. Reopen the source document for a fresh preview.
+artifact-classification-level-public = Public
+artifact-classification-level-internal = Internal
+artifact-classification-level-confidential = Confidential
+artifact-classification-level-restricted = Restricted
+artifact-classification-unknown = The source classification is not recognised; the artifact was not produced.
+artifact-classification-view-denied = You do not have permission to view this document.
+artifact-classification-expiry-missing = A temporary export needs an expiry policy before it can be produced.
+artifact-classification-label-missing = The source classification label is missing; the artifact was not produced.
+artifact-classification-label-missing-alt = Ask the document owner to set the classification label, then retry.
+artifact-classification-search-excerpt = A search excerpt would strip the required label and watermark.
+artifact-classification-search-excerpt-alt = Open the labeled preview instead of indexing an excerpt.
+artifact-classification-reshare-policy = The source policy does not allow resharing this derivative.
+artifact-classification-reshare-audience = The source policy records no approved audience for this derivative.
+artifact-classification-print-denied = Printing is a separate permission from viewing or exporting.
+artifact-classification-download-denied = A durable copy requires explicit download permission.
+artifact-classification-export-denied = Export is a separate permission from viewing, printing or resharing.
+artifact-classification-export-policy = The source classification policy does not authorize export.
+artifact-classification-export-policy-alt = Ask the document owner for an export-approved copy.

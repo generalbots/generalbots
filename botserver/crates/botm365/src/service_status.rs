@@ -14,7 +14,8 @@
 //! sync exists. A deployment with no Microsoft OAuth client reports
 //! `not_configured`, mirroring the 501 the connect endpoint already returns.
 
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::HeaderMap;
+use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
 use diesel::RunQueryDsl;
 use serde::{Deserialize, Serialize};

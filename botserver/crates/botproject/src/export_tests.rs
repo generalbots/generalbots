@@ -3,7 +3,9 @@
 //! [`crate::import`] — that round trip is the contract both sides share.
 use super::*;
 
-use crate::import::{ImportOptions, ProjectImportService};
+use chrono::Utc;
+
+use crate::import::{ImportFormat, ImportOptions, ProjectImportService};
 
 fn date(y: i32, m: u32, d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, d).expect("fixture date")
@@ -36,6 +38,7 @@ fn task(project_id: Uuid, name: &str, uid_seed: u8) -> ProjectTask {
         start_date: date(2026, 9, 1),
         end_date: date(2026, 9, 3),
         duration_days: 2,
+        duration_working_minutes: None,
         percent_complete: 40,
         status: TaskStatus::InProgress,
         priority: TaskPriority::Normal,
@@ -86,9 +89,12 @@ fn ms_date_uses_the_midnight_form_the_importer_accepts() {
 }
 
 #[test]
-fn ms_duration_converts_days_at_eight_hours_each() {
-    assert_eq!(ms_duration(0), "PT0H");
-    assert_eq!(ms_duration(3), "PT24H");
+fn ms_duration_converts_days_from_the_project_calendar() {
+    assert_eq!(ms_duration_days(0, 8.0), "PT0H");
+    assert_eq!(ms_duration_days(3, 8.0), "PT24H");
+    assert_eq!(ms_duration_days(1, 6.0), "PT6H");
+    assert_eq!(ms_duration_minutes(240), "PT4H");
+    assert_eq!(ms_duration_minutes(270), "PT4H30M");
 }
 
 #[test]
@@ -105,6 +111,7 @@ fn csv_escape_quotes_only_when_needed() {
     assert_eq!(csv_escape("a,b"), "\"a,b\"");
     assert_eq!(csv_escape("say \"hi\""), "\"say \"\"hi\"\"\"");
     assert_eq!(csv_escape("two\nlines"), "\"two\nlines\"");
+    assert_eq!(csv_escape("carriage\rreturn"), "\"carriage\rreturn\"");
 }
 
 #[test]
@@ -119,6 +126,34 @@ fn csv_export_writes_the_header_and_escaped_rows() {
         Some("\"Plan, phase 1\",2026-09-01,2026-09-03,2,40")
     );
     assert_eq!(lines.next(), None);
+}
+
+#[test]
+fn csv_export_round_trips_quoted_names_and_progress() {
+    let project = project();
+    let first = task(project.id, "Plan, phase 1", 2);
+    let mut second = task(project.id, "Review\nsign-off", 3);
+    second.percent_complete = 100;
+    second.status = TaskStatus::Completed;
+
+    let csv = export_csv(&project, &[first, second]);
+    let imported = ProjectImportService::new()
+        .import(
+            csv.as_bytes(),
+            ImportOptions {
+                format: ImportFormat::Csv,
+                ..ImportOptions::default()
+            },
+        )
+        .expect("the CSV exporter's own output must import");
+
+    assert_eq!(imported.tasks.len(), 2);
+    assert_eq!(imported.tasks[0].name, "Plan, phase 1");
+    assert_eq!(imported.tasks[0].percent_complete, 40);
+    assert_eq!(imported.tasks[0].status, TaskStatus::InProgress);
+    assert_eq!(imported.tasks[1].name, "Review\nsign-off");
+    assert_eq!(imported.tasks[1].percent_complete, 100);
+    assert_eq!(imported.tasks[1].status, TaskStatus::Completed);
 }
 
 #[test]
@@ -162,6 +197,7 @@ fn xml_export_links_dependencies_by_uid_and_scales_the_lag() {
         predecessor_id: first.id,
         dependency_type: DependencyType::StartToStart,
         lag_days: 2,
+        lag_working_ticks: None,
     }];
 
     let xml = export_ms_project_xml(&project, &[first, second], &[], &[]);

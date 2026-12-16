@@ -14,6 +14,10 @@
     var listEl = null;
     var compareEl = null;
     var conflictEl = null;
+    var recoveryEl = null;
+    var visibleConflict = null;
+    var compareState = { operations: [], offset: 0, pageSize: 800 };
+    var draftTimers = {};
     var lineDiff = window.GBEditorDiff.lineDiff;
     var stats = window.GBEditorDiff.stats;
 
@@ -39,6 +43,47 @@
 
     function projectId() {
         return window.vibeProjectId || window.__EDITOR_VIBE_PROJECT__ || "";
+    }
+
+    function draftKey(path, project) {
+        return "editor:" + encodeURIComponent(project || projectId()) + ":" + encodeURIComponent(path);
+    }
+
+    function draftPrefix() {
+        return "editor:" + encodeURIComponent(projectId()) + ":";
+    }
+
+    function draftStore() { return window.GBOfflineDraft || null; }
+
+    function persistDraft(buffer, immediate) {
+        var store = draftStore();
+        if (!store || !buffer || !isDirty(buffer)) return false;
+        if (draftTimers[buffer.path]) window.clearTimeout(draftTimers[buffer.path]);
+        function write() {
+            delete draftTimers[buffer.path];
+            var kept = store.save(draftKey(buffer.path, buffer.project), buffer.value, {
+                project: buffer.project, path: buffer.path,
+                baseRevision: buffer.serverRevision || "",
+                baseContent: buffer.saved,
+                selectionStart: buffer.textarea.selectionStart || 0,
+                selectionEnd: buffer.textarea.selectionEnd || 0,
+                scrollTop: buffer.textarea.scrollTop || 0
+            });
+            renderRecoveryList();
+            return kept;
+        }
+        if (immediate) return write();
+        draftTimers[buffer.path] = window.setTimeout(write, 450);
+        return true;
+    }
+
+    function clearDraft(buffer) {
+        var store = draftStore();
+        if (!store || !buffer) return;
+        if (draftTimers[buffer.path]) window.clearTimeout(draftTimers[buffer.path]);
+        delete draftTimers[buffer.path];
+        store.clear(draftKey(buffer.path, buffer.project));
+        renderRecoveryList();
     }
 
     function fileUrl(path) {
@@ -79,14 +124,19 @@
         Object.keys(buffers).forEach(function (path) {
             var tab = document.createElement("div");
             tab.className = "editor-tab" + (path === activePath ? " active" : "") +
-                (isDirty(buffers[path]) ? " dirty" : "");
+                (isDirty(buffers[path]) ? " dirty" : "") +
+                (buffers[path].conflict ? " conflict" : "");
             tab.dataset.editorTab = path;
             tab.setAttribute("role", "tab");
             tab.setAttribute("aria-selected", path === activePath ? "true" : "false");
             tab.tabIndex = path === activePath ? 0 : -1;
             var name = document.createElement("span");
             name.className = "editor-tab-name";
-            name.textContent = path.split("/").pop() + (isDirty(buffers[path]) ? " •" : "");
+            name.textContent = path.split("/").pop() + (isDirty(buffers[path]) ? " •" : "") +
+                (buffers[path].conflict ? " ⚠" : "");
+            if (buffers[path].conflict) {
+                tab.title = t("editor-background-conflict", "This file has a pending version conflict");
+            }
             tab.appendChild(name);
             var close = document.createElement("button");
             close.type = "button";
@@ -152,6 +202,13 @@
         }
     }
 
+    function redraw(buffer) {
+        updateTab(buffer.path);
+        renderChangedList();
+        updateBar();
+        syncDirtyIndicator();
+    }
+
     function setActivePane(path) {
         var current = buffers[activePath];
         if (current && window.GBEditorChanges.rememberPosition) {
@@ -173,6 +230,8 @@
         updateBar();
         if (typeof window.vibeSetActiveFile === "function") window.vibeSetActiveFile(path);
         syncDirtyIndicator();
+        if (buffer.conflict) showConflict(buffer);
+        else if (conflictEl) conflictEl.hidden = true;
         if (line && window.GBEditorChanges.gotoLine) window.GBEditorChanges.gotoLine(buffer, line);
         else if (window.GBEditorChanges.restorePosition) window.GBEditorChanges.restorePosition(buffer);
         else buffer.textarea.focus();
@@ -187,9 +246,23 @@
             else buffer.textarea.focus();
             return;
         }
-        var info = lineDiff(buffer.saved, buffer.value);
+        compareState.operations = lineDiff(buffer.saved, buffer.value).filter(function (op) {
+            return op.type !== "same";
+        });
+        compareState.offset = 0;
+        renderComparePage();
+        compareEl.hidden = false;
+    }
+
+    function renderComparePage() {
+        if (!compareEl) return;
+        var operations = compareState.operations;
+        var start = compareState.offset;
+        var end = Math.min(start + compareState.pageSize, operations.length);
         var body = compareEl.querySelector("[data-editor-compare-body]");
-        body.innerHTML = info.slice(0, 800).map(function (op) {
+        var summary = compareEl.querySelector("[data-editor-compare-summary]");
+        var more = compareEl.querySelector("[data-editor-compare-more]");
+        body.innerHTML = operations.slice(start, end).map(function (op) {
             var prefix = op.type === "add" ? "+" : (op.type === "del" ? "−" : " ");
             var line = op.newLine || op.oldLine || 1;
             return '<div class="editor-diff-line ' + op.type + '" data-line="' + line + '">' +
@@ -197,7 +270,15 @@
                 (op.type === "same" ? "" : line) + "</span>" +
                 prefix + " " + escapeHtml(op.text) + "</div>";
         }).join("");
-        compareEl.hidden = false;
+        if (summary) summary.textContent = operations.length
+            ? t("editor-compare-page", "Showing changes {from}–{to} of {total}.", {
+                from: start + 1, to: end, total: operations.length
+            })
+            : t("editor-compare-no-changes", "No changes.");
+        if (more) {
+            more.hidden = end >= operations.length;
+            more.textContent = t("editor-compare-more", "Show more changes");
+        }
     }
 
     function createPane(path, content) {
@@ -211,13 +292,15 @@
         textarea.setAttribute("aria-label", path);
         pane.appendChild(textarea);
         panesEl.appendChild(pane);
-        var buffer = { path: path, pane: pane, textarea: textarea, value: content, saved: content, server: content };
+        var buffer = { path: path, project: projectId(), pane: pane, textarea: textarea, value: content, saved: content, server: content, editRevision: 0, savePromise: null, conflict: null };
         textarea.addEventListener("input", function () {
             buffer.value = textarea.value;
+            buffer.editRevision += 1;
             updateTab(path);
             renderChangedList();
             updateBar();
             syncDirtyIndicator();
+            persistDraft(buffer);
             if (buffer.path === activePath) window.vibeFilePath = path;
         });
         function rememberCaret() {
@@ -239,20 +322,128 @@
             }
         });
         buffers[path] = buffer;
+        if (window.GBEditorShared) buffer.shared = window.GBEditorShared.attach(window.GBEditorChanges, buffer);
         return buffer;
     }
 
-    async function openVibe(path, line) {
-        if (!projectId() || !path) return;
-        if (buffers[path]) { activate(path, line); return; }
-        var response = await api(fileUrl(path));
-        if (!response.ok) {
-            showState(t("editor-file-load-failed", "Could not open {path}.", { path: path }), true);
+    function findDraft(path) {
+        var store = draftStore();
+        if (!store) return null;
+        var result = store.load(draftKey(path));
+        return result && typeof result.c === "string" ? result : null;
+    }
+
+    function restoreDraft(path, record) {
+        var buffer = buffers[path];
+        if (!buffer || !record || typeof record.c !== "string") return;
+        if (buffer.shared && buffer.shared.engaged()) {
+            showState(t("editor-shared-leave-recovery", "Leave shared editing before restoring a local draft."), true);
             return;
         }
-        var data = await response.json();
-        createPane(path, data && typeof data.content === "string" ? data.content : "");
-        activate(path, line);
+        buffer.textarea.value = record.c;
+        buffer.value = record.c;
+        buffer.editRevision += 1;
+        if (typeof record.selectionStart === "number") {
+            buffer.textarea.selectionStart = Math.min(record.selectionStart, record.c.length);
+            buffer.textarea.selectionEnd = Math.min(record.selectionEnd || record.selectionStart, record.c.length);
+        }
+        if (typeof record.scrollTop === "number") buffer.textarea.scrollTop = record.scrollTop;
+        updateTab(path); renderChangedList(); updateBar(); syncDirtyIndicator();
+        activate(path);
+        showState(t("editor-draft-restored", "Recovered as an unsaved draft. Review it before saving."), false);
+        renderRecoveryList();
+    }
+
+    function discardDraft(path) {
+        var store = draftStore();
+        if (!store) return;
+        store.clear(draftKey(path));
+        renderRecoveryList();
+    }
+
+    function renderRecoveryList() {
+        if (!recoveryEl) return;
+        var store = draftStore();
+        var result = store ? store.list(draftPrefix()) : { state: "unavailable", drafts: [] };
+        recoveryEl.hidden = !result.drafts || !result.drafts.length;
+        if (result.state === "unavailable") {
+            recoveryEl.hidden = false;
+            recoveryEl.textContent = t("editor-draft-unavailable", "Local recovery is unavailable; editing still works normally.");
+            return;
+        }
+        var list = recoveryEl.querySelector("[data-editor-recovery-list]");
+        if (!list) return;
+        list.textContent = "";
+        (result.drafts || []).forEach(function (record) {
+            var path = record.path || "";
+            if (!path) return;
+            var row = document.createElement("div");
+            row.className = "editor-recovery-row";
+            var label = document.createElement("span");
+            var serverState = record.changedOnServer
+                ? t("editor-draft-server-changed", " · server changed") : "";
+            var revision = record.baseRevision
+                ? t("editor-draft-base-revision", " · base {revision}", { revision: record.baseRevision }) : "";
+            label.textContent = path + " · " + new Date(Number(record.t || Date.now())).toLocaleString() +
+                revision + serverState;
+            row.appendChild(label);
+            var restore = document.createElement("button");
+            restore.type = "button"; restore.className = "btn btn-small";
+            restore.textContent = t("editor-draft-restore", "Restore as unsaved");
+            restore.addEventListener("click", function () {
+                if (buffers[path]) restoreDraft(path, record);
+                else openVibe(path).then(function () { restoreDraft(path, record); });
+            });
+            var discard = document.createElement("button");
+            discard.type = "button"; discard.className = "btn btn-small";
+            discard.textContent = t("editor-draft-discard", "Discard");
+            discard.addEventListener("click", function () { discardDraft(path); });
+            row.appendChild(restore); row.appendChild(discard); list.appendChild(row);
+        });
+    }
+
+    var pendingOpens = {};
+    var openNavigation = 0;
+
+    function openVibe(path, line) {
+        if (!projectId() || !path) return;
+        if (buffers[path]) { activate(path, line); return; }
+        // #3929 — keep one pending read per project + path and only let the
+        // latest navigation create a pane. A slow duplicate must never add a
+        // second textarea or replace the buffer tracked by Save.
+        var key = String(projectId()) + "\u0000" + String(path);
+        if (pendingOpens[key]) {
+            pendingOpens[key].line = line;
+            return pendingOpens[key].promise;
+        }
+        var navigation = ++openNavigation;
+        var entry = { line: line };
+        entry.promise = (async function () {
+            var response = await api(fileUrl(path));
+            if (navigation !== openNavigation) return;
+            if (!response.ok) {
+                showState(t("editor-file-load-failed", "Could not open {path}.", { path: path }), true);
+                return;
+            }
+            var data = await response.json();
+            if (navigation !== openNavigation) return;
+            if (buffers[path]) { activate(path, entry.line); return; }
+            var content = data && typeof data.content === "string" ? data.content : "";
+            var buffer = createPane(path, content);
+            buffer.serverRevision = data && (data.revision || data.etag) || "";
+            activate(path, entry.line);
+            var draft = findDraft(path);
+            if (draft && draft.c !== content) {
+                draft.changedOnServer = typeof draft.baseContent === "string" && draft.baseContent !== content;
+                showState(t("editor-draft-available", "A local draft is available in Recovery. It will not replace the server file automatically."), false);
+                renderRecoveryList();
+            }
+        })();
+        pendingOpens[key] = entry;
+        entry.promise.finally(function () {
+            if (pendingOpens[key] === entry) delete pendingOpens[key];
+        });
+        return entry.promise;
     }
 
     function closeBuffer(path) {
@@ -262,7 +453,10 @@
             showState(t("editor-save-before-close", "Save or discard your changes before closing this file."), true);
             return;
         }
+        if (buffer.shared && buffer.shared.engaged()) buffer.shared.leave();
         buffer.pane.remove();
+        if (draftTimers[path]) window.clearTimeout(draftTimers[path]);
+        delete draftTimers[path];
         delete buffers[path];
         if (activePath === path) {
             var next = Object.keys(buffers)[0] || "";
@@ -278,10 +472,71 @@
 
     function showConflict(buffer) {
         if (!conflictEl) return;
-        conflictEl.querySelector("[data-editor-disk]").textContent = buffer.server;
-        conflictEl.querySelector("[data-editor-mine]").textContent = buffer.value;
+        buffer.conflict = {
+            project: projectId(),
+            path: buffer.path,
+            buffer: buffer,
+            revision: buffer.serverRevision || 0,
+            localRevision: buffer.editRevision || 0,
+            disk: buffer.server,
+            local: buffer.value
+        };
+        visibleConflict = buffer.conflict;
+        renderConflict(buffer);
+        renderTabs();
+    }
+
+    function renderConflict(buffer) {
+        if (!conflictEl || !buffer || !buffer.conflict) return;
+        if (activePath !== buffer.path) {
+            conflictEl.hidden = true;
+            return;
+        }
+        conflictEl.querySelector("[data-editor-disk]").textContent = buffer.conflict.disk;
+        conflictEl.querySelector("[data-editor-mine]").textContent = buffer.conflict.local;
         conflictEl.hidden = false;
         compareEl.hidden = true;
+    }
+
+    function clearConflict(buffer) {
+        if (!buffer) return;
+        buffer.conflict = null;
+        if (visibleConflict && visibleConflict.buffer === buffer) {
+            visibleConflict = null;
+            if (conflictEl) conflictEl.hidden = true;
+        }
+        renderTabs();
+    }
+
+    function resolveConflict(choice) {
+        var record = visibleConflict;
+        var buffer = record && buffers[record.path];
+        if (!record || !buffer || buffer !== record.buffer || buffer.conflict !== record ||
+            record.project !== projectId() || buffer.editRevision !== record.localRevision ||
+            buffer.value !== record.local || buffer.server !== record.disk) {
+            if (buffer && window.GBEditorChanges.saveBuffer) {
+                showState(t("editor-conflict-recheck", "This conflict changed while it was open. Checking the latest version again."), true);
+                window.GBEditorChanges.saveBuffer(buffer, false);
+            }
+            return;
+        }
+        if (choice === "disk") {
+            buffer.textarea.value = record.disk;
+            buffer.value = record.disk;
+            buffer.saved = record.disk;
+            buffer.server = record.disk;
+            buffer.editRevision += 1;
+            clearConflict(buffer);
+            renderChangedList(); updateBar(); syncDirtyIndicator();
+            return;
+        }
+        if (choice === "mine") {
+            if (window.GBEditorChanges.saveBuffer) window.GBEditorChanges.saveBuffer(buffer, true);
+            return;
+        }
+        visibleConflict = null;
+        conflictEl.hidden = true;
+        showState(t("editor-conflict-postponed", "Conflict postponed. The warning remains on its file tab."), true);
     }
 
     function saveActive(force) {
@@ -329,9 +584,15 @@
             escapeHtml(t("editor-compare-title", "Saved version vs current buffer")) + "</span>" +
             '<button type="button" class="btn btn-small" data-editor-compare-close>' +
             escapeHtml(t("action-close", "Close")) + "</button></header>" +
-            '<div class="editor-diff" data-editor-compare-body></div>';
+            '<p class="editor-compare-summary" data-editor-compare-summary role="status" aria-live="polite"></p>' +
+            '<div class="editor-diff" data-editor-compare-body></div>' +
+            '<button type="button" class="btn btn-small" data-editor-compare-more></button>';
         panesEl.appendChild(compareEl);
         compareEl.querySelector("[data-editor-compare-close]").addEventListener("click", toggleCompare);
+        compareEl.querySelector("[data-editor-compare-more]").addEventListener("click", function () {
+            compareState.offset += compareState.pageSize;
+            renderComparePage();
+        });
         var compareBody = compareEl.querySelector("[data-editor-compare-body]");
         compareBody.addEventListener("click", function (event) {
             var row = event.target && event.target.closest
@@ -362,19 +623,13 @@
             escapeHtml(t("editor-decide-later", "Decide later")) + "</button></footer>";
         panesEl.appendChild(conflictEl);
         conflictEl.querySelector("[data-editor-use-disk]").addEventListener("click", function () {
-            var buffer = buffers[activePath];
-            if (!buffer) return;
-            buffer.textarea.value = buffer.server;
-            buffer.value = buffer.server;
-            buffer.saved = buffer.server;
-            conflictEl.hidden = true;
-            renderTabs(); renderChangedList(); updateBar(); syncDirtyIndicator();
+            resolveConflict("disk");
         });
         conflictEl.querySelector("[data-editor-keep-mine]").addEventListener("click", function () {
-            saveActive(true);
+            resolveConflict("mine");
         });
         conflictEl.querySelector("[data-editor-later]").addEventListener("click", function () {
-            conflictEl.hidden = true;
+            resolveConflict("later");
         });
 
         if (sidebar && tree) {
@@ -389,6 +644,14 @@
             tree.insertAdjacentElement("afterend", section);
             listEl = section.querySelector("#editor-changed-list");
         }
+        recoveryEl = document.createElement("section");
+        recoveryEl.className = "editor-recovery";
+        recoveryEl.hidden = true;
+        recoveryEl.innerHTML = '<div class="editor-sidebar-head">' +
+            escapeHtml(t("editor-recovery-title", "RECOVERY")) +
+            '</div><div data-editor-recovery-list></div>';
+        main.insertBefore(recoveryEl, main.firstChild);
+        renderRecoveryList();
     }
 
     function boot() {
@@ -433,12 +696,19 @@
         fileUrl: fileUrl,
         showState: showState,
         showConflict: showConflict,
-        hideConflict: function () { if (conflictEl) conflictEl.hidden = true; },
+        hideConflict: function (buffer) {
+            var target = buffer || (visibleConflict && visibleConflict.buffer);
+            clearConflict(target);
+            if (!target && conflictEl) conflictEl.hidden = true;
+        },
         renderTabs: renderTabs,
         renderChangedList: renderChangedList,
         updateBar: updateBar,
         syncDirtyIndicator: syncDirtyIndicator,
+        redraw: redraw,
         toggleCompare: toggleCompare,
+        persistDraft: persistDraft,
+        clearDraft: clearDraft,
         saveBuffer: null
     };
 })(window, document);

@@ -18,6 +18,34 @@
     </header>
 
     <div class="vdi-body" id="vdi-body">
+        <div class="vdi-discovery-tools vdi-dashboard-tools" role="search" aria-label="Find a desktop" data-i18n-aria-label="vdi-find-label">
+            <label class="vdi-find-label" for="vdi-session-search" data-i18n="vdi-find-label">Find a desktop</label>
+            <input id="vdi-session-search" type="search" autocomplete="off"
+                   data-i18n-placeholder="vdi-find-placeholder" placeholder="Find by label, machine name or host"
+                   aria-label="Find a desktop" data-i18n-aria-label="vdi-find-label">
+            <label for="vdi-session-filter" data-i18n="vdi-filter-label">Status</label>
+            <select id="vdi-session-filter" aria-label="Status" data-i18n-aria-label="vdi-filter-label">
+                <option value="all" data-i18n="vdi-filter-all">All</option>
+                <option value="running" data-i18n="vdi-filter-running">Running</option>
+            </select>
+            <button type="button" class="btn btn-ghost btn-sm" id="vdi-find-clear"
+                    data-i18n="vdi-find-clear" data-i18n-aria-label="vdi-find-clear">Clear</button>
+        </div>
+        <!-- #3971 — grouped find results (Current sessions + Saved connections) -->
+        <section class="vdi-find-results" id="vdi-find-results" aria-labelledby="vdi-find-summary" hidden>
+            <h2 class="vdi-find-summary" id="vdi-find-summary" role="status" aria-live="polite"></h2>
+            <div class="vdi-find-group" id="vdi-find-current-group" hidden>
+                <h3 class="vdi-find-group-title" id="vdi-find-current-title" data-i18n="vdi-current-sessions">Current sessions</h3>
+                <div class="vdi-session-list" id="vdi-find-current" role="list"></div>
+            </div>
+            <div class="vdi-find-group" id="vdi-find-saved-group" hidden>
+                <h3 class="vdi-find-group-title" id="vdi-find-saved-title" data-i18n="vdi-find-saved">Saved connections</h3>
+                <div class="vdi-session-list" id="vdi-find-saved" role="list"></div>
+            </div>
+            <div class="vdi-empty-state" id="vdi-find-empty" role="status" aria-live="polite" hidden></div>
+            <div class="vdi-alert hidden" id="vdi-find-confirm" role="alert"></div>
+            <div class="vdi-session-detail hidden" id="vdi-find-detail" role="region" aria-labelledby="vdi-detail-title"></div>
+        </section>
         <!-- Managed desktops (#3434) -->
         <section class="vdi-dashboard" id="vdi-dashboard">
             <div class="vdi-managed-header">
@@ -43,6 +71,7 @@
                 <span class="vdi-quota" id="vdi-sessions-count" aria-live="polite">0</span>
             </div>
             <div class="vdi-session-list" id="vdi-session-list" role="list" aria-live="polite"></div>
+            <div class="vdi-session-detail hidden" id="vdi-session-detail" role="region" aria-labelledby="vdi-detail-title"></div>
             <div class="vdi-alert hidden" id="vdi-session-confirm" role="alert"></div>
         </section>
 
@@ -219,13 +248,14 @@ document.dispatchEvent(new CustomEvent("novnc-ready"));
     </div>
 </div>
 
-<script src="/suite/desktop/vdi-modules/01_core.js"></script>
-<script src="/suite/desktop/vdi-modules/02_sessions.js"></script>
+<script src="/suite/desktop/vdi-modules/01_core.js?v=2"></script>
+<script src="/suite/desktop/vdi-modules/02_sessions.js?v=2"></script>
 <script src="/suite/desktop/vdi-modules/03_public.js"></script>
 <script src="/suite/desktop/vdi-modules/04_managed.js"></script>
 <script src="/suite/desktop/vdi-modules/05_managed_wizard.js"></script>
-<script src="/suite/desktop/vdi-modules/06_session_rail.js"></script>
+<script src="/suite/desktop/vdi-modules/06_session_rail.js?v=2"></script>
 <script src="/suite/desktop/vdi-modules/07_surface_controls.js"></script>
+<script src="/suite/desktop/vdi-modules/08_session_find.js?v=2"></script>
 <script src="/suite/desktop/vdi-connection.js"></script>
 <script src="/suite/desktop/vdi-rdp.js"></script>
 <script src="/suite/js/entity-chat.js"></script>

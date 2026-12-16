@@ -2,6 +2,7 @@
 
 desktop-document-title = General Bots Desktop
 sidebar-toggle = Toggle sidebar
+gb-frame-nav-label = Navigation
 sidebar-collapsed-chat = Chat
 sidebar-collapsed-terminal = Terminal
 sidebar-collapsed-drive = Drive
@@ -116,6 +117,7 @@ sidebar-sign-in = Sign in
 sidebar-add-pin = Add pin
 
 collab-collaborators = Collaborators ({ $count })
+collab-audience-participant = Participant
 collab-no-one-else = No one else is here
 collab-unavailable = Collaboration unavailable
 collab-retry = Retry
@@ -188,6 +190,7 @@ activity-request-failed = Request failed ({ $status })
 activity-load-more = Load more
 activity-loading = Loading…
 activity-empty = No activity yet
+activity-hidden = Activity details are hidden by the document classification
 activity-action-create = created
 activity-action-edit = edited
 activity-action-comment = commented on
@@ -229,7 +232,7 @@ snap-layout-top-left = Top left
 snap-layout-top = Top half
 snap-layout-top-right = Top right
 snap-layout-left = Left half
-snap-layout-full = Maximize
+snap-layout-full = Fill workspace
 snap-layout-right = Right half
 snap-layout-bottom-left = Bottom left
 snap-layout-bottom = Bottom half
@@ -237,6 +240,10 @@ snap-layout-bottom-right = Bottom right
 snap-layout-third-left = Left third
 snap-layout-two-thirds = Two thirds
 snap-layout-third-right = Right third
+snap-picker-help = Choose a layout. Press Escape to close.
+snap-status-applied = Layout applied: { $layout }
+snap-status-restored = Floating window restored.
+snap-restore-window = Restore floating window
 
 wstabs-close-tab = Close tab
 wstabs-new-tab = New workspace tab
@@ -380,6 +387,25 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = You do not have permission to export this document.
 docs-save-denied = You do not have permission to edit this document.
+docs-save-denied-not-saved = You do not have permission to edit this document — your changes were not saved. Save a copy to keep them.
+docs-save-failed = Save failed — your changes were not saved
+docs-save-draft-kept = Save failed — draft kept locally
+docs-save-merged = Merged changes from another editor
+docs-save-conflict = Conflict — both versions kept; review the document
+docs-save-version-warning = Another editor saved first — your draft is still kept
+docs-save-draft-lost = Save failed — changes were not saved and no local copy could be kept
+docs-save-retry = Retry
+docs-save-copy = Save a copy
+docs-offline-draft-saved = You're offline — changes are saved locally
+docs-local-copy-ready = Save failed. A local draft is available.
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = You have unsaved changes from a previous session
+offline-draft-restore = Restore
+offline-draft-expired = Your local draft expired and was removed.
+offline-draft-legacy = A local draft from an older version can't be restored safely.
+offline-draft-corrupt = A local draft could not be read and was removed.
+offline-draft-newer = A local draft was created by a newer version and can't be restored here.
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = Main apps
@@ -424,3 +450,23 @@ selection-pill-dismiss = Dismiss selection
 selection-pill-label = Selected: { $title }
 selection-opened-chat = Selection added to Chat. Nothing was sent to the bot.
 selection-unavailable = Open Chat to use this selection.
+window-switcher-label = Open apps
+window-switcher-showing = Showing { $app }
+window-switcher-open = Show { $app }
+
+# #3799 — task-specific Office close dialogs
+office-close-discard = Close without saving
+office-close-keep = Keep editing
+office-task-working = Working…
+docs-close-title = Close document?
+docs-close-unsaved = Changes were not saved. Closing now discards them.
+docs-close-degraded = The Docs copy was saved, but the original file was not updated. Closing now discards the remaining changes.
+sheet-close-title = Close spreadsheet?
+sheet-close-unsaved = Changes could not be saved. Closing now discards them.
+modal-details = Technical details
+slides-delete-title = Delete presentation?
+slides-delete-body = The presentation and all its slides will be deleted permanently. This cannot be undone.
+slides-delete-action = Delete presentation
+slides-delete-cancel = Keep presentation
+slides-delete-untitled = Untitled presentation
+slides-delete-error = The presentation could not be deleted. Please try again.

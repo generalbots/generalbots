@@ -17,7 +17,10 @@ pub(crate) async fn handle_ws_passthrough(client_socket: WebSocket, backend_url:
     let backend_socket = match tokio_tungstenite::connect_async(&backend_url).await {
         Ok((socket, _)) => socket,
         Err(e) => {
-            error!("Failed to connect to app WebSocket {backend_url}: {e}");
+            // #3622 — app WS routes preserve the raw query (including a legacy
+            // `?token=`), so the failure log must go through redaction.
+            let redacted = botsecurity_core::redaction::redact_secrets(&backend_url);
+            error!("Failed to connect to app WebSocket {redacted}: {e}");
             return;
         }
     };

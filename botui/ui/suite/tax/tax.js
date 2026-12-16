@@ -9,22 +9,34 @@ const state = {
   drafts: {}
 };
 
-document.getElementById('currentDate').textContent = gbFormatDate(new Date(), { locale: 'pt-BR',
-  weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-});
+// #3673 — several app windows share one document. Resolve the window that
+// owns an element so tab and modal work never reaches into a sibling window.
+function appScope(el) {
+  return (el && el.closest &&
+    (el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
+}
 
-function activateTab(name) {
-  const tab = document.querySelector(`.tab[data-tab="${name}"]`);
+const taxRoot = appScope(document.currentScript);
+const currentDate = taxRoot.querySelector('#currentDate');
+if (currentDate) {
+  currentDate.textContent = gbFormatDate(new Date(), { locale: 'pt-BR',
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
+}
+
+function activateTab(name, origin) {
+  const root = origin ? appScope(origin) : taxRoot;
+  const tab = root.querySelector(`.tab[data-tab="${name}"]`);
   if (!tab) return false;
-  const previousPanel = document.querySelector('.tab-panel.active');
+  const previousPanel = root.querySelector('.tab-panel.active');
   const previous = previousPanel ? previousPanel.id.replace('panel-', '') : null;
   if (previous && window.GBTaxValidation) {
     state.drafts[previous] = window.GBTaxValidation.snapshot(previous);
   }
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  root.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  root.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   tab.classList.add('active');
-  const panel = document.getElementById(`panel-${name}`);
+  const panel = root.querySelector(`#panel-${name}`);
   if (panel) panel.classList.add('active');
   if (window.GBTaxValidation) {
     if (state.drafts[name]) window.GBTaxValidation.restore(name, state.drafts[name]);
@@ -46,20 +58,20 @@ function tabFromDeepLink() {
   return null;
 }
 
-document.querySelectorAll('.tab').forEach(tab => {
-  tab.addEventListener('click', () => activateTab(tab.dataset.tab));
+taxRoot.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => activateTab(tab.dataset.tab, tab));
 });
 
 window.GBTaxActivateTab = activateTab;
 
-document.querySelectorAll('[data-close]').forEach(btn => {
+taxRoot.querySelectorAll('[data-close]').forEach(btn => {
   btn.addEventListener('click', () => {
-    const modalId = btn.dataset.close;
-    document.getElementById(modalId).classList.remove('active');
+    const modal = taxRoot.querySelector(`#${btn.dataset.close}`);
+    if (modal) modal.classList.remove('active');
   });
 });
 
-document.querySelectorAll('.modal-overlay').forEach(overlay => {
+taxRoot.querySelectorAll('.modal-overlay').forEach(overlay => {
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) overlay.classList.remove('active');
   });
@@ -105,11 +117,17 @@ function spedRequestError(status) {
 // both actions stay disabled instead of promising a save that cannot happen.
 var SPED_SUPPORT = { generate: false, download: false, listRoute: '/api/tax/sped' };
 
+// #3668 — the fixed legacy toast node and its 3s timer are gone; tax shares
+// GBToasts, which dedupes identical messages and keeps errors persistent.
 function showToast(message, type = 'success') {
-  const toast = document.getElementById('toast');
-  toast.textContent = message;
-  toast.className = `toast ${type} show`;
-  setTimeout(() => toast.classList.remove('show'), 3000);
+  const kind = type === 'danger' ? 'error' : type;
+  if (window.GBToasts && typeof window.GBToasts.show === 'function') {
+    window.GBToasts.show(t('app-tax-name', 'Tax'), String(message), kind);
+    return;
+  }
+  if (window.console && typeof window.console.error === 'function') {
+    window.console.error('tax.showToast: GBToasts is unavailable', message);
+  }
 }
 
 function formatCurrency(value) {
@@ -167,7 +185,7 @@ function renderCteTable(data) {
       getStatusBadge(c.status)]));
 }
 
-function updateStats() {
+function updateStats(nfeAvailable, nfseAvailable, cteAvailable) {
   const nfeHoje = state.nfe.filter(n => {
     if (!n.data_emissao) return false;
     const d = new Date(n.data_emissao);
@@ -179,36 +197,57 @@ function updateStats() {
   const nfsePendentes = state.nfse.filter(n => n.status === 'pendente' || n.status === 'aguardando').length;
   const erros = [...state.nfe, ...state.nfse, ...state.cte].filter(n => n.status === 'rejeitada' || n.status === 'erro').length;
 
-  document.getElementById('statNfeHoje').textContent = nfeHoje;
-  document.getElementById('statValorTotal').textContent = formatCurrency(valorTotal);
-  document.getElementById('statNfsePendentes').textContent = nfsePendentes;
-  document.getElementById('statErros').textContent = erros;
+  const unavailable = t('status-unavailable', 'Unavailable');
+  document.getElementById('statNfeHoje').textContent = nfeAvailable ? nfeHoje : unavailable;
+  document.getElementById('statValorTotal').textContent = nfeAvailable ? formatCurrency(valorTotal) : unavailable;
+  document.getElementById('statNfsePendentes').textContent = nfseAvailable ? nfsePendentes : unavailable;
+  document.getElementById('statErros').textContent = nfeAvailable && nfseAvailable && cteAvailable ? erros : unavailable;
 }
 
-async function fetchData(endpoint, stateKey) {
+async function fetchData(endpoint) {
   try {
     const resp = await fetch(`${API_BASE}/${endpoint}`);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
-    state[stateKey] = Array.isArray(data) ? data : (data.items || data.data || []);
-    return state[stateKey];
+    const rows = Array.isArray(data) ? data : data && (data.items || data.data);
+    return Array.isArray(rows) ? rows : null;
   } catch (err) {
     console.error(`Erro ao carregar ${endpoint}:`, err);
-    state[stateKey] = [];
-    return [];
+    return null;
   }
 }
 
+let invoiceLoad = 0;
 async function loadAll() {
+  const request = ++invoiceLoad;
   const [nfe, nfse, cte] = await Promise.all([
-    fetchData('nfe', 'nfe'),
-    fetchData('nfse', 'nfse'),
-    fetchData('cte', 'cte')
+    fetchData('nfe'),
+    fetchData('nfse'),
+    fetchData('cte')
   ]);
-  renderNfeTable(nfe);
-  renderNfseTable(nfse);
-  renderCteTable(cte);
-  updateStats();
+  if (request !== invoiceLoad) return;
+  for (const [key, rows, render] of [
+    ['nfe', nfe, renderNfeTable], ['nfse', nfse, renderNfseTable], ['cte', cte, renderCteTable]
+  ]) {
+    if (rows !== null) {
+      state[key] = rows;
+      render(rows);
+      continue;
+    }
+    const container = document.getElementById(key + 'TableContainer');
+    if (!container) continue;
+    const notice = document.createElement('p');
+    notice.setAttribute('role', 'status');
+    notice.setAttribute('aria-live', 'polite');
+    notice.textContent = t('app-service-unavailable', 'Service unavailable');
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn btn-secondary';
+    retry.textContent = t('action-retry', 'Retry');
+    retry.addEventListener('click', loadAll, { once: true });
+    container.replaceChildren(notice, retry);
+  }
+  updateStats(nfe !== null, nfse !== null, cte !== null);
 }
 
 function setSpedStatus(node, text, state) {

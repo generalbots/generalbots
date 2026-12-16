@@ -53,8 +53,9 @@ check(nav.includes("state.pages[state.activePage]") &&
 check(nav.includes("function goBack()") && nav.includes("function goForward()") &&
   nav.includes("navigateTo(page.history[page.historyIndex], true, page)"),
   "Back and Forward navigate the page they belong to");
-check(nav.includes("page.history = page.history.slice(0, (page.historyIndex || -1) + 1)"),
-  "a new navigation truncates that page's forward history only");
+check(nav.includes("function historyIndex(page)") &&
+  nav.includes("page.history = page.history.slice(0, historyIndex(page) + 1)"),
+  "a new navigation truncates that page's forward history only, keeping index 0 valid");
 check(nav.includes("function navigateTo(url, skipHistory, targetPage)") &&
   nav.includes("targetPage"),
   "navigation can target a specific window");
@@ -77,10 +78,10 @@ check(core.includes("function externalOpenAllowed(url)") &&
   core.includes("return !!url && /^https?:\\/\\//i.test(url)"),
   "external open is limited to http(s) targets");
 check(core.includes('addAction(t("browser-open-external", "Open in a new tab")') &&
-  core.includes("window.open(targetUrl, \"_blank\", \"noopener,noreferrer\")"),
-  "external navigation is a user-initiated button with noopener");
-check(core.indexOf("window.open(") > core.indexOf("addAction(t(\"browser-open-external\""),
-  "window.open is only inside the click handler");
+  core.includes("window.GBOpen.external(targetUrl)"),
+  "external navigation is a user-initiated button through GBOpen");
+check(core.indexOf("window.GBOpen.external(") > core.indexOf("addAction(t(\"browser-open-external\""),
+  "GBOpen.external is only inside the click handler");
 check(!/window\.location\s*=|location\.assign\(/.test(core + nav),
   "an embed failure never navigates the host page");
 check(core.includes('kind !== "empty" && kind !== "unsupported"') &&

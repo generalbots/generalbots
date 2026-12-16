@@ -38,6 +38,22 @@ PAIR_RE = re.compile(r'\(\s*"([a-z_.]+)"\s*,\s*"(/api/[^"]+)"\s*\)')
 GAP_RE = re.compile(r'\(\s*"([a-z_.]+)"\s*,\s*"([^"]+)"\s*,?\s*\)')
 ROUTE_RE = re.compile(r'"(/api/[A-Za-z0-9_/{}\.\-]+)"')
 ROUTE_CALL_RE = re.compile(r'\.route\(\s*"(/api/[^"]+)"')
+INVENTORY_RE = re.compile(r'path:\s*"(/api/[^"]+)"')
+INVENTORY_ROOT = ROOT / "botserver" / "src" / "core" / "bot"
+PUBLIC_ROUTES = (
+    ROOT / "botserver" / "crates" / "botsecurity-auth" / "src" / "auth_api"
+    / "public_routes.rs"
+)
+
+
+def inventory_paths() -> set[str]:
+    """Every path advertised by the endpoint inventory (tests excluded)."""
+    paths: set[str] = set()
+    for file in INVENTORY_ROOT.rglob("*.rs"):
+        if "endpoint_inventory" not in file.as_posix() or file.name.endswith("_tests.rs"):
+            continue
+        paths.update(INVENTORY_RE.findall(file.read_text(encoding="utf-8", errors="ignore")))
+    return paths
 
 
 def block(text: str, marker: str) -> str:
@@ -172,6 +188,37 @@ class LegacyApiShimTest(unittest.TestCase):
             if route == "/api/crm" or route.startswith("/api/crm/")
         }
         self.assertEqual(live, set(), "the retired /api/crm surface must be a tombstone only")
+
+
+class InventoryManifestTest(unittest.TestCase):
+    """#3329 — the inventory is the LLM's callable-route manifest."""
+
+    def test_no_retired_crm_path_is_advertised(self) -> None:
+        retired = sorted(
+            path
+            for path in inventory_paths()
+            if path == "/api/crm" or path.startswith("/api/crm/")
+        )
+        self.assertEqual(
+            retired,
+            [],
+            "the endpoint inventory must not advertise retired /api/crm paths",
+        )
+
+    def test_campaign_list_and_ticket_surfaces_use_their_canonical_paths(self) -> None:
+        paths = inventory_paths()
+        self.assertIn("/api/xrm/campaigns", paths)
+        self.assertIn("/api/xrm/lists", paths)
+        # Tickets is its own app, not an XRM child; the retired prefix never
+        # carried it after the rename.
+        self.assertIn("/api/tickets", paths)
+        self.assertNotIn("/api/xrm/tickets", paths)
+
+    def test_retired_and_canonical_xrm_routes_are_not_anonymous(self) -> None:
+        text = PUBLIC_ROUTES.read_text(encoding="utf-8")
+        self.assertNotIn('"/api/crm', text)
+        self.assertNotIn('"/api/xrm', text)
+        self.assertIn("platform_public_routes", text)
 
 
 class AppContractParityTest(unittest.TestCase):

@@ -14,13 +14,16 @@ pub struct ChannelState {
 }
 
 pub type GetDefaultBotFn = Arc<dyn Fn(&mut PgConnection) -> (Uuid, String) + Send + Sync>;
-pub type GetConfigFn = Arc<dyn Fn(&Uuid, &str, Option<&str>) -> Result<String, String> + Send + Sync>;
+pub type GetConfigFn =
+    Arc<dyn Fn(&Uuid, &str, Option<&str>) -> Result<String, String> + Send + Sync>;
 
 /// Writes an inbound media file into the bot's Drive and returns the stored
-/// path relative to `{bot}.gbdrive` (for example `inbox/a1b2.jpg`).
+/// path relative to `{bot}.gbdrive` (for example `inbox/a1b2.jpg`). The owner
+/// is the channel session identity when the adapter knows it (#3644).
 pub type PutMediaFn = Arc<
     dyn Fn(
             Uuid,
+            Option<Uuid>,
             String,
             Vec<u8>,
             Option<String>,

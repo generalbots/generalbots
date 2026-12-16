@@ -104,6 +104,12 @@
     };
   }
 
+  function bucketFor(state) {
+    if (state === "restorable") return "restorable";
+    if (state === "conflict") return "conflicts";
+    return state;
+  }
+
   function buildPlan(engine, record, direction, describe, actor, probe) {
     var dir = direction === "redo" ? "redo" : "undo";
     if (!record || !record.changes || !record.changes.length) return emptyPlan(dir);
@@ -129,7 +135,7 @@
       total: items.length,
     };
     for (var j = 0; j < items.length; j++) {
-      plan[items[j].state === "restorable" ? "restorable" : items[j].state].push(items[j]);
+      plan[bucketFor(items[j].state)].push(items[j]);
     }
     plan.needsReview = plan.conflicts.length > 0 || plan.gone.length > 0 || plan.foreign.length > 0;
     plan.ok = plan.restorable.length > 0;
@@ -146,7 +152,7 @@
     plan.foreign = [];
     for (var i = 0; i < (plan.items || []).length; i++) {
       var item = plan.items[i];
-      plan[item.state === "restorable" ? "restorable" : item.state].push(item);
+      plan[bucketFor(item.state)].push(item);
     }
     plan.total = plan.items.length;
     plan.needsReview = plan.conflicts.length > 0 || plan.gone.length > 0 || plan.foreign.length > 0;

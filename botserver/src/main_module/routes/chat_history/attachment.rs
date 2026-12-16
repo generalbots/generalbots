@@ -8,6 +8,8 @@ use diesel::prelude::*;
 use uuid::Uuid;
 
 use super::HandlerError;
+use crate::core::bot::pipeline::turn_hooks::{attachment_owner_matches, attachment_owner_path};
+use crate::core::bot::{check_bot_access_typed, BotAccessDenial};
 use crate::main_module::routes::anonymous_auth::{resolve_chat_user_uuid, resolve_token_user};
 
 fn escape_preview_text(input: &str) -> String {
@@ -15,6 +17,12 @@ fn escape_preview_text(input: &str) -> String {
         .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
+}
+
+/// A marker that is absent or blank cannot authenticate an owner. Such a file
+/// predates ownership tracking and must stay fail-closed (#3644 follow-up).
+fn owner_unrecorded(marker: &str) -> bool {
+    marker.trim().is_empty()
 }
 
 /// Guess the MIME content type from a file extension.
@@ -61,8 +69,10 @@ fn mime_from_ext(ext: &str) -> &'static str {
 /// User uploads are staged in the bot's Drive `inbox/`. Callers authenticate
 /// with `Authorization: Bearer <token>` or the `gb-access-token` cookie. The
 /// legacy `access_token` query parameter is still accepted for compatibility
-/// but clients must not send it (URLs leak into history/logs). Office packages
-/// are converted to sanitized, script-free HTML with `office_html`.
+/// but clients must not send it (URLs leak into history/logs). The uploader is
+/// recorded beside the file; a caller may only preview an object it owns
+/// (#3644). Office packages are converted to sanitized, script-free HTML with
+/// `office_html`.
 ///
 /// When `download=1` is present the endpoint returns the **original bytes** of
 /// any stored attachment with the correct MIME type and a safe
@@ -126,6 +136,28 @@ pub async fn handle_attachment_preview(
         ));
     }
 
+    // #3644 — the caller must belong to the bot's tenant (or the bot must be
+    // public) before any inbox object is considered. A conversation UUID alone
+    // is not proof of access to a private bot whose membership was revoked.
+    // Run this before checking out the request connection so the helper's own
+    // connection cannot deadlock a one-slot pool.
+    match check_bot_access_typed(&state, &bot_name, user_uuid).await {
+        Ok(()) => {}
+        Err(BotAccessDenial::NotFound) => {
+            return Err((StatusCode::NOT_FOUND, "Bot not found".to_string()))
+        }
+        Err(BotAccessDenial::AuthRequired) => {
+            return Err((StatusCode::FORBIDDEN, "No access to this bot".to_string()))
+        }
+        Err(BotAccessDenial::Internal(error)) => {
+            log::error!("attachment preview access check failed: {error}");
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not verify access".to_string(),
+            ));
+        }
+    }
+
     let mut conn = state.conn.get().map_err(|error| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -168,6 +200,46 @@ pub async fn handle_attachment_preview(
         StatusCode::SERVICE_UNAVAILABLE,
         "Drive is not configured".to_string(),
     ))?;
+
+    // #3644 — `inbox/` is shared by every user of the bot. The uploader is
+    // recorded in a server-written sidecar at upload time; a missing marker,
+    // an unreadable marker or a different owner is indistinguishable from a
+    // missing file (404), so names from another conversation are not an oracle.
+    let owner_key = location.key_for(&attachment_owner_path(&name));
+    let owner = match drive.get_object(&location.bucket, &owner_key).await {
+        Ok(bytes) => String::from_utf8_lossy(&bytes).trim().to_string(),
+        Err(_) => String::new(),
+    };
+    if !attachment_owner_matches(&owner, &user_uuid, &bot_id, &name) {
+        log::warn!("attachment preview denied: object is not owned by the verified caller");
+        // #3644 follow-up — a file staged before owner markers existed has no
+        // trustworthy uploader on Drive. It stays fail-closed (404, so it is
+        // indistinguishable from a missing file); the header lets the chat
+        // surface explain why and ask for a re-upload instead of failing mute.
+        if owner_unrecorded(&owner) {
+            return Ok(axum::response::Response::builder()
+                .status(StatusCode::NOT_FOUND)
+                .header("X-GB-Attachment-Status", "owner-unrecorded")
+                .header(
+                    axum::http::header::CONTENT_TYPE,
+                    "text/plain; charset=utf-8",
+                )
+                .header(axum::http::header::CACHE_CONTROL, "no-store")
+                .body(axum::body::Body::from(
+                    "This attachment was uploaded before attachment ownership was \
+                     recorded, so it cannot be previewed or downloaded. Upload it \
+                     again to open it.",
+                ))
+                .map_err(|error| {
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        format!("response: {error}"),
+                    )
+                })?);
+        }
+        return Err((StatusCode::NOT_FOUND, "Attachment not found".to_string()));
+    }
+
     let bytes = drive
         .get_object(&location.bucket, &key)
         .await
@@ -275,4 +347,21 @@ pub async fn handle_attachment_preview(
                 format!("response: {error}"),
             )
         })
+}
+
+#[cfg(test)]
+mod owner_marker_tests {
+    use super::owner_unrecorded;
+
+    #[test]
+    fn a_missing_or_blank_marker_is_unrecorded() {
+        assert!(owner_unrecorded(""));
+        assert!(owner_unrecorded("   \n\t"));
+    }
+
+    #[test]
+    fn a_present_marker_is_not_treated_as_legacy() {
+        assert!(!owner_unrecorded("v1.aes-gcm.token"));
+        assert!(!owner_unrecorded("garbage"));
+    }
 }

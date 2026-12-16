@@ -33,15 +33,19 @@
                 </div>
             </div>
 
-            <!-- Theme Selection — driven by the shared ThemeManager (#1304).
-                 Settings must not carry its own palette: the sidebar combobox
-                 and this card both read ThemeManager.getAvailableThemes() and
-                 call ThemeManager.loadTheme(), so the choice stays in sync. -->
             <div class="setting-card">
                 <div class="card-header">
-                    <h2 data-i18n="settings-theme">Theme</h2>
-                    <p data-i18n="settings-theme-desc">Choose your preferred color theme</p>
+                    <label for="settings-theme-scheme" data-i18n="settings-theme">Theme</label>
+                    <select id="settings-theme-scheme">
+                        <option value="light" data-i18n="settings-theme-light">Light</option>
+                        <option value="dark" data-i18n="settings-theme-dark">Dark</option>
+                        <option value="system" data-i18n="settings-theme-system">System</option>
+                    </select>
+                    <button type="button" class="btn-secondary btn-sm" id="settings-theme-reset"
+                            data-i18n="settings-slider-reset">Default</button>
                 </div>
+                <h2 data-i18n="settings-account-swatch-accent">Accent</h2>
+                <span id="settings-theme-custom" data-i18n="label-custom" hidden>Custom</span>
                 <div class="theme-grid" id="settings-theme-grid"></div>
             </div>
 

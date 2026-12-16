@@ -184,7 +184,8 @@
     if (!record) { host.innerHTML = ""; return; }
     var step = record.route && record.route[record.current_step];
     var actor = step && step.approvers && step.approvers.length ? step.approvers[0] : record.owner;
-    var disabled = record.status === "published" || record.status === "invalidated";
+    var pending = Boolean(A.state.navigationPending);
+    var disabled = pending || record.status === "published" || record.status === "invalidated";
     var stale = Boolean(A.revision && A.revision.blocked && A.revision.blocked());
     var allow = function (action) {
       if (!A.review || typeof A.review.allowed !== "function") return true;

@@ -35,7 +35,7 @@ pub(super) async fn send_file_with_caption_to_recipient(
             return Err("Drive feature not enabled".into());
         }
         "teams" => {
-            send_teams_file(state, user, &recipient_id, file_data, caption).await?;
+            send_teams_file(state, &recipient_id, file_data, caption).await?;
         }
         "web" => {
             send_web_file(state, &recipient_id, file_data, caption).await?;
@@ -165,9 +165,11 @@ mod tests {
 
     #[test]
     fn an_array_of_recipients_is_accepted() {
+        // rhai only turns `Vec<Dynamic>` into an array; `Dynamic::from(Vec<String>)`
+        // wraps the vector in an opaque custom type that is not a BASIC array.
         let recipients = Dynamic::from(vec![
-            "+5511999999999".to_string(),
-            "web:session-42".to_string(),
+            Dynamic::from("+5511999999999".to_string()),
+            Dynamic::from("web:session-42".to_string()),
         ]);
         let parsed = broadcast_recipients(recipients).expect("an array is a valid broadcast");
         assert_eq!(parsed, vec!["+5511999999999", "web:session-42"]);
@@ -211,12 +213,10 @@ pub(super) async fn send_instagram_file(
 }
 pub(super) async fn send_teams_file(
     state: Arc<AppState>,
-    user: &UserSession,
     recipient_id: &str,
     file_data: Vec<u8>,
     caption: &str,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    drop(user);
     drop(TeamsAdapter::new());
 
     let conversation_id = get_teams_conversation_id(&state, recipient_id).await?;

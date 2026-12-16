@@ -77,12 +77,11 @@ h.staticTest("#2435 window cache negotiates If-None-Match, reuses 304 bodies, ca
     "a 304 hit must be marked as coming from the cache");
 
   var touch = between(WIN_CACHE, "  function touch(key, entry) {", "  function parseA1(ref) {");
-  h.assert(touch.indexOf("if (cache.has(key)) cache.delete(key);") !== -1,
+  h.assert(touch.indexOf("remove(key);") !== -1,
     "touch must re-insert to move a key to the LRU tail");
-  h.assert(touch.indexOf("while (cache.size > MAX_ENTRIES) {") !== -1,
+  h.assert(touch.indexOf("while (cache.size > MAX_ENTRIES || retainedBytes > maxBytes) {") !== -1,
     "eviction must run whenever the cap is exceeded");
-  h.assert(touch.indexOf("var oldest = cache.keys().next();") !== -1 &&
-    touch.indexOf("cache.delete(oldest.value);") !== -1,
+  h.assert(touch.indexOf("remove(cache.keys().next().value);") !== -1,
     "eviction must drop the oldest insertion-order key");
 
   var install = between(WIN_CACHE, "  function installPrefetch() {", "  window.SheetWindowCache = {");
@@ -137,14 +136,15 @@ h.staticTest("#2435 updateCell discriminates non-2xx into {ok:false,error} while
     "cell blur must surface the server message via the i18n fallback");
 
   var commit = between(BOOT, "      var commitFormula = function () {", '      formulaInput.addEventListener("keydown", function (e) {');
-  h.assert(commit.indexOf("SheetAPI.updateCell(ref, val, inst || g).then(function (res) {") !== -1,
-    "formula bar must go through updateCell");
-  h.assert(commit.indexOf("if (res && res.ok === false) {") !== -1,
-    "formula bar must branch on the refusal discriminant");
-  h.assert(commit.indexOf("formulaInput.value = oldBarValue;") !== -1,
-    "formula bar must restore the old value on refusal");
-  h.assert(commit.indexOf('var message = res.error || tr("status-error", "Error");') !== -1,
-    "formula bar must surface the server message via the i18n fallback");
+  h.assert(commit.indexOf("return commitCellEdit(ref, val, { inst: inst, grid: g, formulaInput: formulaInput });") !== -1,
+    "formula bar must go through the shared awaitable commit");
+  var commitCell = between(BOOT, "  function commitCellEdit(ref, value, options) {", "  D.commitCell = commitCellEdit;");
+  h.assert(commitCell.indexOf("result.ok === false || result.success === false") !== -1,
+    "the shared commit must branch on the refusal discriminant");
+  h.assert(commitCell.indexOf("formulaInput.value = outcome.before;") !== -1,
+    "the shared commit must restore the old value on refusal");
+  h.assert(commitCell.indexOf('message = commitText("sheet-cell-update-failed"') !== -1,
+    "the shared commit must surface a user-safe refusal message");
 
   var dropdown = between(VALIDATION_EDITOR, "    function commit() {", '    sel.addEventListener("change", commit);');
   h.assert(dropdown.indexOf("const req = a.updateCell(ref, val);") !== -1,
@@ -176,7 +176,7 @@ h.staticTest("#2435 updateCell discriminates non-2xx into {ok:false,error} while
     "the grid must ship the role=status / aria-live=polite live region");
   var announces = [
     { rel: GRID_EDITING, needle: "announce(self, message);" },
-    { rel: BOOT, needle: "announce(g, message);" },
+    { rel: BOOT, needle: "announce(grid, message);" },
     { rel: VALIDATION_EDITOR, needle: "announce(g, message);" }
   ];
   announces.forEach(function (entry) { contains(entry.rel, entry.needle, "refusal must be announced"); });
@@ -185,17 +185,17 @@ h.staticTest("#2435 updateCell discriminates non-2xx into {ok:false,error} while
 h.staticTest("#2435 undo never records a refused edit and no hardcoded error literal was introduced (status-error key reused)", function () {
   var wrap = between(SHEET_KEYS, "    writer.updateCell = function (ref, value) {",
     "  /** Undo/redo buttons plus the edit wrap");
-  h.assert(wrap.indexOf("const res = orig(ref, value);") !== -1,
-    "the undo wrapper must delegate to the real updateCell");
+  h.assert(wrap.indexOf("const res = orig.apply(writer, [ref, value].concat(rest));") !== -1,
+    "the undo wrapper must delegate the full argument list to the real updateCell");
   h.assert(wrap.indexOf("guardrail refusal resolves with {ok:false}.") !== -1,
     "the refusal contract must be documented at the recording site");
   h.assert(wrap.indexOf("res.then(function (result) {") !== -1 &&
     wrap.indexOf("if (result && result.ok === false && !result.queued) return;") !== -1,
     "a refusal must short-circuit before any undo entry is pushed");
-  h.assert(wrap.indexOf('pushEntry("Edit", oldSnap, newSnap);') !== -1,
+  h.assert(wrap.indexOf('pushEntry("Edit", oldSnap, newSnap, owner);') !== -1,
     "successful edits must still be recorded as undoable");
   ordered(wrap, "if (result && result.ok === false && !result.queued) return;",
-    'pushEntry("Edit", oldSnap, newSnap);',
+    'pushEntry("Edit", oldSnap, newSnap, owner);',
     "the refusal guard must precede pushEntry");
 
   var serverLiterals = [
@@ -211,7 +211,7 @@ h.staticTest("#2435 undo never records a refused edit and no hardcoded error lit
     });
   });
   contains(GRID_EDITING, 'tr("status-error", "Error")', "cell edit reuses status-error");
-  contains(BOOT, 'tr("status-error", "Error")', "formula bar reuses status-error");
+  contains(BOOT, 'commitText("sheet-cell-update-failed"', "formula bar surfaces a user-safe refusal");
   contains(VALIDATION_EDITOR, 'tr("status-error", "Error")', "dropdown reuses status-error");
 
   var values = [];

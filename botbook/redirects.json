@@ -20,6 +20,7 @@
   "/07-user-interface/monitoring.html": "/07-user-interface/apps/monitoring.html",
   "/08-rest-api-tools/admin-api-full.html": "/08-rest-api-tools/generated/api-admin.html",
   "/08-rest-api-tools/admin-api.html": "/08-rest-api-tools/generated/api-admin.html",
+  "/08-rest-api-tools/generated/api-crm.html": "/08-rest-api-tools/generated/api-xrm.html",
   "/08-rest-api-tools/db-api.html": "/08-rest-api-tools/database-admin-api.html",
   "/08-rest-api-tools/group-membership.html": "/08-rest-api-tools/groups-api.html",
   "/08-rest-api-tools/security-api.html": "/08-rest-api-tools/user-security.html",

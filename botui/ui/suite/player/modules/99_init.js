@@ -241,6 +241,7 @@ function plBindActions() {
     plOn("btn-next", "click", () => plQueueStep(1, false));
     plOn("btn-mute", "click", () => plToggleMute());
     plOn("btn-captions", "click", () => plToggleCaptions());
+    plOn("captions-track-select", "change", (event) => plSelectCaption(Number(event.target.value)));
     plOn("btn-player-help", "click", () => plAskAboutPlayback());
     plOn("slide-prev", "click", () => plSeekBy(-10));
     plOn("slide-next", "click", () => plSeekBy(10));

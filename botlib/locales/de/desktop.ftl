@@ -2,6 +2,7 @@
 
 desktop-document-title = General Bots Desktop
 sidebar-toggle = Seitenleiste umschalten
+gb-frame-nav-label = Navigation
 sidebar-collapsed-chat = Chat
 sidebar-collapsed-terminal = Terminal
 sidebar-collapsed-drive = Drive
@@ -110,6 +111,7 @@ sidebar-sign-in = Anmelden
 sidebar-add-pin = PIN hinzufügen
 
 collab-collaborators = Mitwirkende ({ $count })
+collab-audience-participant = Teilnehmer
 collab-no-one-else = Niemand sonst ist hier
 collab-unavailable = Zusammenarbeit nicht verfügbar
 collab-retry = Erneut versuchen
@@ -182,6 +184,7 @@ activity-request-failed = Anfrage fehlgeschlagen ({ $status })
 activity-load-more = Mehr laden
 activity-loading = Wird geladen…
 activity-empty = Noch keine Aktivität
+activity-hidden = Aktivitätsdetails sind aufgrund der Dokumentklassifizierung ausgeblendet
 activity-action-create = hat erstellt
 activity-action-edit = hat bearbeitet
 activity-action-comment = hat kommentiert
@@ -223,7 +226,7 @@ snap-layout-top-left = Oben links
 snap-layout-top = Obere Hälfte
 snap-layout-top-right = Oben rechts
 snap-layout-left = Linke Hälfte
-snap-layout-full = Maximieren
+snap-layout-full = Arbeitsbereich ausfüllen
 snap-layout-right = Rechte Hälfte
 snap-layout-bottom-left = Unten links
 snap-layout-bottom = Untere Hälfte
@@ -231,6 +234,10 @@ snap-layout-bottom-right = Unten rechts
 snap-layout-third-left = Linkes Drittel
 snap-layout-two-thirds = Zwei Drittel
 snap-layout-third-right = Rechtes Drittel
+snap-picker-help = Wählen Sie ein Layout. Drücken Sie Esc zum Schließen.
+snap-status-applied = Layout angewendet: { $layout }
+snap-status-restored = Schwebendes Fenster wiederhergestellt.
+snap-restore-window = Schwebendes Fenster wiederherstellen
 
 wstabs-close-tab = Tab schließen
 wstabs-new-tab = Neuer Workspace-Tab
@@ -376,6 +383,25 @@ share-email-placeholder = name@beispiel.com
 
 docs-export-denied = Sie haben keine Berechtigung, dieses Dokument zu exportieren.
 docs-save-denied = Sie haben keine Berechtigung, dieses Dokument zu bearbeiten.
+docs-save-denied-not-saved = Sie haben keine Berechtigung, dieses Dokument zu bearbeiten — Ihre Änderungen wurden nicht gespeichert. Speichern Sie eine Kopie, um sie zu behalten.
+docs-save-failed = Speichern fehlgeschlagen — Ihre Änderungen wurden nicht gespeichert
+docs-save-draft-kept = Speichern fehlgeschlagen — Entwurf lokal gesichert
+docs-save-merged = Änderungen eines anderen Editors zusammengeführt
+docs-save-conflict = Konflikt — beide Versionen bleiben erhalten; prüfen Sie das Dokument
+docs-save-version-warning = Ein anderer Editor hat zuerst gespeichert — Ihr Entwurf bleibt erhalten
+docs-save-draft-lost = Speichern fehlgeschlagen — Änderungen wurden nicht gespeichert und keine lokale Kopie konnte gesichert werden
+docs-save-retry = Erneut versuchen
+docs-save-copy = Kopie speichern
+docs-offline-draft-saved = Sie sind offline — Änderungen werden lokal gespeichert
+docs-local-copy-ready = Speichern fehlgeschlagen. Ein lokaler Entwurf ist verfügbar.
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = Sie haben nicht gespeicherte Änderungen aus einer früheren Sitzung
+offline-draft-restore = Wiederherstellen
+offline-draft-expired = Ihr lokaler Entwurf ist abgelaufen und wurde entfernt.
+offline-draft-legacy = Ein lokaler Entwurf aus einer älteren Version kann nicht sicher wiederhergestellt werden.
+offline-draft-corrupt = Ein lokaler Entwurf konnte nicht gelesen werden und wurde entfernt.
+offline-draft-newer = Ein lokaler Entwurf stammt aus einer neueren Version und kann hier nicht wiederhergestellt werden.
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = Hauptanwendungen
@@ -420,3 +446,23 @@ selection-pill-dismiss = Auswahl verwerfen
 selection-pill-label = Ausgewählt: { $title }
 selection-opened-chat = Auswahl zum Chat hinzugefügt. Es wurde nichts an den Bot gesendet.
 selection-unavailable = Öffne den Chat, um diese Auswahl zu verwenden.
+window-switcher-label = Offene Apps
+window-switcher-showing = Zeigt { $app }
+window-switcher-open = { $app } anzeigen
+
+# #3799 — task-specific Office close dialogs
+office-close-discard = Ohne Speichern schließen
+office-close-keep = Weiter bearbeiten
+office-task-working = Wird ausgeführt…
+docs-close-title = Dokument schließen?
+docs-close-unsaved = Änderungen wurden nicht gespeichert. Beim Schließen gehen sie verloren.
+docs-close-degraded = Eine Kopie des Dokuments wurde gespeichert, aber die Originaldatei nicht aktualisiert. Beim Schließen gehen die restlichen Änderungen verloren.
+sheet-close-title = Tabelle schließen?
+sheet-close-unsaved = Änderungen konnten nicht gespeichert werden. Beim Schließen gehen sie verloren.
+modal-details = Technische Details
+slides-delete-title = Präsentation löschen?
+slides-delete-body = Die Präsentation und alle ihre Folien werden dauerhaft gelöscht. Das lässt sich nicht rückgängig machen.
+slides-delete-action = Präsentation löschen
+slides-delete-cancel = Präsentation behalten
+slides-delete-untitled = Unbenannte Präsentation
+slides-delete-error = Die Präsentation konnte nicht gelöscht werden. Bitte erneut versuchen.

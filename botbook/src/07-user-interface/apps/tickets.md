@@ -104,13 +104,21 @@ policy-derived resolution target. Each row carries one state:
 
 | State | Meaning |
 |-------|---------|
-| **Breached** | The deadline has passed |
-| **At risk** | The deadline is within four hours |
+| **Breached** | The deadline is strictly in the past |
+| **At risk** | The deadline is due now or within four hours |
 | **On track** | The deadline is further out |
 
+State comes from the exact deadline compared with the current instant, before
+any display rounding; only the wait label is rounded. The label reads
+**Due now**, **Less than 1 minute left** or **Less than 1 minute overdue**
+instead of a zero or negative-zero minute count. Each row also exposes the exact
+deadline as a `<time datetime>` element, localised by `gbFormatDateTime`.
+
 The filters (`All`, `Breached`, `At risk`, `On track`) hide rows locally and
-show the count per state. Opening a row selects the case in the focused pane and
-loads its detail. The queue is rendered by `sla_queue.rs` at
+show the count per state. Every row of the active scope is rendered, so the
+counts, the rows and their chronological order always agree; `tickets-queue.js`
+toggles the empty status region. Opening a row selects the case in the focused
+pane and loads its detail. The queue is rendered by `sla_queue.rs` at
 `GET /api/ui/tickets/sla/queue`; it falls back to priority defaults
 (urgent 1 h/4 h, high 4 h/24 h, medium 8 h/72 h, low 24 h/120 h) when the
 branch has no active `ticket_sla_policies` row.
@@ -132,9 +140,17 @@ Above the editor an audience banner distinguishes the two destinations:
 
 The pane posts to `POST /api/tickets/:id/comments` and reloads the rendered case
 from `GET /api/ui/tickets/:id`, so the editor never swaps raw comment JSON into
-the pane. The server form keeps a non-JavaScript fallback at
+the pane. The note is sent as JSON (`Content-Type: application/json`, with
+`is_internal` a boolean): the comments routes reject an urlencoded body with
+415. The submit is claimed in the capture phase, before htmx binds the form. The
+server form keeps a non-JavaScript fallback at
 `POST /api/ui/tickets/:id/comments`, which accepts the checkbox as a string and
 returns the same rendered case.
+
+Resolve, Close and Reopen return JSON and use `hx-swap="none"`. After a
+successful transition the pane reloads `GET /api/ui/tickets/:id`, the list
+reloads `GET /api/ui/tickets?status=…` into `#tickets-list-body`, and the SLA
+queue refreshes; focus returns to the action button that was used.
 
 ---
 

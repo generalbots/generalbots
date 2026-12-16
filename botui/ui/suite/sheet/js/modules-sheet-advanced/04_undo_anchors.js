@@ -181,6 +181,46 @@
     };
   }
 
+  function activeTarget() {
+    var inst = defaults().getActiveSheetInstance ? defaults().getActiveSheetInstance() : null;
+    var g = (inst && inst.grid) || window.SheetVirtualGrid || null;
+    var id = "";
+    if (inst) id = (inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId || "";
+    var ws = inst && typeof inst.worksheetIndex === "number"
+      ? inst.worksheetIndex
+      : (typeof defaults().WORKSHEET_INDEX === "number" ? defaults().WORKSHEET_INDEX : null);
+    return { grid: g, sheetId: id ? String(id) : null, worksheetIndex: ws };
+  }
+
+  /**
+   * #3900 — the workbook/worksheet/cell a call explicitly named. The writer
+   * used to lose this context when Undo installed its recorder, so an edit
+   * addressed to B/worksheet 4 was applied to the active A/worksheet 1.
+   */
+  function resolveEditOwner(ctx) {
+    if (!ctx || typeof ctx !== "object") return null;
+    var inst = defaults().getSheetInstance ? defaults().getSheetInstance(ctx) : null;
+    if (!inst && ctx.grid && ctx.grid.cells) inst = ctx;
+    var g = null;
+    if (ctx.grid && ctx.grid.cells) g = ctx.grid;
+    else if (ctx.cells && typeof ctx.cells.get === "function") g = ctx;
+    else if (inst && inst.grid) g = inst.grid;
+    var id = ctx.sheetId || "";
+    if (!id && inst) id = (inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId || "";
+    var ws = typeof ctx.worksheetIndex === "number" ? ctx.worksheetIndex : null;
+    if (ws == null && inst && typeof inst.worksheetIndex === "number") ws = inst.worksheetIndex;
+    if (!g && !id && ws == null) return null;
+    var owner = { ctx: ctx, grid: g, sheetId: id ? String(id) : null, worksheetIndex: ws };
+    var active = activeTarget();
+    owner.foreign = (!!g && !!active.grid && g !== active.grid) ||
+      (!!owner.sheetId && !!active.sheetId && owner.sheetId !== active.sheetId) ||
+      (owner.worksheetIndex != null && active.worksheetIndex != null &&
+        owner.worksheetIndex !== active.worksheetIndex);
+    return owner;
+  }
+
+  window.SheetUndoOwner = { resolve: resolveEditOwner, active: activeTarget };
+
   window.SheetAnchors = {
     ensure: ensure,
     space: space,

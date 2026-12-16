@@ -25,6 +25,9 @@ use botlib::security::redact::{redact_alm_secret, redact_url_userinfo};
 use log::{info, warn};
 use std::path::Path;
 
+#[path = "git_mode_clone.rs"]
+mod clone_helpers;
+
 const GIT_USER_NAME: &str = "Vibe Agent";
 const GIT_USER_EMAIL: &str = "vibe@gbo.local";
 
@@ -252,7 +255,10 @@ pub async fn ensure_github_clone(project: &Project) -> Result<(), String> {
         .parent()
         .ok_or_else(|| "workspace has no parent dir".to_string())?;
     let tmp = parent.join(format!(".clone-{safe_name}"));
-    crate::harness::ensure_contained(&tmp, &root)?;
+    // The temp clone does not exist yet; canonicalizing it would fail and
+    // abort every fresh checkout. Check the existing parent instead — the
+    // sanitized name makes the joined temp dir a direct child of it.
+    crate::harness::ensure_contained(parent, &root)?;
     if tmp.exists() {
         std::fs::remove_dir_all(&tmp).map_err(|e| format!("clean temp clone: {e}"))?;
     }
@@ -273,20 +279,12 @@ pub async fn ensure_github_clone(project: &Project) -> Result<(), String> {
         }
         Err(e) => return Err(format!("git clone: {e}")),
     }
-    // Move the cloned checkout into the workspace (hidden dotfiles included).
-    for entry in std::fs::read_dir(&tmp).map_err(|e| format!("read temp clone: {e}"))? {
-        let entry = entry.map_err(|e| format!("read temp clone entry: {e}"))?;
-        let from = entry.path();
-        let to = cwd.join(entry.file_name());
-        crate::harness::ensure_contained(&to, &cwd)?;
-        std::fs::rename(&from, &to).map_err(|e| {
-            format!(
-                "move {} into workspace: {e}",
-                entry.file_name().to_string_lossy()
-            )
-        })?;
-    }
-    std::fs::remove_dir_all(&tmp).map_err(|e| format!("remove temp clone: {e}"))?;
+    // #3927 — an interrupted import/clone retry can find a partial, non-Git
+    // workspace (the failed attempt deleted its project row but not the
+    // directory, and older code paths may have seeded a starter there). The
+    // remote is the source of truth for `github`/`import`: the checkout
+    // replaces whatever is there, never a mixed tree.
+    clone_helpers::adopt_clone(&tmp, &cwd)?;
     // Reset origin to the canonical (token-free) URL the caller supplied.
     match run(
         "git",

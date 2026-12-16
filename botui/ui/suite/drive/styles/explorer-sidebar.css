@@ -1,0 +1,238 @@
+/* #3759 — Explorer sidebar collapse contract.
+ *
+ * The Drive sidebar is 232px (drive-identity.css). In a 360px window that left
+ * only ~86px for the files, and the Collapse control had no state. This sheet
+ * gives the control two real widths:
+ *
+ *   expanded  232px  the full navigation (default on a wide window)
+ *   collapsed  56px  one icon rail; the files keep the rest of the width
+ *
+ * A narrow window starts on the rail (auto-collapse) and the control opens the
+ * full sidebar as an overlay over the files, so opening navigation never
+ * shrinks the file area again. The `data-drive-sidebar` attribute is owned by
+ * the layout controller in drive.html and is the single source of truth for
+ * the CSS state; `aria-expanded` mirrors it for assistive technology.
+ *
+ * Narrow detection is the controller's `drive-sidebar-narrow` class (measured
+ * on #drive-app, so a 360px window inside a wide desktop matches a 360px
+ * viewport). `.gb-window-narrow` is the window-shell fallback and keeps the
+ * same contract when the controller has not run yet. No container-type is
+ * used here: the containment it adds would re-anchor the many position:fixed
+ * Drive overlays (preview, context menu, modals) to #drive-app.
+ */
+
+/* The control stays a 44px target in both the full sidebar and the rail. */
+#drive-app #toggle-drive-sidebar {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+/* ── Wide window: explicit collapse ─────────────────────────────────── */
+#drive-app .drive-sidebar[data-drive-sidebar="collapsed"] {
+  width: var(--drive-sidebar-rail-width);
+  min-width: var(--drive-sidebar-rail-width);
+  flex: 0 0 var(--drive-sidebar-rail-width);
+}
+
+#drive-app .drive-sidebar[data-drive-sidebar="collapsed"] :is(
+    .drive-sidebar-header h2,
+    .drive-nav-item > span,
+    .drive-sidebar-actions > button > span
+  ) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#drive-app .drive-sidebar[data-drive-sidebar="collapsed"] .drive-storage {
+  display: none;
+}
+
+#drive-app .drive-sidebar[data-drive-sidebar="collapsed"] .drive-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 0;
+}
+
+#drive-app .drive-sidebar[data-drive-sidebar="collapsed"] .drive-sidebar-actions {
+  align-items: center;
+  padding: 0 6px 12px;
+}
+
+#drive-app .drive-sidebar[data-drive-sidebar="collapsed"] .drive-sidebar-actions > button {
+  justify-content: center;
+  inline-size: 44px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+}
+
+#drive-app .drive-sidebar[data-drive-sidebar="collapsed"] .drive-nav {
+  padding: 8px 6px;
+}
+
+#drive-app .drive-sidebar[data-drive-sidebar="collapsed"] .drive-nav-item {
+  justify-content: center;
+  gap: 0;
+  padding: 10px 0;
+}
+
+/* Point the chevron outwards when the rail can only expand. */
+#drive-app .drive-sidebar:not([data-drive-sidebar="expanded"]):not([data-drive-sidebar="overlay"])
+  #toggle-drive-sidebar svg {
+  transform: rotate(180deg);
+}
+
+#drive-app #toggle-drive-sidebar svg {
+  transition: transform var(--id-dur-fast) var(--id-ease);
+}
+
+/* ── Narrow window: automatic rail ──────────────────────────────────── */
+#drive-app.drive-sidebar-narrow .drive-sidebar:not([data-drive-sidebar="overlay"]),
+.gb-window-narrow #drive-app .drive-sidebar:not([data-drive-sidebar="overlay"]) {
+  width: var(--drive-sidebar-rail-width);
+  min-width: var(--drive-sidebar-rail-width);
+  flex: 0 0 var(--drive-sidebar-rail-width);
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar:not([data-drive-sidebar="overlay"]) :is(
+    .drive-sidebar-header h2,
+    .drive-nav-item > span,
+    .drive-sidebar-actions > button > span
+  ),
+.gb-window-narrow #drive-app .drive-sidebar:not([data-drive-sidebar="overlay"]) :is(
+    .drive-sidebar-header h2,
+    .drive-nav-item > span,
+    .drive-sidebar-actions > button > span
+  ) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar:not([data-drive-sidebar="overlay"]) .drive-storage,
+.gb-window-narrow #drive-app .drive-sidebar:not([data-drive-sidebar="overlay"]) .drive-storage {
+  display: none;
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar:not([data-drive-sidebar="overlay"]) .drive-sidebar-header,
+.gb-window-narrow #drive-app .drive-sidebar:not([data-drive-sidebar="overlay"]) .drive-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 0;
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar:not([data-drive-sidebar="overlay"]) .drive-sidebar-actions,
+.gb-window-narrow #drive-app .drive-sidebar:not([data-drive-sidebar="overlay"]) .drive-sidebar-actions {
+  align-items: center;
+  padding: 0 6px 12px;
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar:not([data-drive-sidebar="overlay"]) .drive-sidebar-actions > button,
+.gb-window-narrow #drive-app .drive-sidebar:not([data-drive-sidebar="overlay"]) .drive-sidebar-actions > button {
+  justify-content: center;
+  inline-size: 44px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar:not([data-drive-sidebar="overlay"]) .drive-nav,
+.gb-window-narrow #drive-app .drive-sidebar:not([data-drive-sidebar="overlay"]) .drive-nav {
+  padding: 8px 6px;
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar:not([data-drive-sidebar="overlay"]) .drive-nav-item,
+.gb-window-narrow #drive-app .drive-sidebar:not([data-drive-sidebar="overlay"]) .drive-nav-item {
+  justify-content: center;
+  gap: 0;
+  padding: 10px 0;
+}
+
+/* ── Narrow window: explicit expand is an overlay ──────────────────── */
+#drive-app.drive-sidebar-narrow .drive-sidebar[data-drive-sidebar="overlay"],
+.gb-window-narrow #drive-app .drive-sidebar[data-drive-sidebar="overlay"] {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 232px;
+  min-width: 232px;
+  z-index: 40;
+  box-shadow: var(--id-shadow-float);
+  border-right: 1px solid var(--id-line);
+  overflow-y: auto;
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar[data-drive-sidebar="overlay"] :is(
+    .drive-sidebar-header h2,
+    .drive-nav-item > span,
+    .drive-sidebar-actions > button > span
+  ),
+.gb-window-narrow #drive-app .drive-sidebar[data-drive-sidebar="overlay"] :is(
+    .drive-sidebar-header h2,
+    .drive-nav-item > span,
+    .drive-sidebar-actions > button > span
+  ) {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar[data-drive-sidebar="overlay"] .drive-storage,
+.gb-window-narrow #drive-app .drive-sidebar[data-drive-sidebar="overlay"] .drive-storage {
+  display: block;
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar[data-drive-sidebar="overlay"] .drive-sidebar-header,
+.gb-window-narrow #drive-app .drive-sidebar[data-drive-sidebar="overlay"] .drive-sidebar-header {
+  display: block;
+  padding: 20px 18px 12px;
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar[data-drive-sidebar="overlay"] .drive-sidebar-actions,
+.gb-window-narrow #drive-app .drive-sidebar[data-drive-sidebar="overlay"] .drive-sidebar-actions {
+  align-items: stretch;
+  padding: 0 12px 12px;
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar[data-drive-sidebar="overlay"] .drive-sidebar-actions > button,
+.gb-window-narrow #drive-app .drive-sidebar[data-drive-sidebar="overlay"] .drive-sidebar-actions > button {
+  justify-content: flex-start;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 9px 12px;
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar[data-drive-sidebar="overlay"] .drive-nav,
+.gb-window-narrow #drive-app .drive-sidebar[data-drive-sidebar="overlay"] .drive-nav {
+  padding: 8px;
+}
+
+#drive-app.drive-sidebar-narrow .drive-sidebar[data-drive-sidebar="overlay"] .drive-nav-item,
+.gb-window-narrow #drive-app .drive-sidebar[data-drive-sidebar="overlay"] .drive-nav-item {
+  justify-content: flex-start;
+  gap: var(--id-space-3);
+  padding: 10px 12px;
+}
+
+/* The overlay is temporary: a quiet backdrop separates it from the files,
+   and the layout controller closes it on outside click or Escape. */
+#drive-app.drive-sidebar-narrow:has(.drive-sidebar[data-drive-sidebar="overlay"])::before,
+.gb-window-narrow #drive-app:has(.drive-sidebar[data-drive-sidebar="overlay"])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 39;
+  background: var(--id-overlay);
+}

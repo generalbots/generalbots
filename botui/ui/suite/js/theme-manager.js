@@ -1,20 +1,9 @@
+"use strict";
 const ThemeManager = (() => {
-  const STORAGE_KEY = "gb-theme";
-  const LIGHT_ID = "light";
-  const DARK_ID = "carbon";
-  const SYSTEM = "system";
-  const VALID_PREF = { light: 1, dark: 1, system: 1 };
-  let currentThemeId = "default";
-  let subscribers = [];
-  let mediaQuery = null;
-
-  const botThemeMap = { default: "default", cristo: "typewriter", salesianos: "light" };
-
-  function getCurrentBotId() {
-    const path = window.location.pathname;
-    const match = path.match(/(?:\/bot\/)?([a-z0-9-]+)/i);
-    return match && match[1] ? match[1].toLowerCase() : "default";
-  }
+  const state = window.GBThemeState;
+  const translate = (key, fallback, params) => typeof window.gbT === "function"
+    ? window.gbT(key, fallback, params)
+    : window.GBAssistant?.t(key, fallback) || fallback;
 
   const themes = [
     { id: "default", name: "Default", file: "default.css", category: "recommended" },
@@ -24,7 +13,7 @@ const ThemeManager = (() => {
     { id: "sonoma", name: "Sonoma", file: "sonoma.css", category: "fluent" },
     { id: "nord", name: "Nord", file: "nord.css", category: "fluent" },
     { id: "carbon", name: "Carbon", file: "carbon.css", category: "fluent" },
-    { id: "high-contrast", name: gbT("theme-high-contrast", "High contrast"), file: "high-contrast.css", category: "accessibility" },
+    { id: "high-contrast", name: "High contrast", file: "high-contrast.css", category: "accessibility" },
     { id: "paper", name: "Paper", file: "paper.css", category: "fluent" },
     { id: "light", name: "Light", file: "light.css" },
     { id: "minimal-organico", name: "Minimal Organic", file: "minimal-organico.css", category: "v15" },
@@ -51,145 +40,74 @@ const ThemeManager = (() => {
     { id: "xtreegold", name: "XTree", file: "xtreegold.css" },
   ];
 
-  const scheme = window.GBThemeScheme || {
-    sync: () => {}, watch: () => {}, clearInline: () => {}, bridge: () => {},
-  };
-  const syncColorScheme = scheme.sync;
-
-  function known(id) { return themes.some((t) => t.id === id); }
-
-  function applyThemeId(id) {
-    scheme.clearInline();
-    document.documentElement.setAttribute("data-theme", id);
-    if (document.body) document.body.removeAttribute("data-theme");
-    syncColorScheme();
+  function label(theme) {
+    if (theme.id === "default") return translate("settings-theme-default", theme.name);
+    if (theme.id === "high-contrast") return translate("theme-high-contrast", theme.name);
+    return theme.name;
   }
 
-  function storedPreference() {
-    let value = null;
+  function themeName(choice) {
+    const id = state.resolve(choice).accent;
+    const theme = themes.find((entry) => entry.id === id);
+    return theme ? label(theme) : translate("label-custom", "Custom");
+  }
+
+  async function set(choice) {
+    let ok;
     try {
-      value = localStorage.getItem(STORAGE_KEY);
-      if (!value) {
-        const botId = getCurrentBotId();
-        value = localStorage.getItem(`gb-theme-${botId}`) || localStorage.getItem(`gb-theme-data-${botId}`);
-        if (value && value.charAt(0) === "{") {
-          try {
-            const data = JSON.parse(value);
-            value = data.theme_base || null;
-          } catch (e) { value = null; }
-        }
-        if (value) localStorage.setItem(STORAGE_KEY, value);
-      }
-    } catch (e) {   }
-    if (VALID_PREF[value] || known(value)) return value;
-    return SYSTEM;
-  }
-
-  function osDark() {
-    if (!mediaQuery) {
-      if (!window.matchMedia) return false;
-      mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+      ok = await state.set(choice);
+    } catch (error) {
+      console.warn("Theme switch failed:", error);
+      ok = false;
     }
-    return mediaQuery.matches;
-  }
-
-  function resolve(pref) {
-    if (known(pref)) return pref;
-    if (!VALID_PREF[pref]) return SYSTEM;
-    if (pref === SYSTEM) return osDark() ? DARK_ID : LIGHT_ID;
-    if (pref === "dark") return DARK_ID;
-    return LIGHT_ID;
-  }
-
-  function setPreference(pref) {
-    const value = VALID_PREF[pref] || known(pref) ? pref : SYSTEM;
-    try { localStorage.setItem(STORAGE_KEY, value); } catch (e) {   }
-    loadTheme(resolve(value));
-  }
-
-  function loadTheme(id) {
-    const theme = themes.find((t) => t.id === id);
-    if (!theme) {
-      console.warn("Theme not found:", id);
-      return;
+    if (ok !== false) return ok;
+    const name = themeName(choice);
+    if (!window.GBToasts?.show) {
+      console.warn("Theme not changed: " + name);
+      return false;
     }
-    applyThemeId(theme.id);
-    const old = document.getElementById("theme-css");
-    if (theme.file && old && old.getAttribute("data-gb-theme-id") === theme.id) {
-      currentThemeId = theme.id;
-      updateDropdown();
-      return;
-    }
-    if (!theme.file) {
-      if (old) old.remove();
-      currentThemeId = theme.id;
-      scheme.bridge(theme.id, theme.name, announce);
-      updateDropdown();
-      return;
-    }
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = `/suite/public/themes/${theme.file}?v=3`;
-    link.setAttribute("data-gb-theme-id", theme.id);
-    if (old) old.removeAttribute("id");
-    link.id = "theme-css";
-    link.onload = () => {
-      if (document.getElementById("theme-css") !== link) return;
-      gbLog.debug("✓ Theme loaded:", theme.name);
-      currentThemeId = id;
-      scheme.bridge(id, theme.name, announce);
-      updateDropdown();
-      if (old && old !== link) old.remove();
-    };
-    link.onerror = () => console.error("✗ Failed:", theme.name);
-    document.head.appendChild(link);
-  }
-
-  function announce(themeId, themeName) {
-    const detail = { themeId: themeId, themeName: themeName };
-    window.dispatchEvent(new CustomEvent("gb:themechange", { detail: detail }));
-    window.dispatchEvent(new CustomEvent("gb-theme-changed", { detail: detail }));
-    subscribers.forEach((cb) => cb(detail));
+    window.GBToasts.show(
+      translate("theme-load-failed-title", "Theme not changed"),
+      translate("theme-load-failed-body", "The theme \"{theme}\" could not be loaded. The previous theme was kept.",
+        { theme: name }),
+      "error",
+      { retry: () => set(choice) }
+    );
+    return false;
   }
 
   function updateDropdown() {
     const select = document.getElementById("themeDropdown");
-    if (select) select.value = currentThemeId;
-  }
-
-  function createDropdown() {
-    const select = document.createElement("select");
-    select.id = "themeDropdown";
-    select.className = "theme-dropdown";
-    themes.forEach((t) => {
-      const opt = document.createElement("option");
-      opt.value = t.id;
-      opt.textContent = t.name;
-      select.appendChild(opt);
-    });
-    select.value = currentThemeId;
-    select.onchange = (e) => setPreference(e.target.value);
-    return select;
+    if (select) select.value = state.current();
   }
 
   function init() {
-    const botId = getCurrentBotId();
+    if (!state) return;
     loadSavedTheme();
-    const pref = storedPreference();
-    const saved = pref || botThemeMap[botId] || "default";
-    currentThemeId = resolve(saved);
-    loadTheme(currentThemeId);
     const container = document.getElementById("themeSelectorContainer");
-    if (container) {
-      container.innerHTML = "";
-      container.appendChild(createDropdown());
-    }
-    gbLog.debug("✓ Theme Manager initialized");
+    if (!container || container.querySelector("#themeDropdown")) return;
+    const select = document.createElement("select");
+    select.id = "themeDropdown";
+    select.className = "theme-dropdown";
+    themes.forEach((theme) => select.appendChild(new Option(label(theme), theme.id)));
+    select.appendChild(new Option(translate("label-custom", "Custom"), "custom", false, false));
+    select.options[select.options.length - 1].disabled = true;
+    select.onchange = () => {
+      const accent = select.value;
+      updateDropdown();
+      set({ scheme: state.get().scheme, accent });
+    };
+    container.replaceChildren(select);
+    updateDropdown();
   }
 
-  function setThemeFromServer(data) {
+  function setThemeFromServer(data, fromCache = false) {
     if (!data) return;
-    if (data.theme_base) setPreference(data.theme_base);
+    if (data.theme_base && !fromCache) {
+      Promise.resolve(state.set(data.theme_base)).catch((error) => {
+        console.warn("Theme from server failed:", error);
+      });
+    }
     if (data.logo_url) {
       const logoImg = document.querySelector(".logo-icon-img");
       const logoSvg = document.querySelector(".logo-icon-svg");
@@ -217,47 +135,36 @@ const ThemeManager = (() => {
   }
 
   function loadSavedTheme() {
-    const botId = getCurrentBotId();
+    const botId = state.botId();
     let saved = null;
     try {
       saved = localStorage.getItem(`gb-theme-data-${botId}`);
     } catch (e) { return; }
     if (!saved) return;
     try {
-      setThemeFromServer(JSON.parse(saved));
+      setThemeFromServer(JSON.parse(saved), true);
       gbLog.debug(`✓ Theme customizations loaded from localStorage for ${botId}`);
     } catch (e) {
       console.warn("Failed to load saved theme:", e);
     }
   }
 
-  function applyCustomizations() {}
-  function subscribe(cb) { subscribers.push(cb); }
-
-  function watchSystem() {
-    try {
-      if (!mediaQuery) mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-      mediaQuery.addEventListener("change", () => {
-        if (storedPreference() === SYSTEM) loadTheme(resolve(SYSTEM));
-      });
-    } catch (e) {   }
-  }
-
-  scheme.watch();
-  watchSystem();
+  window.addEventListener("gb:themechange", updateDropdown);
 
   const api = {
-    init, loadTheme, setThemeFromServer, loadSavedTheme,
-    applyCustomizations, subscribe,
+    init, loadTheme: set, setThemeFromServer, loadSavedTheme,
+    applyCustomizations() {},
+    subscribe: (callback) => window.addEventListener("gb:themechange", (event) => callback(event.detail)),
     getAvailableThemes: () => themes,
-    set: setPreference,
-    get: storedPreference,
-    current: () => (currentThemeId === LIGHT_ID ? "light" : "dark"),
-    resolve,
-    currentThemeId: () => currentThemeId,
+    label,
+    set,
+    get: state.get,
+    current: state.current,
+    currentScheme: state.currentScheme,
+    resolve: state.resolve,
+    currentThemeId: state.current
   };
 
   window.ThemeManager = api;
-  window.GBTheme = api;
   return api;
 })();

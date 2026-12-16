@@ -12,51 +12,16 @@
 <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
 <link rel="stylesheet" href="/suite/identity/lockup.css" />
 
-<!-- Theme id: the standalone shell obeys the suite theme selector. Only the
-     theme stylesheet (the seven accent tokens) is attached here; structure,
-     type and spacing stay in identity-tokens.css. -->
-<script>
-(function () {
-    "use strict";
-    var id = null;
-    try { id = localStorage.getItem("gb-theme"); } catch (e) { }
-    if (!id) { return; }
-    window.__GB_THEME_EXPLICIT__ = id;
-    if (id === "system" && window.matchMedia) {
-        id = window.matchMedia("(prefers-color-scheme: dark)").matches ? "carbon" : "light";
-    }
-    if (id === "dark") { id = "carbon"; }
-    if (!/^[a-z0-9-]+$/.test(id) || id === "default") { return; }
-    document.documentElement.setAttribute("data-theme", id);
-    var link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.id = "theme-css";
-    link.href = "/suite/public/themes/" + id + ".css?v=3";
-    link.setAttribute("data-gb-theme-id", id);
-    document.head.appendChild(link);
-})();
-</script>
-
-<!-- Theme + text-size: apply before first paint to avoid flash -->
+<link rel="stylesheet" href="/suite/public/themes/default.css?v=4">
+<script src="/suite/identity/theme.js?v=2" data-suite-appearance></script>
+<script src="/suite/identity/accent.js?v=2"></script>
+<script>window.GBThemeState.boot();</script>
 <script src="/suite/js/tauri-api.js?v=1"></script>
-<script src="/suite/identity/theme.js"></script>
-<script>
-/* An explicitly selected theme is an accent-only paper theme: the OS dark
-   setting must not repaint its surfaces. "system"/"dark" keep following the
-   user's scheme preference. */
-(function () {
-    "use strict";
-    var raw = window.__GB_THEME_EXPLICIT__;
-    if (raw && raw !== "system" && raw !== "dark") {
-        document.documentElement.setAttribute("data-color-scheme", "light");
-    }
-})();
-</script>
 <script src="/suite/identity/textsize.js"></script>
 <script src="/suite/identity/zoom.js"></script>
 
 <!-- Titlebar (standalone, no shell dependency) -->
-<link rel="stylesheet" href="/suite/assistant/titlebar.css" />
+<link rel="stylesheet" href="/suite/assistant/titlebar.css?v=2" />
 
 <!-- Assistant shell -->
 <link rel="stylesheet" href="/suite/assistant/assistant.css" />
@@ -66,7 +31,7 @@
 <link rel="stylesheet" href="/suite/assistant/assistant-composer.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-actions.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-blocks.css" />
-<link rel="stylesheet" href="/suite/assistant/assistant-patterns.css" />
+<link rel="stylesheet" href="/suite/assistant/assistant-patterns.css?v=2" />
 <link rel="stylesheet" href="/suite/assistant/assistant-drive.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-drive-history.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-settings.css" />
@@ -80,7 +45,7 @@
 <link rel="stylesheet" href="/suite/assistant/assistant-settings-mantis.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-settings-pages.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-oficina-mantis.css" />
-<link rel="stylesheet" href="/suite/assistant/assistant-chat-mantis.css" />
+<link rel="stylesheet" href="/suite/assistant/assistant-chat-mantis.css?v=2" />
 <link rel="stylesheet" href="/suite/assistant/assistant-blocks-mantis.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-machine.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-files.css" />
@@ -94,14 +59,16 @@
 <!-- Central helpers used by the parity modules: formatters, storage reader and the gbLog the security bootstrap logs through. -->
 <script src="/suite/js/gb-shared_a.js"></script>
 <script src="/suite/js/gb-shared_b.js"></script>
+<script src="/suite/js/gb-open.js?v=1"></script>
 <script src="/suite/js/gb-keyboard.js?v=1"></script> <!-- #3610 composition/dialog precedence for the assistant shell -->
 
-<!-- Security bootstrap: only the token module is needed; the fetch
+<!-- Security bootstrap: only the token resolver modules are needed; the fetch
      interceptor is omitted because it redirects on 401 from endpoints
      that do not accept session tokens (e.g. i18n/preference).
      The assistant shell manages auth headers in 02_api.js instead. -->
 <script src="/suite/js/session-isolation.js"></script>
 <script src="/suite/js/security-bootstrap/01_tokens.js"></script>
+<script src="/suite/js/security-bootstrap/01a_token_storage.js?v=1"></script>
 
 <!-- Assistant i18n dictionaries ship with the shell for first paint and
      offline use. The server catalogue remains available for assistant and
@@ -118,7 +85,6 @@
 <script src="/suite/assistant/i18n/zh-CN.js"></script>
 
 <!-- Identity accent engine -->
-<script src="/suite/identity/accent.js"></script>
 
 <!-- Markdown renderer -->
 <script src="/suite/js/vendor/marked.min.js"></script>
@@ -174,7 +140,7 @@
 
 <body data-screen="chat">
 <!-- Titlebar: built by titlebar.js at the top of body -->
-<script src="/suite/assistant/titlebar.js"></script>
+<script src="/suite/assistant/titlebar.js?v=2"></script>
 
 <!-- App body: sidebar + main below the titlebar -->
 <div class="gb-app">
@@ -344,10 +310,11 @@
 <script src="/suite/assistant/modules/18b_pdf_view.js"></script>
 <script src="/suite/assistant/modules/06d_drive_conversations.js"></script>
 <script src="/suite/assistant/modules/06e_drive_history.js?v=2"></script>
-<script src="/suite/assistant/modules/09b_patterns.js"></script>
+<script src="/suite/js/theme-manager.js?v=3"></script>
+<script src="/suite/assistant/modules/09b_patterns.js?v=2"></script>
 <script src="/suite/assistant/modules/09c_settings_instructions.js"></script>
 <script src="/suite/assistant/modules/09d_settings_profile.js"></script>
-<script src="/suite/assistant/modules/09_settings.js"></script>
+<script src="/suite/assistant/modules/09_settings.js?v=2"></script>
 <script src="/suite/assistant/modules/09e_settings_pages.js"></script>
 <script src="/suite/assistant/modules/09f_settings_memory.js"></script>
 <script src="/suite/assistant/modules/09g_settings_licenses.js"></script>
@@ -386,6 +353,6 @@
 <script src="/suite/assistant/modules/16b_machine_view.js"></script>
 <script src="/suite/assistant/modules/16c_machine_nav.js"></script>
 <script src="/suite/assistant/modules/17_usage.js"></script>
-<script src="/suite/assistant/modules/99_init.js"></script>
+<script src="/suite/assistant/modules/99_init.js?v=2"></script>
 </body>
 </html>

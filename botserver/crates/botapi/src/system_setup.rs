@@ -14,6 +14,8 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use super::system_template_path::confined_template_dir;
+
 /// Parameterized upsert for the wizard's final step (#2747).
 ///
 /// `$1`..`$6` are Diesel bind placeholders: `bot_id`, `name`, `slug`,
@@ -236,11 +238,17 @@ async fn apply_bot_template(
 ) -> Result<(), String> {
     let templates_dir =
         std::env::var("BOT_TEMPLATES_DIR").unwrap_or_else(|_| "work/templates/bots".to_string());
-    let src_dir = PathBuf::from(&templates_dir).join(template_path);
+    let src_dir = confined_template_dir(&templates_dir, template_path)?;
 
     if !src_dir.exists() {
         return Err(format!(
             "Template directory not found: {}",
+            src_dir.display()
+        ));
+    }
+    if !src_dir.is_dir() {
+        return Err(format!(
+            "Template path is not a directory: {}",
             src_dir.display()
         ));
     }
@@ -264,7 +272,12 @@ async fn apply_bot_template(
 
     for entry in &entries {
         let path = entry.path();
-        if !path.is_dir() {
+        // A template is a directory tree, never a symlink: a link committed
+        // into `templates/bots` must not become a host-file upload (#3637).
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_symlink() || !file_type.is_dir() {
             continue;
         }
         let dir_name = entry.file_name();
@@ -333,12 +346,18 @@ fn walk_dir(dir: &Path) -> Result<Vec<PathBuf>, String> {
     if dir.is_dir() {
         for entry in std::fs::read_dir(dir).map_err(|e| e.to_string())? {
             let entry = entry.map_err(|e| e.to_string())?;
+            let file_type = entry.file_type().map_err(|e| e.to_string())?;
             let path = entry.path();
-            if path.is_dir() {
+            // Never walk a symlink: only real files inside the template may be
+            // read and uploaded (#3637).
+            if file_type.is_symlink() {
+                continue;
+            }
+            if file_type.is_dir() {
                 let sub = walk_dir(&path)?;
                 files.extend(sub);
             } else {
-                files.push(entry.path());
+                files.push(path);
             }
         }
     }

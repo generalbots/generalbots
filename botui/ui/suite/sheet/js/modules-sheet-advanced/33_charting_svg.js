@@ -25,12 +25,12 @@
 
   function surface(width, height) {
     return '<rect x="0" y="0" width="' + n(width) + '" height="' + n(height) +
-      '" fill="var(--sheet-bg, #0f172a)" rx="5"/>';
+      '" fill="var(--sheet-bg, var(--id-surface-solid))" rx="5"/>';
   }
 
   function text(x, y, value, options) {
     const opts = options || {};
-    return '<text x="' + n(x) + '" y="' + n(y) + '" fill="' + esc(opts.fill || "var(--sheet-muted, #94a3b8)") +
+    return '<text x="' + n(x) + '" y="' + n(y) + '" fill="' + esc(opts.fill || "var(--sheet-muted, var(--id-muted))") +
       '" font-size="' + n(opts.size || 9) + '" text-anchor="' + esc(opts.anchor || "start") +
       '" font-family="sans-serif"' + (opts.weight ? ' font-weight="' + esc(opts.weight) + '"' : "") +
       '>' + esc(value) + "</text>";
@@ -39,7 +39,7 @@
   function line(x1, y1, x2, y2, options) {
     const opts = options || {};
     return '<line x1="' + n(x1) + '" y1="' + n(y1) + '" x2="' + n(x2) + '" y2="' + n(y2) +
-      '" stroke="' + esc(opts.stroke || "var(--sheet-border, #334155)") + '" stroke-width="' + n(opts.width || 0.5) +
+      '" stroke="' + esc(opts.stroke || "var(--sheet-border, var(--id-line))") + '" stroke-width="' + n(opts.width || 0.5) +
       '"' + (opts.dash ? ' stroke-dasharray="' + esc(opts.dash) + '"' : "") + "/>";
   }
 
@@ -71,7 +71,7 @@
   }
 
   function frame(width, height, title, alt, parts) {
-    const header = title ? [text(width / 2, 14, title, { anchor: "middle", size: 11, fill: "#E2E8F0" })] : [];
+    const header = title ? [text(width / 2, 14, title, { anchor: "middle", size: 11, fill: "var(--id-text)" })] : [];
     return open(width, height, alt) + surface(width, height) + header.join("") + parts.join("") + "</svg>";
   }
 

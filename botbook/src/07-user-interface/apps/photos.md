@@ -10,6 +10,7 @@ Photos is a gallery over the images already in your [Drive](./drive.md), with a 
 | Capability | Detail |
 |---|---|
 | **Gallery** | Thumbnails of the images in your Drive, with a lightbox for full-size viewing |
+| **Select & albums** | Turn on **Select** to pick photos across loaded pages, **Review selection**, then **Save as album**; reopen, rename or remove a member without changing the files in Drive |
 | **Wallpaper** | Preview a personal photo with fit/fill and position, set it as the desktop background, or undo to the previous background; the image in Drive is never modified |
 | **Open from Drive** | Works on images that live in Drive paths you already have |
 | **Edit** | A lightweight editor for crops and adjustments |
@@ -25,6 +26,7 @@ Photos is a **supported** application. Open **Photos** from the app menu.
 ## Limits
 
 - Formats are limited to what the browser can decode; unsupported images report a decode error rather than being converted.
+- An album is membership only: it keeps the Drive paths of the selected photos, so it never copies, moves or deletes the originals.
 - The editor is for quick corrections, not composite work. For layered editing, use [Canvas](./canvas.md).
 
 ## See Also

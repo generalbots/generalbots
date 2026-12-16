@@ -1,0 +1,36 @@
+# HR employee timeline (#4108)
+
+hr-timeline-tab = 타임라인
+hr-timeline-title = 직원 타임라인
+hr-timeline-view = 타임라인 보기
+hr-timeline-view-employee = 직원
+hr-timeline-view-manager = 관리자
+hr-timeline-employee-label = 직원
+hr-timeline-dept-label = 부서
+hr-timeline-owner-filter = 담당자
+hr-timeline-all = 전체
+hr-timeline-private-note = 비공개 검토자 메모와 채용 이력은 이 타임라인에 포함되지 않습니다.
+hr-timeline-empty = 이 필터와 일치하는 약속이 없습니다.
+hr-timeline-unavailable = 타임라인 소스를 사용할 수 없습니다. 완료로 표시되는 항목은 없습니다.
+hr-timeline-derived = 마일스톤은 각 시작 날짜를 기준으로 제안됩니다. 연결된 기록을 사용할 수 없습니다.
+hr-timeline-announce = 약속 {count}건 표시.
+hr-timeline-overdue = 기한 초과
+hr-timeline-due-soon = 곧 기한
+hr-timeline-unassigned = 담당자 없음
+hr-timeline-upcoming = 예정
+hr-timeline-completed = 완료
+hr-timeline-waiting = 종속 항목 대기 중
+hr-timeline-source-unavailable = 연결된 소스를 사용할 수 없음 — 완료 확인되지 않음
+hr-timeline-due = 기한
+hr-timeline-dependency = {label}에 종속
+hr-timeline-completed-by = {name} 완료
+hr-timeline-previous-owner = 이전 담당 {name}
+hr-timeline-evidence = 증빙: {label}
+hr-timeline-evidence-missing = 첨부된 증빙 없음
+hr-timeline-next-checkin = 다음 면담: {label} — {date} ({owner})
+hr-timeline-next-none = 합의된 면담이 없습니다.
+hr-timeline-proposed = 제안일: {date}
+hr-timeline-milestone-first-week = 첫 주 면담
+hr-timeline-milestone-thirty-day = 30일 면담
+hr-timeline-milestone-ninety-day = 90일 검토
+hr-timeline-milestone-review = 첫 검토

@@ -31,6 +31,15 @@ Quote ──(accept)──► Invoice ──(pay)──► Payment
 
 ## Features
 
+### Default Dates
+
+The invoice date, payment date and quote date default to today in the billing
+time zone; the invoice due date and the quote valid-until date default to 30
+calendar days later. The zone is the suite time zone preference
+(`gb-timezone`) when the operator selected one, otherwise the browser's local
+zone. The forms fill empty inputs only: a date the operator typed is never
+rewritten when line items are recalculated.
+
 ### Invoices Management
 
 Track all your billing documents:

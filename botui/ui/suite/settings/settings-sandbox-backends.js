@@ -12,22 +12,15 @@
   };
 
   function accessToken() {
-    var token = "";
     try {
-      if (typeof window.getGBAccessToken === "function") {
-        token = window.getGBAccessToken() || "";
+      if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+        return window.GBSecurity.getToken() || "";
       }
-      if (!token && window.localStorage) {
-        token =
-          window.localStorage.getItem("gb-access-token") ||
-          window.sessionStorage.getItem("gb-access-token") ||
-          window.localStorage.getItem("gb_token") ||
-          "";
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        return window.GBSession.token() || "";
       }
-    } catch (err) {
-      token = "";
-    }
-    return token;
+    } catch (err) { /* shared session unavailable */ }
+    return "";
   }
 
   function sessionId() {

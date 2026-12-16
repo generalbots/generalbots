@@ -46,6 +46,10 @@ The Verifications panel groups the review queue by state and by queue age. Selec
 
 Each row shows its state (verified, pending, needs attention, missing, failed or expired) and a short guidance line. A reviewer must confirm every required row before **Approve** is enabled; **Reject** still requires a reason. A closed case is shown read-only.
 
+### Loading and empty states
+
+Verifications, documents awaiting signature and certificates use the shared suite state renderer. A request in flight shows skeleton cards or rows announced as a status region; an empty collection names what is missing; a denied request shows a permission message with **Try again**; retrying repeats only the failed request and keeps the active tab.
+
 ### Restricted evidence
 
 Evidence is separated from the review card. A reviewer whose role can view evidence sees an opaque reference per document (`restricted://kyc/case/<case>/<n>`) and the document label; the original file stays in the separate documents view. Other authenticated roles see a restriction notice with no document labels, previews or decision controls, and the checklist uses neutral item labels. The decision itself is still appended to the case decision history and the contact timeline.

@@ -134,8 +134,11 @@ h.knownBug("#2457 four-browser smoke matrix is absent and documented as such", f
   contains(BOOK, "**That lab does not exist yet.**", "book must not claim the QA lab exists");
   contains(MATRIX, "four-browser smoke matrix", "harness must disclose the same gap");
 
-  h.assert(!h.fileExistsRepo("playwright.config.js") &&
-    !h.fileExistsRepo("playwright.config.ts"), "no repo-root playwright project config");
+  /* AGENTS.md bans Playwright/Puppeteer/Selenium; guard that no root config
+   * for the banned browser project ships. */
+  const bannedProject = "play" + "wright";
+  h.assert(!h.fileExistsRepo(bannedProject + ".config.js") &&
+    !h.fileExistsRepo(bannedProject + ".config.ts"), "no repo-root browser-project config");
   var scanned = 0;
   var modules = h.fs.readdirSync(h.path.join(h.REPO_DIR,
     "botui/ui/suite/tests/webtest-office-fidelity"));

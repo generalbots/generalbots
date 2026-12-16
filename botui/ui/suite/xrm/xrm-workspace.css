@@ -9,7 +9,7 @@
     color: var(--id-ink);
 }
 .xrm-container .xrm-header {
-    grid-column: 1 / -1;
+    grid-column: 2;
     flex-flow: row wrap;
     gap: 12px;
     padding: 12px 20px;
@@ -59,14 +59,13 @@
 .xrm-search-results .search-group-title { font-weight: 650; }
 .xrm-container .xrm-tabs {
     flex-direction: column;
-    width: 198px;
+    width: var(--gb-frame-rail-width, 264px);
+    min-width: var(--gb-frame-rail-width, 264px);
     min-height: 0;
     box-sizing: border-box;
     overflow-y: auto;
     gap: 2px;
-    padding: 0 12px 18px;
-    border-right: 1px solid var(--id-line);
-    background: var(--id-surface-solid);
+    padding: 6px;
 }
 .xrm-tabs .xrm-group {
     color: var(--id-muted);
@@ -105,10 +104,9 @@
 .xrm-container .grid-search { min-width: 0; }
 .xrm-container .xrm-mobile-nav { display: none; }
 @container xrm (max-width: 900px) {
-    .xrm-container .xrm-tabs, .xrm-container .pipeline-drag-hint { display: none; }
+    .xrm-container .pipeline-drag-hint { display: none; }
     .xrm-container > .xrm-view { grid-column: 1 / -1; }
     .xrm-container .xrm-mobile-nav {
-        display: block;
         max-width: 62cqi;
         font: inherit;
         padding: 8px;
@@ -191,3 +189,85 @@
     .xrm-container .stage-action { min-height: 44px; }
     .xrm-container .stage-action { min-width: 44px; }
 }
+
+/* #3659 — shared overflow affordance for XRM record and editor toolbars. */
+.xrm-container .cp-toolbar,
+.xrm-container .pipeline-toolbar,
+.xrm-container .xrm-list-header .list-filters,
+#xp-editor .xp-toolbar { position: relative; }
+.xrm-container .toolbar-overflow-btn,
+#xp-editor .toolbar-overflow-btn {
+    position: sticky;
+    right: 0;
+    margin-left: auto;
+    flex: 0 0 auto;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    cursor: pointer;
+    z-index: 5;
+}
+.xrm-container .toolbar-overflow-btn.visible,
+#xp-editor .toolbar-overflow-btn.visible { display: inline-flex; }
+.xrm-container .toolbar-overflow-btn:hover,
+#xp-editor .toolbar-overflow-btn:hover { background: var(--id-fill); }
+.xrm-container .toolbar-overflow-menu,
+#xp-editor .toolbar-overflow-menu {
+    position: fixed;
+    z-index: var(--z-system);
+    min-width: 180px;
+    max-width: min(320px, 90vw);
+    max-height: 60vh;
+    overflow: auto;
+    padding: 6px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    box-shadow: var(--id-shadow-float);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.xrm-container .toolbar-overflow-menu[hidden],
+#xp-editor .toolbar-overflow-menu[hidden] { display: none; }
+.xrm-container .toolbar-overflow-menu .tb-overflow-item,
+#xp-editor .toolbar-overflow-menu .tb-overflow-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+}
+.xrm-container .toolbar-overflow-menu .tb-overflow-item:hover,
+.xrm-container .toolbar-overflow-menu .tb-overflow-item:focus,
+#xp-editor .toolbar-overflow-menu .tb-overflow-item:hover,
+#xp-editor .toolbar-overflow-menu .tb-overflow-item:focus { background: var(--id-fill); outline: none; }
+@media (max-width: 760px) {
+    .xrm-container .toolbar-overflow-btn,
+    #xp-editor .toolbar-overflow-btn { min-width: 44px; min-height: 44px; }
+    .xrm-container .toolbar-overflow-menu,
+    #xp-editor .toolbar-overflow-menu { max-width: calc(100vw - 16px); }
+    .xrm-container .toolbar-overflow-menu .tb-overflow-item,
+    #xp-editor .toolbar-overflow-menu .tb-overflow-item { min-height: 44px; }
+}
+
+/* #3658 — the shared frame owns the rail, header and view cells. */
+.xrm-container.gb-frame { grid-template-columns: auto minmax(0, 1fr); }
+.xrm-container.gb-frame > .xrm-header { grid-column: 2; grid-row: 1; }
+.xrm-container.gb-frame > .xrm-tabs { grid-column: 1; grid-row: 1 / -1; }
+.xrm-container.gb-frame > .xrm-view { grid-column: 2; grid-row: 2; }

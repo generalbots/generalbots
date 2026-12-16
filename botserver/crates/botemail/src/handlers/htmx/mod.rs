@@ -43,9 +43,18 @@ pub struct RuleRow {
     pub is_active: bool,
 }
 
+/// #3902 — the state the database acknowledged after a rule toggle. The client
+/// renders this value instead of trusting the click.
+#[derive(Debug, QueryableByName)]
+pub struct RuleActiveRow {
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    pub is_active: bool,
+}
+
 use axum::http::StatusCode;
 
 mod folder_nav;
+mod create_rule;
 mod list_emails_htmx;
 mod list_labels_htmx;
 mod list_templates_htmx;
@@ -53,6 +62,7 @@ mod mail_list_render;
 mod search_emails_htmx;
 
 pub use folder_nav::*;
+pub use create_rule::*;
 pub use list_emails_htmx::*;
 pub(crate) use mail_list_render::{render_mail_list, render_mail_list_filtered};
 pub use list_labels_htmx::*;

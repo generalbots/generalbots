@@ -259,7 +259,7 @@ impl RoleCompetenceService {
         })
     }
 
-    pub(super) fn raise_action(
+    pub(crate) fn raise_action(
         &mut self,
         reason: ActionReason,
         responsibility: SecurityResponsibility,

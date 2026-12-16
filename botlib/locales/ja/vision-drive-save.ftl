@@ -1,0 +1,35 @@
+## #4003 — 確認済みの Vision 結果を Drive に保存します。
+
+vision-drive-save-action = 結果を Drive に保存
+vision-drive-save-title = 結果を Drive に保存
+vision-drive-back = 結果に戻る
+vision-drive-save-run = 実行 {run} · {kind} · {status}
+vision-drive-original = 元の結果
+vision-drive-reviewed = 確認済みの結果
+vision-drive-empty-text = 保存する確認済みテキストがありません。
+vision-drive-format = 形式
+vision-drive-format-text = プレーンテキスト (.txt)
+vision-drive-format-markdown = Markdown (.md)
+vision-drive-format-json = JSON (.json)
+vision-drive-destination = 保存先
+vision-drive-folder-root = マイファイル
+vision-drive-filename = ファイル名
+vision-drive-save-summary = 実行 {run} · リビジョン {revision} · {format} · {folder} · {file}
+vision-drive-cancel = キャンセル
+vision-drive-save = Drive に保存
+vision-drive-saving = Drive に保存中…
+vision-drive-save-failed = 保存できませんでした: {error}
+vision-drive-failed = 保存を準備できませんでした: {error}
+vision-drive-denied = このフォルダーへの書き込みは許可されていません。
+vision-drive-no-space = このフォルダーの空き容量が不足しています。
+vision-drive-uncertain = 保存を確認できませんでした。再試行は先にフォルダーを確認するため、ファイルは重複しません。
+vision-drive-retry = 保存を再試行
+vision-drive-saved = {file} を保存しました
+vision-drive-saved-version = バージョン {version}
+vision-drive-recovered = 前回の書き込みを確認しました。重複はありません。
+vision-drive-open = 保存したファイルを開く
+vision-drive-open-failed = 保存したファイルを開けませんでした: {error}
+vision-drive-open-verified = {file} を {folder} で再表示 · {version}
+vision-drive-show-folder = フォルダーで表示
+vision-drive-folder-path = フォルダー: {folder}
+vision-drive-close = 閉じる

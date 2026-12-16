@@ -29,17 +29,92 @@ SlidesInsertHub.findItem = function (id) {
   return siFind(id);
 };
 
+SlidesInsertHub.activeSource = function (item) {
+  if (this.mediaSourceChoice) return this.mediaSourceChoice;
+  return item && item.mediaSource ? item.mediaSource : "";
+};
+
+SlidesInsertHub.stagedSrc = function (item) {
+  var source = this.activeSource(item);
+  var cache = this.optionCache;
+  if (source === "url") return this.optionValue("url");
+  if (source === "drive" || source === "file") {
+    return cache && cache.source === source ? cache.src || "" : "";
+  }
+  return (cache && cache.src) || this.optionValue("url") || "";
+};
+
+SlidesInsertHub.clearOtherSources = function (keep) {
+  var self = this;
+  var names = { url: ["drivePath", "file"], drive: ["url", "file"], file: ["url", "drivePath"] }[keep] || [];
+  names.forEach(function (name) {
+    var field = self.options.querySelector('[data-si-name="' + name + '"]');
+    if (field) field.value = "";
+  });
+};
+
+SlidesInsertHub.stageSource = function (source, src) {
+  this.mediaGeneration += 1;
+  this.mediaSourceChoice = source;
+  this.optionCache = src ? { source: source, src: src } : null;
+  this.clearOtherSources(source);
+};
+
+// #3810 — the slide media model only plays these containers; a link to
+// anything else would be stored as a broken "video".
+SlidesInsertHub.supportedVideo = function (src) {
+  return /\.(mp4|m4v|webm|mov|ogv)(?:[?#].*)?$/i.test(String(src || "").trim());
+};
+
+// Insert stays disabled until the *current* choice has a value; a Drive path
+// is resolved at commit, a video link only once its extension is playable.
+// This keeps a slow/failed A from being submitted while B is being chosen.
+SlidesInsertHub.isSelectionReady = function (item) {
+  if (!item) return false;
+  if (this.validation(item)) return false;
+  var source = this.activeSource(item);
+  if (!source) return true;
+  if (source === "url") {
+    var src = this.optionValue("url").trim();
+    if (!src) return false;
+    return item.kind === "video" ? this.supportedVideo(src) : true;
+  }
+  if (source === "drive") {
+    return this.optionValue("drivePath").trim() !== "" || this.stagedSrc(item) !== "";
+  }
+  if (source === "file") return this.stagedSrc(item) !== "";
+  return true;
+};
+
+SlidesInsertHub.syncInsertState = function (item) {
+  if (!this.insertBtn) return false;
+  var ready = this.isSelectionReady(item);
+  this.insertBtn.disabled = !ready;
+  var invalid = this.validation(item);
+  if (invalid) {
+    this.setStatus(siT(invalid[0], invalid[1]));
+    this._invalidStatus = true;
+  } else if (this._invalidStatus) {
+    this._invalidStatus = false;
+    this.setStatus(this.selectedStatus(item));
+  }
+  return ready;
+};
+
 SlidesInsertHub.select = function (id) {
   var item = this.findItem(id);
   if (!item) return;
+  // Every card selection starts a new choice: a re-click must not keep a
+  // resolved A behind an empty form.
+  this.resetMedia();
   this.selectedId = id;
+  this.mediaSourceChoice = item.mediaSource || "";
   this.markSelected(id);
-  this.insertBtn.disabled = false;
-  this.renderPreview(item);
   this.renderOptions(item);
-  this.setStatus(siT("slides-insert-status-selected", "{name} selected", {
-    name: item.kind === "reuse" ? siT(item.key, item.fallback) : siLabel(item),
-  }));
+  this.renderPreview(item);
+  var ready = this.syncInsertState(item);
+  this.revealOptions();
+  if (ready) this.setStatus(this.selectedStatus(item));
 };
 
 SlidesInsertHub.optionValues = function () {
@@ -47,17 +122,55 @@ SlidesInsertHub.optionValues = function () {
   Array.prototype.forEach.call(this.options.querySelectorAll("[data-si-name]"), function (field) {
     values[field.dataset.siName] = field.value;
   });
-  return Object.assign(values, this.optionCache || {});
+  var item = this.findItem(this.selectedId);
+  var source = this.activeSource(item);
+  var cache = this.optionCache;
+  if (!source) return Object.assign(values, cache || {});
+  delete values.url;
+  delete values.drivePath;
+  delete values.file;
+  if (source === "url") {
+    if (this.optionValue("url").trim()) values.src = this.optionValue("url");
+  } else if (cache && cache.source === source && cache.src) {
+    values.src = cache.src;
+  }
+  if (source === "drive" && this.optionValue("drivePath").trim()) {
+    values.drivePath = this.optionValue("drivePath");
+  }
+  return values;
 };
 
 SlidesInsertHub.doInsert = function () {
   var self = this;
-  var item = this.findItem(this.selectedId);
+  // #3881 — a commit is only ever the item the grid shows now: a category
+  // switch or a search may have taken the armed choice away before the click.
+  var item = this.visibleItem(this.items());
   if (!item) {
     this.setStatus(siT("slides-insert-status-ready", "Choose an item to preview"));
     return;
   }
+  if (!this.syncInsertState(item)) {
+    if (!this.validation(item)) {
+      this.setStatus(siT("slides-insert-status-ready", "Choose an item to preview"));
+    }
+    return;
+  }
   var options = this.optionValues();
+  if (item.kind === "table") {
+    var dimensions = this.tableDimensions();
+    if (!dimensions) {
+      this.setStatus(siT("slides-insert-table-invalid", "Enter 1–20 rows and 1–10 columns."));
+      return;
+    }
+    options.rows = dimensions.rows;
+    options.cols = dimensions.cols;
+  }
+  // #3810 — re-validate the chosen kind at commit: a video link must still be
+  // a playable container and must never fall through to the image payload.
+  if (item.kind === "video" && !this.supportedVideo(options.src)) {
+    this.setStatus(siT("slides-insert-video-unsupported", "This link is not a supported video. Use MP4, WebM or MOV."));
+    return;
+  }
   this.insertBtn.disabled = true;
   this.setStatus(siT("slides-insert-inserting", "Inserting…"));
   SlidesInsertPlace.place(item, options).then(function () {
@@ -102,39 +215,122 @@ SlidesInsertHub.onKeyDown = function (event) {
   }
 };
 
+// A drag payload can arrive from a browser DataTransfer in several shapes:
+// a plain array of MIME types, a DOMStringList (`.contains`, no `.indexOf`)
+// or a DataTransferItemList. `types` is also unavailable during some
+// synthetic/dragend events, and `getData` returns "" for custom MIME types in
+// browsers that strip them. These helpers normalize the event and fall back to
+// `text/plain` or the payload remembered at dragstart so a drop is never lost.
+SlidesInsertHub.transferTypes = function (transfer) {
+  var types = transfer && transfer.types;
+  var out = [];
+  if (!types) return out;
+  if (typeof types.length === "number") {
+    for (var i = 0; i < types.length; i += 1) {
+      if (types[i]) out.push(String(types[i]).toLowerCase());
+    }
+    return out;
+  }
+  if (typeof types.forEach === "function") {
+    types.forEach(function (type) {
+      if (type) out.push(String(type).toLowerCase());
+    });
+  }
+  return out;
+};
+
+SlidesInsertHub.hasTransferType = function (transfer, name) {
+  return this.transferTypes(transfer).indexOf(String(name).toLowerCase()) >= 0;
+};
+
+SlidesInsertHub.transferData = function (transfer, name) {
+  if (!transfer || typeof transfer.getData !== "function") return "";
+  try {
+    return String(transfer.getData(name) || "");
+  } catch (e) {
+    return "";
+  }
+};
+
+SlidesInsertHub.rememberDrag = function (payload) {
+  this._dragPayload = payload || null;
+};
+
+SlidesInsertHub.clearDrag = function () {
+  this._dragPayload = null;
+};
+
+// Resolves the usable payload of a drop. Custom insert/drive MIME types win;
+// then a prefixed or JSON `text/plain`; then the dragstart cache.
+SlidesInsertHub.dropPayload = function (transfer) {
+  var rawInsert = this.transferData(transfer, "application/x-slides-insert");
+  var rawDrive = this.transferData(transfer, "application/x-gb-drive-file");
+  var rawText = this.transferData(transfer, "text/plain");
+  var text = "";
+  if (!rawInsert && !rawDrive && rawText) {
+    if (rawText.indexOf("slides-insert:") === 0) {
+      rawInsert = rawText.slice("slides-insert:".length);
+    } else {
+      var parsed = null;
+      try { parsed = JSON.parse(rawText); } catch (e) { parsed = null; }
+      if (parsed && typeof parsed === "object") {
+        if (parsed.slidesInsert) rawInsert = String(parsed.slidesInsert);
+        else if (parsed.path) rawDrive = rawText;
+      } else {
+        text = rawText;
+      }
+    }
+  }
+  if (!rawInsert && !rawDrive && !text && this._dragPayload) {
+    if (this._dragPayload.kind === "insert") rawInsert = this._dragPayload.id || "";
+    else if (this._dragPayload.kind === "drive") {
+      rawDrive = JSON.stringify(this._dragPayload.data || {});
+    }
+  }
+  return { insert: rawInsert, drive: rawDrive, text: text };
+};
+
 SlidesInsertHub.bindCanvasDrop = function () {
   if (SlidesInsertHub._dropBound) return;
   SlidesInsertHub._dropBound = true;
   document.addEventListener("dragover", function (event) {
     if (!event.target.closest || !event.target.closest("#slide-canvas")) return;
-    var types = event.dataTransfer ? event.dataTransfer.types : [];
-    if (types.indexOf("application/x-slides-insert") >= 0 ||
-        types.indexOf("application/x-gb-drive-file") >= 0) {
+    var transfer = event.dataTransfer;
+    if (!transfer) return;
+    var accepted = SlidesInsertHub.hasTransferType(transfer, "application/x-slides-insert") ||
+      SlidesInsertHub.hasTransferType(transfer, "application/x-gb-drive-file") ||
+      SlidesInsertHub.hasTransferType(transfer, "text/plain") ||
+      !!SlidesInsertHub._dragPayload;
+    if (accepted) {
       event.preventDefault();
-      event.dataTransfer.dropEffect = "copy";
+      transfer.dropEffect = "copy";
     }
   });
   document.addEventListener("drop", function (event) {
     var canvas = event.target.closest && event.target.closest("#slide-canvas");
-    if (!canvas || !event.dataTransfer) return;
-    var rawInsert = event.dataTransfer.getData("application/x-slides-insert");
-    var rawDrive = event.dataTransfer.getData("application/x-gb-drive-file");
-    if (!rawInsert && !rawDrive) return;
+    if (!canvas) return;
+    var resolved = SlidesInsertHub.dropPayload(event.dataTransfer);
+    if (!resolved.insert && !resolved.drive && !resolved.text) return;
     event.preventDefault();
     var scale = (window.SlideCanvas && window.SlideCanvas.scale) || 1;
     var rect = canvas.getBoundingClientRect();
     var at = { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };
     var options = {};
     var item;
-    if (rawInsert) {
-      item = SlidesInsertHub.findItem(rawInsert);
-    } else {
+    if (resolved.insert) {
+      item = SlidesInsertHub.findItem(resolved.insert);
+    } else if (resolved.drive) {
       var data = {};
-      try { data = JSON.parse(rawDrive); } catch (e) { return; }
+      try { data = JSON.parse(resolved.drive); } catch (e) { return; }
+      if (!data.path || data.type === "folder") return;
       item = siFind("media-image");
-      options.drivePath = data.path || "";
+      options.drivePath = data.path;
+    } else {
+      item = siFind("text-body");
+      options.text = resolved.text;
     }
     if (!item) return;
+    SlidesInsertHub.clearDrag();
     if (SlidesInsertHub.dialog) SlidesInsertHub.close();
     SlidesInsertPlace.place(item, options, at).catch(function (error) {
       if (window.GBToasts && window.GBToasts.show) {
@@ -142,6 +338,7 @@ SlidesInsertHub.bindCanvasDrop = function () {
       }
     });
   });
+  document.addEventListener("dragend", function () { SlidesInsertHub.clearDrag(); });
 };
 
 SlidesInsertHub.adoptLegacy = function () {

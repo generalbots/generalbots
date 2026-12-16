@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use axum::{
     http::{HeaderMap, StatusCode},
-    routing::{get, post, put},
+    routing::{get, post},
     Router,
 };
 use diesel::prelude::*;

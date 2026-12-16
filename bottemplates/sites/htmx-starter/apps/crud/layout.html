@@ -13,7 +13,7 @@
     <div class="container">
         <!-- Page Header -->
         <header class="page-header">
-            <div></div>
+            <div>
                 <h1 class="page-title">${title}</h1>
                 <p class="page-subtitle">${subtitle}</p>
             </div>
@@ -61,7 +61,7 @@
                         <th>Email</th>
                         <th>Status</th>
                         <th>Created</th>
-                        <th></th></th>
+                        <th aria-label="Actions"></th>
                     </tr>
                 </thead>
                 <tbody id="data-list"
@@ -76,6 +76,9 @@
                 </tbody>
             </table>
         </div>
+
+        <!-- Detail panel (loaded by the row view action) -->
+        <div id="detail-panel" class="card detail-panel" aria-live="polite"></div>
     </div>
 
     <!-- Add/Edit Modal -->
@@ -115,6 +118,18 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Edit Modal (form fragment loaded into #edit-form-content) -->
+    <div id="edit-modal" class="modal">
+        <div class="modal-backdrop" onclick="closeModal('edit-modal')"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Edit Item</h3>
+                <button class="modal-close" onclick="closeModal('edit-modal')">×</button>
+            </div>
+            <div id="edit-form-content"></div>
         </div>
     </div>
 

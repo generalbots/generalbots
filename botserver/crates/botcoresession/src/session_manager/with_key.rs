@@ -23,13 +23,15 @@ impl SessionManager {
             .select(user_sessions::data)
             .first(&mut conn)
             .ok()?;
-        data?.get("org_id")?.as_str().and_then(|value| Uuid::parse_str(value).ok())
+        data?
+            .get("org_id")?
+            .as_str()
+            .and_then(|value| Uuid::parse_str(value).ok())
     }
 
     pub fn new(
         pool: Pool<ConnectionManager<PgConnection>>,
-        #[cfg(feature = "cache")]
-        redis_client: Option<Arc<Client>>,
+        #[cfg(feature = "cache")] redis_client: Option<Arc<Client>>,
     ) -> Self {
         let master_key = load_master_encryption_key();
         Self {
@@ -45,8 +47,7 @@ impl SessionManager {
     pub fn with_key(
         pool: Pool<ConnectionManager<PgConnection>>,
         master_key: Vec<u8>,
-        #[cfg(feature = "cache")]
-        redis_client: Option<Arc<Client>>,
+        #[cfg(feature = "cache")] redis_client: Option<Arc<Client>>,
     ) -> Self {
         Self {
             pool,
@@ -63,7 +64,10 @@ impl SessionManager {
         session_id: Uuid,
         input: String,
     ) -> Result<Option<String>, Box<dyn Error + Send + Sync>> {
-        botlog::safe_trace!("SessionManager.provide_input called for session {}", session_id);
+        botlog::safe_trace!(
+            "SessionManager.provide_input called for session {}",
+            session_id
+        );
         // Only this conversation's cell is locked; another session's entry is
         // never touched, so a slow turn elsewhere cannot queue this one.
         let cell = self.state.entry(session_id);
@@ -191,7 +195,11 @@ impl SessionManager {
                 e
             })?;
 
-        botlog::safe_info!("User {} created resource: session {}", verified_uid, inserted.id);
+        botlog::safe_info!(
+            "User {} created resource: session {}",
+            verified_uid,
+            inserted.id
+        );
         Ok(inserted)
     }
 
@@ -203,7 +211,21 @@ impl SessionManager {
         session_title: &str,
     ) -> Result<UserSession, Box<dyn Error + Send + Sync>> {
         if let Ok(Some(existing)) = self.get_session_by_id(session_id) {
-            return Ok(existing);
+            // #3572 — the id is client-supplied on `/api/auth`; a row with
+            // this primary key may belong to a different account. Handing it
+            // back would leak that conversation. Reuse it only for the same
+            // owner and mint a fresh id otherwise (reusing `session_id` here
+            // would collide with the existing primary key).
+            let owner = Uuid::parse_str(&existing.user_id).ok();
+            if super::session_owned_by(owner, uid) {
+                return Ok(existing);
+            }
+            botlog::safe_warn!(
+                "Refusing session {} owned by another user; minting a new session for {}",
+                session_id,
+                uid
+            );
+            return self.create_session(uid, bid, session_title);
         }
         self.create_session_with_id(session_id, uid, bid, session_title)
     }
@@ -268,8 +290,8 @@ impl SessionManager {
             .select(user_sessions::bot_id)
             .first(&mut conn)?;
         let key_bytes = derive_scope_key(&self.master_key, "message", &bot_id);
-        let encrypted_content = encrypt_field(content, &key_bytes)
-            .map_err(|e| format!("Encryption failed: {e}"))?;
+        let encrypted_content =
+            encrypt_field(content, &key_bytes).map_err(|e| format!("Encryption failed: {e}"))?;
         // Usage and cost reports aggregate `message_history.token_count`.
         // Nothing populated it, so every deployment reported zero tokens
         // (#1712). A character-based estimate is the only measure available
@@ -295,7 +317,11 @@ impl SessionManager {
         diesel::update(user_sessions::table.filter(user_sessions::id.eq(sess_id)))
             .set(user_sessions::updated_at.eq(chrono::Utc::now()))
             .execute(&mut conn)?;
-        botlog::safe_trace!("Message saved for session {} with index {}", sess_id, next_index);
+        botlog::safe_trace!(
+            "Message saved for session {} with index {}",
+            sess_id,
+            next_index
+        );
         Ok(())
     }
 

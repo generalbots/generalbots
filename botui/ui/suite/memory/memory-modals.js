@@ -114,6 +114,7 @@ function memModalsClick(event) {
     if (target.hasAttribute("data-mem-more")) { loadMoreItems(); return; }
     if (target.hasAttribute("data-mem-kind")) {
         MemState.kindFilter = target.getAttribute("data-mem-kind");
+        memInvalidateFilter();
         loadItems();
     }
 }

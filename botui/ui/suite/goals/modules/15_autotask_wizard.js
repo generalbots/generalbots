@@ -301,11 +301,10 @@
     status.textContent = tr(...labels.working);
     status.dataset.kind = "";
     try {
-      const headers = { "Content-Type": "application/json" };
-      try {
-        const token = (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) || sessionStorage.getItem("gb-access-token");
-        if (token) headers.Authorization = "Bearer " + token;
-      } catch (error) { /* session may be unavailable in embedded views */ }
+      let headers = { "Content-Type": "application/json" };
+      if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+        headers = window.GBSecurity.buildAuthHeaders(headers);
+      }
       const botId = (window.GBAssistant && window.GBAssistant.botId) || app.botId || null;
       const compiledResponse = await fetch("/api/autotask/compile", {
         method: "POST", headers,

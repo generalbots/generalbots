@@ -56,3 +56,6 @@ video-image-to-video-failed = 无法生成片段。
 video-image-to-video-error = 片段请求被拒绝。
 video-image-to-video-download = 下载片段
 video-image-to-video-still-running = 片段仍在渲染中，请稍后再发送一次请求查看。
+
+# CI i18n remediation
+video-image-to-video-history = Recent clips

@@ -132,17 +132,14 @@
             }
             sessionId = data.id;
             var proto = location.protocol === "https:" ? "wss:" : "ws:";
-            var token =
-                (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) ||
-                localStorage.getItem("token") ||
-                localStorage.getItem("id_token") ||
-                localStorage.getItem("gb-access-token") ||
-                sessionStorage.getItem("gb-access-token") ||
-                "";
+            /* #3622 — `/api/terminal/ws` is a same-origin capability route: the
+             * unguessable per-session `capability` is the credential and the
+             * HttpOnly session cookie authenticates the handshake. A browser
+             * socket sends cookies automatically, so the JWT never goes in the
+             * URL. */
             var url = proto + "//" + location.host + "/api/terminal/ws?id=" +
                 encodeURIComponent(sessionId) +
-                "&capability=" + encodeURIComponent(data.capability || "") +
-                (token ? "&token=" + encodeURIComponent(token) : "");
+                "&capability=" + encodeURIComponent(data.capability || "");
             ws = new WebSocket(url);
             ws.onopen = function () {
                 if (!term) return;

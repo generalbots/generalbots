@@ -143,6 +143,10 @@
 .events-event-type { font-weight: 600; word-break: break-word; }
 .events-event-occurred { color: var(--id-muted); font-family: var(--id-font-mono); font-size: var(--text-2xs); }
 .events-event-status { color: var(--id-accent-text); font-size: var(--text-2xs); }
+.events-event.is-marked .events-event-open { border-left-color: var(--id-accent); background: var(--id-selected-bg); }
+.events-event-mark { color: var(--id-accent-text); font-size: var(--text-2xs); font-weight: 600; }
+.events-mark-actions { display:flex; flex-wrap:wrap; gap:var(--id-space-2); margin:0 0 var(--id-space-3); }
+.events-mark-actions .events-btn, .events-inspector > .events-btn { min-block-size:44px; }
 .events-inspector {
   border: 1px solid var(--border, var(--id-line));
   border-radius: var(--id-radius-sm);

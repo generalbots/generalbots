@@ -62,6 +62,7 @@ pub struct AgentPlanBody {
 mod agent_plan_handler;
 mod bot_launcher_apps;
 mod catalog_handler;
+mod command_access;
 mod command_stats_handler;
 mod install_handler;
 mod installs;

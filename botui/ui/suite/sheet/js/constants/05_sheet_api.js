@@ -28,6 +28,12 @@
   // Key by workbook so other windows can save independently.
   const writes = D.pendingWrites || (D.pendingWrites = new Map());
   const revisions = D.dirtyRevisions || (D.dirtyRevisions = new Map());
+  // #4156 — a cell write is in flight from the moment the editor submits it,
+  // including while it waits behind an earlier write to the same cell.
+  const cellWrites = D.pendingCellWrites || (D.pendingCellWrites = new Map());
+  function acknowledged(result) {
+    return !!result && (result.success === true || result.ok === true);
+  }
   function track(id, request) {
     const pending = writes.get(id) || new Set();
     writes.set(id, pending);
@@ -37,7 +43,7 @@
       if (!pending.size) writes.delete(id);
     }
     request.then(function (result) {
-      if (result && result.success) revisions.set(id, (revisions.get(id) || 0) + 1);
+      if (acknowledged(result)) revisions.set(id, (revisions.get(id) || 0) + 1);
       done();
     }, done);
     return request;
@@ -51,11 +57,28 @@
     return window.GBSession && window.GBSession.fetch
       ? window.GBSession.fetch(url, options) : fetch(url, options);
   }
+  // #4139 — keep the input kind on the wire instead of making the server
+  // guess from a display string. An unescaped '=' is a formula; a leading
+  // apostrophe is Excel's "store this as text" escape and is not persisted.
+  function cellInput(value) {
+    const text = value == null ? "" : String(value);
+    if (text.charAt(0) === "'") {
+      return { value: text.slice(1), text: true, formula: null };
+    }
+    if (text.charAt(0) === "=") {
+      return { value: text, text: false, formula: text };
+    }
+    return { value: text, text: false, formula: null };
+  }
+
   const SheetAPI = {
     flush: async function (id) {
+      // #4156 — Save must wait for every cell commit the editor queued. A
+      // commit is tracked from the moment it is submitted, even when it waits
+      // behind an earlier write to the same cell.
       while (writes.has(id)) {
         const results = await Promise.all(writes.get(id));
-        if (results.some(function (result) { return !result || !result.success; })) {
+        if (results.some(function (result) { return !acknowledged(result); })) {
           throw new Error("An edit was not saved. Review the affected cells.");
         }
       }
@@ -72,54 +95,92 @@
       if (!p) return Promise.resolve(null);
       const key = p.row + "," + p.col;
       const sheetId = sheetIdFor(ctx);
-      // #3208 — send the version this browser last applied. The server rejects
-      // a write based on an older version instead of overwriting silently.
-      const body = {
-        sheet_id: sheetId,
-        worksheet_index: wsIndexFor(ctx),
-        row: p.row,
-        col: p.col,
-        value: value
-      };
-      if (window.SheetVersion && window.SheetVersion.hasCursor(sheetId)) {
-        body.since = window.SheetVersion.cursor(sheetId);
+      const wsIndex = wsIndexFor(ctx);
+      const input = cellInput(value);
+      // #4156 — Enter on the formula bar and the blur/change of the same editor
+      // submit the same value twice. The duplicate raced the first write, was
+      // rejected with an older version, and made Save's flush wait on a write
+      // that had already been applied. One in-flight write per cell is enough.
+      const writeKey = sheetId + "|" + wsIndex + "|" + key;
+      function sameInput(entry) {
+        return !!entry && entry.value === input.value &&
+          entry.formula === (input.formula || null) && entry.text === !!input.text;
       }
-      return track(sheetId, post("/api/sheet/cell", body).then(function (r) {
-        if (r.ok) return r.json();
-        return r.json().then(function (body) {
-          const out = { ok: false };
-          if (body && typeof body.error === "string") out.error = body.error;
-          if (body && body.code === "sheet_write_stale" && body.conflict) {
-            out.stale = true;
-            out.code = body.code;
-            out.conflict = body.conflict;
+      function performWrite() {
+        // #3208 — send the version this browser last applied. The server rejects
+        // a write based on an older version instead of overwriting silently.
+        // Read it at send time so a chained edit uses the version the previous
+        // acknowledgement advanced.
+        const body = {
+          sheet_id: sheetId,
+          worksheet_index: wsIndex,
+          row: p.row,
+          col: p.col,
+          value: input.value
+        };
+        // #4139 — mark the input kind explicitly. `formula` carries the raw
+        // formula; `text` forces literal text for a quote-prefixed entry.
+        if (input.formula) body.formula = input.formula;
+        if (input.text) body.text = true;
+        if (window.SheetVersion && window.SheetVersion.hasCursor(sheetId)) {
+          body.since = window.SheetVersion.cursor(sheetId);
+        }
+        return post("/api/sheet/cell", body).then(function (r) {
+          if (r.ok) return r.json();
+          return r.json().then(function (body) {
+            const out = { ok: false };
+            if (body && typeof body.error === "string") out.error = body.error;
+            if (body && body.code === "sheet_write_stale" && body.conflict) {
+              out.stale = true;
+              out.code = body.code;
+              out.conflict = body.conflict;
+            }
+            return out;
+          }).catch(function () { return { ok: false }; });
+        }).then(function (out) {
+          // #3309 — the cap does not refuse the edit: the cells it did not
+          // reach keep their previous value and the reply carries them in
+          // `recalc.skipped`. Surface that report instead of losing it.
+          if (window.SheetRecalcWarning && typeof window.SheetRecalcWarning.report === "function") {
+            window.SheetRecalcWarning.report(out);
+          }
+          // The accepted write advanced the sheet version: move the cursor to it
+          // and remember the cell's own version, so a late (older) peer frame
+          // cannot overwrite this edit.
+          if (window.SheetVersion && out && typeof out.seq === "number") {
+            window.SheetVersion.observe(sheetId, out.seq);
+            window.SheetVersion.markApplied(sheetId, key, out.seq);
           }
           return out;
-        }).catch(function () { return { ok: false }; });
-      }).then(function (out) {
-        // #3309 — the cap does not refuse the edit: the cells it did not
-        // reach keep their previous value and the reply carries them in
-        // `recalc.skipped`. Surface that report instead of losing it.
-        if (window.SheetRecalcWarning && typeof window.SheetRecalcWarning.report === "function") {
-          window.SheetRecalcWarning.report(out);
-        }
-        // The accepted write advanced the sheet version: move the cursor to it
-        // and remember the cell's own version, so a late (older) peer frame
-        // cannot overwrite this edit.
-        if (window.SheetVersion && out && typeof out.seq === "number") {
-          window.SheetVersion.observe(sheetId, out.seq);
-          window.SheetVersion.markApplied(sheetId, key, out.seq);
-        }
-        return out;
-      }).catch(function () {
-        // Offline: keep the edit instead of swallowing it. The queue replays on
-        // reconnect and rebases local intent above this browser's last clock.
-        if (window.GBUndoEngine && typeof window.GBUndoEngine.enqueue === "function") {
-          window.GBUndoEngine.setOnline(false);
-          window.GBUndoEngine.enqueue(key, value == null ? "" : String(value));
-        }
-        return { ok: false, queued: true };
-      }));
+        }).catch(function () {
+          // Offline: keep the edit instead of swallowing it. The queue replays on
+          // reconnect and rebases local intent above this browser's last clock.
+          if (window.GBUndoEngine && typeof window.GBUndoEngine.enqueue === "function") {
+            window.GBUndoEngine.setOnline(false);
+            window.GBUndoEngine.enqueue(key, value == null ? "" : String(value));
+          }
+          return { ok: false, queued: true };
+        });
+      }
+
+      const pending = cellWrites.get(writeKey);
+      if (sameInput(pending)) return pending.request;
+      // A different value for the same cell waits for the in-flight write, so
+      // it reads the version that write advanced instead of racing it.
+      const start = pending ? pending.request.catch(function () { return null; }) : Promise.resolve();
+      const request = track(sheetId, start.then(performWrite));
+      const entry = {
+        value: input.value,
+        formula: input.formula || null,
+        text: !!input.text,
+        request: request
+      };
+      cellWrites.set(writeKey, entry);
+      function forget() {
+        if (cellWrites.get(writeKey) === entry) cellWrites.delete(writeKey);
+      }
+      request.then(forget, forget);
+      return request;
     },
 
     /** Version of the live workbook, used to seed the client cursor. */
@@ -156,7 +217,24 @@
           end_row: endRow,
           end_col: endCol
         })
-      }).then(function (r) { return r.json(); }).catch(function () { return { cells: {} }; });
+      }).then(function (r) {
+        // #3702 — a failed request is a failure, not a blank range. Only a
+        // successful response may be applied; the grid offers Retry instead.
+        if (!r || r.ok === false) {
+          var error = new Error("sheet range request failed");
+          error.status = r && r.status ? r.status : 0;
+          throw error;
+        }
+        return r.json();
+      }).then(function (data) {
+        if (!data || typeof data !== "object") {
+          throw new Error("sheet range response was not an object");
+        }
+        // A genuinely empty successful tile still carries `cells: {}`; accept
+        // an omitted map as an empty tile without turning it into a failure.
+        if (!data.cells || typeof data.cells !== "object") data.cells = {};
+        return data;
+      });
     },
 
     load: function (id) {
@@ -189,7 +267,21 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: sheetIdFor(ctx), index: index })
-      }).then(function (r) { return r.text(); });
+      }).then(function (r) {
+        return r.text().then(function (text) {
+          if (r.ok) return { ok: true, status: r.status, text: text };
+          var error = "";
+          try {
+            var body = JSON.parse(text);
+            if (body && typeof body.error === "string") error = body.error;
+          } catch (_) {
+            error = "";
+          }
+          return { ok: false, status: r.status, error: error, text: text };
+        });
+      }).catch(function (e) {
+        return { ok: false, offline: true, status: 0, error: e && e.message ? e.message : "" };
+      });
     },
 
     renameWorksheet: function (index, name, ctx) {
@@ -197,7 +289,18 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: sheetIdFor(ctx), index: index, name: name })
-      }).then(function (r) { return r.json(); });
+      }).then(function (r) {
+        return r.text().then(function (text) {
+          var body = null;
+          try { body = JSON.parse(text); } catch (_) { body = null; }
+          if (r.ok) return { ok: true, status: r.status, name: name, text: text, body: body };
+          var error = "";
+          if (body && typeof body.error === "string") error = body.error;
+          return { ok: false, status: r.status, error: error, text: text };
+        });
+      }).catch(function (e) {
+        return { ok: false, offline: true, status: 0, error: e && e.message ? e.message : "" };
+      });
     }
   };
 
@@ -214,17 +317,66 @@
     if (!isNaN(saved) && saved >= 0) D.WORKSHEET_INDEX = saved;
   } catch (_) { window.gbLogError ? gbLogError(_, "renameWorksheet") : console.error("renameWorksheet", _); }
 
+  // #3799 — the close guard names the spreadsheet and the failed save, offers
+  // an explicit destructive verb and keeps Cancel as the safe default.
+  function sheetCloseName(app, inst) {
+    var input = app && app.querySelector ? app.querySelector("#sheetName") : null;
+    var name = input && typeof input.value === "string" ? input.value.trim() : "";
+    if (!name && inst && inst.loadedSheet && inst.loadedSheet.name) {
+      name = String(inst.loadedSheet.name).trim();
+    }
+    if (!name) {
+      name = window.gbT ? window.gbT("sheet-untitled", "Untitled Spreadsheet") : "Untitled Spreadsheet";
+    }
+    return name;
+  }
+
+  function sheetConfirmClose(app, inst, id) {
+    var status = window.gbT
+      ? window.gbT("sheet-close-unsaved", "Changes could not be saved. Closing now discards them.")
+      : "Changes could not be saved. Closing now discards them.";
+    var title = window.gbT ? window.gbT("sheet-close-title", "Close spreadsheet?") : "Close spreadsheet?";
+    var confirmLabel = window.gbT ? window.gbT("office-close-discard", "Close without saving") : "Close without saving";
+    var cancelLabel = window.gbT ? window.gbT("office-close-keep", "Keep editing") : "Keep editing";
+    var description = sheetCloseName(app, inst) + " — " + status;
+    if (window.GBOfficeTaskDialog && typeof window.GBOfficeTaskDialog.open === "function") {
+      return window.GBOfficeTaskDialog.open({
+        id: "sheet-close-" + (id || "current"),
+        title: title,
+        description: description,
+        confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
+        destructive: true
+      }).then(function (result) { return !!(result && result.confirmed); });
+    }
+    if (window.GBModal && typeof window.GBModal.confirm === "function") {
+      return window.GBModal.confirm(description, {
+        title: title,
+        confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
+        destructive: true
+      }).then(function (confirmed) { return confirmed === true; });
+    }
+    return Promise.resolve(false);
+  }
+
   D.SheetAPI = SheetAPI;
   if (document.querySelectorAll) document.querySelectorAll('[data-gb-app="sheets"]').forEach(function (app) {
     if (app.gbBeforeClose) return;
-    var title = app.querySelector("#sheetName");
-    if (title) title.addEventListener("input", function () { title.dataset.modified = "true"; });
+    var titleInput = app.querySelector("#sheetName");
+    if (titleInput) titleInput.addEventListener("input", function () { titleInput.dataset.modified = "true"; });
     app.gbBeforeClose = async function () {
       var inst = D.getSheetInstance && D.getSheetInstance(app);
       var id = sheetIdFor(inst);
-      if (!writes.has(id) && !revisions.has(id) && !(title && title.dataset.modified)) return true;
-      return await window.saveSheet(app) === true ||
-        window.confirm("This workbook was not saved. Discard pending changes and close?");
+      if (!writes.has(id) && !revisions.has(id) && !(titleInput && titleInput.dataset.modified)) return true;
+      var saved = false;
+      try {
+        saved = await window.saveSheet(app) === true;
+      } catch (error) {
+        saved = false;
+      }
+      if (saved) return true;
+      return await sheetConfirmClose(app, inst, id);
     };
   });
 })();

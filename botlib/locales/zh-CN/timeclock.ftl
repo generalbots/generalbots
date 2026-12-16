@@ -43,3 +43,11 @@ timeclock-day-closed = 已完成
 timeclock-timeline-title = 工作日时间线
 timeclock-timeline-empty = 今天还没有打卡记录。
 timeclock-select-employee = 选择员工以查看下一次打卡。
+timeclock-overtime-close-pending = 加班申请仍在发送中。关闭只会隐藏表单。
+timeclock-overtime-sent-for = 已发送 {employee} 在 {date} 的加班申请。
+timeclock-overtime-refused-for = {employee} 在 {date} 的加班申请被拒绝。
+timeclock-overtime-unconfirmed-for = 无法确认 {employee} 在 {date} 的送达情况。请检查加班。
+
+# #4038 — a repeated submit reuses the pending overtime request
+timeclock-overtime-sending = 正在发送加班申请。关闭此对话框后，发送仍会保持待处理状态。
+timeclock-overtime-unconfirmed = 无法确认送达。再次发送前请检查加班记录。

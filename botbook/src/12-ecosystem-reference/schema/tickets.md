@@ -6,7 +6,7 @@ Part of the [generated database reference](./index.md).
 
 ### support_tickets
 
-- Domain: `tickets` · Feature gate: `#[cfg(feature = "tickets")]` · Migration: `6.5.33-tickets-itsm-unification`
+- Domain: `tickets` · Feature gate: `#[cfg(feature = "tickets")]` · Migration: `6.9.58-ticket-tables-branch-id`
 - Rust source: `botschema/src/tickets.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -38,11 +38,11 @@ Part of the [generated database reference](./index.md).
 | branch_id | UUID | yes | — | FK | branches.id |
 | record_type | VARCHAR(50) | no | 'ticket' | — | — |
 
-Indexes: `idx_unified_search_support_tickets(to_tsvector('english', COALESCE(subject::text, '')`
+Indexes: `idx_support_tickets_branch_id(branch_id)`, `idx_unified_search_support_tickets(to_tsvector('english', COALESCE(subject::text, '')`
 
 ### ticket_canned_responses
 
-- Domain: `tickets` · Feature gate: `#[cfg(feature = "tickets")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `tickets` · Feature gate: `#[cfg(feature = "tickets")]` · Migration: `6.9.58-ticket-tables-branch-id`
 - Rust source: `botschema/src/tickets.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -60,9 +60,11 @@ Indexes: `idx_unified_search_support_tickets(to_tsvector('english', COALESCE(sub
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
 
+Indexes: `idx_ticket_canned_responses_branch_id(branch_id)`
+
 ### ticket_categories
 
-- Domain: `tickets` · Feature gate: `#[cfg(feature = "tickets")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `tickets` · Feature gate: `#[cfg(feature = "tickets")]` · Migration: `6.9.58-ticket-tables-branch-id`
 - Rust source: `botschema/src/tickets.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -79,6 +81,8 @@ Indexes: `idx_unified_search_support_tickets(to_tsvector('english', COALESCE(sub
 | is_active | BOOLEAN | no | TRUE | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
+
+Indexes: `idx_ticket_categories_branch_id(branch_id)`
 
 ### ticket_comments
 
@@ -99,7 +103,7 @@ Indexes: `idx_unified_search_support_tickets(to_tsvector('english', COALESCE(sub
 
 ### ticket_sla_policies
 
-- Domain: `tickets` · Feature gate: `#[cfg(feature = "tickets")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `tickets` · Feature gate: `#[cfg(feature = "tickets")]` · Migration: `6.9.58-ticket-tables-branch-id`
 - Rust source: `botschema/src/tickets.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -117,9 +121,11 @@ Indexes: `idx_unified_search_support_tickets(to_tsvector('english', COALESCE(sub
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
 
+Indexes: `idx_ticket_sla_policies_branch_id(branch_id)`
+
 ### ticket_tags
 
-- Domain: `tickets` · Feature gate: `#[cfg(feature = "tickets")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `tickets` · Feature gate: `#[cfg(feature = "tickets")]` · Migration: `6.9.58-ticket-tables-branch-id`
 - Rust source: `botschema/src/tickets.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -131,3 +137,5 @@ Indexes: `idx_unified_search_support_tickets(to_tsvector('english', COALESCE(sub
 | color | VARCHAR(255) | yes | — | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
+
+Indexes: `idx_ticket_tags_branch_id(branch_id)`

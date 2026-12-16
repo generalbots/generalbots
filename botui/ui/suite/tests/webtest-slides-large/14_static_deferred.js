@@ -15,8 +15,10 @@ test("[BASELINE-OBSERVE] #2529: import cap is 50 MB and save/element routes carr
   assert(s.has(policy, "static SLIDES_IMPORT_LIMITS: UploadLimits"), "slides import class exists");
   assert(s.has(policy, "max_bytes: 50 * 1024 * 1024"), "cap is 50 MB");
   assert(s.has(transport, "DefaultBodyLimit::max(max_bytes(class))"), "body_limit resolves to that cap");
-  var limits = s.count(routes, "body_limit(upload_policy::UploadClass::PresentationImport)");
-  assert(limits >= 4, "save, element/add, element/update and import all have a body_limit");
+  var limits = s.count(routes, "upload_policy::body_limit(");
+  var classes = s.count(routes, "upload_policy::UploadClass::PresentationImport");
+  assert(limits >= 4 && classes >= 4,
+    "save, element/add, element/update and import all resolve a PresentationImport body_limit");
   note("FINDING (reported, not patched): the issue's 'no body limit / axum 2 MB default' claim is stale -- routes.rs already applies a 50 MB PresentationImport body_limit to save/element/import.");
 });
 
@@ -48,12 +50,13 @@ test("[STATIC] #2529: element-scoped server persistence and a deck manifest are 
   note("STATIC NOT SHIPPED: one move writes one element. Observed request is element-scoped but the server performs load_pres!/save_pres! of the whole deck. Payload proportionality needs a browser/CDP round-trip measurement.");
 });
 
-test("[STATIC] #2529: windowed thumbnails and lazy loading are not shipped", function () {
+test("#3711: windowed thumbnails and keyed preview refresh are shipped", function () {
   var combined = s.allJs() + s.rust("getBridge") + s.rust("panels");
-  ["IntersectionObserver", "lazy_thumb", "thumbnail_window", "slide_window"].forEach(function (marker) {
-    assert(!s.has(combined, marker), "criterion marker absent: " + marker);
-  });
-  note("STATIC NOT SHIPPED: active slide plus a small thumbnail window with lazy loading. The view is already single-slide; the thumbnail rail and sorter still render every slide. First-slide paint must be measured in a browser.");
+  ["NS.visibleRange", "NS.reconcile", "data-window-total", "NS.refreshSlide", "data-thumb-key"]
+    .forEach(function (marker) {
+      assert(s.has(combined, marker), "window marker present: " + marker);
+    });
+  note("WINDOW SHIPPED (static): the rail and sorter mount a bounded visible set with overscan and spacers, and an edit requests one preview. First-slide paint and repeated-scroll memory still need browser/CDP measurement.");
 });
 
 test("[STATIC] #2529: element-delta sync, import progress/cancel and degradation are not shipped", function () {

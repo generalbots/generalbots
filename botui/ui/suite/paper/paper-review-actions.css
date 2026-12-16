@@ -44,3 +44,17 @@
 .paper-review-status { margin: var(--id-space-2) 0 0; color: var(--id-muted); font-size: var(--id-text-xs); }
 .paper-save-destination { color: var(--id-muted); font-size: var(--id-text-xs); margin-left: var(--id-space-2); }
 .paper-next-step { margin: var(--id-space-1) 0; }
+.paper-local-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  align-items: center;
+  padding: var(--id-space-2) var(--id-space-4);
+  color: var(--id-ink);
+  background: var(--id-accent-soft);
+  border-bottom: 1px solid var(--id-line);
+}
+.paper-local-recovery .btn-secondary {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}

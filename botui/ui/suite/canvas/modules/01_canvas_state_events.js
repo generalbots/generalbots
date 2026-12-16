@@ -116,8 +116,12 @@
             C._keydownHooked = true;
             document.addEventListener("keydown", C.handleKeyDown);
         }
-        C.renderLayers();
-        C.loadCollaborators();
+        // #3425 — the canvas may mount before the later modules (layers,
+        // collaboration, selection) have finished loading. Rendering and
+        // collaborator discovery are enhancements, not prerequisites for
+        // pointer input: never let an absent optional module abort the bind.
+        if (typeof C.renderLayers === "function") C.renderLayers();
+        if (typeof C.loadCollaborators === "function") C.loadCollaborators();
         C._boundCanvas = el;
         C._booted = true;
         C._bootAttempts = 0;

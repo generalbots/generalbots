@@ -13,30 +13,11 @@
   }
   NS.tr = tr;
 
-  function accessToken() {
-    var token = "";
-    try {
-      if (typeof window.getGBAccessToken === "function") {
-        token = window.getGBAccessToken() || "";
-      }
-      if (!token && window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
-        token = window.GBSecurity.getToken() || "";
-      }
-      if (!token && window.localStorage) {
-        token = window.localStorage.getItem("gb-access-token") ||
-          window.localStorage.getItem("gb_token") || "";
-      }
-    } catch (error) {
-      token = "";
-    }
-    return token;
-  }
-
   function headers() {
-    var result = { "Content-Type": "application/json" };
-    var token = accessToken();
-    if (token) result.Authorization = "Bearer " + token;
-    return result;
+    var headers = { "Content-Type": "application/json" };
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
   }
 
   function request(method, url, body) {

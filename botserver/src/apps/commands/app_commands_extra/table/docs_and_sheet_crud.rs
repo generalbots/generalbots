@@ -333,11 +333,15 @@ pub(super) static DOCS_AND_SHEET_CRUD: &[AppCommand] = &[
         "sheet",
         "sheet.pivot.create",
         "Create pivot table",
-        "Build a live pivot table from the source data of an existing spreadsheet and add it as a Pivot worksheet tab. Use after sheet.import for 'import CSV and pivot in Sheets'. source_range must include the header row (e.g. A1:D100); rows/cols are header field names; values are [{\"field\":\"Amount\",\"agg\":\"SUM\"}] (agg: SUM/AVG/COUNT/MIN/MAX).",
+        "Build a live pivot table from the source data of an existing spreadsheet and add it as a Pivot worksheet tab. Use after sheet.import for 'import CSV and pivot in Sheets'. worksheet_index selects the zero-based source tab and is required when the workbook has more than one worksheet; source_range must include the header row (e.g. A1:D100); rows/cols are header field names; values are [{\"field\":\"Amount\",\"agg\":\"SUM\"}] (agg: SUM/AVG/COUNT/MIN/MAX).",
         &[
             (
                 "file_id",
                 "spreadsheet id (from sheet.import or sheet.create)",
+            ),
+            (
+                "worksheet_index",
+                "zero-based index of the source worksheet; required when the workbook has more than one tab",
             ),
             (
                 "source_range",

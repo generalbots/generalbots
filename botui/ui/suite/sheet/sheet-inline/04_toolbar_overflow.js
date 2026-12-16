@@ -1,185 +1,208 @@
 "use strict";
-(function () {
-  function isFullyVisible(container, el, reservedRight) {
-    var c = container.getBoundingClientRect();
-    var r = el.getBoundingClientRect();
-    // #3613 — the pinned overflow chevron paints over the trailing edge, so a
-    // command that reaches into its width is not visible to a tap.
-    var limit = c.right + 1 - (reservedRight || 0);
-    return r.left >= c.left - 1 && r.right <= limit;
+/*
+ * #3659 — Sheet adapter for the shared toolbar overflow module.
+ *
+ * Sheet keeps its richer typography editor (#3823): the phone format row is
+ * display:none, so Font family / Font size open a visible editor inside More
+ * behind the `typePanel` flag instead of focusing a 0x0 original control.
+ */
+(function (window, document) {
+  function t(key, fallback) {
+    if (typeof window.gbT === "function") return window.gbT(key, fallback || "");
+    return fallback || "";
+  }
+
+  function textOf(value) {
+    return String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+  }
+
+  function hasClass(el, name) {
+    return !!(el && el.classList && el.classList.contains && el.classList.contains(name));
   }
 
   function labelFor(el) {
-    return (
-      el.getAttribute("aria-label") ||
-      el.getAttribute("title") ||
-      (el.textContent || "").replace(/\s+/g, " ").trim() ||
-      "Command"
-    );
+    if (window.GBToolbarCommands && typeof window.GBToolbarCommands.labelFor === "function") {
+      return window.GBToolbarCommands.labelFor(el);
+    }
+    return textOf(el.getAttribute("aria-label")) || textOf(el.getAttribute("title")) || textOf(el.textContent);
   }
 
-  function actionableElements(container) {
-    return Array.prototype.slice
-      .call(
-        container.querySelectorAll(
-          "button, select, input, label.sheet-color, [role='button']"
-        )
-      )
-      .filter(function (el) {
-        return !el.classList.contains("toolbar-overflow-btn");
+  function emitChange(el) {
+    var event;
+    if (typeof window.Event === "function") {
+      event = new window.Event("change", { bubbles: true });
+    } else {
+      event = {
+        type: "change",
+        bubbles: true,
+        target: el,
+        preventDefault: function () {},
+        stopPropagation: function () {}
+      };
+    }
+    el.dispatchEvent(event);
+  }
+
+  function closeTypePanel(menu, focusButton) {
+    if (!menu) return;
+    var panel = menu.querySelector(".sheet-type-panel");
+    if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+    menu.__tbPanelOpen = false;
+    if (focusButton && menu.__tbBtn) {
+      try {
+        menu.__tbBtn.focus();
+      } catch (error) {
+        if (typeof window.gbLogError === "function") window.gbLogError(error, "sheet.closeTypePanel");
+      }
+    }
+  }
+
+  function openTypePanel(menu, source) {
+    closeTypePanel(menu);
+    var tag = String((source.tagName || "")).toLowerCase();
+    var label = labelFor(source);
+    var panel = document.createElement("div");
+    panel.className = "sheet-type-panel";
+    panel.setAttribute("role", "group");
+    panel.setAttribute("aria-label", label);
+
+    var heading = document.createElement("div");
+    heading.className = "sheet-type-label";
+    heading.textContent = label;
+    panel.appendChild(heading);
+
+    var editor;
+    var status = document.createElement("div");
+    status.className = "sheet-type-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+
+    if (tag === "select") {
+      editor = document.createElement("select");
+      editor.className = "sheet-type-editor";
+      editor.setAttribute("aria-label", label);
+      var options = source.options || source.querySelectorAll("option");
+      Array.prototype.forEach.call(options, function (option) {
+        var clone = document.createElement("option");
+        clone.setAttribute("value", option.value || "");
+        clone.textContent = option.textContent;
+        if ((option.value || "") === (source.value || "")) clone.setAttribute("selected", "selected");
+        editor.appendChild(clone);
       });
-  }
+      editor.value = source.value || "";
+      editor.addEventListener("change", function () {
+        source.value = editor.value;
+        emitChange(source);
+        status.textContent = t("sheet-format-applied", "Applied");
+        status.setAttribute("data-state", "ok");
+      });
+      panel.appendChild(editor);
+    } else {
+      editor = document.createElement("input");
+      editor.className = "sheet-type-editor";
+      editor.type = "text";
+      editor.setAttribute("inputmode", "decimal");
+      editor.setAttribute("aria-label", label);
+      editor.value = source.value || "";
+      panel.appendChild(editor);
 
-  function menuSources(container) {
-    var sources = [container];
-    if (container.classList.contains("sheet-toolbar-row-main") &&
-        window.matchMedia && window.matchMedia("(max-width: 760px)").matches) {
-      var formatRow = document.querySelector("#sheet-app .sheet-toolbar-row-format");
-      if (formatRow) sources.push(formatRow);
+      var apply = document.createElement("button");
+      apply.type = "button";
+      apply.className = "sheet-type-apply";
+      apply.textContent = t("action-apply", "Apply");
+      apply.addEventListener("click", function () {
+        var text = String(editor.value == null ? "" : editor.value).trim().toLowerCase();
+        var match = text.match(/(\d+(?:\.\d+)?)/);
+        var size = match ? Math.round(parseFloat(match[1]) * 100) / 100 : null;
+        if (size == null || !isFinite(size) || size < 1 || size > 200) {
+          editor.setAttribute("aria-invalid", "true");
+          status.textContent = t("sheet-font-size-error", "Enter a size from 1 to 200.");
+          status.setAttribute("data-state", "error");
+          return;
+        }
+        editor.removeAttribute("aria-invalid");
+        editor.value = String(size);
+        source.value = String(size);
+        emitChange(source);
+        status.textContent = t("sheet-format-applied", "Applied");
+        status.setAttribute("data-state", "ok");
+      });
+      panel.appendChild(apply);
     }
-    return sources;
-  }
 
-  function buildMenu(container, menu) {
-    menu.innerHTML = "";
-    var btn = menu.__tbBtn;
-    var reservedRight = btn && btn.classList.contains("visible")
-      ? btn.getBoundingClientRect().width + 8
-      : 0;
-    var items = menuSources(container).reduce(function (all, source) {
-      return all.concat(actionableElements(source));
-    }, []).filter(function (el) {
-      return !isFullyVisible(container, el, reservedRight);
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "sheet-type-cancel";
+    cancel.textContent = t("action-cancel", "Cancel");
+    cancel.addEventListener("click", function () {
+      closeTypePanel(menu, true);
     });
-    if (!items.length) {
-      var empty = document.createElement("div");
-      empty.className = "tb-overflow-item";
-      empty.textContent = (typeof window.gbT === "function" ? window.gbT("sheet-overflow-empty", "No hidden commands") : "No hidden commands");
-      empty.setAttribute("aria-disabled", "true");
-      menu.appendChild(empty);
-      return;
-    }
-    items.forEach(function (orig) {
-      var tag = (orig.tagName || "").toLowerCase();
-      var entry = document.createElement("button");
-      entry.type = "button";
-      entry.className = "tb-overflow-item";
-      entry.textContent = labelFor(orig);
-      entry.addEventListener("click", function (ev) {
+    panel.appendChild(cancel);
+    panel.appendChild(status);
+
+    panel.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+    });
+    panel.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") {
         ev.preventDefault();
         ev.stopPropagation();
-        closeAllMenus();
-        try {
-          orig.scrollIntoView({ block: "nearest", inline: "center" });
-        } catch (e) { window.gbLogError ? gbLogError(e, "buildMenu") : console.error("buildMenu", e); }
-        if (tag === "button" || orig.getAttribute("role") === "button") {
-          orig.click();
-        } else if (tag === "select" || tag === "input" || tag === "label") {
-          try {
-            orig.focus();
-          } catch (e) { window.gbLogError ? gbLogError(e, "buildMenu") : console.error("buildMenu", e); }
-          if (tag !== "select") {
-            try {
-              orig.click();
-            } catch (e) { window.gbLogError ? gbLogError(e, "buildMenu") : console.error("buildMenu", e); }
-          }
-        } else {
-          orig.click();
-        }
-      });
-      menu.appendChild(entry);
+        closeTypePanel(menu, true);
+      }
     });
+
+    menu.insertBefore(panel, menu.firstChild);
+    menu.__tbPanelOpen = true;
+    try {
+      editor.focus();
+      if (tag === "select" && typeof editor.showPicker === "function") editor.showPicker();
+      else if (tag !== "select" && typeof editor.select === "function") editor.select();
+    } catch (error) {
+      if (typeof window.gbLogError === "function") window.gbLogError(error, "sheet.openTypePanel");
+    }
   }
 
-  function closeAllMenus(except) {
-    document.querySelectorAll(".toolbar-overflow-menu").forEach(function (m) {
-      if (m !== except) {
-        m.hidden = true;
-        var btn = m.__tbBtn;
-        if (btn) btn.setAttribute("aria-expanded", "false");
-      }
-    });
+  function extraRoots(container) {
+    if (!hasClass(container, "sheet-toolbar-row-main")) return [];
+    if (!(window.matchMedia && window.matchMedia("(max-width: 760px)").matches)) return [];
+    var formatRow = document.querySelector("#sheet-app .sheet-toolbar-row-format");
+    return formatRow ? [formatRow] : [];
   }
 
-  function ensureOverflow(container) {
-    if (!container || container.__tbOverflowInit) return;
-    container.__tbOverflowInit = true;
-    if (getComputedStyle(container).position === "static") {
-      container.style.position = "relative";
-    }
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "toolbar-overflow-btn";
-    btn.setAttribute("aria-label", (typeof window.gbT === "function" ? window.gbT("sheet-overflow-more", "More commands") : "More commands"));
-    btn.setAttribute("title", (typeof window.gbT === "function" ? window.gbT("sheet-overflow-more", "More commands") : "More commands"));
-    btn.setAttribute("aria-haspopup", "menu");
-    btn.setAttribute("aria-expanded", "false");
-    btn.innerHTML =
-      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline><polyline points="4 6 10 12 4 18"></polyline></svg>';
-    var menu = document.createElement("div");
-    menu.className = "toolbar-overflow-menu";
-    menu.hidden = true;
-    menu.setAttribute("role", "menu");
-    menu.__tbBtn = btn;
-    document.body.appendChild(menu);
-    container.appendChild(btn);
-
-    function update() {
-      var overflow = container.scrollWidth > container.clientWidth + 1 ||
-        menuSources(container).length > 1;
-      btn.classList.toggle("visible", overflow);
-      if (!overflow) {
-        menu.hidden = true;
-        btn.setAttribute("aria-expanded", "false");
-      }
-    }
-
-    btn.addEventListener("click", function (ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      var open = !menu.hidden;
-      closeAllMenus(menu);
-      if (open) {
-        menu.hidden = true;
-        btn.setAttribute("aria-expanded", "false");
-        return;
-      }
-      buildMenu(container, menu);
-      var r = btn.getBoundingClientRect();
-      menu.style.top = Math.min(r.bottom + 4, window.innerHeight - 40) + "px";
-      menu.style.left =
-        Math.min(Math.max(8, r.right - 260), window.innerWidth - 268) + "px";
-      menu.hidden = false;
-      btn.setAttribute("aria-expanded", "true");
-    });
-
-    container.addEventListener("scroll", function () {
-      if (!menu.hidden) buildMenu(container, menu);
-    });
-    window.addEventListener("resize", update);
-    if (typeof ResizeObserver !== "undefined") {
-      new ResizeObserver(update).observe(container);
-    }
-    document.addEventListener("click", function () {
-      closeAllMenus();
-    });
-    menu.addEventListener("click", function (ev) {
-      ev.stopPropagation();
-    });
-    update();
-    setTimeout(update, 50);
-    setTimeout(update, 300);
+  function options() {
+    return {
+      app: "sheet",
+      roots: ".sheet-toolbar-row, .sheet-toolbar-row .toolbar-center",
+      commandSelector: "button, select, input, label.sheet-color, [role='button']",
+      moreKey: "sheet-overflow-more",
+      moreFallback: "More commands",
+      emptyKey: "sheet-overflow-empty",
+      emptyFallback: "No hidden commands",
+      ensurePosition: true,
+      typePanel: true,
+      typeControl: function (el) {
+        return !!el && (el.id === "fontFamilySelect" || el.id === "fontSizeInput");
+      },
+      openTypePanel: openTypePanel,
+      closeTypePanel: closeTypePanel,
+      extraRoots: extraRoots
+    };
   }
 
   function init() {
-    var roots = document.querySelectorAll(".sheet-toolbar-row, .sheet-toolbar-row .toolbar-center");
-    Array.prototype.forEach.call(roots, ensureOverflow);
+    if (!window.GBToolbarOverflow) return false;
+    window.GBToolbarOverflow.init(options());
+    return true;
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
+  window.sheetInitToolbarOverflow = init;
+  window.sheetDestroyToolbarOverflow = function () {
+    if (!window.GBToolbarOverflow) return;
+    window.GBToolbarOverflow.destroyAll();
+  };
   window.__sheetToolbarOverflowInit = init;
-})();
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+  window.setTimeout(init, 300);
+})(window, document);

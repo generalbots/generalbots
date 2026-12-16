@@ -49,9 +49,10 @@ function teardownTransport(session) {
     session.connected = false;
 }
 
-async function startSession(host, port, protocol, password) {
+async function startSession(host, port, protocol, password, displayName) {
     protocol = protocol || "vnc";
-    var payload = { name: "Desktop", host: host, port: port, protocol: protocol, auth_type: "none" };
+    displayName = displayName || "Desktop";
+    var payload = { name: displayName, host: host, port: port, protocol: protocol, auth_type: "none" };
     if (password) {
         payload.auth_type = "password";
         payload.password = password;
@@ -66,7 +67,7 @@ async function startSession(host, port, protocol, password) {
         var regData = await reg.json();
         var sessionId = (regData.data && regData.data.id) || (regData.data && regData.data.connection_id) || regData.id;
         if (!sessionId) throw new Error("no session id returned");
-        startSessionWithId(host, port, sessionId, protocol, { name: "Desktop" });
+        startSessionWithId(host, port, sessionId, protocol, { name: displayName });
     } catch (e) {
         toast(t("vdi-connect-failed", "Could not connect: {error}", { error: e.message }), "error");
     }
@@ -340,12 +341,10 @@ function disconnectSession(sessionId) {
     toast(t("vdi-disconnect-kept", "Session kept for resume. End it from the dashboard to release it."), "info");
 }
 
-function confirmEnd(session) {
-    var region = document.getElementById("vdi-session-confirm");
-    if (!region) {
-        endSession(session.id);
-        return;
-    }
+function confirmEnd(session, opener) {
+    var inFind = typeof VDI.findActive === "function" && VDI.findActive();
+    var region = document.getElementById(inFind ? "vdi-find-confirm" : "vdi-session-confirm");
+    if (!region) return;
     region.textContent = "";
     var text = document.createElement("span");
     text.textContent = t("vdi-end-confirm", "End this session? Unsaved work inside the desktop is lost.");
@@ -365,12 +364,18 @@ function confirmEnd(session) {
     cancel.addEventListener("click", function () {
         region.classList.add("hidden");
         region.textContent = "";
+        var target = opener && opener.isConnected ? opener
+            : Array.from(document.querySelectorAll("[data-session-end]")).find(function (button) {
+                return button.dataset.sessionEnd === session.id;
+            });
+        if (!target) target = document.getElementById("vdi-session-search");
+        if (target) target.focus();
     });
     region.appendChild(text);
     region.appendChild(confirm);
     region.appendChild(cancel);
     region.classList.remove("hidden");
-    confirm.focus();
+    cancel.focus();
 }
 
 async function endSession(sessionId) {

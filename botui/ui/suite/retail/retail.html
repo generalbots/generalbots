@@ -8,10 +8,15 @@
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
+<script src="/suite/js/gb-states.js?v=1"></script>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/retail/retail-metrics.js?v=1"></script>
-<script src="/suite/retail/retail.js?v=2"></script>
+<script src="/suite/retail/retail-states.js?v=1"></script>
+<script src="/suite/retail/retail-dashboard.js?v=1"></script>
+<script src="/suite/retail/retail.js?v=3"></script>
 <script src="/suite/retail/retail-workflow.js?v=1"></script>
+<script src="/suite/retail/retail-replenishment-model.js?v=1"></script>
+<script src="/suite/retail/retail-replenishment.js?v=1"></script>
 <script src="/suite/retail/retail-chat.js?v=1"></script>
 <div id="retail-chat-host" class="retail-chat-host" aria-live="polite"></div>
 
@@ -89,7 +94,7 @@
                 <div style="overflow-x:auto">
                     <table class="retail-table">
                         <thead><tr><th data-i18n="research-code">Code</th><th data-i18n="label-name">Name</th><th data-i18n="retail-address">Address</th><th data-i18n="retail-manager">Manager</th><th data-i18n="retail-stock-value">Stock Value</th><th data-i18n="label-status">Status</th><th data-i18n="billing-col-actions">Actions</th></tr></thead>
-                        <tbody id="branches-tbody"><tr><td colspan="7" class="retail-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
+                        <tbody id="branches-tbody" data-gb-colspan="7"><tr><td colspan="7" class="retail-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
                     </table>
                 </div>
             </div>
@@ -105,7 +110,7 @@
             <div class="retail-table-wrapper">
                 <table class="retail-table">
                     <thead><tr><th>SKU</th><th>Product</th><th>Branch</th><th>On Hand</th><th>Reserved</th><th>Available</th><th>Min</th><th>Status</th><th data-i18n="app-goals-name">Goals</th></tr></thead>
-                    <tbody id="stock-tbody"><tr><td colspan="9" class="retail-empty">Loading...</td></tr></tbody>
+                    <tbody id="stock-tbody" data-gb-colspan="9"><tr><td colspan="9" class="retail-empty">Loading...</td></tr></tbody>
                 </table>
             </div>
             <div id="retail-goal-panel" class="retail-goal-panel" hidden></div>
@@ -125,7 +130,7 @@
                 </div>
                 <table class="retail-table">
                     <thead><tr><th data-i18n="label-name">Name</th><th data-i18n="label-type">Type</th><th data-i18n="billing-discount">Discount</th><th data-i18n="products-col-valid-from">Valid From</th><th data-i18n="products-col-valid-to">Valid To</th><th data-i18n="label-status">Status</th></tr></thead>
-                    <tbody id="promos-tbody"><tr><td colspan="6" class="retail-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
+                    <tbody id="promos-tbody" data-gb-colspan="6"><tr><td colspan="6" class="retail-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
                 </table>
             </div>
         </div>
@@ -138,7 +143,7 @@
                 </div>
                 <table class="retail-table">
                     <thead><tr><th>CNPJ</th><th data-i18n="label-name">Name</th><th data-i18n="billing-contact">Contact</th><th data-i18n="attendant-channel-email">Email</th><th data-i18n="retail-lead-time">Lead Time</th><th data-i18n="sources-prompt-rating">Rating</th></tr></thead>
-                    <tbody id="suppliers-tbody"><tr><td colspan="6" class="retail-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
+                    <tbody id="suppliers-tbody" data-gb-colspan="6"><tr><td colspan="6" class="retail-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
                 </table>
             </div>
         </div>

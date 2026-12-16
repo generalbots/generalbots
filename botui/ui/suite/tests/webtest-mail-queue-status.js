@@ -4,7 +4,7 @@
 /*
  * #3298 item 4 — offline regression for the Mail outbox strip.
  *
- * Runs the shipped `botui/ui/suite/mail/modules/02_panels_compose.js` against a
+ * Runs the shipped `botui/ui/suite/mail/modules/02c_mail_queue.js` against a
  * stub DOM and a scripted `GET /api/email/queue`, and proves the contract the
  * issue asks for:
  *
@@ -24,7 +24,7 @@ const path = require("path");
 const vm = require("vm");
 
 const ROOT = path.resolve(__dirname, "../../../..");
-const MODULE = "botui/ui/suite/mail/modules/02_panels_compose.js";
+const MODULE = "botui/ui/suite/mail/modules/02c_mail_queue.js";
 const SOURCE = fs.readFileSync(path.join(ROOT, MODULE), "utf8");
 const ROUTE = "/api/email/queue";
 

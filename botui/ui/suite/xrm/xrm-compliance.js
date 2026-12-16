@@ -281,7 +281,7 @@
     }
 
     function openDocument(path, name) {
-        var target = window.open("about:blank", "_blank");
+        var target = window.GBOpen.popup("about:blank");
         if (target) target.opener = null;
         fetch("/api/files/download-inline", {
             method: "POST",

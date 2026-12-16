@@ -43,5 +43,11 @@ sysinfo = { workspace = true }
 chrono-tz = { workspace = true }
 iana-time-zone = "0.1"
 
+[dev-dependencies]
+# Handler tests build a detached `botcore::AppState`; its trait objects live in
+# `botlib` (the crate's tests cannot name them through `botcore`, which does not
+# re-export the traits).
+botlib = { workspace = true }
+
 [lints]
 workspace = true

@@ -83,7 +83,7 @@ Indexes: `idx_cloud_audit_log_branch(branch_id, created_at DESC)`
 |---|---|---|---|---|---|
 | id | UUID | no | gen_random_uuid() | PK | — |
 | voucher_id | UUID | no | — | FK | cloud_vouchers.id |
-| contact_id | UUID | no | — | FK | crm_contacts.id |
+| contact_id | UUID | no | — | FK | xrm_contacts.id |
 | org_id | UUID | no | — | FK | organizations.org_id |
 | branch_id | UUID | no | — | FK | branches.id |
 | subscription_id | UUID | yes | — | — | — |
@@ -105,7 +105,7 @@ Indexes: `cloud_voucher_redemptions_voucher_contact_uniq(voucher_id, contact_id)
 | trial_days | INTEGER | no | — | — | — |
 | max_uses | INTEGER | no | 1 | — | — |
 | uses_count | INTEGER | no | 0 | — | — |
-| created_by | UUID | yes | — | FK | crm_contacts.id |
+| created_by | UUID | yes | — | FK | xrm_contacts.id |
 | expires_at | TIMESTAMPTZ | yes | — | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 

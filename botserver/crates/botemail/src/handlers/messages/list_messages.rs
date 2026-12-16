@@ -340,7 +340,7 @@ pub async fn list_emails(
 
     // Re-read the account health so the response states when the cache was last
     // good; the failure itself is already the `last_error` value.
-    let health = account_health(state.pool.clone(), account_uuid).await;
+    let health = account_health(state.pool.clone(), account_uuid, user_id).await;
     (
         status,
         Json(serde_json::json!({
@@ -366,6 +366,7 @@ pub async fn list_emails(
 async fn account_health(
     pool: std::sync::Arc<crate::models::DbPool>,
     account_uuid: Uuid,
+    user_id: Uuid,
 ) -> (Option<String>, Option<String>, Option<String>) {
     let health = tokio::task::spawn_blocking(move || {
         #[derive(diesel::QueryableByName)]
@@ -379,9 +380,11 @@ async fn account_health(
         }
         let mut conn = pool.get().ok()?;
         diesel::sql_query(
-            "SELECT email, last_sync_at, last_error FROM user_email_accounts WHERE id = $1",
+            "SELECT email, last_sync_at, last_error FROM user_email_accounts \
+             WHERE id = $1 AND user_id = $2",
         )
         .bind::<diesel::sql_types::Uuid, _>(account_uuid)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
         .get_result::<HealthRow>(&mut conn)
         .optional()
         .ok()

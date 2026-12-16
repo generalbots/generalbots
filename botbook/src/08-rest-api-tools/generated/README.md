@@ -33,11 +33,11 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **3016**
-- catalog entries: **864**
-- merged routes: **3072**
+- method/path pairs parsed from route literals: **3037**
+- catalog entries: **870**
+- merged routes: **3093**
 - catalog-only (no route literal found): **56**
-- route-only (no catalog summary): **2208**
+- route-only (no catalog summary): **2223**
 - families: **205**
 - `.nest(` calls (mount prefixes, unresolved): **14**
 
@@ -51,8 +51,8 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `admin` | 35 | [api-admin](./api-admin.md) |
 | `agent` | 17 | [api-agent](./api-agent.md) |
 | `ai-accounts` | 12 | [api-ai-accounts](./api-ai-accounts.md) |
-| `analytics` | 18 | [api-analytics](./api-analytics.md) |
-| `approvals` | 12 | [api-approvals](./api-approvals.md) |
+| `analytics` | 19 | [api-analytics](./api-analytics.md) |
+| `approvals` | 17 | [api-approvals](./api-approvals.md) |
 | `apps` | 31 | [api-apps](./api-apps.md) |
 | `attendance` | 35 | [api-attendance](./api-attendance.md) |
 | `attendant` | 23 | [api-attendant](./api-attendant.md) |
@@ -60,9 +60,9 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `autotask` | 15 | [api-autotask](./api-autotask.md) |
 | `banking` | 27 | [api-banking](./api-banking.md) |
 | `billing` | 34 | [api-billing](./api-billing.md) |
-| `bots` | 22 | [api-bots](./api-bots.md) |
+| `bots` | 24 | [api-bots](./api-bots.md) |
 | `browser` | 33 | [api-browser](./api-browser.md) |
-| `calendar` | 13 | [api-calendar](./api-calendar.md) |
+| `calendar` | 14 | [api-calendar](./api-calendar.md) |
 | `canvas` | 21 | [api-canvas](./api-canvas.md) |
 | `channels` | 8 | [api-channels](./api-channels.md) |
 | `chat` | 15 | [api-chat](./api-chat.md) |
@@ -74,9 +74,9 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `dashboards` | 18 | [api-dashboards](./api-dashboards.md) |
 | `database` | 15 | [api-database](./api-database.md) |
 | `directory` | 40 | [api-directory](./api-directory.md) |
-| `docs` | 73 | [api-docs](./api-docs.md) |
+| `docs` | 74 | [api-docs](./api-docs.md) |
 | `editor` | 9 | [api-editor](./api-editor.md) |
-| `email` | 63 | [api-email](./api-email.md) |
+| `email` | 65 | [api-email](./api-email.md) |
 | `erp` | 20 | [api-erp](./api-erp.md) |
 | `events` | 11 | [api-events](./api-events.md) |
 | `external-drives` | 37 | [api-external-drives](./api-external-drives.md) |
@@ -89,15 +89,15 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `hr` | 16 | [api-hr](./api-hr.md) |
 | `insights` | 9 | [api-insights](./api-insights.md) |
 | `kyc` | 11 | [api-kyc](./api-kyc.md) |
-| `learn` | 19 | [api-learn](./api-learn.md) |
+| `learn` | 20 | [api-learn](./api-learn.md) |
 | `legal` | 15 | [api-legal](./api-legal.md) |
 | `llm` | 23 | [api-llm](./api-llm.md) |
-| `m365` | 16 | [api-m365](./api-m365.md) |
+| `m365` | 17 | [api-m365](./api-m365.md) |
 | `meet` | 31 | [api-meet](./api-meet.md) |
 | `migrations` | 19 | [api-migrations](./api-migrations.md) |
 | `minutes` | 17 | [api-minutes](./api-minutes.md) |
 | `monitoring` | 47 | [api-monitoring](./api-monitoring.md) |
-| `o365` | 10 | [api-o365](./api-o365.md) |
+| `o365` | 11 | [api-o365](./api-o365.md) |
 | `ops` | 8 | [api-ops](./api-ops.md) |
 | `organizations` | 20 | [api-organizations](./api-organizations.md) |
 | `os` | 28 | [api-os](./api-os.md) |
@@ -118,15 +118,15 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `sheet` | 85 | [api-sheet](./api-sheet.md) |
 | `slides` | 47 | [api-slides](./api-slides.md) |
 | `social` | 21 | [api-social](./api-social.md) |
-| `suite` | 186 | [api-suite](./api-suite.md) |
+| `suite` | 187 | [api-suite](./api-suite.md) |
 | `sync` | 8 | [api-sync](./api-sync.md) |
 | `system` | 10 | [api-system](./api-system.md) |
 | `tasks` | 18 | [api-tasks](./api-tasks.md) |
 | `tax` | 10 | [api-tax](./api-tax.md) |
 | `tickets` | 35 | [api-tickets](./api-tickets.md) |
-| `timeclock` | 12 | [api-timeclock](./api-timeclock.md) |
+| `timeclock` | 13 | [api-timeclock](./api-timeclock.md) |
 | `translation` | 19 | [api-translation](./api-translation.md) |
-| `ui` | 229 | [api-ui](./api-ui.md) |
+| `ui` | 233 | [api-ui](./api-ui.md) |
 | `user` | 32 | [api-user](./api-user.md) |
 | `users` | 30 | [api-users](./api-users.md) |
 | `vault` | 11 | [api-vault](./api-vault.md) |

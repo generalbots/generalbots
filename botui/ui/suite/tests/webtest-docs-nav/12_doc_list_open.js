@@ -8,6 +8,7 @@ var readFile = h.readFile;
 var FRAGMENTS = "../../../botserver/crates/botdocs/src/ui_fragments/mod.rs";
 var SIDEBARS = "../../../botserver/crates/botdocs/src/ui_fragments/sidebars.rs";
 var BOOT = "docs/modules/00_boot.js";
+var ROWS = "docs/modules/00c_sidebar_row.js";
 var INIT = "docs/modules/99_init.js";
 var DOCS_HTML = "docs/docs.html";
 var WM_DEEPLINK = "js/window-manager/06_deeplinks.js";
@@ -28,7 +29,10 @@ test("[UAT:DOC-05][STATIC] Docs list renders open-by-id cards and registers both
 
   var boot = readFile(BOOT);
   assert(boot.indexOf('"/suite/docs/fragments/doc-list"') >= 0, "client renders the server list fragment");
-  assert(boot.indexOf('class="dc-file-row" data-doc-id="') >= 0, "offline fallback list carries doc ids");
+  assert(readFile(ROWS).indexOf('class="dc-file-row" data-doc-id="') >= 0,
+    "offline fallback list carries doc ids");
+  assert(boot.indexOf("window.DocsSidebarRows.html(items)") >= 0,
+    "offline fallback renders through the shared row renderer");
   assert(boot.indexOf('"/api/docs/load?id="') >= 0, "fallback list opens the doc by id");
 });
 

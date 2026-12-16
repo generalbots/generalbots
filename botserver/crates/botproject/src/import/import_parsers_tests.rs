@@ -30,24 +30,49 @@ fn an_unparsable_ms_date_yields_none() {
 
 #[test]
 fn a_missing_duration_yields_none() {
-    assert_eq!(parse_ms_duration(&None), None);
+    assert_eq!(parse_ms_duration_minutes(None, 8.0), None);
 }
 
 #[test]
-fn a_duration_is_converted_to_eight_hour_days_rounded_up() {
-    assert_eq!(parse_ms_duration(&Some("PT8H".to_string())), Some(1));
-    assert_eq!(parse_ms_duration(&Some("PT16H".to_string())), Some(2));
-    assert_eq!(parse_ms_duration(&Some("PT4H".to_string())), Some(1));
+fn a_duration_keeps_working_minutes_not_rounded_days() {
+    assert_eq!(parse_ms_duration_minutes(Some("PT8H"), 8.0), Some(480.0));
+    assert_eq!(parse_ms_duration_minutes(Some("PT16H"), 8.0), Some(960.0));
+    assert_eq!(parse_ms_duration_minutes(Some("PT4H"), 8.0), Some(240.0));
+    assert_eq!(parse_ms_duration_minutes(Some("PT4H30M"), 8.0), Some(270.0));
+    assert_eq!(parse_ms_duration_minutes(Some("PT8H0M0S"), 8.0), Some(480.0));
+    assert_eq!(parse_ms_duration_minutes(Some("PT0H0M0S"), 8.0), Some(0.0));
 }
 
 #[test]
-fn a_non_time_duration_falls_back_to_one_day() {
-    assert_eq!(parse_ms_duration(&Some("5".to_string())), Some(1));
+fn a_day_duration_uses_the_project_hours_per_day() {
+    assert_eq!(parse_ms_duration_minutes(Some("P2D"), 6.0), Some(720.0));
+    assert_eq!(parse_ms_duration_minutes(Some("P2D"), 8.0), Some(960.0));
 }
 
 #[test]
 fn a_malformed_time_duration_yields_none() {
-    assert_eq!(parse_ms_duration(&Some("PTXH".to_string())), None);
+    assert_eq!(parse_ms_duration_minutes(Some("5"), 8.0), None);
+    assert_eq!(parse_ms_duration_minutes(Some("PTXH"), 8.0), None);
+    assert_eq!(parse_ms_duration_minutes(Some("PT4X"), 8.0), None);
+}
+
+#[test]
+fn a_timestamp_exposes_the_time_of_day() {
+    assert_eq!(minutes_since_midnight("2026-09-01T09:30:00"), Some(570));
+    assert_eq!(minutes_since_midnight("2026-09-01T00:00:00"), Some(0));
+    assert_eq!(minutes_since_midnight("2026-09-01"), Some(0));
+}
+
+#[test]
+fn an_offset_is_cut_before_the_civil_time_is_read() {
+    assert_eq!(minutes_since_midnight("2026-09-01T09:30:00Z"), Some(570));
+    assert_eq!(
+        minutes_since_midnight("2026-09-01T09:30:00+03:00"),
+        Some(570)
+    );
+    assert!(has_timezone_offset("2026-09-01T09:30:00Z"));
+    assert!(has_timezone_offset("2026-09-01T09:30:00-05:00"));
+    assert!(!has_timezone_offset("2026-09-01T09:30:00"));
 }
 
 #[test]

@@ -49,7 +49,10 @@ fn verify_admin_hash(password: &str, salt: &str, hash: &str) -> (bool, bool) {
     let mut hasher = Sha256::new();
     hasher.update(salt.as_bytes());
     hasher.update(password.as_bytes());
-    (format!("{:x}", hasher.finalize()) == hash, true)
+    (
+        botsecurity::constant_time::eq_str(&format!("{:x}", hasher.finalize()), hash),
+        true,
+    )
 }
 
 /// Logs a non-fatal filesystem error instead of discarding its `Result` (#2543).

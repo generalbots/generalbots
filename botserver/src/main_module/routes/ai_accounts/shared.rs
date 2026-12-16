@@ -4,10 +4,12 @@ use axum::http::StatusCode;
 use axum::response::Json;
 use diesel::prelude::*;
 use diesel::sql_types::Text;
+use diesel::OptionalExtension;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::security::auth_api::types::AuthenticatedUser;
+use crate::security::user_role::{resolve_user_role_for_bot, ROLE_ADMIN};
 use botcore::shared::state::AppState;
 
 use crate::core::ai_accounts;
@@ -114,6 +116,90 @@ pub(super) fn first_bot_id(
     }
 }
 
+/// First bot of the caller's own organization. Used by `use-for-chat` so a
+/// non-desktop request can never fall back to the process-wide default bot
+/// (#3640).
+pub(super) fn first_bot_id_for_org(
+    locale: &botcore::i18n::Locale,
+    state: &Arc<AppState>,
+    org_id: Uuid,
+) -> Result<Option<Uuid>, ApiError> {
+    if org_id.is_nil() {
+        return Ok(None);
+    }
+    #[derive(QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = Text)]
+        id: String,
+    }
+    let mut conn = state
+        .conn
+        .get()
+        .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let row = diesel::sql_query(
+        "SELECT id::text AS id FROM bots WHERE org_id = $1 ORDER BY created_at ASC LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(org_id)
+    .get_result::<Row>(&mut conn)
+    .optional()
+    .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    Ok(row.and_then(|row| Uuid::parse_str(&row.id).ok()))
+}
+
+pub(super) fn is_desktop_local(user: &AuthenticatedUser) -> bool {
+    user.metadata
+        .get("desktop_local")
+        .is_some_and(|value| value == "true")
+}
+
+/// Pure decision for the LLM-configuration write path (#3640).
+///
+/// A request may rewrite a bot's LLM slots only when it is a single-user
+/// desktop install, an explicit platform super admin, or an admin/owner of the
+/// target bot's tenant. Any other authenticated user is denied.
+fn caller_may_configure_bot(desktop_local: bool, super_admin: bool, tenant_role: &str) -> bool {
+    desktop_local || super_admin || tenant_role == ROLE_ADMIN
+}
+
+/// Authorizes a write to one bot's configuration. The bot must exist (404) and
+/// the caller must administer its tenant (403); there is no fallback to a
+/// default or client-named bot.
+pub(super) fn require_bot_admin(
+    locale: &botcore::i18n::Locale,
+    state: &Arc<AppState>,
+    user: &AuthenticatedUser,
+    bot_id: Uuid,
+) -> Result<(), ApiError> {
+    let mut conn = state
+        .conn
+        .get()
+        .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    #[derive(QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = Text)]
+        id: String,
+    }
+    let exists = diesel::sql_query("SELECT id::text AS id FROM bots WHERE id = $1 LIMIT 1")
+        .bind::<diesel::sql_types::Uuid, _>(bot_id)
+        .get_result::<Row>(&mut conn)
+        .optional()
+        .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if exists.is_none() {
+        return Err(err(locale, StatusCode::NOT_FOUND, "error-bot-not-found"));
+    }
+    drop(conn);
+
+    let tenant_role = resolve_user_role_for_bot(&state.conn, user.user_id, bot_id, None);
+    if caller_may_configure_bot(is_desktop_local(user), user.is_super_admin(), &tenant_role) {
+        return Ok(());
+    }
+    Err(err(
+        locale,
+        StatusCode::FORBIDDEN,
+        "error-permission-denied",
+    ))
+}
+
 pub(super) async fn ensure_vm(
     locale: &botcore::i18n::Locale,
     state: &Arc<AppState>,
@@ -205,4 +291,22 @@ pub(super) fn stored_with_workspace(
         }
     }
     account
+}
+
+#[cfg(test)]
+mod bot_admin_tests {
+    use super::caller_may_configure_bot;
+    use crate::security::user_role::{ROLE_ADMIN, ROLE_USER};
+
+    #[test]
+    fn a_plain_user_cannot_rewrite_another_tenants_llm_config() {
+        assert!(!caller_may_configure_bot(false, false, ROLE_USER));
+    }
+
+    #[test]
+    fn tenant_admins_and_desktop_installs_may_configure_their_bot() {
+        assert!(caller_may_configure_bot(false, false, ROLE_ADMIN));
+        assert!(caller_may_configure_bot(false, true, ROLE_USER));
+        assert!(caller_may_configure_bot(true, false, ROLE_USER));
+    }
 }

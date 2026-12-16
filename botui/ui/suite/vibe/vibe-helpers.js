@@ -1,40 +1,90 @@
-function vibeUrlToken() {
+/* #4150 — Vibe has no credential resolver. A legacy credential in the URL is
+ * rejected, never read: the value is not decoded, stored or forwarded, only
+ * the parameter name is matched so the URL is replaced before the value can
+ * reach history, a referrer, a screenshot or telemetry. */
+var VIBE_OBSOLETE_URL_PARAMS = [
+    "token",
+    "access_token",
+    "id_token",
+    "management_token",
+    "gb_token",
+    "gb-access-token",
+    "gb-ws-token",
+];
+
+function vibeIsObsoleteTokenParam(name) {
+    return VIBE_OBSOLETE_URL_PARAMS.indexOf(String(name || "").toLowerCase()) !== -1;
+}
+
+function vibeScrubCredentialUrl() {
     try {
-        var raw = (window.location.hash || "") + "&" + (window.location.search || "");
-        var m = /[?&]token=([^&]+)/.exec(raw);
-        return m ? decodeURIComponent(m[1]) : "";
-    } catch (e) {
-        return "";
+        var url = new URL(window.location.href);
+        var changed = false;
+        function removeTokenParam(params) {
+            Array.from(params.keys()).forEach(function (key) {
+                if (vibeIsObsoleteTokenParam(key)) {
+                    params.delete(key);
+                    changed = true;
+                }
+            });
+        }
+        removeTokenParam(url.searchParams);
+        var hash = url.hash.slice(1);
+        var queryStart = hash.indexOf("?");
+        var isParameterHash = queryStart === -1 && /^[^=/?&]+=/.test(hash);
+        if (queryStart !== -1 || isParameterHash) {
+            var hashQuery = new URLSearchParams(hash.slice(queryStart + 1));
+            var original = hashQuery.toString();
+            removeTokenParam(hashQuery);
+            var filtered = hashQuery.toString();
+            if (filtered !== original) {
+                var prefix = isParameterHash ? "" : hash.slice(0, queryStart);
+                url.hash = prefix + (filtered ? (isParameterHash ? "" : "?") + filtered : "");
+            }
+        }
+        if (changed && window.history && typeof window.history.replaceState === "function") {
+            window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+        }
+    } catch (error) {
+        // A failed URL rewrite must never turn the original URL into log data.
+        if (window.gbLog) window.gbLog.warn("Could not remove an obsolete Vibe URL parameter.");
     }
 }
 
-function vibeAccessToken() {
-    var stored =
-        (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) ||
-        localStorage.getItem("token") ||
-        localStorage.getItem("id_token") ||
-        localStorage.getItem("gb-access-token") ||
-        sessionStorage.getItem("gb-access-token") ||
-        localStorage.getItem("management_token") ||
-        "";
-    if (stored) return stored;
-    /* #SSO — the HttpOnly cookie is the credential. A token in the URL is
-     * consumed in memory for the current request only; never persist it. */
-    return vibeUrlToken();
-}
+vibeScrubCredentialUrl();
 
 function vibeAuthFetch(path, options) {
-    options = options || {};
-    options.headers = Object.assign({}, options.headers || {});
-    var token = vibeAccessToken();
-    if (token) options.headers.Authorization = "Bearer " + token;
-    return fetch(path, options);
+    var session = window.GBSession;
+    if (!session || typeof session.fetchCookie !== "function") {
+        return Promise.reject(new Error("Vibe session transport is unavailable."));
+    }
+    return session.fetchCookie(path, options);
 }
 
 function esc(text) {
 var d = document.createElement("div");
 d.textContent = text || "";
 return d.innerHTML;
+}
+
+/* #3627 — every HTML string that reaches an innerHTML assignment goes through
+ * the shared allowlist sanitizer first. `marked` passes raw HTML through, and
+ * the text is LLM/agent output (including tool results and fetched pages), so
+ * it is untrusted. If the sanitizer failed to load we fail closed to escaped
+ * text instead of injecting the markup. */
+function vibeSanitizeHtml(html) {
+    if (window.GBSanitize && typeof window.GBSanitize.html === "function") {
+        return window.GBSanitize.html(html);
+    }
+    return esc(html);
+}
+
+function vibeRenderMarkdown(text) {
+    var raw = text == null ? "" : String(text);
+    if (typeof marked !== "undefined" && marked.parse) {
+        return vibeSanitizeHtml(marked.parse(raw));
+    }
+    return esc(raw);
 }
 
 function vibeAddMsg(role, text) {
@@ -49,16 +99,14 @@ div.textContent = text;
 } else if (role === "system") {
 div.style.cssText =
 "align-self:flex-start;color:var(--id-accent-text,#84d669);padding:2px 0;font-size: var(--id-text-xs);line-height:1.5;word-wrap:break-word;";
-div.innerHTML = text;
+/* System lines echo server errors that can embed user-supplied names; they
+ * are plain text, never markup. */
+div.textContent = text == null ? "" : String(text);
 } else {
 div.style.cssText =
 "align-self:flex-start;background:var(--surface-hover,transparent);color:var(--text,#263630);padding:6px 10px;border-radius: var(--id-radius-sm) var(--id-radius-sm) var(--id-radius-sm) 0;max-width:92%;word-wrap:break-word;font-size: var(--id-text-xs);line-height:1.5;border:1px solid var(--border,transparent);";
 div.className = "vibe-bot-msg";
-if (typeof marked !== "undefined" && marked.parse) {
-div.innerHTML = marked.parse(text);
-} else {
-div.textContent = text;
-}
+div.innerHTML = vibeRenderMarkdown(text);
 }
 box.appendChild(div);
 box.scrollTop = box.scrollHeight;
@@ -88,11 +136,7 @@ function vibeUpdateStream(content) {
 vibeStreamContent += content || "";
 var el = document.getElementById(vibeStreamId);
 if (!el) return;
-if (typeof marked !== "undefined" && marked.parse) {
-el.innerHTML = marked.parse(vibeStreamContent);
-} else {
-el.textContent = vibeStreamContent;
-}
+el.innerHTML = vibeRenderMarkdown(vibeStreamContent);
 var box = document.getElementById("vibeChatMirror");
 if (box) box.scrollTop = box.scrollHeight;
 }
@@ -100,11 +144,7 @@ if (box) box.scrollTop = box.scrollHeight;
 function vibeFinalizeStream() {
 var el = document.getElementById(vibeStreamId);
 if (el) {
-if (typeof marked !== "undefined" && marked.parse) {
-el.innerHTML = marked.parse(vibeStreamContent);
-} else {
-el.textContent = vibeStreamContent;
-}
+el.innerHTML = vibeRenderMarkdown(vibeStreamContent);
 el.removeAttribute("id");
 }
 vibeStreamId = null;

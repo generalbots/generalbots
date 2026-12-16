@@ -124,18 +124,65 @@ pub fn render_metadata_card(m: &crate::types_core::DocumentMetadata) -> String {
             r##"<span style="color:#94a3b8;font-size:10px;background:#1e293b;padding:2px 6px;border-radius:3px;">📄</span>"##
         }
     };
+    let share_line = render_share_line(m);
     format!(
-        r##"<div class="dc-metadata-card" hx-get="/suite/docs/fragments/view-by-id?id={id}" hx-target="#docs-content" hx-swap="innerHTML" style="padding:12px;border:1px solid #334155;border-radius:6px;background:#1e293b;cursor:pointer;">
+        r##"<div class="dc-metadata-card" role="button" tabindex="0" hx-get="/suite/docs/fragments/view-by-id?id={id}" hx-target="#docs-content" hx-swap="innerHTML" hx-trigger="click, keyup[key=='Enter']" style="padding:12px;border:1px solid #334155;border-radius:6px;background:#1e293b;cursor:pointer;">
 <div style="display:flex;justify-content:space-between;align-items:start;gap:8px;">
 <div style="font-weight:600;color:#f8fafc;flex:1;">{title}</div>
 {storage_badge}
 </div>
+{share_line}
 <div style="font-size:12px;color:#94a3b8;margin-top:4px;">{words} palavras • Atualizado {updated}</div>
 </div>"##,
         id = html_escape(&m.id),
         title = html_escape(&m.title),
         words = m.word_count,
         updated = m.updated_at.format("%d/%m/%Y %H:%M"),
-        storage_badge = storage_badge
+        storage_badge = storage_badge,
+        share_line = share_line
     )
+}
+
+/// #4129 — a localized share line for an incoming document. Uses catalog keys
+/// (translated by the suite's i18n observer when the fragment lands) so the
+/// owner name and role stay readable in every supported language. An owned row
+/// returns an empty string and keeps the plain card.
+fn render_share_line(m: &crate::types_core::DocumentMetadata) -> String {
+    if !m.shared {
+        return String::new();
+    }
+    let owner = m
+        .owner_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty());
+    let badge = match owner {
+        Some(owner) => {
+            // JSON first, then HTML: a name with a quote stays valid JSON once
+            // the browser decodes the attribute entities.
+            let params = html_escape(&serde_json::json!({ "owner": owner }).to_string());
+            format!(
+                r##"<span class="dc-share-badge" data-i18n="docs-shared-by" data-i18n-params='{params}'>Shared by {owner}</span>"##,
+                params = params,
+                owner = html_escape(owner)
+            )
+        }
+        None => {
+            r##"<span class="dc-share-badge" data-i18n="docs-shared-with-you">Shared with you</span>"##
+                .to_string()
+        }
+    };
+    let role = match m.shared_role.as_deref() {
+        Some("viewer") => {
+            r##"<span class="dc-share-role" data-i18n="docs-role-viewer">Can view</span>"##
+        }
+        Some("commenter") => {
+            r##"<span class="dc-share-role" data-i18n="docs-role-commenter">Can comment</span>"##
+        }
+        Some("editor") => {
+            r##"<span class="dc-share-role" data-i18n="docs-role-editor">Can edit</span>"##
+        }
+        _ => "",
+    };
+    format!(r##"<div class="dc-share-line">{badge}{role}</div>"##)
 }

@@ -2,7 +2,7 @@
 
 # API / docs
 
-73 routes in the `docs` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+74 routes in the `docs` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -33,6 +33,7 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/docs/ai/summarize` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
 | POST | `/api/docs/ai/translate` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
 | POST | `/api/docs/autosave` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
+| POST | `/api/docs/classification` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
 | POST | `/api/docs/comment` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
 | POST | `/api/docs/comment/delete` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
 | POST | `/api/docs/comment/reply` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |

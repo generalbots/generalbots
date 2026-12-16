@@ -150,6 +150,17 @@ migration-conflict-reason-required = Для принятия предупреж�
 migration-exec-tab = Запуск
 migration-exec-start = Запустить миграцию
 migration-exec-pause = Приостановить
+migration-exec-review-resume = Проверить возобновление
+migration-exec-review-checkpoint = Последняя контрольная точка: {at}
+migration-exec-review-staged-retries = Повторные попытки в очереди: { $count }
+migration-exec-review-retries-ready = При возобновлении будут обработаны повторные попытки из очереди и ещё не обработанные элементы.
+migration-exec-review-counts = Подтверждено {confirmed} · Не решено {unresolved} · Не обработано {untouched} · Пропущено {skipped} · Неизвестно {unknown}
+migration-exec-review-new = Новые задачи вне приостановленного плана: {count}
+migration-exec-review-loading = Чтение сохранённых контрольных точек…
+migration-exec-review-ready = Возобновление продолжает обработку оставшихся элементов. Для элементов с ошибками запустите повтор отдельно.
+migration-exec-review-stale = Задание или план изменились. Обновите данные проверки.
+migration-exec-review-unverified = Не удалось проверить приостановленный план. Прочерки означают неизвестные значения. Проверьте сопоставление и инвентарь перед продолжением.
+migration-exec-review-unavailable = Не удалось прочитать сохранённые контрольные точки. Обновите данные и повторите попытку.
 migration-exec-resume = Продолжить
 migration-exec-retry = Повторить ошибки
 migration-exec-cancel = Отменить миграцию
@@ -506,6 +517,14 @@ migration-cutover-verify-state-none = Не проверено
 migration-cutover-verify-state-running = Выполняется
 migration-cutover-verify-state-passed = Пройдено
 migration-cutover-verify-state-failed = Ошибка
+migration-rollback-impact-title = Проверить изменения после переключения
+migration-rollback-impact-unavailable = Для этой задачи нет оценки изменений после переключения.
+migration-rollback-impact-assessed = Переключение: {cutover} · Отчёт только для чтения создан: {assessed}.
+migration-rollback-impact-expired = Указанный срок восстановления истёк.
+migration-rollback-impact-unknown = Не удалось проверить изменения записей. Администратор миграции должен проверить обе системы, прежде чем выбрать план восстановления.
+migration-rollback-impact-destination = Изменено только в целевой системе
+migration-rollback-impact-conflicts = Изменено в обеих системах. Требуется проверка
+migration-rollback-impact-unchanged = Без изменений
 migration-cutover-rollback-title = Откат
 migration-cutover-rollback-hint = Откат восстанавливает прежнюю маршрутизацию и SSO, сохраняет данные цели нетронутыми, но неактивными, уведомляет пользователей и записывает причину. Он никогда не удаляет данные цели.
 migration-cutover-rollback-window = Окно {window}
@@ -619,3 +638,45 @@ migration-exec-mode-preview = Демо-данные — не реальный з
 migration-exec-mode-dry-run = Пробный запуск — без записи
 migration-exec-mode-verified = Проверенное выполнение
 migration-exec-mode-run = Выполнение — проверка ожидается
+
+migration-exec-review-dry-run-stale = Сохранённое сопоставление или инвентаризация изменились после последнего пробного запуска.
+
+migration-rollback-impact-source = Изменено только в источнике
+
+migration-bundle-zip = ZIP-пакет для миграции
+migration-bundle-review = Загрузить и проверить
+migration-bundle-size = Выберите ZIP-файл размером до 25 МиБ.
+migration-bundle-reviewed = План готов. К импорту: {pending}, уже есть: {skipped}, отклонено: {rejected}.
+migration-bundle-read-failed = Не удалось прочитать ZIP-файл.
+migration-exec-state-pause-requested = Завершается текущий элемент
+
+migration-bundle-retry-staged = Добавлено к проверке перед возобновлением: {count}.
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = Оценка только для чтения. Предпросмотр, обновление или закрытие этой панели никогда не меняет маршрутизацию или данные.
+migration-rollback-impact-scope = Область: {surfaces} поверхностей · {records} записей · покрытие {coverage}.
+migration-rollback-impact-scope-unverified = Область: {surfaces} поверхностей · число записей не сообщено · покрытие {coverage}.
+migration-rollback-impact-coverage-complete = полное
+migration-rollback-impact-coverage-partial = частичное
+migration-rollback-impact-coverage-unknown = неизвестно
+migration-rollback-impact-obsolete = Эта оценка устарела: ревизия переключения изменилась. Обновите её перед использованием.
+migration-rollback-impact-freshness = Этому отчёту больше пяти минут. Обновите его перед подтверждением плана восстановления.
+migration-rollback-impact-partial = Покрытие неполное. Изменения записей нельзя проверить, поэтому нулевой риск не подразумевается: администратор миграции должен проверить обе системы, прежде чем выбрать план восстановления.
+migration-rollback-impact-routing-pill = Восстановлено откатом
+migration-rollback-impact-routing-detail = Маршрутизировано поверхностей: {count} ({surfaces}).
+migration-rollback-impact-routing-none = Для этой задачи не записано ни одной переключённой поверхности.
+migration-rollback-impact-unknown-group = Область не проверена
+migration-rollback-impact-not-verified = Не проверено
+migration-rollback-impact-unknown-detail = Один или оба журнала отсутствуют, неполны или не вызывают доверия. Записи могли измениться с обеих сторон.
+migration-rollback-impact-destination-detail = Эти изменения остаются в целевой системе. Откат их не отменяет; обсудите их с ответственным до решения.
+migration-rollback-impact-conflicts-detail = Сверьте каждую запись вручную и выберите версию, которую оставить. Автоматического слияния нет.
+migration-rollback-impact-owner-default = Администратор миграции
+migration-rollback-impact-owner-review = Ответственный: {owner} · {review}
+migration-rollback-impact-review-open = Открыта
+migration-rollback-impact-review-in-progress = На проверке
+migration-rollback-impact-review-resolved = Проверена
+migration-rollback-impact-no-reversal = Изменения в целевой системе никогда не отменяются автоматически. Откат восстанавливает только маршрутизацию и SSO; проверка данных остаётся за ответственным.
+migration-rollback-impact-refresh-required = Оценка влияния устарела. Обновите её перед откатом.
+
+# CI i18n remediation
+migration-dryrun-obsolete = The dry run finished for an older map or snapshot.

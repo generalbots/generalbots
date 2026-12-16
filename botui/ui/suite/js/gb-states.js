@@ -146,8 +146,16 @@
       ? spec.errorTitleFallback
       : spec.titleFallback;
     if (!titleKey && !titleFallback) {
-      titleKey = kind === "error" ? "gb-state-error-title" : "gb-state-empty-title";
-      titleFallback = kind === "error" ? "Something went wrong" : "Nothing here yet";
+      if (kind === "filtered") {
+        titleKey = "gb-state-filtered-title";
+        titleFallback = "No matching results";
+      } else if (kind === "error") {
+        titleKey = "gb-state-error-title";
+        titleFallback = "Something went wrong";
+      } else {
+        titleKey = "gb-state-empty-title";
+        titleFallback = "Nothing here yet";
+      }
     }
     var title = el("p", "empty-state-title");
     title.textContent = t(titleKey, titleFallback);
@@ -156,10 +164,16 @@
     var descKey = kind === "error" ? spec.errorDescKey : spec.descKey;
     var descFallback = kind === "error" ? spec.errorDescFallback : spec.descFallback;
     if (!descKey && !descFallback) {
-      descKey = kind === "error" ? "gb-state-error-desc" : "gb-state-empty-desc";
-      descFallback = kind === "error"
-        ? "This content could not be loaded. Try again."
-        : "There is nothing to show here yet.";
+      if (kind === "filtered") {
+        descKey = "gb-state-filtered-desc";
+        descFallback = "No results match the current filters.";
+      } else if (kind === "error") {
+        descKey = "gb-state-error-desc";
+        descFallback = "This content could not be loaded. Try again.";
+      } else {
+        descKey = "gb-state-empty-desc";
+        descFallback = "There is nothing to show here yet.";
+      }
     }
     var desc = el("p", "empty-state-message");
     desc.textContent = t(descKey, descFallback);
@@ -177,6 +191,10 @@
         });
       }
     } else {
+      if (!spec.actionKey && !spec.actionHref && spec.onAction) {
+        spec.actionKey = "gb-state-clear-filters";
+        spec.actionFallback = "Clear filters";
+      }
       action = actionNode(spec);
     }
     if (action) wrap.appendChild(action);
@@ -188,6 +206,10 @@
 
   function empty(host, spec) {
     return panel(host, "empty", spec || {});
+  }
+
+  function filtered(host, spec) {
+    return panel(host, "filtered", spec || {});
   }
 
   function error(host, spec) {
@@ -323,6 +345,7 @@
   var gbStates = {
     skeleton: skeleton,
     empty: empty,
+    filtered: filtered,
     error: error,
     clear: clear,
     specFrom: specFrom,

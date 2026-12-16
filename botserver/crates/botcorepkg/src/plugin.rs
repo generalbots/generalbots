@@ -30,7 +30,7 @@ pub use plugin_signature::{
     verify_manifest_signature, verify_manifest_signature_with_hex_key,
 };
 pub use plugin_usage::{PluginCallStats, PluginUsage};
-pub use plugin_discovery::discover_from_drive;
+pub use plugin_discovery::{discover_from_drive, discover_from_loader};
 
 /// Permission a manifest must grant before `PLUGIN_CALL` will execute it.
 pub const PLUGIN_CALL_PERMISSION: &str = "plugin:call";

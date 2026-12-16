@@ -1,0 +1,245 @@
+/* #4108 — shared employee timeline. Tokens only: the default theme owns the
+   palette, and other themes may vary the accent alone. */
+
+#panel-timeline .section-header {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hr-timeline-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--bg-secondary);
+  border-radius: var(--radius);
+}
+
+.hr-timeline-views .btn-secondary {
+  min-height: 44px;
+  border: 1px solid transparent;
+}
+
+.hr-timeline-views .btn-secondary.is-active {
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+  border-color: var(--id-accent);
+}
+
+.hr-timeline-views .btn-secondary:focus-visible {
+  box-shadow: var(--id-focus);
+}
+
+.hr-timeline-filters {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.hr-timeline-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 160px;
+  font-size: var(--id-text-xs);
+  color: var(--text-secondary);
+}
+
+.hr-timeline-filter .filter-select {
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+}
+
+.hr-timeline-next {
+  margin: 0 0 8px;
+  font-size: var(--id-text-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.hr-timeline-status {
+  margin: 0 0 16px;
+  font-size: var(--id-text-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.hr-timeline-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+
+.hr-timeline-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+.hr-timeline-item[data-status="overdue"] { border-left-color: var(--id-danger-icon); }
+.hr-timeline-item[data-status="due_soon"] { border-left-color: var(--id-warn); }
+.hr-timeline-item[data-status="completed"] { border-left-color: var(--id-success); }
+.hr-timeline-item[data-status="unassigned"] { border-left-color: var(--id-text-muted, var(--text-secondary)); }
+.hr-timeline-item[data-status="source_unavailable"] { border-left-color: var(--id-warn); }
+
+.hr-timeline-item:focus-visible {
+  box-shadow: var(--id-focus);
+}
+
+.hr-timeline-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.hr-timeline-label {
+  font-weight: 600;
+  font-size: var(--id-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.hr-timeline-employee {
+  font-size: var(--id-text-xs);
+  color: var(--text-secondary);
+}
+
+.hr-timeline-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: var(--id-text-xs);
+  color: var(--text-secondary);
+  min-width: 0;
+}
+
+.hr-timeline-meta > * {
+  overflow-wrap: anywhere;
+}
+
+.hr-timeline-due time {
+  font-variant-numeric: tabular-nums;
+}
+
+.hr-timeline-owner.is-empty,
+.hr-timeline-blocked,
+.hr-timeline-muted {
+  color: var(--text-secondary);
+}
+
+.hr-timeline-blocked {
+  color: var(--id-warn);
+}
+
+.hr-timeline-proposed {
+  color: var(--id-accent);
+}
+
+.hr-timeline-evidence {
+  min-height: 44px;
+  padding: 7px 12px;
+  background: var(--bg-secondary);
+  color: var(--id-accent);
+  border: 1px solid var(--border);
+  border-radius: var(--id-radius-sm);
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+  text-align: left;
+}
+
+.hr-timeline-evidence:hover {
+  background: var(--bg-hover);
+}
+
+.hr-timeline-evidence:focus-visible {
+  box-shadow: var(--id-focus);
+}
+
+.hr-timeline-count {
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.hr-timeline-group {
+  margin-bottom: 20px;
+}
+
+.hr-timeline-group h3 {
+  margin: 0 0 10px;
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+}
+
+.hr-timeline-empty {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: var(--id-text-xs);
+  color: var(--text-secondary);
+}
+
+.hr-timeline-note {
+  margin: 16px 0 0;
+  font-size: var(--id-text-xs);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.hr-timeline-evidence-static,
+.hr-timeline-dependency {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .hr-timeline-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hr-timeline-filter {
+    flex: 1 1 auto;
+  }
+
+  .hr-timeline-views {
+    width: 100%;
+  }
+
+  .hr-timeline-views .btn-secondary {
+    flex: 1 1 0;
+  }
+
+  .hr-timeline-item {
+    padding: 12px;
+  }
+
+  .hr-timeline-meta {
+    gap: 6px 10px;
+  }
+}
+
+@media (max-width: 430px) {
+  .hr-timeline-main {
+    align-items: flex-start;
+  }
+
+  .hr-timeline-label {
+    flex: 1 1 100%;
+  }
+
+  .hr-timeline-evidence {
+    width: 100%;
+  }
+}

@@ -114,3 +114,41 @@
     gap: 0.5rem;
     margin-top: 1rem;
 }
+
+/* #3827 — the forwarded original is a removable quote inside the composer. */
+.mail-forward-heading {
+    margin: var(--id-space-3) 0 var(--id-space-1);
+    font-weight: 600;
+}
+
+.mail-forward-meta {
+    margin: 0 0 var(--id-space-2);
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+}
+
+.mail-forward-quote {
+    margin-inline: 0;
+    padding-inline-start: var(--id-space-3);
+    border-inline-start: 2px solid var(--id-border);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* #3827 — a failed message load stops the forward and offers Retry/Cancel. */
+.mail-forward-load-error {
+    margin: var(--id-space-2) 0;
+    padding: var(--id-space-2);
+    border: 1px solid var(--id-border);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-2, var(--id-fill));
+    color: var(--id-text);
+}
+
+.mail-forward-load-error p {
+    margin: 0 0 var(--id-space-1);
+}
+
+.mail-forward-load-error button {
+    margin-inline-end: var(--id-space-2);
+}

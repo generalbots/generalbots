@@ -20,3 +20,19 @@ gb-intake-recording = 録音中… もう一度「音声」をタップすると
 gb-intake-recorded = 音声メッセージを追加しました。
 gb-intake-unsupported = このデバイスでは使用できません。
 gb-intake-error = ファイルを添付できませんでした。
+
+# #3708 — one Add chooser and a visible Voice/recording surface.
+gb-intake-drive = Drive
+gb-intake-privacy = カメラとマイクは選択後にのみ開始されます。ファイルは送信するまでここに残ります。
+gb-intake-drive-unavailable = このワークスペースでは Drive を利用できません。
+gb-intake-camera-unavailable = このワークスペースではカメラを利用できません。
+gb-voice-settings-title = 音声
+gb-voice-privacy = マイクへのアクセスは選択後にのみ開始されます。録音は下書きに添付され、送信を押すまで何も送られません。
+gb-voice-recording = 録音中
+gb-voice-recording-live = ライブ音声
+gb-voice-recording-stop = 停止
+gb-voice-recording-stop-label = 録音を停止
+gb-voice-recording-started = 録音を開始しました。停止で終了します。
+gb-voice-recording-stopped = 録音を停止しました。
+chat-voice-attached = 音声メッセージを添付しました。確認して送信を押してください。
+chat-camera-attached = 写真を添付しました。確認して送信を押してください。

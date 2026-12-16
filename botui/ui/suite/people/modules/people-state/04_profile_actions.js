@@ -1,9 +1,8 @@
 /*
  * #3388 — People directory drill-down, de-duplication and HR handoff.
  *
- * The directory is a list of people, not a pile of records: exact duplicates
- * (same normalized email, or same name + phone) collapse into one row that
- * keeps the duplicate ids for an explicit merge. A profile opens from a real
+ * Matching identity evidence can group records for explicit duplicate review.
+ * People with a shared address or conflicting phone details stay separate. A profile opens from a real
  * button (Enter/Space work), offers a Back control on phones and a
  * "Refer to HR" action that records an advance decision through the HR queue —
  * referral is a review, never an automatic reclassification.
@@ -15,7 +14,6 @@
     if (!scope) return;
     const state = scope.state;
     const apiFetch = scope.apiFetch;
-    const toSnakeBody = scope.toSnakeBody;
     const escapeHtml = scope.escapeHtml;
 
     function t(key, fallback, params) {
@@ -28,63 +26,99 @@
         return name || contact.email || String(contact.id || "");
     }
 
-    function identityKeys(contact) {
-        if (!contact) return [];
-        const email = String(contact.email || "").trim().toLowerCase();
-        if (email) return ["email:" + email];
-        const name = [contact.firstName, contact.lastName]
-            .map((part) => String(part || "").trim().toLowerCase())
-            .filter(Boolean)
-            .join(" ");
-        const phone = String(contact.phone || contact.mobile || "").replace(/[^0-9]/g, "");
-        return name && phone ? ["person:" + name + "|" + phone] : [];
+    function clean(value) {
+        return String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+    }
+
+    function mailbox(contact) {
+        return String(contact.email ?? "").trim().toLowerCase();
+    }
+
+    function identityKey(contact) {
+        const first = clean(contact.firstName);
+        const last = clean(contact.lastName);
+        const email = mailbox(contact);
+        const phones = Array.from(new Set([contact.phone, contact.mobile]
+            .map((phone) => String(phone ?? "").replace(/[^0-9]/g, ""))
+            .filter(Boolean))).sort();
+        if ((!first && !last) || (!email && !phones.length)) return null;
+        // Use the complete identity signature so missing phone evidence cannot
+        // join two contradictory records transitively through a shared inbox.
+        return JSON.stringify([first, last, email, phones]);
     }
 
     function filledFields(contact) {
-        return ["firstName", "lastName", "email", "phone", "company", "title", "notes"]
+        return ["firstName", "lastName", "email", "phone", "mobile", "company", "title", "notes"]
             .filter((field) => String(contact[field] || "").trim()).length;
     }
 
-    /// Collapse exact duplicates, keeping the richest record of each group.
+    function preferred(left, right) {
+        const difference = filledFields(right) - filledFields(left);
+        if (difference > 0 || (difference === 0 && String(right.id) < String(left.id))) {
+            return right;
+        }
+        return left;
+    }
+
     function dedupeContacts(list) {
-        const groups = new Map();
-        const order = [];
+        const records = new Map();
         (list || []).forEach((contact) => {
-            if (!contact) return;
-            const keys = identityKeys(contact);
-            const key = keys.length ? keys[0] : "id:" + String(contact.id || "");
-            if (!groups.has(key)) {
-                groups.set(key, []);
-                order.push(key);
-            }
-            groups.get(key).push(contact);
+            if (!contact || contact.id == null || contact.id === "") return;
+            const previous = records.get(contact.id);
+            records.set(contact.id, previous ? preferred(previous, contact) : contact);
+        });
+        const groups = new Map();
+        records.forEach((contact) => {
+            const key = identityKey(contact) || contact;
+            const group = groups.get(key);
+            if (group) group.push(contact);
+            else groups.set(key, [contact]);
         });
         const items = [];
         const index = new Map();
-        order.forEach((key) => {
-            const group = groups.get(key) || [];
-            if (!group.length) return;
-            const primary = group.reduce((best, candidate) => (
-                filledFields(candidate) > filledFields(best) ? candidate : best
-            ), group[0]);
-            const duplicates = group.filter((contact) => contact.id !== primary.id);
-            if (duplicates.length) {
-                primary.duplicateIds = duplicates.map((contact) => contact.id);
-            }
-            group.forEach((contact) => index.set(contact.id, primary.id));
-            items.push(primary);
+        const mailboxCounts = new Map();
+        groups.forEach((group) => {
+            const primary = group.reduce(preferred);
+            const duplicateIds = group.filter((record) => record.id !== primary.id)
+                .map((record) => record.id).sort();
+            group.forEach((record) => index.set(record.id, primary.id));
+            // Keep the raw directory immutable and recompute derived badges.
+            items.push({ ...primary, duplicateIds });
+            const email = mailbox(primary);
+            if (email) mailboxCounts.set(email, (mailboxCounts.get(email) || 0) + 1);
         });
-        return { items: items, index: index };
+        items.forEach((contact) => {
+            contact.sharedEmail = (mailboxCounts.get(mailbox(contact)) || 0) > 1;
+        });
+        return { items, index };
     }
 
     function findContact(id) {
-        return (state.directoryAll || []).concat(state.contacts || [])
+        return (state.directoryAll || []).concat(state.secondaryDirectoryAll || [], state.contacts || [])
             .find((contact) => contact.id === id) || null;
     }
 
     function duplicateRecords(contact) {
         const ids = Array.isArray(contact && contact.duplicateIds) ? contact.duplicateIds : [];
-        return ids.map(findContact).filter(Boolean);
+        const key = contact && identityKey(contact);
+        const exact = key ? ids.map(findContact).filter((record) => record && identityKey(record) === key) : [];
+        if (exact.length) return exact;
+        // #4083 — the directory keeps contradictory rows separate (#4082), but
+        // a record with the same name and mailbox remains reviewable as a
+        // possible duplicate (conflicting phone, notes and tags are the point
+        // of the comparison sheet). A different name sharing the mailbox is
+        // never a candidate.
+        const name = contact
+            ? `${contact.firstName || ""} ${contact.lastName || ""}`.trim().toLowerCase()
+            : "";
+        const email = mailbox(contact || {});
+        if (!name || !email) return [];
+        const pool = (state.directoryAll || [])
+            .concat(state.secondaryDirectoryAll || [], state.contacts || []);
+        return pool.filter((record) => record && record.id !== contact.id &&
+            `${record.firstName || ""} ${record.lastName || ""}`.trim().toLowerCase() === name &&
+            mailbox(record) === email)
+            .filter((record, index, list) => list.findIndex((item) => item.id === record.id) === index);
     }
 
     /// Called by showContact after the profile HTML is in the DOM.
@@ -142,68 +176,27 @@
         }
     }
 
-    function confirmAction(message) {
-        if (window.GBModal && typeof window.GBModal.confirm === "function") {
-            return new Promise((resolve) => {
-                try {
-                    window.GBModal.confirm(message, t("admin-confirm", "Confirm"),
-                        () => resolve(true), () => resolve(false));
-                } catch (error) {
-                    resolve(false);
-                }
-            });
-        }
-        return Promise.resolve(false);
-    }
-
-    async function mergeRecords(keep, duplicate) {
-        if (!keep || !duplicate || keep.id === duplicate.id) return;
-        const confirmed = await confirmAction(t("people-merge-confirm",
-            "Merge {name} into {keep}? The duplicate record will be deleted.", {
-                name: label(duplicate),
-                keep: label(keep),
-            }));
-        if (!confirmed) return;
-        const merged = {};
-        ["firstName", "lastName", "email", "phone", "company", "title", "notes"].forEach((field) => {
-            merged[field] = keep[field] || duplicate[field] || "";
-        });
-        const tags = (keep.tags || []).concat(duplicate.tags || []);
-        merged.tags = tags.filter((tag, index) => tag && tags.indexOf(tag) === index);
-        try {
-            await apiFetch(`/${keep.id}`, {
-                method: "PUT",
-                body: JSON.stringify(toSnakeBody(merged)),
-            });
-            await apiFetch(`/${duplicate.id}`, { method: "DELETE" });
-            await scope.loadContacts();
-            const refreshed = (state.contacts || []).find((contact) => contact.id === keep.id);
-            if (refreshed) {
-                state.currentContact = refreshed;
-                if (typeof scope.showContact === "function") scope.showContact(refreshed.id);
-            } else if (typeof scope.closeContactPanel === "function") {
-                scope.closeContactPanel();
-            }
-            setPanelStatus(t("people-merge-done", "Duplicate merged."));
-        } catch (error) {
-            const message = t("people-merge-failed", "Could not merge the duplicate ({reason}).",
-                { reason: error.message });
-            setPanelStatus(message);
-            if (window.GBToasts && typeof window.GBToasts.show === "function") {
-                window.GBToasts.show("People", message, "error");
-            }
-        }
-    }
-
-    async function mergeDuplicate() {
+    // #4083 — the merge is a reviewed comparison sheet, not a yes/no prompt.
+    // Both originals stay in place until the user has chosen a value for every
+    // conflicting field; the write itself lives in 07_merge_preview.js.
+    function mergeDuplicate() {
         const contact = state.currentContact;
         const duplicates = duplicateRecords(contact);
         if (!contact || !duplicates.length) return;
-        await mergeRecords(contact, duplicates[0]);
+        if (typeof scope.openMergePreview === "function") {
+            scope.openMergePreview(contact, duplicates);
+        }
     }
 
-    async function mergeContacts(id1, id2) {
-        await mergeRecords(findContact(id1), findContact(id2));
+    function mergeContacts(id1, id2) {
+        const keep = findContact(id1);
+        const duplicate = findContact(id2);
+        if (!keep || !duplicate || keep.id === duplicate.id) return;
+        const key = identityKey(keep);
+        if (!key || identityKey(duplicate) !== key) return;
+        if (typeof scope.openMergePreview === "function") {
+            scope.openMergePreview(keep, [duplicate]);
+        }
     }
 
     function fillVacancies(items) {
@@ -355,6 +348,7 @@
 
     Object.assign(scope, {
         dedupeContacts: dedupeContacts,
+        contactIdentityKey: identityKey,
         decorateProfile: decorateProfile,
         mergeDuplicate: mergeDuplicate,
         mergeContacts: mergeContacts,
@@ -378,5 +372,10 @@
         addOnce("link", { selector: 'link[data-people-entity-panel]', rel: "stylesheet", href: "/suite/js/entity-chat.css", "data-people-entity-panel": "1" });
         addOnce("script", { selector: 'script[data-people-entity-chat]', src: "/suite/js/entity-chat.js?v=1", "data-people-entity-chat": "1" });
         addOnce("script", { selector: 'script[data-people-handoff]', src: "/suite/people/modules/people-state/05_profile_handoff.js?v=1", "data-people-handoff": "1" });
+        // #4083 — the comparison sheet is its own module and stylesheet so this
+        // file and people.html stay inside the size budget.
+        addOnce("link", { selector: 'link[data-people-merge]', rel: "stylesheet", href: "/suite/people/people-merge-preview.css?v=1", "data-people-merge": "1" });
+        addOnce("script", { selector: 'script[data-people-merge-model]', src: "/suite/people/modules/people-state/07_merge_preview.js?v=1", "data-people-merge-model": "1" });
+        addOnce("script", { selector: 'script[data-people-merge]', src: "/suite/people/modules/people-state/07b_merge_preview_dialog.js?v=1", "data-people-merge": "1" });
     })();
 })();

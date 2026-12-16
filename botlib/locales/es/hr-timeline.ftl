@@ -1,0 +1,36 @@
+# HR employee timeline (#4108)
+
+hr-timeline-tab = Cronología
+hr-timeline-title = Cronología del empleado
+hr-timeline-view = Vista de la cronología
+hr-timeline-view-employee = Empleado
+hr-timeline-view-manager = Gerente
+hr-timeline-employee-label = Empleado
+hr-timeline-dept-label = Departamento
+hr-timeline-owner-filter = Responsable
+hr-timeline-all = Todos
+hr-timeline-private-note = Las notas privadas del evaluador y el historial de contratación no forman parte de esta cronología.
+hr-timeline-empty = Ningún compromiso coincide con estos filtros.
+hr-timeline-unavailable = La fuente de la cronología no está disponible; nada se muestra como completado.
+hr-timeline-derived = Los hitos se proponen a partir de la fecha de inicio de cada empleado; los registros vinculados no están disponibles.
+hr-timeline-announce = {count} compromisos mostrados.
+hr-timeline-overdue = Atrasado
+hr-timeline-due-soon = Vence pronto
+hr-timeline-unassigned = Sin responsable
+hr-timeline-upcoming = Próximo
+hr-timeline-completed = Completado
+hr-timeline-waiting = Esperando una dependencia
+hr-timeline-source-unavailable = Fuente vinculada no disponible — finalización no confirmada
+hr-timeline-due = Vence
+hr-timeline-dependency = Depende de {label}
+hr-timeline-completed-by = Completado por {name}
+hr-timeline-previous-owner = Anteriormente {name}
+hr-timeline-evidence = Evidencia: {label}
+hr-timeline-evidence-missing = Sin evidencia adjunta
+hr-timeline-next-checkin = Próxima reunión: {label} — {date} ({owner})
+hr-timeline-next-none = No hay reunión acordada.
+hr-timeline-proposed = Propuesto: {date}
+hr-timeline-milestone-first-week = Reunión de la primera semana
+hr-timeline-milestone-thirty-day = Reunión de 30 días
+hr-timeline-milestone-ninety-day = Evaluación de 90 días
+hr-timeline-milestone-review = Primera evaluación

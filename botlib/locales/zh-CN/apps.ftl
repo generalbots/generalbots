@@ -117,8 +117,31 @@ app-recycle-desc = 从 Drive 恢复或永久删除已删除的文件。
 
 # Timer modes (#2542)
 timer-mode-focus = 专注
+timer-mode-paused = { $mode } · 已暂停
 timer-mode-short-break = 短休息
 timer-mode-long-break = 长休息
+timer-mode-custom = 自定义
+timer-custom-title = 自定义倒计时
+timer-custom-minutes = 分钟
+timer-custom-seconds = 秒
+timer-custom-name = 例程名称（可选）
+timer-custom-apply = 使用倒计时
+timer-routine-save = 保存例程
+timer-routines-title = 已保存的专注例程
+timer-routines-empty = 保存命名例程后即可离线重复使用。
+timer-routine-name-placeholder = 例如：深度工作
+timer-local-hint = 已保存在此设备上，可离线重复使用。
+timer-routine-use = 使用
+timer-routine-use-label = 使用 {name}
+timer-routine-delete = 删除
+timer-routine-delete-label = 删除 {name}
+timer-routine-invalid-duration = 请输入 1 秒到 24 小时之间的时长。
+timer-routine-name-required = 请输入此例程的名称。
+timer-routine-saved = 已保存 {name}。
+timer-routine-loaded = 已加载 {name}。
+timer-routine-deleted = 已删除 {name}。
+timer-session-one = 已完成 1 个会话
+timer-session-many = 已完成 {count} 个会话
 
 # Timer transitions (#3547)
 timer-transition-complete = {from} 已完成 — {to} 已就绪
@@ -127,6 +150,10 @@ timer-ready-hint = 准备好后请点击“开始”。
 
 # Calculator modes (#2542)
 calculator-mode-scientific = 科学
+calculator-mode-standard = 标准
+calculator-mode-convert = 换算
+calculator-more-functions = 更多
+calculator-fewer-functions = 收起
 
 # monitoring alerts i18n (#2542)
 monitoring-category-application = 应用程序
@@ -169,6 +196,10 @@ monitoring-alert-details = 告警详情
 # clock/weather i18n (#2542)
 clock-tab-stopwatch = 秒表
 clock-tab-timer = 计时器
+clock-timer-positive-duration = 请输入大于零的时长。
+clock-timer-seconds-range = 秒必须是 0 到 59 之间的整数。
+clock-timer-minutes-range = 分钟必须是 0 到 999 之间的整数。
+clock-timer-whole-number = 分钟和秒请输入整数。
 weather-search-prompt = 搜索城市以查看当前天气状况。
 
 # weather search failure states (#3548)
@@ -627,6 +658,7 @@ ann-day-label = 日
 ann-month-label = 月
 ann-max-runtime = 最长运行时间
 ann-next-runs = 接下来 3 次运行
+ann-next-runs-tz = 时区：{ $tz }
 ann-runtime-5 = 5 分钟
 ann-runtime-15 = 15 分钟
 ann-runtime-30 = 30 分钟
@@ -799,6 +831,8 @@ kyc-action-submit-signature = 提交签名
 
 # semantic i18n key (#2542)
 kyc-loading-certificate-data = 正在获取证书数据
+kyc-no-signatures = No documents awaiting signature
+kyc-no-certificates = No digital certificates found
 
 # semantic i18n key (#2542)
 kyc-renew-certificate-title = 续订证书
@@ -925,6 +959,27 @@ jukebox-playlist-tape = 播放列表磁带
 
 # semantic i18n key (#2542)
 jukebox-queue-empty = 队列为空 — 请选择一个电台开始
+
+# semantic i18n key (#3970)
+jukebox-next-ready = 下一首
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = 播放下一首已准备好的曲目
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = 曲目操作
+
+# semantic i18n key (#3970)
+jukebox-play-next = 下一首播放
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = 将此曲目设为下一首
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = 移除
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = 从队列中移除此曲目
 
 # semantic i18n key (#2542)
 biometry-title = 生物识别与数字身份
@@ -1229,6 +1284,52 @@ retail-placeholder-branch-code = 例如：BR-01
 retail-placeholder-branch-name = 市中心
 retail-placeholder-discount = 例如：10% 或 ¥20
 
+# #4104 replenishment planning
+retail-replenish-tab = 补货
+retail-replenish-lead = 供应商交货期（天）
+retail-replenish-review = 复核间隔（天）
+retail-replenish-safety = 安全库存
+retail-replenish-case = 箱规
+retail-replenish-manual-demand = 每日手动需求
+retail-replenish-apply = 重新计算
+retail-replenish-sku = SKU
+retail-replenish-branch = 门店
+retail-replenish-target = 目标覆盖
+retail-replenish-usable = 可用供应
+retail-replenish-shortfall = 缺口
+retail-replenish-suggested = 建议采购
+retail-replenish-stockout = 预计缺货
+retail-replenish-basis = 需求依据
+retail-replenish-confidence = 置信度：{level}
+retail-replenish-demand-zero = 已确认零需求
+retail-replenish-demand-unmeasured = 未测量期间
+retail-replenish-demand-manual = 手动估算：每天 {value}
+retail-replenish-demand-insufficient = 历史不足：{days}/{required} 个销售日
+retail-replenish-demand-measured = 基于 {days} 个销售日
+retail-replenish-missing-days = 缺失 {count} 天
+retail-replenish-stockout-days = 缺货 {count} 天
+retail-replenish-spike = 已排除促销高峰：{date}
+retail-replenish-conf-high = 高
+retail-replenish-conf-medium = 中
+retail-replenish-conf-low = 低
+retail-replenish-conf-none = 无
+retail-replenish-conf-confirmed = 已确认
+retail-replenish-conf-manual = 手动
+retail-replenish-empty = 该门店暂无库存记录。
+retail-replenish-readonly = 仅用于计划。不采购、不联系供应商、不更改库存。
+retail-replenish-snapshot = 来源快照 {time} · {count} 条库存
+retail-replenish-formula-unmeasured = 没有需求估算，因此不提供目标或采购建议。
+retail-replenish-arrivals-counted = 计入的到货：{list}
+retail-replenish-arrivals-excluded = 排除的到货：{list}
+retail-replenish-no-inbound = 覆盖期内没有已确认到货
+retail-replenish-interim = 覆盖期结束前会出现短缺。
+retail-replenish-late = 延迟
+retail-replenish-unconfirmed = 未确认
+retail-replenish-cancelled = 已取消
+retail-replenish-past = 已收货
+retail-replenish-undated = 无日期
+retail-replenish-invalid = 数量无效
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
@@ -1274,6 +1375,9 @@ pos-placeholder-search-products = 搜索商品...
 
 # semantic i18n key (#2542)
 weather-placeholder-search-city = 搜索城市…（例如：圣保罗）
+weather-saved-places = 已保存地点
+weather-save-place = 保存地点
+weather-place-saved = 已将{city}保存到地点。
 
 # semantic i18n key (#2542)
 widget-todo-placeholder-add = 添加任务…
@@ -1773,6 +1877,8 @@ sheet-fill-down-series = 向下填充 · 序列
 sheet-fill-right-copy = 向右填充 · 复制
 sheet-fill-right-series = 向右填充 · 序列
 sheet-fill-hint = 选择一个选项以预览目标区域。
+sheet-find-rejected = 已拒绝 {count} 个单元格
+sheet-find-pending = {count} 个单元格等待网络
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1821,6 +1927,12 @@ learn-app-enroll-idempotent = 你已报名。本节课程会保留已确认的�
 learn-app-enrolling = 正在报名…
 learn-app-enrolled-ok = 已报名。完成课程后会保存你的进度。
 learn-app-enroll-failed = 报名未保存。请检查你的会话后重试。
+learn-app-unenroll = 取消报名
+learn-app-unenroll-title = 退出课程
+learn-app-unenroll-confirm = 退出 {course}？你在本课程的进度将被删除。
+learn-app-unenrolling = 正在退出课程…
+learn-app-unenrolled-ok = 你已退出课程，可随时重新报名。
+learn-app-unenroll-failed = 无法退出课程。请检查你的会话后重试。
 learn-app-retry = 重试报名
 learn-app-explain-section = 解释此部分
 learn-app-explain-question = 你能解释一下本节的主要内容吗？
@@ -1878,18 +1990,35 @@ learn-app-error-request = 无法完成请求。请重试。
 # ---------------------------------------------------------------------------
 notes-arrange = 排列
 notes-list-view = 列表视图
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = 隐藏看板
 notes-show-board = 显示看板
 notes-board-hidden = 看板已隐藏。你的便签仍已保存。
 notes-chat-task = 将此便签转为任务草稿
 notes-chat-question = 将此便签转为任务草稿。创建任何内容前先展示草稿并询问我。
 notes-chat-context = 便签：{text}
+notes-share-note = 分享便签：{title}
+notes-delete-note = 删除便签：{title}
 notes-save-failed-note = 无法保存以“{text}”开头的便签。
 notes-save-failed-more = {count} 条便签需要处理。
+notes-adding = 正在添加便签…
+notes-added-count = 已添加便签。白板上的便签：{count} 个。
+notes-add-failed = 无法添加便签。请检查连接后重试。
 notes-board-view = 看板视图
 notes-undo-ready = 更改已应用，可撤销。
 notes-undo-done = 更改已撤销。
 notes-undo-empty = 没有可撤销的更改。
+notes-find = 查找便签
+notes-find-label = 查找便签
+notes-find-placeholder = 搜索便签文本
+notes-find-count = 第 {current} 个，共 {total} 个
+notes-find-none = 没有匹配的便签。
+notes-find-prev = 上一个结果
+notes-find-next = 下一个结果
+notes-find-close = 关闭查找
+notes-find-results = 匹配的便签
+notes-find-hidden = 显示便签板以查看搜索结果。
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1925,3 +2054,121 @@ timer-plan-title = 规划专注时段
 timer-plan-question = 帮我规划一个专注时段及其周围的休息。
 timer-plan-context = {mode} · {minutes} 分钟
 timer-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天来规划专注时段。
+
+# #3548 — weather place, observation time, units and freshness
+weather-units-label = 单位
+weather-observed-at = 观测于 { $time }
+weather-updated-ago = 更新于 { $age } 前
+weather-age-unknown = 未知
+weather-age-now = 刚刚
+weather-matches-title = 有多个地点匹配 — 请选择一个。
+weather-chat-title = 天气助手
+weather-chat-question = 解释这个预报指标
+weather-units-metric = °C, km/h
+weather-units-imperial = °F, mph
+weather-age-minutes = { $n } min
+weather-age-hours = { $n } h
+weather-age-days = { $n } d
+
+# #3534 #3546 — contextual Chat for Time Clock and Photos
+timeclock-ask-chat = 询问此步骤
+timeclock-chat-title = 考勤助手
+timeclock-chat-question = 如何申请更正？
+photos-chat-ask = 帮我选择最佳适配
+photos-chat-title = 照片助手
+photos-chat-question = 帮我选择最佳适配
+photos-chat-fit = 适配
+photos-chat-ratio = 比例
+store-match-action = 匹配的操作：{ $label }
+store-match-task = 匹配：{ $label }
+store-match-next = 打开此应用以使用该操作。
+store-match-open = 打开应用
+store-task-timezones = 比较时区, 时区转换器, 查看其他城市时间
+store-task-stopwatch = 记录单圈时间, 秒表, 单圈计时器
+store-task-translation = 审阅翻译, 翻译文本, 检查翻译
+store-catalog-error = 无法加载应用目录。
+store-empty-search = 没有匹配搜索的应用。
+preview-recent-toggle = 最近预览
+preview-recent-clear = 清除历史
+preview-recent-close = 关闭最近预览
+preview-recent-empty = 暂无最近预览。
+preview-recent-remove = 移除
+preview-recent-open = 打开 {name}
+preview-recent-remove-label = 从最近预览移除 {name}
+preview-recent-source-chat = 聊天
+preview-recent-source-drive = Drive
+preview-recent-updated = 已更新版本
+preview-recent-missing = 缺失
+preview-recent-just-now = 刚刚
+preview-recent-minutes = {count} 分钟前
+preview-recent-hours = {count} 小时前
+preview-recent-days = {count} 天前
+preview-recent-unavailable = 此最近文件已不可用。请从最近预览中移除它或选择另一项。
+preview-recent-removed = 已从最近预览移除。
+preview-recent-history-cleared = 已清除最近预览。文件未被删除。
+notes-remind-me = 提醒我
+notes-reminder-edit = 编辑提醒时间
+notes-reminder-set = 已设置 {time} 的提醒。
+notes-reminder-due = {time} 的提醒
+notes-reminder-save = 保存提醒
+notes-reminder-snooze = 推迟 10 分钟
+notes-reminder-dismiss = 忽略提醒
+notes-reminder-clear = 清除提醒
+notes-reminder-invalid = 请选择有效的日期和时间。
+notes-reminder-failed = 无法在此浏览器中保存提醒。
+notes-reminder-limits = 提醒保存在此浏览器中，返回便签时会显示。
+notes-reminder-banner = 待恢复的提醒
+notes-reminder-item = {title} 的到期时间是 {time}
+notes-reminder-untitled = 无标题便签
+notes-reminder-recover = 恢复
+notes-reminder-recovered = 已恢复提醒。便签仍在看板上。
+notes-reminder-dismissed = 已忽略提醒。便签仍保留在看板上。
+notes-reminder-cleared = 已清除提醒。便签仍保留在看板上。
+notes-reminder-snoozed = 提醒已推迟到 {time}。
+
+# #4030 — sticky notes project groups.
+notes-count = {count} 条笔记
+notes-count-one = 1 条笔记
+notes-count-filtered = 共 {total} 条中的 {visible} 条笔记
+notes-groups-filter = 分组
+notes-groups-all = 全部
+notes-groups-ungrouped = 未分组
+notes-groups-option = {name}（{count}）
+notes-groups-count = {count} 条笔记
+notes-groups-count-one = 1 条笔记
+notes-groups-manage = 分组
+notes-groups-panel = 分组
+notes-groups-new = 新分组名称
+notes-groups-create = 创建分组
+notes-groups-rename = 重命名
+notes-groups-rename-name = 重命名 {name}
+notes-groups-rename-title = 重命名分组
+notes-groups-save = 保存
+notes-groups-cancel = 取消
+notes-groups-dissolve = 解散分组
+notes-groups-dissolve-name = 解散 {name}
+notes-groups-dissolve-confirm = 解散“{name}”？其中的笔记将回到未分组。
+notes-groups-empty-title = 此分组没有笔记
+notes-groups-empty-desc = 从卡片的“移到分组”菜单把笔记移到这里，或新建一条笔记。
+notes-groups-empty-action = 显示所有笔记
+notes-groups-none-yet = 还没有分组。
+notes-groups-invalid = 请为分组命名。
+notes-groups-duplicate = 已存在同名分组。
+notes-groups-created = 分组已创建。
+notes-groups-renamed = 分组已重命名。
+notes-groups-dissolved = 分组已解散。其中的笔记位于未分组。
+notes-groups-moved = 笔记已移到 {name}。
+notes-groups-failed = 无法在此浏览器中保存分组。
+notes-groups-retry = 重试
+notes-groups-move-note = 将笔记移到分组：{title}
+
+# plan empty state (#3995)
+plan-empty-title = 还没有任务
+plan-empty-body = 添加第一个任务，或添加示例任务来浏览看板。
+plan-empty-new-task = 新建任务
+plan-empty-sample = 添加示例任务
+plan-empty-unreadable-title = 无法读取此计划
+plan-empty-unreadable-body = 无法读取此设备上保存的计划。未覆盖任何内容。
+plan-empty-retry = 重试
+plan-empty-reset = 开始新计划
+plan-empty-reset-confirm = 开始新计划？此设备上保存的计划将被替换。

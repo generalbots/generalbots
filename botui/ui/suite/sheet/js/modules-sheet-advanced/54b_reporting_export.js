@@ -15,18 +15,10 @@
   var busy = false;
 
   function authHeaders(extra) {
-    var headers = extra ? Object.assign({}, extra) : {};
-    var token = "";
-    try {
-      if (typeof window.getGBAccessToken === "function") token = window.getGBAccessToken() || "";
-      if (!token) {
-        token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-      }
-    } catch (error) {
-      token = "";
-    }
-    if (token) headers.Authorization = "Bearer " + token;
-    return headers;
+    var headers = Object.assign({}, extra || {});
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
   }
 
   function download(blob, filename) {

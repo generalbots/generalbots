@@ -1,0 +1,255 @@
+/* #3708 — Chat media inputs.
+ *
+ * Add opens one chooser (local files, photos, camera, Drive). Voice keeps the
+ * one-shot recorder but explains its state in the composer and exposes
+ * continuous voice and read-aloud in a labeled settings sheet. All colour,
+ * spacing, radius, shadow and motion comes from the identity tokens.
+ */
+
+.gb-voice-recording {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    min-height: 44px;
+    padding: 0 var(--id-space-2) 0 var(--id-space-3);
+    border: 1px solid var(--id-danger-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+}
+
+.gb-voice-recording[hidden] {
+    display: none;
+}
+
+.gb-voice-recording-dot {
+    flex: 0 0 auto;
+    inline-size: 10px;
+    block-size: 10px;
+    border-radius: var(--id-radius-pill);
+    background: var(--id-danger-text);
+    animation: gb-voice-pulse 1.4s var(--id-ease) infinite;
+}
+
+.gb-voice-recording-label {
+    min-width: 0;
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+}
+
+.gb-voice-recording-timer {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.gb-voice-recording-stop {
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0 0 0 auto;
+    padding: 0 var(--id-space-2);
+    border: 1px solid var(--id-danger-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+    font: inherit;
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.gb-voice-recording-stop:hover,
+.gb-voice-recording-stop:focus-visible {
+    border-color: var(--id-danger-text);
+    box-shadow: var(--id-focus);
+}
+
+.gb-intake-privacy {
+    padding: var(--id-space-1) var(--id-space-2) 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    line-height: 1.45;
+}
+
+/* ── Voice settings sheet ────────────────────────────────────────────── */
+
+.gb-voice-settings {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-system, 1000) + 2);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+}
+
+.gb-voice-settings[hidden] {
+    display: none;
+}
+
+.gb-voice-settings-backdrop {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--id-paper) 55%, transparent);
+}
+
+.gb-voice-settings-panel {
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    max-height: min(86vh, 640px);
+    overflow-y: auto;
+    padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--id-line);
+    border-radius: var(--id-radius-panel) var(--id-radius-panel) 0 0;
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    box-shadow: 0 -12px 40px color-mix(in srgb, var(--id-overlay) 35%, transparent);
+}
+
+.gb-voice-settings-grab {
+    width: 40px;
+    height: 4px;
+    margin: 0 auto 8px;
+    border-radius: var(--id-radius-pill);
+    background: var(--id-gray-400);
+}
+
+.gb-voice-settings-title {
+    padding: 4px 8px 8px;
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+}
+
+.gb-voice-settings-recording {
+    margin: 8px 4px;
+}
+
+.gb-voice-settings-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#chat-app .gb-voice-settings-list .gb-voice-settings-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--id-space-2);
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 var(--id-space-2);
+    border: 1px solid transparent;
+    border-radius: var(--id-radius-control);
+    background: transparent;
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+    text-align: left;
+    cursor: pointer;
+}
+
+#chat-app .gb-voice-settings-list .gb-voice-settings-row:hover,
+#chat-app .gb-voice-settings-list .gb-voice-settings-row:focus-visible {
+    border-color: var(--id-line);
+    background: var(--id-fill);
+    color: var(--id-ink);
+    box-shadow: var(--id-focus);
+}
+
+#chat-app .gb-voice-settings-list .gb-voice-settings-row::after {
+    content: attr(aria-label);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+#chat-app .gb-voice-settings-list .gb-voice-settings-row svg {
+    flex: 0 0 auto;
+}
+
+.gb-voice-settings-consent {
+    margin: 8px 4px;
+    padding: 12px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-fill);
+}
+
+.gb-voice-settings-consent[hidden] {
+    display: none;
+}
+
+.gb-voice-settings-consent-title {
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+}
+
+.gb-voice-settings-consent-detail {
+    margin: 6px 0 10px;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.gb-voice-settings-consent-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.gb-voice-settings-consent-actions button {
+    flex: 1 1 0;
+    min-height: 44px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-ink);
+    font: inherit;
+    font-size: var(--id-text-sm);
+    cursor: pointer;
+}
+
+.gb-voice-settings-consent-actions .gb-voice-settings-allow {
+    border-color: var(--id-accent);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+}
+
+.gb-voice-settings-status:empty {
+    display: none;
+}
+
+.gb-voice-settings-status {
+    min-height: 20px;
+    padding: 6px 8px 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.gb-voice-settings-privacy {
+    padding: 6px 8px 10px;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    line-height: 1.45;
+}
+
+@keyframes gb-voice-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+@media (max-width: 768px) {
+    .gb-voice-settings-panel {
+        max-width: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gb-voice-recording-dot {
+        animation: none;
+    }
+}

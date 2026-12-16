@@ -10,6 +10,10 @@ The scan covers direct calls, ``.call``/``.apply`` wrappers, host aliases
 (``window``, ``globalThis``, ``self``, ``top``, ``parent``) and computed member
 calls, while ignoring comments, quoted sanitizer vectors and shadowed locals.
 
+Popups follow the same rule: only the shared GBOpen helper calls
+``window.open``. ``GBOpen.app()`` opens a suite app in the window manager and
+``GBOpen.external()`` creates one safe tab for an external URL.
+
 
 Usage:
     python3 scripts/check_native_dialogs.py --check
@@ -42,12 +46,23 @@ ALLOWED_FILES = frozenset({
     Path("botui/ui/suite/js/gb-alerts.js"),
     Path("botui/ui/suite/js/gb-toasts.js"),
 })
+# GBOpen owns the single raw `window.open` call.
+ALLOWED_OPEN_FILES = frozenset({
+    Path("botui/ui/suite/js/gb-open.js"),
+})
 DIALOG_HOST = r"(?:(?:window|globalThis|self|top|parent)\s*\.\s*)?"
 NATIVE_DIALOG = re.compile(
     rf"(?<![\w$.'\"`]){DIALOG_HOST}(alert|confirm|prompt)\s*(?:\.\s*(?:call|apply)\s*)?\("
 )
 COMPUTED_DIALOG = re.compile(
     r"(?<![\w$.'\"`])(?:window|globalThis|self|top|parent)\s*\[\s*(['\"])(alert|confirm|prompt)\1\s*\]\s*\("
+)
+OPEN_HOST = r"(?:window|globalThis|self|top|parent)"
+RAW_OPEN = re.compile(
+    rf"(?<![\w$.'\"`]){OPEN_HOST}\s*\.\s*open\s*(?:\.\s*(?:call|apply)\s*)?\("
+)
+COMPUTED_OPEN = re.compile(
+    r"(?<![\w$.'\"`])(?:window|globalThis|self|top|parent)\s*\[\s*(['\"])open\1\s*\]\s*\("
 )
 BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
@@ -156,6 +171,31 @@ def _executable_matches(text: str) -> list[re.Match[str]]:
     return matches
 
 
+def _open_matches(text: str) -> list[re.Match[str]]:
+    """Return executable host.open() matches outside strings."""
+    return list(RAW_OPEN.finditer(text))
+
+
+def scan_open_text(text: str) -> list[int]:
+    """Return 1-based line numbers of executable raw window.open calls."""
+    lines: set[int] = set()
+    stripped = _strip_non_executable(text)
+    for match in _open_matches(stripped):
+        lines.add(stripped.count("\n", 0, match.start()) + 1)
+    commentless = _strip_comments(text)
+    for match in COMPUTED_OPEN.finditer(commentless):
+        if not _in_quoted(commentless, match.start()):
+            lines.add(commentless.count("\n", 0, match.start()) + 1)
+    for match in INLINE_HANDLER.finditer(text):
+        if _in_quoted(text, match.start()):
+            continue
+        value = match.group(1) if match.group(1) is not None else match.group(2) or ""
+        stripped_value = _strip_non_executable(value)
+        if _open_matches(stripped_value) or COMPUTED_OPEN.search(_strip_comments(value)):
+            lines.add(text.count("\n", 0, match.start()) + 1)
+    return sorted(lines)
+
+
 def scan_text(text: str) -> list[int]:
     """Return 1-based line numbers of executable native dialog calls."""
     lines: set[int] = set()
@@ -212,10 +252,20 @@ def check(root: Path) -> int:
                 "use GBModal / GBToasts / GBAlerts"
             )
             violations += 1
+        if path.relative_to(root) not in ALLOWED_OPEN_FILES:
+            for line in scan_open_text(text):
+                print(
+                    f"{path.relative_to(root)}:{line}: raw window.open call; "
+                    "use GBOpen.app / GBOpen.external / GBOpen.popup"
+                )
+                violations += 1
     if violations:
-        print(f"\n{violations} native dialog call(s) in first-party UI.")
+        print(f"\n{violations} native dialog or popup call(s) in first-party UI.")
         return 1
-    print("no native alert/confirm/prompt calls in first-party UI (GB dialog systems exempt)")
+    print(
+        "no native alert/confirm/prompt or raw window.open calls in first-party UI "
+        "(GB dialog and GBOpen systems exempt)"
+    )
     return 0
 
 
@@ -227,8 +277,12 @@ def list_sites(root: Path) -> int:
         except OSError:
             continue
         for line in scan_text(text):
-            print(f"{path.relative_to(root)}:{line}")
+            print(f"{path.relative_to(root)}:{line} native-dialog")
             total += 1
+        if path.relative_to(root) not in ALLOWED_OPEN_FILES:
+            for line in scan_open_text(text):
+                print(f"{path.relative_to(root)}:{line} window-open")
+                total += 1
     print(f"\n{total} site(s)")
     return 0
 
@@ -251,6 +305,10 @@ def self_test() -> int:
         "globalThis['confirm']('x')",
         'window.confirm.call(window, "x")',
         'onclick="self.alert(\'x\')"',
+        'window.open("https://example.test")',
+        'self.open("https://example.test")',
+        'window["open"]("https://example.test")',
+        'onclick="window.open(\'/suite/desktop.html\')"',
     ]
     good = [
         'GBModal.confirm(message, onYes)',
@@ -265,14 +323,19 @@ def self_test() -> int:
         'var fixture = \'window["alert"]("x")\';',
         'dialog.prompt("themed")',
         'var copy = { alert: "text" };',
+        'GBOpen.external("https://example.test")',
+        'GBOpen.app("terminal", {})',
+        'var fixture = "window.open(\'/suite/desktop.html\')";',
+        'dialog.open("file")',
+        'function open() { return null; }',
     ]
     failures = 0
     for line in bad:
-        if not scan_text(line):
+        if not scan_text(line) and not scan_open_text(line):
             print(f"self-test: missed {line}")
             failures += 1
     for line in good:
-        if scan_text(line):
+        if scan_text(line) or scan_open_text(line):
             print(f"self-test: false positive on {line}")
             failures += 1
 
@@ -290,7 +353,17 @@ def self_test() -> int:
         if status != 1 or "synthetic.js:1" not in output.getvalue():
             print("self-test: --check did not catch the synthetic violation")
             failures += 1
-        synthetic.write_text('GBModal.alert("themed");\n', encoding="utf-8")
+        synthetic.write_text('window.open("/suite/desktop.html");\n', encoding="utf-8")
+        open_output = io.StringIO()
+        with contextlib.redirect_stdout(open_output):
+            status = check(sandbox)
+        if status != 1 or "raw window.open" not in open_output.getvalue():
+            print("self-test: --check did not catch the synthetic window.open")
+            failures += 1
+        synthetic.write_text(
+            'GBModal.alert("themed");\nGBOpen.external("https://example.test");\n',
+            encoding="utf-8",
+        )
         clean_output = io.StringIO()
         with contextlib.redirect_stdout(clean_output):
             status = check(sandbox)
@@ -300,7 +373,7 @@ def self_test() -> int:
 
     if failures:
         return 1
-    print("self-test ok (synthetic window.alert caught by --check)")
+    print("self-test ok (synthetic window.alert and window.open caught by --check)")
     return 0
 
 

@@ -55,6 +55,9 @@
 
   function draRunReady() {
     if (M.state.source === "preview") return true;
+    if (exec.job && exec.job.bundle_worker === true && exec.job.id === M.state.jobId) {
+      return state() === "draft";
+    }
     var status = M.state.dryRun && M.state.dryRun.status;
     return status === "ready";
   }
@@ -107,9 +110,9 @@
     }).catch(function (error) { return fail("pause", error); });
   }
 
-  function resume() {
+  function resume(reviewed) {
     busy("resume", true);
-    return M.execApi.resume({}).then(function (payload) {
+    return M.execApi.resume(reviewed).then(function (payload) {
       return settle("resume", payload, "migration-exec-resumed", "Resume requested from the last checkpoint.");
     }).catch(function (error) { return fail("resume", error); });
   }
@@ -132,6 +135,22 @@
   }
 
   function retry() {
+    if (exec.job && exec.job.bundle_worker === true) {
+      var jobId = M.state.jobId;
+      var reviewed = exec.job.retry_review;
+      if (exec.job.id !== jobId || !reviewed || isBusy("retry")) return Promise.resolve(null);
+      busy("retry", true);
+      return M.execApi.retry({ error_classes: ["store-failed"], reviewed: reviewed }).then(function (payload) {
+        busy("retry", false);
+        if (jobId !== M.state.jobId) return null;
+        M.status(t("migration-bundle-retry-staged",
+          "{count} items added to the resume review.", { count: M.fmtInt(payload.queued_for_review) }), "ok");
+        return M.execStream.connect().then(function () {
+          if (jobId === M.state.jobId && M.resumeReview) return M.resumeReview.open();
+          return null;
+        });
+      }).catch(function (error) { return fail("retry", error); });
+    }
     var surfaceFilter = exec.filter.surface;
     var surfaces = surfaceFilter === "all" ? null : [surfaceFilter];
     busy("retry", true);
@@ -283,15 +302,20 @@
   function render() {
     var current = state();
     var running = ACTIVE.indexOf(current) !== -1;
-    var paused = current === "paused";
+    var paused = current === "paused" || current === "pause_requested";
     setDisabled("[data-exec-action=start]", isBusy("start") || running || paused || !draRunReady(),
       "migration-exec-start-blocked",
       "A dry run must pass before the job can start.");
     setDisabled("[data-exec-action=pause]", isBusy("pause") || PAUSABLE.indexOf(current) === -1,
       "migration-exec-pause-unavailable", "Only a running job can be paused.");
-    setDisabled("[data-exec-action=resume]", isBusy("resume") || !paused,
+    setDisabled("[data-exec-action=resume]", isBusy("resume") || (M.state.source === "preview" ? !paused : !M.state.jobId),
       "migration-exec-resume-unavailable", "Only a paused job can be resumed.");
-    setDisabled("[data-exec-action=retry]", isBusy("retry") || !exec.errors.length,
+    var bundleRetry = exec.job && exec.job.bundle_worker === true;
+    var canRetry = bundleRetry
+      ? (current === "paused" || current === "done") && exec.job.id === M.state.jobId &&
+        !!exec.job.retry_review && exec.job.retryable > 0
+      : exec.errors.length > 0;
+    setDisabled("[data-exec-action=retry]", isBusy("retry") || !canRetry,
       "migration-exec-retry-unavailable", "There is no failed item to retry.");
     setDisabled("[data-exec-throttle-apply]", isBusy("throttle") || !running,
       "migration-exec-throttle-unavailable", "The rate limit can only change while the job runs.");
@@ -302,6 +326,7 @@
     }
     renderThrottle();
     renderPriority();
+    if (M.resumeReview) M.resumeReview.reconcile();
   }
 
   M.execControls = {

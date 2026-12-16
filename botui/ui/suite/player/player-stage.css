@@ -111,6 +111,19 @@
     background: var(--id-paper);
 }
 
+#document-viewer .document-text {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: auto;
+    padding: var(--id-space-4);
+    background: var(--id-paper);
+    color: var(--id-ink);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 #image-element {
     max-width: 100%;
     max-height: 100%;
@@ -269,4 +282,18 @@
 .player-app.library-open .player-drawer-backdrop,
 .player-app.queue-open .player-drawer-backdrop {
     display: block;
+}
+.document-text {
+    width: 100%;
+    min-height: 12rem;
+    max-height: 100%;
+    margin: 0;
+    padding: var(--id-space-4);
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--id-ink);
+    background: var(--id-paper);
+    text-align: left;
+    font: 400 var(--id-text-sm)/1.55 var(--id-font-sans);
 }

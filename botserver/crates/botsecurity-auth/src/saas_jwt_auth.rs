@@ -93,6 +93,13 @@ impl AuthProvider for SaasJwtAuthProvider {
             user = user.with_organization(org);
         }
 
+        // #3642 — a bot id is a scope, not a credential. Only the signed
+        // `bot_id` claim of the short-lived `api.exec` assertion may select the
+        // current bot; the caller-supplied `X-Bot-ID` header is not trusted.
+        if let Some(bot_id) = claims.bot_id {
+            user = user.with_current_bot(bot_id);
+        }
+
         Ok(user)
     }
 

@@ -15,6 +15,11 @@ padding-bottom: 16px;
 border-bottom: 1px solid var(--border);
 }
 .app-header h1 { font-size: var(--id-text-2xl); font-weight: 600; }
+.hr-sync-status { font-size: var(--id-text-xs); color: var(--text-secondary); }
+.hr-sync-status[data-state="stale"],
+.hr-sync-status[data-state="partial"] { color: var(--id-warn); }
+.hr-sync-status[data-state="denied"],
+.hr-sync-status[data-state="error"] { color: var(--id-danger-icon); }
 .btn-refresh {
 background: var(--bg-card);
 border: 1px solid var(--border);

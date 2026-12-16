@@ -1,0 +1,211 @@
+/* #3748 — Slides on a short screen keeps one compact command strip. The deck
+   creation bar and the secondary formatting tools move into named sheets, so
+   the canvas gets the height and width back. Desktop keeps the exact flow: a
+   closed sheet renders its body with display:contents and hides its summary. */
+
+.slides-app { width: 100%; container: gb-office / size; }
+
+#slides-app .gb-command-sheet,
+#slides-app .gb-command-sheet > .gb-command-sheet-body { display: contents; }
+#slides-app .gb-command-sheet-toggle { display: none; }
+.gb-command-sheet .gb-command-sheet-title { display: none; }
+
+@container gb-office (max-width: 760px) or (max-height: 480px) {
+  .slides-main {
+    anchor-name: --slides-canvas;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
+
+  .slides-toolbar {
+    position: relative;
+    overflow: visible;
+  }
+
+  /* One 44px identity row and one 44px formatting strip. The create summary
+     sits in the identity row's reserved right gutter. */
+  .slides-toolbar-row {
+    position: relative;
+    flex-wrap: nowrap;
+    min-height: 48px;
+    padding: 4px 8px;
+    box-sizing: border-box;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .slides-toolbar-row::-webkit-scrollbar { display: none; }
+  .slides-toolbar-row-main { padding-right: 8px; }
+  .slides-toolbar-row-format {
+    min-height: 44px;
+    padding: 4px 8px;
+  }
+  .slides-toolbar .toolbar-format {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 4px;
+  }
+  .slides-toolbar .toolbar-left {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+  .slides-toolbar .toolbar-center { flex: 1 1 0; min-width: 96px; }
+  .slides-toolbar .toolbar-right {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 42%;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .slides-title-input {
+    min-width: 0;
+    width: auto;
+    max-width: none;
+    flex: 1 1 auto;
+    font-size: var(--id-text-md);
+  }
+  .slides-toolbar .btn-icon,
+  .slides-toolbar .gb-cp-trigger,
+  .slides-toolbar-row-format .btn-icon {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0;
+    flex: 0 0 44px;
+  }
+  .slides-toolbar-row-format .toolbar-format > .toolbar-group:first-child {
+    flex: 0 0 auto;
+  }
+  .toolbar-overflow-btn { min-width: 44px; min-height: 44px; }
+  .slides-deck-prompt-status:empty { display: none; }
+
+  /* Both sheets open from a real 44px button in the toolbar and grow from the
+     bottom edge of the canvas, so they stay inside the pane and never cover the
+     identity row. The same button closes them (popovertarget toggles), and
+     Escape or a tap outside dismisses. */
+  #slides-app .slides-toolbar .gb-command-sheet-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    cursor: pointer;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+  }
+  #slides-app .slides-toolbar .gb-command-sheet-toggle:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+  }
+  #slides-app .slides-toolbar .gb-command-sheet { display: none; }
+  #slides-app .slides-toolbar .gb-command-sheet:popover-open {
+    display: flex;
+    position: fixed;
+    inset: auto;
+    /* Fallback for browsers without anchor positioning: a bottom sheet across
+       the viewport, still bounded and scrollable. */
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    position-anchor: --slides-canvas;
+    left: anchor(--slides-canvas left);
+    bottom: anchor(--slides-canvas bottom);
+    width: anchor-size(--slides-canvas width);
+    z-index: var(--z-fixed);
+    flex-direction: column;
+    gap: 10px;
+    box-sizing: border-box;
+    max-block-size: calc(var(--gb-usable-height, 85dvh) - 120px);
+    max-block-size: min(62cqb, calc(var(--gb-usable-height, 100cqh) - 120px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
+    padding: 12px;
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    border: 1px solid var(--id-line);
+    border-block-end: 0;
+    border-radius: var(--id-radius-control, var(--id-radius-sm)) var(--id-radius-control, var(--id-radius-sm)) 0 0;
+    box-shadow: var(--id-shadow-float);
+  }
+  #slides-app .slides-toolbar .gb-command-sheet::backdrop {
+    background: color-mix(in srgb, var(--id-overlay) 70%, transparent);
+  }
+  /* No control may cover the caret: while a sheet is open the canvas reserves
+     its height at the scroll end, so a caret or object scrolled into view stops
+     above the sheet. */
+  #slides-app:has(.gb-command-sheet:popover-open) :is(.slides-content, .sl-canvas-scroll) {
+    scroll-padding-block-end: min(62cqb, calc(var(--gb-usable-height, 100cqh) - 120px));
+  }
+  #slides-app .slides-toolbar .gb-command-sheet:popover-open > .gb-command-sheet-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  #slides-app .slides-toolbar .gb-command-sheet .gb-command-sheet-title {
+    display: block;
+    margin: 0;
+    color: var(--id-muted);
+    font: 600 var(--id-text-sm)/1.4 var(--id-font-sans);
+  }
+
+  /* Creation sheet: prompt, audience, count, Generate and Refine stack and
+     scroll; progress stays outside in #slidesDeckPromptStatus. */
+  .slides-create-sheet .slides-deck-prompt,
+  .slides-create-sheet .slides-deck-refine {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0;
+  }
+  .slides-create-sheet .slides-deck-prompt-label {
+    flex: 1 1 100%;
+  }
+  .slides-create-sheet .slides-deck-prompt-input {
+    flex: 1 1 100%;
+    min-width: 0;
+    min-height: 44px;
+    font-size: var(--id-text-md);
+  }
+  .slides-create-sheet .slides-deck-prompt-count,
+  .slides-create-sheet .slides-deck-prompt-audience {
+    flex: 1 1 calc(50% - 4px);
+    width: auto;
+    min-height: 44px;
+    font-size: var(--id-text-md);
+  }
+  .slides-create-sheet .btn-icon {
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 14px;
+    flex: 0 0 auto;
+  }
+
+  /* Formatting sheet: everything past positioned text and More scrolls. */
+  .slides-format-sheet .toolbar-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .slides-format-sheet .toolbar-divider { display: none; }
+  .slides-format-sheet .sl-select {
+    min-height: 44px;
+    height: 44px;
+    font-size: var(--id-text-md);
+  }
+  .slides-format-sheet .sl-color .gb-cp-trigger {
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+  }
+}

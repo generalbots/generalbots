@@ -97,6 +97,24 @@ mail-dialog-start-date = Дата начала
 mail-dialog-end-date = Дата окончания
 
 # semantic i18n key (#2542)
+mail-autoreply-error-date-invalid = Укажите корректные дату начала и дату окончания.
+
+# semantic i18n key (#2542)
+mail-autoreply-error-end-before-start = Выберите дату окончания позже даты начала.
+
+# semantic i18n key (#2542)
+mail-autoreply-error-body = Напишите ответ, который получат люди.
+
+# semantic i18n key (#2542)
+mail-autoreply-saving = Сохранение…
+
+# semantic i18n key (#2542)
+mail-autoreply-saved = Настройки автоответа сохранены.
+
+# semantic i18n key (#2542)
+mail-autoreply-save-failed = Не удалось сохранить автоответ. Повторите попытку.
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = Отправьте только людям в моей организации.
 
 # semantic i18n key (#2542)
@@ -213,6 +231,19 @@ mail-signatures-empty-action = Создать подпись
 mail-rules-empty-title = Пока никаких правил.
 mail-rules-empty-desc = Файлы правил, звезды или удаляет входящую почту автоматически, например, все от отправителя.
 mail-rules-empty-action = Создать правило
+mail-rules-error-title = Не удалось загрузить ваши правила
+mail-rules-error-desc = Не удалось загрузить список правил. Проверьте подключение и повторите попытку.
+mail-rule-updating = Обновление…
+mail-rule-enabled = Правило включено
+mail-rule-disabled = Правило отключено
+mail-rule-update-failed = Не удалось обновить правило. Повторите попытку.
+
+mail-rule-name-required = Дайте правилу название.
+mail-rule-sender-required = Укажите часть адреса отправителя, например @company.com.
+mail-rule-scope-hint = Проверяются только новые входящие письма. Сообщения, уже находящиеся в ящике, не изменяются.
+mail-rule-effect = Новые подходящие письма будут обработаны так: { $action }.
+mail-rule-created = Правило «{ $name }» создано
+mail-rule-create-failed = Не удалось создать правило. Повторите попытку.
 
 mail-recipient-suggestions = Recipient suggestions
 
@@ -299,6 +330,7 @@ mail-recipient-source-recent = Недавние
 mail-recipient-source-directory = Каталог
 mail-recipient-scope = Подсказки для { $account }
 mail-recipient-invalid = { $address } — недопустимый адрес электронной почты.
+mail-recipient-domain-unknown = { $address } — не полный адрес электронной почты, и домен организации не настроен.
 mail-recipient-duplicate = { $address } уже получатель.
 mail-recipient-count = Получателей выбрано: { $count }
 mail-recipient-added = Добавлено адресов: { $count }
@@ -307,17 +339,32 @@ mail-recipient-removed = { $address } удалён
 mail-recipient-moved = { $address } перемещён в { $field }.
 mail-recipient-move = Переместить получателя
 mail-recipient-move-to = Переместить в
+mail-recipient-move-heading = Переместить { $address } в…
 mail-recipient-remove = Удалить { $address }
 mail-recipient-required = Добавьте хотя бы одного получателя.
 mail-recipient-fix-invalid = Исправьте выделенный адрес перед отправкой: { $address }
 mail-compose-minimize = Свернуть
 mail-attachment-inline = В тексте
+mail-attachment-unreadable = Не удалось прочитать { $name }. Сообщение не отправлено: удалите это вложение или выберите файл заново.
+mail-attachment-unreadable-generic = Не удалось прочитать вложение. Сообщение не отправлено: удалите его или выберите файл заново.
 mail-schedule-date-required = Выберите дату и время
 mail-schedule-datetime-invalid = Выберите корректные дату и время
+mail-schedule-future-required = Выберите будущие дату и время
+mail-schedule-unavailable = Планирование недоступно. Сообщение останется в Черновиках.
+mail-schedule-created = Запланировано на { $when }
 mail-draft-kept = Черновик сохранён на этом устройстве
 mail-draft-restored = Черновик восстановлен
+
+mail-compose-discard-title = Удалить этот черновик?
+mail-compose-discard-message = Окно закроется и удалит получателей, тему, текст и неотправленные вложения, включая копию на этом устройстве.
+mail-compose-discard-confirm = Удалить черновик
+mail-compose-discard-cancel = Продолжить редактирование
 mail-draft-unsent = Есть неотправленный черновик.
 mail-draft-restore-action = Восстановить черновик
+mail-draft-replace-title = Заменить ответ, который вы пишете?
+mail-draft-replace-message = Восстановить «{ $subject }»? Это заменит получателя, тему и текст в этом окне. Ваш ответ сохранится, если вы продолжите писать.
+mail-draft-replace-confirm = Заменить черновиком
+mail-draft-replace-cancel = Продолжить ответ
 mail-draft-attachment-missing = Прикрепите { $name } снова: файл слишком большой.
 mail-draft-local-failed = Черновик останется только в этом окне: хранилище браузера заполнено.
 mail-signature-editor-title = Конструктор подписи
@@ -462,6 +509,24 @@ mail-assist-offline = Создано из выбранного текста бе
 mail-assist-use-draft = Использовать как черновик ответа
 mail-assist-disclaimer = Текст ИИ может ошибаться. Проверьте факты, имена, даты и вложения перед отправкой.
 mail-assist-failed = Помощник не смог ответить. Повторите попытку.
+mail-smart-reply-title = Умные ответы
+mail-smart-reply-preparing = Подготовка предложений…
+mail-smart-reply-unavailable = Умные ответы недоступны. Напишите ответ или повторите попытку.
+mail-smart-reply-templates = Шаблоны ответов
+mail-smart-reply-question-1 = Да — я могу помочь.
+mail-smart-reply-question-2 = Мне нужна ещё одна деталь для точного ответа. Можете уточнить?
+mail-smart-reply-question-3 = Я проверю факты и отвечу точной информацией.
+mail-smart-reply-scheduling-1 = Предложенное время мне подходит.
+mail-smart-reply-scheduling-2 = Я не могу в это время. Можем выбрать другое?
+mail-smart-reply-scheduling-3 = Пожалуйста, подтвердите удобное для вас время.
+mail-smart-reply-thanks-1 = Пожалуйста.
+mail-smart-reply-thanks-2 = Рад, что это помогло.
+mail-smart-reply-thanks-3 = Спасибо за обновление.
+mail-smart-reply-data-1 = Я могу отправить запрошенный элемент.
+mail-smart-reply-data-2 = Я проверю, что у меня есть, и поделюсь.
+mail-smart-reply-data-3 = Какой элемент вам нужен? Я хочу отправить правильный.
+mail-smart-reply-stale = Сообщение изменилось. Выберите ответ снова.
+mail-smart-reply-ready = Ответ для { $name } готов к проверке
 mail-followup-title = Создать из этой переписки
 mail-followup-status = Подготовлено — ещё не создано
 mail-followup-destination = Назначение
@@ -500,6 +565,24 @@ mail-account-label = Почтовый ящик
 mail-account-setup-hint = Укажите адрес ящика и имена серверов входящей и исходящей почты вашего провайдера. Ничего не сохраняется, пока подключение не проверено.
 mail-accounts = Учётные записи
 mail-add-account = Добавить ящик
+
+# First-run sender/setup failures (#3831) — no server field names here.
+mail-setup-missing-sender = Добавьте учётную запись электронной почты, чтобы отправить это сообщение. Ничего не отправлено.
+mail-setup-missing-sender-detail = Ваше сообщение остаётся открытым. После настройки учётной записи проверьте его и нажмите «Отправить».
+mail-setup-auth-expired = Сеанс почты истёк или был отклонён. Ничего не отправлено.
+mail-setup-auth-expired-detail = Войдите в учётную запись снова и повторите отправку. Ваше сообщение остаётся открытым.
+mail-setup-permission = Этой учётной записи не разрешено отправлять почту. Ничего не отправлено.
+mail-setup-permission-detail = Используйте другого отправителя или попросите администратора выдать разрешение, затем повторите попытку.
+mail-setup-load-failed = Не удалось загрузить ваши учётные записи почты. Ничего не отправлено.
+mail-setup-load-failed-detail = Проверьте подключение и повторите попытку.
+mail-setup-unreachable = Не удалось связаться с почтовым сервером. Ничего не отправлено.
+mail-setup-unreachable-detail = Проверьте подключение и настройки сервера учётной записи, затем повторите попытку.
+mail-setup-choose-account = Выберите учётную запись для отправки этого сообщения. Ничего не отправлено.
+mail-setup-choose-account-detail = Выберите одну из ваших учётных записей почты и снова нажмите «Отправить».
+mail-setup-choose-account-action = Выбрать учётную запись
+mail-setup-loading = Загрузка учётных записей почты…
+mail-setup-unknown = Почта не смогла отправить это сообщение. Ничего не отправлено.
+mail-setup-unknown-detail = Повторите попытку. Если это повторяется, проверьте настройку учётной записи.
 mail-apply = Применить
 mail-archive-denied = Сеанс истёк. Войдите снова, чтобы архивировать почту.
 mail-archive-done = В архив. Перемещено бесед: { $count }.
@@ -538,11 +621,16 @@ mail-chat-includes = Что будет добавлено
 mail-chat-insert = Добавить в черновик ответа
 mail-chat-inserted = Добавлено в черновик ответа. Проверьте и отправьте, когда будете готовы.
 mail-chat-messages = Писем в беседе: { $count }
+mail-chat-opening = Открываем беседу…
 mail-chat-question = Ваш вопрос
 mail-chat-question-prefix = Вопрос: { $question }
+mail-chat-question-required = Сначала напишите вопрос.
 mail-chat-reference = Письмо: { $subject }
 mail-chat-remove-context = Убрать контекст
 mail-chat-review = Проверьте контекст, затем добавьте его в черновик чата.
+mail-chat-review-empty = Сначала подготовьте ответ в Chat, затем проверьте его здесь.
+mail-chat-review-ready = Ответ готов. Проверьте его, прежде чем добавлять в черновик.
+mail-chat-review-stale = Черновик изменился, пока готовился ответ. Проверьте предложение ещё раз.
 mail-chat-sender = От: { $sender }
 mail-chat-type-mail = письмо
 mail-chat-unavailable = Чат сейчас недоступен. Откройте Chat и попробуйте снова.
@@ -554,6 +642,7 @@ mail-count-one = 1 беседа
 mail-density-comfortable = Свободная
 mail-density-compact = Компактная
 mail-draft-reply-chat = Составить ответ на это письмо
+mail-reply-target-required = Выберите сообщение для ответа.
 mail-empty-setup-action = Добавить ящик
 mail-empty-setup-desc = Для почты нужен ящик. Укажите адрес и серверы провайдера; подключение проверяется перед сохранением.
 mail-empty-setup-title = Подключите первый ящик
@@ -596,6 +685,14 @@ mail-reading-pane-hide = Скрыть панель чтения
 mail-reading-pane-show = Показать панель чтения
 mail-refresh = Обновить
 mail-shortcut-archive = Архивировать беседу
+mail-forwarded-message = Пересланное сообщение
+mail-forward-from = От: { $value }
+mail-forward-date = Дата: { $value }
+mail-forward-subject = Тема: { $value }
+mail-forward-empty = В исходном сообщении нет текста.
+mail-forward-attachments = Вложения: { $value }
+mail-forward-load-failed = Не удалось загрузить исходное сообщение, поэтому оно не было переслано.
+mail-forward-attachments-unnamed = Вложения: включены (имена файлов недоступны)
 mail-shortcut-compose = Новое письмо
 mail-shortcut-disabled-hint = Горячие клавиши не работают, пока вы печатаете в поле.
 mail-shortcut-forward = Переслать
@@ -622,3 +719,19 @@ mail-tracking-prefs-saved = Настройки уведомлений сохра
 mail-tracking-prefs-failed = Настройки уведомлений не сохранены.
 mail-count-selected = Выбрано: { $count }
 mail-search-results = Результатов: { $count } по запросу «{ $query }»
+mail-search-load-more = Загрузить ещё
+mail-search-loaded = Загружено { $count } по запросу «{ $query }»
+mail-search-loaded-count = Загружено { $count }
+
+# #3675 — Mail compose toolbar commands (mail keeps its own namespace).
+mail-command-attach = Прикрепить файл
+mail-command-bold = Жирный
+mail-command-italic = Курсив
+mail-command-underline = Подчёркнутый
+mail-command-bulleted-list = Маркированный список
+mail-command-numbered-list = Нумерованный список
+mail-command-insert-link = Вставить ссылку
+mail-command-insert-image = Вставить изображение
+mail-command-insert-template = Вставить шаблон
+mail-command-insert-signature = Вставить подпись
+mail-placeholder-email = you@example.com

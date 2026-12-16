@@ -171,6 +171,16 @@ background, text_align, vertical_align, border`, `core.rs:298-325`).
 `RangeResponse` is `{cells: {"row,col": CellData}, total_rows, total_cols,
 range_start, range_end}`.
 
+`RangeRequest` carries zero-based indexes. `POST /api/sheet/range` serves at
+most 1,000 rows × 256 columns per request; a larger, inverted or out-of-grid
+rectangle is refused with `400` and an `error` naming the requested rectangle
+before the worksheet map is walked (`handlers/cell_structure.rs:222-242`,
+`handlers/window.rs:90-98`). The grid asks only for the visible window plus a
+five-row overscan. `total_rows` and `total_cols` are the last used indexes of
+the worksheet, served from a per-session cache keyed by the session, the
+worksheet and the session revision plus workbook timestamp, so an unchanged
+viewport does not rescan every cell (`handlers/range_bounds.rs:50-106`).
+
 `PasteRequest` is `{sheet_id, worksheet_index, start_row, start_col, html,
 mode}` where `mode` is `"all"`, `"values"` or `"formats"`; `html` is the
 clipboard's HTML table. Tables are created and deleted with `TableRequest`

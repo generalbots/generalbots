@@ -306,6 +306,12 @@
     };
   }
 
+  function generatedBackgroundSnapshot() {
+    var bg = typeof document !== "undefined" ? document.getElementById("canvas-bg-svg") : null;
+    var html = bg && bg.innerHTML ? bg.innerHTML.trim() : "";
+    return html.indexOf("<svg") === 0 ? { svg: html } : null;
+  }
+
   root.GBCanvasDrawCodec = {
     version: 3,
     typeCodes: TYPE_CODES,
@@ -315,6 +321,7 @@
     decodeElements: decodeElements,
     encodeDocument: encodeDocument,
     decodeDocument: decodeDocument,
+    generatedBackgroundSnapshot: generatedBackgroundSnapshot,
     measure: measure,
   };
 })(typeof window !== "undefined" ? window : this);

@@ -81,20 +81,9 @@ async function downloadSelected() {
 
 async function exportPaths(paths, folder, bucket) {
     showNotification("Building archive" + (folder ? " for " + folder : "") + "...", "info");
-    var token = "";
-    try {
-        token =
-            (window.getGBAccessToken && window.getGBAccessToken()) ||
-            localStorage.getItem("gb-access-token") ||
-            sessionStorage.getItem("gb-access-token") ||
-            "";
-    } catch (e) { window.gbLogError ? gbLogError(e, "exportPaths") : console.error("exportPaths", e); }
     var res = await fetch(API_BASE + "/export", {
         method: "POST",
-        headers: Object.assign(
-            { "Content-Type": "application/json" },
-            token ? { Authorization: "Bearer " + token } : {},
-        ),
+        headers: driveAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
             bucket: bucket || getEffectiveBucket(),
             scope: currentScope,

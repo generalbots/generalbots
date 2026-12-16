@@ -57,6 +57,9 @@
       });
       return true;
     }
+    if (entry.kind === "groups") {
+      return !!(window.GBNotesGroups && window.GBNotesGroups.restore(entry.before));
+    }
     return false;
   }
 

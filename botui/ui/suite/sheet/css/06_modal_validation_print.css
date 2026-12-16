@@ -40,3 +40,33 @@
     background: color-mix(in srgb, var(--id-accent) 10%, transparent);
 }
 
+
+/* #3807 — quick-print dialog: preview and settings share one row, and the
+   settings column stacks under the preview on narrow viewports so every
+   control (including Cancel) stays reachable at 320 px. */
+.sheet-print-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(13rem, 18rem);
+    gap: 1rem;
+}
+
+.sheet-print-layout .print-preview-frame {
+    min-block-size: 0;
+    overflow: auto;
+}
+
+.sheet-print-layout .print-preview-result iframe {
+    display: block;
+    width: 100%;
+}
+
+@media (max-width: 640px) {
+    .sheet-print-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sheet-print-layout :is(input, select, button) {
+        min-block-size: 44px;
+        font-size: 1rem;
+    }
+}

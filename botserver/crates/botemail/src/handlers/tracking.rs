@@ -365,6 +365,14 @@ pub async fn get_tracking_status(
     Ok(Json(ApiResponse { success: true, data: Some(record), message: None }))
 }
 
+/// Kept as one string so the offline guard can verify the owner join (#GHSA-r5vx-4997-379x).
+const TRACKING_RECORD_SQL: &str =
+    "SELECT t.tracking_id, t.account_id, t.to_email, t.subject, t.sent_at, t.read_at, t.read_count, \
+     t.eligible_read_count, t.last_activity_at, t.revoked_at \
+     FROM sent_email_tracking t \
+     JOIN user_email_accounts a ON a.id = t.account_id \
+     WHERE t.tracking_id = $1 AND a.user_id = $2 AND a.is_active = true";
+
 pub(crate) fn get_tracking_record(
     pool: Arc<crate::models::DbPool>,
     user_id: Uuid,
@@ -375,6 +383,8 @@ pub(crate) fn get_tracking_record(
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)]
         tracking_id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        account_id: Uuid,
         #[diesel(sql_type = diesel::sql_types::Text)]
         to_email: String,
         #[diesel(sql_type = diesel::sql_types::Text)]
@@ -392,19 +402,14 @@ pub(crate) fn get_tracking_record(
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
         revoked_at: Option<DateTime<Utc>>,
     }
-    let row: Row = diesel::sql_query(
-        "SELECT t.tracking_id, t.to_email, t.subject, t.sent_at, t.read_at, t.read_count, \
-                t.eligible_read_count, t.last_activity_at, t.revoked_at \
-         FROM sent_email_tracking t \
-         JOIN user_email_accounts a ON a.id = t.account_id \
-         WHERE t.tracking_id = $1 AND a.user_id = $2 AND a.is_active = true",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(tracking_id)
-    .bind::<diesel::sql_types::Uuid, _>(user_id)
-    .get_result(&mut conn)
-    .map_err(|error| format!("Tracking record not found: {error}"))?;
+    let row: Row = diesel::sql_query(TRACKING_RECORD_SQL)
+        .bind::<diesel::sql_types::Uuid, _>(tracking_id)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .get_result(&mut conn)
+        .map_err(|error| format!("Tracking record not found: {error}"))?;
     Ok(status_from_row(TrackingFacts {
         tracking_id: row.tracking_id,
+        account_id: row.account_id,
         to_email: row.to_email,
         subject: row.subject,
         sent_at: row.sent_at,
@@ -418,6 +423,7 @@ pub(crate) fn get_tracking_record(
 
 struct TrackingFacts {
     tracking_id: Uuid,
+    account_id: Uuid,
     to_email: String,
     subject: String,
     sent_at: DateTime<Utc>,
@@ -432,6 +438,7 @@ fn status_from_row(facts: TrackingFacts) -> TrackingStatusResponse {
     let summary = estimate(i64::from(facts.read_count), i64::from(facts.eligible_read_count));
     TrackingStatusResponse {
         tracking_id: facts.tracking_id.to_string(),
+        account_id: facts.account_id.to_string(),
         to_email: facts.to_email,
         subject: facts.subject,
         sent_at: facts.sent_at.to_rfc3339(),
@@ -473,13 +480,23 @@ pub async fn list_sent_emails_tracking(
 }
 
 /// Kept as one string so the offline guard can verify the bind order (#3029).
-pub(crate) fn tracking_list_sql(read_filter: &str) -> String {
+///
+/// `narrowed_to_account` appends a fourth placeholder, `$4`, so a caller can
+/// restrict the page to one of its own mailboxes. The owner join and
+/// `a.user_id = $1` stay in every spelling: the filter only narrows rows the
+/// caller already owns, it never widens the scope.
+pub(crate) fn tracking_list_sql(read_filter: &str, narrowed_to_account: bool) -> String {
+    let account_filter = if narrowed_to_account {
+        " AND t.account_id = $4"
+    } else {
+        ""
+    };
     format!(
-        "SELECT t.tracking_id, t.to_email, t.subject, t.sent_at, t.read_at, t.read_count, \
+        "SELECT t.tracking_id, t.account_id, t.to_email, t.subject, t.sent_at, t.read_at, t.read_count, \
                 t.eligible_read_count, t.last_activity_at, t.revoked_at \
          FROM sent_email_tracking t \
          JOIN user_email_accounts a ON a.id = t.account_id \
-         WHERE a.user_id = $1 AND a.is_active = true{read_filter} \
+         WHERE a.user_id = $1 AND a.is_active = true{read_filter}{account_filter} \
          ORDER BY t.sent_at DESC LIMIT $2 OFFSET $3"
     )
 }
@@ -489,7 +506,6 @@ pub(crate) fn list_tracking_records(
     user_id: Uuid,
     query: ListTrackingQuery,
 ) -> Result<Vec<TrackingStatusResponse>, String> {
-    let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
     let limit = query.limit.unwrap_or(50).clamp(1, 200);
     let offset = query.offset.unwrap_or(0).max(0);
     let read_filter = match query.filter.as_deref() {
@@ -498,10 +514,23 @@ pub(crate) fn list_tracking_records(
         Some("unknown") => " AND t.eligible_read_count = 0 AND t.read_count > 0",
         _ => "",
     };
+    // `account_id` narrows an already owner-scoped page. A malformed id cannot
+    // match a mailbox, so it answers an empty page instead of falling back to
+    // every mailbox the caller owns.
+    let account_scope = match query.account_id.as_deref().map(str::trim) {
+        None | Some("") => None,
+        Some(raw) => match Uuid::parse_str(raw) {
+            Ok(account_id) => Some(account_id),
+            Err(_) => return Ok(Vec::new()),
+        },
+    };
+    let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
     #[derive(QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)]
         tracking_id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        account_id: Uuid,
         #[diesel(sql_type = diesel::sql_types::Text)]
         to_email: String,
         #[diesel(sql_type = diesel::sql_types::Text)]
@@ -519,17 +548,28 @@ pub(crate) fn list_tracking_records(
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
         revoked_at: Option<DateTime<Utc>>,
     }
-    let rows: Vec<Row> = diesel::sql_query(tracking_list_sql(read_filter))
-        .bind::<diesel::sql_types::Uuid, _>(user_id)
-        .bind::<diesel::sql_types::BigInt, _>(limit)
-        .bind::<diesel::sql_types::BigInt, _>(offset)
-        .load(&mut conn)
-        .map_err(|error| format!("Query failed: {error}"))?;
+    let sql = tracking_list_sql(read_filter, account_scope.is_some());
+    let rows: Vec<Row> = match account_scope {
+        Some(account_id) => diesel::sql_query(sql)
+            .bind::<diesel::sql_types::Uuid, _>(user_id)
+            .bind::<diesel::sql_types::BigInt, _>(limit)
+            .bind::<diesel::sql_types::BigInt, _>(offset)
+            .bind::<diesel::sql_types::Uuid, _>(account_id)
+            .load(&mut conn)
+            .map_err(|error| format!("Query failed: {error}"))?,
+        None => diesel::sql_query(sql)
+            .bind::<diesel::sql_types::Uuid, _>(user_id)
+            .bind::<diesel::sql_types::BigInt, _>(limit)
+            .bind::<diesel::sql_types::BigInt, _>(offset)
+            .load(&mut conn)
+            .map_err(|error| format!("Query failed: {error}"))?,
+    };
     Ok(rows
         .into_iter()
         .map(|row| {
             status_from_row(TrackingFacts {
                 tracking_id: row.tracking_id,
+                account_id: row.account_id,
                 to_email: row.to_email,
                 subject: row.subject,
                 sent_at: row.sent_at,
@@ -562,6 +602,17 @@ pub async fn get_tracking_stats(
     Ok(Json(ApiResponse { success: true, data: Some(stats), message: None }))
 }
 
+/// Kept as one string so the offline guard can verify the owner join (#GHSA-r5vx-4997-379x).
+const TRACKING_STATS_SQL: &str = "SELECT COUNT(*) AS total_sent, \
+                COUNT(*) FILTER (WHERE t.is_read = true) AS total_read, \
+                COALESCE(SUM(t.eligible_read_count), 0) AS total_estimated, \
+                CAST(AVG(EXTRACT(EPOCH FROM (t.read_at - t.sent_at)) / 3600) \
+                    FILTER (WHERE t.is_read = true) AS DOUBLE PRECISION) \
+                    AS avg_time_hours \
+         FROM sent_email_tracking t \
+         JOIN user_email_accounts a ON a.id = t.account_id \
+         WHERE a.user_id = $1 AND a.is_active = true";
+
 fn calculate_tracking_stats(
     pool: Arc<crate::models::DbPool>,
     user_id: Uuid,
@@ -578,19 +629,10 @@ fn calculate_tracking_stats(
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Double>)]
         avg_time_hours: Option<f64>,
     }
-    let stats: StatsRow = diesel::sql_query(
-        "SELECT COUNT(*) AS total_sent, \
-                COUNT(*) FILTER (WHERE t.is_read = true) AS total_read, \
-                COALESCE(SUM(t.eligible_read_count), 0) AS total_estimated, \
-                AVG(EXTRACT(EPOCH FROM (t.read_at - t.sent_at)) / 3600) \
-                    FILTER (WHERE t.is_read = true) AS avg_time_hours \
-         FROM sent_email_tracking t \
-         JOIN user_email_accounts a ON a.id = t.account_id \
-         WHERE a.user_id = $1 AND a.is_active = true",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(user_id)
-    .get_result(&mut conn)
-    .map_err(|error| format!("Stats query failed: {error}"))?;
+    let stats: StatsRow = diesel::sql_query(TRACKING_STATS_SQL)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .get_result(&mut conn)
+        .map_err(|error| format!("Stats query failed: {error}"))?;
     let read_rate = if stats.total_sent > 0 {
         (stats.total_read as f64 / stats.total_sent as f64) * 100.0
     } else {

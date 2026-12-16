@@ -25,7 +25,7 @@ function hasChange(rows, key) {
     return row.changes.some(function (c) { return c.key === key; });
   });
 }
-test("all five shipped modules bind one namespace and expose their helpers", function () {
+test("all seven shipped modules bind one namespace and expose their helpers", function () {
   assert(M && typeof M.tr === "function", "master namespace missing");
   ["fresh", "load", "init", "save", "clone", "deckId", "storeKey", "defaultFlat",
     "mutate", "setMasterToken", "undo", "redo", "canUndo", "canRedo", "theme",
@@ -43,6 +43,11 @@ test("all five shipped modules bind one namespace and expose their helpers", fun
   ].forEach(function (name) { assert(typeof M[name] === "function", "M." + name + " missing"); });
   ["buildLayoutPanel", "buildBrandPanel", "buildTemplatesPanel"
   ].forEach(function (name) { assert(typeof M[name] === "function", "M." + name + " missing"); });
+  ["review", "reviewSummary", "reviewContent", "buildReviewPanel", "applyReviewSuggestion"
+  ].forEach(function (name) { assert(typeof M[name] === "function", "M." + name + " missing"); });
+  var live = M.reviewContent(M.fresh());
+  assert(live && live.content && Object.keys(live.content).length === 0,
+    "reviewContent should be empty without a rendered deck");
 });
 
 test("fresh master state is deterministic and has one complete default theme", function () {

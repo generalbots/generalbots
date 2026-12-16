@@ -105,9 +105,10 @@ impl WebhookSubscription {
     /// secrets remain valid until explicitly removed after the grace window.
     #[must_use]
     pub fn secret_is_valid(&self, id: &str, value: &str) -> bool {
-        self.secrets
-            .iter()
-            .any(|secret| secret.id == id && secret.value == value)
+        self.secrets.iter().any(|secret| {
+            secret.id == id
+                && super::signing::constant_time_eq(secret.value.as_bytes(), value.as_bytes())
+        })
     }
 
     /// Rotates in a new signing secret without invalidating signatures still

@@ -116,7 +116,8 @@ pub fn configure_video_routes() -> Router<Arc<AppState>> {
         .route("/api/video/motion-templates", get(list_motion_templates))
         .route(
             "/api/video/image-to-video",
-            post(create_image_to_video)
+            get(list_image_to_video_runs)
+                .post(create_image_to_video)
                 .layer(upload_policy::body_limit(upload_policy::UploadClass::Image)),
         )
         .route(

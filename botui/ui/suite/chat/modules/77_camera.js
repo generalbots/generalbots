@@ -65,22 +65,23 @@
     return false;
   }
 
-  function stageAndSend(file) {
+  function stageFile(file) {
     var input = document.getElementById("messageFile");
     if (!input || !file) return false;
     try {
       var transfer = new DataTransfer();
       transfer.items.add(file);
       input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
     } catch (e) {
       notify(tr("chat-camera-error", "Could not attach the photo."), "error");
       return false;
     }
-    if (typeof window.sendMessage === "function") {
-      window.sendMessage("");
-      return true;
-    }
-    return false;
+    notify(
+      tr("chat-camera-attached", "Photo attached. Review it and press Send."),
+      "success",
+    );
+    return true;
   }
 
   function capture(video) {
@@ -106,9 +107,9 @@
         return;
       }
       var file = new File([blob], "camera-" + Date.now() + ".jpg", { type: "image/jpeg" });
-      var sent = stageAndSend(file);
+      var attached = stageFile(file);
       close();
-      if (sent) notify(tr("chat-camera-sent", "Photo sent."), "success");
+      if (!attached) notify(tr("chat-camera-error", "Could not attach the photo."), "error");
     }, "image/jpeg", 0.9);
   }
 
@@ -341,7 +342,7 @@
       fallback.addEventListener("change", function () {
         var file = fallback.files && fallback.files[0];
         fallback.value = "";
-        if (file) stageAndSend(file);
+        if (file) stageFile(file);
       });
     }
   }
@@ -355,5 +356,9 @@
 
   bind();
   document.addEventListener("gb-chat-ready", bind);
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden || document.visibilityState === "hidden") close();
+  });
+  window.addEventListener("pagehide", close);
   window.GBWebcam = { open: open, close: close };
 })();

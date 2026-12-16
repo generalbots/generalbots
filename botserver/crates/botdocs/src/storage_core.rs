@@ -83,6 +83,15 @@ pub fn create_new_document(owner_id: &str) -> Document {
         styles: None,
         toc: None,
         track_changes_enabled: false,
+        // A document created inside the app starts at the same default level
+        // the Sheets enterprise policy uses. It is an explicit stored value,
+        // not an implicit fallback for a package that arrived unclassified.
+        classification: Some(serde_json::json!({
+            "level": "internal",
+            "label": "Internal",
+            "exportAuthorized": true,
+            "shareable": false
+        })),
     }
 }
 
@@ -373,6 +382,13 @@ pub async fn load_docx_from_bytes(
         Err(_) => convert_docx_to_html(bytes)?,
     };
 
+    // #3718 — a DOCX that travelled with its own label keeps it. A package
+    // with no custom properties stays unclassified; the export/preview gates
+    // then refuse rather than inventing a level.
+    let classification = botsecurity_core::artifact_classification::read_ooxml_classification(bytes)
+        .ok()
+        .and_then(|classification| serde_json::to_value(classification).ok());
+
     Ok(Document {
         id: doc_id,
         title: file_name.to_string(),
@@ -390,6 +406,7 @@ pub async fn load_docx_from_bytes(
         styles: None,
         toc: None,
         track_changes_enabled: false,
+        classification,
     })
 }
 

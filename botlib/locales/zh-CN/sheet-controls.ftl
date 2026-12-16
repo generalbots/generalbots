@@ -174,3 +174,7 @@ sheet-ctrl-snap-unsaved = 在创建服务器快照前请先保存工作簿。
 sheet-ctrl-snap-offline = 服务器未响应；需要服务器签名。
 sheet-ctrl-snap-create-error = 无法创建快照：{code}
 sheet-ctrl-snap-verify-error = 无法验证快照：{code}
+
+# CI i18n remediation
+sheet-format-applied = Applied
+sheet-font-size-error = Enter a size from 1 to 200.

@@ -11,10 +11,10 @@ graph LR
   bot_domains -.->|branch_id| branches
   bot_domains -.->|org_id| organizations
   cloud_voucher_redemptions -->|branch_id| branches
-  cloud_voucher_redemptions -->|contact_id| crm_contacts
+  cloud_voucher_redemptions -->|contact_id| xrm_contacts
   cloud_voucher_redemptions -->|org_id| organizations
   cloud_voucher_redemptions -->|voucher_id| cloud_vouchers
-  cloud_vouchers -.->|created_by| crm_contacts
+  cloud_vouchers -.->|created_by| xrm_contacts
   cloud_workspaces -.->|branch_id| branches
   workspace_resources -->|workspace_id| cloud_workspaces
 ```
@@ -25,9 +25,9 @@ graph LR
 | `bot_domains` | `branch_id` | `branches` | yes | migrations |
 | `bot_domains` | `org_id` | `organizations` | yes | migrations |
 | `cloud_voucher_redemptions` | `branch_id` | `branches` | no | migrations |
-| `cloud_voucher_redemptions` | `contact_id` | `crm_contacts` | no | migrations |
+| `cloud_voucher_redemptions` | `contact_id` | `xrm_contacts` | no | migrations |
 | `cloud_voucher_redemptions` | `org_id` | `organizations` | no | migrations |
 | `cloud_voucher_redemptions` | `voucher_id` | `cloud_vouchers` | no | migrations |
-| `cloud_vouchers` | `created_by` | `crm_contacts` | yes | migrations |
+| `cloud_vouchers` | `created_by` | `xrm_contacts` | yes | migrations |
 | `cloud_workspaces` | `branch_id` | `branches` | yes | migrations |
 | `workspace_resources` | `workspace_id` | `cloud_workspaces` | no | migrations |

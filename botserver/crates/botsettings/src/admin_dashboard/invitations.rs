@@ -13,6 +13,17 @@ use botcore::organization_invitations::{
     BulkInviteParams, CreateInvitationParams, InvitationRole, InvitationService,
 };
 use botcore::shared::state::AppState;
+
+/// Escape invitation email/role before they reach the admin list; both are
+/// stored from the invite form (#3625 follow-up).
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
 use botsecurity::auth::AuthenticatedUser;
 
 use super::get_conn;
@@ -91,8 +102,8 @@ pub async fn dashboard_invitations(State(state): State<Arc<AppState>>) -> Html<S
         </button>
     </div>
 </div>"##,
-            email = invite.email,
-            role = invite.role,
+            email = html_escape(&invite.email),
+            role = html_escape(&invite.role),
             sent = sent_label,
             id = invite.id,
         ));

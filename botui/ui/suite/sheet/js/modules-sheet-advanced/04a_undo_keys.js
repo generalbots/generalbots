@@ -55,6 +55,7 @@
       const msg = {
         row: cell.row,
         col: cell.col,
+        worksheet_index: cell.worksheet_index,
         value: cell.value,
         seq: cell.seq,
         user_id: api && api.me ? api.me() : "",
@@ -341,6 +342,11 @@
 
   /* --------------------------------------------- undo entry points (#3210) */
 
+  function editOwner(ctx) {
+    const api = window.SheetUndoOwner;
+    return api && api.resolve ? api.resolve(ctx) : null;
+  }
+
   /**
    * The user's edit reaches the grid through `SheetAPI.updateCell`. Capturing
    * it here keeps 04_undo the history/adapters module and this file the entry
@@ -353,10 +359,12 @@
     writer.__undoWrapped = true;
     const orig = writer.updateCell.bind(writer);
     writer.updateCell = function (ref, value) {
+      const rest = Array.prototype.slice.call(arguments, 2);
+      const owner = editOwner(rest[0]);
       const suspended = window.__gbSuspendUndo === true;
       const p = api.parseRef ? api.parseRef(ref) : null;
       const key = p ? p.row + "," + p.col : null;
-      const g = grid();
+      const g = owner ? owner.grid : grid();
       const before = key && g ? g.cells.get(key) : null;
       const strVal = value == null ? "" : String(value);
       if (!suspended && !strVal.startsWith("=") && key && window.SheetCore && window.SheetCore.validateEdit) {
@@ -374,7 +382,7 @@
           return Promise.resolve(null);
         }
       }
-      const res = orig(ref, value);
+      const res = orig.apply(writer, [ref, value].concat(rest));
       // A guardrail refusal resolves with {ok:false}. Nothing was written, so
       // nothing may be recorded as undoable.
       if (!suspended && key) {
@@ -386,7 +394,7 @@
         res.then(function (result) {
           // A queued (offline) write still happened locally: keep it undoable.
           if (result && result.ok === false && !result.queued) return;
-          api.pushEntry("Edit", oldSnap, newSnap);
+          api.pushEntry("Edit", oldSnap, newSnap, owner);
           api.updateButtons();
         });
       }

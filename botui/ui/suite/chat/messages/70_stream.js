@@ -43,6 +43,30 @@ function gbWatchToolCards() {
   };
 }
 var streamRenderTimer = null;
+var gbStreamPending = false;
+/* #3849 — every raw delta reaches the accumulator before any visibility gate.
+   A whitespace-only chunk (" ", "\n", "\n\n") is part of the answer, so the
+   buffer keeps it and the next visible chunk grows the same text. Only the
+   bubble/paint is gated by whether the accumulated text is visible yet. */
+function gbStreamDelta(data, key) {
+  return data && typeof data[key] === "string" ? data[key] : "";
+}
+function gbAccumulateStream(data) {
+  var content = gbStreamDelta(data, "content");
+  var reasoning = gbStreamDelta(data, "reasoning");
+  if (!content && !reasoning) return false;
+  if (!ChatState.isStreaming && !gbStreamPending) {
+    gbStreamPending = true;
+    ChatState.currentStreamingContent = "";
+    ChatState.currentReasoning = "";
+    ChatState.streamingBuffer = "";
+  }
+  ChatState.currentStreamingContent =
+    (ChatState.currentStreamingContent || "") + content;
+  ChatState.currentReasoning = (ChatState.currentReasoning || "") + reasoning;
+  ChatState.streamingBuffer = ChatState.currentStreamingContent;
+  return true;
+}
 function flushStreamingRender() {
   ChatState.lastRenderTime = Date.now();
   updateStreaming(ChatState.currentStreamingContent);
@@ -81,7 +105,7 @@ function updateStreaming(content) {
   parsed = GBSanitize.html(parsed);
   parsed = convertNumberedLists(parsed);
   parsed = renderInlineMarkdown(parsed);
-  parsed = parsed.replace(/<br\s*\/?>/gi, '');
+  parsed = typeof normalizeHardBreaks === "function" ? normalizeHardBreaks(parsed) : parsed;
   parsed = renderMentionInMessage(parsed);
   if (typeof renderDeepLinks === "function") parsed = renderDeepLinks(parsed);
   if (typeof renderVmFileLinks === "function") parsed = renderVmFileLinks(parsed);
@@ -91,6 +115,7 @@ function updateStreaming(content) {
   if (el) {
     el.setAttribute("aria-hidden", "true");
     el.setAttribute("aria-busy", "true");
+    if (el.dataset) el.dataset.originalContent = content;
   }
   var log = document.getElementById("messages");
   if (log) log.setAttribute("aria-busy", "true");
@@ -101,8 +126,9 @@ function updateStreaming(content) {
     var existingToolCard = msgContent.querySelector(".gb-tool-card[data-tool-kind='tool-exec']");
     if (existingToolCard) toolExecHeader = existingToolCard.outerHTML;
   }
+  if (!msgContent) return;
   var thinkingHtml = renderThinkingSection(ChatState.currentReasoning);
-  msgContent.innerHTML = thinkingHtml + toolExecHeader + parsed;
+  reconcileStreamingContent(msgContent, thinkingHtml + toolExecHeader, parsed);
   if (window.GBLiveArtifact) window.GBLiveArtifact.render(el, content);
   if (window.ChatCodeUX) {
     ChatCodeUX.enhance(msgContent);
@@ -141,6 +167,7 @@ function finalizeStreaming() {
   ChatState.currentStreamingContent = "";
   ChatState.currentReasoning = "";
   ChatState.streamingBuffer = "";
+  gbStreamPending = false;
 }
 function gbFinishTurn(data, completed) {
   if (window.GBTurn) {
@@ -162,14 +189,23 @@ function processMessage(data) {
   }
   if (data.is_complete) {
     if (window.GBTurn && GBTurn.stale(data)) return;
+    var actionFocus = typeof gbChatFocusedAction === "function" ? gbChatFocusedAction() : null;
+    var accumulated =
+      (ChatState.isStreaming || gbStreamPending)
+        ? (ChatState.currentStreamingContent || "")
+        : "";
     var finalContent =
-      (data.content && data.content.trim() !== "")
-        ? data.content
-        : (ChatState.currentStreamingContent || "");
+      accumulated.trim() !== ""
+        ? accumulated
+        : (data.content || "");
     var finalReasoning = data.reasoning || ChatState.currentReasoning || "";
     var hasAnswer = (finalContent && finalContent.trim() !== "") ||
       (finalReasoning && finalReasoning.trim() !== "");
     if (!hasAnswer && !ChatState.isStreaming) {
+      gbStreamPending = false;
+      ChatState.currentStreamingContent = "";
+      ChatState.currentReasoning = "";
+      ChatState.streamingBuffer = "";
       if (window.GBTurn) GBTurn.touch();
       return;
     }
@@ -187,6 +223,9 @@ function processMessage(data) {
       Date.now() - previous.at < 60000;
     if (duplicateCompletion) {
       gbFinishTurn(data, completed);
+      if (actionFocus && typeof gbChatRestoreActionFocus === "function") {
+        gbChatRestoreActionFocus(actionFocus);
+      }
       return;
     }
     var retryable = !!(data.error || data.is_error || data.failed || data.retryable ||
@@ -204,6 +243,9 @@ function processMessage(data) {
     } else if (completed.reasoning && completed.reasoning.trim() !== "") {
       addMessage("bot", "", null, completed.reasoning, null, messageMeta);
       if (TTSState.autoSpeak) speakText(completed.reasoning);
+    }
+    if (actionFocus && typeof gbChatRestoreActionFocus === "function") {
+      gbChatRestoreActionFocus(actionFocus);
     }
     ChatState.lastCompletedTurn = {
       content: completed.content,
@@ -224,7 +266,10 @@ function processMessage(data) {
       }
     } catch (e) {   }
     ChatState.isStreaming = false;
+    ChatState.currentStreamingContent = "";
     ChatState.currentReasoning = "";
+    ChatState.streamingBuffer = "";
+    gbStreamPending = false;
     ChatState._gbStreamStartAnnounced = false;
     ChatState._gbAnnouncedTools = null;
     gbChatStatus({ state: "ready" });
@@ -241,13 +286,15 @@ function processMessage(data) {
     if (data.switchers && Array.isArray(data.switchers) && data.switchers.length > 0) {
       renderBotSwitchers(data.switchers, "tab-default");
     }
-  } else if ((data.content && data.content.trim() !== "") || (data.reasoning && data.reasoning.trim() !== "")) {
+  } else if (gbAccumulateStream(data)) {
+    var visibleContent = (ChatState.currentStreamingContent || "").trim() !== "";
+    var visibleReasoning = (ChatState.currentReasoning || "").trim() !== "";
+    if (!visibleContent && !visibleReasoning) return;
     if (window.GBTurn) GBTurn.visible();
     if (!ChatState.isStreaming) {
+      gbStreamPending = false;
       ChatState.isStreaming = true;
       ChatState.streamingMessageId = "streaming-" + Date.now();
-      ChatState.currentStreamingContent = data.content || "";
-      ChatState.currentReasoning = data.reasoning || "";
       var streamMeta = null;
       if (ChatState.pendingToolExec) {
         streamMeta = { toolExec: ChatState.pendingToolExec };
@@ -262,12 +309,6 @@ function processMessage(data) {
       ChatState.lastRenderTime = Date.now();
       gbChatStatus({ state: "running", text: gbChatStatusText("status-generating", "Generating…") });
     } else {
-      if (data.reasoning) {
-        ChatState.currentReasoning = (ChatState.currentReasoning || "") + data.reasoning;
-      }
-      if (data.content) {
-        ChatState.currentStreamingContent += data.content;
-      }
       var now = Date.now();
       var wait = ChatState.renderInterval - (now - ChatState.lastRenderTime);
       if (wait <= 0) {

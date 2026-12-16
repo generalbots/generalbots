@@ -43,9 +43,20 @@
   }
 
 
+  function currentScope() {
+    try {
+      if (window.GBSessionIsolation && typeof window.GBSessionIsolation.currentScope === "function") {
+        return window.GBSessionIsolation.currentScope();
+      }
+      return localStorage.getItem("gb-local-identity") || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
   function persist() {
     try {
-      var rec = { tabs: {}, activeId: MC.activeId };
+      var rec = { tabs: {}, activeId: MC.activeId, scope: currentScope() };
       Object.keys(MC.tabs).forEach(function (id) {
         var t = MC.tabs[id];
         rec.tabs[id] = {
@@ -74,6 +85,13 @@
       rec = gbStoreGet(STORAGE_KEY, null);
     } catch (e) { rec = null; }
     if (!rec || !rec.tabs) return false;
+    // Session ids and scrollback are identity-scoped (#3572): never restore
+    // another account's conversation into this one.
+    var scope = currentScope();
+    if (scope && rec.scope !== scope) {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {   }
+      return false;
+    }
     var ids = Object.keys(rec.tabs);
     if (!ids.length) return false;
     ids.forEach(function (id) {

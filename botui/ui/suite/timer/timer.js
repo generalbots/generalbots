@@ -3,7 +3,9 @@
 (function () {
   if (window.GBTimer) return;
   var STORAGE_KEY = "gb-timer-state-v1";
+  var ROUTINES_KEY = "gb-timer-routines-v1";
   var NOTIFY_KEY = "gb-timer-notify-chat";
+  var MAX_CUSTOM_SECONDS = 24 * 60 * 60;
   var totalSeconds = 25 * 60;
   var remaining = totalSeconds;
   var running = false;
@@ -11,9 +13,13 @@
   var sessions = 0;
   var endsAt = null;
   var currentModeMin = 25;
+  var currentModeLabel = null;
+  var currentModeType = "fixed";
+  var currentRoutineId = null;
   var pendingModeMin = null;
   var completedKey = null;
   var transition = null;
+  var routines = [];
   // #3426 — a detached window must not keep ticking; state is saved first.
   if (window.GBAppLifecycle) {
     window.GBAppLifecycle.begin("timer");
@@ -37,6 +43,28 @@
       return JSON.parse(raw);
     } catch (e) { return null; }
   }
+  function loadRoutines() {
+    try {
+      var raw = localStorage.getItem(ROUTINES_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(parsed)) return [];
+      return parsed.map(function (item) {
+        if (!item || typeof item !== "object") return null;
+        var seconds = parseInt(item.totalSeconds, 10);
+        var name = String(item.name || "").trim().slice(0, 60);
+        if (!name || !isFinite(seconds) || seconds < 1 || seconds > MAX_CUSTOM_SECONDS) return null;
+        return {
+          id: String(item.id || ""),
+          name: name,
+          totalSeconds: seconds,
+          updatedAt: parseInt(item.updatedAt, 10) || 0
+        };
+      }).filter(function (item) { return item && item.id; });
+    } catch (e) { return []; }
+  }
+  function saveRoutines() {
+    try { localStorage.setItem(ROUTINES_KEY, JSON.stringify(routines)); } catch (e) { }
+  }
   function saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -46,6 +74,9 @@
         endsAt: endsAt,
         sessions: sessions,
         modeMin: currentModeMin,
+        modeLabel: currentModeLabel,
+        modeType: currentModeType,
+        routineId: currentRoutineId,
         transition: transition
       }));
     } catch (e) {   }
@@ -61,10 +92,13 @@
     if (min === 15) return (window.gbT ? window.gbT('timer-mode-long-break', 'Long Break') : 'Long Break');
     return (window.gbT ? window.gbT('timer-mode-focus', 'Focus') : 'Focus');
   }
+  function getCurrentModeLabel() {
+    return currentModeLabel || getLabelForMin(currentModeMin);
+  }
   function nextModeMin(min) {
-    if (min === 25) return 5;
     if (min === 5) return 15;
-    return 25;
+    if (min === 15) return 25;
+    return 5;
   }
   function formatClock(ts) {
     if (!ts) return "";
@@ -83,30 +117,44 @@
       ? "{from} finished while you were away — {to} is ready"
       : "{from} complete — {to} is ready";
     return t(item.away ? "timer-transition-away" : "timer-transition-complete", fallback, {
-      from: getLabelForMin(item.fromMin),
-      to: getLabelForMin(item.toMin)
+      from: item.fromLabel || getLabelForMin(item.fromMin),
+      to: item.toLabel || getLabelForMin(item.toMin)
     });
   }
   function readTransition(raw) {
     if (!raw || typeof raw !== "object") return null;
-    var fromMin = parseInt(raw.fromMin, 10);
-    var toMin = parseInt(raw.toMin, 10);
-    if (fromMin !== 5 && fromMin !== 15 && fromMin !== 25) return null;
+    var fromMin = parseFloat(raw.fromMin);
+    var toMin = parseFloat(raw.toMin);
+    if (!isFinite(fromMin) || fromMin <= 0) return null;
     if (nextModeMin(fromMin) !== toMin) return null;
-    return { fromMin: fromMin, toMin: toMin, at: parseInt(raw.at, 10) || 0, away: raw.away === true };
+    return {
+      fromMin: fromMin,
+      toMin: toMin,
+      fromLabel: raw.fromLabel ? String(raw.fromLabel) : null,
+      toLabel: raw.toLabel ? String(raw.toLabel) : null,
+      at: parseInt(raw.at, 10) || 0,
+      away: raw.away === true
+    };
   }
   function syncSessions() {
     var el = document.getElementById("timerSessions");
-    if (el && sessions > 0) el.textContent = sessions + " session" + (sessions === 1 ? "" : "s") + " completed";
+    if (el && sessions > 0) {
+      el.textContent = sessions === 1
+        ? t("timer-session-one", "1 session completed")
+        : t("timer-session-many", "{count} sessions completed", { count: sessions });
+    }
   }
   function updateChrome() {
     var labelEl = document.getElementById("timerLabel");
-    if (labelEl) labelEl.textContent = getLabelForMin(currentModeMin);
+    var paused = !running && remaining > 0 && remaining < totalSeconds;
+    if (labelEl) labelEl.textContent = paused
+      ? t("timer-mode-paused", "{mode} · Paused", { mode: getCurrentModeLabel() })
+      : getCurrentModeLabel();
     var phase = document.getElementById("timerPhase");
     if (phase) {
       phase.textContent = transition
         ? transitionText(transition)
-        : t("timer-phase-active", "Active phase: {mode}", { mode: getLabelForMin(currentModeMin) });
+        : t("timer-phase-active", "Active phase: {mode}", { mode: getCurrentModeLabel() });
     }
     var ends = document.getElementById("timerEnds");
     if (ends) {
@@ -124,17 +172,22 @@
       });
     }
     var startBtn = document.getElementById("timerStart"), pauseBtn = document.getElementById("timerPause"), resumeBtn = document.getElementById("timerResume");
-    var paused = !running && remaining > 0 && remaining < totalSeconds;
     if (startBtn) startBtn.hidden = running || paused;
     if (pauseBtn) pauseBtn.hidden = !running;
     if (resumeBtn) resumeBtn.hidden = !paused;
     document.querySelectorAll(".timer-mode").forEach(function (m) {
-      m.classList.toggle("active", parseInt(m.dataset.min, 10) === currentModeMin);
+      var isCustom = m.dataset.mode === "custom";
+      m.classList.toggle("active", isCustom
+        ? currentModeType !== "fixed"
+        : parseInt(m.dataset.min, 10) === currentModeMin && currentModeType === "fixed");
     });
   }
   function applyMode(min) {
     var mins = parseInt(min, 10) || 25;
     currentModeMin = mins;
+    currentModeLabel = null;
+    currentModeType = "fixed";
+    currentRoutineId = null;
     totalSeconds = mins * 60;
     remaining = totalSeconds;
     running = false;
@@ -147,20 +200,49 @@
     updateChrome();
     saveState();
   }
+  function applyDuration(seconds, label, routineId, type) {
+    var value = parseInt(seconds, 10);
+    if (!isFinite(value) || value < 1 || value > MAX_CUSTOM_SECONDS) return false;
+    currentModeMin = Math.max(1, Math.round(value / 60));
+    currentModeLabel = String(label || t("timer-mode-custom", "Custom"));
+    currentModeType = type || "custom";
+    currentRoutineId = routineId || null;
+    totalSeconds = value;
+    remaining = totalSeconds;
+    running = false;
+    endsAt = null;
+    completedKey = null;
+    pendingModeMin = null;
+    transition = null;
+    if (interval) { clearInterval(interval); interval = null; }
+    updateCustomInputs();
+    updateDisplay();
+    updateChrome();
+    saveState();
+    return true;
+  }
   function setMode(min) {
     var mins = parseInt(min, 10) || 25;
-    if (mins === currentModeMin) return true;
+    if (mins === currentModeMin && currentModeType === "fixed") return true;
     // Tapping another mode keeps a running session until an explicit switch.
-    if ((running || (remaining > 0 && remaining < totalSeconds)) && mins !== currentModeMin) {
+    if (running || (remaining > 0 && remaining < totalSeconds)) {
       pendingModeMin = mins;
       var prompt = document.getElementById("timerModePrompt");
       var text = document.getElementById("timerModePromptText");
+      var keep = document.getElementById("timerModeKeep");
+      if (keep) {
+        var key = running ? "timer-mode-keep" : "action-cancel";
+        keep.dataset.i18n = key;
+        keep.textContent = t(key, running ? "Keep running" : "Cancel");
+      }
       if (text) {
-        text.textContent = t("timer-mode-switch-question",
-          "Switch to {mode}? The current {current} session will keep running until you choose Switch.", {
-            mode: getLabelForMin(mins),
-            current: getLabelForMin(currentModeMin)
-          });
+        text.textContent = running
+          ? t("timer-mode-switch-question",
+            "Switch to {mode}? The current {current} session will keep running until you choose Switch.", {
+              mode: getLabelForMin(mins), current: getCurrentModeLabel()
+            })
+          : t("timer-mode-paused", "{mode} · Paused", { mode: getCurrentModeLabel() }) +
+            " → " + getLabelForMin(mins);
       }
       if (prompt) prompt.hidden = false;
       return false;
@@ -181,17 +263,148 @@
   // so the transition is visible and survives sleep or a reopen.
   function enterReady(fromMin, at, away) {
     var toMin = nextModeMin(fromMin);
+    var fromLabel = getCurrentModeLabel();
     currentModeMin = toMin;
+    currentModeLabel = null;
+    currentModeType = "fixed";
+    currentRoutineId = null;
     totalSeconds = toMin * 60;
     remaining = totalSeconds;
     running = false;
     endsAt = null;
     pendingModeMin = null; var prompt = document.getElementById("timerModePrompt"); if (prompt) prompt.hidden = true;
     if (interval) { clearInterval(interval); interval = null; }
-    transition = { fromMin: fromMin, toMin: toMin, at: at || Date.now(), away: !!away };
+    transition = {
+      fromMin: fromMin,
+      toMin: toMin,
+      fromLabel: fromLabel,
+      toLabel: getLabelForMin(toMin),
+      at: at || Date.now(),
+      away: !!away
+    };
     updateDisplay();
     updateChrome();
     saveState();
+  }
+  function updateCustomInputs() {
+    var minutes = document.getElementById("timerCustomMinutes");
+    var seconds = document.getElementById("timerCustomSeconds");
+    if (currentModeType === "fixed") return;
+    if (minutes) minutes.value = String(Math.floor(totalSeconds / 60));
+    if (seconds) seconds.value = String(totalSeconds % 60);
+  }
+  function routineStatus(message) {
+    var el = document.getElementById("timerRoutineStatus");
+    if (el) el.textContent = message || "";
+  }
+  function readCustomDuration() {
+    var minutesEl = document.getElementById("timerCustomMinutes");
+    var secondsEl = document.getElementById("timerCustomSeconds");
+    if (!minutesEl || !secondsEl) return 0;
+    var minutes = parseInt(minutesEl.value, 10);
+    var seconds = parseInt(secondsEl.value, 10);
+    if (!isFinite(minutes) || !isFinite(seconds) || minutes < 0 || seconds < 0 || seconds > 59) return 0;
+    var value = minutes * 60 + seconds;
+    return value > 0 && value <= MAX_CUSTOM_SECONDS ? value : 0;
+  }
+  function applyCustomFromInputs() {
+    var seconds = readCustomDuration();
+    if (!seconds) {
+      routineStatus(t("timer-routine-invalid-duration", "Enter a duration between 1 second and 24 hours."));
+      return false;
+    }
+    var nameEl = document.getElementById("timerRoutineName");
+    var name = nameEl && String(nameEl.value || "").trim();
+    var label = name || t("timer-mode-custom", "Custom");
+    routineStatus("");
+    return applyDuration(seconds, label, null, name ? "routine" : "custom");
+  }
+  function findRoutine(id) {
+    return routines.filter(function (item) { return item.id === String(id); })[0] || null;
+  }
+  function renderRoutines() {
+    var list = document.getElementById("timerRoutineList");
+    var empty = document.getElementById("timerRoutinesEmpty");
+    if (!list) return;
+    while (list.firstChild) list.removeChild(list.firstChild);
+    if (empty) empty.hidden = routines.length > 0;
+    routines.forEach(function (routine) {
+      var item = document.createElement("li");
+      item.className = "timer-routine" + (currentRoutineId === routine.id ? " active" : "");
+      var use = document.createElement("button");
+      use.type = "button";
+      use.className = "timer-routine-use";
+      use.setAttribute("aria-label", t("timer-routine-use-label", "Use {name}", { name: routine.name }));
+      var name = document.createElement("span");
+      name.textContent = routine.name;
+      var duration = document.createElement("span");
+      duration.className = "timer-routine-duration";
+      duration.textContent = formatDuration(routine.totalSeconds);
+      use.appendChild(name);
+      use.appendChild(duration);
+      use.addEventListener("click", function () { useRoutine(routine.id); });
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "timer-routine-delete";
+      remove.textContent = t("timer-routine-delete", "Delete");
+      remove.setAttribute("aria-label", t("timer-routine-delete-label", "Delete {name}", { name: routine.name }));
+      remove.addEventListener("click", function () { deleteRoutine(routine.id); });
+      item.appendChild(use);
+      item.appendChild(remove);
+      list.appendChild(item);
+    });
+  }
+  function useRoutine(id) {
+    var routine = findRoutine(id);
+    if (!routine) return false;
+    var nameEl = document.getElementById("timerRoutineName");
+    if (nameEl) nameEl.value = routine.name;
+    var applied = applyDuration(routine.totalSeconds, routine.name, routine.id, "routine");
+    routineStatus(applied ? t("timer-routine-loaded", "Loaded {name}.", { name: routine.name }) : "");
+    return applied;
+  }
+  function saveRoutine() {
+    var nameEl = document.getElementById("timerRoutineName");
+    var name = nameEl && String(nameEl.value || "").trim().slice(0, 60);
+    if (!name) {
+      routineStatus(t("timer-routine-name-required", "Enter a name for this routine."));
+      return false;
+    }
+    var seconds = readCustomDuration();
+    if (!seconds) {
+      routineStatus(t("timer-routine-invalid-duration", "Enter a duration between 1 second and 24 hours."));
+      return false;
+    }
+    var existing = routines.filter(function (item) { return item.name.toLowerCase() === name.toLowerCase(); })[0];
+    if (existing) {
+      existing.name = name;
+      existing.totalSeconds = seconds;
+      existing.updatedAt = Date.now();
+    } else {
+      existing = {
+        id: "routine-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+        name: name,
+        totalSeconds: seconds,
+        updatedAt: Date.now()
+      };
+      routines.push(existing);
+    }
+    saveRoutines();
+    renderRoutines();
+    applyDuration(seconds, name, existing.id, "routine");
+    routineStatus(t("timer-routine-saved", "Saved {name}.", { name: name }));
+    return true;
+  }
+  function deleteRoutine(id) {
+    var routine = findRoutine(id);
+    if (!routine) return false;
+    routines = routines.filter(function (item) { return item.id !== routine.id; });
+    saveRoutines();
+    if (currentRoutineId === routine.id) currentRoutineId = null;
+    renderRoutines();
+    saveState();
+    routineStatus(t("timer-routine-deleted", "Deleted {name}.", { name: routine.name }));
+    return true;
   }
   function timerMessage(label, minutes) {
     return "[Timer] " + label + " finished (" + minutes + " min). " +
@@ -248,7 +461,7 @@
     var key = finishedAt || endsAt || Date.now();
     if (completedKey === key) return;
     completedKey = key;
-    var fromMin = currentModeMin, minutes = Math.round(totalSeconds / 60), label = getLabelForMin(fromMin);
+    var fromMin = currentModeMin, minutes = Math.ceil(totalSeconds / 60), label = getCurrentModeLabel();
     sessions += 1;
     syncSessions();
     enterReady(fromMin, key, away);
@@ -332,7 +545,10 @@
       applyMode(25);
       return;
     }
-    currentModeMin = parseInt(st.modeMin, 10) || 25;
+    currentModeMin = parseFloat(st.modeMin) || 25;
+    currentModeLabel = st.modeLabel ? String(st.modeLabel) : null;
+    currentModeType = st.modeType || (currentModeMin === 5 || currentModeMin === 15 || currentModeMin === 25 ? "fixed" : "custom");
+    currentRoutineId = st.routineId ? String(st.routineId) : null;
     totalSeconds = parseInt(st.totalSeconds, 10) || (currentModeMin * 60);
     sessions = parseInt(st.sessions, 10) || 0;
     syncSessions();
@@ -347,6 +563,7 @@
         remaining = rem;
         running = true;
         endsAt = deadline;
+        updateCustomInputs();
         updateDisplay();
         updateChrome();
         if (interval) clearInterval(interval);
@@ -373,11 +590,12 @@
     }
     updateDisplay();
     updateChrome();
+    updateCustomInputs();
   }
   function openPlan() {
     var opened = window.GBTimerPlan && window.GBTimerPlan.open({
-      mode: getLabelForMin(currentModeMin),
-      minutes: Math.round(totalSeconds / 60),
+      mode: getCurrentModeLabel(),
+      minutes: Math.ceil(totalSeconds / 60),
       anchorId: "gb-timer"
     });
     if (opened) return;
@@ -390,7 +608,8 @@
   function boot() {
     var actions = {
       timerStart: start, timerPause: pause, timerResume: start,
-      timerSkip: skip, timerReset: reset, timerPlan: openPlan
+      timerSkip: skip, timerReset: reset,
+      timerCustomApply: applyCustomFromInputs, timerRoutineSave: saveRoutine, timerPlan: openPlan
     };
     Object.keys(actions).forEach(function (id) {
       var el = document.getElementById(id);
@@ -398,7 +617,8 @@
     });
     document.querySelectorAll(".timer-mode").forEach(function (m) {
       m.addEventListener("click", function () {
-        setMode(parseInt(m.dataset.min, 10), m.dataset.label);
+        if (m.dataset.mode === "custom") applyCustomFromInputs();
+        else setMode(parseInt(m.dataset.min, 10), m.dataset.label);
       });
     });
     var keepBtn = document.getElementById("timerModeKeep");
@@ -423,7 +643,10 @@
         } catch (e) { log(e, "timerNotifyChat"); }
       });
     }
+    routines = loadRoutines();
+    renderRoutines();
     restoreState();
+    renderRoutines();
     updateChrome();
     // Reconcile a suspended tab that crossed the deadline on return.
     document.addEventListener("visibilitychange", function () {
@@ -446,5 +669,17 @@
   } else {
     boot();
   }
-  window.GBTimer = { start: start, pause: pause, reset: reset, setMode: setMode, notify: notifyBot, destroy: destroy };
+  window.GBTimer = {
+    start: start,
+    pause: pause,
+    reset: reset,
+    setMode: setMode,
+    setCustomDuration: function (minutes, seconds, label) {
+      return applyDuration((parseInt(minutes, 10) || 0) * 60 + (parseInt(seconds, 10) || 0), label, null, "custom");
+    },
+    saveRoutine: saveRoutine,
+    useRoutine: useRoutine,
+    notify: notifyBot,
+    destroy: destroy
+  };
 })();

@@ -3,12 +3,6 @@
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
-  function tokenHeaders() {
-    var h = { Accept: "application/json" };
-    var tok = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-    if (tok) h.Authorization = "Bearer " + tok;
-    return h;
-  }
   function panel() {
     var p = document.getElementById("driveRemovablePanel");
     if (p) return p;
@@ -55,7 +49,7 @@
   function eject(device) {
     if (!isDesktopLocal()) return;
     fetch("/api/os/removable/eject", {
-      method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, tokenHeaders()),
+      method: "POST", headers: driveAuthHeaders({ "Content-Type": "application/json", Accept: "application/json" }),
       credentials: "same-origin", body: JSON.stringify({ device: device })
     }).then(function (r) { return r.json(); }).then(function (body) {
       if (body.ok) showStatus(t("drive-removable-ejected", "Device safely ejected."));
@@ -64,7 +58,7 @@
   }
   function load() {
     if (!isDesktopLocal()) return;
-    fetch("/api/os/removable", { headers: tokenHeaders(), credentials: "same-origin" })
+    fetch("/api/os/removable", { headers: driveAuthHeaders({ Accept: "application/json" }), credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (data) {
         var list = document.getElementById("driveRemovableList");

@@ -5,6 +5,29 @@
 //! row/column inside that table. Byte offsets never leave `ooxml::patch`, so a
 //! plan stays valid even though the patch re-scans the XML it is about to edit.
 
+/// EMU per editor pixel (72 dpi).
+pub const EMU_PER_PX: f64 = 12_700.0;
+
+/// The extent a frame with no authored size is drawn at: half an editor pixel.
+/// A rule saved without a height (`a:ext/@cy="0"`) still paints as a line
+/// instead of vanishing, while every real extent keeps the author's size.
+pub const MIN_EXTENT_PX: f64 = 0.5;
+
+/// One authored EMU extent in editor pixels (#3812).
+///
+/// The package stores true EMU, so a 4.8 CSS px divider keeps its 45 720 EMU
+/// (3.6 editor px at 72 dpi) instead of the 20 px block the pointer-sized
+/// minimum produced. Only a zero extent is lifted now, and only to
+/// [`MIN_EXTENT_PX`], so a degenerate frame remains visible as a line.
+pub fn extent_px(emu: i64) -> f64 {
+    let px = emu as f64 / EMU_PER_PX;
+    if px > 0.0 {
+        px
+    } else {
+        MIN_EXTENT_PX
+    }
+}
+
 /// A rectangle in the editor's pixel space (72 dpi; 12 700 EMU per pixel).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GeometryPx {

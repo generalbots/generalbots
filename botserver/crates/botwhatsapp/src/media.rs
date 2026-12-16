@@ -40,6 +40,7 @@ pub async fn message_content(
     state: &Arc<WhatsAppState>,
     bot_id: Uuid,
     message: &WhatsAppMessage,
+    owner_id: Option<Uuid>,
 ) -> String {
     let Some(media) = select_media(message) else {
         return extract_message_text(message).unwrap_or_else(String::new);
@@ -47,12 +48,9 @@ pub async fn message_content(
 
     let caption = media.caption.as_deref().unwrap_or("").trim();
 
-    match store_media(state, bot_id, &media).await {
+    match store_media(state, bot_id, owner_id, &media).await {
         Ok(path) => {
-            info!(
-                "Stored WhatsApp {} for bot {bot_id} at {path}",
-                media.kind
-            );
+            info!("Stored WhatsApp {} for bot {bot_id} at {path}", media.kind);
             marker(media.kind, &path, caption)
         }
         Err(reason) => {
@@ -127,6 +125,7 @@ pub(crate) fn select_media(message: &WhatsAppMessage) -> Option<InboundMedia> {
 async fn store_media(
     state: &Arc<WhatsAppState>,
     bot_id: Uuid,
+    owner_id: Option<Uuid>,
     media: &InboundMedia,
 ) -> Result<String, String> {
     let bytes = download_media(state, &media.media_id)
@@ -149,7 +148,7 @@ async fn store_media(
         .clone()
         .unwrap_or_else(|| "application/octet-stream".to_string());
 
-    (state.put_media)(bot_id, relative_path, bytes, Some(content_type)).await
+    (state.put_media)(bot_id, owner_id, relative_path, bytes, Some(content_type)).await
 }
 
 /// Resolves the media id into bytes via the Graph API: a first call returns the

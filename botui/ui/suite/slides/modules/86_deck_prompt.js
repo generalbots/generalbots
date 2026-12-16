@@ -25,14 +25,10 @@
 
   var headers = function () {
     var base = { "Content-Type": "application/json" };
-    var token = "";
-    if (typeof window.getGBAccessToken === "function") {
-      token = window.getGBAccessToken() || "";
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      base = security.buildAuthHeaders(base);
     }
-    if (!token && window.localStorage) {
-      token = window.localStorage.getItem("gb-access-token") || window.localStorage.getItem("gb_token") || "";
-    }
-    if (token) base.Authorization = "Bearer " + token;
     return base;
   };
 

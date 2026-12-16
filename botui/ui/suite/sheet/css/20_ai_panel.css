@@ -1,0 +1,247 @@
+/* =============================================================================
+ * 20 AI PANEL — the Sheets assistant is a docked card (#3863)
+ *
+ * The panel is injected into `.modal-host` (fixed, inset: 0) and used to paint
+ * over the toolbar row that launched it. It now has a card layout, a 44px Close
+ * control and a launcher-aware position; 01d_ai_dismiss.js refines the offsets
+ * from the live trigger rectangle. The default offsets already keep the card
+ * clear of a toolbar trigger before the script runs.
+ * ============================================================================= */
+
+.sheet-ai-panel {
+    position: absolute;
+    inset-block-start: 72px;
+    inset-inline-end: 16px;
+    inset-inline-start: auto;
+    z-index: calc(var(--z-modal-backdrop, 1200) + 1);
+    inline-size: min(380px, calc(100vw - 24px));
+    max-block-size: min(70vh, 560px);
+    overflow: auto;
+    padding: var(--id-space-4);
+    background: var(--sheet-bg-elevated, var(--id-surface-solid));
+    color: var(--sheet-fg, var(--id-ink));
+    border: 1px solid var(--sheet-border, var(--id-line));
+    border-block-start: 3px solid var(--id-accent);
+    border-radius: var(--id-radius-panel);
+    box-shadow: var(--id-shadow-float);
+}
+
+.sheet-ai-header {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    margin-block-end: var(--id-space-3);
+}
+
+.sheet-ai-mark {
+    font-size: var(--id-text-2xl);
+    line-height: 1;
+}
+
+.sheet-ai-title {
+    margin: 0;
+    color: var(--sheet-fg, var(--id-ink));
+    font-size: var(--id-text-lg);
+    font-weight: 600;
+}
+
+.sheet-ai-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    margin-inline-start: auto;
+    padding: 0;
+    background: var(--sheet-bg-elevated, var(--id-surface));
+    color: var(--sheet-fg, var(--id-ink));
+    border: 1px solid var(--sheet-border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--id-text-2xl);
+    line-height: 1;
+}
+
+.sheet-ai-close:hover {
+    background: var(--id-accent-soft);
+}
+
+.sheet-ai-close:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.sheet-ai-prompt {
+    display: block;
+    inline-size: 100%;
+    padding: var(--id-space-2);
+    margin-block-end: var(--id-space-2);
+    background: var(--sheet-bg, var(--id-paper));
+    color: var(--sheet-fg, var(--id-ink));
+    border: 1px solid var(--sheet-border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    font: inherit;
+    resize: vertical;
+}
+
+.sheet-ai-prompt:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.sheet-ai-submit {
+    min-block-size: 44px;
+    padding: var(--id-space-2) var(--id-space-4);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    border: none;
+    border-radius: var(--id-radius-control);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+}
+
+.sheet-ai-submit:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.sheet-ai-response {
+    margin-block-start: var(--id-space-3);
+    padding: var(--id-space-2);
+    min-block-size: 60px;
+    background: var(--sheet-bg, var(--id-paper));
+    border-radius: var(--id-radius-sm);
+    color: var(--sheet-fg, var(--id-ink));
+    font-size: var(--id-text-sm);
+    overflow-wrap: anywhere;
+}
+
+/* #3841 — "Alterar intervalo": the control, its inline range picker and the
+ * guidance/confirmation line. The AI target always follows the picked range. */
+.sheet-ai-change-range {
+    align-self: flex-start;
+    min-block-size: 36px;
+    margin-block-end: var(--id-space-3);
+    padding: var(--id-space-1) var(--id-space-3);
+    background: transparent;
+    color: var(--sheet-muted, var(--id-gray-400));
+    border: 1px solid var(--sheet-border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--id-text-xs);
+}
+
+.sheet-ai-change-range:hover {
+    background: var(--id-accent-soft);
+    color: var(--sheet-fg, var(--id-ink));
+}
+
+.sheet-ai-change-range:focus-visible,
+.sheet-ai-picker-input:focus-visible,
+.sheet-ai-picker-action:focus-visible,
+.sheet-ai-transport-action:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.sheet-ai-change-range[disabled] {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.sheet-ai-picker {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    margin-block-end: var(--id-space-3);
+    padding: var(--id-space-2);
+    background: var(--sheet-bg, var(--id-paper));
+    border: 1px solid var(--sheet-border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+}
+
+.sheet-ai-picker-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    color: var(--sheet-muted, var(--id-gray-400));
+    font-size: var(--id-text-xs);
+}
+
+.sheet-ai-picker-input {
+    min-block-size: 36px;
+    padding: var(--id-space-1) var(--id-space-2);
+    background: var(--sheet-bg-elevated, var(--id-surface));
+    color: var(--sheet-fg, var(--id-ink));
+    border: 1px solid var(--sheet-border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    font: inherit;
+}
+
+.sheet-ai-picker-hint {
+    margin: 0;
+    color: var(--sheet-muted, var(--id-gray-400));
+    font-size: var(--id-text-xs);
+    overflow-wrap: anywhere;
+}
+
+.sheet-ai-picker[data-state="picked"] .sheet-ai-picker-hint {
+    color: var(--id-success);
+}
+
+.sheet-ai-picker[data-state="invalid"] .sheet-ai-picker-hint {
+    color: var(--id-danger-icon, var(--id-danger));
+}
+
+.sheet-ai-picker-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+
+.sheet-ai-picker-action,
+.sheet-ai-transport-action {
+    min-block-size: 36px;
+    padding: var(--id-space-1) var(--id-space-3);
+    background: var(--sheet-bg-elevated, var(--id-surface));
+    color: inherit;
+    border: 1px solid var(--sheet-border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--id-text-xs);
+}
+
+.sheet-ai-transport {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    color: var(--sheet-muted, var(--id-gray-400));
+    font-size: var(--id-text-xs);
+}
+
+.sheet-ai-transport[data-state="idle"] {
+    display: none;
+}
+
+.sheet-ai-transport[data-state="offline"],
+.sheet-ai-transport[data-state="error"] {
+    color: var(--id-danger-icon, var(--id-danger));
+}
+
+.sheet-ai-transport[data-state="cancelled"] {
+    color: var(--sheet-muted, var(--id-gray-400));
+}
+
+@media (max-width: 520px) {
+    .sheet-ai-panel {
+        inset-inline: var(--id-space-3);
+        inset-inline-end: var(--id-space-3);
+        inset-block-start: 64px;
+        inline-size: auto;
+    }
+}

@@ -418,6 +418,7 @@ mod tests {
             updated_at: chrono::Utc::now(),
             source_bucket: None,
             source_path: None,
+            classification: None,
         };
         let pages = export_deck_to_png(&presentation, 320).expect("pages");
         assert_eq!(pages.len(), 2);

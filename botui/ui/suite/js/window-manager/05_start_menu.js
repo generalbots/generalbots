@@ -7,6 +7,86 @@
   var CATEGORY_LABELS = WM.CATEGORY_LABELS;
   var isCoreAppId = WM.isCoreAppId;
 
+  // #4155 — a tile carries its search vocabulary in `data-search-terms`; the
+  // attribute is escaped because the terms are translated text.
+  function escapeTileAttr(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+  // #4155 — one launcher search index per app: the visible (localized) label,
+  // the canonical registry name, the id and the locale aliases all address the
+  // same tile. A translated label alone hid "Docs" behind "Documentos", and
+  // two apps sharing one label made the results indistinguishable.
+  function launcherSearchTerms(app) {
+    if (!app) return [];
+    var terms = [];
+    function add(value) {
+      var term = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+      if (!term) return;
+      for (var i = 0; i < terms.length; i += 1) {
+        if (terms[i].toLowerCase() === term.toLowerCase()) return;
+      }
+      terms.push(term);
+    }
+    add(window.gbAppTitle ? window.gbAppTitle(app) : app.title);
+    add(app.title);
+    add(app.id);
+    var aliases = "";
+    if (window.gbT && app.id) aliases = window.gbT("app-" + app.id + "-aliases", "");
+    String(aliases || "").split(",").forEach(add);
+    return terms;
+  }
+  // Accents are folded so "Reuniões" is found by "reunioes"; the visible label
+  // is never rewritten.
+  function foldLauncherSearch(value) {
+    var text = String(value == null ? "" : value).toLowerCase();
+    try {
+      text = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    } catch (e) {
+      // Older engines keep the accented form; the label still matches exactly.
+    }
+    return text;
+  }
+  function launcherSearchIndex(app) {
+    return foldLauncherSearch(launcherSearchTerms(app).join(" "));
+  }
+  function tileSearchIndex(app) {
+    return launcherSearchIndex(app);
+  }
+  // #4155 — shared launcher search vocabulary (label + canonical name + locale
+  // aliases), available to any other launcher search field.
+  WM.launcherSearchTerms = launcherSearchTerms;
+  WM.launcherSearchIndex = launcherSearchIndex;
+  WM.foldLauncherSearch = foldLauncherSearch;
+
+  // Launch resolution is not the launcher list. `window.APPS_REGISTRY` is the
+  // product-filtered view the start menu renders from, so an app the product
+  // does not list (`apps=`/`preview_apps=`) is missing there even though the
+  // shell still serves its route and deep link. The unfiltered
+  // `WM.APPS_REGISTRY` keeps every addressable app, so a programmatic or
+  // restored launch resolves `hxGet` there instead of returning an empty
+  // shell. Menu visibility is unchanged: this lookup never adds tiles.
+  function resolveLaunchApp(id) {
+    var visible = window.APPS_REGISTRY || APPS_REGISTRY || [];
+    var full = WM.APPS_REGISTRY || [];
+    var fallback = null;
+    for (var j = 0; j < full.length; j += 1) {
+      if (full[j] && full[j].id === id) { fallback = full[j]; break; }
+    }
+    for (var i = 0; i < visible.length; i += 1) {
+      if (!visible[i] || visible[i].id !== id) continue;
+      // A filtered entry that cannot name its own content still leaves the
+      // unfiltered entry as the authority for this id.
+      if (typeof visible[i].hxGet === "string" || !fallback) return visible[i];
+      break;
+    }
+    return fallback;
+  }
+  WM.resolveLaunchApp = resolveLaunchApp;
+
   WM.defineMethods(WindowManager.prototype, {
   toggleStartMenu() {
     if (this.startMenuOpen) {
@@ -29,6 +109,15 @@
     menu.className = "start-menu";
     menu.innerHTML = this._buildStartMenuHTML();
     menu.addEventListener("click", (e) => e.stopPropagation());
+    // #4155 — tiles are role="button" tabindex="0"; Enter/Space must launch the
+    // focused app like a native button, and unavailable tiles stay inert.
+    menu.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+      const tile = e.target && e.target.closest ? e.target.closest(".start-menu-app") : null;
+      if (!tile || tile.classList.contains("is-unavailable")) return;
+      e.preventDefault();
+      tile.click();
+    });
 
     overlay.appendChild(menu);
     document.body.appendChild(overlay);
@@ -60,6 +149,7 @@
       setTimeout(() => input.focus(), 100);
       input.addEventListener("input", () => this._filterStartMenu());
     }
+    if (typeof WM.startMenuUserEnsure === "function") WM.startMenuUserEnsure();
 
     const previewSwitch = menu.querySelector("#startMenuPreviewSwitch");
     if (previewSwitch) {
@@ -114,20 +204,36 @@
     const recent = this.getRecentApps();
     const categories = ["ai", "business", "office", "dev", "system"];
 
-    const enabledApps = window.productConfig && window.productConfig.apps
-      ? new Set(window.productConfig.apps
-          .map(function (a) { return a.toLowerCase(); })
-          .filter(function (a) {
-            return !(typeof window.isAppHidden === "function" && window.isAppHidden(a));
-          }))
+    const product = window.productConfig || null;
+    const productApps = product && Array.isArray(product.apps) ? product.apps : null;
+    const productPreviewApps = product && Array.isArray(product.preview_apps)
+      ? product.preview_apps
       : null;
+    const allowedIds = (list) => new Set((list || [])
+      .map(function (a) { return String(a).toLowerCase(); })
+      .filter(function (a) {
+        return !(typeof window.isAppHidden === "function" && window.isAppHidden(a));
+      }));
+    const enabledApps = productApps ? allowedIds(productApps) : null;
+    // #3363 — a preview surface is listable only when preview mode is on AND
+    // the product opted in (`apps=` or `preview_apps=`). A missing or empty
+    // registry is not permission, so the preview launchers stay hidden.
+    const previewAllowed = allowedIds(productApps);
+    allowedIds(productPreviewApps).forEach(function (id) { previewAllowed.add(id); });
     const previewOn = !!(window.GBPreviewMode && window.GBPreviewMode.isOn());
+    const isPreviewEntry = (app) =>
+      app.preview === true ||
+      app.launcher_visibility === "preview" ||
+      !!(WM.isPreviewId && WM.isPreviewId(app.id));
     const listable = (app) => {
       // #3377/#3378/#3436 — internal surfaces (Preview, Minutes) and
       // administrator consoles are never start-menu tiles.
       if (app.internal === true || app.launcher_visibility === "internal") return false;
       if (app.admin === true || app.launcher_visibility === "admin") {
         return !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
+      }
+      if (isPreviewEntry(app)) {
+        return previewOn && previewAllowed.has(String(app.id).toLowerCase());
       }
       return true;
     };
@@ -144,7 +250,7 @@
       recent.forEach(function (app) {
         var inRegistry = (window.APPS_REGISTRY || APPS_REGISTRY).some(function (a) { return a.id === app.id; });
         if (!listable(app)) return;
-        if (!enabledApps || enabledApps.has(app.id) || inRegistry || (app.launcher_visibility === "always")) {
+        if (!enabledApps || enabledApps.has(app.id) || isPreviewEntry(app) || inRegistry || (app.launcher_visibility === "always")) {
           html += this._appTileHTML(app);
         }
       }.bind(this));
@@ -159,10 +265,10 @@
       });
       if (enabledApps) {
         apps = apps.filter(function (a) {
+          // listable() already enforced preview mode + product opt-in.
+          if (isPreviewEntry(a)) return true;
           if (a.id.startsWith("bot-") || a.id.startsWith("vibeapp-") || isCoreAppId(a.id)) return true;
           if (a.launcher_visibility === "always") return true;
-          if (a.preview && !(window.GBPreviewMode && window.GBPreviewMode.isOn())) return false;
-          if (a.preview) return true;
           return enabledApps.has(a.id);
         });
       }
@@ -176,7 +282,7 @@
     html += `</div>`;
 
     html += `<div class="start-menu-footer">
-      <div class="start-menu-user"><div class="start-menu-avatar">U</div><div class="start-menu-user-name">${tr('start-menu-user', 'User')}</div></div>
+      ${typeof WM.startMenuUserFooterHTML === "function" ? WM.startMenuUserFooterHTML() : ""}
       <div class="start-menu-power" role="button" tabindex="0" title="Power" data-i18n-title="power-menu-title" aria-label="Power" data-i18n-aria-label="power-menu-title" onclick="window.PowerMenu && window.PowerMenu.open()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
       </div>
@@ -188,15 +294,19 @@
   _appTileHTML(app) {
     const iconColor = app.color || "#88ccff";
     const label = window.gbAppTitle ? window.gbAppTitle(app) : app.title;
+    // #4155 — unique accessible name + search index (label, canonical name,
+    // id, locale aliases). The label text alone is no longer the whole index.
+    const ariaLabel = escapeTileAttr(label);
+    const searchTerms = escapeTileAttr(tileSearchIndex(app));
     if (app.unavailable_reason) {
       const reason = String(app.unavailable_reason).replace(/"/g, "&quot;").replace(/</g, "&lt;");
-      return `<div class="start-menu-app is-unavailable" data-app-id="${app.id}" aria-disabled="true" title="${reason}">
+      return `<div class="start-menu-app is-unavailable" data-app-id="${app.id}" aria-disabled="true" aria-label="${ariaLabel} — ${reason}" data-search-terms="${searchTerms}" title="${reason}">
         <div class="start-menu-app-icon" style="background:${iconColor}22;color:${iconColor}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${app.icon}</svg></div>
         <div class="start-menu-app-label">${label}</div>
         <div class="start-menu-app-reason">${reason}</div>
       </div>`;
     }
-    return `<div class="start-menu-app" role="button" tabindex="0" data-app-id="${app.id}" onclick="window.WindowManager.launchFromMenu('${app.id}', '${label.replace(/'/g, "\\'")}', '${app.hxGet}')">
+    return `<div class="start-menu-app" role="button" tabindex="0" data-app-id="${app.id}" aria-label="${ariaLabel}" data-search-terms="${searchTerms}" onclick="window.WindowManager.launchFromMenu('${app.id}', '${label.replace(/'/g, "\\'")}', '${app.hxGet}')">
       <div class="start-menu-app-icon" style="background:${iconColor}22;color:${iconColor}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${app.icon}</svg></div>
       <div class="start-menu-app-label">${label}</div>
     </div>`;
@@ -204,7 +314,9 @@
 
   _filterStartMenu() {
     const input = document.getElementById("startMenuSearchInput");
-    const query = (input ? input.value : "").toLowerCase();
+    const raw = input ? input.value : "";
+    const needle = foldLauncherSearch(raw);
+    const tokens = needle.split(/\s+/).filter(Boolean);
     const body = document.getElementById("startMenuBody");
     if (!body) return;
     const tiles = body.querySelectorAll(".start-menu-app");
@@ -215,18 +327,19 @@
 
     tiles.forEach((tile) => {
       const label = (tile.querySelector(".start-menu-app-label")?.textContent || "").toLowerCase();
-      const match = !query || label.includes(query);
+      const indexed = tile.getAttribute("data-search-terms");
+      const haystack = indexed != null ? indexed : foldLauncherSearch(label);
+      const match = !tokens.length || tokens.every((token) => haystack.indexOf(token) !== -1);
       tile.style.display = match ? "" : "none";
       if (match) anyVisible = true;
     });
 
     categories.forEach((cat) => {
-      const visTiles = cat.querySelectorAll(".start-menu-app[style*='display: none'], .start-menu-app:not([style])");
       let allHidden = true;
       cat.querySelectorAll(".start-menu-app").forEach((t) => {
         if (t.style.display !== "none") allHidden = false;
       });
-      cat.style.display = (query && allHidden) ? "none" : "";
+      cat.style.display = (tokens.length && allHidden) ? "none" : "";
     });
 
     if (recent) {
@@ -234,28 +347,57 @@
       recent.querySelectorAll(".start-menu-app").forEach((t) => {
         if (t.style.display !== "none") recentHidden = false;
       });
-      recent.style.display = (query && recentHidden) ? "none" : "";
+      recent.style.display = (tokens.length && recentHidden) ? "none" : "";
     }
 
     if (empty) empty.style.display = anyVisible ? "none" : "";
   },
 
-  launchFromMenu(id, title, hxGet) {
+  launchFromMenu(id, title, hxGet, opts) {
+    // #3661 — the menu call is `launchFromMenu(id, title, hxGet)`, but a
+    // launcher may carry explicit geometry as the third argument (or a fourth
+    // `opts`). Normalize both forms so `{width,height}` reaches `open()`.
+    if (hxGet && typeof hxGet === "object") {
+      opts = hxGet;
+      hxGet = "";
+    }
+    opts = opts || {};
     this.closeStartMenu();
-    const app = (window.APPS_REGISTRY || APPS_REGISTRY).find((a) => a.id === id);
-    if (app && app.deep_link_params && Object.keys(app.deep_link_params).length) {
+    const app = resolveLaunchApp(id);
+    const accessReason = WM.appAccessReason && WM.appAccessReason(id);
+    if (accessReason && typeof this._openAccessDenied === "function") {
+      this._openAccessDenied(id, title || (app && app.title) || id, opts, accessReason);
+      return;
+    }
+    // A restored launcher or a programmatic call may pass only the id. The
+    // registry still names the window, so fill the title from it.
+    if (!title && app) {
+      title = window.gbAppTitle ? window.gbAppTitle(app) : app.title;
+    }
+    const hasLaunchOptions = Object.keys(opts).some((key) => key !== "noMaximize");
+    if (!hasLaunchOptions && app && app.deep_link_params && Object.keys(app.deep_link_params).length) {
       this.openDeepLink(id, app.deep_link_params);
       return;
     }
+    if (!hxGet && app && typeof app.hxGet === "string") hxGet = app.hxGet;
     const existed = this.getWindow(id) !== null;
-    this.open(id, title, "", {
-      noMaximize: id === "vibe" });
+    this.open(id, title, "", Object.assign({ noMaximize: id === "vibe" }, opts));
+    // #3661 — the launch path always ends with the workspace clamp, even when
+    // an explicit size or the cascade offset was applied by `open()`.
+    if (typeof this._clampWindowIntoView === "function") {
+      this._clampWindowIntoView(id);
+    }
     if (existed) return;
+    if (!hxGet) return;
+    const record = this.openWindows.find((entry) => entry.id === id);
+    const stillAllowed = () => this.openWindows.includes(record) && !(WM.appAccessReason && WM.appAccessReason(id));
     const sep = hxGet.indexOf("?") === -1 ? "?" : "&";
     fetch(hxGet + sep + "_=" + Date.now()).then((r) => r.text()).then((html) => {
+      if (!stillAllowed()) return;
       const body = document.getElementById(`window-body-${id}`);
       if (body) this._injectBodyContent(id, html);
     }).catch(() => {
+      if (!stillAllowed()) return;
       const body = document.getElementById(`window-body-${id}`);
       if (body) this._injectBodyContent(id, `<div style="padding:20px"><h3>${title}</h3><p>${window.gbT ? window.gbT('app-loading', 'Application loading…') : 'Application loading…'}</p></div>`);
     });

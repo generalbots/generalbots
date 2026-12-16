@@ -248,6 +248,19 @@
   color: var(--id-text);
 }
 
+/* Resume review (#4116) — the review reuses the console buttons; keep the
+ * trigger and its actions at the 44 px touch target and let long localized
+ * counts wrap inside a 390 px window. */
+
+[data-exec-action="resume"],
+[data-resume-review] .gb-mig-btn {
+  min-block-size: 44px;
+}
+
+[data-resume-review] .gb-mig-cutover-list-item {
+  overflow-wrap: anywhere;
+}
+
 /* Narrow screens (360 px) ------------------------------------------------ */
 
 @media (max-width: 640px) {

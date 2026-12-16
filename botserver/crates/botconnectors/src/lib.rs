@@ -9,4 +9,7 @@ pub mod schema;
 pub mod supplier_boundary;
 pub mod sync;
 
+#[cfg(test)]
+mod fake_provider;
+
 pub use api::configure;

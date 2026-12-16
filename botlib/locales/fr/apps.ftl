@@ -117,8 +117,31 @@ app-recycle-desc = Restaurez ou supprimez définitivement les fichiers mis à la
 
 # Timer modes (#2542)
 timer-mode-focus = Concentration
+timer-mode-paused = { $mode } · En pause
 timer-mode-short-break = Pause courte
 timer-mode-long-break = Pause longue
+timer-mode-custom = Personnalisé
+timer-custom-title = Compte à rebours personnalisé
+timer-custom-minutes = Minutes
+timer-custom-seconds = Secondes
+timer-custom-name = Nom de routine (facultatif)
+timer-custom-apply = Utiliser le compte à rebours
+timer-routine-save = Enregistrer la routine
+timer-routines-title = Routines de concentration enregistrées
+timer-routines-empty = Enregistrez une routine nommée pour la réutiliser hors ligne.
+timer-routine-name-placeholder = ex. Travail approfondi
+timer-local-hint = Enregistré sur cet appareil pour une réutilisation hors ligne.
+timer-routine-use = Utiliser
+timer-routine-use-label = Utiliser {name}
+timer-routine-delete = Supprimer
+timer-routine-delete-label = Supprimer {name}
+timer-routine-invalid-duration = Saisissez une durée entre 1 seconde et 24 heures.
+timer-routine-name-required = Saisissez un nom pour cette routine.
+timer-routine-saved = {name} enregistrée.
+timer-routine-loaded = {name} chargée.
+timer-routine-deleted = {name} supprimée.
+timer-session-one = 1 session terminée
+timer-session-many = {count} sessions terminées
 
 # Timer transitions (#3547)
 timer-transition-complete = {from} terminée — prochaine étape : {to}
@@ -127,6 +150,10 @@ timer-ready-hint = Appuyez sur Démarrer lorsque vous êtes prêt.
 
 # Calculator modes (#2542)
 calculator-mode-scientific = Scientifique
+calculator-mode-standard = Standard
+calculator-mode-convert = Convertir
+calculator-more-functions = Plus
+calculator-fewer-functions = Moins
 
 # monitoring alerts i18n (#2542)
 monitoring-category-application = Application
@@ -169,6 +196,10 @@ monitoring-alert-details = Détails de l'alerte
 # clock/weather i18n (#2542)
 clock-tab-stopwatch = Chronomètre
 clock-tab-timer = Minuteur
+clock-timer-positive-duration = Saisissez une durée supérieure à zéro.
+clock-timer-seconds-range = Les secondes doivent être un nombre entier compris entre 0 et 59.
+clock-timer-minutes-range = Les minutes doivent être un nombre entier compris entre 0 et 999.
+clock-timer-whole-number = Saisissez des nombres entiers pour les minutes et les secondes.
 weather-search-prompt = Recherchez une ville pour voir les conditions actuelles.
 
 # weather search failure states (#3548)
@@ -627,6 +658,7 @@ ann-day-label = Jour
 ann-month-label = Mois
 ann-max-runtime = Durée maximale
 ann-next-runs = 3 prochaines exécutions
+ann-next-runs-tz = Fuseau horaire : { $tz }
 ann-runtime-5 = 5 minutes
 ann-runtime-15 = 15 minutes
 ann-runtime-30 = 30 minutes
@@ -799,6 +831,8 @@ kyc-action-submit-signature = Soumettre la signature
 
 # semantic i18n key (#2542)
 kyc-loading-certificate-data = Récupération des données du certificat
+kyc-no-signatures = No documents awaiting signature
+kyc-no-certificates = No digital certificates found
 
 # semantic i18n key (#2542)
 kyc-renew-certificate-title = Renouveler le certificat
@@ -925,6 +959,27 @@ jukebox-playlist-tape = BANDE PLAYLIST
 
 # semantic i18n key (#2542)
 jukebox-queue-empty = La file est vide — choisissez une station pour commencer
+
+# semantic i18n key (#3970)
+jukebox-next-ready = SUIVANT
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = Lire le prochain morceau prêt
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = Actions du morceau
+
+# semantic i18n key (#3970)
+jukebox-play-next = Lire ensuite
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = Lire ce morceau ensuite
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = Retirer
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = Retirer ce morceau de la file
 
 # semantic i18n key (#2542)
 biometry-title = Biométrie et identité numérique
@@ -1229,6 +1284,52 @@ retail-placeholder-branch-code = p. ex. BR-01
 retail-placeholder-branch-name = Centre-ville
 retail-placeholder-discount = p. ex. 10 % ou 20 €
 
+# #4104 replenishment planning
+retail-replenish-tab = Réapprovisionnement
+retail-replenish-lead = Délai fournisseur (jours)
+retail-replenish-review = Jours entre les revues
+retail-replenish-safety = Stock de sécurité
+retail-replenish-case = Taille du carton
+retail-replenish-manual-demand = Demande manuelle par jour
+retail-replenish-apply = Recalculer
+retail-replenish-sku = SKU
+retail-replenish-branch = Succursale
+retail-replenish-target = Couverture cible
+retail-replenish-usable = Offre utilisable
+retail-replenish-shortfall = Manque
+retail-replenish-suggested = Achat proposé
+retail-replenish-stockout = Rupture prévue
+retail-replenish-basis = Base de la demande
+retail-replenish-confidence = Confiance : {level}
+retail-replenish-demand-zero = Demande nulle confirmée
+retail-replenish-demand-unmeasured = Période non mesurée
+retail-replenish-demand-manual = Estimation manuelle : {value}/jour
+retail-replenish-demand-insufficient = Historique insuffisant : {days} sur {required} jours de vente
+retail-replenish-demand-measured = Mesuré sur {days} jours de vente
+retail-replenish-missing-days = {count} jours manquants
+retail-replenish-stockout-days = {count} jours de rupture
+retail-replenish-spike = Pic promotionnel exclu : {date}
+retail-replenish-conf-high = Élevée
+retail-replenish-conf-medium = Moyenne
+retail-replenish-conf-low = Faible
+retail-replenish-conf-none = Aucune
+retail-replenish-conf-confirmed = Confirmée
+retail-replenish-conf-manual = Manuelle
+retail-replenish-empty = Aucune ligne de stock pour cette succursale pour le moment.
+retail-replenish-readonly = Planification uniquement. Aucun achat, contact fournisseur ni modification du stock.
+retail-replenish-snapshot = Instantané source {time} · {count} lignes de stock
+retail-replenish-formula-unmeasured = Aucune estimation de la demande : ni cible ni achat proposé.
+retail-replenish-arrivals-counted = Livraisons comptées : {list}
+retail-replenish-arrivals-excluded = Livraisons exclues : {list}
+retail-replenish-no-inbound = Aucune livraison confirmée dans l'horizon
+retail-replenish-interim = Manque avant la fin de l'horizon.
+retail-replenish-late = tardive
+retail-replenish-unconfirmed = non confirmée
+retail-replenish-cancelled = annulée
+retail-replenish-past = déjà reçue
+retail-replenish-undated = sans date
+retail-replenish-invalid = quantité invalide
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
@@ -1274,6 +1375,9 @@ pos-placeholder-search-products = Rechercher des produits...
 
 # semantic i18n key (#2542)
 weather-placeholder-search-city = Rechercher une ville… (p. ex. São Paulo)
+weather-saved-places = Lieux enregistrés
+weather-save-place = Enregistrer le lieu
+weather-place-saved = {city} a été enregistré.
 
 # semantic i18n key (#2542)
 widget-todo-placeholder-add = Ajouter une tâche…
@@ -1773,6 +1877,8 @@ sheet-fill-down-series = Remplir vers le bas · série
 sheet-fill-right-copy = Remplir à droite · copier
 sheet-fill-right-series = Remplir à droite · série
 sheet-fill-hint = Choisissez une option pour prévisualiser la plage de destination.
+sheet-find-rejected = {count} cellule(s) refusée(s)
+sheet-find-pending = {count} cellule(s) en attente du réseau
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1821,6 +1927,12 @@ learn-app-enroll-idempotent = Vous êtes déjà inscrit. Cette leçon conserve v
 learn-app-enrolling = Inscription…
 learn-app-enrolled-ok = Inscription effectuée. Votre progression est enregistrée au fil des leçons.
 learn-app-enroll-failed = L’inscription n’a pas été enregistrée. Vérifiez votre session et réessayez.
+learn-app-unenroll = Se désinscrire
+learn-app-unenroll-title = Quitter le cours
+learn-app-unenroll-confirm = Quitter {course} ? Votre progression dans ce cours sera supprimée.
+learn-app-unenrolling = Sortie du cours…
+learn-app-unenrolled-ok = Vous avez quitté le cours. Vous pouvez vous réinscrire à tout moment.
+learn-app-unenroll-failed = Impossible de quitter le cours. Vérifiez votre session et réessayez.
 learn-app-retry = Réessayer l’inscription
 learn-app-explain-section = Expliquer cette section
 learn-app-explain-question = Pouvez-vous expliquer l’idée principale de cette section ?
@@ -1878,18 +1990,35 @@ learn-app-error-request = La demande n'a pas pu aboutir. Réessayez.
 # ---------------------------------------------------------------------------
 notes-arrange = Organiser
 notes-list-view = Vue liste
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = Masquer le tableau
 notes-show-board = Afficher le tableau
 notes-board-hidden = Le tableau est masqué. Vos notes sont toujours enregistrées.
 notes-chat-task = Transformer cette note en brouillon de tâche
 notes-chat-question = Transformez cette note en brouillon de tâche. Montrez-moi le brouillon et demandez avant de créer quoi que ce soit.
 notes-chat-context = Note : {text}
+notes-share-note = Partager la note : {title}
+notes-delete-note = Supprimer la note : {title}
 notes-save-failed-note = Impossible d’enregistrer la note commençant par « {text} ».
 notes-save-failed-more = {count} notes nécessitent votre attention.
+notes-adding = Ajout de la note…
+notes-added-count = Note ajoutée. Notes sur le tableau : {count}.
+notes-add-failed = Impossible d'ajouter la note. Vérifiez la connexion et réessayez.
 notes-board-view = Vue tableau
 notes-undo-ready = Modification appliquée. Annulation disponible.
 notes-undo-done = Modification annulée.
 notes-undo-empty = Rien à annuler.
+notes-find = Rechercher des notes
+notes-find-label = Rechercher une note
+notes-find-placeholder = Rechercher dans le texte de la note
+notes-find-count = Résultat {current} sur {total}
+notes-find-none = Aucune note ne correspond.
+notes-find-prev = Résultat précédent
+notes-find-next = Résultat suivant
+notes-find-close = Fermer la recherche
+notes-find-results = Notes correspondantes
+notes-find-hidden = Affichez le tableau pour voir les résultats.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1925,3 +2054,121 @@ timer-plan-title = Planifier un bloc de concentration
 timer-plan-question = Aidez-moi à planifier un bloc de concentration et les pauses autour.
 timer-plan-context = {mode} · {minutes} min
 timer-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour planifier un bloc de concentration.
+
+# #3548 — weather place, observation time, units and freshness
+weather-units-label = Unités
+weather-observed-at = Observé à { $time }
+weather-updated-ago = Mis à jour il y a { $age }
+weather-age-unknown = inconnu
+weather-age-now = à l'instant
+weather-matches-title = Plusieurs lieux correspondent — choisissez-en un.
+weather-chat-title = Assistant météo
+weather-chat-question = Expliquez cet indicateur de prévision
+weather-units-metric = °C, km/h
+weather-units-imperial = °F, mph
+weather-age-minutes = { $n } min
+weather-age-hours = { $n } h
+weather-age-days = { $n } d
+
+# #3534 #3546 — contextual Chat for Time Clock and Photos
+timeclock-ask-chat = Demander à propos de cette étape
+timeclock-chat-title = Assistant pointage
+timeclock-chat-question = Comment demander une correction ?
+photos-chat-ask = Aidez-moi à choisir le meilleur ajustement
+photos-chat-title = Assistant photos
+photos-chat-question = Aidez-moi à choisir le meilleur ajustement
+photos-chat-fit = ajustement
+photos-chat-ratio = ratio
+store-match-action = Action correspondante : { $label }
+store-match-task = Correspond à : { $label }
+store-match-next = Ouvrez cette application pour utiliser cette action.
+store-match-open = Ouvrir l’application
+store-task-timezones = comparer les fuseaux horaires, convertisseur de fuseau horaire, voir l’heure dans une autre ville
+store-task-stopwatch = chronométrer un tour, chronomètre, minuteur de tour
+store-task-translation = relire une traduction, traduire du texte, vérifier une traduction
+store-catalog-error = Le catalogue des applications n’a pas pu être chargé.
+store-empty-search = Aucune application ne correspond à votre recherche.
+preview-recent-toggle = Aperçus récents
+preview-recent-clear = Effacer l’historique
+preview-recent-close = Fermer les aperçus récents
+preview-recent-empty = Aucun aperçu récent.
+preview-recent-remove = Retirer
+preview-recent-open = Ouvrir {name}
+preview-recent-remove-label = Retirer {name} des aperçus récents
+preview-recent-source-chat = Chat
+preview-recent-source-drive = Drive
+preview-recent-updated = Version mise à jour
+preview-recent-missing = Manquant
+preview-recent-just-now = à l’instant
+preview-recent-minutes = il y a {count} min
+preview-recent-hours = il y a {count} h
+preview-recent-days = il y a {count} j
+preview-recent-unavailable = Ce fichier récent n’est plus disponible. Retirez-le des Aperçus récents ou choisissez un autre élément.
+preview-recent-removed = Retiré des aperçus récents.
+preview-recent-history-cleared = Aperçus récents effacés. Les fichiers n’ont pas été supprimés.
+notes-remind-me = Me rappeler
+notes-reminder-edit = Modifier l’heure du rappel
+notes-reminder-set = Rappel programmé pour {time}.
+notes-reminder-due = Rappel pour {time}
+notes-reminder-save = Enregistrer le rappel
+notes-reminder-snooze = Reporter de 10 minutes
+notes-reminder-dismiss = Ignorer le rappel
+notes-reminder-clear = Effacer le rappel
+notes-reminder-invalid = Choisissez une date et une heure valides.
+notes-reminder-failed = Impossible d’enregistrer le rappel dans ce navigateur.
+notes-reminder-limits = Les rappels restent dans ce navigateur et apparaissent quand vous revenez aux Notes autocollantes.
+notes-reminder-banner = Rappels à récupérer
+notes-reminder-item = {title} était dû {time}
+notes-reminder-untitled = Note sans titre
+notes-reminder-recover = Récupérer
+notes-reminder-recovered = Rappel récupéré. La note est sur le tableau.
+notes-reminder-dismissed = Rappel ignoré. La note reste sur le tableau.
+notes-reminder-cleared = Rappel effacé. La note reste sur le tableau.
+notes-reminder-snoozed = Rappel reporté à {time}.
+
+# #4030 — sticky notes project groups.
+notes-count = {count} notes
+notes-count-one = 1 note
+notes-count-filtered = {visible} sur {total} notes
+notes-groups-filter = Groupe
+notes-groups-all = Toutes
+notes-groups-ungrouped = Sans groupe
+notes-groups-option = {name} ({count})
+notes-groups-count = {count} notes
+notes-groups-count-one = 1 note
+notes-groups-manage = Groupes
+notes-groups-panel = Groupes
+notes-groups-new = Nom du nouveau groupe
+notes-groups-create = Créer un groupe
+notes-groups-rename = Renommer
+notes-groups-rename-name = Renommer {name}
+notes-groups-rename-title = Renommer le groupe
+notes-groups-save = Enregistrer
+notes-groups-cancel = Annuler
+notes-groups-dissolve = Dissoudre
+notes-groups-dissolve-name = Dissoudre {name}
+notes-groups-dissolve-confirm = Dissoudre « {name} » ? Les notes reviennent dans Sans groupe.
+notes-groups-empty-title = Aucune note dans ce groupe
+notes-groups-empty-desc = Déplacez une note ici depuis son menu Déplacer vers un groupe ou créez-en une.
+notes-groups-empty-action = Afficher toutes les notes
+notes-groups-none-yet = Aucun groupe pour l'instant.
+notes-groups-invalid = Donnez un nom au groupe.
+notes-groups-duplicate = Un groupe portant ce nom existe déjà.
+notes-groups-created = Groupe créé.
+notes-groups-renamed = Groupe renommé.
+notes-groups-dissolved = Groupe dissous. Ses notes sont dans Sans groupe.
+notes-groups-moved = Note déplacée vers {name}.
+notes-groups-failed = Impossible d'enregistrer le groupe dans ce navigateur.
+notes-groups-retry = Réessayer
+notes-groups-move-note = Déplacer la note vers le groupe : {title}
+
+# plan empty state (#3995)
+plan-empty-title = Aucune tâche pour le moment
+plan-empty-body = Ajoutez votre première tâche ou des tâches d'exemple pour explorer le tableau.
+plan-empty-new-task = Nouvelle tâche
+plan-empty-sample = Ajouter des tâches d'exemple
+plan-empty-unreadable-title = Impossible de lire ce plan
+plan-empty-unreadable-body = Le plan enregistré sur cet appareil n'a pas pu être lu. Rien n'a été remplacé.
+plan-empty-retry = Réessayer
+plan-empty-reset = Commencer un nouveau plan
+plan-empty-reset-confirm = Commencer un nouveau plan ? Le plan enregistré sur cet appareil sera remplacé.

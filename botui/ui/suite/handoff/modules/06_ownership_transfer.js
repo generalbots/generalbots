@@ -118,7 +118,10 @@
         var available = document.getElementById('handoff-context-availability');
         var control = document.getElementById('handoff-context-control');
         var reply = document.getElementById('conversation-reply-form');
-        if (reply) reply.hidden = !item || !canControl(item);
+        var resolve = document.getElementById('conversation-resolve');
+        var locked = !canControl(item);
+        if (reply) reply.hidden = locked;
+        if (resolve) resolve.hidden = locked;
         if (age) age.textContent = item ? app.fmtTime(item.wait_seconds || 0) : '—';
         if (owner) owner.textContent = ownerLabel(item);
         if (available) available.textContent = item ? availability(item) : '—';
@@ -138,15 +141,9 @@
     }
 
     var baseOpenConversation = app.openConversation;
-    app.openConversation = async function (id) {
-        app._conversationOpener = document.activeElement;
-        await baseOpenConversation.call(this, id);
-        renderConversationContext(this.state.current);
-        if (this.state.current && this.state.current.id === id) {
-            appendLastTransfer(this.state.current);
-            var resolve = document.getElementById('conversation-resolve');
-            if (resolve && !canControl(this.state.current)) resolve.hidden = true;
-        }
+    app.openConversation = function (id) {
+        this._conversationOpener = document.activeElement;
+        return baseOpenConversation.call(this, id);
     };
 
     var baseCloseConversation = app.closeConversation;
@@ -168,7 +165,6 @@
     }
 
     function appendConversationEvents(events) {
-        if (!Array.isArray(events)) return;
         events.forEach(function (event) {
             if (!isTransferEvent(event)) return;
             var payload = event.payload || {};
@@ -181,11 +177,12 @@
                 createdAt: event.created_at
             });
         });
+        if (app.state.current) appendLastTransfer(app.state.current);
     }
     app.appendConversationEvents = appendConversationEvents;
 
     function appendLastTransfer(item) {
-        var transfer = app.state.lastTransfer;
+        var transfer = transferEvents.get(String(item.id));
         if (!transfer || String(transfer.queueId) !== String(item.id)) return;
         appendTimeline(transfer);
     }
@@ -197,7 +194,8 @@
 
     function appendTimeline(transfer) {
         var thread = document.getElementById('conversation-thread');
-        if (!thread || !transfer) return;
+        var item = app.state.current;
+        if (!thread || !transfer || !item || String(transfer.queueId) !== String(item.id)) return;
         var key = eventKey(transfer);
         var exists = Array.prototype.some.call(thread.querySelectorAll('[data-transfer-event]'), function (node) {
             return node.getAttribute('data-transfer-event') === key;
@@ -270,21 +268,72 @@
         });
     }
 
+    const transferDrafts = new Map();
+    const transferPending = new Map();
+    const transferEvents = new Map();
+    let activeTransfer = null;
+    let transferWorkspace = workspaceIdentity();
+
+    function workspaceIdentity() {
+        const session = window.__GB_SESSION__ || {};
+        return JSON.stringify([session.user_id, session.session_id, session.organization_id, session.bot_id]);
+    }
+
+    function captureTransfer(id) {
+        const previous = transferDrafts.get(id);
+        const draft = {
+            agent: document.getElementById('transferAgentSelect')?.value || '',
+            reason: document.getElementById('transferReasonSelect')?.value || '',
+            notes: document.getElementById('transferNote')?.value || ''
+        };
+        if (previous && Object.keys(draft).every(key => draft[key] === previous[key])) return previous;
+        transferDrafts.set(id, draft);
+        return draft;
+    }
+
+    function syncTransferWorkspace() {
+        const scope = workspaceIdentity();
+        if (scope === transferWorkspace) return;
+        transferWorkspace = scope;
+        transferDrafts.clear();
+        transferPending.clear();
+        transferEvents.clear();
+        for (const field of ['transferAgentSelect', 'transferReasonSelect', 'transferNote']) {
+            const control = document.getElementById(field);
+            if (control) control.value = '';
+        }
+        app.closeTransferModal(false);
+    }
+
     var baseOpenTransfer = app.openTransfer;
     app.openTransfer = function (id) {
+        syncTransferWorkspace();
+        if (activeTransfer) captureTransfer(activeTransfer.id);
+        activeTransfer = { id: String(id), scope: transferWorkspace };
         app._transferOpener = document.activeElement;
         baseOpenTransfer.call(this, id);
-        var note = document.getElementById('transfer-preview-status');
-        if (note) note.textContent = '';
+        const draft = transferDrafts.get(activeTransfer.id);
+        const reason = document.getElementById('transferReasonSelect');
+        const notes = document.getElementById('transferNote');
+        const select = document.getElementById('transferAgentSelect');
+        const confirm = document.getElementById('handoff-transfer-confirm');
+        if (reason) reason.value = draft?.reason || reason.options[0]?.value || '';
+        if (notes) notes.value = draft?.notes || '';
+        if (select) select.value = draft?.agent || '';
+        if (confirm) confirm.disabled = transferPending.has(activeTransfer.id);
+        const status = document.getElementById('transfer-preview-status');
+        if (status) status.textContent = '';
         setTransferButton(false);
-        renderTransferPreview('proposed');
+        renderTransferPreview(transferPending.has(activeTransfer.id) ? 'pending' : 'proposed');
         bindPreviewControls();
-        var select = document.getElementById('transferAgentSelect');
         if (select) select.focus();
     };
 
-    app.closeTransferModal = function () {
-        app._transferBusy = false;
+    app.closeTransferModal = function (preserve = true) {
+        if (activeTransfer && preserve && activeTransfer.scope === workspaceIdentity()) {
+            captureTransfer(activeTransfer.id);
+        }
+        activeTransfer = null;
         var modal = document.getElementById('handoffTransferModal');
         if (modal) modal.style.display = 'none';
         app._currentTransferId = null;
@@ -292,6 +341,8 @@
         restoreFocus(app._transferOpener);
         app._transferOpener = null;
     };
+    window.addEventListener?.('gb:session:ready', syncTransferWorkspace);
+    window.addEventListener?.('gb:session:cleared', syncTransferWorkspace);
 
     function adoptQueueEntry(entry) {
         if (!entry) return;
@@ -319,8 +370,10 @@
     }
 
     app.confirmTransfer = async function () {
-        if (app._transferBusy) return;
-        var id = app._currentTransferId;
+        syncTransferWorkspace();
+        const dialog = activeTransfer;
+        if (dialog && transferPending.has(dialog.id)) return;
+        var id = dialog && dialog.id;
         var select = document.getElementById('transferAgentSelect');
         var note = document.getElementById('transfer-preview-status');
         var confirm = document.getElementById('handoff-transfer-confirm');
@@ -331,20 +384,19 @@
             return;
         }
         var item = (app.state.queue || []).filter(function (row) { return String(row.id) === String(id); })[0] || {};
-        var reasonSelect = document.getElementById('transferReasonSelect');
-        var reason = reasonSelect ? reasonSelect.value : '';
-        var noteField = document.getElementById('transferNote');
-        var notes = noteField ? noteField.value : '';
-        var agentName = select.selectedOptions[0] ? select.selectedOptions[0].textContent : select.value;
-        app._transferBusy = true;
+        const reasonText = reasonLabel(document.getElementById('transferReasonSelect'));
+        const sent = captureTransfer(id);
+        const agentName = select.selectedOptions[0] ? select.selectedOptions[0].textContent : sent.agent;
+        transferPending.set(id, dialog);
         if (confirm) confirm.disabled = true;
         renderTransferPreview('pending');
         if (note) note.textContent = t('handoff-state-pending', 'Pending');
         try {
             var result = await app.api('/api/handoff/transfer/' + encodeURIComponent(id), {
                 method: 'POST',
-                body: JSON.stringify({ agent_id: select.value, reason: reason, notes: notes })
+                body: JSON.stringify({ agent_id: sent.agent, reason: sent.reason, notes: sent.notes })
             });
+            if (dialog.scope !== workspaceIdentity()) return;
             var updated = result && result.queue;
             var event = result && result.event;
             if (event) {
@@ -353,28 +405,41 @@
                     queueId: id,
                     agentName: (event.payload && event.payload.agent_name) || agentName,
                     channel: item.channel || '',
-                    reason: reasonLabel(reasonSelect),
-                    createdAt: event.created_at
+                    reason: reasonText,
+                    createdAt: event.created_at || new Date().toISOString()
                 };
+                transferEvents.set(id, app.state.lastTransfer);
                 appendTimeline(app.state.lastTransfer);
             }
-            setTransferState('accepted');
             if (updated) adoptQueueEntry(updated);
-            app.closeTransferModal();
-            app.showFeedback(t('handoff-transferred', 'Conversation assigned'), 'success');
-            await refreshOwner(id);
+            const ownsDialog = activeTransfer === dialog;
+            if (transferDrafts.get(id) === sent) transferDrafts.delete(id);
+            if (ownsDialog) {
+                setTransferState('accepted');
+                app.closeTransferModal(false);
+            }
+            app.showFeedback(t('handoff-transferred-context', '{conversation} transferred to {agent}.', {
+                conversation: item.user_name || id, agent: agentName
+            }), 'success');
+            if (!updated) await refreshOwner(id);
         } catch (error) {
-            app._transferBusy = false;
-            if (confirm) confirm.disabled = false;
-            renderTransferPreview('proposed');
-            setTransferButton(error && error.status === 409);
-            if (note) {
-                note.textContent = error && error.status === 409
-                    ? t('handoff-transfer-target-lost', 'The recipient became unavailable. The draft and original owner are unchanged.')
-                    : t('handoff-transfer-failed', 'Transfer failed: {error}', { error: error.message });
+            if (dialog.scope !== workspaceIdentity()) return;
+            if (activeTransfer === dialog) {
+                renderTransferPreview('proposed');
+                setTransferButton(error && error.status === 409);
+                if (note) {
+                    note.textContent = error && error.status === 409
+                        ? t('handoff-transfer-target-lost', 'The recipient became unavailable. The draft and original owner are unchanged.')
+                        : t('handoff-transfer-failed', 'Transfer failed: {error}', { error: error.message });
+                    note.focus();
+                }
             }
             if (error && error.status === 409) await refreshOwner(id);
-            if (note) note.focus();
+        } finally {
+            if (transferPending.get(id) === dialog) {
+                transferPending.delete(id);
+                if (activeTransfer?.id === id && confirm) confirm.disabled = false;
+            }
         }
     };
 

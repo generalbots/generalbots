@@ -10,147 +10,250 @@ newest recoverable transaction (the actual recovery point) separately.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
+from recovery_exercise_report import render_report
 from recovery_exercise_schema import (
     DEPENDENCIES,
     INTEGRITY_KINDS,
     STEP_REQUIREMENTS,
+    dependency_states,
     integer,
+    missing_measurement,
     moment,
     objective_findings,
     require,
+    seconds,
     text,
 )
 
+__all__ = ["evaluate", "render_report", "workflow_findings"]
 
-def workflow_findings(workflow: dict, objective: dict, outage: datetime, exercise: dict) -> tuple[list[str], dict]:
-    """Check one complete trace and return its two independent measurements."""
+
+def workflow_findings(
+    workflow: dict, objective: dict, bounds: dict
+) -> tuple[list[str], dict]:
+    """Check one complete trace and return its two independent measurements.
+
+    ``bounds`` carries the parsed exercise timestamps (outage, exercise start and
+    service restoration). Invalid evidence is classified before a duration is
+    calculated, so a trace from another day cannot be clamped into a zero-second
+    RTO or RPO. A genuinely measured zero is still reported as zero.
+    """
     problems: list[str] = []
+    evidence_problems: list[str] = []
+    outage = bounds.get("outage")
+    started = bounds.get("started")
+    service = bounds.get("service")
+
+    def note(message: str, evidence_issue: bool = True) -> None:
+        problems.append(message)
+        if evidence_issue:
+            evidence_problems.append(message)
+
+    def require_evidence(value: Any, shape: str, label: str) -> None:
+        before = len(problems)
+        require(value, shape, label, problems)
+        evidence_problems.extend(problems[before:])
+
     identifier = objective.get("id")
     kind = objective.get("kind")
     if workflow.get("kind") != kind:
-        problems.append(f"workflow `{identifier}` kind is `{workflow.get('kind')}`, expected `{kind}`")
+        note(f"workflow `{identifier}` kind is `{workflow.get('kind')}`, expected `{kind}`")
     ready = moment(workflow.get("ready_at"))
     if ready is None:
-        problems.append(f"workflow `{identifier}`.ready_at is required")
+        note(f"workflow `{identifier}`.ready_at is required", evidence_issue=False)
     newest = moment(workflow.get("newest_recoverable_at"))
     if newest is None:
-        problems.append(f"workflow `{identifier}`.newest_recoverable_at is required")
-    service = moment(exercise.get("service_restored_at"))
-    if newest and service and newest > service:
-        problems.append(f"workflow `{identifier}` newest recoverable transaction is after service restoration")
+        note(f"workflow `{identifier}`.newest_recoverable_at is required", evidence_issue=False)
 
     trace = workflow.get("trace")
     steps: dict[str, dict] = {}
     times: list[datetime] = []
     if not isinstance(trace, list) or not trace:
-        problems.append(f"workflow `{identifier}`.trace must record the recovery steps")
+        note(f"workflow `{identifier}`.trace must record the recovery steps")
     else:
         for index, entry in enumerate(trace):
             label = f"workflow `{identifier}`.trace[{index}]"
             if not isinstance(entry, dict):
-                problems.append(f"{label} must be an object")
+                note(f"{label} must be an object")
                 continue
             step = entry.get("step")
             if not text(step):
-                problems.append(f"{label}.step is required")
+                note(f"{label}.step is required")
                 continue
             if step in steps:
-                problems.append(f"workflow `{identifier}` repeats step `{step}`")
+                note(f"workflow `{identifier}` repeats step `{step}`")
             steps[step] = entry
-            require(entry.get("evidence_reference"), "evidence", f"{label}.evidence_reference", problems)
+            require_evidence(entry.get("evidence_reference"), "evidence", f"{label}.evidence_reference")
             at = moment(entry.get("at"))
             if at is None:
-                problems.append(f"{label}.at must be an ISO-8601 timestamp")
+                note(f"{label}.at must be an ISO-8601 timestamp")
             else:
                 times.append(at)
             if entry.get("ok") is not True:
-                problems.append(f"workflow `{identifier}` step `{step}` did not succeed")
-    if len(times) == len(trace or []) and times != sorted(times):
-        problems.append(f"workflow `{identifier}` trace must be chronological")
-    for step in STEP_REQUIREMENTS[kind]:
+                note(f"workflow `{identifier}` step `{step}` did not succeed")
+    chronological = len(times) == len(trace or []) and times == sorted(times)
+    if len(times) == len(trace or []) and not chronological:
+        note(f"workflow `{identifier}` trace must be chronological")
+    for step in STEP_REQUIREMENTS.get(kind, ()) if isinstance(kind, str) else ():
         if step not in steps:
-            problems.append(f"workflow `{identifier}` is missing the `{step}` step")
+            note(f"workflow `{identifier}` is missing the `{step}` step")
 
     sign_in = steps.get("sign_in", {})
     if sign_in:
         if sign_in.get("signed_in") is not True:
-            problems.append(f"workflow `{identifier}` sign-in did not complete")
+            note(f"workflow `{identifier}` sign-in did not complete")
         if sign_in.get("tenant_matches") is not True:
-            problems.append(f"workflow `{identifier}` sign-in did not preserve the synthetic tenant")
-        require(sign_in.get("synthetic_identity"), "text", f"workflow `{identifier}` sign-in identity", problems)
+            note(f"workflow `{identifier}` sign-in did not preserve the synthetic tenant")
+        require_evidence(sign_in.get("synthetic_identity"), "text", f"workflow `{identifier}` sign-in identity")
     access = steps.get("access_check", {})
     if access:
         if access.get("own_access") not in ("granted", "allowed"):
-            problems.append(f"workflow `{identifier}` owner access was not granted")
+            note(f"workflow `{identifier}` owner access was not granted")
         if access.get("other_tenant_access") not in ("denied", "not_found"):
-            problems.append(f"workflow `{identifier}` cross-tenant access must be denied")
+            note(f"workflow `{identifier}` cross-tenant access must be denied")
         if access.get("scope_matches") is not True:
-            problems.append(f"workflow `{identifier}` access check did not confirm the restored scope")
+            note(f"workflow `{identifier}` access check did not confirm the restored scope")
     reopen = steps.get("reopen", {})
     if reopen:
         if reopen.get("reopened") is not True:
-            problems.append(f"workflow `{identifier}` content did not reopen")
+            note(f"workflow `{identifier}` content did not reopen")
         before, after = reopen.get("checksum_before"), reopen.get("checksum_after")
         if not text(before) or not text(after) or before != after:
-            problems.append(f"workflow `{identifier}` reopened checksum does not match")
+            note(f"workflow `{identifier}` reopened checksum does not match")
     queue = steps.get("queue_resume", {})
     if queue:
         if queue.get("safe_resume") is not True:
-            problems.append(f"workflow `{identifier}` queue resumption was not marked safe")
+            note(f"workflow `{identifier}` queue resumption was not marked safe")
         if not integer(queue.get("pending_before"), 1):
-            problems.append(f"workflow `{identifier}` queue must start with pending work")
+            note(f"workflow `{identifier}` queue must start with pending work")
         if queue.get("resumed") != queue.get("pending_before"):
-            problems.append(f"workflow `{identifier}` did not resume every pending queue item")
+            note(f"workflow `{identifier}` did not resume every pending queue item")
         if queue.get("duplicates") != 0:
-            problems.append(f"workflow `{identifier}` queue resumed with duplicate work")
+            note(f"workflow `{identifier}` queue resumed with duplicate work")
         if queue.get("lost") != 0:
-            problems.append(f"workflow `{identifier}` queue resumed with lost work")
-    if ready and times and ready < max(times):
-        problems.append(f"workflow `{identifier}` ready_at is before its last recovery step")
+            note(f"workflow `{identifier}` queue resumed with lost work")
+    # Ordering: a trace outside the exercise, or readiness after the whole
+    # service, is not a slow recovery — it is not a recovery measurement at all.
+    trace_outside = bool(started and any(at < started for at in times))
+    trace_outside = trace_outside or bool(ready and any(at > ready for at in times))
+    ready_outside = bool(ready is not None and outage is not None and ready < outage)
+    if ready_outside:
+        note(
+            f"workflow `{identifier}`: trace_outside_recovery — ready_at must not precede "
+            "the outage"
+        )
+    elif trace_outside:
+        note(
+            f"workflow `{identifier}`: trace_outside_recovery — every trace step must fall "
+            "between exercise start and readiness"
+        )
 
-    measurement = {"id": identifier, "kind": kind, "steps": []}
+    # The RPO marker is the last recoverable *pre-outage* commit. Equality at the
+    # outage is the only genuine zero-loss case; a later marker is invalid evidence.
+    rpo_reason: str | None = None
+    if newest is None:
+        rpo_reason = "missing_newest_recoverable_at"
+    else:
+        ceiling = outage
+        if ready is not None and (ceiling is None or ready < ceiling):
+            ceiling = ready
+        if ceiling is not None and newest > ceiling:
+            note(
+                f"workflow `{identifier}`: invalid_recovery_point — the newest recoverable "
+                "transaction must be at or before the outage and before readiness"
+            )
+            rpo_reason = "invalid_recovery_point"
+        elif service is not None and newest > service:
+            note(
+                f"workflow `{identifier}`: invalid_recovery_point — the newest recoverable "
+                "transaction is after service restoration"
+            )
+            rpo_reason = "invalid_recovery_point"
+
+    rto_reason: str | None = None
+    if ready is None:
+        rto_reason = "missing_ready_at"
+    elif ready_outside or trace_outside:
+        rto_reason = "trace_outside_recovery"
+    elif len(times) != len(trace or []):
+        rto_reason = "incomplete_trace"
+    elif not chronological:
+        rto_reason = "trace_not_chronological"
+
+    measurement = {
+        "id": identifier,
+        "kind": kind,
+        "steps": [],
+        "missing": False,
+        "evidence_met": False,
+        "rto_seconds": None,
+        "rto_objective": objective.get("rto_seconds"),
+        "rpo_seconds": None,
+        "rpo_objective": objective.get("rpo_seconds"),
+        "rto_met": None,
+        "rpo_met": None,
+        "rto_state": "unmeasured",
+        "rpo_state": "unmeasured",
+        "rto_reason": None,
+        "rpo_reason": None,
+    }
     if isinstance(kind, str) and kind in STEP_REQUIREMENTS:
         required = STEP_REQUIREMENTS[kind]
         measurement["steps"] = [step for step in required if step in steps]
         measurement["steps"] += sorted(set(steps) - set(required))
-    if ready and newest:
-        rto_actual = max(0.0, (ready - outage).total_seconds())
-        rpo_actual = max(0.0, (outage - newest).total_seconds())
+    if ready is not None and outage is not None and rto_reason is None:
+        rto_actual = (ready - outage).total_seconds()
         rto_limit = objective.get("rto_seconds")
-        rpo_limit = objective.get("rpo_seconds")
-        measurement.update(
-            rto_seconds=rto_actual,
-            rto_objective=rto_limit,
-            rpo_seconds=rpo_actual,
-            rpo_objective=rpo_limit,
-            rto_met=integer(rto_limit, 1) and rto_actual <= rto_limit,
-            rpo_met=integer(rpo_limit, 0) and rpo_actual <= rpo_limit,
-        )
+        measurement["rto_seconds"] = rto_actual
+        measurement["rto_met"] = integer(rto_limit, 1) and rto_actual <= rto_limit
+        measurement["rto_state"] = "measured"
         if not measurement["rto_met"]:
-            problems.append(
-                f"workflow `{identifier}` missed its RTO: {rto_actual:.0f}s elapsed, "
-                f"objective {rto_limit}s — corrective action and repeat exercise required"
+            note(
+                f"workflow `{identifier}` missed its RTO: {seconds(rto_actual)} elapsed, "
+                f"objective {seconds(rto_limit)} — corrective action and repeat exercise required",
+                evidence_issue=False,
             )
+    else:
+        measurement["rto_state"] = "invalid"
+        measurement["rto_reason"] = rto_reason or "unmeasured"
+    if newest is not None and outage is not None and rpo_reason is None:
+        rpo_actual = (outage - newest).total_seconds()
+        rpo_limit = objective.get("rpo_seconds")
+        measurement["rpo_seconds"] = rpo_actual
+        measurement["rpo_met"] = integer(rpo_limit, 0) and rpo_actual <= rpo_limit
+        measurement["rpo_state"] = "measured"
         if not measurement["rpo_met"]:
-            problems.append(
-                f"workflow `{identifier}` missed its RPO: {rpo_actual:.0f}s of committed work lost, "
-                f"objective {rpo_limit}s — corrective action and repeat exercise required"
+            note(
+                f"workflow `{identifier}` missed its RPO: {seconds(rpo_actual)} of committed work lost, "
+                f"objective {seconds(rpo_limit)} — corrective action and repeat exercise required",
+                evidence_issue=False,
             )
+    else:
+        measurement["rpo_state"] = "invalid"
+        measurement["rpo_reason"] = rpo_reason or "unmeasured"
+    measurement["evidence_met"] = not evidence_problems
     return problems, measurement
 
 
 def evaluate(objectives: Any, exercise: Any) -> dict:
     """Return findings plus the separate RTO and RPO measurements."""
     problems = objective_findings(objectives)
-    result: dict[str, Any] = {"failures": problems, "workflows": [], "missed": [], "elapsed_service_seconds": None}
+    result: dict[str, Any] = {
+        "failures": problems,
+        "workflows": [],
+        "missed": [],
+        "elapsed_service_seconds": None,
+        "dependencies": {},
+    }
     if problems:
         return result
     if not isinstance(exercise, dict):
         result["failures"] = ["exercise must be a JSON object"]
         return result
+    result["dependencies"] = dependency_states(exercise)
 
     for flag in ("approved", "isolated", "synthetic"):
         if exercise.get(flag) is not True:
@@ -174,7 +277,19 @@ def evaluate(objectives: Any, exercise: Any) -> dict:
             problems.append("exercise.started_at must not precede the outage")
         if service < started:
             problems.append("exercise.service_restored_at must not precede recovery start")
-        result["elapsed_service_seconds"] = (service - outage).total_seconds()
+        if service >= outage:
+            result["elapsed_service_seconds"] = (service - outage).total_seconds()
+
+    approved_at = moment(objectives.get("approved_at"))
+    review_days = objectives.get("review_period_days")
+    if approved_at and started:
+        if approved_at > started:
+            problems.append(
+                "objectives.approved_at must not follow exercise.started_at: "
+                "a retrospective assessment cannot approve a past exercise"
+            )
+        elif integer(review_days, 1) and started > approved_at + timedelta(days=review_days):
+            problems.append("objectives.approved_at is outside its review window for this exercise")
 
     dependencies = exercise.get("dependencies")
     if not isinstance(dependencies, dict):
@@ -205,12 +320,14 @@ def evaluate(objectives: Any, exercise: Any) -> dict:
     if not present:
         problems.append("exercise.workflows is empty: a manifest self-test alone cannot close this item")
     objective_workflows = {workflow["id"]: workflow for workflow in objectives["workflows"]}
+    bounds = {"outage": outage, "started": started, "service": service}
     for identifier, objective in objective_workflows.items():
         workflow = present.get(identifier)
         if workflow is None:
             problems.append(f"exercise is missing critical workflow `{identifier}`")
+            result["workflows"].append(missing_measurement(objective))
             continue
-        found, measurement = workflow_findings(workflow, objective, outage, exercise) if outage else ([], {})
+        found, measurement = workflow_findings(workflow, objective, bounds)
         problems.extend(found)
         result["workflows"].append(measurement)
         missed = [key for key in ("rto_met", "rpo_met") if measurement.get(key) is False]
@@ -285,71 +402,3 @@ def evaluate(objectives: Any, exercise: Any) -> dict:
 
     result["failures"] = problems
     return result
-
-
-def render_report(objectives: dict, exercise: dict, result: dict) -> str:
-    passed = not result["failures"]
-    lines = [
-        "# End-to-end recovery exercise",
-        "",
-        f"- exercise: `{exercise.get('exercise_id', '')}`",
-        f"- objectives: `{objectives.get('version', '')}` approved by `{objectives.get('approved_by_role', '')}` "
-        f"on {objectives.get('approved_at', '')}, reviewed every {objectives.get('review_period_days', '')} day(s)",
-        f"- owner role: `{objectives.get('owner_role', '')}`",
-        f"- restricted evidence: `{exercise.get('evidence_reference', '')}`",
-        f"- result: **{'PASS' if passed else 'FAIL'}**",
-        "",
-        "## Measurements (recovery time and recovery point are separate)",
-        "",
-        "| workflow | RTO actual | RTO objective | RPO actual | RPO objective | verdict |",
-        "|---|---:|---:|---:|---:|---|",
-    ]
-    for item in result["workflows"]:
-        verdict = "PASS" if item.get("rto_met") and item.get("rpo_met") else "FAIL"
-        lines.append(
-            f"| `{item['id']}` | {item.get('rto_seconds', 0):.0f}s | {item.get('rto_objective')}s | "
-            f"{item.get('rpo_seconds', 0):.0f}s | {item.get('rpo_objective')}s | {verdict} |"
-        )
-    if result["elapsed_service_seconds"] is not None:
-        lines += ["", f"Service restoration elapsed: **{result['elapsed_service_seconds']:.0f}s** from the outage.", ""]
-    lines += ["## Trace", "", "| workflow | steps recorded |", "|---|---|"]
-    for item in result["workflows"]:
-        lines.append(f"| `{item['id']}` | {', '.join(item['steps'])} |")
-    lines += ["", "## Dependency evidence", ""]
-    for name in DEPENDENCIES:
-        entry = exercise.get("dependencies", {}).get(name, {})
-        lines.append(f"- {name}: restored — `{entry.get('evidence_reference', '')}`")
-    lines += ["", "## Integrity checks", ""]
-    for check in exercise.get("integrity_checks", []):
-        if isinstance(check, dict):
-            lines.append(f"- {check.get('kind', '')}: {'PASS' if check.get('passed') else 'FAIL'} — "
-                         f"`{check.get('evidence_reference', '')}`")
-    lines += ["", "## Decisions and failures", ""]
-    failures = exercise.get("failures") or []
-    if failures:
-        for failure in failures:
-            lines.append(
-                f"- {failure.get('summary', '')} — decision: {failure.get('decision', '')}; "
-                f"corrective action: {failure.get('corrective_action', '')} "
-                f"(owner `{failure.get('owner_role', '')}`, due {failure.get('due_at', '')})"
-            )
-    else:
-        lines.append("- none recorded")
-    cleanup = exercise.get("cleanup") or {}
-    lines += [
-        "",
-        "## Cleanup",
-        "",
-        f"- completed: {cleanup.get('completed')} at {cleanup.get('verified_at', '')}; "
-        f"synthetic artifacts remaining: {cleanup.get('synthetic_artifacts_remaining')}",
-        f"- evidence: `{cleanup.get('evidence_reference', '')}`",
-    ]
-    if result["failures"]:
-        lines += ["", "## Findings", ""] + [f"- {finding}" for finding in result["failures"]]
-    lines += [
-        "",
-        "A passing report is exercise evidence, not a certification. A missed objective stays open until the "
-        "corrective action and repeat exercise pass.",
-        "",
-    ]
-    return "\n".join(lines)

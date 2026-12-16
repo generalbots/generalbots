@@ -26,10 +26,15 @@ Retail reads the catalog and pricing configured in [Products](./products.md) and
 
 Retail is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Retail** from the app menu.
 
+## Loading and empty states
+
+Retail uses the shared suite state renderer for every table and card grid. A request in flight shows a skeleton announced as a status region; an empty collection names what is missing; a denied branch request keeps the filter empty and offers only **Try again**. Filtering to a branch or period with no rows shows **No matching results** with **Clear filters**, which resets the scope and reloads once. Retry repeats the original request and keeps the active tab.
+
 ## Limits
 
-- Pricing rules are loaded from the backend; until they arrive the pricing view stays empty.
+- Pricing rules are loaded from the backend; the panel shows skeleton rows while the request is in flight and the shared empty state when no rule exists.
 - Branch-level reporting assumes products are associated with branches in the catalog.
+- A stock row without both an available count and a minimum is reported as needing verification. The low-stock counter shows a dash instead of zero, and **All stock OK** appears only for a nonempty set where every row was checked.
 
 ## See Also
 

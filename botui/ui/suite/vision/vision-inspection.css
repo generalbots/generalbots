@@ -1,0 +1,403 @@
+/* #4062 — local inspection record: annotated views, observations and report. */
+[data-gb-app="vision"] .vision-inspection {
+  margin-top: var(--id-space-6);
+  padding: var(--id-space-5);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  min-inline-size: 0;
+}
+
+[data-gb-app="vision"] .vision-inspection *,
+[data-gb-app="vision"] .vision-inspection *::before,
+[data-gb-app="vision"] .vision-inspection *::after {
+  box-sizing: border-box;
+}
+
+[data-gb-app="vision"] .vision-inspection-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-3);
+  margin-bottom: var(--id-space-3);
+}
+
+[data-gb-app="vision"] .vision-inspection-head h3 {
+  font-size: var(--id-text-lg);
+  font-weight: 600;
+}
+
+[data-gb-app="vision"] .vision-inspection-actions,
+[data-gb-app="vision"] .vision-inspection-toolbar,
+[data-gb-app="vision"] .vision-inspection-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+}
+
+[data-gb-app="vision"] .vision-inspection .btn {
+  min-height: 44px;
+  padding: 0 var(--id-space-4);
+}
+
+[data-gb-app="vision"] .vision-inspection-field {
+  display: grid;
+  gap: var(--id-space-1);
+  margin-bottom: var(--id-space-3);
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+
+[data-gb-app="vision"] .vision-inspection-field input,
+[data-gb-app="vision"] .vision-inspection-field select,
+[data-gb-app="vision"] .vision-inspection-field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--id-space-2) var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-paper);
+  color: var(--id-text);
+  font: inherit;
+}
+
+[data-gb-app="vision"] .vision-inspection-field input:focus-visible,
+[data-gb-app="vision"] .vision-inspection-field select:focus-visible,
+[data-gb-app="vision"] .vision-inspection-field textarea:focus-visible,
+[data-gb-app="vision"] .vision-inspection-stage:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+  border-color: var(--id-accent);
+}
+
+[data-gb-app="vision"] .vision-inspection-empty {
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+}
+
+[data-gb-app="vision"] .vision-inspection-status {
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  min-height: 1.5em;
+}
+
+[data-gb-app="vision"] .vision-inspection-status.ok { color: var(--id-success); }
+[data-gb-app="vision"] .vision-inspection-status.warn { color: var(--id-danger); }
+
+[data-gb-app="vision"] .vision-inspection-sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--id-space-4);
+  margin: var(--id-space-4) 0;
+  min-inline-size: 0;
+}
+
+[data-gb-app="vision"] .vision-inspection-view {
+  min-inline-size: 0;
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-paper);
+}
+
+[data-gb-app="vision"] .vision-inspection-view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+  margin-bottom: var(--id-space-2);
+}
+
+[data-gb-app="vision"] .vision-inspection-view-name {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-gb-app="vision"] .vision-inspection-view-head select {
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  font: inherit;
+}
+
+[data-gb-app="vision"] .vision-inspection-stage {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+[data-gb-app="vision"] .vision-inspection-canvas {
+  position: absolute;
+  inset: 0;
+  transform-origin: center;
+}
+
+[data-gb-app="vision"] .vision-inspection-canvas img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+[data-gb-app="vision"] .vision-inspection-annotations {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+[data-gb-app="vision"] .vision-inspection-callout {
+  position: absolute;
+  border: 2px solid var(--id-accent);
+  border-radius: var(--id-radius-sm);
+  background: color-mix(in srgb, var(--id-accent) 14%, transparent);
+}
+
+[data-gb-app="vision"] .vision-inspection-callout.selected {
+  border-width: 3px;
+  border-style: dashed;
+}
+
+[data-gb-app="vision"] .vision-inspection-callout-number {
+  position: absolute;
+  top: calc(-1 * var(--id-space-3));
+  left: calc(-1 * var(--id-space-3));
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 var(--id-space-1);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+  font-size: var(--id-text-xs);
+  font-weight: 600;
+}
+
+[data-gb-app="vision"] .vision-inspection-hint,
+[data-gb-app="vision"] .vision-inspection-view-state,
+[data-gb-app="vision"] .vision-inspection-meta {
+  margin-top: var(--id-space-1);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  overflow-wrap: anywhere;
+}
+
+[data-gb-app="vision"] .vision-inspection-marks {
+  display: grid;
+  gap: var(--id-space-2);
+  margin-top: var(--id-space-2);
+}
+
+[data-gb-app="vision"] .vision-inspection-mark {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--id-space-2);
+}
+
+[data-gb-app="vision"] .vision-inspection-mark input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  font: inherit;
+}
+
+[data-gb-app="vision"] .vision-inspection-mark-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: var(--id-radius-pill);
+  background: var(--id-accent-soft);
+  color: var(--id-accent);
+  font-size: var(--id-text-xs);
+  font-weight: 600;
+}
+
+[data-gb-app="vision"] .vision-inspection-origin {
+  grid-column: 2;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+[data-gb-app="vision"] .vision-inspection-observation-form {
+  margin-top: var(--id-space-4);
+  padding-top: var(--id-space-4);
+  border-top: 1px solid var(--id-line);
+}
+
+[data-gb-app="vision"] .vision-inspection-observation-form h4 {
+  margin-bottom: var(--id-space-2);
+  font-size: var(--id-text-base);
+}
+
+[data-gb-app="vision"] .vision-inspection-observations {
+  display: grid;
+  gap: var(--id-space-2);
+  margin: var(--id-space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-gb-app="vision"] .vision-inspection-observation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+}
+
+[data-gb-app="vision"] .vision-inspection-observation-text {
+  overflow-wrap: anywhere;
+}
+
+[data-gb-app="vision"] .vision-inspection-report-host {
+  margin-top: var(--id-space-4);
+  min-inline-size: 0;
+}
+
+[data-gb-app="vision"] .vision-inspection-report {
+  min-inline-size: 0;
+}
+
+[data-gb-app="vision"] .vision-inspection-report-head {
+  border-bottom: 1px solid var(--id-line);
+  padding-bottom: var(--id-space-2);
+  margin-bottom: var(--id-space-3);
+}
+
+[data-gb-app="vision"] .vision-inspection-report-head h3 {
+  font-size: var(--id-text-lg);
+}
+
+[data-gb-app="vision"] .vision-inspection-reference,
+[data-gb-app="vision"] .vision-inspection-summary {
+  font-size: var(--id-text-sm);
+  overflow-wrap: anywhere;
+}
+
+[data-gb-app="vision"] .vision-inspection-report-state {
+  font-weight: 600;
+}
+
+[data-gb-app="vision"] .vision-inspection-analysis-note {
+  padding: var(--id-space-2);
+  border-left: 3px solid var(--id-warn);
+  background: var(--id-fill);
+  font-size: var(--id-text-sm);
+}
+
+[data-gb-app="vision"] .vision-inspection-report-views,
+[data-gb-app="vision"] .vision-inspection-review {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--id-space-4);
+  margin-top: var(--id-space-4);
+}
+
+[data-gb-app="vision"] .vision-inspection-figure {
+  margin: 0;
+  min-inline-size: 0;
+}
+
+[data-gb-app="vision"] .vision-inspection-figure figcaption {
+  margin-bottom: var(--id-space-1);
+  font-size: var(--id-text-sm);
+  overflow-wrap: anywhere;
+}
+
+[data-gb-app="vision"] .vision-inspection-figure-kind {
+  color: var(--id-muted);
+  font-weight: 400;
+}
+
+[data-gb-app="vision"] .vision-inspection-callouts {
+  margin: var(--id-space-2) 0 0;
+  padding-left: var(--id-space-5);
+  font-size: var(--id-text-sm);
+  overflow-wrap: anywhere;
+}
+
+[data-gb-app="vision"] .vision-inspection-region {
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+[data-gb-app="vision"] .vision-inspection-review-section h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  margin-bottom: var(--id-space-2);
+  font-size: var(--id-text-sm);
+}
+
+[data-gb-app="vision"] .vision-inspection-review-section ul {
+  display: grid;
+  gap: var(--id-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-gb-app="vision"] .vision-inspection-count {
+  color: var(--id-muted);
+}
+
+[data-gb-app="vision"] .vision-inspection-disclaimer {
+  margin-top: var(--id-space-4);
+  padding-top: var(--id-space-3);
+  border-top: 1px solid var(--id-line);
+  font-weight: 600;
+  font-size: var(--id-text-sm);
+}
+
+@container vision-content (max-width: 700px) {
+  [data-gb-app="vision"] .vision-inspection {
+    padding: var(--id-space-3);
+  }
+
+  [data-gb-app="vision"] .vision-inspection-observation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-gb-app="vision"] .vision-inspection-mark {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  [data-gb-app="vision"] .vision-inspection {
+    padding: var(--id-space-3);
+  }
+
+  [data-gb-app="vision"] .vision-inspection-head,
+  [data-gb-app="vision"] .vision-inspection-toolbar {
+    align-items: stretch;
+  }
+
+  [data-gb-app="vision"] .vision-inspection .btn {
+    flex: 1 1 auto;
+  }
+}

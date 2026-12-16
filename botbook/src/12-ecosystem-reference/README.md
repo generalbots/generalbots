@@ -100,7 +100,7 @@ Applications that are installed and fully usable, but withheld from the launcher
 
 ```ini
 preview_apps=analytics,attendant,automations,banking,billing,browser,calendar,
-             campaigns,canvas,compliance,concierge,crm,designer,docs,fraud,goals,
+             campaigns,canvas,crm,designer,docs,fraud,goals,
              handoff,hr,kyc,learn,lists,mail,meet,memory,minutes,monitoring,o365,
              paper,people,plan,plugins,pos,products,project,recycle,retail,slides,
              social,store,tasks,tax,templates,tickets,timeclock,vibe,video,vision,

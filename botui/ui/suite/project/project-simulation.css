@@ -1,0 +1,237 @@
+/* #4088 — resource overload simulation (read-only load table + move preview).
+ * Every color, space and radius comes from the identity tokens. */
+
+.project-load {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-4);
+    margin: var(--id-space-4);
+}
+
+.project-load-header h3 {
+    margin: 0 0 var(--id-space-1);
+    font-size: var(--id-text-lg);
+    color: var(--id-text);
+}
+
+.project-load-muted {
+    margin: 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+}
+
+.project-load-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 1rem;
+}
+
+.project-load-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    min-height: 44px;
+    padding: var(--id-space-3) var(--id-space-4);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid);
+}
+
+.project-load-card-label {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.project-load-card-value {
+    color: var(--id-text);
+    font-size: var(--id-text-2xl);
+    font-variant-numeric: tabular-nums;
+}
+
+.project-load-table-wrap,
+.project-load-impact-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.project-load-table,
+.project-load-impact {
+    width: 100%;
+    margin: 0;
+    border-collapse: collapse;
+}
+
+.project-load-table caption,
+.project-load-impact caption {
+    padding-bottom: var(--id-space-2);
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+    text-align: left;
+}
+
+.project-load-table th,
+.project-load-table td,
+.project-load-impact th,
+.project-load-impact td {
+    padding: var(--id-space-2) var(--id-space-3);
+    border-bottom: 1px solid var(--id-line);
+    color: var(--id-text);
+    font-size: var(--id-text-sm);
+    text-align: left;
+    vertical-align: top;
+}
+
+.project-load-table th,
+.project-load-impact th {
+    color: var(--id-muted);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.project-load-table .num {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.project-load-row.is-over td {
+    background: var(--id-danger-soft);
+}
+
+.project-load-over.is-over {
+    color: var(--id-danger-text);
+    font-weight: 600;
+}
+
+.project-load-task {
+    display: inline-block;
+    margin-right: var(--id-space-2);
+}
+
+.project-load-badge {
+    display: inline-block;
+    padding: 0 0.35rem;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.project-load-badge.is-unknown {
+    border-color: var(--id-danger-line);
+    color: var(--id-danger-text);
+}
+
+.project-load-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--id-space-3);
+}
+
+.project-load-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    min-width: min(100%, 12rem);
+}
+
+.project-load-field label {
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+}
+
+.project-load-controls .form-input,
+.project-load-controls .btn-secondary {
+    min-height: 44px;
+}
+
+.project-load-controls .btn-secondary {
+    min-width: 44px;
+}
+
+.project-load-controls select:focus-visible,
+.project-load-controls input:focus-visible,
+.project-load-controls button:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.project-load-preview:empty {
+    display: none;
+}
+
+.project-load-result {
+    padding: var(--id-space-3) var(--id-space-4);
+    border: 1px solid var(--id-line);
+    border-left: 3px solid var(--id-success);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid);
+}
+
+.project-load-result[data-status="overload"],
+.project-load-result[data-status="delay"],
+.project-load-result[data-status="blocked"],
+.project-load-result[data-status="unknown"],
+.project-load-result[data-status="cycle"],
+.project-load-result[data-status="invalid"] {
+    border-left-color: var(--id-danger);
+}
+
+.project-load-result-title {
+    margin: 0 0 var(--id-space-2);
+    color: var(--id-text);
+    font-size: var(--id-text-md);
+}
+
+.project-load-status {
+    margin: 0 0 var(--id-space-2);
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+}
+
+.project-load-status[data-status="feasible"] {
+    color: var(--id-success-text);
+}
+
+.project-load-status[data-status="overload"],
+.project-load-status[data-status="delay"],
+.project-load-status[data-status="blocked"],
+.project-load-status[data-status="unknown"],
+.project-load-status[data-status="cycle"],
+.project-load-status[data-status="invalid"] {
+    color: var(--id-danger-text);
+}
+
+.project-load-line {
+    margin: var(--id-space-1) 0;
+    color: var(--id-text);
+    font-size: var(--id-text-sm);
+}
+
+.project-load-impact {
+    margin-top: var(--id-space-3);
+}
+
+.project-load-violations {
+    margin: var(--id-space-2) 0 0;
+    padding-left: 1.1rem;
+    color: var(--id-danger-text);
+    font-size: var(--id-text-sm);
+}
+
+@media (max-width: 40rem) {
+    .project-load {
+        margin: var(--id-space-3) var(--id-space-2);
+    }
+
+    .project-load-field {
+        flex: 1 1 100%;
+    }
+
+    .project-load-controls .btn-secondary {
+        flex: 1 1 auto;
+    }
+}

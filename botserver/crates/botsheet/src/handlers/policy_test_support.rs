@@ -158,6 +158,8 @@ pub(crate) fn cell_request(sheet_id: &str, row: u32, col: u32) -> CellUpdateRequ
         row,
         col,
         value: "1".to_string(),
+        formula: None,
+        text: None,
         since: None,
     }
 }

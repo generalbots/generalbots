@@ -1,0 +1,93 @@
+# Offline smoke/journey claims for the small suite apps (#4019).
+[meta]
+issue = 4019
+statuses = ["available", "blocked", "failed", "untested"]
+
+[app.timer]
+test = "timer.js"
+smoke = "available"
+smoke_evidence = "webtest-apps/timer.js"
+journey = "available"
+journey_evidence = "offline timer fixture"
+
+[app.notes]
+test = "notes.js"
+smoke = "available"
+smoke_evidence = "webtest-apps/notes.js"
+journey = "available"
+journey_evidence = "offline notes fixture"
+
+[app.notepad]
+test = "notepad.js"
+smoke = "available"
+smoke_evidence = "webtest-apps/notepad.js"
+journey = "available"
+journey_evidence = "offline recovery fixture"
+
+[app.recycle]
+test = "recycle.js"
+smoke = "available"
+smoke_evidence = "webtest-apps/recycle.js"
+journey = "untested"
+journey_evidence = "structure fixture"
+journey_reason = "No deterministic restore journey fixture is claimed yet."
+
+[app.snapshot]
+test = "snapshot.js"
+smoke = "available"
+smoke_evidence = "webtest-apps/snapshot.js"
+journey = "untested"
+journey_evidence = "structure fixture"
+journey_reason = "No deterministic capture journey fixture is claimed yet."
+
+[app.calculator]
+test = "calculator.js"
+smoke = "available"
+smoke_evidence = "webtest-apps/calculator.js"
+journey = "available"
+journey_evidence = "offline calculator fixture"
+
+[app.weather]
+test = "weather.js"
+smoke = "available"
+smoke_evidence = "webtest-apps/weather.js"
+journey = "available"
+journey_evidence = "offline weather fixture"
+
+[app.store]
+test = "store.js"
+smoke = "available"
+smoke_evidence = "webtest-apps/store.js"
+journey = "blocked"
+journey_evidence = "catalog wiring fixture"
+journey_reason = "Full catalog journey needs the catalog API."
+
+[app.timeclock]
+test = "timeclock.js"
+smoke = "available"
+smoke_evidence = "webtest-apps/timeclock.js"
+journey = "untested"
+journey_evidence = "structure fixture"
+journey_reason = "No deterministic attendance journey fixture is claimed yet."
+
+[app.lists]
+test = "lists.js"
+smoke = "available"
+smoke_evidence = "webtest-apps/lists.js"
+journey = "untested"
+journey_evidence = "structure fixture"
+journey_reason = "No deterministic CRUD journey fixture is claimed yet."
+
+[app.photos]
+test = "photos.js"
+smoke = "available"
+smoke_evidence = "webtest-apps/photos.js"
+journey = "available"
+journey_evidence = "offline photos fixture"
+
+[app.translation]
+test = "translation.js"
+smoke = "available"
+smoke_evidence = "webtest-apps/translation.js"
+journey = "available"
+journey_evidence = "offline translation fixture"

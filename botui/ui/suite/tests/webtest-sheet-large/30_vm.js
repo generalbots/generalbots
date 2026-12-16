@@ -7,6 +7,7 @@ var equal = h.equal;
 
 var MODULES = [
   "botui/ui/suite/sheet/js/constants/01_constants.js",
+  "botui/ui/suite/sheet/js/constants/01b_cell_cache.js",
   "botui/ui/suite/sheet/js/constants/05_sheet_api.js",
   "botui/ui/suite/sheet/js/constants/02_grid_geometry.js",
   "botui/ui/suite/sheet/js/modules-sheet-advanced/22_panels.js",

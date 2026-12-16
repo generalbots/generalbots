@@ -4,18 +4,23 @@
    resize, the app body alone scrolls. Coarse tablets (>=768px) keep
    one-finger title-bar drag per the issue's C1 acceptance criterion. */
 @media (pointer: coarse) and (max-width: 767px) {
+  /* #4144 — the compact shell strips the desktop frame; the sheet uses the
+     viewport edges and safe areas instead of an 8px floating inset. */
   .window-element-glass,
   .window-element {
-    top: 8px !important;
-    left: 8px !important;
-    width: calc(100vw - 16px) !important;
+    top: env(safe-area-inset-top, 0px) !important;
+    left: env(safe-area-inset-left, 0px) !important;
+    width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
     min-width: 0;
     min-height: 0;
-    max-width: calc(100vw - 16px) !important;
-    height: calc(100vh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px) - 16px) !important;
-    height: calc(100dvh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px) - 16px) !important;
-    max-height: calc(100vh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px) - 16px) !important;
-    max-height: calc(100dvh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px) - 16px) !important;
+    max-width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
+    height: calc(100vh - env(safe-area-inset-top, 0px)) !important;
+    height: calc(100dvh - env(safe-area-inset-top, 0px)) !important;
+    max-height: calc(100vh - env(safe-area-inset-top, 0px)) !important;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px)) !important;
+    border-width: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
   }
 
   .window-element-glass > .window-resize-grip,

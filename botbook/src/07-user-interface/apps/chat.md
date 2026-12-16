@@ -76,12 +76,26 @@ Messages are sent and received instantly via WebSocket connection.
 
 ### Voice Input
 
-Two composer controls cover hands-on and hands-free use:
+Two composer affordances cover hands-on and hands-free use. **Add** opens one
+chooser for local files, photos, the camera and Drive. **Voice** starts the
+existing one-shot recorder and opens a labeled voice-settings sheet where
+continuous voice and read-aloud live.
 
 | Control | What it does |
 |---------|--------------|
-| 🎤 **Microphone** | Records one utterance, then sends it as an audio attachment. BotModels `faster-whisper` transcribes it server-side (`/api/speech/totext`) and the answer arrives as normal chat. Silence ends the recording automatically. |
+| 🎤 **Microphone** | Records one utterance and attaches it to the draft. It never sends automatically: the attachment waits for the person to press Send. BotModels `faster-whisper` transcribes it server-side (`/api/speech/totext`) when the turn is sent. Silence ends the recording automatically. |
 | 🎧 **Continuous voice** | Opens a duplex session through botserver `/api/speech/duplex` to BotModels `/v1/audio/duplex`: microphone PCM streams continuously and the answer is spoken back. Speaking while the assistant talks triggers barge-in (playback stops and the server cancels the utterance). The panel labels the real transport: **Live voice — speak to interrupt** only after the socket is ready, otherwise **Turn-based voice (duplex unavailable)**. |
+| 🔊 **Read aloud** | Toggles automatic reading of bot replies from the same voice-settings sheet. |
+
+The composer keeps a visible recording strip (text, elapsed time and **Stop**)
+while a one-shot recording or a live session is active. The elapsed timer is
+decorative; a polite live region announces only start and stop, so assistive
+technology is not interrupted every second
+(`chat/modules/79b_voice_settings.js`, `partials/chat.html`). Microphone access
+starts only after the person allows the consent card; the privacy note remains
+on screen in the voice sheet. Leaving the window stops a live session, releases
+the microphone track and discards an unfinished one-shot recording instead of
+sending it (`chat/modules/76_voice.js`).
 
 Microphone permission is requested by the browser on first use. If it is
 denied, the composer shows a localized explanation instead of failing
@@ -99,11 +113,13 @@ cancellation.
 
 ### Camera
 
-The camera button in the composer opens a live browser preview and captures
-one frame as a JPEG attachment. The server describes image attachments with
-BotModels (`/api/vision/describe`), so the assistant can answer questions about
-the photo in the same turn. Browsers without `getUserMedia` fall back to the
-native image-capture input.
+The camera row in the Add chooser opens a live browser preview and captures
+one frame as a JPEG attachment. The photo is staged on the draft, not sent:
+the person reviews the chip and presses Send. The server describes image
+attachments with BotModels (`/api/vision/describe`), so the assistant can
+answer questions about the photo in the same turn. Browsers without
+`getUserMedia` fall back to the native image-capture input
+(`chat/modules/77_camera.js`).
 
 The preview is declared ready from the frames themselves (`videoWidth > 0`,
 polled plus `loadedmetadata`/`canplay`/`playing`/`requestVideoFrameCallback`),
@@ -166,6 +182,23 @@ Generated files appear as attachment cards. Clicking the file name opens it in
 a new browser tab: images, PDFs, text, audio and video use the raw file
 endpoint, while Office documents use the sanitized server-side preview. The
 explicit **Download** button keeps the save-to-disk behavior.
+
+A chat upload is private to the person who staged it. The server writes a
+server-authenticated owner marker beside the item under `inbox/.owners/`; the
+preview and download routes read that marker and answer `404` when it is
+missing, unreadable or belongs to somebody else, so a shared `inbox/` is not a
+name-guessing oracle. Files uploaded before ownership tracking existed have no
+marker and remain fail-closed: the chat says the file predates owner tracking
+and asks for a re-upload instead of showing or downloading it. The same rule
+applies to files older than the marker rollout on messaging channels. Channel
+adapters write the marker for new media using the deterministic channel
+identity of the conversation, so a channel upload is never left unowned by the
+current code; a web caller has a different identity, so a channel-owned item
+stays fail-closed outside that channel principal. There is no safe automatic
+backfill for an older file: neither the Drive object nor the visible
+`[image] inbox/...` message text carries a server-authenticated uploader, and
+inferring one from message content would let a user claim a name they merely
+saw. Re-uploading is the only recovery the UI offers.
 
 **Attach from Drive** opens the Drive picker. Besides browsing, previewing and
 attaching an existing file, the picker header carries an **Upload** control: the
@@ -296,7 +329,39 @@ message in the same conversation, and **Remove quote** removes the chip without
 clearing what the person typed. Nothing is sent automatically
 (`chat/chat-ask-about.js`, `chat/chat-ask-drafts.js`). Drafts and the visible
 scroll anchor are stored per conversation, so switching threads and returning
-restores both.
+restores both. Switching while the 200 ms save debounce is still pending saves
+the departing text first and cancels that timer, so only a conversation the
+person actually edited loses its draft. Text typed while the destination is
+still loading is kept, and the composer keeps focus and announces the
+conversation it now belongs to.
+
+Cross-app handoffs arrive through the shared `js/entity-chat.js` draft. People's
+**Message contact**, app assistant panels and record panels pass a scoped draft
+to that handoff instead of typing into the composer themselves. A saved draft
+is restored only into an empty composer, unrelated text is preserved, and a
+selection that changes while Chat is loading never lands afterwards. The
+reference is checked again before the draft is written. If Chat cannot open,
+the reviewed question is kept and the notification offers **Retry**. Nothing is
+sent automatically. A speaker-notes handoff from Slides keeps the notes as a
+separate, removable composer block bound to the deck and slide that produced
+them; notes from a different slide are never shown as the active one, and an
+empty retrieval creates no draft.
+
+### Inline suggestions across app surfaces
+
+The title-bar Chat menu in any suite app offers a short suggestion chip, an
+uncommitted continuation and a structured preview through one shared
+controller (`js/inline-suggestions.js`). It asks at most one question per
+focused surface: activating another app, retrying or closing cancels the
+previous work. Input is capped at 240 characters, output at 180, and a single
+per-user budget with error backoff stops runaway requests. Nothing starts on
+launch, selection changes, hover or focus, and a hidden tab starts no request.
+Choosing a phrase only fills the editable question; **Dismiss**, **Retry**,
+**Turn off suggestions** and **Undo** are always next to the suggestions.
+Turning suggestions off is one preference for every app, and a missing model
+or provider falls back to the local catalog with Open Chat and manual entry
+still available. Model text is treated as plain text, never markup or an
+executable action.
 
 ### Markdown Support
 
@@ -585,7 +650,9 @@ stylesheets.
    exists; the panel asks for sign-in instead of retrying (`chat-websocket_b.js`,
    `showAuthRequired`).
 3. A dropped socket reconnects with backoff; sending again while the strip says
-   `connecting` only queues a retry.
+   `connecting` only queues a retry. The reconnect warning is part of the Chat
+   window: it never becomes a desktop-wide overlay, never covers another app's
+   title-bar controls, and clears itself as soon as the socket is back.
 
 ### Voice Not Working
 
@@ -611,10 +678,12 @@ stylesheets.
 
 At widths up to 768 px the composer keeps a single **+** button. Tapping it
 opens a bottom sheet with four 52 px rows — **Camera**, **Photos**, **File** and
-**Voice**. Camera uses the device camera (`capture="environment"`), Photos
-opens an image-only picker, File attaches one or more documents, and Voice asks
-for microphone permission once through a consent card before recording. The
-legacy separate tool toggles stay visible on desktop.
+**Drive**. Camera uses the device camera after the camera consent, Photos opens
+an image-only picker, File attaches one or more documents, and Drive opens the
+shipped Drive picker. Voice is a separate primary action: it starts dictation
+and opens the labeled voice-settings sheet for continuous voice and read-aloud.
+The legacy separate tool toggles stay visible on desktop
+(`chat/modules/79_intake_sheet.js`, `chat/modules/79b_voice_settings.js`).
 
 The composer follows the on-screen keyboard: its height is capped at 180 px and
 further limited to 30 % of the visible viewport while that viewport is under

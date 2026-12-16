@@ -42,6 +42,22 @@ function campaignsNotify(message, isError) {
   }
 }
 
+/* #3363 — one key per logical publish. The server stores the result under it
+   so a retry returns the first outcome instead of fanning out again. */
+var campaignsPublishKeySeq = 0;
+function campaignsPublishKey() {
+  try {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+  } catch (e) {
+    console.error("CampStudio publish key:", e);
+  }
+  campaignsPublishKeySeq += 1;
+  return "pk-" + Date.now().toString(36) + "-" + campaignsPublishKeySeq + "-" +
+    Math.random().toString(36).slice(2, 10);
+}
+
 window.CampStudio.actions = {
 
   showModal(id) {
@@ -61,6 +77,7 @@ window.CampStudio.actions = {
     document.body.style.overflow = "hidden";
     campaignsModalStatus("");
     if (window.CampStudio.audience) window.CampStudio.audience.mount();
+    if (window.CampStudio.experimentUi) window.CampStudio.experimentUi.mount();
     if (window.CampStudio.chat) window.CampStudio.chat.init();
 
     if (id) {
@@ -88,6 +105,7 @@ window.CampStudio.actions = {
         }
         window.CampStudio.events.emit("channel-changed", st.channel);
         if (window.CampStudio.audience) window.CampStudio.audience.openFromCampaign(c);
+        if (window.CampStudio.experimentUi) window.CampStudio.experimentUi.openFromCampaign(c);
         if (window.CampStudio.chat) {
           window.CampStudio.chat.update({
             id: c.id, name: c.name, status: c.status || "draft",
@@ -108,6 +126,7 @@ window.CampStudio.actions = {
       if (ch) ch.value = "email";
       window.CampStudio.events.emit("channel-changed", "email");
       if (window.CampStudio.audience) window.CampStudio.audience.openFromCampaign(null);
+      if (window.CampStudio.experimentUi) window.CampStudio.experimentUi.openFromCampaign(null);
       if (window.CampStudio.chat) window.CampStudio.chat.update(null);
     }
   },
@@ -129,6 +148,7 @@ window.CampStudio.actions = {
       window.CampStudio.audience.previewState = "idle";
       window.CampStudio.audience.selected = "";
     }
+    if (window.CampStudio.experimentUi) window.CampStudio.experimentUi.reset();
     if (window.CampStudio.chat) window.CampStudio.chat.update(null);
     if (this.lastFocus && typeof this.lastFocus.focus === "function") {
       this.lastFocus.focus({ preventScroll: true });
@@ -162,19 +182,41 @@ window.CampStudio.actions = {
       }
     }
 
+    // #4100 — a plan that was never previewed (or whose versions/roster moved)
+    // must not be saved as if it had been reviewed. The split is only a plan:
+    // nothing is published from this validation.
+    var experimentUi = window.CampStudio.experimentUi;
+    if (experimentUi) {
+      var experimentCheck = experimentUi.validate();
+      if (!experimentCheck.ok) {
+        campaignsModalStatus(experimentCheck.problems.join(" "), true);
+        return;
+      }
+    }
+
     var payload = {
       name: name,
       campaign_type: channel,
       metrics: { subject: subject, body: body },
     };
+    if (experimentUi) payload.metrics.experiment = experimentUi.collect();
     if (st.channelImages) payload.metrics.images = st.channelImages;
     if (st.templateId) payload.metrics.template_id = st.templateId;
     if (audience && audience.selected) payload.metrics.list_id = audience.selected;
     if (audience && audience.preview) {
+      var frequencyPreview = audience.frequency;
       payload.metrics.audience = {
-        eligible: audience.preview.matched_count || 0,
+        eligible: frequencyPreview ? frequencyPreview.eligible_count || 0
+          : audience.preview.matched_count || 0,
         excluded: audience.preview.suppressed_count || 0
       };
+      if (frequencyPreview) {
+        payload.metrics.audience.held = frequencyPreview.held_count || 0;
+      }
+    }
+    // #4099 — keep the policy that produced the preview; no slot is consumed.
+    if (window.CampStudio.frequency && window.CampStudio.frequency.enabled()) {
+      payload.metrics.frequency = window.CampStudio.frequency.policy();
     }
     if (budget) payload.budget = parseFloat(budget);
     if (scheduled) {
@@ -270,6 +312,24 @@ window.CampStudio.actions = {
       status.textContent = message;
     }
     if (!listId) { say(campaignsT("campaigns-pick-list", "Pick a recipient list.")); return; }
+    var experimentUi = window.CampStudio.experimentUi;
+    var campaign = (st.campaigns || []).find(function (c) {
+      return c.id === decodeURIComponent(st.publishingId);
+    });
+    var savedExperiment = campaign && campaign.metrics && campaign.metrics.experiment;
+    // #4100 — an experiment-enabled campaign may only publish from a previewed,
+    // reviewed plan for that same campaign. A monitor-row publish without the
+    // editor loaded would otherwise fan out to the whole list.
+    if (savedExperiment && savedExperiment.enabled) {
+      var loaded = experimentUi && experimentUi.loadedCampaignId === String(campaign.id);
+      if (!loaded || experimentUi.blocksPublish()) {
+        say(experimentUi
+          ? experimentUi.publishMessage()
+          : campaignsT("campaigns-experiment-blocked-publish",
+            "The A/B plan is not current. Refresh the preview and save the campaign before publishing."));
+        return;
+      }
+    }
     var channels = [];
     document.querySelectorAll('[data-publish-channel]:checked').forEach(function (x) {
       channels.push(x.dataset.publishChannel);
@@ -287,14 +347,27 @@ window.CampStudio.actions = {
     }
 
     say(campaignsT("campaigns-publishing", "Publishing…"));
+    // #3363 — one key per publish intent: a retry after a failed or lost
+    // response reuses it (the server replays the prior result). It is rotated
+    // only once the server accepted the publish, so a deliberate new send gets
+    // a new key and is not deduped.
+    if (!st.publishIdempotencyKey) st.publishIdempotencyKey = campaignsPublishKey();
+    var idempotencyKey = st.publishIdempotencyKey;
     try {
       var resp = await fetch("/api/xrm/campaigns/" + encodeURIComponent(st.publishingId) + "/publish", {
         method: "POST",
         headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ list_id: listId, channels: channels }),
+        body: JSON.stringify({
+          list_id: listId,
+          channels: channels,
+          idempotency_key: idempotencyKey,
+        }),
       });
       var data = await resp.json();
       if (!resp.ok) throw new Error(data.error || ("Publish failed: " + resp.status));
+      if (st.publishIdempotencyKey === idempotencyKey) {
+        st.publishIdempotencyKey = null;
+      }
       if (status) status.style.display = "none";
       this.closePublish();
       var totals = { sent: 0, failed: 0, skipped: 0 };

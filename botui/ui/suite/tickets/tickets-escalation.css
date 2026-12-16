@@ -1,0 +1,230 @@
+/* #4112 — SLA escalation preview drawer. The panel is separate from the case
+   pane so refreshing it never clears the focused queue row, the filter state or
+   the unsent reply. All colours and spacing come from the identity tokens. */
+
+[data-gb-app="tickets"] .ticket-escalation-host[hidden] {
+  display: none;
+}
+
+[data-gb-app="tickets"] .ticket-escalation-host {
+  position: fixed;
+  inset-block-start: var(--id-space-6);
+  inset-inline-end: var(--id-space-6);
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  width: min(27rem, calc(100vw - (var(--id-space-4) * 2)));
+  max-height: calc(100vh - (var(--id-space-6) * 2));
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--id-surface);
+  color: var(--id-text);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  box-shadow: var(--id-shadow-float);
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-base);
+}
+
+[data-gb-app="tickets"] .ticket-escalation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-3);
+  padding: var(--id-space-4);
+  min-width: 0;
+}
+
+[data-gb-app="tickets"] .ticket-escalation-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  padding-block-end: var(--id-space-2);
+  border-block-end: 1px solid var(--id-line);
+}
+
+[data-gb-app="tickets"] .ticket-escalation-head h3 {
+  margin: 0;
+  font-family: var(--id-font-heading);
+  font-size: var(--id-text-lg);
+  color: var(--id-ink);
+}
+
+[data-gb-app="tickets"] .ticket-escalation-close,
+[data-gb-app="tickets"] .ticket-escalation-actions .btn {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: var(--id-radius-control);
+  font-family: var(--id-font-sans);
+}
+
+[data-gb-app="tickets"] .ticket-escalation-close:focus-visible,
+[data-gb-app="tickets"] .ticket-escalation-actions .btn:focus-visible,
+[data-gb-app="tickets"] .ticket-escalation-open:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+[data-gb-app="tickets"] .ticket-escalation-state {
+  margin: 0;
+  padding: var(--id-space-2) var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-gray-100);
+  color: var(--id-gray-500);
+  overflow-wrap: anywhere;
+}
+
+[data-gb-app="tickets"] .ticket-escalation[data-escalation-state="requested"] .ticket-escalation-state {
+  border-color: var(--id-warn);
+  background: var(--id-warn-soft);
+  color: var(--id-warn-text);
+}
+
+[data-gb-app="tickets"] .ticket-escalation[data-escalation-state="accepted"] .ticket-escalation-state {
+  border-color: var(--id-success);
+  background: var(--id-success-soft, var(--id-success-line));
+  color: var(--id-success-text);
+}
+
+[data-gb-app="tickets"] .ticket-escalation[data-escalation-state="expired"] .ticket-escalation-state {
+  border-color: var(--id-danger);
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+}
+
+[data-gb-app="tickets"] .ticket-escalation-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--id-space-2);
+  margin: 0;
+}
+
+[data-gb-app="tickets"] .ticket-escalation-fact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding-block-end: var(--id-space-2);
+  border-block-end: 1px solid var(--id-line-soft, var(--id-line));
+  min-width: 0;
+}
+
+[data-gb-app="tickets"] .ticket-escalation-fact dt {
+  font-size: var(--id-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--id-muted);
+}
+
+[data-gb-app="tickets"] .ticket-escalation-fact dd {
+  margin: 0;
+  color: var(--id-ink);
+  overflow-wrap: anywhere;
+}
+
+[data-gb-app="tickets"] .ticket-escalation-coverage,
+[data-gb-app="tickets"] .ticket-escalation-fallback-note {
+  margin: 0;
+  padding: var(--id-space-2) var(--id-space-3);
+  border-inline-start: 3px solid var(--id-warn);
+  background: var(--id-warn-soft);
+  color: var(--id-warn-text);
+  border-radius: var(--id-radius-sm);
+  overflow-wrap: anywhere;
+}
+
+[data-gb-app="tickets"] .ticket-escalation[data-escalation-coverage="unavailable"] .ticket-escalation-coverage {
+  border-inline-start-color: var(--id-danger);
+}
+
+[data-gb-app="tickets"] .ticket-escalation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+}
+
+[data-gb-app="tickets"] .ticket-escalation-actions .btn {
+  flex: 1 1 auto;
+}
+
+[data-gb-app="tickets"] .ticket-escalation-actions .btn[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+[data-gb-app="tickets"] .ticket-escalation-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 9rem;
+  overflow-y: auto;
+}
+
+[data-gb-app="tickets"] .ticket-escalation-event {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-1);
+  font-size: var(--id-text-sm);
+  color: var(--id-gray-500);
+  border-inline-start: 2px solid var(--id-line);
+  padding-inline-start: var(--id-space-2);
+}
+
+[data-gb-app="tickets"] .ticket-escalation-event-label {
+  color: var(--id-text);
+  font-weight: 600;
+}
+
+[data-gb-app="tickets"] .ticket-escalation-event-detail {
+  color: var(--id-gray-400);
+  overflow-wrap: anywhere;
+}
+
+[data-gb-app="tickets"] .ticket-escalation-status {
+  margin: 0;
+  min-height: 1.25rem;
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+
+[data-gb-app="tickets"] .ticket-escalation-open {
+  min-height: 44px;
+  border-radius: var(--id-radius-control);
+}
+
+@media (max-width: 900px) {
+  [data-gb-app="tickets"] .ticket-escalation-host {
+    inset-block-start: var(--id-space-3);
+    inset-inline: var(--id-space-3);
+    width: auto;
+    max-height: calc(100vh - (var(--id-space-3) * 2));
+  }
+}
+
+@media (max-width: 480px) {
+  [data-gb-app="tickets"] .ticket-escalation-host {
+    inset-block-start: var(--id-space-2);
+    inset-inline: var(--id-space-2);
+    max-height: calc(100vh - (var(--id-space-2) * 2));
+  }
+
+  [data-gb-app="tickets"] .ticket-escalation {
+    padding: var(--id-space-3);
+  }
+
+  [data-gb-app="tickets"] .ticket-escalation-actions .btn {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-gb-app="tickets"] .ticket-escalation-host {
+    transition: none;
+    scroll-behavior: auto;
+  }
+}

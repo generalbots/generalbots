@@ -161,7 +161,7 @@ function report() {
 
 module.exports = {
   test: test, assert: assert, equal: equal, readFile: readFile,
-  finish: report, MODULES: MODULES, SUITE_DIR: SUITE_DIR,
+  finish: report, MODULES: MODULES, SUITE_DIR: SUITE_DIR, CONTEXT: CONTEXT,
   El: El, document: DOC, window: WIN,
   O: WIN.GBSlidesOutline,
   V: WIN.GBSlidesOutlineView,

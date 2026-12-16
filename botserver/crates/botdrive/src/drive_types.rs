@@ -137,11 +137,31 @@ pub struct ListFilesParams {
     pub page_size: Option<u32>,
     pub sort: Option<String>,
     pub order: Option<String>,
+    /// #3730 — opt-in bounded child page. When present (or `continuation` is),
+    /// the response is a `FileListPage` object instead of the legacy array.
+    pub limit: Option<u32>,
+    /// #3730 — opaque continuation returned as `next_cursor` by a prior page.
+    pub continuation: Option<String>,
     /// #1801 — storage backend selector: `otterio` (default) or `local`.
     pub backend: Option<String>,
     /// #1801 — allowlisted local root for `backend=local`
     /// (`home`, `documents`, `music`, `pictures`, `downloads`, `desktop`).
     pub root: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct FileListPage {
+    pub items: Vec<FileListItem>,
+    pub next_cursor: Option<String>,
+}
+
+/// Legacy list callers still receive an array; #3730 opt-in callers receive
+/// `{ items, next_cursor }` without a route change.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum FileListResponse {
+    Legacy(Vec<FileListItem>),
+    Page(FileListPage),
 }
 
 #[derive(Debug, Serialize)]

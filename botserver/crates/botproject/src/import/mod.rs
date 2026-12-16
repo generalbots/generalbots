@@ -1,6 +1,6 @@
 pub(crate) use super::{
     DependencyType, Project, ProjectSettings, ProjectStatus, ProjectTask, Resource,
-    ResourceAssignment, ResourceType, TaskDependency, TaskPriority, TaskStatus, TaskType,
+    ResourceAssignment, ResourceType, TaskDependency, TaskPriority, TaskStatus, TaskType, Weekday,
 };
 pub(crate) use chrono::Utc;
 pub(crate) use serde::{Deserialize, Serialize};
@@ -92,6 +92,17 @@ struct MsProjectXml {
     start_date: Option<String>,
     #[serde(rename = "FinishDate", default)]
     finish_date: Option<String>,
+    /// #3726 — declared working hours per day and the project calendar.
+    /// MS Project writes `MinutesPerDay`; `HoursPerDay` is accepted too so a
+    /// hand-authored or previously exported file keeps its value.
+    #[serde(rename = "HoursPerDay", default)]
+    hours_per_day: Option<f32>,
+    #[serde(rename = "MinutesPerDay", default)]
+    minutes_per_day: Option<i32>,
+    #[serde(rename = "CalendarUID", default)]
+    calendar_uid: Option<i32>,
+    #[serde(rename = "Calendars", default)]
+    calendars: Option<MsProjectCalendars>,
     #[serde(rename = "Tasks", default)]
     tasks: Option<MsProjectTasks>,
     #[serde(rename = "Resources", default)]
@@ -180,6 +191,10 @@ struct MsProjectResource {
     cost_per_use: Option<f64>,
     #[serde(rename = "EmailAddress", default)]
     email_address: Option<String>,
+    /// #3726 — a resource calendar different from the project calendar is
+    /// disclosed, not silently replaced by the project working week.
+    #[serde(rename = "CalendarUID", default)]
+    calendar_uid: Option<i32>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -220,13 +235,23 @@ pub use limits::{
     MAX_IMPORT_RESOURCES, MAX_IMPORT_TASKS, MAX_IMPORT_WARNINGS,
 };
 mod import;
+mod import_csv;
 mod import_ms_project_mpp;
+mod mpp_support;
 mod import_ms_project_xml;
+mod import_xml_dependencies;
+mod import_xml_fidelity;
+mod ms_project_calendar;
 mod parse_date_flexible;
 
+use import_xml_fidelity::*;
+use ms_project_calendar::*;
 use parse_date_flexible::*;
 use parse_ms_date::*;
 
 #[cfg(test)]
 #[path = "import_parsers_tests.rs"]
 mod import_parsers_tests;
+#[cfg(test)]
+#[path = "import_xml_fidelity_tests.rs"]
+mod import_xml_fidelity_tests;

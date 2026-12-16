@@ -1,30 +1,25 @@
+(function () {
+"use strict";
+if (window.sendAnalyticsQuery) return;
 
-if (window.GBAppLifecycle) GBAppLifecycle.begin("analytics");
-
-let currentTimeRange = "24h";
-
-function updateTimeRange(range) {
-    currentTimeRange = range;
-    refreshDashboard();
+function askAnalytics(source, question) {
+    const root = source.closest("[data-gb-app=analytics]");
+    if (!root) return;
+    const input = root.querySelector("#analyticsQuery");
+    if (!input) return;
+    input.value = question;
+    sendAnalyticsQuery(input);
 }
 
-function refreshDashboard() {
-    document.querySelectorAll("[hx-get]").forEach((el) => {
-        htmx.trigger(el, "load");
-    });
-}
-
-function askAnalytics(question) {
-    document.getElementById("analyticsQuery").value = question;
-    sendAnalyticsQuery();
-}
-
-async function sendAnalyticsQuery() {
-    const input = document.getElementById("analyticsQuery");
+async function sendAnalyticsQuery(source) {
+    const root = source.closest("[data-gb-app=analytics]");
+    if (!root) return;
+    const input = root.querySelector("#analyticsQuery");
+    if (!input) return;
     const query = input.value.trim();
     if (!query) return;
 
-    const messagesContainer = document.getElementById("analyticsChatMessages");
+    const messagesContainer = root.querySelector("#analyticsChatMessages");
 
     const userMessage = document.createElement("div");
     userMessage.className = "chat-message user";
@@ -45,7 +40,6 @@ async function sendAnalyticsQuery() {
 
     const loadingMessage = document.createElement("div");
     loadingMessage.className = "chat-message assistant";
-    loadingMessage.id = "loading-message";
     loadingMessage.setAttribute("role", "status");
     loadingMessage.setAttribute("aria-live", "polite");
     loadingMessage.innerHTML = `
@@ -73,13 +67,13 @@ async function sendAnalyticsQuery() {
             },
             body: JSON.stringify({
                 query: query,
-                timeRange: currentTimeRange,
+                timeRange: root.querySelector("[data-analytics-range]").value,
             }),
         });
 
         const data = await response.json();
 
-        document.getElementById("loading-message")?.remove();
+        loadingMessage.remove();
 
         const assistantMessage = document.createElement("div");
         assistantMessage.className = "chat-message assistant";
@@ -97,7 +91,7 @@ async function sendAnalyticsQuery() {
         messagesContainer.appendChild(assistantMessage);
         messagesContainer.scrollTop = messagesContainer.scrollHeight;
     } catch (error) {
-        document.getElementById("loading-message")?.remove();
+        loadingMessage.remove();
 
         const errorMessage = document.createElement("div");
         errorMessage.className = "chat-message assistant";
@@ -156,26 +150,6 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
-document.querySelectorAll(".chart-btn").forEach((btn) => {
-    btn.addEventListener("click", function () {
-        const chart = this.dataset.chart;
-        const type = this.dataset.type;
-
-        this.parentElement
-            .querySelectorAll(".chart-btn")
-            .forEach((b) => b.classList.remove("active"));
-        this.classList.add("active");
-
-        const container = document.getElementById(chart + "Chart");
-        if (container && window.htmx) {
-            const base = (container.getAttribute("hx-get") || "").split("?")[0];
-            const url = base + "?type=" + encodeURIComponent(type);
-            container.setAttribute("hx-get", url);
-            htmx.ajax("GET", url, { target: "#" + chart + "Chart", swap: "innerHTML" });
-        }
-    });
-});
-
-(function(){ var __cb = () => {
-    gbLog.debug("Analytics Dashboard initialized");
-}; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
+window.askAnalytics = askAnalytics;
+window.sendAnalyticsQuery = sendAnalyticsQuery;
+})();

@@ -41,36 +41,35 @@ test("[BASELINE-OBSERVE] #2529 vm: addSlide parses numeric and after positions b
   equal(sb.bodyAt(fx, 0).presentation_id, "deck-op", "payload.file overrides window deck id");
   equal(sb.bodyAt(fx, 1).position, 5, "after is accepted as an insert index");
   equal(Object.prototype.hasOwnProperty.call(sb.bodyAt(fx, 2), "position"), false, "NaN position omitted");
-  equal(fx.calls.refresh[0], 3, "refresh receives the parsed position");
+  equal(fx.calls.refresh.length, 2, "only inserts bound to the open deck refresh it");
+  equal(fx.calls.refresh[0], 5, "refresh receives the parsed position");
+  equal(fx.calls.refresh[1], undefined, "an append refresh uses the sentinel");
 });
 
-test("[BASELINE-OBSERVE] #2529 vm: fill/finalize ops dispatch to rename, slide-add and toast", function () {
+test("[BASELINE-OBSERVE] #2529 vm: fill/finalize queue work instead of announcing completion", function () {
   var fx = sb.fixture();
   var apply = fx.calls.registered[0].fn;
-  apply({ ops: [
+  apply({ file: "deck-fixture", ops: [
     { op: "fill", field: "title", value: "New Title" },
     { op: "fill", field: "body", value: "Only body" },
     { op: "finalize" }
   ] });
-  equal(fx.calls.fetch.length, 2, "rename plus one slide-add issued");
-  equal(fx.calls.fetch[0].url, "/api/slides/rename", "title fill posts rename route");
-  equal(sb.bodyAt(fx, 0).title, "New Title", "title value sent verbatim");
-  equal(fx.calls.fetch[1].url, "/api/slides/slide/add", "body fill posts slide-add route");
-  equal(fx.calls.toast.length, 1, "finalize shows one toast");
-  equal(fx.calls.toast[0].kind, "success", "finalize toast is a success");
+  equal(fx.calls.fetch.length, 0, "work is queued behind the operation, not posted synchronously");
+  equal(fx.calls.toast.length, 0, "finalize must not announce success before the inserts commit");
 });
 
-test("[BASELINE-OBSERVE] #2529 vm: body fill creates one add per paragraph but drops the text", function () {
+test("[BASELINE-OBSERVE] #2529 vm: addSlide posts the typed heading and body for the bound deck", function () {
   var fx = sb.fixture();
-  var apply = fx.calls.registered[0].fn;
-  apply({ ops: [{ op: "fill", field: "body", value: "First\n\nSecond" }] });
-  equal(fx.calls.fetch.length, 2, "two slides created from two paragraphs");
-  equal(sb.bodyAt(fx, 0).layout, "title_content", "generated slides use title_content layout");
-  equal(Object.prototype.hasOwnProperty.call(sb.bodyAt(fx, 0), "title"), false,
-    "OBSERVED: computed title is not included in the POST body");
-  equal(Object.prototype.hasOwnProperty.call(sb.bodyAt(fx, 0), "body"), false,
-    "OBSERVED: computed paragraph text is not included in the POST body");
-  h.note("FINDING (reported, not patched): 13_delta.js fillSlides() computes title/body for each generated slide but addSlide() only sends presentation_id/layout/position, so generated slide text never reaches the server.");
+  fx.win.SlidesEditor.addSlide(
+    { layout: "title_content", title: "First heading", body: "First\n\nSecond" },
+    { file: "deck-op" }
+  );
+  equal(fx.calls.fetch.length, 1, "one POST issued");
+  var body = sb.bodyAt(fx, 0);
+  equal(body.presentation_id, "deck-op", "the operation deck wins over the open deck");
+  equal(body.title, "First heading", "the generated heading reaches the server");
+  equal(body.body, "First\n\nSecond", "the generated body keeps its text and ordering");
+  equal(fx.calls.refresh.length, 0, "the open fixture deck is not the bound deck");
 });
 
 test("[BASELINE-OBSERVE] #2529 vm: an HTTP failure surfaces an error toast and skips refresh", function () {

@@ -46,12 +46,12 @@ The directory deliberately reads `crm_contacts`: the suite grid is the CRM
 contact table, so exporting the HR `people` table would hand the administrator a
 file that contradicts the rows on screen
 (`botserver/crates/botpeople/src/directory.rs:1-13`). The app's API base is
-`/api/crm/contacts` for create, update and delete
+`/api/xrm/contacts` for create, update and delete
 (`botui/ui/suite/people/modules/people-state/01_state_helpers.js:3`), and only
 the grid and the exports go to `/api/people`
 (`modules/people-state/02_contacts.js:14-32`,
 `modules/people-io.js:45-79`). Contact bodies are therefore the ones in
-[CRM API](./crm-api.md), not the HR requests below.
+[XRM API](./crm-api.md), not the HR requests below.
 
 The HR routes have **no UI consumer in the People app**: nothing in
 `botui/ui/suite/people/` calls `/api/people/teams`, `/departments`, `/skills`,
@@ -334,6 +334,6 @@ There is no `byDepartment` breakdown, no `lastUpdated` and no
 ## See also
 
 - [API / people](./generated/api-people.md) — generated route inventory
-- [CRM API](./crm-api.md) — `crm_contacts`, the table the People directory reads
+- [XRM API](./crm-api.md) — `crm_contacts`, the table the People directory reads
 - [Users API](./users-api.md) — user accounts, the identity behind `crm_contacts.owner_id`
 - [Calendar API](./calendar-api.md) — events and scheduling

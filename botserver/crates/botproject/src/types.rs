@@ -30,11 +30,23 @@ pub enum ProjectStatus {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectSettings {
     pub working_days: Vec<Weekday>,
+    /// #3745 — exception dates the project calendar is closed on. Empty when
+    /// the plan only declares a working week; the client schedule and the
+    /// server CPM both skip these dates exactly like a weekend.
+    #[serde(default)]
+    pub holidays: Vec<NaiveDate>,
     pub hours_per_day: f32,
     pub default_task_duration_days: u32,
     pub auto_schedule: bool,
     pub show_critical_path: bool,
     pub currency: String,
+    /// #3726 — the source calendar identity (MS Project `CalendarUID`). Kept so
+    /// an exported file points at the same calendar; `None` for projects that
+    /// never carried one. Defaulted for snapshots written before this field.
+    #[serde(default)]
+    pub source_calendar_uid: Option<i32>,
+    #[serde(default)]
+    pub source_calendar_name: Option<String>,
 }
 
 impl Default for ProjectSettings {
@@ -47,11 +59,14 @@ impl Default for ProjectSettings {
                 Weekday::Thursday,
                 Weekday::Friday,
             ],
+            holidays: Vec::new(),
             hours_per_day: 8.0,
             default_task_duration_days: 1,
             auto_schedule: true,
             show_critical_path: true,
             currency: "USD".to_string(),
+            source_calendar_uid: None,
+            source_calendar_name: None,
         }
     }
 }
@@ -78,6 +93,11 @@ pub struct ProjectTask {
     pub start_date: NaiveDate,
     pub end_date: NaiveDate,
     pub duration_days: u32,
+    /// #3726 — exact source duration in working minutes, kept beside the
+    /// whole-day display value. `None` means "only `duration_days` is known"
+    /// (every task created or edited in this app).
+    #[serde(default)]
+    pub duration_working_minutes: Option<u32>,
     pub percent_complete: u8,
     pub status: TaskStatus,
     pub priority: TaskPriority,
@@ -130,6 +150,11 @@ pub struct TaskDependency {
     pub predecessor_id: Uuid,
     pub dependency_type: DependencyType,
     pub lag_days: i32,
+    /// #3726 — exact source lag in working-time tenths of a minute (the unit
+    /// of MS Project `LinkLag`). `None` means the whole-day `lag_days` is the
+    /// only known value and the exporter converts it with the project calendar.
+    #[serde(default)]
+    pub lag_working_ticks: Option<i32>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -246,6 +271,8 @@ pub enum TimelineItemType {
 pub struct CriticalPathAnalysis {
     pub project_id: Uuid,
     pub critical_path_tasks: Vec<Uuid>,
+    /// #3745 — elapsed project span in civil days (first early start through
+    /// last early finish, inclusive), not the sum of critical task durations.
     pub total_duration_days: u32,
     pub float_analysis: Vec<TaskFloat>,
     pub calculated_at: DateTime<Utc>,
@@ -301,6 +328,7 @@ pub struct CreateTaskRequest {
     pub description: Option<String>,
     pub task_type: Option<TaskType>,
     pub start_date: NaiveDate,
+    /// #3745 — inclusive day count: Jan 5 through Jan 7 is `3`.
     pub duration_days: u32,
     pub parent_id: Option<Uuid>,
     pub priority: Option<TaskPriority>,

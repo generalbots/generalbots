@@ -1,0 +1,409 @@
+/* #3706 — Chat composer: a writing area and four primary actions.
+ *
+ * The primary row is Add, response options, Voice and Send. Camera, read
+ * aloud, continuous voice, Drive, usage/Fast and Help are reachable from the
+ * response-options panel instead of competing with the writing area.
+ *
+ * Loaded after chat-parity-composer.css so the geometry above is restated on
+ * top of the parity layer. Every colour, radius, shadow and motion token is
+ * the active identity theme.
+ */
+
+#chat-app #chatForm.chat-composer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    flex-wrap: nowrap;
+    row-gap: var(--id-space-2);
+    width: 100%;
+    max-width: 760px;
+    min-height: 0;
+    margin: 0 auto;
+    padding: var(--id-space-2) var(--id-space-3) var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-panel);
+    background: var(--id-surface-solid);
+    box-shadow: var(--id-shadow-card);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+#chat-app #chatForm.chat-composer:focus-within {
+    border-color: var(--id-accent);
+    box-shadow: var(--id-shadow-card-hover);
+}
+
+#chat-app #chatForm.chat-composer .composer-writing {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    min-width: 0;
+}
+
+#chat-app #chatForm.chat-composer .composer-writing-head {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    min-width: 0;
+    min-height: 24px;
+}
+
+#chat-app #chatForm.chat-composer .composer-writing-head #fileChip {
+    margin-left: auto;
+    max-width: min(220px, 55%);
+}
+
+#chat-app #chatForm.chat-composer #messageInput,
+#chat-app #chatForm.chat-composer textarea#messageInput {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    max-height: 180px;
+    padding: var(--id-space-1) var(--id-space-2);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--id-ink);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-base);
+    line-height: 1.55;
+    resize: none;
+}
+
+#chat-app #chatForm.chat-composer #messageInput::placeholder {
+    color: var(--id-gray-400);
+}
+
+/* The model name is a quiet summary, not a fifth action in the strip. */
+#chat-app #chatForm.chat-composer .composer-writing-head .gb-parity-model-dock {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+}
+
+#chat-app #chatForm.chat-composer .composer-writing-head .gb-parity-model-btn {
+    min-width: 0;
+    min-height: 24px;
+    padding: 0 var(--id-space-1);
+    border-color: transparent;
+    background: transparent;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+#chat-app #chatForm.chat-composer .composer-writing-head .gb-parity-model-btn:hover {
+    border-color: var(--id-line);
+    background: var(--id-fill);
+    color: var(--id-ink);
+}
+
+#chat-app #chatForm.chat-composer .composer-writing-head .gb-parity-model-btn-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#chat-app #chatForm.chat-composer .composer-actions {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--id-space-2);
+    min-width: 0;
+}
+
+#chat-app #chatForm.chat-composer .composer-actions-spacer {
+    min-width: 0;
+}
+
+#chat-app #chatForm.chat-composer .composer-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    inline-size: 44px;
+    block-size: 44px;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--id-radius-control);
+    background: transparent;
+    color: var(--id-muted);
+    cursor: pointer;
+    transition:
+        background var(--id-dur-fast) var(--id-ease),
+        border-color var(--id-dur-fast) var(--id-ease),
+        color var(--id-dur-fast) var(--id-ease);
+}
+
+#chat-app #chatForm.chat-composer .composer-primary:hover {
+    border-color: var(--id-line);
+    background: var(--id-fill);
+    color: var(--id-ink);
+}
+
+#chat-app #chatForm.chat-composer .composer-primary:focus-visible,
+#chat-app #chatForm.chat-composer .composer-send-slot button:focus-visible,
+#chat-app #chatForm.chat-composer .composer-more-item:focus-visible,
+#chat-app #chatForm.chat-composer .composer-more-meta button:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+#chat-app #chatForm.chat-composer #chatControlsBtn[aria-expanded="true"] {
+    border-color: var(--id-accent);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+
+/* Enabled Agent capability is a quiet dot; the numeric badge is gone. */
+#chat-app #chatForm.chat-composer #chatControlsBtn.has-agent::after {
+    content: "";
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    box-sizing: border-box;
+    inline-size: 8px;
+    block-size: 8px;
+    border: 2px solid var(--id-surface-solid);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-accent);
+    pointer-events: none;
+}
+
+#chat-app #chatForm.chat-composer #voiceBtn[aria-pressed="true"],
+#chat-app #chatForm.chat-composer #voiceBtn.is-recording {
+    border-color: var(--id-accent);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+
+#chat-app #chatForm.chat-composer #voiceBtn.is-recording {
+    color: var(--id-danger-text);
+    border-color: var(--id-danger-line);
+    background: var(--id-danger-soft);
+}
+
+#chat-app #chatForm.chat-composer .composer-send-slot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 44px;
+    block-size: 44px;
+    flex: 0 0 auto;
+}
+
+#chat-app #chatForm.chat-composer #sendBtn,
+#chat-app #chatForm.chat-composer #stopBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 44px;
+    block-size: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    border-radius: var(--id-radius-control);
+}
+
+#chat-app #chatForm.chat-composer #sendBtn {
+    border: 1px solid var(--id-accent);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    box-shadow: none;
+}
+
+#chat-app #chatForm.chat-composer #sendBtn:hover {
+    border-color: var(--id-accent-hover);
+    background: var(--id-accent-hover);
+    transform: none;
+    box-shadow: none;
+}
+
+#chat-app #chatForm.chat-composer #sendBtn[hidden],
+#chat-app #chatForm.chat-composer #stopBtn[hidden] {
+    display: none;
+}
+
+#chat-app #chatForm.chat-composer #stopBtn {
+    border: 1px solid var(--id-line);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    cursor: pointer;
+}
+
+#chat-app #chatForm.chat-composer #stopBtn:hover {
+    background: var(--id-fill);
+    color: var(--id-ink);
+}
+
+/* ── Overflow / response-options panel ─────────────────────────────────── */
+
+#chat-app #chatForm.chat-composer .chat-controls-panel {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--id-space-2));
+    width: min(360px, calc(100vw - var(--id-space-6)));
+    max-width: calc(100vw - var(--id-space-4));
+    max-height: min(70vh, 520px);
+    overflow-y: auto;
+    padding: var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-panel);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    box-shadow: var(--id-shadow-float);
+    z-index: 60;
+}
+
+#chat-app #chatForm.chat-composer .chat-controls-panel[hidden] {
+    display: none;
+}
+
+#chat-app #chatForm.chat-composer .composer-more-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--id-space-1);
+    padding-bottom: var(--id-space-2);
+    border-bottom: 1px solid var(--id-line-soft);
+}
+
+#chat-app #chatForm.chat-composer .composer-more-item,
+#chat-app #chatForm.chat-composer .composer-more-actions .chat-tool-toggle,
+#chat-app #chatForm.chat-composer .composer-more-actions .file-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--id-space-2);
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 var(--id-space-2);
+    border: 1px solid transparent;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    text-align: left;
+}
+
+#chat-app #chatForm.chat-composer .composer-more-item:hover,
+#chat-app #chatForm.chat-composer .composer-more-actions .chat-tool-toggle:hover,
+#chat-app #chatForm.chat-composer .composer-more-actions .file-btn:hover {
+    border-color: var(--id-line);
+    background: var(--id-fill);
+    color: var(--id-ink);
+}
+
+#chat-app #chatForm.chat-composer .composer-more-item svg,
+#chat-app #chatForm.chat-composer .composer-more-actions .file-btn svg {
+    flex: 0 0 auto;
+}
+
+#chat-app #chatForm.chat-composer .composer-more-item::after,
+#chat-app #chatForm.chat-composer .composer-more-actions .chat-tool-toggle::after {
+    content: attr(aria-label);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+#chat-app #chatForm.chat-composer .composer-more-actions .file-btn::after {
+    content: attr(aria-label);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+#chat-app #chatForm.chat-composer .composer-more-actions .file-btn {
+    display: none;
+}
+
+#chat-app #chatForm.chat-composer .composer-more-actions .file-btn.composer-more-item {
+    display: inline-flex;
+}
+
+#chat-app #chatForm.chat-composer .composer-more-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--id-space-2);
+    margin-top: var(--id-space-2);
+    padding-top: var(--id-space-2);
+    border-top: 1px solid var(--id-line-soft);
+}
+
+
+#chat-app #chatForm.chat-composer .composer-more-meta .gb-parity-usage-trigger,
+#chat-app #chatForm.chat-composer .composer-more-meta .gb-parity-fast-toggle {
+    min-height: 44px;
+    margin: 0;
+}
+
+#chat-app #chatForm.chat-composer .chat-controls-options {
+    margin-top: var(--id-space-2);
+}
+
+
+#chat-app #chatForm.chat-composer .chat-controls-title {
+    margin-bottom: var(--id-space-2);
+}
+
+@media (max-width: 768px) {
+    #chat-app #chatForm.chat-composer {
+        row-gap: var(--id-space-1);
+        padding: var(--id-space-2);
+        border-radius: var(--id-radius-panel);
+    }
+
+    #chat-app #chatForm.chat-composer .composer-actions {
+        gap: var(--id-space-1);
+    }
+
+    #chat-app #chatForm.chat-composer .composer-actions > #fileBtn {
+        display: none;
+    }
+
+    #chat-app #chatForm.chat-composer .composer-actions > #gbIntakeBtn {
+        display: inline-flex;
+    }
+
+    #chat-app #chatForm.chat-composer .composer-actions > #voiceBtn {
+        display: inline-flex;
+    }
+
+    #chat-app #chatForm.chat-composer .chat-controls-panel {
+        right: 0;
+        left: auto;
+        width: min(340px, calc(100vw - var(--id-space-4)));
+    }
+
+}
+
+
+/* touch-targets.css hides the legacy toggles in compact shell mode. The
+   composer now owns those controls: Add, Voice and every overflow row stay
+   reachable at wide compact widths as well. */
+html[data-shell-mode="compact"] #chat-app #chatForm #composerActions #gbIntakeBtn,
+html[data-shell-mode="compact"] #chat-app #chatForm #composerActions #voiceBtn,
+html[data-shell-mode="compact"] #chat-app #chatForm #chatControlsPanel #composerMoreActions .composer-more-item {
+    display: inline-flex;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #chat-app #chatForm.chat-composer *,
+    #chat-app #chatForm.chat-composer *::before,
+    #chat-app #chatForm.chat-composer *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}

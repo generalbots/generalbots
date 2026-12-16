@@ -189,7 +189,7 @@ Indexes: `idx_meeting_transcriptions_branch_id(branch_id)`
 |---|---|---|---|---|---|
 | id | UUID | no | gen_random_uuid() | PK | — |
 | whiteboard_id | UUID | no | — | FK | meeting_whiteboards.id |
-| element_type | smallint | no | — | — | — |
+| element_type | VARCHAR(255) | no | — | — | — |
 | position_x | NUMERIC | no | — | — | — |
 | position_y | NUMERIC | no | — | — | — |
 | width | NUMERIC | yes | — | — | — |

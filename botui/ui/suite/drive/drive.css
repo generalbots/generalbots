@@ -10,6 +10,10 @@
 @import url("/suite/drive/styles/drive-preview.css");
 @import url("/suite/drive/styles/sync.css");
 @import url("/suite/drive/styles/quick-open.css");
+/* #3747 — phone/narrow-window Explorer layout. */
+@import url("/suite/drive/styles/drive-mobile.css");
+/* #3759 — Explorer sidebar: real collapse + narrow icon rail. */
+@import url("/suite/drive/styles/explorer-sidebar.css");
 
 /* #2460 — removable media panel. */
 .drive-removable-panel { padding: 12px; border-top: 1px solid var(--border); }
@@ -101,8 +105,24 @@
 .drive-move-report ul { margin: 4px 0 0; padding-inline-start: var(--id-space-4); color: var(--id-danger-text); }
 .drive-move-actions { display: flex; justify-content: flex-end; gap: var(--id-space-2); }
 
+/* #3730 — bounded first page; the next page keeps its own live status. */
+.drive-container .drive-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+  padding-block: var(--id-space-2);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+.drive-container .drive-page-actions button:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
 @media (max-width: 520px) {
   .drive-undo-move { inset-inline-start: var(--id-space-2); inset-block-end: var(--id-space-2); }
   .drive-move-actions .btn-secondary,
   .drive-move-actions .btn-primary { flex: 1 1 auto; }
+  .drive-container .drive-page-actions button { flex: 1 1 auto; }
 }

@@ -37,25 +37,16 @@ var organizationsData = [];
 
 function getAuthToken() {
   try {
+    if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+      return window.GBSecurity.getToken() || "";
+    }
     if (window.GBSession && typeof window.GBSession.token === "function") {
-      var live = window.GBSession.token();
-      if (live) return live;
+      return window.GBSession.token() || "";
     }
-    if (typeof window.getGBAccessToken === "function") {
-      var fromShell = window.getGBAccessToken();
-      if (fromShell) return fromShell;
-    }
-    return (
-      localStorage.getItem("gb-access-token") ||
-      sessionStorage.getItem("gb-access-token") ||
-      localStorage.getItem("gb-ws-token") ||
-      localStorage.getItem("gb_token") ||
-      ""
-    );
   } catch (e) {
     window.gbLogError ? gbLogError(e, "settings.getAuthToken") : console.error("settings.getAuthToken", e);
-    return "";
   }
+  return "";
 }
 
 /* #SSO — a cookie-only session has no readable token; the standalone boot
@@ -94,30 +85,22 @@ function debounce(func, wait) {
   };
 }
 
+// #3668 — the document-wide `.toast` stack is gone. Settings shares the one
+// announcement path: GBToasts owns the visible toast, dedupes identical
+// messages and keeps errors on screen until dismissed.
 function showToast(message, type) {
   type = type || "success";
-  var existing = document.querySelector(".toast");
-  if (existing) existing.remove();
-  var toast = document.createElement("div");
-  toast.className = "toast toast-" + type;
-  var isError = type === "error" || type === "danger";
-  toast.setAttribute("role", isError ? "alert" : "status");
-  toast.setAttribute("aria-live", isError ? "assertive" : "polite");
-  toast.setAttribute("aria-atomic", "true");
-  toast.innerHTML =
-    '<span class="toast-message">' +
-    message +
-    '</span><button class="toast-close" aria-label="Dismiss notification" onclick="this.parentElement.remove()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>';
-  document.body.appendChild(toast);
-  requestAnimationFrame(function () {
-    toast.classList.add("show");
-  });
-  setTimeout(function () {
-    toast.classList.remove("show");
-    setTimeout(function () {
-      toast.remove();
-    }, 300);
-  }, 3000);
+  var kind = type === "danger" ? "error" : type;
+  if (window.GBToasts && typeof window.GBToasts.show === "function") {
+    var title = (typeof window.gbT === "function")
+      ? window.gbT("settings-title", "Settings")
+      : "Settings";
+    window.GBToasts.show(title, String(message), kind);
+    return;
+  }
+  if (window.console && typeof window.console.error === "function") {
+    window.console.error("settings.showToast: GBToasts is unavailable", message);
+  }
 }
 
   S.STORAGE_KEYS = STORAGE_KEYS;
@@ -131,7 +114,8 @@ function showToast(message, type) {
 })(window);
 
 window.downloadDataExport = async function downloadDataExport() {
-  var token = (window.SettingsApp && SettingsApp.getAuthToken) ? SettingsApp.getAuthToken() : (localStorage.getItem('gb_token') || '');
+  var token = (window.__GBSettingsMain && window.__GBSettingsMain.getAuthToken)
+    ? window.__GBSettingsMain.getAuthToken() : '';
   var notify = function (msg, type) {
     if (SettingsApp.showToast) { SettingsApp.showToast(msg, type); return; }
     if (window.showToast) { window.showToast(msg, type); return; }

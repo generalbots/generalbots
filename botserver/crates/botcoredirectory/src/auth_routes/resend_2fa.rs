@@ -35,7 +35,7 @@ pub async fn bootstrap_admin(
         ));
     }
 
-    if req.bootstrap_secret != expected_secret {
+    if !bootstrap_secret_matches(&expected_secret, &req.bootstrap_secret) {
         warn!("Bootstrap attempt with invalid secret");
         return Err((
             StatusCode::UNAUTHORIZED,
@@ -180,6 +180,48 @@ pub async fn bootstrap_admin(
         user_id: Some(new_user_id),
         organization_id: new_org_id,
     }))
+}
+
+/// #3624 — the bootstrap secret is compared in constant time.
+///
+/// `!=` stops at the first differing byte, so an anonymous caller could
+/// recover the secret byte by byte from response timing and then mint an
+/// administrator. An unset secret never matches (the endpoint is disabled
+/// before this runs, but keep the helper safe in isolation too).
+fn bootstrap_secret_matches(expected: &str, supplied: &str) -> bool {
+    !expected.is_empty() && botsecurity::constant_time::eq_str(expected, supplied)
+}
+
+#[cfg(test)]
+mod bootstrap_secret_tests {
+    use super::bootstrap_secret_matches;
+
+    #[test]
+    fn only_the_exact_secret_matches() {
+        assert!(bootstrap_secret_matches("s3cret-value", "s3cret-value"));
+    }
+
+    #[test]
+    fn prefixes_suffixes_case_and_same_length_differences_fail() {
+        for supplied in [
+            "s3cret-valu",
+            "s3cret-value-extra",
+            "S3CRET-VALUE",
+            "s3cret-valuf",
+            "",
+        ] {
+            assert!(
+                !bootstrap_secret_matches("s3cret-value", supplied),
+                "supplied value must not match: {supplied}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_unset_secret_never_matches() {
+        assert!(!bootstrap_secret_matches("", ""));
+        assert!(!bootstrap_secret_matches("", "anything"));
+    }
 }
 /// Admin token for the Zitadel API. Sources, in order: the PAT file written
 /// during provisioning, the `service_token` stored in Vault — Vault is the

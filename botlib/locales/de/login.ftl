@@ -19,6 +19,7 @@ login-auth-progress = Anmeldung läuft, bitte warten…
 login-error-failed = Anmeldung fehlgeschlagen. Bitte prüfen Sie Ihre Zugangsdaten.
 login-error-no-token = Anmeldung erfolgreich, aber es wurde kein Sitzungstoken zurückgegeben.
 login-error-network = Netzwerkfehler: {error}
+login-error-timeout = Die Anmeldeanfrage ist abgelaufen. Versuchen Sie es erneut.
 signup-document-title = Konto erstellen — General Bots Cloud
 signup-title = Konto erstellen
 signup-subtitle = Verwalten Sie Ihre General Bots Cloud

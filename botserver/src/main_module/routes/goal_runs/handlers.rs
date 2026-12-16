@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use botanalytics::goals as run_policy;
@@ -8,10 +8,10 @@ use botanalytics::goals::RunMode;
 use botanalytics::goals::{RunSlot, SlotReport};
 use botcore::shared::state::AppState;
 use diesel::prelude::*;
-use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::advance::{load_run, run_slot};
+use super::authz::{authorize_objective, authorize_run, load_key_result_scope, record_allows};
 use super::create_rules::{
     bind_program_hash, demo_instruction, demo_step, ensure_no_active_run, goal_bot_id,
     key_result_has_source,
@@ -20,7 +20,6 @@ use super::runner::spawn_goal_runner;
 use super::schedule;
 use super::types::{
     api_error, api_error_db, run_json, user_from_headers, ApiError, CreateBody, ResumeRow, RunRow,
-    RUN_COLUMNS, RUN_FROM,
 };
 
 /// Creates a run. A real run needs a program or a metric source (#3216);
@@ -42,11 +41,13 @@ pub(super) async fn create(
     }
     let interval = run_policy::clamp_interval(body.interval_seconds.unwrap_or(60));
     let timeout = run_policy::clamp_timeout(
-        body.timeout_seconds.unwrap_or(run_policy::DEFAULT_TIMEOUT_SECS),
+        body.timeout_seconds
+            .unwrap_or(run_policy::DEFAULT_TIMEOUT_SECS),
     );
     let auto_check_in = body.auto_check_in.unwrap_or(false);
     let max_failures = run_policy::clamp_max_failures(
-        body.max_failures.unwrap_or(run_policy::DEFAULT_MAX_FAILURES),
+        body.max_failures
+            .unwrap_or(run_policy::DEFAULT_MAX_FAILURES),
     );
     let mode = if demo { RunMode::Demo } else { RunMode::Real };
     // A cron schedule and a demo run are mutually exclusive: only real work can
@@ -63,26 +64,31 @@ pub(super) async fn create(
         .map_err(|error| schedule::cron_refusal(&locale, error))?;
 
     let program_ref = match body.program_ref.as_deref() {
-        Some(raw) => Some(
-            run_policy::parse_program_ref(raw).map_err(|_| {
-                api_error(
-                    &locale,
-                    StatusCode::BAD_REQUEST,
-                    "error-goal-run-program-invalid",
-                )
-            })?,
-        ),
+        Some(raw) => Some(run_policy::parse_program_ref(raw).map_err(|_| {
+            api_error(
+                &locale,
+                StatusCode::BAD_REQUEST,
+                "error-goal-run-program-invalid",
+            )
+        })?),
         None => None,
     };
     let mut conn = state
         .conn
         .get()
         .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    // #3632 — a run may only target an objective the caller owns or shares a
+    // tenant with; a foreign objective answers the same 404 as a missing one.
+    let caller = authorize_objective(&mut conn, &headers, body.objective_id, &locale)?;
     if let Some(key_result) = body.key_result_id {
-        let known = botanalytics::goals::key_result_tenancy(&mut conn, key_result)
-            .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?
-            .is_some();
-        if !known {
+        let scope = load_key_result_scope(&mut conn, key_result)
+            .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        // The key result must exist, belong to the posted objective and be in
+        // the caller's tenant: all three failures look like the same choice.
+        let allowed = scope.is_some_and(|(objective_id, record)| {
+            objective_id == body.objective_id && record_allows(record, caller)
+        });
+        if !allowed {
             return Err(api_error(
                 &locale,
                 StatusCode::BAD_REQUEST,
@@ -122,9 +128,11 @@ pub(super) async fn create(
     let program_content_hash = match program_ref.as_ref() {
         Some(program) => {
             let bot_id = goal_bot_id(&mut conn, body.objective_id, body.key_result_id, &locale)?;
-            Some(bind_program_hash(&state, bot_id, &program.name).await.map_err(
-                |key| api_error(&locale, StatusCode::BAD_REQUEST, key),
-            )?)
+            Some(
+                bind_program_hash(&state, bot_id, &program.name)
+                    .await
+                    .map_err(|key| api_error(&locale, StatusCode::BAD_REQUEST, key))?,
+            )
         }
         None => None,
     };
@@ -158,13 +166,13 @@ pub(super) async fn create(
     .bind::<diesel::sql_types::Integer, _>(timeout as i32)
     .bind::<diesel::sql_types::Text, _>(mode.as_str())
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
-        program_ref.as_ref().map(|program| format!("tool:{}", program.name)),
+        program_ref
+            .as_ref()
+            .map(|program| format!("tool:{}", program.name)),
     )
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(program_content_hash)
     .bind::<diesel::sql_types::Bool, _>(auto_check_in)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
-        demo_instruction(&body, demo),
-    )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(demo_instruction(&body, demo))
     .bind::<diesel::sql_types::Text, _>(schedule.mode.as_str())
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(stored_cron)
     .bind::<diesel::sql_types::Text, _>(stored_tz)
@@ -173,7 +181,11 @@ pub(super) async fn create(
     .map_err(|error| {
         if schedule::is_unique_violation(&error) {
             // The partial unique index caught a race the read above missed.
-            api_error(&locale, StatusCode::CONFLICT, "error-goal-run-already-active")
+            api_error(
+                &locale,
+                StatusCode::CONFLICT,
+                "error-goal-run-already-active",
+            )
         } else {
             api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)
         }
@@ -204,12 +216,13 @@ pub(super) async fn pause(
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
-    let _user = user_from_headers(&headers)?;
     let locale = botcore::i18n::locale_from_headers(&headers);
     let mut conn = state
         .conn
         .get()
         .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    // #3632 — only the run's owner/tenant may pause it; a foreign id is a 404.
+    authorize_run(&mut conn, &headers, &id, &locale)?;
     let updated = diesel::sql_query(
         "UPDATE goal_runs SET status = 'paused', reason = 'paused', updated_at = NOW() \
          WHERE id = $1::uuid AND status = 'running'",
@@ -239,12 +252,14 @@ pub(super) async fn resume(
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
-    let _user = user_from_headers(&headers)?;
     let locale = botcore::i18n::locale_from_headers(&headers);
     let mut conn = state
         .conn
         .get()
         .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    // #3632 — resuming re-executes the program, so the tenant check runs before
+    // the status is read (a foreign run answers 404, never "not paused").
+    authorize_run(&mut conn, &headers, &id, &locale)?;
     // Read first, decide, then flip the status: a retired simulation must not
     // be started for a single tick just to be paused again.
     let paused = diesel::sql_query(
@@ -265,7 +280,10 @@ pub(super) async fn resume(
     // schema data, not an arbitrary request label.  Refuse corrupt/newer
     // values before deciding whether real work or demo work is allowed.
     let mode = RunMode::parse_label(&paused.mode).ok_or_else(|| {
-        log::warn!("goal run {id} has unsupported persisted mode {:?}", paused.mode);
+        log::warn!(
+            "goal run {id} has unsupported persisted mode {:?}",
+            paused.mode
+        );
         api_error(
             &locale,
             StatusCode::BAD_REQUEST,
@@ -284,9 +302,8 @@ pub(super) async fn resume(
         };
         return Err(api_error(&locale, StatusCode::BAD_REQUEST, message));
     }
-    let interval = run_policy::clamp_interval(
-        u64::try_from(paused.interval_seconds.max(0)).unwrap_or(60),
-    );
+    let interval =
+        run_policy::clamp_interval(u64::try_from(paused.interval_seconds.max(0)).unwrap_or(60));
     let cadence = schedule::resume_cadence(
         &locale,
         &paused.schedule_mode,
@@ -314,7 +331,11 @@ pub(super) async fn resume(
     .execute(&mut conn)
     .map_err(|error| {
         if schedule::is_unique_violation(&error) {
-            api_error(&locale, StatusCode::CONFLICT, "error-goal-run-already-active")
+            api_error(
+                &locale,
+                StatusCode::CONFLICT,
+                "error-goal-run-already-active",
+            )
         } else {
             api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)
         }
@@ -338,14 +359,14 @@ pub(super) async fn resume(
 
 async fn run_has_source(state: &Arc<AppState>, run_id: &str) -> bool {
     let store = super::store::PgRunStore::new(state.conn.clone());
-    let loaded: Option<RunSlot> = match botanalytics::goals::RunStore::load_run(&store, run_id).await
-    {
-        Ok(run) => run,
-        Err(error) => {
-            log::warn!("goal run resume lookup failed: {error}");
-            None
-        }
-    };
+    let loaded: Option<RunSlot> =
+        match botanalytics::goals::RunStore::load_run(&store, run_id).await {
+            Ok(run) => run,
+            Err(error) => {
+                log::warn!("goal run resume lookup failed: {error}");
+                None
+            }
+        };
     loaded.map(|run| run.has_metric_source).unwrap_or(false)
 }
 
@@ -356,8 +377,15 @@ pub(super) async fn tick_now(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
-    let _user = user_from_headers(&headers)?;
     let locale = botcore::i18n::locale_from_headers(&headers);
+    // #3632 — force a checkpoint only after proving the caller owns the run.
+    {
+        let mut conn = state
+            .conn
+            .get()
+            .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        authorize_run(&mut conn, &headers, &id, &locale)?;
+    }
     let report = run_slot(&state, &id).await.map_err(|error| {
         log::warn!("goal run tick refused: {error}");
         api_error(
@@ -377,13 +405,11 @@ pub(super) async fn tick_now(
         .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let run = load_run(&mut conn, &id).map_err(|error| {
         log::warn!("goal run reload failed: {error}");
-        api_error(
-            &locale,
-            StatusCode::NOT_FOUND,
-            "error-goal-run-not-found",
-        )
+        api_error(&locale, StatusCode::NOT_FOUND, "error-goal-run-not-found")
     })?;
-    Ok(Json(json!({ "run": run_json(&run), "report": report_name })))
+    Ok(Json(
+        json!({ "run": run_json(&run), "report": report_name }),
+    ))
 }
 
 pub(super) async fn stop(
@@ -391,12 +417,12 @@ pub(super) async fn stop(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
-    let _user = user_from_headers(&headers)?;
     let locale = botcore::i18n::locale_from_headers(&headers);
     let mut conn = state
         .conn
         .get()
         .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    authorize_run(&mut conn, &headers, &id, &locale)?;
     diesel::sql_query(
         "UPDATE goal_runs SET status = 'stopped', reason = 'stopped', updated_at = NOW() \
          WHERE id = $1::uuid AND status IN ('running', 'paused')",
@@ -412,45 +438,13 @@ pub(super) async fn status(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
-    let _user = user_from_headers(&headers)?;
     let locale = botcore::i18n::locale_from_headers(&headers);
     let mut conn = state
         .conn
         .get()
         .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    let run = load_run(&mut conn, &id).map_err(|_| {
-        api_error(
-            &locale,
-            StatusCode::NOT_FOUND,
-            "error-goal-run-not-found",
-        )
-    })?;
+    authorize_run(&mut conn, &headers, &id, &locale)?;
+    let run = load_run(&mut conn, &id)
+        .map_err(|_| api_error(&locale, StatusCode::NOT_FOUND, "error-goal-run-not-found"))?;
     Ok(Json(json!({ "run": run_json(&run) })))
-}
-
-#[derive(Debug, Deserialize)]
-pub(super) struct ListQuery {
-    objective_id: String,
-}
-
-pub(super) async fn list(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-    Query(query): Query<ListQuery>,
-) -> Result<Json<Value>, ApiError> {
-    let _user = user_from_headers(&headers)?;
-    let locale = botcore::i18n::locale_from_headers(&headers);
-    let mut conn = state
-        .conn
-        .get()
-        .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    let rows = diesel::sql_query(format!(
-        "{RUN_COLUMNS}{RUN_FROM} WHERE r.objective_id = $1::uuid ORDER BY r.created_at DESC LIMIT 50"
-    ))
-    .bind::<diesel::sql_types::Text, _>(&query.objective_id)
-    .load::<RunRow>(&mut conn)
-    .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    Ok(Json(json!({
-        "runs": rows.iter().map(run_json).collect::<Vec<_>>(),
-    })))
 }

@@ -203,78 +203,87 @@ fn seed_updates(plan: &DryRunPlan) -> HashMap<String, ItemUpdate> {
     updates
 }
 
-/// Walks every item. Each item is isolated: nothing here returns early, and
-/// every failure becomes that item's typed reason instead of aborting the run.
+pub(super) enum BundleWork<'a> {
+    Conversation(&'a super::bundle::ConversationSource),
+    Memory(&'a super::bundle::MemorySource),
+    Skill(&'a super::bundle::SkillSource),
+    File(&'a super::bundle::FileSource),
+}
+
+impl BundleWork<'_> {
+    pub(super) fn key(&self) -> String {
+        match self {
+            Self::Conversation(value) => value.source_key(),
+            Self::Memory(value) => value.source_key(),
+            Self::Skill(value) => value.source_key(),
+            Self::File(value) => value.source_key(),
+        }
+    }
+}
+
+pub(super) fn bundle_work(parsed: &parse::ParsedBundle) -> impl Iterator<Item = BundleWork<'_>> {
+    parsed.bundle.conversations.iter().map(BundleWork::Conversation)
+        .chain(parsed.bundle.memories.iter().map(BundleWork::Memory))
+        .chain(parsed.bundle.skills.iter().map(BundleWork::Skill))
+        .chain(parsed.bundle.files.iter().map(BundleWork::File))
+}
+
+async fn write_work(
+    state: &Arc<AppState>,
+    scope: &TenantScope,
+    parsed: &parse::ParsedBundle,
+    bytes: &[u8],
+    key: &str,
+    work: &BundleWork<'_>,
+) -> Result<String, Why> {
+    match work {
+        BundleWork::Conversation(value) => {
+            super::store::write_conversation(state, scope, key, &parsed.bundle.source, value)
+                .map(|session| session.to_string())
+                .map_err(Why::store)
+        }
+        BundleWork::Memory(value) => super::store::write_memory(state, scope, value).map_err(Why::store),
+        BundleWork::Skill(value) => {
+            for tool in &value.tools {
+                drive_write::put_skill_tool(state, scope, value, tool).await.map_err(Why::drive)?;
+            }
+            super::store::write_skill(state, scope, value)
+                .map(|names| names.join(","))
+                .map_err(Why::store)
+        }
+        BundleWork::File(value) => {
+            let file_bytes = parse::read_file_bytes(bytes, &value.path)
+                .map_err(|error| Why::missing(error.code().to_string()))?;
+            drive_write::put_file(state, scope, value, file_bytes).await.map_err(Why::drive)?;
+            super::store::write_file_index(state, scope, value).map_err(Why::store)
+        }
+    }
+}
+
+pub(super) async fn write_work_checkpointed(
+    state: &Arc<AppState>,
+    scope: &TenantScope,
+    parsed: &parse::ParsedBundle,
+    bytes: &[u8],
+    key: &str,
+    work: &BundleWork<'_>,
+) -> Result<String, ReasonCode> {
+    write_work(state, scope, parsed, bytes, key, work).await.map_err(|why| why.code)
+}
+
 async fn apply_items(
     state: &Arc<AppState>,
     scope: &TenantScope,
-    parsed: &super::parse::ParsedBundle,
+    parsed: &parse::ParsedBundle,
     bytes: &[u8],
     updates: &mut HashMap<String, ItemUpdate>,
 ) {
-    for conversation in &parsed.bundle.conversations {
-        let key = conversation.source_key();
-        if updates.get(&key).map(|update| update.status) != Some(ItemStatus::New) {
-            continue;
+    for work in bundle_work(parsed) {
+        let key = work.key();
+        if updates.get(&key).map(|update| update.status) == Some(ItemStatus::New) {
+            let outcome = write_work(state, scope, parsed, bytes, &key, &work).await;
+            record(updates, key, outcome, |written| written);
         }
-        let outcome = super::store::write_conversation(
-            state,
-            scope,
-            &key,
-            &parsed.bundle.source,
-            conversation,
-        )
-        .map_err(Why::store);
-        record(updates, key, outcome, |session| session.to_string());
-    }
-    for memory in &parsed.bundle.memories {
-        let key = memory.source_key();
-        if updates.get(&key).map(|update| update.status) != Some(ItemStatus::New) {
-            continue;
-        }
-        let outcome = super::store::write_memory(state, scope, memory).map_err(Why::store);
-        record(updates, key, outcome, |written| written);
-    }
-    for skill in &parsed.bundle.skills {
-        let key = skill.source_key();
-        if updates.get(&key).map(|update| update.status) != Some(ItemStatus::New) {
-            continue;
-        }
-        let mut drive_error: Option<Why> = None;
-        for tool in &skill.tools {
-            if let Err(error) = drive_write::put_skill_tool(state, scope, skill, tool).await {
-                drive_error = Some(Why::drive(error));
-                break;
-            }
-        }
-        let outcome = match drive_error {
-            Some(why) => Err(why),
-            None => super::store::write_skill(state, scope, skill)
-                .map(|names| names.join(","))
-                .map_err(Why::store),
-        };
-        record(updates, key, outcome, |written| written);
-    }
-    for file in &parsed.bundle.files {
-        let key = file.source_key();
-        if updates.get(&key).map(|update| update.status) != Some(ItemStatus::New) {
-            continue;
-        }
-        // The file's bytes are read out of the stored archive, item by item, so
-        // a bundle of large files never materialises in memory at once.
-        let file_bytes = match parse::read_file_bytes(bytes, &file.path) {
-            Ok(file_bytes) => file_bytes,
-            Err(error) => {
-                record_failure(updates, key, Why::missing(error.code().to_string()));
-                continue;
-            }
-        };
-        if let Err(error) = drive_write::put_file(state, scope, file, file_bytes).await {
-            record_failure(updates, key, Why::drive(error));
-            continue;
-        }
-        let outcome = super::store::write_file_index(state, scope, file).map_err(Why::store);
-        record(updates, key, outcome, |written| written);
     }
 }
 

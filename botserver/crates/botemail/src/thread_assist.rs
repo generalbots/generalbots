@@ -317,6 +317,7 @@ mod tests {
             to_addresses: None,
             body_text: Some(body.to_string()),
             body_html: None,
+            uid: 0,
             has_attachments: false,
             is_read: true,
             is_flagged: false,

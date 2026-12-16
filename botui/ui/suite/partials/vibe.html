@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/suite/vibe/vibe-run-review.css?v=1" />
 <link rel="stylesheet" href="/suite/vibe/vibe-windows.css?v=8" />
 <link rel="stylesheet" href="/suite/vibe/vibe-canvas-views.css?v=2" />
+<link rel="stylesheet" href="/suite/css/components/09_diagram_outline.css" />
 <link rel="stylesheet" href="/suite/vibe/vibe-shell/90_shell.css?v=21" />
 
 <div class="vibe-container gb-app" id="vibeWindow" data-gb-app="vibe">
@@ -89,15 +90,18 @@
   <!-- Slim toolbar (no title/✕ — the tool window chrome carries them). -->
   <div style="display: flex; align-items: center; justify-content: flex-end; padding: 6px 14px; border-bottom: 1px solid var(--border, var(--id-ink)); font-size: var(--text-2xs); color: var(--text-muted, var(--id-muted));">
     <span style="margin-right: auto"><span id="vibeGraphUseCaseLabel">software_development</span></span>
-    <button id="vibeGraphOutlineToggle" type="button" aria-pressed="true" aria-controls="vibeGraphOutline" title="Show or hide the outline" data-i18n-title="vibe-graph-outline-toggle" onclick="VibeGraph &amp;&amp; VibeGraph.outline &amp;&amp; document.getElementById('vibeGraphOutlineToggle').click()" style="background: transparent; border: 1px solid var(--border, var(--id-ink)); color: var(--text, var(--id-gray-100)); border-radius: 4px; padding: 1px 8px; cursor: pointer;"><span data-i18n="vibe-graph-outline-title">Outline</span></button>
+    <button id="vibeGraphOutlineToggle" type="button" aria-pressed="false" aria-controls="vibeGraphOutline" title="Show or hide the outline" data-i18n-title="vibe-graph-outline-toggle" style="background: transparent; border: 1px solid var(--border, var(--id-ink)); color: var(--text, var(--id-gray-100)); border-radius: 4px; padding: 1px 8px; cursor: pointer;"><span data-i18n="vibe-graph-outline-title">Outline</span></button>
     <button onclick="VibeGraph && VibeGraph.togglePanel(true)" style="background: transparent; border: 1px solid var(--border, var(--id-ink)); color: var(--text, var(--id-gray-100)); border-radius: 4px; padding: 1px 8px; cursor: pointer;">⟳</button>
   </div>
   <div style="padding: 8px 14px; border-bottom: 1px solid var(--border, var(--id-gray-200)); color: var(--text-muted, var(--id-muted)); font-size: var(--text-2xs); line-height: 1.45;">
     Shows the selected use case, its execution runs, and the tools each run triggered. Double-click a run to inspect it.
     <span style="float:right; white-space:nowrap"><span aria-hidden="true" data-icon="squareFilled" data-icon-size="10" style="color:var(--id-hl-function)"></span> <span data-i18n="vibe-graph-legend-use-case">use case</span> &nbsp; <span aria-hidden="true" data-icon="squareFilled" data-icon-size="10" style="color:var(--id-accent)"></span> <span data-i18n="vibe-graph-legend-run">run</span> &nbsp; <span aria-hidden="true" data-icon="squareFilled" data-icon-size="10" style="color:var(--id-warn)"></span> <span data-i18n="vibe-graph-legend-tool">tool</span></span>
   </div>
-  <div style="flex: 1; min-height: 0; position: relative;">
-    <canvas id="vibeGraphCanvas" style="width: 100%; height: 100%; display: block;"></canvas>
+  <div style="flex: 1; min-height: 0; position: relative; display: flex;">
+    <div style="flex: 1; min-width: 0; min-height: 0; position: relative;">
+      <canvas id="vibeGraphCanvas" style="width: 100%; height: 100%; display: block;"></canvas>
+    </div>
+    <div id="vibeGraphOutline" hidden style="width: 280px; min-width: 240px; min-height: 0; border-left: 1px solid var(--border, var(--id-ink)); overflow: auto;"></div>
   </div>
   <div id="vibeCapabilities" style="max-height: 72px; overflow-y: auto; border-top: 1px solid var(--border, var(--id-ink)); padding: 8px 12px; font-size: var(--text-2xs); color: var(--text-muted, var(--id-gray-400));"></div>
 </div>
@@ -115,25 +119,30 @@
 <script src="/suite/vibe/vibe-state.js?v=5"></script>
 <script src="/suite/vibe/vibe-windows.js?v=26"></script>
 <script src="/suite/vibe/vibe-broadcast.js?v=1"></script>
-<script src="/suite/vibe/vibe-helpers.js?v=12"></script>
+<!-- #3627: the vibe chat renders marked output, so the shared allowlist
+     sanitizer must be present before vibe-helpers uses it. -->
+<script src="/suite/chat/chat-sanitize.js?v=2"></script>
+<script src="/suite/vibe/vibe-helpers.js?v=14"></script>
 <script src="/suite/vibe/canvas/01_home_tasks.js?v=11"></script>
 <script src="/suite/vibe/canvas/02_zoom.js?v=11"></script>
 <script src="/suite/vibe/canvas/03_design_surface.js?v=11"></script>
-<script src="/suite/vibe/canvas/04_load_save_init.js?v=11"></script>
+<script src="/suite/vibe/canvas/04_load_save_init.js?v=12"></script>
 <script src="/suite/vibe/canvas/05_chat_llm.js?v=11"></script>
 <script src="/suite/vibe/vibe-canvas-views.js?v=2"></script>
-<script src="/suite/vibe/agents/01_api_helpers.js?v=21"></script>
+<script src="/suite/vibe/agents/01_api_helpers.js?v=22"></script>
 <script src="/suite/vibe/agents/02_projects.js?v=21"></script>
 <script src="/suite/vibe/agents/03_project_info.js?v=21"></script>
 <script src="/suite/vibe/agents/04_project_delete.js?v=21"></script>
-<script src="/suite/vibe/vibe-websocket.js?v=11"></script>
+<script src="/suite/vibe/vibe-websocket.js?v=12"></script>
 <script src="/suite/vibe/vibe-autotask.js"></script>
 <script src="/suite/vibe/graph/01_graph_state.js?v=36"></script>
 <script src="/suite/vibe/graph/02_graph_data.js?v=36"></script>
 <script src="/suite/vibe/graph/03_graph_render.js?v=36"></script>
 <script src="/suite/vibe/graph/04_graph_wire.js?v=36"></script>
+<script src="/suite/js/diagram-outline.js?v=1"></script>
+<script src="/suite/vibe/graph/05_graph_outline.js?v=1"></script>
 <script src="/suite/vibe/vibe-metrics.js?v=3"></script>
-<script src="/suite/vibe/run/01_state.js?v=28"></script>
+<script src="/suite/vibe/run/01_state.js?v=29"></script>
 <script src="/suite/vibe/run/02_render.js?v=28"></script>
 <script src="/suite/vibe/run/03_polling.js?v=28"></script>
 <script src="/suite/vibe/run/04_transport.js?v=29"></script>
@@ -141,9 +150,9 @@
 <script src="/suite/vibe/run/06_wire.js?v=28"></script>
 <script src="/suite/vibe/vibe-init.js?v=7"></script>
 <script src="/suite/vibe/vibe-deeplink.js?v=2"></script>
-<script src="/suite/vibe/vibe-new-project.js?v=11"></script>
-<script src="/suite/vibe/vibe-members.js?v=4"></script>
-<script src="/suite/vibe/vibe-dialogs.js?v=3"></script>
+<script src="/suite/vibe/vibe-new-project.js?v=12"></script>
+<script src="/suite/vibe/vibe-members.js?v=5"></script>
+<script src="/suite/vibe/vibe-dialogs.js?v=4"></script>
 <script src="/suite/vibe/dialog-db/01_context.js?v=9"></script>
 <script src="/suite/vibe/dialog-db/02_ui.js?v=9"></script>
 <script src="/suite/vibe/dialog-db/03_ctx_refresh.js?v=9"></script>
@@ -157,11 +166,6 @@
 <script src="/suite/vibe/dialog-git/99_register.js?v=3"></script>
 <script src="/suite/vibe/vibe-dialog-terminal.js?v=7"></script>
 <script src="/suite/vibe/vibe-dialog-browser.js?v=5"></script>
-<script src="/suite/vibe/dialog-code/01_editor.js?v=6"></script>
-<script src="/suite/vibe/dialog-code/02_monaco.js?v=6"></script>
-<script src="/suite/vibe/dialog-code/03_tree.js?v=6"></script>
-<script src="/suite/vibe/dialog-code/04_files.js?v=6"></script>
-<script src="/suite/vibe/dialog-code/99_register.js?v=6"></script>
 <script src="/suite/vibe/dialog-deploy/01_ui.js?v=47"></script>
 <script src="/suite/vibe/dialog-deploy/02_load.js?v=47"></script>
 <script src="/suite/vibe/dialog-deploy/03_actions.js?v=47"></script>
@@ -180,7 +184,7 @@
 <!-- #3472 — run context, split review, deploy confirmation and inline
      recovery. Loads after the shell so it can observe the live toolbar. -->
 <script src="/suite/vibe/vibe-run-context.js?v=1"></script>
-<script src="/suite/vibe/vibe-run-review.js?v=1"></script>
+<script src="/suite/vibe/vibe-run-review.js?v=2"></script>
 <script src="/suite/js/vendor/xterm/xterm.js"></script>
 <script src="/suite/js/vendor/xterm/addon-fit.js"></script>
 

@@ -134,7 +134,16 @@ Starter content for a new project is owned by the codebase itself
 (`botvibe/src/templates.rs`): a calculator project is seeded with a working
 arithmetic service (`calc.js`, `index.js`, `test.js`, `package.json`) and any
 other project gets a minimal README starter. Seeding never clobbers existing
-work — a non-empty workspace is left untouched.
+work: a non-empty workspace is left untouched, and each starter file is created
+only while its path is still absent, so a file that appears during creation wins.
+
+The starter is written only for a workspace Vibe owns (native and internal Git).
+A **GitHub URL** project and an **Import** are the caller's repository: the
+workspace is that checkout and Vibe writes no starter into it. For the same
+reason, opening a project never creates `project.draw`; an existing drawing is
+preserved and a missing one is created only through the explicit **Generate
+Design** or **Generate (LLM)** action. A retried import first clears the
+non-Git leftover of the interrupted attempt, then clones the remote again.
 
 Because the templates are compiled in, no sample project tree ships at the
 repository root; the former `sample-node-app/` fixture was removed (#1326). To

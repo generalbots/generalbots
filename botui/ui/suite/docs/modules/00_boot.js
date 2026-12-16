@@ -37,44 +37,21 @@
     if (window.htmx && typeof htmx.process === "function") htmx.process(host);
   }
 
-  function docsAccessToken() {
-    var token = "";
-    try {
-      if (typeof window.getGBAccessToken === "function") token = window.getGBAccessToken() || "";
-    } catch (e) { window.gbLogError ? gbLogError(e, "docsAccessToken") : console.error("docsAccessToken", e); }
-    if (!token) {
-      try {
-        if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
-          token = window.GBSecurity.getToken() || "";
-        }
-      } catch (e) { window.gbLogError ? gbLogError(e, "docsAccessToken") : console.error("docsAccessToken", e); }
-    }
-    if (!token) {
-      try {
-        token =
-          window.localStorage.getItem("gb-access-token") ||
-          window.sessionStorage.getItem("gb-access-token") ||
-          window.localStorage.getItem("gb_token") ||
-          window.sessionStorage.getItem("gb_token") ||
-          "";
-      } catch (e) { window.gbLogError ? gbLogError(e, "docsAccessToken") : console.error("docsAccessToken", e); }
-    }
-    return token || "";
-  }
-
   function docsAuthHeaders(extra) {
     var headers = Object.assign({}, extra || {});
-    var token = docsAccessToken();
-    if (token) headers.Authorization = "Bearer " + token;
-    return headers;
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
   }
 
   function json(url, options) {
     var opts = Object.assign({}, options || {});
     opts.headers = docsAuthHeaders(opts.headers);
     return fetch(url, opts).then(function (response) {
-      if (!response.ok) throw new Error(url + " -> " + response.status);
+      if (!response.ok) throw docsRequestFailure(response.status);
       return response.json();
+    }, function () {
+      throw docsRequestFailure();
     });
   }
 
@@ -97,40 +74,75 @@
       })
     })
       .then(function (response) {
-        if (!response.ok) throw new Error("view -> " + response.status);
+        if (!response.ok) throw docsRequestFailure(response.status);
         return response.text();
       })
       .catch(function () {
+        if (typeof capturePendingSaves === "function") capturePendingSaves();
         host.innerHTML = localViewHtml(doc);
         bindLocalView(host);
         return null;
       })
       .then(function (html) {
         if (html !== null && html !== undefined) {
+          if (typeof capturePendingSaves === "function") capturePendingSaves();
           host.innerHTML = viewHtml().decodeFragment(html);
           processHtmx(host);
         }
         if (typeof attachEditorHandlers === "function") attachEditorHandlers(host);
         if (typeof ensureDocArticle === "function") ensureDocArticle();
         if (typeof docsAssignHeadingIds === "function") docsAssignHeadingIds(activeArticle());
+        var loaded = activeArticle();
+        var virtual = window.DocsLarge && window.DocsLarge.Virtual && window.DocsLarge.Virtual.Editor;
+        if (loaded && virtual && virtual.afterLoad) {
+          virtual.afterLoad(loaded);
+          if (typeof updatePageCount === "function") updatePageCount();
+        }
         setTitle(doc.title || "Untitled Document");
+        // #3710 — remember the body/version this editor loaded. The save path
+        // merges against this base when another editor moved on.
+        if (loaded && window.DocsConflictGuard &&
+            typeof window.DocsConflictGuard.adopt === "function") {
+          window.DocsConflictGuard.adopt(loaded, doc);
+        }
         if (typeof refreshDocsShareState === "function") refreshDocsShareState();
         var stats = document.getElementById("doc-stats");
         if (stats) {
-          var text = String(doc.content || "").replace(/<[^>]*>/g, " ");
-          var words = text.trim().split(/\s+/).filter(Boolean).length;
-          stats.textContent = docsT(
-            "docs-word-count",
-            words + (words === 1 ? " word" : " words"),
-            { count: words },
-          );
+          var modelStats = loaded && virtual && virtual.stats ? virtual.stats(loaded) : null;
+          if (modelStats) {
+            stats.textContent = docsT(
+              "docs-word-count",
+              modelStats.words + (modelStats.words === 1 ? " word" : " words"),
+              { count: modelStats.words },
+            );
+          } else {
+            var text = String(doc.content || "").replace(/<[^>]*>/g, " ");
+            var words = text.trim().split(/\s+/).filter(Boolean).length;
+            stats.textContent = docsT(
+              "docs-word-count",
+              words + (words === 1 ? " word" : " words"),
+              { count: words },
+            );
+          }
+        }
+        // #3769 — this is the plain load/deep-link mount, not an htmx swap into
+        // #docs-content. Offer this document's stored draft here as well; the
+        // check is idempotent per draft record, so a later swap cannot repeat
+        // the prompt. Shared read-only links never offer a restore.
+        if (doc.read_only !== true && typeof checkDocDraftOnLoad === "function") {
+          checkDocDraftOnLoad();
         }
       });
   }
 
+  function sidebarHost() {
+    return typeof docsSidebarPanel === "function" ? docsSidebarPanel("files") : document.getElementById("sidebar-files");
+  }
+
   function renderSidebar(items) {
-    var host = document.getElementById("sidebar-files");
+    var host = sidebarHost();
     if (!host) return Promise.resolve();
+    items = Array.isArray(items) ? items : [];
     if (!items.length) {
       var emptyMsg = (typeof docsT === "function")
         ? docsT("docs-no-documents-yet", "No documents yet. Click + New.")
@@ -147,20 +159,45 @@
       body: JSON.stringify(items)
     })
       .then(function (response) {
-        if (!response.ok) throw new Error("list -> " + response.status);
+        if (!response.ok) throw docsRequestFailure(response.status);
         return response.text();
       })
-      .catch(function () {
-        host.innerHTML = localSidebarHtml(items);
-        bindLocalSidebar(host);
-        return null;
-      })
       .then(function (html) {
-        if (html !== null && html !== undefined) {
+        // #4157 — a successful but empty fragment must not erase the panel.
+        if (html !== null && html !== undefined && String(html).trim()) {
           host.innerHTML = html;
           processHtmx(host);
+          return;
         }
+        renderLocalSidebar(host, items);
+      })
+      .catch(function () {
+        renderLocalSidebar(host, items);
       });
+  }
+
+  /* #4157 — the files panel always ends in a list, an empty message or a
+   * recovery action; the local renderer needs no second request. */
+  function renderLocalSidebar(host, items) {
+    if (!host) return;
+    var html = localSidebarHtml(items);
+    if (!html || !String(html).trim()) html = minimalSidebarHtml(items);
+    host.innerHTML = html;
+    bindLocalSidebar(host);
+    processHtmx(host);
+  }
+
+  function minimalSidebarHtml(items) {
+    return (items || []).map(function (item) {
+      var title = (item && item.title) || docsT("docs-untitled", "Untitled Document");
+      return (
+        '<button type="button" class="dc-file-row" data-doc-id="' +
+        escapeHtml(item && item.id) +
+        '" style="display:block;width:100%;text-align:left;padding:10px 12px;margin:0 0 4px;border:0;border-radius: var(--id-radius-sm);background:transparent;color:var(--id-ink);font-size: var(--id-text-xs);cursor:pointer;">' +
+        escapeHtml(title) +
+        "</button>"
+      );
+    }).join("");
   }
 
   function escapeHtml(value) {
@@ -172,17 +209,10 @@
   }
 
   function localSidebarHtml(items) {
-    var rows = items.map(function (item) {
-      var title = item.title || "Untitled Document";
-      return (
-        '<button type="button" class="dc-file-row" data-doc-id="' +
-        escapeHtml(item.id) +
-        '" style="display:block;width:100%;text-align:left;padding:10px 12px;margin:0 0 4px;border:0;border-radius: var(--id-radius-sm);background:transparent;color:var(--id-ink);font-size: var(--id-text-xs);cursor:pointer;">' +
-        escapeHtml(title) +
-        "</button>"
-      );
-    });
-    return rows.join("");
+    if (!window.DocsSidebarRows || typeof window.DocsSidebarRows.html !== "function") {
+      return "";
+    }
+    return window.DocsSidebarRows.html(items);
   }
 
   function bindLocalSidebar(host) {
@@ -197,8 +227,8 @@
         return json("/api/docs/load?id=" + encodeURIComponent(id));
       })
         .then(renderView)
-        .catch(function (error) {
-          status("Could not open the document: " + error.message, true);
+        .catch(function () {
+          status(docsT("docs-open-failed", "Could not open the document."), true);
         });
     });
   }
@@ -235,6 +265,7 @@
   function startBlank() {
     var host = document.getElementById("docs-content");
     if (!host) return;
+    if (typeof capturePendingSaves === "function") capturePendingSaves();
     host.innerHTML = "";
     var article = typeof ensureDocArticle === "function" ? ensureDocArticle() : null;
     if (article && typeof docsEnsureArticleDocId === "function") docsEnsureArticleDocId(article);
@@ -245,19 +276,22 @@
     markActiveDocPersisted();
     return json("/api/docs/list")
       .then(renderSidebar)
-      .catch(function (err) {
-        console.error("[docs] Failed to refresh sidebar:", err);
+      .catch(function (error) {
+        // #3866 — the category is enough; the path and the status never reach
+        // the console or the copy.
+        console.warn("[docs] Sidebar refresh failed: " + docsFailureOf(error));
       });
   }
   window.docsRefreshSidebar = docsRefreshSidebar;
 
   function openSharedLink(token) {
     var host = document.getElementById("docs-content");
+    if (host && typeof capturePendingSaves === "function") capturePendingSaves();
     if (host) host.innerHTML = "";
     status(docsT("docs-shared-loading", "Loading shared document…"), false);
     fetch("/api/docs/shared/" + encodeURIComponent(token))
       .then(function (response) {
-        if (!response.ok) throw new Error("link -> " + response.status);
+        if (!response.ok) throw docsRequestFailure(response.status);
         return response.json();
       })
       .then(function (doc) {
@@ -283,6 +317,55 @@
       });
   }
 
+  var docsLoadRun = 0;
+
+  // #3866 — a startup failure is not a save failure: the file area offers a
+  // way back, the save status keeps describing saving only. Categories keep
+  // the URL and the status code out of the copy and the log.
+  function docsLoadFailure(error, wanted) {
+    var kind = docsShowLoadFailure(sidebarHost(), error, {
+      signInUrl: docsSignInReturnUrl(wanted),
+      onRetry: function () { loadDocs(wanted); }
+    });
+    if (kind !== DOCS_LOAD_FAILURE.notFound) return;
+    startBlank();
+    setTitle(docsT("docs-untitled", "Untitled Document"));
+    status(docsT("docs-not-found", "Document not found"), true);
+  }
+
+  function loadDocs(wanted) {
+    var run = ++docsLoadRun;
+    var host = sidebarHost();
+    if (host) docsRenderFileState(host, "loading");
+    return json("/api/docs/list")
+      .then(function (items) {
+        // A late list response must never replace a newer selection.
+        if (run !== docsLoadRun) return null;
+        return renderSidebar(items).then(function () {
+          if (run !== docsLoadRun) return null;
+          if (wanted) {
+            return json("/api/docs/load?id=" + encodeURIComponent(wanted))
+              .then(function (doc) { return run === docsLoadRun ? renderView(doc) : null; })
+              .catch(function (error) {
+                if (run === docsLoadRun) docsLoadFailure(error, wanted);
+                return null;
+              });
+          }
+          if (items.length) {
+            startBlank();
+            return null;
+          }
+          // Only a successful empty list may create the document.
+          return json("/api/docs/new")
+            .then(function (doc) { return run === docsLoadRun ? renderView(doc) : null; });
+        });
+      })
+      .catch(function (error) {
+        if (run === docsLoadRun) docsLoadFailure(error, wanted);
+        return null;
+      });
+  }
+
   function start() {
     if (!document.getElementById("docs-content")) return;
     var deepLink = window.__gbAppParams__ || {};
@@ -300,29 +383,7 @@
     if (params.get("vmConvId") || params.get("vmPath") || deepLink.vmConvId || deepLink.vmPath) {
       return;
     }
-    var wanted = params.get("id") || deepLink.id || "";
-    json("/api/docs/list")
-      .then(function (items) {
-        return renderSidebar(items).then(function () {
-          if (wanted) {
-            return json("/api/docs/load?id=" + encodeURIComponent(wanted))
-              .then(renderView)
-              .catch(function () {
-                startBlank();
-                setTitle(window.docsT ? docsT("docs-untitled", "Untitled Document") : "Untitled Document");
-                status(docsT ? docsT("docs-not-found", "Document not found") : "Document not found", true);
-              });
-          }
-          if (items.length) {
-            startBlank();
-            return;
-          }
-          return json("/api/docs/new").then(renderView);
-        });
-      })
-      .catch(function (error) {
-        status("Docs failed to load: " + error.message, true);
-      });
+    loadDocs(params.get("id") || deepLink.id || "");
   }
 
   document.addEventListener(
@@ -367,6 +428,14 @@
     if (event.target && event.target.id === "docs-content") {
       var view = document.getElementById("doc-view");
       if (view && view.dataset && view.dataset.title) setTitle(view.dataset.title);
+      // #3710 — an HTMX load also establishes the merge base.
+      var article = activeArticle();
+      var id = view && view.dataset ? view.dataset.id : "";
+      var version = view && view.dataset ? view.dataset.version : "";
+      if (article && id && window.DocsConflictGuard &&
+          typeof window.DocsConflictGuard.adopt === "function") {
+        window.DocsConflictGuard.adopt(article, { id: id, version: version });
+      }
     }
   });
 

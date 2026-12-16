@@ -80,6 +80,12 @@ var GBModal = window.GBModal || (function () {
   function settle(dialog, result) {
     if (!dialog || dialog.settled) return;
     dialog.settled = true;
+    // While the promise settles the dialog is pending: both actions are
+    // disabled so a second click/Enter cannot submit twice, and the dialog
+    // reports busy to assistive technology until it leaves the DOM.
+    if (dialog.root) dialog.root.setAttribute("aria-busy", "true");
+    if (dialog.acceptBtn) dialog.acceptBtn.disabled = true;
+    if (dialog.cancelBtn) dialog.cancelBtn.disabled = true;
     if (dialog.backdrop && dialog.backdrop.parentNode) dialog.backdrop.parentNode.removeChild(dialog.backdrop);
     document.removeEventListener("keydown", dialog.onKeydown, true);
     if (activeDialog === dialog) activeDialog = null;
@@ -92,12 +98,52 @@ var GBModal = window.GBModal || (function () {
     showNext();
   }
 
+  /* #3829 — a native `dialog.showModal()` paints in the browser top layer,
+   * which is above anything appended to <body>. The compose dialog is opened
+   * that way, so a body-level confirmation was painted underneath the composer:
+   * elementFromPoint returned the composer, a real tap did nothing and Escape
+   * closed the composer instead of the question. Mount the confirmation inside
+   * the open modal dialog so it is rendered by the same top layer (and its
+   * subtree, which keeps GBKeyboard's top-dialog containment check working). */
+  function openDialogHost() {
+    if (!document || typeof document.querySelectorAll !== "function") return null;
+    var dialogs;
+    try {
+      dialogs = document.querySelectorAll("dialog[open]");
+    } catch (error) {
+      return null;
+    }
+    var host = null;
+    var modalHost = null;
+    for (var i = 0; i < dialogs.length; i += 1) {
+      var dialog = dialogs[i];
+      if (!dialog || typeof dialog.appendChild !== "function") continue;
+      host = dialog;
+      var modal = false;
+      if (typeof dialog.matches === "function") {
+        try { modal = dialog.matches(":modal"); } catch (error) { modal = false; }
+      }
+      if (modal) modalHost = dialog;
+    }
+    return modalHost || host;
+  }
+
+  function mount(backdrop) {
+    var host = openDialogHost();
+    if (host) {
+      host.appendChild(backdrop);
+      return host;
+    }
+    document.body.appendChild(backdrop);
+    return document.body;
+  }
+
   function showNext() {
     if (activeDialog || !pending.length) return;
     var dialog = pending.shift();
     activeDialog = dialog;
     dialog.previousFocus = document.activeElement;
-    document.body.appendChild(dialog.backdrop);
+    mount(dialog.backdrop);
     var target = dialog.prefersCancel && dialog.cancelBtn ? dialog.cancelBtn : dialog.acceptBtn;
     if (dialog.input) target = dialog.input;
     try { target.focus(); } catch (e) { /* ignore */ }
@@ -115,6 +161,7 @@ var GBModal = window.GBModal || (function () {
       value = String(value == null ? "" : value).trim();
       return settle(dialog, value ? value : null);
     }
+    if (dialog.kind === "alert") return settle(dialog, undefined);
     return settle(dialog, true);
   }
 

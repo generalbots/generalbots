@@ -174,6 +174,73 @@ async fn add_slide_appends_at_the_requested_position_and_persists() {
 }
 
 #[tokio::test]
+async fn add_slide_persists_generated_heading_and_body() {
+    let drive = MemoryDrive::default();
+    let deck = seeded_deck(&drive).await;
+
+    let response = app(slides_state(drive.clone()))
+        .oneshot(json_post(
+            "/api/slides/slide/add",
+            &serde_json::json!({
+                "presentation_id": deck.id,
+                "layout": "title_content",
+                "title": "Quarterly plan",
+                "body": "Ship the adapter — keep Unicode: “ação”",
+            })
+            .to_string(),
+        ))
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let reloaded = load_presentation_by_id(&drive, "user-a", &deck.id)
+        .await
+        .expect("reload deck");
+    let added = reloaded.slides.last().expect("generated slide");
+    assert_eq!(
+        added.elements[0].content.text.as_deref(),
+        Some("Quarterly plan"),
+        "the generated heading reaches the saved slide"
+    );
+    assert_eq!(
+        added.elements[1].content.text.as_deref(),
+        Some("Ship the adapter — keep Unicode: “ação”"),
+        "the generated body reaches the saved slide unchanged"
+    );
+    assert!(
+        added.elements[0]
+            .content
+            .html
+            .as_deref()
+            .is_some_and(|html| html.starts_with("<h2>Quarterly plan</h2>")),
+        "the heading keeps the typed HTML schema"
+    );
+}
+
+#[tokio::test]
+async fn retrying_a_generated_slide_with_the_same_operation_keeps_one_durable_slide() {
+    let drive = MemoryDrive::default();
+    let deck = seeded_deck(&drive).await;
+    let request = serde_json::json!({
+        "presentation_id": deck.id,
+        "layout": "title_content",
+        "title": "Generated heading",
+        "operation_id": "batch-7:insert:37",
+    }).to_string();
+    for _ in 0..2 {
+        let response = app(slides_state(drive.clone()))
+            .oneshot(json_post("/api/slides/slide/add", &request))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+    let reloaded = load_presentation_by_id(&drive, "user-a", &deck.id)
+        .await
+        .expect("reload deck");
+    assert_eq!(reloaded.slides.len(), deck.slides.len() + 1);
+}
+
+#[tokio::test]
 async fn new_slide_modal_and_form_carry_the_open_deck() {
     // The toolbar button posts {presentation_id}, the modal body loads the form
     // and the form posts the insert. A missing route or an empty deck id in

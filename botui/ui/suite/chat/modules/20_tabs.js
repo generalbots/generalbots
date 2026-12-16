@@ -60,12 +60,30 @@ function tabText(key, fallback) {
     };
   };
 
+  function currentScope() {
+    try {
+      if (window.GBSessionIsolation && typeof window.GBSessionIsolation.currentScope === "function") {
+        return window.GBSessionIsolation.currentScope();
+      }
+      return localStorage.getItem("gb-local-identity") || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
   function readLocal() {
     try {
       var raw = localStorage.getItem(GBTabs.STORAGE_KEY);
       if (!raw) return null;
       var rec = JSON.parse(raw);
       if (!rec || !Array.isArray(rec.tabs) || !rec.tabs.length) return null;
+      // Tabs carry conversation session ids and preserved panes: a record
+      // written for another identity must not be restored there (#3572).
+      var scope = currentScope();
+      if (scope && rec.scope !== scope) {
+        localStorage.removeItem(GBTabs.STORAGE_KEY);
+        return null;
+      }
       return rec;
     } catch (e) {
       return null;
@@ -76,7 +94,11 @@ function tabText(key, fallback) {
     try {
       localStorage.setItem(
         GBTabs.STORAGE_KEY,
-        JSON.stringify({ tabs: tabs, updated_at: new Date().toISOString() })
+        JSON.stringify({
+          tabs: tabs,
+          scope: currentScope(),
+          updated_at: new Date().toISOString(),
+        })
       );
     } catch (e) {   }
   }

@@ -315,6 +315,16 @@
  * Narrow window / 390px: the rail is a drawer, compose is a FAB.      *
  * ------------------------------------------------------------------ */
 @media (max-width: 720px) {
+    /* #3814 — the drawer toggle stays in this visible toolbar; only the
+     * <aside> below is translated off-canvas. Pinned to the trailing edge so
+     * the 44px target remains reachable while the drawer covers the left
+     * 84vw of the frame. */
+    .mail-mobile-actions {
+        display: flex;
+        order: 2;
+        margin-inline-start: auto;
+    }
+
     .mail-layout,
     .mail-layout.is-rail-collapsed {
         grid-template-columns: minmax(0, 1fr);

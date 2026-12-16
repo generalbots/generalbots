@@ -146,6 +146,19 @@
   margin-top: var(--id-space-2);
 }
 
+/* #3684 — the command bar must wrap before the compact menu breakpoint:
+   between 521 and 900 px the full set of buttons overflowed the window. */
+@media (max-width: 900px) {
+  .gb-notepad-bar {
+    flex-wrap: wrap;
+  }
+
+  .gb-notepad-select {
+    flex: 1 1 160px;
+    max-width: none;
+  }
+}
+
 @media (max-width: 520px) {
   .gb-notepad-bar,
   .gb-notepad-find,
@@ -166,4 +179,156 @@
   .gb-notepad-rewrite .gb-entity-question {
     flex-basis: 100%;
   }
+}
+
+/* #4028 — local UTF-8 text export panel. */
+.gb-notepad-export {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-2, var(--id-fill));
+}
+.gb-notepad-export[hidden] { display: none !important; }
+.gb-notepad-export-head,
+.gb-notepad-export-actions,
+.gb-notepad-export-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+}
+.gb-notepad-export-title {
+  flex: 1;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  color: var(--id-muted);
+}
+.gb-notepad-export-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.gb-notepad-export-scopes legend {
+  padding: 0;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+}
+.gb-notepad-export-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--id-space-1);
+  min-block-size: 44px;
+  font-size: var(--text-2xs);
+  color: var(--id-ink);
+  cursor: pointer;
+}
+.gb-notepad-export-name-row .gb-notepad-find-input { flex: 1 1 16ch; }
+.gb-notepad-export-summary,
+.gb-notepad-export-status {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+  overflow-wrap: anywhere;
+}
+.gb-notepad-export-status:not(:empty) { color: var(--id-ink); }
+.gb-notepad-export-manual {
+  min-block-size: 4em;
+  resize: vertical;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--gb-field, var(--id-fill));
+  color: var(--id-ink);
+  font-family: var(--id-font-mono);
+  font-size: var(--text-2xs);
+}
+.gb-notepad-export .gb-notepad-btn { min-block-size: 44px; }
+@media (max-width: 520px) {
+  .gb-notepad-export-name-row .gb-notepad-find-input { flex-basis: 100%; }
+  .gb-notepad-export-actions .gb-notepad-btn { flex: 1 1 auto; }
+}
+
+/* #4014 — account-scoped local recovery for confirmed note deletions. */
+.gb-notepad-recovery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-2, var(--id-fill));
+  max-block-size: 46%;
+  overflow: auto;
+}
+.gb-notepad-recovery[hidden] { display: none !important; }
+.gb-notepad-recovery-head,
+.gb-notepad-recovery-item-head,
+.gb-notepad-recovery-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+}
+.gb-notepad-recovery-title {
+  flex: 1;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  color: var(--id-muted);
+}
+.gb-notepad-recovery-retention,
+.gb-notepad-recovery-status,
+.gb-notepad-recovery-empty {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+  overflow-wrap: anywhere;
+}
+.gb-notepad-recovery-status:not(:empty) { color: var(--id-ink); }
+.gb-notepad-recovery-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gb-notepad-recovery-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+}
+.gb-notepad-recovery-name { min-width: 0; overflow-wrap: anywhere; color: var(--id-ink); }
+.gb-notepad-recovery-meta { color: var(--id-muted); font-size: var(--text-2xs); overflow-wrap: anywhere; }
+.gb-notepad-recovery-actions { flex: 0 0 auto; }
+.gb-notepad-recovery-actions .gb-notepad-btn,
+#gb-notepad-undo { min-block-size: 44px; }
+@media (max-width: 520px) {
+  .gb-notepad-recovery-item { align-items: stretch; flex-direction: column; }
+  .gb-notepad-recovery-actions .gb-notepad-btn { flex: 1 1 auto; }
+}
+
+/* #3684 — one compact More menu owns the secondary commands in narrow windows. */
+.gb-notepad-more { display: none; }
+.gb-notepad-more-menu { position: absolute; z-index: var(--z-dropdown, 60); min-width: 180px; padding: 4px; background: var(--id-surface-solid); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); box-shadow: var(--id-shadow-float); }
+.gb-notepad-more-menu .gb-notepad-more-item { display: block; width: 100%; min-height: 44px; text-align: left; border: 0; background: transparent; color: var(--id-ink); font: inherit; font-size: var(--id-text-xs); padding: 8px 12px; border-radius: var(--id-radius-sm); cursor: pointer; }
+.gb-notepad-more-menu .gb-notepad-more-item:hover, .gb-notepad-more-menu .gb-notepad-more-item:focus-visible { background: var(--id-fill); outline: none; }
+.gb-notepad-more-menu .gb-notepad-more-item:disabled { opacity: var(--id-disabled-opacity); cursor: not-allowed; }
+.gb-notepad-more-menu .gb-notepad-more-item.warn { color: var(--id-danger-text); }
+@media (max-width: 900px) {
+  .gb-notepad-bar #gb-notepad-rewrite,
+  .gb-notepad-bar #gb-notepad-rename,
+  .gb-notepad-bar #gb-notepad-duplicate,
+  .gb-notepad-bar #gb-notepad-recovery-open,
+  .gb-notepad-bar #gb-notepad-del { display: none; }
+  .gb-notepad-more { display: inline-flex; align-items: center; }
 }

@@ -60,6 +60,24 @@
   }
   NS.docId = docId;
 
+  // Server review state exists only for a saved document. `docId()` falls back
+  // to the title of an unsaved blank document, which 404s on
+  // `GET /api/docs/:id/collab`; only the article's own id may reach the server.
+  function serverDocId(id) {
+    var target = id || "";
+    if (!target) {
+      var active = article();
+      target = (active && active.dataset && active.dataset.docId) || "";
+      if (target && typeof docsIsBlankDocUnsaved === "function" &&
+          docsIsBlankDocUnsaved(active)) {
+        return "";
+      }
+    }
+    if (!target || target === "current") return "";
+    return target;
+  }
+  NS.serverDocId = serverDocId;
+
   function docKey(name) { return PREFIX + docId() + ":" + name; }
   NS.docKey = docKey;
 
@@ -157,8 +175,8 @@
   NS.applyServerReview = applyServerReview;
 
   function postTransition(to, comment) {
-    var targetId = docId();
-    if (!targetId || targetId === "current" || !window.DocsCollab) {
+    var targetId = serverDocId();
+    if (!targetId || !window.DocsCollab) {
       return Promise.resolve(false);
     }
     return window.DocsCollab.postReview(
@@ -225,8 +243,8 @@
   // #3210 — replays decisions this editor took while offline. Returns
   // `{applied, refused, remaining}`; `message()` in 49b turns it into text.
   function replayOffline(id) {
-    var targetId = id || docId();
-    if (!targetId || targetId === "current" || !window.DocsOffline) {
+    var targetId = serverDocId(id);
+    if (!targetId || !window.DocsOffline) {
       return Promise.resolve({ applied: 0, refused: 0, remaining: 0, code: "" });
     }
     return window.DocsOffline.replay(targetId).then(function (result) {
@@ -237,22 +255,22 @@
   }
   NS.replayOffline = replayOffline;
   NS.pendingOffline = function (id) {
-    var targetId = id || docId();
-    if (!targetId || targetId === "current" || !window.DocsOffline) return 0;
+    var targetId = serverDocId(id);
+    if (!targetId || !window.DocsOffline) return 0;
     return window.DocsOffline.count(targetId);
   };
   // Escape hatch for an intent the server will never accept (the document was
   // signed off while the reviewer was away). Dropping it is an explicit act,
   // never something the replay does on its own.
   NS.discardOffline = function (id) {
-    var targetId = id || docId();
-    if (!targetId || targetId === "current" || !window.DocsOffline) return false;
+    var targetId = serverDocId(id);
+    if (!targetId || !window.DocsOffline) return false;
     return window.DocsOffline.clear(targetId);
   };
 
   function syncFromServer(id) {
-    var targetId = id || docId();
-    if (!targetId || targetId === "current" || !window.DocsCollab) return Promise.resolve(false);
+    var targetId = serverDocId(id);
+    if (!targetId || !window.DocsCollab) return Promise.resolve(false);
     return window.DocsCollab.getState(targetId)
       .then(function (data) {
         var applied = data && data.review ? applyServerReview(data.review) : false;

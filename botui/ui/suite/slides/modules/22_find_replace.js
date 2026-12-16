@@ -1,11 +1,29 @@
 "use strict";
 (function () {
   var O = window.GBSlidesOutline;
-  var state = { matches: [], find: "", replace: "", cases: false, whole: false };
+  var state = { matches: [], find: "", replace: "", cases: false, whole: false, deck: "" };
+  // Whole-word boundaries follow Unicode letters, numbers and combining marks.
+  // Chosen hyphen rule: "-" is a word connector, so EU-West is ONE word and a
+  // whole-word query for EU does not match its first half (issue #3781 keeps
+  // the standalone EU as the only preview row and the only change). The count
+  // reported by Replace all is the number of spans actually rewritten, never
+  // the number of preview rows.
+  var WORD_CHAR = /[\p{L}\p{N}\p{M}_-]/u;
 
+  function isWordChar(text, index) {
+    if (index < 0 || index >= text.length) return false;
+    return WORD_CHAR.test(String.fromCodePoint(text.codePointAt(index)));
+  }
   function refs() { return O.elementRefs().concat(O.noteRefs()); }
   function keyFor(ref) {
-    return [ref.kind, ref.slideIndex, ref.elementId, ref.elementIndex, ref.field, ref.noteId].join("|");
+    // Thumbnail and canvas copies of an element carry the same data-id, so
+    // they share one logical field even when their list indexes differ.
+    var elementKey = ref.elementId ? "id:" + ref.elementId : "index:" + ref.elementIndex;
+    return [ref.kind, ref.slideIndex, elementKey, ref.field, ref.noteId].join("|");
+  }
+  function sameTarget(a, b) {
+    return keyFor(a.ref) === keyFor(b.ref) && a.start === b.start &&
+      a.end === b.end && a.ref.text === b.ref.text;
   }
   function positions(text, needle, cases, whole) {
     var out = [];
@@ -16,13 +34,50 @@
     while ((at = hay.indexOf(probe, from)) !== -1) {
       var end = at + needle.length;
       var boundary = function (index) {
-        if (!whole || index < 0 || index >= text.length) return true;
-        return !/[\w\u00a0-]/.test(text.charAt(index));
+        if (!whole) return true;
+        return !isWordChar(text, index);
       };
       if (boundary(at - 1) && boundary(end)) out.push({ start: at, end: end });
       from = at + needle.length;
     }
     return out;
+  }
+
+  // Read the controls at action time; never reuse the snapshot taken by find().
+  // A panel that an HTMX swap or another review tool removed leaves no inputs;
+  // then there is no action to take and every read is empty, never a throw.
+  function readInputs() {
+    var find = O.$("#slides-fr-find"), replace = O.$("#slides-fr-replace");
+    var cases = O.$("#slides-fr-case"), whole = O.$("#slides-fr-whole");
+    return {
+      find: find ? find.value : "",
+      replace: replace ? replace.value : "",
+      cases: !!(cases && cases.checked),
+      whole: !!(whole && whole.checked)
+    };
+  }
+  function collect(inputs) {
+    var matches = [];
+    var seen = {};
+    if (!inputs.find) return matches;
+    refs().forEach(function (ref) {
+      positions(ref.text, inputs.find, inputs.cases, inputs.whole).forEach(function (hit) {
+        var key = keyFor(ref) + "|" + hit.start + "|" + hit.end;
+        if (seen[key]) return;
+        seen[key] = true;
+        matches.push({
+          ref: ref, start: hit.start, end: hit.end, key: key,
+          snippet: context(ref.text, hit.start, hit.end)
+        });
+      });
+    });
+    return matches;
+  }
+  function applyPreview(before, spans, replacement) {
+    return spans.slice().sort(function (a, b) { return b.start - a.start; })
+      .reduce(function (text, hit) {
+        return text.slice(0, hit.start) + replacement + text.slice(hit.end);
+      }, before);
   }
   function context(text, start, end) {
     var before = text.slice(Math.max(0, start - 26), start);
@@ -30,24 +85,40 @@
     return (start > 26 ? "…" : "") + before + text.slice(start, end) + after + (end + 34 < text.length ? "…" : "");
   }
 
-  function find() {
-    state.find = O.$("#slides-fr-find").value;
-    state.replace = O.$("#slides-fr-replace").value;
-    state.cases = !!O.$("#slides-fr-case").checked;
-    state.whole = !!O.$("#slides-fr-whole").checked;
-    state.matches = [];
-    if (!state.find) { renderList(); O.status(O.t("slides-outline-fr-empty-query", "Type text to find")); return; }
-    refs().forEach(function (ref) {
-      positions(ref.text, state.find, state.cases, state.whole).forEach(function (hit) {
-        state.matches.push({
-          ref: ref, start: hit.start, end: hit.end,
-          key: keyFor(ref) + "|" + hit.start,
-          snippet: context(ref.text, hit.start, hit.end)
-        });
-      });
-    });
+  function find(silent) {
+    var inputs = readInputs();
+    state.find = inputs.find;
+    state.replace = inputs.replace;
+    state.cases = inputs.cases;
+    state.whole = inputs.whole;
+    state.deck = O.deckId();
+    state.matches = collect(inputs);
     renderList();
+    if (silent === true) return;
+    if (!state.find) { O.status(O.t("slides-outline-fr-empty-query", "Type text to find")); return; }
     O.status(O.t("slides-outline-fr-count", "{n} match(es) found", { n: state.matches.length }));
+  }
+
+  function invalidatePreview() {
+    var input = O.$("#slides-fr-find");
+    state.matches = [];
+    renderList();
+    O.status(input && input.value
+      ? O.t("slides-outline-fr-count", "{n} match(es) found", { n: 0 })
+      : O.t("slides-outline-fr-empty-query", "Type text to find"));
+  }
+
+  // #3781 — the same slide index and element id may exist in another deck, so
+  // a preview rendered before a deck switch must never write after it. Drop the
+  // rows and ask for a fresh Find against the new deck.
+  function staleDeck() {
+    var deck = O.deckId();
+    if (!state.deck || state.deck === deck) { state.deck = deck; return false; }
+    state.deck = deck;
+    state.matches = [];
+    renderList();
+    O.status(O.t("slides-outline-fr-count", "{n} match(es) found", { n: 0 }));
+    return true;
   }
 
   function writeRef(ref, before, after) {
@@ -57,49 +128,94 @@
   }
 
   function replaceMatch(match) {
-    var before = match.ref.text;
-    var after = before.slice(0, match.start) + state.replace + before.slice(match.end);
-    writeRef(match.ref, before, after);
+    if (staleDeck()) return;
+    var inputs = readInputs();
+    state.find = inputs.find;
+    state.replace = inputs.replace;
+    state.cases = inputs.cases;
+    state.whole = inputs.whole;
+    // Re-scan now: the query, flags or source text may have changed since the
+    // preview row was rendered. Only an exact current match may be written.
+    state.matches = collect(inputs);
+    var target = null;
+    state.matches.forEach(function (candidate) {
+      if (!target && sameTarget(match, candidate)) target = candidate;
+    });
+    if (!target) {
+      renderList();
+      O.status(state.matches.length
+        ? O.t("slides-outline-fr-count", "{n} match(es) found", { n: state.matches.length })
+        : O.t("slides-outline-fr-no-matches", "No matches to replace"));
+      return;
+    }
+    var before = target.ref.text;
+    var after = before.slice(0, target.start) + inputs.replace + before.slice(target.end);
+    writeRef(target.ref, before, after);
     O.pushUndo({
       label: O.t("slides-outline-fr-action-one", "replace one match"),
-      undo: function () { writeRef(match.ref, after, before); },
-      redo: function () { writeRef(match.ref, before, after); }
+      undo: function () { writeRef(target.ref, after, before); },
+      redo: function () { writeRef(target.ref, before, after); }
     });
+    find(true);
     O.status(O.t("slides-outline-fr-replaced-one", "Replaced one match"));
-    find();
   }
 
   function replaceAll() {
-    if (!state.matches.length) { O.status(O.t("slides-outline-fr-no-matches", "No matches to replace")); return; }
+    if (staleDeck()) return;
+    var inputs = readInputs();
+    state.find = inputs.find;
+    state.replace = inputs.replace;
+    state.cases = inputs.cases;
+    state.whole = inputs.whole;
+    // Re-scan immediately before applying so a changed query can never write
+    // text from the previous preview, and only exact current spans are edited.
+    var current = collect(inputs);
+    state.matches = current;
+    if (!state.find) {
+      renderList();
+      O.status(O.t("slides-outline-fr-empty-query", "Type text to find"));
+      return;
+    }
+    if (!current.length) {
+      renderList();
+      O.status(O.t("slides-outline-fr-no-matches", "No matches to replace"));
+      return;
+    }
     var groups = {};
-    state.matches.forEach(function (match) {
+    current.forEach(function (match) {
       var key = keyFor(match.ref);
-      if (!groups[key]) groups[key] = { ref: match.ref, before: match.ref.text };
+      if (!groups[key]) groups[key] = { ref: match.ref, spans: [] };
+      groups[key].spans.push({ start: match.start, end: match.end });
     });
     var changes = [];
+    var replaced = 0;
     Object.keys(groups).forEach(function (key) {
       var group = groups[key];
-      var escaped = state.find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      var flags = state.cases ? "g" : "gi";
-      var pattern = state.whole
-        ? new RegExp("(^|[^\\w])(" + escaped + ")(?=[^\\w]|$)", flags)
-        : new RegExp(escaped, flags);
-      var after = state.whole
-        ? group.before.replace(pattern, function (full, lead) { return lead + state.replace; })
-        : group.before.replace(pattern, function () { return state.replace; });
-      if (after !== group.before) {
-        changes.push({ ref: group.ref, before: group.before, after: after });
-        writeRef(group.ref, group.before, after);
+      var before = group.ref.text;
+      var after = applyPreview(before, group.spans, inputs.replace);
+      // A span whose matched text already equals the replacement is a no-op;
+      // counting it would report more replacements than the preview shows.
+      var changed = group.spans.filter(function (span) {
+        return before.slice(span.start, span.end) !== inputs.replace;
+      }).length;
+      if (changed > 0 && after !== before) {
+        changes.push({ ref: group.ref, before: before, after: after });
+        replaced += changed;
+        writeRef(group.ref, before, after);
       }
     });
-    if (!changes.length) { O.status(O.t("slides-outline-fr-no-changes", "Nothing changed")); return; }
+    if (!changes.length) {
+      renderList();
+      O.status(O.t("slides-outline-fr-no-changes", "Nothing changed"));
+      return;
+    }
     O.pushUndo({
       label: O.t("slides-outline-fr-action-all", "replace all matches"),
       undo: function () { changes.forEach(function (c) { writeRef(c.ref, c.after, c.before); }); },
       redo: function () { changes.forEach(function (c) { writeRef(c.ref, c.before, c.after); }); }
     });
-    O.status(O.t("slides-outline-fr-replaced-all", "Replaced {n} item(s) — undo in one step", { n: changes.length }));
-    find();
+    find(true);
+    O.status(O.t("slides-outline-fr-replaced-all", "Replaced {n} item(s) — undo in one step", { n: replaced }));
   }
 
   function matchRow(match, list) {
@@ -154,11 +270,13 @@
       var options = O.el("div", "slides-fr-options");
       var cases = document.createElement("input");
       cases.type = "checkbox"; cases.id = "slides-fr-case";
-      var casesLabel = O.el("label", "", O.t("slides-outline-fr-case", "Match case"), "slides-outline-fr-case");
+      var casesLabel = O.el("label");
+      casesLabel.appendChild(O.el("span", "", O.t("slides-outline-fr-case", "Match case"), "slides-outline-fr-case"));
       casesLabel.appendChild(cases);
       var whole = document.createElement("input");
       whole.type = "checkbox"; whole.id = "slides-fr-whole";
-      var wholeLabel = O.el("label", "", O.t("slides-outline-fr-whole", "Whole words"), "slides-outline-fr-whole");
+      var wholeLabel = O.el("label");
+      wholeLabel.appendChild(O.el("span", "", O.t("slides-outline-fr-whole", "Whole words"), "slides-outline-fr-whole"));
       wholeLabel.appendChild(whole);
       options.appendChild(casesLabel); options.appendChild(wholeLabel);
       form.appendChild(options);
@@ -174,10 +292,15 @@
       actions.appendChild(findBtn); actions.appendChild(allBtn); actions.appendChild(undoBtn);
       root.appendChild(actions);
       findInput.addEventListener("keydown", function (event) { if (event.key === "Enter") find(); });
+      findInput.addEventListener("input", invalidatePreview);
+      cases.addEventListener("change", invalidatePreview);
+      whole.addEventListener("change", invalidatePreview);
       var results = O.el("div", "slides-fr-results"); results.id = "slides-fr-results";
       root.appendChild(results);
       return root;
     });
+    // A panel reopened after a deck switch must not paint the old deck's rows.
+    if (state.deck && state.deck !== O.deckId()) { state.matches = []; state.deck = O.deckId(); }
     renderList();
     O.$("#slides-fr-find").focus();
     return panel;

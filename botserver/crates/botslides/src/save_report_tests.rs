@@ -71,15 +71,30 @@ fn a_failed_write_back_is_never_reported_as_a_written_file() {
 }
 
 #[test]
-fn a_deck_without_a_drive_source_is_modelled_not_written() {
-    let response =
-        PresentationSaveResponse::model_only("deck-4".to_string(), Some("Presentation saved".into()));
+fn a_deck_saved_as_its_own_object_reports_the_durable_identity() {
+    let response = PresentationSaveResponse::model_saved(
+        "deck-4".to_string(),
+        SaveTargetInfo {
+            bucket: "gbo".to_string(),
+            path: "users/user-a/presentations/deck-4.json".to_string(),
+            in_place: true,
+        },
+        "Saved to users/user-a/presentations/deck-4.json".to_string(),
+    );
 
     let body = value(&response);
     assert_eq!(body["fidelity"].as_str(), Some("model_only"));
-    assert!(body.get("target").is_none());
-    assert!(body.get("reason").is_none());
     assert_eq!(body["success"].as_bool(), Some(true));
+    assert_eq!(
+        body["target"]["path"].as_str(),
+        Some("users/user-a/presentations/deck-4.json"),
+        "a success receipt must name the deck object it created (#4140)"
+    );
+    assert_eq!(body["target"]["bucket"].as_str(), Some("gbo"));
+    assert_eq!(
+        body["message"].as_str(),
+        Some("Saved to users/user-a/presentations/deck-4.json")
+    );
 }
 
 #[test]

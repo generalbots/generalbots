@@ -2,6 +2,7 @@
     "use strict";
 
     var MM = window.GBMeetMessaging;
+    var loadVersion = 0;
     MM.state.pendingAttachments = [];
 
     MM.loadIdentity = function () {
@@ -40,14 +41,21 @@
     }
 
     MM.loadMessages = function () {
-        if (!MM.state.roomId) return Promise.resolve();
-        return MM.api("/" + MM.state.roomId + "/messages")
+        var room = MM.state.roomId;
+        if (!room) return Promise.resolve();
+        var version = ++loadVersion;
+        function current() {
+            return version === loadVersion && room === MM.state.roomId;
+        }
+        return MM.api("/" + room + "/messages")
             .then(function (messages) {
+                if (!current()) return;
                 MM.state.messages = Array.isArray(messages) ? messages : [];
                 MM.renderMessages();
                 restoreDraft();
             })
             .catch(function (error) {
+                if (!current()) return;
                 MM.setStatus(MM.errorText(error));
                 throw error;
             });
@@ -311,88 +319,6 @@
             })
             .catch(function (error) {
                 MM.setStatus(MM.errorText(error));
-            });
-    };
-
-    MM.send = function (text, threadRoot, replyTo) {
-        var content = (text || "").trim();
-        var attachments = MM.state.pendingAttachments.slice();
-        if (!content && !attachments.length) {
-            MM.setStatus(MM.t("meet-error-empty-body", "Write a message first"));
-            return Promise.resolve();
-        }
-        if (MM.state.sending) return Promise.resolve();
-        MM.state.sending = true;
-        MM.setStatus(MM.t("meet-msg-sending", "Sending…"));
-        var payload = {
-            content: content,
-            attachments: attachments,
-            channel_id: MM.state.channelId || null,
-            client_message_id: makeClientId(),
-            reply_to: replyTo || null,
-            thread_root_id: threadRoot || null
-        };
-        return MM.api("/" + MM.state.roomId + "/messages", {
-            method: "POST",
-            body: JSON.stringify(payload)
-        })
-            .then(function () {
-                MM.state.pendingAttachments = [];
-                MM.clearDraft(MM.state.roomId, threadRoot || null);
-                MM.setStatus("");
-                MM.loadMentionCount();
-                if (threadRoot) {
-                    return MM.refreshThread().then(function () {
-                        return MM.loadMessages();
-                    });
-                }
-                return MM.loadMessages();
-            })
-            .catch(function (error) {
-                MM.setStatus(MM.errorText(error));
-            })
-            .then(function () {
-                MM.state.sending = false;
-            });
-    };
-
-    function makeClientId() {
-        if (window.crypto && typeof window.crypto.randomUUID === "function") {
-            return window.crypto.randomUUID();
-        }
-        return String(Date.now()) + "-" + Math.random().toString(16).slice(2);
-    }
-
-    MM.uploadFiles = function (files) {
-        if (!files || !files.length || !MM.state.roomId) return Promise.resolve();
-        MM.setStatus(MM.t("meet-msg-attachment-uploading", "Uploading…"));
-        var bot = window.__INITIAL_BOT_NAME__ || window.__BOT_NAME__ || "default";
-        var bucket = bot + ".gbai";
-        var jobs = Array.prototype.map.call(files, function (file) {
-            return MM.readBase64(file).then(function (encoded) {
-                var safeName = String(file.name || "file").replace(/[^\w.\-]+/g, "_");
-                var path = "meet/" + MM.state.roomId + "/" + Date.now() + "-" + safeName;
-                return fetch("/api/files/write", {
-                    method: "POST",
-                    credentials: "same-origin",
-                    headers: MM.authHeaders({ "Content-Type": "application/json" }),
-                    body: JSON.stringify({ bucket: bucket, path: path, content: encoded })
-                }).then(function (response) {
-                    if (!response.ok) throw new Error("upload_refused");
-                    MM.state.pendingAttachments.push(bucket + "/" + path);
-                });
-            });
-        });
-        return Promise.all(jobs)
-            .then(function () {
-                MM.setStatus(
-                    MM.state.pendingAttachments.length +
-                        " " +
-                        MM.t("meet-msg-attachments-ready", "attachment(s) ready")
-                );
-            })
-            .catch(function () {
-                MM.setStatus(MM.t("meet-msg-attachment-failed", "Upload failed"));
             });
     };
 

@@ -4,6 +4,8 @@ const MobileNav = (() => {
   const BREAKPOINT = 768;
   const BACKDROP_ID = "gbRailBackdrop";
   const BUTTON_ID = "gbRailButton";
+  const RAIL_ACTIVATION =
+    ".gb-side-app-tile, .chat-sidebar-collapsed-icon[data-app], #sidebarNewChatBtn, .chat-sidebar-conv-open";
   let initialized = false;
 
   function compact() {
@@ -44,10 +46,11 @@ const MobileNav = (() => {
     if (first) first.focus();
   }
 
-  function close() {
+  function close(opts) {
     document.body.classList.remove("gb-rail-open");
     const backdrop = document.getElementById(BACKDROP_ID);
     if (backdrop) backdrop.remove();
+    if (opts && opts.focus === false) return;
     const button = document.getElementById(BUTTON_ID);
     if (button) button.focus();
   }
@@ -109,6 +112,16 @@ const MobileNav = (() => {
       if (event.key === "Escape" && isOpen()) {
         history.back();
       }
+    });
+
+    // #4152 — selecting an app in the rail must close the drawer that opened
+    // it; otherwise the new window is painted underneath the rail and the
+    // workspace looks empty. Focus stays on the app, not on the rail button.
+    document.addEventListener("click", function (event) {
+      if (!isOpen()) return;
+      const target = event.target;
+      if (!target || typeof target.closest !== "function") return;
+      if (target.closest(RAIL_ACTIVATION)) close({ focus: false });
     });
 
     window.addEventListener("popstate", function () {

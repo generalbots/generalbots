@@ -49,11 +49,17 @@
     document.addEventListener("keydown", onKeydown, true);
     document.addEventListener("htmx:afterSwap", function (event) {
       if (event.target && (event.target.id === "docs-content" || event.target.id === "docs-panel-body")) {
+        // #3738 — the editor (or its document) was replaced: replace-undo
+        // history from the previous document must not follow the DOM node.
+        if (event.target.id === "docs-content" && NS.markEditorStale) NS.markEditorStale("document-change");
         if (NS.refreshPane) NS.refreshPane();
       }
     });
     document.addEventListener("gb:deep-link", function () {
       if (NS.refreshPane) NS.refreshPane();
+    });
+    window.addEventListener("pagehide", function () {
+      if (NS.markEditorStale) NS.markEditorStale("close");
     });
   }
 

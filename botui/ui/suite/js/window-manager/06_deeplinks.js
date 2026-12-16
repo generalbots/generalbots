@@ -68,18 +68,10 @@
         opts = Object.assign({}, opts, { ownerId: caller });
       }
     }
-    // #3436 — administrator-only surfaces never open for another account.
-    if (typeof WM.isAdminAppId === "function" && WM.isAdminAppId(appId) &&
-        !(typeof WM.canSeeAdminApps === "function" && WM.canSeeAdminApps())) {
-      this.closeStartMenu();
-      this.open(appId, window.gbT ? window.gbT("app-admin-only-title", "Administrator only") : "Administrator only", "", { ownerId: opts.ownerId || null });
-      const deniedBody = document.getElementById(`window-body-${appId}`);
-      if (deniedBody) {
-        const t = window.gbT ? window.gbT : function (k, f) { return f; };
-        this._injectBodyContent(appId,
-          '<div class="gb-state gb-state-error" role="status" aria-live="polite"><p>' +
-          t("app-admin-only-body", "This console is available to administrator accounts only.") + "</p></div>");
-      }
+    const accessReason = WM.appAccessReason && WM.appAccessReason(appId);
+    if (accessReason) {
+      const known = APPS_REGISTRY.find((a) => a.id === appId);
+      this._openAccessDenied(appId, known ? known.title : appId, opts, accessReason);
       return;
     }
     if (!window.GBPreviewMode.isOn() && isPreviewId(appId)) {
@@ -87,11 +79,6 @@
       return;
     }
     const app = (window.APPS_REGISTRY || APPS_REGISTRY).find((a) => a.id === appId);
-    const known = APPS_REGISTRY.find((a) => a.id === appId);
-    if (!app && known && typeof WM.isAuthWithheldApp === "function" && WM.isAuthWithheldApp(appId)) {
-      this._openLoginRequired(appId, known.title || appId, opts);
-      return;
-    }
     const title = app
       ? window.gbAppTitle
         ? window.gbAppTitle(app)
@@ -108,39 +95,93 @@
     const existed = !forceNew && this.getWindow(targetId) !== null;
     this.open(targetId, title, "", {
       noMaximize: appId === "vibe",
+      appId,
       ownerId: opts.ownerId || null,
     });
     window.__gbAppParams__ = existed
       ? Object.assign({}, window.__gbAppParams__ || {}, params || {})
       : Object.assign({}, params || {});
     if (existed) {
-      if (opts.ownerId) {
-        const rec = this.openWindows.find((w) => w.id === targetId);
-        if (rec) rec.ownerId = opts.ownerId;
+      const rec = this.openWindows.find((w) => w.id === targetId);
+      // #4152 — a deep link to an app that is already open must bring it back.
+      // A minimized window kept its display:none, so selecting it from the
+      // sidebar closed the drawer and left an empty workspace.
+      if (rec && rec.isMinimized) this.toggleMinimize(targetId);
+      if (opts.ownerId && rec) rec.ownerId = opts.ownerId;
+      if (this._compactLayout && this._compactLayout.ids.indexOf(targetId) !== -1 &&
+          this._compactLayout.activeId !== targetId &&
+          typeof this._activateCompactWindow === "function") {
+        this._activateCompactWindow(targetId);
+      } else {
+        // Parked/hidden by a desktop or workspace tab, but not minimized: the
+        // focus pass above does not paint it, so make the host visible again.
+        const host = document.getElementById(`window-${targetId}`);
+        if (host && host.style.display === "none" &&
+            !host.classList.contains("gb-window-parked")) {
+          host.style.display = "";
+        }
       }
       document.dispatchEvent(new CustomEvent("gb:deep-link", {
         detail: { appId: targetId, params: params || {} },
       }));
       return;
     }
+    const record = this.openWindows.find((entry) => entry.id === targetId);
+    const stillAllowed = () => this.openWindows.includes(record) && !(WM.appAccessReason && WM.appAccessReason(appId));
     const qs = Object.keys(params || {}).map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`).join("&");
     const sep = hxGet.indexOf("?") === -1 ? "?" : "&";
-    fetch(hxGet + sep + (qs ? qs + "&" : "") + "_=" + Date.now()).then((r) => r.text()).then((html) => {
+    // #4152 — a failed app launch used to leave the window saying "Application
+    // loading..." forever. It now paints a retry state that reloads the same
+    // surface without closing the shell.
+    const paintLaunchRetry = () => {
+      if (!stillAllowed()) return;
       const body = document.getElementById(`window-body-${targetId}`);
-      if (body) this._injectBodyContent(targetId, html);
-      document.dispatchEvent(new CustomEvent("gb:deep-link", {
-        detail: { appId: targetId, params: params || {} },
-      }));
-      this._clampWindowIntoView(targetId);
-    }).catch(() => {
-      const body = document.getElementById(`window-body-${targetId}`);
-      if (body) this._injectBodyContent(targetId, `<div style="padding:20px"><h3>${title}</h3><p>Application loading...</p></div>`);
+      if (!body) return;
+      const t = window.gbT || function (key, fallback) { return fallback; };
+      this._injectBodyContent(targetId,
+        '<div class="gb-state gb-state-error" role="status" aria-live="polite">' +
+        "<p>" + t("gb-state-error-desc", "The request failed. Check your connection and try again.") + "</p>" +
+        '<p class="gb-state-actions"><button type="button" class="gb-btn gb-btn-primary" ' +
+        'data-gb-launch-retry="1">' + t("action-retry", "Retry") + "</button></p></div>");
+      const retry = body.querySelector("[data-gb-launch-retry]");
+      if (retry) retry.addEventListener("click", load);
+    };
+    const load = () => {
+      fetch(hxGet + sep + (qs ? qs + "&" : "") + "_=" + Date.now()).then((r) => {
+        if (!r || r.ok === false) throw new Error("application launch failed");
+        return r.text();
+      }).then((html) => {
+        if (!stillAllowed()) return;
+        const body = document.getElementById(`window-body-${targetId}`);
+        if (body) this._injectBodyContent(targetId, html);
+        document.dispatchEvent(new CustomEvent("gb:deep-link", {
+          detail: { appId: targetId, params: params || {} },
+        }));
+        this._clampWindowIntoView(targetId);
+      }).catch(() => {
+        paintLaunchRetry();
+      });
+    };
+    load();
+  },
+
+  _openAccessDenied(appId, title, opts, reason) {
+    if (reason === "login") return this._openLoginRequired(appId, title, opts);
+    this.closeStartMenu();
+    const t = window.gbT || function (_, fallback) { return fallback; };
+    this.open(appId, t("app-admin-only-title", "Administrator only"), "", {
+      ownerId: opts.ownerId || null,
+      accessPlaceholder: true,
     });
+    const body = document.getElementById(`window-body-${appId}`);
+    if (body) this._injectBodyContent(appId,
+      '<div class="gb-state gb-state-error" role="status" aria-live="polite"><p>' +
+      t("app-admin-only-body", "This console is available to administrator accounts only.") + "</p></div>");
   },
 
   _openLoginRequired(appId, title, opts) {
     this.closeStartMenu();
-    this.open(appId, title, "", { ownerId: (opts && opts.ownerId) || null });
+    this.open(appId, title, "", { ownerId: (opts && opts.ownerId) || null, accessPlaceholder: true });
     const body = document.getElementById(`window-body-${appId}`);
     if (!body) return;
     const t = (k, f) => window.gbT ? window.gbT(k, f) : f;
@@ -300,7 +341,7 @@
     const qs = Object.keys(params || {}).map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`).join("&");
     const sep = url.indexOf("?") === -1 ? "?" : "&";
     url = url + sep + (qs ? qs + "&" : "") + "isolated=1";
-    window.open(url, "_blank", "noopener");
+    window.GBOpen.external(url);
   },
 
   getApp(appId) {
@@ -334,49 +375,41 @@
     if (obj.isMaximized) this.toggleMaximize(id);
     if (obj.snapLayout) {
       const el = document.getElementById(`window-${id}`);
-      if (el && obj.previousState) {
-        el.style.left = obj.previousState.left;
-        el.style.top = obj.previousState.top;
-        el.style.width = obj.previousState.width;
-        el.style.height = obj.previousState.height;
-        delete obj.snapLayout;
+      if (el && this._snapModeAvailable() && !el.classList.contains("gb-window-sheet")) {
+        this._restoreFloatingState(el, obj.floatingState);
+        obj.floatingState = null;
+      } else {
+        obj.restoreSnapOnDesktop = true;
       }
+      obj.snapLayout = null;
+    }
+    // #3661 — a restored rectangle was clamped for the viewport it was saved
+    // in. After a shrink (or a wider display) it can exceed the usable
+    // workspace, so the restore always ends with the workspace clamp.
+    if (typeof this._clampWindowIntoView === "function") {
+      this._clampWindowIntoView(id);
     }
     this._ensureWindowStyles(id);
     this._syncWindowWidthState(id);
     this.focus(id);
   },
 
-  snapWindow(id, layout) {
+  snapWindow(id, layout, dragFloating) {
     const obj = this.openWindows.find((w) => w.id === id);
-    if (!obj) return;
     const el = document.getElementById(`window-${id}`);
-    if (!el) return;
-    const L = {
-      left: { x: 0, y: 0, w: 0.5, h: 1 },
-      right: { x: 0.5, y: 0, w: 0.5, h: 1 },
-      top: { x: 0, y: 0, w: 1, h: 0.5 },
-      bottom: { x: 0, y: 0.5, w: 1, h: 0.5 },
-      "top-left": { x: 0, y: 0, w: 0.5, h: 0.5 },
-      "top-right": { x: 0.5, y: 0, w: 0.5, h: 0.5 },
-      "bottom-left": { x: 0, y: 0.5, w: 0.5, h: 0.5 },
-      "bottom-right": { x: 0.5, y: 0.5, w: 0.5, h: 0.5 },
-      "third-left": { x: 0, y: 0, w: 1 / 3, h: 1 },
-      "third-right": { x: 1 / 3, y: 0, w: 2 / 3, h: 1 },
-    };
-    const l = L[layout];
-    if (!l) return;
+    if (!this.canSnapWindow(obj, el)) return false;
+    const rect = this.resolveSnapRect(layout, id);
+    if (!rect) return false;
     if (obj.isMaximized) this.toggleMaximize(id);
-    const pad = 4;
-    el.style.left = `${l.x * window.innerWidth + pad}px`;
-    el.style.top = `${l.y * window.innerHeight + pad}px`;
-    el.style.width = `${l.w * window.innerWidth - pad * 2}px`;
-    el.style.height = `${l.h * window.innerHeight - pad * 2}px`;
-    el.style.borderRadius = "0";
-    obj.isMaximized = false;
+    if (obj.restoreSnapOnDesktop || el.classList.contains("gb-window-sheet")) {
+      this._clampWindowIntoView(id);
+    }
+    if (!obj.floatingState) obj.floatingState = dragFloating || this._readFloatingState(el);
+    this._applySnapRect(el, rect);
     obj.snapLayout = layout;
-    obj.previousState = { width: el.style.width, height: el.style.height, top: el.style.top, left: el.style.left };
+    this._syncWindowWidthState(id);
     this.focus(id);
+    return true;
   },
   });
 })(window);

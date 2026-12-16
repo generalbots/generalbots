@@ -6,7 +6,7 @@ Every edge below comes from a `joinable!` in `botschema` or an explicit SQL
 `REFERENCES` in `botserver/migrations`. A `_id` suffix alone is never a
 foreign key. Each domain page carries the Mermaid graph and the edge table.
 
-Total edges: **532** · tables with at least one edge: **274** · tables without edges: **38**
+Total edges: **540** · tables with at least one edge: **286** · tables without edges: **58**
 
 | Domain | Edges | Graph and edges |
 |---|---|---|
@@ -31,18 +31,23 @@ Total edges: **532** · tables with at least one edge: **274** · tables without
 | `mail` | 35 | [`mail`](./schema/relationships-mail.md) |
 | `marketplace` | 3 | [`marketplace`](./schema/relationships-marketplace.md) |
 | `meet` | 24 | [`meet`](./schema/relationships-meet.md) |
-| `people` | 103 | [`people`](./schema/relationships-people.md) |
+| `people` | 105 | [`people`](./schema/relationships-people.md) |
 | `project` | 5 | [`project`](./schema/relationships-project.md) |
 | `research` | 11 | [`research`](./schema/relationships-research.md) |
 | `security` | 12 | [`security`](./schema/relationships-security.md) |
 | `social` | 25 | [`social`](./schema/relationships-social.md) |
 | `tickets` | 12 | [`tickets`](./schema/relationships-tickets.md) |
+| `vault` | 1 | [`vault`](./schema/relationships-vault.md) |
 | `video` | 7 | [`video`](./schema/relationships-video.md) |
 | `weba` | 2 | [`weba`](./schema/relationships-weba.md) |
 | `workspaces` | 20 | [`workspaces`](./schema/relationships-workspaces.md) |
+| `xrm_catalog` | 1 | [`xrm_catalog`](./schema/relationships-xrm_catalog.md) |
+| `xrm_content_tables` | 1 | [`xrm_content_tables`](./schema/relationships-xrm_content_tables.md) |
+| `xrm_intel` | 1 | [`xrm_intel`](./schema/relationships-xrm_intel.md) |
+| `xrm_programme_tables` | 2 | [`xrm_programme_tables`](./schema/relationships-xrm_programme_tables.md) |
 
 ## Tables without relationships
 
-39 tables declare no `joinable!` and no SQL `REFERENCES`:
+59 tables declare no `joinable!` and no SQL `REFERENCES`:
 
-`app_permissions`, `audit_log`, `billing_customers`, `billing_payment_methods`, `browse_sessions`, `browser_tasks`, `call_logs`, `campaign_metrics`, `channel_bindings`, `chat_preferences`, `clicks`, `cloud_audit_log`, `compute_usage_hourly`, `consent_audit`, `conversation_autotasks`, `crm_attachments`, `drive_share_links`, `drive_starred`, `drive_user_permissions`, `hr_clock_entries`, `hr_holidays`, `hr_overtime_rules`, `hr_schedules`, `hr_work_periods`, `ip_reputation`, `ip_rotations`, `marketing_email_opens`, `marketing_suppressions`, `org_api_keys`, `org_ips`, `page_facts`, `run_events`, `sandbox_runs`, `session_tool_associations`, `user_memories`, `user_workspace_tabs`, `warmup_schedules`, `weba_snapshots`, `whatsapp_business`
+`app_permissions`, `audit_log`, `billing_customers`, `billing_payment_methods`, `browse_sessions`, `browser_tasks`, `business_plans`, `call_logs`, `campaign_metrics`, `channel_bindings`, `chat_preferences`, `clicks`, `cloud_audit_log`, `compute_usage_hourly`, `consent_audit`, `conversation_autotasks`, `drive_share_links`, `drive_starred`, `drive_user_permissions`, `hr_clock_entries`, `hr_holidays`, `hr_overtime_rules`, `hr_schedules`, `hr_work_periods`, `ip_reputation`, `ip_rotations`, `marketing_email_opens`, `marketing_suppressions`, `org_api_keys`, `org_ips`, `page_facts`, `run_events`, `sandbox_runs`, `session_tool_associations`, `user_memories`, `user_workspace_tabs`, `vault_item_events`, `vault_stepups`, `warmup_schedules`, `weba_snapshots`, `whatsapp_business`, `xrm_attachments`, `xrm_comments`, `xrm_competitors`, `xrm_content`, `xrm_events`, `xrm_form_fill_runs`, `xrm_form_tricks`, `xrm_harvest_runs`, `xrm_ideas`, `xrm_intel_links`, `xrm_keywords`, `xrm_links`, `xrm_profile_fields`, `xrm_profile_form_data`, `xrm_programme_forms`, `xrm_prompts`, `xrm_tasks`, `xrm_tools`

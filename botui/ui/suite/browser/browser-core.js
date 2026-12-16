@@ -217,7 +217,8 @@
         }
 
         function externalOpenAllowed(url) {
-            return !!url && /^https?:\/\//i.test(url) && typeof window.open === "function";
+            return !!url && /^https?:\/\//i.test(url) &&
+                !!(window.GBOpen && typeof window.GBOpen.external === "function");
         }
 
         function clearNotice(host) {
@@ -274,7 +275,7 @@
             }
             if (externalOpenAllowed(targetUrl)) {
                 addAction(t("browser-open-external", "Open in a new tab"), "browser-embed-open", function () {
-                    window.open(targetUrl, "_blank", "noopener,noreferrer");
+                    window.GBOpen.external(targetUrl);
                 });
             }
             if (api && api.__hasAssist) {

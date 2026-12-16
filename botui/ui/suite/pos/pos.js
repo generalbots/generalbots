@@ -69,19 +69,19 @@ const PosApp = {
     authToken() {
         // The POS API needs the tenant JWT. The suite session token
         // (`gb_…`) is accepted by suite endpoints but rejected here with
-        // "missing tenant claims", so read the readable management cookie
-        // first and fall back to the shell's token helpers.
+        // "missing tenant claims", so read the shared management-token
+        // resolver before the shell's access-token helper.
         try {
-            const match = String(document.cookie || '').match(/(?:^|;\s*)management_token=([^;]+)/);
-            if (match && match[1]) return decodeURIComponent(match[1]);
-        } catch (e) { /* ignore */ }
-        if (typeof window.getGBAccessToken === 'function') {
-            return window.getGBAccessToken() || null;
-        }
-        if (window.GBAppKit && typeof window.GBAppKit.getAuthToken === 'function') {
-            return window.GBAppKit.getAuthToken();
-        }
-        try { return localStorage.getItem('gb_token') || null; } catch (e) { return null; }
+            if (window.GBSecurity && typeof window.GBSecurity.getToken === 'function') {
+                const live = window.GBSecurity.getToken();
+                if (live) return live;
+            }
+            if (window.GBSession && typeof window.GBSession.token === 'function') {
+                const live = window.GBSession.token();
+                if (live) return live;
+            }
+        } catch (e) { /* shared session unavailable */ }
+        return null;
     },
 
     async api(path, opts) {
@@ -102,8 +102,10 @@ const PosApp = {
     },
 
     lineCents(price, qty) {
+        // A line is only ever a positive whole number of units; never round a
+        // fraction into a charge that differs from the committed quantity.
         const q = Number(qty);
-        const safeQty = Number.isFinite(q) ? Math.round(q) : 0;
+        const safeQty = Number.isSafeInteger(q) && q > 0 ? q : 0;
         return this.toCents(price) * safeQty;
     },
 
@@ -237,29 +239,11 @@ const PosApp = {
         this.renderCart();
     },
 
-    updateQty(id, delta) {
-        const item = this.state.cart.find(i => i.id === id);
-        const product = this.state.products.find(p => p.id === id);
-        if (!item) return;
-        item.qty += delta;
-        if (item.qty <= 0) { this.state.cart = this.state.cart.filter(i => i.id !== id); this.renderCart(); return; }
-        if (product && item.qty > (product.stock || 0)) item.qty = product.stock || 0;
-        this.renderCart();
-    },
-
-    setQty(id, value) {
-        const item = this.state.cart.find(i => i.id === id);
-        const product = this.state.products.find(p => p.id === id);
-        const qty = Math.floor(Number(value));
-        if (!item) return;
-        if (!Number.isFinite(qty) || qty <= 0) { this.state.cart = this.state.cart.filter(i => i.id !== id); this.renderCart(); return; }
-        item.qty = product ? Math.min(qty, product.stock || 0) : qty;
-        if (item.qty <= 0) { this.state.cart = this.state.cart.filter(i => i.id !== id); this.renderCart(); return; }
-        this.renderCart();
-    },
-
     renderCart() {
         const items = this.state.cart;
+        // Re-rendering shows committed quantities, so any inline edit that is
+        // still unresolved disappears with the row it belonged to.
+        if (typeof this.clearPendingQtyEdit === 'function') this.clearPendingQtyEdit();
         const count = items.reduce((s, i) => s + i.qty, 0);
         document.getElementById('cart-count').textContent =
             this.t('pos-count', '{count} items', { count: count });
@@ -267,21 +251,31 @@ const PosApp = {
         if (!items.length) {
             container.innerHTML = `<div class="pos-cart-empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><p>${this.esc(this.t('pos-cart-empty', 'Cart is empty'))}</p></div>`;
         } else {
-            container.innerHTML = items.map(i => `
+            container.innerHTML = items.map(i => {
+                const bounds = typeof this.qtyBounds === 'function' ? this.qtyBounds(i.id) : { min: 1, max: i.qty };
+                const range = typeof this.qtyRangeText === 'function'
+                    ? this.qtyRangeText(bounds)
+                    : 'Qty ' + bounds.min + '–' + bounds.max;
+                return `
                 <div class="pos-cart-item" data-cart-id="${this.escAttr(i.id)}">
                     <div class="pos-cart-item-info">
                         <div class="pos-cart-item-name">${this.esc(i.name)}</div>
                         <div class="pos-cart-item-price">${this.fmt(i.price)} ${this.esc(this.t('pos-line-unit', 'each'))}</div>
                     </div>
                     <div class="pos-cart-qty">
-                        <button type="button" aria-label="${this.esc(this.t('pos-decrease', 'Decrease quantity'))}" onclick="PosApp.updateQty('${this.escAttr(i.id)}',-1)">-</button>
-                        <input class="pos-qty-input" type="number" min="0" step="1" inputmode="numeric" value="${i.qty}" aria-label="${this.escAttr(this.t('pos-qty-input', 'Quantity for {name}', { name: i.name }))}" onchange="PosApp.setQty('${this.escAttr(i.id)}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}">
-                        <button type="button" aria-label="${this.esc(this.t('pos-increase', 'Increase quantity'))}" onclick="PosApp.updateQty('${this.escAttr(i.id)}',1)">+</button>
+                        <div class="pos-cart-qty-controls">
+                            <button type="button" aria-label="${this.esc(this.t('pos-decrease', 'Decrease quantity'))}" onclick="PosApp.updateQty('${this.escAttr(i.id)}',-1)">-</button>
+                            <input class="pos-qty-input" id="pos-qty-${this.escAttr(i.id)}" type="number" min="1" max="${bounds.max}" step="1" inputmode="numeric" value="${i.qty}" aria-label="${this.escAttr(this.t('pos-qty-input', 'Quantity for {name}', { name: i.name }))}" aria-describedby="pos-qty-hint-${this.escAttr(i.id)} pos-qty-error-${this.escAttr(i.id)}" oninput="PosApp.previewQty('${this.escAttr(i.id)}',this.value)" onchange="PosApp.setQty('${this.escAttr(i.id)}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}else if(event.key==='Escape'){event.preventDefault();PosApp.resetQty('${this.escAttr(i.id)}')}">
+                            <button type="button" aria-label="${this.esc(this.t('pos-increase', 'Increase quantity'))}" onclick="PosApp.updateQty('${this.escAttr(i.id)}',1)">+</button>
+                        </div>
+                        <span class="pos-qty-range" id="pos-qty-hint-${this.escAttr(i.id)}">${this.esc(range)}</span>
+                        <p class="pos-qty-error" id="pos-qty-error-${this.escAttr(i.id)}" hidden></p>
                     </div>
                     <span class="pos-cart-item-total">${this.fmt(this.lineCents(i.price, i.qty) / 100)}</span>
                     <button type="button" class="pos-cart-item-remove" aria-label="${this.esc(this.t('pos-remove-item', 'Remove item'))}" onclick="PosApp.removeFromCart('${this.escAttr(i.id)}')">&times;</button>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
         const subtotalCents = this.cartSubtotalCents();
         const taxCents = this.taxCents(subtotalCents);
@@ -324,6 +318,14 @@ const PosApp = {
         if (this.state.pendingOrder) {
             await this.checkSaleStatus();
             if (this.state.pendingOrder) return;
+        }
+        const pendingQtyId = typeof this.pendingQtyId === 'function' ? this.pendingQtyId() : null;
+        if (pendingQtyId) {
+            const pending = this.state.cart.find(i => i.id === pendingQtyId);
+            const nodes = typeof this.qtyNodes === 'function' ? this.qtyNodes(pendingQtyId) : {};
+            if (nodes.input && typeof nodes.input.focus === 'function') nodes.input.focus();
+            this.announce(this.t('pos-qty-confirm-blocked', 'Fix the highlighted quantity for {name} before confirming.', { name: pending ? pending.name : '' }), 'alert');
+            return;
         }
         this.state.submitting = true;
         const confirmBtn = document.getElementById('pos-confirm');
@@ -412,7 +414,13 @@ const PosApp = {
         el.textContent = '';
         setTimeout(() => { el.textContent = text || ''; }, 20);
     },
-    fmt(v) { return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(v || 0); },
+    fmt(v) {
+        const amount = v == null ? 0 : Number(v);
+        if (window.GBMoney && typeof window.GBMoney.format === 'function') {
+            return window.GBMoney.format({ amount: amount, currency: this.state.currency || 'USD' });
+        }
+        return new Intl.NumberFormat(undefined, { style: 'currency', currency: this.state.currency || 'USD' }).format(amount || 0);
+    },
     esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; },
     escAttr(s) { return this.esc(s).replace(/"/g, '&quot;'); }
 };

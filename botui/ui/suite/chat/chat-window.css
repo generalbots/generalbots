@@ -109,6 +109,33 @@
   from { opacity: 0; transform: translateY(4px); }
 }
 
+/* #3755 — the reconnect banner is Chat's status line, not a desktop overlay.
+ * The shared rules put .connection-status at a fixed viewport position with a
+ * high z-index; inside #chat-app it is part of the window flow, so it can
+ * never cover another window's title bar and it never takes pointer input. */
+#chat-app .connection-status,
+#chat-app .chat-reconnect-banner {
+  position: relative;
+  inset: auto;
+  transform: none;
+  inline-size: auto;
+  max-inline-size: none;
+  margin: 0;
+  border-radius: var(--id-radius-control);
+  box-shadow: none;
+  opacity: 1;
+  pointer-events: none;
+  z-index: var(--z-base);
+}
+#chat-app .connection-status[data-gb-connection="reconnecting"],
+#chat-app .chat-reconnect-banner[data-gb-connection="reconnecting"] {
+  background: var(--id-warn-bg);
+  color: var(--id-warn-text);
+}
+#chat-app .connection-text {
+  overflow-wrap: anywhere;
+}
+
 /* ── 3. File output: attachment chips ──────────────────────────────── */
 
 #chat-app .gb-attachment {

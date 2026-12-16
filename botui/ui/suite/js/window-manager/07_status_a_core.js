@@ -33,6 +33,7 @@
 
   var store = Object.create(null);
   var listeners = Object.create(null);
+  var closedApps = Object.create(null);
   var helpTexts = Object.create(null);
 
   function translate(key, fallback) {
@@ -273,7 +274,7 @@
 
   var _I = window.__GBStatusInternal = window.__GBStatusInternal || {};
   _I.WM = WM; _I.WindowManager = WindowManager; _I.I18N_FALLBACK = I18N_FALLBACK; _I.STATE_ALIASES = STATE_ALIASES;
-  _I.store = store; _I.listeners = listeners; _I.helpTexts = helpTexts;
+  _I.store = store; _I.listeners = listeners; _I.closedApps = closedApps; _I.helpTexts = helpTexts;
   _I.translate = translate; _I.escapeHtml = escapeHtml; _I.appMeta = appMeta; _I.appTitle = appTitle; _I.appDescription = appDescription;
   _I.normalizeState = normalizeState; _I.defaultPayload = defaultPayload; _I.normalizeProgress = normalizeProgress;
   _I.normalizeMetrics = normalizeMetrics; _I.normalizeSelection = normalizeSelection; _I.normalizeConnection = normalizeConnection;

@@ -138,7 +138,35 @@ sheet-strikethrough = Зачеркивание
 sheet-merge-cells = Объединить ячейки
 sheet-merge-refresh-failed = Невозможно освежить лист после слияния
 sheet-pivot-table = Таблица с поворотом
+sheet-pivot-stale-sheet = Эта сводная таблица относится к другому листу. Закройте и снова откройте её.
+sheet-ai-stale-workbook = Этот запрос ИИ относится к другой книге. Закройте и снова откройте помощника.
+sheet-ai-change-range = Изменить диапазон
+sheet-ai-range-use = Использовать диапазон
+sheet-ai-range-cancel = Отменить выбор
+sheet-ai-select-cells = Выберите ячейки на листе…
+sheet-ai-range-updated = Цель ИИ обновлена: {range}
+sheet-ai-range-invalid = Введите допустимый диапазон, например B2:D8.
+sheet-ai-waiting = Ожидание помощника…
+sheet-ai-cancel-request = Отменить запрос
+sheet-ai-request-cancelled = Запрос отменён.
+sheet-ai-offline = Помощник недоступен. Проверьте соединение и повторите попытку.
+sheet-ai-request-error = Помощник не смог ответить. Повторите запрос.
 sheet-ai-assistant = Помощник по вопросам МА
+sheet-ai-close = Закрыть помощника
+sheet-ai-panel = Помощник по таблице
+sheet-ai-proposal = Предложенное изменение
+sheet-ai-discard = Отклонить
+sheet-ai-refresh-proposal = Обновить предложение
+sheet-ai-empty-cell = (пусто)
+sheet-ai-stale-preview = Ячейка изменилась, пока предложение ожидало. Обновите его перед применением.
+sheet-ai-applying = Применение предложенного изменения…
+sheet-ai-applied = Изменение применено.
+sheet-ai-apply-failed = Изменение не сохранено. Повторите попытку.
+sheet-ai-undo-failed = Не удалось отменить изменение. Повторите попытку.
+sheet-ai-undone = Изменение отменено.
+sheet-ai-discarded = Предложение отклонено.
+sheet-ai-unsupported = Ассистент предложил изменение, которое этот диалог не может применить.
+sheet-ai-invalid-proposal = Не удалось прочитать предложение ассистента.
 sheet-insert-chart = Вставить график
 sheet-custom-format = Формат конкретного номера
 sheet-find-replace = & Найти & заменить
@@ -162,6 +190,7 @@ sheet-tab-rename-prompt = Новое название рабочего лист�
 sheet-invalid-value = Неверное значение
 sheet-loading = Загрузка...
 sheet-panel-load-error = Ошибка загрузки.
+sheet-panel-back = Вернуться к листу
 sheet-sidebar-load-error = Погружающиеся листы.
 sheet-sidebar-load-first = Сначала загрузите таблицу.
 sheet-my-sheets = Мои листы
@@ -234,11 +263,58 @@ project-select-project-resources = Выберите проект, чтобы п�
 project-resources-failed = Не удалось загрузить ресурсы
 project-resources-empty = Ресурсы, выделяемые на этот проект, не выделены
 project-resources-error = Ошибка загрузки ресурсов
+# #4088 — моделирование перегрузки ресурсов
+project-load-title = Нагрузка ресурсов
+project-load-hint = Временный предпросмотр — ничего не сохраняется
+project-load-total-over = Общая перегрузка
+project-load-over-days = Дней сверх ёмкости
+project-load-missing = Отсутствующие оценки
+project-load-hours = { $hours } ч
+project-load-resource = Ресурс
+project-load-day = День
+project-load-assigned = Назначено
+project-load-available = Доступно
+project-load-over = Сверх
+project-load-tasks = Задачи
+project-load-empty = Нет датированных трудозатрат для моделирования. Добавьте часы в назначения, чтобы увидеть нагрузку.
+project-load-table-caption = Нагрузка по человеку и дню
+project-load-reason-holiday = Праздник
+project-load-reason-time-off = Отсутствие
+project-load-reason-weekend = Нерабочий день
+project-load-candidate = Участвующее назначение
+project-load-target = Перенести на
+project-load-preview-action = Предпросмотр переноса
+project-load-discard = Отменить предпросмотр
+project-load-select-empty = Нет перегруженного назначения для переноса
+project-load-status-feasible = Выполнимо
+project-load-status-overload = Всё ещё перегружено
+project-load-status-blocked = Заблокировано зависимостью
+project-load-status-delay = Задерживает веху
+project-load-status-unknown = Неизвестно — отсутствуют оценки
+project-load-status-cycle = Заблокировано циклом зависимостей
+project-load-status-invalid = Предпросмотр невозможен
+project-load-preview-title = Временный перенос
+project-load-milestone = Веха
+project-load-load-line = Перегрузка в затронутые дни
+project-load-violation = { $task } не может начаться { $requested }: { $predecessor } заканчивается { $required }.
+project-load-snapped = Целевая дата нерабочая; использован ближайший рабочий день.
+project-load-critical-changed = Критический путь изменился.
+project-load-impacted = Затронутые задачи
+project-load-task = Задача
+project-load-before = Было
+project-load-after = Стало
+project-load-stale = Предпросмотр отменён, потому что проект изменился.
 project-task-not-found = Задача не найдена
 project-dependency-add-failed = Не удалось добавить зависимость
 project-dependency-remove-failed = Не удалось удалить зависимость
 project-error = Ошибка:{error}
 project-import-failed = Не удалось импортировать:{error}
+project-import-mpp-unsupported = Собственные файлы Microsoft Project (.mpp) здесь не читаются. В Microsoft Project выберите Файл > Сохранить как > XML, затем снова выберите «Открыть». Проект не создан.
+project-import-choose-xml = Выбрать XML
+project-import-mpp-action = Microsoft Project (.mpp)
+project-import-mpp-help = Microsoft Project 2010 и новее открываются напрямую. Более старые версии: Файл > Сохранить как > XML.
+project-import-mpp-version-unsupported = Этот файл — {version}. Напрямую читаются только Microsoft Project 2010 и новее. В Microsoft Project выберите Файл > Сохранить как > XML. Проект не создан.
+project-import-mpp-password = Этот файл Microsoft Project (.mpp) защищён паролем, поэтому его содержимое нельзя прочитать. Снимите пароль в Microsoft Project и повторите попытку либо сохраните файл как XML. Проект не создан.
 project-select-project-first = Сначала выбери проект
 project-export-failed = Не удалось экспортировать:{error}
 project-name-required = Введите название проекта
@@ -280,7 +356,13 @@ slides-font-identity-heading = Заголовки
 slides-font-identity-body = Основной текст
 slides-font-identity-mono = Моноширинный
 docs-no-documents-yet = Документы пока нет. Нажмите + Новый.
-docs-table-header-numbered = Заголовок { $number }
+# #3866 — Docs startup: the file area announces progress and offers a way back.
+docs-loading = Загрузка документов…
+docs-auth-required = Войдите снова, чтобы открыть свои документы.
+docs-sign-in = Войти
+docs-load-failed = Не удалось загрузить ваши документы.
+docs-retry = Повторить
+docs-open-failed = Не удалось открыть документ.
 docs-reference-numbered = Ссылка { $number }
 docs-no-references-yet = Пока нет ссылок — добавьте одну ниже, затем вставьте цитату.
 docs-presenting = Презентация
@@ -311,6 +393,24 @@ templates-preview-title = Просмотр шаблона
 
 # semantic i18n key (#2542)
 project-loading-projects = Загрузка проектов...
+
+# semantic i18n key (#2542)
+project-list-empty = Проекты не найдены
+
+# semantic i18n key (#2542)
+project-list-load-failed = Не удалось загрузить проекты
+
+# semantic i18n key (#2542)
+project-list-error = Ошибка при загрузке проектов
+
+# semantic i18n key (#2542)
+project-list-retry = Повторить
+
+# semantic i18n key (#2542)
+project-list-session-expired = Сеанс истёк. Войдите, чтобы просмотреть проекты.
+
+# semantic i18n key (#2542)
+project-list-sign-in = Войти
 
 # semantic i18n key (#2542)
 project-select-project-title = Выберите проект
@@ -611,8 +711,17 @@ campaigns-create-list = Создать список
 # semantic i18n key (#2542)
 hr-management-title = Управление людскими ресурсами
 
-# semantic i18n key (#2542)
-hr-cycle-q1-2025-review = Обзор в отношении вопросов 1-2025
+hr-dashboard-cycle = Цикл оценки
+hr-dashboard-source-updated = Обновление исходных данных
+hr-dashboard-on-leave = В отпуске
+hr-sync-incomplete = Получен неполный ответ для кадровой панели.
+hr-cycle-unconfigured = Нет активного цикла оценки (не настроен)
+hr-refreshed-label = Проверено
+hr-sync-denied-data = Доступ запрещён — показаны последние авторизованные данные.
+hr-sync-denied = Доступ запрещён — для данных отдела кадров требуется авторизованная роль.
+hr-sync-stale = Устарело — обновление не удалось; показаны последние загруженные данные.
+hr-sync-error = Недоступно — не удалось загрузить данные отдела кадров.
+hr-sync-partial = Частично — часть данных отдела кадров не загружена; итоги могут быть неполными.
 
 # semantic i18n key (#2542)
 hr-tab-recruitment = Набор персонала
@@ -838,6 +947,18 @@ sheet-formula-placeholder = Введите значение или формул�
 slides-files = Файлы
 
 project-dependency-lag-days = Лэг-дней
+project-critical-task = Критическая
+project-dependency-lag = Задержка { $days }
+
+project-more-actions = Дополнительные действия
+project-action-details = Детали
+project-view-label = Вид
+project-view-gantt = Гантт
+project-view-timeline = Временная шкала
+project-view-list = Список
+project-view-board = Доска
+project-view-resources = Ресурсы
+project-mobile-actions = Действия с проектом
 
 player-seek-back-10 = Назад 10
 player-play-pause = Воспроизвести/запустить
@@ -878,6 +999,7 @@ campaigns-approval-rejected = Отклонено
 campaigns-failed-request-review = Не удалось запросить проверку: { $message }
 campaigns-failed-record-approval = Не удалось записать согласование: { $message }
 
+slides-ai-stale-slide = Колода или слайд изменились. Проверьте выбранный слайд и повторите попытку.
 slides-deck-prompt-label = Опишите дек
 slides-deck-prompt-placeholder = напр. портовая логистика, 6 слайдов
 slides-deck-page-count-placeholder = Слайды
@@ -895,6 +1017,20 @@ slides-deck-refine-needed = Сначала напишите команду из�
 slides-deck-refining = Применение изменения…
 slides-deck-refined = Изменение применено: {action}
 slides-deck-refine-error = Изменение отклонено.
+
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = Проверить заметки к слайду {n}
+slides-ai-notes-preview = Предложенные заметки докладчика
+slides-ai-notes-current = Текущие заметки
+slides-ai-notes-empty = Текущих заметок нет
+slides-ai-notes-apply = Применить
+slides-ai-notes-discard = Отклонить
+slides-ai-notes-undo = Отменить
+slides-ai-notes-applying = Применение предложенных заметок…
+slides-ai-notes-applied = Заметки применены к слайду {n}.
+slides-ai-notes-restoring = Восстановление предыдущих заметок…
+slides-ai-notes-undone = Предыдущие заметки восстановлены.
+slides-ai-notes-failed = Не удалось сохранить заметки. Повторите попытку.
 
 # XRM quote/order approval (#3077)
 xrm-approve = Утвердить
@@ -931,9 +1067,17 @@ sheet-recalc-warning-cycle = { $count } из них входят в циклич
 sheet-recalc-warning-dismiss = Скрыть
 slides-deck-no-deck = Откройте или создайте презентацию, прежде чем уточнять слайд.
 slides-deck-prompt-refused = Уточнение отклонено. Попробуйте другую инструкцию.
+slides-deck-read-retry = Не удалось прочитать презентацию. Текущая презентация не изменена — повторите попытку.
+slides-deck-open-from-drive-retry = Не удалось открыть файл из Drive. Текущая презентация не изменена — повторите попытку.
+slides-deck-rename-retry = Не удалось переименовать презентацию. Ваши правки сохранены — повторите попытку.
+slides-retry-action = Повторить
+slides-save-not-persisted = Не сохранено — у этой презентации ещё нет копии на сервере. Ваши изменения сохранены; повторите попытку.
 
 # #3362 — audit fixes
 project-load-failed = Не удалось загрузить выбранный проект.
+project-tasks-load-failed = Не удалось загрузить задачи этого проекта.
+project-loading-tasks = Загрузка задач…
+project-loading-resources = Загрузка ресурсов…
 project-not-loaded = Дождитесь загрузки проекта и повторите попытку.
 
 # #3357 — mobile layouts, contextual draft and denied-action feedback
@@ -948,6 +1092,10 @@ hr-none = Нет подходящих записей
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 campaigns-service-unavailable = Кампании сейчас недоступны. Ничего не отправлено.
+# #4098 — monitor counts only measured activity; missing telemetry is explicit.
+campaigns-metric-not-measured = Не измерено
+campaigns-totals-summary = Кампаний: { $count }
+campaigns-totals-unmeasured = Не измерено: { $count } — итоги частичные
 campaigns-publish-failed = Не удалось опубликовать: { $error }
 dashboards-state-denied = У вас нет доступа к дашбордам.
 dashboards-state-unavailable = Дашборды сейчас недоступны.
@@ -1010,15 +1158,26 @@ templates-unknown-variable = [переменная]
 
 # #3614 — предварительный просмотр влияния до применения изменения шаблона к запланированным сообщениям.
 templates-impact-title = Затронутые запланированные сообщения
-templates-impact-summary = Этот шаблон всё ещё используют запланированные сообщения: { $count }. После сохранения изменится их содержимое.
+templates-impact-summary = Запланированные сообщения, использующие этот шаблон: { $count }. Они сохраняют закреплённое содержимое, пока вы не закрепите его заново.
 templates-impact-checking = Проверка затронутых запланированных сообщений…
 templates-impact-failed = Не удалось проверить затронутые запланированные сообщения: { $reason }
-templates-impact-confirm = Сохранить и обновить сообщений: { $count }
+templates-impact-confirm = Сохранить и закрепить заново сообщений: { $count }
 templates-impact-cancel = Продолжить редактирование
 templates-impact-unscheduled = Дата отправки не задана
 templates-impact-status = Статус
 templates-impact-channel = Канал
 templates-impact-scheduled-for = Запланировано на
+templates-impact-preview-note = Только предпросмотр — ничего не отправляется и не ставится в очередь.
+templates-impact-old = Сейчас отправляет
+templates-impact-proposed = Предложено
+templates-impact-pinned = Закреплённое содержимое { $version }
+templates-impact-untracked = Нет закреплённого содержимого
+templates-impact-changed = Изменённые переменные: { $vars }
+templates-impact-missing = Неназначенные переменные: { $vars }
+templates-impact-approval = Согласование не продлевается: предложенное содержимое не покрыто текущим согласованием.
+templates-impact-back-to-campaign = Назад к кампании
+campaigns-template-draft-kept = Назад к кампании «{ $campaign }». Черновик шаблона сохранён.
+campaigns-template-draft-restored = Восстановлен несохранённый черновик шаблона «{ $template }».
 
 # #3593 — имена таблиц, число результатов и направление сортировки
 table-result-count = { $count } результатов
@@ -1060,6 +1219,27 @@ campaigns-audience-denied = Нет прав на просмотр этой ау�
 campaigns-audience-unavailable = Предпросмотр аудитории недоступен. Планирование заблокировано до восстановления.
 campaigns-audience-load-failed = Списки недоступны. Количество аудитории показать нельзя.
 campaigns-audience-no-matches = Нет допустимых получателей для этой аудитории.
+campaigns-audience-ready-frequency = Доступность пересчитана: {eligible} доступны, {held} удержаны лимитом частоты, {excluded} исключены.
+campaigns-frequency-title = Частота контактов
+campaigns-frequency-hint = Считает подтверждённые доставки по кампаниям в скользящем окне. Предпросмотр не резервирует отправки.
+campaigns-frequency-enable = Применить скользящий лимит контактов
+campaigns-frequency-legend = Скользящая политика
+campaigns-frequency-limit = Сообщений на контакт
+campaigns-frequency-window = Скользящее окно (дней)
+campaigns-frequency-eligible = доступны
+campaigns-frequency-held = удержаны частотой
+campaigns-frequency-suppressed = исключены по согласию
+campaigns-frequency-sample = Контакты, удержанные лимитом частоты
+campaigns-frequency-calculating = Пересчёт недавних доставок…
+campaigns-frequency-stale = Данные о частоте устарели. Пересчитайте перед планированием.
+campaigns-frequency-unavailable = Не удалось рассчитать частоту. Планирование заблокировано до восстановления.
+campaigns-frequency-ready = {eligible} доступны, {held} удержаны лимитом частоты, {suppressed} исключены по согласию.
+campaigns-frequency-next = Следующий контакт станет доступен в {time}.
+campaigns-frequency-none-next = Ни у одного удержанного контакта нет более поздней доступности.
+campaigns-frequency-none-held = Все совпавшие контакты пока в пределах лимита.
+campaigns-frequency-held-item = {name} — удержан частотой ({exposure} из {limit}), снова доступен в {time}.
+campaigns-frequency-roster = {matched} совпали, {eligible} доступны после лимита частоты.
+campaigns-frequency-validation-stale = Данные о частоте устарели. Пересчитайте перед планированием.
 campaigns-validation-content = Добавьте текст сообщения перед планированием.
 campaigns-validation-denied = Предпросмотр аудитории запрещён; планирование недоступно.
 campaigns-validation-unavailable = Допуск аудитории не проверен; планирование недоступно.
@@ -1108,7 +1288,8 @@ project-blockers-chat = Summarize the blockers for this milestone
 project-blockers-context = Project {project} · milestone {milestone}
 project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
 project-blockers-placeholder = Ask about the blockers in this project
-project-blockers-stale = The project changed, so the draft was not created.
+project-blockers-stale = The project changed. Select the milestone again; the draft was not created.
+project-blockers-no-milestone = Select a milestone before summarizing its blockers.
 campaigns-image-need-prompt = Сначала опишите изображение.
 campaigns-image-applied = Изображение создано — оно автоматически применено к предпросмотру {channel}.
 campaigns-image-regenerate-prompt = Новый запрос для этого изображения (сгенерировать заново)?
@@ -1143,3 +1324,186 @@ collab-undo-slide = Slide { $index }
 collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
+sheet-open-failed-kept = Предыдущая книга по-прежнему открыта и не изменена. Повторите попытку, чтобы открыть запрошенный файл.
+
+# Worksheet rename and cell-note dialogs (#3794)
+sheet-tab-rename-title = Rename worksheet
+sheet-tab-rename-action = Rename
+sheet-tab-rename-empty = Enter a worksheet name.
+sheet-tab-rename-duplicate = A worksheet with that name already exists.
+sheet-tab-rename-error = The worksheet could not be renamed. Try again.
+sheet-tab-rename-offline = You are offline. The worksheet was not renamed.
+sheet-note-add = Add note
+sheet-note-edit = Edit note
+sheet-note-clear = Clear note
+sheet-note-clear-error = The note could not be cleared. Try again.
+sheet-note-comment = Note
+sheet-note-empty = No note on this cell.
+sheet-note-error = The note could not be saved. Try again.
+sheet-note-offline = You are offline. The note was not saved.
+sheet-note-prompt = Note text
+sheet-note-save = Save note
+sheet-note-dialog-title = Note on { $ref }
+docs-ai-prompt-required = Напишите инструкцию перед запросом к ИИ.
+sheet-cell-update-failed = Не удалось обновить {cell}. Прежнее значение сохранено.
+sheet-cell-update-queued = {cell} ещё не сохранён — изменение ожидает следующего подключения.
+sheet-cell-update-stale = Не удалось обновить {cell}. Книга изменилась раньше, поэтому прежнее значение сохранено.
+
+# #3745 — inclusive task duration and the computed schedule values
+project-days-value = { $days } дн.
+project-analysis-title = Анализ графика
+project-analysis-late-start = Позднее начало
+project-analysis-late-finish = Позднее окончание
+project-analysis-total-float = Общий резерв
+project-analysis-free-float = Свободный резерв
+project-analysis-elapsed-span = Общая длительность
+open-chat = Открыть чат
+preview-recent-title = Недавние просмотры
+entity-chat-suggestions-loading = Подготовка предложений…
+entity-chat-suggestions-unavailable = Предложения недоступны — откройте чат или напишите свой вопрос.
+entity-chat-suggestions-ready = Предложения
+mail-inline-completion = Предложить следующие слова
+entity-chat-contextual-title = Спросить о {app}
+entity-chat-open-conversation = Открыть чат
+entity-chat-context-label = Контекст этого вопроса
+entity-chat-suggestions = Предложения
+mail-inline-insert = Вставить предложение
+vision-copied = Скопировано в буфер обмена
+vision-copy-all = Копировать всё
+vision-copy-empty = Сначала выделите текст
+vision-copy-failed = Не удалось скопировать текст
+vision-copy-selection = Копировать выделенное
+vision-mode-unavailable = Этот режим пока недоступен; используйте «Чтение текста».
+vision-recognized-text = Распознанный текст
+vision-revert-text = Отменить
+vision-text-reverted = Текст восстановлен
+
+vision-word-review-heading = Проверить сомнительные слова
+vision-word-review-threshold = Проверить слова с уверенностью ниже {percent}%
+vision-word-review-threshold-explanation = В очередь попадают только слова, оценённые движком ниже этого порога. Отсутствующая оценка никогда не считается нулём.
+vision-word-review-remaining = {count} к проверке
+vision-word-review-done = В этом запуске не осталось сомнительных слов.
+vision-word-review-current = Текущий текст
+vision-word-review-original = Исходный текст
+vision-word-review-position = Слово {position} из {total}
+vision-word-review-confidence = Оценка движка: {percent}%
+vision-word-review-location = Исходная область: слева {left}%, сверху {top}%, ширина {width}%, высота {height}%
+vision-word-review-no-region = Для этого слова исходная область не записана.
+vision-word-review-next = Следующее сомнительное слово
+vision-word-review-keep = Оставить исходное
+vision-word-review-correct = Исправить
+vision-word-review-undo = Отменить
+vision-word-review-redo = Повторить
+vision-word-review-unscored-heading = Слова без оценки
+vision-word-review-unscored-hint = У этих слов нет оценки движка, поэтому они не ранжируются. Выберите слово и сверьте его с исходником.
+vision-word-review-no-score = Без оценки
+vision-word-review-trail-heading = История исправлений
+vision-word-review-trail-count = Исправлено: {count}
+vision-word-review-select = Проверить это слово
+video-image-to-video-check-status = Проверить статус
+video-image-to-video-job-restored = Предыдущий клип всё ещё доступен. Нажмите «Проверить статус».
+video-image-to-video-new-clip = Создать другой клип
+video-image-to-video-status-error = Не удалось проверить клип. Повторите попытку.
+vibe-git-no-files-selected = Выберите хотя бы один файл перед коммитом.
+plugins-find-placeholder = Имя или команда
+plugins-find-label = Найти плагин или команду
+plugins-find-empty = Ни один установленный плагин или команда не соответствует запросу.
+o365-empty-folder-title = Папка пуста
+editor-save-verify-failed = Не удалось проверить последнюю версию файла. Изменения не записаны.
+editor-save-ahead = Сохранено. Более новые правки не сохранены.
+vibe-deploy-start-failed = Не удалось начать развёртывание:
+vibe-deploy-error = Ошибка развёртывания:
+vibe-db-no-table = таблица не выбрана
+video-image-to-video-history-no-match = Ни один готовый клип не соответствует запросу.
+video-image-to-video-history-search = Найти готовый клип
+video-image-to-video-history-search-placeholder = Поиск шаблона или запроса
+video-image-to-video-history-unknown = Анимированный клип
+video-image-to-video-selection-expired = Предыдущий шаблон больше недоступен. Выберите новый.
+video-image-to-video-history-empty = Клипы ещё не созданы.
+video-image-to-video-history-error = Не удалось загрузить недавние клипы. Повторите попытку.
+video-image-to-video-history-failed = Этот клип недоступен.
+video-image-to-video-history-loading = Загрузка недавних клипов…
+
+# #3799 — Sheet task dialogs: rename worksheet and cell note.
+sheet-tab-rename-description = Переименовать «{ $name }» в «{ $sheet }». Ячейки, заметки и форматирование сохранятся.
+sheet-tab-rename-field = Имя листа
+sheet-tab-rename-hint = До 31 символа. Имена должны быть уникальными в этой книге.
+sheet-tab-rename-too-long = Используйте не более 31 символа.
+sheet-tab-rename-duplicate-name = Лист с именем «{ $name }» уже существует.
+sheet-note-description = Заметка прикреплена к { $ref } и видна всем, кто может открыть эту книгу.
+sheet-note-field = Заметка
+sheet-note-hint = Пишите кратко. Чтобы удалить заметку, выберите «Удалить заметку» в меню ячейки.
+sheet-note-required = Введите заметку или выберите «Удалить заметку», чтобы удалить её.
+
+# #4109 — HR review progress: participant roster, private drafts and agreed follow-ups.
+
+hr-review-progress-title = Ход аттестаций
+hr-review-progress-hint = Откройте сотрудника, чтобы прочитать датированные свидетельства, добавить свой вклад и согласовать дальнейшие шаги.
+hr-review-roster-title = Список аттестаций
+hr-review-loading = Загрузка аттестаций…
+hr-review-load-error = Не удалось загрузить аттестации.
+hr-review-retry = Повторить
+hr-review-count = Завершено {done} из {total} аттестаций
+hr-review-empty-cycle = Нет активного цикла аттестации. Запустите цикл, чтобы открыть список.
+hr-review-empty-roster = В этом цикле пока нет сотрудников.
+hr-review-stage-self = Самооценка
+hr-review-stage-manager = Оценка руководителя
+hr-review-stage-revision = Запрошена доработка
+hr-review-stage-completed = Завершена
+hr-review-pending-you = Ожидает вашего вклада
+hr-review-employee-id = ID сотрудника
+hr-review-reviewer = Оценивающий
+hr-review-reviewer-change = Сменить оценивающего
+hr-review-private-restricted = Личные заметки видны только сотруднику и назначенному оценивающему.
+hr-review-dated-evidence = Датированные свидетельства
+hr-review-evidence-empty = Свидетельства пока не записаны.
+hr-review-employee-input = Вклад сотрудника
+hr-review-employee-input-hint = Черновик остаётся личным, пока вы им не поделитесь.
+hr-review-manager-feedback = Отзыв руководителя
+hr-review-manager-feedback-hint = Поделитесь отзывом, чтобы сотрудник мог его прочитать.
+hr-review-private-draft = Личный черновик
+hr-review-shared = Общий
+hr-review-not-shared = Пока не опубликовано
+hr-review-share = Поделиться с оценивающим
+hr-review-share-feedback = Поделиться отзывом с сотрудником
+hr-review-save-draft = Сохранить черновик
+hr-review-save-feedback = Сохранить отзыв
+hr-review-acknowledge = Подтвердить получение
+hr-review-agree = Согласен
+hr-review-disagree = Не согласен
+hr-review-agreement-separate = Подтверждение получения не означает согласия.
+hr-review-acknowledged = Получение подтверждено {date}
+hr-review-followups = Согласованные дальнейшие цели
+hr-review-followup-title = Дальнейшая цель
+hr-review-followup-owner = Ответственный
+hr-review-followup-due = Срок
+hr-review-followup-add = Добавить цель
+hr-review-followup-empty = Согласованных целей пока нет.
+hr-review-followup-required = Для цели нужны название, ответственный и срок.
+hr-review-followup-open = Открыта
+hr-review-followup-done = Выполнена
+hr-review-followup-reopen = Открыть снова
+hr-review-followup-owned-by = Ответственный: {owner}
+hr-review-followup-due-on = Срок: {date}
+hr-review-request-revision = Запросить доработку
+hr-review-finalize = Завершить аттестацию
+hr-review-stale = Аттестация изменена в другом месте. Ваш текст сохранён.
+hr-review-interrupted = Сохранение прервано — ваш текст на месте.
+hr-review-resume = Продолжить сохранение
+hr-review-actions-error = Не удалось сохранить действие аттестации.
+
+# CI i18n remediation
+editor-background-conflict = This file has a pending version conflict
+editor-recovery-title = RECOVERY
+editor-compare-more = Show more
+editor-compare-no-changes = No changes
+editor-compare-page = Page
+editor-conflict-postponed = Conflict postponed
+editor-conflict-recheck = Recheck conflict
+editor-draft-available = Draft available
+editor-draft-base-revision = Base revision
+editor-draft-discard = Discard draft
+editor-draft-restore = Restore draft
+editor-draft-restored = Draft restored
+editor-draft-server-changed = The server file changed
+editor-draft-unavailable = Draft unavailable

@@ -132,11 +132,11 @@ error-llm-empty-response = Простите, я не могу сейчас об�
 # =============================================================================
 
 error-email-send-failed = Не удалось отправить по электронной почте:{ $message }
-mail-ui-no-account = Учётная запись почты не выбрана: настройте её (smtp_server, smtp_port, username, password) в разделе «Настройки › Почта».
-mail-ui-not-configured = Учётная запись почты не настроена: укажите { $keys } в разделе «Настройки › Почта».
-mail-ui-unreachable = Не удалось связаться с почтовым сервером { $server } на порту { $port }: проверьте настройки smtp_server и smtp_port этой учётной записи.
-mail-ui-auth-failed = Почтовый сервер { $server } отклонил учётные данные: проверьте настройки username и password этой учётной записи.
-mail-ui-oauth-not-connected = У учётной записи почты нет токена OAuth2: переподключите её в разделе «Настройки › Почта» (auth_mode = oauth2).
+mail-ui-no-account = Добавьте учётную запись электронной почты, чтобы отправить это сообщение. Ничего не отправлено.
+mail-ui-not-configured = Добавьте учётную запись электронной почты, чтобы отправить это сообщение. Ничего не отправлено.
+mail-ui-unreachable = Не удалось связаться с почтовым сервером { $server } на порту { $port }. Проверьте подключение и повторите попытку.
+mail-ui-auth-failed = Почтовый сервер { $server } отклонил вход. Войдите снова и повторите попытку.
+mail-ui-oauth-not-connected = Сеанс почты истёк или был отклонён. Ничего не отправлено.
 mail-ui-queued = Сервер почты сейчас недоступен. Сообщение поставлено в локальную очередь и будет отправлено автоматически: повторно отправлять его не нужно.
 error-email-invalid-recipient = Неверный адрес электронной почты получателя:{ $email }
 error-email-attachment-failed = Не удалось вложить файл:{ $filename }
@@ -250,6 +250,7 @@ error-drive-sync-field-required = { $field }требуется.
 error-drive-sync-field-absolute = { $field }Должно быть, это абсолютный путь.
 error-drive-sync-field-parent = { $field }не должны содержать "..".
 error-drive-sync-field-not-folder = { $field }не является папкой на этом механизме:{ $path }
+error-drive-sync-field-outside-workspace = { $field } must be inside the caller's workspace: { $path }
 error-drive-sync-field-local-folder = Местная папка
 error-drive-sync-field-drive-folder = Папка Движок
 error-drive-sync-job-not-found = Синхронизация работы{ $id }не нашли.
@@ -303,6 +304,8 @@ error-collab-content-required = Требуется содержание.
 error-collab-content-too-large = Содержание слишком большое.
 error-collab-version-not-found = Версия не была найдена.
 error-collab-invalid-base-version = Базовая версия недействительна.
+error-collab-invalid-client-op-id = Идентификатор операции недействителен.
+error-collab-stale-base-version = Ресурс изменился после этой базовой версии.
 error-collab-invalid-parent = Идентификатор родителя недействителен.
 error-collab-invalid-op-type = Тип операции недействителен.
 error-collab-operation-not-found = Операция не была найдена.

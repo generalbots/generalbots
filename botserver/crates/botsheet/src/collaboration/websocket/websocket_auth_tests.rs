@@ -9,8 +9,10 @@
 //! foreign-key token yields an error instead of an identity, so the upgrade is
 //! refused and no writable guest session is created.
 
-use super::{canonical_user_id, extract_user_from_token, reason_code, unauthorized};
-use axum::http::StatusCode;
+use super::{
+    canonical_user_id, extract_user_from_request, extract_user_from_token, reason_code, unauthorized,
+};
+use axum::http::{HeaderMap, StatusCode};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use botsecurity_core::verified_jwt::{resolve_saas_jwt_secret, JwtVerifyError};
 use hmac::{Hmac, Mac};
@@ -225,4 +227,114 @@ fn every_refusal_maps_to_a_distinct_machine_readable_code() {
     unique.sort_unstable();
     unique.dedup();
     assert_eq!(unique.len(), codes.len(), "{codes:?}");
+}
+
+/// #3705 — the browser WebSocket upgrade carries no Authorization header and
+/// the SSO flow deliberately leaves JavaScript unable to read the HttpOnly
+/// `gb-access-token` cookie. The handshake must therefore authenticate from
+/// the cookie itself, or a cookie-only session never connects.
+fn handshake_with(cookie: Option<&str>, header: Option<&str>) -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    if let Some(value) = cookie {
+        headers.insert(
+            "cookie",
+            axum::http::HeaderValue::from_str(value).expect("cookie value"),
+        );
+    }
+    if let Some(value) = header {
+        headers.insert(
+            axum::http::header::AUTHORIZATION,
+            axum::http::HeaderValue::from_str(value).expect("authorization value"),
+        );
+    }
+    headers
+}
+
+fn expected_identity() -> (String, String) {
+    match canonical_user_id("u1") {
+        Ok(id) => (id, "ana@example.com".to_string()),
+        Err(error) => panic!("a non-empty subject must resolve: {error:?}"),
+    }
+}
+
+#[test]
+fn a_cookie_only_ws_handshake_authenticates() {
+    let cookie = format!("theme=dark; gb-access-token={}; lang=en", token(claims()));
+    let headers = handshake_with(Some(&cookie), None);
+
+    assert_eq!(
+        extract_user_from_request(&headers, ""),
+        Ok(expected_identity()),
+        "the HttpOnly SSO cookie is the only credential a browser session has"
+    );
+}
+
+#[test]
+fn a_query_token_is_used_before_the_cookie() {
+    let cookie = format!("gb-access-token={}", token(claims()));
+    let other = token(serde_json::json!({
+        "sub": "u2",
+        "email": "bob@example.com",
+        "exp": chrono::Utc::now().timestamp() + 3600,
+    }));
+    let headers = handshake_with(Some(&cookie), None);
+    let expected_id = match canonical_user_id("u2") {
+        Ok(id) => id,
+        Err(error) => panic!("a non-empty subject must resolve: {error:?}"),
+    };
+
+    assert_eq!(
+        extract_user_from_request(&headers, &other),
+        Ok((expected_id, "bob@example.com".to_string())),
+        "the documented order is Bearer, then ?token=, then the cookie"
+    );
+}
+
+#[test]
+fn a_bad_query_token_falls_back_to_a_valid_cookie() {
+    let cookie = format!("gb-access-token={}", token(claims()));
+    let headers = handshake_with(Some(&cookie), None);
+
+    assert_eq!(
+        extract_user_from_request(&headers, "not-a-jwt"),
+        Ok(expected_identity()),
+        "a later source may verify when the earlier one does not"
+    );
+}
+
+#[test]
+fn a_bearer_header_wins_over_a_foreign_cookie() {
+    let valid = token(claims());
+    let headers = handshake_with(
+        Some("gb-access-token=forged-cookie"),
+        Some(&format!("Bearer {valid}")),
+    );
+
+    assert_eq!(
+        extract_user_from_request(&headers, ""),
+        Ok(expected_identity())
+    );
+}
+
+#[test]
+fn a_ws_handshake_without_credentials_is_refused() {
+    let headers = HeaderMap::new();
+    assert_eq!(
+        extract_user_from_request(&headers, ""),
+        Err(JwtVerifyError::Malformed),
+        "no credential must never create a socket identity"
+    );
+}
+
+#[test]
+fn a_forged_cookie_and_query_are_both_refused() {
+    let forged = sign_with(claims(), "attacker-controlled-secret");
+    let cookie = format!("gb-access-token={forged}");
+    let headers = handshake_with(Some(&cookie), None);
+
+    assert_eq!(
+        extract_user_from_request(&headers, &forged),
+        Err(JwtVerifyError::InvalidSignature),
+        "reading the cookie must not weaken signature verification"
+    );
 }

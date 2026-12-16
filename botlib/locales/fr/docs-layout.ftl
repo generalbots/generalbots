@@ -62,3 +62,12 @@ docs-layout-watermark-default = BROUILLON
 docs-layout-sample-paragraph = Paragraphe d'exemple { $n }
 docs-layout-sample-heading = Titre d'exemple
 docs-layout-sample-footnote = Exemple de texte de note de bas de page
+
+# #3897 — Boîte de dialogue Mise en page (format, orientation, marges) et validation.
+docs-layout-dialog-title = Mise en page
+docs-layout-margins = Marges
+docs-layout-apply = Appliquer
+docs-layout-invalid-size = Choisissez un papier A4 ou Lettre.
+docs-layout-invalid-orientation = Choisissez une orientation portrait ou paysage.
+docs-layout-invalid-margin = Les marges doivent être un nombre entier de pixels entre 0 et 500.
+docs-layout-margin-too-wide = Les marges doivent laisser de la place au texte : au maximum { $max } px sur cette page.

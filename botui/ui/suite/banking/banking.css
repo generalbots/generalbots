@@ -121,6 +121,7 @@
 .banking-modal-body input,.banking-modal-body select{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:9px 11px;color:var(--id-ink);font-size:var(--id-text-xs);font-family:inherit;outline:none}
 .banking-modal-body input:focus,.banking-modal-body select:focus{border-color:var(--id-accent);box-shadow:0 0 0 3px var(--id-accent-soft)}
 .banking-modal-footer{display:flex;justify-content:flex-end;gap:8px;padding:14px 18px;border-top:1px solid var(--id-line)}
+.banking-form-status{margin:0;color:var(--id-muted);font-size:var(--id-text-xs);min-height:1.2em}
 .banking-form-row{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;font-size:var(--text-2xs);color:var(--id-muted)}
 .banking-form-row input{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:9px 11px;color:var(--id-ink);font-size:var(--id-text-xs);outline:none}
 .banking-form-row input:focus{border-color:var(--id-accent);box-shadow:0 0 0 3px var(--id-accent-soft)}

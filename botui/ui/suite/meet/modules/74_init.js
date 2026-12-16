@@ -3,66 +3,65 @@
 
     var MM = window.GBMeetMessaging;
 
-    function bindComposer() {
-        var form = document.getElementById("mm-composer");
-        var input = document.getElementById("mm-input");
-        var file = document.getElementById("mm-file");
-        var attach = document.getElementById("mm-attach");
+    /**
+     * One submission path for Enter, Send and both composers. The editor is
+     * cleared only for the snapshot that was actually accepted; an Enter that
+     * arrives while the previous message is in flight keeps the new text.
+     */
+    function bindComposer(isThread) {
+        var prefix = isThread ? "mm-thread-" : "mm-";
+        var form = document.getElementById(prefix + "composer");
+        var input = document.getElementById(prefix + "input");
         if (!form || !input) return;
-        form.addEventListener("submit", function (event) {
-            event.preventDefault();
+        function thread() {
+            return isThread ? MM.state.threadRoot : null;
+        }
+        function submit(event) {
+            if (event) event.preventDefault();
+            if (isThread && !thread()) return;
+            if (MM.state.sending) {
+                MM.setStatus(
+                    MM.t(
+                        "meet-msg-send-wait",
+                        "Still sending the previous message. This draft stays here."
+                    )
+                );
+                input.focus();
+                return;
+            }
             var text = input.value;
+            if (!(text || "").trim() && !MM.state.pendingAttachments.length) {
+                MM.setStatus(MM.t("meet-error-empty-body", "Write a message first"));
+                return;
+            }
             input.value = "";
-            MM.send(text, null, null);
-        });
+            MM.send(text, thread(), thread());
+        }
+        form.addEventListener("submit", submit);
         input.addEventListener("input", function () {
-            MM.saveDraft(MM.state.roomId, null, input.value);
-            MM.setStatus("");
-            MM.suggestMentions(input);
+            if (isThread && !thread()) return;
+            MM.saveDraft(MM.state.roomId, thread(), input.value);
+            if (!isThread) MM.suggestMentions(input);
         });
         input.addEventListener("keydown", function (event) {
-            if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                var text = input.value;
-                input.value = "";
-                MM.send(text, null, null);
-            }
+            if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+            event.preventDefault();
+            if (event.repeat) return;
+            submit(event);
         });
-        if (attach && file) {
-            attach.addEventListener("click", function () {
-                file.click();
-            });
-            file.addEventListener("change", function () {
-                MM.uploadFiles(file.files);
-                file.value = "";
-            });
-        }
     }
 
-    function bindThread() {
-        var close = document.getElementById("mm-thread-close");
-        if (close) close.addEventListener("click", MM.closeThread);
-        var form = document.getElementById("mm-thread-composer");
-        var input = document.getElementById("mm-thread-input");
-        if (form && input) {
-            form.addEventListener("submit", function (event) {
-                event.preventDefault();
-                var text = input.value;
-                input.value = "";
-                MM.send(text, MM.state.threadRoot, MM.state.threadRoot);
-            });
-            input.addEventListener("input", function () {
-                MM.saveDraft(MM.state.roomId, MM.state.threadRoot, input.value);
-            });
-            input.addEventListener("keydown", function (event) {
-                if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    var text = input.value;
-                    input.value = "";
-                    MM.send(text, MM.state.threadRoot, MM.state.threadRoot);
-                }
-            });
-        }
+    function bindAttachments() {
+        var file = document.getElementById("mm-file");
+        var attach = document.getElementById("mm-attach");
+        if (!attach || !file) return;
+        attach.addEventListener("click", function () {
+            file.click();
+        });
+        file.addEventListener("change", function () {
+            MM.uploadFiles(file.files);
+            file.value = "";
+        });
     }
 
     function bindSearch() {
@@ -92,8 +91,11 @@
         MM.mount();
         if (!document.getElementById("meet-messaging")) return;
         if (typeof MM.initCallBar === "function") MM.initCallBar();
-        bindComposer();
-        bindThread();
+        bindComposer(false);
+        bindComposer(true);
+        bindAttachments();
+        var close = document.getElementById("mm-thread-close");
+        if (close) close.addEventListener("click", MM.closeThread);
         bindSearch();
         document.addEventListener("click", hideMentionMenu);
         MM.loadIdentity()
@@ -104,9 +106,6 @@
                 MM.loadMentionCount();
                 if (typeof MM.startAttention === "function") MM.startAttention();
                 if (typeof MM.redeemPendingLink === "function") MM.redeemPendingLink();
-                // #3351 — a copied `/meet?room=…` or `/meet?invite=…` link must
-                // open the meeting instead of landing on the rooms list.
-                if (typeof window.redeemMeetInvite === "function") window.redeemMeetInvite();
             });
     }
 

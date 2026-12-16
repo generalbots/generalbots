@@ -23,7 +23,7 @@ mod report_layout;
 mod text;
 mod writer;
 
-pub use export::{export_pdf, export_pdf_with};
+pub use export::{export_pdf, export_pdf_with, export_pdf_with_pages};
 pub use options::PdfOptions;
 pub use report::{
     render_report, Paper, ReportError, ReportOptions, ReportRange, ScaleMode,

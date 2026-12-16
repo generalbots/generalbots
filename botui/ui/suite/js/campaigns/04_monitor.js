@@ -2,8 +2,47 @@
 
 window.CampStudio = window.CampStudio || {};
 
-function label(key, fallback) {
-  return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+// #4098 — delivery counters are measurements, not lifecycle guesses. Only a
+// non-negative integer is a measured count; an absent, null or malformed value
+// stays unknown, so a post that merely exists never contributes an implicit
+// send. The same normalization feeds the table and the aggregate strip.
+var TABLE_METRICS = ["sent", "delivered", "opened", "clicked", "replied"];
+var TOTAL_METRICS = TABLE_METRICS.concat(["failed"]);
+var METRIC_LABELS = {
+  sent: ["billing-quote-sent", "Sent"],
+  delivered: ["campaigns-table-delivered", "Delivered"],
+  opened: ["campaigns-table-opened", "Opened"],
+  clicked: ["campaigns-table-clicked", "Clicked"],
+  replied: ["campaigns-table-replied", "Replied"],
+  failed: ["status-failed", "Failed"],
+};
+
+function label(key, fallback, params) {
+  var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  Object.keys(params || {}).forEach(function (name) {
+    text = text.split("{" + name + "}").join(String(params[name]));
+  });
+  return text;
+}
+
+function measuredCount(value) {
+  return Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+function metricCell(field, value) {
+  var unknown = value === null;
+  var title = "";
+  if (unknown) {
+    var text = escapeHtml(label("campaigns-metric-not-measured", "Not measured"));
+    title = ' title="' + text + '" aria-label="' + text + '"';
+  }
+  return '<td class="studio-m-metric studio-m-' + field + (unknown ? " is-unmeasured" : "") + '"' +
+    ' data-measured="' + (unknown ? "false" : "true") + '"' + title + ">" +
+    (unknown ? "—" : String(value)) + "</td>";
+}
+
+function totalValue(count, measuredRows) {
+  return measuredRows > 0 ? String(count) : "—";
 }
 
 window.CampStudio.monitor = {
@@ -21,18 +60,36 @@ window.CampStudio.monitor = {
     this.render();
   },
 
-  totals: function (rows) {
-    var t = { sent: 0, delivered: 0, opened: 0, clicked: 0, replied: 0, failed: 0 };
-    rows.forEach(function (r) {
-      var m = r.metrics || {};
-      t.sent += m.sent || 0;
-      t.delivered += m.delivered || 0;
-      t.opened += m.opened || 0;
-      t.clicked += m.clicked || 0;
-      t.replied += m.replied || 0;
-      t.failed += m.failed || 0;
+  normalizeMetrics: function (raw) {
+    var source = raw && typeof raw === "object" ? raw : {};
+    var out = {};
+    TOTAL_METRICS.forEach(function (field) {
+      out[field] = measuredCount(source[field]);
     });
-    return t;
+    return out;
+  },
+
+  totals: function (rows) {
+    var result = { counts: {}, measured: {}, unmeasured: 0 };
+    TOTAL_METRICS.forEach(function (field) {
+      result.counts[field] = 0;
+      result.measured[field] = 0;
+    });
+    rows.forEach(function (row) {
+      var metrics = row.metrics || {};
+      var known = 0;
+      TOTAL_METRICS.forEach(function (field) {
+        var value = measuredCount(metrics[field]);
+        if (value === null) return;
+        result.counts[field] += value;
+        result.measured[field] += 1;
+        known += 1;
+      });
+      // A campaign with no measured counter at all is the one the strip warns
+      // about; a partially measured row still shows "—" per missing column.
+      if (known === 0) result.unmeasured += 1;
+    });
+    return result;
   },
 
   render() {
@@ -41,19 +98,29 @@ window.CampStudio.monitor = {
     var totalsEl = document.getElementById("studio-monitor-totals");
     if (!tbody) return;
 
+    var monitor = window.CampStudio.monitor;
+    var normalize = monitor.normalizeMetrics;
     var rows = st.campaigns.map(function (c) {
       return {
         id: c.id,
         name: c.name,
         channel: c.campaign_type || c.channel || "email",
         status: c.status || "draft",
-        metrics: c.metrics || {},
+        metrics: normalize(c.metrics),
         approval: (c.metrics && c.metrics.approval && c.metrics.approval.state) || "none",
         created_at: c.created_at
       };
     });
     st.igCampaigns.forEach(function (c) {
-      rows.push({ id: c.id, name: c.title || c.name || "Instagram post", channel: "instagram", status: c.status || "draft", metrics: c.metrics || { sent: 1 }, created_at: c.created_at });
+      rows.push({
+        id: c.id,
+        name: c.title || c.name || "Instagram post",
+        channel: "instagram",
+        status: c.status || "draft",
+        metrics: normalize(c.metrics),
+        approval: (c.metrics && c.metrics.approval && c.metrics.approval.state) || "none",
+        created_at: c.created_at
+      });
     });
     rows.sort(function (a, b) { return String(b.created_at || "").localeCompare(String(a.created_at || "")); });
 
@@ -72,11 +139,7 @@ window.CampStudio.monitor = {
         '<td class="studio-m-name">' + escapeHtml(r.name || "Untitled") + "</td>" +
         '<td><span class="campaign-channel-tag">' + escapeHtml(r.channel) + "</span></td>" +
         '<td><span class="campaign-status ' + escapeHtml(String(r.status).toLowerCase()) + '">' + escapeHtml(r.status) + "</span></td>" +
-        '<td>' + (m.sent || 0) + "</td>" +
-        '<td>' + (m.delivered || 0) + "</td>" +
-        '<td>' + (m.opened || 0) + "</td>" +
-        '<td>' + (m.clicked || 0) + "</td>" +
-        '<td>' + (m.replied || 0) + "</td>" +
+        TABLE_METRICS.map(function (field) { return metricCell(field, m[field]); }).join("") +
         '<td><span class="campaign-approval ' + escapeHtml(r.approval) + '">' + escapeHtml(label("campaigns-approval-" + r.approval, r.approval)) + "</span></td>" +
         '<td class="studio-m-recipients" data-campaign-id="' + encodeURIComponent(r.id) + '">…</td>' +
         '<td class="studio-m-actions">' +
@@ -90,7 +153,7 @@ window.CampStudio.monitor = {
     }).join("");
 
     visible.forEach(function (r) {
-      var cell = tbody.querySelector('.studio-m-recipients[data-campaign-id="' + r.id + '"]');
+      var cell = tbody.querySelector('.studio-m-recipients[data-campaign-id="' + encodeURIComponent(r.id) + '"]');
       if (!cell) return;
       window.CampStudio.api.recipients(r.id).then(function (data) {
         cell.textContent = data.recipients + " / " + (data.recipients + data.excluded);
@@ -98,11 +161,17 @@ window.CampStudio.monitor = {
       }).catch(function () { cell.textContent = "—"; });
     });
 
-    var t = this.totals(visible);
+    var t = monitor.totals(visible);
     if (totalsEl) {
-      totalsEl.textContent = visible.length + " campaigns · " +
-        t.sent + " sent · " + t.delivered + " delivered · " +
-        t.opened + " opened · " + t.clicked + " clicked · " + t.failed + " failed";
+      var parts = [label("campaigns-totals-summary", "{count} campaigns", { count: visible.length })];
+      TOTAL_METRICS.forEach(function (field) {
+        var pair = METRIC_LABELS[field];
+        parts.push(totalValue(t.counts[field], t.measured[field]) + " " + label(pair[0], pair[1]));
+      });
+      if (t.unmeasured > 0) {
+        parts.push(label("campaigns-totals-unmeasured", "{count} unmeasured — totals are partial", { count: t.unmeasured }));
+      }
+      totalsEl.textContent = parts.join(" · ");
     }
   },
 

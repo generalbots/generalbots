@@ -71,7 +71,11 @@ fn scale_changes_grid_metrics_but_not_the_page() {
 fn out_of_range_and_non_finite_scales_fall_back() {
     assert_eq!(
         PdfWriter::new(options(false, 0.1)).row_height,
-        ROW_HEIGHT * 0.5
+        ROW_HEIGHT * 0.1
+    );
+    assert_eq!(
+        PdfWriter::new(options(false, 0.05)).row_height,
+        ROW_HEIGHT * 0.1
     );
     assert_eq!(
         PdfWriter::new(options(false, 9.0)).row_height,
@@ -85,6 +89,20 @@ fn out_of_range_and_non_finite_scales_fall_back() {
         PdfWriter::new(options(false, f32::INFINITY)).row_height,
         ROW_HEIGHT
     );
+}
+
+/// #3807 — 10%, 100% and 200% from the quick-print dialog must reach the
+/// writer without being shifted by the old `> 10` percent/fraction guess.
+#[test]
+fn the_print_dialog_percentages_survive_the_adapter() {
+    let cases = [(10.0, 0.1), (50.0, 0.5), (100.0, 1.0), (200.0, 2.0)];
+    for (percent, factor) in cases {
+        let scale = crate::handlers::print_scale::from_percent(percent)
+            .unwrap_or_else(|| panic!("{percent}% must be supported"));
+        assert_eq!(scale, factor, "{percent}% became {scale}");
+        let writer = PdfWriter::new(options(false, scale));
+        assert_eq!(writer.row_height, ROW_HEIGHT * factor);
+    }
 }
 
 #[test]

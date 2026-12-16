@@ -3,23 +3,36 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("fraud");
 'use strict';
 const API_BASE = '/api/fraud';
 const state = { transactions: [], rules: [], blocklist: [], reports: [], events: [] };
+const errors = Object.create(null);
+const pendingBlocklistRemovals = new Set();
 
-document.querySelectorAll('.tab').forEach(tab => {
+// #3673 — several app windows share one document. Resolve the window that
+// owns an element so tab and modal work never reaches into a sibling window.
+function appScope(el) {
+  return (el && el.closest &&
+    (el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
+}
+
+const fraudRoot = appScope(document.currentScript);
+
+fraudRoot.querySelectorAll('.tab').forEach(tab => {
   tab.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    fraudRoot.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    fraudRoot.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
     tab.classList.add('active');
-    document.getElementById(`panel-${tab.dataset.tab}`).classList.add('active');
+    const panel = fraudRoot.querySelector(`#panel-${tab.dataset.tab}`);
+    if (panel) panel.classList.add('active');
   });
 });
 
-document.querySelectorAll('[data-close]').forEach(btn => {
+fraudRoot.querySelectorAll('[data-close]').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.getElementById(btn.dataset.close).classList.remove('active');
+    const modal = fraudRoot.querySelector(`#${btn.dataset.close}`);
+    if (modal) modal.classList.remove('active');
   });
 });
 
-document.querySelectorAll('.modal-overlay').forEach(overlay => {
+fraudRoot.querySelectorAll('.modal-overlay').forEach(overlay => {
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) overlay.classList.remove('active');
   });
@@ -27,6 +40,40 @@ document.querySelectorAll('.modal-overlay').forEach(overlay => {
 
 function t(key, fallback) {
   return window.gbT ? window.gbT(key, fallback) : fallback;
+}
+
+const states = window.GBFraudStates || null;
+
+/* #3674 — tables share the suite loading/empty/denied contract. */
+function tableFailure(container, key, retry, shape) {
+  const error = errors[key];
+  if (!error || !container) return false;
+  if (states) {
+    if (error.denied) states.denied(container, retry, shape);
+    else states.error(container, retry, shape);
+  } else {
+    container.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><span>' +
+      escapeHtml(t('gb-state-error-title', 'Could not load this content')) + '</span></div>';
+  }
+  return true;
+}
+
+function emptyTable(container, key, fallback) {
+  if (!container) return;
+  if (states) {
+    states.empty(container, { titleKey: key, titleFallback: fallback });
+    return;
+  }
+  container.innerHTML = '<div class="empty-state"><span>' + escapeHtml(t(key, fallback)) + '</span></div>';
+}
+
+function showLoading(id, shape) {
+  if (states) states.loading(document.getElementById(id), shape || 'table');
+}
+
+function tableHtml(headers, rows) {
+  return '<table><thead><tr>' + headers.map(head => '<th>' + escapeHtml(head) + '</th>').join('') +
+    '</tr></thead><tbody>' + rows.join('') + '</tbody></table>';
 }
 
 function showToast(message, type = 'success') {
@@ -60,76 +107,62 @@ function getStatusBadge(status) {
 
 function renderTransactions(data) {
   const container = document.getElementById('transactionsTableContainer');
+  if (!container) return;
+  if (tableFailure(container, 'transactions', loadTransactions, 'table')) return;
+  const activeFilter = document.getElementById('filterStatus');
   if (!data.length) {
-    container.innerHTML = '<div class="empty-state"><span>' + escapeHtml(t('fraud-empty-transactions', 'No transactions found')) + '</span></div>';
+    if (activeFilter && activeFilter.value && state.transactions.length) {
+      if (states) {
+        states.filtered(container, {
+          onAction: function () {
+            activeFilter.value = '';
+            renderTransactions(state.transactions);
+          }
+        });
+      } else {
+        emptyTable(container, 'gb-state-filtered-title', 'No matching results');
+      }
+    } else {
+      emptyTable(container, 'fraud-empty-transactions', 'No transactions found');
+    }
     return;
   }
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>${escapeHtml(t('fraud-col-id','ID'))}</th>
-          <th>${escapeHtml(t('fraud-col-value','Value'))}</th>
-          <th>${escapeHtml(t('fraud-col-risk','Risk'))}</th>
-          <th>${escapeHtml(t('fraud-col-status','Status'))}</th>
-          <th>${escapeHtml(t('fraud-col-date','Date'))}</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${data.map(t => `
-          <tr>
-            <td>${t.id || '-'}</td>
-            <td>${formatCurrency(t.amount || t.valor)}</td>
-            <td>
-              <div class="risk-bar">
-                <div class="risk-fill ${getRiskClass(t.risk_score || t.score || 0)}" style="width:${t.risk_score || t.score || 0}%"></div>
-              </div>
-              <span class="risk-text">${t.risk_score || t.score || 0}</span>
-            </td>
-            <td>${getStatusBadge(t.status)}</td>
-            <td>${formatDateTime(t.timestamp || t.created_at)}</td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+  container.innerHTML = tableHtml(
+    [t('fraud-col-id', 'ID'), t('fraud-col-value', 'Value'), t('fraud-col-risk', 'Risk'),
+      t('fraud-col-status', 'Status'), t('fraud-col-date', 'Date')],
+    data.map(row => '<tr>'
+      + '<td>' + (row.id || '-') + '</td>'
+      + '<td>' + formatCurrency(row.amount || row.valor) + '</td>'
+      + '<td><div class="risk-bar"><div class="risk-fill ' + getRiskClass(row.risk_score || row.score || 0) +
+        '" style="width:' + (row.risk_score || row.score || 0) + '%"></div></div>' +
+        '<span class="risk-text">' + (row.risk_score || row.score || 0) + '</span></td>'
+      + '<td>' + getStatusBadge(row.status) + '</td>'
+      + '<td>' + formatDateTime(row.timestamp || row.created_at) + '</td>'
+      + '</tr>')
+  );
 }
 
 function renderRules(data) {
   const container = document.getElementById('rulesTableContainer');
+  if (!container) return;
+  if (tableFailure(container, 'rules', loadRules, 'table')) return;
   if (!data.length) {
-    container.innerHTML = '<div class="empty-state"><span>' + escapeHtml(t('fraud-empty-rules', 'No rules configured')) + '</span></div>';
+    emptyTable(container, 'fraud-empty-rules', 'No rules configured');
     return;
   }
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>${escapeHtml(t('fraud-col-name','Name'))}</th>
-          <th>${escapeHtml(t('fraud-col-condition','Condition'))}</th>
-          <th>${escapeHtml(t('fraud-col-action','Action'))}</th>
-          <th>${escapeHtml(t('fraud-col-priority','Priority'))}</th>
-          <th>${escapeHtml(t('fraud-col-active','Active'))}</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${data.map(r => `
-          <tr>
-            <td>${r.name || r.nome || '-'}</td>
-            <td><code style="font-size: var(--id-text-xs);background:var(--bg-primary);padding:2px 6px;border-radius: var(--id-radius-sm);">${r.condition || r.condicao || '-'}</code></td>
-            <td>${r.action || r.acao || '-'}</td>
-            <td>${r.priority || r.prioridade || '-'}</td>
-            <td>
-              <label class="toggle-switch">
-                <input type="checkbox" ${r.enabled !== false ? 'checked' : ''} data-rule-id="${r.id}" class="rule-toggle">
-                <span class="toggle-slider"></span>
-              </label>
-            </td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+  container.innerHTML = tableHtml(
+    [t('fraud-col-name', 'Name'), t('fraud-col-condition', 'Condition'), t('fraud-col-action', 'Action'),
+      t('fraud-col-priority', 'Priority'), t('fraud-col-active', 'Active')],
+    data.map(rule => '<tr>'
+      + '<td>' + (rule.name || rule.nome || '-') + '</td>'
+      + '<td><code style="font-size: var(--id-text-xs);background:var(--bg-primary);padding:2px 6px;border-radius: var(--id-radius-sm);">' +
+        (rule.condition || rule.condicao || '-') + '</code></td>'
+      + '<td>' + (rule.action || rule.acao || '-') + '</td>'
+      + '<td>' + (rule.priority || rule.prioridade || '-') + '</td>'
+      + '<td><label class="toggle-switch"><input type="checkbox" ' + (rule.enabled !== false ? 'checked' : '') +
+        ' data-rule-id="' + rule.id + '" class="rule-toggle"><span class="toggle-slider"></span></label></td>'
+      + '</tr>')
+  );
 
   container.querySelectorAll('.rule-toggle').forEach(toggle => {
     toggle.addEventListener('change', async (e) => {
@@ -150,122 +183,92 @@ function renderRules(data) {
 
 function renderBlocklist(data) {
   const container = document.getElementById('blocklistTableContainer');
+  if (!container) return;
+  if (tableFailure(container, 'blocklist', loadBlocklist, 'table')) return;
   if (!data.length) {
-    container.innerHTML = '<div class="empty-state"><span>' + escapeHtml(t('fraud-empty-blocklist', 'Blocklist is empty')) + '</span></div>';
+    emptyTable(container, 'fraud-empty-blocklist', 'Blocklist is empty');
     return;
   }
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>${escapeHtml(t('fraud-col-type','Type'))}</th>
-          <th>${escapeHtml(t('fraud-col-value','Value'))}</th>
-          <th>${escapeHtml(t('fraud-col-reason','Reason'))}</th>
-          <th>${escapeHtml(t('fraud-col-date','Date'))}</th>
-          <th>${escapeHtml(t('fraud-col-actions','Actions'))}</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${data.map(b => `
-          <tr>
-            <td>${b.type || b.tipo || '-'}</td>
-            <td>${b.value || b.valor || '-'}</td>
-            <td>${b.reason || b.motivo || '-'}</td>
-            <td>${formatDateTime(b.created_at || b.timestamp)}</td>
-            <td>
-              <button class="btn btn-danger btn-sm" data-delete-block="${b.id}">${escapeHtml(t('fraud-remove','Remove'))}</button>
-            </td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+  container.innerHTML = tableHtml(
+    [t('fraud-col-type', 'Type'), t('fraud-col-value', 'Value'), t('fraud-col-reason', 'Reason'),
+      t('fraud-col-date', 'Date'), t('fraud-col-actions', 'Actions')],
+    data.map(item => {
+      const blockId = String(item.id);
+      const pending = pendingBlocklistRemovals.has(blockId);
+      return '<tr data-blocklist-row="' + escapeHtml(blockId) + '">'
+        + '<td>' + (item.type || item.tipo || '-') + '</td>'
+        + '<td>' + (item.value || item.valor || '-') + '</td>'
+        + '<td>' + (item.reason || item.motivo || '-') + '</td>'
+        + '<td>' + formatDateTime(item.created_at || item.timestamp) + '</td>'
+        + '<td><button class="btn btn-danger btn-sm" data-delete-block="' + escapeHtml(blockId) + '"' +
+          (pending ? ' disabled aria-busy="true"' : '') + '>' + escapeHtml(t('fraud-remove', 'Remove')) + '</button></td>'
+        + '</tr>';
+    })
+  );
 
   container.querySelectorAll('[data-delete-block]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const blockId = btn.dataset.deleteBlock;
+      if (pendingBlocklistRemovals.has(blockId)) return;
+      const originalIndex = state.blocklist.findIndex(item => String(item.id) === blockId);
+      pendingBlocklistRemovals.add(blockId);
+      renderBlocklist(state.blocklist);
       try {
-        await fetch(`${API_BASE}/blocklist/${blockId}`, { method: 'DELETE' });
+        const response = await fetch(API_BASE + '/blocklist/' + blockId, { method: 'DELETE' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        state.blocklist = state.blocklist.filter(item => String(item.id) !== blockId);
         showToast(t('fraud-item-removed', 'Item removed from list'));
-        loadBlocklist();
+        await loadBlocklist({ focusIndex: originalIndex, notifyRefreshFailure: true });
       } catch (err) {
         showToast(t('fraud-error-remove-item', 'Error removing item'), 'error');
+        renderBlocklist(state.blocklist);
+        focusBlocklistAction(blockId, originalIndex);
+      } finally {
+        pendingBlocklistRemovals.delete(blockId);
       }
     });
   });
+}
+
+function focusBlocklistAction(blockId, index) {
+  const container = document.getElementById('blocklistTableContainer');
+  if (!container) return;
+  const buttons = Array.from(container.querySelectorAll('[data-delete-block]'));
+  const target = buttons.find(button => button.dataset.deleteBlock === String(blockId)) ||
+    (Number.isInteger(index) ? buttons[index] : null) ||
+    container.querySelector('.empty-state');
+  if (target) target.focus();
 }
 
 function renderReports(data) {
   const container = document.getElementById('reportsContainer');
+  if (!container) return;
+  if (tableFailure(container, 'reports', loadReports, 'table')) return;
   if (!data.length) {
-    container.innerHTML = '<div class="empty-state"><span>' + escapeHtml(t('fraud-empty-reports', 'No reports generated')) + '</span></div>';
+    emptyTable(container, 'fraud-empty-reports', 'No reports generated');
     return;
   }
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>${escapeHtml(t('fraud-col-period','Period'))}</th>
-          <th>${escapeHtml(t('fraud-col-transactions','Transactions'))}</th>
-          <th>${escapeHtml(t('fraud-col-blocked','Blocked'))}</th>
-          <th>${escapeHtml(t('fraud-col-review','Review'))}</th>
-          <th>${escapeHtml(t('fraud-col-false-positive','False Positive'))}</th>
-          <th>${escapeHtml(t('fraud-col-actions','Actions'))}</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${data.map(r => `
-          <tr>
-            <td>${r.period || r.periodo || '-'}</td>
-            <td>${r.total_transactions || r.total || 0}</td>
-            <td>${r.blocked || r.bloqueadas || 0}</td>
-            <td>${r.review || r.revisao || 0}</td>
-            <td>${r.false_positive_rate || r.falso_positivo || '0%'}</td>
-            <td>
-              <button class="btn btn-secondary btn-sm" data-download-report="${r.id}">${escapeHtml(t('action-download','Download'))}</button>
-            </td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+  container.innerHTML = tableHtml(
+    [t('fraud-col-period', 'Period'), t('fraud-col-transactions', 'Transactions'), t('fraud-col-blocked', 'Blocked'),
+      t('fraud-col-review', 'Review'), t('fraud-col-false-positive', 'False Positive'), t('fraud-col-actions', 'Actions')],
+    data.map(report => '<tr>'
+      + '<td>' + (report.period || report.periodo || '-') + '</td>'
+      + '<td>' + (report.total_transactions || report.total || 0) + '</td>'
+      + '<td>' + (report.blocked || report.bloqueadas || 0) + '</td>'
+      + '<td>' + (report.review || report.revisao || 0) + '</td>'
+      + '<td>' + (report.false_positive_rate || report.falso_positivo || '0%') + '</td>'
+      + '<td><button class="btn btn-secondary btn-sm" data-download-report="' + report.id + '">' +
+        escapeHtml(t('action-download', 'Download')) + '</button></td>'
+      + '</tr>')
+  );
 
   container.querySelectorAll('[data-download-report]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const reportId = btn.dataset.downloadReport;
-      try {
-        // Only the report catalogue route is registered; render the CSV from
-        // its rows instead of calling a non-existent /download path.
-        const resp = await fetch(`${API_BASE}/reports`);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const payload = await resp.json();
-        const rows = Array.isArray(payload) ? payload : (payload.items || []);
-        const report = rows.find((row) => String(row.id) === String(reportId)) || rows[0];
-        if (!report) {
-          showToast(t('fraud-no-report-data', 'No report data available'), 'error');
-          return;
-        }
-        const headers = Object.keys(report);
-        const lines = [headers.join(',')].concat(
-          headers.map((key) => csvCell(report[key])).join(',')
-        );
-        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `fraud_report_${reportId}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
-      } catch (err) {
-        showToast(t('fraud-error-download-report', 'Error downloading report'), 'error');
+    btn.addEventListener('click', () => {
+      if (window.GBFraudActions && typeof window.GBFraudActions.downloadReport === 'function') {
+        window.GBFraudActions.downloadReport(btn.dataset.downloadReport);
       }
     });
   });
-}
-
-function csvCell(value) {
-  const text = value == null ? '' : String(value);
-  return '"' + text.replace(/"/g, '""') + '"';
 }
 
 function updateStats() {
@@ -281,115 +284,103 @@ function updateStats() {
   document.getElementById('statAnalyzed').textContent = total;
 }
 
+async function requestData(endpoint) {
+  const resp = await fetch(`${API_BASE}/${endpoint}`);
+  if (!resp.ok) {
+    const error = new Error(`HTTP ${resp.status}`);
+    error.status = resp.status;
+    throw error;
+  }
+  const data = await resp.json();
+  return Array.isArray(data) ? data : (data.items || data.data || []);
+}
+
 async function fetchData(endpoint, stateKey) {
   try {
-    const resp = await fetch(`${API_BASE}/${endpoint}`);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const data = await resp.json();
-    state[stateKey] = Array.isArray(data) ? data : (data.items || data.data || []);
-    return state[stateKey];
+    state[stateKey] = await requestData(endpoint);
+    delete errors[stateKey];
   } catch (err) {
     console.error(`Erro ao carregar ${endpoint}:`, err);
     state[stateKey] = [];
-    return [];
+    errors[stateKey] = { status: err.status || 0, denied: err.status === 401 || err.status === 403 };
   }
+  return state[stateKey];
+}
+
+/* Signals feed the review queue; a silent [] would read as "nothing flagged". */
+let eventsError = "";
+
+async function loadEvents() {
+  if (window.GBFraudReview && typeof window.GBFraudReview.loading === 'function') {
+    window.GBFraudReview.loading();
+  }
+  try {
+    state.events = await requestData('events');
+    eventsError = "";
+  } catch (err) {
+    console.error('Erro ao carregar events:', err);
+    eventsError = t('fraud-queue-error', 'Signals are unavailable. Flagged transactions could not be loaded.');
+    showToast(eventsError, 'error');
+  }
+  if (window.GBFraudReview && window.GBFraudReview.reload) window.GBFraudReview.reload(state.events, { error: eventsError, retry: loadEvents });
 }
 
 async function loadAll() {
-  const [transactions, rules, blocklist, reports, events] = await Promise.all([
+  showLoading('transactionsTableContainer', 'table');
+  showLoading('rulesTableContainer', 'table');
+  showLoading('blocklistTableContainer', 'table');
+  showLoading('reportsContainer', 'table');
+  const [transactions, rules, blocklist, reports] = await Promise.all([
     fetchData('transactions', 'transactions'),
     fetchData('rules', 'rules'),
     fetchData('blocklist', 'blocklist'),
-    fetchData('reports', 'reports'),
-    fetchData('events', 'events')
+    fetchData('reports', 'reports')
   ]);
   renderTransactions(transactions);
   renderRules(rules);
   renderBlocklist(blocklist);
   renderReports(reports);
   updateStats();
-  if (window.GBFraudReview && window.GBFraudReview.reload) window.GBFraudReview.reload(events);
+  await loadEvents();
+}
+
+async function loadTransactions() {
+  showLoading('transactionsTableContainer', 'table');
+  await fetchData('transactions', 'transactions');
+  renderTransactions(state.transactions);
+  updateStats();
 }
 
 async function loadRules() {
+  showLoading('rulesTableContainer', 'table');
   await fetchData('rules', 'rules');
   renderRules(state.rules);
 }
 
-async function loadBlocklist() {
-  await fetchData('blocklist', 'blocklist');
+async function loadReports() {
+  showLoading('reportsContainer', 'table');
+  await fetchData('reports', 'reports');
+  renderReports(state.reports);
+}
+
+async function loadBlocklist({ focusIndex, notifyRefreshFailure = false } = {}) {
+  const previous = state.blocklist;
+  showLoading('blocklistTableContainer', 'table');
+  try {
+    state.blocklist = await requestData('blocklist');
+    delete errors.blocklist;
+  } catch (err) {
+    state.blocklist = previous;
+    errors.blocklist = { status: err.status || 0, denied: err.status === 401 || err.status === 403 };
+    renderBlocklist(state.blocklist);
+    if (notifyRefreshFailure) {
+      showToast(t('fraud-error-refresh-blocklist', 'Item removed, but the blocklist could not be refreshed'), 'error');
+    }
+    return false;
+  }
   renderBlocklist(state.blocklist);
-}
-
-async function saveRule() {
-  const payload = {
-    name: document.getElementById('ruleName').value,
-    condition: document.getElementById('ruleCondition').value,
-    action: document.getElementById('ruleAction').value,
-    priority: document.getElementById('rulePriority').value,
-    enabled: true
-  };
-
-  if (!payload.name || !payload.condition) {
-    showToast(t('fraud-name-condition-required', 'Name and condition are required'), 'error');
-    return;
-  }
-
-  try {
-    const resp = await fetch(`${API_BASE}/rules`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    showToast(t('fraud-rule-saved', 'Rule saved successfully'));
-    document.getElementById('ruleModal').classList.remove('active');
-    document.getElementById('ruleName').value = '';
-    document.getElementById('ruleCondition').value = '';
-    loadRules();
-  } catch (err) {
-    showToast(t('fraud-error-save-rule', 'Error saving rule') + ': ' + err.message, 'error');
-  }
-}
-
-async function saveBlocklist() {
-  const payload = {
-    type: document.getElementById('blocklistType').value,
-    value: document.getElementById('blocklistValue').value,
-    reason: document.getElementById('blocklistReason').value
-  };
-
-  if (!payload.value) {
-    showToast(t('fraud-value-required', 'Value is required'), 'error');
-    return;
-  }
-
-  try {
-    const resp = await fetch(`${API_BASE}/blocklist`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    showToast(t('fraud-item-added-blocklist', 'Item added to blocklist'));
-    document.getElementById('blocklistModal').classList.remove('active');
-    document.getElementById('blocklistValue').value = '';
-    document.getElementById('blocklistReason').value = '';
-    loadBlocklist();
-  } catch (err) {
-    showToast(t('fraud-error-add-item', 'Error adding item') + ': ' + err.message, 'error');
-  }
-}
-
-async function gerarRelatorio() {
-  try {
-    const resp = await fetch(`${API_BASE}/reports`, { method: 'POST' });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    showToast(t('fraud-report-generated', 'Report generated successfully'));
-    loadAll();
-  } catch (err) {
-    showToast(t('fraud-error-generate-report', 'Error generating report') + ': ' + err.message, 'error');
-  }
+  focusBlocklistAction(null, focusIndex);
+  return true;
 }
 
 document.getElementById('filterStatus').addEventListener('change', (e) => {
@@ -398,23 +389,35 @@ document.getElementById('filterStatus').addEventListener('change', (e) => {
   renderTransactions(filtered);
 });
 
-document.getElementById('btnAddRule').addEventListener('click', () => {
-  document.getElementById('ruleModalTitle').textContent = t('fraud-new-rule', 'New Rule');
-  document.getElementById('ruleModal').classList.add('active');
-});
+/* Rule/blocklist/report authoring lives in fraud-actions.js (#3674 split). */
+if (window.GBFraudActions && typeof window.GBFraudActions.init === 'function') {
+  window.GBFraudActions.init({
+    apiBase: API_BASE,
+    t: t,
+    state: state,
+    showToast: showToast,
+    requestData: requestData,
+    loadRules: loadRules,
+    loadBlocklist: loadBlocklist,
+    loadAll: loadAll
+  });
+}
 
-document.getElementById('btnAddRule2').addEventListener('click', () => {
-  document.getElementById('ruleModalTitle').textContent = t('fraud-new-rule', 'New Rule');
-  document.getElementById('ruleModal').classList.add('active');
-});
-
-document.getElementById('btnAddBlocklist').addEventListener('click', () => {
-  document.getElementById('blocklistModal').classList.add('active');
-});
-
-document.getElementById('btnSaveRule').addEventListener('click', saveRule);
-document.getElementById('btnSaveBlocklist').addEventListener('click', saveBlocklist);
-document.getElementById('btnGerarRelatorio').addEventListener('click', gerarRelatorio);
+window._fraudApp = {
+  state: state,
+  errors: errors,
+  loadAll: loadAll,
+  loadTransactions: loadTransactions,
+  loadRules: loadRules,
+  loadBlocklist: loadBlocklist,
+  loadReports: loadReports,
+  loadEvents: loadEvents,
+  renderTransactions: renderTransactions,
+  renderRules: renderRules,
+  renderBlocklist: renderBlocklist,
+  renderReports: renderReports,
+  updateStats: updateStats
+};
 
 loadAll();
 

@@ -16,6 +16,8 @@ mod xlsx_dirty_patch_tests;
 #[cfg(test)]
 mod xlsx_dirty_rich_tests;
 pub mod xlsx_external_links;
+#[cfg(feature = "xlsx")]
+pub mod xlsx_first_window;
 pub mod xlsx_layout;
 pub mod xlsx_layout_patch;
 #[cfg(feature = "xlsx")]

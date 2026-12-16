@@ -226,22 +226,9 @@
     color: var(--text-secondary);
 }
 
-.bulk-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-    background: var(--primary-light);
-    border-bottom: 1px solid var(--border);
-}
-
-.selected-count {
-    font-size: 0.875rem;
-    color: var(--id-accent-text);
-    font-weight: 500;
-    margin-right: auto;
-}
-
+/* The selection bar owns its own layout in 08_mail_list_viewer.css. Keeping
+ * `display` here made [hidden] lose to this rule and showed commands at zero
+ * selection. */
 .bulk-btn {
     padding: 0.375rem 0.5rem;
     background: transparent;

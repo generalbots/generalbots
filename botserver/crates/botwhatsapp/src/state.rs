@@ -4,7 +4,9 @@ use crate::DbPool;
 use uuid::Uuid;
 
 pub type SendMessageFn = Arc<
-    dyn Fn(&str, &str, &str) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send>> + Send + Sync,
+    dyn Fn(&str, &str, &str) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send>>
+        + Send
+        + Sync,
 >;
 
 pub type GetDefaultBotFn = Arc<dyn Fn(&mut diesel::PgConnection) -> (Uuid, String) + Send + Sync>;
@@ -20,24 +22,47 @@ pub type TranscribeAudioFn = Arc<
 >;
 
 /// Writes an inbound media file into the bot's Drive and returns the stored
-/// path relative to `{bot}.gbdrive` (for example `inbox/a1b2.jpg`).
+/// path relative to `{bot}.gbdrive` (for example `inbox/a1b2.jpg`). The owner
+/// is the channel session identity when the adapter knows it (#3644).
 pub type PutMediaFn = Arc<
-    dyn Fn(Uuid, String, Vec<u8>, Option<String>)
-        -> Pin<Box<dyn Future<Output = Result<String, String>> + Send>>
+    dyn Fn(
+            Uuid,
+            Option<Uuid>,
+            String,
+            Vec<u8>,
+            Option<String>,
+        ) -> Pin<Box<dyn Future<Output = Result<String, String>> + Send>>
         + Send
         + Sync,
 >;
 
 pub type ProcessMessageFn = Arc<
-    dyn Fn(String, String, String, String, String) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send>> + Send + Sync,
+    dyn Fn(
+            String,
+            String,
+            String,
+            String,
+            String,
+        ) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send>>
+        + Send
+        + Sync,
 >;
 
 pub type UserLookupFn = Arc<
-    dyn Fn(&str) -> Pin<Box<dyn Future<Output = Result<Option<String>, String>> + Send>> + Send + Sync,
+    dyn Fn(&str) -> Pin<Box<dyn Future<Output = Result<Option<String>, String>> + Send>>
+        + Send
+        + Sync,
 >;
 
 pub type UserCreateFn = Arc<
-    dyn Fn(&str, &str, &str, Option<&str>) -> Pin<Box<dyn Future<Output = Result<String, String>> + Send>> + Send + Sync,
+    dyn Fn(
+            &str,
+            &str,
+            &str,
+            Option<&str>,
+        ) -> Pin<Box<dyn Future<Output = Result<String, String>> + Send>>
+        + Send
+        + Sync,
 >;
 
 pub struct WhatsAppState {

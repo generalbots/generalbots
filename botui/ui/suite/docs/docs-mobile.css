@@ -4,6 +4,14 @@
 
 .gb-mobile-sidebar-toggle { display: none; }
 
+/* #3748 — a formatting sheet is just its summary on desktop. The body keeps
+   the original toolbar flow there, so desktop markup and metrics do not move. */
+.docs-app { width: 100%; container: gb-office / size; }
+#docs-app .gb-command-sheet,
+#docs-app .gb-command-sheet > .gb-command-sheet-body { display: contents; }
+#docs-app .gb-command-sheet-toggle { display: none; }
+.gb-command-sheet .gb-command-sheet-title { display: none; }
+
 @media (max-width: 760px) {
     #docs-app {
         box-sizing: border-box;
@@ -23,12 +31,19 @@
         left: 0;
         width: min(86vw, 320px) !important;
         max-width: 86vw !important;
+        min-block-size: 0;
         z-index: var(--z-fixed);
         transform: translateX(-102%);
         transition: transform 0.2s ease;
         box-shadow: var(--id-shadow-float);
     }
     .docs-main.sidebar-open .docs-sidebar { transform: translateX(0); }
+
+    /* #4157 — the file list is the drawer's flex remainder and scrolls inside
+       it. Without a zero min-size the column refuses to shrink and the list
+       can be pushed out of the drawer, leaving the panel blank. */
+    .docs-sidebar .sidebar-content { min-block-size: 0; }
+    .docs-sidebar .docs-files-body { min-block-size: 0; overflow-y: auto; }
 
     .docs-backdrop {
         display: none;
@@ -44,7 +59,7 @@
 
     /* One horizontally scrollable row per toolbar band; no hover-only menus
        and nothing removed from the reachable command set. */
-    .docs-toolbar-row {
+    #docs-app .docs-toolbar-row {
         flex-wrap: nowrap;
         overflow-x: auto;
         overflow-y: hidden;
@@ -53,19 +68,31 @@
         -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
     }
-    .docs-toolbar-row::-webkit-scrollbar { display: none; }
+    #docs-app .docs-toolbar-row::-webkit-scrollbar { display: none; }
     .docs-toolbar .btn-icon,
     .docs-toolbar .gb-cp-trigger { min-width: 44px; min-height: 44px; height: 44px; }
-    .docs-toolbar .toolbar-left,
-    .docs-toolbar .toolbar-center,
-    .docs-toolbar .toolbar-right { flex: 0 0 auto; }
-    .docs-title-input {
+    #docs-app .docs-toolbar .toolbar-left { flex: 1 1 150px; min-width: 0; }
+    #docs-app .docs-toolbar .toolbar-center {
+        flex: 1 1 0;
+        min-width: 96px;
+        justify-content: flex-start;
+    }
+    #docs-app .docs-toolbar .toolbar-right {
+        flex: 0 0 88px;
+        min-width: 0;
+        max-width: 88px;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+    #docs-app .docs-title-input {
         font-size: var(--id-text-md) !important;
         min-height: 44px;
-        min-width: 150px;
-        max-width: 55vw;
+        min-width: 0;
+        width: auto;
+        max-width: none;
+        flex: 1 1 auto;
     }
-    .toolbar-overflow-btn { min-width: 44px; min-height: 44px; }
+    #docs-app .toolbar-overflow-btn { min-width: 44px; min-height: 44px; }
     .toolbar-overflow-menu .tb-overflow-item {
         min-height: 44px;
         display: flex;
@@ -104,6 +131,198 @@
     }
 
     .docs-status-bar { flex-wrap: wrap; gap: 4px; }
+}
+
+/* #3748 — a 540x600 pane inside a wide screen is just as short as a phone.
+   Container sizing gives it the same compact toolbar instead of waiting for
+   the viewport breakpoint to fire. */
+@container gb-office (max-width: 760px) or (max-height: 480px) {
+    /* #3748 — the compact sheets are bottom sheets anchored to the canvas box:
+       inside a 540x600 split pane they follow the pane instead of the viewport,
+       and they never float over the identity row. */
+    .docs-main {
+        position: relative;
+        min-width: 0;
+        min-block-size: 0;
+        min-inline-size: 0;
+        flex: 1 1 auto;
+        anchor-name: --docs-canvas;
+    }
+    .docs-content { min-width: 0; overflow-x: hidden; }
+    .docs-sidebar {
+        position: absolute !important;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: min(86vw, 320px) !important;
+        max-width: 86vw !important;
+        min-block-size: 0;
+        z-index: var(--z-fixed);
+        transform: translateX(-102%);
+        box-shadow: var(--id-shadow-float);
+    }
+    .docs-main.sidebar-open .docs-sidebar { transform: translateX(0); }
+    /* #4157 — same bounded file list inside a short split pane. */
+    .docs-sidebar .sidebar-content { min-block-size: 0; }
+    .docs-sidebar .docs-files-body { min-block-size: 0; overflow-y: auto; }
+    .gb-mobile-sidebar-toggle { display: inline-flex; }
+
+    /* The toolbar stops growing vertically: identity plus undo on the first
+       row, primary formatting on one 44px strip, everything else in a sheet. */
+    #docs-app .docs-toolbar { overflow: visible; }
+    #docs-app .docs-toolbar-row {
+        position: relative;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        min-height: 48px;
+        padding: 4px 8px;
+        box-sizing: border-box;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+    #docs-app .docs-toolbar-row::-webkit-scrollbar { display: none; }
+    #docs-app .docs-toolbar-row.docs-toolbar-row-format {
+        flex-wrap: nowrap;
+        overflow: visible;
+        min-height: 44px;
+        padding: 4px 8px;
+        row-gap: 0;
+    }
+    #docs-app .docs-toolbar .toolbar-format {
+        display: flex;
+        align-items: center;
+        flex-wrap: nowrap;
+        min-width: 0;
+        gap: 4px;
+    }
+    #docs-app .docs-toolbar .toolbar-left { flex: 1 1 150px; min-width: 0; }
+    #docs-app .docs-toolbar .toolbar-center {
+        flex: 1 1 0;
+        min-width: 96px;
+        justify-content: flex-start;
+    }
+    #docs-app .docs-toolbar .toolbar-right {
+        flex: 0 0 88px;
+        min-width: 0;
+        max-width: 88px;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+    #docs-app .docs-title-input {
+        font-size: var(--id-text-md) !important;
+        min-height: 44px;
+        min-width: 0;
+        width: auto;
+        max-width: none;
+        flex: 1 1 auto;
+    }
+    #docs-app .docs-toolbar .btn-icon,
+    #docs-app .docs-toolbar .gb-cp-trigger,
+    #docs-app .docs-toolbar-row-format .btn-icon {
+        width: 44px;
+        min-width: 44px;
+        min-height: 44px;
+        height: 44px;
+        padding: 0;
+        flex: 0 0 44px;
+    }
+    #docs-app .docs-toolbar-row-format .btn-icon svg { width: 18px; height: 18px; }
+    #docs-app .toolbar-overflow-btn { min-width: 44px; min-height: 44px; }
+
+    /* Only the primary weight/emphasis controls stay on the strip. */
+    #docs-app .docs-toolbar-row-format .toolbar-format > .toolbar-group:first-child { flex: 0 0 auto; }
+
+    #docs-app .docs-toolbar .gb-command-sheet-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        min-width: 44px;
+        min-height: 44px;
+        cursor: pointer;
+        border: 1px solid var(--id-line);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-surface-solid);
+        color: var(--id-ink);
+    }
+    #docs-app .docs-toolbar .gb-command-sheet-toggle:focus-visible {
+        box-shadow: var(--id-focus);
+        outline: none;
+    }
+    #docs-app .docs-toolbar .gb-command-sheet { display: none; }
+    /* The same 44px toggle shows and hides the sheet (popovertarget toggles by
+       default); Escape and a tap outside close it too. The sheet grows from the
+       bottom edge of the canvas, so the identity row and the caret band above
+       it stay visible. */
+    #docs-app .docs-toolbar .gb-command-sheet:popover-open {
+        display: flex;
+        position: fixed;
+        inset: auto;
+        /* Fallback for browsers without anchor positioning: a bottom sheet
+           across the viewport, still bounded and scrollable. */
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        position-anchor: --docs-canvas;
+        left: anchor(--docs-canvas left);
+        bottom: anchor(--docs-canvas bottom);
+        width: anchor-size(--docs-canvas width);
+        z-index: var(--z-fixed);
+        flex-direction: column;
+        gap: 10px;
+        box-sizing: border-box;
+        max-block-size: calc(var(--gb-usable-height, 85dvh) - 132px);
+        max-block-size: min(62cqb, calc(var(--gb-usable-height, 100cqh) - 132px));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        margin: 0;
+        padding: 12px;
+        background: var(--id-surface-solid);
+        color: var(--id-ink);
+        border: 1px solid var(--id-line);
+        border-block-end: 0;
+        border-radius: var(--id-radius-control, var(--id-radius-sm)) var(--id-radius-control, var(--id-radius-sm)) 0 0;
+        box-shadow: var(--id-shadow-float);
+    }
+    #docs-app .docs-toolbar .gb-command-sheet::backdrop {
+        background: color-mix(in srgb, var(--id-overlay) 70%, transparent);
+    }
+    /* No control may cover the caret: while a sheet is open the canvas reserves
+       its height at the scroll end, so a caret or selection scrolled into view
+       always stops above the sheet and the status bar. */
+    #docs-app:has(.gb-command-sheet:popover-open) .docs-content {
+        scroll-padding-block-end: min(62cqb, calc(var(--gb-usable-height, 100cqh) - 132px));
+    }
+    #docs-app .docs-toolbar .gb-command-sheet:popover-open > .gb-command-sheet-body {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+    }
+    #docs-app .docs-toolbar .gb-command-sheet .gb-command-sheet-title {
+        display: block;
+        margin: 0;
+        color: var(--id-muted);
+        font: 600 var(--id-text-sm)/1.4 var(--id-font-sans);
+    }
+    #docs-app .docs-toolbar .gb-command-sheet-body .toolbar-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+    #docs-app .docs-toolbar .gb-command-sheet-body .toolbar-divider { display: none; }
+    #docs-app .docs-toolbar .gb-command-sheet-body .docs-select {
+        min-height: 44px;
+        height: 44px;
+        font-size: var(--id-text-md);
+    }
+    #docs-app .docs-toolbar .gb-command-sheet-body .docs-color .gb-cp-trigger {
+        min-width: 44px;
+        min-height: 44px;
+        height: 44px;
+    }
 }
 
 /* #2515 — guard contract: any file introducing a transition must also honour

@@ -56,3 +56,6 @@ video-image-to-video-failed = No se pudo generar el clip.
 video-image-to-video-error = La solicitud del clip fue rechazada.
 video-image-to-video-download = Descargar clip
 video-image-to-video-still-running = El clip aún se está renderizando. Vuelve a enviar la solicitud en un momento para comprobarlo.
+
+# CI i18n remediation
+video-image-to-video-history = Recent clips

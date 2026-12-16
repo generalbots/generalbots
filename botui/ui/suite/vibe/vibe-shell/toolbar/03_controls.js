@@ -89,6 +89,7 @@
 
     var knownProjects = [];
     var projectsInFlight = null;
+    var branchLoadSequence = 0;
 
     function projectSelect() {
         return document.getElementById("vibeShellProjectSelect");
@@ -286,25 +287,68 @@
         return document.getElementById("vibeShellBranchSelect");
     }
 
+    function setBranchBusy(busy) {
+        document.body.classList.toggle("vibe-branch-loading", busy);
+        var bar = document.getElementById("vibeShellToolbar");
+        if (bar && typeof bar.__refreshCommandState === "function") bar.__refreshCommandState();
+    }
+
+    function branchStatus(message, retry) {
+        var sel = branchSelect();
+        if (!sel || !sel.parentNode) return;
+        var node = document.getElementById("vibeBranchStatus");
+        if (!node) {
+            node = toolbarEl("span", "vibe-projects-status");
+            node.id = "vibeBranchStatus";
+            node.setAttribute("role", "status");
+            node.setAttribute("aria-live", "polite");
+            sel.parentNode.appendChild(node);
+        }
+        node.textContent = "";
+        node.style.display = message ? "inline-flex" : "none";
+        if (!message) return;
+        node.appendChild(toolbarEl("span", null, message));
+        if (retry) {
+            var button = toolbarEl("button", "btn-secondary", vibeProjectsT("action-retry", "Retry"));
+            button.type = "button";
+            button.style.cssText = "min-height:28px;padding:2px 10px;font-size:var(--id-text-xs);";
+            button.addEventListener("click", retry);
+            node.appendChild(button);
+        }
+    }
+
     function loadBranches() {
         var sel = branchSelect();
         if (!sel) return;
         var pid = S.projectId();
+        var request = { project: String(pid || ""), sequence: ++branchLoadSequence };
         if (!pid) {
+            setBranchBusy(false);
+            branchStatus("");
             sel.disabled = true;
             sel.innerHTML = "";
             sel.appendChild(toolbarEl("option", null, "—"));
             return;
         }
+        setBranchBusy(true);
+        branchStatus("");
+        sel.disabled = true;
+        sel.innerHTML = "";
+        sel.appendChild(toolbarEl("option", null, vibeProjectsT("vibe-branches-loading", "Loading branches…")));
         vibeApi("/api/vibe/projects/" + encodeURIComponent(pid) + "/branches")
             .then(function (data) {
+                if (request.sequence !== branchLoadSequence || request.project !== String(S.projectId() || "")) return;
                 var branches = (data && data.branches) || [];
                 sel.innerHTML = "";
                 if (!Array.isArray(branches) || !branches.length) {
+                    setBranchBusy(false);
                     sel.disabled = true;
-                    sel.appendChild(toolbarEl("option", null, "main"));
+                    sel.appendChild(toolbarEl("option", null, vibeProjectsT("vibe-branches-none", "No branches")));
+                    sel.value = "";
+                    document.dispatchEvent(new CustomEvent("gb:vibe-branch"));
                     return;
                 }
+                setBranchBusy(false);
                 sel.disabled = false;
                 branches.forEach(function (b) {
                     var name = typeof b === "string" ? b : (b.name || "");
@@ -314,11 +358,20 @@
                     if (typeof b === "object" && b.current) opt.selected = true;
                     sel.appendChild(opt);
                 });
+                if (!sel.value && sel.options.length) sel.selectedIndex = 0;
+                branchStatus("");
+                var bar = document.getElementById("vibeShellToolbar");
+                if (bar && typeof bar.__refreshCommandState === "function") bar.__refreshCommandState();
+                document.dispatchEvent(new CustomEvent("gb:vibe-branch"));
             })
             .catch(function () {
+                if (request.sequence !== branchLoadSequence || request.project !== String(S.projectId() || "")) return;
+                setBranchBusy(false);
                 sel.disabled = true;
                 sel.innerHTML = "";
-                sel.appendChild(toolbarEl("option", null, "—"));
+                sel.appendChild(toolbarEl("option", null, vibeProjectsT("vibe-branches-unavailable", "Branches unavailable")));
+                branchStatus(vibeProjectsT("vibe-branches-load-failed", "Could not load branches. Nothing was changed."), loadBranches);
+                document.dispatchEvent(new CustomEvent("gb:vibe-branch"));
             });
     }
 

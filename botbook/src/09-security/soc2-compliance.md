@@ -1,6 +1,6 @@
 # SOC 2 controls, evidence and reporting 🟡 BETA
 
-This page describes the SOC 2 control catalog the compliance app seeds, the
+This page describes the SOC 2 control catalog the compliance module seeds, the
 modules that collect evidence, and the reports those modules can produce. It is
 a software description, not an audit report: General Bots does not hold a SOC 2
 attestation in this repository, and nothing here should be read as one.

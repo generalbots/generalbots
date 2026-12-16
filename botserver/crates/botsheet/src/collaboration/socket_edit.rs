@@ -191,13 +191,17 @@ pub(super) async fn patch_workbook(session: &Arc<SheetSession>, writes: &[Commit
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         };
+        // The single-edit, undo and offline-replay paths all land here. Use
+        // the cached workbook topology so an external write refreshes its
+        // cross-sheet dependents and leaves the cache current (#3704).
+        let mut workbook = session.lock_workbook_graph(&sheet.worksheets);
         let outcome = super::super::handlers::cascade::recalc_after_edit(
             &mut sheet.worksheets,
             &mut graphs,
             index,
             cells,
             botsheet_core::limits::max_recalc_cells(),
-            None,
+            workbook.as_mut(),
         );
         log_partial_recalc(&outcome);
     }
@@ -207,17 +211,23 @@ pub(super) async fn patch_workbook(session: &Arc<SheetSession>, writes: &[Commit
 /// status panel yet, so at least make it explicit in the log (#3202).
 fn log_partial_recalc(outcome: &super::super::handlers::cascade::CascadeOutcome) {
     use super::super::handlers::cascade::CascadeOutcome;
-    let CascadeOutcome::Sheet(inner) = outcome else {
-        return;
+    let (total, over_cap, cyclic) = match outcome {
+        CascadeOutcome::Sheet(inner) => (
+            inner.skipped_total(),
+            inner.skipped_by_cap.len(),
+            inner.skipped_cycles.len(),
+        ),
+        CascadeOutcome::Workbook(inner) => (
+            inner.skipped_total(),
+            inner.skipped_by_cap.len(),
+            inner.skipped_cycles.len(),
+        ),
     };
-    if inner.is_complete() {
+    if total == 0 {
         return;
     }
     log::warn!(
-        "collaboration recalc left {} cells stale ({} over cap, {} cyclic)",
-        inner.skipped_total(),
-        inner.skipped_by_cap.len(),
-        inner.skipped_cycles.len()
+        "collaboration recalc left {total} cells stale ({over_cap} over cap, {cyclic} cyclic)"
     );
 }
 

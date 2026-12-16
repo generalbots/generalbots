@@ -1,3 +1,4 @@
+mod aggregate;
 mod build;
 mod helpers;
 
@@ -8,13 +9,98 @@ use axum::{
     Json,
 };
 use botsheet_core::state::SheetState;
-use botsheet_core::types::{PivotRequest, PivotResult};
+use botsheet_core::types::{PivotRequest, PivotResult, Spreadsheet, Worksheet};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use aggregate::{Aggregation, PivotAggregator};
 use build::build_pivot_worksheet;
 use helpers::{cell_to_number, cell_to_string, collect_field_index, parse_range};
+
+/// Resolve the worksheet that owns the pivot's `source_range`.
+///
+/// A selector is mandatory once a workbook has more than one tab: silently
+/// falling back to tab 0 is what made a pivot started on "Actual" read "Plan"
+/// (#3788). The captured name guards a tab that moved or was renamed between
+/// opening the dialog and pressing Run.
+fn resolve_worksheet<'a>(
+    sheet: &'a Spreadsheet,
+    requested_index: Option<usize>,
+    requested_name: Option<&str>,
+) -> Result<(usize, &'a Worksheet), (StatusCode, Json<Value>)> {
+    let worksheet_count = sheet.worksheets.len();
+    if worksheet_count == 0 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Sheet has no worksheets" })),
+        ));
+    }
+    let index = match requested_index {
+        Some(index) => index,
+        None if worksheet_count == 1 => 0,
+        None => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "error": "worksheet_index is required when the workbook has more than one worksheet",
+                    "code": "pivot_source_required",
+                    "worksheets": worksheet_count,
+                })),
+            ));
+        }
+    };
+    let worksheet = match sheet.worksheets.get(index) {
+        Some(worksheet) => worksheet,
+        None => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "error": format!(
+                        "worksheet_index {index} is out of range; the workbook has {worksheet_count} worksheets"
+                    ),
+                    "code": "pivot_source_out_of_range",
+                    "worksheets": worksheet_count,
+                })),
+            ));
+        }
+    };
+    if let Some(expected) = requested_name.map(str::trim).filter(|name| !name.is_empty()) {
+        if worksheet.name.as_str() != expected {
+            return Err((
+                StatusCode::CONFLICT,
+                Json(json!({
+                    "error": "pivot_source_changed",
+                    "code": "pivot_source_changed",
+                    "worksheet": worksheet.name.as_str(),
+                })),
+            ));
+        }
+    }
+    Ok((index, worksheet))
+}
+
+/// Serialize one measure's finalized total. `None` (an empty numeric group)
+/// stays `null`, distinct from a measured zero.
+fn measure_value(value: Option<f64>) -> Value {
+    match value {
+        Some(value) => json!(value),
+        None => Value::Null,
+    }
+}
+
+fn measure_values(values: &[Option<f64>]) -> Value {
+    Value::Array(values.iter().copied().map(measure_value).collect())
+}
+
+/// Single-measure totals keep the historical scalar shape; multiple measures
+/// become arrays in request order so unlike units are never added together.
+fn totals_value(values: &[Option<f64>]) -> Value {
+    if values.len() == 1 {
+        measure_value(values[0])
+    } else {
+        measure_values(values)
+    }
+}
 
 pub async fn handle_pivot(
     State(state): State<Arc<SheetState>>,
@@ -35,15 +121,8 @@ pub async fn handle_pivot(
         .map_err(|e| (StatusCode::NOT_FOUND, Json(json!({ "error": e }))))?;
     let sheet = session.sheet.read().await.clone();
 
-    let worksheet = match sheet.worksheets.first() {
-        Some(w) => w,
-        None => {
-            return Err((
-                StatusCode::BAD_REQUEST,
-                Json(json!({ "error": "Sheet has no worksheets" })),
-            ));
-        }
-    };
+    let (worksheet_index, worksheet) =
+        resolve_worksheet(&sheet, req.worksheet_index, req.worksheet_name.as_deref())?;
 
     let (r1, c1, r2, c2) = match req
         .source_range
@@ -104,10 +183,32 @@ pub async fn handle_pivot(
         ));
     }
 
-    let mut row_keys: BTreeSet<String> = BTreeSet::new();
-    let mut col_keys: BTreeSet<String> = BTreeSet::new();
-    let mut group_values: std::collections::HashMap<(String, String), Vec<Vec<f64>>> =
-        std::collections::HashMap::new();
+    let mut aggregations = Vec::with_capacity(value_specs.len());
+    for (index, (_, raw_agg)) in value_specs.iter().enumerate() {
+        match Aggregation::parse(raw_agg) {
+            Some(aggregation) => aggregations.push(aggregation),
+            None => {
+                let field = req
+                    .values
+                    .get(index)
+                    .map(|spec| spec.field.as_str())
+                    .unwrap_or("");
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({
+                        "error": format!(
+                            "Unsupported aggregation '{raw_agg}' for field '{field}'; use SUM, COUNT, AVG, MIN or MAX"
+                        ),
+                        "code": "pivot_unsupported_aggregation",
+                        "field": field,
+                        "agg": raw_agg,
+                    })),
+                ));
+            }
+        }
+    }
+
+    let mut aggregator = PivotAggregator::new(value_specs.len());
 
     for r in (r1 + 1)..=r2 {
         let row_key = if row_cols.is_empty() {
@@ -128,111 +229,68 @@ pub async fn handle_pivot(
                 .collect();
             parts.join("\x00")
         };
-        row_keys.insert(row_key.clone());
-        col_keys.insert(col_key.clone());
 
-        let bucket = group_values
-            .entry((row_key, col_key))
-            .or_insert_with(|| vec![Vec::new(); value_specs.len()]);
-        for (i, (col, _)) in value_specs.iter().enumerate() {
-            if let Some(n) = cell_to_number(worksheet.data.get(&format!("{r},{col}"))) {
-                bucket[i].push(n);
-            }
+        let mut observed: Vec<Option<f64>> = Vec::with_capacity(value_specs.len());
+        for (col, _) in &value_specs {
+            observed.push(cell_to_number(worksheet.data.get(&format!("{r},{col}"))));
         }
+        aggregator.observe(row_key, col_key, &observed);
     }
 
-    let row_keys_v: Vec<String> = row_keys.into_iter().collect();
-    let col_keys_v: Vec<String> = col_keys.into_iter().collect();
-
-    let aggregate = |vals: &[f64], agg: &str| -> Option<f64> {
-        if vals.is_empty() {
-            return None;
-        }
-        match agg {
-            "SUM" => Some(vals.iter().sum()),
-            "AVG" | "AVERAGE" | "MEAN" => {
-                let sum: f64 = vals.iter().sum();
-                Some(sum / vals.len() as f64)
-            }
-            "COUNT" => Some(vals.len() as f64),
-            "MIN" => vals.iter().copied().reduce(f64::min),
-            "MAX" => vals.iter().copied().reduce(f64::max),
-            _ => Some(vals.iter().sum()),
-        }
-    };
+    let aggregated = aggregator.finish(&aggregations);
 
     let mut cells: Map<String, Value> = Map::new();
-    for ((rk, ck), values) in &group_values {
-        for (i, (_, agg)) in value_specs.iter().enumerate() {
-            let agg_value = aggregate(&values[i], agg);
-            let key = format!("{rk}\x00{ck}\x00{i}");
-            if let Some(v) = agg_value {
-                cells.insert(key, json!(v));
-            } else {
-                cells.insert(key, Value::Null);
-            }
+    for ((row_key, col_key), values) in &aggregated.cells {
+        for (index, value) in values.iter().enumerate() {
+            let key = format!("{row_key}\x00{col_key}\x00{index}");
+            cells.insert(key, measure_value(*value));
         }
     }
 
     let mut row_totals: Map<String, Value> = Map::new();
-    let mut col_totals: Map<String, Value> = Map::new();
-    let mut grand_total: f64 = 0.0;
-    for rk in &row_keys_v {
-        let mut sum: f64 = 0.0;
-        let mut any = false;
-        for ck in &col_keys_v {
-            for i in 0..value_specs.len() {
-                let key = format!("{rk}\x00{ck}\x00{i}");
-                if let Some(v) = cells.get(&key).and_then(Value::as_f64) {
-                    sum += v;
-                    any = true;
-                }
-            }
-        }
-        if any {
-            row_totals.insert(rk.clone(), json!(sum));
-            grand_total += sum;
+    for row_key in &aggregated.row_keys {
+        if let Some(values) = aggregated.row_totals.get(row_key) {
+            row_totals.insert(row_key.clone(), totals_value(values));
         }
     }
-    for ck in &col_keys_v {
-        let mut sum: f64 = 0.0;
-        let mut any = false;
-        for rk in &row_keys_v {
-            for i in 0..value_specs.len() {
-                let key = format!("{rk}\x00{ck}\x00{i}");
-                if let Some(v) = cells.get(&key).and_then(Value::as_f64) {
-                    sum += v;
-                    any = true;
-                }
-            }
-        }
-        if any {
-            col_totals.insert(ck.clone(), json!(sum));
+    let mut col_totals: Map<String, Value> = Map::new();
+    for col_key in &aggregated.col_keys {
+        if let Some(values) = aggregated.col_totals.get(col_key) {
+            col_totals.insert(col_key.clone(), totals_value(values));
         }
     }
 
     let result = json!({
-        "rowKeys": row_keys_v,
-        "colKeys": col_keys_v,
+        "rowKeys": &aggregated.row_keys,
+        "colKeys": &aggregated.col_keys,
         "cells": cells,
         "rowTotals": row_totals,
         "colTotals": col_totals,
-        "grandTotal": grand_total,
+        "grandTotal": totals_value(&aggregated.grand_totals),
     });
 
     // Materialize the pivot as a second worksheet so it appears as its own tab
     // in the UI (UAT SHEET-05: "pivot table is created on a second tab").
-    let pivot_ws = build_pivot_worksheet(
-        &row_keys_v,
-        &col_keys_v,
-        &value_specs,
-        &cells,
-        &row_totals,
-        &col_totals,
-        grand_total,
-    );
+    let pivot_ws = build_pivot_worksheet(&aggregated, &value_specs);
     {
         let mut sheet_w = session.sheet.write().await;
+        // #3788 — the tab can be renamed, removed or reordered between the
+        // read that fed these totals and this commit. Re-resolve the bound
+        // worksheet before appending: a changed source is never persisted.
+        let still_bound = sheet_w
+            .worksheets
+            .get(worksheet_index)
+            .map(|current| current.name.as_str() == worksheet.name.as_str())
+            .unwrap_or(false);
+        if !still_bound {
+            return Err((
+                StatusCode::CONFLICT,
+                Json(json!({
+                    "error": "pivot_source_changed",
+                    "code": "pivot_source_changed",
+                })),
+            ));
+        }
         let mut name = "Pivot".to_string();
         if sheet_w.worksheets.iter().any(|w| w.name == name) {
             name = format!("Pivot {}", sheet_w.worksheets.len() + 1);
@@ -262,8 +320,93 @@ pub async fn handle_pivot(
         &state,
         &user_id,
         "pivot_created",
-        json!({ "sheet_id": req.sheet_id }),
+        json!({
+            "sheet_id": req.sheet_id,
+            "worksheet_index": worksheet_index,
+            "worksheet": worksheet.name.as_str(),
+        }),
     );
 
     Ok(Json(PivotResult { result }))
+}
+
+#[cfg(test)]
+mod save_tests;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use botsheet_core::types::{Spreadsheet, Worksheet};
+    use serde_json::json;
+    use std::collections::HashMap;
+
+    fn book(names: &[&str]) -> Spreadsheet {
+        let now = chrono::Utc::now();
+        Spreadsheet {
+            id: "book".to_string(),
+            name: "Book".to_string(),
+            owner_id: "owner".to_string(),
+            worksheets: names
+                .iter()
+                .map(|name| Worksheet {
+                    name: (*name).to_string(),
+                    ..Worksheet::default()
+                })
+                .collect(),
+            created_at: now,
+            updated_at: now,
+            named_ranges: None,
+            external_links: None,
+            source_bucket: None,
+            source_path: None,
+            source_bytes: None,
+            acl: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn pivot_reads_the_selected_worksheet() {
+        let sheet = book(&["Plan", "Actual"]);
+        let (index, worksheet) =
+            resolve_worksheet(&sheet, Some(1), Some("Actual")).expect("worksheet resolves");
+        assert_eq!(index, 1);
+        assert_eq!(worksheet.name, "Actual");
+    }
+
+    #[test]
+    fn pivot_accepts_a_legacy_single_sheet_request() {
+        let sheet = book(&["Plan"]);
+        let (index, worksheet) = resolve_worksheet(&sheet, None, None).expect("legacy request");
+        assert_eq!(index, 0);
+        assert_eq!(worksheet.name, "Plan");
+    }
+
+    #[test]
+    fn pivot_rejects_an_ambiguous_legacy_request() {
+        let sheet = book(&["Plan", "Actual"]);
+        let (_, Json(body)) = resolve_worksheet(&sheet, None, None).expect_err("ambiguous");
+        assert_eq!(body["code"], "pivot_source_required");
+    }
+
+    #[test]
+    fn pivot_rejects_an_out_of_range_selector() {
+        let sheet = book(&["Plan", "Actual"]);
+        let (_, Json(body)) = resolve_worksheet(&sheet, Some(9), None).expect_err("out of range");
+        assert_eq!(body["code"], "pivot_source_out_of_range");
+    }
+
+    #[test]
+    fn pivot_rejects_a_renamed_or_moved_source() {
+        let sheet = book(&["Plan", "Actual revised"]);
+        let (_, Json(body)) =
+            resolve_worksheet(&sheet, Some(1), Some("Actual")).expect_err("stale source");
+        assert_eq!(body["code"], "pivot_source_changed");
+    }
+
+    #[test]
+    fn totals_keep_one_measure_scalar_and_many_measures_separate() {
+        assert_eq!(totals_value(&[Some(110.0)]), json!(110.0));
+        assert_eq!(totals_value(&[None]), Value::Null);
+        assert_eq!(totals_value(&[Some(40.0), Some(162.5)]), json!([40.0, 162.5]));
+        assert_eq!(measure_values(&[Some(10.0), None]), json!([10.0, null]));
+    }
 }

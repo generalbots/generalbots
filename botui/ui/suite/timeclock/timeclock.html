@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/timeclock/timeclock.css">
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="timeclock-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
@@ -10,6 +11,7 @@
         <h1 data-i18n="timeclock-title">Electronic Time Clock</h1>
         <div class="tc-header-actions">
             <button class="tc-btn" id="tc-ot-open" data-i18n="timeclock-overtime-request">Request Overtime</button>
+            <button class="tc-btn" id="tc-chat-open" type="button" data-i18n="timeclock-ask-chat">Ask about this step</button>
             <button class="tc-btn" hx-get="/suite/timeclock/fragments/dashboard" hx-target="#tc-content" hx-swap="innerHTML" hx-include="#tc-punch-employee, #tc-punch-employee-manual" data-i18n="timeclock-refresh">Refresh</button>
         </div>
     </header>
@@ -58,11 +60,13 @@
 <div id="tc-ot-modal" class="tc-modal" hidden role="dialog" aria-modal="true" aria-labelledby="tc-ot-title">
     <div class="tc-modal-content">
         <h3 id="tc-ot-title" data-i18n="timeclock-overtime-request">Request Overtime</h3>
+        <p class="tc-status" id="tc-ot-background" role="status" aria-live="polite" aria-atomic="true"></p>
         <form id="tc-ot-form">
             <label><span data-i18n="timeclock-date">Date</span><input type="date" name="date" required></label>
             <label><span data-i18n="timeclock-hours">Hours</span><input type="number" name="hours" step="0.25" min="0.25" max="12" required></label>
             <label><span data-i18n="timeclock-reason">Reason</span> <textarea name="reason" rows="2" required></textarea></label>
             <label><span data-i18n="timeclock-employee">Employee</span> <select name="employee_id" id="tc-employee" required data-i18n-aria-label="timeclock-employee"><option value="" data-i18n="timeclock-employee-choose">Choose an employee…</option></select><input type="text" id="tc-employee-manual" name="employee_id" required hidden disabled data-i18n-placeholder="timeclock-employee-placeholder" data-i18n-aria-label="timeclock-employee"></label>
+            <p class="tc-status" id="tc-ot-status" role="status" aria-live="polite" aria-atomic="true"></p>
             <div class="tc-modal-actions">
                 <button type="button" class="tc-btn" id="tc-ot-cancel" data-i18n="action-cancel">Cancel</button>
                 <button type="submit" class="tc-btn tc-btn-primary" data-i18n="action-submit">Submit</button>
@@ -73,4 +77,8 @@
 
 <p class="tc-status" id="tc-status" role="status" aria-live="polite"></p>
 
+<div class="tc-chat-host" id="tc-chat-host"></div>
+
+<script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/timeclock/timeclock.js"></script>
+<script src="/suite/timeclock/timeclock-chat.js"></script>

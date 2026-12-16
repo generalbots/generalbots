@@ -1,0 +1,151 @@
+/* #4000 — word-level OCR review: queue, threshold and correction trail.
+ * Uses the identity tokens only; actions stay reachable without horizontal
+ * scrolling down to a 390 px window. */
+[data-gb-app="vision"] .vision-word-review{
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--id-space-3);
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface);
+}
+[data-gb-app="vision"] .vision-word-review-head{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+}
+[data-gb-app="vision"] .vision-word-review-head .evidence-heading{ margin: 0; }
+[data-gb-app="vision"] .vision-word-review-progress{
+  margin: 0;
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+[data-gb-app="vision"] .vision-word-review-threshold{
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 200px);
+  align-items: center;
+  gap: var(--id-space-2) var(--id-space-3);
+}
+[data-gb-app="vision"] .vision-word-review-threshold label{
+  font-size: var(--id-text-sm);
+  color: var(--id-ink);
+}
+[data-gb-app="vision"] .vision-word-review-threshold input[type="range"]{
+  width: 100%;
+  min-block-size: 44px;
+  accent-color: var(--id-accent);
+}
+[data-gb-app="vision"] .vision-word-review-explain{
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+[data-gb-app="vision"] .vision-word-review-body{
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-selected-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-selected-bg);
+}
+[data-gb-app="vision"] .vision-word-review-position,
+[data-gb-app="vision"] .vision-word-review-location{
+  margin: 0;
+  font-size: var(--id-text-sm);
+  color: var(--id-ink);
+}
+[data-gb-app="vision"] .vision-word-review-location{ color: var(--id-muted); }
+[data-gb-app="vision"] .vision-word-review-values{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--id-space-3);
+}
+[data-gb-app="vision"] .vision-word-review-field{
+  display: grid;
+  gap: var(--id-space-1);
+  min-width: min(100%, 14rem);
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+[data-gb-app="vision"] .vision-word-review-field input{
+  box-sizing: border-box;
+  width: 100%;
+  min-block-size: 44px;
+  padding: 0 var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font: 400 var(--id-text-base) var(--id-font-mono);
+}
+[data-gb-app="vision"] .vision-word-review-field input:focus-visible{
+  outline: 0;
+  box-shadow: var(--id-focus);
+}
+[data-gb-app="vision"] .vision-word-review-field code{
+  color: var(--id-selected-text);
+  font-family: var(--id-font-mono);
+}
+[data-gb-app="vision"] .vision-word-review-actions{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+}
+[data-gb-app="vision"] .vision-word-review-actions .btn,
+[data-gb-app="vision"] .vision-word-review-select{
+  min-block-size: 44px;
+}
+[data-gb-app="vision"] .vision-word-review-unscored,
+[data-gb-app="vision"] .vision-word-review-trail{
+  display: grid;
+  gap: var(--id-space-2);
+}
+[data-gb-app="vision"] .vision-word-review-unscored h5,
+[data-gb-app="vision"] .vision-word-review-trail h5{
+  margin: 0;
+  font-size: var(--id-text-sm);
+  color: var(--id-ink);
+}
+[data-gb-app="vision"] .vision-word-review-note{
+  margin: 0;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+[data-gb-app="vision"] .vision-word-review-list{
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--id-space-2);
+}
+[data-gb-app="vision"] .vision-word-review-list li{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--id-text-sm);
+  color: var(--id-ink);
+}
+[data-gb-app="vision"] .vision-word-review-index,
+[data-gb-app="vision"] .vision-word-review-noscore{
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+@container vision-content (max-width: 550px) {
+  [data-gb-app="vision"] .vision-word-review{ padding: var(--id-space-2); }
+  [data-gb-app="vision"] .vision-word-review-threshold{
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-gb-app="vision"] .vision-word-review-actions .btn{
+    flex: 1 1 calc(50% - var(--id-space-2));
+  }
+}

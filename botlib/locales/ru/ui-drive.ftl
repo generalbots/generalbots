@@ -93,6 +93,7 @@ drive-list-error-desc = Не отвечает во времени. Провер�
 drive-file-too-big = exceeds the 75 MB per-file Drive limit
 drive-upload-summary-failed = {done} uploaded, {failed} failed
 drive-upload-not-completed = Upload not completed
+drive-upload-target-fixed = Загрузка продолжается в { $path }. Смена папки не меняет место назначения.
 drive-close = Close
 
 # Shared folder grant (#3033, #3100)
@@ -126,3 +127,29 @@ drive-link-copied = Ссылка скопирована в буфер обмен
 drive-copy-failed = Не удалось скопировать ссылку в буфер обмена.
 drive-link-failed = Не удалось создать ссылку для общего доступа.
 drive-share-link-title = Ссылка для общего доступа
+
+# #3730 — next bounded page of immediate children
+drive-load-more = Загрузить ещё
+
+# #3718 — derived Office artifact classification
+artifact-classification-downgrade = Показана метка; полная водяная метка применяется к предпросмотру и экспорту.
+artifact-classification-missing = У исходного документа нет классификации; предпросмотр недоступен.
+artifact-classification-expired = Срок этого размещённого предпросмотра истёк. Откройте исходный документ для нового предпросмотра.
+artifact-classification-level-public = Открытый
+artifact-classification-level-internal = Внутренний
+artifact-classification-level-confidential = Конфиденциальный
+artifact-classification-level-restricted = Ограниченный
+artifact-classification-unknown = Классификация источника не распознана; артефакт не создан.
+artifact-classification-view-denied = У вас нет разрешения на просмотр этого документа.
+artifact-classification-expiry-missing = Для временного экспорта требуется политика истечения срока.
+artifact-classification-label-missing = Отсутствует метка классификации источника; артефакт не создан.
+artifact-classification-label-missing-alt = Попросите владельца документа задать метку классификации и повторите попытку.
+artifact-classification-search-excerpt = Поисковый фрагмент лишил бы артефакт обязательной метки и водяного знака.
+artifact-classification-search-excerpt-alt = Откройте предпросмотр с меткой вместо индексирования фрагмента.
+artifact-classification-reshare-policy = Политика источника не разрешает повторный обмен этим производным объектом.
+artifact-classification-reshare-audience = Политика источника не содержит утверждённой аудитории для этого производного объекта.
+artifact-classification-print-denied = Печать — отдельное разрешение от просмотра или экспорта.
+artifact-classification-download-denied = Долговечная копия требует явного разрешения на скачивание.
+artifact-classification-export-denied = Экспорт — отдельное разрешение от просмотра, печати или повторного обмена.
+artifact-classification-export-policy = Политика классификации источника не разрешает экспорт.
+artifact-classification-export-policy-alt = Попросите владельца документа копию, одобренную для экспорта.

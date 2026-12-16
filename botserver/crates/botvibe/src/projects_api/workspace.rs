@@ -150,6 +150,10 @@ pub(crate) async fn create_project(
             if p.source_control == "github" || p.source_control == "import" {
                 if let Err(e) = crate::git_mode::ensure_github_clone(&p).await {
                     log::error!("github-mode wiring for project {} failed: {e}", p.id);
+                    if let Err(de) = registry.delete(p.id) {
+                        log::error!("compensating delete for failed checkout {} failed: {de}", p.id);
+                    }
+                    return err_response(format!("source checkout failed: {e}"));
                 }
             } else if p.source_control == "git" {
                 if let Err(e) = crate::git_mode::ensure_git_repo(&p).await {

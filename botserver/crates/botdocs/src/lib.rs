@@ -42,9 +42,11 @@ pub mod storage_docx_hf;
 pub mod docx_source_types;
 pub mod storage_docx_source;
 pub mod storage_drive;
+pub mod storage_drive_listing;
 pub mod storage_drive_package;
 pub mod storage_save_back;
 pub mod storage_save_back_error;
+pub mod storage_save_version;
 pub mod types;
 pub mod types_core;
 pub mod types_requests;
@@ -116,6 +118,11 @@ pub fn configure_docs_routes() -> Router<Arc<DocState>> {
         .route(
             "/api/docs/delete",
             axum::routing::post(handle_delete_document),
+        )
+        // #3718 — the source classification uses the same write gate as a save.
+        .route(
+            "/api/docs/classification",
+            axum::routing::post(handle_set_classification),
         )
         .route(
             "/api/docs/new",

@@ -22,6 +22,24 @@
     background: var(--id-surface-solid);
 }
 
+/* #3814 — the phone drawer toggle must live outside the translated rail,
+ * otherwise the only affordance to open the mailboxes slides off-screen.
+ * It is hidden above the compact breakpoint and keeps a 44px tap target. */
+.mail-mobile-actions {
+    display: none;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--id-space-2);
+}
+
+.mail-drawer-toggle {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--id-line);
+    background: var(--id-surface-solid);
+}
+
 .mail-account-switch {
     flex: 1;
     min-width: 0;

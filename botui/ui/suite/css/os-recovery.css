@@ -20,6 +20,7 @@
 }
 .gb-recovery-card h1 { font-size: var(--text-2xl); margin: 0 0 12px; }
 .gb-recovery-card p { font-size: var(--text-sm); color: var(--text-muted); margin-bottom: 24px; }
+.gb-recovery-detail { min-height: 1.4em; font-size: var(--text-xs); }
 .gb-recovery-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .gb-recovery-btn {
   min-height: 44px; padding: 0 16px; border: 1px solid var(--border);

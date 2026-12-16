@@ -17,7 +17,11 @@
     if (M.cutoverMount && typeof M.cutoverMount.render === "function") M.cutoverMount.render();
   }
 
+  var latestLoad = 0;
+
   function load() {
+    var loadId = ++latestLoad;
+    var jobId = state.jobId;
     if (!state.jobId && state.source !== "preview") {
       var missing = new Error("no_job");
       missing.code = "no_job";
@@ -28,11 +32,17 @@
     }
     M.status(M.t("migration-cutover-loading", "Reading the cutover document from the engine…"), "info");
     return M.cutoverApi.load().then(function (document) {
+      if (loadId !== latestLoad || jobId !== state.jobId) return false;
+      state.cutover.impactJobId = jobId;
+      state.cutover.impactStale = false;
       C.ingest(document);
       refresh();
       M.status(M.t("migration-cutover-loaded", "Cutover document loaded."), "ok");
       return true;
     }).catch(function (error) {
+      if (loadId !== latestLoad || jobId !== state.jobId) return false;
+      state.cutover.impactJobId = null;
+      state.cutover.impactStale = false;
       C.fail(error);
       refresh();
       M.status(M.cutoverApi.describe(error), "error");
@@ -60,16 +70,33 @@
       M.status(C.whyDisabled(action), "error");
       return Promise.resolve(false);
     }
+    ++latestLoad;
+    var jobId = state.jobId;
     C.busy(name);
     return request().then(function (payload) {
       C.busy("");
+      if (jobId !== state.jobId) return false;
+      ++latestLoad;
+      state.cutover.impactJobId = jobId;
+      state.cutover.impactStale = false;
       ingestResponse(payload);
       M.status(M.t("migration-cutover-action-done", "The engine recorded the step."), "ok");
       return true;
     }).catch(function (error) {
       C.busy("");
+      if (jobId !== state.jobId) return false;
+      var code = error && (error.detailCode || error.code);
+      if (code === "xrm_cutover_revision_changed") {
+        state.cutover.impactStale = true;
+        M.status(M.t("migration-rollback-impact-obsolete",
+          "This assessment is obsolete: the cutover revision changed. Refresh before using it."), "error");
+      } else if (code === "xrm_cutover_recovery_expired") {
+        M.status(M.t("migration-rollback-impact-expired",
+          "The recorded recovery deadline has passed."), "error");
+      } else {
+        M.status(M.cutoverApi.describe(error), "error");
+      }
       refresh();
-      M.status(M.cutoverApi.describe(error), "error");
       return false;
     });
   }
@@ -81,6 +108,7 @@
 
   function actions() {
     return {
+      "refresh-impact": load,
       approve: function () {
         return run("approve", function () {
           return M.cutoverApi.approve({
@@ -130,8 +158,18 @@
             "Type ROLLBACK to confirm the rollback."), "error");
           return Promise.resolve(false);
         }
+        if (state.cutover.impactStale) {
+          M.status(M.t("migration-rollback-impact-refresh-required",
+            "The impact assessment is obsolete. Refresh it before rolling back."), "error");
+          return Promise.resolve(false);
+        }
         return run("rollback", function () {
-          return M.cutoverApi.rollback({ reason: state.cutover.rollbackReason });
+          var impact = state.cutover.impactJobId === state.jobId && C.section("rollback_impact");
+          return M.cutoverApi.rollback({
+            reason: state.cutover.rollbackReason,
+            impact_revision: impact && impact.cutover_revision || null,
+            impact_observation: impact && impact.observation_id || null
+          });
         });
       },
       decommission: function () {
@@ -149,19 +187,19 @@
           M.status(C.whyDisabled("verify-report"), "error");
           return Promise.resolve(false);
         }
-        window.open(M.cutoverApi.reportUrl("verification"), "_blank", "noopener");
+        window.GBOpen.external(M.cutoverApi.reportUrl("verification"));
         M.status(M.t("migration-cutover-verify-downloading",
           "The verification report is opening in a new tab."), "ok");
         return Promise.resolve(true);
       },
       "manifest-json": function () {
-        window.open(M.api.manifestUrl("json"), "_blank", "noopener");
+        window.GBOpen.external(M.api.manifestUrl("json"));
         M.status(M.t("migration-cutover-manifest-downloading",
           "The decommission manifest is opening in a new tab."), "ok");
         return Promise.resolve(true);
       },
       "manifest-csv": function () {
-        window.open(M.api.manifestUrl("csv"), "_blank", "noopener");
+        window.GBOpen.external(M.api.manifestUrl("csv"));
         M.status(M.t("migration-cutover-manifest-downloading",
           "The decommission manifest is opening in a new tab."), "ok");
         return Promise.resolve(true);

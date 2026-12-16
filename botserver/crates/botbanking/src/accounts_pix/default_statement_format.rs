@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn default_statement_format() -> String { "pdf".to_string() }
+pub(super) fn default_statement_format() -> String { "txt".to_string() }
 pub async fn download_statement(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
@@ -31,7 +31,7 @@ pub async fn download_statement(
     };
     let body = format!(
         "GENERALBOTS STATEMENT\nAccount: {}\nPeriod: {}\nOpening: {}\nClosing: {}\nGenerated: {}\nFormat: {}\n",
-        r.account_label, r.period, r.opening, r.closing, r.generated_at.format("%Y-%m-%d %H:%M:%S"), r.format
+        r.account_label, r.period, r.opening, r.closing, r.generated_at.format("%Y-%m-%d %H:%M:%S"), "txt"
     );
     let mut headers = HeaderMap::new();
     headers.insert(
@@ -67,7 +67,8 @@ pub async fn list_statements(headers: HeaderMap) -> Result<Json<Vec<Statement>>,
         ok(rows.into_iter().map(|r| Statement {
             id: r.id, period: r.period, account_label: r.account_label,
             opening: decimal_to_string(r.opening), closing: decimal_to_string(r.closing),
-            generated_at: r.generated_at, format: r.format,
+            generated_at: r.generated_at,
+            format: if r.format.eq_ignore_ascii_case("pdf") { "txt".to_string() } else { r.format },
         }).collect())
     })
 }
@@ -77,6 +78,10 @@ pub async fn create_statement(
 ) -> Result<Json<Statement>, (StatusCode, String)> {
     if req.period.trim().is_empty() {
         return Err((StatusCode::BAD_REQUEST, "period is required".to_string()));
+    }
+    let requested_format = req.format.trim().to_ascii_lowercase();
+    if requested_format != "txt" && requested_format != "text" {
+        return Err((StatusCode::UNPROCESSABLE_ENTITY, "Only UTF-8 text statements are currently available".to_string()));
     }
     let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
@@ -98,7 +103,7 @@ pub async fn create_statement(
     .map_err(db::map_diesel_err)?;
     let (label, balance) = match acct {
         Some(a) => (format!("{} {}", a.bank, a.account_number), a.balance),
-        None => (req.period.clone(), Decimal::ZERO),
+        None => return Err((StatusCode::NOT_FOUND, "Selected account was not found".to_string())),
     };
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -112,13 +117,13 @@ pub async fn create_statement(
     .bind::<diesel::sql_types::Text, _>(&req.period)
     .bind::<diesel::sql_types::Numeric, _>(balance)
     .bind::<diesel::sql_types::Timestamptz, _>(now)
-    .bind::<diesel::sql_types::Text, _>(&req.format)
+    .bind::<diesel::sql_types::Text, _>("txt")
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
     ok(Statement {
         id, period: req.period, account_label: label,
         opening: decimal_to_string(balance), closing: decimal_to_string(balance),
-        generated_at: now, format: req.format,
+        generated_at: now, format: "txt".to_string(),
     })
 }
 

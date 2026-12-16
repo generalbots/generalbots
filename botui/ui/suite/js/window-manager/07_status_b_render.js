@@ -3,6 +3,7 @@
   var _I = window.__GBStatusInternal || {};
   var WM = _I.WM, WindowManager = _I.WindowManager;
   var store = _I.store, listeners = _I.listeners, helpTexts = _I.helpTexts;
+  var closedApps = _I.closedApps;
   var translate = _I.translate, escapeHtml = _I.escapeHtml, appTitle = _I.appTitle, appDescription = _I.appDescription;
   var defaultPayload = _I.defaultPayload, buildPayload = _I.buildPayload, statusBarFor = _I.statusBarFor, applyHelp = _I.applyHelp, renderSlot = _I.renderSlot;
   var normalizeState = _I.normalizeState;
@@ -123,9 +124,14 @@
     });
   }
 
-  function listenApp(id) {
+  function listenApp(id, reopen) {
     var key = String(id || "");
-    if (!key || listeners[key]) return;
+    if (!key) return;
+    // #3671 — an explicit open clears the close tombstone; a late status call
+    // for a closed window must not resurrect its channel.
+    if (reopen) delete closedApps[key];
+    else if (closedApps[key]) return;
+    if (listeners[key]) return;
     var handler = function (event) {
       var detail = event && event.detail ? event.detail : {};
       if (detail.source === "window-manager") return;
@@ -133,6 +139,25 @@
     };
     listeners[key] = handler;
     document.addEventListener("gb:status:" + key, handler);
+  }
+
+  /* #3671 — the per-window status channel belongs to the window instance.
+   * `gb-window-close` (single close and Close all alike) removes the listener
+   * and the status snapshot, so `app-<stamp>-<rand>` windows never pile up a
+   * gb:status channel (and a store entry) per reopen. The id keeps working:
+   * the next open re-registers it through `_statusBarInit`. The tombstone
+   * keeps a in-flight poll callback from re-arming the channel after close. */
+  function disposeApp(id) {
+    var key = String(id || "");
+    if (!key) return false;
+    var handler = listeners[key];
+    if (handler) {
+      document.removeEventListener("gb:status:" + key, handler);
+      delete listeners[key];
+    }
+    closedApps[key] = true;
+    delete store[key];
+    return true;
   }
 
   function activeWindowId() {
@@ -146,6 +171,9 @@
     }
     var id = String(appId || activeWindowId() || "");
     if (!id) return null;
+    // #3671 — no orphan update: a closed window ignores a late status write
+    // (an in-flight poll resolving after close) until it is reopened.
+    if (closedApps[id]) return null;
     listenApp(id);
     var next = buildPayload(id, patch || {});
     store[id] = next;
@@ -160,6 +188,7 @@
     }
     var id = String(appId || activeWindowId() || "");
     if (!id) return null;
+    if (closedApps[id]) return null;
     listenApp(id);
     var next = defaultPayload(id);
     store[id] = next;
@@ -213,7 +242,8 @@
   }
 
 
-  _I.renderStatus = renderStatus; _I.emitStatus = emitStatus; _I.listenApp = listenApp; _I.activeWindowId = activeWindowId;
+  _I.renderStatus = renderStatus; _I.emitStatus = emitStatus; _I.listenApp = listenApp; _I.disposeApp = disposeApp;
+  _I.activeWindowId = activeWindowId;
   _I.setStatus = setStatus; _I.clearStatus = clearStatus; _I.getStatus = getStatus; _I.controller = controller;
   _I.resolveTarget = resolveTarget;
 })(window);

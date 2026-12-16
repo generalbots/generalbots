@@ -9,8 +9,10 @@
  */
 (function (window, document) {
     var TAB_KEY = "gb-campaigns-tab";
+    var DRAFT_KEY = "gb-campaigns-template-draft";
     var VIEWS = ["all", "lists", "templates"];
     var instance = null;
+    var draftMemory = null;
 
     function t(key, fallback, params) {
         var text = typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -42,6 +44,34 @@
         try { localStorage.setItem(TAB_KEY, view); } catch (e) { /* private mode */ }
     }
 
+    /* #3614 — remember the template selection, its unsaved fields and the
+       campaign that sent the person back. Session storage keeps it across a
+       view/window reopen without inventing a server-side draft. */
+    function storedDraft() {
+        if (draftMemory) return draftMemory;
+        try {
+            var raw = window.sessionStorage && window.sessionStorage.getItem(DRAFT_KEY);
+            if (raw) return JSON.parse(raw);
+        } catch (e) { /* private mode or malformed */ }
+        return null;
+    }
+
+    function rememberDraft(snapshot) {
+        if (!snapshot) return null;
+        draftMemory = snapshot;
+        try {
+            if (window.sessionStorage) window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(snapshot));
+        } catch (e) { /* private mode */ }
+        return snapshot;
+    }
+
+    function clearDraft() {
+        draftMemory = null;
+        try {
+            if (window.sessionStorage) window.sessionStorage.removeItem(DRAFT_KEY);
+        } catch (e) { /* private mode */ }
+    }
+
     function syncUrl(view, templateId, mode) {
         var path = String(window.location.pathname || "");
         if (path !== "/campaigns" && path !== "/campaigns/") return;
@@ -64,6 +94,11 @@
         var root = appRoot();
         if (!root) return [];
         return Array.prototype.slice.call(root.querySelectorAll(".xrm-tab[data-view]"));
+    }
+
+    function current() {
+        var active = tabs().filter(function (tab) { return tab.classList.contains("active"); })[0];
+        return active ? active.dataset.view : "all";
     }
 
     function waitForCore(callback) {
@@ -113,13 +148,87 @@
             root: host,
             context: "campaigns",
             onUse: useTemplate,
+            onSuspend: rememberDraft,
+            onSaved: clearDraft,
+            onBackToCampaign: function (row, snapshot) {
+                if (snapshot) rememberDraft(snapshot);
+                var id = row && (row.campaign_id || row.id);
+                activate("all", {
+                    persist: true,
+                    loadMonitor: true,
+                    focusCampaign: id,
+                    focusRevision: row && (row.pinned_version || row.pinnedVersion),
+                    focusName: row && row.name,
+                });
+            },
         });
         return instance;
+    }
+
+    function captureTemplateDraft() {
+        if (instance && typeof instance.suspend === "function") {
+            var snapshot = instance.suspend();
+            if (snapshot) return rememberDraft(snapshot);
+        }
+        return storedDraft();
+    }
+
+    function restoreTemplateDraft(mounted) {
+        if (!mounted || typeof mounted.resumeDraft !== "function") return null;
+        // Clicking the already-active Templates tab must not replace fields the
+        // person is editing with an older snapshot.
+        if (typeof mounted.isEditing === "function" && mounted.isEditing()) return null;
+        var snapshot = storedDraft();
+        if (!snapshot) return null;
+        return mounted.resumeDraft(snapshot) ? snapshot : null;
+    }
+
+    function focusCampaignRow(id, revision, name) {
+        var root = appRoot();
+        var status = document.getElementById("campaigns-status");
+        if (!id || !root) return;
+        // A channel filter must not hide the campaign being returned to.
+        if (window.CampStudio && window.CampStudio.state && window.CampStudio.state.monitorFilter !== "all") {
+            window.CampStudio.state.monitorFilter = "all";
+            Array.prototype.forEach.call(document.querySelectorAll("[data-monitor-filter]"), function (chip) {
+                var on = chip.getAttribute("data-monitor-filter") === "all";
+                chip.classList.toggle("active", on);
+                chip.setAttribute("aria-pressed", on ? "true" : "false");
+            });
+            if (window.CampStudio.monitor && typeof window.CampStudio.monitor.render === "function") {
+                window.CampStudio.monitor.render();
+            }
+        }
+        var encoded = encodeURIComponent(String(id));
+        var attempts = 0;
+        (function tick() {
+            var row = root.querySelector('#studio-monitor-body tr[data-id="' + encoded + '"]');
+            if (row) {
+                row.classList.add("is-return-target");
+                row.tabIndex = -1;
+                if (typeof row.focus === "function") row.focus();
+                if (typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "center" });
+                if (status) {
+                    var text = t("campaigns-template-draft-kept",
+                        "Back to {campaign}. Your template draft is kept.",
+                        { campaign: name || String(id) });
+                    if (revision) {
+                        text += " · " + t("templates-revision", "Revision {revision}", { revision: revision });
+                    }
+                    status.textContent = text;
+                }
+                return;
+            }
+            attempts += 1;
+            if (attempts > 100) return;
+            window.setTimeout(tick, 50);
+        })();
     }
 
     function activate(view, options) {
         var opts = options || {};
         if (VIEWS.indexOf(view) === -1) view = "all";
+        if (current() === "templates" && view !== "templates") captureTemplateDraft();
         tabs().forEach(function (tab) {
             var on = tab.dataset.view === view;
             tab.classList.toggle("active", on);
@@ -130,23 +239,47 @@
             if (node) node.classList.toggle("active", name === view);
         });
 
+        var monitorLoad = null;
         if (view === "templates") {
             var host = document.getElementById("campaigns-templates-host");
             waitForCore(function () {
                 var mounted = mountTemplates(host);
-                if (mounted && opts.template) {
-                    mounted.ready.then(function () {
+                if (!mounted) return;
+                mounted.ready.then(function () {
+                    if (opts.template) {
                         mounted.openTemplate(opts.template, opts.mode || "edit");
-                    });
-                }
+                        return;
+                    }
+                    var restored = restoreTemplateDraft(mounted);
+                    if (restored) {
+                        var status = document.getElementById("campaigns-status");
+                        if (status) {
+                            status.textContent = t(
+                                "campaigns-template-draft-restored",
+                                "Restored your unsaved template draft for {template}.",
+                                { template: (restored.template && restored.template.name) || "" }
+                            );
+                        }
+                    }
+                });
             });
         } else if (view === "all" && window.CampStudio && opts.loadMonitor) {
-            window.CampStudio.monitor.load();
+            monitorLoad = window.CampStudio.monitor.load();
         }
 
         if (opts.persist) {
             saveTab(view);
             syncUrl(view, opts.template || "", opts.mode || "");
+        }
+
+        if (view === "all" && opts.focusCampaign) {
+            var focus = function () {
+                focusCampaignRow(opts.focusCampaign, opts.focusRevision, opts.focusName);
+            };
+            // Let a monitor refresh repaint before focusing so the return does
+            // not land on a row the reload is about to replace.
+            if (monitorLoad && typeof monitorLoad.then === "function") monitorLoad.then(focus, focus);
+            else focus();
         }
     }
 
@@ -187,10 +320,11 @@
 
     window.GBCampaignsTabs = {
         activate: activate,
-        current: function () {
-            var active = tabs().filter(function (tab) { return tab.classList.contains("active"); })[0];
-            return active ? active.dataset.view : "all";
-        },
+        current: current,
+        rememberDraft: rememberDraft,
+        draft: storedDraft,
+        clearDraft: clearDraft,
+        focusCampaignRow: focusCampaignRow,
     };
 
     if (document.readyState === "loading") {

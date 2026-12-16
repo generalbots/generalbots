@@ -1,0 +1,145 @@
+/* #3999 — the pre-processing area selection over the uploaded image.
+ *
+ * The stage shrinks to the rendered image so a percentage rectangle maps to the
+ * same pixels the crop reads. Everything visual comes from identity tokens.
+ */
+[data-gb-app="vision"] .vision-source-stage{
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  touch-action: none;
+}
+[data-gb-app="vision"] .vision-source-stage img{
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 260px;
+  margin: 0 auto;
+  background: var(--id-fill);
+}
+[data-gb-app="vision"] .vision-selection-layer{
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+[data-gb-app="vision"] .vision-selection-layer[hidden]{
+  display: none;
+}
+[data-gb-app="vision"] .vision-selection-box{
+  position: absolute;
+  min-width: 1%;
+  min-height: 1%;
+  border: 2px solid var(--id-accent);
+  border-radius: var(--id-radius-control);
+  background: var(--id-accent-soft);
+  box-shadow: 0 0 0 100vmax var(--id-overlay);
+  cursor: move;
+  touch-action: none;
+}
+[data-gb-app="vision"] .vision-selection-box:focus-visible{
+  outline: 2px solid var(--id-accent-text);
+  outline-offset: 2px;
+}
+[data-gb-app="vision"] .vision-selection-handle{
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--id-accent);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-surface-solid);
+  touch-action: none;
+}
+[data-gb-app="vision"] .vision-selection-handle::after{
+  content: "";
+  position: absolute;
+  inset: -13px;
+}
+[data-gb-app="vision"] .vision-selection-handle[data-handle="nw"]{ left: -9px; top: -9px; cursor: nwse-resize; }
+[data-gb-app="vision"] .vision-selection-handle[data-handle="ne"]{ right: -9px; top: -9px; cursor: nesw-resize; }
+[data-gb-app="vision"] .vision-selection-handle[data-handle="sw"]{ left: -9px; bottom: -9px; cursor: nesw-resize; }
+[data-gb-app="vision"] .vision-selection-handle[data-handle="se"]{ right: -9px; bottom: -9px; cursor: nwse-resize; }
+
+[data-gb-app="vision"] .vision-selection-controls{
+  padding: var(--id-space-2);
+  border-top: 1px solid var(--id-line);
+}
+[data-gb-app="vision"] .vision-selection-controls[hidden]{
+  display: none;
+}
+[data-gb-app="vision"] .vision-selection-actions{
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+}
+[data-gb-app="vision"] .vision-selection-actions .btn{
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+[data-gb-app="vision"] .vision-selection-bounds{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--id-space-2);
+  margin-top: var(--id-space-2);
+}
+[data-gb-app="vision"] .vision-selection-bounds label{
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+[data-gb-app="vision"] .vision-selection-bounds input{
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font: inherit;
+}
+[data-gb-app="vision"] .vision-selection-bounds input:focus-visible{
+  outline: none;
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+}
+[data-gb-app="vision"] .vision-selection-hint,
+[data-gb-app="vision"] .vision-selection-status{
+  margin: var(--id-space-2) 0 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  overflow-wrap: anywhere;
+}
+[data-gb-app="vision"] .vision-selection-status[data-tone="danger"]{
+  color: var(--id-danger-text);
+  font-weight: 600;
+}
+[data-gb-app="vision"] .vision-selection-stale{
+  margin: 0 0 var(--id-space-3);
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-danger-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+  font-size: var(--id-text-sm);
+}
+
+/* A narrow app window stacks the preview above the results; the bounds keep
+ * two columns so the six controls never force sideways scrolling. */
+@media (max-width: 550px){
+  [data-gb-app="vision"] .results-layout:has(.upload-preview:not([hidden])){
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-gb-app="vision"] .vision-selection-actions .btn{
+    flex: 1 1 100%;
+  }
+  [data-gb-app="vision"] .vision-selection-bounds{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -40,3 +40,4 @@ entity-chat-question-required = 先に質問を入力してください。
 entity-chat-type-campaign = キャンペーン
 entity-chat-type-event = イベント
 entity-chat-type-approval = 承認
+entity-chat-notes-included = Speaker notes (private draft):

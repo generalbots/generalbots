@@ -8,7 +8,10 @@
   var MAX_ROWS = 1000;
   var MAX_COLS = 256;
 
-  var cache = new Map();  
+  var cache = new Map();
+  var maxBytes = D.CELL_CACHE_MAX_BYTES || 1024 * 1024;
+  var retainedBytes = 0;
+  var scope = sessionScope();
   var installed = false;
 
   function ctxOf(ctx) {
@@ -34,14 +37,43 @@
     return typeof D.WORKSHEET_INDEX === "number" ? D.WORKSHEET_INDEX : 0;
   }
 
+  function sessionScope() {
+    return D.cellCacheSessionScope ? D.cellCacheSessionScope() : "";
+  }
+
+  function syncScope() {
+    var current = sessionScope();
+    if (current === scope) return;
+    cache.clear();
+    retainedBytes = 0;
+    scope = current;
+  }
+
+  function remove(key) {
+    var entry = cache.get(key);
+    if (!entry) return;
+    retainedBytes -= entry.bytes;
+    cache.delete(key);
+  }
+
   function touch(key, entry) {
-    if (cache.has(key)) cache.delete(key);
+    remove(key);
+    if (entry.bytes > maxBytes) return;
     cache.set(key, entry);
-    while (cache.size > MAX_ENTRIES) {
-      var oldest = cache.keys().next();
-      if (oldest.done) break;
-      cache.delete(oldest.value);
+    retainedBytes += entry.bytes;
+    while (cache.size > MAX_ENTRIES || retainedBytes > maxBytes) {
+      remove(cache.keys().next().value);
     }
+  }
+
+  function windowBytes(cells, key) {
+    if (!D.cellByteSize) return Infinity;
+    var bytes = 64 + key.length * 2;
+    for (var coord of Object.keys(cells)) {
+      bytes += 2 * coord.length + D.cellByteSize(cells[coord]);
+      if (bytes > maxBytes) break;
+    }
+    return bytes;
   }
 
   function parseA1(ref) {
@@ -66,10 +98,18 @@
 
   function getWindow(range, ctx) {
     try {
+      syncScope();
+      var issuedScope = scope;
       var normalized = String(range || "").trim().toUpperCase();
       if (!withinBudget(normalized)) return Promise.resolve(null);
       var sheetId = sheetIdFor(ctx);
       if (!sheetId) return Promise.resolve(null);
+      // The unsaved "current" scratch workbook has no server session, so
+      // `/window` 404s; leave it to the original `/api/sheet/range` call,
+      // which serves the scratch workbook in memory.
+      if (typeof D.isRealSheetId === "function" && !D.isRealSheetId(sheetId)) {
+        return Promise.resolve(null);
+      }
       var ws = wsIndexFor(ctx);
       var key = String(sheetId) + "|" + ws + "|" + normalized;
       var prior = cache.get(key);
@@ -81,6 +121,7 @@
 
       return fetch(url, { method: "GET", headers: headers })
         .then(function (response) {
+          if (issuedScope !== sessionScope()) return null;
           if (response && response.status === 304) {
             if (prior && prior.cells) {
               touch(key, prior);
@@ -99,16 +140,17 @@
           var etag = (response.headers && typeof response.headers.get === "function")
             ? response.headers.get("etag") : null;
           return response.json().then(function (body) {
-            if (!body || typeof body !== "object") return null;
+            if (issuedScope !== sessionScope() || !body || typeof body !== "object") return null;
             var cells = (body.cells && typeof body.cells === "object" && !Array.isArray(body.cells))
               ? body.cells : null;
             if (!cells) return null;
             var entry = {
               cells: cells,
+              bytes: windowBytes(cells, key),
               version: (typeof body.version === "number") ? body.version : null,
               range: (typeof body.range === "string") ? body.range : normalized,
               worksheet: ws,
-              etag: (typeof etag === "string" && etag) ? etag : (prior ? prior.etag : null)
+              etag: (typeof etag === "string" && etag) ? etag : null
             };
             touch(key, entry);
             return {
@@ -129,12 +171,13 @@
 
   function invalidate(ctx) {
     try {
+      syncScope();
       var sheetId = sheetIdFor(ctx);
       var ws = wsIndexFor(ctx);
       var prefix = String(sheetId) + "|" + ws + "|";
       var keys = Array.from(cache.keys());
       for (var i = 0; i < keys.length; i++) {
-        if (keys[i].indexOf(prefix) === 0) cache.delete(keys[i]);
+        if (keys[i].indexOf(prefix) === 0) remove(keys[i]);
       }
     } catch (err) {   }
   }
@@ -154,7 +197,9 @@
         return original.call(api, startRow, startCol, endRow, endCol, ctx);
       }
       var range = colName(startCol) + (startRow + 1) + ":" + colName(endCol) + (endRow + 1);
+      var issuedScope = sessionScope();
       return getWindow(range, ctx).then(function (res) {
+        if (issuedScope !== sessionScope()) throw new Error("sheet session changed");
         if (res && res.cells && typeof res.cells === "object") {
           return { cells: res.cells };
         }
@@ -172,8 +217,13 @@
     invalidate: invalidate,
     installPrefetch: installPrefetch,
     ensureInstalled: installPrefetch,
-    cacheSize: function () { return cache.size; }
+    cacheSize: function () { syncScope(); return cache.size; },
+    cacheBytes: function () { syncScope(); return retainedBytes; }
   };
 
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("gb:session:ready", syncScope);
+    window.addEventListener("gb:session:cleared", syncScope);
+  }
   installPrefetch();
 })();

@@ -64,7 +64,44 @@
   }
 
   function mobile() {
+    var shell = document.getElementById("mailTplSlot1") || layout();
+    if (shell && shell.clientWidth && shell.clientWidth <= 720) return true;
     return !!(window.matchMedia && window.matchMedia("(max-width: 720px)").matches);
+  }
+
+  /* #3814 — two owners for one drawer: the in-rail toggle on wide screens and
+   * the toolbar toggle that stays visible while the rail is off-canvas. */
+  function railToggles() {
+    return ["mail-rail-toggle", "mail-drawer-toggle"].map(function (id) {
+      return document.getElementById(id);
+    }).filter(Boolean);
+  }
+
+  function markRailExpanded(expanded) {
+    railToggles().forEach(function (toggle) {
+      toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+      toggle.setAttribute("data-i18n-title", expanded ? "mail-rail-collapse" : "mail-rail-expand");
+      toggle.title = expanded
+        ? t("mail-rail-collapse", "Collapse mailboxes")
+        : t("mail-rail-expand", "Expand mailboxes");
+    });
+  }
+
+  /* #3814 — the off-canvas drawer is only a visual translation: while closed
+   * the <aside> must also leave the tab order and the accessibility tree, so
+   * a hidden folder can never receive focus. `inert` blocks Tab and
+   * programmatic focus alike; aria-hidden mirrors the state for assistive
+   * technology. On wide screens the rail stays visible and focusable. */
+  function setDrawerInert(inert) {
+    var sidebar = document.getElementById("mail-sidebar");
+    if (!sidebar) return;
+    if (inert) {
+      sidebar.setAttribute("inert", "");
+      sidebar.setAttribute("aria-hidden", "true");
+      return;
+    }
+    sidebar.removeAttribute("inert");
+    sidebar.removeAttribute("aria-hidden");
   }
 
   function applyRail(collapsed) {
@@ -73,13 +110,8 @@
     var phone = mobile();
     root.classList.toggle("is-rail-collapsed", phone ? false : !!collapsed);
     root.classList.toggle("is-rail-open", phone ? !collapsed : false);
-    var toggle = document.getElementById("mail-rail-toggle");
-    if (!toggle) return;
-    toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
-    toggle.setAttribute("data-i18n-title", collapsed ? "mail-rail-expand" : "mail-rail-collapse");
-    toggle.title = collapsed
-      ? t("mail-rail-expand", "Expand mailboxes")
-      : t("mail-rail-collapse", "Collapse mailboxes");
+    setDrawerInert(phone && !!collapsed);
+    markRailExpanded(!collapsed);
   }
 
   function applyDensity(mode) {
@@ -234,23 +266,57 @@
     });
   }
 
-  function bind() {
-    var rail = document.getElementById("mail-rail-toggle");
-    if (rail && !rail.dataset.mailBound) {
-      rail.dataset.mailBound = "1";
-      rail.addEventListener("click", function () {
-        var root = layout();
-        if (!root) return;
-        if (mobile()) {
-          var open = root.classList.toggle("is-rail-open");
-          rail.setAttribute("aria-expanded", open ? "true" : "false");
-          return;
-        }
-        var next = !root.classList.contains("is-rail-collapsed");
-        writePrefs({ rail: !next });
-        applyRail(next);
-      });
+  function flipRail() {
+    var root = layout();
+    if (!root) return;
+    if (mobile()) {
+      var open = root.classList.toggle("is-rail-open");
+      setDrawerInert(!open);
+      markRailExpanded(open);
+      if (!open) {
+        /* The pressed control is inside the drawer that just became inert;
+         * move focus to the visible toolbar toggle instead of losing it. */
+        var visibleToggle = document.getElementById("mail-drawer-toggle");
+        if (visibleToggle) visibleToggle.focus();
+      }
+      return;
     }
+    var next = !root.classList.contains("is-rail-collapsed");
+    writePrefs({ rail: !next });
+    applyRail(next);
+  }
+
+  var breakpointBound = false;
+  function bindBreakpoint() {
+    if (typeof ResizeObserver === "function" && !state.shellObserver) {
+      var shell = document.getElementById("mailTplSlot1") || layout();
+      if (shell) {
+        var lastPhone = mobile();
+        state.shellObserver = new ResizeObserver(function () {
+          var phone = mobile();
+          if (phone === lastPhone) return;
+          lastPhone = phone;
+          var prefs = readPrefs();
+          applyRail(phone ? true : prefs.rail === false);
+        });
+        state.shellObserver.observe(shell);
+      }
+    }
+    if (!window.matchMedia) return;
+    var query = window.matchMedia("(max-width: 720px)");
+    if (!query || typeof query.addEventListener !== "function") return;
+    query.addEventListener("change", function () {
+      var prefs = readPrefs();
+      applyRail(mobile() ? true : prefs.rail === false);
+    });
+  }
+
+  function bind() {
+    railToggles().forEach(function (toggle) {
+      if (toggle.dataset.mailBound) return;
+      toggle.dataset.mailBound = "1";
+      toggle.addEventListener("click", flipRail);
+    });
     var density = document.getElementById("mail-density-toggle");
     if (density && !density.dataset.mailBound) {
       density.dataset.mailBound = "1";
@@ -293,14 +359,35 @@
       handle.addEventListener("keyup", savePaneSize);
       bindWideResize(handle);
     }
+    if (!breakpointBound) {
+      breakpointBound = true;
+      bindBreakpoint();
+    }
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
+  var mountedRoot = null;
+  function mount() {
+    var root = layout();
+    if (!root) return false;
+    mountedRoot = root;
     fillAccountSelect();
     applyPrefs();
     bind();
-    if (window.GBMailView && typeof window.GBMailView.init === "function") window.GBMailView.init();
-  });
+    if (window.GBMailView && typeof window.GBMailView.init === "function") {
+      window.GBMailView.init();
+    }
+    return true;
+  }
+
+  /* #4153 — the desktop injects mail.html after DOMContentLoaded, so the
+   * old listener never ran for a launcher or restored window. Mount now and
+   * let GBMailBoot remount the same controller on a reopened window body. */
+  if (typeof document.addEventListener === "function" &&
+      document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mount);
+  } else {
+    mount();
+  }
   document.addEventListener("htmx:afterSwap", function (event) {
     var target = event.detail && event.detail.target;
     if (!target) return;
@@ -322,5 +409,7 @@
     refreshView: refreshView,
     accountKey: accountKey,
     bind: bind,
+    mount: mount,
+    mountedRoot: function () { return mountedRoot; },
   };
 })(window, document);

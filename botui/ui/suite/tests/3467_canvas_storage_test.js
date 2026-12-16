@@ -228,6 +228,49 @@ for (let i = 0; i < 64; i += 1) {
 const boardMeasured = codec.measure(board);
 const perElement = Math.round((boardMeasured.saved / board.elements.length) * 100) / 100;
 
+// 6. The forward migration is reversible, including legacy spellings --------
+const migrationDir = path.resolve(__dirname, "../../../..",
+  "botserver/migrations/6.9.46-canvas-element-storage");
+const up = fs.readFileSync(path.join(migrationDir, "up.sql"), "utf8");
+const down = fs.readFileSync(path.join(migrationDir, "down.sql"), "utf8");
+const propertyKeys = [
+  ["fill_color", "$f"], ["stroke_color", "$s"], ["stroke_width", "$w"],
+  ["opacity", "$o"], ["text", "$t"], ["font_size", "$z"],
+  ["font_family", "$ff"], ["text_align", "$ta"], ["image_url", "$i"],
+  ["path_data", "$p"], ["corner_radius", "$r"], ["start_arrow", "$sa"],
+  ["end_arrow", "$ea"],
+];
+propertyKeys.forEach(([long, short]) => {
+  assert.ok(up.indexOf("WHEN '" + long + "' THEN '" + short + "'") >= 0,
+    `${long} compacted in the up migration`);
+  assert.ok(down.indexOf("WHEN '" + short + "' THEN '" + long + "'") >= 0,
+    `${short} restored in the down migration`);
+});
+assert.ok(up.indexOf("jsonb_set(properties, '{$type}', to_jsonb(element_type), true)") >= 0,
+  "the up migration preserves an unknown/original element label");
+assert.ok(up.indexOf("element_type NOT IN (") >= 0,
+  "only values the enum knows are replaced without a preserved label");
+["Rectangle", "Ellipse", "Line", "Arrow", "Freehand", "Text", "Image",
+  "Sticky", "Polygon", "Triangle", "Diamond", "Star"].forEach((label) => {
+  assert.ok(down.indexOf("COALESCE(properties->>'$type', '" + label + "')") >= 0,
+    `${label} rollback prefers the original spelling`);
+});
+assert.ok(up.indexOf("ALTER TABLE canvas_elements") >= 0 &&
+  up.indexOf("ALTER COLUMN element_type TYPE SMALLINT") >= 0,
+  "the canvas element type is stored as a smallint");
+assert.ok(down.indexOf("ALTER COLUMN element_type TYPE VARCHAR(255)") >= 0,
+  "the down migration restores the documented varchar");
+["x", "y", "width", "height", "rotation", "position_x", "position_y"].forEach((column) => {
+  assert.strictEqual(up.indexOf("ALTER COLUMN " + column), -1,
+    `${column} geometry keeps its type in the up migration`);
+  assert.strictEqual(down.indexOf("ALTER COLUMN " + column), -1,
+    `${column} geometry keeps its type in the down migration`);
+});
+assert.ok(up.indexOf("TYPE DOUBLE PRECISION") < 0 && down.indexOf("TYPE DOUBLE PRECISION") < 0,
+  "no geometry is cast to or from DOUBLE PRECISION");
+assert.ok(up.indexOf("TYPE NUMERIC") < 0 && down.indexOf("TYPE NUMERIC") < 0,
+  "no NUMERIC scale is redefined");
+
 console.log(
   "#3467 canvas storage: sample before=" + measured.before +
   "B after=" + measured.after +

@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 use super::jwt::{base64_url_decode, base64_url_encode, jwt_sign_inner};
+use super::navigation::{browser_top_level_navigation, same_origin_navigation};
 use super::pages::{
     redirect_needs_js_token, redirect_to_login, sanitize_redirect, session_cookie, sso_html,
 };
@@ -157,6 +158,11 @@ pub struct SuiteSsoQuery {
 /// claims) or a previously minted opaque `gb_*` Suite token, stores the
 /// suite token in localStorage via HTML+script, then redirects to a clean
 /// URL. Invalid, expired or incomplete credentials are rejected (#2364, #2365).
+/// Both branches answer with the credential `Set-Cookie`, so both refuse a hop
+/// a foreign page started (GHSA-4632-79jh-vx6g): the opaque branch requires a
+/// same-origin navigation, while the JWT branch keeps the documented
+/// cross-host cloud→tenant redirect and only refuses a `cross-site` navigation
+/// carrying an external `Referer`.
 pub async fn handle_suite_sso(
     State(state): State<Arc<AppState>>,
     Query(query): Query<SuiteSsoQuery>,
@@ -176,6 +182,14 @@ pub async fn handle_suite_sso(
     // not JWTs. Validate those against the directory session store and hand
     // the same token to the suite; never answer the main frame with a 400.
     if parts.len() != 3 {
+        // GHSA-4632-79jh-vx6g — the opaque `gb_*` token is a browser session,
+        // not a bearer credential for arbitrary callers. Reject a cross-site,
+        // cross-tenant or non-browser hop before the token is looked up and
+        // before any `Set-Cookie` can leave this handler.
+        if !same_origin_navigation(&headers) {
+            log::warn!("suite-sso: opaque token hop rejected: not a same-origin navigation");
+            return Ok(redirect_to_login("invalid_token"));
+        }
         if !query.token.starts_with("gb_") {
             return Ok(redirect_to_login("invalid_token"));
         }
@@ -199,6 +213,17 @@ pub async fn handle_suite_sso(
             query.token.clone(),
             Html(sso_html(&query.token, &redirect, store_token)),
         ));
+    }
+
+    // GHSA-4632-79jh-vx6g — the JWT branch also answers with the credential
+    // `Set-Cookie`. The documented cloud→tenant redirect is `same-site` and
+    // keeps working, but a page on another site that drives the victim's
+    // browser here (cross-site with a foreign `Referer`) would fixate the
+    // session on the token's account. Refuse it before the token is verified
+    // and before any session is minted.
+    if !browser_top_level_navigation(&headers) {
+        log::warn!("suite-sso: JWT hop rejected: cross-site navigation with an external Referer");
+        return Ok(redirect_to_login("invalid_token"));
     }
 
     let verified = match verify_hs256_jwt(&query.token, &jwt_secret) {

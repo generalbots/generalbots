@@ -70,7 +70,7 @@ and `$block$` are the only argument forms the registrations use.
 | `COMPRESS` | `COMPRESS $expr$ , $expr$` |
 | `COPY` | `COPY $expr$ , $expr$` |
 | `COUNT` | `COUNT PEOPLE $expr$` |
-| `CREATE` | `CREATE FILE $expr$ WITH $expr$`<br>`CREATE PRODUCT $expr$ , $expr$ , $expr$`<br>`CREATE SHAREPOINT ITEM $expr$ , $expr$ , $expr$`<br>`CREATE SHORTCUT $expr$ FOR $expr$`<br>`CREATE SITE $expr$ , $expr$ , $expr$` |
+| `CREATE` | `CREATE FILE $expr$ WITH $expr$`<br>`CREATE PRODUCT $expr$ , $expr$ , $expr$`<br>`CREATE SHAREPOINT ITEM $expr$ , $expr$ , $expr$`<br>`CREATE SHORTCUT $expr$ FOR $expr$` |
 | `CREATE_DRAFT` | `CREATE_DRAFT $expr$ , $expr$ , $expr$` |
 | `CREATE_TASK` | `CREATE_TASK $expr$ , $expr$ , $expr$ , $expr$` |
 | `CREATE_TEAM` | `CREATE_TEAM $expr$ , $expr$ , $expr$` |
@@ -203,7 +203,7 @@ the ones that must be checked against `convert_multiword_keywords.rs`.
 | `CLASSIFY` | `CLASSIFY $expr$ , $expr$`<br>`CLASSIFY IMAGE $expr$` |
 | `CLEAR` | `CLEAR ERROR`<br>`CLEAR HEADERS`<br>`CLEAR KB`<br>`CLEAR KB $expr$`<br>`CLEAR SUGGESTIONS`<br>`CLEAR SWITCHERS`<br>`CLEAR TOOLS`<br>`CLEAR USER MEMORY`<br>`CLEAR WEBSITES` |
 | `CLOCK` | `CLOCK IN`<br>`CLOCK OUT` |
-| `CREATE` | `CREATE FILE $expr$ WITH $expr$`<br>`CREATE PRODUCT $expr$ , $expr$ , $expr$`<br>`CREATE SHAREPOINT ITEM $expr$ , $expr$ , $expr$`<br>`CREATE SHORTCUT $expr$ FOR $expr$`<br>`CREATE SITE $expr$ , $expr$ , $expr$` |
+| `CREATE` | `CREATE FILE $expr$ WITH $expr$`<br>`CREATE PRODUCT $expr$ , $expr$ , $expr$`<br>`CREATE SHAREPOINT ITEM $expr$ , $expr$ , $expr$`<br>`CREATE SHORTCUT $expr$ FOR $expr$` |
 | `DELETE` | `DELETE $expr$`<br>`DELETE $expr$ , $expr$`<br>`DELETE FILE $expr$`<br>`DELETE HTTP $expr$`<br>`DELETE POST $expr$` |
 | `DESCRIBE` | `DESCRIBE IMAGE $expr$`<br>`DESCRIBE VIDEO $expr$` |
 | `DETECT` | `DETECT $expr$`<br>`DETECT DAMAGE $expr$`<br>`DETECT DEFECTS $expr$`<br>`DETECT EVENT $expr$`<br>`DETECT FACES $expr$`<br>`DETECT OBJECTS $expr$` |
@@ -278,7 +278,6 @@ before evaluation, which is why a form can be usable without a runtime syntax.
 | `CLEAR TOOLS` | `clear_tools(…)` | — |
 | `CLEAR WEBSITES` | `clear_websites(…)` | — |
 | `CREATE DRAFT` | `create_draft(…)` | to, subject, body, attachments |
-| `CREATE SITE` | `create_site(…)` | site |
 | `CREATE TASK` | `create_task(…)` | task |
 | `DESCRIBE IMAGE` | `describe_image(…)` | source |
 | `DESCRIBE VIDEO` | `describe_video(…)` | source |

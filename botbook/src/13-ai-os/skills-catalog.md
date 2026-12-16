@@ -13,7 +13,7 @@ one `name: description` line, so bodies never enter the system prompt.
 ## Table of Contents
 
 - [Install](#install)
-- [Totals — 101 skills in this repository, 1 linked only](#totals--101-skills-in-this-repository-1-linked-only)
+- [Totals — 100 skills in this repository, 1 linked only](#totals--100-skills-in-this-repository-1-linked-only)
 - [automation](#automation)
 - [business](#business)
 - [content](#content)
@@ -40,7 +40,7 @@ one `name: description` line, so bodies never enter the system prompt.
 - `scripts/install-skills.sh --token "$TOKEN"` — install every skill in this
   repository (`--dry-run` to preview).
 
-## Totals — 101 skills in this repository, 1 linked only
+## Totals — 100 skills in this repository, 1 linked only
 
 | Category | Skills |
 |---|---:|
@@ -58,7 +58,7 @@ one `name: description` line, so bodies never enter the system prompt.
 | [operations](#operations) | 1 |
 | [quality](#quality) | 7 |
 | [research](#research) | 10 |
-| [testing](#testing) | 2 |
+| [testing](#testing) | 1 |
 
 ## automation
 
@@ -264,7 +264,6 @@ Files live at `botskills/testing/<skill>/SKILL.md`.
 | Skill | Purpose | Source | Permissions |
 |---|---|---|---|
 | `vitest` | Vitest fast unit testing framework powered by Vite with Jest-compatible API. | not declared | none declared |
-| `webapp-testing` | Toolkit for interacting with and testing local web applications using Playwright. | not declared | none declared |
 
 ## Linked only — not included in this repository
 

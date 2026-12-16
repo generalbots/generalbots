@@ -65,8 +65,9 @@ staticTest("#2515: the old 240px column and hidden formatting toolbar are gone i
   has(menus, "@media \\(max-width: 768px\\)", "toolbar breakpoint exists");
   has(menus, "overflow-x: auto", "formatting controls scroll instead of disappearing");
   lacks(menus, "\\.toolbar-center\\s*\\{[^}]*display:\\s*none", "no toolbar-center display:none remains");
-  has("sheet/css/08_a11y.css", "display: none !important", "the later a11y rule still exists");
-  has(menus, "display: flex !important", "id-qualified rule beats the later a11y rule");
+  assert(!/\.sheet-app \.sheet-sidebar\s*\{[^}]*display:\s*none/.test(read("sheet/css/08_a11y.css")),
+    "the later a11y rule no longer hides the sidebar (#3795)");
+  has(menus, "display: flex !important", "id-qualified drawer rule still wins at the phone breakpoint");
   has("sheet/css/02_grid.css", "@media \\(max-width: 720px\\)", "formula-bar compact guard exists");
   has("sheet/css/02_grid.css", "font-size: var\\(--text-md\\) !important", "iOS zoom is defeated at 16px");
 });
@@ -174,7 +175,7 @@ test("#2515 REGRESSION: Slides fit and gestures install after the late canvas-ho
     "gestures bind to the stable .slides-main host");
   assert(read("slides/slides.html").indexOf("sl-canvas-scroll") < 0,
     "the fragment still has no host at script time");
-  has("slides/modules/99_init.js", "presentation-view", "a later htmx swap populates #slides-content");
+  has("slides/modules/98_open_guard.js", "presentation-view", "a later htmx swap populates #slides-content");
   var fragment = h.readRepo("botserver/crates/botslides/src/ui_fragments/sidebars.rs");
   assert(fragment.indexOf("sl-canvas-container") >= 0,
     "the server fragment uses sl-canvas-container");

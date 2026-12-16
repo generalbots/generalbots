@@ -30,6 +30,7 @@
                 out[snakeToCamel(k)] = c[k];
             }
             if (out.jobTitle && !out.title) out.title = out.jobTitle;
+            if (out.id != null || out.contactId != null) out.id = String(out.id ?? out.contactId);
             return out;
         }
 
@@ -64,13 +65,16 @@
         }
 
         function authHeaders(extra) {
+            if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+                try { return window.GBSecurity.buildAuthHeaders(Object.assign({}, extra || {})); }
+                catch (error) {   }
+            }
             const out = Object.assign({}, extra || {});
-            try { const token = (window.GBSecurity && typeof window.GBSecurity.getToken === "function" && window.GBSecurity.getToken()) || localStorage.getItem("gb-access-token") || localStorage.getItem("management_token") || sessionStorage.getItem("gb-access-token"); if (token) out.Authorization = "Bearer " + token; } catch (error) {   }
             if (!out.Authorization && window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") return window.GBShared.auth.headers(extra);
             return out;
         }
 
-        async function apiFetch(path, options = {}) {
+        async function apiFetch(path, options = {}, withStatus = false) {
             const url = path.startsWith("http") || path.startsWith("/api/") ? path : `${API_BASE}${path}`;
             const headerSet = () => authHeaders(Object.assign(
                 { "Content-Type": "application/json" },
@@ -90,10 +94,15 @@
                 throw new Error(`HTTP ${resp.status}: ${text || resp.statusText}`);
             }
             const ct = resp.headers.get("content-type") || "";
-            if (ct.includes("application/json")) {
-                return await resp.json();
-            }
-            return null;
+            const data = ct.includes("application/json") ? await resp.json() : null;
+            return withStatus ? { data, status: resp.status } : data;
+        }
+
+        function createDirectoryContact(payload) {
+            return apiFetch(API_BASE + "?dedupe=person", {
+                method: "POST",
+                body: JSON.stringify(payload),
+            }, true);
         }
 
         async function openDeepLinkedContact(contactId) {
@@ -137,11 +146,25 @@
             return params;
         }
 
+        function includesText(value, query) {
+            return String(value || "").toLowerCase().includes(String(query || "").trim().toLowerCase());
+        }
+
         function applyFilters(list) {
             const f = state.filters;
             return list.filter((c) => {
-                if (f.company && !(c.company || "").toLowerCase().includes(f.company.toLowerCase())) return false;
-                if (f.title && !(c.title || "").toLowerCase().includes(f.title.toLowerCase())) return false;
+                // #4082 — the type-ahead filters the loaded directory locally,
+                // so two people who share a mailbox can be found by surname
+                // without another request.
+                if (f.name) {
+                    const haystack = [c.firstName, c.lastName, c.email, c.company, c.title, c.jobTitle]
+                        .map((value) => String(value || ""))
+                        .join(" ");
+                    if (!includesText(haystack, f.name)) return false;
+                }
+                if (f.email && !includesText(c.email, f.email)) return false;
+                if (f.company && !includesText(c.company, f.company)) return false;
+                if (f.title && !includesText(c.title, f.title)) return false;
                 if (f.source && c.source !== f.source) return false;
                 if (f.tags) {
                     const wanted = f.tags.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
@@ -152,12 +175,14 @@
             });
         }
 
+        function contactLetter(contact) {
+            const name = String(contact.lastName || "").trim() || String(contact.firstName || "").trim();
+            return name ? name.charAt(0).toUpperCase() : "#";
+        }
+
         function applyLetter(list) {
             if (!state.activeLetter || state.activeLetter === "all") return list;
-            return (list || []).filter(function (c) {
-                var ch = (c.lastName || c.firstName || "#").charAt(0).toUpperCase();
-                return ch === state.activeLetter;
-            });
+            return (list || []).filter((contact) => contactLetter(contact) === state.activeLetter);
         }
 
         function escapeHtml(s) {
@@ -176,7 +201,7 @@
         function groupByLetter(contactsList) {
             const grouped = {};
             for (const contact of contactsList) {
-                const letter = (contact.lastName || contact.firstName || "#").charAt(0).toUpperCase();
+                const letter = contactLetter(contact);
                 if (!grouped[letter]) grouped[letter] = [];
                 grouped[letter].push(contact);
             }
@@ -187,8 +212,8 @@
         }
 
         function getInitials(firstName, lastName) {
-            const f = (firstName || "").charAt(0).toUpperCase();
-            const l = (lastName || "").charAt(0).toUpperCase();
+            const f = (firstName || "").trim().charAt(0).toUpperCase();
+            const l = (lastName || "").trim().charAt(0).toUpperCase();
             return f + l || "?";
         }
 
@@ -221,6 +246,7 @@
         window.__peopleScope = {
             state: state, API_BASE: API_BASE, apiFetch: apiFetch, authHeaders: authHeaders,
             toSnakeBody: toSnakeBody, normalizeContact: normalizeContact,
+            createDirectoryContact: createDirectoryContact,
             applyFilters: applyFilters, applyLetter: applyLetter,
             contactsQuery: contactsQuery,
             escapeHtml: escapeHtml, escapeAttr: escapeAttr,

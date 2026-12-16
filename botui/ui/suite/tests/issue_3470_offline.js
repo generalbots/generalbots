@@ -65,13 +65,21 @@ check(preview.includes("settings-preview-pending") && preview.includes("No pendi
 check(preview.includes("settings-preview-changed") && preview.includes("settings-preview-key-"),
   "pending changes name the keys that changed");
 check(preview.includes("function takeSnapshot()") && preview.includes("snapshot = values") &&
-  preview.includes("persist(\"theme\", snapshot.theme)"),
-  "Revert restores the snapshot taken before the preview");
+  preview.includes("persist(\"compact\", snapshot.compact)") &&
+  preview.includes("persist(\"textsize\", snapshot.textsize)"),
+  "Revert restores the density and text size snapshot");
+check(preview.includes("window.GBThemeState.preview(choice)") &&
+  preview.includes("window.GBThemeState.saved()") &&
+  preview.includes("await window.GBThemeState.cancel()"),
+  "theme preview and Revert use the resolver's draft and saved preference");
 check(preview.includes("if (!hasDirty()) return"), "Apply is a no-op without pending changes");
 check(preview.includes('"This browser refused to save the change. Your edit stays on screen') &&
   preview.includes("return;") && preview.indexOf("snapshot = values") > preview.indexOf("settings-preview-denied"),
   "a refused save keeps the edited control and explains the restriction");
 const applyBody = preview.split("function apply()")[1].split("function restoreTextSize")[0];
+check(applyBody.indexOf("window.GBThemeState.commit()") >= 0 &&
+  applyBody.indexOf("window.GBThemeState.commit()") < applyBody.indexOf("settings-preview-saved"),
+  "the resolver commits the Appearance choice before reporting Saved");
 check(applyBody.indexOf("settings-preview-denied") < applyBody.indexOf("snapshot = values") &&
   applyBody.indexOf("snapshot = values") < applyBody.indexOf("settings-preview-saved"),
   "Saved comes after the write and never inside the failure branch");

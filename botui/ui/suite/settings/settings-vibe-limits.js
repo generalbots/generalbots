@@ -75,12 +75,15 @@
     return fill(fallback, params);
   }
   function token() {
-    if (typeof window.getGBAccessToken === "function") {
-      var value = window.getGBAccessToken();
-      if (value) { return value; }
-    }
-    return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") ||
-      localStorage.getItem("management_token") || "";
+    try {
+      if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+        return window.GBSecurity.getToken() || "";
+      }
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        return window.GBSession.token() || "";
+      }
+    } catch (e) { /* shared session unavailable */ }
+    return "";
   }
   function request(path, options) {
     var headers = { "Content-Type": "application/json" };

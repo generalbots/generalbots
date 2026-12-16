@@ -117,8 +117,31 @@ app-recycle-desc = Возвращать или постоянно удалять
 
 # Timer modes (#2542)
 timer-mode-focus = Сфокусировать
+timer-mode-paused = { $mode } · Пауза
 timer-mode-short-break = Короткий перерыв
 timer-mode-long-break = Долгий перерыв
+timer-mode-custom = Свой вариант
+timer-custom-title = Пользовательский таймер
+timer-custom-minutes = Минуты
+timer-custom-seconds = Секунды
+timer-custom-name = Название режима (необязательно)
+timer-custom-apply = Использовать таймер
+timer-routine-save = Сохранить режим
+timer-routines-title = Сохранённые режимы фокуса
+timer-routines-empty = Сохраните режим с названием, чтобы повторно использовать его офлайн.
+timer-routine-name-placeholder = например, Глубокая работа
+timer-local-hint = Сохранено на этом устройстве для повторного использования офлайн.
+timer-routine-use = Использовать
+timer-routine-use-label = Использовать «{name}»
+timer-routine-delete = Удалить
+timer-routine-delete-label = Удалить «{name}»
+timer-routine-invalid-duration = Введите длительность от 1 секунды до 24 часов.
+timer-routine-name-required = Введите название режима.
+timer-routine-saved = «{name}» сохранён.
+timer-routine-loaded = «{name}» загружен.
+timer-routine-deleted = «{name}» удалён.
+timer-session-one = Завершён 1 сеанс
+timer-session-many = Завершено сеансов: {count}
 
 # Timer transitions (#3547)
 timer-transition-complete = {from} завершён — {to} готов
@@ -127,6 +150,10 @@ timer-ready-hint = Нажмите «Старт», когда будете гот
 
 # Calculator modes (#2542)
 calculator-mode-scientific = Научные
+calculator-mode-standard = Обычный
+calculator-mode-convert = Конвертация
+calculator-more-functions = Ещё
+calculator-fewer-functions = Скрыть
 
 # monitoring alerts i18n (#2542)
 monitoring-category-application = Применение
@@ -169,6 +196,10 @@ monitoring-alert-details = Подробности оповещения
 # clock/weather i18n (#2542)
 clock-tab-stopwatch = Стоп-кадр
 clock-tab-timer = Таймер
+clock-timer-positive-duration = Введите длительность больше нуля.
+clock-timer-seconds-range = Секунды должны быть целым числом от 0 до 59.
+clock-timer-minutes-range = Минуты должны быть целым числом от 0 до 999.
+clock-timer-whole-number = Введите целые числа для минут и секунд.
 weather-search-prompt = Ищите город, чтобы увидеть текущие условия.
 
 # weather search failure states (#3548)
@@ -627,6 +658,7 @@ ann-day-label = День
 ann-month-label = Месяц
 ann-max-runtime = Максимальное время
 ann-next-runs = Следующие 3 запуска
+ann-next-runs-tz = Часовой пояс: { $tz }
 ann-runtime-5 = 5 минут
 ann-runtime-15 = 15 минут
 ann-runtime-30 = 30 минут
@@ -799,6 +831,8 @@ kyc-action-submit-signature = Подписать
 
 # semantic i18n key (#2542)
 kyc-loading-certificate-data = Занесение данных сертификата
+kyc-no-signatures = No documents awaiting signature
+kyc-no-certificates = No digital certificates found
 
 # semantic i18n key (#2542)
 kyc-renew-certificate-title = Обновление сертификата
@@ -925,6 +959,27 @@ jukebox-playlist-tape = ПЛАЛИСТ
 
 # semantic i18n key (#2542)
 jukebox-queue-empty = Кью пуста — выбери станцию, чтобы начать
+
+# semantic i18n key (#3970)
+jukebox-next-ready = ДАЛЬШЕ
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = Включить следующий готовый трек
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = Действия с треком
+
+# semantic i18n key (#3970)
+jukebox-play-next = Включить следующим
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = Включить этот трек следующим
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = Удалить
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = Удалить этот трек из очереди
 
 # semantic i18n key (#2542)
 biometry-title = Биометрия и цифровая идентичность
@@ -1229,6 +1284,52 @@ retail-placeholder-branch-code = Например, BR-01
 retail-placeholder-branch-name = В центре города
 retail-placeholder-discount = например 10% или 20 реалов
 
+# #4104 replenishment planning
+retail-replenish-tab = Пополнение
+retail-replenish-lead = Срок поставки (дни)
+retail-replenish-review = Дней между проверками
+retail-replenish-safety = Страховой запас
+retail-replenish-case = Размер упаковки
+retail-replenish-manual-demand = Ручная оценка спроса в день
+retail-replenish-apply = Пересчитать
+retail-replenish-sku = SKU
+retail-replenish-branch = Филиал
+retail-replenish-target = Целевой запас
+retail-replenish-usable = Доступный запас
+retail-replenish-shortfall = Нехватка
+retail-replenish-suggested = Предлагаемая закупка
+retail-replenish-stockout = Прогноз дефицита
+retail-replenish-basis = Основа спроса
+retail-replenish-confidence = Надёжность: {level}
+retail-replenish-demand-zero = Подтверждённый нулевой спрос
+retail-replenish-demand-unmeasured = Период не измерен
+retail-replenish-demand-manual = Ручная оценка: {value}/день
+retail-replenish-demand-insufficient = Недостаточно истории: {days} из {required} дней продаж
+retail-replenish-demand-measured = По {days} дням продаж
+retail-replenish-missing-days = {count} пропущенных дней
+retail-replenish-stockout-days = {count} дней дефицита
+retail-replenish-spike = Промо-всплеск исключён: {date}
+retail-replenish-conf-high = Высокая
+retail-replenish-conf-medium = Средняя
+retail-replenish-conf-low = Низкая
+retail-replenish-conf-none = Нет
+retail-replenish-conf-confirmed = Подтверждена
+retail-replenish-conf-manual = Ручная
+retail-replenish-empty = Для этого филиала пока нет строк запаса.
+retail-replenish-readonly = Только планирование. Без закупки, связи с поставщиком и изменения запаса.
+retail-replenish-snapshot = Снимок источника {time} · {count} строк запаса
+retail-replenish-formula-unmeasured = Нет оценки спроса, поэтому цель и закупка не предлагаются.
+retail-replenish-arrivals-counted = Учтённые поставки: {list}
+retail-replenish-arrivals-excluded = Исключённые поставки: {list}
+retail-replenish-no-inbound = Нет подтверждённой поставки в пределах горизонта
+retail-replenish-interim = Нехватка до конца горизонта.
+retail-replenish-late = поздно
+retail-replenish-unconfirmed = не подтверждена
+retail-replenish-cancelled = отменена
+retail-replenish-past = уже получена
+retail-replenish-undated = без даты
+retail-replenish-invalid = неверное количество
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
@@ -1274,6 +1375,9 @@ pos-placeholder-search-products = Поиск продуктов...
 
 # semantic i18n key (#2542)
 weather-placeholder-search-city = Поисковый город... (например, Сан-Паулу)
+weather-saved-places = Сохранённые места
+weather-save-place = Сохранить место
+weather-place-saved = {city} сохранён.
 
 # semantic i18n key (#2542)
 widget-todo-placeholder-add = Добавить задание...
@@ -1776,6 +1880,8 @@ sheet-fill-down-series = Заполнить вниз · ряд
 sheet-fill-right-copy = Заполнить вправо · копия
 sheet-fill-right-series = Заполнить вправо · ряд
 sheet-fill-hint = Выберите вариант, чтобы увидеть диапазон назначения.
+sheet-find-rejected = {count} ячеек отклонено
+sheet-find-pending = {count} ячеек ожидают сеть
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1824,6 +1930,12 @@ learn-app-enroll-idempotent = Вы уже записаны. Этот урок с
 learn-app-enrolling = Запись…
 learn-app-enrolled-ok = Запись выполнена. Прогресс сохраняется по мере прохождения уроков.
 learn-app-enroll-failed = Запись не сохранена. Проверьте сеанс и повторите попытку.
+learn-app-unenroll = Отменить запись
+learn-app-unenroll-title = Покинуть курс
+learn-app-unenroll-confirm = Покинуть курс «{course}»? Ваш прогресс по этому курсу будет удалён.
+learn-app-unenrolling = Выход из курса…
+learn-app-unenrolled-ok = Вы покинули курс. Вы можете записаться снова в любое время.
+learn-app-unenroll-failed = Не удалось покинуть курс. Проверьте сеанс и повторите попытку.
 learn-app-retry = Повторить запись
 learn-app-explain-section = Объяснить этот раздел
 learn-app-explain-question = Можете объяснить главную мысль этого раздела?
@@ -1881,18 +1993,35 @@ learn-app-error-request = Не удалось выполнить запрос. �
 # ---------------------------------------------------------------------------
 notes-arrange = Упорядочить
 notes-list-view = Список
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = Скрыть доску
 notes-show-board = Показать доску
 notes-board-hidden = Доска скрыта. Ваши заметки по-прежнему сохранены.
 notes-chat-task = Превратить заметку в черновик задачи
 notes-chat-question = Превратите эту заметку в черновик задачи. Покажите черновик и спросите перед созданием.
 notes-chat-context = Заметка: {text}
+notes-share-note = Поделиться заметкой: {title}
+notes-delete-note = Удалить заметку: {title}
 notes-save-failed-note = Не удалось сохранить заметку, начинающуюся с «{text}».
 notes-save-failed-more = {count} заметок требуют внимания.
+notes-adding = Добавление заметки…
+notes-added-count = Заметка добавлена. Заметок на доске: {count}.
+notes-add-failed = Не удалось добавить заметку. Проверьте подключение и повторите попытку.
 notes-board-view = Доска
 notes-undo-ready = Изменение применено. Отмена доступна.
 notes-undo-done = Изменение отменено.
 notes-undo-empty = Нечего отменять.
+notes-find = Найти заметки
+notes-find-label = Найти заметку
+notes-find-placeholder = Поиск по тексту заметки
+notes-find-count = Совпадение {current} из {total}
+notes-find-none = Совпадений нет.
+notes-find-prev = Предыдущий результат
+notes-find-next = Следующий результат
+notes-find-close = Закрыть поиск
+notes-find-results = Подходящие заметки
+notes-find-hidden = Покажите доску, чтобы увидеть результаты поиска.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1928,3 +2057,121 @@ timer-plan-title = Спланировать блок концентрации
 timer-plan-question = Помогите спланировать блок концентрации и перерывы вокруг него.
 timer-plan-context = {mode} · {minutes} мин
 timer-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы спланировать блок концентрации.
+
+# #3548 — weather place, observation time, units and freshness
+weather-units-label = Единицы
+weather-observed-at = Наблюдение { $time }
+weather-updated-ago = Обновлено { $age } назад
+weather-age-unknown = неизвестно
+weather-age-now = только что
+weather-matches-title = Совпадает несколько мест — выберите одно.
+weather-chat-title = Помощник по погоде
+weather-chat-question = Объясните этот показатель прогноза
+weather-units-metric = °C, km/h
+weather-units-imperial = °F, mph
+weather-age-minutes = { $n } min
+weather-age-hours = { $n } h
+weather-age-days = { $n } d
+
+# #3534 #3546 — contextual Chat for Time Clock and Photos
+timeclock-ask-chat = Спросить об этом шаге
+timeclock-chat-title = Помощник табеля
+timeclock-chat-question = Как запросить исправление?
+photos-chat-ask = Помогите выбрать лучший вариант
+photos-chat-title = Помощник по фото
+photos-chat-question = Помогите выбрать лучший вариант
+photos-chat-fit = вписывание
+photos-chat-ratio = соотношение
+store-match-action = Подходящее действие: { $label }
+store-match-task = Совпадает с: { $label }
+store-match-next = Откройте это приложение, чтобы использовать действие.
+store-match-open = Открыть приложение
+store-task-timezones = сравнить часовые пояса, конвертер часовых поясов, узнать время в другом городе
+store-task-stopwatch = замерить круг, секундомер, таймер кругов
+store-task-translation = проверить перевод, перевести текст, проверить перевод
+store-catalog-error = Не удалось загрузить каталог приложений.
+store-empty-search = Нет приложений, соответствующих запросу.
+preview-recent-toggle = Недавние просмотры
+preview-recent-clear = Очистить историю
+preview-recent-close = Закрыть недавние просмотры
+preview-recent-empty = Недавних просмотров пока нет.
+preview-recent-remove = Удалить
+preview-recent-open = Открыть {name}
+preview-recent-remove-label = Удалить {name} из недавних просмотров
+preview-recent-source-chat = Чат
+preview-recent-source-drive = Drive
+preview-recent-updated = Обновлённая версия
+preview-recent-missing = Отсутствует
+preview-recent-just-now = только что
+preview-recent-minutes = {count} мин назад
+preview-recent-hours = {count} ч назад
+preview-recent-days = {count} дн назад
+preview-recent-unavailable = Этот недавний файл больше недоступен. Удалите его из недавних просмотров или выберите другой.
+preview-recent-removed = Удалено из недавних просмотров.
+preview-recent-history-cleared = История недавних просмотров очищена. Файлы не удалены.
+notes-remind-me = Напомнить
+notes-reminder-edit = Изменить время напоминания
+notes-reminder-set = Напоминание установлено на {time}.
+notes-reminder-due = Напоминание на {time}
+notes-reminder-save = Сохранить напоминание
+notes-reminder-snooze = Отложить на 10 минут
+notes-reminder-dismiss = Скрыть напоминание
+notes-reminder-clear = Очистить напоминание
+notes-reminder-invalid = Выберите корректные дату и время.
+notes-reminder-failed = Не удалось сохранить напоминание в этом браузере.
+notes-reminder-limits = Напоминания хранятся в этом браузере и появляются при возвращении к стикерам.
+notes-reminder-banner = Напоминания для восстановления
+notes-reminder-item = {title} просрочено {time}
+notes-reminder-untitled = Заметка без названия
+notes-reminder-recover = Восстановить
+notes-reminder-recovered = Напоминание восстановлено. Заметка на доске.
+notes-reminder-dismissed = Напоминание скрыто. Заметка остаётся на доске.
+notes-reminder-cleared = Напоминание очищено. Заметка остаётся на доске.
+notes-reminder-snoozed = Напоминание отложено до {time}.
+
+# #4030 — sticky notes project groups.
+notes-count = {count} заметок
+notes-count-one = 1 заметка
+notes-count-filtered = {visible} из {total} заметок
+notes-groups-filter = Группа
+notes-groups-all = Все
+notes-groups-ungrouped = Без группы
+notes-groups-option = {name} ({count})
+notes-groups-count = {count} заметок
+notes-groups-count-one = 1 заметка
+notes-groups-manage = Группы
+notes-groups-panel = Группы
+notes-groups-new = Название новой группы
+notes-groups-create = Создать группу
+notes-groups-rename = Переименовать
+notes-groups-rename-name = Переименовать {name}
+notes-groups-rename-title = Переименовать группу
+notes-groups-save = Сохранить
+notes-groups-cancel = Отмена
+notes-groups-dissolve = Расформировать
+notes-groups-dissolve-name = Расформировать {name}
+notes-groups-dissolve-confirm = Расформировать "{name}"? Заметки вернутся в «Без группы».
+notes-groups-empty-title = В этой группе нет заметок
+notes-groups-empty-desc = Переместите заметку сюда из меню «Переместить в группу» или создайте новую.
+notes-groups-empty-action = Показать все заметки
+notes-groups-none-yet = Пока нет групп.
+notes-groups-invalid = Дайте группе название.
+notes-groups-duplicate = Группа с таким названием уже существует.
+notes-groups-created = Группа создана.
+notes-groups-renamed = Группа переименована.
+notes-groups-dissolved = Группа расформирована. Её заметки — «Без группы».
+notes-groups-moved = Заметка перемещена в {name}.
+notes-groups-failed = Не удалось сохранить группу в этом браузере.
+notes-groups-retry = Повторить
+notes-groups-move-note = Переместить заметку в группу: {title}
+
+# plan empty state (#3995)
+plan-empty-title = Задач пока нет
+plan-empty-body = Добавьте первую задачу или примеры задач, чтобы изучить доску.
+plan-empty-new-task = Новая задача
+plan-empty-sample = Добавить примеры задач
+plan-empty-unreadable-title = Не удалось прочитать этот план
+plan-empty-unreadable-body = Не удалось прочитать сохранённый на этом устройстве план. Ничего не было заменено.
+plan-empty-retry = Повторить
+plan-empty-reset = Начать новый план
+plan-empty-reset-confirm = Начать новый план? Сохранённый на этом устройстве план будет заменён.

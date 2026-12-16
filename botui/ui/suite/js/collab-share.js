@@ -6,55 +6,33 @@
 
   var CSS_ID = "gb-collab-share-css";
   var overlay = null;
-  var state = { resourceType: null, resourceId: null, title: "Share", links: [] };
+  var state = { resourceType: null, resourceId: null, key: null, title: "Share", links: [], instance: 0 };
+  var draftRevision = 0, refreshSeq = 0, pendingGrants = Object.create(null);
 
   function ensureCss() {
     if (document.getElementById(CSS_ID)) return;
     var css = [
-      "#gb-share-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:var(--z-blocker);",
-      "display:none;align-items:center;justify-content:center;}",
-      "#gb-share-overlay.gbs-open{display:flex;}",
-      "#gb-share-dialog{width:440px;max-width:94vw;background:#0f172a;border:1px solid #334155;",
-      "border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.5);display:flex;flex-direction:column;",
-      "max-height:88vh;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}",
-      "#gb-share-dialog .gbs-header{display:flex;align-items:center;gap:8px;padding:14px 16px;",
-      "border-bottom:1px solid #334155;background:#1e293b;border-radius:10px 10px 0 0;}",
-      "#gb-share-dialog .gbs-title{flex:1;color:#f8fafc;font-size:15px;font-weight:600;}",
-      "#gb-share-dialog .gbs-close{background:none;border:none;color:#94a3b8;font-size:20px;",
-      "line-height:1;cursor:pointer;padding:0 4px;}",
-      "#gb-share-dialog .gbs-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;",
-      "flex-direction:column;gap:12px;}",
-      "#gb-share-dialog .gbs-row{display:flex;gap:6px;}",
-      "#gb-share-dialog input,#gb-share-dialog select{flex:1;background:#0f172a;",
-      "border:1px solid #334155;border-radius:6px;color:#f8fafc;padding:7px 10px;font-size:13px;}",
-      "#gb-share-dialog .gbs-btn{background:#3b82f6;color:#fff;border:none;border-radius:6px;",
-      "padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;}",
-      "#gb-share-dialog .gbs-btn:hover{background:#2563eb;}",
-      "#gb-share-dialog .gbs-btn.gbs-ghost{background:#1e293b;border:1px solid #334155;color:#e2e8f0;}",
-      "#gb-share-dialog .gbs-btn.gbs-ghost:hover{background:#334155;}",
-      "#gb-share-dialog .gbs-section{color:#94a3b8;font-size:11px;font-weight:600;",
-      "text-transform:uppercase;letter-spacing:.04em;}",
-      "#gb-share-dialog .gbs-item{display:flex;align-items:center;gap:8px;padding:6px 0;",
-      "border-bottom:1px solid #1e293b;}",
-      "#gb-share-dialog .gbs-item-name{flex:1;color:#f8fafc;font-size:13px;overflow:hidden;",
-      "text-overflow:ellipsis;white-space:nowrap;}",
-      "#gb-share-dialog .gbs-item-role{color:#93c5fd;font-size:12px;}",
-      "#gb-share-dialog .gbs-item-remove{background:none;border:none;color:#94a3b8;font-size:16px;",
-      "cursor:pointer;padding:0 4px;}",
-      "#gb-share-dialog .gbs-item-remove:hover{color:#f87171;}",
-      "#gb-share-dialog .gbs-link{display:flex;align-items:center;gap:8px;background:#1e293b;",
-      "border:1px solid #334155;border-radius:6px;padding:6px 8px;}",
-      "#gb-share-dialog .gbs-link-text{flex:1;color:#e2e8f0;font-size:12px;font-family:monospace;",
-      "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
-      "#gb-share-dialog .gbs-error{color:#f87171;font-size:12px;}",
-      "#gb-share-dialog .gbs-hint{color:#64748b;font-size:12px;}",
-      "#gb-share-dialog .gbs-warning{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.5);",
-      "border-radius:8px;padding:10px 12px;color:#fcd34d;font-size:12px;line-height:1.5;display:none;}",
-      "#gb-share-dialog .gbs-warning strong{display:block;color:#fbbf24;font-size:12px;margin-bottom:4px;}",
-      "#gb-share-dialog .gbs-warning-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}",
-      "#gb-share-dialog .gbs-warning-actions button{background:rgba(245,158,11,.18);",
-      "border:1px solid rgba(245,158,11,.55);border-radius:6px;color:#fbbf24;font-size:12px;",
-      "padding:5px 10px;cursor:pointer;}"
+      "#gb-share-overlay{position:fixed;inset:0;background:var(--id-overlay-heavy);z-index:var(--z-blocker);display:none;align-items:center;justify-content:center;}",
+      "#gb-share-overlay.gbs-open{display:flex;}#gb-share-dialog{width:440px;max-width:94vw;background:var(--id-surface-solid);border:1px solid var(--id-line);",
+      "border-radius:var(--id-radius-control);box-shadow:var(--id-shadow-float);display:flex;flex-direction:column;max-height:88vh;font-family:var(--id-font-sans);}",
+      "#gb-share-dialog .gbs-header{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--id-line);background:var(--id-fill);border-radius:var(--id-radius-control) var(--id-radius-control) 0 0;}",
+      "#gb-share-dialog .gbs-title{flex:1;color:var(--id-ink);font-size:15px;font-weight:600;}#gb-share-dialog .gbs-close{background:none;border:none;color:var(--id-muted);font-size:20px;",
+      "line-height:1;cursor:pointer;padding:0 4px;}#gb-share-dialog .gbs-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;}",
+      "#gb-share-dialog .gbs-row{display:flex;gap:6px;}#gb-share-dialog input,#gb-share-dialog select{flex:1;background:var(--id-paper);",
+      "border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-ink);padding:7px 10px;font-size:13px;}#gb-share-dialog .gbs-btn{background:var(--id-accent);color:var(--id-on-accent);border:none;border-radius:var(--id-radius-sm);",
+      "padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;}#gb-share-dialog .gbs-btn:hover{background:var(--id-accent-hover);}",
+      "#gb-share-dialog .gbs-btn.gbs-ghost{background:var(--id-fill);border:1px solid var(--id-line);color:var(--id-text);}#gb-share-dialog .gbs-btn.gbs-ghost:hover{background:var(--id-hover-bg);}",
+      "#gb-share-dialog .gbs-section{color:var(--id-muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;}",
+      "#gb-share-dialog .gbs-item{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--id-line-soft);}",
+      "#gb-share-dialog .gbs-item-name{flex:1;color:var(--id-ink);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+      "#gb-share-dialog .gbs-item-role{color:var(--id-accent-text);font-size:12px;}#gb-share-dialog .gbs-item-remove{background:none;border:none;color:var(--id-muted);font-size:16px;",
+      "cursor:pointer;padding:0 4px;}#gb-share-dialog .gbs-item-remove:hover{color:var(--id-danger-text);}",
+      "#gb-share-dialog .gbs-link{display:flex;align-items:center;gap:8px;background:var(--id-fill);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:6px 8px;}",
+      "#gb-share-dialog .gbs-link-text{flex:1;color:var(--id-text);font-size:12px;font-family:var(--id-font-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
+      "#gb-share-dialog .gbs-error{color:var(--id-danger-text);font-size:12px;}#gb-share-dialog .gbs-hint{color:var(--id-muted);font-size:12px;}",
+      "#gb-share-dialog .gbs-warning{background:var(--id-warn-soft);border:1px solid color-mix(in srgb, var(--id-warn) 50%, transparent);border-radius:var(--id-radius-sm);padding:10px 12px;color:var(--id-warn-text);font-size:12px;line-height:1.5;display:none;}",
+      "#gb-share-dialog .gbs-warning strong{display:block;color:var(--id-warn);font-size:12px;margin-bottom:4px;}#gb-share-dialog .gbs-warning-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}",
+      "#gb-share-dialog .gbs-warning-actions button{background:var(--id-warn-soft);border:1px solid color-mix(in srgb, var(--id-warn) 55%, transparent);border-radius:var(--id-radius-sm);color:var(--id-warn);font-size:12px;padding:5px 10px;cursor:pointer;}"
     ].join("");
     var style = document.createElement("style");
     style.id = CSS_ID;
@@ -62,19 +40,12 @@
     document.head.appendChild(style);
   }
 
-  function esc(s) {
-    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-  }
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 
-  function roleLabel(role) {
-    return T("role-" + role, role);
-  }
+  function roleLabel(role) { return T("role-" + role, role); }
 
   function token() {
-    try {
-      return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-    } catch (_) { return ""; }
+    try { return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || ""; } catch (_) { return ""; }
   }
 
   function api(endpoint, options) {
@@ -117,10 +88,7 @@
   }
 
   function openSettings() {
-    if (window.openDeepLink) {
-      window.openDeepLink("settings", {});
-      return;
-    }
+    if (window.openDeepLink) { window.openDeepLink("settings", {}); return; }
     window.location.href = "/settings";
   }
 
@@ -207,6 +175,7 @@
     document.body.appendChild(overlay);
     overlay.querySelector(".gbs-close").addEventListener("click", close);
     overlay.querySelector("#gbs-add").addEventListener("click", addGrant);
+    overlay.querySelector("#gbs-email").addEventListener("input", function () { draftRevision += 1; });
     overlay.querySelector("#gbs-create-link").addEventListener("click", createLink);
     overlay.querySelector("#gbs-email-link").addEventListener("click", emailRestrictedLink);
     overlay.querySelector("#gbs-transfer").addEventListener("click", transfer);
@@ -217,16 +186,25 @@
   function err(msg) {
     var el = document.getElementById("gbs-error");
     if (!el) return;
-    el.textContent = msg;
-    el.style.display = msg ? "block" : "none";
+    el.textContent = msg; el.style.display = msg ? "block" : "none";
+  }
+
+  /* #4123 — cancel or switch items: no recipient, role, transfer or pending response survives. */
+  function resetShareInputs() {
+    draftRevision += 1; err("");
+    ["gbs-email", "gbs-email-link-to", "gbs-new-owner"].forEach(function (id) { document.getElementById(id).value = ""; });
+    document.getElementById("gbs-role").value = "editor"; document.getElementById("gbs-link-role").value = "viewer";
   }
 
   function refresh() {
     err("");
     renderSharingWarning();
-    return api("/api/collab/permissions?resource_type=" + encodeURIComponent(state.resourceType) +
-      "&resource_id=" + encodeURIComponent(state.resourceId))
+    var seq = ++refreshSeq, instance = state.instance, resourceType = state.resourceType, resourceId = state.resourceId;
+    function current() { return seq === refreshSeq && instance === state.instance && resourceType === state.resourceType && resourceId === state.resourceId; }
+    return api("/api/collab/permissions?resource_type=" + encodeURIComponent(resourceType) +
+      "&resource_id=" + encodeURIComponent(resourceId))
       .then(function (grants) {
+        if (!current()) return;
         var list = document.getElementById("gbs-list");
         list.innerHTML = grants.map(function (g) {
           var isOwner = g.role === "owner";
@@ -245,10 +223,11 @@
             revoke(btn.getAttribute("data-gtype"), btn.getAttribute("data-gid"));
           });
         });
-        return api("/api/collab/links?resource_type=" + encodeURIComponent(state.resourceType) +
-          "&resource_id=" + encodeURIComponent(state.resourceId));
+        return api("/api/collab/links?resource_type=" + encodeURIComponent(resourceType) +
+          "&resource_id=" + encodeURIComponent(resourceId));
       })
       .then(function (links) {
+        if (!links || !current()) return;
         state.links = Array.isArray(links) ? links : [];
         var list = document.getElementById("gbs-links");
         var linkBase = sharingConfig().linkBase;
@@ -279,7 +258,7 @@
           btn.addEventListener("click", function () { revokeLink(btn.getAttribute("data-revoke")); });
         });
       })
-      .catch(function (e) { err(e.message); });
+      .catch(function (e) { if (current()) err(e.message); });
   }
 
   function grantFailure(res) {
@@ -296,27 +275,46 @@
     return "";
   }
 
+  function isCurrent(submitted) {
+    return submitted.instance === state.instance && submitted.resourceType === state.resourceType && submitted.resourceId === state.resourceId;
+  }
+
   function addGrant() {
-    var email = document.getElementById("gbs-email").value.trim();
+    var input = document.getElementById("gbs-email");
+    var email = input.value.trim();
     var role = document.getElementById("gbs-role").value;
     if (!email) { err(T("share-enter-email", "Enter an email")); return; }
+    var submitted = { instance: state.instance, revision: draftRevision, email: email,
+      resourceType: state.resourceType, resourceId: state.resourceId };
+    var key = [submitted.resourceType, submitted.resourceId, email, role].join("|");
+    if (pendingGrants[key]) return; // #4131 one outstanding submission per invitation and dialog
+    pendingGrants[key] = true; document.getElementById("gbs-add").disabled = true;
     api("/api/collab/permissions", {
       method: "POST",
       body: JSON.stringify({
-        resource_type: state.resourceType,
-        resource_id: state.resourceId,
+        resource_type: submitted.resourceType,
+        resource_id: submitted.resourceId,
         grantee_type: "user",
         grantee_id: email,
         role: role
       })
     })
       .then(function (res) {
-        document.getElementById("gbs-email").value = "";
+        if (!isCurrent(submitted)) return;
+        // The member list updates on its own. Clear the draft only when it is
+        // still the one submitted, so a late response for A never erases the
+        // recipient B the user is typing in the same field.
+        if (draftRevision === submitted.revision && input.value.trim() === submitted.email) {
+          input.value = "";
+        }
         // refresh() clears the status line; report delivery after it settles
         // so a failed notification is never hidden by a green refresh.
-        return refresh().then(function () { err(grantFailure(res)); });
+        return refresh().then(function () {
+          if (isCurrent(submitted)) err(grantFailure(res));
+        });
       })
-      .catch(function (e) { err(e.message); });
+      .catch(function (e) { if (isCurrent(submitted)) err(e.message); })
+      .then(function () { delete pendingGrants[key]; if (isCurrent(submitted)) document.getElementById("gbs-add").disabled = false; });
   }
 
   function revoke(gtype, gid) {
@@ -422,18 +420,20 @@
   }
 
   function open(opts) {
-    state.resourceType = opts.resourceType;
-    state.resourceId = opts.resourceId;
-    state.title = opts.title || T("action-share", "Share");
-    state.links = [];
-    var ov = build();
+    state.instance += 1;
+    var ov = build(), key = String(opts.resourceType) + ":" + String(opts.resourceId);
+    if (key !== state.key) { state.key = key; resetShareInputs(); }
+    state.resourceType = opts.resourceType; state.resourceId = opts.resourceId;
+    state.title = opts.title || T("action-share", "Share"); state.links = [];
     ov.querySelector(".gbs-title").textContent = state.title;
-    ov.classList.add("gbs-open");
-    refresh();
+    document.getElementById("gbs-list").innerHTML = document.getElementById("gbs-links").innerHTML = "";
+    document.getElementById("gbs-add").disabled = false;
+    ov.classList.add("gbs-open"); refresh();
   }
 
   function close() {
-    if (overlay) overlay.classList.remove("gbs-open");
+    state.instance += 1; refreshSeq += 1;
+    if (overlay) { resetShareInputs(); overlay.classList.remove("gbs-open"); }
   }
 
   function links(resourceType, resourceId) {

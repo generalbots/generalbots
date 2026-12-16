@@ -95,3 +95,53 @@ fn the_export_request_accepts_both_id_field_names() {
         serde_json::from_str(r#"{"presentation_id":"p2","format":"html"}"#).expect("alias form");
     assert_eq!(by_presentation.id, "p2");
 }
+
+#[test]
+fn an_add_slide_carries_the_batch_operation_and_frozen_revision() {
+    // #3712 - the AI adapter sends a batch id, a stable operation id per
+    // queued slide and the deck revision it was created against.
+    let numeric: AddSlideRequest = serde_json::from_str(
+        r#"{"presentation_id":"p","layout":"x","batch_id":"b1","operation_id":"b1:insert:1","revision":1725000000123}"#,
+    )
+    .expect("numeric revision");
+    assert_eq!(numeric.batch_id.as_deref(), Some("b1"));
+    assert_eq!(numeric.operation_id.as_deref(), Some("b1:insert:1"));
+    assert_eq!(numeric.revision, Some(1_725_000_000_123));
+
+    let textual: AddSlideRequest = serde_json::from_str(
+        r#"{"presentation_id":"p","layout":"x","operation_id":"op","revision":"1725000000123"}"#,
+    )
+    .expect("string revision");
+    assert_eq!(textual.revision, Some(1_725_000_000_123));
+    assert_eq!(textual.batch_id, None);
+}
+
+#[test]
+fn a_form_add_slide_without_operation_or_revision_stays_valid() {
+    for body in [
+        r#"{"presentation_id":"p","layout":"x"}"#,
+        r#"{"presentation_id":"p","layout":"x","revision":null}"#,
+        r#"{"presentation_id":"p","layout":"x","revision":""}"#,
+        r#"{"presentation_id":"p","layout":"x","operation_id":"  "}"#,
+    ] {
+        let request: AddSlideRequest =
+            serde_json::from_str(body).expect("must not reject the request");
+        assert_eq!(request.revision, None, "{body}");
+        assert!(request.title.is_none(), "{body}");
+    }
+}
+
+#[test]
+fn the_add_slide_reply_reports_the_revision_and_a_replay() {
+    let reply = AddSlideResponse {
+        id: "p".to_string(),
+        success: true,
+        message: Some("Slide already saved".to_string()),
+        revision: Some(42),
+        replayed: true,
+    };
+    let json = serde_json::to_value(&reply).expect("serialize reply");
+    assert_eq!(json["revision"], 42);
+    assert_eq!(json["replayed"], true);
+    assert_eq!(json["success"], true);
+}

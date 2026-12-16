@@ -61,3 +61,6 @@ office-save-more-warnings = and {count} more warning(s)
 
 office-save-dismiss = Dismiss save notice
 office-save-no-report = The server did not report a save outcome.
+
+office-save-classification-export = Classification: {label}
+office-save-classification-downgrade = Classification: {label} — the watermark was not applied to this export.

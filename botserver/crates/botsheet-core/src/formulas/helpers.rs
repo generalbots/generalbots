@@ -30,6 +30,25 @@ pub fn resolve_cell_value(value: &str, worksheet: &Worksheet) -> String {
     }
 }
 
+/// Resolves a scalar argument, including a nested call such as
+/// `ROUND(AVERAGE(1,2,3),2)`. Reading only literals and cell values made every
+/// nested call in the rounding family degrade to `#ERROR!`.
+pub(crate) fn numeric_argument(raw: &str, worksheet: &Worksheet) -> Option<f64> {
+    let text = raw.trim();
+    let direct = resolve_cell_value(text, worksheet);
+    if let Ok(value) = direct.trim().parse::<f64>() {
+        return Some(value);
+    }
+    if !text.contains('(') {
+        return None;
+    }
+    let nested = super::evaluate_formula(&format!("={text}"), worksheet);
+    if nested.error.is_some() {
+        return None;
+    }
+    nested.value.trim().parse::<f64>().ok()
+}
+
 pub fn split_args(s: &str) -> Vec<&str> {
     // #2572 — `;` is the argument separator in pt-BR (where `,` is the decimal
     // mark). Accept both at top level so `SOMA(1;2)` and `SUM(1,2)` agree.

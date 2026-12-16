@@ -52,7 +52,13 @@ slides-font-identity-heading = 제목
 slides-font-identity-body = 본문
 slides-font-identity-mono = 고정폭
 docs-no-documents-yet = 아직 문서가 없습니다. + 새로 만들기를 클릭하세요.
-docs-table-header-numbered = 헤더 { $number }
+# #3866 — Docs startup: the file area announces progress and offers a way back.
+docs-loading = 문서를 불러오는 중…
+docs-auth-required = 문서를 열려면 다시 로그인하세요.
+docs-sign-in = 로그인
+docs-load-failed = 문서를 불러오지 못했습니다.
+docs-retry = 다시 시도
+docs-open-failed = 문서를 열지 못했습니다.
 docs-reference-numbered = 참고 문헌 { $number }
 docs-no-references-yet = 아직 참고 문헌이 없습니다. 아래에 추가한 다음 인용을 삽입하세요.
 docs-presenting = 발표 중
@@ -85,6 +91,24 @@ templates-preview-title = 템플릿 미리보기
 project-loading-projects = 프로젝트 로드 중...
 
 # semantic i18n key (#2542)
+project-list-empty = 프로젝트를 찾을 수 없습니다
+
+# semantic i18n key (#2542)
+project-list-load-failed = 프로젝트를 불러오지 못했습니다
+
+# semantic i18n key (#2542)
+project-list-error = 프로젝트 로드 오류
+
+# semantic i18n key (#2542)
+project-list-retry = 다시 시도
+
+# semantic i18n key (#2542)
+project-list-session-expired = 세션이 만료되었습니다. 로그인하여 프로젝트를 확인하세요.
+
+# semantic i18n key (#2542)
+project-list-sign-in = 로그인
+
+# semantic i18n key (#2542)
 project-select-project-title = 프로젝트 선택
 
 # semantic i18n key (#2542)
@@ -110,6 +134,14 @@ project-action-open = 📂 열기
 
 # semantic i18n key (#2542)
 project-action-export = ⬇ 내보내기
+
+# semantic i18n key (#3698)
+project-import-mpp-unsupported = 기본 Microsoft Project(.mpp) 파일은 여기에서 읽을 수 없습니다. Microsoft Project에서 파일 > 다른 이름으로 저장 > XML을 선택한 다음 다시 열기를 선택하세요. 프로젝트가 생성되지 않았습니다.
+project-import-choose-xml = XML 선택
+project-import-mpp-action = Microsoft Project (.mpp)
+project-import-mpp-help = Microsoft Project 2010 이상은 직접 열 수 있습니다. 이전 버전은 파일 > 다른 이름으로 저장 > XML을 사용하세요.
+project-import-mpp-version-unsupported = 이 파일은 {version}입니다. Microsoft Project 2010 이상만 직접 읽을 수 있습니다. Microsoft Project에서 파일 > 다른 이름으로 저장 > XML을 선택하세요. 프로젝트가 생성되지 않았습니다.
+project-import-mpp-password = 이 Microsoft Project(.mpp) 파일은 암호로 보호되어 있어 내용을 읽을 수 없습니다. Microsoft Project에서 암호를 제거한 후 다시 시도하거나 XML로 저장하세요. 프로젝트가 생성되지 않았습니다.
 
 # semantic i18n key (#2542)
 project-zoom-quarter = 분기
@@ -383,8 +415,17 @@ campaigns-create-list = 목록 만들기
 # semantic i18n key (#2542)
 hr-management-title = 인사 관리
 
-# semantic i18n key (#2542)
-hr-cycle-q1-2025-review = 2025년 1분기 평가
+hr-dashboard-cycle = 평가 주기
+hr-dashboard-source-updated = 원본 데이터 업데이트
+hr-dashboard-on-leave = 휴가 중
+hr-sync-incomplete = 인사 대시보드 응답이 불완전합니다.
+hr-cycle-unconfigured = 활성 평가 주기가 없습니다(구성되지 않음)
+hr-refreshed-label = 확인됨
+hr-sync-denied-data = 액세스가 거부되었습니다 — 마지막으로 승인된 데이터를 표시합니다.
+hr-sync-denied = 액세스가 거부되었습니다 — HR 데이터에는 승인된 역할이 필요합니다.
+hr-sync-stale = 오래된 데이터 — 새로 고침에 실패했습니다. 마지막으로 로드된 데이터를 표시합니다.
+hr-sync-error = 사용할 수 없음 — HR 데이터를 로드할 수 없습니다.
+hr-sync-partial = 일부만 — 일부 HR 데이터를 로드할 수 없습니다. 합계가 불완전할 수 있습니다.
 
 # semantic i18n key (#2542)
 hr-tab-recruitment = 채용
@@ -612,6 +653,18 @@ slides-files = 파일
 canvas-clear = 캔버스 지우기
 
 project-dependency-lag-days = 지연 일수
+project-critical-task = 중요
+project-dependency-lag = 지연 { $days }
+
+project-more-actions = 추가 작업
+project-action-details = 세부 정보
+project-view-label = 보기
+project-view-gantt = 간트
+project-view-timeline = 타임라인
+project-view-list = 목록
+project-view-board = 보드
+project-view-resources = 리소스
+project-mobile-actions = 프로젝트 작업
 
 player-seek-back-10 = 10초 뒤로
 player-play-pause = 재생/일시정지
@@ -784,6 +837,47 @@ project-milestones = 이정표 표시
 project-name-required = 프로젝트 이름을 입력하세요
 project-resources-empty = 이 프로젝트에 할당된 리소스가 없습니다
 project-resources-error = 리소스를 불러오는 중 오류 발생
+# #4088 — 리소스 초과 부하 시뮬레이션
+project-load-title = 리소스 부하
+project-load-hint = 임시 미리보기 — 저장되지 않습니다
+project-load-total-over = 총 초과 부하
+project-load-over-days = 용량 초과 일수
+project-load-missing = 누락된 추정치
+project-load-hours = { $hours }시간
+project-load-resource = 리소스
+project-load-day = 일
+project-load-assigned = 할당됨
+project-load-available = 사용 가능
+project-load-over = 초과
+project-load-tasks = 작업
+project-load-empty = 시뮬레이션할 날짜별 공수가 없습니다. 할당에 시간을 추가하면 부하가 표시됩니다.
+project-load-table-caption = 담당자별 일별 부하
+project-load-reason-holiday = 휴일
+project-load-reason-time-off = 휴가
+project-load-reason-weekend = 비근무일
+project-load-candidate = 기여 할당
+project-load-target = 이동 대상
+project-load-preview-action = 이동 미리보기
+project-load-discard = 미리보기 버리기
+project-load-select-empty = 이동할 초과 할당이 없습니다
+project-load-status-feasible = 실행 가능
+project-load-status-overload = 여전히 초과 부하
+project-load-status-blocked = 종속성으로 차단됨
+project-load-status-delay = 마일스톤 지연
+project-load-status-unknown = 알 수 없음 — 추정치 누락
+project-load-status-cycle = 종속성 순환으로 차단됨
+project-load-status-invalid = 미리보기할 수 없습니다
+project-load-preview-title = 임시 이동
+project-load-milestone = 마일스톤
+project-load-load-line = 영향받는 날의 초과 부하
+project-load-violation = { $task }은(는) { $requested }에 시작할 수 없습니다: { $predecessor }은(는) { $required }에 종료됩니다.
+project-load-snapped = 대상 날짜가 근무일이 아닙니다. 가장 가까운 근무일을 사용했습니다.
+project-load-critical-changed = 중요 경로가 변경되었습니다.
+project-load-impacted = 영향받는 작업
+project-load-task = 작업
+project-load-before = 이전
+project-load-after = 이후
+project-load-stale = 프로젝트가 변경되어 이 미리보기가 삭제되었습니다.
 project-resources-failed = 리소스를 불러오지 못했습니다
 project-select-project-first = 먼저 프로젝트를 선택하세요
 project-select-project-resources = 리소스를 보려면 프로젝트를 선택하세요
@@ -792,6 +886,21 @@ project-task-not-found = 작업을 찾을 수 없습니다
 project-title = 프로젝트
 sheet-advanced-ranges = 고급 작업
 sheet-ai-assistant = AI 비서
+sheet-ai-close = 비서 닫기
+sheet-ai-panel = 시트 비서
+sheet-ai-proposal = 제안된 변경
+sheet-ai-discard = 취소
+sheet-ai-refresh-proposal = 제안 새로 고침
+sheet-ai-empty-cell = (비어 있음)
+sheet-ai-stale-preview = 제안을 기다리는 동안 셀이 변경되었습니다. 적용하기 전에 새로 고치세요.
+sheet-ai-applying = 제안된 변경을 적용하는 중…
+sheet-ai-applied = 변경이 적용되었습니다.
+sheet-ai-apply-failed = 변경이 저장되지 않았습니다. 다시 시도하세요.
+sheet-ai-undo-failed = 변경을 취소할 수 없습니다. 다시 시도하세요.
+sheet-ai-undone = 변경이 취소되었습니다.
+sheet-ai-discarded = 제안이 취소되었습니다.
+sheet-ai-unsupported = 도우미가 이 대화상자에서 적용할 수 없는 변경을 제안했습니다.
+sheet-ai-invalid-proposal = 도우미의 제안을 읽을 수 없습니다.
 sheet-array-formulas = 배열 수식
 sheet-bold = 굵게
 sheet-charts = 차트
@@ -812,7 +921,21 @@ sheet-named-ranges = 명명된 범위
 sheet-new = + 새로 만들기
 sheet-none = 아직 스프레드시트가 없습니다. 만들어 시작하세요.
 sheet-panel-load-error = 패널을 불러오는 중 오류가 발생했습니다.
+sheet-panel-back = 시트로 돌아가기
 sheet-pivot-table = 피벗 테이블
+sheet-pivot-stale-sheet = 이 피벗은 다른 워크시트에 속합니다. 피벗을 닫았다가 다시 여세요.
+sheet-ai-stale-workbook = 이 AI 요청은 다른 통합 문서에 속합니다. 도우미를 닫았다가 다시 여세요.
+sheet-ai-change-range = 범위 변경
+sheet-ai-range-use = 범위 사용
+sheet-ai-range-cancel = 선택 취소
+sheet-ai-select-cells = 셀을 선택하세요…
+sheet-ai-range-updated = AI 대상이 {range}(으)로 업데이트되었습니다
+sheet-ai-range-invalid = B2:D8과 같은 올바른 범위를 입력하세요.
+sheet-ai-waiting = 비서의 응답을 기다리는 중…
+sheet-ai-cancel-request = 요청 취소
+sheet-ai-request-cancelled = 요청이 취소되었습니다.
+sheet-ai-offline = 비서에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.
+sheet-ai-request-error = 비서가 응답하지 못했습니다. 요청을 다시 시도하세요.
 sheet-print = 인쇄
 sheet-protection = 보호
 sheet-sheets-count = {count}개 시트
@@ -853,6 +976,7 @@ campaigns-approval-rejected = 거절됨
 campaigns-failed-request-review = 검토를 요청하지 못했습니다: { $message }
 campaigns-failed-record-approval = 승인을 기록하지 못했습니다: { $message }
 
+slides-ai-stale-slide = 프레젠테이션이나 슬라이드가 변경되었습니다. 선택 항목을 확인하고 다시 시도하세요.
 slides-deck-prompt-label = 덱 설명
 slides-deck-prompt-placeholder = 예: 항만 물류, 6장 슬라이드
 slides-deck-page-count-placeholder = 장 수
@@ -870,6 +994,20 @@ slides-deck-refine-needed = 먼저 수정 명령을 입력하세요.
 slides-deck-refining = 수정 적용 중…
 slides-deck-refined = 수정 적용됨: {action}
 slides-deck-refine-error = 수정이 거부되었습니다.
+
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = 슬라이드 {n} 노트 검토
+slides-ai-notes-preview = 제안된 발표자 노트
+slides-ai-notes-current = 현재 노트
+slides-ai-notes-empty = 현재 노트 없음
+slides-ai-notes-apply = 적용
+slides-ai-notes-discard = 버리기
+slides-ai-notes-undo = 실행 취소
+slides-ai-notes-applying = 제안된 노트를 적용하는 중…
+slides-ai-notes-applied = 슬라이드 {n}에 노트를 적용했습니다.
+slides-ai-notes-restoring = 이전 노트를 복원하는 중…
+slides-ai-notes-undone = 이전 노트를 복원했습니다.
+slides-ai-notes-failed = 노트를 저장하지 못했습니다. 다시 시도하세요.
 
 # XRM quote/order approval (#3077)
 xrm-approve = 승인
@@ -906,9 +1044,17 @@ sheet-recalc-warning-cycle = 그중 { $count }개는 순환 참조라 계산할 
 sheet-recalc-warning-dismiss = 닫기
 slides-deck-no-deck = 슬라이드를 다듬기 전에 프레젠테이션을 열거나 만드세요.
 slides-deck-prompt-refused = 다듬기가 거부되었습니다. 다른 지시를 시도하세요.
+slides-deck-read-retry = 프레젠테이션을 읽을 수 없습니다. 현재 덱은 변경되지 않았습니다. 다시 시도하세요.
+slides-deck-open-from-drive-retry = Drive에서 파일을 열 수 없습니다. 현재 덱은 변경되지 않았습니다. 다시 시도하세요.
+slides-deck-rename-retry = 프레젠테이션 이름을 바꿀 수 없습니다. 편집 내용은 유지되었습니다. 다시 시도하세요.
+slides-retry-action = 다시 시도
+slides-save-not-persisted = 저장되지 않음 — 이 프레젠테이션에는 아직 서버 사본이 없습니다. 편집 내용은 유지됩니다. 다시 시도하세요.
 
 # #3362 — audit fixes
 project-load-failed = 선택한 프로젝트를 불러오지 못했습니다.
+project-tasks-load-failed = 이 프로젝트의 작업을 불러오지 못했습니다.
+project-loading-tasks = 작업 불러오는 중…
+project-loading-resources = 리소스 불러오는 중…
 project-not-loaded = 프로젝트 로드가 끝난 후 다시 시도하세요.
 
 # #3357 — mobile layouts, contextual draft and denied-action feedback
@@ -923,6 +1069,10 @@ hr-none = 일치하는 기록이 없습니다
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 campaigns-service-unavailable = 현재 캠페인을 사용할 수 없습니다. 아무것도 전송되지 않았습니다.
+# #4098 — monitor counts only measured activity; missing telemetry is explicit.
+campaigns-metric-not-measured = 측정되지 않음
+campaigns-totals-summary = 캠페인 { $count }개
+campaigns-totals-unmeasured = 측정되지 않음 { $count }개 — 합계가 일부만 반영됨
 campaigns-publish-failed = 게시 실패: { $error }
 dashboards-state-denied = 대시보드에 접근할 수 없습니다.
 dashboards-state-unavailable = 현재 대시보드를 사용할 수 없습니다.
@@ -985,15 +1135,26 @@ templates-unknown-variable = [변수]
 
 # #3614 — 템플릿 변경이 예약 메시지에 적용되기 전 영향 미리보기.
 templates-impact-title = 영향을 받는 예약 메시지
-templates-impact-summary = 예약 메시지 { $count }개가 아직 이 템플릿을 사용합니다. 저장하면 전송 내용이 업데이트됩니다.
+templates-impact-summary = 이 템플릿을 참조하는 예약 메시지: { $count }개. 다시 고정할 때까지 고정된 내용으로 전송됩니다.
 templates-impact-checking = 영향을 받는 예약 메시지를 확인하는 중…
 templates-impact-failed = 영향을 받는 예약 메시지를 확인할 수 없습니다: { $reason }
-templates-impact-confirm = 저장하고 메시지 { $count }개 업데이트
+templates-impact-confirm = 저장하고 메시지 { $count }개 다시 고정
 templates-impact-cancel = 계속 편집
 templates-impact-unscheduled = 전송 날짜 없음
 templates-impact-status = 상태
 templates-impact-channel = 채널
 templates-impact-scheduled-for = 예약 시간
+templates-impact-preview-note = 미리보기 전용 — 전송되거나 대기열에 추가되지 않습니다.
+templates-impact-old = 현재 전송 내용
+templates-impact-proposed = 제안 내용
+templates-impact-pinned = 고정된 내용 { $version }
+templates-impact-untracked = 고정된 내용 없음
+templates-impact-changed = 변경된 변수: { $vars }
+templates-impact-missing = 매핑되지 않은 변수: { $vars }
+templates-impact-approval = 승인이 갱신되지 않습니다. 제안된 내용은 기존 승인에 포함되지 않습니다.
+templates-impact-back-to-campaign = 캠페인으로 돌아가기
+campaigns-template-draft-kept = { $campaign }(으)로 돌아왔습니다. 템플릿 초안이 유지됩니다.
+campaigns-template-draft-restored = { $template } 템플릿의 저장되지 않은 초안을 복원했습니다.
 
 # #3593 — 표 이름, 결과 수, 정렬 방향
 table-result-count = 결과 { $count }개
@@ -1035,6 +1196,27 @@ campaigns-audience-denied = 이 오디언스를 미리 볼 권한이 없습니�
 campaigns-audience-unavailable = 오디언스 미리보기를 사용할 수 없습니다. 복구될 때까지 예약이 차단됩니다.
 campaigns-audience-load-failed = 목록을 사용할 수 없습니다. 오디언스 수를 표시할 수 없습니다.
 campaigns-audience-no-matches = 이 오디언스에 해당하는 대상 수신자가 없습니다.
+campaigns-audience-ready-frequency = 자격이 다시 계산되었습니다: 적격 {eligible}, 빈도 한도로 보류 {held}, 제외 {excluded}.
+campaigns-frequency-title = 연락 빈도
+campaigns-frequency-hint = 롤링 기간 내 캠페인 간 유효 발송을 계산합니다. 미리보기는 발송 슬롯을 예약하지 않습니다.
+campaigns-frequency-enable = 롤링 연락 한도 적용
+campaigns-frequency-legend = 롤링 정책
+campaigns-frequency-limit = 연락처당 메시지 수
+campaigns-frequency-window = 롤링 기간(일)
+campaigns-frequency-eligible = 적격
+campaigns-frequency-held = 빈도로 보류
+campaigns-frequency-suppressed = 동의로 제외
+campaigns-frequency-sample = 빈도 한도로 보류된 연락처
+campaigns-frequency-calculating = 최근 발송을 다시 집계하는 중…
+campaigns-frequency-stale = 빈도 자격이 오래되었습니다. 예약 전에 다시 계산하세요.
+campaigns-frequency-unavailable = 빈도 수를 계산할 수 없습니다. 다시 돌아올 때까지 예약이 차단됩니다.
+campaigns-frequency-ready = 적격 {eligible}, 빈도 한도로 보류 {held}, 동의로 제외 {suppressed}.
+campaigns-frequency-next = 다음 연락처는 {time}에 적격이 됩니다.
+campaigns-frequency-none-next = 보류된 연락처에 이후 자격 시간이 없습니다.
+campaigns-frequency-none-held = 일치한 모든 연락처가 아직 한도 이내입니다.
+campaigns-frequency-held-item = {name} — 빈도로 보류({limit} 중 {exposure}), {time}에 다시 적격.
+campaigns-frequency-roster = {matched} 일치, 빈도 한도 후 적격 {eligible}.
+campaigns-frequency-validation-stale = 빈도 자격이 오래되었습니다. 예약 전에 다시 계산하세요.
 campaigns-validation-content = 예약 전에 메시지 내용을 추가하세요.
 campaigns-validation-denied = 오디언스 미리보기가 거부되었습니다. 예약할 수 없습니다.
 campaigns-validation-unavailable = 오디언스 자격을 확인할 수 없습니다. 예약할 수 없습니다.
@@ -1083,7 +1265,8 @@ project-blockers-chat = Summarize the blockers for this milestone
 project-blockers-context = Project {project} · milestone {milestone}
 project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
 project-blockers-placeholder = Ask about the blockers in this project
-project-blockers-stale = The project changed, so the draft was not created.
+project-blockers-stale = The project changed. Select the milestone again; the draft was not created.
+project-blockers-no-milestone = Select a milestone before summarizing its blockers.
 campaigns-image-need-prompt = 먼저 이미지를 설명하세요.
 campaigns-image-applied = 이미지가 생성되어 {channel} 미리보기에 자동 적용됩니다.
 campaigns-image-regenerate-prompt = 이 이미지의 새 프롬프트(다시 생성)?
@@ -1118,3 +1301,186 @@ collab-undo-slide = Slide { $index }
 collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
+sheet-open-failed-kept = 이전 통합 문서는 계속 열려 있으며 변경되지 않았습니다. 요청한 파일을 열려면 다시 시도하세요.
+
+# Worksheet rename and cell-note dialogs (#3794)
+sheet-tab-rename-title = Rename worksheet
+sheet-tab-rename-action = Rename
+sheet-tab-rename-empty = Enter a worksheet name.
+sheet-tab-rename-duplicate = A worksheet with that name already exists.
+sheet-tab-rename-error = The worksheet could not be renamed. Try again.
+sheet-tab-rename-offline = You are offline. The worksheet was not renamed.
+sheet-note-add = Add note
+sheet-note-edit = Edit note
+sheet-note-clear = Clear note
+sheet-note-clear-error = The note could not be cleared. Try again.
+sheet-note-comment = Note
+sheet-note-empty = No note on this cell.
+sheet-note-error = The note could not be saved. Try again.
+sheet-note-offline = You are offline. The note was not saved.
+sheet-note-prompt = Note text
+sheet-note-save = Save note
+sheet-note-dialog-title = Note on { $ref }
+docs-ai-prompt-required = AI에 요청하기 전에 지시를 입력하세요.
+sheet-cell-update-failed = {cell}을(를) 업데이트하지 못했습니다. 이전 값이 유지되었습니다.
+sheet-cell-update-queued = {cell}은(는) 아직 저장되지 않았습니다. 변경 사항은 다음 연결 시 전송됩니다.
+sheet-cell-update-stale = {cell}을(를) 업데이트하지 못했습니다. 통합 문서가 먼저 변경되어 이전 값이 유지되었습니다.
+
+# #3745 — inclusive task duration and the computed schedule values
+project-days-value = { $days }일
+project-analysis-title = 일정 분석
+project-analysis-late-start = 최지연 시작
+project-analysis-late-finish = 최지연 종료
+project-analysis-total-float = 총 여유
+project-analysis-free-float = 자유 여유
+project-analysis-elapsed-span = 총 기간
+open-chat = 채팅 열기
+preview-recent-title = 최근 미리보기
+entity-chat-suggestions-loading = 추천 준비 중…
+entity-chat-suggestions-unavailable = 추천을 사용할 수 없습니다. 채팅 열기를 사용하거나 직접 질문을 입력하세요.
+entity-chat-suggestions-ready = 추천
+mail-inline-completion = 다음 단어 제안
+entity-chat-contextual-title = {app}에 대해 묻기
+entity-chat-open-conversation = 채팅 열기
+entity-chat-context-label = 이 질문에 사용된 컨텍스트
+entity-chat-suggestions = 추천
+mail-inline-insert = 추천 삽입
+vision-copied = 클립보드에 복사됨
+vision-copy-all = 모두 복사
+vision-copy-empty = 먼저 텍스트를 선택하세요
+vision-copy-failed = 텍스트를 복사할 수 없습니다
+vision-copy-selection = 선택 항목 복사
+vision-mode-unavailable = 이 모드는 아직 사용할 수 없습니다. 텍스트 읽기를 사용하세요.
+vision-recognized-text = 인식된 텍스트
+vision-revert-text = 되돌리기
+vision-text-reverted = 텍스트를 되돌렸습니다
+
+vision-word-review-heading = 불확실한 단어 검토
+vision-word-review-threshold = 신뢰도 {percent}% 미만 단어 검토
+vision-word-review-threshold-explanation = 이 기준 미만으로 엔진이 평가한 단어만 대기열에 넣습니다. 점수가 없으면 0으로 처리하지 않습니다.
+vision-word-review-remaining = 검토할 단어: {count}
+vision-word-review-done = 이 실행에는 불확실한 단어가 남아 있지 않습니다.
+vision-word-review-current = 현재 텍스트
+vision-word-review-original = 원본 텍스트
+vision-word-review-position = {total}개 중 {position}번째 단어
+vision-word-review-confidence = 엔진 점수: {percent}%
+vision-word-review-location = 원본 영역: 왼쪽 {left}%, 위 {top}%, 너비 {width}%, 높이 {height}%
+vision-word-review-no-region = 이 단어의 원본 영역이 기록되지 않았습니다.
+vision-word-review-next = 다음 불확실한 단어
+vision-word-review-keep = 원본 유지
+vision-word-review-correct = 수정
+vision-word-review-undo = 실행 취소
+vision-word-review-redo = 다시 실행
+vision-word-review-unscored-heading = 점수 없는 단어
+vision-word-review-unscored-hint = 이 단어들은 엔진 점수가 없어 순위가 매겨지지 않습니다. 하나를 선택해 원본과 대조하세요.
+vision-word-review-no-score = 점수 없음
+vision-word-review-trail-heading = 수정 기록
+vision-word-review-trail-count = {count}개 수정됨
+vision-word-review-select = 이 단어 검토
+video-image-to-video-check-status = 상태 확인
+video-image-to-video-job-restored = 이전 클립을 아직 사용할 수 있습니다. 상태 확인으로 읽어 오세요.
+video-image-to-video-new-clip = 다른 클립 만들기
+video-image-to-video-status-error = 아직 이 클립을 확인할 수 없습니다. 다시 시도하세요.
+vibe-git-no-files-selected = 커밋하기 전에 파일을 하나 이상 선택하세요.
+plugins-find-placeholder = 이름 또는 명령
+plugins-find-label = 플러그인 또는 명령 찾기
+plugins-find-empty = 이 검색과 일치하는 설치된 플러그인 또는 명령이 없습니다.
+o365-empty-folder-title = 폴더가 비어 있습니다
+editor-save-verify-failed = 최신 파일 버전을 확인할 수 없습니다. 변경 사항이 기록되지 않았습니다.
+editor-save-ahead = 저장했습니다. 최신 편집 내용은 아직 저장되지 않았습니다.
+vibe-deploy-start-failed = 배포 시작 실패:
+vibe-deploy-error = 배포 오류:
+vibe-db-no-table = 선택된 테이블 없음
+video-image-to-video-history-no-match = 이 검색과 일치하는 완료된 클립이 없습니다.
+video-image-to-video-history-search = 완료된 클립 찾기
+video-image-to-video-history-search-placeholder = 템플릿 또는 프롬프트 검색
+video-image-to-video-history-unknown = 모션 클립
+video-image-to-video-selection-expired = 이전 템플릿을 더 이상 사용할 수 없습니다. 새 템플릿을 선택하세요.
+video-image-to-video-history-empty = 아직 생성된 클립이 없습니다.
+video-image-to-video-history-error = 최근 클립을 불러올 수 없습니다. 다시 시도하세요.
+video-image-to-video-history-failed = 이 클립을 사용할 수 없습니다.
+video-image-to-video-history-loading = 최근 클립 불러오는 중…
+
+# #3799 — Sheet task dialogs: rename worksheet and cell note.
+sheet-tab-rename-description = “{ $sheet }”의 “{ $name }” 이름을 바꿉니다. 셀, 메모, 서식은 그대로 유지됩니다.
+sheet-tab-rename-field = 시트 이름
+sheet-tab-rename-hint = 최대 31자. 이 통합 문서에서 이름은 고유해야 합니다.
+sheet-tab-rename-too-long = 31자 이하로 입력하세요.
+sheet-tab-rename-duplicate-name = “{ $name }” 이름의 시트가 이미 있습니다.
+sheet-note-description = 메모는 { $ref }에 첨부되며 이 통합 문서를 열 수 있는 모든 사람에게 표시됩니다.
+sheet-note-field = 메모
+sheet-note-hint = 짧게 작성하세요. 삭제하려면 셀 메뉴에서 메모 지우기를 사용하세요.
+sheet-note-required = 메모를 입력하거나 메모 지우기로 삭제하세요.
+
+# #4109 — HR review progress: participant roster, private drafts and agreed follow-ups.
+
+hr-review-progress-title = 평가 진행 상황
+hr-review-progress-hint = 직원을 열어 날짜가 있는 근거를 읽고, 의견을 추가하고, 합의된 후속 목표를 정하세요.
+hr-review-roster-title = 평가 명단
+hr-review-loading = 평가를 불러오는 중…
+hr-review-load-error = 평가를 불러올 수 없습니다.
+hr-review-retry = 다시 시도
+hr-review-count = {total}개 중 {done}개 평가 완료
+hr-review-empty-cycle = 활성 평가 주기가 없습니다. 주기를 시작해 평가 명단을 여세요.
+hr-review-empty-roster = 이 주기에 아직 등록된 직원이 없습니다.
+hr-review-stage-self = 자기 평가
+hr-review-stage-manager = 관리자 평가
+hr-review-stage-revision = 수정 요청됨
+hr-review-stage-completed = 완료
+hr-review-pending-you = 내 의견 대기 중
+hr-review-employee-id = 직원 ID
+hr-review-reviewer = 평가자
+hr-review-reviewer-change = 평가자 변경
+hr-review-private-restricted = 비공개 메모는 직원과 지정된 평가자만 볼 수 있습니다.
+hr-review-dated-evidence = 날짜별 근거
+hr-review-evidence-empty = 아직 기록된 근거가 없습니다.
+hr-review-employee-input = 직원 의견
+hr-review-employee-input-hint = 이 초안은 공유할 때까지 비공개입니다.
+hr-review-manager-feedback = 관리자 피드백
+hr-review-manager-feedback-hint = 피드백을 공유하면 직원이 읽을 수 있습니다.
+hr-review-private-draft = 비공개 초안
+hr-review-shared = 공유됨
+hr-review-not-shared = 아직 공유되지 않음
+hr-review-share = 평가자와 공유
+hr-review-share-feedback = 직원과 피드백 공유
+hr-review-save-draft = 초안 저장
+hr-review-save-feedback = 피드백 저장
+hr-review-acknowledge = 수령 확인
+hr-review-agree = 동의
+hr-review-disagree = 동의하지 않음
+hr-review-agreement-separate = 수령 확인은 동의를 의미하지 않습니다.
+hr-review-acknowledged = {date}에 수령 확인
+hr-review-followups = 합의된 후속 목표
+hr-review-followup-title = 후속 목표
+hr-review-followup-owner = 담당자
+hr-review-followup-due = 마감일
+hr-review-followup-add = 후속 목표 추가
+hr-review-followup-empty = 아직 합의된 후속 목표가 없습니다.
+hr-review-followup-required = 후속 목표에는 목표, 담당자, 마감일이 필요합니다.
+hr-review-followup-open = 진행 중
+hr-review-followup-done = 완료
+hr-review-followup-reopen = 다시 열기
+hr-review-followup-owned-by = 담당자: {owner}
+hr-review-followup-due-on = 마감: {date}
+hr-review-request-revision = 수정 요청
+hr-review-finalize = 평가 확정
+hr-review-stale = 다른 곳에서 평가가 변경되었습니다. 입력한 내용은 유지됩니다.
+hr-review-interrupted = 저장이 중단되었습니다. 입력한 내용은 그대로 있습니다.
+hr-review-resume = 저장 재개
+hr-review-actions-error = 평가 작업을 저장할 수 없습니다.
+
+# CI i18n remediation
+editor-background-conflict = This file has a pending version conflict
+editor-recovery-title = RECOVERY
+editor-compare-more = Show more
+editor-compare-no-changes = No changes
+editor-compare-page = Page
+editor-conflict-postponed = Conflict postponed
+editor-conflict-recheck = Recheck conflict
+editor-draft-available = Draft available
+editor-draft-base-revision = Base revision
+editor-draft-discard = Discard draft
+editor-draft-restore = Restore draft
+editor-draft-restored = Draft restored
+editor-draft-server-changed = The server file changed
+editor-draft-unavailable = Draft unavailable

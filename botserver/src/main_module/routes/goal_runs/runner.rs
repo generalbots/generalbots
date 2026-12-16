@@ -11,7 +11,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use botanalytics::goals::{Cadence, REASON_DUPLICATE_SLOT, REASON_NOT_DUE, SlotReport};
+use botanalytics::goals::{Cadence, SlotReport, REASON_DUPLICATE_SLOT, REASON_NOT_DUE};
 use botcore::shared::state::AppState;
 use chrono::Utc;
 

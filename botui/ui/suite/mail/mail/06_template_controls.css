@@ -144,21 +144,8 @@
     font-size: var(--id-text-sm);
 }
 
-.bulk-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--id-space-2);
-    padding: var(--id-space-2) var(--id-space-3);
-    background: var(--id-accent-soft);
-    border-bottom: 1px solid var(--id-border);
-}
-
-.bulk-actions .selected-count {
-    margin-right: auto;
-    color: var(--id-accent-text);
-    font-size: var(--id-text-sm);
-}
-
+/* Selection bar layout lives in 08_mail_list_viewer.css — one owner for the
+ * `hidden` state and the flex rules. */
 .btn-danger {
     appearance: none;
     font: inherit;
@@ -330,4 +317,46 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--id-space-2);
+}
+
+/* #3890 — template rows are buttons, not clickable divs. The whole row is a
+   44px target, wraps long names and shows a focus ring on the shared surfaces. */
+.templates-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+}
+
+.templates-list button.template-item {
+    display: block;
+    appearance: none;
+    text-align: start;
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding: var(--id-space-3);
+    border: 1px solid var(--id-border);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface);
+    color: var(--id-text);
+    font: inherit;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.templates-list button.template-item:hover {
+    background: var(--id-surface-hover);
+}
+
+.templates-list button.template-item:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.templates-list button.template-item h4 {
+    margin: 0 0 var(--id-space-1);
+    font-size: var(--id-text-sm);
+}
+
+.templates-list button.template-item p {
+    margin: 0;
 }

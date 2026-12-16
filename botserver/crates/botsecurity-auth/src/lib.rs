@@ -1,3 +1,4 @@
+pub mod access_policy;
 pub mod api_keys;
 pub mod auth;
 pub mod auth_api;

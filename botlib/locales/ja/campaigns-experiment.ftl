@@ -1,0 +1,57 @@
+# =============================================================================
+# General Bots — ja — Campaign experiment (#4100)
+# =============================================================================
+
+campaigns-experiment-title = ホールドアウト付き A/B 分割
+campaigns-experiment-hint = グループの所属は凍結された対象リストとバージョン付きの並び順から決まります。同じリストを再読み込みしても各連絡先は同じグループに残ります。
+campaigns-experiment-enable = 管理された A/B 分割を計画する
+campaigns-experiment-allocation = 配分 (%)
+campaigns-experiment-weight-a = バリアント A
+campaigns-experiment-weight-b = バリアント B
+campaigns-experiment-weight-holdout = 連絡しない（ホールドアウト）
+campaigns-experiment-variant-b-subject = バリアント B の件名
+campaigns-experiment-variant-b-body = バリアント B の本文
+campaigns-experiment-metric = コンバージョン イベント
+campaigns-experiment-window = コンバージョン期間（時間）
+campaigns-experiment-refresh = プレビューを更新
+campaigns-experiment-version = プラン {version} · {a}/{b}/{holdout} 分割
+campaigns-experiment-metric-definition = コンバージョン: 初回送信から {hours} 時間以内の {event}。
+campaigns-experiment-status-off = 分割を有効にするとグループを計画できます。このパネルからは何も送信されません。
+campaigns-experiment-status-idle = 保存済みリストを選んで対象集合を凍結してください。
+campaigns-experiment-status-loading = 対象集合を凍結しています…
+campaigns-experiment-status-weights = 割合は合計 100 で、3 グループすべてが 0 より大きい必要があります。
+campaigns-experiment-status-variant = 実験を保存する前にバリアント B の内容を追加してください。
+campaigns-experiment-status-refresh = 保存する前に A/B プレビューを更新してください。
+campaigns-experiment-status-stale = バリアント、割合、指標が変わりました。プレビューを更新して再配分してください。
+campaigns-experiment-status-drift = 凍結リストの対象は {frozen} 件ですが、ライブ プレビューは {preview} 件です。配分前にリストを更新してください。
+campaigns-experiment-status-denied = このリストを読む権限がありません。分割はブロックされたままです。
+campaigns-experiment-status-unavailable = リストのメンバーシップを利用できません。分割はブロックされたままです。
+campaigns-experiment-status-ready = 対象 {eligible} 件を A、B、ホールドアウトに分割しました。同意により {excluded} 件を除外。
+campaigns-experiment-group-a = グループ A
+campaigns-experiment-group-b = グループ B
+campaigns-experiment-group-holdout = 連絡しない
+campaigns-experiment-table-caption = 凍結された対象集合の計画分割
+campaigns-experiment-col-group = グループ
+campaigns-experiment-col-assigned = 割当
+campaigns-experiment-col-share = 割合
+campaigns-experiment-col-sent = 送信
+campaigns-experiment-col-conversions = コンバージョン
+campaigns-experiment-col-rate = コンバージョン率
+campaigns-experiment-col-interval = 95% 区間
+campaigns-experiment-col-opens = 開封
+campaigns-experiment-outcomes-title = 結果
+campaigns-experiment-outcomes-empty = まだ結果がありません。観測期間が終わると比較が表示されます。
+campaigns-experiment-outcomes-caption = グループ別コンバージョン（分母は割当連絡先）
+campaigns-experiment-not-measurable = 送信なしでは測定不可
+campaigns-experiment-verdict-no-outcomes = 結果が読み込まれていないため、勝者を宣言できません。
+campaigns-experiment-verdict-window = 観測期間が未完了です: {required} 時間中 {observed} 時間。まだ勝者はありません。
+campaigns-experiment-verdict-insufficient = サンプル不足: 各群にあと {deficit} 件必要です。まだ勝者はありません。
+campaigns-experiment-verdict-b-wins = バリアント B が {diff} ポイント先行しています（95% 区間 {low} から {high}）。
+campaigns-experiment-verdict-a-wins = バリアント A が {diff} ポイント先行しています（95% 区間 {low} から {high}）。
+campaigns-experiment-verdict-no-difference = 差は誤差の範囲です（95% 区間 {low} から {high}）。勝者なし。
+campaigns-experiment-verdict-lift = ホールドアウトは {diff} ポイントの増分効果を確認しました（95% 区間 {low} から {high}）。
+campaigns-experiment-verdict-no-lift = ホールドアウトに対する増分効果はありません（95% 区間 {low} から {high}）。
+campaigns-experiment-verdict-no-incremental = ホールドアウトに対する増分効果がないため、どちらのバリアントも勝者とは言えません（95% 区間 {low} から {high}）。
+campaigns-experiment-stale = このプランはレビュー済みバージョン {version} から変更されています。公開前に更新して再レビューしてください。
+campaigns-experiment-roster-drift = レビュー済みプランから対象集合が変わりました。開始済みプランは凍結された所属を保ちます。この新しい版をレビューしてください。
+campaigns-experiment-blocked-publish = A/B プランが最新ではありません。公開前にプレビューを更新してキャンペーンを保存してください。

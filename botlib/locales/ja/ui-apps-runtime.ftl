@@ -52,8 +52,14 @@ slides-font-identity-heading = 見出し
 slides-font-identity-body = 本文
 slides-font-identity-mono = 等幅
 docs-no-documents-yet = まだドキュメントがありません。+ 新規 をクリックしてください。
+# #3866 — Docs startup: the file area announces progress and offers a way back.
+docs-loading = ドキュメントを読み込んでいます…
+docs-auth-required = ドキュメントを開くには、もう一度サインインしてください。
+docs-sign-in = サインイン
+docs-load-failed = ドキュメントを読み込めませんでした。
+docs-retry = 再試行
+docs-open-failed = ドキュメントを開けませんでした。
 docs-references = 参照
-docs-table-header-numbered = ヘッダー { $number }
 docs-reference-numbered = 参照 { $number }
 docs-no-references-yet = 参照はまだありません。下に追加してから引用を挿入してください。
 docs-presenting = プレゼンテーション
@@ -86,6 +92,24 @@ templates-preview-title = テンプレートプレビュー
 project-loading-projects = プロジェクトを読み込み中...
 
 # semantic i18n key (#2542)
+project-list-empty = プロジェクトが見つかりません
+
+# semantic i18n key (#2542)
+project-list-load-failed = プロジェクトを読み込めませんでした
+
+# semantic i18n key (#2542)
+project-list-error = プロジェクトの読み込みエラー
+
+# semantic i18n key (#2542)
+project-list-retry = 再試行
+
+# semantic i18n key (#2542)
+project-list-session-expired = セッションの有効期限が切れました。サインインしてプロジェクトを表示してください。
+
+# semantic i18n key (#2542)
+project-list-sign-in = サインイン
+
+# semantic i18n key (#2542)
 project-select-project-title = プロジェクトを選択
 
 # semantic i18n key (#2542)
@@ -111,6 +135,55 @@ project-action-open = 📂 開く
 
 # semantic i18n key (#2542)
 project-action-export = ⬇ エクスポート
+
+# semantic i18n key (#3698)
+project-import-mpp-unsupported = ネイティブの Microsoft Project (.mpp) ファイルはここでは読み取れません。Microsoft Project で [ファイル] > [名前を付けて保存] > XML を選択し、もう一度 [開く] を選択してください。プロジェクトは作成されていません。
+project-import-choose-xml = XML を選択
+project-import-mpp-action = Microsoft Project (.mpp)
+project-import-mpp-help = Microsoft Project 2010 以降は直接開けます。以前のバージョンは [ファイル] > [名前を付けて保存] > XML を使用してください。
+# #4088 — リソース過負荷シミュレーション
+project-load-title = リソース負荷
+project-load-hint = 一時的なプレビュー — 保存されません
+project-load-total-over = 総過負荷
+project-load-over-days = 容量超過日数
+project-load-missing = 見積もり不足
+project-load-hours = { $hours } 時間
+project-load-resource = リソース
+project-load-day = 日
+project-load-assigned = 割り当て
+project-load-available = 利用可能
+project-load-over = 超過
+project-load-tasks = タスク
+project-load-empty = シミュレーションする日付付き工数がありません。割り当てに時間を追加すると負荷が表示されます。
+project-load-table-caption = 担当者別・日別の負荷
+project-load-reason-holiday = 休日
+project-load-reason-time-off = 休暇
+project-load-reason-weekend = 非稼働日
+project-load-candidate = 対象の割り当て
+project-load-target = 移動先
+project-load-preview-action = 移動をプレビュー
+project-load-discard = プレビューを破棄
+project-load-select-empty = 移動できる過負荷の割り当てがありません
+project-load-status-feasible = 実行可能
+project-load-status-overload = まだ過負荷です
+project-load-status-blocked = 依存関係によりブロック
+project-load-status-delay = マイルストーンを遅延
+project-load-status-unknown = 不明 — 見積もり不足
+project-load-status-cycle = 依存関係の循環によりブロック
+project-load-status-invalid = プレビューできません
+project-load-preview-title = 一時的な移動
+project-load-milestone = マイルストーン
+project-load-load-line = 影響日の過負荷
+project-load-violation = { $task } は { $requested } に開始できません: { $predecessor } は { $required } に終了します。
+project-load-snapped = 対象日は稼働日ではありません。最も近い稼働日を使用しました。
+project-load-critical-changed = クリティカルパスが変わりました。
+project-load-impacted = 影響を受けるタスク
+project-load-task = タスク
+project-load-before = 変更前
+project-load-after = 変更後
+project-load-stale = プロジェクトが変更されたため、このプレビューは破棄されました。
+project-import-mpp-version-unsupported = このファイルは {version} です。直接読み取れるのは Microsoft Project 2010 以降のみです。Microsoft Project で [ファイル] > [名前を付けて保存] > XML を選択してください。プロジェクトは作成されていません。
+project-import-mpp-password = この Microsoft Project (.mpp) ファイルはパスワードで保護されているため、内容を読み取れません。Microsoft Project でパスワードを解除して再試行するか、XML として保存してください。プロジェクトは作成されていません。
 
 # semantic i18n key (#2542)
 project-zoom-quarter = 四半期
@@ -402,8 +475,17 @@ campaigns-create-list = リストを作成
 # semantic i18n key (#2542)
 hr-management-title = 人事管理
 
-# semantic i18n key (#2542)
-hr-cycle-q1-2025-review = 2025年第1四半期レビュー
+hr-dashboard-cycle = 評価サイクル
+hr-dashboard-source-updated = 元データの更新日時
+hr-dashboard-on-leave = 休暇中
+hr-sync-incomplete = 人事ダッシュボードの応答が不完全です。
+hr-cycle-unconfigured = 有効な評価サイクルがありません（未設定）
+hr-refreshed-label = 確認済み
+hr-sync-denied-data = アクセスが拒否されました — 最後に承認されたデータを表示しています。
+hr-sync-denied = アクセスが拒否されました — HR データには承認されたロールが必要です。
+hr-sync-stale = 古いデータ — 更新に失敗しました。最後に読み込まれたデータを表示しています。
+hr-sync-error = 利用不可 — HR データを読み込めませんでした。
+hr-sync-partial = 一部のみ — 一部の HR データを読み込めませんでした。合計が不完全な可能性があります。
 
 # semantic i18n key (#2542)
 hr-tab-recruitment = 採用
@@ -631,6 +713,18 @@ slides-files = ファイル
 canvas-clear = キャンバスをクリア
 
 project-dependency-lag-days = 遅延日数
+project-critical-task = クリティカル
+project-dependency-lag = 遅延 { $days }
+
+project-more-actions = その他の操作
+project-action-details = 詳細
+project-view-label = 表示
+project-view-gantt = ガント
+project-view-timeline = タイムライン
+project-view-list = リスト
+project-view-board = ボード
+project-view-resources = リソース
+project-mobile-actions = プロジェクトの操作
 
 player-seek-back-10 = 10秒戻る
 player-play-pause = 再生/一時停止
@@ -676,6 +770,7 @@ campaigns-approval-rejected = 拒否済み
 campaigns-failed-request-review = レビューをリクエストできませんでした: { $message }
 campaigns-failed-record-approval = 承認を記録できませんでした: { $message }
 
+slides-ai-stale-slide = プレゼンテーションまたはスライドが変わりました。選択内容を確認して、もう一度お試しください。
 slides-deck-prompt-label = デッキを説明
 slides-deck-prompt-placeholder = 例 港湾物流、6枚のスライド
 slides-deck-page-count-placeholder = 枚数
@@ -694,6 +789,20 @@ slides-deck-refining = 修正を適用しています…
 slides-deck-refined = 修正を適用しました: {action}
 slides-deck-refine-error = 修正は拒否されました。
 
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = スライド {n} のノートを確認
+slides-ai-notes-preview = 提案された発表者ノート
+slides-ai-notes-current = 現在のノート
+slides-ai-notes-empty = 現在のノートはありません
+slides-ai-notes-apply = 適用
+slides-ai-notes-discard = 破棄
+slides-ai-notes-undo = 元に戻す
+slides-ai-notes-applying = 提案されたノートを適用しています…
+slides-ai-notes-applied = スライド {n} にノートを適用しました。
+slides-ai-notes-restoring = 以前のノートを復元しています…
+slides-ai-notes-undone = 以前のノートを復元しました。
+slides-ai-notes-failed = ノートを保存できませんでした。もう一度お試しください。
+
 # XRM quote/order approval (#3077)
 xrm-approve = 承認
 xrm-approved = 承認済み
@@ -705,6 +814,8 @@ xrm-quote-no-product = カタログ製品なし
 sheet-delete-workbook = ブックを削除
 sheet-delete-confirm = 共有している全員からこのブックを削除しますか？
 sheet-delete-done = ブックを削除しました
+sheet-ai-close = アシスタントを閉じる
+sheet-ai-panel = シートのアシスタント
 
 # Sheet co-editing version cursor (#3208)
 sheet-conflict-title = 編集中にこのセルが変更されました
@@ -729,9 +840,17 @@ sheet-recalc-warning-cycle = そのうち { $count } 個は循環参照のため
 sheet-recalc-warning-dismiss = 閉じる
 slides-deck-no-deck = スライドを調整する前にプレゼンテーションを開くか作成してください。
 slides-deck-prompt-refused = 調整は拒否されました。別の指示を試してください。
+slides-deck-read-retry = プレゼンテーションを読み取れませんでした。現在のデッキは変更されていません。もう一度お試しください。
+slides-deck-open-from-drive-retry = Drive からファイルを開けませんでした。現在のデッキは変更されていません。もう一度お試しください。
+slides-deck-rename-retry = プレゼンテーションの名前を変更できませんでした。編集内容は保持されています。もう一度お試しください。
+slides-retry-action = 再試行
+slides-save-not-persisted = 保存されていません — このプレゼンテーションにはまだサーバー上のコピーがありません。編集内容は保持されています。もう一度お試しください。
 
 # #3362 — audit fixes
 project-load-failed = 選択したプロジェクトを読み込めませんでした。
+project-tasks-load-failed = このプロジェクトのタスクを読み込めませんでした。
+project-loading-tasks = タスクを読み込み中…
+project-loading-resources = リソースを読み込み中…
 project-not-loaded = プロジェクトの読み込みが完了してから再試行してください。
 
 # #3357 — mobile layouts, contextual draft and denied-action feedback
@@ -746,6 +865,10 @@ hr-none = 一致するレコードはありません
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 campaigns-service-unavailable = 現在キャンペーンを利用できません。何も送信されていません。
+# #4098 — monitor counts only measured activity; missing telemetry is explicit.
+campaigns-metric-not-measured = 未計測
+campaigns-totals-summary = キャンペーン { $count } 件
+campaigns-totals-unmeasured = 未計測 { $count } 件 — 合計は一部のみ
 campaigns-publish-failed = 公開に失敗しました: { $error }
 dashboards-state-denied = ダッシュボードへのアクセス権がありません。
 dashboards-state-unavailable = 現在ダッシュボードを利用できません。
@@ -808,15 +931,26 @@ templates-unknown-variable = [変数]
 
 # #3614 — テンプレート変更が予定メッセージに届く前の影響プレビュー。
 templates-impact-title = 影響を受ける予定メッセージ
-templates-impact-summary = { $count } 件の予定メッセージがこのテンプレートを使用しています。保存すると送信内容が更新されます。
+templates-impact-summary = このテンプレートを参照している予定メッセージ: { $count } 件。再固定するまで、固定された内容のまま送信されます。
 templates-impact-checking = 影響を受ける予定メッセージを確認しています…
 templates-impact-failed = 影響を受ける予定メッセージを確認できませんでした: { $reason }
-templates-impact-confirm = 保存して { $count } 件のメッセージを更新
+templates-impact-confirm = 保存して { $count } 件のメッセージを再固定
 templates-impact-cancel = 編集を続ける
 templates-impact-unscheduled = 送信日時が未設定
 templates-impact-status = ステータス
 templates-impact-channel = チャネル
 templates-impact-scheduled-for = 送信予定
+templates-impact-preview-note = プレビューのみ — 送信もキュー登録もされません。
+templates-impact-old = 現在の送信内容
+templates-impact-proposed = 変更案
+templates-impact-pinned = 固定内容 { $version }
+templates-impact-untracked = 固定内容なし
+templates-impact-changed = 変更された変数: { $vars }
+templates-impact-missing = 未マッピングの変数: { $vars }
+templates-impact-approval = 承認は更新されません。変更案の内容は既存の承認に含まれていません。
+templates-impact-back-to-campaign = キャンペーンに戻る
+campaigns-template-draft-kept = { $campaign } に戻りました。テンプレートの下書きは保持されています。
+campaigns-template-draft-restored = { $template } の未保存の下書きを復元しました。
 
 # #3593 — 表の名前、結果件数、並べ替えの方向
 table-result-count = { $count } 件の結果
@@ -861,6 +995,27 @@ campaigns-audience-denied = このオーディエンスをプレビューする�
 campaigns-audience-unavailable = オーディエンスのプレビューを利用できません。復旧までスケジュールはブロックされます。
 campaigns-audience-load-failed = リストを利用できません。オーディエンス数を表示できません。
 campaigns-audience-no-matches = このオーディエンスに一致する対象者はありません。
+campaigns-audience-ready-frequency = 適格性を再計算しました: 適格 {eligible}、頻度上限で保留 {held}、除外 {excluded}。
+campaigns-frequency-title = 連絡頻度
+campaigns-frequency-hint = ローリング期間内のキャンペーン間の有効な配信を数えます。プレビューは送信枠を予約しません。
+campaigns-frequency-enable = ローリング連絡上限を適用
+campaigns-frequency-legend = ローリングポリシー
+campaigns-frequency-limit = 1人あたりのメッセージ数
+campaigns-frequency-window = ローリング期間（日）
+campaigns-frequency-eligible = 適格
+campaigns-frequency-held = 頻度で保留
+campaigns-frequency-suppressed = 同意により除外
+campaigns-frequency-sample = 頻度上限で保留中の連絡先
+campaigns-frequency-calculating = 最近の配信を再集計中…
+campaigns-frequency-stale = 頻度の適格性が古くなっています。スケジュール前に再計算してください。
+campaigns-frequency-unavailable = 頻度を計算できませんでした。戻るまでスケジュールはブロックされます。
+campaigns-frequency-ready = 適格 {eligible}、頻度上限で保留 {held}、同意により除外 {suppressed}。
+campaigns-frequency-next = 次の連絡先は {time} に適格になります。
+campaigns-frequency-none-next = 保留中の連絡先に新しい適格時刻はありません。
+campaigns-frequency-none-held = 一致した連絡先はすべて上限内です。
+campaigns-frequency-held-item = {name} — 頻度で保留（{limit} 中 {exposure}）、{time} に再び適格。
+campaigns-frequency-roster = {matched} 件一致、頻度上限後に適格 {eligible}。
+campaigns-frequency-validation-stale = 頻度の適格性が古くなっています。スケジュール前に再計算してください。
 campaigns-validation-content = スケジュール前にメッセージ本文を追加してください。
 campaigns-validation-denied = オーディエンスのプレビューが拒否されました。スケジュールできません。
 campaigns-validation-unavailable = 対象者を確認できません。スケジュールできません。
@@ -909,7 +1064,8 @@ project-blockers-chat = Summarize the blockers for this milestone
 project-blockers-context = Project {project} · milestone {milestone}
 project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
 project-blockers-placeholder = Ask about the blockers in this project
-project-blockers-stale = The project changed, so the draft was not created.
+project-blockers-stale = The project changed. Select the milestone again; the draft was not created.
+project-blockers-no-milestone = Select a milestone before summarizing its blockers.
 campaigns-image-need-prompt = 先に画像を説明してください。
 campaigns-image-applied = 画像を生成しました。{channel} プレビューに自動適用されます。
 campaigns-image-regenerate-prompt = この画像の新しいプロンプト（再生成）
@@ -944,3 +1100,214 @@ collab-undo-slide = Slide { $index }
 collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
+sheet-open-failed-kept = 前のブックは開いたままで、変更されていません。要求したファイルを開くには再試行してください。
+sheet-pivot-stale-sheet = このピボットは別のワークシートに属しています。ピボットを閉じて開き直してください。
+sheet-ai-stale-workbook = この AI リクエストは別のブックのものです。アシスタントを閉じて開き直してください。
+sheet-ai-change-range = 範囲を変更
+sheet-ai-range-use = 範囲を使用
+sheet-ai-range-cancel = 選択をキャンセル
+sheet-ai-select-cells = セルを選択してください…
+sheet-ai-range-updated = AI の対象を {range} に更新しました
+sheet-ai-range-invalid = B2:D8 のような有効な範囲を入力してください。
+sheet-ai-waiting = アシスタントの応答を待っています…
+sheet-ai-cancel-request = リクエストをキャンセル
+sheet-ai-request-cancelled = リクエストをキャンセルしました。
+sheet-ai-offline = アシスタントに接続できません。接続を確認して再試行してください。
+sheet-ai-request-error = アシスタントが応答できませんでした。リクエストを再試行してください。
+sheet-ai-invalid-proposal = アシスタントの提案を読み取れませんでした。
+sheet-ai-unsupported = アシスタントはこのダイアログでは適用できない変更を提案しました。
+sheet-ai-discarded = 提案を破棄しました。
+sheet-ai-undone = 変更を元に戻しました。
+sheet-ai-undo-failed = 変更を元に戻せませんでした。もう一度お試しください。
+sheet-ai-apply-failed = 変更は保存されませんでした。もう一度お試しください。
+sheet-ai-applied = 変更を適用しました。
+sheet-ai-applying = 提案された変更を適用しています…
+sheet-ai-stale-preview = 提案の待機中にセルが変更されました。適用する前に更新してください。
+sheet-ai-empty-cell = （空）
+sheet-ai-refresh-proposal = 提案を更新
+sheet-ai-discard = 破棄
+sheet-ai-proposal = 変更案
+
+# Worksheet rename and cell-note dialogs (#3794)
+sheet-tab-rename-title = Rename worksheet
+sheet-tab-rename-prompt = Worksheet name
+sheet-tab-rename-action = Rename
+sheet-tab-rename-empty = Enter a worksheet name.
+sheet-tab-rename-duplicate = A worksheet with that name already exists.
+sheet-tab-rename-error = The worksheet could not be renamed. Try again.
+sheet-tab-rename-offline = You are offline. The worksheet was not renamed.
+sheet-note-add = Add note
+sheet-note-edit = Edit note
+sheet-note-clear = Clear note
+sheet-note-clear-error = The note could not be cleared. Try again.
+sheet-note-comment = Note
+sheet-note-empty = No note on this cell.
+sheet-note-error = The note could not be saved. Try again.
+sheet-note-offline = You are offline. The note was not saved.
+sheet-note-prompt = Note text
+sheet-note-save = Save note
+sheet-note-dialog-title = Note on { $ref }
+sheet-panel-back = シートに戻る
+docs-ai-prompt-required = AI に依頼する前に指示を入力してください。
+sheet-cell-update-failed = {cell} を更新できませんでした。以前の値は保持されています。
+sheet-cell-update-queued = {cell} はまだ保存されていません。変更は次の接続時に送信されます。
+sheet-cell-update-stale = {cell} を更新できませんでした。ワークブックが先に変更されたため、以前の値は保持されています。
+
+# #3745 — inclusive task duration and the computed schedule values
+project-days-value = { $days }日
+project-analysis-title = スケジュール分析
+project-analysis-late-start = 最遅開始
+project-analysis-late-finish = 最遅終了
+project-analysis-total-float = 総浮動時間
+project-analysis-free-float = 自由浮動時間
+project-analysis-elapsed-span = 総期間
+open-chat = チャットを開く
+preview-recent-title = 最近のプレビュー
+entity-chat-suggestions-loading = 候補を準備中…
+entity-chat-suggestions-unavailable = 候補を利用できません。チャットを開くか、質問を入力してください。
+entity-chat-suggestions-ready = 候補
+mail-inline-completion = 次の単語を提案
+entity-chat-contextual-title = {app} について質問
+entity-chat-open-conversation = チャットを開く
+entity-chat-context-label = この質問で使われたコンテキスト
+entity-chat-suggestions = 候補
+mail-inline-insert = 候補を挿入
+vision-copied = クリップボードにコピーしました
+vision-copy-all = すべてコピー
+vision-copy-empty = 先にテキストを選択してください
+vision-copy-failed = テキストをコピーできませんでした
+vision-copy-selection = 選択範囲をコピー
+vision-mode-unavailable = このモードはまだ利用できません。「テキストを読み取る」を使用してください。
+vision-recognized-text = 認識されたテキスト
+vision-revert-text = 元に戻す
+vision-text-reverted = テキストを元に戻しました
+
+vision-word-review-heading = 不確かな単語を確認
+vision-word-review-threshold = 信頼度 {percent}% 未満の単語を確認
+vision-word-review-threshold-explanation = このしきい値未満とエンジンが判定した単語だけを一覧にします。スコアがない場合はゼロとして扱いません。
+vision-word-review-remaining = 確認する単語: {count}
+vision-word-review-done = この実行に不確かな単語は残っていません。
+vision-word-review-current = 現在のテキスト
+vision-word-review-original = 元のテキスト
+vision-word-review-position = {total} 語中 {position} 語目
+vision-word-review-confidence = エンジンのスコア: {percent}%
+vision-word-review-location = 元の領域: 左 {left}%、上 {top}%、幅 {width}%、高さ {height}%
+vision-word-review-no-region = この単語の元の領域は記録されていません。
+vision-word-review-next = 次の不確かな単語
+vision-word-review-keep = 元のまま
+vision-word-review-correct = 修正
+vision-word-review-undo = 元に戻す
+vision-word-review-redo = やり直す
+vision-word-review-unscored-heading = スコアのない単語
+vision-word-review-unscored-hint = これらの単語にはエンジンのスコアがないため、順位付けされません。1 つ選んで元の画像と照合してください。
+vision-word-review-no-score = スコアなし
+vision-word-review-trail-heading = 修正履歴
+vision-word-review-trail-count = 修正済み: {count}
+vision-word-review-select = この単語を確認
+video-image-to-video-check-status = ステータスを確認
+video-image-to-video-job-restored = 以前のクリップがまだ利用できます。「ステータスを確認」で読み取ってください。
+video-image-to-video-new-clip = 別のクリップを作成
+video-image-to-video-status-error = このクリップをまだ確認できません。もう一度お試しください。
+vibe-git-no-files-selected = コミットする前にファイルを 1 つ以上選択してください。
+plugins-find-placeholder = 名前またはコマンド
+plugins-find-label = プラグインまたはコマンドを検索
+plugins-find-empty = この検索に一致するインストール済みのプラグインやコマンドはありません。
+o365-empty-folder-title = フォルダーは空です
+editor-save-verify-failed = 最新のファイル版を確認できませんでした。変更は書き込まれていません。
+editor-save-ahead = 保存しました。より新しい編集は未保存です。
+vibe-deploy-start-failed = デプロイを開始できませんでした:
+vibe-deploy-error = デプロイエラー:
+vibe-db-no-table = テーブルが選択されていません
+video-image-to-video-history-no-match = この検索に一致する完成済みクリップはありません。
+video-image-to-video-history-search = 完成したクリップを検索
+video-image-to-video-history-search-placeholder = テンプレートまたはプロンプトを検索
+video-image-to-video-history-unknown = モーションクリップ
+video-image-to-video-selection-expired = 以前のテンプレートは利用できません。新しいテンプレートを選択してください。
+video-image-to-video-history-empty = まだクリップが生成されていません。
+video-image-to-video-history-error = 最近のクリップを読み込めませんでした。もう一度お試しください。
+video-image-to-video-history-failed = このクリップは利用できません。
+video-image-to-video-history-loading = 最近のクリップを読み込み中…
+
+# #3799 — Sheet task dialogs: rename worksheet and cell note.
+sheet-tab-rename-description = 「{ $sheet }」の「{ $name }」の名前を変更します。セル、メモ、書式はそのまま残ります。
+sheet-tab-rename-field = シート名
+sheet-tab-rename-hint = 31文字以内。このブック内で名前は一意である必要があります。
+sheet-tab-rename-too-long = 31文字以内で入力してください。
+sheet-tab-rename-duplicate-name = 「{ $name }」という名前のシートは既に存在します。
+sheet-note-description = メモは { $ref } に添付され、このブックを開ける全員に表示されます。
+sheet-note-field = メモ
+sheet-note-hint = 短くまとめてください。削除するにはセルメニューの「メモを削除」を使います。
+sheet-note-required = メモを入力するか、「メモを削除」で削除してください。
+
+# #4109 — HR review progress: participant roster, private drafts and agreed follow-ups.
+
+hr-review-progress-title = 評価の進捗
+hr-review-progress-hint = 従業員を開いて、日付付きの根拠を確認し、自分の入力を追加し、合意したフォローアップを設定します。
+hr-review-roster-title = 評価一覧
+hr-review-loading = 評価を読み込み中…
+hr-review-load-error = 評価を読み込めませんでした。
+hr-review-retry = 再試行
+hr-review-count = {total} 件中 {done} 件の評価が完了
+hr-review-empty-cycle = 有効な評価サイクルがありません。サイクルを開始して評価一覧を開いてください。
+hr-review-empty-roster = このサイクルにはまだ従業員が登録されていません。
+hr-review-stage-self = 自己評価
+hr-review-stage-manager = マネージャー評価
+hr-review-stage-revision = 修正依頼中
+hr-review-stage-completed = 完了
+hr-review-pending-you = あなたの入力待ち
+hr-review-employee-id = 従業員 ID
+hr-review-reviewer = 評価者
+hr-review-reviewer-change = 評価者を変更
+hr-review-private-restricted = 非公開メモは従業員と担当評価者のみ閲覧できます。
+hr-review-dated-evidence = 日付付きの根拠
+hr-review-evidence-empty = 根拠はまだ記録されていません。
+hr-review-employee-input = 従業員の入力
+hr-review-employee-input-hint = この下書きは共有するまで非公開です。
+hr-review-manager-feedback = マネージャーのフィードバック
+hr-review-manager-feedback-hint = フィードバックを共有すると従業員が閲覧できます。
+hr-review-private-draft = 非公開の下書き
+hr-review-shared = 共有済み
+hr-review-not-shared = まだ共有されていません
+hr-review-share = 評価者と共有
+hr-review-share-feedback = 従業員とフィードバックを共有
+hr-review-save-draft = 下書きを保存
+hr-review-save-feedback = フィードバックを保存
+hr-review-acknowledge = 受領を確認
+hr-review-agree = 同意する
+hr-review-disagree = 同意しない
+hr-review-agreement-separate = 受領の確認は同意を意味しません。
+hr-review-acknowledged = {date} に受領を確認
+hr-review-followups = 合意したフォローアップ目標
+hr-review-followup-title = フォローアップ目標
+hr-review-followup-owner = 担当者
+hr-review-followup-due = 期限
+hr-review-followup-add = フォローアップを追加
+hr-review-followup-empty = 合意したフォローアップはまだありません。
+hr-review-followup-required = フォローアップには目標、担当者、期限が必要です。
+hr-review-followup-open = 未完了
+hr-review-followup-done = 完了
+hr-review-followup-reopen = 再開
+hr-review-followup-owned-by = 担当者: {owner}
+hr-review-followup-due-on = 期限: {date}
+hr-review-request-revision = 修正を依頼
+hr-review-finalize = 評価を確定
+hr-review-stale = この評価は別の場所で変更されました。入力内容は保持されています。
+hr-review-interrupted = 保存が中断されました。入力内容は残っています。
+hr-review-resume = 保存を再開
+hr-review-actions-error = 評価の操作を保存できませんでした。
+
+# CI i18n remediation
+editor-background-conflict = This file has a pending version conflict
+editor-recovery-title = RECOVERY
+editor-compare-more = Show more
+editor-compare-no-changes = No changes
+editor-compare-page = Page
+editor-conflict-postponed = Conflict postponed
+editor-conflict-recheck = Recheck conflict
+editor-draft-available = Draft available
+editor-draft-base-revision = Base revision
+editor-draft-discard = Discard draft
+editor-draft-restore = Restore draft
+editor-draft-restored = Draft restored
+editor-draft-server-changed = The server file changed
+editor-draft-unavailable = Draft unavailable

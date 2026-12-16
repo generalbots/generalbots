@@ -144,6 +144,10 @@ pub fn configure_tickets_ui_routes() -> Router<Arc<TicketsState>> {
         .route("/api/ui/tickets/cards", get(handle_tickets_cards))
         .route("/api/ui/tickets/search", get(handle_tickets_search))
         .route("/api/ui/tickets/sla/queue", get(handle_sla_queue))
+        .route(
+            "/api/ui/tickets/:id/escalation",
+            get(handle_escalation_preview),
+        )
         .route("/api/ui/tickets/:id", get(handle_ticket_detail))
         .route(
             "/api/ui/tickets/:id/comments",

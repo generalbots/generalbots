@@ -148,11 +148,37 @@ function restoreSlidesDraft() {
         applySlidesContent(draft.c);
     }
 }
+function slidesDraftMessage(key, fallback) {
+    return window.gbT ? window.gbT(key, fallback) : fallback;
+}
 function checkSlidesDraftOnLoad() {
-    if (!window.GBOfflineDraft || !window.GBOfflineDraft.has(slidesDraftKey())) return;
+    if (!window.GBOfflineDraft) return;
+    var draftState = typeof window.GBOfflineDraft.loadState === "function"
+        ? window.GBOfflineDraft.loadState(slidesDraftKey()).state
+        : (window.GBOfflineDraft.has(slidesDraftKey()) ? "ok" : "missing");
+    if (draftState === "missing" || draftState === "other-user" ||
+        draftState === "unavailable") return;
+    if (draftState !== "ok") {
+        var fallbacks = {
+            expired: "Your local draft expired and was removed.",
+            legacy: "A local draft from an older version can't be restored safely.",
+            corrupt: "A local draft could not be read and was removed.",
+            newer: "A local draft was created by a newer version and can't be restored here."
+        };
+        if (fallbacks[draftState]) {
+            window.GBOfflineDraft.showBanner(
+                slidesDraftMessage("offline-draft-" + draftState, fallbacks[draftState])
+            );
+        }
+        return;
+    }
     window.GBOfflineDraft.showBanner(
-        "You have unsaved changes from a previous session",
-        { sticky: true, actionLabel: "Restore", onAction: restoreSlidesDraft }
+        slidesDraftMessage("offline-draft-previous-session", "You have unsaved changes from a previous session"),
+        {
+            sticky: true,
+            actionLabel: slidesDraftMessage("offline-draft-restore", "Restore"),
+            onAction: restoreSlidesDraft
+        }
     );
     window.GBOfflineDraft.onReconnect(restoreSlidesDraft);
 }

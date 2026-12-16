@@ -15,6 +15,7 @@
         pollTimer: null,
         tickTimer: null,
         teamTimer: null,
+        viewRevision: 0,
         useCase: "software_development",
         loadedPipeline: false,
         paused: false,
@@ -57,12 +58,26 @@
         };
     }
 
+    function archiveRunRecord(run) {
+        if (!run || !run.run_id || !run.project_id) return;
+        var key = String(run.project_id);
+        var saved = projectOutputs[key] || { runId: String(run.run_id), events: [], stageDone: {}, paused: false };
+        saved.archivedRuns = saved.archivedRuns || {};
+        saved.archivedRuns[String(run.run_id)] = run;
+        if (!saved.runId || saved.runId === String(run.run_id)) {
+            saved.runId = String(run.run_id);
+            saved.run = run;
+        }
+        projectOutputs[key] = saved;
+    }
+
     function resetView() {
         stopPolling();
         state.runId = null;
         state.run = null;
         state.metrics = null;
         state.events = [];
+        state.loadedPipeline = false;
         state.progress = 0;
         state.phase = "planning";
         state.stageDone = {};
@@ -100,6 +115,7 @@
         state.metrics = saved.metrics;
         state.events = saved.events.slice();
         state.pipeline = saved.pipeline;
+        state.loadedPipeline = !!saved.pipeline;
         state.progress = saved.progress;
         state.phase = saved.phase;
         state.stageDone = Object.assign({}, saved.stageDone);
@@ -118,12 +134,14 @@
         var previous = detail.previousId ? String(detail.previousId) : "";
         var next = detail.id == null ? "" : String(detail.id);
         if (!previous || previous === next) return;
+        state.viewRevision += 1;
         snapshotOutput(previous);
         if (!restoreOutput(next)) resetView();
     });
 
     window.VibeRunArchive = {
         snapshot: snapshotOutput,
+        record: archiveRunRecord,
         restore: restoreOutput,
         activeProject: activeProjectId
     };
@@ -275,17 +293,7 @@
     }
 
     function api(path, opts) {
-        opts = opts || {};
-        opts.headers = Object.assign({}, opts.headers || {});
-        var token =
-            (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) ||
-            localStorage.getItem("token") ||
-            localStorage.getItem("id_token") ||
-            localStorage.getItem("gb-access-token") ||
-            sessionStorage.getItem("gb-access-token") ||
-            "";
-        if (token) opts.headers.Authorization = "Bearer " + token;
-        return fetch(path, opts).then(function (r) {
+        return vibeAuthFetch(path, opts).then(function (r) {
             return r.json().catch(function () {
                 return { success: false, error: "HTTP " + r.status };
             });

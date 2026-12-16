@@ -2,8 +2,8 @@
 (function (app) {
   "use strict";
   const {
-    APP, DEFAULT_PLAN_ID, STATUSES, PRIORITIES, isServerPlanId, authHeaders,
-    $, $$, uid, today, clamp, Store, View, renderKanban, renderGantt, renderList,
+    APP, STATUSES, PRIORITIES, isServerPlanId, authHeaders,
+    $, $$, uid, today, addDays, clamp, Store, View, renderKanban, renderGantt, renderList,
   } = app;
 
   function openTaskEditor(task) {
@@ -77,7 +77,8 @@
 
   function promptNewTask(status) {
     const id = uid();
-    const t = { id: id, title: "Nova tarefa", status: status || "todo", priority: "medium", start: today(), end: today() + 7, progress: 0, assignee: "", tags: [] };
+    const start = today();
+    const t = { id: id, title: "Nova tarefa", status: status || "todo", priority: "medium", start: start, end: addDays(start, 7), progress: 0, assignee: "", tags: [] };
     Store.addTask(t);
     syncTaskToBackend(t, "create");
     openTaskEditor(t);
@@ -216,6 +217,8 @@
       });
       const data = await res.json();
       if (data.ok && Array.isArray(data.suggestions) && data.suggestions.length) {
+        const start = today();
+        const end = addDays(start, 7);
         data.suggestions.forEach(function (s) {
           const id = uid();
           const t = {
@@ -224,8 +227,8 @@
             status: ["todo", "inprogress", "review", "done"].indexOf(s.status) >= 0 ? s.status : "todo",
             priority: ["low", "medium", "high", "urgent"].indexOf(s.priority) >= 0 ? s.priority : "medium",
             assignee: s.assignee || "",
-            start: today(),
-            end: today() + 7,
+            start: start,
+            end: end,
             progress: 0,
             tags: []
           };
@@ -257,28 +260,6 @@
     URL.revokeObjectURL(url);
   }
 
-  async function onImportFile(e) {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      if (parsed && parsed.tasks) {
-        Store.data = parsed;
-        Store.data.id = DEFAULT_PLAN_ID;
-        Store.notify();
-        Store.data.tasks.forEach(function (t) { syncTaskToBackend(t, "create"); });
-        (window.GBModal||{alert:alert}).alert((window.gbT ? window.gbT("plan-import-success", "Plan imported with {count} task(s).") : "Plan imported with {count} task(s).").replace("{count}", Store.data.tasks.length));
-      } else {
-        (window.GBModal||{alert:alert}).alert(window.gbT ? window.gbT("plan-invalid-file", "Invalid plan file.") : "Invalid plan file.");
-      }
-    } catch (err) {
-      console.error(err);
-      (window.GBModal||{alert:alert}).alert(window.gbT ? window.gbT("plan-invalid-file", "Invalid plan file.") : "Invalid plan file.");
-    }
-    e.target.value = "";
-  }
-
   function wireToolbar() {
     const newBtn = $("#newTaskBtn");
     if (newBtn) newBtn.addEventListener("click", function () { promptNewTask("todo"); });
@@ -299,7 +280,7 @@
         fileInput.accept = "application/json";
         fileInput.style.display = "none";
         document.body.appendChild(fileInput);
-        fileInput.addEventListener("change", function (ev) { onImportFile(ev); });
+        fileInput.addEventListener("change", function (ev) { app.onImportFile(ev); });
       }
       impBtn.addEventListener("click", function () { fileInput.click(); });
     }
@@ -327,7 +308,6 @@
     syncTaskToBackend,
     onAiAssist,
     onExport,
-    onImportFile,
     wireToolbar,
     bindPlanCommentsBadge,
   });

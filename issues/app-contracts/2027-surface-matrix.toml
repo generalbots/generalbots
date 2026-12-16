@@ -1,0 +1,423 @@
+# #3697 and child proposals #3692–#3695.
+#
+# This is an implementation contract, not browser evidence. `unverified` is
+# intentional until a synthetic account produces the required narrow/wide
+# result. A proposal cannot be called supported just because its fragment
+# exists.
+
+version = 1
+issue = 3697
+evidence_policy = "unverified until browser and scoped UAT evidence is attached"
+
+[surface.settings]
+app = "settings"
+proposal = 3692
+primary_state = "selected-setting-and-reversible-scope"
+compact_action = "tap-to-open-setting-and-visible-back"
+evidence = "unverified"
+
+[surface.about]
+app = "about"
+proposal = 3692
+primary_state = "version-support-and-build-identity"
+compact_action = "copy-support-details-without-horizontal-scroll"
+evidence = "unverified"
+
+[surface.player]
+app = "player"
+proposal = 3695
+primary_state = "track-position-queue-and-playback-state"
+compact_action = "tap-controls-and-resume-marker"
+evidence = "unverified"
+
+[surface.terminal]
+app = "terminal"
+proposal = 3694
+primary_state = "active-session-target-and-input-owner"
+compact_action = "tap-session-picker-and-explicit-reconnect"
+evidence = "unverified"
+
+[surface.browser]
+app = "browser"
+proposal = 3694
+primary_state = "page-identity-loading-and-unsupported-state"
+compact_action = "tap-session-tabs-and-visible-return"
+evidence = "unverified"
+
+[surface.events]
+app = "events"
+proposal = 3693
+primary_state = "read-only-event-source-time-and-scope"
+compact_action = "tap-filter-and-preserve-selected-event"
+evidence = "unverified"
+
+[surface.analytics]
+app = "analytics"
+proposal = 3693
+primary_state = "metric-source-window-and-filter"
+compact_action = "tap-drilldown-with-return-context"
+evidence = "unverified"
+
+[surface.vibe]
+app = "vibe"
+proposal = 3691
+primary_state = "active-project-revision-and-preview-target"
+compact_action = "tap-project-picker-and-review-before-run"
+evidence = "unverified"
+
+[surface.editor]
+app = "editor"
+proposal = 3691
+primary_state = "focused-file-review-queue-and-save-state"
+compact_action = "tap-file-switcher-and-recovery-actions"
+evidence = "unverified"
+
+[surface.designer]
+app = "designer"
+proposal = 3691
+primary_state = "selected-dialog-branch-and-validation-result"
+compact_action = "tap-branch-step-and-visible-error-summary"
+evidence = "unverified"
+
+[surface.canvas]
+app = "canvas"
+proposal = 3691
+primary_state = "selected-object-and-explicit-change-preview"
+compact_action = "tap-object-list-without-precision-drag-only-action"
+evidence = "unverified"
+
+[surface.database]
+app = "database"
+proposal = 3691
+primary_state = "table-filter-edit-scope-and-write-status"
+compact_action = "tap-table-switcher-and-preserve-selection"
+evidence = "unverified"
+
+[surface.approvals]
+app = "approvals"
+proposal = 3690
+primary_state = "evidence-diff-risk-and-reviewer-decision"
+compact_action = "tap-evidence-detail-without-consequential-default"
+evidence = "unverified"
+
+[surface.vault]
+app = "vault"
+proposal = 3690
+primary_state = "secret-owner-scope-and-lifecycle-state"
+compact_action = "tap-inspection-with-explicit-revoke-confirmation"
+evidence = "unverified"
+
+[surface.kyc]
+app = "kyc"
+proposal = 3690
+primary_state = "identity-evidence-status-and-permitted-action"
+compact_action = "tap-evidence-view-with-redacted-summary"
+evidence = "unverified"
+
+[surface.fraud]
+app = "fraud"
+proposal = 3690
+primary_state = "risk-signal-source-and-decision-boundary"
+compact_action = "tap-signal-detail-before-any-block-action"
+evidence = "unverified"
+
+[surface.products]
+app = "products"
+proposal = 3689
+primary_state = "price-total-tax-and-processing-state"
+compact_action = "tap-line-detail-with-visible-calculation-source"
+evidence = "unverified"
+
+[surface.pos]
+app = "pos"
+proposal = 3689
+primary_state = "cart-total-payment-and-fulfillment-state"
+compact_action = "tap-payment-review-before-commit"
+evidence = "unverified"
+
+[surface.retail]
+app = "retail"
+proposal = 3689
+primary_state = "inventory-location-reorder-and-forecast-source"
+compact_action = "tap-stock-detail-with-explicit-adjustment"
+evidence = "unverified"
+
+[surface.billing]
+app = "billing"
+proposal = 3689
+primary_state = "invoice-total-status-and-customer-scope"
+compact_action = "tap-invoice-detail-before-send-or-charge"
+evidence = "unverified"
+
+[surface.banking]
+app = "banking"
+proposal = 3689
+primary_state = "account-statement-and-transaction-scope"
+compact_action = "tap-account-picker-and-confirm-transfer"
+evidence = "unverified"
+
+[surface.tax]
+app = "tax"
+proposal = 3689
+primary_state = "tax-rule-source-period-and-calculation-status"
+compact_action = "tap-calculation-detail-before-export"
+evidence = "unverified"
+
+[surface.research]
+app = "research"
+proposal = 3688
+primary_state = "source-selection-citation-and-review-state"
+compact_action = "tap-source-preview-with-return-to-query"
+evidence = "unverified"
+
+[surface.paper]
+app = "paper"
+proposal = 3688
+primary_state = "document-source-selection-and-proposed-edit"
+compact_action = "tap-proposal-preview-with-explicit-accept"
+evidence = "unverified"
+
+[surface.translation]
+app = "translation"
+proposal = 3688
+primary_state = "source-target-glossary-and-segment-status"
+compact_action = "tap-segment-review-without-losing-source"
+evidence = "unverified"
+
+[surface.learn]
+app = "learn"
+proposal = 3688
+primary_state = "course-progress-source-and-next-lesson"
+compact_action = "tap-lesson-list-and-preserve-position"
+evidence = "unverified"
+
+[surface.memory]
+app = "memory"
+proposal = 3688
+primary_state = "remembered-item-provenance-and-correction-state"
+compact_action = "tap-memory-detail-and-explicit-forget"
+evidence = "unverified"
+
+[surface.drive]
+app = "drive"
+proposal = 3687
+primary_state = "file-location-selection-sync-and-recovery-state"
+compact_action = "tap-location-breadcrumb-and-selection-actions"
+evidence = "unverified"
+
+[surface.preview]
+app = "preview"
+proposal = 3687
+primary_state = "artifact-identity-breadcrumb-and-return-target"
+compact_action = "tap-return-to-source-without-losing-selection"
+evidence = "unverified"
+
+[surface.recycle]
+app = "recycle"
+proposal = 3687
+primary_state = "deleted-item-owner-retention-and-restore-state"
+compact_action = "tap-restore-with-explicit-destination"
+evidence = "unverified"
+
+[surface.workspace]
+app = "workspace"
+proposal = 3687
+primary_state = "workspace-selection-membership-and-recovery-state"
+compact_action = "tap-workspace-switcher-and-preserve-draft"
+evidence = "unverified"
+
+[surface.campaigns]
+app = "campaigns"
+proposal = 3686
+primary_state = "recipient-version-schedule-and-frequency-state"
+compact_action = "tap-segment-preview-before-scheduling"
+evidence = "unverified"
+
+[surface.lists]
+app = "lists"
+proposal = 3686
+primary_state = "membership-source-suppression-and-selection-state"
+compact_action = "tap-member-detail-with-explicit-suppression"
+evidence = "unverified"
+
+[surface.social]
+app = "social"
+proposal = 3686
+primary_state = "post-version-recipient-and-delivery-state"
+compact_action = "tap-preview-before-publishing-or-scheduling"
+evidence = "unverified"
+
+[surface.attendant]
+app = "attendant"
+proposal = 3685
+primary_state = "assigned-request-owner-queue-and-draft-state"
+compact_action = "tap-next-request-with-context-preserved"
+evidence = "unverified"
+
+[surface.handoff]
+app = "handoff"
+proposal = 3685
+primary_state = "transfer-owner-reason-and-context-history"
+compact_action = "tap-recipient-and-review-context-before-transfer"
+evidence = "unverified"
+
+[surface.tickets]
+app = "tickets"
+proposal = 3685
+primary_state = "ticket-owner-sla-next-action-and-history"
+compact_action = "tap-status-transition-with-explicit-owner"
+evidence = "unverified"
+
+[surface.meet]
+app = "meet"
+proposal = 3685
+primary_state = "media-share-notes-and-participant-state"
+compact_action = "tap-media-control-with-visible-sharing-state"
+evidence = "unverified"
+
+[surface.minutes]
+app = "minutes"
+proposal = 3685
+primary_state = "decision-owner-action-and-source-timestamp"
+compact_action = "tap-action-detail-with-explicit-assignee"
+evidence = "unverified"
+
+[surface.clock]
+app = "clock"
+proposal = 3684
+primary_state = "current-timezone-and-next-clock-action"
+compact_action = "tap-primary-clock-action-without-desktop-rail"
+evidence = "unverified"
+
+[surface.timer]
+app = "timer"
+proposal = 3684
+primary_state = "running-paused-and-completed-timer-state"
+compact_action = "tap-start-pause-reset-with-44px-targets"
+evidence = "unverified"
+
+[surface.notepad]
+app = "notepad"
+proposal = 3684
+primary_state = "note-title-content-and-local-save-state"
+compact_action = "tap-note-switcher-with-visible-unsaved-state"
+evidence = "unverified"
+
+[surface.notes]
+app = "notes"
+proposal = 3684
+primary_state = "sticky-note-position-content-and-recovery-state"
+compact_action = "tap-note-card-and-preserve-editor-focus"
+evidence = "unverified"
+
+[surface.weather]
+app = "weather"
+proposal = 3684
+primary_state = "location-observation-time-and-data-availability"
+compact_action = "tap-location-picker-with-explicit-unavailable-state"
+evidence = "unverified"
+
+[surface.tasks]
+app = "tasks"
+proposal = 3683
+primary_state = "task-owner-next-action-dependency-and-history"
+compact_action = "tap-task-detail-with-preserved-filter"
+evidence = "unverified"
+
+[surface.goals]
+app = "goals"
+proposal = 3683
+primary_state = "goal-period-owner-progress-and-linked-work"
+compact_action = "tap-linked-work-with-return-to-goal"
+evidence = "unverified"
+
+[surface.plan]
+app = "plan"
+proposal = 3683
+primary_state = "plan-capacity-dependency-and-proposed-change"
+compact_action = "tap-capacity-detail-before-apply"
+evidence = "unverified"
+
+[surface.project]
+app = "project"
+proposal = 3683
+primary_state = "project-picker-task-detail-and-schedule-state"
+compact_action = "tap-task-and-dependency-actions-in-compact-view"
+evidence = "unverified"
+
+[surface.automations]
+app = "automations"
+proposal = 3683
+primary_state = "schedule-run-history-failure-and-retry-scope"
+compact_action = "tap-run-step-without-duplicating-successful-work"
+evidence = "unverified"
+
+[surface.docs]
+app = "docs"
+proposal = 3682
+primary_state = "document-identity-layout-review-and-save-state"
+compact_action = "tap-review-comment-with-range-preserved"
+evidence = "unverified"
+
+[surface.sheet]
+app = "sheet"
+proposal = 3682
+primary_state = "workbook-sheet-cell-formula-and-review-state"
+compact_action = "tap-cell-review-with-selection-preserved"
+evidence = "unverified"
+
+[surface.slides]
+app = "slides"
+proposal = 3682
+primary_state = "deck-slide-object-notes-and-save-state"
+compact_action = "tap-slide-inspector-with-position-preserved"
+evidence = "unverified"
+
+[surface.xrm]
+app = "xrm"
+proposal = 3681
+primary_state = "account-relationship-owner-next-action-and-activity"
+compact_action = "tap-account-with-role-filter-preserved"
+evidence = "unverified"
+
+[surface.people]
+app = "people"
+proposal = 3681
+primary_state = "contact-provenance-preferred-channel-and-permitted-actions"
+compact_action = "tap-contact-card-with-source-visible"
+evidence = "unverified"
+
+[surface.hr]
+app = "hr"
+proposal = 3681
+primary_state = "application-stage-next-decision-and-permission-scope"
+compact_action = "tap-candidate-inspector-with-role-boundary"
+evidence = "unverified"
+
+[surface.timeclock]
+app = "timeclock"
+proposal = 3681
+primary_state = "active-shift-break-ledger-and-correction-state"
+compact_action = "tap-shift-action-with-pending-reconciliation"
+evidence = "unverified"
+
+[surface.mail]
+app = "mail"
+proposal = 3680
+primary_state = "selected-thread-reading-pane-and-draft-state"
+compact_action = "tap-reply-with-recipient-and-attachment-preserved"
+evidence = "unverified"
+
+[surface.calendar]
+app = "calendar"
+proposal = 3680
+primary_state = "event-timezone-attendee-impact-and-review-state"
+compact_action = "tap-event-change-before-sending-update"
+evidence = "unverified"
+
+[surface.chat]
+app = "chat"
+proposal = 3680
+primary_state = "conversation-context-model-and-unsent-composer-state"
+compact_action = "tap-source-chip-and-return-without-sending"
+evidence = "unverified"

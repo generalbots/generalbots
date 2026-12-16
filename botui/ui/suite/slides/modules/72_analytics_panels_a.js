@@ -29,7 +29,7 @@
 
   A.redraw = function (api, render) {
     api.body.textContent = "";
-    render(api.body, A.state);
+    render(api, A.state);
   };
 
   function menuButton(api, key, fallback, open) {
@@ -151,12 +151,8 @@
       ["attributable", "slides-analytics-qa-policy-attributable", "Attributable"],
       ["anonymous", "slides-analytics-qa-policy-anonymous", "Anonymous"]
     ], "attributable");
-    var question = A.el("label", "sa-field", "slides-analytics-qa-question", "Question");
-    var input = document.createElement("textarea");
-    A.labelled(input, "data-i18n-placeholder", "slides-analytics-qa-question-placeholder",
-      "Type your question…");
-    question.appendChild(input);
-    question.control = input;
+    var question = A.textarea("slides-analytics-qa-question", "Question",
+      "slides-analytics-qa-question-placeholder", "Type your question…");
     form.appendChild(name);
     form.appendChild(email);
     form.appendChild(viewer);
@@ -164,11 +160,11 @@
     form.appendChild(question);
     form.appendChild(A.button("slides-analytics-qa-send", "Submit question", function () {
       var created = A.qa.submit(state, {
-        text: input.value,
-        viewerId: viewer.control.value,
-        name: name.control.value,
-        email: email.control.value,
-        policy: policy.control.value
+        text: question.controlNode.value,
+        viewerId: viewer.controlNode.value,
+        name: name.controlNode.value,
+        email: email.controlNode.value,
+        policy: policy.controlNode.value
       });
       if (!created) {
         api.setStatus("slides-analytics-qa-invalid", "Enter a question first.");
@@ -193,6 +189,10 @@
     A.qa.approved(state).forEach(function (item) {
       approved.appendChild(questionRow(api, state, item, false));
     });
+    if (!A.qa.approved(state).length) {
+      approved.appendChild(A.el("p", "sa-hint", "slides-analytics-qa-approved-empty",
+        "No approved questions yet."));
+    }
     api.body.appendChild(approved);
 
     var archive = A.section("slides-analytics-qa-archive", "Answered archive");
@@ -202,6 +202,10 @@
         A.text("sa-list-cell", A.qa.attribution(item))]);
       archive.appendChild(row);
     });
+    if (!A.qa.archive(state).length) {
+      archive.appendChild(A.el("p", "sa-hint", "slides-analytics-qa-archive-empty",
+        "No answered questions yet."));
+    }
     api.body.appendChild(archive);
   };
 

@@ -14,6 +14,10 @@ server round trip.
 | **Scientific** | A free expression field evaluated by the local engine, plus `sin`, `cos`, `tan`, inverses, `sqrt`, `ln`, `log`, `abs`, `exp`, powers and factorials |
 | **Convert** | Length, mass and temperature conversion; the amount, source unit and target unit update the result as you type |
 
+Convert uses the active locale’s decimal separator for amounts and results. Enter
+ungrouped digits, with scientific notation if needed. An invalid amount shows
+inline guidance and clears the conversion result.
+
 | Control | Detail |
 |---|---|
 | **DEG / RAD** | Switches the angle unit used by the trigonometric functions; the choice is remembered |

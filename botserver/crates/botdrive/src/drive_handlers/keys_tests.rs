@@ -5,9 +5,11 @@
 //! rules can be pinned without OtterIO.
 
 use super::cached_quota::{build_file_list_items, normalize_path, scoped_key};
+use super::list_page::{build_children_page_items, local_page};
 use super::list_files::guess_mime;
 use super::public_link_url::{format_link_time, public_link_url, scope_label};
 use crate::drive_types::FileScope;
+use botlib::traits::DriveListEntry;
 use std::collections::HashMap;
 
 fn sizes(pairs: &[(&str, u64)]) -> HashMap<String, u64> {
@@ -162,6 +164,89 @@ fn build_file_list_items_skips_keys_equal_to_the_prefix() {
 #[test]
 fn build_file_list_items_with_no_keys_is_empty() {
     assert!(build_file_list_items("users/u1/", &[], &sizes(&[])).is_empty());
+}
+
+#[test]
+fn build_children_page_items_merges_folders_and_direct_files() {
+    let objects = vec![
+        DriveListEntry {
+            key: "users/u1/a.txt".to_string(),
+            size: 7,
+        },
+        // A descendant can only leak here if a provider ignored the delimiter;
+        // it must never become a row on the first page.
+        DriveListEntry {
+            key: "users/u1/sub/deep.txt".to_string(),
+            size: 99,
+        },
+    ];
+    let prefixes = vec!["users/u1/sub/".to_string()];
+    let items = build_children_page_items("users/u1/", &objects, &prefixes);
+    assert_eq!(names(&items), vec!["sub", "a.txt"]);
+    assert!(items[0].is_dir);
+    assert_eq!(items[0].path, "users/u1/sub");
+    assert_eq!(items[1].size, 7);
+}
+
+#[test]
+fn build_children_page_items_skips_markers_hidden_entries_and_duplicates() {
+    let objects = vec![
+        DriveListEntry {
+            key: "p/".to_string(),
+            size: 0,
+        },
+        DriveListEntry {
+            key: "p/sub/".to_string(),
+            size: 0,
+        },
+        DriveListEntry {
+            key: "p/real.txt".to_string(),
+            size: 3,
+        },
+        DriveListEntry {
+            key: "p/.versions/x".to_string(),
+            size: 5,
+        },
+    ];
+    let prefixes = vec!["p/sub/".to_string(), "p/.trash/".to_string(), "p/".to_string()];
+    let items = build_children_page_items("p/", &objects, &prefixes);
+    assert_eq!(names(&items), vec!["sub", "real.txt"]);
+}
+
+#[test]
+fn local_page_uses_an_offset_cursor_and_never_repeats_items() {
+    let items = vec![
+        crate::drive_types::FileListItem {
+            name: "a".to_string(),
+            path: "a".to_string(),
+            is_dir: false,
+            size: 1,
+            modified: None,
+            is_kb: false,
+            is_public: false,
+            bucket: None,
+            match_kind: None,
+            match_location: None,
+        },
+        crate::drive_types::FileListItem {
+            name: "b".to_string(),
+            path: "b".to_string(),
+            is_dir: false,
+            size: 2,
+            modified: None,
+            is_kb: false,
+            is_public: false,
+            bucket: None,
+            match_kind: None,
+            match_location: None,
+        },
+    ];
+    let first = local_page(items.clone(), None, 1);
+    assert_eq!(names(&first.items), vec!["a"]);
+    assert_eq!(first.next_cursor.as_deref(), Some("local:1"));
+    let second = local_page(items, first.next_cursor.as_deref(), 1);
+    assert_eq!(names(&second.items), vec!["b"]);
+    assert!(second.next_cursor.is_none());
 }
 
 #[test]

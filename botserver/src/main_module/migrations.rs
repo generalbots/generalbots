@@ -44,3 +44,25 @@ pub fn run_diesel_migrations(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::MIGRATIONS;
+    use diesel::migration::{Migration, MigrationSource};
+    use diesel_migrations::EmbeddedMigrations;
+
+    /// #3631 — the tenant backfill must ship inside the binary, otherwise the
+    /// runtime runner can never mark legacy dashboards as pending.
+    #[test]
+    fn dashboard_branch_backfill_is_embedded() {
+        let migrations =
+            <EmbeddedMigrations as MigrationSource<diesel::pg::Pg>>::migrations(&MIGRATIONS)
+                .expect("embedded migrations load");
+        assert!(
+            migrations
+                .iter()
+                .any(|m| m.name().to_string() == "6.9.60-dashboard-branch-backfill"),
+            "6.9.60-dashboard-branch-backfill is missing from embedded migrations"
+        );
+    }
+}

@@ -252,7 +252,7 @@ function sendMessage(messageContent, extra) {
       }
       if (pending.attempts >= 3) {
         ChatState.pendingSend = null;
-        notify((typeof gbT === "function") ? gbT("chat-message-not-delivered", "Message not delivered — reconnecting") : "Message not delivered — reconnecting", "error");
+        notify((typeof gbT === "function") ? gbT("chat-message-not-delivered", "Message not delivered — reconnecting") : "Message not delivered — reconnecting", "error", { reconnect: true });
         return;
       }
       ChatState.pendingSend = {

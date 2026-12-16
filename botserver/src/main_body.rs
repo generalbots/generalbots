@@ -320,6 +320,7 @@ pub(super) async fn main() -> std::io::Result<()> {
                         .organization_id
                         .as_ref()
                         .and_then(|s| Uuid::parse_str(s).ok()),
+                    is_api_key: false,
                 }),
                 None => {
                     // Rehydrate from the persisted login_sessions table.
@@ -349,29 +350,28 @@ pub(super) async fn main() -> std::io::Result<()> {
                         Err(_) => {
                             // Fall back to persisted API keys (issue #889): a
                             // `gb_` secret created via the settings UI resolves
-                            // to its owning user + scopes, so keys work against
-                            // the API without a login session.
-                            if let Some((user_id, scopes)) =
+                            // to its owning user, so keys work against the API
+                            // without a login session. The resolver also returns
+                            // the stored scopes; they are discarded here on
+                            // purpose (see the SECURITY note below).
+                            if let Some((user_id, _)) =
                                 botsettings::settings_credentials::resolve_api_key(
                                     &session_pool,
                                     token,
                                 )
                             {
-                                let mut roles = Vec::new();
-                                if scopes
-                                    .as_array()
-                                    .map(|a| a.iter().any(|s| s.as_str() == Some("admin")))
-                                    .unwrap_or(false)
-                                {
-                                    roles.push("admin".to_string());
-                                } else {
-                                    roles.push("user".to_string());
-                                }
+                                // SECURITY (GHSA-9rfj-5v5f-43xh): a personal
+                                // API key is low-privilege. Its stored scope text
+                                // must never become an interactive `admin` role;
+                                // elevated work requires a real login session
+                                // whose roles are derived from membership.
+                                let roles = vec!["user".to_string()];
                                 return Some(botsecurity_core::SessionCacheEntry {
                                     user_id: user_id.to_string(),
                                     email: String::new(),
                                     roles,
                                     organization_id: None,
+                                    is_api_key: true,
                                 });
                             }
                             return None;
@@ -393,6 +393,7 @@ pub(super) async fn main() -> std::io::Result<()> {
                             .organization_id
                             .as_ref()
                             .and_then(|s| Uuid::parse_str(s).ok()),
+                        is_api_key: false,
                     })
                 }
             }

@@ -1,5 +1,11 @@
 use super::*;
 
+/// `GET /suite/compliance/issues`
+///
+/// #3654: this page renders outside the suite shell. It loads neither the
+/// `--id-*` identity tokens nor `js/gb-modal.js`, so GBModal's token-based
+/// styles would not resolve; the blocking native confirm/alert stays until
+/// #3655 replaces the page with a shared component.
 pub async fn handle_compliance_issues_page(State(_pool): State<Arc<DbPool>>) -> Html<String> {
     let html = r#"<!DOCTYPE html>
 <html lang="en">

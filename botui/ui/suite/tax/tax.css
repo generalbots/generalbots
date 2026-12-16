@@ -274,23 +274,6 @@
   gap: var(--id-space-3);
 }
 [data-gb-app="tax"] .empty-state .icon{ font-size: var(--id-text-5xl); opacity: 0.5; }
-[data-gb-app="tax"] .toast{
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  background: var(--id-surface-solid);
-  border: 1px solid var(--id-line);
-  border-radius: var(--id-radius-card);
-  padding: var(--id-space-3) var(--id-space-5);
-  box-shadow: var(--id-shadow-float);
-  z-index: var(--z-system);
-  transform: translateY(100px);
-  opacity: 0;
-  transition: transform var(--id-dur-normal) var(--id-ease), opacity var(--id-dur-normal) var(--id-ease);
-}
-[data-gb-app="tax"] .toast.show{ transform: translateY(0); opacity: 1; }
-[data-gb-app="tax"] .toast.success{ border-left: 3px solid var(--id-success); }
-[data-gb-app="tax"] .toast.error{ border-left: 3px solid var(--id-danger); }
 @media (max-width: 768px) {
   [data-gb-app="tax"] .stats-grid{ grid-template-columns: 1fr 1fr; }
   [data-gb-app="tax"] .sped-grid{ grid-template-columns: 1fr; }

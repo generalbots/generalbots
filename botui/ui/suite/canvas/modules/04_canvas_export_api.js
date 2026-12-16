@@ -236,9 +236,9 @@
 
     function shareAudience(callback) {
         var headers = { Accept: "application/json" };
-        var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-            window.localStorage.getItem("gb-access-token") || "";
-        if (token) headers.Authorization = "Bearer " + token;
+        var security = window.GBSecurity;
+        headers = security && typeof security.buildAuthHeaders === "function"
+            ? security.buildAuthHeaders(headers) : headers;
         fetch("/api/canvas/collaborators", { headers: headers })
             .then(function (r) { return r.ok ? r.json() : []; })
             .then(function (data) {
@@ -343,6 +343,13 @@
             if (C.updateSelectionToolbar) C.updateSelectionToolbar();
             if (C.renderLayers) C.renderLayers();
         },
+        replaceCanvasElements: function (arr) {
+            C.elements = Array.isArray(arr) ? arr : [];
+            if (C.ensureElementLayers) C.ensureElementLayers();
+            C.redraw();
+            if (C.updateSelectionToolbar) C.updateSelectionToolbar();
+            if (C.renderLayers) C.renderLayers();
+        },
         appendCanvasElements: function (arr) {
             if (Array.isArray(arr)) arr.forEach(function (el) { C.elements.push(el); });
             if (C.ensureElementLayers) C.ensureElementLayers();
@@ -353,7 +360,55 @@
         },
         canvasSaveMethods: { saveCanvas: C.saveCanvas, clearCanvas: C.clearCanvas, undo: C.undo, redo: C.redo },
     });
-    Object.assign(window, C);
+    // Keep Canvas state private. In particular, C.history is the drawing undo
+    // stack and must never be assigned to window.history, which is the
+    // browser navigation History object and is read-only in some browsers.
+    // Inline handlers still need a small, reviewed compatibility surface.
+    [
+        "selectTool",
+        "setStrokeColor",
+        "setFillColor",
+        "setStrokeWidth",
+        "setGridType",
+        "setCanvasBackground",
+        "setCanvasBackgroundHidden",
+        "toggleSnapToGrid",
+        "updateElementProperty",
+        "clearCanvas",
+        "undo",
+        "redo",
+        "zoomIn",
+        "zoomOut",
+        "resetZoom",
+        "fitToScreen",
+        "exportCanvas",
+        "closeExportModal",
+        "doExport",
+        "saveCanvas",
+        "shareCanvas",
+        "toggleCollaborate",
+        "togglePropertiesPanel",
+        "copySelected",
+        "pasteClipboard",
+        "duplicateSelected",
+        "deleteSelected",
+        "addLayer",
+        "bringToFront",
+        "sendToBack",
+        "renameCanvas",
+        "getCanvasElements",
+        "setCanvasElements",
+        "replaceCanvasElements",
+        "appendCanvasElements",
+    ].forEach(function (name) {
+        window[name] = function canvasHandler() {
+            var handler = C[name];
+            if (typeof handler !== "function") {
+                throw new Error("Canvas handler unavailable: " + name);
+            }
+            return handler.apply(C, arguments);
+        };
+    });
     C.initCollab = function initCollab() {
         if (!window.GBCollab) return;
         var fc = __canvasCtx();

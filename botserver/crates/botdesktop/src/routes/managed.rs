@@ -400,10 +400,12 @@ pub async fn connect_managed(
         ),
         Err(error) => {
             warn!("managed desktops: connect failed: {error}");
-            fail(
+            let (status, message) = botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
+                &error,
+                "botdesktop::routes::managed::connect",
                 StatusCode::INTERNAL_SERVER_ERROR,
-                "Could not connect to the managed desktop.",
-            )
+            );
+            fail(status, message)
         }
     }
 }

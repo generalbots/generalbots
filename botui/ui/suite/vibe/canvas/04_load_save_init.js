@@ -5,6 +5,8 @@
     var canvasId = null;
     var loadedProject = null;
     var saveTimer = null;
+    var loadGeneration = 0;
+
     function readProjectDraw(pid) {
         return V.api("/api/vibe/projects/" + encodeURIComponent(pid) +
             "/files/content?path=" + encodeURIComponent("project.draw"), { method: "GET", headers: {} })
@@ -22,81 +24,18 @@
             { method: "POST", body: JSON.stringify({ path: "project.draw", content: JSON.stringify(content, null, 2) }) });
     }
 
-    function zoneFor(path) {
-        var p = String(path || "/").toLowerCase();
-        if (p.indexOf("api") !== -1 || p.indexOf("service") !== -1) return "API";
-        if (p.indexOf("db") !== -1 || p.indexOf("sql") !== -1 || p.indexOf("data") !== -1 || p.indexOf("model") !== -1) return "Data";
-        if (p.indexOf("ui") !== -1 || p.indexOf("web") !== -1 || p.indexOf("html") !== -1 || p.indexOf("public") !== -1) return "Web";
-        return "App";
-    }
-
-    function svgForWorkspace(files, title) {
-        var zones = { Web: [], App: [], API: [], Data: [] };
-        (files || []).slice(0, 60).forEach(function (f) {
-            var name = String(f).split("/").pop();
-            if (!name) return;
-            var z = zoneFor(f);
-            if (zones[z].length < 4) zones[z].push(name);
-        });
-        if (!zones.Web.length) zones.Web = ["browser"];
-        if (!zones.App.length) zones.App = ["runtime"];
-        var cols = ["Web", "App", "API", "Data"];
-        var colors = ["#2563eb", "#16a34a", "#d97706", "#7c3aed"];
-        var h = "";
-        var cx = 40;
-        cols.forEach(function (col, i) {
-            var x = cx + i * 220;
-            var items = zones[col];
-            h += '<rect x="' + x + '" y="64" width="180" height="" fill="none" stroke="' + colors[i] + '" stroke-width="2" rx="10"/>';
-            h += '<text x="' + (x + 14) + '" y="90" font-family="system-ui" font-size="15" font-weight="700" fill="' + colors[i] + '">' + col + "</text>";
-            var y = 118;
-            items.forEach(function (item) {
-                h += '<text x="' + (x + 14) + '" y="' + y + '" font-family="monospace" font-size="11" fill="#334155">\u2022 ' + item + "</text>";
-                y += 20;
-            });
-        });
-        return '<svg viewBox="0 0 960 520" xmlns="http://www.w3.org/2000/svg">' +
-            '<rect x="20" y="24" width="920" height="476" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>' +
-            '<text x="44" y="52" font-family="system-ui" font-size="16" font-weight="700" fill="#0f172a">' + (title || "Project") + " architecture</text>" +
-            h + "</svg>";
-    }
-
-    function maybeGenerateBaseline(project) {
-        if (project === "unsaved" || V.state.generated) return;
-        var pid = V.projectId();
-        if (pid) {
-            V.api("/api/vibe/projects/" + encodeURIComponent(pid) + "/files", { method: "GET", headers: {} })
-                .then(function (d) {
-                    var files = (d && (d.files || d.data && d.data.files)) || [];
-                    if (!files.length) throw new Error("no files");
-                    var design = { kind: "vibe-design", version: 3, generatedAt: new Date().toISOString(),
-                        source: "workspace", title: project, svg: svgForWorkspace(files, project) };
-                    V.setGeneratedDesign(design);
-                    V.render();
-                    scheduleSave();
-                })
-                .catch(function () {
-                    if (window.VibeCanvasViews && window.VibeCanvasViews.generateProjectDesign) {
-                        window.VibeCanvasViews.generateProjectDesign(false);
-                    }
-                });
-            return;
-        }
-        if (window.VibeCanvasViews && window.VibeCanvasViews.generateProjectDesign) {
-            window.VibeCanvasViews.generateProjectDesign(false);
-        }
-    }
-
     function loadCanvas() {
         var project = V.projectKey();
         if (loadedProject === project) return;
         loadedProject = project;
         canvasId = null;
+        var generation = ++loadGeneration;
         V.setStatus("Loading…");
         var pid = V.projectId();
 
         var fallbackCanvases = function () {
             V.api("/api/vibe/canvases", { method: "GET", headers: {} }).then(function (data) {
+                if (generation !== loadGeneration) return;
                 var rows = data.canvases || [];
                 var match = rows.filter(function (row) {
                     return String(row.project || "") === project && row.content && row.content.kind === "vibe-design";
@@ -108,13 +47,17 @@
                     V.state = { elements: [], connectors: [], generated: null };
                 }
                 V.render();
-                maybeGenerateBaseline(project);
-                V.setStatus("Saved");
-            }).catch(function (error) { V.setStatus("Local changes only: " + error.message); });
+                // A missing or unreadable project.draw never implies permission
+                // to create or replace it. The explicit Generate action owns creation.
+                V.setStatus(match ? "Saved" : "");
+            }).catch(function (error) {
+                if (generation === loadGeneration) V.setStatus("Local changes only: " + error.message);
+            });
         };
 
         if (!pid) { fallbackCanvases(); return; }
         readProjectDraw(pid).then(function (parsed) {
+            if (generation !== loadGeneration) return;
             V.applyContent(parsed);
             V.render();
             V.setStatus("Saved · project.draw ✓");

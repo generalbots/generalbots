@@ -1,77 +1,114 @@
 "use strict";
-(function () {
-  function isFullyVisible(container, el) {
-    var c = container.getBoundingClientRect(), r = el.getBoundingClientRect();
-    return r.left >= c.left - 1 && r.right <= c.right + 1;
+/*
+ * #3659 — Docs adapter for the shared toolbar overflow module.
+ * #3938 — the toolbar is measured only after the fragment styles have loaded
+ * and the owning window has a real width. A hidden (zero-width) host or a body
+ * still in its loading gate is never taken as the final size; the reveal event
+ * runs the placement synchronously before the first painted frame. The call is
+ * idempotent per app, so the geometry module can request it as well.
+ */
+(function (window, document) {
+  function byId(id) {
+    if (typeof document.getElementById === "function") return document.getElementById(id);
+    if (typeof document.querySelector === "function") return document.querySelector("#" + id);
+    return null;
   }
-  function labelFor(el) {
-    return el.getAttribute("aria-label") || el.getAttribute("title") || (el.textContent || "").replace(/\s+/g, " ").trim() || "Command";
+
+  function appFrom(windowId) {
+    var scope = windowId ? byId("window-body-" + windowId) : null;
+    if (!scope) return byId("docs-app");
+    return scope.querySelector ? scope.querySelector("#docs-app") : null;
   }
-  function actionableElements(container) {
-    return Array.prototype.slice.call(container.querySelectorAll("button, select, input, .docs-color, [role='button']"))
-      .filter(function (el) { return !el.classList.contains("toolbar-overflow-btn"); });
+
+  function appHost(windowId) {
+    var app = appFrom(windowId);
+    if (!app) return null;
+    return (app.closest && app.closest(".gb-window-content")) || app.parentElement || app;
   }
-  function closeAllMenus(except) {
-    document.querySelectorAll(".toolbar-overflow-menu").forEach(function (m) {
-      if (m !== except) { m.hidden = true; var b = m.__tbBtn; if (b) b.setAttribute("aria-expanded", "false"); }
-    });
+
+  function hostWidth(windowId) {
+    var host = appHost(windowId);
+    if (!host) return 0;
+    var rect = typeof host.getBoundingClientRect === "function" ? host.getBoundingClientRect() : null;
+    var width = Number(host.clientWidth) || (rect && Number(rect.width)) || 0;
+    return width > 0 ? width : 0;
   }
-  function buildMenu(container, menu) {
-    menu.innerHTML = "";
-    var items = actionableElements(container).filter(function (el) { return !isFullyVisible(container, el); });
-    if (!items.length) {
-      var empty = document.createElement("div"); empty.className = "tb-overflow-item"; empty.textContent = (typeof window.gbT === "function" ? window.gbT("docs-overflow-empty", "No hidden commands") : "No hidden commands"); empty.setAttribute("aria-disabled", "true");
-      menu.appendChild(empty); return;
+
+  function owningBody(app) {
+    return app && app.closest ? app.closest(".window-body-glass, .window-body") : null;
+  }
+
+  function stylesReady(app) {
+    var body = owningBody(app);
+    if (!body) return true;
+    if (body.classList && body.classList.contains("gb-window-ready")) return true;
+    var state = body.getAttribute ? body.getAttribute("data-gb-window-style") : "";
+    return state === "failed" || state === "timed-out";
+  }
+
+  function options() {
+    return {
+      roots: ".docs-toolbar-row, .docs-toolbar .toolbar-center",
+      commandSelector: "button, select, input, .docs-color, [role='button']",
+      moreKey: "docs-overflow-more",
+      moreFallback: "More commands",
+      emptyKey: "docs-overflow-empty",
+      emptyFallback: "No hidden commands"
+    };
+  }
+
+  function init(windowId) {
+    var app = appFrom(windowId);
+    // A bare fragment that declares no docs-app keeps the #3659 adapter
+    // contract: initialize the roots it ships.
+    if (!app) {
+      if (!window.GBToolbarOverflow) return false;
+      window.GBToolbarOverflow.init(options());
+      return true;
     }
-    items.forEach(function (orig) {
-      var tag = (orig.tagName || "").toLowerCase();
-      var entry = document.createElement("button"); entry.type = "button"; entry.className = "tb-overflow-item"; entry.textContent = labelFor(orig);
-      entry.addEventListener("click", function (ev) {
-        ev.preventDefault(); ev.stopPropagation(); closeAllMenus();
-        try { orig.scrollIntoView({ block: "nearest", inline: "center" }); } catch (e) { window.gbLogError ? gbLogError(e, "buildMenu") : console.error("buildMenu", e); }
-        if (tag === "button" || orig.getAttribute("role") === "button") orig.click();
-        else if (tag === "select" || tag === "input" || tag === "label") { try { orig.focus(); } catch (e) { window.gbLogError ? gbLogError(e, "buildMenu") : console.error("buildMenu", e); } if (tag !== "select") { try { orig.click(); } catch (e) { window.gbLogError ? gbLogError(e, "buildMenu") : console.error("buildMenu", e); } } }
-        else orig.click();
-      });
-      menu.appendChild(entry);
-    });
-  }
-  function ensureOverflow(container) {
-    if (!container || container.__tbOverflowInit) return;
-    container.__tbOverflowInit = true;
-    var btn = document.createElement("button");
-    btn.type = "button"; btn.className = "toolbar-overflow-btn";
-    btn.setAttribute("aria-label", (typeof window.gbT === "function" ? window.gbT("docs-overflow-more", "More commands") : "More commands")); btn.setAttribute("title", (typeof window.gbT === "function" ? window.gbT("docs-overflow-more", "More commands") : "More commands"));
-    btn.setAttribute("aria-haspopup", "menu"); btn.setAttribute("aria-expanded", "false");
-    btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline><polyline points="4 6 10 12 4 18"></polyline></svg>';
-    var menu = document.createElement("div"); menu.className = "toolbar-overflow-menu"; menu.hidden = true; menu.setAttribute("role", "menu"); menu.__tbBtn = btn;
-    document.body.appendChild(menu); container.appendChild(btn);
-    function update() {
-      var overflow = container.scrollWidth > container.clientWidth + 1;
-      btn.classList.toggle("visible", overflow);
-      if (!overflow) { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); }
-    }
-    btn.addEventListener("click", function (ev) {
-      ev.preventDefault(); ev.stopPropagation();
-      var open = !menu.hidden; closeAllMenus(menu);
-      if (open) { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); return; }
-      buildMenu(container, menu);
-      var r = btn.getBoundingClientRect();
-      menu.style.top = Math.min(r.bottom + 4, window.innerHeight - 40) + "px";
-      menu.style.left = Math.min(Math.max(8, r.right - 260), window.innerWidth - 268) + "px";
-      menu.hidden = false; btn.setAttribute("aria-expanded", "true");
-    });
-    container.addEventListener("scroll", function () { if (!menu.hidden) buildMenu(container, menu); });
-    window.addEventListener("resize", update);
-    if (typeof ResizeObserver !== "undefined") new ResizeObserver(update).observe(container);
-    document.addEventListener("click", function () { closeAllMenus(); });
-    menu.addEventListener("click", function (ev) { ev.stopPropagation(); });
-    update(); setTimeout(update, 50); setTimeout(update, 300);
-  }
-  function init() {
-    Array.prototype.forEach.call(document.querySelectorAll(".docs-toolbar-row, .docs-toolbar .toolbar-center"), ensureOverflow);
+    if (app.getAttribute("data-docs-overflow") === "ready") return true;
+    if (!window.GBToolbarOverflow) return false;
+    if (!stylesReady(app)) return false;
+    if (!hostWidth(windowId)) return false;
+    window.GBToolbarOverflow.init(options());
+    app.setAttribute("data-docs-overflow", "ready");
+    return true;
   }
   window.docsInitToolbarOverflow = init;
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
-  setTimeout(init, 300);
-})();
+  window.docsToolbarOverflowReady = function (windowId) {
+    var app = appFrom(windowId);
+    return !!app && app.getAttribute("data-docs-overflow") === "ready";
+  };
+
+  // The window manager adds gb-window-ready, then dispatches this event, then
+  // paints. Handling it synchronously places every overflow decision before
+  // the toolbar becomes visible.
+  document.addEventListener("gb:window-first-frame", function (event) {
+    var detail = (event && event.detail) || {};
+    var appId = String(detail.appId || "");
+    if (appId !== "docs" && appId.indexOf("docs-") !== 0) return;
+    init(detail.windowId);
+  });
+
+  function boot() {
+    var app = appFrom("");
+    // Inside a window the reveal event owns the measurement; a bare fragment
+    // (shared link, offline page) boots itself once styles and width exist.
+    if (app && owningBody(app)) return;
+    if (app && init()) return;
+    if (!app) {
+      init();
+      return;
+    }
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("resize", function () { init(); });
+    }
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === "function") {
+      document.fonts.ready.then(function () { init(); });
+    }
+    window.setTimeout(function () { init(); }, 300);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})(window, document);

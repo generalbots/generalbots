@@ -309,10 +309,11 @@
     flex: none;
     align-items: center;
     justify-content: center;
+    gap: 6px;
     box-sizing: border-box;
-    width: calc(var(--id-space-10) + var(--id-space-1));
+    min-width: calc(var(--id-space-10) + var(--id-space-1));
     height: calc(var(--id-space-10) + var(--id-space-1));
-    padding: 0;
+    padding: 0 12px;
     border: 1px solid var(--id-accent-text);
     border-radius: var(--id-radius-control);
     cursor: pointer;
@@ -320,6 +321,11 @@
     color: var(--id-accent-text);
     box-shadow: var(--id-shadow-card);
     transition: background-color var(--id-dur-fast) var(--id-ease);
+}
+
+#chat-app .gb-parity-workshop-lbl {
+    white-space: nowrap;
+    font: 600 var(--id-text-sm)/1 var(--id-font-sans);
 }
 
 #chat-app .gb-parity-workshop-btn:hover {
@@ -340,6 +346,20 @@
     display: block;
     width: var(--id-space-5);
     height: var(--id-space-5);
+}
+
+/* Narrow header: icon-only keeps the 44px target and the accessible name
+   (aria-label/title stay in the DOM), so the label can never overflow. */
+@media (max-width: 1100px) {
+    #chat-app .gb-parity-workshop-btn {
+        width: calc(var(--id-space-10) + var(--id-space-1));
+        min-width: calc(var(--id-space-10) + var(--id-space-1));
+        padding: 0;
+    }
+
+    #chat-app .gb-parity-workshop-lbl {
+        display: none;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

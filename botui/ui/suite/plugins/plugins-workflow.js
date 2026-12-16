@@ -9,6 +9,8 @@
     var pendingName = "";
     var pendingVersion = "";
     var lastFocus = null;
+    var lastFocusName = "";
+    var pluginQuery = "";
 
     function t(key, fallback, params) {
         var text = fallback;
@@ -46,7 +48,9 @@
 
     function signingMissing() {
         var list = el('plugin-list');
-        return !!(list && list.getAttribute('data-signing') === 'missing');
+        // Fail closed until the server explicitly says signing is configured.
+        // An absent attribute means the list fragment has not arrived yet.
+        return !list || list.getAttribute('data-signing') !== 'configured';
     }
 
     function installButton() {
@@ -80,6 +84,35 @@
             if (cards[i].getAttribute('data-plugin-name') === name) return cards[i];
         }
         return null;
+    }
+
+    function applyPluginSearch() {
+        var list = el('plugin-list');
+        if (!list) return;
+        var query = pluginQuery.trim().toLowerCase();
+        var cards = list.querySelectorAll('.plugin-card');
+        var visible = 0;
+        Array.prototype.forEach.call(cards, function (card) {
+            var haystack = [
+                card.getAttribute('data-plugin-name') || '',
+                card.getAttribute('data-plugin-functions') || '',
+                card.textContent || ''
+            ].join(' ').toLowerCase();
+            var match = !query || haystack.indexOf(query) !== -1;
+            card.hidden = !match;
+            if (match) visible += 1;
+        });
+        var notice = list.querySelector('[data-plugin-search-empty]');
+        if (!notice) {
+            notice = document.createElement('div');
+            notice.className = 'empty-state';
+            notice.setAttribute('data-plugin-search-empty', 'true');
+            list.appendChild(notice);
+        }
+        notice.textContent = query && !visible
+            ? t('plugins-find-empty', 'No installed plugin or command matches this search.')
+            : '';
+        notice.hidden = !query || visible > 0;
     }
 
     function detailRow(key, fallback, value) {
@@ -207,7 +240,20 @@
         }
         if (window.htmx) htmx.process(document.body);
         syncSigningState();
+        applyPluginSearch();
         return root;
+    }
+
+    /* The server answers a refusal with a real error status and the same
+     * fragment. HTMX does not swap an error body, so read the notice the
+     * server sent with the replacement list instead of showing a generic
+     * failure (#3383). */
+    function noticeText(html) {
+        var tpl = document.createElement('template');
+        tpl.innerHTML = String(html || '').trim();
+        var status = tpl.content.querySelector('#plugins-status');
+        var alert = status && status.querySelector('.alert');
+        return alert ? String(alert.textContent || '').trim() : '';
     }
 
     function rootCard(root, name, version) {
@@ -244,11 +290,9 @@
         formData.append('manifest', file);
         fetch('/api/ui/plugins/upload', { method: 'POST', body: formData, credentials: 'same-origin' })
             .then(function (response) {
-                if (!response.ok) {
-                    return response.text().then(function (body) {
-                        throw new Error('HTTP ' + response.status + (body ? ': ' + body.slice(0, 120) : ''));
-                    });
-                }
+                /* A refusal carries a real status (400/403/5xx) but keeps the
+                 * same fragment, so parse the body either way; only a body that
+                 * is not a plugin fragment counts as a hard failure. */
                 return response.text();
             }).then(function (html) {
                 var parsed = parseListHtml(html);
@@ -283,6 +327,7 @@
         var drawer = el('plugin-detail');
         if (!body || !drawer) return;
         lastFocus = document.activeElement;
+        lastFocusName = card.getAttribute('data-plugin-name') || '';
         var activation = card.getAttribute('data-plugin-status') === 'enabled'
             ? t('plugins-status-enabled', 'Enabled')
             : t('plugins-status-disabled', 'Disabled');
@@ -313,7 +358,9 @@
     function closeDetails() {
         var drawer = el('plugin-detail');
         if (drawer) drawer.hidden = true;
-        if (lastFocus && lastFocus.isConnected) lastFocus.focus();
+        var focusTarget = lastFocus && lastFocus.isConnected ? lastFocus : cardByName(lastFocusName);
+        if (focusTarget) focusTarget.focus();
+        else if (el('plugins-find')) el('plugins-find').focus();
     }
 
     function bindChat() {
@@ -344,6 +391,14 @@
     function boot() {
         var btn = el('pluginUploadBtn');
         var input = el('fileInput');
+        var search = el('plugins-find');
+        if (search) {
+            search.value = pluginQuery;
+            search.addEventListener('input', function () {
+                pluginQuery = search.value;
+                applyPluginSearch();
+            });
+        }
         if (btn && input) {
             btn.addEventListener('click', function () { input.click(); });
             input.addEventListener('change', function () {
@@ -366,10 +421,28 @@
             if (el('plugin-preview') && !el('plugin-preview').hidden) closePreview();
             else if (el('plugin-detail') && !el('plugin-detail').hidden) closeDetails();
         });
-        document.body.addEventListener('htmx:afterSwap', syncSigningState);
-        document.body.addEventListener('htmx:afterSettle', syncSigningState);
+        document.body.addEventListener('htmx:afterSwap', function () {
+            syncSigningState();
+            applyPluginSearch();
+        });
+        document.body.addEventListener('htmx:afterSettle', function () {
+            syncSigningState();
+            applyPluginSearch();
+        });
         document.body.addEventListener('htmx:responseError', function (event) {
-            if (!event.target || event.target.id !== 'plugin-list') return;
+            if (!event.target) return;
+            var xhr = event.detail && event.detail.xhr;
+            var body = xhr && xhr.responseText ? xhr.responseText : '';
+            /* A refusal (400/403/5xx) from upload/toggle/remove still carries
+             * the list fragment, so apply it and keep the server's message. */
+            var parsed = parseListHtml(body);
+            if (parsed) {
+                commitList(parsed);
+                setStatus(noticeText(body) || t('plugins-upload-denied',
+                    'The server did not accept the manifest. Nothing was installed.'), 'error');
+                return;
+            }
+            if (event.target.id !== 'plugin-list') return;
             var list = event.target;
             list.setAttribute('data-support', 'unsupported');
             list.innerHTML = '<div class="alert alert-warning" role="alert">' +
@@ -379,6 +452,7 @@
         });
         bindChat();
         syncSigningState();
+        applyPluginSearch();
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

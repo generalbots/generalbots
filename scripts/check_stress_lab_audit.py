@@ -52,13 +52,16 @@ REL_DOCS_DEGRADATION = "botui/ui/suite/tests/webtest-docs-large/12_degradation_b
 REL_OFFICE_JS = "botui/ui/suite/tests/webtest-office-large.js"
 REL_OFFICE_HARNESS_JS = "botui/ui/suite/tests/webtest-office-large/00_harness.js"
 REL_OFFICE_MATRIX_JS = "botui/ui/suite/tests/webtest-office-large/01_matrix.js"
+REL_OFFICE_GATE_JS = "botui/ui/suite/tests/office_largefile_gate.js"
+REL_OFFICE_GATE_FIXTURES = "botui/ui/suite/tests/office_largefile_gate/00_fixtures.js"
 REL_CI = ".github/workflows/ci.yml"
 
 SOURCES = (
     REL_GENERATOR, REL_MATRIX, REL_BUILDERS, REL_PROFILES, REL_RUNNER,
     REL_MEASURE, REL_SELFTEST, REL_OFFICE_CORPUS, REL_DOCS_JS,
     REL_DOCS_DEGRADATION, REL_OFFICE_JS, REL_OFFICE_HARNESS_JS,
-    REL_OFFICE_MATRIX_JS, REL_CI,
+    REL_OFFICE_MATRIX_JS, REL_OFFICE_GATE_JS, REL_OFFICE_GATE_FIXTURES,
+    REL_CI,
 )
 
 
@@ -150,6 +153,7 @@ def audit(root: Path) -> tuple[list[Check], list[str]]:
     office_js, office_harness, office_matrix, ci = (
         src[REL_OFFICE_JS], src[REL_OFFICE_HARNESS_JS], src[REL_OFFICE_MATRIX_JS], src[REL_CI]
     )
+    office_gate = src[REL_OFFICE_GATE_JS]
     checks: list[Check] = []
     gaps: list[str] = []
     add = checks.append
@@ -285,7 +289,7 @@ def audit(root: Path) -> tuple[list[Check], list[str]]:
             "degraded-banner", "readOnly", "editing is gated",
         )) and all(token in docs_js for token in (
             "12_degradation_baseline", "harness.finish();",
-        )) and "function matrixCell(" in office_harness and "GAP" in office_matrix
+        )) and "function matrixCell(" in office_harness and "GAP" in office_harness
         and "harness.finish();" in office_js,
         "{} pins read-only gating + override; {} declares PASS/GAP matrix".format(
             locator(REL_DOCS_DEGRADATION, docs_deg, "D.evaluate(20, 10)"),
@@ -312,6 +316,39 @@ def audit(root: Path) -> tuple[list[Check], list[str]]:
         rc == 0 and numbers[0] >= 20 and numbers[2] >= 1 and numbers[3] == 0,
         "{} -> rc={} total/pass/gap/fail={}; GAPs explicit, not failing".format(
             REL_OFFICE_JS, rc, numbers
+        ),
+    ))
+
+    # 4b. Executable large-file gate: real generated 50 MB / 50 MiB XLSX,
+    # 400-page DOCX and 100-slide PPTX fixtures, measured by shipped code.
+    # This replaces the old "source mentions 50 MB" baseline with bytes,
+    # structural counts, SHA-256 and explicit fail-closed thresholds.
+    rc, out = run_offline(root, ["node", str(root / REL_OFFICE_GATE_JS)], timeout=300)
+    totals = re.search(
+        r"assertions:\s*(\d+)/(\d+)\s*\|\s*PASS:\s*(\d+)\s*\|\s*FAIL:\s*(\d+)", out
+    )
+    gate_numbers = tuple(int(value) for value in totals.groups()) if totals else (-1, -1, -1, -1)
+    gate_cases = ("xlsx-50mb", "xlsx-50mib", "docx-400-pages", "pptx-100-slides")
+    gate_ok = (
+        rc == 0
+        and "GATE: PASS" in out
+        and all(module in office_gate for module in (
+            "office_largefile_gate/10_xlsx",
+            "office_largefile_gate/20_docx",
+            "office_largefile_gate/30_pptx",
+        ))
+        and gate_numbers[0] > 0
+        and gate_numbers[0] == gate_numbers[1]
+        and gate_numbers[1] == gate_numbers[2]
+        and gate_numbers[3] == 0
+        and all('"case":"{}"'.format(case) in out for case in gate_cases)
+    )
+    add(Check(
+        "suite.office_largefile_gate",
+        gate_ok,
+        "{} -> rc={} assertions/pass/fail={}; fixtures={} ({})".format(
+            REL_OFFICE_GATE_JS, rc, gate_numbers,
+            ", ".join(gate_cases), REL_OFFICE_GATE_FIXTURES,
         ),
     ))
 
@@ -353,7 +390,9 @@ def criteria(ok: dict[str, bool]) -> list[tuple[str, str, str]]:
     return [
         ("AC1", "5/10/25/50 MB per format opens with recorded peak RSS and time on "
          "laptop-4gb", gap,
-         "generator + RSS harness statically verified; no 4 GB cgroup or server run here"),
+         "generator + RSS harness and the executable #3700 large-file gate "
+         "(50 MB/50 MiB XLSX, 400-page DOCX, 100-slide PPTX) verified; no 4 GB cgroup "
+         "or server run here"),
         ("AC2", "harness exits non-zero on a memory ceiling or 10% regression breach",
          auto if ok.get("measure.gate_fails_closed") and ok.get("measure.harness_selftest")
          else gap,

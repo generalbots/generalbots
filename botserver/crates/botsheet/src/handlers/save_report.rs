@@ -27,14 +27,34 @@ pub fn saved(id: &str, message: &str) -> SaveReply {
     })))
 }
 
+/// A plain success reply that also names the workbook's sheet count (#4156), so
+/// the editor's My Sheets card matches the server instead of falling back to 0.
+pub fn saved_count(id: &str, message: &str, worksheet_count: usize) -> SaveReply {
+    Ok(Json(serde_json::json!({
+        "id": id,
+        "success": true,
+        "message": message,
+        "worksheet_count": worksheet_count,
+        "write_back": botsheet_core::state::SaveBackState::NoTarget,
+    })))
+}
+
 /// The reply for a save that persisted the model and attempted the file write.
-pub fn save_reply(id: &str, message: String, outcome: &SheetSaveOutcome) -> SaveReply {
+pub fn save_reply(
+    id: &str,
+    message: String,
+    outcome: &SheetSaveOutcome,
+    worksheet_count: usize,
+) -> SaveReply {
     let write_back = &outcome.write_back;
     let mut body = serde_json::json!({
         "id": id,
         "success": write_back.is_ok(),
         // The working copy is durable even when the file write is not.
         "model_saved": true,
+        // #4156 — the saved workbook's authoritative worksheet set. The editor
+        // paints the My Sheets card from this instead of guessing.
+        "worksheet_count": worksheet_count,
         "write_back": write_back,
     });
     match write_back.response_code() {

@@ -47,6 +47,66 @@ fn image_media_type(name: &str) -> Option<&'static str> {
     }
 }
 
+/// Drive prefix that records the owner of each `inbox/<name>` upload. The
+/// marker is a server-authenticated token; the preview route reads it before
+/// serving bytes (#3644).
+pub(crate) const ATTACHMENT_OWNER_PREFIX: &str = "inbox/.owners";
+
+pub(crate) fn attachment_owner_path(name: &str) -> String {
+    // Percent-encode the upload name: it can contain `/` (chat uploads are not
+    // path-validated) and must not be able to address or overwrite another
+    // name's owner marker.
+    format!("{ATTACHMENT_OWNER_PREFIX}/{}", urlencoding::encode(name))
+}
+
+/// Pure ownership predicate used by the preview route and its unit tests.
+/// An empty or malformed marker fails closed.
+fn owner_token_matches(recorded: &str, caller: &Uuid, name: &str, key: &[u8]) -> bool {
+    let recorded = recorded.trim();
+    if recorded.is_empty() {
+        return false;
+    }
+    let expected = format!("{caller}:{name}");
+    botsecurity_crypto::encryption::decrypt_field(recorded, key)
+        .map(|owner| owner == expected)
+        .unwrap_or(false)
+}
+
+fn owner_token(user_id: &Uuid, name: &str, key: &[u8]) -> Result<String, String> {
+    botsecurity_crypto::encryption::encrypt_field(&format!("{user_id}:{name}"), key)
+        .map_err(|error| format!("owner token: {error}"))
+}
+
+/// The per-bot key that authenticates an owner marker. A Drive caller may be
+/// able to write under `inbox/`, but cannot forge this AES-GCM token without
+/// the platform master key.
+fn owner_key(bot_id: &Uuid) -> Vec<u8> {
+    let master = botsecurity_crypto::encryption::load_master_encryption_key();
+    botsecurity_crypto::encryption::derive_scope_key(&master, "attachment-owner", bot_id)
+}
+
+/// Builds the server-authenticated owner marker for one upload (#3644).
+/// The token binds the uploader, the bot and the file name, so a marker copied
+/// to another name (or another bot) does not authorize that object.
+pub(crate) fn attachment_owner_token(
+    user_id: &Uuid,
+    bot_id: &Uuid,
+    name: &str,
+) -> Result<String, String> {
+    owner_token(user_id, name, &owner_key(bot_id))
+}
+
+/// Checks a marker read from Drive against the verified caller. Decryption
+/// failure (forged, truncated, or written for another bot/file) fails closed.
+pub(crate) fn attachment_owner_matches(
+    recorded: &str,
+    caller: &Uuid,
+    bot_id: &Uuid,
+    name: &str,
+) -> bool {
+    owner_token_matches(recorded, caller, name, &owner_key(bot_id))
+}
+
 /// Stores a base64 attachment under `inbox/` and produces the system block
 /// that carries its extracted text (or an honest "cannot read this" note).
 /// Stages one attachment (`file`) or every entry of a `files` array. The
@@ -56,6 +116,7 @@ pub(crate) async fn ingest_attachment(
     state: &Arc<AppState>,
     bot_uuid: Uuid,
     bot_name: &str,
+    user_id: Uuid,
     parsed: &Value,
     user_text: String,
     vision: bool,
@@ -66,8 +127,10 @@ pub(crate) async fn ingest_attachment(
         .cloned()
         .map_or_else(Default::default, |v| v);
     if files.is_empty() {
-        return ingest_single_attachment(state, bot_uuid, bot_name, parsed, user_text, vision)
-            .await;
+        return ingest_single_attachment(
+            state, bot_uuid, bot_name, user_id, parsed, user_text, vision,
+        )
+        .await;
     }
     let mut text = user_text;
     let mut notes: Vec<String> = Vec::new();
@@ -76,7 +139,8 @@ pub(crate) async fn ingest_attachment(
     for file in files {
         let single = serde_json::json!({ "file": file });
         let result =
-            ingest_single_attachment(state, bot_uuid, bot_name, &single, text, vision).await;
+            ingest_single_attachment(state, bot_uuid, bot_name, user_id, &single, text, vision)
+                .await;
         text = result.user_text;
         media.extend(result.media);
         store_fail_reason = store_fail_reason.or(result.store_fail_reason);
@@ -101,6 +165,7 @@ async fn ingest_single_attachment(
     state: &Arc<AppState>,
     bot_uuid: Uuid,
     bot_name: &str,
+    user_id: Uuid,
     parsed: &Value,
     user_text: String,
     vision: bool,
@@ -246,6 +311,41 @@ async fn ingest_single_attachment(
             Ok(()) => {
                 stored = true;
                 log::info!("stored chat attachment: {bucket}/{key}");
+                // #3644 — record the uploader beside the shared `inbox/` file
+                // so the preview route can authorize the bytes by owner, not
+                // merely by having some session on the bot. If the marker
+                // cannot be written, remove the file too: a stale marker from
+                // a previous upload at the same name must never authorize the
+                // new bytes to the old owner.
+                let owner_object_key = loc.key_for(&attachment_owner_path(&fname));
+                let marker = attachment_owner_token(&user_id, &bot_uuid, &fname);
+                let marker_result = match marker {
+                    Ok(marker) => {
+                        drive
+                            .put_object(
+                                &bucket,
+                                &owner_object_key,
+                                marker.into_bytes(),
+                                Some("text/plain; charset=utf-8"),
+                            )
+                            .await
+                    }
+                    Err(error) => Err(error),
+                };
+                if let Err(error) = marker_result {
+                    log::warn!("chat attachment owner marker failed for {fname}: {error}");
+                    if let Err(cleanup) = drive.delete_object(&bucket, &key).await {
+                        log::error!(
+                            "chat attachment cleanup after owner failure failed for {fname}: \
+                             {cleanup}"
+                        );
+                    }
+                    stored = false;
+                    store_fail_reason = Some("storage_error");
+                    user_text = format!(
+                        "{user_text}\n\n📎 {fname} (the upload could not be stored: storage_error)"
+                    );
+                }
             }
             Err(error) => {
                 log::error!("chat attachment store failed: {error}");
@@ -371,7 +471,8 @@ fn is_storage_full(raw: &str) -> bool {
 
 #[cfg(test)]
 mod store_failure_tests {
-    use super::is_storage_full;
+    use super::{attachment_owner_path, is_storage_full, owner_token, owner_token_matches};
+    use uuid::Uuid;
 
     #[test]
     fn a_full_disk_is_recognised_from_the_store_error() {
@@ -381,5 +482,54 @@ mod store_failure_tests {
         assert!(is_storage_full("HTTP 507 Insufficient Storage"));
         assert!(!is_storage_full("Got HTTP 403 with content 'AccessDenied'"));
         assert!(!is_storage_full("connection refused"));
+    }
+
+    #[test]
+    fn owner_markers_are_sidecars_and_never_shared_uploads() {
+        assert_eq!(
+            attachment_owner_path("payroll.xlsx"),
+            "inbox/.owners/payroll.xlsx"
+        );
+        assert_ne!(attachment_owner_path("payroll.xlsx"), "inbox/payroll.xlsx");
+        // A slash in an upload name must not let it address the sidecar of a
+        // different file.
+        assert_eq!(
+            attachment_owner_path(".owners/victim.xlsx"),
+            "inbox/.owners/.owners%2Fvictim.xlsx"
+        );
+        assert_ne!(
+            attachment_owner_path(".owners/victim.xlsx"),
+            attachment_owner_path("victim.xlsx")
+        );
+    }
+
+    #[test]
+    fn only_the_recorded_user_owns_an_attachment() {
+        let key = [7u8; 32];
+        let owner = Uuid::new_v4();
+        let marker = owner_token(&owner, "payroll.xlsx", &key).expect("token");
+
+        assert!(owner_token_matches(&marker, &owner, "payroll.xlsx", &key));
+        assert!(!owner_token_matches("", &owner, "payroll.xlsx", &key));
+        assert!(!owner_token_matches(
+            &Uuid::new_v4().to_string(),
+            &owner,
+            "payroll.xlsx",
+            &key
+        ));
+        // A marker copied to another name or another bot's key is rejected.
+        assert!(!owner_token_matches(&marker, &owner, "other.xlsx", &key));
+        assert!(!owner_token_matches(
+            &marker,
+            &Uuid::new_v4(),
+            "payroll.xlsx",
+            &key
+        ));
+        assert!(!owner_token_matches(
+            &marker,
+            &owner,
+            "payroll.xlsx",
+            &[8u8; 32]
+        ));
     }
 }

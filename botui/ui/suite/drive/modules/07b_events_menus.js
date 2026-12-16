@@ -154,7 +154,17 @@ function bindSearchInput() {
     document.addEventListener("keydown", function(e) {
         if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === "k" || e.key === "K")) {
             e.preventDefault();
-            if (window.DriveQuickOpen) window.DriveQuickOpen.toggle();
+            if (window.DriveQuickOpen) {
+                window.DriveQuickOpen.toggle();
+            } else if (window.loadDriveFeature) {
+                const mountGeneration = driveMountGeneration;
+                window.loadDriveFeature("quickOpen").then(function () {
+                    if (mountGeneration === driveMountGeneration) window.DriveQuickOpen.open();
+                }).catch(function () {
+                    showNotification(typeof gbT === "function"
+                        ? gbT("app-service-unavailable", "Service unavailable") : "Service unavailable", "error");
+                });
+            }
         }
     });
 }

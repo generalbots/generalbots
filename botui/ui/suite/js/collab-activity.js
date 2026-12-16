@@ -15,33 +15,33 @@
     if (document.getElementById(CSS_ID)) return;
     var css = [
       "#gb-activity-panel{position:fixed;top:0;right:0;bottom:0;width:360px;max-width:92vw;",
-      "background:#0f172a;border-left:1px solid #334155;z-index:var(--z-blocker);display:flex;flex-direction:column;",
-      "box-shadow:-8px 0 24px rgba(0,0,0,.4);transform:translateX(100%);transition:transform .2s ease;",
-      "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}",
+      "background:var(--id-surface-solid);border-left:1px solid var(--id-line);z-index:var(--z-blocker);display:flex;flex-direction:column;",
+      "box-shadow:var(--id-shadow-float);transform:translateX(100%);transition:transform .2s ease;",
+      "font-family:var(--id-font-sans);}",
       "#gb-activity-panel.gba-open{transform:translateX(0);}",
       "#gb-activity-panel .gba-header{display:flex;align-items:center;gap:8px;padding:12px 14px;",
-      "border-bottom:1px solid #334155;background:#1e293b;}",
-      "#gb-activity-panel .gba-title{flex:1;color:#f8fafc;font-size:14px;font-weight:600;",
+      "border-bottom:1px solid var(--id-line);background:var(--id-fill);}",
+      "#gb-activity-panel .gba-title{flex:1;color:var(--id-ink);font-size:14px;font-weight:600;",
       "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
-      "#gb-activity-panel .gba-close{background:none;border:none;color:#94a3b8;font-size:20px;",
+      "#gb-activity-panel .gba-close{background:none;border:none;color:var(--id-muted);font-size:20px;",
       "line-height:1;cursor:pointer;padding:0 4px;}",
-      "#gb-activity-panel .gba-close:hover{color:#f8fafc;}",
+      "#gb-activity-panel .gba-close:hover{color:var(--id-ink);}",
       "#gb-activity-panel .gba-list{flex:1;overflow-y:auto;padding:12px 14px;display:flex;",
       "flex-direction:column;gap:2px;}",
       "#gb-activity-panel .gba-empty,#gb-activity-panel .gba-loading,#gb-activity-panel .gba-error{",
-      "color:#94a3b8;font-size:13px;text-align:center;padding:24px 8px;}",
-      "#gb-activity-panel .gba-error{color:#f87171;}",
+      "color:var(--id-muted);font-size:13px;text-align:center;padding:24px 8px;}",
+      "#gb-activity-panel .gba-error{color:var(--id-danger-text);}",
       "#gb-activity-panel .gba-row{display:flex;align-items:flex-start;gap:10px;padding:8px 6px;",
-      "border-radius:6px;}",
-      "#gb-activity-panel .gba-row:hover{background:#1e293b;}",
+      "border-radius:var(--id-radius-sm);}",
+      "#gb-activity-panel .gba-row:hover{background:var(--id-fill);}",
       "#gb-activity-panel .gba-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex-shrink:0;}",
-      "#gb-activity-panel .gba-line{color:#94a3b8;font-size:12.5px;line-height:1.5;min-width:0;flex:1;}",
-      "#gb-activity-panel .gba-who{color:#f8fafc;font-weight:600;}",
-      "#gb-activity-panel .gba-action{color:#93c5fd;}",
-      "#gb-activity-panel .gba-when{color:#64748b;font-size:11px;display:block;margin-top:1px;}",
-      "#gb-activity-panel .gba-more{width:100%;background:#1e293b;border:1px solid #334155;",
-      "color:#93c5fd;border-radius:6px;padding:8px;margin:8px 0;font-size:12.5px;cursor:pointer;}",
-      "#gb-activity-panel .gba-more:hover{background:#334155;}"
+      "#gb-activity-panel .gba-line{color:var(--id-muted);font-size:12.5px;line-height:1.5;min-width:0;flex:1;}",
+      "#gb-activity-panel .gba-who{color:var(--id-ink);font-weight:600;}",
+      "#gb-activity-panel .gba-action{color:var(--id-accent-text);}",
+      "#gb-activity-panel .gba-when{color:var(--id-muted);font-size:11px;display:block;margin-top:1px;}",
+      "#gb-activity-panel .gba-more{width:100%;background:var(--id-fill);border:1px solid var(--id-line);",
+      "color:var(--id-accent-text);border-radius:var(--id-radius-sm);padding:8px;margin:8px 0;font-size:12.5px;cursor:pointer;}",
+      "#gb-activity-panel .gba-more:hover{background:var(--id-hover-bg);}"
     ].join("");
     var style = document.createElement("style");
     style.id = CSS_ID;
@@ -80,7 +80,7 @@
   }
 
   var ACTION_COLORS = {
-    create: "#3b82f6", edit: "#3b82f6", comment: "#8b5cf6", delete: "#ef4444",
+    create: "var(--id-accent)", edit: "var(--id-accent)", comment: "#8b5cf6", delete: "#ef4444",
     resolve: "#10b981", reopen: "#f59e0b", reaction: "#ec4899", share: "#06b6d4",
     restore: "#84cc16", transfer: "#f97316"
   };
@@ -96,7 +96,12 @@
   }
 
   function rowHtml(item) {
-    var color = ACTION_COLORS[item.action] || "#64748b";
+    var A = window.GBCollabAudience;
+    if (A) {
+      item = A.activityView(A.current(), item);
+      if (!item) return "";
+    }
+    var color = ACTION_COLORS[item.action] || "var(--id-muted)";
     return '<div class="gba-row">' +
       '<span class="gba-dot" style="background:' + color + '"></span>' +
       '<div class="gba-line"><span class="gba-who">' + esc(item.actor_name || item.actor_id) + '</span> ' +
@@ -140,15 +145,22 @@
     }
     api("/api/activity?" + q)
       .then(function (items) {
+        var A = window.GBCollabAudience;
+        var pol = A ? A.current() : null;
+        var rows = (items || []).map(function (item) {
+          return A ? A.activityView(pol, item) : item;
+        }).filter(Boolean);
         if (!append) listEl.innerHTML = "";
-        if (!items.length) {
+        if (!rows.length) {
           state.done = true;
           if (!append) listEl.innerHTML = '<div class="gba-empty">' +
-            esc(T("activity-empty", "No activity yet")) + '</div>';
+            esc(pol && pol.activity === "none"
+              ? T("activity-hidden", "Activity details are hidden by the document classification")
+              : T("activity-empty", "No activity yet")) + '</div>';
           moreBtn.style.display = "none";
           return;
         }
-        var html = items.map(rowHtml).join("");
+        var html = rows.map(rowHtml).join("");
         listEl.insertAdjacentHTML(append ? "beforeend" : "afterbegin", html);
         state.before = items[items.length - 1].created_at;
         state.done = items.length < PAGE_SIZE;
@@ -160,6 +172,13 @@
   }
 
   function open(opts) {
+    if (window.GBCollabAudience && typeof window.GBCollabAudience.setContext === "function" &&
+        (opts.classification || opts.role)) {
+      window.GBCollabAudience.setContext({
+        classification: opts.classification,
+        role: opts.role,
+      });
+    }
     state.resourceType = opts.resourceType;
     state.resourceId = opts.resourceId;
     state.title = opts.title || T("activity-title", "Activity");

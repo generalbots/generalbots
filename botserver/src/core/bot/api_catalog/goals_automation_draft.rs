@@ -7,9 +7,9 @@
 //! the conversation wrote. It is pure: no repository, no Drive, no run row.
 //!
 //! The same authorization rule as the HTTP door applies: only the key result's
-//! owner (falling back to the objective owner) or an admin may author for it. A
-//! refused session gets a truthful answer with no marker, never a card it
-//! cannot approve.
+//! owner (falling back to the objective owner) or an admin **of this bot's
+//! tenant** may author for it. A refused session gets a truthful answer with no
+//! marker, never a card it cannot approve.
 //!
 //! Approval stays the only write path: the payload built here is exactly what
 //! `chat-goals.js` posts back to `POST /api/goals/automation/approve`.
@@ -125,12 +125,19 @@ fn load_scope(
     }))
 }
 
-/// Only the key result's owner or an admin may author an automation for it.
-fn may_author(state: &Arc<AppState>, user_id: Uuid, scope: &DraftScope) -> bool {
+/// Only the key result's owner or an admin **of this bot's tenant** may author
+/// an automation for it (GHSA-x7gf-79ph-f85m: an admin of another tenant is a
+/// regular user here).
+fn may_author(state: &Arc<AppState>, user_id: Uuid, bot_uuid: Uuid, scope: &DraftScope) -> bool {
     if user_id == scope.owner_id {
         return true;
     }
-    let role = crate::security::user_role::resolve_user_role(&state.conn, user_id);
+    let role = crate::security::user_role::resolve_user_role_for_bot(
+        &state.conn,
+        user_id,
+        bot_uuid,
+        super::command_auth::bot_org(state, bot_uuid),
+    );
     role.eq_ignore_ascii_case(crate::security::user_role::ROLE_ADMIN)
 }
 
@@ -207,7 +214,7 @@ pub(super) async fn execute(
              Nothing was written.",
         ));
     };
-    if !may_author(state, user_id, &scope) {
+    if !may_author(state, user_id, bot_uuid, &scope) {
         return Ok(refusal(
             "Only the owner of that key result or an admin may author an automation for it. \
              Nothing was written.",

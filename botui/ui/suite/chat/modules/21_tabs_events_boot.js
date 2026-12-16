@@ -54,10 +54,14 @@
       if (!sid) return;
       try {
         localStorage.removeItem("gb_chat_history_" + sid);
+        var iso = window.GBSessionIsolation;
         Object.keys(localStorage).forEach(function (key) {
-          if (key.indexOf("gb.chat.session.") === 0 && localStorage.getItem(key) === String(sid)) {
-            localStorage.removeItem(key);
-          }
+          if (key.indexOf("gb.chat.session.") !== 0) return;
+          var raw = localStorage.getItem(key);
+          var value = iso && typeof iso.chatSessionIdOf === "function"
+            ? iso.chatSessionIdOf(raw)
+            : raw;
+          if (value === String(sid)) localStorage.removeItem(key);
         });
       } catch (err) {   }
       if (!window.GBTabs || !GBTabs.state || !Array.isArray(GBTabs.state.tabs)) return;

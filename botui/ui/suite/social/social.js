@@ -73,10 +73,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         window.togglePollCreator = togglePollCreator;
         window.addPollOption = addPollOption;
 
-        window.showFeed = function() {
+        window.showFeed = function(shouldApply) {
             var content = document.getElementById('social-content');
-            content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading feed...</div>';
+            if (!content) return;
+            var guarded = typeof shouldApply === "function";
+            var isCurrent = function () { return content.isConnected && (!guarded || shouldApply()); };
+            if (!guarded) content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading feed...</div>';
             fetch('/api/social/feed').then(function(r){return r.json()}).then(function(d){
+                if (!isCurrent()) return;
                 if (!d || !d.posts || !d.posts.length) {
                     content.innerHTML = '<div class="empty-feed"><p>No posts yet. Be the first to share something!</p></div>';
                     return;
@@ -85,7 +89,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                     var authorName = p.author ? (p.author.name || p.author.display_name || 'User') : (p.author_name || 'User');
                     return '<div class="social-post"><div class="post-header"><strong>' + escapeHtml(authorName) + '</strong></div><div class="post-body">' + escapeHtml(p.content || '') + '</div></div>';
                 }).join('');
-            }).catch(function(){ content.innerHTML = '<div class="empty-feed"><p>Could not load feed.</p></div>'; });
+            }).catch(function(){
+                if (isCurrent()) content.innerHTML = '<div class="empty-feed"><p>Could not load feed.</p></div>';
+            });
         };
 
         window.showCommunities = function() {

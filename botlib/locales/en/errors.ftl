@@ -132,11 +132,11 @@ error-llm-empty-response = Sorry, I could not process your message right now. Pl
 # =============================================================================
 
 error-email-send-failed = Failed to send email: { $message }
-mail-ui-no-account = No mail account is selected: set up an account (smtp_server, smtp_port, username, password) in Settings › Mail.
-mail-ui-not-configured = The mail account is not configured: set { $keys } in Settings › Mail.
-mail-ui-unreachable = Could not reach the mail server { $server } on port { $port }: check the smtp_server and smtp_port settings of this account.
-mail-ui-auth-failed = The mail server { $server } rejected the credentials: check the username and password settings of this account.
-mail-ui-oauth-not-connected = The mail account has no OAuth2 token: reconnect the account in Settings › Mail (auth_mode = oauth2).
+mail-ui-no-account = Add an email account to send this message. Nothing was sent.
+mail-ui-not-configured = Add an email account to send this message. Nothing was sent.
+mail-ui-unreachable = Could not reach the mail server { $server } on port { $port }. Check your connection and retry.
+mail-ui-auth-failed = The mail server { $server } rejected the sign-in. Sign in again and retry.
+mail-ui-oauth-not-connected = Your mail sign-in has expired or was rejected. Nothing was sent.
 mail-ui-queued = The mail server is not reachable right now. The message is queued locally and will be sent automatically: no need to resend it.
 error-email-invalid-recipient = Invalid recipient email address: { $email }
 error-email-attachment-failed = Failed to attach file: { $filename }
@@ -250,6 +250,7 @@ error-drive-sync-field-required = { $field } is required.
 error-drive-sync-field-absolute = { $field } must be an absolute path.
 error-drive-sync-field-parent = { $field } must not contain '..'.
 error-drive-sync-field-not-folder = { $field } is not a folder on this machine: { $path }
+error-drive-sync-field-outside-workspace = { $field } must be inside the caller's workspace: { $path }
 error-drive-sync-field-local-folder = The local folder
 error-drive-sync-field-drive-folder = The Drive folder
 error-drive-sync-job-not-found = Sync job { $id } was not found.
@@ -303,6 +304,8 @@ error-collab-content-required = Content is required.
 error-collab-content-too-large = The content is too large.
 error-collab-version-not-found = The version was not found.
 error-collab-invalid-base-version = The base version is invalid.
+error-collab-invalid-client-op-id = The operation id is invalid.
+error-collab-stale-base-version = The resource changed since that base version.
 error-collab-invalid-parent = The parent id is invalid.
 error-collab-invalid-op-type = The operation type is invalid.
 error-collab-operation-not-found = The operation was not found.

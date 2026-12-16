@@ -38,6 +38,12 @@
   overflow: hidden;
   font-size: var(--id-text-sm)
 }
+/* #3822 — the sheet is self-contained: a 100%-wide field must never add its
+   padding to the pane width, even outside the desktop shell's reset. */
+.sl-insert-dialog,
+.sl-insert-dialog *,
+.sl-insert-dialog *::before,
+.sl-insert-dialog *::after { box-sizing: border-box; }
 
 /* Header ----------------------------------------------------------------- */
 .sl-insert-header {
@@ -234,6 +240,13 @@
   object-fit: contain;
   border-radius: var(--id-radius-sm);
 }
+.sl-insert-preview-video {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--id-radius-sm);
+  object-fit: contain;
+  background: var(--id-fill);
+}
 .sl-insert-preview-caption {
   max-width: 100%;
   font-size: var(--id-text-xs);
@@ -313,6 +326,8 @@
 }
 .sl-insert-input {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 7px 8px;
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
@@ -390,9 +405,48 @@
   outline-offset: 2px;
 }
 
-/* Narrow screens --------------------------------------------------------- */
+/* Narrow screens (#3822): the body is the only vertical scroll owner, the
+   options sit above the item grid, and the action stays pinned. */
 @media (max-width: 720px) {
-  .sl-insert-hint { display: none; }
-  .sl-insert-body { grid-template-columns: 110px minmax(0, 1fr); }
-  .sl-insert-side { display: none; }
+  .sl-insert-backdrop { padding: 8px; }
+  .sl-insert-dialog {
+    width: min(560px, 100%);
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+  .sl-insert-hint, .sl-insert-preview { display: none; }
+  .sl-insert-header { padding: 8px 12px; }
+  .sl-insert-title { font-size: var(--id-text-sm); }
+  .sl-insert-search, .sl-insert-close { min-height: 44px; }
+  .sl-insert-close { width: 44px; height: 44px; }
+  .sl-insert-body {
+    display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0;
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 8px;
+  }
+  .sl-insert-cats {
+    order: 1; flex: 0 0 auto; flex-direction: row; gap: 4px; padding: 6px 8px;
+    border-right: 0; border-bottom: 1px solid var(--id-line-soft);
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  }
+  .sl-insert-cat { flex: 0 0 auto; min-height: 44px; padding: 10px 12px; white-space: nowrap; }
+  .sl-insert-side {
+    order: 2; display: flex; flex: 0 0 auto; inline-size: 100%; min-inline-size: 0;
+    padding: 12px; border-left: 0; border-top: 1px solid var(--id-line-soft); overflow: visible;
+  }
+/* #3822 — the pane is revealed from JS so the class does not depend on a
+   structural selector. */
+  .sl-insert-dialog:not(.sl-insert-has-fields) .sl-insert-side { display: none; }
+  .sl-insert-main { order: 3; flex: 0 0 auto; padding: 10px 12px; overflow: visible; }
+  .sl-insert-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .sl-insert-field { min-width: 0; gap: 6px; }
+  .sl-insert-field-label { white-space: normal; overflow-wrap: anywhere; }
+  .sl-insert-input, .sl-insert-resolve { min-height: 44px; }
+  .sl-insert-input { padding: 10px 12px; font-size: var(--id-text-base); }
+  textarea.sl-insert-input { min-height: 88px; }
+  .sl-insert-footer {
+    position: sticky; bottom: 0; z-index: 2; flex: 0 0 auto; flex-wrap: wrap; gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--id-paper);
+  }
+  .sl-insert-status { flex: 1 1 100%; }
+  .sl-insert-cancel, .sl-insert-insert { flex: 1 1 0; min-height: 44px; }
 }

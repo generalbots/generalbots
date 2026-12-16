@@ -230,10 +230,7 @@
 /* Account avatar ink, picked from the avatar colour's luminance. */
 .gb-msg-user .gb-msg-avatar.gb-msg-avatar--ink { color: var(--id-on-accent); }
 .gb-msg-user .gb-msg-avatar.gb-msg-avatar--paper { color: var(--id-surface-solid); }
-:root[data-theme="dark"] .gb-msg-user .gb-msg-avatar.gb-msg-avatar--paper { color: var(--id-ink); }
-@media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .gb-msg-user .gb-msg-avatar.gb-msg-avatar--paper { color: var(--id-ink); }
-}
+:root[data-color-scheme="dark"] .gb-msg-user .gb-msg-avatar.gb-msg-avatar--paper { color: var(--id-ink); }
 
 .gb-perm-dock { flex: none; border-top: 1px solid var(--id-line); max-height: 35%; overflow: auto; }
 .gb-perm-dock .gb-consent-card {

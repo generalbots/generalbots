@@ -76,6 +76,9 @@
     const bounds = boundsOf(options);
     const rowCount = range.end.row - range.start.row + 1;
     const labelColumnIsData = (function () {
+      // A single column is always the data candidate. With more than one
+      // column the first one is a category column only when it holds text.
+      if (range.start.col === range.end.col) return true;
       for (let r = range.start.row; r <= range.end.row; r++) {
         const value = cellValue(r, range.start.col);
         if (value !== "" && !isNumeric(value)) return false;

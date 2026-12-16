@@ -1,5 +1,6 @@
 //! Cell-structure and range-read handlers (split from [`super::cell_ops`]).
 
+use super::range_bounds;
 use crate::auth::{resolve_user_id, SheetUser};
 use crate::state::SheetState;
 use crate::types::{
@@ -218,6 +219,30 @@ pub async fn handle_get_range(
 ) -> Result<Json<RangeResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
 
+    let Some(range) = super::window::WindowRange::bounded(
+        req.start_row, req.start_col, req.end_row, req.end_col,
+    ) else {
+        // #3703 — name the rectangle and the limits instead of a bare refusal,
+        // so a client that asked for a whole sheet can correct the request. The
+        // grid's own scrolling window is far below these caps.
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": format!(
+                    "Requested range ({}, {})..=({}, {}) is invalid or too large: a viewport \
+                     request serves at most {} rows x {} columns",
+                    req.start_row,
+                    req.start_col,
+                    req.end_row,
+                    req.end_col,
+                    super::window::MAX_WINDOW_ROWS,
+                    super::window::MAX_WINDOW_COLS
+                ),
+                "code": "sheet_range_too_large",
+            })),
+        ));
+    };
+
     let session = match state
         .sessions
         .get_or_load(&state, &user_id, &req.sheet_id)
@@ -260,8 +285,8 @@ pub async fn handle_get_range(
     let locale = Lang::from_headers(&headers).number_locale();
 
     let mut cells: HashMap<String, CellData> = HashMap::new();
-    for row in req.start_row..=req.end_row {
-        for col in req.start_col..=req.end_col {
+    for row in range.start_row..=range.end_row {
+        for col in range.start_col..=range.end_col {
             let key = format!("{},{}", row, col);
             if let Some(cell) = worksheet.data.get(&key) {
                 let mut c = cell.clone();
@@ -290,23 +315,12 @@ pub async fn handle_get_range(
         }
     }
 
-    let total_rows: u32 = worksheet
-        .data
-        .keys()
-        .filter_map(|k| k.split(',').next().and_then(|r| r.parse().ok()))
-        .max()
-        .unwrap_or(0);
-    let total_cols: u32 = worksheet
-        .data
-        .keys()
-        .filter_map(|k| k.split(',').nth(1).and_then(|c| c.parse().ok()))
-        .max()
-        .unwrap_or(0);
+    let bounds = range_bounds::used_bounds(&session, req.worksheet_index, &sheet);
 
     Ok(Json(RangeResponse {
         cells,
-        total_rows,
-        total_cols,
+        total_rows: bounds.total_rows,
+        total_cols: bounds.total_cols,
         range_start: format!("{},{}", req.start_row, req.start_col),
         range_end: format!("{},{}", req.end_row, req.end_col),
     }))
@@ -340,23 +354,11 @@ pub async fn handle_worksheet_meta(
     }
 
     let worksheet = &sheet.worksheets[req.worksheet_index];
-
-    let total_rows: u32 = worksheet
-        .data
-        .keys()
-        .filter_map(|k| k.split(',').next().and_then(|r| r.parse().ok()))
-        .max()
-        .unwrap_or(0);
-    let total_cols: u32 = worksheet
-        .data
-        .keys()
-        .filter_map(|k| k.split(',').nth(1).and_then(|c| c.parse().ok()))
-        .max()
-        .unwrap_or(0);
+    let bounds = range_bounds::used_bounds(&session, req.worksheet_index, &sheet);
 
     Ok(Json(WorksheetMetaResponse {
-        total_rows,
-        total_cols,
+        total_rows: bounds.total_rows,
+        total_cols: bounds.total_cols,
         name: worksheet.name.clone(),
         frozen_rows: worksheet.frozen_rows.unwrap_or(0),
         frozen_cols: worksheet.frozen_cols.unwrap_or(0),

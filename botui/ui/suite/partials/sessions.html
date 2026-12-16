@@ -1,3 +1,4 @@
+<div class="sessions-list" id="session-list">
 {% for session in sessions %}
 <div class="session-item{% if session.active %} active{% endif %}"
      id="session-{{ session.id }}"
@@ -23,3 +24,4 @@
     </button>
 </div>
 {% endif %}
+</div>

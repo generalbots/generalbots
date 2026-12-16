@@ -64,10 +64,11 @@
         min-width: 160px;
     }
 }
+/* #3795 — the sidebar is not hidden here. The drawer contract in
+   04_context_menus.css owns <=760px; between 761 and 820px the persistent
+   180px sidebar (width rule above) must stay visible so Files and Panels
+   never disappear together with the toolbar toggle. */
 @media (max-width: 820px) {
-    .sheet-app .sheet-sidebar {
-        display: none !important;
-    }
     .sheet-app .cell-address {
         min-width: 72px;
     }

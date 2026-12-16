@@ -70,6 +70,69 @@ A migration is **not** rolled back by the binary rollback. If the release
 included a migration, follow [restore PostgreSQL/OtterIO](./runbook-restore-backup.md)
 before assuming the old binary will boot.
 
+## Dedicated pilot admission
+
+On the pilot deployment, set `GB_PILOT_POLICY` to an absolute, operator-owned
+policy file. Set `GB_DEPLOYED_IMAGE_DIGEST` and `GB_DEPLOYED_CONFIG_REVISION` from
+the deployed artifact and configuration. Use a binary with a full commit stamp.
+The gate checks the existing authenticated user against the enrolled UUIDs and
+the exact router method and path template against approved feature routes.
+Health and the existing authentication lifecycle remain available. Use the
+normal UI proxy for static assets.
+
+Generate the policy with `scripts/pilot_cohort.py runtime-policy --state <file>`
+and the approved decision. The private state contains `sha`, `image_digest`,
+`config_revision`, `observed_at`, `within_limits`, `unresolved_integrity_incident`,
+`concurrent_sessions`, `concurrent_editors`, `ai_turns`,
+`max_inflight_handlers_deployment` (1–128),
+`max_inflight_handlers_per_replica` (within the deployment cap), `accounts` (nominated
+account IDs mapped to enrolled user UUIDs) and `routes` (reviewed objects with
+`feature`, `method` and `path`). Publish successful output by atomically replacing
+the policy file. Refresh from authoritative measurements before each sample's
+60-second expiry. Missing, stale or invalid policy prevents new work.
+
+To pause, remove the policy file on each pilot replica immediately and stop its
+publisher. To pause one feature, disable it in the decision and publish the
+updated policy to every pilot replica. Drain in-flight requests, reconcile
+acknowledged writes against the recorded cutoff, and confirm the rollback
+version is compatible with the stored data. If the rollback binary predates the
+gate, keep pilot ingress closed until an equivalent admission control is active.
+Replicas use transaction-scoped PostgreSQL locks to enforce the deployment HTTP
+handler cap. Point all pilot replicas at the same PostgreSQL database and give
+them the same approved cap. Each admitted handler reserves a connection for its
+lock. The replica cap is also limited to one quarter of its pool capacity. At the cap,
+new handlers receive HTTP 429 while admitted handlers finish. If the installed
+policy changes while a request waits for a slot, the request receives HTTP 503
+before its handler runs. Inspect
+`gb_pilot_handlers_in_flight`, `gb_pilot_handlers_admitted_total` and
+`gb_pilot_handlers_saturated_total` on the Prometheus scrape endpoint by replica.
+Streaming responses retain their slot until the body ends, errors or is dropped
+on disconnect. WebSocket upgrades remain disabled in pilot mode. Track signed-in
+sessions, active editors and AI turns independently of the HTTP cap.
+
+WebSocket upgrades are refused in pilot mode. Session, editor and AI activity
+limits use the publisher's observed signals, so the pilot still needs the
+separate workload admission controls and rehearsal specified in the decision.
+
+## Offline verification
+
+Run these before publishing a policy or after changing the decision record. They
+need no server, database or browser:
+
+```bash
+python3 scripts/pilot_cohort.py --self-test
+python3 -m unittest scripts.tests.test_pilot_cohort
+node botui/ui/suite/tests/issue_3775_pilot_gate_offline.js
+python3 scripts/pilot_cohort.py --now 2026-12-14T23:00:00Z validate
+python3 scripts/pilot_cohort.py --now 2026-12-14T23:00:00Z rollback --dry-run \
+  --state ops/pilot-state.example.json
+```
+
+Expected: the shipped record stays `proposed`, every feature gate is off, the
+hard cap is 20, and the dry run preserves both rehearsal writes with no
+reconciliation gap. The regression also pins the localized refusal codes and the
+server fail-closed checks, so it must stay green before any admission.
+
 ## Verification
 
 ```bash

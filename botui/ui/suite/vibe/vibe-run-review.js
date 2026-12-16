@@ -6,6 +6,10 @@
   var reviewRows = [];
   var reviewChanges = [];
   var reviewCurrent = -1;
+  var reviewFile = "";
+  var reviewProjectId = "";
+  var reviewBranch = "";
+  var reviewGeneration = 0;
   var lastCollapseFocus = null;
 
   function t(key, fallback, params) {
@@ -28,7 +32,7 @@
 
   function api(path) {
     if (typeof window.vibeApi === "function") return window.vibeApi(path);
-    return fetch(path, { credentials: "same-origin" }).then(function (response) {
+    return vibeAuthFetch(path).then(function (response) {
       return response.json().catch(function () { return { success: false, error: "HTTP " + response.status }; });
     });
   }
@@ -151,6 +155,13 @@
   function loadReview() {
     var current = context();
     var project = current.projectName();
+    var generation = ++reviewGeneration;
+    reviewProjectId = String(current.projectId() || "");
+    reviewBranch = current.branchName();
+    reviewFile = "";
+    reviewRows = [];
+    reviewChanges = [];
+    reviewCurrent = -1;
     reviewFileLabel("");
     if (!project || !current.projectId()) {
       status(t("vibe-review-select-project", "Select a project to review its changes."), false);
@@ -159,12 +170,14 @@
     status(t("vibe-review-loading", "Loading changes…"), false);
     var repo = encodeURIComponent(project);
     api("/api/git/status?repo=" + repo).then(function (data) {
+      if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId) return;
       if (!data || data.http_status >= 400 || data.success === false) throw new Error((data && data.error) || "status");
       var files = (data && data.files) || [];
       if (!files.length) {
         status(t("vibe-review-clean", "No uncommitted changes in this project."), false);
         reviewRows = [];
         paintReview();
+        reviewFile = "";
         reviewFileLabel("");
         return null;
       }
@@ -173,8 +186,10 @@
         return wanted && String(file.file || file).indexOf(wanted) !== -1;
       }) || files[0];
       var file = match && (match.file || match) || "";
+      reviewFile = String(file);
       reviewFileLabel(file + " · " + current.branchName());
       return api("/api/git/diff/" + encodeURIComponent(file) + "?repo=" + repo).then(function (diffData) {
+        if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId || current.branchName() !== reviewBranch) return;
         if (!diffData || diffData.http_status >= 400 || diffData.success === false) throw new Error((diffData && diffData.error) || "diff");
         var diff = diffData && diffData.diff != null ? String(diffData.diff) : "";
         reviewRows = pairDiff(diff);
@@ -182,6 +197,7 @@
         status(t("vibe-review-lines", "{count} line(s) in the diff", { count: lineCount(diff) }), false);
       });
     }).catch(function () {
+      if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId) return;
       retryButton(function () { loadReview(); });
     });
   }
@@ -217,10 +233,10 @@
     var snippet = document.getElementById("vibeReviewSnippet");
     var includeSnippet = !!(snippet && snippet.checked);
     var current = context();
-    var file = current.activeFile();
+    var file = reviewFile || current.activeFile();
     var text = t("vibe-review-ask-context", "{project} · {branch} · {file}", {
       project: current.projectName() || t("vibe-projects-unnamed", "Unnamed project"),
-      branch: current.branchName(),
+      branch: reviewBranch || current.branchName(),
       file: file || t("vibe-review-no-file", "No file selected")
     });
     if (includeSnippet) {
@@ -228,12 +244,15 @@
       if (code) text += " · " + t("vibe-review-snippet-context", "selected change: {code}", { code: code });
     }
     var question = t("vibe-review-ask-question", "Explain the selected change and suggest a test.");
-    var askedProject = String(current.projectId() || "");
+    var askedProject = String(reviewProjectId || current.projectId() || "");
+    var askedBranch = String(reviewBranch || current.branchName());
+    var askedGeneration = reviewGeneration;
     var id = ("vibe-" + (current.projectName() || "project") + "-" + (file || "file"))
       .toLowerCase().replace(/[^a-z0-9_.:-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 118);
     var stillThere = function () {
       return {
-        allowed: String(window.currentProjectId || "") === askedProject,
+        allowed: String(window.currentProjectId || "") === askedProject &&
+          context().branchName() === askedBranch && askedGeneration === reviewGeneration && reviewFile === file,
         message: t("vibe-review-reference-gone", "That project or file is no longer selected. Pick it again.")
       };
     };

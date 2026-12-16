@@ -254,6 +254,13 @@ pub struct DocState {
     pub kb_index: Arc<tokio::sync::RwLock<InMemoryKbIndex>>,
     /// #2459 — shared office metrics (export duration).
     pub metrics_collector: Arc<MetricsCollector>,
+    /// #3710 — per-document save serialization. The sidecar version check and
+    /// the body/metadata writes must not interleave between two saves of the
+    /// same document, or both read the same version and the later write wins.
+    /// The store has no compare-and-set over HTTP, so this closes the window
+    /// inside this process; a stale save from another replica is still refused
+    /// by the version precondition.
+    save_locks: tokio::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 impl DocState {
@@ -274,7 +281,22 @@ impl DocState {
             kb_indexer,
             kb_index,
             metrics_collector,
+            save_locks: tokio::sync::Mutex::new(std::collections::HashMap::new()),
         }
+    }
+
+    /// #3710 — hold the per-document save lock while the stored version is read
+    /// and the body/metadata are written. An owned guard lets the caller await
+    /// inside the critical section without borrowing `self`.
+    pub async fn lock_document_save(&self, key: &str) -> tokio::sync::OwnedMutexGuard<()> {
+        let lock = {
+            let mut locks = self.save_locks.lock().await;
+            locks
+                .entry(key.to_string())
+                .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
+                .clone()
+        };
+        lock.lock_owned().await
     }
 
     /// #2499 — ACL-filtered cosine search over the index populated by saves.

@@ -105,8 +105,9 @@ fn admin_scope(admin: &VerifiedJwt) -> Result<(Uuid, Uuid), (StatusCode, String)
 }
 
 /// Vault path of a grant. Both the workspace and the owner are in the path, so
-/// two users can never collide on the same connection id.
-fn vault_ref_for(org: Uuid, owner: Uuid, connection_id: Uuid) -> String {
+/// two users can never collide on the same connection id — and a reauthorized
+/// connection, which gets a fresh id, can never inherit the old secret path.
+pub(crate) fn vault_ref_for(org: Uuid, owner: Uuid, connection_id: Uuid) -> String {
     format!("secret/gbo/connectors/{org}/{owner}/{connection_id}")
 }
 

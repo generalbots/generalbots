@@ -3,25 +3,11 @@
 (function () {
   var CELL_LIMIT = 200;
 
-  function accessToken() {
-    try {
-      if (typeof window.getGBAccessToken === "function") {
-        var token = window.getGBAccessToken();
-        if (token) return token;
-      }
-    } catch (_) { window.gbLogError ? gbLogError(_, "accessToken") : console.error("accessToken", _); }
-    return (
-      localStorage.getItem("gb-access-token") ||
-      sessionStorage.getItem("gb-access-token") ||
-      ""
-    );
-  }
-
   function authHeaders(extra) {
-    var headers = extra || {};
-    var token = accessToken();
-    if (token) headers.Authorization = "Bearer " + token;
-    return headers;
+    var headers = Object.assign({}, extra || {});
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
   }
 
   function liveSheetId() {
@@ -30,6 +16,46 @@
       window.__SHEET_INITIAL_ID ||
       "current"
     );
+  }
+
+  // #3788 — bind the pivot to the tab active when the dialog opens, not at Run.
+  // An unknown tab is never tab 0: no signal means the dialog must refuse
+  // instead of silently reading worksheet 1 (`null` index => no worksheet).
+  function pivotContext() {
+    var defaults = window.SheetDefaults, inst = null;
+    try {
+      inst = defaults && defaults.getActiveSheetInstance ? defaults.getActiveSheetInstance() : null;
+    } catch (error) {
+      window.gbLogError ? gbLogError(error, "pivotContext") : console.error("pivotContext", error);
+    }
+    var sheet = (inst && inst.loadedSheet) || window.__LOADED_SHEET || null;
+    var index = inst && typeof inst.worksheetIndex === "number" ? Math.floor(inst.worksheetIndex) : null;
+    if (index === null && window.SheetCore && typeof window.SheetCore.wsIndex === "function") {
+      index = Math.floor(window.SheetCore.wsIndex());
+    }
+    if (!(index >= 0)) index = null;
+    var worksheet = sheet && sheet.worksheets && index !== null ? sheet.worksheets[index] || null : null;
+    return {
+      sheet: sheet, worksheet: worksheet,
+      worksheetIndex: worksheet ? index : null, worksheetName: worksheet ? worksheet.name : "",
+      sheetId: (inst && ((inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId)) || liveSheetId(),
+    };
+  }
+
+  function pivotContextStale(modal) {
+    var bound = modal.__pivotSource;
+    if (!bound || bound.worksheetIndex === null) return true;
+    var live = pivotContext(), ws = live.sheet && live.sheet.worksheets ? live.sheet.worksheets[bound.worksheetIndex] || null : null;
+    return live.sheetId !== bound.sheetId || !ws || (!!bound.worksheetName && ws.name !== bound.worksheetName);
+  }
+
+  function sourceLabel(source) {
+    return [source.worksheetName, source.sheet && source.sheet.name].filter(Boolean).join(" \u00b7 ");
+  }
+
+  function stalePivotMessage() {
+    var text = "This pivot belongs to another worksheet. Close and reopen the pivot.", t = window.SheetI18n && window.SheetI18n.t ? window.SheetI18n.t : window.gbT;
+    return typeof t === "function" ? t("sheet-pivot-stale-sheet", text) : text;
   }
 
   function label(key, fallback) {
@@ -97,8 +123,8 @@
         return response.text();
       })
       .then(function (html) {
-        var host = document.getElementById("sheet-content");
-        if (host) host.innerHTML = html;
+        var host = window.SheetAdvancedPanel.host();
+        if (host) window.SheetAdvancedPanel.mount(host, html);
       });
   }
 
@@ -204,7 +230,7 @@
 
   function fieldRow(key, fallback, name, placeholder, required) {
     return (
-      '<label style="color:var(--sheet-fg, #f8fafc);font-size: var(--id-text-xs);display:flex;flex-direction:column;gap:4px;">' +
+      '<label style="color:var(--sheet-fg, var(--id-ink));font-size: var(--id-text-xs);display:flex;flex-direction:column;gap:4px;">' +
       escapeHtml(label(key, fallback)) +
       '<input type="text" name="' +
       name +
@@ -212,56 +238,59 @@
       escapeHtml(placeholder) +
       '"' +
       (required ? " required" : "") +
-      ' style="padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius: var(--id-radius-sm);color:var(--sheet-fg, #f8fafc);" />' +
+      ' style="padding:8px;background:var(--sheet-bg, var(--id-surface-solid));border:1px solid var(--sheet-border, var(--id-line));border-radius: var(--id-radius-sm);color:var(--sheet-fg, var(--id-ink));" />' +
       "</label>"
     );
   }
 
   function openPivot() {
-    if (!window.__LOADED_SHEET) {
+    var source = pivotContext();
+    if (!source.sheet || !source.worksheet) {
       notify(label("sidebar.load_first", "Load a spreadsheet first."), true);
       return;
     }
+    // Snapshot the workbook and the active tab; Run() reuses it, never the live tab.
     var host = document.getElementById("sheet-modal-container") || document.body;
     var existing = document.getElementById("pivot-modal");
     if (existing) existing.remove();
     var modal = document.createElement("div");
     modal.className = "ss-modal";
     modal.id = "pivot-modal";
+    modal.__pivotSource = source;
     modal.style.cssText =
-      "position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:var(--z-dropdown);display:flex;align-items:center;justify-content:center;";
+      "position:fixed;inset:0;background:var(--id-overlay-heavy);z-index:var(--z-dropdown);display:flex;align-items:center;justify-content:center;";
     modal.innerHTML =
-      '<div class="ss-modal-content" style="background:var(--sheet-bg-elevated, #1e293b);border:1px solid var(--sheet-border, #334155);border-radius: var(--id-radius-sm);max-width:640px;width:92%;max-height:86vh;overflow:auto;">' +
-      '<div class="ss-modal-header" style="padding:16px;border-bottom:1px solid var(--sheet-border, #334155);display:flex;justify-content:space-between;align-items:center;">' +
-      '<h3 style="margin:0;color:var(--sheet-fg, #f8fafc);font-size: var(--id-text-base);">' +
+      '<div class="ss-modal-content" style="background:var(--sheet-bg-elevated, var(--id-surface-solid));border:1px solid var(--sheet-border, var(--id-line));border-radius: var(--id-radius-sm);max-width:640px;width:92%;max-height:86vh;overflow:auto;">' +
+      '<div class="ss-modal-header" style="padding:16px;border-bottom:1px solid var(--sheet-border, var(--id-line));display:flex;justify-content:space-between;align-items:center;">' +
+      '<h3 style="margin:0;color:var(--sheet-fg, var(--id-ink));font-size: var(--id-text-base);">' +
       escapeHtml(label("pivot.title", "Pivot Table")) +
       "</h3>" +
-      '<button type="button" data-pivot-close="1" style="background:none;border:none;color:var(--sheet-muted, #94a3b8);cursor:pointer;font-size: var(--id-text-2xl);">×</button>' +
+      '<button type="button" data-pivot-close="1" style="background:none;border:none;color:var(--sheet-muted, var(--id-muted));cursor:pointer;font-size: var(--id-text-2xl);">×</button>' +
       "</div>" +
       '<form id="pivot-form" style="padding:16px;display:flex;flex-direction:column;gap:10px;">' +
       fieldRow("pivot.source_range", "Source range", "source_range", "A1:C10", true) +
+      '<div id="pivot-source" data-pivot-source="1" style="color:var(--sheet-muted, var(--id-muted));font-size: var(--id-text-xs);overflow-wrap:anywhere;"></div>' +
       fieldRow("pivot.rows", "Rows (comma-separated headers)", "rows", "Category", false) +
       fieldRow("pivot.cols", "Columns (optional)", "cols", "Region", false) +
       fieldRow("pivot.values", "Values (header)", "value_field", "Amount", true) +
-      '<label style="color:var(--sheet-fg, #f8fafc);font-size: var(--id-text-xs);display:flex;flex-direction:column;gap:4px;">' +
+      '<label style="color:var(--sheet-fg, var(--id-ink));font-size: var(--id-text-xs);display:flex;flex-direction:column;gap:4px;">' +
       escapeHtml(label("pivot.agg", "Aggregation")) +
-      '<select name="agg" style="padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius: var(--id-radius-sm);color:var(--sheet-fg, #f8fafc);">' +
+      '<select name="agg" style="padding:8px;background:var(--sheet-bg, var(--id-surface-solid));border:1px solid var(--sheet-border, var(--id-line));border-radius: var(--id-radius-sm);color:var(--sheet-fg, var(--id-ink));">' +
       '<option value="SUM">SUM</option><option value="COUNT">COUNT</option>' +
       '<option value="AVG">AVG</option><option value="MIN">MIN</option><option value="MAX">MAX</option>' +
       "</select></label>" +
       '<button type="submit" style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:10px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;">' +
       escapeHtml(label("pivot.run", "Run pivot")) +
       "</button>" +
-      '<div id="pivot-result" style="min-height:48px;color:#cbd5e1;font-size: var(--id-text-xs);"></div>' +
+      '<div id="pivot-result" style="min-height:48px;color:var(--id-text);font-size: var(--id-text-xs);"></div>' +
       "</form>" +
       "</div>";
     host.appendChild(modal);
-    var form = modal.querySelector("#pivot-form");
+    var form = modal.querySelector("#pivot-form"), sourceBox = modal.querySelector("#pivot-source");
     if (form && form.elements.source_range) form.elements.source_range.value = defaultRange();
+    if (sourceBox) sourceBox.textContent = sourceLabel(source);
     modal.querySelectorAll("[data-pivot-close]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        modal.remove();
-      });
+      button.addEventListener("click", function () { modal.remove(); });
     });
     if (form) {
       form.addEventListener("submit", function (event) {
@@ -304,18 +333,15 @@
       container.textContent = label("pivot.empty", "No result.");
       return;
     }
-    var rowKeys = result.rowKeys || [];
-    var colKeys = result.colKeys || [];
-    var cells = result.cells || {};
-    var rowTotals = result.rowTotals || {};
-    var colTotals = result.colTotals || {};
+    var rowKeys = result.rowKeys || [], colKeys = result.colKeys || [];
+    var cells = result.cells || {}, rowTotals = result.rowTotals || {}, colTotals = result.colTotals || {};
     var shownRows = rowKeys.slice(0, CELL_LIMIT);
     var shownCols = colKeys.slice(0, CELL_LIMIT);
     var cellValue = function (rowKey, colKey) {
       return formatValue(cells[rowKey + "\u0000" + colKey + "\u0000" + 0]);
     };
     var th = 'padding:6px 8px;border-bottom:1px solid var(--sheet-border, var(--id-ink));text-align:left;color:var(--sheet-fg, var(--id-gray-100));';
-    var td = "padding:6px 8px;border-bottom:1px solid var(--sheet-border, #334155);color:#cbd5e1;";
+    var td = "padding:6px 8px;border-bottom:1px solid var(--sheet-border, var(--id-line));color:var(--id-text);";
     var html = '<div style="overflow:auto;max-height:50vh;"><table style="border-collapse:collapse;width:100%;font-size: var(--id-text-xs);">';
     html += "<tr><th style=\"" + th + "\">" + escapeHtml(valueLabel) + "</th>";
     if (shownCols.length === 0) {
@@ -342,7 +368,7 @@
     shownCols.forEach(function (colKey) {
       html += '<td style="' + td + '">' + formatValue(colTotals[colKey]) + "</td>";
     });
-    html += '<td style="' + td + '">' + formatValue(result.grandTotal || 0) + "</td></tr>";
+    html += '<td style="' + td + '">' + formatValue(result.grandTotal) + "</td></tr>";
     html += "</table></div>";
     if (rowKeys.length > CELL_LIMIT || colKeys.length > CELL_LIMIT) {
       html +=
@@ -357,8 +383,17 @@
     var form = modal.querySelector("#pivot-form");
     var resultBox = modal.querySelector("#pivot-result");
     var submit = form.querySelector('button[type="submit"]');
+    // Use the source captured when the dialog opened. Never re-resolve the
+    // active tab here: that is how a pivot started on "Actual" read "Plan".
+    var source = modal.__pivotSource;
+    if (!source || pivotContextStale(modal)) {
+      resultBox.textContent = stalePivotMessage();
+      return;
+    }
     var body = {
-      sheet_id: liveSheetId(),
+      sheet_id: source.sheetId,
+      worksheet_index: source.worksheetIndex,
+      worksheet_name: source.worksheetName,
       source_range: form.elements.source_range.value.trim(),
       rows: csvList(form.elements.rows.value),
       cols: csvList(form.elements.cols.value),

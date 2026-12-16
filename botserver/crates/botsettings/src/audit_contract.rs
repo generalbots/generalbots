@@ -19,6 +19,17 @@
 //! [`record_change_event`] returns an error when the event store is
 //! unavailable, letting a high-impact caller refuse the change instead of
 //! mutating without a trail.
+//!
+//! A retry is always a new event, never an edit of an earlier one: it repeats
+//! the `correlation_id` of the first attempt and records its own `outcome`
+//! (`attempted`, `refused`, `completed`). A rollback is a `rolled_back` event
+//! against the same object and correlation, so the trail can be replayed as
+//! "attempted, failed, retried, completed, rolled back" without any payload.
+//!
+//! Fail-closed policy: when mandatory recording is unavailable the caller MUST
+//! refuse the high-impact mutation and propagate [`AuditUnavailable`]. A
+//! non-critical caller may use [`record_change_best_effort`], which returns
+//! `false` and logs the miss without field values instead of blocking.
 
 use std::sync::Arc;
 
@@ -27,6 +38,7 @@ use botsecurity::auth::AuthenticatedUser;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::audit_log::AuditRow;
 use crate::audit_log_redaction::redact_details;
 
 /// Revision of the event envelope written by this module.
@@ -300,42 +312,100 @@ impl std::fmt::Display for AuditUnavailable {
 
 impl std::error::Error for AuditUnavailable {}
 
+/// The flat fields of one `audit_log` row for a privileged change.
+///
+/// Owned so a unit test can inject a recorder without a database and inspect
+/// exactly what the durable writer would have stored.
+struct PreparedChange {
+    event_type: &'static str,
+    actor_type: &'static str,
+    actor_id: Uuid,
+    action: String,
+    target_type: Option<String>,
+    target_id: Option<Uuid>,
+    success: bool,
+    details: String,
+    risk_level: &'static str,
+}
+
+fn prepare_change(event: &ChangeEvent<'_>) -> PreparedChange {
+    PreparedChange {
+        event_type: "privileged_change",
+        actor_type: event.actor_class.as_str(),
+        actor_id: event.actor_id,
+        action: event.action.to_string(),
+        target_type: Some(event.target_type.to_string()),
+        target_id: event.target_id,
+        success: event.outcome.succeeded(),
+        details: event.to_details(),
+        risk_level: event.outcome.risk_level(),
+    }
+}
+
+fn persist_prepared(state: &Arc<AppState>, change: PreparedChange) -> Result<(), String> {
+    crate::audit_log::persist_event(
+        state,
+        AuditRow {
+            event_type: change.event_type,
+            actor_type: change.actor_type,
+            actor_id: change.actor_id,
+            action: &change.action,
+            target_type: change.target_type.as_deref(),
+            target_id: change.target_id,
+            success: change.success,
+            details: Some(&change.details),
+            risk_level: change.risk_level,
+        },
+    )
+}
+
+/// Renders the event and hands the row fields to `persist`.
+///
+/// The recorder is a parameter so a test can prove the fail-closed and
+/// best-effort paths without a database; production callers always pass
+/// [`persist_prepared`]. Persistence failures collapse into the typed
+/// [`AuditUnavailable`], so no database text reaches the caller.
+fn record_change_through<F>(event: &ChangeEvent<'_>, persist: F) -> Result<(), AuditUnavailable>
+where
+    F: FnOnce(PreparedChange) -> Result<(), String>,
+{
+    persist(prepare_change(event)).map_err(|_| AuditUnavailable)
+}
+
 /// Records one privileged change. A caller that treats the change as
 /// high-impact MUST propagate the error and refuse the mutation; a best-effort
 /// caller can use [`record_change_best_effort`].
+///
+/// High-impact actions — credential rotation, role or permission grants,
+/// tenant-crossing exports and automation enablement — must fail closed here.
+/// The refusal is the definition of the behaviour: no mutation happens without
+/// a durable trail, and the caller reports an unavailable audit store instead
+/// of a successful change.
 pub fn record_change_event(
     state: &Arc<AppState>,
     event: ChangeEvent<'_>,
 ) -> Result<(), AuditUnavailable> {
-    let details = event.to_details();
-    crate::audit_log::persist_event(
-        state,
-        crate::audit_log::AuditRow {
-            event_type: "privileged_change",
-            actor_type: event.actor_class.as_str(),
-            actor_id: event.actor_id,
-            action: event.action,
-            target_type: Some(event.target_type),
-            target_id: event.target_id,
-            success: event.outcome.succeeded(),
-            details: Some(&details),
-            risk_level: event.outcome.risk_level(),
-        },
-    )
-    .map_err(|_| AuditUnavailable)
+    record_change_through(&event, |change| persist_prepared(state, change))
 }
 
-/// Records a change and logs (without values) when storage is unavailable.
-/// Returns whether the event was persisted.
-pub fn record_change_best_effort(state: &Arc<AppState>, event: ChangeEvent<'_>) -> bool {
+fn record_change_best_effort_through<F>(event: ChangeEvent<'_>, persist: F) -> bool
+where
+    F: FnOnce(PreparedChange) -> Result<(), String>,
+{
     let action = event.action.to_string();
-    match record_change_event(state, event) {
+    match record_change_through(&event, persist) {
         Ok(()) => true,
         Err(_) => {
             log::error!("audit: privileged change not persisted ({action})");
             false
         }
     }
+}
+
+/// Records a change and logs (without values) when storage is unavailable.
+/// Returns whether the event was persisted.
+pub fn record_change_best_effort(state: &Arc<AppState>, event: ChangeEvent<'_>) -> bool {
+    record_change_best_effort_through(event, |change| persist_prepared(state, change))
 }
 
 #[cfg(test)]

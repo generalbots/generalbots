@@ -28,31 +28,307 @@ async function removeDependency(taskId, predecessorId) {
     }
 }
 
+/* #3771 — task progress is only confirmed after the write is acknowledged.
+ * A failed or late response must never leave the slider showing a value the
+ * server rejected; the last confirmed value is restored and Retry is offered. */
+var taskProgressEditSeq = {};
+
+function findCurrentTask(taskId) {
+    var tasks = (typeof currentTasks !== 'undefined' && currentTasks) || [];
+    for (var i = 0; i < tasks.length; i += 1) {
+        if (String(tasks[i].id) === String(taskId)) return tasks[i];
+    }
+    return null;
+}
+
+function confirmedTaskProgress(taskId) {
+    var task = findCurrentTask(taskId);
+    if (!task) return null;
+    var value = task.percent_complete != null ? task.percent_complete : task.percentComplete;
+    var pct = parseInt(value, 10);
+    if (isNaN(pct)) pct = 0;
+    return Math.max(0, Math.min(100, pct));
+}
+
+function taskProgressPanel(taskId) {
+    var panel = document.getElementById('task-details');
+    if (!panel) return null;
+    var shown = panel.getAttribute('data-task-id');
+    if (shown != null && String(shown) !== String(taskId)) return null;
+    return panel;
+}
+
+function setTaskProgressFeedback(taskId, message, tone, retryPct) {
+    if (!taskProgressPanel(taskId)) return;
+    var node = document.getElementById('td-progress-feedback');
+    if (!node) return;
+    node.textContent = message || '';
+    if (tone) node.setAttribute('data-tone', tone);
+    else node.removeAttribute('data-tone');
+    if (retryPct == null) return;
+    var retry = document.createElement('button');
+    retry.setAttribute('type', 'button');
+    retry.className = 'btn-secondary td-progress-retry';
+    retry.textContent = projectT('project-task-progress-retry', 'Retry');
+    retry.addEventListener('click', function () {
+        updateTaskProgress(taskId, retryPct);
+    });
+    node.appendChild(retry);
+}
+
+function setTaskProgressSlider(taskId, pct) {
+    if (!taskProgressPanel(taskId)) return;
+    var input = document.getElementById('td-progress-input');
+    if (input && String(input.getAttribute('data-task-id')) === String(taskId)) {
+        input.value = String(pct);
+    }
+    var label = document.getElementById('td-progress-label');
+    if (label) label.textContent = pct + '%';
+    var val = document.getElementById('td-progress-val');
+    if (val) val.textContent = pct + '%';
+}
+
+function commitTaskProgress(taskId, pct) {
+    var task = findCurrentTask(taskId);
+    if (!task) return;
+    task.percent_complete = pct;
+    task.percentComplete = pct;
+}
+
 async function updateTaskProgress(taskId, pct) {
     if (typeof projectIsLoaded === 'function' && !projectIsLoaded()) return;
+    var requested = parseInt(pct, 10);
+    if (isNaN(requested)) return;
+    requested = Math.max(0, Math.min(100, requested));
+    var seq = (taskProgressEditSeq[String(taskId)] || 0) + 1;
+    taskProgressEditSeq[String(taskId)] = seq;
+    setTaskProgressSlider(taskId, requested);
+    setTaskProgressFeedback(
+        taskId,
+        projectT('project-task-progress-saving', 'Saving ' + requested + '%…', { percent: requested }),
+        'info',
+        null
+    );
     try {
         const resp = await fetch(`/api/tasks/${taskId}/progress`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ percent_complete: parseInt(pct, 10) })
+            body: JSON.stringify({ percent_complete: requested })
         });
-        if (resp.ok) {
-            loadProjectData(currentProjectId);
-        }
+        // A newer edit for this task owns the UI now; a late failure from an
+        // older write must not undo the newer acknowledgement.
+        if (taskProgressEditSeq[String(taskId)] !== seq) return;
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        commitTaskProgress(taskId, requested);
+        setTaskProgressSlider(taskId, requested);
+        setTaskProgressFeedback(
+            taskId,
+            projectT('project-task-progress-saved', 'Progress saved: ' + requested + '%.', { percent: requested }),
+            'success',
+            null
+        );
+        // Reload so the detail, rollup and reopened task agree on the write.
+        loadProjectData(currentProjectId);
     } catch (e) {
+        if (taskProgressEditSeq[String(taskId)] !== seq) return;
+        var confirmed = confirmedTaskProgress(taskId);
+        if (confirmed == null) confirmed = 0;
+        var reason = e && e.message ? e.message : 'network error';
+        setTaskProgressSlider(taskId, confirmed);
+        setTaskProgressFeedback(
+            taskId,
+            projectT(
+                'project-task-progress-failed',
+                'Could not save progress: ' + reason + '. The task is still at ' + confirmed + '%.',
+                { error: reason, percent: confirmed }
+            ),
+            'error',
+            requested
+        );
         console.error('Failed to update progress:', e);
     }
 }
 
 
-function triggerImportPicker() {
+/* #3726 — the importer reports conversions as warnings with stable codes.
+ * Show every one, but order the schedule fidelity codes first so a sub-day lag
+ * or a non-default calendar is not buried under a generic message. An unknown
+ * code is still disclosed, never dropped. */
+var projectImportFidelityOrder = [
+    'SUBDAY_LAG',
+    'SUBDAY_DURATION',
+    'DURATION_UNIT',
+    'TIME_OF_DAY',
+    'PROJECT_START_TIME',
+    'CALENDAR',
+    'RESOURCE_CALENDAR',
+    'UNSUPPORTED_XML'
+];
+
+function projectImportWarningRank(code) {
+    var value = String(code || '');
+    for (var i = 0; i < projectImportFidelityOrder.length; i += 1) {
+        if (value.indexOf(projectImportFidelityOrder[i]) === 0) return i;
+    }
+    return projectImportFidelityOrder.length;
+}
+
+function projectImportWarnings(result) {
+    var warnings = result && Array.isArray(result.warnings) ? result.warnings.slice() : [];
+    return warnings.sort(function (a, b) {
+        return projectImportWarningRank(a && a.code) - projectImportWarningRank(b && b.code);
+    });
+}
+
+function projectImportWarningText(result) {
+    return projectImportWarnings(result)
+        .map(function (warning) {
+            if (warning && warning.message) return String(warning.message);
+            return warning == null ? '' : String(warning);
+        })
+        .filter(function (line) { return line !== ''; })
+        .join('\n');
+}
+
+var PROJECT_IMPORT_DEFAULT_ACCEPT = '.xml,.csv,.json';
+
+function triggerImportPicker(accept) {
     const input = document.getElementById('project-import-input');
-    if (input) input.click();
+    if (!input) return;
+    const target = accept || PROJECT_IMPORT_DEFAULT_ACCEPT;
+    input.setAttribute('accept', target);
+    if (target === '.mpp') input.setAttribute('data-allow-mpp', '1');
+    else input.removeAttribute('data-allow-mpp');
+    input.click();
+}
+
+/* #3699 — native .mpp has its own menu entry so the default Open picker keeps
+ * listing only formats whose import never needs a version decision. */
+function triggerMppImportPicker() {
+    triggerImportPicker('.mpp');
+}
+
+function projectImportNotice() {
+    return document.getElementById('project-import-notice');
+}
+
+function hideProjectImportNotice() {
+    const notice = projectImportNotice();
+    if (!notice) return;
+    notice.textContent = '';
+    notice.removeAttribute('data-tone');
+    notice.removeAttribute('role');
+    notice.removeAttribute('aria-live');
+    notice.setAttribute('hidden', 'hidden');
+    notice.hidden = true;
+}
+
+function projectImportButton(label, action, handler) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = action === 'xml' ? 'btn-secondary' : 'btn-cancel';
+    button.setAttribute('data-project-import-action', action);
+    button.textContent = label;
+    button.addEventListener('click', handler);
+    return button;
+}
+
+/* #3698 — an inline, XRM-style notice so a refused import never blocks the
+ * project view or replaces the selection with an empty project. */
+function showProjectImportNotice(message, actions, tone) {
+    const notice = projectImportNotice();
+    if (!notice) {
+        projectAlert(message);
+        return;
+    }
+    notice.textContent = '';
+    notice.setAttribute('role', 'alert');
+    notice.setAttribute('aria-live', 'assertive');
+    notice.setAttribute('aria-atomic', 'true');
+    notice.setAttribute('data-tone', tone || 'error');
+    notice.removeAttribute('hidden');
+    notice.hidden = false;
+
+    const text = document.createElement('p');
+    text.className = 'project-import-notice-text';
+    text.textContent = String(message);
+    notice.appendChild(text);
+
+    if (!actions || !actions.length) return;
+    const row = document.createElement('div');
+    row.className = 'project-import-notice-actions';
+    actions.forEach(function (spec) {
+        row.appendChild(projectImportButton(spec.label, spec.action, spec.onClick));
+    });
+    notice.appendChild(row);
+    const first = row.querySelector('button');
+    if (first && typeof first.focus === 'function') first.focus();
+}
+
+function projectImportMppVersion(detail) {
+    const match = String(detail || '').match(/\bMPP\d+\b(?:\s*\([^)]*\))?/);
+    return match ? match[0] : '';
+}
+
+function showUnsupportedMppImportNotice(detail) {
+    const version = projectImportMppVersion(detail);
+    let message;
+    if (version) {
+        message = projectT(
+            'project-import-mpp-version-unsupported',
+            'This file is {version}. Only Microsoft Project 2010 and later can be read directly. In Microsoft Project, choose File > Save As > XML. No project was created.',
+            { version: version }
+        );
+    } else if (/password protected/i.test(String(detail || ''))) {
+        message = projectT(
+            'project-import-mpp-password',
+            'This Microsoft Project (.mpp) file is password protected, so its contents cannot be read. Remove the password in Microsoft Project, then try again or save it as XML. No project was created.'
+        );
+    } else {
+        message = projectT(
+            'project-import-mpp-unsupported',
+            'Native Microsoft Project (.mpp) files cannot be read here. In Microsoft Project, choose File > Save As > XML, then choose Open again. No project was created.'
+        );
+    }
+    showProjectImportNotice(
+        message,
+        [
+            {
+                label: projectT('project-import-choose-xml', 'Choose XML'),
+                action: 'xml',
+                onClick: function () {
+                    hideProjectImportNotice();
+                    triggerImportPicker('.xml');
+                }
+            },
+            {
+                label: projectT('action-cancel', 'Cancel'),
+                action: 'cancel',
+                onClick: hideProjectImportNotice
+            }
+        ]
+    );
+}
+
+function projectImportIsNativeMpp(file) {
+    const name = String((file && file.name) || '').toLowerCase();
+    const type = String((file && file.type) || '').toLowerCase();
+    return /\.mpp$/.test(name) || type === 'application/vnd.ms-project';
+}
+
+function projectImportLooksUnsupportedMpp(detail) {
+    return /\.mpp|\bmpp\d|mpp_unsupported|microsoft project/i.test(String(detail || ''));
 }
 
 async function handleImportFile(input) {
     const file = input.files && input.files[0];
     if (!file) return;
+
+    if (projectImportIsNativeMpp(file) && input.getAttribute('data-allow-mpp') !== '1') {
+        input.value = '';
+        showUnsupportedMppImportNotice();
+        return;
+    }
 
     const form = new FormData();
     form.append('file', file);
@@ -62,8 +338,9 @@ async function handleImportFile(input) {
         if (resp.ok) {
             const result = await resp.json();
             input.value = '';
+            hideProjectImportNotice();
             if (result.warnings && result.warnings.length) {
-                projectAlert(result.warnings.map((w) => w.message).join('\n'), projectT('project-import-warnings-title', 'Import warnings'));
+                projectAlert(projectImportWarningText(result), projectT('project-import-warnings-title', 'Import warnings'));
             }
             loadProjectList();
             if (result.project && result.project.id) {
@@ -71,10 +348,30 @@ async function handleImportFile(input) {
             }
         } else {
             const err = await resp.json().catch(() => ({}));
-            projectAlert(projectT('project-import-failed', 'Import failed: ' + (err.error || resp.status), { error: err.error || resp.status }));
+            input.value = '';
+            if (projectImportLooksUnsupportedMpp(err.error)) {
+                showUnsupportedMppImportNotice(err.error);
+            } else {
+                showProjectImportNotice(
+                    projectT('project-import-failed', 'Import failed: {error}', { error: err.error || resp.status }),
+                    [{
+                        label: projectT('action-cancel', 'Cancel'),
+                        action: 'cancel',
+                        onClick: hideProjectImportNotice
+                    }]
+                );
+            }
         }
     } catch (e) {
-        projectAlert(projectT('project-error', 'Error: ' + e.message, { error: e.message }));
+        input.value = '';
+        showProjectImportNotice(
+            projectT('project-error', 'Error: {error}', { error: e.message }),
+            [{
+                label: projectT('action-cancel', 'Cancel'),
+                action: 'cancel',
+                onClick: hideProjectImportNotice
+            }]
+        );
     }
 }
 
@@ -206,11 +503,11 @@ async function createTask() {
     const endEl = document.getElementById('new-task-end');
     const start = (startEl && startEl.value) || projectToday();
     const end = endEl ? endEl.value : '';
-    let duration_days = 1;
-    if (end) {
-        const ms = new Date(end) - new Date(start);
-        if (ms > 0) duration_days = Math.max(1, Math.round(ms / 86400000));
-    }
+    // #3745 — task dates are inclusive: Jan 5 through Jan 7 is a 3-day task.
+    const duration_days = window.GBProjectSchedule &&
+        typeof window.GBProjectSchedule.inclusiveDurationDays === 'function'
+        ? window.GBProjectSchedule.inclusiveDurationDays(start, end || start)
+        : 1;
 
     try {
         const resp = await fetch(`/api/projects/${currentProjectId}/tasks`, {
@@ -233,34 +530,178 @@ async function createTask() {
     }
 }
 
+/* ── Project list request lifecycle (#3768) ──────────────────────────────
+ * The sidebar list is a live region. Busy applies only while the newest
+ * request for the current window is outstanding: every settled state clears
+ * aria-busy, and a delayed earlier query can neither replace a newer query's
+ * rows nor clear that newer request's busy state. Closing Project swaps the
+ * list element, so an old request can never settle the next window's list.
+ */
+var projectListRequestSeq = 0;
+var projectListRequestCurrent = null;
+
+function projectListEsc(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function projectListText(key, fallback) {
+    return typeof projectT === 'function' ? projectT(key, fallback) : fallback;
+}
+
+function beginProjectListRequest(container, query) {
+    projectListRequestSeq += 1;
+    projectListRequestCurrent = {
+        id: projectListRequestSeq,
+        container: container,
+        query: typeof query === 'string' ? query : ''
+    };
+    container.setAttribute('aria-busy', 'true');
+    return projectListRequestCurrent;
+}
+
+function isCurrentProjectListRequest(request) {
+    return !!request && request === projectListRequestCurrent &&
+        document.getElementById('project-list') === request.container;
+}
+
+function clearProjectListBusy(request) {
+    if (request && request.container && typeof request.container.setAttribute === 'function') {
+        request.container.setAttribute('aria-busy', 'false');
+    }
+}
+
+/* #3768 — exactly one live region may carry each result. The list container is
+ * the persistent polite region for loading, empty and rows; a failure is an
+ * assertive alert child, so the container is switched off first and the same
+ * text is never carried by two live regions (a structural double
+ * announcement). */
+function announceProjectListState(container, mode) {
+    container.setAttribute('aria-live', mode === 'alert' ? 'off' : 'polite');
+}
+
+function bindProjectListAction(request, selector, handler) {
+    var button = request.container.querySelector(selector);
+    if (button && typeof button.addEventListener === 'function') {
+        button.addEventListener('click', function (event) {
+            if (event && typeof event.preventDefault === 'function') event.preventDefault();
+            handler();
+        });
+    }
+    return button;
+}
+
+function renderProjectListLoading(container) {
+    announceProjectListState(container, 'status');
+    container.innerHTML = '<div class="loading-placeholder">' +
+        projectListEsc(projectListText('project-loading-projects', 'Loading projects...')) + '</div>';
+}
+
+function renderProjectListEmpty(container) {
+    announceProjectListState(container, 'status');
+    container.innerHTML = '<div class="empty-state-inline project-list-state">' +
+        projectListEsc(projectListText('project-list-empty', 'No projects found')) + '</div>';
+}
+
+function renderProjectListError(request, messageKey, fallback, unauthorized) {
+    var container = request.container;
+    var label = unauthorized
+        ? projectListText('project-list-sign-in', 'Sign in')
+        : projectListText('project-list-retry', 'Retry');
+    var actionClass = unauthorized ? 'project-list-sign-in' : 'project-list-retry';
+    announceProjectListState(container, 'alert');
+    container.innerHTML =
+        '<div class="empty-state-inline project-list-state project-list-error' +
+            (unauthorized ? ' project-list-unauthorized' : '') +
+            '" role="alert" aria-live="assertive" aria-atomic="true">' +
+            '<p>' + projectListEsc(projectListText(messageKey, fallback)) + '</p>' +
+            '<button type="button" class="btn-secondary ' + actionClass + '">' +
+                projectListEsc(label) + '</button>' +
+        '</div>';
+    if (unauthorized) {
+        bindProjectListAction(request, '.project-list-sign-in', projectListSignIn);
+    } else {
+        bindProjectListAction(request, '.project-list-retry', function () {
+            loadProjectList(request.query);
+        });
+    }
+}
+
+function renderProjectListRows(container, projects) {
+    announceProjectListState(container, 'status');
+    var html = '';
+    for (const p of projects) {
+        const id = projectListEsc(p.id);
+        html += `
+            <div class="project-list-item" onclick="selectProject('${id}')">
+                <div class="project-item-name">${projectListEsc(p.name || 'Unnamed')}</div>
+                <div class="project-item-meta">${projectListEsc(p.status || 'Active')}${p.organization_name ? ' · ' + projectListEsc(p.organization_name) : ''}</div>
+            </div>
+        `;
+    }
+    container.innerHTML = html;
+}
+
+function projectListSignIn() {
+    var url = '/login';
+    if (window.GBAuthGuard && typeof window.GBAuthGuard.loginUrl === 'function') {
+        url = window.GBAuthGuard.loginUrl();
+    } else if (window.GB_LOGIN_URL) {
+        var here = window.location
+            ? (window.location.pathname || '') + (window.location.search || '') + (window.location.hash || '')
+            : '';
+        url = window.GB_LOGIN_URL + (here ? '?return_to=' + encodeURIComponent(here) : '');
+    }
+    window.location.href = url;
+}
+
 async function loadProjectList(query) {
     const container = document.getElementById('project-list');
     if (!container) return;
 
+    const request = beginProjectListRequest(container, query);
+    renderProjectListLoading(container);
+
     try {
         const url = query ? `/api/projects?q=${encodeURIComponent(query)}` : '/api/projects';
         const resp = await fetch(url);
+        if (!isCurrentProjectListRequest(request)) return;
+
+        if (resp.status === 401 || resp.status === 403) {
+            renderProjectListError(request, 'project-list-session-expired',
+                'Your session expired. Sign in to view projects.', true);
+            clearProjectListBusy(request);
+            return;
+        }
         if (!resp.ok) {
-            container.innerHTML = '<div class="empty-state-inline">Failed to load projects</div>';
+            renderProjectListError(request, 'project-list-load-failed', 'Failed to load projects', false);
+            clearProjectListBusy(request);
             return;
         }
+
         const projects = await resp.json();
+        if (!isCurrentProjectListRequest(request)) return;
+
         if (!projects || projects.length === 0) {
-            container.innerHTML = '<div class="empty-state-inline">No projects found</div>';
-            return;
+            renderProjectListEmpty(container);
+        } else {
+            renderProjectListRows(container, projects);
         }
-        let html = '';
-        for (const p of projects) {
-            html += `
-                <div class="project-list-item" onclick="selectProject('${p.id}')">
-                    <div class="project-item-name">${p.name || 'Unnamed'}</div>
-                    <div class="project-item-meta">${p.status || 'Active'}${p.organization_name ? ' · ' + p.organization_name : ''}</div>
-                </div>
-            `;
-        }
-        container.innerHTML = html;
+        clearProjectListBusy(request);
     } catch (e) {
-        container.innerHTML = '<div class="empty-state-inline">Error loading projects</div>';
+        if (!isCurrentProjectListRequest(request)) return;
+        renderProjectListError(request, 'project-list-error', 'Error loading projects', false);
+        clearProjectListBusy(request);
+    } finally {
+        // This is the last word on the request's own busy state: success,
+        // HTTP failure and thrown errors all pass through here.
+        if (isCurrentProjectListRequest(request)) {
+            request.container.setAttribute('aria-busy', 'false');
+        }
     }
 }
 

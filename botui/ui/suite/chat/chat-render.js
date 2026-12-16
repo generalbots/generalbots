@@ -89,30 +89,26 @@ function stripThinkTags(content) {
   return content.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "");
 }
 
-function stripReasoningPrefix(content) {
-  var htmlStart = content.search(/<[a-zA-Z]/);
-  if (htmlStart > 0) {
-    return content.substring(htmlStart);
-  }
-  return content;
+/* #3853 — "Setor", "Departamento", "Cargo", "Seção", "Enfermaria" and
+   "Administração" are ordinary Portuguese words. They are not structural
+   markers, so a list item that begins with one of them must survive verbatim.
+   Only the Ramal spacing normalisation is kept; no answer text is removed. */
+function normalizeRamalSpacing(content) {
+  return content.replace(/Ramal(\d)/g, "Ramal $1");
 }
 
-function stripSectorInfo(content) {
-  var c = content.replace(/[-–—]\s*(Setor|Departamento|Cargo|Se[cç]ão|Enfermaria|Administra[çc][aã]o)\s*[^.<>]*/gi, "");
-  return c.replace(/Ramal(\d)/g, "Ramal $1");
-}
-
+/* #3852 — content is the visible answer unless it carries an explicit
+   reasoning boundary (`<think>` or the separate reasoning field). Prose before
+   an inline tag is answer text, so it must never be cut off. */
 function stripMarkdownBlocks(content) {
   var cleanContent = stripThinkTags(content);
-  cleanContent = stripReasoningPrefix(cleanContent);
-  cleanContent = stripSectorInfo(cleanContent);
+  cleanContent = normalizeRamalSpacing(cleanContent);
   cleanContent = cleanContent.replace(/(^|\n)```(?:markdown|md|text|plain)\s*\n([\s\S]*?)\n?```\s*(\n|$)/gi, "$1$2$3");
   cleanContent = cleanContent
     .replace(/^```(?:(?:html|xml|markdown|md|text|plain)\s*\n|\n)/i, "")
     .replace(/\n?```\s*$/i, "");
   var hasHtmlTags = /<\/?[a-zA-Z][^>]*>|<!--|-->/i.test(cleanContent);
   if (hasHtmlTags) {
-    cleanContent = stripSectorInfo(cleanContent);
     return cleanContent;
   }
   var htmlMatch = cleanContent.match(/^```(?:html|xml|markdown|md|text|plain)?\s*\n([\s\S]+?)\n?```$/i);
@@ -144,17 +140,112 @@ function renderThinkingSection(reasoning) {
 }
 
 
+/* #3626 — the marked output is sanitized before this runs, so any HTML built
+ * here bypasses GBSanitize completely. A markdown link URL therefore has to be
+ * validated and attribute-escaped instead of being pasted into `href="..."`:
+ * a quote in the URL would otherwise add arbitrary attributes (e.g.
+ * `[x](https://a/"onmouseover="alert(1))`). */
+function escapeChatLinkAttribute(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/* The sanitized text carries character references for the characters that
+ * matter inside an attribute. Decode them once before validating so `&quot;`
+ * is judged as the quote it represents and a legitimate `&amp;` query
+ * separator is not double-encoded. */
+function decodeChatLinkEntities(value) {
+  return String(value == null ? "" : value)
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*34;/g, '"')
+    .replace(/&#x0*22;/gi, '"')
+    .replace(/&#0*39;/g, "'")
+    .replace(/&#x0*27;/gi, "'")
+    .replace(/&amp;/gi, "&");
+}
+
+function safeChatLinkUrl(value) {
+  var candidate = decodeChatLinkEntities(value).trim();
+  if (!candidate) return "";
+  // No whitespace, control, quote, angle-bracket or backslash characters:
+  // browsers normalize `\` to `/`, and quotes/angles break the attribute.
+  if (/[\u0000-\u0020"'<>`\\]/.test(candidate)) return "";
+  if (!/^https?:\/\//i.test(candidate)) return "";
+  if (typeof URL === "function") {
+    try {
+      var parsed = new URL(candidate);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    } catch (e) {
+      return "";
+    }
+  }
+  return candidate;
+}
+
+/* #3858 — prose transforms run on the HTML that `marked` already produced,
+ * so a literal `**raw**` inside a fenced code block used to become a
+ * `<strong>` element. The rendered block then no longer held the source and
+ * "Copy code" copied the changed literal. Park every `<pre>`/`<code>` subtree
+ * while the prose pass runs and put it back untouched: display and copy must
+ * keep the exact source, including quotes, entities, indentation and a
+ * trailing newline. */
+function transformOutsideCode(html, transform) {
+  var blocks = [];
+  var parked = String(html == null ? "" : html).replace(
+    /<pre\b[\s\S]*?<\/pre>|<code\b[\s\S]*?<\/code>/gi,
+    function (block) {
+      blocks.push(block);
+      return "\u0000CODE" + (blocks.length - 1) + "\u0000";
+    }
+  );
+  return transform(parked).replace(/\u0000CODE(\d+)\u0000/g, function (match, index) {
+    return blocks[Number(index)] || match;
+  });
+}
+
+/* #3854 — Marked turns a Markdown hard break (two trailing spaces or a
+   trailing backslash) into a `<br>`. Removing every `<br>` after parsing
+   merged the two lines into a single word, both while streaming and after
+   completion. Keep a break that joins inline content; only drop the redundant
+   breaks that sit against a block boundary, where paragraph, list and code
+   layout already provides the separation. Code subtrees stay untouched. */
+function normalizeHardBreaks(html) {
+  return transformOutsideCode(html, function (prose) {
+    var blocks = "p|h[1-6]|li|ul|ol|blockquote|table|thead|tbody|tfoot|tr|td|th|div|pre|hr|section|details|summary|figure|figcaption|dl|dt|dd";
+    return String(prose == null ? "" : prose)
+      .replace(new RegExp("(<\\/(?:" + blocks + ")>)\\s*<br\\s*\\/?>", "gi"), "$1")
+      .replace(new RegExp("<br\\s*\\/?>\\s*(?=<\\/?(?:" + blocks + ")\\b)", "gi"), "")
+      .replace(new RegExp("(<(?:p|h[1-6]|li|ul|ol|blockquote|table|thead|tbody|tfoot|tr|td|th|div|pre|hr|section|details|summary|figure|figcaption|dl|dt|dd)\\b[^>]*>)\\s*<br\\s*\\/?>", "gi"), "$1");
+  });
+}
+
 function renderInlineMarkdown(html) {
   if (!html) return html;
-  var out = html.replace(
-    /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
-    '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
-  );
-  out = out.replace(/\*\*([^*<>]+)\*\*/g, "<strong>$1</strong>");
-  return out;
+  return transformOutsideCode(html, function (prose) {
+    var out = prose.replace(
+      /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
+      function (match, label, href) {
+        var safeHref = safeChatLinkUrl(href);
+        if (!safeHref) return match;
+        return '<a href="' + escapeChatLinkAttribute(safeHref) +
+          '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+      }
+    );
+    return out.replace(/\*\*([^*<>]+)\*\*/g, "<strong>$1</strong>");
+  });
 }
 
 function convertNumberedLists(html) {
+  return transformOutsideCode(html, convertNumberedListsProse);
+}
+
+function convertNumberedListsProse(html) {
   var lines = html.split('\n');
   var result = [];
   var group = null;

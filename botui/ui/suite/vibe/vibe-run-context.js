@@ -30,6 +30,23 @@
     return current ? String(current) : "";
   }
 
+  var deployTargetRevision = 0;
+
+  function deployTarget() {
+    return {
+      projectId: String(projectId() || ""),
+      projectName: projectName(),
+      branch: branchName(),
+      environment: String(window.vibeEnvironment || window.currentEnvironment || "production"),
+      revision: deployTargetRevision
+    };
+  }
+
+  function sameDeployTarget(a, b) {
+    return a && b && a.revision === b.revision &&
+      a.projectId === b.projectId && a.branch === b.branch && a.environment === b.environment;
+  }
+
   function toolbar() {
     return document.getElementById("vibeShellToolbar");
   }
@@ -67,7 +84,6 @@
     var quick = document.getElementById("vibeRunQuickProject");
     var main = document.getElementById("vibeShellProjectSelect");
     if (!quick || !main) return;
-    var previous = quick.value;
     quick.textContent = "";
     Array.prototype.forEach.call(main.options, function (option) {
       var copy = document.createElement("option");
@@ -76,8 +92,7 @@
       quick.appendChild(copy);
     });
     quick.disabled = main.disabled || !main.options.length;
-    var matches = previous && main.querySelector('option[value="' + previous.replace(/"/g, '\\"') + '"]');
-    quick.value = matches ? previous : (main.value || "");
+    quick.value = main.value || "";
   }
 
   function updateContext() {
@@ -107,6 +122,7 @@
     }
     var existing = document.getElementById("vibeDeployConfirm");
     if (existing) existing.remove();
+    var snapshot = deployTarget();
     var parent = button.closest(".vibe-shell-tb-group") || button.parentNode;
     var row = document.createElement("div");
     row.className = "vibe-deploy-confirm";
@@ -114,7 +130,8 @@
     row.setAttribute("role", "group");
     var label = document.createElement("span");
     label.textContent = t("vibe-review-deploy-confirm",
-      "Deploy {project} to production?", { project: projectName() || t("vibe-projects-unnamed", "Unnamed project") });
+      "Deploy {project} to production?", { project: snapshot.projectName || t("vibe-projects-unnamed", "Unnamed project") }) +
+      " · " + snapshot.branch;
     var confirm = document.createElement("button");
     confirm.type = "button";
     confirm.className = "btn-primary btn-sm";
@@ -125,6 +142,11 @@
     cancel.textContent = t("action-cancel", "Cancel");
     confirm.addEventListener("click", function () {
       row.remove();
+      if (!sameDeployTarget(snapshot, deployTarget())) {
+        delete button.dataset.vibeDeployConfirmed;
+        button.focus();
+        return;
+      }
       button.dataset.vibeDeployConfirmed = "1";
       button.click();
     });
@@ -158,6 +180,7 @@
     if (main && main.dataset.runContextBound !== "1") {
       main.dataset.runContextBound = "1";
       main.addEventListener("change", function () {
+        deployTargetRevision += 1;
         syncQuickProjects();
         updateContext();
       });
@@ -165,7 +188,10 @@
     var branch = document.getElementById("vibeShellBranchSelect");
     if (branch && branch.dataset.runContextBound !== "1") {
       branch.dataset.runContextBound = "1";
-      branch.addEventListener("change", updateContext);
+      branch.addEventListener("change", function () {
+        deployTargetRevision += 1;
+        updateContext();
+      });
     }
     var runBtn = document.querySelector(".vibe-shell-tb-run .vibe-shell-tb-label");
     if (runBtn) runBtn.textContent = t("vibe-review-run-project", "Run project");
@@ -181,9 +207,11 @@
   document.addEventListener("htmx:load", function () { window.setTimeout(tick, 50); });
   document.addEventListener("htmx:afterSwap", function () { window.setTimeout(tick, 50); });
   document.addEventListener("gb:vibe-project", function () {
+    deployTargetRevision += 1;
     syncQuickProjects();
     updateContext();
   });
+  document.addEventListener("gb:vibe-branch", updateContext);
 
   function init() {
     bindDeploy();

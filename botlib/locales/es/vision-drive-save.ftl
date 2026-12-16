@@ -1,0 +1,35 @@
+## #4003 — guardar el resultado revisado de Vision en Drive.
+
+vision-drive-save-action = Guardar resultado en Drive
+vision-drive-save-title = Guardar resultado en Drive
+vision-drive-back = Volver al resultado
+vision-drive-save-run = Ejecución {run} · {kind} · {status}
+vision-drive-original = Resultado original
+vision-drive-reviewed = Resultado revisado
+vision-drive-empty-text = No hay texto revisado para guardar.
+vision-drive-format = Formato
+vision-drive-format-text = Texto simple (.txt)
+vision-drive-format-markdown = Markdown (.md)
+vision-drive-format-json = JSON (.json)
+vision-drive-destination = Destino
+vision-drive-folder-root = Mis archivos
+vision-drive-filename = Nombre del archivo
+vision-drive-save-summary = Ejecución {run} · revisión {revision} · {format} · {folder} · {file}
+vision-drive-cancel = Cancelar
+vision-drive-save = Guardar en Drive
+vision-drive-saving = Guardando en Drive…
+vision-drive-save-failed = No se pudo guardar: {error}
+vision-drive-failed = No se pudo preparar el guardado: {error}
+vision-drive-denied = Esta carpeta no permite escribir.
+vision-drive-no-space = No hay espacio suficiente en esta carpeta.
+vision-drive-uncertain = El guardado no se confirmó. Reintentar revisa la carpeta primero, así no duplica el archivo.
+vision-drive-retry = Reintentar guardado
+vision-drive-saved = Guardado {file}
+vision-drive-saved-version = versión {version}
+vision-drive-recovered = Se confirmó la escritura anterior; no se duplicó nada.
+vision-drive-open = Abrir archivo guardado
+vision-drive-open-failed = No se pudo reabrir el archivo guardado: {error}
+vision-drive-open-verified = Reabierto {file} en {folder} · {version}
+vision-drive-show-folder = Mostrar en la carpeta
+vision-drive-folder-path = Carpeta: {folder}
+vision-drive-close = Cerrar

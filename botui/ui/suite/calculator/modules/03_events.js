@@ -113,13 +113,39 @@
     });
   }
 
+  function toggleSignExpression(expression) {
+    var expr = String(expression || "").replace(/−/g, "-");
+    var numberPattern = "(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?";
+    var completeWrapped = expr.match(new RegExp("\\(-(" + numberPattern + ")\\)$", "i"));
+    if (completeWrapped) return expr.slice(0, -completeWrapped[0].length) + completeWrapped[1];
+
+    var number = expr.match(new RegExp(numberPattern + "$", "i"));
+    if (!number) return expr + "(-";
+
+    var start = expr.length - number[0].length;
+    var before = expr.slice(0, start);
+    if (before.endsWith("(-")) return before.slice(0, -2) + number[0];
+    if (before === "-") return number[0];
+    if (before.endsWith("-")) {
+      var previous = before.charAt(before.length - 2);
+      if (before.length === 1 || /[+*/%^(-]/.test(previous)) {
+        return before.slice(0, -1) + number[0];
+      }
+    }
+    return before + "(-" + number[0] + ")";
+  }
+  app.toggleSignExpression = toggleSignExpression;
+
   function pressKey(value) {
     var expr = app.state.expr;
     if (value === "C") {
       expr = "";
       app.state.lastResult = null;
+      app.state.justEvaluated = false;
     } else if (value === "⌫") {
       expr = expr.slice(0, -1);
+      app.state.lastResult = null;
+      app.state.justEvaluated = false;
     } else if (value === "=") {
       var engine = window.GBCalcEngine;
       if (!engine || !expr) return;
@@ -130,6 +156,7 @@
         app.pushHistory({ expr: expr, result: result, value: raw, mode: app.state.tab, angle: app.state.angle });
         expr = result;
         app.state.lastResult = raw;
+        app.state.justEvaluated = true;
         app.state.selectedHistory = -1;
         app.renderStatus("");
         app.renderHistory();
@@ -139,18 +166,17 @@
         return;
       }
     } else if (value === "±") {
-      var match = expr.match(/(\d+\.?\d*)$/);
-      if (match) {
-        var start = expr.length - match[1].length;
-        var before = expr.slice(0, start);
-        expr = before.endsWith("-")
-          ? before.slice(0, -1) + match[1]
-          : before + "(-" + match[1];
-      } else {
-        expr = expr + "(-";
-      }
+      expr = toggleSignExpression(expr);
+      app.state.lastResult = null;
+      app.state.justEvaluated = false;
     } else {
-      expr += value;
+      var isOperator = /^[+\-*/^]$/.test(value);
+      if (isOperator && app.state.justEvaluated && typeof app.state.lastResult === "number" && isFinite(app.state.lastResult)) {
+        expr = String(app.state.lastResult) + value;
+      } else {
+        expr += value;
+      }
+      app.state.justEvaluated = false;
     }
     app.state.expr = expr;
     app.renderScreen();
@@ -250,6 +276,7 @@
   function clearEntry() {
     app.state.expr = "";
     app.state.lastResult = null;
+    app.state.justEvaluated = false;
     app.state.selectedHistory = -1;
     app.renderStatus("");
     app.renderScreen();
@@ -260,14 +287,36 @@
   app.clearEntry = clearEntry;
 
   function bindToolbar(box) {
-    box.querySelectorAll(".gb-calc-tab").forEach(function (tab) {
+    var tabs = Array.from(box.querySelectorAll(".gb-calc-tab"));
+    tabs.forEach(function (tab, index) {
       tab.addEventListener("click", function () {
         app.state.tab = tab.getAttribute("data-tab");
         app.renderTabs();
         app.renderModeHint();
         if (app.state.tab === "convert") app.renderConverter();
       });
+      tab.addEventListener("keydown", function (e) {
+        var next;
+        switch (e.key) {
+          case "ArrowLeft": next = (index + tabs.length - 1) % tabs.length; break;
+          case "ArrowRight": next = (index + 1) % tabs.length; break;
+          case "Home": next = 0; break;
+          case "End": next = tabs.length - 1; break;
+          default: return;
+        }
+        e.preventDefault();
+        tabs[next].click();
+        tabs[next].focus();
+      });
     });
+
+    var sciMore = box.querySelector("#gb-calc-sci-toggle");
+    if (sciMore) {
+      sciMore.addEventListener("click", function () {
+        app.state.sciMore = !app.state.sciMore;
+        app.renderTabs();
+      });
+    }
 
     var angle = box.querySelector("#gb-calc-angle");
     if (angle) {
@@ -290,6 +339,9 @@
       histBtn.addEventListener("click", function () {
         app.state.historyOpen = !app.state.historyOpen;
         app.renderHistory();
+        if (app.state.historyOpen && app.state.tab === "scientific") {
+          box.querySelector("#gb-calc-history").scrollIntoView({ block: "nearest" });
+        }
       });
     }
 
@@ -324,6 +376,7 @@
     if (!input) return;
     input.addEventListener("input", function () {
       app.state.expr = input.value;
+      app.state.justEvaluated = false;
       app.updatePreview();
     });
     input.addEventListener("keydown", function (e) {

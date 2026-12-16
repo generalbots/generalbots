@@ -1,5 +1,12 @@
+// #3673 — several app windows share one document. Resolve the window that
+// owns this script so modal dismissal never reaches into a sibling window.
+var quicknoteRoot = (function (el) {
+    return (el && el.closest &&
+        (el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
+})(document.currentScript);
+
 function showHistory() {
-    const historyList = document.getElementById('history-list');
+    const historyList = quicknoteRoot.querySelector('#history-list');
     const history = typeof gbStoreGet === 'function' ? gbStoreGet('paper-history', []) : [];
 
     if (!historyList) return;
@@ -79,17 +86,17 @@ function updateSetting(key, value) {
 }
 
 function showModal(id) {
-    const el = document.getElementById(id);
+    const el = quicknoteRoot.querySelector('#' + id);
     if (el) el.classList.remove('hidden');
 }
 
 function hideModal(id) {
-    const el = document.getElementById(id);
+    const el = quicknoteRoot.querySelector('#' + id);
     if (el) el.classList.add('hidden');
 }
 
 function hideAllModals() {
-    document.querySelectorAll('.modal').forEach((modal) => {
+    quicknoteRoot.querySelectorAll('.modal').forEach((modal) => {
         modal.classList.add('hidden');
     });
 }

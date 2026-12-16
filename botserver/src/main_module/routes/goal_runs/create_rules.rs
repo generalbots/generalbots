@@ -79,7 +79,9 @@ pub(super) fn demo_step(conn: &mut diesel::PgConnection, body: &CreateBody) -> f
     .ok();
     match values {
         Some(values) if values.target_value != values.start_value => {
-            ((values.target_value - values.start_value) / 10.0).abs().max(0.01)
+            ((values.target_value - values.start_value) / 10.0)
+                .abs()
+                .max(0.01)
         }
         _ => 1.0,
     }
@@ -111,7 +113,10 @@ pub(super) fn goal_bot_id(
     }
     let (query, id) = match key_result_id {
         Some(id) => ("SELECT bot_id FROM okr_key_results WHERE id = $1", id),
-        None => ("SELECT bot_id FROM okr_objectives WHERE id = $1", objective_id),
+        None => (
+            "SELECT bot_id FROM okr_objectives WHERE id = $1",
+            objective_id,
+        ),
     };
     diesel::sql_query(query)
         .bind::<diesel::sql_types::Uuid, _>(id)

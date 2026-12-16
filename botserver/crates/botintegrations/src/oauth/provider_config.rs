@@ -289,7 +289,13 @@ pub(super) fn request_base(headers: &axum::http::HeaderMap) -> Option<String> {
         // accept `http://127.0.0.1` / `http://localhost` as a loopback
         // redirect, so defaulting to https produced a URI they reject before
         // the consent screen. Public hosts keep the https default.
-        .unwrap_or_else(|| if is_loopback_host(&host) { "http" } else { "https" });
+        .unwrap_or_else(|| {
+            if is_loopback_host(&host) {
+                "http"
+            } else {
+                "https"
+            }
+        });
     Some(format!("{scheme}://{host}"))
 }
 
@@ -308,7 +314,10 @@ mod tests {
 
     fn base(host: &str, forwarded: Option<&str>) -> String {
         let mut map = HeaderMap::new();
-        map.insert(header::HOST, HeaderValue::from_str(host).expect("host header"));
+        map.insert(
+            header::HOST,
+            HeaderValue::from_str(host).expect("host header"),
+        );
         if let Some(scheme) = forwarded {
             map.insert(
                 "x-forwarded-proto",

@@ -3,7 +3,7 @@
 var h = require("./00_harness");
 var dom = require("./01_dom");
 
-var MODULES = ["js/command-palette-catalog.js", "js/command-palette-rank.js", "js/command-palette-chat.js", "js/command-palette.js", "js/gb-search.js"];
+var MODULES = ["js/command-palette-catalog.js", "js/command-palette-rank.js", "js/command-palette-editor.js", "js/command-palette-chat.js", "js/command-palette-nav.js", "js/command-palette.js", "js/gb-search.js"];
 var FIXED_NOW = Date.UTC(2026, 0, 15, 12, 0, 0);
 
 function FixedDate() {}
@@ -33,6 +33,20 @@ SyncThenable.prototype.then = function (onOk, onErr) {
 SyncThenable.prototype.catch = function (onErr) {
   if (!this.rejected) return this;
   return settle(onErr(this.value));
+};
+// Shipped modules chain `.finally` after `.catch` to clear an in-flight fetch
+// flag (command-palette-catalog.js). A thenable without it throws before any
+// row can be rendered, so the sandbox has to answer the full chain.
+SyncThenable.prototype.finally = function (onDone) {
+  var failed = this.rejected;
+  if (typeof onDone === "function") {
+    try {
+      onDone();
+    } catch (error) {
+      return new SyncThenable(error, true);
+    }
+  }
+  return new SyncThenable(this.value, failed);
 };
 
 function GbEvent(type) {

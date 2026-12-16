@@ -150,45 +150,101 @@ impl DeliveryTransport for DemoTransport {
     }
 }
 
+/// One scoped envelope in the append-only browser stream. The tenant scope is
+/// kept beside the envelope and never serialized to the client (#3643).
+#[derive(Debug, Clone)]
+struct StreamEntry {
+    scope: Option<EventTenantScope>,
+    envelope: NativeEnvelope,
+}
+
 /// Append-only log of native envelopes. Browsers subscribe with a cursor
 /// (`?cursor=`); the SSE/WebSocket handlers only ever read a slice, so several
-/// subscribers can consume the same events independently.
+/// subscribers can consume the same events independently. Tenant-scoped
+/// entries are filtered per subscriber before they leave the process (#3643).
 #[derive(Debug, Default)]
 pub struct OfficeEventStream {
-    envelopes: Mutex<Vec<NativeEnvelope>>,
+    entries: Mutex<Vec<StreamEntry>>,
 }
 
 impl OfficeEventStream {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            envelopes: Mutex::new(Vec::new()),
+            entries: Mutex::new(Vec::new()),
         }
     }
 
+    /// Unscoped compatibility append used by offline contract tests. HTTP
+    /// handlers must use [`Self::push_scoped`].
     pub fn push(&self, envelope: NativeEnvelope) {
-        self.envelopes
+        self.entries
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .push(envelope);
+            .push(StreamEntry {
+                scope: None,
+                envelope,
+            });
     }
 
+    /// Appends one envelope owned by a verified tenant scope.
+    pub fn push_scoped(&self, scope: &EventTenantScope, envelope: NativeEnvelope) {
+        self.entries
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push(StreamEntry {
+                scope: Some(scope.clone()),
+                envelope,
+            });
+    }
+
+    /// Read an unfiltered slice (contract tests and append-only checks).
     #[must_use]
     pub fn since(&self, cursor: usize) -> Vec<NativeEnvelope> {
-        let envelopes = self
-            .envelopes
+        let entries = self
+            .entries
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if cursor >= envelopes.len() {
+        if cursor >= entries.len() {
             Vec::new()
         } else {
-            envelopes[cursor..].to_vec()
+            entries[cursor..]
+                .iter()
+                .map(|entry| entry.envelope.clone())
+                .collect()
         }
+    }
+
+    /// Read the slice visible to one tenant and return the next stream cursor.
+    /// Entries from another tenant — or entries appended without a verified
+    /// scope — are never returned (fail closed). The cursor advances over the
+    /// whole append-only log, so a filtered subscriber does not replay foreign
+    /// entries on the next poll.
+    #[must_use]
+    pub fn since_scoped(
+        &self,
+        cursor: usize,
+        scope: &EventTenantScope,
+    ) -> (Vec<NativeEnvelope>, usize) {
+        let entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let next = entries.len();
+        if cursor >= next {
+            return (Vec::new(), next);
+        }
+        let visible = entries[cursor..]
+            .iter()
+            .filter(|entry| entry.scope.as_ref().is_some_and(|owner| owner == scope))
+            .map(|entry| entry.envelope.clone())
+            .collect();
+        (visible, next)
     }
 
     #[must_use]
     pub fn len(&self) -> usize {
-        self.envelopes
+        self.entries
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .len()
@@ -343,7 +399,7 @@ impl OfficeEventsRuntime {
         let mut report = tenant.dispatcher.publish_webhooks(event);
         let envelopes = tenant.dispatcher.native().publish_and_collect(event);
         for envelope in &envelopes {
-            self.stream.push(envelope.clone());
+            self.stream.push_scoped(scope, envelope.clone());
         }
         report.native_enqueued = envelopes.len();
         report

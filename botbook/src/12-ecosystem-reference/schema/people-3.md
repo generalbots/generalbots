@@ -6,222 +6,234 @@ Part of the [generated database reference](./index.md).
 
 ## Table of Contents
 
-- [people](#people)
-- [people_departments](#people_departments)
-- [people_org_chart](#people_org_chart)
-- [people_person_skills](#people_person_skills)
-- [people_skills](#people_skills)
-- [people_team_members](#people_team_members)
-- [people_teams](#people_teams)
-- [people_time_off](#people_time_off)
-- [warmup_schedules](#warmup_schedules)
-- [whatsapp_business](#whatsapp_business)
+- [xrm_audit_logs](#xrm_audit_logs)
+- [xrm_contacts](#xrm_contacts)
+- [xrm_deal_segments](#xrm_deal_segments)
+- [xrm_deals](#xrm_deals)
+- [xrm_leads](#xrm_leads)
+- [xrm_notes](#xrm_notes)
+- [xrm_opportunities](#xrm_opportunities)
+- [xrm_pipeline_stages](#xrm_pipeline_stages)
 
-### people
+### xrm_audit_logs
 
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.7.3-crm-audit-trail`
 - Rust source: `botschema/src/people.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | organizations.org_id |
-| bot_id | UUID | no | — | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-| user_id | UUID | yes | — | — | — |
-| first_name | VARCHAR(255) | no | — | — | — |
-| last_name | VARCHAR(255) | yes | — | — | — |
-| email | VARCHAR(255) | yes | — | — | — |
-| phone | VARCHAR(255) | yes | — | — | — |
-| mobile | VARCHAR(255) | yes | — | — | — |
-| job_title | VARCHAR(255) | yes | — | — | — |
-| department | VARCHAR(255) | yes | — | — | — |
-| manager_id | UUID | yes | — | FK | people.id |
-| office_location | VARCHAR(255) | yes | — | — | — |
-| hire_date | VARCHAR(255) | yes | — | — | — |
-| birthday | VARCHAR(255) | yes | — | — | — |
-| avatar_url | TEXT | yes | — | — | — |
-| bio | TEXT | yes | — | — | — |
-| skills | TEXT[] | no | '{}' | — | — |
-| social_links | JSONB | no | '{}' | — | — |
-| custom_fields | JSONB | no | '{}' | — | — |
-| timezone | VARCHAR(255) | yes | — | — | — |
-| locale | VARCHAR(255) | yes | — | — | — |
-| is_active | BOOLEAN | no | TRUE | — | — |
-| last_seen_at | TIMESTAMPTZ | yes | — | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
-
-Indexes: `idx_unified_search_people(to_tsvector('english', COALESCE(first_name::text, '')`
-
-### people_departments
-
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.23-branch-scope-cleanup`
-- Rust source: `botschema/src/people.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | organizations.org_id |
-| bot_id | UUID | no | — | — | — |
-| name | VARCHAR(255) | no | — | — | — |
-| description | TEXT | yes | — | — | — |
-| code | VARCHAR(255) | yes | — | — | — |
-| parent_id | UUID | yes | — | FK | people_departments.id |
-| head_id | UUID | yes | — | FK | people.id |
-| cost_center | VARCHAR(255) | yes | — | — | — |
-| is_active | BOOLEAN | no | TRUE | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-
-### people_org_chart
-
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.23-branch-scope-cleanup`
-- Rust source: `botschema/src/people.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | organizations.org_id |
-| bot_id | UUID | no | — | — | — |
-| person_id | UUID | no | — | FK | people.id |
-| reports_to_id | UUID | yes | — | FK | people.id |
-| position_title | VARCHAR(255) | yes | — | — | — |
-| position_level | INTEGER | no | 0 | — | — |
-| position_order | INTEGER | no | 0 | — | — |
-| effective_from | VARCHAR(255) | yes | — | — | — |
-| effective_until | VARCHAR(255) | yes | — | — | — |
-| is_active | BOOLEAN | no | TRUE | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-
-### people_person_skills
-
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.15.1-consolidated`
-- Rust source: `botschema/src/people/people_skills_tables.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| person_id | UUID | no | — | FK | people.id |
-| skill_id | UUID | no | — | FK | people_skills.id |
-| proficiency_level | INTEGER | no | 1 | — | — |
-| years_experience | NUMERIC | yes | — | — | — |
-| verified_by | UUID | yes | — | FK | people.id |
-| verified_at | TIMESTAMPTZ | yes | — | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-
-### people_skills
-
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.23-branch-scope-cleanup`
-- Rust source: `botschema/src/people/people_skills_tables.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | organizations.org_id |
-| bot_id | UUID | no | — | — | — |
-| name | VARCHAR(255) | no | — | — | — |
-| category | VARCHAR(255) | yes | — | — | — |
-| description | TEXT | yes | — | — | — |
-| is_active | BOOLEAN | no | TRUE | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-
-### people_team_members
-
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.15.1-consolidated`
-- Rust source: `botschema/src/people.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| team_id | UUID | no | — | FK | people_teams.id |
-| person_id | UUID | no | — | FK | people.id |
-| role | VARCHAR(255) | yes | — | — | — |
-| is_primary | BOOLEAN | no | FALSE | — | — |
-| joined_at | TIMESTAMPTZ | no | NOW() | — | — |
-
-### people_teams
-
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.23-branch-scope-cleanup`
-- Rust source: `botschema/src/people.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | organizations.org_id |
-| bot_id | UUID | no | — | — | — |
-| name | VARCHAR(255) | no | — | — | — |
-| description | TEXT | yes | — | — | — |
-| leader_id | UUID | yes | — | FK | people.id |
-| parent_team_id | UUID | yes | — | FK | people_teams.id |
-| color | VARCHAR(255) | yes | — | — | — |
-| icon | VARCHAR(255) | yes | — | — | — |
-| is_active | BOOLEAN | no | TRUE | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-
-### people_time_off
-
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.23-branch-scope-cleanup`
-- Rust source: `botschema/src/people/people_skills_tables.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | organizations.org_id |
-| bot_id | UUID | no | — | — | — |
-| person_id | UUID | no | — | FK | people.id |
-| time_off_type | VARCHAR(255) | no | — | — | — |
-| status | VARCHAR(255) | no | 'pending' | — | — |
-| start_date | VARCHAR(255) | no | — | — | — |
-| end_date | VARCHAR(255) | no | — | — | — |
-| hours_requested | NUMERIC | yes | — | — | — |
-| reason | TEXT | yes | — | — | — |
-| approved_by | UUID | yes | — | FK | people.id |
-| approved_at | TIMESTAMPTZ | yes | — | — | — |
-| notes | TEXT | yes | — | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-
-### warmup_schedules
-
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.7.12-missing-feature-tables`
-- Rust source: `botschema/src/people/marketing_campaign_events_tables.rs`
 
 | Column | SQL type | Null | Default | Key | References |
 |---|---|---|---|---|---|
 | id | UUID | no | gen_random_uuid() | PK | — |
 | branch_id | UUID | no | — | — | — |
-| org_id | UUID | no | — | — | — |
-| email | VARCHAR(255) | no | — | — | — |
-| ip | VARCHAR(64) | no | — | — | — |
-| daily_limit | INTEGER | yes | — | — | — |
-| current_count | INTEGER | yes | — | — | — |
-| current_day | INTEGER | yes | — | — | — |
-| started_at | TIMESTAMPTZ | yes | — | — | — |
-| status | VARCHAR(50) | yes | — | — | — |
-| paused_reason | TEXT | yes | — | — | — |
-| is_active | BOOLEAN | yes | — | — | — |
+| entity | VARCHAR(40) | no | — | — | — |
+| entity_id | UUID | yes | — | — | — |
+| action | VARCHAR(40) | no | — | — | — |
+| actor_email | VARCHAR(255) | yes | — | — | — |
+| before | JSONB | yes | — | — | — |
+| after | JSONB | yes | — | — | — |
+| detail | JSONB | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_xrm_audit_logs_branch_created(branch_id, created_at DESC)`, `idx_xrm_audit_logs_entity(entity, entity_id)`
+
+### xrm_contacts
+
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.9.39-xrm-categories-intel`
+- Rust source: `botschema/src/people.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | FK | branches.id |
+| bot_id | UUID | no | — | FK | bots.id |
+| first_name | VARCHAR(255) | yes | — | — | — |
+| last_name | VARCHAR(255) | yes | — | — | — |
+| email | VARCHAR(255) | yes | — | — | — |
+| phone | VARCHAR(255) | yes | — | — | — |
+| mobile | VARCHAR(255) | yes | — | — | — |
+| company | VARCHAR(255) | yes | — | — | — |
+| job_title | VARCHAR(255) | yes | — | — | — |
+| source | VARCHAR(255) | yes | — | — | — |
+| status | VARCHAR(255) | no | 'active' | — | — |
+| tags | TEXT[] | no | '{}' | — | — |
+| custom_fields | JSONB | no | '{}' | — | — |
+| address_line1 | VARCHAR(255) | yes | — | — | — |
+| address_line2 | VARCHAR(255) | yes | — | — | — |
+| city | VARCHAR(255) | yes | — | — | — |
+| state | VARCHAR(255) | yes | — | — | — |
+| postal_code | VARCHAR(255) | yes | — | — | — |
+| country | VARCHAR(255) | yes | — | — | — |
+| notes | TEXT | yes | — | — | — |
+| owner_id | UUID | yes | — | FK | users.id |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+| branch_id | UUID | yes | — | FK | branches.id |
+| pass_hash | VARCHAR(255) | yes | — | — | — |
+| category_slug | VARCHAR(40) | yes | — | — | — |
 
-### whatsapp_business
+Indexes: `idx_unified_search_xrm_contacts(to_tsvector('english', COALESCE(first_name::text, '')`, `idx_xrm_contacts_category(branch_id, category_slug)`
 
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.15.1-consolidated`
+### xrm_deal_segments
+
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.23-branch-scope-cleanup`
 - Rust source: `botschema/src/people/people_skills_tables.rs`
 
 | Column | SQL type | Null | Default | Key | References |
 |---|---|---|---|---|---|
 | id | UUID | no | gen_random_uuid() | PK | — |
-| bot_id | uuid | no | — | UQ | — |
-| phone_number_id | VARCHAR(255) | yes | — | — | — |
-| business_account_id | VARCHAR(255) | yes | — | — | — |
-| access_token | TEXT | yes | — | — | — |
-| webhooks_verified | BOOLEAN | yes | false | — | — |
+| org_id | UUID | no | — | FK | organizations.org_id |
+| bot_id | uuid | no | — | — | — |
+| name | VARCHAR(255) | no | — | — | — |
+| description | VARCHAR(255) | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| branch_id | UUID | yes | — | FK | branches.id |
+
+### xrm_deals
+
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.9.39-xrm-categories-intel`
+- Rust source: `botschema/src/people/people_skills_tables.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | FK | branches.id |
+| bot_id | uuid | no | — | — | — |
+| contact_id | UUID | yes | — | FK | xrm_contacts.id |
+| account_id | UUID | yes | — | FK | xrm_accounts.id |
+| am_id | UUID | yes | — | FK | users.id |
+| owner_id | UUID | yes | — | FK | users.id |
+| lead_id | UUID | yes | — | FK | xrm_deals.id |
+| title | VARCHAR(255) | yes | — | — | — |
+| name | VARCHAR(255) | yes | — | — | — |
+| description | TEXT | yes | — | — | — |
+| value | DOUBLE PRECISION | yes | — | — | — |
+| currency | VARCHAR(255) | yes | — | — | — |
+| stage_id | UUID | yes | — | FK | xrm_pipeline_stages.id |
+| stage | VARCHAR(255) | yes | — | — | — |
+| probability | INTEGER | no | 0 | — | — |
+| won | BOOLEAN | yes | — | — | — |
+| source | VARCHAR(255) | yes | — | — | — |
+| segment_id | UUID | yes | — | FK | xrm_deal_segments.id |
+| expected_close_date | VARCHAR(255) | yes | — | — | — |
+| actual_close_date | VARCHAR(255) | yes | — | — | — |
+| period | INTEGER | yes | — | — | — |
+| deal_date | VARCHAR(255) | yes | — | — | — |
+| closed_at | TIMESTAMPTZ | yes | — | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | updated_at | TIMESTAMPTZ | yes | NOW() | — | — |
+| notes | TEXT | yes | — | — | — |
+| tags | TEXT[] | no | — | — | — |
+| custom_fields | JSONB | no | '{}' | — | — |
+| department_id | UUID | yes | — | FK | people_departments.id |
+| lost_reason | VARCHAR(255) | yes | — | — | — |
+| branch_id | UUID | yes | — | FK | branches.id |
+| category_slug | VARCHAR(40) | yes | — | — | — |
+
+Indexes: `idx_xrm_deals_category(branch_id, category_slug)`
+
+### xrm_leads
+
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.9.39-xrm-categories-intel`
+- Rust source: `botschema/src/people.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | FK | organizations.org_id |
+| bot_id | UUID | no | — | FK | bots.id |
+| contact_id | UUID | yes | — | FK | xrm_contacts.id |
+| account_id | UUID | yes | — | FK | xrm_accounts.id |
+| title | VARCHAR(255) | no | — | — | — |
+| description | TEXT | yes | — | — | — |
+| value | DOUBLE PRECISION | yes | — | — | — |
+| currency | VARCHAR(255) | yes | 'USD' | — | — |
+| stage_id | UUID | yes | — | FK | xrm_pipeline_stages.id |
+| stage | VARCHAR(255) | no | 'new' | — | — |
+| probability | INTEGER | no | 0 | — | — |
+| source | VARCHAR(255) | yes | — | — | — |
+| expected_close_date | VARCHAR(255) | yes | — | — | — |
+| owner_id | UUID | yes | — | FK | users.id |
+| lost_reason | VARCHAR(255) | yes | — | — | — |
+| tags | TEXT[] | no | '{}' | — | — |
+| custom_fields | JSONB | no | '{}' | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+| closed_at | TIMESTAMPTZ | yes | — | — | — |
+| branch_id | UUID | yes | — | FK | branches.id |
+| category_slug | VARCHAR(40) | yes | — | — | — |
+
+### xrm_notes
+
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.15.1-consolidated`
+- Rust source: `botschema/src/people.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | FK | organizations.org_id |
+| contact_id | UUID | yes | — | FK | xrm_contacts.id |
+| lead_id | UUID | yes | — | FK | xrm_leads.id |
+| opportunity_id | UUID | yes | — | FK | xrm_opportunities.id |
+| account_id | UUID | yes | — | FK | xrm_accounts.id |
+| content | TEXT | no | — | — | — |
+| author_id | UUID | yes | — | FK | users.id |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+| branch_id | UUID | yes | — | FK | branches.id |
+
+### xrm_opportunities
+
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Rust source: `botschema/src/people.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | FK | organizations.org_id |
+| bot_id | UUID | no | — | FK | bots.id |
+| lead_id | UUID | yes | — | FK | xrm_leads.id |
+| account_id | UUID | yes | — | FK | xrm_accounts.id |
+| contact_id | UUID | yes | — | FK | xrm_contacts.id |
+| name | VARCHAR(255) | no | — | — | — |
+| description | TEXT | yes | — | — | — |
+| value | DOUBLE PRECISION | yes | — | — | — |
+| currency | VARCHAR(255) | yes | 'USD' | — | — |
+| stage_id | UUID | yes | — | FK | xrm_pipeline_stages.id |
+| stage | VARCHAR(255) | no | 'qualification' | — | — |
+| probability | INTEGER | no | 0 | — | — |
+| source | VARCHAR(255) | yes | — | — | — |
+| expected_close_date | VARCHAR(255) | yes | — | — | — |
+| actual_close_date | VARCHAR(255) | yes | — | — | — |
+| won | BOOLEAN | yes | — | — | — |
+| owner_id | UUID | yes | — | FK | users.id |
+| tags | TEXT[] | no | '{}' | — | — |
+| custom_fields | JSONB | no | '{}' | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+| branch_id | UUID | yes | — | FK | branches.id |
+
+### xrm_pipeline_stages
+
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.9.39-xrm-categories-intel`
+- Rust source: `botschema/src/people.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | FK | organizations.org_id |
+| bot_id | UUID | no | — | FK | bots.id |
+| name | VARCHAR(255) | no | — | — | — |
+| stage_order | INTEGER | no | — | — | — |
+| probability | INTEGER | no | 0 | — | — |
+| is_won | BOOLEAN | no | FALSE | — | — |
+| is_lost | BOOLEAN | no | FALSE | — | — |
+| color | VARCHAR(255) | yes | '#3b82f6' | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| branch_id | UUID | yes | — | FK | branches.id |
+| pipeline_id | UUID | yes | — | FK | xrm_pipelines.id |
+| key | VARCHAR(60) | yes | — | — | — |
+| label | VARCHAR(120) | yes | — | — | — |
+| required_fields | JSONB | no | '[]'::jsonb | — | — |
+| sla_days | INT | yes | — | — | — |
+| metadata | JSONB | no | '{}'::jsonb | — | — |
+
+Indexes: `idx_xrm_pipeline_stages_pipeline(pipeline_id, stage_order)`, `xrm_pipeline_stages_pipeline_name(org_id, bot_id, COALESCE(pipeline_id, '00000000-0000-0000-0000-000000000000'::uuid)`

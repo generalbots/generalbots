@@ -90,6 +90,24 @@
     container.dataset.userCount = String(users.length);
   }
 
+  function renderPresenceCount(container, count) {
+    if (!container) return;
+    container.innerHTML = "";
+    if (!count || count < 1) return;
+    container.appendChild(el("span", {
+      class: "gb-collab-count",
+      role: "status",
+      "aria-live": "polite",
+      style: {
+        display: "inline-flex", alignItems: "center", justifyContent: "center",
+        height: "28px", padding: "0 10px", borderRadius: "999px",
+        background: "#334155", color: "#f8fafc", fontSize: "11px", fontWeight: "600"
+      },
+      html: escapeHtml(tr("collab-collaborators", "Collaborators ({count})", { count: count }))
+    }));
+    container.dataset.userCount = String(count);
+  }
+
   function tr(key, fallback, vars) {
     var text = fallback;
     if (window.i18n && typeof window.i18n.t === "function") {
@@ -120,6 +138,7 @@
     avatar: avatar,
     escapeHtml: escapeHtml,
     renderAvatars: renderAvatars,
+    renderPresenceCount: renderPresenceCount,
     renderTypingIndicator: renderTypingIndicator,
     tr: tr
   };

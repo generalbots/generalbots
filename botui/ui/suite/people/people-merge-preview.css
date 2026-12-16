@@ -1,0 +1,212 @@
+/* #4083 — comparison sheet for merging two duplicate profiles. */
+
+.people-merge-modal {
+    width: min(96vw, 960px);
+    max-width: 960px;
+    max-height: 92vh;
+    overflow-y: auto;
+}
+
+.people-merge-scope,
+.people-merge-intro,
+.people-merge-delete-note {
+    margin: 0 0 12px;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.people-merge-scope {
+    color: var(--text-primary);
+    font-weight: 500;
+}
+
+.people-merge-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.people-merge-source {
+    padding: 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-secondary);
+}
+
+.people-merge-source h3 {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--text-primary);
+}
+
+.people-merge-record-id {
+    margin: 2px 0 10px;
+    color: var(--text-tertiary, var(--text-secondary));
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.people-merge-source-list,
+.people-merge-result-list {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, auto) 1fr;
+    gap: 6px 12px;
+    margin: 0;
+}
+
+.people-merge-source-field,
+.people-merge-result-field {
+    display: contents;
+}
+
+.people-merge-source-list dt,
+.people-merge-result-list dt {
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.people-merge-source-list dd,
+.people-merge-result-list dd {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 0.8125rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.people-merge-conflicts {
+    margin: 16px 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.people-merge-conflicts legend {
+    margin-bottom: 8px;
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.people-merge-field {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--id-warn, var(--accent-color));
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-secondary);
+}
+
+.people-merge-field h4 {
+    margin: 0 0 8px;
+    color: var(--text-primary);
+    font-size: 0.875rem;
+}
+
+.people-merge-choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 4px 0;
+    color: var(--text-primary);
+    font-size: 0.8125rem;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.people-merge-choice input {
+    flex: 0 0 auto;
+    inline-size: 20px;
+    block-size: 20px;
+    margin: 0;
+    accent-color: var(--id-accent, var(--accent-color));
+}
+
+.people-merge-choice:focus-within {
+    border-radius: var(--id-radius-sm);
+    box-shadow: var(--id-focus);
+}
+
+.people-merge-joined {
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.people-merge-joined[hidden] {
+    display: none;
+}
+
+.people-merge-result {
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-secondary);
+}
+
+.people-merge-result h3 {
+    margin: 0 0 8px;
+    color: var(--text-primary);
+    font-size: 0.875rem;
+}
+
+.people-merge-result-field.is-pending dd {
+    color: var(--text-secondary);
+    font-style: italic;
+}
+
+.people-merge-tags {
+    margin: 10px 0 0;
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+.people-merge-status {
+    margin: 0 0 8px;
+    min-height: 1.25rem;
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+.people-merge-status:empty {
+    display: none;
+}
+
+.people-merge-modal[open] {
+    display: block;
+}
+
+@media (max-width: 480px) {
+    .people-merge-modal {
+        width: 100%;
+        max-width: 100%;
+        max-height: 94vh;
+    }
+
+    .people-merge-modal .modal-content {
+        padding: 16px;
+    }
+
+    .people-merge-modal .form-actions {
+        position: sticky;
+        bottom: 0;
+        background: var(--bg-primary);
+    }
+
+    .people-merge-modal .form-actions .btn {
+        min-height: 44px;
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}

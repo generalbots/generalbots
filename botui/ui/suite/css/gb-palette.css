@@ -130,10 +130,26 @@
 }
 
 .gb-palette-kind {
-  flex: 0 0 auto;
+  flex: 0 1 14rem;
+  min-width: 0;
   font-size: var(--id-text-xs);
   font-family: var(--id-font-mono);
   color: var(--id-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* #3787 — a local editor row carries the toolbar command id and, when the
+   control has one, its keyboard shortcut. Keep the shortcut at the row end. */
+.gb-palette-keys {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  padding: 0 var(--id-space-1);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  color: var(--id-muted);
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xs);
   white-space: nowrap;
 }
 
@@ -192,6 +208,73 @@
 
 .gb-palette-hint {
   margin-left: auto;
+}
+
+/* #3783 — an unsent Chat draft is never overwritten silently: the proposed
+   prompt is previewed separately and only an explicit choice changes the draft. */
+.gb-palette-draft-title {
+  flex: 1 1 auto;
+  font-size: var(--id-text-md);
+  font-weight: 600;
+}
+
+.gb-palette-draft-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+}
+
+.gb-palette-draft-hint {
+  margin: 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+}
+
+.gb-palette-draft-preview {
+  margin: 0;
+  padding: var(--id-space-2) var(--id-space-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 40dvh;
+  overflow: auto;
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-sm);
+}
+
+.gb-palette-draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+}
+
+.gb-palette-draft-actions button {
+  min-block-size: 2.75rem;
+  padding: var(--id-space-1) var(--id-space-3);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-fill);
+  color: var(--id-ink);
+  font-family: var(--id-font);
+  font-size: var(--id-text-sm);
+  cursor: pointer;
+}
+
+.gb-palette-draft-actions button:hover {
+  border-color: var(--id-accent);
+}
+
+.gb-palette-draft-actions button:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.gb-palette-draft-keep {
+  border-color: var(--id-accent);
 }
 
 @media (max-width: 640px) {

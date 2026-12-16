@@ -5,7 +5,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("banking");
 Object.assign(app, {
     state: {
         transactions: [], platforms: [], reconcilePairs: [],
-        accounts: [], pix: [], statements: [], settings: null,
+        accounts: [], accountsLoaded: false, accountsLoading: null, accountsError: null,
+        pix: [], statements: [], settings: null,
         selectedBank: null, selectedPlat: null, transferDirection: 'out'
     },
 
@@ -39,7 +40,7 @@ Object.assign(app, {
     },
 
     onTabShown(view) {
-        if (view === 'accounts') this.loadAccounts();
+        if (view === 'accounts') this.loadAccounts().catch(() => {});
         else if (view === 'pix') this.loadPix();
         else if (view === 'statements') this.loadStatements();
         else if (view === 'settings') this.loadSettings();
@@ -50,15 +51,19 @@ Object.assign(app, {
     },
 
     authToken() {
+        if (window.GBSecurity && typeof window.GBSecurity.getToken === 'function') {
+            try {
+                const live = window.GBSecurity.getToken();
+                if (live) return live;
+            } catch (e) { /* shared session unavailable */ }
+        }
         if (window.GBSession && typeof window.GBSession.token === 'function') {
             try {
                 const live = window.GBSession.token();
                 if (live) return live;
             } catch (e) { /* core session unavailable */ }
         }
-        if (typeof window.getGBAccessToken === 'function') return window.getGBAccessToken() || null;
-        if (window.GBAppKit && window.GBAppKit.getAuthToken) return window.GBAppKit.getAuthToken();
-        try { return localStorage.getItem('gb-access-token') || null; } catch (e) { return null; }
+        return null;
     },
 
     authHeaders(extra) {

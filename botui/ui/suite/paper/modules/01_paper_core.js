@@ -7,6 +7,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
     let slashMenu = null;
     let aiPanel = null;
     let sidebar = null;
+    let documentRevision = 0;
 
     let slashPosition = null;
 
@@ -24,6 +25,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         sidebar = document.getElementById("paper-sidebar");
 
         editor.addEventListener("input", function (e) {
+            documentRevision += 1;
             updateWordCount();
 
             const selection = window.getSelection();
@@ -43,6 +45,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 }
             }
         });
+
+        if (title) {
+            title.addEventListener("input", function () {
+                documentRevision += 1;
+            });
+        }
 
         editor.addEventListener("keydown", function (e) {
             if (!slashMenu.classList.contains("hidden")) {
@@ -274,13 +282,52 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             return fallback;
         }
 
+        const LOCAL_DRAFT_INDEX = "gb-paper-local-index";
+
+        function readLocalDraftIndex() {
+            try {
+                const raw = localStorage.getItem(LOCAL_DRAFT_INDEX);
+                const entries = raw ? JSON.parse(raw) : [];
+                return Array.isArray(entries) ? entries.filter(function (entry) {
+                    return entry && entry.id && typeof entry.id === "string";
+                }) : [];
+            } catch (error) {
+                return [];
+            }
+        }
+
+        function writeLocalDraftIndex(entries) {
+            try {
+                if (entries.length) localStorage.setItem(LOCAL_DRAFT_INDEX, JSON.stringify(entries));
+                else localStorage.removeItem(LOCAL_DRAFT_INDEX);
+                return true;
+            } catch (error) {
+                return false;
+            }
+        }
+
+        function rememberLocalDraft(id, draft) {
+            const entries = readLocalDraftIndex().filter(function (entry) { return entry.id !== id; });
+            entries.push({ id: id, title: draft.title || paperText("paper-untitled", "Untitled"), at: draft.at });
+            entries.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+            writeLocalDraftIndex(entries.slice(0, 20));
+        }
+
+        function forgetLocalDraft(id) {
+            writeLocalDraftIndex(readLocalDraftIndex().filter(function (entry) { return entry.id !== id; }));
+        }
+
         function documentId() {
             const appRoot = document.getElementById("paper-app");
             let id = appRoot ? appRoot.getAttribute("data-note-id") : "";
             if (!id) {
-                id = "note-" + Date.now().toString(36) + "-" +
-                    Math.random().toString(36).slice(2, 8);
+                try {
+                    const candidate = localStorage.getItem("gb-paper-active-id") || "";
+                    id = candidate && localStorage.getItem("gb-paper-local:" + candidate) ? candidate : "";
+                } catch (error) { id = ""; }
+                if (!id) id = "note-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
                 if (appRoot) appRoot.setAttribute("data-note-id", id);
+                try { localStorage.setItem("gb-paper-active-id", id); } catch (error) { /* storage disabled */ }
             }
             return id;
         }
@@ -291,23 +338,30 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
 
         function persistLocalDraft() {
             try {
-                localStorage.setItem(localDraftKey(), JSON.stringify({
+                const draft = {
                     content: editor.innerHTML,
                     title: (title && title.innerText ? title.innerText : "").trim(),
                     at: Date.now(),
-                }));
+                };
+                const id = documentId();
+                localStorage.setItem("gb-paper-local:" + id, JSON.stringify(draft));
+                rememberLocalDraft(id, draft);
                 return true;
             } catch (error) {
                 return false;
             }
         }
 
-        function restoreLocalDraft() {
+        function restoreLocalDraftById(id) {
             try {
-                const raw = localStorage.getItem(localDraftKey());
+                const raw = localStorage.getItem("gb-paper-local:" + id);
                 if (!raw) return false;
                 const draft = JSON.parse(raw);
-                if (!draft || !draft.content) return false;
+                if (!draft || typeof draft.content !== "string" ||
+                    (!draft.content && !(draft.title && String(draft.title).trim()))) return false;
+                const appRoot = document.getElementById("paper-app");
+                if (appRoot) appRoot.setAttribute("data-note-id", id);
+                try { localStorage.setItem("gb-paper-active-id", id); } catch (error) { /* storage disabled */ }
                 if (title && draft.title) title.innerText = draft.title;
                 editor.innerHTML = draft.content;
                 editor.dispatchEvent(new Event("input", { bubbles: true }));
@@ -324,9 +378,49 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             }
         }
 
+        function renderLocalDraftChoices(entries) {
+            if (!entries.length) return;
+            const host = document.querySelector(".paper-main") || document.getElementById("paper-app");
+            if (!host || document.getElementById("paper-local-recovery")) return;
+            const panel = document.createElement("div");
+            panel.id = "paper-local-recovery";
+            panel.className = "paper-local-recovery";
+            panel.setAttribute("role", "region");
+            panel.setAttribute("aria-live", "polite");
+            entries.forEach(function (entry) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "btn-secondary";
+                button.textContent = paperText("action-restore", "Restore") + " " + (entry.title || paperText("paper-untitled", "Untitled"));
+                button.addEventListener("click", function () {
+                    if (restoreLocalDraftById(entry.id)) panel.remove();
+                });
+                panel.appendChild(button);
+            });
+            host.insertBefore(panel, host.firstChild || null);
+        }
+
+        function restoreLocalDraft() {
+            const current = document.getElementById("paper-app");
+            const explicitId = current && current.getAttribute("data-note-id");
+            if (explicitId && restoreLocalDraftById(explicitId)) return true;
+            const entries = readLocalDraftIndex().filter(function (entry) {
+                try { return !!localStorage.getItem("gb-paper-local:" + entry.id); } catch (error) { return false; }
+            });
+            writeLocalDraftIndex(entries);
+            if (!entries.length) return false;
+            if (entries.length === 1) return restoreLocalDraftById(entries[0].id);
+            renderLocalDraftChoices(entries);
+            return false;
+        }
+
         function saveDocument() {
             const status = document.getElementById("save-status");
             if (!status) return;
+            const saveRevision = documentRevision;
+            const saveId = documentId();
+            const saveTitle = (title && title.innerText ? title.innerText : "").trim() || "Untitled";
+            const saveContent = editor.innerHTML;
             status.textContent = paperText("paper-saving", "Saving...");
             status.className = "status-item save-status saving";
             status.setAttribute("data-state", "syncing");
@@ -340,13 +434,23 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 headers: { "Content-Type": "application/json" },
                 credentials: "same-origin",
                 body: JSON.stringify({
-                    id: documentId(),
-                    title: (title && title.innerText ? title.innerText : "").trim() || "Untitled",
-                    content: editor.innerHTML,
+                    id: saveId,
+                    title: saveTitle,
+                    content: saveContent,
                 }),
             }).then(function (resp) {
                 if (!resp.ok) throw new Error("HTTP " + resp.status);
-                try { localStorage.removeItem(localDraftKey()); } catch (error) { /* storage disabled */ }
+                if (saveRevision !== documentRevision) {
+                    persistLocalDraft();
+                    status.textContent = paperText("paper-save-offline", "Saved locally — retry when online");
+                    status.className = "status-item save-status error";
+                    status.setAttribute("data-state", "stale");
+                    status.onclick = saveDocument;
+                    return;
+                }
+                try { localStorage.removeItem("gb-paper-local:" + saveId); } catch (error) { /* storage disabled */ }
+                forgetLocalDraft(saveId);
+                try { localStorage.removeItem("gb-paper-active-id"); } catch (error) { /* storage disabled */ }
                 status.textContent = paperText("paper-saved", "Saved");
                 status.className = "status-item save-status saved";
                 status.setAttribute("data-state", "saved");

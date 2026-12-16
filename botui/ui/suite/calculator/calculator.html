@@ -1,13 +1,13 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/calculator/calculator.css?v=1" />
+<link rel="stylesheet" href="/suite/calculator/calculator.css?v=4" />
 
 <div class="gb-calc" id="gb-calc-root" data-gb-app="calculator">
     <div class="gb-calc-main">
         <div class="gb-calc-toolbar">
             <div class="gb-calc-tabs" role="tablist" data-i18n-aria-label="calculator-aria-mode">
-                <button type="button" class="gb-calc-tab active" role="tab" id="gb-tab-standard" aria-controls="gb-panel-standard" aria-selected="true" tabindex="0" data-tab="standard" data-i18n="products-pricelist-type-standard">Standard</button>
+                <button type="button" class="gb-calc-tab active" role="tab" id="gb-tab-standard" aria-controls="gb-panel-standard" aria-selected="true" tabindex="0" data-tab="standard" data-i18n="calculator-mode-standard">Standard</button>
                 <button type="button" class="gb-calc-tab" role="tab" id="gb-tab-scientific" aria-controls="gb-panel-scientific" aria-selected="false" tabindex="-1" data-tab="scientific" data-i18n="calculator-mode-scientific">Scientific</button>
-                <button type="button" class="gb-calc-tab" role="tab" id="gb-tab-convert" aria-controls="gb-panel-convert" aria-selected="false" tabindex="-1" data-tab="convert" data-i18n="xrm-convert">Convert</button>
+                <button type="button" class="gb-calc-tab" role="tab" id="gb-tab-convert" aria-controls="gb-panel-convert" aria-selected="false" tabindex="-1" data-tab="convert" data-i18n="calculator-mode-convert">Convert</button>
             </div>
             <div class="gb-calc-tools">
                 <button type="button" class="gb-calc-tool" id="gb-calc-angle" data-i18n-title="calculator-title-angle-unit">DEG</button>
@@ -28,16 +28,21 @@
             </div>
         </div>
 
-        <div id="gb-calc-sci" class="gb-calc-pad gb-calc-sci" role="tabpanel" aria-labelledby="gb-tab-scientific" hidden></div>
+        <div id="gb-panel-scientific" class="gb-calc-scientific" role="tabpanel" aria-labelledby="gb-tab-scientific" hidden>
+            <div id="gb-calc-sci" class="gb-calc-pad gb-calc-sci"></div>
+            <button type="button" class="gb-calc-tool" id="gb-calc-sci-toggle" aria-controls="gb-calc-sci-functions" aria-expanded="false" data-i18n="calculator-more-functions">More</button>
+            <div id="gb-calc-sci-functions" class="gb-calc-pad gb-calc-sci" hidden></div>
+        </div>
 
         <div id="gb-calc-pad" class="gb-calc-pad gb-calc-standard" role="tabpanel" aria-labelledby="gb-tab-standard"></div>
 
         <div id="gb-calc-converter" class="gb-calc-converter" role="tabpanel" aria-labelledby="gb-tab-convert" hidden>
             <select id="gb-calc-conv-cat" class="gb-calc-select" data-i18n-aria-label="calculator-aria-category"></select>
             <div class="gb-calc-conv-row">
-                <input id="gb-calc-conv-amt" class="gb-calc-input" type="text" value="1" aria-label="Amount" data-i18n-aria-label="calculator-aria-amount" />
+                <input id="gb-calc-conv-amt" class="gb-calc-input" type="text" value="1" aria-label="Amount" data-i18n-aria-label="calculator-aria-amount" aria-describedby="gb-calc-conv-error" />
                 <select id="gb-calc-conv-from" class="gb-calc-select" aria-label="From unit" data-i18n-aria-label="calculator-aria-from-unit"></select>
             </div>
+            <div id="gb-calc-conv-error" class="gb-calc-conv-error" role="status" aria-live="polite"></div>
             <button type="button" class="gb-calc-key gb-calc-swap" id="gb-calc-conv-swap" title="Swap units" data-i18n-title="calculator-swap-units" aria-label="Swap units" data-i18n-aria-label="calculator-swap-units"><span data-icon="sort" aria-hidden="true"></span></button>
             <div class="gb-calc-conv-row">
                 <div id="gb-calc-conv-out" class="gb-calc-input gb-calc-conv-result">—</div>
@@ -59,7 +64,7 @@
 </div>
 
 <script src="/suite/js/calculator-engine.js?v=1"></script>
-<script src="/suite/calculator/modules/01_state.js?v=1"></script>
-<script src="/suite/calculator/modules/02_render.js?v=1"></script>
-<script src="/suite/calculator/modules/03_events.js?v=3"></script>
+<script src="/suite/calculator/modules/01_state.js?v=3"></script>
+<script src="/suite/calculator/modules/02_render.js?v=4"></script>
+<script src="/suite/calculator/modules/03_events.js?v=5"></script>
 <script src="/suite/calculator/modules/99_init.js?v=1"></script>

@@ -6,23 +6,28 @@ use uuid::Uuid;
 use crate::state::TasksState;
 use crate::types::TaskManifest;
 
-pub async fn execute_task(state: &Arc<TasksState>, task_id: Uuid, manifest: &mut TaskManifest) -> Result<(), String> {
+pub async fn execute_task(
+    state: &Arc<TasksState>,
+    task_id: Uuid,
+    manifest: &mut TaskManifest,
+) -> Result<(), String> {
     manifest.status = "running".to_string();
     manifest.current_status.title = "Executing task".to_string();
     manifest.add_terminal_output("Task execution started", Some("info"));
 
     let item_names: Vec<String> = manifest.items.iter().map(|i| i.name.clone()).collect();
-    let step_names: Vec<Vec<String>> = manifest.items.iter().map(|i| i.steps.iter().map(|s| s.name.clone()).collect()).collect();
+    let step_names: Vec<Vec<String>> = manifest
+        .items
+        .iter()
+        .map(|i| i.steps.iter().map(|s| s.name.clone()).collect())
+        .collect();
 
     for (item_idx, item_name) in item_names.iter().enumerate() {
         info!("Processing item: {}", item_name);
 
         for step_name in &step_names[item_idx] {
             manifest.current_status.title = format!("Running: {} - {}", item_name, step_name);
-            manifest.add_terminal_output(
-                &format!("Executing step: {}", step_name),
-                Some("info"),
-            );
+            manifest.add_terminal_output(&format!("Executing step: {}", step_name), Some("info"));
 
             match (state.run_command)("echo", &[&format!("step: {}", step_name)]) {
                 Ok(output) => {
@@ -54,7 +59,11 @@ pub async fn execute_task(state: &Arc<TasksState>, task_id: Uuid, manifest: &mut
     Ok(())
 }
 
-pub async fn cancel_task(_state: &Arc<TasksState>, task_id: Uuid, manifest: &mut TaskManifest) -> Result<(), String> {
+pub async fn cancel_task(
+    _state: &Arc<TasksState>,
+    task_id: Uuid,
+    manifest: &mut TaskManifest,
+) -> Result<(), String> {
     manifest.status = "cancelled".to_string();
     manifest.current_status.title = "Task cancelled".to_string();
     manifest.add_terminal_output("Task execution cancelled by user", Some("warning"));

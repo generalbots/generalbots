@@ -212,22 +212,24 @@ pub(super) fn resolve_file_path(
     user: &UserSession,
     file_path: &str,
 ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-    if file_path.starts_with("http://") || file_path.starts_with("https://") {
-        return Ok(file_path.to_string());
-    }
-
-    if Path::new(file_path).is_absolute() {
+    // A URL is fetched by the HTTP client; a local path is confined to the
+    // bot's Drive directory (#3636).
+    if crate::keywords::file_path::is_remote_url(file_path) {
         return Ok(file_path.to_string());
     }
 
     let work = get_work_path();
     let data_dir = state.config_value("data-dir")
         .unwrap_or_else(|| work.clone());
-    let base_path = format!("{}/bots/{}/gbdrive", data_dir, user.bot_id);
+    let base_path = std::path::PathBuf::from(format!(
+        "{}/bots/{}/gbdrive",
+        data_dir, user.bot_id
+    ));
 
     std::fs::create_dir_all(&base_path)?;
 
-    Ok(format!("{}/{}", base_path, file_path))
+    let resolved = crate::keywords::file_path::resolve_bot_local_path(&base_path, file_path)?;
+    Ok(resolved.to_string_lossy().to_string())
 }
 pub(super) fn import_csv(file_path: &str) -> Result<Dynamic, Box<dyn std::error::Error + Send + Sync>> {
     let file = File::open(file_path)?;

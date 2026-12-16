@@ -3,6 +3,7 @@
 //! Kept out of `publish.rs` so the route handler stays within the file-size
 //! limit while the channel gate and typed-error logic remain in one place.
 
+use axum::http::StatusCode;
 use diesel::prelude::*;
 use diesel::OptionalExtension;
 use serde_json::{json, Map, Value};
@@ -11,7 +12,10 @@ use uuid::Uuid;
 
 use crate::compliance::suppression::hydrate_suppressions;
 use crate::compliance::ChannelError;
-use crate::schema::{marketing_campaign_events, marketing_campaigns, marketing_recipients};
+use crate::schema::{
+    marketing_campaign_events, marketing_campaigns, marketing_contacts, marketing_list_contacts,
+    marketing_publish_keys, marketing_recipients, xrm_contacts,
+};
 use crate::state::AppState;
 
 /// Minimal HTML tag stripper for WhatsApp/Instagram plain-text payloads.
@@ -29,6 +33,198 @@ pub(crate) fn plain_text(html: &str) -> String {
         }
     }
     out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// One resolved recipient: `(contact_id, email, name, phone, subscribed, metadata)`.
+pub(crate) type RecipientRow = (
+    Uuid,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<bool>,
+    Option<Value>,
+);
+
+/// #2536/#3074 — resolve the audience for one publish. Membership lives in
+/// `marketing_contacts`; a saved segment materializes into
+/// `marketing_list_contacts`, so fall back to the XRM rows behind it. Consent
+/// columns stay on the tuple because the per-channel gate runs again at send
+/// time. XRM suppression is applied here, never at list-refresh time.
+pub(crate) fn resolve_recipients(
+    conn: &mut diesel::PgConnection,
+    campaign: &crate::campaigns::XrmCampaign,
+    list_id: Uuid,
+) -> Result<Vec<RecipientRow>, (StatusCode, String)> {
+    let mut contact_rows: Vec<RecipientRow> = marketing_contacts::table
+        .filter(marketing_contacts::list_id.eq(list_id))
+        .select((
+            marketing_contacts::id,
+            marketing_contacts::email,
+            marketing_contacts::name,
+            marketing_contacts::phone,
+            marketing_contacts::subscribed,
+            marketing_contacts::metadata,
+        ))
+        .load(conn)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Recipients query: {e}")))?;
+
+    if contact_rows.is_empty() {
+        let member_ids: Vec<Uuid> = marketing_list_contacts::table
+            .filter(marketing_list_contacts::list_id.eq(list_id))
+            .select(marketing_list_contacts::contact_id)
+            .load(conn)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Membership query: {e}")))?;
+        let rows: Vec<(
+            Uuid,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<Value>,
+        )> = xrm_contacts::table
+            .filter(xrm_contacts::id.eq_any(member_ids))
+            .filter(xrm_contacts::branch_id.eq(campaign.branch_id))
+            .select((
+                xrm_contacts::id,
+                xrm_contacts::email,
+                xrm_contacts::first_name,
+                xrm_contacts::phone,
+                xrm_contacts::custom_fields,
+            ))
+            .load(conn)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Membership query: {e}")))?;
+        contact_rows = rows
+            .into_iter()
+            .map(|(id, email, name, phone, custom)| {
+                let subscribed = crate::segment::consent_flags(custom.as_ref()).email;
+                (
+                    id,
+                    email.unwrap_or_else(Default::default),
+                    name,
+                    phone,
+                    subscribed,
+                    custom,
+                )
+            })
+            .collect();
+    }
+
+    let suppressed = crate::segment::suppressed_xrm_emails(conn, campaign.branch_id)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Suppression query: {e}")))?;
+    let contacts: Vec<RecipientRow> = contact_rows
+        .into_iter()
+        .filter(|(_, email, _, _, _, _)| !suppressed.contains(&email.trim().to_lowercase()))
+        .collect();
+
+    if contacts.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "No recipients resolved for this list".to_string()));
+    }
+    Ok(contacts)
+}
+
+/// #3363 — validate and atomically claim the optional idempotency key.
+///
+/// `Ok(None)` means the caller owns the fan-out (either no key was sent or the
+/// claim succeeded). `Ok(Some(prior))` means an earlier request with the same
+/// key already finished and its result must be replayed unchanged.
+pub(crate) fn begin_publish(
+    conn: &mut diesel::PgConnection,
+    campaign_id: Uuid,
+    key: Option<&str>,
+) -> Result<Option<Value>, (StatusCode, String)> {
+    let key = match key.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(key) => key,
+        None => return Ok(None),
+    };
+    if key.len() > 200 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "idempotency_key must be at most 200 characters".to_string(),
+        ));
+    }
+
+    let claimed = diesel::insert_into(marketing_publish_keys::table)
+        .values((
+            marketing_publish_keys::id.eq(Uuid::new_v4()),
+            marketing_publish_keys::campaign_id.eq(campaign_id),
+            marketing_publish_keys::idempotency_key.eq(key),
+            marketing_publish_keys::created_at.eq(chrono::Utc::now()),
+        ))
+        .on_conflict((
+            marketing_publish_keys::campaign_id,
+            marketing_publish_keys::idempotency_key,
+        ))
+        .do_nothing()
+        .execute(conn)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Idempotency claim: {e}")))?;
+    if claimed == 1 {
+        return Ok(None);
+    }
+
+    let stored: Option<Option<Value>> = marketing_publish_keys::table
+        .filter(marketing_publish_keys::campaign_id.eq(campaign_id))
+        .filter(marketing_publish_keys::idempotency_key.eq(key))
+        .select(marketing_publish_keys::result)
+        .first(conn)
+        .optional()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Idempotency lookup: {e}")))?;
+    match stored.flatten() {
+        Some(mut result) => {
+            if let Some(object) = result.as_object_mut() {
+                object.insert("deduped".to_string(), json!(true));
+            }
+            Ok(Some(result))
+        }
+        None => Err((
+            StatusCode::CONFLICT,
+            "A publish with this idempotency key is already in progress".to_string(),
+        )),
+    }
+}
+
+/// #3363 — remember the finished fan-out so a retry can replay it.
+pub(crate) fn finish_publish(
+    conn: &mut diesel::PgConnection,
+    campaign_id: Uuid,
+    key: Option<&str>,
+    result: &Value,
+) {
+    let Some(key) = key.map(str::trim).filter(|value| !value.is_empty()) else {
+        return;
+    };
+    if let Err(error) = diesel::update(
+        marketing_publish_keys::table
+            .filter(marketing_publish_keys::campaign_id.eq(campaign_id))
+            .filter(marketing_publish_keys::idempotency_key.eq(key)),
+    )
+    .set((
+        marketing_publish_keys::result.eq(Some(result.clone())),
+        marketing_publish_keys::completed_at.eq(Some(chrono::Utc::now())),
+    ))
+    .execute(conn)
+    {
+        log::error!("publish result not stored for idempotency key: {error}");
+    }
+}
+
+/// #3363 — an attempt that sent nothing releases its key so the same operation
+/// can be retried instead of receiving a permanent "in progress" answer.
+pub(crate) fn abandon_publish(
+    conn: &mut diesel::PgConnection,
+    campaign_id: Uuid,
+    key: Option<&str>,
+) {
+    let Some(key) = key.map(str::trim).filter(|value| !value.is_empty()) else {
+        return;
+    };
+    if let Err(error) = diesel::delete(
+        marketing_publish_keys::table
+            .filter(marketing_publish_keys::campaign_id.eq(campaign_id))
+            .filter(marketing_publish_keys::idempotency_key.eq(key)),
+    )
+    .execute(conn)
+    {
+        log::error!("publish claim not released for idempotency key: {error}");
+    }
 }
 
 pub(crate) async fn publish_instagram(

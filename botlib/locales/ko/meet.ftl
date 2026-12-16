@@ -46,6 +46,8 @@ meet-msg-close = 닫기
 meet-msg-unread = 읽지 않음
 meet-msg-reaction = 반응
 meet-msg-sending = 보내는 중…
+meet-msg-send-wait = 이전 메시지를 아직 보내는 중입니다. 이 초안은 유지됩니다.
+meet-msg-sent = 메시지를 보냈습니다
 meet-msg-files-retained = 삭제 후에도 파일은 Drive에 보관됩니다
 meet-error-empty-body = 먼저 메시지를 작성하세요
 meet-error-empty-search = 검색어를 입력하세요
@@ -374,3 +376,6 @@ meet-msg-messages = messages
 meet-msg-exported = Export prepared and audited
 meet-msg-bot-token = Bot token (shown once)
 meet-msg-no-reports = No reports
+
+# CI i18n remediation
+meet-msg-send-unconfirmed = The message may not have been delivered. Check before resending.

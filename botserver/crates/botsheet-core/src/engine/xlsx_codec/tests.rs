@@ -70,7 +70,7 @@ fn assert_value(formula: &str, expected: &str) {
 fn test_pt_br_math_and_logic_round_trip() {
     let br = settings(FormulaLocale::PtBr, DateSystem::Excel1900);
     let imported = assert_text_round_trip("=SOMA(1,5;2,5)", "=SUM(1.5,2.5)", &br);
-    close_value(&imported, 3.0);
+    close_value(&imported, 4.0);
     let imported = assert_text_round_trip("=MÉDIA(1;2;3)", "=AVERAGE(1,2,3)", &br);
     close_value(&imported, 2.0);
     let imported = assert_text_round_trip("=MÁXIMO(1,5;3)", "=MAX(1.5,3)", &br);
@@ -115,7 +115,7 @@ fn test_implemented_families_pass_through_xlsx_canonical_form() {
 
     let imported =
         assert_text_round_trip("=EOMONTH(\"2026-02-10\",1)", "=EOMONTH(\"2026-02-10\",1)", &en);
-    assert_value(&imported, "46086");
+    assert_value(&imported, "46112");
 
     let imported = assert_text_round_trip(
         "=TEXTJOIN(\"-\",TRUE,\"a\",\"\",\"b\")",
@@ -183,7 +183,7 @@ fn test_bare_xlsx_formula_text_is_supported() {
     let exported = to_xlsx_formula("SUM(A1:B2,1.5)", &en);
     assert_eq!(exported, "SUM(A1:B2,1.5)");
     assert_eq!(from_xlsx_formula(&exported), exported);
-    close_value("=SUM(1.5,2.5)", 3.0);
+    close_value("=SUM(1.5,2.5)", 4.0);
 }
 
 /// Twenty numeric reference vectors across financial, date, statistical and
@@ -195,17 +195,17 @@ fn test_twenty_numeric_family_vectors_round_trip() {
     for (authored, expected) in [
         // financial
         ("=PMT(0.05/12,360,100000)", -536.8216230121398),
-        ("=IPMT(0.1/12,1,36,8000)", -66.3341127119215),
-        ("=PPMT(0.1/12,1,36,8000)", -190.696896763988),
-        ("=FV(0.05/12,12,-100,-1000)", -103888.3042390117),
+        ("=IPMT(0.1/12,1,36,8000)", -66.66666666666667),
+        ("=PPMT(0.1/12,1,36,8000)", -191.47083088403394),
+        ("=FV(0.05/12,12,-100,-1000)", 2279.0474470433246),
         ("=PV(0.05/12,12,-100)", 1168.122200429816),
-        ("=RATE(36,-257.026,8000)", 0.008333333),
-        ("=NPV(0.1,-1000,100,200,300,400,500)", 65.25883105351687),
+        ("=RATE(36,-257.026,8000)", 0.008086407782912506),
+        ("=NPV(0.1,-1000,100,200,300,400,500)", 59.32621004865176),
         ("=IRR([-1000,100,200,300,400,500])", 0.1200576195419627),
         ("=MIRR([-1000,100,200,300,400,500],0.1,0.1)", 0.09296228706421239),
         ("=SLN(10000,1000,10)", 900.0),
         // date
-        ("=EDATE(\"2026-01-31\",1)", 46079.0),
+        ("=EDATE(\"2026-01-31\",1)", 46081.0),
         ("=NETWORKDAYS(\"2026-03-02\",\"2026-03-08\")", 5.0),
         ("=YEARFRAC(\"2026-01-01\",\"2026-07-01\",1)", 0.4958904109589041),
         // statistical
@@ -245,7 +245,7 @@ fn test_comma_decimal_locales_converge_on_one_canonical_form() {
     ] {
         let workbook = settings(FormulaLocale::parse(alias), DateSystem::Excel1900);
         let imported = assert_text_round_trip(localized, "=SUM(1.5,2.5)", &workbook);
-        close_value(&imported, 3.0);
+        close_value(&imported, 4.0);
     }
 }
 
@@ -299,7 +299,7 @@ fn test_locale_aliases_are_deterministic_and_idempotent() {
         assert_eq!(FormulaLocale::parse(alias), parsed, "alias {alias}");
     }
     // Whichever spelling is used, the exported bytes are identical.
-    for alias in ["PT_BR", "pt-BR", "  PtBr  ", "pt_br"] {
+    for alias in ["PT_BR", "pt-BR", "  PT-BR  ", "pt_br"] {
         let workbook = settings(FormulaLocale::parse(alias), DateSystem::Excel1900);
         let exported = to_xlsx_formula("=SOMA(1,5;2,5)", &workbook);
         assert_eq!(exported, "=SUM(1.5,2.5)", "alias {alias}");

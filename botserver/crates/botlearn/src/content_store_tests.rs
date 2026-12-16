@@ -27,6 +27,68 @@ fn enrolling_twice_returns_the_same_enrollment() {
 }
 
 #[test]
+fn unenroll_removes_only_the_callers_enrollment() {
+    let caller = Uuid::new_v4();
+    let other = Uuid::new_v4();
+    let Some(course) = seeded("Segurança da Informação") else {
+        return;
+    };
+    let Some(mine) = enrollment(caller, course.id) else {
+        return;
+    };
+    let Some(theirs) = enrollment(other, course.id) else {
+        return;
+    };
+
+    assert_eq!(
+        unenroll_user(caller, course.id).map(|removed| removed.id),
+        Some(mine.id)
+    );
+    assert!(enrollments_for(caller).is_empty());
+    assert!(enrollments_for(other)
+        .iter()
+        .any(|entry| entry.id == theirs.id));
+    // Idempotent: unenrolling again is a no-op, and another learner's
+    // enrollment is never matched by the caller's id.
+    assert!(unenroll_user(caller, course.id).is_none());
+    assert!(unenroll_user(other, course.id).is_some());
+    assert!(enrollments_for(other).is_empty());
+}
+
+#[test]
+fn unenroll_discards_lesson_progress() {
+    let user = Uuid::new_v4();
+    let Some(course) = seeded("Integração de Novos Funcionários") else {
+        return;
+    };
+    let Some(created) = enrollment(user, course.id) else {
+        return;
+    };
+    let Some(lesson) = course_progress(user, course.id)
+        .lessons
+        .first()
+        .map(|lesson| lesson.id)
+    else {
+        return;
+    };
+    assert!(matches!(
+        record_lesson(created.id, lesson, true),
+        Some(Ok(_))
+    ));
+    assert!(course_progress(user, course.id).lessons_completed > 0);
+
+    assert!(unenroll_user(user, course.id).is_some());
+    assert_eq!(course_progress(user, course.id).lessons_completed, 0);
+
+    // A later enrollment starts from zero, not from the discarded state.
+    let Some(again) = enrollment(user, course.id) else {
+        return;
+    };
+    assert_ne!(again.id, created.id);
+    assert_eq!(course_progress(user, course.id).lessons_completed, 0);
+}
+
+#[test]
 fn lesson_completion_drives_progress() {
     let user = Uuid::new_v4();
     let Some(course) = seeded("Segurança da Informação") else {
@@ -199,6 +261,55 @@ fn progress_counts_include_a_zero_percent_enrollment() {
 }
 
 #[test]
+fn zero_percent_enrollment_is_in_progress() {
+    // Regression for build 405d4cee: a fresh enrollment (0%) was filtered out
+    // by `progress_percent > 0.0`, so POST /enroll returned 200 while
+    // GET /progress still reported courses_in_progress = 0.
+    assert_eq!(enrollment_bucket(0.0), EnrollmentBucket::InProgress);
+    assert_eq!(enrollment_bucket(37.5), EnrollmentBucket::InProgress);
+}
+
+#[test]
+fn only_a_full_percentage_completes_a_course() {
+    assert_eq!(enrollment_bucket(99.9), EnrollmentBucket::InProgress);
+    assert_eq!(enrollment_bucket(100.0), EnrollmentBucket::Completed);
+    assert_eq!(enrollment_bucket(120.0), EnrollmentBucket::Completed);
+}
+
+#[test]
+fn a_course_without_lessons_still_counts_an_enrollment() {
+    // The UAT courses genuinely had no lessons. Enrolling must still surface as
+    // one course in progress instead of disappearing from the counters.
+    // Seed the catalog before adding, so this test cannot leave the shared
+    // process store without the demo courses other tests read.
+    list_courses();
+    let user = Uuid::new_v4();
+    let Ok(course) = create_course(CreateCourseRequest {
+        title: "UAT course without lessons".to_string(),
+        description: None,
+        category: "onboarding".to_string(),
+        difficulty: None,
+        duration_minutes: Some(10),
+        thumbnail_url: None,
+        is_mandatory: None,
+        due_days: None,
+    }) else {
+        return;
+    };
+    let Some(created) = enrollment(user, course.id) else {
+        return;
+    };
+    assert_eq!(course_progress(user, course.id).lesson_count, 0);
+    assert!(enrollments_for(user)
+        .iter()
+        .any(|entry| entry.id == created.id));
+    let (completed, in_progress, total) = progress_counts(user);
+    assert_eq!(completed, 0);
+    assert_eq!(in_progress, 1);
+    assert!(total >= 3);
+}
+
+#[test]
 fn lesson_from_another_course_is_rejected() {
     let user = Uuid::new_v4();
     let Some(first_course) = seeded("Integração de Novos Funcionários") else {
@@ -236,7 +347,7 @@ fn saved_content_can_be_listed_for_its_owner() {
     let Some(id) = item.get("id").and_then(Value::as_str) else {
         return;
     };
-    assert!(list_content(user).iter().any(|entry| {
-        entry.get("id").and_then(Value::as_str) == Some(id)
-    }));
+    assert!(list_content(user)
+        .iter()
+        .any(|entry| { entry.get("id").and_then(Value::as_str) == Some(id) }));
 }

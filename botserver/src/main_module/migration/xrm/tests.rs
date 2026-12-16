@@ -316,3 +316,20 @@ fn archive_only_payload_never_carries_a_row_value() {
     assert!(value.get("email").is_none());
     assert!(value.get("phone").is_none());
 }
+
+#[test]
+fn verification_changes_the_confirmation_revision_without_renaming_the_ledger() {
+    let mut row = super::store::CutoverRow::default();
+    row.switch = serde_json::json!({
+        "switched_at": row.updated_at.to_rfc3339(),
+        "surfaces": ["contacts"],
+        "ledger_revision": "cutover-id",
+    });
+    let before = super::cutover::rollback_impact(&row).unwrap();
+    row.updated_at += chrono::Duration::seconds(1);
+    let after = super::cutover::rollback_impact(&row).unwrap();
+
+    assert_eq!(before.ledger_revision, after.ledger_revision);
+    assert_ne!(before.cutover_revision, after.cutover_revision);
+    assert!(super::cutover::check_rollback_revision(&row, Some(&before.cutover_revision)).is_err());
+}

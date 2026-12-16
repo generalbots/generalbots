@@ -18,6 +18,7 @@
 //! `rbac_api_permissions` (`endpoint_prefix_map` already maps that prefix) and
 //! the filters below honour it.
 
+use super::command_auth::TenantRole;
 use super::*;
 
 /// One layout route as the catalog advertises it.
@@ -144,13 +145,10 @@ pub(super) fn layout_locate_command() -> Value {
 
 /// Layout matches for an `api.find` query, RBAC-filtered like every other
 /// entry. The verbs come first: they are the only surface a chat turn can use
-/// without base64-encoding the payload itself.
-pub(super) fn layout_matches(
-    state: &Arc<AppState>,
-    user_id: Uuid,
-    role: &str,
-    query: &str,
-) -> Vec<Value> {
+/// without base64-encoding the payload itself. `role` is the caller's role in
+/// the target bot's tenant (GHSA-x7gf-79ph-f85m), so a deployment row that
+/// gates the prefix hides the route from an admin of another tenant too.
+pub(super) fn layout_matches(role: &TenantRole, query: &str) -> Vec<Value> {
     let tokens = tokens_of(query);
     if tokens.is_empty() {
         return Vec::new();
@@ -167,18 +165,13 @@ pub(super) fn layout_matches(
         out.push(layout_locate_command());
     }
     for endpoint in LAYOUT_ENDPOINTS {
-        if endpoint.admin_only && role != crate::security::user_role::ROLE_ADMIN {
+        if endpoint.admin_only && !role.is_admin() {
             continue;
         }
         // A deployment may gate the whole prefix; the shared resolver is the
         // same one the REST path uses, so a row in rbac_api_permissions hides
         // the route here too.
-        if crate::security::user_role::is_admin_only_endpoint(
-            &state.conn,
-            user_id,
-            endpoint.method,
-            endpoint.path,
-        ) {
+        if role.denies_endpoint(endpoint.method, endpoint.path) {
             continue;
         }
         let hay = format!(

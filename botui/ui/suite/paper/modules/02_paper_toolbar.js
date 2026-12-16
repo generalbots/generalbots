@@ -1,5 +1,14 @@
 
 (function (app) {
+    // #3673 — several app windows share one document. Modal dismissal must be
+    // scoped to the window that owns this toolbar.
+    function appScope(el) {
+        return (el && el.closest &&
+            (el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
+    }
+
+    const moduleRoot = appScope(document.currentScript);
+
     app.bindToolbar = function (ctx) {
         const { editor, sidebar, aiPanel, slashMenu, hideSlashMenu, executeSlashCommand, insertTodo, insertTable, insertImage } = ctx;
 
@@ -119,13 +128,14 @@
                     .classList.remove("hidden");
             });
 
-        document.querySelectorAll(".close-modal").forEach((btn) => {
+        moduleRoot.querySelectorAll(".close-modal").forEach((btn) => {
             btn.addEventListener("click", function () {
-                this.closest(".modal").classList.add("hidden");
+                const modal = this.closest(".modal");
+                if (modal) modal.classList.add("hidden");
             });
         });
 
-        document.querySelectorAll(".modal").forEach((modal) => {
+        moduleRoot.querySelectorAll(".modal").forEach((modal) => {
             modal.addEventListener("click", function (e) {
                 if (e.target === this) {
                     this.classList.add("hidden");

@@ -28,6 +28,19 @@ function getTasksWindow() {
   return window.TasksRuntime.windowEl;
 }
 
+/* #3671 — the poller belongs to the window that started it, not to the app id.
+ * The exact window id lets `gb-window-close` tear down only this instance. */
+function tasksLifecycleInstance() {
+  var root = getTasksWindow();
+  if (!root && typeof document.querySelector === "function") {
+    root = document.querySelector('[data-gb-app="tasks"]');
+  }
+  if (window.GBAppLifecycle && typeof window.GBAppLifecycle.instanceId === "function") {
+    return window.GBAppLifecycle.instanceId(root) || "tasks";
+  }
+  return "tasks";
+}
+
 function tasksBindOnce(el, key) {
   if (!el) return false;
   var seen = window.TasksRuntime.bound.get(el);
@@ -243,6 +256,10 @@ function startTaskPolling(taskId) {
 
   gbLog.debug(`[POLL] Starting polling for task ${taskId}`);
 
+  if (window.GBAppLifecycle && typeof window.GBAppLifecycle.onDispose === "function") {
+    window.GBAppLifecycle.onDispose(tasksLifecycleInstance(), stopTaskPolling);
+  }
+
   pollingInterval = setInterval(async () => {
     pollCount++;
 
@@ -316,12 +333,10 @@ function initWebSocket() {
   }
 
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const gbToken =
-    window.localStorage.getItem("gb-access-token") ||
-    window.sessionStorage.getItem("gb-access-token") ||
-    "";
-  const gbAuth = gbToken ? "?access_token=" + encodeURIComponent(gbToken) : "";
-  const wsUrl = `${protocol}//${window.location.host}/ws/task-progress${gbAuth}`;
+  /* #3622 — same-origin socket: the browser sends the HttpOnly
+   * `gb-access-token` cookie and the botui proxy forwards it, so the JWT never
+   * goes in the query string. */
+  const wsUrl = `${protocol}//${window.location.host}/ws/task-progress`;
 
   gbLog.debug("[Tasks WS] Creating SINGLETON WebSocket connection to:", wsUrl);
 

@@ -80,7 +80,10 @@ pub(crate) fn paragraph_model_text(xml: &str, spans: &[ParagraphSpan], index: us
     let own = own_content(xml, spans, index);
     let inline = crate::math_omml::paragraph_inline_html(&own);
     let (clean, _) = crate::math_omml::extract_equation_spans(&inline);
-    decode_html_entities(&strip_html(&clean))
+    // The editor holds a `w:br` as a newline in the paragraph text; the
+    // alignment key collapses it to whitespace so an untouched paragraph with
+    // a line break is still counted as unchanged (#3811).
+    decode_html_entities(&strip_html(&clean.replace("<br>", " ")))
 }
 
 /// Collapses whitespace so an editor reformatting alone never counts as a text

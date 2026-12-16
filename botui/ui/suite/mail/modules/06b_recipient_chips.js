@@ -10,16 +10,15 @@
         { field: "bcc", inputId: "compose-bcc", hostId: "compose-bcc-chips", label: "mail-bcc", fallback: "Bcc" }
     ];
     var state = { to: [], cc: [], bcc: [] };
-    var moveMenu = null;
+    // #3828 — per-field IME state: a composition in progress is never committed.
+    var composing = { to: false, cc: false, bcc: false };
 
     function mailT(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
     }
 
     function config(field) {
-        for (var i = 0; i < FIELDS.length; i += 1) {
-            if (FIELDS[i].field === field) return FIELDS[i];
-        }
+        for (var i = 0; i < FIELDS.length; i += 1) if (FIELDS[i].field === field) return FIELDS[i];
         return FIELDS[0];
     }
 
@@ -74,6 +73,15 @@
         return host;
     }
 
+    /* #3817 — a restored Cc/Bcc chip lives in the collapsed `.cc-bcc` row, so
+     * the address stayed in the payload while nothing was visible. A field
+     * holding chips always reveals its row; the payload then matches it. */
+    function revealRow(field) {
+        var node = document.getElementById(config(field).hostId);
+        while (node && (" " + String(node.className || "") + " ").indexOf(" cc-bcc ") < 0) node = node.parentNode;
+        if (node && node.style && node.style.display === "none") node.style.display = "flex";
+    }
+
     function has(field, email) {
         var key = String(email || "").toLowerCase();
         return state[field].some(function (chip) {
@@ -103,7 +111,9 @@
         move.addEventListener("click", function (event) {
             event.preventDefault();
             event.stopPropagation();
-            openMoveMenu(field, chip, move);
+            if (window.GBRecipientMove && typeof window.GBRecipientMove.open === "function") {
+                window.GBRecipientMove.open(field, chip, move);
+            }
         });
         var remove = document.createElement("button");
         remove.type = "button";
@@ -147,6 +157,7 @@
         state[field].forEach(function (chip) {
             host.appendChild(chipNode(field, chip));
         });
+        if (state[field].length) revealRow(field);
         var input = inputFor(field);
         if (input) {
             if (state[field].some(function (chip) { return !chip.valid; })) {
@@ -169,7 +180,17 @@
         if (field) {
             var invalid = state[field].filter(function (chip) { return !chip.valid; });
             if (invalid.length) {
-                status(null, mailT("mail-recipient-invalid", "{address} is not a valid email address.", { address: invalid[0].email }));
+                var helper = window.GBPeopleAddress;
+                var input = inputFor(field);
+                var partial = helper && typeof helper.looksLikeLocalPart === "function" &&
+                    helper.looksLikeLocalPart(invalid[0].email);
+                var hasDomain = helper && typeof helper.domain === "function" && !!helper.domain(input);
+                status(null, partial && !hasDomain
+                    ? mailT("mail-recipient-domain-unknown",
+                        "{address} is not a full email address and no organization domain is configured.",
+                        { address: invalid[0].email })
+                    : mailT("mail-recipient-invalid", "{address} is not a valid email address.",
+                        { address: invalid[0].email }));
                 return;
             }
         }
@@ -180,8 +201,15 @@
         }
     }
 
+    function expandToken(raw, input) {
+        var helper = window.GBPeopleAddress;
+        return helper && typeof helper.expand === "function"
+            ? helper.expand(raw, input)
+            : String(raw == null ? "" : raw);
+    }
+
     function addChip(field, raw) {
-        var parsed = splitAddress(raw);
+        var parsed = splitAddress(expandToken(raw, inputFor(field)));
         if (!parsed.email) return false;
         var valid = isValid(parsed.email);
         if (!valid) {
@@ -204,7 +232,7 @@
     function addToken(input, email, name, source) {
         if (!input) return false;
         var field = input.name === "cc" ? "cc" : input.name === "bcc" ? "bcc" : "to";
-        var parsed = splitAddress(email);
+        var parsed = splitAddress(expandToken(email, input));
         var address = parsed.email || String(email || "");
         if (!address) return false;
         if (has(field, address)) {
@@ -251,56 +279,15 @@
         }
     }
 
-    function openMoveMenu(field, chip, anchor) {
-        closeMoveMenu();
-        moveMenu = document.createElement("div");
-        moveMenu.className = "recipient-move-menu";
-        moveMenu.setAttribute("role", "menu");
-        moveMenu.setAttribute("aria-label", mailT("mail-recipient-move-to", "Move to"));
-        ["to", "cc", "bcc"].forEach(function (target) {
-            var item = document.createElement("button");
-            item.type = "button";
-            item.setAttribute("role", "menuitem");
-            item.textContent = mailT(config(target).label, config(target).fallback);
-            item.disabled = target === field;
-            item.addEventListener("click", function (event) {
-                event.preventDefault();
-                moveChip(field, target, chip);
-            });
-            moveMenu.appendChild(item);
-        });
-        var rect = anchor.getBoundingClientRect();
-        moveMenu.style.left = (window.scrollX + rect.left) + "px";
-        moveMenu.style.top = (window.scrollY + rect.bottom + 4) + "px";
-        document.body.appendChild(moveMenu);
-        anchor.setAttribute("aria-expanded", "true");
-        var first = moveMenu.querySelector("button:not([disabled])");
-        if (first) first.focus();
-        moveMenu.addEventListener("keydown", function (event) {
-            if (event.key === "Escape") {
-                event.preventDefault();
-                closeMoveMenu();
-                anchor.focus();
-            }
-        });
-        document.addEventListener("click", closeMoveMenu, { once: true });
-    }
-
-    function closeMoveMenu() {
-        if (!moveMenu) return;
-        if (moveMenu.parentNode) moveMenu.parentNode.removeChild(moveMenu);
-        moveMenu = null;
-        var expanded = document.querySelectorAll(".recipient-chip-move[aria-expanded='true']");
-        for (var i = 0; i < expanded.length; i += 1) expanded[i].setAttribute("aria-expanded", "false");
-    }
-
+    /* #3819 — the move menu is its own module (06c), loaded after the chips.
+     * It renders inside the compose dialog's top layer and calls back here so
+     * the chip model and the outgoing payload stay the same list. */
     function moveChip(from, to, chip) {
         if (from === to || !chip) return;
         state[from] = state[from].filter(function (item) { return item.email !== chip.email; });
         if (!has(to, chip.email)) state[to].push(chip);
         render(from);
         render(to);
-        closeMoveMenu();
         if (!state[from].some(function (item) { return !item.valid; }) &&
             !state[to].some(function (item) { return !item.valid; })) {
             status(null, mailT("mail-recipient-moved", "Moved {address} to {field}.", {
@@ -318,10 +305,26 @@
         input.dataset.recipientChipsBound = "1";
         input.setAttribute("autocomplete", "off");
         input.setAttribute("aria-describedby", "compose-recipient-status");
+        /* #3828 — IME text is not an address until the composition ends. A
+         * blur while the candidate window is open used to commit the romaji
+         * fragment as an invalid chip and then the final text arrived again,
+         * so the draft held a bogus chip plus its own copy. Ignore commits
+         * while composing; the exact text stays pending for the draft. */
+        input.addEventListener("compositionstart", function () {
+            composing[field] = true;
+        });
+        input.addEventListener("compositionend", function () {
+            composing[field] = false;
+            if (/[,;\n\r]/.test(input.value)) commitInput(field);
+            else render(field);
+        });
         input.addEventListener("input", function () {
+            if (composing[field]) return;
             if (/[,;\n\r]/.test(input.value)) commitInput(field);
         });
         input.addEventListener("keydown", function (event) {
+            // Enter/Tab select an IME candidate; they are not a commit here.
+            if (composing[field]) return;
             if (event.key === "Enter" || event.key === "Tab") {
                 if (!input.value.trim()) {
                     if (event.key === "Enter") event.preventDefault();
@@ -363,26 +366,26 @@
             }
         });
         input.addEventListener("blur", function () {
+            if (composing[field]) {
+                // Keep the composition text exactly as typed; a commit here
+                // would turn an unfinished IME string into a chip.
+                composing[field] = false;
+                return;
+            }
             if (input.value.trim()) commitInput(field);
         });
     }
 
     function init() {
-        FIELDS.forEach(function (cfg) {
-            ensureHost(cfg.field);
-            bindInput(cfg.field);
-            render(cfg.field);
-        });
+        FIELDS.forEach(function (cfg) { ensureHost(cfg.field); bindInput(cfg.field); render(cfg.field); });
     }
 
     function reset() {
         state = { to: [], cc: [], bcc: [] };
+        composing = { to: false, cc: false, bcc: false };
         FIELDS.forEach(function (cfg) {
             var input = inputFor(cfg.field);
-            if (input) {
-                input.value = "";
-                input.removeAttribute("aria-invalid");
-            }
+            if (input) { input.value = ""; input.removeAttribute("aria-invalid"); }
             render(cfg.field);
         });
         status(null, "");
@@ -391,9 +394,7 @@
     function setValues(values) {
         reset();
         ["to", "cc", "bcc"].forEach(function (field) {
-            splitTokens(values && values[field] || "").forEach(function (token) {
-                addChip(field, token);
-            });
+            splitTokens(values && values[field] || "").forEach(function (token) { addChip(field, token); });
             render(field);
         });
     }
@@ -401,9 +402,7 @@
     function valueFor(field) {
         return state[field]
             .filter(function (chip) { return chip.valid; })
-            .map(function (chip) {
-                return chip.name ? chip.name + " <" + chip.email + ">" : chip.email;
-            })
+            .map(function (chip) { return chip.name ? chip.name + " <" + chip.email + ">" : chip.email; })
             .join(", ");
     }
 
@@ -432,6 +431,7 @@
         reset: reset,
         setValues: setValues,
         addToken: addToken,
+        moveChip: moveChip,
         valueFor: valueFor,
         hasInvalid: hasInvalid,
         syncInput: syncInput,

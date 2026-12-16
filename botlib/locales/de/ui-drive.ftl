@@ -93,6 +93,7 @@ drive-list-error-desc = Drive hat nicht rechtzeitig geantwortet. Prüfen Sie die
 drive-file-too-big = exceeds the 75 MB per-file Drive limit
 drive-upload-summary-failed = {done} uploaded, {failed} failed
 drive-upload-not-completed = Upload not completed
+drive-upload-target-fixed = Der Upload wird nach { $path } fortgesetzt. Ein Ordnerwechsel ändert das Ziel nicht.
 drive-close = Close
 
 # Shared folder grant (#3033, #3100)
@@ -126,3 +127,29 @@ drive-link-copied = Link in die Zwischenablage kopiert
 drive-copy-failed = Der Link konnte nicht in die Zwischenablage kopiert werden.
 drive-link-failed = Der Freigabelink konnte nicht erstellt werden.
 drive-share-link-title = Freigabelink
+
+# #3730 — next bounded page of immediate children
+drive-load-more = Mehr laden
+
+# #3718 — derived Office artifact classification
+artifact-classification-downgrade = Label angezeigt; das vollständige Wasserzeichen gilt für Vorschau und Export.
+artifact-classification-missing = Das Quelldokument hat keine Klassifizierung; die Vorschau ist nicht verfügbar.
+artifact-classification-expired = Diese gehostete Vorschau ist abgelaufen. Öffnen Sie das Quelldokument erneut für eine neue Vorschau.
+artifact-classification-level-public = Öffentlich
+artifact-classification-level-internal = Intern
+artifact-classification-level-confidential = Vertraulich
+artifact-classification-level-restricted = Eingeschränkt
+artifact-classification-unknown = Die Quellklassifizierung ist nicht erkannt; das Artefakt wurde nicht erzeugt.
+artifact-classification-view-denied = Sie haben keine Berechtigung, dieses Dokument anzuzeigen.
+artifact-classification-expiry-missing = Ein temporärer Export benötigt eine Ablaufrichtlinie, bevor er erzeugt werden kann.
+artifact-classification-label-missing = Die Klassifizierungsbezeichnung der Quelle fehlt; das Artefakt wurde nicht erzeugt.
+artifact-classification-label-missing-alt = Bitten Sie den Dokumenteigentümer, die Klassifizierungsbezeichnung festzulegen, und versuchen Sie es erneut.
+artifact-classification-search-excerpt = Ein Suchauszug würde die erforderliche Bezeichnung und das Wasserzeichen entfernen.
+artifact-classification-search-excerpt-alt = Öffnen Sie die gekennzeichnete Vorschau, statt einen Auszug zu indexieren.
+artifact-classification-reshare-policy = Die Quellrichtlinie erlaubt kein erneutes Teilen dieses Derivats.
+artifact-classification-reshare-audience = Die Quellrichtlinie verzeichnet kein genehmigtes Publikum für dieses Derivat.
+artifact-classification-print-denied = Drucken ist eine separate Berechtigung vom Anzeigen oder Exportieren.
+artifact-classification-download-denied = Eine dauerhafte Kopie erfordert eine ausdrückliche Download-Berechtigung.
+artifact-classification-export-denied = Exportieren ist eine separate Berechtigung vom Anzeigen, Drucken oder erneuten Teilen.
+artifact-classification-export-policy = Die Quellklassifizierungsrichtlinie autorisiert keinen Export.
+artifact-classification-export-policy-alt = Bitten Sie den Dokumenteigentümer um eine exportgenehmigte Kopie.

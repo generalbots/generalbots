@@ -13,75 +13,22 @@ graph LR
   attendance_sla_policies -->|org_id| organizations
   attendance_webhooks -.->|branch_id| branches
   attendance_webhooks -->|org_id| organizations
-  crm_accounts -->|bot_id| bots
-  crm_accounts -.->|branch_id| branches
-  crm_accounts -->|org_id| branches
-  crm_accounts -.->|owner_id| users
-  crm_activities -.->|account_id| crm_accounts
-  crm_activities -->|bot_id| bots
-  crm_activities -.->|branch_id| branches
-  crm_activities -.->|contact_id| crm_contacts
-  crm_activities -.->|lead_id| crm_leads
-  crm_activities -.->|opportunity_id| crm_opportunities
-  crm_activities -->|org_id| organizations
-  crm_activities -.->|owner_id| users
-  crm_audit_logs -->|branch_id| branches
-  crm_contacts -->|bot_id| bots
-  crm_contacts -.->|branch_id| branches
-  crm_contacts -->|org_id| branches
-  crm_contacts -.->|owner_id| users
-  crm_deal_segments -.->|branch_id| branches
-  crm_deal_segments -->|org_id| organizations
-  crm_deals -.->|account_id| crm_accounts
-  crm_deals -.->|am_id| users
-  crm_deals -.->|branch_id| branches
-  crm_deals -.->|contact_id| crm_contacts
-  crm_deals -.->|department_id| people_departments
-  crm_deals -.->|lead_id| crm_deals
-  crm_deals -->|org_id| branches
-  crm_deals -.->|owner_id| users
-  crm_deals -.->|segment_id| crm_deal_segments
-  crm_deals -.->|stage_id| crm_pipeline_stages
-  crm_leads -.->|account_id| crm_accounts
-  crm_leads -->|bot_id| bots
-  crm_leads -.->|branch_id| branches
-  crm_leads -.->|contact_id| crm_contacts
-  crm_leads -->|org_id| organizations
-  crm_leads -.->|owner_id| users
-  crm_leads -.->|stage_id| crm_pipeline_stages
-  crm_notes -.->|account_id| crm_accounts
-  crm_notes -.->|author_id| users
-  crm_notes -.->|branch_id| branches
-  crm_notes -.->|contact_id| crm_contacts
-  crm_notes -.->|lead_id| crm_leads
-  crm_notes -.->|opportunity_id| crm_opportunities
-  crm_notes -->|org_id| organizations
-  crm_opportunities -.->|account_id| crm_accounts
-  crm_opportunities -->|bot_id| bots
-  crm_opportunities -.->|branch_id| branches
-  crm_opportunities -.->|contact_id| crm_contacts
-  crm_opportunities -.->|lead_id| crm_leads
-  crm_opportunities -->|org_id| organizations
-  crm_opportunities -.->|owner_id| users
-  crm_opportunities -.->|stage_id| crm_pipeline_stages
-  crm_pipeline_stages -->|bot_id| bots
-  crm_pipeline_stages -.->|branch_id| branches
-  crm_pipeline_stages -->|org_id| organizations
   email_tracking -.->|campaign_id| marketing_campaigns
   email_tracking -.->|recipient_id| marketing_recipients
   marketing_campaign_events -->|campaign_id| marketing_campaigns
   marketing_campaigns -.->|branch_id| branches
-  marketing_campaigns -.->|deal_id| crm_deals
+  marketing_campaigns -.->|deal_id| xrm_deals
   marketing_campaigns -->|org_id| organizations
   marketing_contacts -->|branch_id| branches
   marketing_contacts -.->|list_id| marketing_lists
-  marketing_list_contacts -->|contact_id| crm_contacts
+  marketing_list_contacts -->|contact_id| xrm_contacts
   marketing_list_contacts -->|list_id| marketing_lists
   marketing_lists -.->|branch_id| branches
   marketing_lists -->|org_id| organizations
+  marketing_publish_keys -->|campaign_id| marketing_campaigns
   marketing_recipients -.->|campaign_id| marketing_campaigns
-  marketing_recipients -.->|contact_id| crm_contacts
-  marketing_recipients -.->|deal_id| crm_deals
+  marketing_recipients -.->|contact_id| xrm_contacts
+  marketing_recipients -.->|deal_id| xrm_deals
   marketing_templates -.->|branch_id| branches
   marketing_templates -->|org_id| organizations
   people -.->|branch_id| branches
@@ -110,6 +57,61 @@ graph LR
   people_time_off -.->|branch_id| branches
   people_time_off -->|org_id| organizations
   people_time_off -->|person_id| people
+  xrm_accounts -->|bot_id| bots
+  xrm_accounts -.->|branch_id| branches
+  xrm_accounts -->|org_id| branches
+  xrm_accounts -.->|owner_id| users
+  xrm_activities -.->|account_id| xrm_accounts
+  xrm_activities -->|bot_id| bots
+  xrm_activities -.->|branch_id| branches
+  xrm_activities -.->|contact_id| xrm_contacts
+  xrm_activities -.->|lead_id| xrm_leads
+  xrm_activities -.->|opportunity_id| xrm_opportunities
+  xrm_activities -->|org_id| organizations
+  xrm_activities -.->|owner_id| users
+  xrm_audit_logs -->|branch_id| branches
+  xrm_contacts -->|bot_id| bots
+  xrm_contacts -.->|branch_id| branches
+  xrm_contacts -->|org_id| branches
+  xrm_contacts -.->|owner_id| users
+  xrm_deal_segments -.->|branch_id| branches
+  xrm_deal_segments -->|org_id| organizations
+  xrm_deals -.->|account_id| xrm_accounts
+  xrm_deals -.->|am_id| users
+  xrm_deals -.->|branch_id| branches
+  xrm_deals -.->|contact_id| xrm_contacts
+  xrm_deals -.->|department_id| people_departments
+  xrm_deals -.->|lead_id| xrm_deals
+  xrm_deals -->|org_id| branches
+  xrm_deals -.->|owner_id| users
+  xrm_deals -.->|segment_id| xrm_deal_segments
+  xrm_deals -.->|stage_id| xrm_pipeline_stages
+  xrm_leads -.->|account_id| xrm_accounts
+  xrm_leads -->|bot_id| bots
+  xrm_leads -.->|branch_id| branches
+  xrm_leads -.->|contact_id| xrm_contacts
+  xrm_leads -->|org_id| organizations
+  xrm_leads -.->|owner_id| users
+  xrm_leads -.->|stage_id| xrm_pipeline_stages
+  xrm_notes -.->|account_id| xrm_accounts
+  xrm_notes -.->|author_id| users
+  xrm_notes -.->|branch_id| branches
+  xrm_notes -.->|contact_id| xrm_contacts
+  xrm_notes -.->|lead_id| xrm_leads
+  xrm_notes -.->|opportunity_id| xrm_opportunities
+  xrm_notes -->|org_id| organizations
+  xrm_opportunities -.->|account_id| xrm_accounts
+  xrm_opportunities -->|bot_id| bots
+  xrm_opportunities -.->|branch_id| branches
+  xrm_opportunities -.->|contact_id| xrm_contacts
+  xrm_opportunities -.->|lead_id| xrm_leads
+  xrm_opportunities -->|org_id| organizations
+  xrm_opportunities -.->|owner_id| users
+  xrm_opportunities -.->|stage_id| xrm_pipeline_stages
+  xrm_pipeline_stages -->|bot_id| bots
+  xrm_pipeline_stages -.->|branch_id| branches
+  xrm_pipeline_stages -->|org_id| organizations
+  xrm_pipeline_stages -.->|pipeline_id| xrm_pipelines
 ```
 
 | From | Column | To | Nullable | Source |
@@ -120,75 +122,22 @@ graph LR
 | `attendance_sla_policies` | `org_id` | `organizations` | no | migrations |
 | `attendance_webhooks` | `branch_id` | `branches` | yes | migrations |
 | `attendance_webhooks` | `org_id` | `organizations` | no | migrations |
-| `crm_accounts` | `bot_id` | `bots` | no | migrations |
-| `crm_accounts` | `branch_id` | `branches` | yes | migrations |
-| `crm_accounts` | `org_id` | `branches` | no | migrations |
-| `crm_accounts` | `owner_id` | `users` | yes | migrations |
-| `crm_activities` | `account_id` | `crm_accounts` | yes | migrations |
-| `crm_activities` | `bot_id` | `bots` | no | migrations |
-| `crm_activities` | `branch_id` | `branches` | yes | migrations |
-| `crm_activities` | `contact_id` | `crm_contacts` | yes | migrations |
-| `crm_activities` | `lead_id` | `crm_leads` | yes | migrations |
-| `crm_activities` | `opportunity_id` | `crm_opportunities` | yes | migrations |
-| `crm_activities` | `org_id` | `organizations` | no | migrations |
-| `crm_activities` | `owner_id` | `users` | yes | migrations |
-| `crm_audit_logs` | `branch_id` | `branches` | no | joinable! |
-| `crm_contacts` | `bot_id` | `bots` | no | migrations |
-| `crm_contacts` | `branch_id` | `branches` | yes | migrations |
-| `crm_contacts` | `org_id` | `branches` | no | migrations |
-| `crm_contacts` | `owner_id` | `users` | yes | migrations |
-| `crm_deal_segments` | `branch_id` | `branches` | yes | migrations |
-| `crm_deal_segments` | `org_id` | `organizations` | no | migrations |
-| `crm_deals` | `account_id` | `crm_accounts` | yes | migrations |
-| `crm_deals` | `am_id` | `users` | yes | migrations |
-| `crm_deals` | `branch_id` | `branches` | yes | migrations |
-| `crm_deals` | `contact_id` | `crm_contacts` | yes | migrations |
-| `crm_deals` | `department_id` | `people_departments` | yes | joinable! |
-| `crm_deals` | `lead_id` | `crm_deals` | yes | migrations |
-| `crm_deals` | `org_id` | `branches` | no | migrations |
-| `crm_deals` | `owner_id` | `users` | yes | migrations |
-| `crm_deals` | `segment_id` | `crm_deal_segments` | yes | migrations |
-| `crm_deals` | `stage_id` | `crm_pipeline_stages` | yes | migrations |
-| `crm_leads` | `account_id` | `crm_accounts` | yes | migrations |
-| `crm_leads` | `bot_id` | `bots` | no | migrations |
-| `crm_leads` | `branch_id` | `branches` | yes | migrations |
-| `crm_leads` | `contact_id` | `crm_contacts` | yes | migrations |
-| `crm_leads` | `org_id` | `organizations` | no | migrations |
-| `crm_leads` | `owner_id` | `users` | yes | migrations |
-| `crm_leads` | `stage_id` | `crm_pipeline_stages` | yes | migrations |
-| `crm_notes` | `account_id` | `crm_accounts` | yes | migrations |
-| `crm_notes` | `author_id` | `users` | yes | migrations |
-| `crm_notes` | `branch_id` | `branches` | yes | joinable! |
-| `crm_notes` | `contact_id` | `crm_contacts` | yes | migrations |
-| `crm_notes` | `lead_id` | `crm_leads` | yes | migrations |
-| `crm_notes` | `opportunity_id` | `crm_opportunities` | yes | migrations |
-| `crm_notes` | `org_id` | `organizations` | no | migrations |
-| `crm_opportunities` | `account_id` | `crm_accounts` | yes | migrations |
-| `crm_opportunities` | `bot_id` | `bots` | no | migrations |
-| `crm_opportunities` | `branch_id` | `branches` | yes | migrations |
-| `crm_opportunities` | `contact_id` | `crm_contacts` | yes | migrations |
-| `crm_opportunities` | `lead_id` | `crm_leads` | yes | migrations |
-| `crm_opportunities` | `org_id` | `organizations` | no | migrations |
-| `crm_opportunities` | `owner_id` | `users` | yes | migrations |
-| `crm_opportunities` | `stage_id` | `crm_pipeline_stages` | yes | migrations |
-| `crm_pipeline_stages` | `bot_id` | `bots` | no | migrations |
-| `crm_pipeline_stages` | `branch_id` | `branches` | yes | migrations |
-| `crm_pipeline_stages` | `org_id` | `organizations` | no | migrations |
 | `email_tracking` | `campaign_id` | `marketing_campaigns` | yes | migrations |
 | `email_tracking` | `recipient_id` | `marketing_recipients` | yes | migrations |
 | `marketing_campaign_events` | `campaign_id` | `marketing_campaigns` | no | migrations |
 | `marketing_campaigns` | `branch_id` | `branches` | yes | migrations |
-| `marketing_campaigns` | `deal_id` | `crm_deals` | yes | migrations |
+| `marketing_campaigns` | `deal_id` | `xrm_deals` | yes | migrations |
 | `marketing_campaigns` | `org_id` | `organizations` | no | migrations |
 | `marketing_contacts` | `branch_id` | `branches` | no | migrations |
 | `marketing_contacts` | `list_id` | `marketing_lists` | yes | migrations |
-| `marketing_list_contacts` | `contact_id` | `crm_contacts` | no | migrations |
+| `marketing_list_contacts` | `contact_id` | `xrm_contacts` | no | migrations |
 | `marketing_list_contacts` | `list_id` | `marketing_lists` | no | migrations |
 | `marketing_lists` | `branch_id` | `branches` | yes | migrations |
 | `marketing_lists` | `org_id` | `organizations` | no | migrations |
+| `marketing_publish_keys` | `campaign_id` | `marketing_campaigns` | no | migrations |
 | `marketing_recipients` | `campaign_id` | `marketing_campaigns` | yes | migrations |
-| `marketing_recipients` | `contact_id` | `crm_contacts` | yes | migrations |
-| `marketing_recipients` | `deal_id` | `crm_deals` | yes | migrations |
+| `marketing_recipients` | `contact_id` | `xrm_contacts` | yes | migrations |
+| `marketing_recipients` | `deal_id` | `xrm_deals` | yes | migrations |
 | `marketing_templates` | `branch_id` | `branches` | yes | migrations |
 | `marketing_templates` | `org_id` | `organizations` | no | migrations |
 | `people` | `branch_id` | `branches` | yes | joinable! |
@@ -217,3 +166,58 @@ graph LR
 | `people_time_off` | `branch_id` | `branches` | yes | joinable! |
 | `people_time_off` | `org_id` | `organizations` | no | migrations |
 | `people_time_off` | `person_id` | `people` | no | migrations |
+| `xrm_accounts` | `bot_id` | `bots` | no | migrations |
+| `xrm_accounts` | `branch_id` | `branches` | yes | migrations |
+| `xrm_accounts` | `org_id` | `branches` | no | migrations |
+| `xrm_accounts` | `owner_id` | `users` | yes | migrations |
+| `xrm_activities` | `account_id` | `xrm_accounts` | yes | migrations |
+| `xrm_activities` | `bot_id` | `bots` | no | migrations |
+| `xrm_activities` | `branch_id` | `branches` | yes | migrations |
+| `xrm_activities` | `contact_id` | `xrm_contacts` | yes | migrations |
+| `xrm_activities` | `lead_id` | `xrm_leads` | yes | migrations |
+| `xrm_activities` | `opportunity_id` | `xrm_opportunities` | yes | migrations |
+| `xrm_activities` | `org_id` | `organizations` | no | migrations |
+| `xrm_activities` | `owner_id` | `users` | yes | migrations |
+| `xrm_audit_logs` | `branch_id` | `branches` | no | joinable! |
+| `xrm_contacts` | `bot_id` | `bots` | no | migrations |
+| `xrm_contacts` | `branch_id` | `branches` | yes | migrations |
+| `xrm_contacts` | `org_id` | `branches` | no | migrations |
+| `xrm_contacts` | `owner_id` | `users` | yes | migrations |
+| `xrm_deal_segments` | `branch_id` | `branches` | yes | migrations |
+| `xrm_deal_segments` | `org_id` | `organizations` | no | migrations |
+| `xrm_deals` | `account_id` | `xrm_accounts` | yes | migrations |
+| `xrm_deals` | `am_id` | `users` | yes | migrations |
+| `xrm_deals` | `branch_id` | `branches` | yes | migrations |
+| `xrm_deals` | `contact_id` | `xrm_contacts` | yes | migrations |
+| `xrm_deals` | `department_id` | `people_departments` | yes | joinable! |
+| `xrm_deals` | `lead_id` | `xrm_deals` | yes | migrations |
+| `xrm_deals` | `org_id` | `branches` | no | migrations |
+| `xrm_deals` | `owner_id` | `users` | yes | migrations |
+| `xrm_deals` | `segment_id` | `xrm_deal_segments` | yes | migrations |
+| `xrm_deals` | `stage_id` | `xrm_pipeline_stages` | yes | migrations |
+| `xrm_leads` | `account_id` | `xrm_accounts` | yes | migrations |
+| `xrm_leads` | `bot_id` | `bots` | no | migrations |
+| `xrm_leads` | `branch_id` | `branches` | yes | migrations |
+| `xrm_leads` | `contact_id` | `xrm_contacts` | yes | migrations |
+| `xrm_leads` | `org_id` | `organizations` | no | migrations |
+| `xrm_leads` | `owner_id` | `users` | yes | migrations |
+| `xrm_leads` | `stage_id` | `xrm_pipeline_stages` | yes | migrations |
+| `xrm_notes` | `account_id` | `xrm_accounts` | yes | migrations |
+| `xrm_notes` | `author_id` | `users` | yes | migrations |
+| `xrm_notes` | `branch_id` | `branches` | yes | joinable! |
+| `xrm_notes` | `contact_id` | `xrm_contacts` | yes | migrations |
+| `xrm_notes` | `lead_id` | `xrm_leads` | yes | migrations |
+| `xrm_notes` | `opportunity_id` | `xrm_opportunities` | yes | migrations |
+| `xrm_notes` | `org_id` | `organizations` | no | migrations |
+| `xrm_opportunities` | `account_id` | `xrm_accounts` | yes | migrations |
+| `xrm_opportunities` | `bot_id` | `bots` | no | migrations |
+| `xrm_opportunities` | `branch_id` | `branches` | yes | migrations |
+| `xrm_opportunities` | `contact_id` | `xrm_contacts` | yes | migrations |
+| `xrm_opportunities` | `lead_id` | `xrm_leads` | yes | migrations |
+| `xrm_opportunities` | `org_id` | `organizations` | no | migrations |
+| `xrm_opportunities` | `owner_id` | `users` | yes | migrations |
+| `xrm_opportunities` | `stage_id` | `xrm_pipeline_stages` | yes | migrations |
+| `xrm_pipeline_stages` | `bot_id` | `bots` | no | migrations |
+| `xrm_pipeline_stages` | `branch_id` | `branches` | yes | migrations |
+| `xrm_pipeline_stages` | `org_id` | `organizations` | no | migrations |
+| `xrm_pipeline_stages` | `pipeline_id` | `xrm_pipelines` | yes | migrations |

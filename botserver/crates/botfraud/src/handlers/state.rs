@@ -56,6 +56,7 @@ mod tests {
             email: None,
             org_id: org.and_then(|value| Uuid::parse_str(value).ok()),
             branch_id: branch.and_then(|value| Uuid::parse_str(value).ok()),
+            bot_id: None,
             roles: Vec::new(),
             exp: chrono::Utc::now().timestamp() + 3600,
             jti: None,

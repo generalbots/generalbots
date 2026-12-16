@@ -43,6 +43,8 @@ class WindowManager {
 
   open(id, title, htmlContent, opts) {
     opts = opts || {};
+    const accessReason = WM.appAccessReason && WM.appAccessReason(opts.appId || id);
+    if (accessReason && !opts.accessPlaceholder) return;
     if (typeof window.isAppHidden === "function" && window.isAppHidden(id)) {
       if (window.GBToasts && typeof window.GBToasts.show === "function") {
         window.GBToasts.show("Not available", "This application is not part of this edition.", "info");
@@ -86,12 +88,15 @@ class WindowManager {
     const windowData = {
       id,
       title,
+      appId: opts.appId || id,
+      accessPlaceholder: opts.accessPlaceholder === true,
       ownerId: opts.ownerId || null,
       noMaximize: opts.noMaximize === true,
       isMinimized: false,
       isMaximized: false,
       isFullscreen: false,
       previousState: null,
+      floatingState: null,
       openedAt: Date.now(),
       dirty: false,
       dirtyReason: null,
@@ -137,6 +142,11 @@ class WindowManager {
       chat: "chat",
     };
     windowEl.dataset.windowLayout = APP_LAYOUT[id] || (opts.tool ? "tool" : "app");
+    // #3669 — the window carries the recorded transport, so app actions and
+    // diagnostics read the contract instead of probing the rendered body.
+    const transport = typeof WM.appTransportOf === "function" ? WM.appTransportOf(id) : "unknown";
+    windowEl.dataset.windowTransport = transport;
+    windowEl.setAttribute("data-gb-window-transport", transport);
 
     if (this.useGlassWindows) {
       windowEl.className = "window-element-glass";
@@ -172,7 +182,7 @@ class WindowManager {
       chat: { width: 1080, height: 800 },
       timer: { width: 360, height: 300 },
       timeclock: { width: 400, height: 320 },
-      calculator: { width: 320, height: 420 },
+      calculator: { width: 380, height: 560 },
       clock: { width: 360, height: 300 },
       notepad: { width: 420, height: 320 },
       settings: { width: 1000, height: 720 },
@@ -185,9 +195,30 @@ class WindowManager {
       sheet: { width: 1260, height: 840 },
     };
     const defSize = APP_DEFAULT_SIZE[id];
-    if (defSize) {
-      windowEl.style.width = `min(${defSize.width}px, calc(100vw - 40px))`;
-      windowEl.style.height = `min(${defSize.height}px, calc(100vh - 96px))`;
+    // #3661 — windows are positioned inside #desktop-content: clamp every size
+    // (default or explicit) to the workspace client box (border/scrollbar
+    // inset), not the viewport.
+    const wsMargin = 8;
+    const wsWidth = Math.max(160, Math.round(workspace.clientWidth || wRect.width || window.innerWidth));
+    const wsHeight = Math.max(120, Math.round(workspace.clientHeight || wRect.height || window.innerHeight));
+    const maxWidth = Math.max(160, wsWidth - wsMargin * 2);
+    const maxHeight = Math.max(120, wsHeight - wsMargin * 2);
+    const wantWidth = typeof opts.width === "number"
+      ? opts.width
+      : defSize ? defSize.width : null;
+    const wantHeight = typeof opts.height === "number"
+      ? opts.height
+      : defSize ? defSize.height : null;
+    if (wantWidth !== null) {
+      windowEl.style.width = `${Math.min(wantWidth, maxWidth)}px`;
+    }
+    if (wantHeight !== null) {
+      windowEl.style.height = `${Math.min(wantHeight, maxHeight)}px`;
+    }
+    // Apply the workspace clamp immediately, before the idle settle pass, so
+    // the first painted frame already keeps the window inside the workspace.
+    if (typeof this._clampWindowIntoView === "function") {
+      this._clampWindowIntoView(id);
     }
     if (id === "settings" || id === "admin") {
       windowEl.classList.add("window-settings-modal");
@@ -201,8 +232,10 @@ class WindowManager {
     this.focus(id);
     if (!opts.tool) this._trackRecent(id, title);
     const settleLayout = () => {
-      this._clampWindowIntoView(id);
       this._applyWindowPreference(id);
+      // #3661 — the settle pass always ends inside the workspace, after any
+      // preference (e.g. maximizing Chat) and after the launch geometry settled.
+      this._clampWindowIntoView(id);
     };
     if (typeof window.requestIdleCallback === "function") {
       window.requestIdleCallback(settleLayout, { timeout: 800 });

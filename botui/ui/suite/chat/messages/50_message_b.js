@@ -150,7 +150,7 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
     parsed = GBSanitize.html(parsed);
     parsed = convertNumberedLists(parsed);
     parsed = renderInlineMarkdown(parsed);
-    parsed = parsed.replace(/<br\s*\/?>/gi, '');
+    parsed = typeof normalizeHardBreaks === "function" ? normalizeHardBreaks(parsed) : parsed;
     parsed = renderMentionInMessage(parsed);
     parsed = renderDeepLinks(parsed);
     if (typeof renderVmFileLinks === "function") parsed = renderVmFileLinks(parsed);

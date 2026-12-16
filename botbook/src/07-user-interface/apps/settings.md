@@ -27,18 +27,31 @@ sidebar. Administration sections are hidden for non-administrators and the
 server checks authorization again on every request behind them — the hiding is a
 convenience, not the gate.
 
+## Shared window frame
+
+Settings uses the frame the Assistant renders. The section list is the left rail
+and **Find a setting** moves into the header, so destinations and commands stay
+apart. The rail collapses to 48px and remembers the choice; below 900px of frame
+width the same section model becomes one select and the old off-canvas drawer
+never opens, so the page cannot show two navigation systems.
+
 ## Appearance and wallpaper
 
-The **Appearance** section offers the themes and the wallpaper gallery. Applying
-a wallpaper changes the desktop background immediately, stores the choice in
+In **Appearance**, choose Light, Dark or System and select an accent independently.
+System follows changes to your operating system's color scheme. Default restores
+the Light scheme and the General Bots accent. Saved choices are shared by the
+desktop and Assistant in the same browser. Applying a wallpaper changes the desktop background immediately, stores the choice in
 `localStorage` under `gb-wallpaper`, and tells the desktop to repaint. The
 choice survives a reload and applies to every suite page of that browser.
 
 ### Finding a setting and previewing appearance
 
 The sidebar carries a **Find a setting** field (`/` or `Ctrl/Cmd+K`). It
-searches section names, card headings, control labels and select options, then
-jumps to the match and highlights the control.
+searches section names, card and group headings, control labels, descriptions
+and select options. Each result names the control Enter will focus — a nested
+toggle in a grouped card shows its own title, never the card heading — and
+describes that control's effect, with the section and group as supporting
+context. Enter jumps to the match and highlights the control.
 
 Theme, text size and compact density preview in place. While any of them differ
 from the values in effect when the section opened, a sticky footer shows the

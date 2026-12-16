@@ -69,3 +69,14 @@ docs-tables-a11y-table-n = Tabelle {$n}
 docs-tables-a11y-none = Dieses Dokument enthält keine Tabellen
 docs-tables-shortcut = Drücken Sie Strg+Alt+T, um die Tabellenwerkzeuge zu öffnen
 docs-tables-toolbar-hint = Tabelle bearbeiten — Zellen auswählen oder Cursor setzen
+
+docs-table-insert-title = Tabelle einfügen
+docs-table-rows = Zeilen
+docs-table-columns = Spalten
+docs-table-bounds = Körperzeilen 1–12 (eine Kopfzeile wird automatisch hinzugefügt) · Spalten 1–8
+docs-table-error-required = Geben Sie eine ganze Zahl für Zeilen und Spalten ein.
+docs-table-error-both = Zeilen müssen 1–12 und Spalten 1–8 sein, als ganze Zahlen.
+docs-table-error-rows = Zeilen müssen eine ganze Zahl von 1 bis 12 sein.
+docs-table-error-columns = Spalten müssen eine ganze Zahl von 1 bis 8 sein.
+docs-table-insert = Einfügen
+docs-table-header-numbered = Kopfzeile {$number}

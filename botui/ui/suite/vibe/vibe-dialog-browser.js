@@ -60,7 +60,7 @@
         go.addEventListener("click", navigate);
         var open = D.el("button", "vibe-btn", t("vibe-browser-open-app", "Open app ↗"));
         open.addEventListener("click", function () {
-            if (state.url) { var w = window.open(state.url, "_blank", "noopener,noreferrer"); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "main") : console.error("main", e); } } }
+            if (state.url) { var w = window.GBOpen.external(state.url); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "main") : console.error("main", e); } } }
         });
         var shot = D.el("button", "vibe-btn", t("vibe-browser-screenshot", "📸 Screenshot"));
         shot.addEventListener("click", screenshot);
@@ -162,9 +162,9 @@
                 var hasIndex = files.some(function (f) { return f === "index.html"; });
                 state.isNodeApp = !hasIndex && files.some(function (f) { return f === "package.json"; });
                 if (!hasIndex) return null;
-                var token = (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) || localStorage.getItem("token") || localStorage.getItem("id_token") || localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-                var base = window.location.origin + "/api/vibe/projects/" + encodeURIComponent(projectId) + "/serve/index.html";
-                return token ? base + "?token=" + encodeURIComponent(token) : base;
+                /* #3622 — same-origin serve route: the HttpOnly session cookie
+                 * authenticates the iframe, so the JWT never goes in the URL. */
+                return window.location.origin + "/api/vibe/projects/" + encodeURIComponent(projectId) + "/serve/index.html";
             })
             .catch(function () { return null; });
     }

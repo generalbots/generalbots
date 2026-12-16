@@ -105,20 +105,6 @@
 /* When the titlebar is present, hide the sidebar's own brand row */
 .gb-titlebar ~ .gb-app .gb-sidebar-brand { display: none; }
 
-/* ---- Dark variant for login page ----
- * Colours come from identity tokens, so the bar follows a live theme change
- * instead of the one-shot isDark() decision made when it was built. */
-.gb-titlebar--dark {
-    background: rgba(11, 11, 18, .85);
-    border-bottom-color: rgba(255, 255, 255, .08);
-    color: rgba(232, 232, 238, .6);
-}
-.gb-titlebar--dark .gb-titlebar-toggle { color: rgba(232, 232, 238, .6); }
-.gb-titlebar--dark .gb-titlebar-toggle:hover { background: rgba(255, 255, 255, .06); }
-.gb-titlebar--dark .gb-titlebar-wordmark { color: rgba(232, 232, 238, .5); }
-.gb-titlebar--dark .gb-titlebar-btn { color: rgba(232, 232, 238, .7); }
-.gb-titlebar--dark .gb-titlebar-btn:hover { background: rgba(255, 255, 255, .08); }
-.gb-titlebar--dark .gb-titlebar-btn--close:hover { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

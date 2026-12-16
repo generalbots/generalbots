@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::store::PgRunStore;
-use super::types::{api_error_db, user_from_headers, ApiError};
+use super::types::{api_error_db, ApiError};
 
 #[derive(Debug, Deserialize)]
 pub(super) struct CheckpointQuery {
@@ -30,8 +30,16 @@ pub(super) async fn list(
     Path(id): Path<String>,
     Query(query): Query<CheckpointQuery>,
 ) -> Result<Json<Value>, ApiError> {
-    let _user = user_from_headers(&headers)?;
     let locale = botcore::i18n::locale_from_headers(&headers);
+    // #3632 — the ledger may reveal another tenant's program output, so the
+    // run is authorized before it is read.
+    {
+        let mut conn = state
+            .conn
+            .get()
+            .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        super::authz::authorize_run(&mut conn, &headers, &id, &locale)?;
+    }
     let limit = checkpoint_page(query.limit);
     let store = PgRunStore::new(state.conn.clone());
     let rows = store.list_checkpoints(&id, limit).await.map_err(|error| {

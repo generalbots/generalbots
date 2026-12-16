@@ -97,6 +97,24 @@ mail-dialog-start-date = 开始日期
 mail-dialog-end-date = 结束日期
 
 # semantic i18n key (#2542)
+mail-autoreply-error-date-invalid = 请输入有效的开始日期和结束日期。
+
+# semantic i18n key (#2542)
+mail-autoreply-error-end-before-start = 请选择晚于开始日期的结束日期。
+
+# semantic i18n key (#2542)
+mail-autoreply-error-body = 请填写收件人将收到的回复内容。
+
+# semantic i18n key (#2542)
+mail-autoreply-saving = 正在保存…
+
+# semantic i18n key (#2542)
+mail-autoreply-saved = 自动回复设置已保存。
+
+# semantic i18n key (#2542)
+mail-autoreply-save-failed = 无法保存自动回复。请重试。
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = 仅发送给组织内的人员
 
 # semantic i18n key (#2542)
@@ -213,6 +231,19 @@ mail-signatures-empty-action = 创建签名
 mail-rules-empty-title = 还没有规则
 mail-rules-empty-desc = 规则会自动归档、加星或删除来信，例如某个发件人的所有邮件。
 mail-rules-empty-action = 创建规则
+mail-rules-error-title = 无法加载您的规则
+mail-rules-error-desc = 无法加载规则列表。请检查连接并重试。
+mail-rule-updating = 正在更新…
+mail-rule-enabled = 规则已启用
+mail-rule-disabled = 规则已停用
+mail-rule-update-failed = 无法更新规则。请重试。
+
+mail-rule-name-required = 请为规则命名。
+mail-rule-sender-required = 请输入发件人地址的一部分，例如 @company.com。
+mail-rule-scope-hint = 仅检查新收到的邮件。收件箱中已有的邮件不会被更改。
+mail-rule-effect = 匹配的新邮件将被处理为：{ $action }。
+mail-rule-created = 已创建规则“{ $name }”
+mail-rule-create-failed = 无法创建规则。请重试。
 
 mail-recipient-suggestions = Recipient suggestions
 
@@ -299,6 +330,7 @@ mail-recipient-source-recent = 最近
 mail-recipient-source-directory = 目录
 mail-recipient-scope = { $account } 的建议
 mail-recipient-invalid = { $address } 不是有效的电子邮件地址。
+mail-recipient-domain-unknown = { $address } 不是完整的电子邮件地址，且未配置组织域。
 mail-recipient-duplicate = { $address } 已经是收件人。
 mail-recipient-count = 已选择 { $count } 位收件人
 mail-recipient-added = 已添加 { $count } 个地址
@@ -307,17 +339,32 @@ mail-recipient-removed = 已移除 { $address }
 mail-recipient-moved = 已将 { $address } 移至 { $field }。
 mail-recipient-move = 移动收件人
 mail-recipient-move-to = 移至
+mail-recipient-move-heading = 将 { $address } 移至…
 mail-recipient-remove = 移除 { $address }
 mail-recipient-required = 请至少添加一位收件人。
 mail-recipient-fix-invalid = 发送前请修正高亮的地址：{ $address }
 mail-compose-minimize = 最小化
 mail-attachment-inline = 内嵌
+mail-attachment-unreadable = 无法读取 { $name }。邮件未发送：请移除此附件或重新选择文件。
+mail-attachment-unreadable-generic = 无法读取附件。邮件未发送：请移除该附件或重新选择文件。
 mail-schedule-date-required = 请选择日期和时间
 mail-schedule-datetime-invalid = 请选择有效的日期和时间
+mail-schedule-future-required = 请选择未来的日期和时间
+mail-schedule-unavailable = 定时发送不可用。邮件将保留在草稿中。
+mail-schedule-created = 已安排在 { $when }
 mail-draft-kept = 草稿已保存在此设备上
 mail-draft-restored = 草稿已恢复
+
+mail-compose-discard-title = 要丢弃这封草稿吗？
+mail-compose-discard-message = 将关闭编辑窗口，并删除尚未发送的收件人、主题、正文和附件，包括保存在此设备上的副本。
+mail-compose-discard-confirm = 丢弃草稿
+mail-compose-discard-cancel = 继续编辑
 mail-draft-unsent = 有未发送的草稿可用。
 mail-draft-restore-action = 恢复草稿
+mail-draft-replace-title = 替换正在撰写的回复？
+mail-draft-replace-message = 恢复“{ $subject }”？这会替换此窗口中的收件人、主题和正文。继续撰写即可保留你的回复。
+mail-draft-replace-confirm = 用草稿替换
+mail-draft-replace-cancel = 继续撰写回复
 mail-draft-attachment-missing = 请重新添加 { $name }：文件过大无法保存。
 mail-draft-local-failed = 草稿仅保留在此窗口中：浏览器存储已满。
 mail-signature-editor-title = 签名设计器
@@ -462,6 +509,24 @@ mail-assist-offline = 基于所选文本生成，未使用 AI 提供商。
 mail-assist-use-draft = 用作回复草稿
 mail-assist-disclaimer = AI 文本可能有误。发送前请核对事实、姓名、日期和附件。
 mail-assist-failed = 助手无法回答。请重试。
+mail-smart-reply-title = 智能回复
+mail-smart-reply-preparing = 正在准备建议…
+mail-smart-reply-unavailable = 智能回复不可用。请撰写回复或重试。
+mail-smart-reply-templates = 回复模板
+mail-smart-reply-question-1 = 好的 — 我可以帮忙。
+mail-smart-reply-question-2 = 我需要更多细节才能准确回答。您能说明一下吗？
+mail-smart-reply-question-3 = 我会核实事实并给出准确答复。
+mail-smart-reply-scheduling-1 = 提议的时间我可以。
+mail-smart-reply-scheduling-2 = 那个时间我不行。我们可以换一个吗？
+mail-smart-reply-scheduling-3 = 请确认您方便的时间。
+mail-smart-reply-thanks-1 = 不客气。
+mail-smart-reply-thanks-2 = 很高兴能帮上忙。
+mail-smart-reply-thanks-3 = 感谢更新。
+mail-smart-reply-data-1 = 我可以发送您需要的项目。
+mail-smart-reply-data-2 = 我会查看现有内容并分享。
+mail-smart-reply-data-3 = 您需要哪个项目？我想发送正确的那个。
+mail-smart-reply-stale = 消息已更改。请重新选择回复。
+mail-smart-reply-ready = 致 { $name } 的回复已准备好供审核
 mail-followup-title = 从此会话创建
 mail-followup-status = 已准备——尚未创建
 mail-followup-destination = 目标
@@ -500,6 +565,24 @@ mail-account-label = 邮箱
 mail-account-setup-hint = 填写邮箱地址以及提供商提供的收发件服务器名称。连接测试通过后才会保存。
 mail-accounts = 帐户
 mail-add-account = 添加帐户
+
+# First-run sender/setup failures (#3831) — no server field names here.
+mail-setup-missing-sender = 请添加电子邮件账户以发送此邮件。未发送任何内容。
+mail-setup-missing-sender-detail = 您的邮件仍保持打开。设置账户后，请检查邮件并点击发送。
+mail-setup-auth-expired = 您的邮件登录已过期或被拒绝。未发送任何内容。
+mail-setup-auth-expired-detail = 请重新登录该账户，然后重试发送。您的邮件仍保持打开。
+mail-setup-permission = 此账户无权发送邮件。未发送任何内容。
+mail-setup-permission-detail = 请使用其他发件人，或向管理员申请权限后重试。
+mail-setup-load-failed = 无法加载您的邮件账户。未发送任何内容。
+mail-setup-load-failed-detail = 请检查网络连接并重试。
+mail-setup-unreachable = 无法连接邮件服务器。未发送任何内容。
+mail-setup-unreachable-detail = 请检查网络连接和账户的服务器设置，然后重试。
+mail-setup-choose-account = 请选择要发送此邮件的账户。未发送任何内容。
+mail-setup-choose-account-detail = 请选择您的某个邮件账户，然后再次点击发送。
+mail-setup-choose-account-action = 选择账户
+mail-setup-loading = 正在加载您的邮件账户…
+mail-setup-unknown = 邮件服务无法发送此邮件。未发送任何内容。
+mail-setup-unknown-detail = 请重试。如果问题持续出现，请检查账户设置。
 mail-apply = 应用
 mail-archive-denied = 会话已过期。请重新登录后再归档邮件。
 mail-archive-done = 已归档。移动了 { $count } 个会话。
@@ -538,11 +621,16 @@ mail-chat-includes = 将添加的内容
 mail-chat-insert = 添加到回复草稿
 mail-chat-inserted = 已添加到回复草稿。请检查后发送。
 mail-chat-messages = 会话中的邮件：{ $count }
+mail-chat-opening = 正在打开会话…
 mail-chat-question = 你的问题
 mail-chat-question-prefix = 问题：{ $question }
+mail-chat-question-required = 请先输入问题。
 mail-chat-reference = 邮件：{ $subject }
 mail-chat-remove-context = 移除上下文
 mail-chat-review = 检查上下文后，将其添加到聊天草稿。
+mail-chat-review-empty = 请先在 Chat 中准备回复，然后在此检查。
+mail-chat-review-ready = 回复已准备好。添加到草稿前请先检查。
+mail-chat-review-stale = 准备回复时草稿已更改。请重新检查建议。
 mail-chat-sender = 发件人：{ $sender }
 mail-chat-type-mail = 邮件
 mail-chat-unavailable = 聊天当前不可用。请打开 Chat 后重试。
@@ -554,6 +642,7 @@ mail-count-one = 1 个会话
 mail-density-comfortable = 舒适
 mail-density-compact = 紧凑
 mail-draft-reply-chat = 为这封邮件起草回复
+mail-reply-target-required = 请选择要回复的邮件。
 mail-empty-setup-action = 添加邮箱
 mail-empty-setup-desc = 邮件需要邮箱才能读取。添加你的地址和提供商服务器名称；保存前会测试连接。
 mail-empty-setup-title = 连接你的第一个邮箱
@@ -596,6 +685,14 @@ mail-reading-pane-hide = 隐藏阅读窗格
 mail-reading-pane-show = 显示阅读窗格
 mail-refresh = 刷新
 mail-shortcut-archive = 归档会话
+mail-forwarded-message = 转发的邮件
+mail-forward-from = 发件人: { $value }
+mail-forward-date = 日期: { $value }
+mail-forward-subject = 主题: { $value }
+mail-forward-empty = 原始邮件没有正文。
+mail-forward-attachments = 附件: { $value }
+mail-forward-load-failed = 无法加载原始邮件，因此未转发。
+mail-forward-attachments-unnamed = 附件：已包含（文件名不可用）
 mail-shortcut-compose = 新邮件
 mail-shortcut-disabled-hint = 在输入框中输入时快捷键会暂停。
 mail-shortcut-forward = 转发
@@ -622,3 +719,19 @@ mail-tracking-prefs-saved = 通知设置已保存。
 mail-tracking-prefs-failed = 通知设置未保存。
 mail-count-selected = { $count } 项已选择
 mail-search-results = “{ $query }”的 { $count } 条结果
+mail-search-load-more = 加载更多
+mail-search-loaded = 已加载 { $count } 条“{ $query }”的结果
+mail-search-loaded-count = 已加载 { $count } 条
+
+# #3675 — Mail compose toolbar commands (mail keeps its own namespace).
+mail-command-attach = 附加文件
+mail-command-bold = 加粗
+mail-command-italic = 斜体
+mail-command-underline = 下划线
+mail-command-bulleted-list = 项目符号列表
+mail-command-numbered-list = 编号列表
+mail-command-insert-link = 插入链接
+mail-command-insert-image = 插入图片
+mail-command-insert-template = 插入模板
+mail-command-insert-signature = 插入签名
+mail-placeholder-email = you@example.com

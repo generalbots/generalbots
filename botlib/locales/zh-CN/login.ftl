@@ -19,6 +19,7 @@ login-auth-progress = 正在登录，请稍候…
 login-error-failed = 登录失败。请检查您的凭据。
 login-error-no-token = 登录成功,但未返回会话令牌。
 login-error-network = 网络错误:{error}
+login-error-timeout = 登录请求超时。请重试。
 signup-document-title = 创建账户 — General Bots Cloud
 signup-title = 创建账户
 signup-subtitle = 开始管理您的 General Bots Cloud

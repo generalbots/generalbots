@@ -15,34 +15,15 @@ pub(super) fn prepare_command(
     for arg in args {
         validate_arg(arg)?;
     }
+    validate_program_args(program, args)?;
 
-    #[cfg(target_os = "windows")]
-    let mut command = {
-        let node_root = std::env::var_os("ProgramFiles")
-            .map(std::path::PathBuf::from)
-            .map(|root| root.join("nodejs"));
-        let npm_cli = match program {
-            "npm" => Some("npm-cli.js"),
-            "npx" => Some("npx-cli.js"),
-            _ => None,
-        };
-        match (node_root, npm_cli) {
-            (Some(root), Some(cli)) if root.join("node.exe").is_file() => {
-                let mut command = std::process::Command::new(root.join("node.exe"));
-                command.arg(root.join("node_modules").join("npm").join("bin").join(cli));
-                command
-            }
-            // #1534: never fall back to executing the caller-named program.
-            // Without an absolute node.exe path the harness cannot run npm/npx,
-            // so the request fails instead of spawning an arbitrary binary.
-            _ => {
-                return Err(GuardError::CommandNotAllowed(format!(
-                    "{program}: Node.js is not installed under ProgramFiles"
-                )))
-            }
-        }
-    };
-    #[cfg(not(target_os = "windows"))]
+    // #1534 — the spawned executable always comes from `harness_executable`,
+    // i.e. a literal in `ALLOWED_COMMANDS`: request input selects an entry and
+    // never supplies the program that reaches the command line. On Windows the
+    // bare name is resolved through the child `PATH` set below. The previous
+    // `node.exe`-relative path existed only for npm/npx, which are no longer
+    // allowlisted (GHSA-hw47-fqcr-xc6x); keeping it here would have refused
+    // every remaining command on Windows.
     let mut command = std::process::Command::new(harness_executable(program)?);
 
     command.args(args).current_dir(cwd).env_clear();
@@ -110,7 +91,7 @@ mod allowlist_tests {
     #[cfg(not(target_os = "windows"))]
     #[test]
     fn builds_only_allowlisted_commands() {
-        for program in ["node", "npm", "npx"] {
+        for program in ["git", "cat", "ls", "tail"] {
             let command = prepare_command(
                 program,
                 &["--version".to_string()],
@@ -142,6 +123,6 @@ mod allowlist_tests {
     #[test]
     fn rejects_shell_metacharacters_in_arguments() {
         let args = vec!["ok".to_string(), "; rm -rf /".to_string()];
-        assert!(prepare_command("node", &args, std::path::Path::new("/tmp")).is_err());
+        assert!(prepare_command("git", &args, std::path::Path::new("/tmp")).is_err());
     }
 }

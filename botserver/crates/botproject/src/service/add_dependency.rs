@@ -15,6 +15,7 @@ impl ProjectService {
                     predecessor_id,
                     dependency_type,
                     lag_days,
+                    lag_working_ticks: None,
                 };
                 // Re-linking the same predecessor updates the existing edge
                 // instead of stacking duplicates (a task can only depend on a

@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/translation/translation.css" />
+<link rel="stylesheet" href="/suite/css/compact-forms.css?v=2" />
 <link rel="stylesheet" href="/suite/translation/translation-review.css" />
 <div class="gb-app gb-translation" data-gb-app="translation">
   <header class="gb-tr-header">
@@ -19,6 +20,7 @@
     <section class="gb-tr-panel gb-tr-compose" aria-labelledby="trComposeHeading">
       <h2 id="trComposeHeading" data-i18n="translation-new-draft"></h2>
 
+      <div class="gb-tr-compose-form">
       <label for="trTitle" data-i18n="translation-field-title"></label>
       <input id="trTitle" type="text" autocomplete="off" data-i18n-placeholder="translation-field-title-placeholder" />
 
@@ -64,7 +66,10 @@
         <button type="button" id="trGlossaryCreate" class="gb-tr-btn" data-i18n="translation-action-create-glossary"></button>
       </details>
 
-      <button type="button" id="trStart" class="gb-tr-btn gb-tr-btn-primary gb-tr-start" data-i18n="translation-action-start"></button>
+      <div class="gb-tr-start-footer">
+        <button type="button" id="trStart" class="gb-tr-btn gb-tr-btn-primary gb-tr-start" data-i18n="translation-action-start"></button>
+      </div>
+      </div>
 
       <h3 data-i18n="translation-drafts"></h3>
       <div id="trDrafts" class="gb-tr-drafts"></div>
@@ -82,6 +87,7 @@
         </div>
       </div>
 
+      <div class="gb-tr-review-form">
       <div id="trDraftMeta" class="gb-tr-meta"></div>
       <div id="trSegments" class="gb-tr-segments" role="list" data-i18n-aria-label="translation-segments"></div>
 
@@ -93,6 +99,7 @@
           <button type="button" id="trExportCsv" class="gb-tr-btn" data-i18n="translation-action-export-csv"></button>
           <button type="button" id="trExportText" class="gb-tr-btn" data-i18n="translation-action-export-text"></button>
         </div>
+      </div>
       </div>
 
       <h3 data-i18n="translation-versions"></h3>

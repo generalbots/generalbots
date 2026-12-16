@@ -112,14 +112,14 @@
     style.textContent = [
       "#gb-lock-screen[hidden]{display:none!important;pointer-events:none!important}",
       ".gb-lock-screen{cursor:default!important}.gb-lock-widget{max-width:380px;width:calc(100% - 40px)}",
-      ".gb-lock-reason{font-size:var(--text-xs,12px);color:#94a3b8;margin-top:10px}", ".gb-lock-form{margin-top:28px;display:flex;flex-direction:column;gap:12px;text-align:left}",
-      ".gb-lock-field{display:block}.gb-lock-label{display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px}",
-      ".gb-lock-field input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:8px;border:1px solid #475569;background:#0b1220;color:#e6e8ee;font-size:14px}",
-      ".gb-lock-field input:focus{outline:2px solid #6366f1;border-color:#6366f1}", ".gb-lock-actions{display:flex;gap:10px;margin-top:6px}",
-      ".gb-lock-actions button{flex:1;padding:10px 12px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#e6e8ee;font-size:14px;cursor:pointer}",
-      ".gb-lock-actions button[type=submit]{background:#4f46e5;border-color:#4f46e5}",
+      ".gb-lock-reason{font-size:var(--text-xs,12px);color:var(--id-muted);margin-top:10px}", ".gb-lock-form{margin-top:28px;display:flex;flex-direction:column;gap:12px;text-align:left}",
+      ".gb-lock-field{display:block}.gb-lock-label{display:block;font-size:12px;color:var(--id-text);margin-bottom:5px}",
+      ".gb-lock-field input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:var(--id-radius-sm);border:1px solid var(--id-line);background:var(--id-paper);color:var(--id-text);font-size:14px}",
+      ".gb-lock-field input:focus{box-shadow:var(--id-focus);border-color:var(--id-accent);outline:none}", ".gb-lock-actions{display:flex;gap:10px;margin-top:6px}",
+      ".gb-lock-actions button{flex:1;padding:10px 12px;border-radius:var(--id-radius-sm);border:1px solid var(--id-line);background:var(--id-surface-solid);color:var(--id-text);font-size:14px;cursor:pointer}",
+      ".gb-lock-actions button[type=submit]{background:var(--id-accent);border-color:var(--id-accent);color:var(--id-on-accent)}",
       ".gb-lock-actions button:hover{filter:brightness(1.12)}.gb-lock-actions button:disabled{opacity:.6;cursor:wait}",
-      ".gb-lock-status{min-height:1.3em;margin:6px 0 0;font-size:12px;color:#fca5a5}", '.gb-lock-status[data-level="info"]{color:#cbd5e1}.gb-lock-error-input{border-color:#ef4444!important}'
+      ".gb-lock-status{min-height:1.3em;margin:6px 0 0;font-size:12px;color:var(--id-danger-text)}", '.gb-lock-status[data-level="info"]{color:var(--id-text)}.gb-lock-error-input{border-color:var(--id-danger)!important}'
     ].join("");
     (document.head || document.body).appendChild(style);
   }
@@ -250,16 +250,11 @@
       });
       var body = {}; try { body = await response.json(); } catch {   }
       if (response.ok && body && body.access_token) {
-        jsonPut(ATTEMPT_KEY, { count: 0, until: 0 }, "session"); var local = area("local"), session = area("session");
-        try {
-          if (local) local.setItem(TOKEN_KEY, body.access_token);
-          if (session) session.setItem(TOKEN_KEY, body.access_token);
-          var wsToken = body.session_token || body.token || "";
-          if (wsToken.indexOf("eyJ") === 0) {
-            if (local) local.setItem("gb-ws-token", wsToken);
-            if (session) session.setItem("gb-ws-token", wsToken);
-          }
-        } catch (error) { logErr(error, "lock:token"); }
+        jsonPut(ATTEMPT_KEY, { count: 0, until: 0 }, "session");
+        /* #3622 — `/api/auth/login` sets the HttpOnly `gb-access-token` cookie
+         * on this same-origin response. The JWT and the legacy `gb-ws-token`
+         * copy stay out of localStorage/sessionStorage; later requests are
+         * authenticated by the cookie. */
         audit("unlock:ok"); unlock(); return;
       }
       var count = (attempts.count || 0) + 1, next = { count: count, until: 0 };

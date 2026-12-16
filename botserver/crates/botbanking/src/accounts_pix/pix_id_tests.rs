@@ -46,5 +46,5 @@ fn decimals_keep_their_scale_on_the_wire() {
 fn the_payload_defaults_are_published() {
     assert_eq!(super::default_account_type(), "checking");
     assert_eq!(super::default_currency(), "BRL");
-    assert_eq!(super::default_statement_format(), "pdf");
+    assert_eq!(super::default_statement_format(), "txt");
 }

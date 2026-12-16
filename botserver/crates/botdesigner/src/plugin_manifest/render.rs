@@ -29,8 +29,16 @@ pub(super) fn render_list(
     if let Some(marker) = upload {
         html.push_str(&format!(r#" data-plugin-upload="{marker}""#));
     }
-    html.push_str(r#" data-signing=""#);
-    html.push_str(if ctx.signing_configured { "configured" } else { "missing" });
+    // #3383 — the feature capability is stated explicitly instead of being
+    // inferred from an absent attribute. Details (signing) stay separate so a
+    // server that can manage plugins but cannot sign installs is still
+    // `supported` while the install controls fail closed.
+    html.push_str(r#" data-support="supported" data-signing=""#);
+    html.push_str(if ctx.signing_configured {
+        "configured"
+    } else {
+        "missing"
+    });
     html.push_str(r#"">"#);
 
     if !ctx.signing_configured {
@@ -87,20 +95,14 @@ fn render_runtime_registry(ctx: &ListContext<'_>) -> String {
                 )
             })
             .unwrap_or_default();
+        // One raw string: `concat!` disables implicit identifier capture,
+        // and every value here is a local captured by the format string.
         rows.push_str(&format!(
-            concat!(
-                r##"<li><strong>{name}</strong>"##,
-                r##" · <span data-i18n="plugins-usage-calls">Calls since start</span>: {calls}"##,
-                r##" · <span data-i18n="plugins-usage-bots">Bots</span>: {bots}"##,
-                r##" · <span data-i18n="plugins-usage-functions">Functions called</span>: {functions}"##,
-                "{error}</li>",
-            ),
+            r##"<li><strong>{name}</strong> · <span data-i18n="plugins-usage-calls">Calls since start</span>: {calls} · <span data-i18n="plugins-usage-bots">Bots</span>: {bots} · <span data-i18n="plugins-usage-functions">Functions called</span>: {functions}"##,
             name = html_escape(name),
-            calls = calls,
-            bots = bots,
-            functions = functions,
-            error = error,
         ));
+        rows.push_str(&error);
+        rows.push_str("</li>");
     }
     format!(
         concat!(
@@ -128,7 +130,11 @@ fn render_card(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
         "plugins-action-enable"
     };
     let toggle_label = if enabled { "Disable" } else { "Enable" };
-    let toggle_disabled = if ctx.signing_configured { "" } else { " disabled" };
+    let toggle_disabled = if ctx.signing_configured {
+        ""
+    } else {
+        " disabled"
+    };
     let enabled_state = if enabled { "enabled" } else { "disabled" };
     let usage = render_usage(manifest, ctx);
     let permissions_attr = manifest.permissions.join(", ");
@@ -356,7 +362,7 @@ fn signing_banner() -> String {
 /// one-line error (#3383).
 pub(super) fn signing_missing_panel(message: &str) -> String {
     format!(
-        r##"<div id="plugin-list" data-plugin-upload="denied" data-signing="missing"><div class="alert alert-error" role="alert">{message}</div>{banner}</div>"##,
+        r##"<div id="plugin-list" data-plugin-upload="denied" data-support="supported" data-signing="missing"><div class="alert alert-error" role="alert">{message}</div>{banner}</div>"##,
         message = html_escape(message),
         banner = signing_banner(),
     )

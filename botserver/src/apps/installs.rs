@@ -65,6 +65,7 @@ pub fn register<S: Clone + Send + Sync + 'static>(r: Router<S>) -> Router<S> {
     let router = router.merge(botuifragments::register(Router::new()));
     let router = router
         .route("/api/apps/catalog", get(catalog_handler))
+        .route("/api/apps/command-access", get(super::command_access::command_access))
         // #2965 — GET is the read-only status/list probe of the install
         // counters (no mutation, no caller data); it shares the stats
         // handler. POST records one install. Both verbs need an RBAC

@@ -108,7 +108,11 @@ pub(super) fn ensure_phase(
     }
 }
 
-pub(super) fn ensure_actor(actor: &str, expected: &str, action: &'static str) -> Result<(), ExerciseError> {
+pub(super) fn ensure_actor(
+    actor: &str,
+    expected: &str,
+    action: &'static str,
+) -> Result<(), ExerciseError> {
     if actor == expected {
         Ok(())
     } else {

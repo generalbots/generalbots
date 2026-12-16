@@ -300,5 +300,8 @@ mod test_support;
 #[path = "storage_docx_source_tests.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "storage_docx_source_table_tests.rs"]
+mod table_tests;
+#[cfg(test)]
 #[path = "storage_docx_refusal_tests.rs"]
 mod refusal_tests;

@@ -125,6 +125,7 @@
     function renderDetail(caseRow) {
         var host = document.getElementById('kyc-review-detail');
         if (!host) return;
+        if (host.parentElement && host.parentElement.setAttribute) host.parentElement.setAttribute('data-kyc-detail-open', caseRow ? 'true' : 'false');
         if (!caseRow) {
             host.hidden = true;
             host.innerHTML = '';
@@ -158,7 +159,7 @@
         host.innerHTML = '<header class="kyc-review-head"><h2>' +
             esc(caseRow.kind || t('xrm-kyc-heading', 'Identity check')) +
             '</h2><button type="button" class="kyc-btn" data-kyc-detail-close>' +
-            esc(t('action-close', 'Close')) + '</button></header>' +
+            esc(t('kyc-review-back', 'Back')) + '</button></header>' +
             '<p class="kyc-review-meta"><span class="kyc-badge ' +
             M.statusKey(caseRow.status) + '">' + esc(M.groupLabel(caseRow.status)) +
             '</span> · ' + esc(formatDate(caseRow.created_at)) + '</p>' +
@@ -199,18 +200,40 @@
         }
     }
 
-    function render(verifications) {
+    function render(verifications, options) {
         var grid = document.getElementById('verifications-grid');
         if (!grid) return;
-        var rows = Array.isArray(verifications) ? verifications : [];
+        var opts = options || {};
+        var nav = window.GBKycReviewNav;
+        var all = Array.isArray(verifications) ? verifications : [];
+        if (nav && opts.refresh && nav.onRefresh(all, selectedId, M).left) selectedId = null;
+        var rows = nav ? nav.visibleRows(all, M) : all;
+        var navHost = document.getElementById('kyc-review-nav');
+        if (nav && navHost) nav.renderBar(navHost, { rows: all, selectedId: selectedId, M: M, t: t, esc: esc, reliableCount: opts.reliableCount !== false });
         if (!rows.length) {
-            grid.innerHTML = '<div class="kyc-empty"><h3>' +
-                esc(t('xrm-kyc-no-verifications', 'No Verifications')) + '</h3><p>' +
-                esc(t('xrm-kyc-no-pending', 'No pending verifications at this time')) +
-                '</p></div>';
+            if (all.length && nav) {
+                grid.innerHTML = '<div class="kyc-empty"><h3>' +
+                    esc(t('xrm-kyc-no-verifications', 'No Verifications')) + '</h3><p>' +
+                    esc(t('kyc-review-filter-empty',
+                        'No pending cases. Turn off Pending only to see every case.')) + '</p></div>';
+            } else if (window.gbStates) {
+                window.gbStates.empty(grid, {
+                    icon: 'search',
+                    titleKey: 'xrm-kyc-no-verifications',
+                    titleFallback: 'No Verifications',
+                    descKey: 'xrm-kyc-no-pending',
+                    descFallback: 'No pending verifications at this time',
+                });
+            } else {
+                grid.innerHTML = '<div class="kyc-empty"><h3>' +
+                    esc(t('xrm-kyc-no-verifications', 'No Verifications')) + '</h3><p>' +
+                    esc(t('xrm-kyc-no-pending', 'No pending verifications at this time')) +
+                    '</p></div>';
+            }
             renderDetail(null);
             return;
         }
+        var scrollTop = grid.scrollTop || 0;
         var groups = {};
         rows.forEach(function (row) {
             var key = M.groupCase(row);
@@ -241,6 +264,7 @@
                         '</p></article>';
                 }).join('') + '</section>';
         }).join('');
+        grid.scrollTop = scrollTop;
         var current = rows.filter(function (row) {
             return String(row.id) === String(selectedId);
         })[0] || null;
@@ -248,10 +272,13 @@
         renderDetail(current);
     }
 
-    function currentRow() {
-        var rows = window._kyc && typeof window._kyc.getVerifications === 'function'
+    function allRows() {
+        return window._kyc && typeof window._kyc.getVerifications === 'function'
             ? window._kyc.getVerifications() : [];
-        return rows.filter(function (row) {
+    }
+
+    function currentRow() {
+        return allRows().filter(function (row) {
             return String(row.id) === String(selectedId);
         })[0] || null;
     }
@@ -268,12 +295,16 @@
     }
 
     function select(id) {
+        if (window.GBKycReviewNav) window.GBKycReviewNav.clearNotice();
         selectedId = id;
-        var rows = window._kyc && typeof window._kyc.getVerifications === 'function'
-            ? window._kyc.getVerifications() : [];
-        render(rows);
+        render(allRows());
         var card = document.querySelector('[data-kyc-select="' + String(id).replace(/"/g, '') + '"]');
         if (card) card.focus({ preventScroll: true });
+    }
+
+    function handleNav(action) {
+        var nav = window.GBKycReviewNav;
+        if (nav) nav.handleAction(action, { allRows: allRows, selectedId: function () { return selectedId; }, select: select, render: function (rows) { render(rows); }, hideDetail: function () { renderDetail(null); }, document: document, M: M });
     }
 
     async function recheckAccess(clearWhenDenied) {
@@ -303,9 +334,7 @@
                     'Access changed. The review detail was cleared.'), 'error');
             }
         }
-        var rows = window._kyc && typeof window._kyc.getVerifications === 'function'
-            ? window._kyc.getVerifications() : [];
-        render(rows);
+        render(allRows());
         return accessAllowed;
     }
 
@@ -320,6 +349,12 @@
 
     function bind() {
         document.addEventListener('click', function (event) {
+            var navBtn = event.target.closest && event.target.closest('[data-kyc-nav]');
+            if (navBtn) {
+                event.preventDefault();
+                handleNav(navBtn.getAttribute('data-kyc-nav'));
+                return;
+            }
             var card = event.target.closest && event.target.closest('[data-kyc-select]');
             if (card) {
                 event.preventDefault();
@@ -327,8 +362,7 @@
                 return;
             }
             if (event.target.closest('[data-kyc-detail-close]')) {
-                selectedId = null;
-                renderDetail(null);
+                handleNav('return-case');
                 return;
             }
             if (event.target.closest('[data-kyc-detail-action="approve"]') &&

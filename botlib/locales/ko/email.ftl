@@ -97,6 +97,24 @@ mail-dialog-start-date = 시작 날짜
 mail-dialog-end-date = 종료 날짜
 
 # semantic i18n key (#2542)
+mail-autoreply-error-date-invalid = 유효한 시작 날짜와 종료 날짜를 입력하세요.
+
+# semantic i18n key (#2542)
+mail-autoreply-error-end-before-start = 종료 날짜는 시작 날짜 이후로 선택하세요.
+
+# semantic i18n key (#2542)
+mail-autoreply-error-body = 받는 사람에게 전달될 답장을 작성하세요.
+
+# semantic i18n key (#2542)
+mail-autoreply-saving = 저장 중…
+
+# semantic i18n key (#2542)
+mail-autoreply-saved = 자동 응답 설정이 저장되었습니다.
+
+# semantic i18n key (#2542)
+mail-autoreply-save-failed = 자동 응답을 저장하지 못했습니다. 다시 시도하세요.
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = 조직 내 사용자에게만 보내기
 
 # semantic i18n key (#2542)
@@ -213,6 +231,19 @@ mail-signatures-empty-action = 서명 만들기
 mail-rules-empty-title = 아직 규칙이 없습니다
 mail-rules-empty-desc = 규칙은 수신 메일을 자동으로 분류, 별표, 삭제합니다. 예를 들어 특정 발신자의 모든 메일입니다.
 mail-rules-empty-action = 규칙 만들기
+mail-rules-error-title = 규칙을 불러오지 못했습니다
+mail-rules-error-desc = 규칙 목록을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.
+mail-rule-updating = 업데이트 중…
+mail-rule-enabled = 규칙을 사용 설정했습니다
+mail-rule-disabled = 규칙을 사용 중지했습니다
+mail-rule-update-failed = 규칙을 업데이트하지 못했습니다. 다시 시도하세요.
+
+mail-rule-name-required = 규칙 이름을 입력하세요.
+mail-rule-sender-required = 보낸 사람 주소의 일부를 입력하세요(예: @company.com).
+mail-rule-scope-hint = 새로 들어오는 메일만 확인합니다. 받은편지함에 이미 있는 메시지는 변경되지 않습니다.
+mail-rule-effect = 일치하는 새 메일은 다음으로 처리됩니다: { $action }.
+mail-rule-created = 규칙 “{ $name }” 생성됨
+mail-rule-create-failed = 규칙을 만들지 못했습니다. 다시 시도하세요.
 
 mail-recipient-suggestions = Recipient suggestions
 
@@ -299,6 +330,7 @@ mail-recipient-source-recent = 최근
 mail-recipient-source-directory = 디렉터리
 mail-recipient-scope = { $account } 추천
 mail-recipient-invalid = { $address } 은(는) 유효한 이메일 주소가 아닙니다.
+mail-recipient-domain-unknown = { $address } 은(는) 전체 이메일 주소가 아니며 조직 도메인이 설정되지 않았습니다.
 mail-recipient-duplicate = { $address } 은(는) 이미 수신자입니다.
 mail-recipient-count = { $count }명의 수신자 선택됨
 mail-recipient-added = { $count }개의 주소 추가됨
@@ -307,17 +339,32 @@ mail-recipient-removed = { $address } 삭제됨
 mail-recipient-moved = { $address } 을(를) { $field }(으)로 이동했습니다.
 mail-recipient-move = 수신자 이동
 mail-recipient-move-to = 이동 위치
+mail-recipient-move-heading = { $address } 이동 위치…
 mail-recipient-remove = { $address } 제거
 mail-recipient-required = 수신자를 하나 이상 추가하세요.
 mail-recipient-fix-invalid = 보내기 전에 표시된 주소를 수정하세요: { $address }
 mail-compose-minimize = 최소화
 mail-attachment-inline = 본문 내
+mail-attachment-unreadable = { $name } 파일을 읽을 수 없습니다. 메시지가 전송되지 않았습니다. 이 첨부 파일을 제거하거나 파일을 다시 선택하세요.
+mail-attachment-unreadable-generic = 첨부 파일을 읽을 수 없습니다. 메시지가 전송되지 않았습니다. 첨부 파일을 제거하거나 파일을 다시 선택하세요.
 mail-schedule-date-required = 날짜와 시간을 선택하세요
 mail-schedule-datetime-invalid = 유효한 날짜와 시간을 선택하세요
+mail-schedule-future-required = 미래의 날짜와 시간을 선택하세요
+mail-schedule-unavailable = 예약 전송을 사용할 수 없습니다. 메시지는 임시보관함에 남습니다.
+mail-schedule-created = { $when }에 예약됨
 mail-draft-kept = 이 기기에 임시 보관됨
 mail-draft-restored = 임시 보관 복원됨
+
+mail-compose-discard-title = 이 임시 보관을 삭제할까요?
+mail-compose-discard-message = 작성 창을 닫고 보내지 않은 받는 사람, 제목, 본문, 첨부 파일과 이 기기에 보관된 사본을 삭제합니다.
+mail-compose-discard-confirm = 임시 보관 삭제
+mail-compose-discard-cancel = 계속 편집
 mail-draft-unsent = 보내지 않은 임시 보관이 있습니다.
 mail-draft-restore-action = 임시 보관 복원
+mail-draft-replace-title = 작성 중인 답장을 바꾸시겠습니까?
+mail-draft-replace-message = “{ $subject }”을(를) 복원하시겠습니까? 이 창의 받는 사람, 제목, 본문이 바뀝니다. 계속 작성하면 답장은 유지됩니다.
+mail-draft-replace-confirm = 임시 보관으로 바꾸기
+mail-draft-replace-cancel = 답장 계속 작성
 mail-draft-attachment-missing = { $name } 을(를) 다시 첨부하세요: 너무 커서 보관할 수 없습니다.
 mail-draft-local-failed = 임시 보관은 이 창에만 남습니다: 브라우저 저장 공간이 가득 찼습니다.
 mail-signature-editor-title = 서명 디자이너
@@ -462,6 +509,24 @@ mail-assist-offline = AI 제공자 없이 선택한 텍스트로 만들었습니
 mail-assist-use-draft = 답장 초안으로 사용
 mail-assist-disclaimer = AI 텍스트는 틀릴 수 있습니다. 보내기 전에 사실, 이름, 날짜, 첨부를 확인하세요.
 mail-assist-failed = 어시스턴트가 답하지 못했습니다. 다시 시도하세요.
+mail-smart-reply-title = 스마트 답장
+mail-smart-reply-preparing = 제안을 준비하는 중…
+mail-smart-reply-unavailable = 스마트 답장을 사용할 수 없습니다. 답장을 작성하거나 다시 시도하세요.
+mail-smart-reply-templates = 답장 템플릿
+mail-smart-reply-question-1 = 네 — 도와드릴 수 있습니다.
+mail-smart-reply-question-2 = 정확히 답하려면 세부 정보가 하나 더 필요합니다. 알려주시겠어요?
+mail-smart-reply-question-3 = 사실을 확인하고 정확한 정보로 답변하겠습니다.
+mail-smart-reply-scheduling-1 = 제안한 시간은 괜찮습니다.
+mail-smart-reply-scheduling-2 = 그 시간은 어렵습니다. 다른 시간을 선택할 수 있을까요?
+mail-smart-reply-scheduling-3 = 가능한 시간을 확인해 주세요.
+mail-smart-reply-thanks-1 = 천만에요.
+mail-smart-reply-thanks-2 = 도움이 되었다니 기쁩니다.
+mail-smart-reply-thanks-3 = 업데이트 감사합니다.
+mail-smart-reply-data-1 = 요청한 항목을 보낼 수 있습니다.
+mail-smart-reply-data-2 = 제가 가진 것을 확인해 공유하겠습니다.
+mail-smart-reply-data-3 = 어떤 항목이 필요하신가요? 올바른 것을 보내고 싶습니다.
+mail-smart-reply-stale = 메시지가 변경되었습니다. 답장을 다시 선택하세요.
+mail-smart-reply-ready = { $name }에게 보낼 답장을 검토할 준비가 되었습니다
 mail-followup-title = 이 대화에서 만들기
 mail-followup-status = 준비됨 — 아직 생성되지 않음
 mail-followup-destination = 대상
@@ -500,6 +565,24 @@ mail-account-label = 메일함
 mail-account-setup-hint = 메일함 주소와 제공업체의 수신·발신 서버 이름을 입력하세요. 연결이 확인되기 전에는 저장되지 않습니다.
 mail-accounts = 계정
 mail-add-account = 계정 추가
+
+# First-run sender/setup failures (#3831) — no server field names here.
+mail-setup-missing-sender = 이 메시지를 보내려면 이메일 계정을 추가하세요. 아무것도 전송되지 않았습니다.
+mail-setup-missing-sender-detail = 메시지는 열려 있습니다. 계정을 설정한 후 내용을 확인하고 보내기를 누르세요.
+mail-setup-auth-expired = 메일 로그인이 만료되었거나 거부되었습니다. 아무것도 전송되지 않았습니다.
+mail-setup-auth-expired-detail = 계정에 다시 로그인한 후 보내기를 다시 시도하세요. 메시지는 열려 있습니다.
+mail-setup-permission = 이 계정은 메일을 보낼 권한이 없습니다. 아무것도 전송되지 않았습니다.
+mail-setup-permission-detail = 다른 발신자를 사용하거나 관리자에게 권한을 요청한 후 다시 시도하세요.
+mail-setup-load-failed = 메일 계정을 불러오지 못했습니다. 아무것도 전송되지 않았습니다.
+mail-setup-load-failed-detail = 연결을 확인하고 다시 시도하세요.
+mail-setup-unreachable = 메일 서버에 연결하지 못했습니다. 아무것도 전송되지 않았습니다.
+mail-setup-unreachable-detail = 연결과 계정의 서버 설정을 확인한 후 다시 시도하세요.
+mail-setup-choose-account = 이 메시지를 보낼 계정을 선택하세요. 아무것도 전송되지 않았습니다.
+mail-setup-choose-account-detail = 메일 계정 중 하나를 선택하고 보내기를 다시 누르세요.
+mail-setup-choose-account-action = 계정 선택
+mail-setup-loading = 메일 계정을 불러오는 중…
+mail-setup-unknown = 메일 서비스가 이 메시지를 보내지 못했습니다. 아무것도 전송되지 않았습니다.
+mail-setup-unknown-detail = 다시 시도하세요. 계속 문제가 있으면 계정 설정을 확인하세요.
 mail-apply = 적용
 mail-archive-denied = 세션이 만료되었습니다. 메일을 보관하려면 다시 로그인하세요.
 mail-archive-done = 보관했습니다. 대화 { $count }개를 옮겼습니다.
@@ -538,11 +621,16 @@ mail-chat-includes = 추가될 내용
 mail-chat-insert = 답장 초안에 추가
 mail-chat-inserted = 답장 초안에 추가했습니다. 검토한 뒤 보내세요.
 mail-chat-messages = 대화의 메시지: { $count }
+mail-chat-opening = 대화를 여는 중…
 mail-chat-question = 질문
 mail-chat-question-prefix = 질문: { $question }
+mail-chat-question-required = 먼저 질문을 입력하세요.
 mail-chat-reference = 메시지: { $subject }
 mail-chat-remove-context = 문맥 제거
 mail-chat-review = 문맥을 검토한 뒤 Chat 초안에 추가하세요.
+mail-chat-review-empty = 먼저 Chat에서 답장을 준비한 뒤 여기에서 검토하세요.
+mail-chat-review-ready = 답장이 준비되었습니다. 초안에 추가하기 전에 검토하세요.
+mail-chat-review-stale = 답장을 준비하는 동안 초안이 변경되었습니다. 제안을 다시 검토하세요.
 mail-chat-sender = 보낸 사람: { $sender }
 mail-chat-type-mail = 메일
 mail-chat-unavailable = 지금은 Chat을 사용할 수 없습니다. Chat을 열고 다시 시도하세요.
@@ -554,6 +642,7 @@ mail-count-one = 대화 1개
 mail-density-comfortable = 편안하게
 mail-density-compact = 촘촘하게
 mail-draft-reply-chat = 이 메시지에 답장 초안 작성
+mail-reply-target-required = 답장할 메시지를 선택하세요.
 mail-empty-setup-action = 메일함 추가
 mail-empty-setup-desc = 메일을 읽으려면 메일함이 필요합니다. 주소와 제공업체 서버 이름을 추가하세요. 저장 전에 연결을 확인합니다.
 mail-empty-setup-title = 첫 메일함 연결
@@ -596,6 +685,14 @@ mail-reading-pane-hide = 읽기 창 숨기기
 mail-reading-pane-show = 읽기 창 표시
 mail-refresh = 새로 고침
 mail-shortcut-archive = 대화 보관
+mail-forwarded-message = 전달된 메시지
+mail-forward-from = 보낸 사람: { $value }
+mail-forward-date = 날짜: { $value }
+mail-forward-subject = 제목: { $value }
+mail-forward-empty = 원본 메시지에 본문이 없습니다.
+mail-forward-attachments = 첨부 파일: { $value }
+mail-forward-load-failed = 원본 메시지를 불러오지 못해 전달하지 않았습니다.
+mail-forward-attachments-unnamed = 첨부 파일: 포함됨 (파일 이름 사용 불가)
 mail-shortcut-compose = 새 메시지
 mail-shortcut-disabled-hint = 입력란에 글을 쓰는 동안 단축키가 일시 중지됩니다.
 mail-shortcut-forward = 전달
@@ -622,3 +719,19 @@ mail-tracking-prefs-saved = 알림 설정을 저장했습니다.
 mail-tracking-prefs-failed = 알림 설정을 저장하지 못했습니다.
 mail-count-selected = { $count }개 선택됨
 mail-search-results = “{ $query }” 결과 { $count }개
+mail-search-load-more = 더 불러오기
+mail-search-loaded = “{ $query }”에서 { $count }개 불러옴
+mail-search-loaded-count = { $count }개 불러옴
+
+# #3675 — Mail compose toolbar commands (mail keeps its own namespace).
+mail-command-attach = 파일 첨부
+mail-command-bold = 굵게
+mail-command-italic = 기울임꼴
+mail-command-underline = 밑줄
+mail-command-bulleted-list = 글머리 기호 목록
+mail-command-numbered-list = 번호 매기기 목록
+mail-command-insert-link = 링크 삽입
+mail-command-insert-image = 이미지 삽입
+mail-command-insert-template = 템플릿 삽입
+mail-command-insert-signature = 서명 삽입
+mail-placeholder-email = you@example.com

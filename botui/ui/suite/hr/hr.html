@@ -2,15 +2,23 @@
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/hr/hr.css?v=3">
 <link rel="stylesheet" href="/suite/hr/hr-candidates.css?v=4">
-<div class="hr-app gb-app" data-gb-app="hr">
+<link rel="stylesheet" href="/suite/hr/hr-timeline.css?v=1">
+<link rel="stylesheet" href="/suite/hr/hr-review-progress.css?v=1">
+<link rel="stylesheet" href="/suite/css/gb-frame.css?v=1">
+<link rel="stylesheet" href="/suite/hr/hr-frame.css?v=1">
+<script src="/suite/js/gb-frame.js?v=1"></script>
+<script src="/suite/js/gb-frame-apps.js?v=1"></script>
+<div class="hr-app gb-app" data-gb-app="hr" data-gb-frame="hr">
 <header class="app-header">
 <h1 data-i18n="hr-management-title">HR Management</h1>
 <div class="header-meta">
-<span class="header-meta-item">Cycle: <strong data-i18n="hr-cycle-q1-2025-review">Q1 2025 review</strong></span>
-<span class="header-meta-item">Open positions: <strong id="hrOpenPositions">--</strong></span>
-<span class="header-meta-item">Updated: <strong id="hrUpdated">--</strong></span>
+<span class="header-meta-item"><span data-i18n="hr-dashboard-cycle">Review cycle</span>: <strong id="hrCycle">--</strong></span>
+<span class="header-meta-item"><span data-i18n="hr-stat-open-requisitions">Open requisitions</span>: <strong id="hrOpenPositions">--</strong></span>
+<span class="header-meta-item"><span data-i18n="hr-dashboard-source-updated">Source updated</span>: <strong id="hrUpdated">--</strong></span>
+<span class="header-meta-item"><span data-i18n="hr-refreshed-label">Refreshed</span>: <strong id="hrRefreshed">--</strong></span>
+<span class="header-meta-item hr-sync-status" id="hrSyncStatus" role="status" aria-live="polite" hidden></span>
 </div>
-<button class="btn-refresh" id="refreshBtn">&#8635;</button>
+<button class="btn-refresh" id="refreshBtn" data-i18n-aria-label="action-refresh">&#8635;</button>
 </header>
 <nav class="tab-bar">
 <button class="tab active" data-tab="employees" data-i18n="xrm-account-employees">Employees</button>
@@ -21,13 +29,15 @@
 <button class="tab" data-tab="benefits" data-i18n="hr-tab-benefits">Benefits</button>
 <button class="tab" data-tab="training" data-i18n="products-cat-training">Training</button>
 <button class="tab" data-tab="reports" data-i18n="analytics-reports">Reports</button>
+<button class="tab" data-tab="timeline" data-i18n="hr-timeline-tab">Timeline</button>
 </nav>
+<div class="hr-frame-content">
 <section class="hr-stats">
 <article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-stat-headcount">Headcount</span><span class="hr-stat-value" id="hr-stat-headcount">--</span></article>
-<article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-stat-on-leave-today">On leave today</span><span class="hr-stat-value orange" id="hr-stat-leave">--</span></article>
+<article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-dashboard-on-leave">On leave</span><span class="hr-stat-value orange" id="hr-stat-leave">--</span></article>
 <article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-stat-open-requisitions">Open requisitions</span><span class="hr-stat-value blue" id="hr-stat-reqs">--</span></article>
 <article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-stat-pending-reviews">Pending reviews</span><span class="hr-stat-value purple" id="hr-stat-reviews">--</span></article>
-<article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-stat-turnover-90d">Turnover (90d)</span><span class="hr-stat-value red" id="hr-stat-turnover">--%</span></article>
+<article class="hr-stat-card"><span class="hr-stat-label" data-i18n="hr-stat-turnover-90d">Turnover (90d)</span><span class="hr-stat-value red" id="hr-stat-turnover" data-i18n="status-unavailable">Unavailable</span></article>
 </section>
 <main class="tab-content">
 <section class="tab-panel active" id="panel-employees">
@@ -144,6 +154,27 @@
 </div>
 </div>
 </section>
+<section class="tab-panel" id="panel-timeline" aria-labelledby="hr-timeline-heading">
+<div class="section-header">
+<h2 id="hr-timeline-heading" data-i18n="hr-timeline-title">Employee timeline</h2>
+<div class="hr-timeline-views" role="group" data-i18n-aria-label="hr-timeline-view">
+<button type="button" class="btn-secondary is-active" data-timeline-view="employee" aria-pressed="true" data-i18n="hr-timeline-view-employee">Employee</button>
+<button type="button" class="btn-secondary" data-timeline-view="manager" aria-pressed="false" data-i18n="hr-timeline-view-manager">Manager</button>
+</div>
+</div>
+<div class="emp-toolbar hr-timeline-filters">
+<label class="hr-timeline-filter"><span data-i18n="hr-timeline-employee-label">Employee</span>
+<select class="filter-select" id="timelineEmployee"></select></label>
+<label class="hr-timeline-filter"><span data-i18n="hr-timeline-dept-label">Department</span>
+<select class="filter-select" id="timelineDept"></select></label>
+<label class="hr-timeline-filter"><span data-i18n="hr-timeline-owner-filter">Owner</span>
+<select class="filter-select" id="timelineOwner"></select></label>
+</div>
+<p class="hr-timeline-next" id="timelineNext"></p>
+<p class="hr-timeline-status" id="timelineStatus" role="status" aria-live="polite"></p>
+<div id="timelineList"></div>
+<p class="hr-timeline-note" data-i18n="hr-timeline-private-note">Private reviewer notes and recruiting history are not part of this timeline.</p>
+</section>
 <section class="tab-panel" id="panel-recruitment">
 <div class="section-header">
 <h2 data-i18n="hr-job-postings">Job Postings</h2>
@@ -202,6 +233,16 @@
 <h2 data-i18n="hr-goal-completion">Goal Completion</h2>
 </div>
 <div class="goals-grid" id="goalsGrid"></div>
+<div class="section-header" style="margin-top:24px">
+<h2 data-i18n="hr-review-progress-title">Review progress</h2>
+<span class="hr-review-count" id="hrReviewCount" role="status" aria-live="polite"></span>
+</div>
+<p class="hr-review-hint" data-i18n="hr-review-progress-hint">Open a person to read the dated evidence, add your input and agree on follow-ups.</p>
+<div class="hr-review-layout">
+<div class="hr-review-roster" id="hrReviewRoster" data-i18n-aria-label="hr-review-roster-title" aria-label="Review roster"></div>
+<aside class="hr-review-detail" id="hrReviewDetail" aria-live="polite" hidden></aside>
+</div>
+<p class="hr-review-status" id="hrReviewStatus" role="status" aria-live="polite"></p>
 </section>
 <section class="tab-panel" id="panel-payroll">
 <div class="section-header">
@@ -251,19 +292,24 @@
 </section>
 </main>
 </div>
+</div>
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/data-table.js?v=1"></script>
-<script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/hr/modules/01_state_utils.js?v=3"></script>
-<script src="/suite/hr/modules/02_employees_shell.js"></script>
+<script src="/suite/js/entity-chat.js?v=2"></script>
+<script src="/suite/hr/modules/01_state_utils.js?v=4"></script>
+<script src="/suite/hr/modules/02_employees_shell.js?v=2"></script>
 <script src="/suite/hr/modules/03_tables.js"></script>
 <script src="/suite/hr/modules/04_recruitment.js"></script>
 <script src="/suite/hr/modules/04_candidates.js?v=3"></script>
 <script src="/suite/hr/modules/05_attendance_perf.js"></script>
+<script src="/suite/hr/modules/08_timeline.js?v=1"></script>
+<script src="/suite/hr/modules/08_timeline_view.js?v=1"></script>
 <script src="/suite/hr/modules/06_boot.js"></script>
 <div id="hr-chat-host" class="hr-chat-host" aria-live="polite"></div>
-<script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/hr/modules/07_candidate_actions.js?v=2"></script>
 <script src="/suite/hr/modules/07_chat.js"></script>
+<script src="/suite/hr/modules/08_review_progress.js?v=1"></script>
+<script src="/suite/hr/modules/08b_review_progress_render.js?v=1"></script>
+<script src="/suite/hr/modules/08c_review_progress_actions.js?v=1"></script>
 

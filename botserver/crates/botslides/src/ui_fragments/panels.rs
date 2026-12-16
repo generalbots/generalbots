@@ -153,7 +153,7 @@ pub async fn handle_slide_sorter<D: crate::storage::DriveOps>(
 <h3 style="margin:0;color:#f8fafc;font-size:16px;">Organize Slides</h3>
 <button type="button" onclick="this.closest('#slides-modal-container').innerHTML=''" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:18px;">×</button>
 </div>
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;">"##,
+<div class="sl-sorter-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;max-height:70vh;overflow:auto;">"##,
         pid = html_escape(pid)
     );
     for (i, slide) in slides.iter().enumerate() {

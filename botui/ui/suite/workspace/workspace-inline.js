@@ -8,6 +8,8 @@
     var currentPageId = null;
     var currentBlocks = [];
     var saveTimer = null;
+    var pendingSave = null;
+    var pageRequestSeq = 0;
 
     function status(text) {
         var host = document.getElementById("page-save-status");
@@ -215,36 +217,66 @@
         });
     }
 
-    function openWorkspacePage(pageId) {
-        if (!pageId) return;
-        currentPageId = pageId;
-        document.querySelectorAll(".page-title").forEach(function (link) {
-            link.classList.toggle("active", link.dataset.pageId === pageId);
+    function setEditorBusy(busy) {
+        var content = document.getElementById("page-content");
+        var title = document.getElementById("page-title");
+        var favorite = document.getElementById("favorite-page-btn");
+        var blocks = document.getElementById("blocks-container");
+        if (content) content.setAttribute("aria-busy", busy ? "true" : "false");
+        if (title) title.disabled = busy;
+        if (favorite) favorite.disabled = busy;
+        if (!blocks) return;
+        blocks.setAttribute("aria-busy", busy ? "true" : "false");
+        blocks.querySelectorAll(".block").forEach(function (block) {
+            if (block.getAttribute("data-block-opaque") === "1") return;
+            block.setAttribute("contenteditable", busy ? "false" : "true");
         });
-        fetch("/api/ui/pages/" + encodeURIComponent(pageId) + "/editor", {
-            credentials: "same-origin",
-            headers: { Accept: "application/json" },
-        })
-            .then(function (response) {
-                if (!response.ok) throw new Error(wsT("workspace-open-failed", "Could not open page"));
-                return response.json();
-            })
-            .then(function (page) {
-                var title = document.getElementById("page-title");
-                if (title) title.value = page.title || wsT("workspace-untitled", "Untitled");
-                renderBlocks(page.blocks || []);
-                updateFavorite(Boolean(page.favorite));
-                status(wsT("workspace-opened", "Opened"));
-                refreshSidebar();
-            })
-            .catch(function () {
-                status(wsT("workspace-open-failed", "Could not open page"));
-            });
     }
 
-    function savePage(payload) {
-        if (!currentPageId) return Promise.resolve();
-        return fetch("/api/ui/pages/" + encodeURIComponent(currentPageId) + "/editor", {
+    function setActivePage(pageId) {
+        document.querySelectorAll(".page-title").forEach(function (link) {
+            link.classList.toggle("active", Boolean(pageId) && link.dataset.pageId === pageId);
+        });
+    }
+
+    function openWorkspacePage(pageId) {
+        if (!pageId) return;
+        var previousPageId = currentPageId;
+        var ticket = ++pageRequestSeq;
+        setEditorBusy(true);
+        status(wsT("workspace-opening", "Opening page…"));
+        Promise.resolve(flushPendingSave()).then(function () {
+            return fetch("/api/ui/pages/" + encodeURIComponent(pageId) + "/editor", {
+                credentials: "same-origin",
+                headers: { Accept: "application/json" },
+            });
+        }).then(function (response) {
+            if (!response.ok) throw new Error(wsT("workspace-open-failed", "Could not open page"));
+            return response.json();
+        }).then(function (page) {
+            if (ticket !== pageRequestSeq) return;
+            currentPageId = pageId;
+            setActivePage(pageId);
+            var title = document.getElementById("page-title");
+            if (title) title.value = page.title || wsT("workspace-untitled", "Untitled");
+            renderBlocks(page.blocks || []);
+            updateFavorite(Boolean(page.favorite));
+            setEditorBusy(false);
+            status(wsT("workspace-opened", "Opened"));
+            refreshSidebar();
+        }).catch(function () {
+            if (ticket !== pageRequestSeq) return;
+            currentPageId = previousPageId;
+            setActivePage(previousPageId);
+            setEditorBusy(false);
+            status(wsT("workspace-open-failed", "Could not open page"));
+        });
+    }
+
+    function savePage(payload, pageId) {
+        var targetPageId = pageId || currentPageId;
+        if (!targetPageId) return Promise.resolve();
+        return fetch("/api/ui/pages/" + encodeURIComponent(targetPageId) + "/editor", {
             method: "PUT",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -257,10 +289,16 @@
     }
 
     function scheduleBlockSave() {
+        var pageId = currentPageId;
+        if (!pageId) return;
+        pendingSave = { pageId: pageId, blocks: collectBlocks() };
         clearTimeout(saveTimer);
         saveTimer = setTimeout(function () {
+            var save = pendingSave;
             saveTimer = null;
-            savePage({ blocks: collectBlocks() }).catch(function () {
+            pendingSave = null;
+            if (!save) return;
+            savePage({ blocks: save.blocks }, save.pageId).catch(function () {
                 status(wsT("workspace-save-failed", "Save failed"));
             });
         }, 600);
@@ -270,9 +308,12 @@
     // a pending save and the server can keep writing placement columns only (#3550).
     function flushPendingSave() {
         if (!saveTimer) return Promise.resolve();
+        var save = pendingSave;
         clearTimeout(saveTimer);
         saveTimer = null;
-        return savePage({ blocks: collectBlocks() }).catch(function () {
+        pendingSave = null;
+        if (!save) return Promise.resolve();
+        return savePage({ blocks: save.blocks }, save.pageId).catch(function () {
             status(wsT("workspace-save-failed", "Save failed"));
             var error = new Error("save-failed");
             error.code = "save-failed";
@@ -428,16 +469,10 @@
         setMembersPanel(false, true);
     };
 
+    /* #3596 — workspace-members.js owns the toggle/close/load bindings. Only
+       mirror the initial collapsed state here; binding the same controls twice
+       made one click open and immediately close the panel. */
     function initMembersPanel() {
-        var toggle = document.getElementById("members-panel-toggle");
-        var close = document.getElementById("members-panel-close");
-        if (toggle) {
-            toggle.addEventListener("click", function (event) {
-                event.preventDefault();
-                window.toggleMembersPanel();
-            });
-        }
-        if (close) close.addEventListener("click", function () { window.closeMembersPanel(); });
         var panel = document.getElementById("members-panel");
         if (panel) setMembersPanel(!panel.classList.contains("collapsed"), false);
     }

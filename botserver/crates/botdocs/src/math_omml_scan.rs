@@ -237,9 +237,24 @@ pub fn document_paragraph_math(document_xml: &str) -> Vec<Vec<MathBlock>> {
     result
 }
 
+/// `<w:br/>` is a line break inside one paragraph. It has no `w:t` text, so the
+/// importer used to concatenate the words around it ("one" + "two") and the
+/// line break disappeared when the file was opened for editing (#3811).
+fn is_word_line_break(tag: &Tag) -> bool {
+    if tag.closing || tag.local != "br" {
+        return false;
+    }
+    tag.body
+        .split(|c: char| c.is_whitespace() || c == '/')
+        .find(|part| !part.is_empty())
+        .unwrap_or("")
+        == "w:br"
+}
+
 /// Converts one `w:p` fragment into inline HTML: its `w:t` text plus a
 /// `span.docs-eq` at each equation's position. Nothing else is copied, which is
-/// what the old text-only importer did for every run.
+/// what the old text-only importer did for every run, except a `w:br`, which
+/// becomes `<br>` so the break survives the import.
 pub fn paragraph_inline_html(paragraph_xml: &str) -> String {
     enum Piece {
         Text(String),
@@ -261,6 +276,11 @@ pub fn paragraph_inline_html(paragraph_xml: &str) -> String {
                 pos = close.end;
                 continue;
             }
+        }
+        if is_word_line_break(&tag) {
+            pieces.push((tag.start, tag.end, Piece::Text("<br>".to_string())));
+            pos = tag.end;
+            continue;
         }
         pos = tag.end;
     }

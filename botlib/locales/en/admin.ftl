@@ -1074,3 +1074,6 @@ admin-billing-dashboard-placeholder-critical = 90
 admin-billing-dashboard-placeholder-exceeded = 100
 # semantic i18n key (#2542)
 admin-billing-dashboard-toggle-breakdown-view = Toggle breakdown view
+
+# #3618 — accounts permission list entry
+admin-accounts-delete-posts = Delete posts

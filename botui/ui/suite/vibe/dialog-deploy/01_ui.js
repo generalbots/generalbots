@@ -19,7 +19,14 @@
         sel.style.width = "100%";
         sel.addEventListener("change", function () {
             M.state.projectId = sel.value || null;
+            var label = document.getElementById("vibeDeployLabel");
+            var project = M.state.projects.find(function (item) { return item.id === M.state.projectId; });
+            if (label) {
+                label.textContent = project ? project.name : "no project";
+                label.className = project ? "vibe-status ok" : "vibe-status info";
+            }
             M.loadHistory();
+            M.loadSecurity();
         });
         projBar.innerHTML = "<div style='font-size: var(--id-text-xs);color:var(--text-muted);margin-bottom:6px'>project</div>";
         projBar.appendChild(sel);

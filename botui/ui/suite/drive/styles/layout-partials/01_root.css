@@ -3,6 +3,9 @@
 
 :root {
   --drive-sidebar-width: 240px;
+  /* #3759 — collapsed Explorer sidebar: one icon column, never zero-width, so
+     the collapse control stays reachable and the file area keeps the rest. */
+  --drive-sidebar-rail-width: 56px;
   --drive-tab-height: 48px;
   --drive-card-radius: var(--id-radius-sm);
   --drive-shadow-sm: var(--id-shadow-card);

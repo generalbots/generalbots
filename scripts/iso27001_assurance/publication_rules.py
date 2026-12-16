@@ -78,14 +78,16 @@ def check_compliance(text: str, today: date) -> list[str]:
     return errors
 
 
-def check_production(text: str) -> list[str]:
+def check_production(text: str, today: date | None = None) -> list[str]:
+    if today is None:
+        today = date.today()
     label = PRODUCTION.as_posix()
     errors: list[str] = []
     required = (
         "Evidence class:",
         "independently tested, point-in-time",
         "not an operating-over-time record",
-        "Assessment date: 2026-11-06",
+        "Assessment date:",
         "Owner role:",
         "Review period:",
         "Next review:",
@@ -98,6 +100,39 @@ def check_production(text: str) -> list[str]:
     for marker in required:
         if marker.lower() not in text.lower():
             errors.append(f"{label}: missing marker {marker!r}")
+
+    # Dates are parsed, not matched literally, so a refreshed assessment date
+    # passes without a source change. The due date itself already counts as
+    # expired; the following day is expired too.
+    assessment = re.search(
+        r"Assessment date:\s*(\d{4}-\d{2}-\d{2})", text, re.IGNORECASE
+    )
+    assessment_date = parse_date(assessment.group(1)) if assessment else None
+    if assessment is None:
+        errors.append(f"{label}: Assessment date is missing")
+    elif assessment_date is None:
+        errors.append(
+            f"{label}: Assessment date is not a real ISO date ({assessment.group(1)})"
+        )
+    elif assessment_date > today:
+        errors.append(
+            f"{label}: Assessment date {assessment_date} is in the future (today {today})"
+        )
+
+    review = re.search(r"Next review:\s*\**\s*(\d{4}-\d{2}-\d{2})", text, re.IGNORECASE)
+    review_date = parse_date(review.group(1)) if review else None
+    if review is None:
+        errors.append(f"{label}: Next review is missing")
+    elif review_date is None:
+        errors.append(f"{label}: Next review is not a real ISO date ({review.group(1)})")
+    else:
+        if assessment_date is not None and review_date <= assessment_date:
+            errors.append(
+                f"{label}: Next review {review_date} must be after the "
+                f"assessment date {assessment_date}"
+            )
+        if review_date <= today:
+            errors.append(f"{label}: Next review is expired ({review_date})")
     return errors
 
 
@@ -176,7 +211,7 @@ def check_published(root: Path, today: date) -> list[str]:
         if IPV4.search(summary):
             errors.append(f"{rel.as_posix()}: internal IP address in the assurance summary")
     errors.extend(check_compliance(texts[COMPLIANCE], today))
-    errors.extend(check_production(texts[PRODUCTION]))
+    errors.extend(check_production(texts[PRODUCTION], today))
     errors.extend(check_soc2(texts[SOC2]))
     errors.extend(check_editions(root))
     return errors

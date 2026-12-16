@@ -136,6 +136,10 @@ pub struct SentEmailTracking {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TrackingStatusResponse {
     pub tracking_id: String,
+    /// Mailbox that owns the tracked message. It is the caller's own
+    /// `user_email_accounts.id`, carried so a row's isolation can be audited
+    /// from the payload. It is an identifier, never a credential.
+    pub account_id: String,
     pub to_email: String,
     pub subject: String,
     pub sent_at: String,

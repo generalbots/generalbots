@@ -10,7 +10,7 @@ This reference is generated from `botschema/src/**` (`table!`, `joinable!`) and
 python3 scripts/gen_schema_reference.py
 ```
 
-Tables: **312** · columns: **3681** · domains: **35** · join edges: **197** · `allow_tables_to_appear_in_same_query!` groups: **19**
+Tables: **344** · columns: **4067** · domains: **42** · join edges: **198** · `allow_tables_to_appear_in_same_query!` groups: **20**
 
 ## Domains
 
@@ -22,6 +22,7 @@ Tables: **312** · columns: **3681** · domains: **35** · join edges: **197** �
 | `autotask` | 6 | [autotask](./autotask.md) |
 | `billing` | 25 | [billing-2](./billing-2.md) · [billing](./billing.md) |
 | `browse` | 3 | [browse](./browse.md) |
+| `business_plan_tables` | 1 | [business_plan_tables](./business_plan_tables.md) |
 | `calendar` | 5 | [calendar](./calendar.md) |
 | `canvas` | 5 | [canvas](./canvas.md) |
 | `channels` | 2 | [channels](./channels.md) |
@@ -41,16 +42,22 @@ Tables: **312** · columns: **3681** · domains: **35** · join edges: **197** �
 | `marketplace` | 3 | [marketplace](./marketplace.md) |
 | `meet` | 9 | [meet](./meet.md) |
 | `memory` | 1 | [memory](./memory.md) |
-| `people` | 44 | [people-2](./people-2.md) · [people-3](./people-3.md) · [people](./people.md) |
+| `people` | 45 | [people-2](./people-2.md) · [people-3](./people-3.md) · [people](./people.md) |
 | `project` | 5 | [project](./project.md) |
 | `research` | 9 | [research](./research.md) |
 | `runs` | 1 | [runs](./runs.md) |
 | `security` | 6 | [security](./security.md) |
 | `social` | 13 | [social](./social.md) |
 | `tickets` | 6 | [tickets](./tickets.md) |
+| `vault` | 4 | [vault](./vault.md) |
 | `video` | 8 | [video](./video.md) |
 | `weba` | 4 | [weba](./weba.md) |
 | `workspaces` | 14 | [workspaces](./workspaces.md) |
+| `xrm_catalog` | 2 | [xrm_catalog](./xrm_catalog.md) |
+| `xrm_content_tables` | 7 | [xrm_content_tables](./xrm_content_tables.md) |
+| `xrm_forms` | 8 | [xrm_forms](./xrm_forms.md) |
+| `xrm_intel` | 6 | [xrm_intel](./xrm_intel.md) |
+| `xrm_programme_tables` | 3 | [xrm_programme_tables](./xrm_programme_tables.md) |
 
 ## Feature gates
 
@@ -69,14 +76,14 @@ Tables: **312** · columns: **3681** · domains: **35** · join edges: **197** �
 | `#[cfg(feature = "compliance")]` | 18 |
 | `#[cfg(feature = "consent")]` | 2 |
 | `#[cfg(feature = "dashboards")]` | 5 |
-| `#[cfg(feature = "goals")]` | 12 |
+| `#[cfg(feature = "goals")]` | 13 |
 | `#[cfg(feature = "integrations")]` | 7 |
 | `#[cfg(feature = "learn")]` | 7 |
 | `#[cfg(feature = "mail")]` | 15 |
 | `#[cfg(feature = "marketplace")]` | 3 |
 | `#[cfg(feature = "meet")]` | 9 |
 | `#[cfg(feature = "memory")]` | 1 |
-| `#[cfg(feature = "people")]` | 44 |
+| `#[cfg(feature = "people")]` | 45 |
 | `#[cfg(feature = "project")]` | 5 |
 | `#[cfg(feature = "research")]` | 9 |
 | `#[cfg(feature = "security")]` | 6 |
@@ -84,7 +91,7 @@ Tables: **312** · columns: **3681** · domains: **35** · join edges: **197** �
 | `#[cfg(feature = "tickets")]` | 6 |
 | `#[cfg(feature = "video")]` | 8 |
 | `#[cfg(feature = "workspaces")]` | 14 |
-| `always available` | 48 |
+| `always available` | 78 |
 
 ## See also
 

@@ -6,6 +6,8 @@ pub enum DashboardsError {
     NotFound(String),
     #[error("Unauthorized: {0}")]
     Unauthorized(String),
+    #[error("Forbidden: {0}")]
+    Forbidden(String),
     #[error("Validation error: {0}")]
     Validation(String),
     #[error("Database error: {0}")]
@@ -24,6 +26,7 @@ impl IntoResponse for DashboardsError {
         let (status, message) = match &self {
             Self::NotFound(msg) => (StatusCode::NOT_FOUND, msg.clone()),
             Self::Unauthorized(msg) => (StatusCode::UNAUTHORIZED, msg.clone()),
+            Self::Forbidden(msg) => (StatusCode::FORBIDDEN, msg.clone()),
             Self::Validation(msg) => (StatusCode::BAD_REQUEST, msg.clone()),
             Self::Database(msg)
             | Self::Connection(msg)

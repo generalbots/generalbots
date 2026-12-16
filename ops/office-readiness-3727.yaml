@@ -1,0 +1,1271 @@
+# ops/office-readiness-3727.yaml — executable release checklist for #3727.
+#
+# Every row in the issue is represented once. A claim is PASS only when every
+# required evidence item was executed in this run and passed at the claim's
+# evidence class (offline, browser or staging). Missing, unexecuted, source-only
+# or self-declared-unproven evidence is GAP. A failing test is FAIL. Source
+# presence never turns a claim green.
+#
+# Evidence classes:
+#   static   - a file/marker exists (recorded PRESENT, never PASS)
+#   offline  - a node/python harness over shipped code in this checkout
+#   browser  - a real browser comparison (not runnable by this report)
+#   staging  - sustained load / measured UAT / decision record
+#
+# Workload decision records belong in ops/evidence/3727/. See the README there
+# for the shape. Performance thresholds are copied from the provisional rubric in
+# ops/office-slo.yaml; they are reference targets, not ratified release budgets.
+
+version: 1
+issue: 3727
+title: "Office and SaaS readiness — five editors, large files, 10k sessions, Project and Chat"
+baseline_revision: "1921c5f1f"
+baseline_note: "Review baseline named in #3727. This report records the actual build it evaluated and flags drift; it never relabels old evidence as current."
+browser_evidence: "not runnable by this report; browser and staging claims require a decision record or opaque attestation"
+cargo_evidence: "Rust regression tests are linked by source but not executed here; they stay GAP"
+
+claims:
+  - id: correctness-docs-paste
+    section: correctness
+    owners:
+      - 3724
+      - 3710
+    required_class: offline
+    title: "Docs paste/replace emits the pasted text at the pre-edit selection and offline recovery keeps it"
+    acceptance: "The #3724 middle-paste regression and the #3732 draft-recovery contract both pass."
+    requires:
+      - ev-cmd-docs-paste
+      - ev-cmd-docs-recovery
+      - ev-cmd-docs-conflict
+    support: []
+
+  - id: correctness-slides-generated
+    section: correctness
+    owners:
+      - 3712
+    required_class: offline
+    title: "Generated Slides content keeps heading/body and announces success only after every insert commits"
+    acceptance: "The #3712 adapter harness passes without declaring the browser workflow unproven."
+    requires:
+      - ev-cmd-slides-ai
+    support: []
+
+  - id: correctness-project-mpp
+    section: correctness
+    owners:
+      - 3698
+      - 3699
+    required_class: offline
+    title: "Native Project files are refused honestly and never create an empty project"
+    acceptance: "The #3698 guard and #3699 reader contracts both pass."
+    requires:
+      - ev-cmd-project-mpp-guard
+      - ev-cmd-project-mpp-reader
+    support: []
+
+  - id: correctness-project-xml
+    section: correctness
+    owners:
+      - 3726
+    required_class: runtime
+    title: "Project XML round-trips working hours, calendars, sub-day durations and lag"
+    acceptance: "The Rust fidelity tests execute and pass; source assertions alone are not enough."
+    requires:
+      - ev-cmd-project-xml-presentation
+      - ev-rust-project-xml
+    support: []
+
+  - id: correctness-sheet-arithmetic
+    section: correctness
+    owners:
+      - 3714
+    required_class: offline
+    title: "Spreadsheet formula arithmetic and round-trip behavior is characterized by an executable harness"
+    acceptance: "The formula round-trip/semantics suite passes; known behavior is documented rather than hidden."
+    requires:
+      - ev-cmd-sheet-formula
+    support:
+      - ev-file-baseline-3714
+
+  - id: correctness-office-checks
+    section: correctness
+    owners:
+      - 3700
+    required_class: offline
+    title: "Office large-file and fidelity checks run to completion and their failures are categorized"
+    acceptance: "The #3700 gate and the full fidelity suite pass, and the scale audit does not report a red CI check."
+    requires:
+      - ev-cmd-office-gate
+      - ev-cmd-office-fidelity
+      - ev-cmd-office-scale-audit
+    support:
+      - ev-cmd-office-memory
+      - ev-cmd-office-enterprise
+
+  - id: workload-xlsx-50mb
+    section: workload
+    owners:
+      - 3701
+    required_class: staging
+    title: "XLSX at 50 MB and 50 MiB imports, opens, converts and reopens on direct and Drive paths"
+    acceptance: "A measured decision record proves the 50 MB / 50 MiB cases end to end, not only the synthetic viewport gate."
+    requires:
+      - ev-cmd-xlsx-first-view
+      - ev-cmd-office-gate
+      - ev-artifact-decision-xlsx-50mb
+    support:
+      - ev-cmd-office-memory
+      - ev-file-sheet-cap
+
+  - id: workload-sheet-scroll
+    section: workload
+    owners:
+      - 3702
+      - 3703
+    required_class: staging
+    title: "A large worksheet scrolls at the reference frame rate with bounded grid memory"
+    acceptance: "A measured decision record records fixture size, client/device profile, scroll FPS and memory high-water mark."
+    requires:
+      - ev-cmd-sheet-scroll
+      - ev-artifact-decision-sheet-scroll
+    support:
+      - ev-cmd-office-gate
+
+  - id: workload-large-formulas
+    section: workload
+    owners:
+      - 3704
+    required_class: staging
+    title: "Large formulas recalculate incrementally with correct independent numeric results"
+    acceptance: "A measured decision record covers affected subgraphs, paste and independent numeric correctness."
+    requires:
+      - ev-cmd-large-formulas
+      - ev-artifact-decision-large-formulas
+    support: []
+
+  - id: workload-five-editors
+    section: workload
+    owners:
+      - 3705
+    required_class: staging
+    title: "Five independent editors share one workbook through drops, actor-specific undo and persisted reconciliation"
+    acceptance: "A measured decision record proves five independent users, a dropped connection and durable reconciliation."
+    requires:
+      - ev-cmd-five-editors-sheet
+      - ev-cmd-five-editors-docs
+      - ev-artifact-decision-five-editors
+    support: []
+
+  - id: workload-docx-400
+    section: workload
+    owners:
+      - 3709
+      - 3725
+      - 3710
+    required_class: staging
+    title: "A 400-page DOCX uses real editor windowing, saves without eager whole-file serialization and survives five editors"
+    acceptance: "A measured decision record structurally compares the saved file after five editors; the offline windowing checks are support only."
+    requires:
+      - ev-cmd-docs-virtualize
+      - ev-cmd-docs-typing
+      - ev-cmd-office-gate
+      - ev-artifact-decision-docx-400
+    support: []
+
+  - id: workload-pptx-100
+    section: workload
+    owners:
+      - 3711
+      - 3713
+    required_class: staging
+    title: "A 100-slide PPTX windows auxiliary views, edits designs and exports without materializing the deck"
+    acceptance: "A measured decision record covers 100 slides, editable masters and export; the 30-slide generation limit is kept separate."
+    requires:
+      - ev-cmd-slides-thumb
+      - ev-cmd-slides-masters
+      - ev-cmd-office-gate
+      - ev-artifact-decision-pptx-100
+    support: []
+
+  - id: workload-10k-sessions
+    section: workload
+    owners:
+      - 3715
+      - 3716
+      - 3717
+    required_class: staging
+    title: "10,000 accounts and sessions are qualified independently with cross-replica recovery, capacity and fairness"
+    acceptance: "A measured decision record proves accounts, sessions and active editors at 10k scale; a code-default envelope is not evidence."
+    requires:
+      - ev-artifact-capacity-envelope
+      - ev-artifact-decision-10k-sessions
+    support:
+      - ev-file-pilot-cohort
+
+  - id: chat-composer-3706
+    section: chat
+    owners:
+      - 3706
+    required_class: offline
+    title: "Chat composes with four stable primary actions and a full-width writing area"
+    acceptance: "The #3706 offline composer harness passes."
+    requires:
+      - ev-cmd-chat-composer
+    support: []
+
+  - id: chat-options-3707
+    section: chat
+    owners:
+      - 3707
+    required_class: offline
+    title: "Chat exposes active modes/destinations, fixes Escape/focus and merges duplicate model controls"
+    acceptance: "The #3707 offline options harness passes."
+    requires:
+      - ev-cmd-chat-options
+    support: []
+
+  - id: chat-media-3708
+    section: chat
+    owners:
+      - 3708
+    required_class: offline
+    title: "Chat keeps uploads and voice controls discoverable with visible capture state and explicit consent"
+    acceptance: "The #3708 offline media harness passes."
+    requires:
+      - ev-cmd-chat-media
+    support: []
+
+  - id: chat-rendered-3677
+    section: chat
+    owners:
+      - 3677
+    required_class: browser
+    title: "The rendered Chat result matches #3677 at narrow widths, with dynamic controls and dark mode"
+    acceptance: "A browser comparison record names the build, viewports, dark mode and dynamic-loading result."
+    requires:
+      - ev-artifact-chat-rendered
+    support: []
+
+  - id: control-artifact-classification-3718
+    section: control
+    owners:
+      - 3718
+    required_class: staging
+    title: "Derived artifacts have a classification and sharing policy"
+    acceptance: "A reviewed control record proves the policy on a named build."
+    requires:
+      - ev-artifact-control-3718
+    support:
+      - ev-file-data-protection-audit
+
+  - id: control-presence-metadata-3719
+    section: control
+    owners:
+      - 3719
+    required_class: staging
+    title: "Presence and participant metadata are filtered by role"
+    acceptance: "A reviewed control record proves role-specific visibility on a named build."
+    requires:
+      - ev-artifact-control-3719
+    support:
+      - ev-file-route-contract
+
+  - id: control-selection-consent-3720
+    section: control
+    owners:
+      - 3720
+    required_class: staging
+    title: "Selection scope, AI destination and consent are explicit and enforced"
+    acceptance: "A reviewed control record proves scope/destination/consent on a named build."
+    requires:
+      - ev-artifact-control-3720
+    support:
+      - ev-file-connector-consent
+
+  - id: control-recovery-keys-3721
+    section: control
+    owners:
+      - 3721
+    required_class: staging
+    title: "Protected data recovery and key lifecycle are exercised"
+    acceptance: "A reviewed control record proves recovery and key lifecycle on a named build."
+    requires:
+      - ev-artifact-control-3721
+    support:
+      - ev-file-recovery-checks
+
+  - id: control-active-content-3722
+    section: control
+    owners:
+      - 3722
+    required_class: staging
+    title: "An active-content policy covers import, preview and export"
+    acceptance: "A reviewed control record proves the active-content policy on a named build."
+    requires:
+      - ev-artifact-control-3722
+    support:
+      - ev-file-active-content
+
+  - id: control-local-retention-3723
+    section: control
+    owners:
+      - 3723
+    required_class: staging
+    title: "Local retention and recovery on shared devices is bounded and tested"
+    acceptance: "A reviewed control record proves retention/recovery on a named build."
+    requires:
+      - ev-artifact-control-3723
+    support:
+      - ev-file-retention-audit
+
+  - id: evidence-decision-records
+    section: evidence
+    owners:
+      - 3727
+    required_class: staging
+    title: "Every workload has a complete decision record with build, fixture, profile, measurements, edits, refusal and decision"
+    acceptance: "All seven workload records exist and validate; missing rows are gaps, not silent omissions."
+    requires:
+      - ev-artifact-decision-xlsx-50mb
+      - ev-artifact-decision-sheet-scroll
+      - ev-artifact-decision-large-formulas
+      - ev-artifact-decision-five-editors
+      - ev-artifact-decision-docx-400
+      - ev-artifact-decision-pptx-100
+      - ev-artifact-decision-10k-sessions
+    support:
+      - ev-file-office-slo
+      - ev-file-decision-schema
+
+evidence:
+  - id: ev-cmd-docs-paste
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3724_docs_paste_offline.js
+    timeout_s: 180
+    require_output:
+      - "0 failed"
+    gap_output: []
+    forbid_output:
+      - "FAIL"
+    note: "Pre-edit selection payload regression; no server/browser/cargo."
+
+  - id: ev-cmd-docs-recovery
+    kind: command
+    class: offline
+    title_note: "docs draft recovery"
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3732_docs_draft_offline.js
+    timeout_s: 180
+    require_output: []
+    gap_output: []
+    forbid_output: []
+    note: "Offline draft recovery contract; a thrown error fails the claim."
+
+  - id: ev-cmd-docs-conflict
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3710_docs_five_editors_offline.js
+    timeout_s: 240
+    require_output: []
+    gap_output:
+      - "SERVER GAP OPEN"
+    forbid_output: []
+    note: "Five-editor conflict model; the harness itself reports the live autosave gap."
+
+  - id: ev-cmd-slides-ai
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3712_slides_ai_generated_content_offline.js
+    timeout_s: 180
+    require_output: []
+    gap_output:
+      - "NOT COVERED"
+    forbid_output: []
+    note: "VM adapter harness; browser paint/drag-drop/legacy modals are declared uncovered."
+
+  - id: ev-cmd-project-mpp-guard
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3698_project_mpp_guard_offline.js
+    timeout_s: 180
+    require_output: []
+    gap_output: []
+    forbid_output: []
+    note: "Refuses a binary .mpp before upload and keeps the open project."
+
+  - id: ev-cmd-project-mpp-reader
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3699_project_mpp_reader_offline.js
+    timeout_s: 180
+    require_output: []
+    gap_output: []
+    forbid_output: []
+    note: "Supported-version matrix and honest unsupported disclosure."
+
+  - id: ev-cmd-project-xml-presentation
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3726_project_xml_fidelity.js
+    timeout_s: 180
+    require_output:
+      - "11/11 checks passed"
+    gap_output: []
+    forbid_output: []
+    note: "Offline presentation/source contract only; it does not execute the Rust importer."
+
+  - id: ev-rust-project-xml
+    kind: rust_test
+    class: runtime
+    path: botserver/crates/botproject/src/import/import_xml_fidelity_tests.rs
+    markers:
+      - "a_half_day_lag_keeps_its_exact_ticks_and_discloses_the_day_value"
+      - "the_export_preserves_hours_calendar_exact_duration_lag_and_work"
+    note: "Committed regression test; cargo is out of scope for this report, so it remains GAP until executed."
+
+  - id: ev-cmd-sheet-formula
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/webtest-sheet-formula-rt.js
+    timeout_s: 240
+    require_output:
+      - "TOTAL"
+    gap_output: []
+    forbid_output: []
+    note: "Real shipped IIFEs in one VM; arithmetic, errors and round-trip."
+
+  - id: ev-cmd-office-gate
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/office_largefile_gate.js
+    timeout_s: 240
+    require_output:
+      - "GATE"
+    gap_output: []
+    forbid_output: []
+    note: "Generated 50 MB/50 MiB XLSX, 400-page DOCX, 100-slide PPTX size/limit gate."
+
+  - id: ev-cmd-office-fidelity
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/webtest-office-fidelity.js
+    timeout_s: 300
+    require_output:
+      - "TOTAL"
+    gap_output: []
+    forbid_output: []
+    note: "Full fidelity suite. Exit 1 and a FAIL count mean the row is red, not degraded."
+
+  - id: ev-cmd-office-scale-audit
+    kind: command
+    class: offline
+    command:
+      - python3
+      - scripts/check_office_scale_audit.py
+    timeout_s: 240
+    require_output:
+      - "RESULT"
+    gap_output: []
+    forbid_output: []
+    note: "Source-level large-file readiness audit; includes the mobile office suite."
+
+  - id: ev-cmd-office-memory
+    kind: command
+    class: offline
+    command:
+      - python3
+      - scripts/check_office_memory.py
+      - --check
+    timeout_s: 120
+    require_output: []
+    gap_output:
+      - "UNVERIFIED"
+    forbid_output: []
+    note: "A green declaration with no snapshot is still UNVERIFIED, so it is GAP."
+
+  - id: ev-cmd-office-enterprise
+    kind: command
+    class: static
+    command:
+      - python3
+      - scripts/check_office_enterprise_audit.py
+    timeout_s: 180
+    require_output: []
+    gap_output:
+      - "GAP  odt-export"
+    forbid_output: []
+    note: "Static enterprise surface audit; documented gaps are not a release pass."
+
+  - id: ev-cmd-xlsx-first-view
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3701_sheet_xlsx_first_viewport_offline.js
+    timeout_s: 180
+    require_output:
+      - "0 failed"
+    gap_output: []
+    forbid_output: []
+    note: "First-viewport behavior over the shipped grid, not a real import."
+
+  - id: ev-cmd-sheet-scroll
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3702_sheet_virtual_grid_cache_offline.js
+    timeout_s: 240
+    require_output:
+      - "TOTAL"
+    gap_output: []
+    forbid_output: []
+    note: "Virtual grid cache behavior; no measured frame rate or device profile."
+
+  - id: ev-cmd-large-formulas
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3704_sheet_incremental_recalc_offline.js
+    timeout_s: 240
+    require_output:
+      - "TOTAL"
+    gap_output: []
+    forbid_output: []
+    note: "Dependency counts and structural invalidation; no numeric evaluation or latency."
+
+  - id: ev-cmd-five-editors-sheet
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3705_sheet_five_editors_offline.js
+    timeout_s: 240
+    require_output:
+      - "TOTAL"
+    gap_output:
+      - "GAP row insert/undo"
+    forbid_output: []
+    note: "Five-editor sheet model; it declares row insert/undo UI and live-server work open."
+
+  - id: ev-cmd-five-editors-docs
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3710_docs_five_editors_offline.js
+    timeout_s: 240
+    require_output: []
+    gap_output:
+      - "SERVER GAP OPEN"
+    forbid_output: []
+    note: "Five-editor Docs model; live autosave still lacks a conditional write."
+
+  - id: ev-cmd-docs-virtualize
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/webtest-docs-virtualize.js
+    timeout_s: 240
+    require_output:
+      - "TOTAL"
+    gap_output:
+      - "GAP #3709"
+    forbid_output: []
+    note: "400-page indexing/windowing; copy across pages, print pagination and live browser evidence stay open."
+
+  - id: ev-cmd-docs-typing
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3725_docs_typing_hot_path.js
+    timeout_s: 180
+    require_output:
+      - "all docs typing hot-path checks passed"
+    gap_output: []
+    forbid_output: []
+    note: "Typing hot path over the shipped editor model."
+
+  - id: ev-cmd-slides-thumb
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3711_slides_thumb_window_offline.js
+    timeout_s: 180
+    require_output:
+      - "TOTAL"
+    gap_output: []
+    forbid_output: []
+    note: "Bounded thumbnail/sorter window for 100+ slides."
+
+  - id: ev-cmd-slides-masters
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3713_slides_masters_unified_offline.js
+    timeout_s: 180
+    require_output:
+      - "TOTAL"
+    gap_output: []
+    forbid_output: []
+    note: "Unified masters/review modules; no export or real browser."
+
+  - id: ev-cmd-chat-composer
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3706_chat_composer_offline.js
+    timeout_s: 180
+    require_output:
+      - "TOTAL"
+    gap_output: []
+    forbid_output: []
+    note: "Shipped composer modules under a VM/DOM stub."
+
+  - id: ev-cmd-chat-options
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3707_chat_options_offline.js
+    timeout_s: 180
+    require_output:
+      - "TOTAL"
+    gap_output: []
+    forbid_output: []
+    note: "Modes, destinations, Escape/focus and model controls."
+
+  - id: ev-cmd-chat-media
+    kind: command
+    class: offline
+    command:
+      - node
+      - botui/ui/suite/tests/issue_3708_chat_media_inputs_offline.js
+    timeout_s: 180
+    require_output:
+      - "TOTAL"
+    gap_output: []
+    forbid_output: []
+    note: "Upload/voice discoverability, capture state and consent."
+
+  - id: ev-file-sheet-cap
+    kind: file
+    class: static
+    path: botserver/crates/botsecurity-core/src/upload_policy.rs
+    markers:
+      - "SHEET_IMPORT_LIMITS"
+      - "25 * 1024 * 1024"
+    note: "The shipped spreadsheet import cap is 25 MiB; the 50 MB row must prove a direct/Drive path or stay a gap."
+
+  - id: ev-file-pilot-cohort
+    kind: file
+    class: static
+    path: ops/pilot-cohort.yaml
+    markers:
+      - "cohort.max_accounts"
+      - "cohort.max_concurrent_editors"
+      - "proposed"
+    note: "Current pilot record is 20 accounts and admissions closed; it cannot support a 10k claim."
+
+  - id: ev-file-office-slo
+    kind: file
+    class: static
+    path: ops/office-slo.yaml
+    markers:
+      - "provisional-declared"
+      - "coedit_propagation_50_editors_p95_ms"
+    note: "Provisional reference rubric; not a ratified release threshold."
+
+  - id: ev-file-baseline-3714
+    kind: file
+    class: static
+    path: .baseline3714.txt
+    markers:
+      - "SHEET FORMULA ROUND-TRIP"
+      - "RUNTIME PASS"
+    note: "Older ad-hoc baseline; the committed harness result supersedes it."
+
+  - id: ev-file-data-protection-audit
+    kind: file
+    class: static
+    path: scripts/check_data_protection_audit.py
+    markers:
+      - "Offline static audit of the OS image's user-data protection"
+      - "[GAP]"
+    note: "Static audit support; it cannot prove the derived-artifact sharing policy."
+
+  - id: ev-file-route-contract
+    kind: file
+    class: static
+    path: scripts/check_route_contract.py
+    markers:
+      - "Route-contract guard"
+      - "presence"
+    note: "Presence routes are inventoried; role filtering is not proven."
+
+  - id: ev-file-connector-consent
+    kind: file
+    class: static
+    path: botui/tests/connector_consent.test.js
+    markers:
+      - "connector_consent"
+    note: "Consent harness support; selection scope and AI destination are broader."
+
+  - id: ev-file-recovery-checks
+    kind: file
+    class: static
+    path: scripts/restore_drill_checks.py
+    markers:
+      - "Assertions behind the restore drill"
+      - "tenant-isolated"
+    note: "Restore drill support; protected-data key lifecycle is separate."
+
+  - id: ev-file-active-content
+    kind: file
+    class: static
+    path: scripts/check_malware_clamav_gates.py
+    markers:
+      - "malware-clamav"
+      - "hostile corpora"
+    note: "Upload scanning support; preview/export active-content policy is broader."
+
+  - id: ev-file-retention-audit
+    kind: file
+    class: static
+    path: scripts/check_record_retention_audit.py
+    markers:
+      - "record retention and disposal"
+      - "A real disk/database disposal still needs a live host"
+    note: "Retention audit support; shared-device local recovery is not proven."
+
+  - id: ev-file-decision-schema
+    kind: file
+    class: static
+    path: ops/evidence/3727/README.md
+    markers:
+      - "decision-v1"
+      - "control-evidence-v1"
+      - "visual-comparison-v1"
+    note: "Location and shape of the evidence this checklist consumes."
+
+  - id: ev-artifact-capacity-envelope
+    kind: artifact
+    class: staging
+    schema: capacity-envelope-v1
+    path: scripts/capacity_envelope_baseline.json
+    required_fields:
+      - source
+      - profiles
+    require_true:
+      - measured
+    equals: []
+    thresholds: []
+    build_match: false
+    note: "Admission-derived ceiling only; measured=false means it is not a user-count result."
+
+  - id: ev-artifact-decision-xlsx-50mb
+    kind: artifact
+    class: staging
+    schema: decision-v1
+    path: ops/evidence/3727/workload-xlsx-50mb.json
+    required_fields:
+      - issue
+      - slo_ref
+      - measured
+      - build.revision
+      - build.dirty
+      - fixture.sha256
+      - fixture.bytes
+      - fixture.counts
+      - profile.node
+      - profile.client
+      - profile.user_mix
+      - measurements.p95_ms
+      - measurements.p99_ms
+      - measurements.first_useful_edit_ms
+      - measurements.memory_high_water_mb
+      - measurements.duration_s
+      - edits.accepted
+      - edits.durable
+      - edits.discrepancies
+      - refusal.behavior
+      - decision
+      - evidence_ref
+    require_true:
+      - measured
+    equals:
+      - field: issue
+        value: 3727
+    thresholds:
+      - field: fixture.bytes
+        min: 50000000
+    build_match: true
+    required_decision: supported
+    note: "50,000,000-byte fixture minimum; direct/Drive import, conversion and reopen must be in the record."
+
+  - id: ev-artifact-decision-sheet-scroll
+    kind: artifact
+    class: staging
+    schema: decision-v1
+    path: ops/evidence/3727/workload-sheet-scroll.json
+    required_fields:
+      - issue
+      - slo_ref
+      - measured
+      - build.revision
+      - build.dirty
+      - fixture.sha256
+      - fixture.bytes
+      - fixture.counts
+      - fixture.cells
+      - profile.node
+      - profile.client
+      - profile.user_mix
+      - measurements.p95_ms
+      - measurements.p99_ms
+      - measurements.first_useful_edit_ms
+      - measurements.memory_high_water_mb
+      - measurements.duration_s
+      - measurements.scroll_fps
+      - edits.accepted
+      - edits.durable
+      - edits.discrepancies
+      - refusal.behavior
+      - decision
+      - evidence_ref
+    require_true:
+      - measured
+    equals:
+      - field: issue
+        value: 3727
+    thresholds:
+      - field: fixture.cells
+        min: 250000
+      - field: measurements.scroll_fps
+        min: 60
+    build_match: true
+    required_decision: supported
+    note: "The 60 FPS floor is copied from the provisional sheets budget."
+
+  - id: ev-artifact-decision-large-formulas
+    kind: artifact
+    class: staging
+    schema: decision-v1
+    path: ops/evidence/3727/workload-large-formulas.json
+    required_fields:
+      - issue
+      - slo_ref
+      - measured
+      - build.revision
+      - build.dirty
+      - fixture.sha256
+      - fixture.bytes
+      - fixture.counts
+      - fixture.formulas
+      - profile.node
+      - profile.client
+      - profile.user_mix
+      - measurements.p95_ms
+      - measurements.p99_ms
+      - measurements.first_useful_edit_ms
+      - measurements.memory_high_water_mb
+      - measurements.duration_s
+      - edits.accepted
+      - edits.durable
+      - edits.discrepancies
+      - refusal.behavior
+      - decision
+      - evidence_ref
+    require_true:
+      - measured
+    equals:
+      - field: issue
+        value: 3727
+    thresholds:
+      - field: fixture.formulas
+        min: 1000
+      - field: measurements.p95_ms
+        max: 100
+    build_match: true
+    required_decision: supported
+    note: "100 ms is the provisional sheets recalc_interactive_p95_ms budget."
+
+  - id: ev-artifact-decision-five-editors
+    kind: artifact
+    class: staging
+    schema: decision-v1
+    path: ops/evidence/3727/workload-five-editors.json
+    required_fields:
+      - issue
+      - slo_ref
+      - measured
+      - build.revision
+      - build.dirty
+      - fixture.sha256
+      - fixture.bytes
+      - fixture.counts
+      - scale.accounts
+      - scale.editors
+      - profile.node
+      - profile.client
+      - profile.user_mix
+      - measurements.p95_ms
+      - measurements.p99_ms
+      - measurements.first_useful_edit_ms
+      - measurements.memory_high_water_mb
+      - measurements.duration_s
+      - edits.accepted
+      - edits.durable
+      - edits.discrepancies
+      - refusal.behavior
+      - decision
+      - evidence_ref
+    require_true:
+      - measured
+    equals:
+      - field: issue
+        value: 3727
+    thresholds:
+      - field: scale.accounts
+        min: 5
+      - field: scale.editors
+        min: 5
+      - field: measurements.p95_ms
+        max: 150
+    build_match: true
+    required_decision: supported
+    note: "150 ms is the provisional coedit propagation budget for 50 editors; five is stricter."
+
+  - id: ev-artifact-decision-docx-400
+    kind: artifact
+    class: staging
+    schema: decision-v1
+    path: ops/evidence/3727/workload-docx-400.json
+    required_fields:
+      - issue
+      - slo_ref
+      - measured
+      - build.revision
+      - build.dirty
+      - fixture.sha256
+      - fixture.bytes
+      - fixture.counts
+      - fixture.pages
+      - profile.node
+      - profile.client
+      - profile.user_mix
+      - measurements.p95_ms
+      - measurements.p99_ms
+      - measurements.first_useful_edit_ms
+      - measurements.memory_high_water_mb
+      - measurements.duration_s
+      - measurements.keystroke_p95_ms
+      - edits.accepted
+      - edits.durable
+      - edits.discrepancies
+      - refusal.behavior
+      - decision
+      - evidence_ref
+    require_true:
+      - measured
+    equals:
+      - field: issue
+        value: 3727
+    thresholds:
+      - field: fixture.pages
+        min: 400
+      - field: measurements.keystroke_p95_ms
+        max: 16
+      - field: measurements.memory_high_water_mb
+        max: 300
+    build_match: true
+    required_decision: supported
+    note: "16 ms keystroke and 300 MB per-tab ceilings are the provisional docs budgets."
+
+  - id: ev-artifact-decision-pptx-100
+    kind: artifact
+    class: staging
+    schema: decision-v1
+    path: ops/evidence/3727/workload-pptx-100.json
+    required_fields:
+      - issue
+      - slo_ref
+      - measured
+      - build.revision
+      - build.dirty
+      - fixture.sha256
+      - fixture.bytes
+      - fixture.counts
+      - fixture.slides
+      - profile.node
+      - profile.client
+      - profile.user_mix
+      - measurements.p95_ms
+      - measurements.p99_ms
+      - measurements.first_useful_edit_ms
+      - measurements.memory_high_water_mb
+      - measurements.duration_s
+      - measurements.keystroke_p95_ms
+      - edits.accepted
+      - edits.durable
+      - edits.discrepancies
+      - refusal.behavior
+      - decision
+      - evidence_ref
+    require_true:
+      - measured
+    equals:
+      - field: issue
+        value: 3727
+    thresholds:
+      - field: fixture.slides
+        min: 100
+      - field: measurements.keystroke_p95_ms
+        max: 16
+      - field: measurements.memory_high_water_mb
+        max: 300
+    build_match: true
+    required_decision: supported
+    note: "16 ms keystroke and 300 MB per-tab ceilings are the provisional slides budgets."
+
+  - id: ev-artifact-decision-10k-sessions
+    kind: artifact
+    class: staging
+    schema: decision-v1
+    path: ops/evidence/3727/workload-10k-sessions.json
+    required_fields:
+      - issue
+      - slo_ref
+      - measured
+      - build.revision
+      - build.dirty
+      - fixture.sha256
+      - fixture.bytes
+      - fixture.counts
+      - scale.accounts
+      - scale.sessions
+      - scale.active_editors
+      - workload.edits_per_second
+      - workload.hottest_document_bytes
+      - profile.node
+      - profile.client
+      - profile.user_mix
+      - measurements.p95_ms
+      - measurements.p99_ms
+      - measurements.first_useful_edit_ms
+      - measurements.memory_high_water_mb
+      - measurements.duration_s
+      - edits.accepted
+      - edits.durable
+      - edits.discrepancies
+      - refusal.behavior
+      - decision
+      - evidence_ref
+    require_true:
+      - measured
+    equals:
+      - field: issue
+        value: 3727
+    thresholds:
+      - field: scale.accounts
+        min: 10000
+      - field: scale.sessions
+        min: 10000
+      - field: scale.active_editors
+        min: 1
+    build_match: true
+    required_decision: supported
+    note: "No SLO budget is declared for 10k sessions; the record must carry its measured p95/p99 and refusal behavior."
+
+  - id: ev-artifact-chat-rendered
+    kind: artifact
+    class: browser
+    schema: visual-comparison-v1
+    path: ops/evidence/3727/chat-3677-rendered.json
+    required_fields:
+      - issue
+      - build.revision
+      - viewports
+      - dark_mode
+      - dynamic_loading
+      - evidence_ref
+      - result
+    require_true: []
+    equals:
+      - field: issue
+        value: 3677
+      - field: result
+        value: pass
+    thresholds: []
+    build_match: true
+    note: "A browser comparison record; the offline chat tests cannot satisfy it."
+
+  - id: ev-artifact-control-3718
+    kind: artifact
+    class: staging
+    schema: control-evidence-v1
+    path: ops/evidence/3727/control-3718-artifact-classification.json
+    required_fields:
+      - issue
+      - control
+      - build.revision
+      - owner
+      - status
+      - evidence_ref
+      - method
+      - reviewed_at
+    require_true: []
+    equals:
+      - field: issue
+        value: 3718
+      - field: status
+        value: pass
+    thresholds: []
+    build_match: true
+    note: "Derived artifact classification and sharing policy (#3718)."
+
+  - id: ev-artifact-control-3719
+    kind: artifact
+    class: staging
+    schema: control-evidence-v1
+    path: ops/evidence/3727/control-3719-presence-metadata.json
+    required_fields:
+      - issue
+      - control
+      - build.revision
+      - owner
+      - status
+      - evidence_ref
+      - method
+      - reviewed_at
+    require_true: []
+    equals:
+      - field: issue
+        value: 3719
+      - field: status
+        value: pass
+    thresholds: []
+    build_match: true
+    note: "Presence and participant metadata by role (#3719)."
+
+  - id: ev-artifact-control-3720
+    kind: artifact
+    class: staging
+    schema: control-evidence-v1
+    path: ops/evidence/3727/control-3720-selection-consent.json
+    required_fields:
+      - issue
+      - control
+      - build.revision
+      - owner
+      - status
+      - evidence_ref
+      - method
+      - reviewed_at
+    require_true: []
+    equals:
+      - field: issue
+        value: 3720
+      - field: status
+        value: pass
+    thresholds: []
+    build_match: true
+    note: "Selection scope, AI destination and consent (#3720)."
+
+  - id: ev-artifact-control-3721
+    kind: artifact
+    class: staging
+    schema: control-evidence-v1
+    path: ops/evidence/3727/control-3721-recovery-keys.json
+    required_fields:
+      - issue
+      - control
+      - build.revision
+      - owner
+      - status
+      - evidence_ref
+      - method
+      - reviewed_at
+    require_true: []
+    equals:
+      - field: issue
+        value: 3721
+      - field: status
+        value: pass
+    thresholds: []
+    build_match: true
+    note: "Protected data recovery and key lifecycle (#3721)."
+
+  - id: ev-artifact-control-3722
+    kind: artifact
+    class: staging
+    schema: control-evidence-v1
+    path: ops/evidence/3727/control-3722-active-content.json
+    required_fields:
+      - issue
+      - control
+      - build.revision
+      - owner
+      - status
+      - evidence_ref
+      - method
+      - reviewed_at
+    require_true: []
+    equals:
+      - field: issue
+        value: 3722
+      - field: status
+        value: pass
+    thresholds: []
+    build_match: true
+    note: "Active-content policy on import, preview and export (#3722)."
+
+  - id: ev-artifact-control-3723
+    kind: artifact
+    class: staging
+    schema: control-evidence-v1
+    path: ops/evidence/3727/control-3723-local-retention.json
+    required_fields:
+      - issue
+      - control
+      - build.revision
+      - owner
+      - status
+      - evidence_ref
+      - method
+      - reviewed_at
+    require_true: []
+    equals:
+      - field: issue
+        value: 3723
+      - field: status
+        value: pass
+    thresholds: []
+    build_match: true
+    note: "Local retention and recovery on shared devices (#3723)."

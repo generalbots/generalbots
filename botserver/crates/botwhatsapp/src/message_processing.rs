@@ -1,10 +1,16 @@
 use std::sync::Arc;
 
-use diesel::prelude::*;
-use uuid::Uuid;
 use crate::models::WhatsAppMessage;
 use crate::state::WhatsAppState;
 use crate::utils::{format_phone_number, is_list_message, split_long_message};
+use diesel::prelude::*;
+use uuid::Uuid;
+
+/// Deterministic platform identity for a WhatsApp sender (#3644). The pipeline
+/// turn and the attachment owner marker must derive it the same way.
+pub fn sender_user_id(phone: &str) -> Uuid {
+    Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("wa:{phone}").as_bytes())
+}
 
 pub async fn process_incoming_message(
     state: &Arc<WhatsAppState>,
@@ -20,17 +26,15 @@ pub async fn process_incoming_message(
     let (bot_id, bot_name) = if let Some(ref pni) = phone_number_id {
         (state.find_bot)(pni)
     } else {
-        let mut conn = state
-            .pool
-            .get()
-            .map_err(|e| format!("Pool error: {}", e))?;
+        let mut conn = state.pool.get().map_err(|e| format!("Pool error: {}", e))?;
         let result = (state.get_default_bot)(&mut conn);
         drop(conn);
         result
     };
 
     let content = if crate::media::select_media(message).is_some() {
-        crate::media::message_content(state, bot_id, message).await
+        let owner_id = Some(sender_user_id(&formatted_phone));
+        crate::media::message_content(state, bot_id, message, owner_id).await
     } else {
         content.to_string()
     };
@@ -44,7 +48,10 @@ pub async fn process_incoming_message(
         botlog::safe_info!("List message detected from {}", formatted_phone);
     }
 
-    let session_id = Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("wa-session:{}", formatted_phone).as_bytes());
+    let session_id = Uuid::new_v5(
+        &Uuid::NAMESPACE_DNS,
+        format!("wa-session:{}", formatted_phone).as_bytes(),
+    );
 
     match (state.process_message)(
         bot_id.to_string(),
@@ -61,9 +68,7 @@ pub async fn process_incoming_message(
 
             // The bot/workspace language: a WhatsApp sender is a phone
             // number, not a `users` row, so there is no stored preference.
-            let locale = botlib::i18n::locale_from_config(|key| {
-                (state.get_config)(key).ok()
-            });
+            let locale = botlib::i18n::locale_from_config(|key| (state.get_config)(key).ok());
             let error_msg =
                 botlib::i18n::translate(&locale, "channel-reply-processing-failed", &[]);
             (state.send_message)(&formatted_phone, &error_msg, &bot_id.to_string())
@@ -128,4 +133,17 @@ pub async fn send_outbound_message(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod identity_tests {
+    use super::sender_user_id;
+
+    #[test]
+    fn a_phone_always_maps_to_the_same_owner() {
+        let first = sender_user_id("5511999999999");
+        let second = sender_user_id("5511999999999");
+        assert_eq!(first, second);
+        assert_ne!(first, sender_user_id("5511888888888"));
+    }
 }

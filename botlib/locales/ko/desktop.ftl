@@ -2,6 +2,7 @@
 
 desktop-document-title = General Bots 데스크톱
 sidebar-toggle = 사이드바 전환
+gb-frame-nav-label = 탐색
 sidebar-collapsed-chat = 채팅
 sidebar-collapsed-terminal = 터미널
 sidebar-collapsed-drive = 드라이브
@@ -110,6 +111,7 @@ sidebar-sign-in = 로그인
 sidebar-add-pin = PIN 추가
 
 collab-collaborators = 공동 작업자 ({ $count })
+collab-audience-participant = 참가자
 collab-no-one-else = 다른 사람은 없습니다
 collab-unavailable = 공동 작업을 사용할 수 없습니다
 collab-retry = 다시 시도
@@ -182,6 +184,7 @@ activity-request-failed = 요청 실패 ({ $status })
 activity-load-more = 더 불러오기
 activity-loading = 불러오는 중…
 activity-empty = 아직 활동이 없습니다
+activity-hidden = 활동 세부정보는 문서 분류에 따라 숨겨집니다
 activity-action-create = 생성함
 activity-action-edit = 편집함
 activity-action-comment = 댓글 작성함
@@ -223,7 +226,7 @@ snap-layout-top-left = 왼쪽 위
 snap-layout-top = 위쪽 절반
 snap-layout-top-right = 오른쪽 위
 snap-layout-left = 왼쪽 절반
-snap-layout-full = 최대화
+snap-layout-full = 작업 공간 채우기
 snap-layout-right = 오른쪽 절반
 snap-layout-bottom-left = 왼쪽 아래
 snap-layout-bottom = 아래쪽 절반
@@ -231,6 +234,10 @@ snap-layout-bottom-right = 오른쪽 아래
 snap-layout-third-left = 왼쪽 1/3
 snap-layout-two-thirds = 2/3
 snap-layout-third-right = 오른쪽 1/3
+snap-picker-help = 레이아웃을 선택하세요. Esc 키를 눌러 닫습니다.
+snap-status-applied = 적용된 레이아웃: { $layout }
+snap-status-restored = 창을 원래 위치와 크기로 복원했습니다.
+snap-restore-window = 창을 원래 위치와 크기로 복원
 
 wstabs-close-tab = 탭 닫기
 wstabs-new-tab = 새 워크스페이스 탭
@@ -376,6 +383,25 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = 이 문서를 내보낼 권한이 없습니다.
 docs-save-denied = 이 문서를 편집할 권한이 없습니다.
+docs-save-denied-not-saved = 이 문서를 편집할 권한이 없습니다 — 변경 사항이 저장되지 않았습니다. 보관하려면 사본을 저장하세요.
+docs-save-failed = 저장 실패 — 변경 사항이 저장되지 않았습니다
+docs-save-draft-kept = 저장 실패 — 초안이 로컬에 보관됨
+docs-save-merged = 다른 편집자의 변경 사항을 병합했습니다
+docs-save-conflict = 충돌 — 두 버전을 모두 보관했습니다. 문서를 검토하세요
+docs-save-version-warning = 다른 편집자가 먼저 저장했습니다 — 초안은 계속 보관됩니다
+docs-save-draft-lost = 저장 실패 — 변경 사항이 저장되지 않았고 로컬 사본도 보관할 수 없었습니다
+docs-save-retry = 다시 시도
+docs-save-copy = 사본 저장
+docs-offline-draft-saved = 오프라인 상태입니다 — 변경 사항이 로컬에 저장됩니다
+docs-local-copy-ready = 저장 실패. 로컬 초안을 사용할 수 있습니다.
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = 이전 세션에서 저장하지 않은 변경 사항이 있습니다
+offline-draft-restore = 복원
+offline-draft-expired = 로컬 초안이 만료되어 삭제되었습니다.
+offline-draft-legacy = 이전 버전의 로컬 초안은 안전하게 복원할 수 없습니다.
+offline-draft-corrupt = 로컬 초안을 읽을 수 없어 삭제했습니다.
+offline-draft-newer = 새 버전에서 만든 로컬 초안은 여기에서 복원할 수 없습니다.
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = 주요 앱
@@ -420,3 +446,23 @@ selection-pill-dismiss = 선택 해제
 selection-pill-label = 선택됨: { $title }
 selection-opened-chat = 선택 항목을 채팅에 추가했습니다. 봇에는 아무것도 전송되지 않았습니다.
 selection-unavailable = 이 선택을 사용하려면 채팅을 여세요.
+window-switcher-label = 열린 앱
+window-switcher-showing = { $app } 표시 중
+window-switcher-open = { $app } 표시
+
+# #3799 — task-specific Office close dialogs
+office-close-discard = 저장하지 않고 닫기
+office-close-keep = 계속 편집
+office-task-working = 처리 중…
+docs-close-title = 문서를 닫을까요?
+docs-close-unsaved = 변경 사항이 저장되지 않았습니다. 지금 닫으면 삭제됩니다.
+docs-close-degraded = 문서 사본은 저장되었지만 원본 파일은 업데이트되지 않았습니다. 지금 닫으면 남은 변경 사항이 삭제됩니다.
+sheet-close-title = 스프레드시트를 닫을까요?
+sheet-close-unsaved = 변경 사항을 저장할 수 없습니다. 지금 닫으면 삭제됩니다.
+modal-details = 기술 세부 정보
+slides-delete-title = 프레젠테이션을 삭제할까요?
+slides-delete-body = 프레젠테이션과 모든 슬라이드가 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+slides-delete-action = 프레젠테이션 삭제
+slides-delete-cancel = 프레젠테이션 유지
+slides-delete-untitled = 제목 없는 프레젠테이션
+slides-delete-error = 프레젠테이션을 삭제하지 못했습니다. 다시 시도하세요.

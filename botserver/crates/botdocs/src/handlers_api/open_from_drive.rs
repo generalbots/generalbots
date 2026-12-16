@@ -208,6 +208,27 @@ pub async fn handle_open_from_drive(
         );
     }
 
+    // #3718 — the opened package keeps its own label. Plain text/HTML/CSV have
+    // no package metadata, so they receive the explicit app default (the same
+    // Internal level new documents start at) instead of an implicit fallback.
+    let classification = botsecurity_core::artifact_classification::read_ooxml_classification(&bytes)
+        .ok()
+        .and_then(|classification| serde_json::to_value(classification).ok())
+        .or_else(|| {
+            matches!(
+                ext.as_str(),
+                "txt" | "md" | "html" | "htm" | "json" | "xml" | "csv"
+            )
+            .then(|| {
+                serde_json::json!({
+                    "level": "internal",
+                    "label": "Internal",
+                    "exportAuthorized": true,
+                    "shareable": false
+                })
+            })
+        });
+
     Ok(Json(Document {
         id: doc_id,
         title,
@@ -225,5 +246,6 @@ pub async fn handle_open_from_drive(
         styles: None,
         toc: None,
         track_changes_enabled: false,
+        classification,
     }))
 }

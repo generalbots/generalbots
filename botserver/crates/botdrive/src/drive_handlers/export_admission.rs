@@ -15,14 +15,11 @@
 
 use axum::{http::StatusCode, Json};
 use botcore::{AdmissionError, AdmissionPermit, MemoryAdmission, WorkClass};
-use std::sync::OnceLock;
 
-/// Process-wide gate, built once from the boot-time cgroup snapshot. `fallback`
-/// keeps it usable on hosts without a readable cgroup, never panics.
-static ADMISSION: OnceLock<MemoryAdmission> = OnceLock::new();
-
+/// The process-wide Office gate (#3717). Drive exports share the budget and
+/// the tenant shares with Docs, Sheets, Slides, JSON saves and sheet exports.
 fn admission() -> &'static MemoryAdmission {
-    ADMISSION.get_or_init(MemoryAdmission::from_system)
+    botcore::shared::memory_admission::process_admission()
 }
 
 type Rejection = (StatusCode, Json<serde_json::Value>);

@@ -1,4 +1,5 @@
 mod anchors;
+mod audience;
 mod control;
 mod control_dispatch;
 mod merge;
@@ -13,6 +14,10 @@ mod websocket;
 // Co-editing correctness primitives (#2447). Re-exported so callers can adopt
 // them incrementally without changing the transport path in this slice.
 pub use anchors::{AnchorId, AnchorRegistry, AnchorStatus, Axis, GridPoint, StructuralOp};
+pub use audience::{
+    for_classification, scrub_presence, scrub_selections, sheet_audience, AudiencePolicy,
+    PresenceAudience,
+};
 pub use control::{
     is_control_type, parse_frame, validate, ControlError, SheetCollabFrame, SheetCollabReply,
     WireAnchor, WireCell, WireCellValue, WireEdit, CONTROL_TYPES, MAX_REPLAY_OPS,
@@ -207,24 +212,27 @@ pub fn ensure_sweep_started() {
 
 pub async fn handle_get_collaborators(Path(sheet_id): Path<String>) -> impl IntoResponse {
     let presence = get_presence().read().await;
-    let users: Vec<&UserPresence> = presence
-        .get(&sheet_id)
-        .map(|v| v.iter().collect())
-        .unwrap_or_else(Vec::new);
+    let raw = presence.get(&sheet_id).cloned().unwrap_or_else(Vec::new);
+    let users = scrub_presence(sheet_audience(&sheet_id), &raw);
 
     Json(serde_json::json!({
-        "count": users.len(),
+        "count": raw.len(),
         "users": users
     }))
 }
 
 pub async fn handle_get_presence(Path(sheet_id): Path<String>) -> impl IntoResponse {
     let presence = get_presence().read().await;
-    let users = presence.get(&sheet_id).cloned().unwrap_or_else(Vec::new);
-    Json(serde_json::json!({ "users": users }))
+    let raw = presence.get(&sheet_id).cloned().unwrap_or_else(Vec::new);
+    let users = scrub_presence(sheet_audience(&sheet_id), &raw);
+    Json(serde_json::json!({ "count": raw.len(), "users": users }))
 }
 
 pub async fn handle_get_typing(Path(sheet_id): Path<String>) -> impl IntoResponse {
+    let audience = sheet_audience(&sheet_id);
+    if !audience.typing {
+        return Json(serde_json::json!({ "typing": Vec::<TypingIndicator>::new() }));
+    }
     let typing = get_typing().read().await;
     let indicators = typing.get(&sheet_id).cloned().unwrap_or_else(Vec::new);
 
@@ -239,7 +247,8 @@ pub async fn handle_get_typing(Path(sheet_id): Path<String>) -> impl IntoRespons
 
 pub async fn handle_get_selections(Path(sheet_id): Path<String>) -> impl IntoResponse {
     let selections = get_selections().read().await;
-    let sels = selections.get(&sheet_id).cloned().unwrap_or_else(Vec::new);
+    let raw = selections.get(&sheet_id).cloned().unwrap_or_else(Vec::new);
+    let sels = scrub_selections(sheet_audience(&sheet_id), &raw);
     Json(serde_json::json!({ "selections": sels }))
 }
 

@@ -1,10 +1,15 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/analytics/analytics-dashboard.css?v=1" />
+<link rel="stylesheet" href="/suite/analytics/analytics-dashboard.css?v=2" />
 <link rel="stylesheet" href="/suite/analytics/analytics-loading-responsive.css?v=1" />
 <link rel="stylesheet" href="/suite/analytics/analytics-docs.css?v=1" />
 <link rel="stylesheet" href="/suite/analytics/analytics-ops.css?v=1" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <link rel="stylesheet" href="/suite/analytics/analytics-brush.css?v=1" />
+
+<!-- #3693 — this route is also opened directly (no desktop shell), where
+     nothing provides htmx: load it plus the auth transports, then process the
+     hx-get panels. Must run before the placeholders below are parsed. -->
+<script src="/suite/analytics/analytics-bootstrap.js?v=1"></script>
 
 <div class="analytics-container" id="analytics-app" data-gb-app="analytics">
     <header class="analytics-header">
@@ -37,7 +42,9 @@
             <select
                 id="timeRange"
                 class="time-selector"
-                onchange="updateTimeRange(this.value)"
+                data-analytics-range
+                data-i18n-aria-label="analytics-period-label"
+                aria-label="Chart period"
             >
                 <option value="1h" data-i18n="analytics-last-hour">
                     Last Hour
@@ -59,7 +66,8 @@
             </select>
             <button
                 class="btn-refresh"
-                onclick="refreshDashboard()"
+                type="button"
+                data-analytics-refresh
                 data-i18n-title="action-refresh"
                 title="Refresh Data"
                 data-i18n-aria-label="action-refresh"
@@ -144,6 +152,8 @@
                         <div class="chart-actions">
                             <button
                                 class="chart-btn active"
+                                type="button"
+                                aria-pressed="true"
                                 data-chart="messages"
                                 data-type="line"
                             >
@@ -151,6 +161,8 @@
                             </button>
                             <button
                                 class="chart-btn"
+                                type="button"
+                                aria-pressed="false"
                                 data-chart="messages"
                                 data-type="bar"
                             >
@@ -161,8 +173,11 @@
                     <div
                         class="chart-container"
                         id="messagesChart"
+                        data-period-panel
+                        data-chart-type="line"
                         hx-get="/api/ui/analytics/timeseries/messages"
-                        hx-trigger="load, every 60s"
+                        hx-trigger="analytics-refresh, every 60s"
+                        hx-sync="this:replace"
                         hx-swap="innerHTML"
                         role="img"
                         aria-label="Messages over time chart"
@@ -173,6 +188,10 @@
                             <span>Loading chart data...</span>
                         </div>
                     </div>
+                    <div class="analytics-period-info">
+                        <span data-period-status role="status" aria-live="polite" aria-atomic="true"></span>
+                        <button type="button" class="chart-btn" data-period-retry data-i18n="action-retry" hidden>Retry</button>
+                    </div>
                 </div>
 
                 <!-- Response Time Chart -->
@@ -182,6 +201,8 @@
                         <div class="chart-actions">
                             <button
                                 class="chart-btn active"
+                                type="button"
+                                aria-pressed="true"
                                 data-chart="response"
                                 data-type="area"
                             >
@@ -189,6 +210,8 @@
                             </button>
                             <button
                                 class="chart-btn"
+                                type="button"
+                                aria-pressed="false"
                                 data-chart="response"
                                 data-type="line"
                             >
@@ -199,8 +222,11 @@
                     <div
                         class="chart-container"
                         id="responseChart"
+                        data-period-panel
+                        data-chart-type="area"
                         hx-get="/api/ui/analytics/timeseries/response_time"
-                        hx-trigger="load, every 60s"
+                        hx-trigger="analytics-refresh, every 60s"
+                        hx-sync="this:replace"
                         hx-swap="innerHTML"
                         role="img"
                         aria-label="Response time distribution chart"
@@ -210,6 +236,10 @@
                             <div class="spinner" aria-hidden="true"></div>
                             <span>Loading chart data...</span>
                         </div>
+                    </div>
+                    <div class="analytics-period-info">
+                        <span data-period-status role="status" aria-live="polite" aria-atomic="true"></span>
+                        <button type="button" class="chart-btn" data-period-retry data-i18n="action-retry" hidden>Retry</button>
                     </div>
                 </div>
 
@@ -327,22 +357,22 @@
                             </p>
                             <ul class="suggestion-list">
                                 <li
-                                    onclick="askAnalytics('What was the peak message volume today?')"
+                                    onclick="askAnalytics(this, 'What was the peak message volume today?')"
                                 >
                                     What was the peak message volume today?
                                 </li>
                                 <li
-                                    onclick="askAnalytics('Why did response times increase last hour?')"
+                                    onclick="askAnalytics(this, 'Why did response times increase last hour?')"
                                 >
                                     Why did response times increase last hour?
                                 </li>
                                 <li
-                                    onclick="askAnalytics('Compare this week vs last week traffic')"
+                                    onclick="askAnalytics(this, 'Compare this week vs last week traffic')"
                                 >
                                     Compare this week vs last week traffic
                                 </li>
                                 <li
-                                    onclick="askAnalytics('Show me error patterns')"
+                                    onclick="askAnalytics(this, 'Show me error patterns')"
                                 >
                                     Show me error patterns
                                 </li>
@@ -357,11 +387,11 @@
                         id="analyticsQuery"
                         class="chat-input"
                         data-i18n-placeholder="analytics-ask-placeholder"
-                        onkeypress="if(event.key==='Enter') sendAnalyticsQuery()"
+                        onkeypress="if(event.key==='Enter') sendAnalyticsQuery(this)"
                     />
                     <button
                         class="chat-send-btn"
-                        onclick="sendAnalyticsQuery()"
+                        onclick="sendAnalyticsQuery(this)"
                         aria-label="Send" data-i18n-aria-label="action-send" title="Send" data-i18n-title="action-send">
                         <svg
                             width="20"
@@ -461,9 +491,15 @@
 <script src="/suite/analytics/analytics-docs-04-render.js?v=1"></script>
 <script src="/suite/analytics/analytics-docs-05-csv.js?v=1"></script>
 <script src="/suite/analytics/analytics-docs-06-controller.js?v=1"></script>
-<script src="/suite/analytics/analytics.js?v=2"></script>
+<script src="/suite/analytics/analytics.js?v=3"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/analytics/analytics-brush-chart.js?v=1"></script>
-<script src="/suite/analytics/analytics-brush-records.js?v=1"></script>
-<script src="/suite/analytics/analytics-brush.js?v=1"></script>
+<script src="/suite/analytics/analytics-brush-rate.js?v=1"></script>
+<script src="/suite/analytics/analytics-brush-history.js?v=2"></script>
+<script src="/suite/analytics/analytics-brush-chart.js?v=3"></script>
+<script src="/suite/analytics/analytics-brush-records.js?v=2"></script>
+<script src="/suite/analytics/analytics-brush.js?v=3"></script>
+<script src="/suite/analytics/analytics-segments.js?v=1"></script>
+<script src="/suite/analytics/analytics-investigation.js?v=1"></script>
+<script src="/suite/analytics/analytics-investigation-panel.js?v=1"></script>
+<script src="/suite/analytics/analytics-periods.js?v=1"></script>
 </div>

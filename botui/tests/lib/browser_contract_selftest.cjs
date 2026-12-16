@@ -1,19 +1,19 @@
 "use strict";
 
 /*
- * #3556 — offline self-test for the browser-contract bootstrap. It does not
- * launch a browser: it proves the executable verification and the
- * launch-vs-assertion classification with throwaway scripts in the OS temp dir.
+ * #3556 — offline self-test for the Playwright-free browser-contract bootstrap.
+ * It never launches a browser: a fake DevTools HTTP + WebSocket server proves
+ * detection, the raw CDP client, the page API and the launch/skip/assertion
+ * classification with throwaway servers in this process.
  */
 
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
+const crypto = require("node:crypto");
+const http = require("node:http");
 
 const harness = require("./browser_contract.cjs");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "gb-chromium-selftest-"));
+const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 let passed = 0;
 let failed = 0;
 
@@ -27,62 +27,174 @@ function check(condition, label) {
   }
 }
 
-function script(name, body, mode) {
-  const file = path.join(root, name);
-  fs.writeFileSync(file, "#!/bin/sh\n" + body + "\n", { mode: mode || 0o755 });
-  return file;
+function writeFrame(socket, text) {
+  const payload = Buffer.from(text, "utf8");
+  let header;
+  if (payload.length < 126) {
+    header = Buffer.from([0x81, payload.length]);
+  } else {
+    header = Buffer.alloc(4);
+    header[0] = 0x81;
+    header[1] = 126;
+    header.writeUInt16BE(payload.length, 2);
+  }
+  socket.write(Buffer.concat([header, payload]));
 }
 
-try {
-  const chromium = script("chromium", 'echo "Chromium 131.0.6778.85"');
-  const verified = harness.verifyChromium({ CHROMIUM_PATH: chromium });
-  check(verified.executablePath === chromium, "an executable Chromium path is accepted");
-  check(/Chromium 131/.test(verified.version), "the version probe is recorded");
+function readFrames(socket, onText) {
+  let buffer = Buffer.alloc(0);
+  socket.on("data", (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    for (;;) {
+      if (buffer.length < 2) return;
+      const opcode = buffer[0] & 0x0f;
+      const masked = (buffer[1] & 0x80) !== 0;
+      let length = buffer[1] & 0x7f;
+      let offset = 2;
+      if (length === 126) {
+        if (buffer.length < 4) return;
+        length = buffer.readUInt16BE(2);
+        offset = 4;
+      } else if (length === 127) {
+        if (buffer.length < 10) return;
+        length = Number(buffer.readBigUInt64BE(2));
+        offset = 10;
+      }
+      const maskSize = masked ? 4 : 0;
+      if (buffer.length < offset + maskSize + length) return;
+      const payload = Buffer.from(buffer.subarray(offset + maskSize, offset + maskSize + length));
+      if (masked) {
+        const mask = buffer.subarray(offset, offset + 4);
+        for (let i = 0; i < payload.length; i += 1) payload[i] ^= mask[i & 3];
+      }
+      buffer = buffer.subarray(offset + maskSize + length);
+      if (opcode === 0x8) {
+        socket.end();
+        return;
+      }
+      if (opcode === 0x1) onText(payload.toString("utf8"));
+    }
+  });
+}
 
-  const notChromium = script("bash", 'echo "GNU bash, version 5.2"');
-  assert.throws(
-    () => harness.verifyChromium({ CHROMIUM_PATH: notChromium }),
-    (error) => error.kind === "launch" && error.code === "CHROMIUM_NOT_CHROMIUM",
-  );
-  check(true, "a non-Chromium executable is a launch failure");
+function startFakeCdp() {
+  const state = { commands: [], upgrades: 0 };
+  const server = http.createServer((request, response) => {
+    const path = new URL(request.url, "http://127.0.0.1").pathname;
+    const port = server.address().port;
+    const json = (body, status) => {
+      response.writeHead(status || 200, { "content-type": "application/json" });
+      response.end(JSON.stringify(body));
+    };
+    if (path === "/json/version") {
+      return json({ Browser: "Chrome/999.0.0.0", ProtocolVersion: "1.3", webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/browser/fake` });
+    }
+    if (path === "/json/list") {
+      return json([{ id: "tab-1", type: "page", url: "about:blank", webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/tab-1` }]);
+    }
+    if (path === "/json/new") {
+      return json({ id: "tab-2", type: "page", url: "about:blank", webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/tab-2` });
+    }
+    return json({}, 404);
+  });
+  server.on("upgrade", (request, socket) => {
+    state.upgrades += 1;
+    const accept = crypto.createHash("sha1").update(request.headers["sec-websocket-key"] + WS_GUID).digest("base64");
+    socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+      + `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    socket.on("error", () => {});
+    readFrames(socket, (text) => {
+      const message = JSON.parse(text);
+      state.commands.push(message.method);
+      const result = message.method === "Runtime.evaluate"
+        ? { result: { type: "string", value: "fake-eval" } }
+        : {};
+      writeFrame(socket, JSON.stringify({ id: message.id, result }));
+    });
+  });
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => resolve({ server, state }));
+  });
+}
 
-  assert.throws(
-    () => harness.verifyChromium({}),
-    (error) => error.kind === "launch" && error.code === "CHROMIUM_PATH_UNSET",
-  );
-  check(true, "an unset CHROMIUM_PATH is a launch failure");
+function deadPort() {
+  return new Promise((resolve) => {
+    const server = http.createServer();
+    server.listen(0, "127.0.0.1", () => {
+      const port = server.address().port;
+      server.close(() => resolve(port));
+    });
+  });
+}
 
-  assert.throws(
-    () => harness.verifyChromium({ CHROMIUM_PATH: path.join(root, "nope") }),
-    (error) => error.kind === "launch" && error.code === "CHROMIUM_PATH_MISSING",
-  );
-  check(true, "a missing executable is a launch failure");
+(async () => {
+  const fake = await startFakeCdp();
+  const endpoint = "http://127.0.0.1:" + fake.server.address().port;
+  try {
+    const dead = await deadPort();
+    await assert.rejects(
+      harness.detectBrowser({ GB_CDP_ENDPOINT: "http://127.0.0.1:" + dead }),
+      (error) => error.kind === "launch" && error.code === "CDP_ENDPOINT_UNREACHABLE",
+    );
+    check(true, "a closed port is a typed no-browser skip");
 
-  const plain = script("plain", "echo nope", 0o644);
-  assert.throws(
-    () => harness.verifyChromium({ CHROMIUM_PATH: plain }),
-    (error) => error.kind === "launch" && error.code === "CHROMIUM_PATH_NOT_EXECUTABLE",
-  );
-  check(true, "a non-executable path is a launch failure");
+    const plain = http.createServer((request, response) => {
+      response.writeHead(404, { "content-type": "text/html" });
+      response.end("<h1>Not Found</h1>");
+    });
+    await new Promise((resolve) => plain.listen(0, "127.0.0.1", resolve));
+    await assert.rejects(
+      harness.detectBrowser({ GB_CDP_ENDPOINT: "http://127.0.0.1:" + plain.address().port }),
+      (error) => error.code === "CDP_ENDPOINT_UNREACHABLE",
+    );
+    await new Promise((resolve) => plain.close(resolve));
+    check(true, "a non-DevTools HTTP service on the port is a typed no-browser skip");
 
-  const broken = script("broken", "exit 7");
-  assert.throws(
-    () => harness.verifyChromium({ CHROMIUM_PATH: broken }),
-    (error) => error.kind === "launch" && error.code === "CHROMIUM_VERSION_FAILED",
-  );
-  check(true, "a failing version probe is a launch failure");
+    const found = await harness.detectBrowser({ GB_CDP_ENDPOINT: endpoint });
+    check(found.browser === "Chrome/999.0.0.0" && found.family === "chrome",
+      "a DevTools endpoint is detected with its browser id");
 
+    process.env.GB_CDP_ENDPOINT = endpoint;
+    const page = await harness.openPage();
+    check(await page.evaluate("1 + 1") === "fake-eval", "the raw CDP client evaluates in a page target");
+    check(fake.state.commands.indexOf("Page.enable") !== -1 && fake.state.commands.indexOf("Runtime.enable") !== -1,
+      "the page enables the Page and Runtime domains");
+    check(fake.state.upgrades === 1, "the WebSocket handshake reached the DevTools socket");
+    await page.close();
+
+    const outcome = await harness.runContract("offline fake contract", async ({ page: contractPage }) => {
+      assert.equal(await contractPage.evaluate("document.title"), "fake-eval");
+    });
+    check(outcome.status === "passed" && process.exitCode === harness.EXIT_OK,
+      "runContract reports PASS with a reachable browser");
+
+    process.env.GB_CDP_ENDPOINT = "http://127.0.0.1:" + dead;
+    const skipped = await harness.runContract("missing browser contract", async () => {
+      throw new Error("the contract body must not run without a browser");
+    });
+    check(skipped.status === "skipped" && process.exitCode === harness.EXIT_SKIP,
+      "runContract reports SKIP when no browser is running");
+    delete process.env.GB_CDP_ENDPOINT;
+  } finally {
+    await new Promise((resolve) => fake.server.close(resolve));
+  }
+
+  check(harness.EXIT_SKIP === 4 && harness.EXIT_OK === 0, "skip and pass have separate exit codes");
+  check(harness.isNoBrowser(new harness.LaunchFailure("CDP_ENDPOINT_UNREACHABLE", "x")) === true,
+    "an unreachable endpoint is a no-browser skip");
+  check(harness.isNoBrowser(new harness.LaunchFailure("CDP_TAB_LIMIT", "x")) === false,
+    "a tab-limit failure is a launch failure, not a skip");
   const assertion = new Error("expected true");
   check(harness.classifyFailure(assertion) === "assertion", "ordinary errors stay assertions");
   check(harness.classifyFailure(new harness.LaunchFailure("X", "no browser")) === "launch",
     "LaunchFailure is classified as a launch problem");
-  check(/^FAIL expected true/.test(harness.formatFailure(assertion)),
-    "assertion output starts with FAIL");
+  check(/^FAIL expected true/.test(harness.formatFailure(assertion)), "assertion output starts with FAIL");
   check(/^LAUNCH-FAIL X: no browser/.test(harness.formatFailure(new harness.LaunchFailure("X", "no browser"))),
     "launch output starts with LAUNCH-FAIL and the code");
-} finally {
-  fs.rmSync(root, { recursive: true, force: true });
-}
 
-console.log((failed ? "FAILED " : "OK ") + passed + " passed, " + failed + " failed");
-process.exit(failed ? 1 : 0);
+  console.log((failed ? "FAILED " : "OK ") + passed + " passed, " + failed + " failed");
+  process.exit(failed ? 1 : 0);
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

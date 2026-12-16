@@ -51,21 +51,25 @@ WHERE properties <> '{}'::jsonb
   AND jsonb_typeof(properties) = 'object';
 
 -- Meeting whiteboard element types (codes 1..12 from the `ShapeType` enum).
+-- A known code normally maps to its canonical label, but the up migration
+-- also stored the original spelling for a legacy lowercase writer. Prefer that
+-- preserved value so a label such as 'rectangle' is not silently changed to
+-- 'Rectangle' on rollback.
 ALTER TABLE whiteboard_elements
     ALTER COLUMN element_type TYPE VARCHAR(255)
     USING CASE element_type
-        WHEN 1 THEN 'Rectangle'
-        WHEN 2 THEN 'Ellipse'
-        WHEN 3 THEN 'Line'
-        WHEN 4 THEN 'Arrow'
-        WHEN 5 THEN 'Freehand'
-        WHEN 6 THEN 'Text'
-        WHEN 7 THEN 'Image'
-        WHEN 8 THEN 'Sticky'
-        WHEN 9 THEN 'Polygon'
-        WHEN 10 THEN 'Triangle'
-        WHEN 11 THEN 'Diamond'
-        WHEN 12 THEN 'Star'
+        WHEN 1 THEN COALESCE(properties->>'$type', 'Rectangle')
+        WHEN 2 THEN COALESCE(properties->>'$type', 'Ellipse')
+        WHEN 3 THEN COALESCE(properties->>'$type', 'Line')
+        WHEN 4 THEN COALESCE(properties->>'$type', 'Arrow')
+        WHEN 5 THEN COALESCE(properties->>'$type', 'Freehand')
+        WHEN 6 THEN COALESCE(properties->>'$type', 'Text')
+        WHEN 7 THEN COALESCE(properties->>'$type', 'Image')
+        WHEN 8 THEN COALESCE(properties->>'$type', 'Sticky')
+        WHEN 9 THEN COALESCE(properties->>'$type', 'Polygon')
+        WHEN 10 THEN COALESCE(properties->>'$type', 'Triangle')
+        WHEN 11 THEN COALESCE(properties->>'$type', 'Diamond')
+        WHEN 12 THEN COALESCE(properties->>'$type', 'Star')
         WHEN 0 THEN COALESCE(properties->>'$type', 'Rectangle')
         ELSE 'Rectangle'
     END;

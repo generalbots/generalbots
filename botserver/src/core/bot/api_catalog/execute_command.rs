@@ -1,4 +1,4 @@
-use super::command_auth::{authorize_admin_command, requires_admin, resolve_gated_role};
+use super::command_auth::{authorize_admin_command, authorize_catalog_command, resolve_gated_role};
 use super::*;
 
 /// #3099 — the learning loop lives in the `sources` build. The commands stay in
@@ -7,9 +7,11 @@ use super::*;
 const LEARNED_UNAVAILABLE: &str =
     "learned skills are unavailable in this build (the sources feature is off)";
 
-/// Executes a catalog command in-process against the backend state. Enforces
-/// the RBAC matrix: admin-only commands and admin-only endpoints are denied
-/// to non-admin users.
+/// Executes a catalog command in-process against the backend state, enforcing
+/// the RBAC matrix: admin-only commands/endpoints are denied to non-admins.
+///
+/// SECURITY (GHSA-x7gf-79ph-f85m): `bot_uuid` is also the RBAC tenant — every
+/// admin check resolves the caller's role inside that bot's organisation.
 ///
 /// Consent is approved ONCE, upstream in `handle_api_call`, for the command
 /// the user actually saw (name + params). Every loopback hop here uses
@@ -25,10 +27,8 @@ pub async fn execute_command(
     params: &Value,
 ) -> Result<Value, String> {
     // #2448 — the catalog's `admin_only` flag is enforced here, in the trusted
-    // in-process path. An unresolved role is denied, never treated as a user.
-    let gated = requires_admin(name);
-    let role = gated.then(|| resolve_gated_role(state, user_id)).flatten();
-    if let Err(error) = authorize_admin_command(role.as_deref(), gated) {
+    // in-process path, against the target bot's tenant.
+    if let Err(error) = authorize_catalog_command(state, user_id, bot_uuid, name) {
         botlog::safe_info!("command '{name}' denied: {}", error.sanitized_message());
         return Err(error.into());
     }
@@ -144,14 +144,14 @@ pub async fn execute_command(
         | "skills.enable"
         | "skills.disable" => Err(LEARNED_UNAVAILABLE.to_string()),
         "api.find" => Ok(
-            json!({ "matches": find_api_entries(state, user_id, str_of("query").map_or_else(Default::default, |v| v).as_str()) }),
+            json!({ "matches": find_api_entries(state, user_id, bot_uuid, str_of("query").map_or_else(Default::default, |v| v).as_str()) }),
         ),
         // #3104 — the injected manifest is a shortlist; the model asked "which
         // translation routes exist?" and answered from it, dropping 11 routes
         // and their parameters. This read-only command enumerates the whole
         // surface for the caller's role, on demand and capped.
         name if super::list_catalog::handles(name) => {
-            super::list_catalog::execute(state, user_id, obj)
+            super::list_catalog::execute(state, user_id, bot_uuid, obj)
         }
         // Without the `sources` build the source-backed arms above are not
         // compiled, so the installed-skill listing is the reachable one.
@@ -254,7 +254,7 @@ pub async fn execute_command(
             // authority here too, so the loopback hop is denied in-process
             // before any HTTP call is made.
             if crate::apps::commands::admin_only_verb_binding(&method, &path) {
-                let role = resolve_gated_role(state, user_id);
+                let role = resolve_gated_role(state, user_id, bot_uuid);
                 if let Err(error) = authorize_admin_command(role.as_deref(), true) {
                     botlog::safe_info!(
                         "api.exec '{method} {path}' denied: {}",
@@ -268,7 +268,7 @@ pub async fn execute_command(
             // the catalog classification is the authority here: a regular
             // session is refused before the loopback hop is even built.
             if platform_route_admin(&method, &path) == Some(true) {
-                let role = resolve_gated_role(state, user_id);
+                let role = resolve_gated_role(state, user_id, bot_uuid);
                 if let Err(error) = authorize_admin_command(role.as_deref(), true) {
                     botlog::safe_info!(
                         "api.exec '{method} {path}' denied by the platform catalog: {}",

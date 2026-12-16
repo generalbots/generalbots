@@ -263,3 +263,12 @@
     flex: 1 1 100%;
   }
 }
+
+/* #3686 — import review shows the source, when it was calculated and one
+   selectable count per classification. */
+.lm-import-source { margin: 0 0 var(--id-space-2); color: var(--id-muted); font-size: var(--text-2xs); overflow-wrap: anywhere; }
+.lm-import-counts { display: flex; flex-wrap: wrap; gap: var(--id-space-2); margin-bottom: var(--id-space-2); }
+.lm-import-count { min-block-size: 44px; padding: var(--id-space-1) var(--id-space-2); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); background: var(--id-surface-solid); color: var(--id-ink); font: inherit; font-size: var(--id-text-xs); cursor: pointer; }
+.lm-import-count[aria-pressed="true"] { border-color: var(--id-accent); background: var(--id-accent-soft); color: var(--id-accent-text); }
+.lm-import-count:focus-visible { box-shadow: var(--id-focus); outline: none; }
+.lm-import-rows section[hidden] { display: none; }

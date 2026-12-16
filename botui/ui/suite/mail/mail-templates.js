@@ -23,13 +23,19 @@
 
   // HTMX keeps the previous content on a failed swap. On the initial
   // inbox request that would leave the loading spinner up indefinitely.
-  var mailList = document.getElementById("mail-list");
-  if (mailList) {
-    mailList.addEventListener("htmx:beforeSwap", function (event) {
+  // #4153 — this module loads before mail-layout.js creates #mail-list, so
+  // capture the element at load time never worked. Listen on the document
+  // and resolve the target when the request happens; a reopened window and
+  // a restored fragment get the same guard without a load-order race.
+  if (!window.__gbMailSwapGuard) {
+    window.__gbMailSwapGuard = true;
+    document.addEventListener("htmx:beforeSwap", function (event) {
       var detail = event.detail;
-      if (!detail || detail.target !== mailList || !detail.xhr || !window.gbStates) return;
+      if (!detail || !detail.target || detail.target.id !== "mail-list" || !detail.xhr) return;
+      var mailList = detail.target;
+      if (!window.gbStates) return;
       if (detail.xhr.status === 401) {
-        mailList.replaceChildren();
+        while (mailList.firstChild) mailList.removeChild(mailList.firstChild);
         window.gbStates.empty(mailList, {
           icon: "inbox",
           titleKey: "mail-inbox", titleFallback: "Inbox",
@@ -40,7 +46,7 @@
         });
       } else if (detail.xhr.status >= 400 &&
           mailList.querySelector('.loading-state, [data-gb-states-block="loading"]')) {
-        mailList.replaceChildren();
+        while (mailList.firstChild) mailList.removeChild(mailList.firstChild);
         window.gbStates.error(mailList, { retry: function () {
           window.htmx.ajax("GET", "/api/ui/email/list?folder=inbox",
             { target: mailList, swap: "innerHTML" });
@@ -50,13 +56,22 @@
   }
 
   var composeForm = [
+    // #4141 — the close action lives in a header outside the scrolling form,
+    // so a tall draft can never push it out of the viewport.
+    '<div class="compose-header">',
+    '  <h2 class="compose-title" id="compose-title" data-i18n="mail-new-message">New Message</h2>',
+    '  <button type="button" class="icon-btn compose-close" onclick="requestCloseCompose()" title="Close" aria-label="Close"',
+    '          data-i18n-title="action-close" data-i18n-aria-label="action-close">',
+    '    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    '  </button>',
+    '</div>',
     '<form id="compose-form" class="compose-form" data-draft-id="" novalidate>',
     '  <select id="compose-account" name="account_id" class="compose-input"',
     '          aria-label="Account" data-i18n-aria-label="mail-dialog-account-name"></select>',
     '  <div class="compose-row">',
     '    <div class="recipient-field">',
     '      <div class="recipient-chips" id="compose-to-chips" role="list" aria-label="To" data-i18n-aria-label="mail-to"></div>',
-    '      <input type="text" name="to" id="compose-to" class="compose-input" placeholder="To" data-i18n-placeholder="mail-placeholder-recipients" autocomplete="off" required />',
+    '      <input type="text" name="to" id="compose-to" class="compose-input" placeholder="To" data-i18n-placeholder="mail-placeholder-recipients" autocomplete="off" autofocus required />',
     '    </div>',
     '    <button type="button" class="btn-link" onclick="toggleCcBcc()" data-i18n="mail-cc-bcc">Cc/Bcc</button>',
     '  </div>',
@@ -73,14 +88,14 @@
     '  <div id="compose-recipient-status" class="recipient-status" role="status" aria-live="polite"></div>',
     '  <input type="text" name="subject" id="compose-subject" class="compose-input" placeholder="Subject" data-i18n-placeholder="mail-placeholder-subject" />',
     '  <div class="compose-toolbar">',
-    '    <button type="button" class="btn-icon" onclick="formatText(\'bold\')" title="Bold" aria-label="Bold" data-i18n-title="paper-bold" data-i18n-aria-label="paper-bold"><b>B</b></button>',
-    '    <button type="button" class="btn-icon" onclick="formatText(\'italic\')" title="Italic" aria-label="Italic" data-i18n-title="paper-italic" data-i18n-aria-label="paper-italic"><i>I</i></button>',
-    '    <button type="button" class="btn-icon" onclick="formatText(\'underline\')" title="Underline" aria-label="Underline" data-i18n-title="paper-underline" data-i18n-aria-label="paper-underline"><u>U</u></button>',
-    '    <button type="button" class="btn-icon" onclick="insertLink()" title="Link" aria-label="Insert link" data-i18n-aria-label="paper-insert-link">&#128279;</button>',
-    '    <button type="button" class="btn-icon" onclick="insertImage()" title="Image" aria-label="Insert image" data-i18n-title="paper-image" data-i18n-aria-label="paper-insert-image">&#128247;</button>',
-    '    <button type="button" class="btn-icon" onclick="attachFile()" title="Attach" aria-label="Attach file" data-i18n-aria-label="attendant-attach">&#128206;</button>',
-    '    <button type="button" class="btn-icon" onclick="insertSignature()" title="Signature" aria-label="Insert signature" data-i18n-title="minutes-action-signature">&#9993;</button>',
-    '    <button type="button" class="btn-icon" onclick="openTemplates()" title="Templates" aria-label="Insert template">&#128196;</button>',
+    '    <button type="button" class="btn-icon" data-gb-command="mail.bold" aria-keyshortcuts="Control+B" onclick="formatText(\'bold\')" data-i18n-title="command-bold" data-i18n-aria-label="command-bold"><b>B</b></button>',
+    '    <button type="button" class="btn-icon" data-gb-command="mail.italic" aria-keyshortcuts="Control+I" onclick="formatText(\'italic\')" data-i18n-title="command-italic" data-i18n-aria-label="command-italic"><i>I</i></button>',
+    '    <button type="button" class="btn-icon" data-gb-command="mail.underline" aria-keyshortcuts="Control+U" onclick="formatText(\'underline\')" data-i18n-title="command-underline" data-i18n-aria-label="command-underline"><u>U</u></button>',
+    '    <button type="button" class="btn-icon" data-gb-command="mail.insert-link" onclick="insertLink()" title="Link" aria-label="Insert link" data-i18n-title="mail-command-insert-link" data-i18n-aria-label="mail-command-insert-link">&#128279;</button>',
+    '    <button type="button" class="btn-icon" data-gb-command="mail.insert-image" onclick="insertImage()" title="Image" aria-label="Insert image" data-i18n-title="mail-command-insert-image" data-i18n-aria-label="mail-command-insert-image">&#128247;</button>',
+    '    <button type="button" class="btn-icon" data-gb-command="mail.attach" onclick="attachFile()" title="Attach" aria-label="Attach file" data-i18n-title="mail-command-attach" data-i18n-aria-label="mail-command-attach">&#128206;</button>',
+    '    <button type="button" class="btn-icon" data-gb-command="mail.insert-signature" onclick="insertSignature()" title="Signature" aria-label="Insert signature" data-i18n-title="mail-command-insert-signature">&#9993;</button>',
+    '    <button type="button" class="btn-icon" data-gb-command="mail.insert-template" onclick="openTemplates()" title="Templates" aria-label="Insert template" data-i18n-title="mail-command-insert-template" data-i18n-aria-label="mail-command-insert-template">&#128196;</button>',
     '    <div class="schedule-wrap">',
     '      <button type="button" class="btn-icon" onclick="toggleScheduleMenu()" title="Schedule" aria-label="Schedule" data-i18n-title="mail-dialog-schedule-action" data-i18n-aria-label="mail-dialog-schedule-action">&#128197;</button>',
     '      <div id="schedule-menu" class="schedule-menu">',
@@ -114,6 +129,7 @@
     '    <label class="option-checkbox"><input type="checkbox" name="track_opens" id="compose-track-opens" disabled /> <span data-i18n="mail-track-opens-optional">Track possible opens (optional)</span></label>',
     '    <label class="option-checkbox"><input type="checkbox" name="tracking_disclosure" id="compose-tracking-disclosure" disabled /> <span data-i18n="mail-tracking-disclosure">I understand an image load is only an estimate and may be blocked.</span></label>',
     '    <label class="option-checkbox"><input type="checkbox" name="notify_opens" id="compose-notify-opens" disabled /> <span data-i18n="mail-notify-opens">Notify me about a possible open</span></label>',
+    '    <label class="option-checkbox"><input type="checkbox" id="compose-inline-completion" /> <span data-i18n="mail-inline-completion">Suggest next words</span></label>',
     '  </div>',
     '  <div class="compose-actions">',
     '    <button type="submit" class="btn-primary" onclick="prepareSubmit()" data-i18n="mail-send">Send</button>',
@@ -135,7 +151,7 @@
     '  </div>',
     '  <div class="form-group">',
     '    <label>Email address</label>',
-    '    <input type="email" name="email" id="account-email" placeholder="you@example.com" data-i18n-placeholder="settings-notification-recipient-placeholder" required />',
+    '    <input type="email" name="email" id="account-email" placeholder="you@example.com" data-i18n-placeholder="mail-placeholder-email" required />',
     '  </div>',
     '  <div class="form-group">',
     '    <label>Password / app password</label>',

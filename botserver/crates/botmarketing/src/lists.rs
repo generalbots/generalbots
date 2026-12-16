@@ -13,15 +13,13 @@ use uuid::Uuid;
 
 use crate::schema::marketing_lists;
 use crate::segment::{
-    self, Segment, SegmentCondition, SegmentError, SegmentMatch, SegmentStoreError, WirePreviewRequest,
-    FIELD_CATALOG,
+    self, PreviewListRequest, Segment, SegmentCondition, SegmentError, SegmentMatch,
+    SegmentStoreError, WirePreviewRequest, FIELD_CATALOG,
 };
 use crate::state::AppState;
 
-/// Sanitised HTTP error body for this module's handlers. Every internal failure
-/// reaches this tuple through `internal_error`, which calls
-/// `log_and_sanitize_str` first; validation failures carry typed `SegmentError`
-/// JSON. Named once so the #2414 migration to a typed envelope stays local.
+/// Sanitised HTTP error body: every internal failure passes
+/// `log_and_sanitize_str`; validation failures carry typed `SegmentError` JSON.
 type ApiError = (StatusCode, String);
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
@@ -58,12 +56,6 @@ pub struct UpdateListRequest {
     pub name: Option<String>,
     pub list_type: Option<String>,
     pub query_text: Option<String>,
-    pub segment: Option<Segment>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct PreviewListRequest {
-    /// Optional unsaved segment to preview before storing it.
     pub segment: Option<Segment>,
 }
 
@@ -357,9 +349,8 @@ pub async fn refresh_marketing_list(
     })))
 }
 
-/// `POST /api/xrm/lists/:id/preview` — counts matches and suppressed matches
-/// and returns at most ten samples without writing any membership row. An
-/// optional body can preview an unsaved segment from the editor.
+/// `POST /api/xrm/lists/:id/preview` — side-effect-free counts, ten samples,
+/// and the optional #4099 frequency split for the proposed send time.
 pub async fn preview_list(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -373,12 +364,22 @@ pub async fn preview_list(
         .map_err(|e| internal_error(&e, "preview_query"))?
         .ok_or((StatusCode::NOT_FOUND, "List not found".to_string()))?;
 
-    let resolved = match body.and_then(|Json(request)| request.segment) {
+    let (segment, frequency, scheduled_at) = match body {
+        Some(Json(request)) => (request.segment, request.frequency, request.scheduled_at),
+        None => (None, None, None),
+    };
+    let resolved = match segment {
         Some(segment) => segment,
         None => segment::segment_from_list(&list).map_err(|e| segment_error(&e))?,
     };
-    let preview = segment::preview_segment(&mut conn, branch_id, &resolved)
-        .map_err(|e| segment_error(&e))?;
+    let preview = segment::preview_segment_with_frequency(
+        &mut conn,
+        branch_id,
+        &resolved,
+        frequency.as_ref(),
+        scheduled_at,
+    )
+    .map_err(|e| segment_error(&e))?;
     let stored_members = segment::current_member_count(&mut conn, id)
         .map_err(|e| internal_error(&e, "preview_member_count"))?;
     let drift = segment::detect_drift(&resolved, resolved.meta.as_ref(), stored_members);

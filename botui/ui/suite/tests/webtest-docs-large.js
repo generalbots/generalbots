@@ -9,5 +9,6 @@ require("./webtest-docs-large/11_save");
 require("./webtest-docs-large/12_degradation_baseline");
 require("./webtest-docs-large/13_inspector");
 require("./webtest-docs-large/14_deferred");
+require("./webtest-docs-virtualize/10_model");
 
 harness.finish();

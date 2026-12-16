@@ -61,20 +61,6 @@ function currentBotId() {
   return match && match[1] ? match[1].toLowerCase() : "default";
 }
 
-window.setTheme = function (theme, element) {
-  if (window.GBTheme && typeof window.GBTheme.set === "function") {
-    window.GBTheme.set(theme);
-  }
-  document.querySelectorAll(".theme-option").forEach(function (o) {
-    o.classList.remove("active");
-  });
-  if (element) element.classList.add("active");
-  showToast("Theme updated");
-  window.dispatchEvent(
-    new CustomEvent("gb-theme-changed", { detail: { theme: theme } }),
-  );
-};
-
 var WALLPAPERS = [
   { id: "default", name: "Default", css: "linear-gradient(135deg, #0a0a0a 0%, #1a2338 50%, #0a0a0a 100%)" },
   { id: "mountains", name: "Mountains", css: "linear-gradient(180deg, #7ea8d8 0%, #b8d4ef 35%, #6b96c9 70%, #3b5a8c 100%)" },

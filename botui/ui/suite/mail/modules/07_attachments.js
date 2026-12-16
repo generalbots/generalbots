@@ -4,40 +4,24 @@
   if (window.__gbMailAttachmentsBound) return;
   window.__gbMailAttachmentsBound = true;
 
-  function accessToken() {
-    if (typeof window.getGBAccessToken === "function") {
-      var canonical = window.getGBAccessToken() || "";
-      if (canonical) return canonical;
-    }
-    try {
-      return (
-        window.localStorage.getItem("gb-access-token") ||
-        window.sessionStorage.getItem("gb-access-token") ||
-        ""
-      );
-    } catch (error) {
-      return "";
-    }
-  }
-
   function hasSession() {
-    if (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
-        window.GBSession.isAuthenticated()) {
-      return true;
+    var session = window.GBSession;
+    if (session && typeof session.isAuthenticated === "function") {
+      return session.isAuthenticated();
     }
-    return window.__GB_COOKIE_SESSION__ === true || !!accessToken();
+    var security = window.GBSecurity;
+    return window.__GB_COOKIE_SESSION__ === true ||
+      !!(security && typeof security.isAuthenticated === "function" && security.isAuthenticated());
   }
 
   function attachmentFetch(url, options) {
-    var opts = Object.assign({}, options || {});
-    var headers = Object.assign({}, opts.headers || {});
-    var token = accessToken();
-    if (token && !headers.Authorization) headers.Authorization = "Bearer " + token;
-    opts.headers = headers;
-    if (window.GBSession && typeof window.GBSession.fetch === "function") {
-      return window.GBSession.fetch(url, opts);
+    var opts = Object.assign({ credentials: "same-origin" }, options || {});
+    var session = window.GBSession;
+    if (session && typeof session.fetch === "function") return session.fetch(url, opts);
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      opts.headers = security.buildAuthHeaders(Object.assign({}, opts.headers || {}));
     }
-    opts.credentials = "same-origin";
     return fetch(url, opts);
   }
 

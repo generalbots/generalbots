@@ -23,14 +23,42 @@
   var delivered = {};
   var running = false;
   var refreshTimer = null;
+  // #3572 — delivery dedupe is per identity. A poll queued before an account
+  // switch must not write the previous user's row ids back into the new scope.
+  var capturedScope = identityScope();
 
   function logError(err, where) {
     if (window.gbLogError) window.gbLogError(err, where);
     else if (window.console) console.error(where, err);
   }
 
+  function identityScope() {
+    try {
+      if (window.GBSessionIsolation &&
+          typeof window.GBSessionIsolation.currentScope === "function") {
+        return window.GBSessionIsolation.currentScope();
+      }
+      return window.localStorage.getItem("gb-local-identity") || "";
+    } catch (_) { return ""; }
+  }
+
+  function scopeIsCurrent() {
+    var scope = identityScope();
+    if (!capturedScope) { capturedScope = scope; return true; }
+    if (!scope) return false;
+    if (window.GBSessionIsolation &&
+        typeof window.GBSessionIsolation.writeAllowed === "function") {
+      return window.GBSessionIsolation.writeAllowed(capturedScope);
+    }
+    return capturedScope === scope;
+  }
+
   function loadDelivered() {
     try {
+      if (!scopeIsCurrent()) {
+        delivered = {};
+        return;
+      }
       var raw = localStorage.getItem(STORAGE_KEY);
       var parsed = raw ? JSON.parse(raw) : {};
       if (parsed && typeof parsed === "object") delivered = parsed;
@@ -41,6 +69,7 @@
   }
 
   function saveDelivered() {
+    if (!scopeIsCurrent()) return;
     try {
       var keys = Object.keys(delivered);
       if (keys.length > MAX_REMEMBERED) {

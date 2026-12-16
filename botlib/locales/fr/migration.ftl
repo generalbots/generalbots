@@ -150,6 +150,17 @@ migration-conflict-reason-required = Un motif écrit est requis pour accepter un
 migration-exec-tab = Exécuter
 migration-exec-start = Démarrer la migration
 migration-exec-pause = Suspendre
+migration-exec-review-resume = Vérifier la reprise
+migration-exec-review-checkpoint = Dernier point de contrôle : {at}
+migration-exec-review-staged-retries = Nouvelles tentatives en attente : { $count }
+migration-exec-review-retries-ready = La reprise inclut les nouvelles tentatives en attente et les éléments non traités.
+migration-exec-review-counts = Confirmés {confirmed} · Non résolus {unresolved} · Non traités {untouched} · Ignorés {skipped} · Inconnus {unknown}
+migration-exec-review-new = Nouvelles tâches hors du plan suspendu : {count}
+migration-exec-review-loading = Lecture des points de contrôle enregistrés…
+migration-exec-review-ready = La reprise traite les éléments restants. Relancez séparément les éléments en échec.
+migration-exec-review-stale = La tâche ou le plan a changé. Actualisez la vérification.
+migration-exec-review-unverified = Le plan suspendu n’a pas pu être vérifié. Les tirets indiquent des valeurs inconnues. Vérifiez la correspondance et l’inventaire avant de continuer.
+migration-exec-review-unavailable = Impossible de lire les points de contrôle enregistrés. Actualisez pour réessayer.
 migration-exec-resume = Reprendre
 migration-exec-retry = Réessayer les échecs
 migration-exec-cancel = Annuler la migration
@@ -506,6 +517,14 @@ migration-cutover-verify-state-none = Non vérifié
 migration-cutover-verify-state-running = En cours
 migration-cutover-verify-state-passed = Réussi
 migration-cutover-verify-state-failed = Échec
+migration-rollback-impact-title = Examiner les changements depuis la bascule
+migration-rollback-impact-unavailable = Aucune évaluation après la bascule n’est disponible pour cette tâche.
+migration-rollback-impact-assessed = Bascule : {cutover} · Rapport en lecture seule généré : {assessed}.
+migration-rollback-impact-expired = Le délai de récupération enregistré a expiré.
+migration-rollback-impact-unknown = Impossible de vérifier les changements apportés aux enregistrements. L’administrateur de migration doit examiner les deux systèmes avant de choisir un plan de récupération.
+migration-rollback-impact-destination = Modifiés uniquement dans la destination
+migration-rollback-impact-conflicts = Modifiés des deux côtés. Examen requis
+migration-rollback-impact-unchanged = Inchangés
 migration-cutover-rollback-title = Retour arrière
 migration-cutover-rollback-hint = Le retour arrière restaure le routage et le SSO précédents, conserve les données cibles intactes mais inactives, notifie les utilisateurs et enregistre le motif. Il ne supprime jamais les données cibles.
 migration-cutover-rollback-window = Fenêtre de {window}
@@ -619,3 +638,45 @@ migration-exec-mode-preview = Données d'aperçu — pas une exécution réelle
 migration-exec-mode-dry-run = Essai à blanc — aucune écriture
 migration-exec-mode-verified = Exécution vérifiée
 migration-exec-mode-run = Exécution — vérification en attente
+
+migration-exec-review-dry-run-stale = Le mappage ou l’inventaire enregistré a changé depuis la dernière simulation.
+
+migration-rollback-impact-source = Modifié uniquement à la source
+
+migration-bundle-zip = Archive ZIP de migration
+migration-bundle-review = Importer et vérifier
+migration-bundle-size = Choisissez une archive ZIP de 25 Mio maximum.
+migration-bundle-reviewed = Plan prêt. {pending} à importer, {skipped} déjà présents, {rejected} rejetés.
+migration-bundle-read-failed = Impossible de lire le ZIP.
+migration-exec-state-pause-requested = Finalisation de l’élément en cours
+
+migration-bundle-retry-staged = {count} éléments ajoutés à la vérification de reprise.
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = Évaluation en lecture seule. Prévisualiser, actualiser ou fermer ce panneau ne modifie jamais le routage ni les données.
+migration-rollback-impact-scope = Portée : {surfaces} surfaces · {records} enregistrements · couverture {coverage}.
+migration-rollback-impact-scope-unverified = Portée : {surfaces} surfaces · nombre d’enregistrements non communiqué · couverture {coverage}.
+migration-rollback-impact-coverage-complete = complète
+migration-rollback-impact-coverage-partial = partielle
+migration-rollback-impact-coverage-unknown = inconnue
+migration-rollback-impact-obsolete = Cette évaluation est obsolète : la révision de la bascule a changé. Actualisez-la avant de l’utiliser.
+migration-rollback-impact-freshness = Ce rapport date de plus de cinq minutes. Actualisez-le avant de confirmer un plan de récupération.
+migration-rollback-impact-partial = La couverture est incomplète. Les changements d’enregistrements ne peuvent pas être vérifiés ; le risque nul n’est pas garanti : l’administrateur de migration doit examiner les deux systèmes avant de choisir un plan de récupération.
+migration-rollback-impact-routing-pill = Restauré par la restauration
+migration-rollback-impact-routing-detail = {count} surfaces routées : {surfaces}.
+migration-rollback-impact-routing-none = Aucune surface basculée n’est enregistrée pour cette tâche.
+migration-rollback-impact-unknown-group = Portée non vérifiée
+migration-rollback-impact-not-verified = Non vérifié
+migration-rollback-impact-unknown-detail = Un ou les deux journaux sont absents, incomplets ou non fiables. Des enregistrements ont pu changer des deux côtés.
+migration-rollback-impact-destination-detail = Ces modifications restent dans la destination. Une restauration ne les annule pas ; examinez-les avec le responsable avant de décider.
+migration-rollback-impact-conflicts-detail = Rapprochez chaque enregistrement manuellement et choisissez la version à conserver. Rien n’est fusionné automatiquement.
+migration-rollback-impact-owner-default = Administrateur de migration
+migration-rollback-impact-owner-review = Responsable : {owner} · {review}
+migration-rollback-impact-review-open = Ouverte
+migration-rollback-impact-review-in-progress = En cours de revue
+migration-rollback-impact-review-resolved = Revu
+migration-rollback-impact-no-reversal = Les modifications de la destination ne sont jamais annulées automatiquement. Une restauration ne rétablit que le routage et le SSO ; la revue des données reste au responsable.
+migration-rollback-impact-refresh-required = L’évaluation d’impact est obsolète. Actualisez-la avant de restaurer.
+
+# CI i18n remediation
+migration-dryrun-obsolete = The dry run finished for an older map or snapshot.

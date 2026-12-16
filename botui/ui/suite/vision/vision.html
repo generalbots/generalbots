@@ -1,6 +1,12 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
-<link rel="stylesheet" href="/suite/vision/vision.css?v=6">
+<link rel="stylesheet" href="/suite/vision/vision.css?v=10">
+<link rel="stylesheet" href="/suite/vision/vision-table.css?v=1">
+<link rel="stylesheet" href="/suite/vision/vision-inspection.css?v=1">
+<link rel="stylesheet" href="/suite/vision/vision-scan.css?v=1">
+<link rel="stylesheet" href="/suite/vision/vision-selection.css?v=1">
+<link rel="stylesheet" href="/suite/vision/vision-word-review.css?v=1">
+<link rel="stylesheet" href="/suite/vision/vision-count.css?v=1">
 <div class="gb-app" data-gb-app="vision">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="vision-loading">Loading vision…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="vision-service-unavailable">Vision service unavailable</span></div>
@@ -13,14 +19,20 @@
     <button class="tab" data-tab="objects" role="tab" aria-selected="false" data-i18n="vision-tab-objects">Object detection</button>
     <button class="tab" data-tab="damage" role="tab" aria-selected="false" data-i18n="vision-tab-damage">Damage analysis</button>
     <button class="tab" data-tab="plates" role="tab" aria-selected="false" data-i18n="vision-license-plate-recognition">License plate recognition</button>
+    <button class="tab" data-tab="barcodes" role="tab" aria-selected="false" data-i18n="vision-tab-barcodes">Read codes</button>
+    <button class="tab" data-tab="describe" role="tab" aria-selected="false" data-i18n="vision-alt-tab">Write alternative text</button>
   </div>
 
   <div class="content">
-    <div class="upload-area" id="uploadArea">
+    <div class="upload-area" id="uploadArea" tabindex="0" role="button" aria-describedby="visionUploadHint">
       <span class="icon" aria-hidden="true" data-icon="image" data-icon-size="40"></span>
       <span class="text" data-i18n="vision-drag-image-hint">Drag an image here or click to choose</span>
-      <span class="hint" data-i18n="vision-upload-formats">Supports JPG, PNG and WEBP (max. 10 MB)</span>
-      <input type="file" id="fileInput" accept="image/*">
+      <span class="hint" id="visionUploadHint" data-i18n="vision-upload-formats">Supports JPG, PNG and WEBP (max. 10 MB)</span>
+      <div class="vision-start-actions">
+        <button type="button" class="btn btn-primary" id="btnChooseImage" data-i18n="vision-choose-image">Choose image</button>
+        <button type="button" class="btn" id="btnOpenFromDrive" data-i18n="vision-open-from-drive">Open from Drive</button>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" multiple>
     </div>
 
     <div class="progress-bar" id="progressBar">
@@ -28,15 +40,55 @@
     </div>
 
     <div class="results-layout" id="resultsArea" style="display:none;">
-      <div class="upload-preview" id="uploadPreview" hidden>
-        <img id="previewImage" alt="" data-i18n-aria-label="vision-uploaded-image">
+      <div class="upload-preview" id="uploadPreview" role="region" data-i18n-aria-label="vision-uploaded-image" hidden>
+        <div class="vision-source-stage" id="visionSourceStage">
+          <img id="previewImage" alt="" data-i18n-aria-label="vision-uploaded-image">
+          <div id="visionSelectionLayer" class="vision-selection-layer" hidden>
+            <div id="visionSelectionBox" class="vision-selection-box" tabindex="0" role="group"
+                 aria-describedby="visionSelectionHint" aria-label="Selected area"
+                 data-i18n-aria-label="vision-selection-area-label">
+              <span class="vision-selection-handle" data-handle="nw"></span>
+              <span class="vision-selection-handle" data-handle="ne"></span>
+              <span class="vision-selection-handle" data-handle="sw"></span>
+              <span class="vision-selection-handle" data-handle="se"></span>
+            </div>
+          </div>
+          <div id="visionSourceFocus" class="vision-source-focus" aria-hidden="true" hidden></div>
+          <div id="barcodeOverlays" class="barcode-overlays" aria-hidden="true"></div>
+        </div>
+        <div class="vision-selection-controls" id="visionSelectionControls" hidden>
+          <div class="vision-selection-actions">
+            <button type="button" class="btn btn-sm" id="btnChooseArea" data-i18n="vision-selection-choose">Choose area</button>
+            <button type="button" class="btn btn-sm" id="btnResetArea" data-i18n="vision-selection-reset">Reset area</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnReadSelection" data-i18n="vision-selection-read">Read selection</button>
+          </div>
+          <div class="vision-selection-bounds" role="group" data-i18n-aria-label="vision-region">
+            <label><span data-i18n="vision-selection-left">Left (%)</span>
+              <input type="number" id="visionAreaLeft" min="0" max="100" step="1" inputmode="decimal"
+                     aria-label="Left (%)" data-i18n-aria-label="vision-selection-left"></label>
+            <label><span data-i18n="vision-selection-top">Top (%)</span>
+              <input type="number" id="visionAreaTop" min="0" max="100" step="1" inputmode="decimal"
+                     aria-label="Top (%)" data-i18n-aria-label="vision-selection-top"></label>
+            <label><span data-i18n="vision-selection-width">Width (%)</span>
+              <input type="number" id="visionAreaWidth" min="0" max="100" step="1" inputmode="decimal"
+                     aria-label="Width (%)" data-i18n-aria-label="vision-selection-width"></label>
+            <label><span data-i18n="vision-selection-height">Height (%)</span>
+              <input type="number" id="visionAreaHeight" min="0" max="100" step="1" inputmode="decimal"
+                     aria-label="Height (%)" data-i18n-aria-label="vision-selection-height"></label>
+          </div>
+          <p class="vision-selection-hint" id="visionSelectionHint"
+             data-i18n="vision-selection-hint">Drag on the image or edit the numbers. Only the selected area is sent for reading.</p>
+          <p class="vision-selection-status" id="visionSelectionStatus" role="status" aria-live="polite"></p>
+        </div>
         <p class="preview-meta" id="previewMeta" role="status" aria-live="polite"></p>
       </div>
 
-      <div class="results-panel">
+      <section class="results-panel" aria-labelledby="resultsTitle">
         <div class="results-header">
           <h3 id="resultsTitle" data-i18n="vision-results">Results</h3>
           <div class="results-actions">
+            <button class="btn btn-sm" id="btnExtractTable" data-i18n="vision-table-extract" hidden>Extract table</button>
+            <button class="btn btn-sm" id="btnBackToAnalysis" data-i18n="vision-table-back" hidden>Back to analysis</button>
             <button class="btn btn-sm" id="btnBackToUpload" data-i18n="vision-review-back" hidden>Back to upload</button>
             <button class="btn btn-sm" id="btnClearResults" data-i18n="vision-clear">Clear</button>
           </div>
@@ -44,18 +96,57 @@
         <div class="results-body" id="resultsBody">
           <div class="empty-state" data-i18n="vision-send-image-hint">Send an image to analyze</div>
         </div>
-      </div>
+      </section>
 
-      <div class="history-panel">
-        <div class="history-header">
-          <h3 data-i18n="vision-review-heading">Review</h3>
-          <p class="review-hint" data-i18n="vision-review-hint">Select a run to see what was recorded.</p>
-        </div>
-        <div class="history-list" id="historyList">
-          <div class="loading" role="status" aria-live="polite" data-i18n="status-loading">Loading…</div>
+    </div>
+
+    <section class="history-panel" aria-labelledby="visionHistoryHeading">
+      <div class="history-header">
+        <h3 id="visionHistoryHeading" data-i18n="vision-review-heading">Review</h3>
+        <p class="review-hint" data-i18n="vision-review-hint">Select a run to see what was recorded.</p>
+      </div>
+      <label class="vision-history-search">
+        <span class="sr-only" data-i18n="vision-history-search-label">Find a scan</span>
+        <input type="search" id="visionHistorySearch" autocomplete="off"
+               data-i18n-placeholder="vision-history-search-placeholder" placeholder="Find by filename">
+      </label>
+      <div class="history-list" id="historyList">
+        <div class="loading" role="status" aria-live="polite" data-i18n="status-loading">Loading…</div>
+      </div>
+    </section>
+
+    <section class="scan-panel" id="visionScanPanel" aria-labelledby="visionScanHeading">
+      <div class="history-header">
+        <h3 id="visionScanHeading" data-i18n="vision-scan-heading">Scan document</h3>
+        <p class="review-hint" data-i18n="vision-scan-subtitle">Reopen a multi-page scan by job ID without uploading it again.</p>
+      </div>
+      <div class="scan-actions">
+        <input type="file" id="visionScanInput" hidden
+               accept="application/pdf,image/png,image/jpeg,image/gif,image/webp,image/tiff">
+        <button type="button" class="btn btn-primary" id="btnScanDocument"
+                data-i18n="vision-scan-choose">Scan document</button>
+        <button type="button" class="btn" id="btnScanNew" hidden
+                data-i18n="vision-scan-new"
+                data-i18n-title="vision-scan-new-hint"
+                title="Uploads the file again and starts a new server job.">New scan…</button>
+      </div>
+      <p class="scan-hint" data-i18n="vision-scan-hint">PDF, PNG, JPEG, GIF, WEBP or TIFF up to 32 MB. Multi-page scans run on the server; reopen one by job ID without uploading it again.</p>
+      <p class="scan-status" id="visionScanStatus" role="status" aria-live="polite"></p>
+      <div class="scan-result" id="visionScanResult" aria-live="polite" hidden></div>
+      <div class="scan-reopen">
+        <label for="visionScanJobInput" data-i18n="vision-scan-reopen-label">Reopen a job by ID</label>
+        <div class="scan-reopen-row">
+          <input type="text" id="visionScanJobInput" autocomplete="off" spellcheck="false"
+                 data-i18n-placeholder="vision-scan-reopen-placeholder" placeholder="Paste a job ID">
+          <button type="button" class="btn" id="visionScanReopen"
+                  data-i18n="vision-scan-reopen">Reopen</button>
+          <button type="button" class="btn" id="visionScanRetry" hidden
+                  data-i18n="vision-scan-retry-status">Retry status</button>
         </div>
       </div>
-    </div>
+      <h4 class="scan-subheading" data-i18n="vision-scan-recent-heading">Recent document jobs</h4>
+      <div class="scan-jobs" id="visionScanJobs"></div>
+    </section>
 
     <div id="visionAssistant"></div>
   </div>
@@ -64,5 +155,31 @@
 </div>
 
 <script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/chat/chat-drive-picker.js?v=1"></script>
 <script src="/suite/vision/modules/21_vision_evidence.js?v=1"></script>
-<script src="/suite/vision/vision.js?v=5"></script>
+<script src="/suite/vision/modules/23_vision_word_review.js?v=1"></script>
+<script src="/suite/vision/modules/23b_vision_word_review_view.js?v=1"></script>
+<script src="/suite/vision/modules/23_alt_text.js?v=1"></script>
+<script src="/suite/vision/modules/23b_alt_text_view.js?v=1"></script>
+<script src="/suite/vision/modules/22_table_review_core.js?v=1"></script>
+<script src="/suite/vision/modules/22_table_review.js?v=1"></script>
+<script src="/suite/vision/modules/23_scan_job_model.js?v=1"></script>
+<script src="/suite/vision/modules/24_scan_job_controller.js?v=1"></script>
+<script src="/suite/vision/modules/25_scan_jobs_ui.js?v=1"></script>
+<script src="/suite/vision/modules/23_vision_selection_core.js?v=1"></script>
+<script src="/suite/vision/modules/23_vision_selection.js?v=1"></script>
+<script src="/suite/vision/modules/26_vision_inspection.js?v=1"></script>
+<script src="/suite/vision/modules/28_vision_inspection_record.js?v=1"></script>
+<script src="/suite/vision/modules/27_vision_report.js?v=1"></script>
+<script src="/suite/vision/modules/29_vision_inspection_panel.js?v=1"></script>
+<script src="/suite/vision/modules/30_vision_inspection_view.js?v=1"></script>
+<script src="/suite/vision/modules/23_vision_drive_format.js?v=1"></script>
+<script src="/suite/vision/modules/23_vision_drive_core.js?v=1"></script>
+<script src="/suite/vision/modules/23_vision_drive_transport.js?v=1"></script>
+<script src="/suite/vision/modules/23_vision_drive_dialog.js?v=1"></script>
+<script src="/suite/vision/modules/23_vision_drive_save.js?v=1"></script>
+<script src="/suite/vision/modules/24_count_markers.js?v=1"></script>
+<script src="/suite/vision/modules/25_count_review.js?v=1"></script>
+<script src="/suite/vision/modules/26_count_markers_ui.js?v=1"></script>
+<script src="/suite/vision/modules/23_compare_scans.js?v=1"></script>
+<script src="/suite/vision/vision.js?v=9"></script>

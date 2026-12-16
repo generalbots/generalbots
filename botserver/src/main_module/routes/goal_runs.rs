@@ -18,10 +18,12 @@
 //! `work` (program/metric execution) and the shared `types`.
 
 mod advance;
+mod authz;
 mod automation;
 mod checkpoints;
 mod create_rules;
 mod handlers;
+mod list;
 mod runner;
 mod schedule;
 mod store;
@@ -36,15 +38,9 @@ use botcore::shared::state::AppState;
 
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
-        .route(
-            "/api/goals/runs",
-            post(handlers::create).get(handlers::list),
-        )
+        .route("/api/goals/runs", post(handlers::create).get(list::list))
         .route("/api/goals/runs/:id", get(handlers::status))
-        .route(
-            "/api/goals/runs/:id/checkpoints",
-            get(checkpoints::list),
-        )
+        .route("/api/goals/runs/:id/checkpoints", get(checkpoints::list))
         .route("/api/goals/runs/:id/tick", post(handlers::tick_now))
         .route("/api/goals/runs/:id/stop", post(handlers::stop))
         .route("/api/goals/runs/:id/pause", post(handlers::pause))

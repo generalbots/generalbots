@@ -152,3 +152,28 @@
     outline: 2px solid var(--id-accent-text);
     outline-offset: 2px;
 }
+
+/* Keep the suite's full-colour legacy roles tied to the canonical surfaces,
+ * including apps that still load a legacy palette for a named accent. */
+:root[data-theme][data-color-scheme] {
+    --bg: var(--id-paper);
+    --bg-primary: var(--id-paper);
+    --bg-secondary: var(--id-surface-solid);
+    --bg-card: var(--id-surface-solid);
+    --primary-bg: var(--id-paper);
+    --primary-fg: var(--id-ink);
+    --text: var(--id-ink);
+    --text-primary: var(--id-ink);
+    --text-secondary: var(--id-text);
+    --text-muted: var(--id-muted);
+    --surface: var(--id-surface-solid);
+    --surface-hover: var(--id-surface-hover);
+    --surface-active: var(--id-fill);
+    --surface-2: var(--id-fill);
+    --border: var(--id-line);
+    --card-bg: var(--id-surface-solid);
+    --border-color: var(--id-line);
+    --border-light: var(--id-line-soft);
+    --background: var(--id-paper);
+    --foreground: var(--id-ink);
+}

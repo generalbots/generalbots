@@ -73,6 +73,36 @@
     margin-left: 0.5rem;
 }
 
+/* #3771 — keep failure text and Retry beside the progress control, and let
+ * them wrap in a compact task pane without clipping. */
+.td-progress-feedback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--id-space-2, 8px);
+    margin: var(--id-space-1) 0 0;
+    min-height: 1.2em;
+    font-size: var(--id-text-xs);
+    overflow-wrap: anywhere;
+}
+
+.td-progress-feedback[data-tone="error"] {
+    color: var(--id-danger);
+}
+
+.td-progress-feedback[data-tone="success"] {
+    color: var(--id-success);
+}
+
+.td-progress-feedback button {
+    min-block-size: 44px;
+    padding: 0 var(--id-space-3, 12px);
+}
+
+.td-progress-feedback button:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
 .td-section {
     margin-top: 0.75rem;
     border-top: 1px solid var(--border-color);
@@ -169,6 +199,26 @@
     text-align: center;
     color: var(--text-muted);
     font-size: var(--id-text-sm);
+}
+
+/* #3786 — failed task read: inline, retryable, never an empty-schedule claim */
+.project-app .task-load-error {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .75rem;
+    padding: 1rem;
+}
+
+.project-app .task-load-error [role="status"] {
+    flex: 1 1 14rem;
+    overflow-wrap: anywhere;
+    color: var(--text-secondary);
+    font-size: var(--id-text-sm);
+}
+
+.project-app .task-load-error button {
+    min-block-size: 2.75rem;
 }
 
 /* ---- Buttons ----------------------------------------------------------------- */

@@ -116,9 +116,9 @@ h.staticTest("Every shipped office UI hook dispatches the correct app and stage"
       fn: "function saveSheet(arg) {", end: "document.addEventListener('keydown', function(e) {",
       success: "return j;", failure: ".catch(function(err) {" },
     { path: SHEET_EXPORT, label: "sheet export",
-      line: guard + ' window.gbPerfSignal("sheet", "export", format);',
+      line: guard + ' window.gbPerfSignal("sheet", "export", job.format);',
       fn: "function exportFormat(format, ext) {", end: "function showToast(msg, ok) {",
-      success: "download(blob, filename);", failure: ".catch(function (err) {" },
+      success: "download(blob, job.filename);", failure: ".catch(function (err) {" },
     { path: SLIDES_EVENTS, label: "slides transition",
       line: guard + ' window.gbPerfSignal("slides", "slide");',
       fn: "function gbSlidesMarkTransition() {", end: "window.refreshSlideView = function (slideIndex) {" },
@@ -200,10 +200,10 @@ h.staticTest("Sheet recalc mark fires only after cells are applied and rendered"
   var editHook = edit.indexOf("self.requestRange(D.markSheetRecalc);");
   h.assert(okEdit !== -1 && editHook !== -1 && okEdit < editHook,
     "only a successful cell write requests the recalc callback");
-  var formula = between(GRID_BOOT, "var commitFormula = function () {",
-    'formulaInput.addEventListener("keydown", function (e) {');
-  var okFormula = formula.indexOf("if (res && res.success) {");
-  var formulaHook = formula.indexOf("if (g.requestRange) g.requestRange(D.markSheetRecalc);");
+  var formula = between(GRID_BOOT, "  function commitCellEdit(ref, value, options) {",
+    "  D.commitCell = commitCellEdit;");
+  var okFormula = formula.indexOf('outcome.status === "committed"');
+  var formulaHook = formula.indexOf("if (grid.requestRange) grid.requestRange(D.markSheetRecalc);");
   h.assert(okFormula !== -1 && formulaHook !== -1 && okFormula < formulaHook,
-    "only a successful formula-bar edit requests the recalc callback");
+    "only an acknowledged formula-bar edit requests the recalc callback");
 });

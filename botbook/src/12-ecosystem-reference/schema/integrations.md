@@ -28,13 +28,14 @@ Part of the [generated database reference](./index.md).
 
 ### connector_connections
 
-- Domain: `integrations` · Feature gate: `#[cfg(feature = "integrations")]` · Migration: `6.5.92-connector-connections`
+- Domain: `integrations` · Feature gate: `#[cfg(feature = "integrations")]` · Migration: `6.9.56-connector-user-scope`
 - Rust source: `botschema/src/integrations.rs`
 
 | Column | SQL type | Null | Default | Key | References |
 |---|---|---|---|---|---|
 | id | UUID | no | gen_random_uuid() | PK | — |
 | org_id | UUID | no | — | — | — |
+| user_id | UUID | yes | — | — | — |
 | kind | VARCHAR(32) | no | — | — | — |
 | display_name | VARCHAR(160) | yes | — | — | — |
 | vault_token_ref | VARCHAR(200) | no | — | — | — |
@@ -43,6 +44,8 @@ Part of the [generated database reference](./index.md).
 | last_sync_at | TIMESTAMPTZ | yes | — | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_connector_connections_org_user(org_id, user_id)`
 
 ### connectors
 

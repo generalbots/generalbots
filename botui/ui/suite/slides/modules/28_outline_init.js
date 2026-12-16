@@ -2,6 +2,10 @@
 (function () {
   var O = window.GBSlidesOutline;
   var MENU_ID = "slides-review-menu";
+  var TRIGGER_ID = "slides-review-btn";
+  var MENU_WIDTH = 190;
+  var GAP = 4;
+  var VIEWPORT_MARGIN = 8;
 
   var ITEMS = [
     { key: "slides-outline-menu-outline", fallback: "Outline", run: function () { window.GBSlidesOutlineView.open(); } },
@@ -13,17 +17,118 @@
     { key: "slides-outline-props-title-dialog", fallback: "Deck properties", run: function () { window.GBSlidesProperties.open(); } }
   ];
 
+  function triggerFor(menu) {
+    var scope = scopeOf(menu);
+    if (scope && typeof scope.querySelector === "function") {
+      return scope.querySelector("#" + TRIGGER_ID);
+    }
+    return document.getElementById(TRIGGER_ID);
+  }
+
+  /* Slides can be open in more than one desktop window; ids repeat, so every
+     lookup stays inside the window that owns the menu. */
+  function scopeOf(node) {
+    if (!node || typeof node.closest !== "function") return null;
+    return node.closest('[id^="window-body-slides"]') || node.closest(".slides-app");
+  }
+
+  function liveMenus() {
+    return document.querySelectorAll("#" + MENU_ID);
+  }
+
   function closeMenu(menu) {
     menu.setAttribute("hidden", "");
-    var trigger = document.getElementById("slides-review-btn");
+    var trigger = triggerFor(menu);
     if (trigger) trigger.setAttribute("aria-expanded", "false");
   }
+
+  /* #3880 — the toolbar rows scroll horizontally (slides.css) and clip their
+     overflow vertically, so an absolutely positioned menu nested inside them
+     painted zero rows and lost every elementFromPoint. The menu is now a
+     viewport-fixed layer hosted outside the toolbar; both axes are clamped to
+     the viewport so the whole menu stays visible at every width. */
+  function menuSize(menu) {
+    if (typeof menu.getBoundingClientRect === "function") {
+      var rect = menu.getBoundingClientRect();
+      if (rect && rect.width > 0) return { width: rect.width, height: rect.height };
+    }
+    return { width: menu.offsetWidth || MENU_WIDTH, height: menu.offsetHeight || 0 };
+  }
+
+  function place(menu, trigger) {
+    if (!trigger || typeof trigger.getBoundingClientRect !== "function") return;
+    var anchor = trigger.getBoundingClientRect();
+    if (!anchor || !isFinite(anchor.right)) return;
+    var size = menuSize(menu);
+    var width = size.width || MENU_WIDTH;
+    var viewportWidth = window.innerWidth || 0;
+    var viewportHeight = window.innerHeight || 0;
+    var left = anchor.right - width;
+    if (viewportWidth > 0) {
+      left = Math.min(Math.max(VIEWPORT_MARGIN, left), viewportWidth - width - VIEWPORT_MARGIN);
+    }
+    var top = anchor.bottom + GAP;
+    if (viewportHeight > 0 && size.height > 0 && top + size.height > viewportHeight - VIEWPORT_MARGIN) {
+      top = Math.max(VIEWPORT_MARGIN, anchor.top - size.height - GAP);
+    }
+    menu.style.left = Math.max(0, Math.round(left)) + "px";
+    menu.style.top = Math.max(0, Math.round(top)) + "px";
+  }
+
+  function reposition() {
+    liveMenus().forEach(function (menu) {
+      if (menu.hasAttribute("hidden")) return;
+      place(menu, triggerFor(menu));
+    });
+  }
+
+  function menuHost() {
+    var scope = O.scope();
+    if (scope && scope.nodeType === 1) return scope;
+    return document.body || document.documentElement;
+  }
+
   function openMenu(menu) {
     menu.removeAttribute("hidden");
-    var trigger = document.getElementById("slides-review-btn");
+    var trigger = triggerFor(menu);
     if (trigger) trigger.setAttribute("aria-expanded", "true");
+    place(menu, trigger);
     var first = menu.querySelector("button");
     if (first) first.focus();
+  }
+
+  /* One document-level guard for every mounted menu. Builds can happen again
+     after an HTMX swap; the handler always resolves live menus by id and keeps
+     each one inside its own Slides window. */
+  function bindGlobal() {
+    if (window.__slidesReviewBound) return;
+    window.__slidesReviewBound = true;
+    document.addEventListener("click", function (event) {
+      var target = event.target;
+      liveMenus().forEach(function (menu) {
+        if (menu.hasAttribute("hidden")) return;
+        if (menu.contains(target)) return;
+        var trigger = triggerFor(menu);
+        if (trigger && (trigger === target || trigger.contains(target))) return;
+        closeMenu(menu);
+      });
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      var scope = scopeOf(event.target);
+      liveMenus().forEach(function (menu) {
+        if (menu.hasAttribute("hidden")) return;
+        if (scope && scopeOf(menu) !== scope) return;
+        event.preventDefault();
+        closeMenu(menu);
+        var trigger = triggerFor(menu);
+        if (trigger) trigger.focus();
+      });
+    });
+    document.addEventListener("scroll", reposition, true);
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("resize", reposition);
+    }
   }
 
   function build() {
@@ -34,7 +139,7 @@
     var trigger = O.el("button", "btn-icon slides-review-btn",
       O.t("slides-outline-menu", "Review"), "slides-outline-menu");
     trigger.type = "button";
-    trigger.id = "slides-review-btn";
+    trigger.id = TRIGGER_ID;
     trigger.setAttribute("aria-haspopup", "true");
     trigger.setAttribute("aria-expanded", "false");
     trigger.setAttribute("aria-label", O.t("slides-outline-menu-aria", "Open review tools"));
@@ -65,12 +170,10 @@
       else if (event.key === "ArrowDown") { event.preventDefault(); items[(index + 1) % items.length].focus(); }
       else if (event.key === "ArrowUp") { event.preventDefault(); items[(index - 1 + items.length) % items.length].focus(); }
     });
-    document.addEventListener("click", function (event) {
-      if (!menu.hasAttribute("hidden") && !wrap.contains(event.target)) closeMenu(menu);
-    });
     wrap.appendChild(trigger);
-    wrap.appendChild(menu);
     toolbar.insertBefore(wrap, toolbar.firstChild);
+    menuHost().appendChild(menu);
+    bindGlobal();
   }
 
   function restore() {

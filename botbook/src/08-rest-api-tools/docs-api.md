@@ -62,15 +62,24 @@ search is `GET /api/docs/kb/search`.
 |---|---|---|
 | `GET /api/docs/load?id=<id>` | — | `Document`; `400` without `id`, `404` unknown |
 | `GET /api/docs/:id` | — | `Document`; same resolution |
-| `POST /api/docs/save` | `DocsSaveRequest` | `{"id": "…", "success": true}` |
-| `POST /api/docs/autosave` | `DocsSaveRequest` | Same handler, same answer |
+| `POST /api/docs/save` | `DocsSaveRequest` | `DocsSaveResponse`; `409` when `expected_version` is stale |
+| `POST /api/docs/autosave` | `DocsSaveRequest` | Same handler, same answer, same `409` |
 | `POST /api/docs/delete` | `{"id": "…"}` | `{"id": "…", "success": true}` |
 
-`DocsSaveRequest` is `{id?, title?, content, mode?, drive_source?}`
-(`types_core.rs:343-363`). `title` is optional: an empty title keeps the stored
-one, which is what the editor's keystroke autosave relies on. `mode: "append"`
-concatenates `content` to the stored body instead of replacing it. The id
-`"current"` is reserved and answers `400`.
+`DocsSaveRequest` is `{id?, title?, content, mode?, drive_source?,
+expected_version?}` (`types_core.rs:355-394`). `title` is optional: an empty
+title keeps the stored one, which is what the editor's keystroke autosave
+relies on. `mode: "append"` concatenates `content` to the stored body instead of
+replacing it. The id `"current"` is reserved and answers `400`.
+
+`expected_version` is optional optimistic concurrency (#3710). The editor sends
+the sidecar `version` it loaded; the save is written only when the stored
+version still equals it. A stale value writes nothing and answers `409` with
+`code: "doc_save_version_conflict"`, `expected_version`, `current_version`,
+`current_content`, `current_title` and `current_updated_at`, so the client can
+merge that body and retry from `current_version`. Omitting the field (or sending
+`null`) keeps the historical unconditional write, which is what every
+non-editor caller — chat `docs.update`, imports, comments — relies on.
 
 A save by a collaborator writes the owner's copy only when the grant allows
 editing; a commenter or viewer is refused rather than given a divergent private

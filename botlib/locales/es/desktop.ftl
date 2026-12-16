@@ -2,6 +2,7 @@
 
 desktop-document-title = General Bots Desktop
 sidebar-toggle = Alternar barra lateral
+gb-frame-nav-label = Navegación
 sidebar-collapsed-chat = Chat
 sidebar-collapsed-terminal = Terminal
 sidebar-collapsed-drive = Archivos
@@ -116,6 +117,7 @@ sidebar-sign-in = Iniciar sesión
 sidebar-add-pin = Añadir fijado
 
 collab-collaborators = Colaboradores ({ $count })
+collab-audience-participant = Participante
 collab-no-one-else = No hay nadie más aquí
 collab-unavailable = Colaboración no disponible
 collab-retry = Reintentar
@@ -189,6 +191,7 @@ activity-request-failed = Error en la solicitud ({ $status })
 activity-load-more = Cargar más
 activity-loading = Cargando…
 activity-empty = Aún no hay actividad
+activity-hidden = Los detalles de la actividad están ocultos por la clasificación del documento
 activity-action-create = creó
 activity-action-edit = editó
 activity-action-comment = comentó en
@@ -231,7 +234,7 @@ snap-layout-top-left = Esquina superior izquierda
 snap-layout-top = Mitad superior
 snap-layout-top-right = Esquina superior derecha
 snap-layout-left = Mitad izquierda
-snap-layout-full = Maximizar
+snap-layout-full = Llenar el espacio de trabajo
 snap-layout-right = Mitad derecha
 snap-layout-bottom-left = Esquina inferior izquierda
 snap-layout-bottom = Mitad inferior
@@ -239,6 +242,10 @@ snap-layout-bottom-right = Esquina inferior derecha
 snap-layout-third-left = Tercio izquierdo
 snap-layout-two-thirds = Dos tercios
 snap-layout-third-right = Tercio derecho
+snap-picker-help = Elige una disposición. Pulsa Esc para cerrar.
+snap-status-applied = Disposición aplicada: { $layout }
+snap-status-restored = Ventana flotante restaurada.
+snap-restore-window = Restaurar ventana flotante
 
 wstabs-close-tab = Cerrar pestaña
 wstabs-new-tab = Nueva pestaña de espacio de trabajo
@@ -382,6 +389,25 @@ share-email-placeholder = nombre@ejemplo.com
 
 docs-export-denied = No tiene permiso para exportar este documento.
 docs-save-denied = No tiene permiso para editar este documento.
+docs-save-denied-not-saved = No tiene permiso para editar este documento — sus cambios no se guardaron. Guarde una copia para conservarlos.
+docs-save-failed = Error al guardar — sus cambios no se guardaron
+docs-save-draft-kept = Error al guardar — borrador conservado localmente
+docs-save-merged = Cambios de otro editor combinados
+docs-save-conflict = Conflicto — se conservaron ambas versiones; revisa el documento
+docs-save-version-warning = Otro editor guardó primero — tu borrador aún se conserva
+docs-save-draft-lost = Error al guardar — los cambios no se guardaron y no se pudo conservar ninguna copia local
+docs-save-retry = Reintentar
+docs-save-copy = Guardar una copia
+docs-offline-draft-saved = Estás sin conexión — los cambios se guardan localmente
+docs-local-copy-ready = Error al guardar. Hay un borrador local disponible.
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = Tiene cambios sin guardar de una sesión anterior
+offline-draft-restore = Restaurar
+offline-draft-expired = Su borrador local caducó y se eliminó.
+offline-draft-legacy = Un borrador local de una versión anterior no se puede restaurar de forma segura.
+offline-draft-corrupt = No se pudo leer un borrador local y se eliminó.
+offline-draft-newer = Un borrador local se creó con una versión más reciente y no se puede restaurar aquí.
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = Aplicaciones principales
@@ -426,3 +452,23 @@ selection-pill-dismiss = Descartar selección
 selection-pill-label = Seleccionado: { $title }
 selection-opened-chat = Selección añadida al chat. No se envió nada al bot.
 selection-unavailable = Abre el chat para usar esta selección.
+window-switcher-label = Aplicaciones abiertas
+window-switcher-showing = Mostrando { $app }
+window-switcher-open = Mostrar { $app }
+
+# #3799 — task-specific Office close dialogs
+office-close-discard = Cerrar sin guardar
+office-close-keep = Seguir editando
+office-task-working = Procesando…
+docs-close-title = ¿Cerrar documento?
+docs-close-unsaved = Los cambios no se guardaron. Cerrar ahora los descarta.
+docs-close-degraded = Se guardó una copia del documento, pero el archivo original no se actualizó. Cerrar ahora descarta los cambios restantes.
+sheet-close-title = ¿Cerrar hoja de cálculo?
+sheet-close-unsaved = No se pudieron guardar los cambios. Cerrar ahora los descarta.
+modal-details = Detalles técnicos
+slides-delete-title = ¿Eliminar presentación?
+slides-delete-body = La presentación y todas sus diapositivas se eliminarán de forma permanente. No se puede deshacer.
+slides-delete-action = Eliminar presentación
+slides-delete-cancel = Mantener presentación
+slides-delete-untitled = Presentación sin título
+slides-delete-error = No se pudo eliminar la presentación. Inténtalo de nuevo.

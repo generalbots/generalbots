@@ -259,7 +259,7 @@ test("STATIC #2485: regex guard, validation and undo snapshot precede mutation",
   var src = readFile(SOURCE);
   var guard = src.indexOf("options.regex && !matcher(query, options)");
   var validation = src.indexOf("NS.validateHtml(clone.innerHTML, article.innerHTML)");
-  var push = src.indexOf("undoStack.push(article.innerHTML)");
+  var push = src.indexOf("undoStack.push(transaction)");
   var write = src.indexOf("article.innerHTML = clone.innerHTML");
   assert(guard >= 0 && guard < validation, "regex guard must precede schema validation");
   assert(validation >= 0 && validation < push, "schema validation must precede undo snapshot");

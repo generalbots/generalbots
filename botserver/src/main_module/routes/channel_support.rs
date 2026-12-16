@@ -91,8 +91,7 @@ pub fn make_channel_config_reader(app_state: &Arc<AppState>) -> Arc<UuidConfigFn
 
     Arc::new(move |bot_id: &Uuid, key: &str, default: Option<&str>| {
         if botintegrations::runtime_credentials::is_provider_credential(key) {
-            return match botintegrations::runtime_credentials::read_legacy_key(&pool, bot_id, key)
-            {
+            return match botintegrations::runtime_credentials::read_legacy_key(&pool, bot_id, key) {
                 Some(value) => Ok(value),
                 None => Ok(default.unwrap_or("").to_string()),
             };
@@ -136,6 +135,21 @@ pub fn make_channel_config_reader_by_handle(app_state: &Arc<AppState>) -> Arc<Ha
     })
 }
 
+/// The upload name inside `inbox/` that may carry an owner marker. The marker
+/// objects under `inbox/.owners/` are policy records, never uploads with their
+/// own owner, and a path that could address a sibling/subdirectory is refused.
+#[cfg(any(feature = "telegram", feature = "whatsapp"))]
+fn inbox_upload_name(rel_path: &str) -> Option<&str> {
+    rel_path.strip_prefix("inbox/").filter(|name| {
+        !name.is_empty()
+            && *name != ".owners"
+            && !name.starts_with(".owners/")
+            && !name.contains('/')
+            && !name.contains('\\')
+            && !name.contains("..")
+    })
+}
+
 /// Stores inbound media in the bot's Drive and returns the path relative to
 /// its `gbdrive` directory.
 ///
@@ -144,11 +158,18 @@ pub fn make_channel_config_reader_by_handle(app_state: &Arc<AppState>) -> Arc<Ha
 /// derived from the bot name: an org-hosted bot lives in `{slug}.gborg` with
 /// the bot directory as a key prefix, so `format!("{bot_name}.gbai")` staged
 /// every inbound file into a bucket nothing else reads.
+///
+/// #3644 — when the channel adapter knows who the upload belongs to, the same
+/// server-authenticated owner marker the web composer writes is stored beside
+/// `inbox/<name>`. The write is idempotent (one deterministic owner per file
+/// name). A marker failure only leaves the file fail-closed for preview; the
+/// bytes themselves stay available to the bot.
 #[cfg(any(feature = "telegram", feature = "whatsapp"))]
 fn put_channel_media(
     pool: &botcore::shared::utils::DbPool,
     drive: &Arc<dyn botlib::traits::DriveRepository>,
     bot_id: Uuid,
+    owner_id: Option<Uuid>,
     rel_path: String,
     data: Vec<u8>,
     content_type: Option<String>,
@@ -171,6 +192,35 @@ fn put_channel_media(
             .await
             .map_err(|e| format!("drive put failed for {bucket}/{key}: {e}"))?;
 
+        if let (Some(owner_id), Some(name)) = (owner_id, inbox_upload_name(&rel_path)) {
+            let marker = crate::core::bot::pipeline::turn_hooks::attachment_owner_token(
+                &owner_id, &bot_id, name,
+            );
+            match marker {
+                Ok(token) => {
+                    let marker_key = loc.key_for(
+                        &crate::core::bot::pipeline::turn_hooks::attachment_owner_path(name),
+                    );
+                    if let Err(error) = drive
+                        .put_object(
+                            &bucket,
+                            &marker_key,
+                            token.into_bytes(),
+                            Some("text/plain; charset=utf-8"),
+                        )
+                        .await
+                    {
+                        log::warn!(
+                            "channel attachment owner marker failed for {bucket}/{marker_key}: {error}"
+                        );
+                    }
+                }
+                Err(error) => {
+                    log::warn!("channel attachment owner token failed for {bucket}/{key}: {error}")
+                }
+            }
+        }
+
         Ok(rel_path)
     })
 }
@@ -183,7 +233,11 @@ pub fn make_put_media_fn(app_state: &Arc<AppState>) -> bottelegram::state::PutMe
     let pool = app_state.conn.clone();
 
     Arc::new(
-        move |bot_id: Uuid, rel_path: String, data: Vec<u8>, content_type: Option<String>| {
+        move |bot_id: Uuid,
+              owner_id: Option<Uuid>,
+              rel_path: String,
+              data: Vec<u8>,
+              content_type: Option<String>| {
             let Some(repository) = drive.clone() else {
                 return Box::pin(std::future::ready(Err(
                     "Drive service not available".to_string()
@@ -193,7 +247,15 @@ pub fn make_put_media_fn(app_state: &Arc<AppState>) -> bottelegram::state::PutMe
                     >;
             };
 
-            put_channel_media(&pool, &repository, bot_id, rel_path, data, content_type)
+            put_channel_media(
+                &pool,
+                &repository,
+                bot_id,
+                owner_id,
+                rel_path,
+                data,
+                content_type,
+            )
         },
     ) as bottelegram::state::PutMediaFn
 }
@@ -206,7 +268,11 @@ pub fn make_wa_put_media_fn(app_state: &Arc<AppState>) -> botwhatsapp::state::Pu
     let pool = app_state.conn.clone();
 
     Arc::new(
-        move |bot_id: Uuid, rel_path: String, data: Vec<u8>, content_type: Option<String>| {
+        move |bot_id: Uuid,
+              owner_id: Option<Uuid>,
+              rel_path: String,
+              data: Vec<u8>,
+              content_type: Option<String>| {
             let Some(repository) = drive.clone() else {
                 return Box::pin(std::future::ready(Err(
                     "Drive service not available".to_string()
@@ -216,7 +282,46 @@ pub fn make_wa_put_media_fn(app_state: &Arc<AppState>) -> botwhatsapp::state::Pu
                     >;
             };
 
-            put_channel_media(&pool, &repository, bot_id, rel_path, data, content_type)
+            put_channel_media(
+                &pool,
+                &repository,
+                bot_id,
+                owner_id,
+                rel_path,
+                data,
+                content_type,
+            )
         },
     ) as botwhatsapp::state::PutMediaFn
+}
+
+#[cfg(all(test, any(feature = "telegram", feature = "whatsapp")))]
+mod channel_owner_tests {
+    use super::inbox_upload_name;
+
+    #[test]
+    fn only_direct_inbox_uploads_get_an_owner_marker() {
+        assert_eq!(inbox_upload_name("inbox/abc.jpg"), Some("abc.jpg"));
+        assert_eq!(
+            inbox_upload_name("inbox/relatorio.pdf"),
+            Some("relatorio.pdf")
+        );
+
+        for refused in [
+            "inbox/",
+            "inbox/.owners",
+            "inbox/.owners/abc.jpg",
+            "inbox/sub/abc.jpg",
+            "inbox/../etc/passwd",
+            "inbox/a\\b.jpg",
+            "archives/inbox/abc.jpg",
+            "inboxx/abc.jpg",
+        ] {
+            assert_eq!(
+                inbox_upload_name(refused),
+                None,
+                "{refused:?} must not be owned"
+            );
+        }
+    }
 }

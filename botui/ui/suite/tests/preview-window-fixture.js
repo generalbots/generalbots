@@ -12,6 +12,7 @@ const MODULES = [
     "js/preview-window/01_render.js",
     "js/preview-window/02_files.js",
     "js/preview-window/03_media.js",
+    "js/preview-window/04_recent.js",
     "js/preview-window/99_open.js",
 ];
 
@@ -287,9 +288,15 @@ function makeEnv(params) {
     add("span", "gbPreviewZoom", "gb-preview-zoom", preview);
     ["gbPreviewFit", "gbPreviewPrevious", "gbPreviewNext", "gbPreviewZoomIn",
         "gbPreviewZoomOut", "gbPreviewDownload", "gbPreviewOpen", "gbPreviewSave",
-        "gbPreviewShare", "gbPreviewOpenApp", "gbPreviewAsk"].forEach((id) => {
+        "gbPreviewShare", "gbPreviewOpenApp", "gbPreviewAsk", "gbPreviewRecentToggle"].forEach((id) => {
         add("button", id, "gb-preview-btn", preview);
     });
+    const recentPanel = add("section", "gbPreviewRecentPanel", "gb-preview-recent", preview);
+    recentPanel.hidden = true;
+    add("div", "gbPreviewRecentClear", "gb-preview-btn", recentPanel);
+    add("button", "gbPreviewRecentClose", "gb-preview-btn", recentPanel);
+    add("div", "gbPreviewRecentList", "gb-preview-recent-list", recentPanel);
+    add("p", "gbPreviewRecentStatus", "gb-preview-recent-status", recentPanel);
     const messages = add("div", "messages", "", document.body);
     const context = {
         console,
@@ -317,8 +324,17 @@ function makeEnv(params) {
             if (id > 0) intervals[id - 1] = null;
         },
         document,
-        localStorage: { getItem() { return null; } },
+        localStorage: (function () {
+            const store = {};
+            return {
+                getItem(key) { return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null; },
+                setItem(key, value) { store[key] = String(value); },
+                removeItem(key) { delete store[key]; },
+                _store: store,
+            };
+        })(),
         sessionStorage: { getItem() { return null; } },
+        __GB_SESSION__: { user_id: "user-a", workspace_id: "workspace-a" },
         location: { href: "http://suite.test/default", origin: "http://suite.test" },
         gbT: t,
         Blob: function Blob(parts, opts) {

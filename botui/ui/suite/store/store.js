@@ -9,6 +9,7 @@
   let activeCat = "all";
   let query = "";
   let selectedId = null;
+  let detailOpener = null;
 
   function t(key, fallback, params) {
     if (typeof window.gbT !== "function") return fallback;
@@ -17,7 +18,7 @@
   }
 
   function installedNow(id) {
-    return isInstalled(id) || serverInstalls[id] > 0;
+    return isInstalled(id);
   }
 
   function actionFor(app) {
@@ -156,7 +157,7 @@
           if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Store', 'Failed to open app: ' + (err && err.message ? err.message : 'error'), 'error');
         });
     } else {
-      var w = window.open(app.url, "_blank", "noopener,noreferrer"); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openApp") : console.error("openApp", e); } }
+      var w = window.GBOpen.external(app.url); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openApp") : console.error("openApp", e); } }
     }
   }
 
@@ -179,16 +180,21 @@
   function loadCatalog() {
     const grid = document.getElementById("storeGrid");
     if (!grid) return;
-    grid.innerHTML = '<div class="store-loading">Loading the store…</div>';
+    grid.innerHTML = '<div class="store-loading" role="status" aria-live="polite">' +
+      escapeHtml(t("store-loading", "Loading the store…")) + "</div>";
     Promise.all([
-      fetch("/api/apps/catalog").then(function (r) { return r.json(); }),
+      fetch("/api/apps/catalog").then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      }),
       fetch("/api/apps/install/stats").then(function (r) { return r.json(); }).catch(function () { return { installs: {} }; }),
     ])
       .then(function (results) {
         const data = results[0];
         const stats = results[1] || {};
         serverInstalls = stats.installs || {};
-        catalog = (data.apps || [])
+        if (!data || !Array.isArray(data.apps)) throw new Error("Invalid catalog response");
+        catalog = data.apps
           // #3555 — internal/admin stay deep-link only, never installable.
           .filter(function (a, index, all) {
             if (!a || !a.id || all.findIndex(function (b) { return b && b.id === a.id; }) !== index ||
@@ -208,6 +214,7 @@
               keywords: a.keywords,
               icon: a.icon,
               enabled: a.enabled === true,
+              installed: a.installed === true,
               preview: a.preview === true,
               hidden: a.hidden === true,
               compiled: a.compiled !== false,
@@ -225,57 +232,70 @@
         renderCats();
         render();
       })
-      .catch(function () {
-        grid.innerHTML = '<div class="store-empty">Store unavailable — check the API.</div>';
+      .catch(function (error) {
+        renderCatalogError(grid, error);
       });
+  }
+
+  function renderCatalogError(grid, error) {
+    if (!grid) return;
+    grid.innerHTML =
+      '<div class="store-empty store-error" role="alert">' +
+      '<p>' + escapeHtml(t("store-catalog-error", "The store catalog could not be loaded.")) + "</p>" +
+      '<button type="button" class="store-retry-btn" id="storeCatalogRetry">' +
+      escapeHtml(t("action-retry", "Retry")) +
+      "</button></div>";
+    const retry = document.getElementById("storeCatalogRetry");
+    if (retry) {
+      retry.addEventListener("click", function () {
+        retry.disabled = true;
+        loadCatalog();
+      });
+      retry.focus();
+    }
+    if (window.gbLogError && error) window.gbLogError(error, "storeCatalog");
   }
 
   function renderCats() {
     const nav = document.getElementById("storeCats");
-    if (!nav) return;
-    const cats = { all: "All" };
-    catalog.forEach(function (a) {
-      if (!cats[a.category]) cats[a.category] = a.category;
-    });
-    nav.innerHTML = Object.keys(cats)
-      .map(function (key) {
-        return '<button class="store-cat" data-cat="' + key + '">' + cats[key] + "</button>";
-      })
-      .join("");
-    Array.from(nav.querySelectorAll(".store-cat")).forEach(function (btn) {
-      safeToggleClass(btn, "active", btn.dataset.cat === activeCat);
-      btn.addEventListener("click", function () {
-        activeCat = btn.dataset.cat;
+    if (nav && window.GBStoreNav) {
+      window.GBStoreNav.render(nav, catalog, activeCat, function (cat) {
+        activeCat = cat;
         renderCats();
         render();
       });
-    });
+    }
   }
 
   function render() {
     const grid = document.getElementById("storeGrid");
     if (!grid) return;
     const q = query.toLowerCase();
-    const list = catalog.filter(function (a) {
-      if (activeCat !== "all" && a.category !== activeCat) return false;
-      if (!q) return true;
-      return (a.title + " " + a.description + " " + a.keywords).toLowerCase().indexOf(q) !== -1;
-    });
-    if (!list.length) {
-      grid.innerHTML = '<div class="store-empty">No apps match your search.</div>';
+    const search = window.GBStoreSearch;
+    const entries = search
+      ? search.filter(catalog, activeCat, query)
+      : catalog.filter(function (a) {
+          if (activeCat !== "all" && a.category !== activeCat) return false;
+          if (!q) return true;
+          return (a.title + " " + a.description + " " + a.keywords).toLowerCase().indexOf(q) !== -1;
+        }).map(function (a) { return { app: a, match: null }; });
+    if (!entries.length) {
+      grid.innerHTML = '<div class="store-empty">' + escapeHtml(t("store-empty-search", "No apps match your search.")) + "</div>";
       return;
     }
-    grid.innerHTML = list
-      .map(function (a) {
+    grid.innerHTML = entries
+      .map(function (entry) {
+        const a = entry.app;
         const action = actionFor(a);
         const verdict = openVerdict(a);
         const count = serverInstalls[a.id] || 0;
         const iconColor = a.color || "var(--id-accent)";
+        const matched = search ? search.renderMatch(a, entry.match, verdict, blockerLabel) : "";
         return (
           '<div class="store-card" data-detail="' + escapeHtml(a.id) + '">' +
           '<div class="store-card-top">' +
           '<div class="store-app-icon" style="background:color-mix(in srgb, ' + iconColor + ' 14%, transparent);color:' + iconColor + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (a.icon || "") + "</svg></div>" +
-          '<div><div class="store-app-name">' + escapeHtml(a.title) + '</div><div class="store-app-cat">' + escapeHtml(a.category) + "</div></div>" +
+          '<div><div class="store-app-name">' + escapeHtml(a.title) + '</div><div class="store-app-cat">' + escapeHtml(a.category) + "</div>" + matched + "</div>" +
           "</div>" +
           '<div class="store-app-desc">' + escapeHtml(a.description || "") + "</div>" +
           (verdict.openable ? "" : '<div class="store-app-blocked">' + escapeHtml(blockerLabel(a, verdict)) + "</div>") +
@@ -295,11 +315,32 @@
         if (app) runAction(app);
       });
     });
-    Array.from(grid.querySelectorAll(".store-card, [data-detail]")).forEach(function (node) {
-      node.addEventListener("click", function () {
+    Array.from(grid.querySelectorAll("[data-match-open]")).forEach(function (btn) {
+      btn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        const app = catalog.find(function (a) { return a.id === btn.dataset.matchOpen; });
+        if (app && openVerdict(app).openable) launch(app);
+      });
+    });
+    Array.from(grid.querySelectorAll(".store-detail-btn")).forEach(function (node) {
+      node.addEventListener("click", function (event) {
+        event.stopPropagation();
+        const app = catalog.find(function (a) { return a.id === node.dataset.detail; });
+        if (app) {
+          detailOpener = node;
+          renderDetail(app);
+        }
+      });
+    });
+    Array.from(grid.querySelectorAll(".store-card")).forEach(function (node) {
+      node.addEventListener("click", function (event) {
+        if (event && event.target && event.target.closest && event.target.closest("button")) return;
         const id = node.dataset.detail;
         const app = catalog.find(function (a) { return a.id === id; });
-        if (app) openDetail(app);
+        if (app) {
+          detailOpener = node.querySelector(".store-detail-btn") || node;
+          renderDetail(app);
+        }
       });
     });
     if (selectedId) {
@@ -313,8 +354,12 @@
     if (action.key === "open") openApp(app);
     else if (action.key === "enable") install(app.id, app.title);
     else if (action.key === "request") {
-      setDetailStatus(t("store-request-hint",
-        "This app is available on request. Ask an administrator to enable it for this account."));
+      if (!detailNode() || detailNode().hidden || selectedId !== app.id) renderDetail(app);
+      const status = t("store-request-hint",
+        "This app is available on request. Ask an administrator to enable it for this account.");
+      setDetailStatus(status);
+      const node = document.getElementById("storeDetailStatus");
+      if (node) node.focus();
     } else {
       setDetailStatus(blockerLabel(app, openVerdict(app)));
     }
@@ -366,7 +411,7 @@
         : '<button type="button" class="store-install-btn' + (action.disabled ? " is-disabled" : "") + '" id="storeDetailRun"' + (action.disabled ? " disabled" : "") + ">" + escapeHtml(actionLabel(action)) + "</button>") +
       '<button type="button" class="store-detail-btn" id="storeDetailAsk">' + escapeHtml(t("store-detail-ask", "What can I do with this app?")) + "</button>" +
       "</div>" +
-      '<p class="store-detail-status" id="storeDetailStatus" role="status" aria-live="polite"></p>';
+      '<p class="store-detail-status" id="storeDetailStatus" role="status" aria-live="polite" tabindex="-1"></p>';
     const close = document.getElementById("storeDetailClose");
     if (close) close.addEventListener("click", closeDetail);
     const run = document.getElementById("storeDetailRun");
@@ -387,6 +432,11 @@
     }
     selectedId = null;
     const grid = document.getElementById("storeGrid");
+    if (detailOpener && detailOpener.isConnected) {
+      detailOpener.focus();
+      detailOpener = null;
+      return;
+    }
     if (grid && previous) {
       const card = grid.querySelector('[data-detail="' + previous + '"]');
       if (card) card.focus();
@@ -429,6 +479,9 @@
       search.addEventListener("input", function () {
         query = search.value.trim();
         render();
+      });
+      search.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") event.preventDefault();
       });
     }
     loadCatalog();

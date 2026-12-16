@@ -69,3 +69,14 @@ docs-tables-a11y-table-n = Table {$n}
 docs-tables-a11y-none = This document has no tables
 docs-tables-shortcut = Press Ctrl+Alt+T to open table tools
 docs-tables-toolbar-hint = Editing table — select cells or place the cursor
+
+docs-table-insert-title = Insert table
+docs-table-rows = Rows
+docs-table-columns = Columns
+docs-table-bounds = Body rows 1–12 (a header row is added automatically) · Columns 1–8
+docs-table-error-required = Enter a whole number for both rows and columns.
+docs-table-error-both = Rows must be 1–12 and columns 1–8, as whole numbers.
+docs-table-error-rows = Rows must be a whole number from 1 to 12.
+docs-table-error-columns = Columns must be a whole number from 1 to 8.
+docs-table-insert = Insert
+docs-table-header-numbered = Header {$number}

@@ -3,6 +3,18 @@ use axum::{extract::State, response::Html};
 use chrono::{Duration as ChronoDuration, Utc};
 use std::sync::Arc;
 
+/// Escape alert rules, dependency names and component keys before they reach
+/// the monitoring fragments (follow-up to #3625). Alert rules and dependency
+/// targets are written through the monitoring settings API.
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 pub async fn health_status<S: MonitoringState, U: MonitoringUrls>(
     State(state): State<Arc<S>>,
 ) -> Html<String> {
@@ -98,7 +110,7 @@ pub async fn last_incident<S: MonitoringState, U: MonitoringUrls>(
             r##"<span class="stat-value">{age}</span>
 <span class="stat-label">{name}</span>"##,
             age = relative_time(resolved),
-            name = alert.rule_name,
+            name = html_escape(&alert.rule_name),
         ))
     } else {
         Html(
@@ -150,7 +162,7 @@ pub async fn checks<S: MonitoringState, U: MonitoringUrls>(
         </div>
     </div>
 </div>"##,
-            name = display_name(&component.name),
+            name = html_escape(display_name(&component.name)),
             label = status,
             last_check = component.last_check.format("%H:%M:%S UTC"),
         ));
@@ -218,8 +230,8 @@ pub async fn dependencies<S: MonitoringState, U: MonitoringUrls>(
         <span class="dependency-badge {status}">{badge}</span>
     </div>
 </div>"##,
-            name = dep.name,
-            host = dep.host,
+            name = html_escape(&dep.name),
+            host = html_escape(&dep.host),
             latency = dep.latency_ms,
         ));
     }
@@ -307,8 +319,8 @@ pub async fn incidents<S: MonitoringState, U: MonitoringUrls>(
         <div class="incident-meta">{started} · {outcome}</div>
     </div>
 </div>"##,
-            name = alert.rule_name,
-            message = alert.message,
+            name = html_escape(&alert.rule_name),
+            message = html_escape(&alert.message),
             started = alert.started_at.format("%b %d, %H:%M UTC"),
             outcome = if resolved { "Resolved" } else { "Ongoing" },
         ));

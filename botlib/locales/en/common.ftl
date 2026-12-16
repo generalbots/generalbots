@@ -390,6 +390,9 @@ gb-state-empty-desc = There is nothing to show here yet.
 gb-state-error-title = Could not load this content
 gb-state-error-desc = The request failed. Check your connection and try again.
 gb-state-retry = Try again
+gb-state-filtered-title = No matching results
+gb-state-filtered-desc = No results match the current filters.
+gb-state-clear-filters = Clear filters
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 app-not-installed = That app is not installed.
@@ -404,3 +407,6 @@ live-updates-pending = { $count } updates pending
 live-updates-paused = Updates paused — new data is still being collected.
 live-updates-resumed-applied = Updates resumed — { $count } pending updates applied.
 live-updates-resumed = Updates resumed.
+
+# CI i18n remediation
+action-load-more = Load more

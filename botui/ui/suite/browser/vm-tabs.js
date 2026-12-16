@@ -27,14 +27,14 @@
 
     function sessionToken() {
         try {
-            if (window.GBSession && typeof window.GBSession.token === "function") {
-                var live = window.GBSession.token();
-                if (live) return live;
+            if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+                return window.GBSecurity.getToken() || "";
             }
-            return typeof window.getGBAccessToken === "function" ? (window.getGBAccessToken() || "") : "";
-        } catch (e) {
-            return "";
-        }
+            if (window.GBSession && typeof window.GBSession.token === "function") {
+                return window.GBSession.token() || "";
+            }
+        } catch (e) { /* shared session unavailable */ }
+        return "";
     }
 
     function hasSession() {
@@ -51,8 +51,9 @@
 
     function authHeaders() {
         if (!hasSession()) return {};
-        var token = sessionToken();
-        return token ? { "Authorization": "Bearer " + token } : {};
+        var security = window.GBSecurity;
+        return security && typeof security.buildAuthHeaders === "function"
+            ? security.buildAuthHeaders({}) : {};
     }
 
     function appParams() {

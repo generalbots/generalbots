@@ -142,12 +142,43 @@
   }
 
   function blockId(node, index) {
-    return node.id || node.getAttribute("data-gb-caption-id") ||
-      node.getAttribute("data-gb-bookmark") || ("gb-block-" + index);
+    return (node.getAttribute && node.getAttribute("data-vid")) || node.id ||
+      node.getAttribute("data-gb-caption-id") || node.getAttribute("data-gb-bookmark") ||
+      ("gb-block-" + index);
+  }
+
+  // #3709 — a virtualized article only holds the mounted window. Page-number
+  // fields must flow the canonical model, not the visible fragment, so the
+  // pagination map covers every page in the document.
+  function modelLines(article) {
+    var ctrl = article.__docsVirtualCtrl;
+    if (!ctrl || !ctrl.model || !ctrl.model.blocks) return null;
+    if (ctrl.syncMounted) ctrl.syncMounted();
+    var lines = [];
+    ctrl.model.blocks.forEach(function (block) {
+      var html = String(block.html || "");
+      if (/docs-header-zone|docs-footer-zone|gb-page-marker|<script\b|<style\b/i.test(html)) return;
+      var isBreak = block.kind === "page-break";
+      var heading = /^h[1-6]$/.test(block.kind);
+      lines.push({
+        id: block.id,
+        text: String(block.text || "").trim().slice(0, 120),
+        kind: isBreak ? "page-break" : (heading ? "heading1" : "paragraph"),
+        height: isBreak ? 0 : block.height,
+        paraId: block.id,
+        forceBreak: isBreak,
+        keepWithNext: heading,
+        node: null
+      });
+    });
+    return lines.length ? lines : null;
   }
 
   function measureArticle(article) {
-    if (!article || !article.children) return null;
+    if (!article) return null;
+    var virtualLines = modelLines(article);
+    if (virtualLines) return virtualLines;
+    if (!article.children) return null;
     var lines = [];
     var highest = 0;
     for (var i = 0; i < article.children.length; i++) {

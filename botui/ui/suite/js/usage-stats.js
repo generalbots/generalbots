@@ -79,21 +79,21 @@
   }
 
   function statCard(label, value, sub) {
-    return '<div style="background:#0f172a;border-radius:8px;padding:14px;text-align:center;">'
-      + '<div style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">' + label + '</div>'
-      + '<div style="color:#f8fafc;font-size:24px;font-weight:700;">' + value + '</div>'
-      + (sub ? '<div style="color:#64748b;font-size:11px;margin-top:2px;">' + sub + '</div>' : '')
+    return '<div style="background:var(--id-fill);border-radius:8px;padding:14px;text-align:center;">'
+      + '<div style="color:var(--id-muted);font-size:11px;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">' + label + '</div>'
+      + '<div style="color:var(--id-ink);font-size:24px;font-weight:700;">' + value + '</div>'
+      + (sub ? '<div style="color:var(--id-muted);font-size:11px;margin-top:2px;">' + sub + '</div>' : '')
       + '</div>';
   }
 
   function cardMarkup(title, summary, note) {
-    return '<div style="color:#94a3b8;font-size:12px;margin-bottom:16px;">' + title + '</div>'
+    return '<div style="color:var(--id-muted);font-size:12px;margin-bottom:16px;">' + title + '</div>'
       + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px;">'
       + statCard("Messages", summary.messages, summary.messages_sub)
       + statCard("Tokens", summary.tokens, summary.tokens_sub)
       + statCard("Cost", summary.cost, summary.cost_sub)
       + '</div>'
-      + (note ? '<p style="color:#475569;font-size:11px;margin:0;">' + note + '</p>' : '');
+      + (note ? '<p style="color:var(--id-muted);font-size:11px;margin:0;">' + note + '</p>' : '');
   }
 
   function localSummary(days) {
@@ -137,14 +137,14 @@
     var rows = keys.map(function (model) {
       var entry = models[model] || {};
       var cost = entry.cost == null ? "unavailable" : formatCost(entry.cost);
-      return '<tr><td style="padding:6px;border-top:1px solid #334155;">' + esc(model) + '</td>' +
-        '<td style="padding:6px;border-top:1px solid #334155;">' + formatTokens(entry.tokens || 0) + '</td>' +
-        '<td style="padding:6px;border-top:1px solid #334155;">' + (entry.messages || 0) + '</td>' +
-        '<td style="padding:6px;border-top:1px solid #334155;">' + cost + '</td></tr>';
+      return '<tr><td style="padding:6px;border-top:1px solid var(--id-line);">' + esc(model) + '</td>' +
+        '<td style="padding:6px;border-top:1px solid var(--id-line);">' + formatTokens(entry.tokens || 0) + '</td>' +
+        '<td style="padding:6px;border-top:1px solid var(--id-line);">' + (entry.messages || 0) + '</td>' +
+        '<td style="padding:6px;border-top:1px solid var(--id-line);">' + cost + '</td></tr>';
     }).join("");
-    return '<h4 style="color:#f8fafc;font-size:13px;margin:18px 0 8px;">' + escapeHtml(t("usage-per-model", "Per model")) + '</h4>' +
-      '<table style="width:100%;border-collapse:collapse;color:#cbd5e1;font-size:12px;">' +
-      '<thead><tr style="text-align:left;color:#64748b;"><th>' + escapeHtml(t("usage-model", "Model")) + '</th><th>' + escapeHtml(t("usage-tokens", "Tokens")) + '</th><th>' + escapeHtml(t("usage-messages", "Messages")) + '</th><th>' + escapeHtml(t("usage-cost", "Cost")) + '</th></tr></thead>' +
+    return '<h4 style="color:var(--id-ink);font-size:13px;margin:18px 0 8px;">' + escapeHtml(t("usage-per-model", "Per model")) + '</h4>' +
+      '<table style="width:100%;border-collapse:collapse;color:var(--id-text);font-size:12px;">' +
+      '<thead><tr style="text-align:left;color:var(--id-muted);"><th>' + escapeHtml(t("usage-model", "Model")) + '</th><th>' + escapeHtml(t("usage-tokens", "Tokens")) + '</th><th>' + escapeHtml(t("usage-messages", "Messages")) + '</th><th>' + escapeHtml(t("usage-cost", "Cost")) + '</th></tr></thead>' +
       "<tbody>" + rows + "</tbody></table>";
   }
 
@@ -152,13 +152,13 @@
     var days = payload.per_day || [];
     if (!days.length) return "";
     var rows = days.map(function (entry) {
-      return '<tr><td style="padding:4px 6px;border-top:1px solid #334155;">' + esc(entry.day || "") + '</td>' +
-        '<td style="padding:4px 6px;border-top:1px solid #334155;">' + formatTokens(entry.tokens || 0) + '</td>' +
-        '<td style="padding:4px 6px;border-top:1px solid #334155;">' + (entry.messages || 0) + '</td></tr>';
+      return '<tr><td style="padding:4px 6px;border-top:1px solid var(--id-line);">' + esc(entry.day || "") + '</td>' +
+        '<td style="padding:4px 6px;border-top:1px solid var(--id-line);">' + formatTokens(entry.tokens || 0) + '</td>' +
+        '<td style="padding:4px 6px;border-top:1px solid var(--id-line);">' + (entry.messages || 0) + '</td></tr>';
     }).join("");
-    return '<h4 style="color:#f8fafc;font-size:13px;margin:18px 0 8px;">' + escapeHtml(t("usage-per-day", "Per day")) + '</h4>' +
-      '<div style="max-height:180px;overflow:auto;"><table style="width:100%;border-collapse:collapse;color:#cbd5e1;font-size:12px;">' +
-      '<thead><tr style="text-align:left;color:#64748b;"><th>' + escapeHtml(t("usage-day", "Day")) + '</th><th>' + escapeHtml(t("usage-tokens", "Tokens")) + '</th><th>' + escapeHtml(t("usage-messages", "Messages")) + '</th></tr></thead>' +
+    return '<h4 style="color:var(--id-ink);font-size:13px;margin:18px 0 8px;">' + escapeHtml(t("usage-per-day", "Per day")) + '</h4>' +
+      '<div style="max-height:180px;overflow:auto;"><table style="width:100%;border-collapse:collapse;color:var(--id-text);font-size:12px;">' +
+      '<thead><tr style="text-align:left;color:var(--id-muted);"><th>' + escapeHtml(t("usage-day", "Day")) + '</th><th>' + escapeHtml(t("usage-tokens", "Tokens")) + '</th><th>' + escapeHtml(t("usage-messages", "Messages")) + '</th></tr></thead>' +
       "<tbody>" + rows + "</tbody></table></div>";
   }
 
@@ -172,7 +172,7 @@
         ? window.gbT("usage-last-days", periodText, { days: days })
         : periodText;
     }
-    box.innerHTML = '<p style="color:#94a3b8;font-size:12px;">' + escapeHtml(t("usage-loading", "Loading usage…")) + '</p>';
+    box.innerHTML = '<p style="color:var(--id-muted);font-size:12px;">' + escapeHtml(t("usage-loading", "Loading usage…")) + '</p>';
     var summary;
     var payload = null;
     var note;
@@ -191,7 +191,7 @@
       cardMarkup(window.gbT ? window.gbT("usage-last-days", "Last " + days + " days", { days: days }) : "Last " + days + " days", summary, "") +
       (payload ? perDayTable(payload) : "") +
       (payload ? breakdownTable(payload) : "") +
-      '<p style="color:#475569;font-size:11px;margin:16px 0 0;">' + note + "</p>";
+      '<p style="color:var(--id-muted);font-size:11px;margin:16px 0 0;">' + note + "</p>";
   }
 
   async function showUsagePanel() {
@@ -199,16 +199,16 @@
     if (modal) { modal.remove(); return; }
     modal = document.createElement("div");
     modal.id = "usage-modal";
-    modal.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,0.85);display:flex;align-items:center;justify-content:center;z-index:var(--z-blocker);backdrop-filter:blur(8px);";
-    modal.innerHTML = '<div data-usage-box style="background:#1e293b;border:1px solid #334155;border-radius:12px;width:90%;max-width:640px;max-height:85vh;overflow:auto;padding:24px;color:#94a3b8;">' +
+    modal.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:var(--id-overlay-heavy);display:flex;align-items:center;justify-content:center;z-index:var(--z-blocker);backdrop-filter:blur(8px);";
+    modal.innerHTML = '<div data-usage-box style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:12px;width:90%;max-width:640px;max-height:85vh;overflow:auto;padding:24px;color:var(--id-muted);">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
-      '<h3 style="margin:0;color:#f8fafc;">' + escapeHtml(t("usage-title", "Usage & Cost")) + '</h3>' +
-      '<button type="button" data-usage-close style="background:none;border:none;color:#94a3b8;font-size:24px;cursor:pointer;">×</button></div>' +
+      '<h3 style="margin:0;color:var(--id-ink);">' + escapeHtml(t("usage-title", "Usage & Cost")) + '</h3>' +
+      '<button type="button" data-usage-close style="background:none;border:none;color:var(--id-muted);font-size:24px;cursor:pointer;">×</button></div>' +
       '<div style="display:flex;gap:8px;margin-bottom:16px;">' +
-      '<span data-usage-period style="color:#64748b;font-size:12px;align-self:center;margin-right:auto;">' + (window.gbT ? window.gbT("usage-last-days", "Last 30 days", { days: 30 }) : "Last 30 days") + '</span>' +
-      '<button type="button" data-usage-days="7" style="background:#0f172a;border:1px solid #334155;border-radius:6px;color:#cbd5e1;padding:5px 10px;cursor:pointer;font-size:12px;">' + escapeHtml(t("usage-days-7", "7 days")) + '</button>' +
-      '<button type="button" data-usage-days="30" style="background:#0f172a;border:1px solid #334155;border-radius:6px;color:#cbd5e1;padding:5px 10px;cursor:pointer;font-size:12px;">' + escapeHtml(t("usage-days-30", "30 days")) + '</button>' +
-      '<button type="button" data-usage-days="90" style="background:#0f172a;border:1px solid #334155;border-radius:6px;color:#cbd5e1;padding:5px 10px;cursor:pointer;font-size:12px;">' + escapeHtml(t("usage-days-90", "90 days")) + '</button>' +
+      '<span data-usage-period style="color:var(--id-muted);font-size:12px;align-self:center;margin-right:auto;">' + (window.gbT ? window.gbT("usage-last-days", "Last 30 days", { days: 30 }) : "Last 30 days") + '</span>' +
+      '<button type="button" data-usage-days="7" style="background:var(--id-fill);border:1px solid var(--id-line);border-radius:6px;color:var(--id-text);padding:5px 10px;cursor:pointer;font-size:12px;">' + escapeHtml(t("usage-days-7", "7 days")) + '</button>' +
+      '<button type="button" data-usage-days="30" style="background:var(--id-fill);border:1px solid var(--id-line);border-radius:6px;color:var(--id-text);padding:5px 10px;cursor:pointer;font-size:12px;">' + escapeHtml(t("usage-days-30", "30 days")) + '</button>' +
+      '<button type="button" data-usage-days="90" style="background:var(--id-fill);border:1px solid var(--id-line);border-radius:6px;color:var(--id-text);padding:5px 10px;cursor:pointer;font-size:12px;">' + escapeHtml(t("usage-days-90", "90 days")) + '</button>' +
       '</div><div data-usage-body></div></div>';
     modal.addEventListener("click", function (e) { if (e.target === modal) modal.remove(); });
     document.body.appendChild(modal);

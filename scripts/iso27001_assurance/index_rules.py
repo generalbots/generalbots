@@ -62,7 +62,42 @@ def load_json(path: Path) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
-def check_index(doc: dict, label: str) -> list[str]:
+def check_period(
+    period: object, where: str, today: date, current: bool
+) -> tuple[date | None, date | None, list[str]]:
+    """Validate one operating/review period.
+
+    A current operating claim must satisfy ``start <= today <= end``. Historical
+    entries stay valid on their old dates; only their shape and chronology are
+    checked. The end date itself is still current, the following day is expired.
+    """
+    if not isinstance(period, dict):
+        return None, None, [f"{where}: period must be an object"]
+    start = parse_date(period.get("start"))
+    end = parse_date(period.get("end"))
+    if start is None or end is None:
+        return start, end, [f"{where}: period start/end must be ISO dates"]
+    if start > end:
+        return start, end, [
+            f"{where}: invalid operating period is inverted "
+            f"(start {start} is after end {end})"
+        ]
+    if current and end < today:
+        return start, end, [
+            f"{where}: invalid operating period is expired "
+            f"(ended {end}, today {today})"
+        ]
+    if current and start > today:
+        return start, end, [
+            f"{where}: invalid operating period is in the future "
+            f"(starts {start}, today {today})"
+        ]
+    return start, end, []
+
+
+def check_index(doc: dict, label: str, today: date | None = None) -> list[str]:
+    if today is None:
+        today = date.today()
     errors: list[str] = []
     if doc.get("schema") != "generalbots.assurance.evidence-index/1.0":
         errors.append(f"{label}: schema must be generalbots.assurance.evidence-index/1.0")
@@ -99,17 +134,15 @@ def check_index(doc: dict, label: str) -> list[str]:
         if not str(entry.get("restricted_artifact_ref", "")).startswith("restricted://"):
             errors.append(f"{where}: restricted_artifact_ref must start restricted://")
 
+        operating_claim = (
+            isinstance(entry.get("states"), dict)
+            and entry["states"].get("operating_over_time") is True
+        )
         period = entry.get("period")
-        if not isinstance(period, dict):
-            errors.append(f"{where}: period must be an object")
-            start = end = None
-        else:
-            start = parse_date(period.get("start"))
-            end = parse_date(period.get("end"))
-            if start is None or end is None:
-                errors.append(f"{where}: period start/end must be ISO dates")
-            elif start > end:
-                errors.append(f"{where}: period start is after end")
+        start, end, period_problems = check_period(
+            period, where, today, operating_claim
+        )
+        errors.extend(period_problems)
         next_review = parse_date(entry.get("next_review"))
         if next_review is None:
             errors.append(f"{where}: next_review must be an ISO date")
@@ -139,8 +172,12 @@ def check_index(doc: dict, label: str) -> list[str]:
                 errors.append(f"{where}: operating_record.state is invalid")
             if not str(record.get("reference", "")).startswith(("restricted://", "none")):
                 errors.append(f"{where}: operating_record.reference must be restricted:// or none")
-            if not isinstance(record.get("period"), dict):
-                errors.append(f"{where}: operating_record.period is missing")
+            record_period = record.get("period")
+            record_current = operating_claim or record.get("state") == "operating_over_time"
+            _, _, record_problems = check_period(
+                record_period, f"{where}: operating_record", today, record_current
+            )
+            errors.extend(record_problems)
 
         operating = states.get("operating_over_time") is True
         if states.get("expired") and operating:

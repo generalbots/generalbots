@@ -117,8 +117,31 @@ app-recycle-desc = Drive で削除したファイルを復元または完全削�
 
 # Timer modes (#2542)
 timer-mode-focus = 集中
+timer-mode-paused = { $mode } · 一時停止中
 timer-mode-short-break = 短い休憩
 timer-mode-long-break = 長い休憩
+timer-mode-custom = カスタム
+timer-custom-title = カスタムカウントダウン
+timer-custom-minutes = 分
+timer-custom-seconds = 秒
+timer-custom-name = ルーティン名（任意）
+timer-custom-apply = カウントダウンを使用
+timer-routine-save = ルーティンを保存
+timer-routines-title = 保存した集中ルーティン
+timer-routines-empty = 名前付きルーティンを保存するとオフラインで再利用できます。
+timer-routine-name-placeholder = 例：深い作業
+timer-local-hint = オフラインで再利用できるようこの端末に保存されます。
+timer-routine-use = 使用
+timer-routine-use-label = {name}を使用
+timer-routine-delete = 削除
+timer-routine-delete-label = {name}を削除
+timer-routine-invalid-duration = 1秒から24時間までの時間を入力してください。
+timer-routine-name-required = このルーティンの名前を入力してください。
+timer-routine-saved = {name}を保存しました。
+timer-routine-loaded = {name}を読み込みました。
+timer-routine-deleted = {name}を削除しました。
+timer-session-one = 1セッション完了
+timer-session-many = {count}セッション完了
 
 # Timer transitions (#3547)
 timer-transition-complete = {from} が完了しました — {to} の準備ができました
@@ -127,6 +150,10 @@ timer-ready-hint = 準備ができたら「開始」を押してください。
 
 # Calculator modes (#2542)
 calculator-mode-scientific = 関数電卓
+calculator-mode-standard = 標準
+calculator-mode-convert = 変換
+calculator-more-functions = その他
+calculator-fewer-functions = 閉じる
 
 # monitoring alerts i18n (#2542)
 monitoring-category-application = アプリケーション
@@ -169,6 +196,10 @@ monitoring-alert-details = アラート詳細
 # clock/weather i18n (#2542)
 clock-tab-stopwatch = ストップウォッチ
 clock-tab-timer = タイマー
+clock-timer-positive-duration = 0より大きい時間を入力してください。
+clock-timer-seconds-range = 秒は0〜59の整数にしてください。
+clock-timer-minutes-range = 分は0〜999の整数にしてください。
+clock-timer-whole-number = 分と秒には整数を入力してください。
 weather-search-prompt = 都市を検索して現在の状況を確認してください。
 
 # weather search failure states (#3548)
@@ -627,6 +658,7 @@ ann-day-label = 日
 ann-month-label = 月
 ann-max-runtime = 最大実行時間
 ann-next-runs = 次回3回の実行
+ann-next-runs-tz = タイムゾーン: { $tz }
 ann-runtime-5 = 5分
 ann-runtime-15 = 15分
 ann-runtime-30 = 30分
@@ -799,6 +831,8 @@ kyc-action-submit-signature = 署名を送信
 
 # semantic i18n key (#2542)
 kyc-loading-certificate-data = 証明書データを取得しています
+kyc-no-signatures = No documents awaiting signature
+kyc-no-certificates = No digital certificates found
 
 # semantic i18n key (#2542)
 kyc-renew-certificate-title = 証明書を更新
@@ -925,6 +959,27 @@ jukebox-playlist-tape = プレイリストテープ
 
 # semantic i18n key (#2542)
 jukebox-queue-empty = キューは空です — ステーションを選んで開始してください
+
+# semantic i18n key (#3970)
+jukebox-next-ready = 次へ
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = 次の準備済みトラックを再生
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = トラック操作
+
+# semantic i18n key (#3970)
+jukebox-play-next = 次に再生
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = このトラックを次に再生
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = 削除
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = このトラックをキューから削除
 
 # semantic i18n key (#2542)
 biometry-title = 生体認証とデジタルID
@@ -1229,6 +1284,52 @@ retail-placeholder-branch-code = 例: BR-01
 retail-placeholder-branch-name = ダウンタウン
 retail-placeholder-discount = 例: 10% または ¥2000
 
+# #4104 replenishment planning
+retail-replenish-tab = 補充計画
+retail-replenish-lead = 仕入れリードタイム（日）
+retail-replenish-review = レビュー間隔（日）
+retail-replenish-safety = 安全在庫
+retail-replenish-case = ケース単位
+retail-replenish-manual-demand = 手動の1日需要
+retail-replenish-apply = 再計算
+retail-replenish-sku = SKU
+retail-replenish-branch = 支店
+retail-replenish-target = 目標カバー
+retail-replenish-usable = 利用可能供給
+retail-replenish-shortfall = 不足
+retail-replenish-suggested = 提案発注数
+retail-replenish-stockout = 在庫切れ予測
+retail-replenish-basis = 需要の根拠
+retail-replenish-confidence = 信頼度: {level}
+retail-replenish-demand-zero = 需要ゼロを確認
+retail-replenish-demand-unmeasured = 未測定期間
+retail-replenish-demand-manual = 手動推定: 1日 {value}
+retail-replenish-demand-insufficient = 履歴不足: 販売日 {days}/{required}
+retail-replenish-demand-measured = 販売日 {days} 日で測定
+retail-replenish-missing-days = 欠損 {count} 日
+retail-replenish-stockout-days = 在庫切れ {count} 日
+retail-replenish-spike = 販促スパイクを除外: {date}
+retail-replenish-conf-high = 高
+retail-replenish-conf-medium = 中
+retail-replenish-conf-low = 低
+retail-replenish-conf-none = なし
+retail-replenish-conf-confirmed = 確認済み
+retail-replenish-conf-manual = 手動
+retail-replenish-empty = この支店の在庫行はまだありません。
+retail-replenish-readonly = 計画のみです。発注、仕入先への連絡、在庫変更は行いません。
+retail-replenish-snapshot = ソーススナップショット {time} · 在庫行 {count}
+retail-replenish-formula-unmeasured = 需要推定がないため、目標も発注提案もありません。
+retail-replenish-arrivals-counted = 計上した入荷: {list}
+retail-replenish-arrivals-excluded = 除外した入荷: {list}
+retail-replenish-no-inbound = 期間内に確認済みの入荷はありません
+retail-replenish-interim = 期間終了前に不足します。
+retail-replenish-late = 遅延
+retail-replenish-unconfirmed = 未確認
+retail-replenish-cancelled = 取消済み
+retail-replenish-past = 受領済み
+retail-replenish-undated = 日付なし
+retail-replenish-invalid = 数量が無効です
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
@@ -1274,6 +1375,9 @@ pos-placeholder-search-products = 商品を検索...
 
 # semantic i18n key (#2542)
 weather-placeholder-search-city = 都市を検索…（例: サンパウロ）
+weather-saved-places = 保存した場所
+weather-save-place = 場所を保存
+weather-place-saved = {city}を保存しました。
 
 # semantic i18n key (#2542)
 widget-todo-placeholder-add = タスクを追加…
@@ -1773,6 +1877,8 @@ sheet-fill-down-series = 下方向にフィル · 連続
 sheet-fill-right-copy = 右方向にフィル · コピー
 sheet-fill-right-series = 右方向にフィル · 連続
 sheet-fill-hint = オプションを選ぶと、適用先の範囲をプレビューします。
+sheet-find-rejected = {count} 個のセルを拒否しました
+sheet-find-pending = {count} 個のセルがネットワーク待ちです
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1821,6 +1927,12 @@ learn-app-enroll-idempotent = すでに受講登録済みです。確認済み�
 learn-app-enrolling = 登録中…
 learn-app-enrolled-ok = 登録しました。レッスンを完了すると進捗が保存されます。
 learn-app-enroll-failed = 登録は保存されませんでした。セッションを確認して再試行してください。
+learn-app-unenroll = 登録解除
+learn-app-unenroll-title = コースを離れる
+learn-app-unenroll-confirm = {course} を離れますか？このコースの進捗は削除されます。
+learn-app-unenrolling = コースを離れています…
+learn-app-unenrolled-ok = コースを離れました。いつでも再登録できます。
+learn-app-unenroll-failed = コースを離れられませんでした。セッションを確認して再試行してください。
 learn-app-retry = 登録を再試行
 learn-app-explain-section = このセクションを説明
 learn-app-explain-question = このセクションの要点を説明してもらえますか？
@@ -1878,18 +1990,35 @@ learn-app-error-request = リクエストを完了できませんでした。も
 # ---------------------------------------------------------------------------
 notes-arrange = 整列
 notes-list-view = リスト表示
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = ボードを隠す
 notes-show-board = ボードを表示
 notes-board-hidden = ボードは非表示です。ノートは保存されています。
 notes-chat-task = このノートをタスクの下書きに変換
 notes-chat-question = このノートをタスクの下書きに変換してください。作成前に下書きを見せて確認を求めてください。
 notes-chat-context = ノート: {text}
+notes-share-note = ノートを共有: {title}
+notes-delete-note = ノートを削除: {title}
 notes-save-failed-note = 「{text}」で始まるノートを保存できませんでした。
 notes-save-failed-more = {count} 件のノートに注意が必要です。
+notes-adding = メモを追加しています…
+notes-added-count = メモを追加しました。ボードのメモ: {count} 件。
+notes-add-failed = メモを追加できませんでした。接続を確認して、もう一度お試しください。
 notes-board-view = ボード表示
 notes-undo-ready = 変更を適用しました。元に戻せます。
 notes-undo-done = 変更を元に戻しました。
 notes-undo-empty = 元に戻す変更はありません。
+notes-find = ノートを検索
+notes-find-label = ノートを検索
+notes-find-placeholder = ノートの本文を検索
+notes-find-count = {total} 件中 {current} 件目
+notes-find-none = 一致するノートはありません。
+notes-find-prev = 前の結果
+notes-find-next = 次の結果
+notes-find-close = 検索を閉じる
+notes-find-results = 一致するノート
+notes-find-hidden = ボードを表示すると検索結果が見られます。
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1925,3 +2054,121 @@ timer-plan-title = 集中ブロックを計画
 timer-plan-question = 集中ブロックとその周りの休憩を計画するのを手伝ってください。
 timer-plan-context = {mode} · {minutes} 分
 timer-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いて集中ブロックを計画してください。
+
+# #3548 — weather place, observation time, units and freshness
+weather-units-label = 単位
+weather-observed-at = 観測 { $time }
+weather-updated-ago = { $age } 前に更新
+weather-age-unknown = 不明
+weather-age-now = たった今
+weather-matches-title = 複数の場所が一致します — 1 つ選択してください。
+weather-chat-title = 天気アシスタント
+weather-chat-question = この予報指標を説明してください
+weather-units-metric = °C, km/h
+weather-units-imperial = °F, mph
+weather-age-minutes = { $n } min
+weather-age-hours = { $n } h
+weather-age-days = { $n } d
+
+# #3534 #3546 — contextual Chat for Time Clock and Photos
+timeclock-ask-chat = この手順について質問
+timeclock-chat-title = タイムカードアシスタント
+timeclock-chat-question = 修正はどう申請しますか？
+photos-chat-ask = 最適な合わせ方を選ぶ
+photos-chat-title = 写真アシスタント
+photos-chat-question = 最適な合わせ方を選ぶ
+photos-chat-fit = 合わせ方
+photos-chat-ratio = 縦横比
+store-match-action = 一致するアクション: { $label }
+store-match-task = 一致: { $label }
+store-match-next = このアクションを使うにはアプリを開いてください。
+store-match-open = アプリを開く
+store-task-timezones = タイムゾーンを比較, タイムゾーン変換, 別の都市の時刻を確認
+store-task-stopwatch = ラップを計測, ストップウォッチ, ラップタイマー
+store-task-translation = 翻訳を確認, テキストを翻訳, 翻訳を見直す
+store-catalog-error = アプリカタログを読み込めませんでした。
+store-empty-search = 検索に一致するアプリはありません。
+preview-recent-toggle = 最近のプレビュー
+preview-recent-clear = 履歴をクリア
+preview-recent-close = 最近のプレビューを閉じる
+preview-recent-empty = 最近のプレビューはありません。
+preview-recent-remove = 削除
+preview-recent-open = {name} を開く
+preview-recent-remove-label = 最近のプレビューから {name} を削除
+preview-recent-source-chat = チャット
+preview-recent-source-drive = Drive
+preview-recent-updated = 更新されたバージョン
+preview-recent-missing = 見つかりません
+preview-recent-just-now = たった今
+preview-recent-minutes = {count} 分前
+preview-recent-hours = {count} 時間前
+preview-recent-days = {count} 日前
+preview-recent-unavailable = この最近のファイルは利用できなくなりました。最近のプレビューから削除するか別の項目を選んでください。
+preview-recent-removed = 最近のプレビューから削除しました。
+preview-recent-history-cleared = 最近のプレビューをクリアしました。ファイルは削除されていません。
+notes-remind-me = 通知する
+notes-reminder-edit = リマインダー時刻を編集
+notes-reminder-set = {time} にリマインダーを設定しました。
+notes-reminder-due = {time} のリマインダー
+notes-reminder-save = リマインダーを保存
+notes-reminder-snooze = 10 分延期
+notes-reminder-dismiss = リマインダーを閉じる
+notes-reminder-clear = リマインダーを消去
+notes-reminder-invalid = 有効な日時を選択してください。
+notes-reminder-failed = このブラウザにリマインダーを保存できませんでした。
+notes-reminder-limits = リマインダーはこのブラウザに保存され、付箋に戻ると表示されます。
+notes-reminder-banner = 復元するリマインダー
+notes-reminder-item = {title} は {time} に期限でした
+notes-reminder-untitled = 無題の付箋
+notes-reminder-recover = 復元
+notes-reminder-recovered = リマインダーを復元しました。付箋はボードにあります。
+notes-reminder-dismissed = リマインダーを閉じました。付箋はボードに残ります。
+notes-reminder-cleared = リマインダーを消去しました。付箋はボードに残ります。
+notes-reminder-snoozed = リマインダーを {time} まで延期しました。
+
+# #4030 — sticky notes project groups.
+notes-count = {count} 件のメモ
+notes-count-one = 1 件のメモ
+notes-count-filtered = {total} 件中 {visible} 件のメモ
+notes-groups-filter = グループ
+notes-groups-all = すべて
+notes-groups-ungrouped = グループなし
+notes-groups-option = {name}（{count}）
+notes-groups-count = {count} 件のメモ
+notes-groups-count-one = 1 件のメモ
+notes-groups-manage = グループ
+notes-groups-panel = グループ
+notes-groups-new = 新しいグループ名
+notes-groups-create = グループを作成
+notes-groups-rename = 名前を変更
+notes-groups-rename-name = {name} の名前を変更
+notes-groups-rename-title = グループ名を変更
+notes-groups-save = 保存
+notes-groups-cancel = キャンセル
+notes-groups-dissolve = グループを解散
+notes-groups-dissolve-name = {name} を解散
+notes-groups-dissolve-confirm = 「{name}」を解散しますか？メモは「グループなし」に戻ります。
+notes-groups-empty-title = このグループにメモはありません
+notes-groups-empty-desc = カードの「グループへ移動」メニューからここへメモを移動するか、新しいメモを作成してください。
+notes-groups-empty-action = すべてのメモを表示
+notes-groups-none-yet = グループはまだありません。
+notes-groups-invalid = グループに名前を付けてください。
+notes-groups-duplicate = 同じ名前のグループがすでにあります。
+notes-groups-created = グループを作成しました。
+notes-groups-renamed = グループ名を変更しました。
+notes-groups-dissolved = グループを解散しました。メモは「グループなし」です。
+notes-groups-moved = メモを {name} に移動しました。
+notes-groups-failed = このブラウザにグループを保存できませんでした。
+notes-groups-retry = 再試行
+notes-groups-move-note = メモをグループへ移動: {title}
+
+# plan empty state (#3995)
+plan-empty-title = タスクはまだありません
+plan-empty-body = 最初のタスクを追加するか、サンプルタスクでボードを試してください。
+plan-empty-new-task = 新しいタスク
+plan-empty-sample = サンプルタスクを追加
+plan-empty-unreadable-title = このプランを読み込めませんでした
+plan-empty-unreadable-body = このデバイスに保存されたプランを読み込めませんでした。上書きは行われていません。
+plan-empty-retry = 再試行
+plan-empty-reset = 新しいプランを開始
+plan-empty-reset-confirm = 新しいプランを開始しますか？このデバイスに保存されたプランは置き換えられます。

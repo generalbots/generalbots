@@ -138,7 +138,35 @@ sheet-strikethrough = Strikethrough
 sheet-merge-cells = Merge Cells
 sheet-merge-refresh-failed = Could not refresh sheet after merge
 sheet-pivot-table = Pivot Table
+sheet-pivot-stale-sheet = This pivot belongs to another worksheet. Close and reopen the pivot.
+sheet-ai-stale-workbook = This AI request belongs to another workbook. Close and reopen the assistant.
+sheet-ai-change-range = Change range
+sheet-ai-range-use = Use range
+sheet-ai-range-cancel = Cancel selection
+sheet-ai-select-cells = Select the cells on the sheet…
+sheet-ai-range-updated = AI target updated to {range}
+sheet-ai-range-invalid = Enter a valid range, such as B2:D8.
+sheet-ai-waiting = Waiting for the assistant…
+sheet-ai-cancel-request = Cancel request
+sheet-ai-request-cancelled = Request cancelled.
+sheet-ai-offline = The assistant is unreachable. Check the connection and retry.
+sheet-ai-request-error = The assistant could not answer. Retry the request.
 sheet-ai-assistant = AI Assistant
+sheet-ai-close = Close assistant
+sheet-ai-panel = Sheet assistant
+sheet-ai-proposal = Proposed change
+sheet-ai-discard = Discard
+sheet-ai-refresh-proposal = Refresh proposal
+sheet-ai-empty-cell = (empty)
+sheet-ai-stale-preview = The cell changed while the proposal waited. Refresh it before applying.
+sheet-ai-applying = Applying the proposed change…
+sheet-ai-applied = Change applied.
+sheet-ai-apply-failed = The change was not saved. Try again.
+sheet-ai-undo-failed = The change could not be undone. Try again.
+sheet-ai-undone = Change undone.
+sheet-ai-discarded = Proposal discarded.
+sheet-ai-unsupported = The assistant proposed a change this dialog cannot apply.
+sheet-ai-invalid-proposal = The assistant's proposal could not be read.
 sheet-insert-chart = Insert Chart
 sheet-custom-format = Custom Number Format
 sheet-find-replace = Find & Replace
@@ -162,6 +190,7 @@ sheet-tab-rename-prompt = New worksheet name:
 sheet-invalid-value = Invalid value
 sheet-loading = Loading...
 sheet-panel-load-error = Error loading panel.
+sheet-panel-back = Back to sheet
 sheet-sidebar-load-error = Error loading sheets.
 sheet-sidebar-load-first = Load a spreadsheet first.
 sheet-my-sheets = My Sheets
@@ -234,11 +263,58 @@ project-select-project-resources = Select a project to view resources
 project-resources-failed = Failed to load resources
 project-resources-empty = No resources assigned to this project
 project-resources-error = Error loading resources
+# #4088 — resource overload simulation
+project-load-title = Resource load
+project-load-hint = Temporary preview — nothing is saved
+project-load-total-over = Total overload
+project-load-over-days = Days over capacity
+project-load-missing = Missing estimates
+project-load-hours = { $hours }h
+project-load-resource = Resource
+project-load-day = Day
+project-load-assigned = Assigned
+project-load-available = Available
+project-load-over = Over
+project-load-tasks = Tasks
+project-load-empty = No dated effort to simulate. Add hours to assignments to see the load.
+project-load-table-caption = Workload by person and day
+project-load-reason-holiday = Holiday
+project-load-reason-time-off = Time off
+project-load-reason-weekend = Non-working day
+project-load-candidate = Contributing assignment
+project-load-target = Move to
+project-load-preview-action = Preview move
+project-load-discard = Discard preview
+project-load-select-empty = No overloaded assignment to move
+project-load-status-feasible = Feasible
+project-load-status-overload = Still overloaded
+project-load-status-blocked = Blocked by a dependency
+project-load-status-delay = Delays the milestone
+project-load-status-unknown = Unknown — missing estimates
+project-load-status-cycle = Blocked by a dependency cycle
+project-load-status-invalid = Cannot preview
+project-load-preview-title = Temporary move
+project-load-milestone = Milestone
+project-load-load-line = Overload on affected days
+project-load-violation = { $task } cannot start on { $requested }: { $predecessor } finishes on { $required }.
+project-load-snapped = The target is not a working day; the nearest working day was used.
+project-load-critical-changed = The critical path changed.
+project-load-impacted = Impacted tasks
+project-load-task = Task
+project-load-before = Before
+project-load-after = After
+project-load-stale = This preview was discarded because the project changed.
 project-task-not-found = Task not found
 project-dependency-add-failed = Failed to add dependency
 project-dependency-remove-failed = Failed to remove dependency
 project-error = Error: {error}
 project-import-failed = Import failed: {error}
+project-import-mpp-unsupported = Native Microsoft Project (.mpp) files cannot be read here. In Microsoft Project, choose File > Save As > XML, then choose Open again. No project was created.
+project-import-choose-xml = Choose XML
+project-import-mpp-action = Microsoft Project (.mpp)
+project-import-mpp-help = Microsoft Project 2010 and later can be opened directly. Older versions: File > Save As > XML.
+project-import-mpp-version-unsupported = This file is {version}. Only Microsoft Project 2010 and later can be read directly. In Microsoft Project, choose File > Save As > XML. No project was created.
+project-import-mpp-password = This Microsoft Project (.mpp) file is password protected, so its contents cannot be read. Remove the password in Microsoft Project, then try again or save it as XML. No project was created.
 project-select-project-first = Select a project first
 project-export-failed = Export failed: {error}
 project-name-required = Please enter a project name
@@ -280,7 +356,13 @@ slides-font-identity-heading = Heading
 slides-font-identity-body = Body
 slides-font-identity-mono = Monospace
 docs-no-documents-yet = No documents yet. Click + New.
-docs-table-header-numbered = Header { $number }
+# #3866 — Docs startup: the file area announces progress and offers a way back.
+docs-loading = Loading documents…
+docs-auth-required = Sign in again to open your documents.
+docs-sign-in = Sign in
+docs-load-failed = We couldn't load your documents.
+docs-retry = Try again
+docs-open-failed = Could not open the document.
 docs-reference-numbered = Reference { $number }
 docs-no-references-yet = No references yet — add one below, then insert a citation.
 docs-presenting = Presenting
@@ -311,6 +393,24 @@ templates-preview-title = Template Preview
 
 # semantic i18n key (#2542)
 project-loading-projects = Loading projects...
+
+# semantic i18n key (#2542)
+project-list-empty = No projects found
+
+# semantic i18n key (#2542)
+project-list-load-failed = Failed to load projects
+
+# semantic i18n key (#2542)
+project-list-error = Error loading projects
+
+# semantic i18n key (#2542)
+project-list-retry = Retry
+
+# semantic i18n key (#2542)
+project-list-session-expired = Your session expired. Sign in to view projects.
+
+# semantic i18n key (#2542)
+project-list-sign-in = Sign in
 
 # semantic i18n key (#2542)
 project-select-project-title = Select a Project
@@ -611,8 +711,17 @@ campaigns-create-list = Create List
 # semantic i18n key (#2542)
 hr-management-title = HR Management
 
-# semantic i18n key (#2542)
-hr-cycle-q1-2025-review = Q1 2025 review
+hr-dashboard-cycle = Review cycle
+hr-dashboard-source-updated = Source updated
+hr-dashboard-on-leave = On leave
+hr-sync-incomplete = Incomplete HR dashboard response.
+hr-cycle-unconfigured = No active review cycle (not configured)
+hr-refreshed-label = Refreshed
+hr-sync-denied-data = Access denied — showing the last authorized data.
+hr-sync-denied = Access denied — HR data requires an authorized role.
+hr-sync-stale = Stale — refresh failed; showing the last loaded data.
+hr-sync-error = Unavailable — HR data could not be loaded.
+hr-sync-partial = Partial — some HR data could not be loaded; totals may be incomplete.
 
 # semantic i18n key (#2542)
 hr-tab-recruitment = Recruitment
@@ -838,6 +947,18 @@ sheet-formula-placeholder = Enter value or formula
 slides-files = Files
 
 project-dependency-lag-days = Lag days
+project-critical-task = Critical
+project-dependency-lag = Lag { $days }
+
+project-more-actions = More actions
+project-action-details = Details
+project-view-label = View
+project-view-gantt = Gantt
+project-view-timeline = Timeline
+project-view-list = List
+project-view-board = Board
+project-view-resources = Resources
+project-mobile-actions = Project actions
 
 player-seek-back-10 = Back 10s
 player-play-pause = Play/Pause
@@ -878,6 +999,7 @@ campaigns-approval-rejected = Rejected
 campaigns-failed-request-review = Failed to request review: { $message }
 campaigns-failed-record-approval = Failed to record approval: { $message }
 
+slides-ai-stale-slide = The deck or slide changed. Check the selection and try again.
 slides-deck-prompt-label = Describe a deck
 slides-deck-prompt-placeholder = e.g. harbour logistics, 6 slides
 slides-deck-page-count-placeholder = Slides
@@ -895,6 +1017,20 @@ slides-deck-refine-needed = Write the refinement command first.
 slides-deck-refining = Applying the refinement…
 slides-deck-refined = Refinement applied: {action}
 slides-deck-refine-error = The refinement was refused.
+
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = Review notes for slide {n}
+slides-ai-notes-preview = Proposed speaker notes
+slides-ai-notes-current = Current notes
+slides-ai-notes-empty = No current notes
+slides-ai-notes-apply = Apply
+slides-ai-notes-discard = Discard
+slides-ai-notes-undo = Undo
+slides-ai-notes-applying = Applying the proposed notes…
+slides-ai-notes-applied = Notes applied to slide {n}.
+slides-ai-notes-restoring = Restoring the previous notes…
+slides-ai-notes-undone = The previous notes were restored.
+slides-ai-notes-failed = The notes could not be saved. Try again.
 
 # XRM quote/order approval (#3077)
 xrm-approve = Approve
@@ -931,9 +1067,17 @@ sheet-recalc-warning-cycle = { $count } of them sit in a reference cycle and can
 sheet-recalc-warning-dismiss = Dismiss
 slides-deck-no-deck = Open or create a deck before refining a slide.
 slides-deck-prompt-refused = The refinement was refused. Try a different instruction.
+slides-deck-read-retry = Could not read the presentation. Your current deck was not changed — try again.
+slides-deck-open-from-drive-retry = Could not open the file from Drive. Your current deck was not changed — try again.
+slides-deck-rename-retry = Could not rename the presentation. Your edits were kept — try again.
+slides-retry-action = Try again
+slides-save-not-persisted = Not saved — this presentation has no server copy yet. Your edits are kept; try again.
 
 # #3362 — audit fixes
 project-load-failed = Could not load the selected project.
+project-tasks-load-failed = Could not load this project’s tasks.
+project-loading-tasks = Loading tasks…
+project-loading-resources = Loading resources…
 project-not-loaded = Wait for the project to finish loading, then try again.
 
 # #3357 — mobile layouts, contextual draft and denied-action feedback
@@ -948,6 +1092,10 @@ hr-none = No matching records
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 campaigns-service-unavailable = Campaigns are unavailable right now. Nothing was sent.
+# #4098 — monitor counts only measured activity; missing telemetry is explicit.
+campaigns-metric-not-measured = Not measured
+campaigns-totals-summary = { $count } campaigns
+campaigns-totals-unmeasured = { $count } unmeasured — totals are partial
 campaigns-publish-failed = Publish failed: { $error }
 dashboards-state-denied = You do not have access to dashboards.
 dashboards-state-unavailable = Dashboards are unavailable right now.
@@ -1010,15 +1158,26 @@ templates-unknown-variable = [variable]
 
 # #3614 — impact preview before a template edit reaches scheduled messages.
 templates-impact-title = Scheduled messages affected
-templates-impact-summary = { $count } scheduled message(s) still use this template. Saving the change updates what they will send.
+templates-impact-summary = { $count } scheduled message(s) still reference this template. They keep their pinned content unless you re-pin them.
 templates-impact-checking = Checking affected scheduled messages…
 templates-impact-failed = Could not check affected scheduled messages: { $reason }
-templates-impact-confirm = Save and update { $count } message(s)
+templates-impact-confirm = Save and re-pin { $count } message(s)
 templates-impact-cancel = Keep editing
 templates-impact-unscheduled = No send date set
 templates-impact-status = Status
 templates-impact-channel = Channel
 templates-impact-scheduled-for = Scheduled for
+templates-impact-preview-note = Preview only — nothing is sent or enqueued.
+templates-impact-old = Currently sends
+templates-impact-proposed = Proposed
+templates-impact-pinned = Pinned content { $version }
+templates-impact-untracked = No pinned content
+templates-impact-changed = Changed variables: { $vars }
+templates-impact-missing = Unmapped variables: { $vars }
+templates-impact-approval = Approval is not renewed: the proposed content is not covered by the existing approval.
+templates-impact-back-to-campaign = Back to campaign
+campaigns-template-draft-kept = Back to { $campaign }. Your template draft is kept.
+campaigns-template-draft-restored = Restored your unsaved template draft for { $template }.
 
 # #3593 — data table names, result count and sort direction
 table-result-count = { $count } results
@@ -1060,6 +1219,27 @@ campaigns-audience-denied = Not authorized to preview this audience. Scheduling 
 campaigns-audience-unavailable = Audience preview is unavailable. Scheduling stays blocked until it returns.
 campaigns-audience-load-failed = Lists are unavailable. Audience counts cannot be shown.
 campaigns-audience-no-matches = No eligible recipients match this audience.
+campaigns-audience-ready-frequency = Eligibility recalculated: {eligible} eligible, {held} held by the frequency limit, {excluded} suppressed.
+campaigns-frequency-title = Contact frequency
+campaigns-frequency-hint = Counts qualifying deliveries across campaigns inside the rolling window. The preview reserves no sends.
+campaigns-frequency-enable = Apply a rolling contact limit
+campaigns-frequency-legend = Rolling policy
+campaigns-frequency-limit = Messages per contact
+campaigns-frequency-window = Rolling window (days)
+campaigns-frequency-eligible = eligible
+campaigns-frequency-held = held by frequency
+campaigns-frequency-suppressed = excluded by consent
+campaigns-frequency-sample = Contacts held by the frequency limit
+campaigns-frequency-calculating = Recounting recent deliveries…
+campaigns-frequency-stale = Frequency eligibility is out of date. Recalculate before scheduling.
+campaigns-frequency-unavailable = Frequency counts could not be calculated. Scheduling stays blocked until they return.
+campaigns-frequency-ready = {eligible} eligible, {held} held by the frequency limit, {suppressed} excluded by consent.
+campaigns-frequency-next = Next contact becomes eligible at {time}.
+campaigns-frequency-none-next = No held contact has a later eligibility time.
+campaigns-frequency-none-held = Every matched contact is still within the limit.
+campaigns-frequency-held-item = {name} — held by frequency ({exposure} of {limit}), eligible again at {time}.
+campaigns-frequency-roster = {matched} matched, {eligible} eligible after the frequency limit.
+campaigns-frequency-validation-stale = Frequency eligibility is out of date. Recalculate before scheduling.
 campaigns-validation-content = Add message content before scheduling.
 campaigns-validation-denied = Audience preview was denied; scheduling is not allowed.
 campaigns-validation-unavailable = Audience eligibility could not be verified; scheduling is not allowed.
@@ -1108,7 +1288,8 @@ project-blockers-chat = Summarize the blockers for this milestone
 project-blockers-context = Project {project} · milestone {milestone}
 project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
 project-blockers-placeholder = Ask about the blockers in this project
-project-blockers-stale = The project changed, so the draft was not created.
+project-blockers-stale = The project changed. Select the milestone again; the draft was not created.
+project-blockers-no-milestone = Select a milestone before summarizing its blockers.
 campaigns-image-need-prompt = Describe the image first.
 campaigns-image-applied = Image generated — it is applied to the {channel} preview automatically.
 campaigns-image-regenerate-prompt = New prompt for this image (regenerate)?
@@ -1143,3 +1324,186 @@ collab-undo-slide = Slide { $index }
 collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
+sheet-open-failed-kept = The previous workbook is still open and was not changed. Retry to open the requested file.
+
+# Worksheet rename and cell-note dialogs (#3794)
+sheet-tab-rename-title = Rename worksheet
+sheet-tab-rename-action = Rename
+sheet-tab-rename-empty = Enter a worksheet name.
+sheet-tab-rename-duplicate = A worksheet with that name already exists.
+sheet-tab-rename-error = The worksheet could not be renamed. Try again.
+sheet-tab-rename-offline = You are offline. The worksheet was not renamed.
+sheet-note-add = Add note
+sheet-note-edit = Edit note
+sheet-note-clear = Clear note
+sheet-note-clear-error = The note could not be cleared. Try again.
+sheet-note-comment = Note
+sheet-note-empty = No note on this cell.
+sheet-note-error = The note could not be saved. Try again.
+sheet-note-offline = You are offline. The note was not saved.
+sheet-note-prompt = Note text
+sheet-note-save = Save note
+sheet-note-dialog-title = Note on { $ref }
+docs-ai-prompt-required = Write an instruction before asking the AI.
+sheet-cell-update-failed = Could not update {cell}. The previous value was kept.
+sheet-cell-update-queued = {cell} was not saved yet — the change is queued for the next connection.
+sheet-cell-update-stale = Could not update {cell}. The workbook changed first, so the previous value was kept.
+
+# #3745 — inclusive task duration and the computed schedule values
+project-days-value = { $days }d
+project-analysis-title = Schedule analysis
+project-analysis-late-start = Late start
+project-analysis-late-finish = Late finish
+project-analysis-total-float = Total float
+project-analysis-free-float = Free float
+project-analysis-elapsed-span = Elapsed span
+open-chat = Open Chat
+preview-recent-title = Recent previews
+entity-chat-suggestions-loading = Preparing suggestions…
+entity-chat-suggestions-unavailable = Suggestions unavailable — use Open Chat or write your own question.
+entity-chat-suggestions-ready = Suggestions
+mail-inline-completion = Suggest next words
+entity-chat-contextual-title = Ask about {app}
+entity-chat-open-conversation = Open Chat
+entity-chat-context-label = Context used for this question
+entity-chat-suggestions = Suggestions
+mail-inline-insert = Insert suggestion
+vision-copied = Copied to clipboard
+vision-copy-all = Copy all
+vision-copy-empty = Select some text first
+vision-copy-failed = Could not copy text
+vision-copy-selection = Copy selection
+vision-mode-unavailable = This mode is not available yet; use Read text.
+vision-recognized-text = Recognized text
+vision-revert-text = Revert
+vision-text-reverted = Text reverted
+
+vision-word-review-heading = Review uncertain words
+vision-word-review-threshold = Review words below {percent}% confidence
+vision-word-review-threshold-explanation = Only words the engine scored below this threshold are queued. A missing score is never treated as zero.
+vision-word-review-remaining = {count} to review
+vision-word-review-done = No uncertain words left in this run.
+vision-word-review-current = Current text
+vision-word-review-original = Original text
+vision-word-review-position = Word {position} of {total}
+vision-word-review-confidence = Engine score: {percent}%
+vision-word-review-location = Source area: left {left}%, top {top}%, width {width}%, height {height}%
+vision-word-review-no-region = No source area was recorded for this word.
+vision-word-review-next = Next uncertain word
+vision-word-review-keep = Keep original
+vision-word-review-correct = Correct
+vision-word-review-undo = Undo
+vision-word-review-redo = Redo
+vision-word-review-unscored-heading = Words without a score
+vision-word-review-unscored-hint = These words have no engine score, so they are not ranked. Select one and check it against the source.
+vision-word-review-no-score = No score
+vision-word-review-trail-heading = Correction trail
+vision-word-review-trail-count = {count} corrected
+vision-word-review-select = Review this word
+video-image-to-video-check-status = Check status
+video-image-to-video-job-restored = A previous clip is still available. Use Check status to read it.
+video-image-to-video-new-clip = Create another clip
+video-image-to-video-status-error = Could not check this clip yet. Try again.
+vibe-git-no-files-selected = Select at least one file before committing.
+plugins-find-placeholder = Name or command
+plugins-find-label = Find a plugin or command
+plugins-find-empty = No installed plugin or command matches this search.
+o365-empty-folder-title = Folder is empty
+editor-save-verify-failed = Could not verify the latest file version. No changes were written.
+editor-save-ahead = Saved. Newer edits remain unsaved.
+vibe-deploy-start-failed = Deploy start failed for
+vibe-deploy-error = Deploy error for
+vibe-db-no-table = no table selected
+video-image-to-video-history-no-match = No completed clip matches this search.
+video-image-to-video-history-search = Find a completed clip
+video-image-to-video-history-search-placeholder = Search template or prompt
+video-image-to-video-history-unknown = Motion clip
+video-image-to-video-selection-expired = The previous template is no longer available. Choose a new template.
+video-image-to-video-history-empty = No clips have been generated yet.
+video-image-to-video-history-error = Could not load recent clips. Try again.
+video-image-to-video-history-failed = This clip is unavailable.
+video-image-to-video-history-loading = Loading recent clips…
+
+# #3799 — Sheet task dialogs: rename worksheet and cell note.
+sheet-tab-rename-description = Rename “{ $name }” in “{ $sheet }”. Its cells, notes and formatting stay.
+sheet-tab-rename-field = Worksheet name
+sheet-tab-rename-hint = Up to 31 characters. Names must be unique in this spreadsheet.
+sheet-tab-rename-too-long = Use 31 characters or fewer.
+sheet-tab-rename-duplicate-name = A worksheet named “{ $name }” already exists.
+sheet-note-description = The note is attached to { $ref } and is visible to everyone who can open this spreadsheet.
+sheet-note-field = Note
+sheet-note-hint = Keep it short. Use Clear note from the cell menu to remove it.
+sheet-note-required = Enter a note, or use Clear note to remove it.
+
+# #4109 — HR review progress: participant roster, private drafts and agreed follow-ups.
+
+hr-review-progress-title = Review progress
+hr-review-progress-hint = Open a person to read the dated evidence, add your input and agree on follow-ups.
+hr-review-roster-title = Review roster
+hr-review-loading = Loading reviews…
+hr-review-load-error = Reviews could not be loaded.
+hr-review-retry = Try again
+hr-review-count = {done} of {total} reviews complete
+hr-review-empty-cycle = No active review cycle. Start a cycle to open the review roster.
+hr-review-empty-roster = No employees are enrolled in this cycle yet.
+hr-review-stage-self = Self-assessment
+hr-review-stage-manager = Manager review
+hr-review-stage-revision = Revision requested
+hr-review-stage-completed = Completed
+hr-review-pending-you = Pending your input
+hr-review-employee-id = Employee ID
+hr-review-reviewer = Reviewer
+hr-review-reviewer-change = Change reviewer
+hr-review-private-restricted = Private notes are visible only to the employee and the assigned reviewer.
+hr-review-dated-evidence = Dated evidence
+hr-review-evidence-empty = No evidence recorded yet.
+hr-review-employee-input = Employee input
+hr-review-employee-input-hint = This draft stays private until you share it.
+hr-review-manager-feedback = Manager feedback
+hr-review-manager-feedback-hint = Share feedback to let the employee read it.
+hr-review-private-draft = Private draft
+hr-review-shared = Shared
+hr-review-not-shared = Not shared yet
+hr-review-share = Share with the reviewer
+hr-review-share-feedback = Share feedback with the employee
+hr-review-save-draft = Save draft
+hr-review-save-feedback = Save feedback
+hr-review-acknowledge = Acknowledge receipt
+hr-review-agree = Agree
+hr-review-disagree = Disagree
+hr-review-agreement-separate = Acknowledging receipt does not mean you agree.
+hr-review-acknowledged = Receipt acknowledged on {date}
+hr-review-followups = Agreed follow-up goals
+hr-review-followup-title = Follow-up goal
+hr-review-followup-owner = Owner
+hr-review-followup-due = Due date
+hr-review-followup-add = Add follow-up
+hr-review-followup-empty = No agreed follow-ups yet.
+hr-review-followup-required = A follow-up needs a goal, an owner and a due date.
+hr-review-followup-open = Open
+hr-review-followup-done = Done
+hr-review-followup-reopen = Reopen
+hr-review-followup-owned-by = Owner: {owner}
+hr-review-followup-due-on = Due: {date}
+hr-review-request-revision = Request revision
+hr-review-finalize = Finalize review
+hr-review-stale = This review changed elsewhere. Your text is kept.
+hr-review-interrupted = Save interrupted — your text is still here.
+hr-review-resume = Resume save
+hr-review-actions-error = The review action could not be saved.
+
+# CI i18n remediation
+editor-background-conflict = This file has a pending version conflict
+editor-recovery-title = RECOVERY
+editor-compare-more = Show more
+editor-compare-no-changes = No changes
+editor-compare-page = Page
+editor-conflict-postponed = Conflict postponed
+editor-conflict-recheck = Recheck conflict
+editor-draft-available = Draft available
+editor-draft-base-revision = Base revision
+editor-draft-discard = Discard draft
+editor-draft-restore = Restore draft
+editor-draft-restored = Draft restored
+editor-draft-server-changed = The server file changed
+editor-draft-unavailable = Draft unavailable

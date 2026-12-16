@@ -69,6 +69,7 @@ pub(super) fn region(page: Option<u32>, text: &str) -> EngineRegion {
         label: None,
         confidence: None,
         cells: Vec::new(),
+        word: false,
     }
 }
 

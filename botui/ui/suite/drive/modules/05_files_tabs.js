@@ -49,12 +49,29 @@ function buildPathRoot() {
 }
 
 async function loadBranchDriveTab() {
-    if (!currentBucket) await discoverBuckets();
+    const navigationId = beginDriveListingRequest();
+    const content = document.getElementById("drive-content") || document.getElementById("file-grid");
+    if (content) showDriveListingLoading(content);
+    const firstPage = currentBucket ? null : await discoverBuckets(navigationId);
+    if (navigationId !== driveListingGeneration) return;
+    if (firstPage && firstPage.failed) {
+        if (content) {
+            const title = typeof gbT === "function" ? gbT("drive-list-error-title", "This list could not be loaded") : "This list could not be loaded";
+            const detail = typeof gbT === "function" ? gbT("drive-list-error-desc", "Drive did not answer in time. Check your connection and try again.") : "Drive did not answer in time. Check your connection and try again.";
+            const retry = typeof gbT === "function" ? gbT("action-retry", "Retry") : "Retry";
+            content.removeAttribute("aria-busy");
+            content.innerHTML = '<div class="empty-state" role="alert"><h3>' + escapeHtml(title) +
+                '</h3><p>' + escapeHtml(detail) +
+                '</p><button type="button" class="btn-primary" onclick="DriveModule.loadBranchDriveTab()">' +
+                escapeHtml(retry) + '</button></div>';
+        }
+        return;
+    }
     var path = buildPathBranchDrive();
     if (path) {
         currentPath = path;
         currentScope = "bot";
-        await loadFiles(path, currentGborgBucket || currentBucket);
+        await loadFiles(path, currentGborgBucket || currentBucket, firstPage);
     } else {
         currentPath = "";
         currentScope = "user";

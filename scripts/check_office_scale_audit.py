@@ -240,7 +240,7 @@ def audit(root: Path) -> list[Check]:
             locator(REL_XLSX, xlsx, "read_reader("),
         ),
     ))
-    cap_line = line_of(xlsx, "ensure_within_cell_cap(data.len(), sheet.get_name())?;")
+    cap_line = line_of(xlsx, "ensure_within_cell_cap(data.len(), sheet.name())?;")
     insert_line = line_of(xlsx, "data.insert(")
     cap_match = re.search(r"MAX_IMPORT_CELLS_PER_SHEET:\s*usize\s*=\s*([\d_]+)", xlsx)
     cap_value = int(cap_match.group(1).replace("_", "")) if cap_match else None
@@ -253,12 +253,15 @@ def audit(root: Path) -> list[Check]:
             locator(REL_XLSX, xlsx, "ensure_within_cell_cap(data.len()"),
         ),
     ))
-    import_fn = body(import_mod, "pub fn import_spreadsheet_bytes")
+    import_entry = body(import_mod, "pub fn import_spreadsheet_bytes(")
+    import_fn = body(import_mod, "pub fn import_spreadsheet_bytes_with_report(")
+    import_budget = import_fn.find("budget.check(ImportSize {")
+    xlsx_dispatch = import_fn.find('parse_xlsx_to_worksheets(bytes, "xlsx")?')
     add(Check(
         "streaming.reachable_from_import_path",
-        'parse_xlsx_to_worksheets(bytes, "xlsx")?' in import_fn
+        "import_spreadsheet_bytes_with_report(bytes, filename, owner_id)" in import_entry
         and "pub use xlsx::parse_xlsx_to_worksheets;" in import_mod
-        and "budget.check(ImportSize {" in import_fn,
+        and 0 <= import_budget < xlsx_dispatch,
         "{} import path dispatches to the streaming XLSX parser".format(
             locator(REL_IMPORT_MOD, import_mod, "pub fn import_spreadsheet_bytes")
         ),
@@ -329,11 +332,11 @@ def audit(root: Path) -> list[Check]:
         ),
     ))
     exports = re.findall(r"admit\(\s*WorkClass::OfficeExport", routes)
-    imports = re.findall(r"admit\(WorkClass::SheetsImport", routes)
+    imports = re.findall(r"admit\(\s*WorkClass::SheetsImport", routes)
     add(Check(
         "admission.routes_gated",
-        len(exports) >= 2 and len(imports) >= 1,
-        "{} OfficeExport admits={}, SheetsImport admits={}".format(
+        len(exports) == 1 and len(imports) == 1,
+        "{} one guarded dispatch per entry point (export={}, import={})".format(
             locator(REL_EXPORT_IMPORT, routes, "WorkClass::OfficeExport"),
             len(exports), len(imports),
         ),
@@ -417,7 +420,7 @@ def audit(root: Path) -> list[Check]:
     failed = int(totals.group(3)) if totals else -1
     add(Check(
         "ci.mobile_office_selftest_57",
-        rc == 0 and (total, passed, failed) == (57, 57, 0),
+        rc == 0 and total >= 57 and passed == total and failed == 0,
         "{} -> rc={} total={} pass={} fail={}".format(
             REL_MOBILE_JS, rc, total, passed, failed
         ),

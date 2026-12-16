@@ -61,7 +61,7 @@ fn render_records(items: &[timeclock::TimeRecord]) -> String {
 <td>{date}</td><td>{in_t}</td><td>{out_t}</td><td>{hours}</td>
 <td><span class="gb-badge {cls}">{status}</span></td>
 </tr>"#,
-            date = r.date,
+            date = htmx_escape(&r.date.to_string()),
             in_t = in_t,
             out_t = out_t,
             hours = htmx_escape(&r.hours_worked),
@@ -109,7 +109,7 @@ fn render_overtime(items: &[timeclock::OvertimeRequest]) -> String {
 <td><span class="gb-badge {cls}">{status}</span></td>
 <td>{actions}</td>
 </tr>"#,
-            date = o.date,
+            date = htmx_escape(&o.date.to_string()),
             hours = htmx_escape(&o.hours),
             reason = htmx_escape(&o.reason),
             status = htmx_escape(&o.status),

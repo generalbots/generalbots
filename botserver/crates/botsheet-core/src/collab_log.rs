@@ -184,11 +184,16 @@ impl OpLog {
     }
 
     /// The bounded tail plus the eviction watermark, for the Drive mirror.
+    ///
+    /// The version is the highest accepted seq, never a value read before the
+    /// tail lock: an op appended in between would otherwise ship a mirror whose
+    /// `version` is lower than the ops it contains (#3705).
     pub fn snapshot(&self, version: u64) -> OplogFile {
         let log = match self.entries.lock() {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         };
+        let version = version.max(log.last().map(|op| op.seq).unwrap_or(0));
         OplogFile {
             version,
             dropped_seq: self.dropped.load(Ordering::SeqCst),

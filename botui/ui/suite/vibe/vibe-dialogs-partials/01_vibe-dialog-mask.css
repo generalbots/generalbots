@@ -117,6 +117,43 @@
     flex-shrink: 0;
 }
 
+@media (max-width: 600px) {
+    .vibe-dialog.vibe-dialog-toolwindow:has(.vibe-dialog-sidebar) {
+        flex-direction: column;
+        min-width: 0;
+        width: 100%;
+        overflow: hidden;
+    }
+
+    .vibe-dialog.vibe-dialog-toolwindow:has(.vibe-dialog-sidebar) .vibe-dialog-sidebar {
+        width: 100%;
+        max-height: 42%;
+        flex: 0 0 auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border, var(--id-ink));
+    }
+
+    .vibe-dialog.vibe-dialog-toolwindow:has(.vibe-dialog-sidebar) .vibe-dialog-main {
+        min-width: 0;
+        width: 100%;
+        flex: 1 1 auto;
+    }
+
+    .vibe-dialog.vibe-dialog-toolwindow:has(.vibe-dialog-sidebar) .vibe-dialog-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .vibe-dialog.vibe-dialog-toolwindow:has(.vibe-dialog-sidebar) .vibe-dialog-toolbar .vibe-btn,
+    .vibe-dialog.vibe-dialog-toolwindow:has(.vibe-dialog-sidebar) .vibe-browser-status .vibe-btn {
+        min-height: 44px;
+    }
+
+    .vibe-dialog.vibe-dialog-toolwindow:has(.vibe-dialog-sidebar) .vibe-grid {
+        overflow-x: auto;
+        overflow-y: auto;
+    }
+}
+
 .vibe-btn {
     border: 1px solid var(--border, var(--id-ink));
     background: var(--surface, var(--id-surface-solid));

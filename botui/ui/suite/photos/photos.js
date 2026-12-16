@@ -14,6 +14,7 @@
   let loadQueue = [];
   const inFlight = new Set();
   const objectUrls = new Map();  
+  let listingGeneration = 0;
 
   function t(key, fallback, params) {
     const raw = window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -25,15 +26,9 @@
 
   function authHeaders() {
     const headers = { "Content-Type": "application/json" };
-    try {
-      const token =
-        localStorage.getItem("gb-access-token") ||
-        sessionStorage.getItem("gb-access-token") ||
-        (window.GBSecurity && typeof window.GBSecurity.getToken === "function" ? window.GBSecurity.getToken() : "") ||
-        (window.GBAuthGuard && typeof window.GBAuthGuard.getToken === "function" ? window.GBAuthGuard.getToken() : "");
-      if (token) headers.Authorization = "Bearer " + token;
-    } catch (_) { window.gbLogError ? gbLogError(_, "authHeaders") : console.error("authHeaders", _); }
-    return headers;
+    const security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
   }
 
   function mimeFromName(name) {
@@ -74,6 +69,7 @@
   function load() {
     const grid = document.getElementById("photosGrid");
     if (!grid) return;
+    const generation = ++listingGeneration;
     teardownObserver();
     clearObjectUrls();
     allImages = [];
@@ -83,6 +79,11 @@
     inFlight.clear();
     grid.innerHTML = '<div class="photos-empty" role="status" aria-live="polite">' +
       escapeHtml(t("photos-loading", "Loading your images from Drive…")) + "</div>";
+    if (window.GBPhotosGallery) {
+      // #4010 — a refresh replaces the tiles, never the selection.
+      window.GBPhotosGallery.resetChecks();
+      window.GBPhotosGallery.sync();
+    }
     const count = document.getElementById("photosCount");
     if (count) count.textContent = "";
 
@@ -95,6 +96,7 @@
         return r.json();
       })
       .then(function (payload) {
+        if (generation !== listingGeneration) return;
         const items = Array.isArray(payload) ? payload : (payload && (payload.files || payload.items)) || [];
         const images = items.filter(function (f) {
           return f && !f.is_dir && IMG_EXT.test(f.name || f.path || "");
@@ -110,14 +112,16 @@
             ? t("photos-count-one", "1 photo", { count: 1 })
             : t("photos-count-many", "{count} photos", { count: images.length });
         }
-        renderNextPage();
+        renderNextPage(generation);
       })
       .catch(function (err) {
-        renderError(err);
+        if (generation === listingGeneration) renderError(err, generation);
       });
   }
 
-  function renderNextPage() {
+  function renderNextPage(generation) {
+    if (generation !== undefined && generation !== listingGeneration) return;
+    generation = generation === undefined ? listingGeneration : generation;
     const grid = document.getElementById("photosGrid");
     if (!grid) return;
     const next = allImages.slice(renderedCount, renderedCount + PAGE_SIZE);
@@ -125,21 +129,35 @@
     if (renderedCount === 0) grid.innerHTML = "";
     const frag = document.createDocumentFragment();
     next.forEach(function (f) {
-      const tile = document.createElement("div");
+      const cell = document.createElement("div");
+      cell.className = "photo-tile-cell";
+      const tile = document.createElement("button");
+      tile.type = "button";
       tile.className = "photo-tile";
       tile.dataset.path = f.path || "";
-      tile.title = f.name || f.path || "";
+      tile.dataset.gbPhotosGeneration = String(generation);
+      const name = f.name || f.path || "";
+      tile.title = name;
+      tile.setAttribute("aria-label", name);
       tile.innerHTML = '<div class="photo-tile-placeholder" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("image", 26) : "🖼") + '</div>';
-      tile.addEventListener("click", function () { openLightbox(tile, f); });
-      frag.appendChild(tile);
+      tile.addEventListener("click", function (event) {
+        // #4010 — in Select mode the tile toggles the stable reference; the
+        // lightbox still opens normally when Select is off.
+        if (window.GBPhotosGallery && window.GBPhotosGallery.handleTileClick(event, f)) return;
+        openLightbox(tile, f);
+      });
+      cell.appendChild(tile);
+      if (window.GBPhotosGallery) window.GBPhotosGallery.decorate(cell, tile, f);
+      frag.appendChild(cell);
     });
     grid.appendChild(frag);
     renderedCount += next.length;
-    bindLazyLoading();
-    maybeAddLoadMore();
+    bindLazyLoading(generation);
+    maybeAddLoadMore(generation);
+    if (window.GBPhotosGallery) window.GBPhotosGallery.sync();
   }
 
-  function maybeAddLoadMore() {
+  function maybeAddLoadMore(generation) {
     const grid = document.getElementById("photosGrid");
     if (!grid) return;
     const existing = document.getElementById("photosLoadMore");
@@ -154,7 +172,7 @@
     btn.textContent = t("photos-load-more", "Load more ({remaining} remaining)", {
       remaining: allImages.length - renderedCount,
     });
-    btn.addEventListener("click", function () { renderNextPage(); });
+    btn.addEventListener("click", function () { renderNextPage(generation); });
     wrap.appendChild(btn);
     grid.appendChild(wrap);
   }
@@ -166,11 +184,13 @@
     }
   }
 
-  function bindLazyLoading() {
+  function bindLazyLoading(generation) {
+    if (generation !== undefined && generation !== listingGeneration) return;
+    generation = generation === undefined ? listingGeneration : generation;
     const tiles = Array.from(document.querySelectorAll(".photo-tile:not([data-observed])"));
     if (!tiles.length) return;
     if (!("IntersectionObserver" in window)) {
-      tiles.forEach(function (tile) { tile.dataset.observed = "1"; enqueueTile(tile); });
+      tiles.forEach(function (tile) { tile.dataset.observed = "1"; enqueueTile(tile, generation); });
       pumpQueue();
       return;
     }
@@ -179,9 +199,11 @@
         entries.forEach(function (entry) {
           if (!entry.isIntersecting) return;
           const tile = entry.target;
+          const tileGeneration = Number(tile.dataset.gbPhotosGeneration);
+          if (tileGeneration !== listingGeneration) return;
           observer.unobserve(tile);
           if (tile.dataset.loaded || tile.dataset.loading) return;
-          enqueueTile(tile);
+          enqueueTile(tile, tileGeneration);
         });
         pumpQueue();
       }, { rootMargin: "200px 0px" });
@@ -192,18 +214,22 @@
     });
   }
 
-  function enqueueTile(tile) {
+  function enqueueTile(tile, generation) {
     if (!tile || tile.dataset.loaded || tile.dataset.loading || tile.dataset.queued) return;
+    generation = generation === undefined ? Number(tile.dataset.gbPhotosGeneration) : generation;
+    if (generation !== listingGeneration) return;
     tile.dataset.queued = "1";
-    loadQueue.push(tile);
+    loadQueue.push({ tile: tile, generation: generation });
   }
 
   function pumpQueue() {
     while (activeLoads < CONCURRENCY && loadQueue.length) {
-      const tile = loadQueue.shift();
-      if (!tile || tile.dataset.loaded || tile.dataset.loading) continue;
+      const queued = loadQueue.shift();
+      const tile = queued && queued.tile;
+      const generation = queued && queued.generation;
+      if (generation !== listingGeneration || !tile || tile.dataset.loaded || tile.dataset.loading) continue;
       tile.dataset.queued = "";
-      loadTile(tile);
+      loadTile(tile, generation);
     }
   }
 
@@ -227,18 +253,20 @@
     return new Blob([blob], { type: mimeFromName(name || path) });
   }
 
-  async function loadTile(tile) {
+  async function loadTile(tile, generation) {
     const path = tile.getAttribute("data-path") || "";
-    if (!path || tile.dataset.loaded || tile.dataset.loading || inFlight.has(path)) {
+    const requestKey = String(generation) + "\u0000" + path;
+    if (generation !== listingGeneration || !path || tile.dataset.loaded || tile.dataset.loading || inFlight.has(requestKey)) {
       pumpQueue();
       return;
     }
-    inFlight.add(path);
+    inFlight.add(requestKey);
     tile.dataset.loading = "1";
     activeLoads++;
     try {
       const name = tile.getAttribute("title") || path;
       const blob = await fetchImageBlob(path, name);
+      if (generation !== listingGeneration || tile.dataset.gbPhotosGeneration !== String(generation)) return;
       revokeUrlFor(path);
       const url = URL.createObjectURL(blob);
       objectUrls.set(path, url);
@@ -255,17 +283,21 @@
         revokeUrlFor(path);
       }
     } catch (err) {
-      if (tile.isConnected && !tile.dataset.warned) {
+      if (generation === listingGeneration && tile.isConnected && !tile.dataset.warned) {
         tile.dataset.warned = "1";
         const label = tile.getAttribute("title") || path;
-        tile.title = t("photos-preview-unavailable", "{name} — preview unavailable", { name: label });
+        const unavailable = t("photos-preview-unavailable", "{name} — preview unavailable", { name: label });
+        tile.title = unavailable;
+        tile.setAttribute("aria-label", unavailable);
         tile.innerHTML = '<div class="photo-tile-placeholder" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("image", 26) : "🖼") + '</div>';
       }
     } finally {
       delete tile.dataset.loading;
-      inFlight.delete(path);
-      activeLoads = Math.max(0, activeLoads - 1);
-      pumpQueue();
+      inFlight.delete(requestKey);
+      if (generation === listingGeneration) {
+        activeLoads = Math.max(0, activeLoads - 1);
+        pumpQueue();
+      }
     }
   }
 
@@ -273,7 +305,7 @@
     const path = (tile && tile.getAttribute("data-path")) || (file && file.path) || "";
     const name = (file && file.name) || path;
     if (window.GBPhotosLightbox) {
-      window.GBPhotosLightbox.open({ path: path, name: name });
+      window.GBPhotosLightbox.open({ path: path, name: name, trigger: tile });
       return;
     }
     const lightbox = document.getElementById("photosLightbox");
@@ -309,6 +341,7 @@
     teardownObserver();
     const grid = document.getElementById("photosGrid");
     if (!grid) return;
+    if (window.GBPhotosGallery) window.GBPhotosGallery.resetChecks();
     const msg = (err && err.message) ? err.message : t("photos-drive-error", "Could not reach your Drive.");
     grid.innerHTML =
       '<div class="photos-empty photos-error" role="alert">' +
@@ -335,6 +368,9 @@
   function bootPhotos() {
     if (window.GBPhotosWallpapers && typeof window.GBPhotosWallpapers.init === "function") {
       window.GBPhotosWallpapers.init();
+    }
+    if (window.GBPhotosGallery && typeof window.GBPhotosGallery.init === "function") {
+      window.GBPhotosGallery.init();
     }
     const lbImg = document.getElementById("photosLbImg");
     if (lbImg) lbImg.alt = t("photos-preview-alt", "Preview");
@@ -381,5 +417,10 @@
     bootPhotos();
   }
 
-  window.GBPhotos = { load: load, blobUrlFor: blobUrlFor };
+  window.GBPhotos = {
+    load: load,
+    blobUrlFor: blobUrlFor,
+    images: function () { return allImages.slice(); },
+    rendered: function () { return renderedCount; },
+  };
 })();

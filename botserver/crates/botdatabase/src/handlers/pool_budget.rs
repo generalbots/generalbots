@@ -197,9 +197,13 @@ pub(super) fn resolve_project_pool(
     .map_err(|_| error_response("Vibe project not found"))?;
 
     // Tenant check: the caller's branch must own the project (nil branch =
-    // global/super-admin scope, same rule as authorize_bot_access).
-    if let Some(branch) = botcore::shared::tenant::branch_from_claims(headers) {
-        if branch != uuid::Uuid::nil() && branch != project.branch_id {
+    // global/super-admin scope, same rule as authorize_bot_access). GHSA-32c7:
+    // an opaque `gb_*` session has no JWT claims, so resolve its branch from
+    // the session cache instead of silently skipping the check.
+    let caller_branch = botcore::shared::tenant::branch_from_request(headers, &mut conn);
+    match caller_branch {
+        Some(branch) if branch == uuid::Uuid::nil() || branch == project.branch_id => {}
+        _ => {
             return Err((
                 StatusCode::FORBIDDEN,
                 Json(serde_json::json!({"error": "Project not accessible in this workspace"})),

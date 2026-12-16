@@ -19,6 +19,7 @@ login-auth-progress = 로그인 중입니다. 잠시만 기다려 주세요…
 login-error-failed = 로그인에 실패했습니다. 자격 증명을 확인하세요.
 login-error-no-token = 로그인은 성공했지만 세션 토큰이 반환되지 않았습니다.
 login-error-network = 네트워크 오류: {error}
+login-error-timeout = 로그인 요청 시간이 초과되었습니다. 다시 시도하세요.
 signup-document-title = 계정 만들기 — General Bots Cloud
 signup-title = 계정 만들기
 signup-subtitle = General Bots Cloud 관리를 시작하세요

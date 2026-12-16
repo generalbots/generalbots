@@ -53,7 +53,9 @@ const APPS_REGISTRY = [
   { id: "fraud", title: "Anti-Fraud", category: "business", color: "#ef4444", hxGet: "/suite/fraud/fraud.html", icon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9" y1="12" x2="15" y2="12"/>' },
   { id: "integrations", title: "Integrations", category: "dev", color: "#8b5cf6", hxGet: "/suite/integrations/integrations.html", icon: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>' },
   { id: "vault", title: "Vault", category: "business", color: "#14b8a6", hxGet: "/suite/vault/vault.html", icon: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' },
-  { id: "plugins", title: "Plugins", category: "dev", color: "#8b5cf6", hxGet: "/suite/plugins/plugins.html", icon: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>' },
+  // #3383 — installing a plugin changes what this server executes, so the
+  // manager is an administrator console, not an everyday launcher tile.
+  { id: "plugins", title: "Plugins", category: "dev", color: "#8b5cf6", hxGet: "/suite/plugins/plugins.html", admin: true, icon: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>' },
   { id: "hr", title: "HR", category: "business", color: "#ec4899", hxGet: "/suite/hr/hr.html", icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
   { id: "banking", title: "Banking", category: "business", color: "#22c55e", hxGet: "/suite/banking/banking.html", icon: '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>' },
   { id: "pos", title: "POS", category: "business", color: "#f59e0b", hxGet: "/suite/pos/pos.html", icon: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>' },
@@ -172,6 +174,21 @@ var CORE_APP_IDS = ["about", "auth", "settings"];
 function isCoreAppId(id) {
   return CORE_APP_IDS.indexOf(id) !== -1;
 }
+/* #3669 — one transport answer for the window manager. The lookup lives in
+ * js/app-transport.js (loaded before this file); the window manager never
+ * guesses from injected markup whether an app owns its own transport. */
+function appTransportOf(appId) {
+  if (window.GBAppTransport && typeof window.GBAppTransport.of === "function") {
+    return window.GBAppTransport.of(appId);
+  }
+  return "unknown";
+}
+function appTransportReason(appId) {
+  if (window.GBAppTransport && typeof window.GBAppTransport.reason === "function") {
+    return window.GBAppTransport.reason(appId);
+  }
+  return "Transport registry unavailable.";
+}
 function isPreviewId(id) {
   if (isCoreAppId(id)) return false;
   if (catalogApps) {
@@ -215,14 +232,75 @@ function isAdminAppId(id) {
   }
   return false;
 }
-/** #3436 — the current account may list administrator-only apps. */
+/** The server resolves the role for the current bot's organization. */
 function canSeeAdminApps() {
-  try {
-    if (window.GBAuth && typeof window.GBAuth.isAdmin === "function" && window.GBAuth.isAdmin()) return true;
-  } catch (e) {
-    window.gbLogError ? gbLogError(e, "canSeeAdminApps") : console.error("canSeeAdminApps", e);
+  var session = window.__GB_SESSION__;
+  if (window.GBSession) {
+    return !!(session && session.is_authenticated === true && session.role === "admin");
   }
-  return !!(document.body && document.body.classList.contains("is-admin"));
+  return !!(window.GBAuth && typeof window.GBAuth.isAdmin === "function" && window.GBAuth.isAdmin());
+}
+
+// #3663 — one policy answer for launcher, deep link, restored window, overflow
+// menu, keyboard and contextual actions. The server catalog rule still wins.
+function appAccessReason(id) {
+  if (window.GBAppPermissions && typeof window.GBAppPermissions.reasonForRegistry === "function") {
+    var viaPolicy = window.GBAppPermissions.reasonForRegistry(id, {
+      aliases: APP_ALIASES,
+      embedded: embeddedApps,
+      catalog: catalogApps,
+      session: window.__GB_SESSION__,
+      localOwner: !!(window.productConfig && window.productConfig.no_security === true),
+      callerId: window.WindowManager && window.WindowManager.activeWindowId,
+    });
+    if (viaPolicy !== null) return viaPolicy;
+  }
+  var canonical = APP_ALIASES[id] || id;
+  if (isAdminAppId(canonical) && !canSeeAdminApps()) return "admin";
+  var localOwner = window.productConfig && window.productConfig.no_security === true;
+  var signedIn = window.GBSession && typeof window.GBSession.isAuthenticated === "function"
+    ? window.GBSession.isAuthenticated() : !anonymousGate;
+  if (!localOwner && !signedIn && AUTH_GATED_IDS.indexOf(canonical) !== -1) return "login";
+  return "";
+}
+
+var lastSessionRole = null;
+function revalidateAppAccess() {
+  refreshAppsCatalog();
+  var wm = window.WindowManager;
+  if (!wm || !Array.isArray(wm.openWindows) || typeof wm._closeNow !== "function") return;
+  var role = (window.__GB_SESSION__ && window.__GB_SESSION__.role) || "";
+  if (window.GBAppPermissions && typeof window.GBAppPermissions.revalidateRegistryAccess === "function") {
+    lastSessionRole = window.GBAppPermissions.revalidateRegistryAccess(wm, {
+      priorRole: lastSessionRole,
+      role: role,
+      aliases: APP_ALIASES,
+      embedded: embeddedApps,
+      catalog: catalogApps,
+      session: window.__GB_SESSION__,
+      t: window.gbT,
+      storage: window.localStorage,
+      callerId: wm.activeWindowId,
+    });
+    return;
+  }
+  var revoked = false;
+  wm.openWindows.slice().forEach(function (record) {
+    var denied = !!appAccessReason(record.appId || record.id);
+    if (denied === (record.accessPlaceholder === true)) return;
+    if (denied) revoked = true;
+    var host = document.getElementById("window-" + record.id);
+    if (host) {
+      host.inert = true;
+      host.hidden = true;
+    }
+    wm._closeNow(record.id, { force: true, immediate: true });
+  });
+  lastSessionRole = role;
+  if (revoked && window.GBToasts && typeof window.GBToasts.show === "function") {
+    var t = window.gbT || function (_, fallback) { return fallback; };
+    window.GBToasts.show(t("error-permission-denied", "Permission denied"), "", "info");
+  }
 }
 function toRegistryApp(a) {
   if (a.hxGet !== undefined) return a;
@@ -283,19 +361,19 @@ function rebuildAppsRegistry() {
   if (productTerminalAvailable === false) {
     merged = merged.filter(function (app) { return app.id !== "terminal"; });
   }
+  merged = merged.filter(function (app) {
+    return app.admin !== true || canSeeAdminApps();
+  });
   var noSecurityBuild = !!(window.productConfig && window.productConfig.no_security === true);
   var authenticated = false;
   try {
     authenticated = !!(
-      (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
-        window.GBSession.isAuthenticated()) ||
-      (window.GBSecurity && GBSecurity.isAuthenticated && GBSecurity.isAuthenticated()) ||
-      localStorage.getItem("gb-access-token") ||
-      sessionStorage.getItem("gb-access-token") ||
-      window.__GB_COOKIE_SESSION__
+      window.GBSession && typeof window.GBSession.isAuthenticated === "function"
+        ? window.GBSession.isAuthenticated()
+        : window.GBSecurity && GBSecurity.isAuthenticated && GBSecurity.isAuthenticated()
     );
   } catch (e) { window.gbLogError ? gbLogError(e, "rebuildAppsRegistry") : console.error("rebuildAppsRegistry", e); }
-  if (!authenticated && !noSecurityBuild) {
+  if (!authenticated && !noSecurityBuild && !window.GBSession) {
     try {
       if (window.__BOT_IS_PUBLIC__ !== true) {
         var sess = gbStoreGet("gb_chat_default", null);
@@ -371,13 +449,33 @@ const CATEGORY_LABELS = {
   dev: "Development",
   system: "System & Tools",
 };
+  // #3741 — split eligibility is measured against each app's compact minimum,
+  // not guessed from the viewport breakpoint alone. The fallback covers every
+  // app that has no explicit compact footprint yet.
+  WM.LAYOUT_LIMITS = {
+    divider: 8,
+    minPaneWidth: 300,
+    minPaneHeight: 360,
+    appMinimums: {
+      chat: { width: 320, height: 380 },
+      docs: { width: 360, height: 380 },
+      mail: { width: 360, height: 380 },
+      xrm: { width: 360, height: 380 },
+      drive: { width: 360, height: 360 },
+      sheet: { width: 420, height: 360 },
+      settings: { width: 480, height: 420 },
+      admin: { width: 480, height: 420 },
+    },
+  };
   WM.APPS_REGISTRY = APPS_REGISTRY;
   WM.CATEGORY_LABELS = CATEGORY_LABELS;
   WM.GBPreviewMode = GBPreviewMode;
   WM.refreshAppsCatalog = refreshAppsCatalog;
   WM.isCoreAppId = isCoreAppId;
   WM.isPreviewId = isPreviewId;
-  WM.isAuthWithheldApp = function (id) { return anonymousGate && AUTH_GATED_IDS.indexOf(id) !== -1; };
+  WM.isAuthWithheldApp = function (id) { return appAccessReason(id) === "login"; };
+  WM.appAccessReason = appAccessReason;
+  WM.revalidateAppAccess = revalidateAppAccess;
   // #3377/#3378/#3424/#3430/#3432/#3436 — shared launcher contracts.
   WM.APP_ALIASES = APP_ALIASES;
   WM.APP_ALIAS_PARAMS = APP_ALIAS_PARAMS;
@@ -386,10 +484,15 @@ const CATEGORY_LABELS = {
   WM.canSeeAdminApps = canSeeAdminApps;
   WM.isInternalAppId = isInternalAppId;
   WM.isAdminAppId = isAdminAppId;
-  // #3436 — the admin role arrives with the auth probe; re-render the
-  // launchers when it lands so an administrator sees the event stream.
-  window.addEventListener("gb:session:ready", function () {
-    if (!window.GBPreviewMode || typeof refreshAppsCatalog !== "function") return;
-    refreshAppsCatalog();
+  // #3669 — shared transport contract for window creation and app actions.
+  WM.appTransportOf = appTransportOf;
+  WM.appTransportReason = appTransportReason;
+  window.addEventListener("gb:session:ready", revalidateAppAccess);
+  window.addEventListener("gb:session:cleared", revalidateAppAccess);
+  document.addEventListener("visibilitychange", function () {
+    var session = window.GBSession;
+    if (!document.hidden && session && session.isAuthenticated() && typeof session.probe === "function") {
+      session.probe(null, true);
+    }
   });
 })(window);

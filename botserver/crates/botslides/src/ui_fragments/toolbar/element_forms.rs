@@ -56,7 +56,7 @@ pub async fn handle_add_text_form(Json(payload): Json<serde_json::Value>) -> Htm
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
     Html(format!(
-        r##"<form class="sl-form" hx-post="/api/slides/element/add" hx-vals='{{"presentation_id":"{id}","slide_index":"{idx}","element_type":"text"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) afterSlideInsert(this)" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+        r##"<form class="sl-form" hx-post="/suite/slides/forms/insert-apply" hx-target="#slides-content" hx-swap="innerHTML" hx-vals='{{"presentation_id":"{id}","slide_index":"{idx}","element_type":"text"}}' style="padding:16px;display:flex;flex-direction:column;gap:12px;">
 <label style="color:#f8fafc;font-size:13px;">Texto
 <textarea name="text" rows="3" required style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#f8fafc;margin-top:4px;font-family:inherit;resize:vertical;"></textarea>
 </label>
@@ -89,7 +89,7 @@ pub async fn handle_add_image_form(Json(payload): Json<serde_json::Value>) -> Ht
         r#"<input type="url" name="url" placeholder="https://exemplo.com/imagem.jpg" required style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#f8fafc;margin-top:4px;" />"#,
     );
     Html(format!(
-        r##"<form class="sl-form" hx-post="/api/slides/media" hx-vals='{{"presentation_id":"{id}","slide_index":"{idx}"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) afterSlideInsert(this)" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+        r##"<form class="sl-form" hx-post="/suite/slides/forms/insert-apply" hx-target="#slides-content" hx-swap="innerHTML" hx-vals='{{"presentation_id":"{id}","slide_index":"{idx}","element_type":"image"}}' style="padding:16px;display:flex;flex-direction:column;gap:12px;">
 {field}
 <button type="submit" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">Inserir Imagem</button>
 </form>"##,
@@ -108,7 +108,7 @@ pub async fn handle_add_shape_form(Json(payload): Json<serde_json::Value>) -> Ht
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
     Html(format!(
-        r##"<form class="sl-form" hx-post="/api/slides/element/add" hx-vals='{{"presentation_id":"{id}","slide_index":"{idx}","element_type":"shape"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) afterSlideInsert(this)" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+        r##"<form class="sl-form" hx-post="/suite/slides/forms/insert-apply" hx-target="#slides-content" hx-swap="innerHTML" hx-vals='{{"presentation_id":"{id}","slide_index":"{idx}","element_type":"shape"}}' style="padding:16px;display:flex;flex-direction:column;gap:12px;">
 <label style="color:#f8fafc;font-size:13px;">Forma
 <select name="shape_type" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#f8fafc;margin-top:4px;">
 <option value="rectangle">Retângulo</option>
@@ -139,7 +139,7 @@ pub async fn handle_add_chart_form(Json(payload): Json<serde_json::Value>) -> Ht
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
     Html(format!(
-        r##"<form class="sl-form" hx-post="/api/slides/element/add" hx-vals='{{"presentation_id":"{id}","slide_index":"{idx}","element_type":"chart"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) afterSlideInsert(this)" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+        r##"<form class="sl-form" hx-post="/suite/slides/forms/insert-apply" hx-target="#slides-content" hx-swap="innerHTML" hx-vals='{{"presentation_id":"{id}","slide_index":"{idx}","element_type":"chart"}}' style="padding:16px;display:flex;flex-direction:column;gap:12px;">
 <label style="color:#f8fafc;font-size:13px;">Tipo
 <select name="chart_type" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#f8fafc;margin-top:4px;">
 <option value="bar">Barras</option>
@@ -172,7 +172,7 @@ pub async fn handle_add_table_form(Json(payload): Json<serde_json::Value>) -> Ht
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
     Html(format!(
-        r##"<form class="sl-form" hx-post="/api/slides/element/add" hx-vals='{{"presentation_id":"{id}","slide_index":"{idx}","element_type":"table"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) afterSlideInsert(this)" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+        r##"<form class="sl-form" hx-post="/suite/slides/forms/insert-apply" hx-target="#slides-content" hx-swap="innerHTML" hx-vals='{{"presentation_id":"{id}","slide_index":"{idx}","element_type":"table"}}' style="padding:16px;display:flex;flex-direction:column;gap:12px;">
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
 <label style="color:#f8fafc;font-size:13px;">Linhas
 <input type="number" name="rows" value="3" min="1" max="20" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#f8fafc;margin-top:4px;" />

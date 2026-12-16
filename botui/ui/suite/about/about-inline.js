@@ -21,12 +21,17 @@ if (window.CSSLoader && typeof window.CSSLoader.loadMultiple === "function") {
   }
 
   function t(key, fallback, params) {
-    var text = typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback;
-    if (!params) return text;
+    var value = typeof window.gbT === 'function'
+      ? window.gbT(key, fallback, params)
+      : fallback;
+    if (!params) return value;
     Object.keys(params).forEach(function (name) {
-      text = text.split('{' + name + '}').join(String(params[name]));
+      value = String(value).replace(
+        new RegExp('\\{\\s*\\$?' + name + '\\s*\\}', 'g'),
+        String(params[name])
+      );
     });
-    return text;
+    return value;
   }
 
   function usable(value) {

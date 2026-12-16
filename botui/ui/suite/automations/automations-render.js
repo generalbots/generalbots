@@ -190,6 +190,20 @@ function renderStepsFor(runId, steps) {
     return container;
 }
 
+function autoToken() {
+    try {
+        if (window.GBSession && typeof window.GBSession.token === "function") {
+            return window.GBSession.token() || "";
+        }
+    } catch (e) {   }
+    try {
+        if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+            return window.GBSecurity.getToken() || "";
+        }
+    } catch (e) {   }
+    return "";
+}
+
 function closeAllEventSources() {
     for (const id of Object.keys(AutoState.eventSources)) {
         AutoState.eventSources[id].close();

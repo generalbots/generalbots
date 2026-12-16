@@ -371,6 +371,9 @@ gb-state-empty-desc = 아직 표시할 내용이 없습니다.
 gb-state-error-title = 이 내용을 불러오지 못했습니다
 gb-state-error-desc = 요청에 실패했습니다. 연결을 확인한 후 다시 시도하세요.
 gb-state-retry = 다시 시도
+gb-state-filtered-title = 일치하는 결과가 없습니다
+gb-state-filtered-desc = 현재 필터와 일치하는 결과가 없습니다.
+gb-state-clear-filters = 필터 지우기
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 app-not-installed = That app is not installed.
@@ -385,3 +388,6 @@ live-updates-pending = { $count } updates pending
 live-updates-paused = Updates paused — new data is still being collected.
 live-updates-resumed-applied = Updates resumed — { $count } pending updates applied.
 live-updates-resumed = Updates resumed.
+
+# CI i18n remediation
+action-load-more = Load more

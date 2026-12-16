@@ -61,3 +61,35 @@ async fn collect_workspace_files_packages_source_and_skips_vcs() {
     let _ = std::fs::remove_dir_all(&tmp);
     harness::restore_workspace_root(previous);
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn collect_workspace_files_never_follows_a_symlink_out_of_the_project() {
+    let _guard = harness::WORKSPACE_ENV_LOCK.lock().await;
+    let tmp = std::env::temp_dir().join(format!("vibe-publish-link-{}", Uuid::new_v4()));
+    let previous = harness::set_workspace_root(&tmp);
+    let project = test_project("Linked App");
+    let slug = VmLifecycle::alm_repo(&project.name);
+    let dir = harness::workspace_root().join(&slug);
+    std::fs::create_dir_all(&dir).expect("mkdir project");
+    std::fs::write(dir.join("README.md"), b"# demo").expect("write README");
+
+    let outside = std::env::temp_dir().join(format!("vibe-publish-out-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&outside).expect("mkdir outside");
+    std::fs::write(outside.join("secret.txt"), b"host secret").expect("write secret");
+    std::os::unix::fs::symlink(&outside, dir.join("leak")).expect("create symlink");
+
+    let files = collect_workspace_files(&project).expect("collect files");
+    let paths: Vec<String> = files
+        .iter()
+        .map(|f| f["path"].as_str().unwrap_or("").to_string())
+        .collect();
+    assert!(
+        !paths.iter().any(|p| p.starts_with("leak")),
+        "a symlink must not be packaged: {paths:?}"
+    );
+
+    let _ = std::fs::remove_dir_all(&tmp);
+    let _ = std::fs::remove_dir_all(&outside);
+    harness::restore_workspace_root(previous);
+}

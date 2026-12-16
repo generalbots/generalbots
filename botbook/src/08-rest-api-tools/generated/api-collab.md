@@ -2,7 +2,7 @@
 
 # API / collab
 
-32 routes in the `collab` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+33 routes in the `collab` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -27,6 +27,7 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/collab/ops` | schema not modeled | no | `botserver/src/main_module/routes/collab_ops/list_conflicts.rs` |
 | GET | `/api/collab/ops/actors` | schema not modeled | no | `botserver/src/main_module/routes/collab_ops/list_conflicts.rs` |
 | GET | `/api/collab/ops/state` | schema not modeled | no | `botserver/src/main_module/routes/collab_ops/list_conflicts.rs` |
+| GET | `/api/collab/ops/sync` | schema not modeled | no | `botserver/src/main_module/routes/collab_ops/list_conflicts.rs` |
 | DELETE | `/api/collab/permissions` | schema not modeled | no | `botserver/src/main_module/routes/collab_routes/mod.rs` |
 | GET | `/api/collab/permissions` | schema not modeled | no | `botserver/src/main_module/routes/collab_routes/mod.rs` |
 | POST | `/api/collab/permissions` | schema not modeled | no | `botserver/src/main_module/routes/collab_routes/mod.rs` |

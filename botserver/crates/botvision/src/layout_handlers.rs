@@ -39,9 +39,22 @@ pub async fn submit_layout_job(
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, String)> {
     let data = decode_payload(&request)?;
     let queue = LayoutQueue::global();
+    let branch_id = resolve_branch(&headers);
+    if let Some(document_id) = request.document_id.as_deref() {
+        if let Some(existing) = queue.find_reusable(branch_id, document_id) {
+            return Ok((
+                StatusCode::OK,
+                Json(json!({
+                    "job_id": existing.id,
+                    "status": existing.status,
+                    "reused": true
+                })),
+            ));
+        }
+    }
     let job_id = queue
         .submit(LayoutJobRequest {
-            branch_id: resolve_branch(&headers),
+            branch_id,
             document_id: request.document_id.clone(),
             file_name: request.file_name.clone(),
             mime_type: request.mime_type.clone(),

@@ -61,7 +61,7 @@
             state.pages.push({
                 title: t("browser-new-tab", "New Tab"), url: "", pageEl: host, history: [], historyIndex: -1,
                 loading: false, statusText: t("status-ready", "Ready"), statusState: "ready", info: "",
-                embedKind: null, abort: null, timer: null, loadToken: 0
+                embedKind: null, abort: null, timer: null, loadToken: 0, find: { query: "", count: 0 }
             });
             switchTab(index, { focus: true });
         }

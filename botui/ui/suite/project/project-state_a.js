@@ -20,12 +20,103 @@ var currentProjectData = null;
 var projectLoadGeneration = 0;
 var taskNameCache = {};
 var currentTasks = [];
+var currentTasksLoaded = false;
+var currentProjectAnalysis = null;
 var resourceById = {};
+var resourceReadGeneration = 0;
 
 // Edit and export may only act on a project whose load actually finished.
+// #3786 — the task list is required: a header alone is not a loaded schedule.
 function projectIsLoaded() {
-    return !!(currentProjectId && currentProjectData &&
+    return !!(currentProjectId && currentProjectData && currentTasksLoaded &&
         String(currentProjectData.id || '') === String(currentProjectId));
+}
+
+function setProjectActionsEnabled(enabled) {
+    const addBtn = document.getElementById('add-task-btn');
+    if (addBtn) addBtn.disabled = !enabled;
+    const exportBtn = document.getElementById('project-export-btn');
+    if (exportBtn) exportBtn.disabled = !enabled;
+    const commentsBtn = document.getElementById('projectCommentsBtn');
+    if (commentsBtn) commentsBtn.disabled = !enabled;
+    // #3749 — the phone More menu offers the same Export action.
+    const menuExportBtn = document.getElementById('project-export-menu-btn');
+    if (menuExportBtn) menuExportBtn.disabled = !enabled;
+    const fitBtn = document.getElementById('fit-gantt-btn');
+    if (fitBtn) fitBtn.disabled = !enabled;
+}
+
+function taskLoadErrorMarkup(projectId, messageKey, fallback) {
+    const id = String(projectId == null ? '' : projectId).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return '<div class="task-load-error" role="alert">' +
+        '<span role="status">' + projectT(messageKey, fallback) + '</span>' +
+        '<button type="button" class="btn-secondary" onclick="retryProjectTasks(\'' + id + '\')">' +
+        projectT('action-retry', 'Retry') + '</button>' +
+        '</div>';
+}
+
+function renderTaskLoadingState() {
+    const loading = '<div class="empty-state-inline" role="status">' +
+        projectT('project-loading-tasks', 'Loading tasks…') + '</div>';
+    ['gantt-table-body', 'gantt-chart-body', 'list-container', 'timeline-container',
+        'board-tasks-not-started', 'board-tasks-in-progress', 'board-tasks-completed'
+    ].forEach((id) => {
+        const container = document.getElementById(id);
+        if (container) container.innerHTML = loading;
+    });
+    const header = document.getElementById('gantt-timeline-header');
+    if (header) {
+        header.innerHTML = '';
+        header.style.width = '';
+    }
+    const chart = document.getElementById('gantt-chart-body');
+    if (chart) chart.style.width = '';
+    const resources = document.getElementById('resource-container');
+    if (resources) {
+        resources.innerHTML = '<div class="empty-state-inline" role="status">' +
+            projectT('project-loading-resources', 'Loading resources…') + '</div>';
+    }
+}
+
+// #3786 — an explicit, retryable state shared by Gantt, list, board and
+// timeline. It never claims the project has zero tasks and never leaves the
+// previous project's rows interactive.
+function showTaskLoadError(project, projectId, generation, messageKey, fallback) {
+    if (generation !== projectLoadGeneration) return;
+    if (String(projectId) !== String(currentProjectId)) return;
+
+    currentProjectData = null;
+    currentTasksLoaded = false;
+    currentTasks = [];
+    currentProjectAnalysis = null;
+    resourceById = {};
+    setProjectActionsEnabled(false);
+    renderProjectHeader(project || null, []);
+
+    const error = taskLoadErrorMarkup(projectId, messageKey || 'project-tasks-load-failed',
+        fallback || 'Could not load this project\'s tasks.');
+    ['gantt-table-body', 'gantt-chart-body', 'list-container', 'timeline-container',
+        'board-tasks-not-started', 'board-tasks-in-progress', 'board-tasks-completed'
+    ].forEach((id) => {
+        const container = document.getElementById(id);
+        if (container) container.innerHTML = error;
+    });
+    const header = document.getElementById('gantt-timeline-header');
+    if (header) {
+        header.innerHTML = '';
+        header.style.width = '';
+    }
+    const chart = document.getElementById('gantt-chart-body');
+    if (chart) chart.style.width = '';
+
+    // Resources are an optional read; let that view report its own state.
+    renderResourceView();
+}
+
+function retryProjectTasks(projectId) {
+    if (!currentProjectId) return;
+    if (projectId != null && String(projectId) !== String(currentProjectId)) return;
+    return loadProjectData(currentProjectId);
 }
 
 function switchView(view) {
@@ -38,6 +129,12 @@ function switchView(view) {
     document.querySelectorAll('.view-container').forEach(container => {
         container.classList.toggle('active', container.id === `${view}-view`);
     });
+
+    // #3749 — the phone view picker mirrors every switch, including the
+    // default list view applied at boot.
+    if (window.ProjectMobile && typeof window.ProjectMobile.syncView === 'function') {
+        window.ProjectMobile.syncView(view);
+    }
 }
 
 function zoomGantt(level) {
@@ -52,73 +149,171 @@ function zoomGantt(level) {
 
 function toggleCriticalPath() {
     const show = document.getElementById('show-critical').checked;
-    document.querySelectorAll('.gantt-bar.critical').forEach(bar => {
-        bar.style.display = show ? '' : 'none';
-    });
+    // #3745 — criticality is styling, never a visibility filter: every task
+    // stays in the chart and only the outline/marker is switched off.
+    const body = document.getElementById('gantt-chart-body');
+    if (body) body.setAttribute('data-show-critical', show ? 'true' : 'false');
 }
 
 function toggleMilestones() {
-    const show = document.getElementById('show-milestones').checked;
-    document.querySelectorAll('.gantt-milestone').forEach(ms => {
-        ms.style.display = show ? '' : 'none';
-    });
+    applyGanttFilters();
 }
 
 function fitGanttToScreen() {
     const container = document.querySelector('.gantt-chart');
-    if (container) {
-        container.scrollLeft = 0;
+    if (!container) return;
+    if (!currentTasks || !currentTasks.length) {
+        projectAlert(projectT('project-fit-empty', 'Load a project with tasks before fitting the schedule.'));
+        return;
     }
+    const range = typeof ganttDateRange === 'function' ? ganttDateRange(currentTasks) : null;
+    const scales = ['day', 'week', 'month', 'quarter'];
+    const widths = window.GANTT_PX_PER_DAY || { day: 42, week: 18, month: 6, quarter: 2 };
+    const measured = typeof container.getBoundingClientRect === 'function'
+        ? container.getBoundingClientRect().width : 0;
+    const available = Math.max(1, container.clientWidth || measured || 1);
+    let chosen = 'quarter';
+    if (range) {
+        for (let i = 0; i < scales.length; i += 1) {
+            if (range.days * (widths[scales[i]] || 1) <= available) {
+                chosen = scales[i];
+                break;
+            }
+        }
+    }
+    zoomGantt(chosen);
+    container.scrollLeft = 0;
+}
+
+function applyGanttFilters() {
+    const critical = document.getElementById('show-critical');
+    const milestones = document.getElementById('show-milestones');
+    const body = document.getElementById('gantt-chart-body');
+    if (body && critical) body.setAttribute('data-show-critical', critical.checked ? 'true' : 'false');
+    document.querySelectorAll('.gantt-milestone').forEach(ms => {
+        ms.style.display = !milestones || milestones.checked ? '' : 'none';
+    });
 }
 
 function toggleDetailsPanel() {
     const panel = document.getElementById('details-panel');
     if (!panel) return;
     panel.classList.toggle('collapsed');
+    // #3749 — keep the phone sheet's aria-expanded and scrim in sync.
+    if (window.ProjectMobile && typeof window.ProjectMobile.syncDetails === 'function') {
+        window.ProjectMobile.syncDetails();
+    }
 }
 
 async function loadProjectData(projectId) {
     // #3362 — a slow response for project A must not render over project B
     // (or authorize Edit/Export while A was denied). Only the latest selection
     // may commit.
+    // #3786 — stage the header and task rows locally and commit only once the
+    // required task list has loaded as an array. A failed task read is an
+    // error state, not an empty plan.
     const generation = ++projectLoadGeneration;
+    resourceReadGeneration += 1;
     currentProjectId = projectId;
     currentProjectData = null;
+    currentTasksLoaded = false;
+    currentTasks = [];
+    currentProjectAnalysis = null;
+    resourceById = {};
+    taskNameCache = {};
     const appRoot = document.querySelector('.project-app');
     if (appRoot) appRoot.classList.add('has-project');
-    const addBtn = document.getElementById('add-task-btn');
-    if (addBtn) addBtn.disabled = true;
-    const exportBtn = document.getElementById('project-export-btn');
-    if (exportBtn) exportBtn.disabled = true;
+    setProjectActionsEnabled(false);
+    renderTaskLoadingState();
+
+    let phase = 'project';
+    let stagedProject = null;
 
     try {
         const resp = await fetch(`/api/projects/${projectId}`);
         if (generation !== projectLoadGeneration) return;
         if (!resp.ok) {
             projectAlert(projectT('project-load-failed', 'Could not load the selected project.'));
-            renderProjectHeader(null, []);
+            showTaskLoadError(null, projectId, generation,
+                'project-load-failed', 'Could not load the selected project.');
             return;
         }
-        currentProjectData = await resp.json();
+        stagedProject = await resp.json();
         if (generation !== projectLoadGeneration) return;
-        if (!currentProjectData || String(currentProjectData.id || '') !== String(projectId)) {
+        if (!stagedProject || String(stagedProject.id || '') !== String(projectId)) {
             throw new Error('project id mismatch');
         }
 
+        phase = 'tasks';
         const tasksResp = await fetch(`/api/projects/${projectId}/tasks`);
         if (generation !== projectLoadGeneration) return;
-        let tasks = [];
-        if (tasksResp.ok) tasks = await tasksResp.json();
+        if (!tasksResp.ok) {
+            showTaskLoadError(stagedProject, projectId, generation,
+                'project-tasks-load-failed', 'Could not load this project\'s tasks.');
+            return;
+        }
 
-        const resResp = await fetch(`/api/projects/${projectId}/resources`);
+        let tasks;
+        try {
+            tasks = await tasksResp.json();
+        } catch (invalidJson) {
+            if (generation !== projectLoadGeneration) return;
+            showTaskLoadError(stagedProject, projectId, generation,
+                'project-tasks-load-failed', 'Could not load this project\'s tasks.');
+            return;
+        }
+        // Recheck the generation after parsing JSON, not just after the fetch.
         if (generation !== projectLoadGeneration) return;
+        if (!Array.isArray(tasks)) {
+            showTaskLoadError(stagedProject, projectId, generation,
+                'project-tasks-load-failed', 'Could not load this project\'s tasks.');
+            return;
+        }
+
+        // Resources are optional and must not turn into a task-load failure.
+        phase = 'resources';
         let resources = [];
-        if (resResp.ok) resources = await resResp.json();
-        resourceById = {};
+        try {
+            const resResp = await fetch(`/api/projects/${projectId}/resources`);
+            if (generation !== projectLoadGeneration) return;
+            if (resResp.ok) {
+                const parsedResources = await resResp.json();
+                if (generation !== projectLoadGeneration) return;
+                if (Array.isArray(parsedResources)) resources = parsedResources;
+            }
+        } catch (resourceError) {
+            if (generation !== projectLoadGeneration) return;
+            console.warn('Failed to load project resources:', resourceError);
+        }
+
+        // #3745 — the computed schedule (late dates, float, elapsed span) is an
+        // optional read: a failure keeps the task views and the local schedule.
+        let analysis = null;
+        try {
+            const analysisResp = await fetch(`/api/projects/${projectId}/critical-path`);
+            if (generation !== projectLoadGeneration) return;
+            if (analysisResp.ok) {
+                const parsedAnalysis = await analysisResp.json();
+                if (generation !== projectLoadGeneration) return;
+                if (parsedAnalysis && Array.isArray(parsedAnalysis.float_analysis)) {
+                    analysis = parsedAnalysis;
+                }
+            }
+        } catch (analysisError) {
+            if (generation !== projectLoadGeneration) return;
+            console.warn('Failed to load project analysis:', analysisError);
+        }
+
+        // Commit the staged project and rows only after every required read
+        // completed, then paint every view.
+        currentProjectData = stagedProject;
+        currentTasksLoaded = true;
+        currentProjectAnalysis = analysis;
         resources.forEach((r) => { resourceById[r.id] = r.name || r.email || r.id; });
 
         tasks.forEach((t) => { taskNameCache[t.id] = t.name || t.title || t.id; });
         currentTasks = tasks;
+        setProjectActionsEnabled(true);
 
         renderProjectHeader(currentProjectData, tasks);
         renderGanttTable(tasks);
@@ -129,13 +324,17 @@ async function loadProjectData(projectId) {
         renderResourceView();
         if (window.ProjectStatusPanel) window.ProjectStatusPanel.render();
         bindProjectCommentsBadge();
-        if (addBtn) addBtn.disabled = false;
-        if (exportBtn) exportBtn.disabled = false;
     } catch (e) {
         if (generation !== projectLoadGeneration) return;
         console.error('Failed to load project data:', e);
+        if (phase === 'tasks') {
+            showTaskLoadError(stagedProject, projectId, generation,
+                'project-tasks-load-failed', 'Could not load this project\'s tasks.');
+            return;
+        }
         projectAlert(projectT('project-load-failed', 'Could not load the selected project.'));
-        renderProjectHeader(null, []);
+        showTaskLoadError(null, projectId, generation,
+            'project-load-failed', 'Could not load the selected project.');
     }
 }
 
@@ -144,6 +343,18 @@ function assigneeNames(task) {
     if (!ids || !ids.length) return '-';
     const names = ids.map((id) => resourceById[id] || id).filter(Boolean);
     return names.length ? names.join(', ') : '-';
+}
+
+/* #3745 — duration helpers live in project-analysis.js; keep the standalone
+ * views working when that module is not loaded (offline harnesses). */
+function projectDurationText(task) {
+    if (typeof projectDurationLabel === 'function') return projectDurationLabel(task);
+    const value = Number(task && (task.duration_days != null ? task.duration_days : task.durationDays));
+    return isFinite(value) && value > 0 ? Math.round(value) + 'd' : '-';
+}
+
+function projectAnalysisSection(taskId) {
+    return typeof projectAnalysisMarkup === 'function' ? projectAnalysisMarkup(taskId) : '';
 }
 
 async function updateProjectStatus(status) {
@@ -249,7 +460,7 @@ function renderGanttTable(tasks) {
                 <div class="col-name">${task.name || ''}</div>
                 <div class="col-start">${task.start_date || task.startDate || ''}</div>
                 <div class="col-end">${task.end_date || task.endDate || ''}</div>
-                <div class="col-duration">${task.duration || '-'}</div>
+                <div class="col-duration">${projectDurationText(task)}</div>
                 <div class="col-progress"><div class="progress-bar"><div class="progress-fill" style="width:${task.percent_complete || task.percentComplete || 0}%"></div></div></div>
                 <div class="col-assignee">${assigneeNames(task)} <button class="row-comment-btn" onclick="event.stopPropagation(); openProjectTaskComments('${task.id}')" title="Comments" data-i18n-title="comments-title" aria-label="Comments" data-i18n-aria-label="comments-title">' + (window.GBIcons ? window.GBIcons.html("message", 14) : "") + '</button></div>
             </div>
@@ -350,17 +561,23 @@ function renderTimelineView(tasks) {
 async function renderResourceView() {
     const container = document.getElementById('resource-container');
     if (!container) return;
-    if (!currentProjectId) {
+    const projectIdAtRead = currentProjectId;
+    const readGeneration = ++resourceReadGeneration;
+    const isCurrentRead = () => readGeneration === resourceReadGeneration &&
+        String(projectIdAtRead || '') === String(currentProjectId || '');
+    if (!projectIdAtRead) {
         container.innerHTML = '<div class="empty-state-inline">' + projectT('project-select-project-resources', 'Select a project to view resources') + '</div>';
         return;
     }
     try {
-        const resp = await fetch(`/api/projects/${currentProjectId}/resources`);
+        const resp = await fetch(`/api/projects/${projectIdAtRead}/resources`);
+        if (!isCurrentRead()) return;
         if (!resp.ok) {
             container.innerHTML = '<div class="empty-state-inline">' + projectT('project-resources-failed', 'Failed to load resources') + '</div>';
             return;
         }
         const resources = await resp.json();
+        if (!isCurrentRead()) return;
         if (!resources || resources.length === 0) {
             container.innerHTML = '<div class="empty-state-inline">' + projectT('project-resources-empty', 'No resources assigned to this project') + '</div>';
             return;
@@ -383,6 +600,7 @@ async function renderResourceView() {
         html += '</tbody></table>';
         container.innerHTML = html;
     } catch (e) {
+        if (!isCurrentRead()) return;
         container.innerHTML = '<div class="empty-state-inline">' + projectT('project-resources-error', 'Error loading resources') + '</div>';
     }
 }
@@ -392,9 +610,11 @@ function showTaskDetail(taskId) {
     if (!panel) return;
     const task = currentTasks.find((t) => t.id === taskId);
     if (!task) {
+        panel.removeAttribute('data-task-id');
         panel.innerHTML = '<p class="empty-message">' + projectT('project-task-not-found', 'Task not found') + '</p>';
         return;
     }
+    panel.setAttribute('data-task-id', taskId);
     const pct = task.percent_complete || task.percentComplete || 0;
     const deps = task.dependencies || [];
     const otherTasks = currentTasks.filter((t) => t.id !== taskId);
@@ -420,16 +640,19 @@ function showTaskDetail(taskId) {
         <div class="td-grid">
             <div><label>Start</label><span>${task.start_date || task.startDate || '-'}</span></div>
             <div><label>End</label><span>${task.end_date || task.endDate || '-'}</span></div>
-            <div><label>Duration</label><span>${task.duration_days != null ? task.duration_days + 'd' : '-'}</span></div>
+            <div><label>Duration</label><span>${projectDurationText(task)}</span></div>
             <div><label>Status</label><span>${task.status || '-'}</span></div>
             <div><label>Assignee</label><span>${assigneeNames(task)}</span></div>
         </div>
-        <div class="form-group">
-            <label>Progress: ${pct}%</label>
-            <input type="range" min="0" max="100" value="${pct}"
-                oninput="document.getElementById('td-progress-val').textContent = this.value + '%'"
+        ${projectAnalysisSection(taskId)}
+        <div class="form-group td-progress">
+            <label for="td-progress-input">Progress: <span id="td-progress-label">${pct}%</span></label>
+            <input type="range" id="td-progress-input" min="0" max="100" value="${pct}"
+                data-task-id="${taskId}" aria-describedby="td-progress-feedback"
+                oninput="document.getElementById('td-progress-label').textContent = this.value + '%'; document.getElementById('td-progress-val').textContent = this.value + '%'"
                 onchange="updateTaskProgress('${taskId}', this.value)" />
-            <span id="td-progress-val" class="td-progress-val">${pct}%</span>
+            <span id="td-progress-val" class="td-progress-val" aria-hidden="true">${pct}%</span>
+            <p id="td-progress-feedback" class="td-progress-feedback" role="status" aria-live="polite"></p>
         </div>
         <div class="td-section">
             <h5>Dependencies</h5>
@@ -449,4 +672,8 @@ function showTaskDetail(taskId) {
     `;
     const detailsPanel = document.getElementById('details-panel');
     if (detailsPanel) detailsPanel.classList.remove('collapsed');
+    // #3749 — selecting a task opens the phone sheet and its scrim.
+    if (window.ProjectMobile && typeof window.ProjectMobile.syncDetails === 'function') {
+        window.ProjectMobile.syncDetails();
+    }
 }

@@ -14,6 +14,7 @@ announcement list, people suggestions and a small analytics view.
 |---|---|
 | **Feed** | posts from the organisation and the communities the caller belongs to |
 | **Composer** | new post with visibility **org**, **community** or **public**, and an optional schedule |
+| **Publish receipt** | a per-destination result after publishing; a failed destination keeps the draft editable and offers a retry that re-sends only that destination |
 | **Reactions** | like/react a post and share it |
 | **Comments** | read and add comments on a post (`GET`/`POST /api/social/posts/:id/comments`) |
 | **Communities** | list, create, join and leave; member counts |

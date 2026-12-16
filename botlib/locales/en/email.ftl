@@ -97,6 +97,24 @@ mail-dialog-start-date = Start date
 mail-dialog-end-date = End date
 
 # semantic i18n key (#2542)
+mail-autoreply-error-date-invalid = Enter a valid start and end date.
+
+# semantic i18n key (#2542)
+mail-autoreply-error-end-before-start = Choose an end date after the start date.
+
+# semantic i18n key (#2542)
+mail-autoreply-error-body = Write the reply people will receive.
+
+# semantic i18n key (#2542)
+mail-autoreply-saving = Saving…
+
+# semantic i18n key (#2542)
+mail-autoreply-saved = Automatic reply settings saved.
+
+# semantic i18n key (#2542)
+mail-autoreply-save-failed = Could not save the automatic reply. Try again.
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = Send only to people in my organization
 
 # semantic i18n key (#2542)
@@ -213,6 +231,19 @@ mail-signatures-empty-action = Create a signature
 mail-rules-empty-title = No rules yet
 mail-rules-empty-desc = A rule files, stars or deletes incoming mail automatically, for example everything from a given sender.
 mail-rules-empty-action = Create a rule
+mail-rules-error-title = Could not load your rules
+mail-rules-error-desc = The rules list could not be loaded. Check your connection and try again.
+mail-rule-updating = Updating…
+mail-rule-enabled = Rule enabled
+mail-rule-disabled = Rule disabled
+mail-rule-update-failed = Could not update the rule. Try again.
+
+mail-rule-name-required = Give the rule a name.
+mail-rule-sender-required = Enter part of the sender address, e.g. @company.com.
+mail-rule-scope-hint = Only new incoming mail is checked. Messages already in your mailbox are not changed.
+mail-rule-effect = Matching new mail will be handled as: { $action }.
+mail-rule-created = Rule “{ $name }” created
+mail-rule-create-failed = Could not create the rule. Try again.
 
 mail-recipient-suggestions = Recipient suggestions
 
@@ -299,6 +330,7 @@ mail-recipient-source-recent = Recent
 mail-recipient-source-directory = Directory
 mail-recipient-scope = Suggestions for { $account }
 mail-recipient-invalid = { $address } is not a valid email address.
+mail-recipient-domain-unknown = { $address } is not a full email address and no organization domain is configured.
 mail-recipient-duplicate = { $address } is already a recipient.
 mail-recipient-count = { $count } recipients selected
 mail-recipient-added = { $count } addresses added
@@ -307,17 +339,32 @@ mail-recipient-removed = Removed { $address }
 mail-recipient-moved = Moved { $address } to { $field }.
 mail-recipient-move = Move recipient
 mail-recipient-move-to = Move to
+mail-recipient-move-heading = Move { $address } to…
 mail-recipient-remove = Remove { $address }
 mail-recipient-required = Add at least one recipient.
 mail-recipient-fix-invalid = Fix the highlighted address before sending: { $address }
 mail-compose-minimize = Minimize
 mail-attachment-inline = Inline
+mail-attachment-unreadable = { $name } could not be read. The message was not sent: remove this attachment or select the file again.
+mail-attachment-unreadable-generic = An attachment could not be read. The message was not sent: remove it or select the file again.
 mail-schedule-date-required = Please select a date and time
 mail-schedule-datetime-invalid = Please select a valid date and time
+mail-schedule-future-required = Choose a future date and time
+mail-schedule-unavailable = Scheduling is unavailable. The message stays in Drafts.
+mail-schedule-created = Scheduled for { $when }
 mail-draft-kept = Draft kept on this device
 mail-draft-restored = Draft restored
+
+mail-compose-discard-title = Discard this draft?
+mail-compose-discard-message = This closes the composer and removes the recipient, subject, text and attachments you have not sent, including the copy kept on this device.
+mail-compose-discard-confirm = Discard draft
+mail-compose-discard-cancel = Keep editing
 mail-draft-unsent = An unsent draft is available.
 mail-draft-restore-action = Restore draft
+mail-draft-replace-title = Replace the reply you are writing?
+mail-draft-replace-message = Restore “{ $subject }”? It replaces the recipient, subject and text in this composer. Your reply stays if you keep writing.
+mail-draft-replace-confirm = Replace with draft
+mail-draft-replace-cancel = Keep writing reply
 mail-draft-attachment-missing = Reattach { $name }: it was too large to keep.
 mail-draft-local-failed = The draft stays in this window only: browser storage is full.
 mail-signature-editor-title = Signature designer
@@ -462,6 +509,24 @@ mail-assist-offline = Built from the selected text without an AI provider.
 mail-assist-use-draft = Use as reply draft
 mail-assist-disclaimer = AI text can be wrong. Check facts, names, dates and attachments before sending.
 mail-assist-failed = The assistant could not answer. Try again.
+mail-smart-reply-title = Smart replies
+mail-smart-reply-preparing = Preparing suggestions…
+mail-smart-reply-unavailable = Smart reply unavailable. Write a reply or try again.
+mail-smart-reply-templates = Reply templates
+mail-smart-reply-question-1 = Yes — I can help with that.
+mail-smart-reply-question-2 = I need one more detail to answer precisely; could you clarify?
+mail-smart-reply-question-3 = Let me check the facts and reply with the exact answer.
+mail-smart-reply-scheduling-1 = The proposed time works for me.
+mail-smart-reply-scheduling-2 = I can't make that time. Could we choose another?
+mail-smart-reply-scheduling-3 = Please confirm the time that works for you.
+mail-smart-reply-thanks-1 = You're welcome.
+mail-smart-reply-thanks-2 = Glad it helped.
+mail-smart-reply-thanks-3 = Thanks for the update.
+mail-smart-reply-data-1 = I can send the requested item.
+mail-smart-reply-data-2 = I'll check what I have and share it.
+mail-smart-reply-data-3 = Which item do you need? I want to send the right one.
+mail-smart-reply-stale = The message changed. Choose a reply again.
+mail-smart-reply-ready = Reply to { $name } ready to review
 mail-followup-title = Create from this conversation
 mail-followup-status = Prepared — not created yet
 mail-followup-destination = Destination
@@ -500,6 +565,24 @@ mail-account-label = Mailbox
 mail-account-setup-hint = Use the mailbox address and the incoming and outgoing server names from your provider. Nothing is saved until the connection is tested.
 mail-accounts = Accounts
 mail-add-account = Add account
+
+# First-run sender/setup failures (#3831) — no server field names here.
+mail-setup-missing-sender = Add an email account to send this message. Nothing was sent.
+mail-setup-missing-sender-detail = Your message is still open. After you set up the account, review it and press Send.
+mail-setup-auth-expired = Your mail sign-in has expired or was rejected. Nothing was sent.
+mail-setup-auth-expired-detail = Sign in to the account again, then retry sending. Your message is still open.
+mail-setup-permission = This account is not allowed to send mail. Nothing was sent.
+mail-setup-permission-detail = Use another sender or ask an administrator for permission, then try again.
+mail-setup-load-failed = Could not load your mail accounts. Nothing was sent.
+mail-setup-load-failed-detail = Check your connection and try again.
+mail-setup-unreachable = Could not reach the mail server. Nothing was sent.
+mail-setup-unreachable-detail = Check your connection and the account's server settings, then retry.
+mail-setup-choose-account = Choose an account to send this message. Nothing was sent.
+mail-setup-choose-account-detail = Select one of your mail accounts and press Send again.
+mail-setup-choose-account-action = Choose account
+mail-setup-loading = Loading your mail accounts…
+mail-setup-unknown = Mail could not send this message. Nothing was sent.
+mail-setup-unknown-detail = Try again. If it keeps happening, check the account setup.
 mail-apply = Apply
 mail-archive-denied = Your session expired. Sign in again to archive mail.
 mail-archive-done = Archived. { $count } conversations moved.
@@ -538,11 +621,16 @@ mail-chat-includes = What will be added
 mail-chat-insert = Add to the reply draft
 mail-chat-inserted = Added to the reply draft. Review and send it when ready.
 mail-chat-messages = Messages in the conversation: { $count }
+mail-chat-opening = Opening the conversation…
 mail-chat-question = Your question
 mail-chat-question-prefix = Question: { $question }
+mail-chat-question-required = Write a question first.
 mail-chat-reference = Message: { $subject }
 mail-chat-remove-context = Remove context
 mail-chat-review = Review the context, then add it to the chat draft.
+mail-chat-review-empty = Prepare a reply in Chat first, then review it here.
+mail-chat-review-ready = A reply is ready. Review it before adding it to the draft.
+mail-chat-review-stale = The draft changed while the reply was prepared. Review the suggestion again.
 mail-chat-sender = From: { $sender }
 mail-chat-type-mail = mail
 mail-chat-unavailable = The chat is not available right now. Open Chat and try again.
@@ -554,6 +642,7 @@ mail-count-one = 1 conversation
 mail-density-comfortable = Comfortable
 mail-density-compact = Compact
 mail-draft-reply-chat = Draft a reply to this message
+mail-reply-target-required = Choose a message to reply to.
 mail-empty-setup-action = Add a mailbox
 mail-empty-setup-desc = Mail needs a mailbox to read from. Add your address and the provider's server names; the connection is tested before it is saved.
 mail-empty-setup-title = Connect your first mailbox
@@ -596,6 +685,14 @@ mail-reading-pane-hide = Hide reading pane
 mail-reading-pane-show = Show reading pane
 mail-refresh = Refresh
 mail-shortcut-archive = Archive conversation
+mail-forwarded-message = Forwarded message
+mail-forward-from = From: { $value }
+mail-forward-date = Date: { $value }
+mail-forward-subject = Subject: { $value }
+mail-forward-empty = The original message has no text body.
+mail-forward-attachments = Attachments: { $value }
+mail-forward-load-failed = The original message could not be loaded, so it was not forwarded.
+mail-forward-attachments-unnamed = Attachments: included (file names unavailable)
 mail-shortcut-compose = New message
 mail-shortcut-disabled-hint = Shortcuts pause while you type in a field.
 mail-shortcut-forward = Forward
@@ -622,3 +719,19 @@ mail-tracking-prefs-saved = Notification settings saved.
 mail-tracking-prefs-failed = Notification settings were not saved.
 mail-count-selected = { $count } selected
 mail-search-results = { $count } results for “{ $query }”
+mail-search-load-more = Load more
+mail-search-loaded = { $count } loaded for “{ $query }”
+mail-search-loaded-count = { $count } loaded
+
+# #3675 — Mail compose toolbar commands (mail keeps its own namespace).
+mail-command-attach = Attach file
+mail-command-bold = Bold
+mail-command-italic = Italic
+mail-command-underline = Underline
+mail-command-bulleted-list = Bulleted list
+mail-command-numbered-list = Numbered list
+mail-command-insert-link = Insert link
+mail-command-insert-image = Insert image
+mail-command-insert-template = Insert template
+mail-command-insert-signature = Insert signature
+mail-placeholder-email = you@example.com

@@ -107,7 +107,8 @@
     var decisions = D.decisionList(steps);
     var title = (task && task.title) || t("tasks-detail-untitled-goal", "Untitled Goal");
 
-    var html = '<section class="gb-task-inspector" aria-label="' + esc(t("tasks-step-timeline", "Step timeline")) + '">';
+    var html = '<section class="gb-task-inspector" aria-label="' + esc(t("tasks-step-timeline", "Step timeline")) +
+      '" data-task-id="' + esc(task && task.id ? task.id : "") + '">';
     html += '<header class="gb-task-inspector-head"><div class="gb-task-inspector-heading">' +
       '<h3 class="gb-task-inspector-title">' + esc(title) + "</h3>" +
       '<span class="gb-task-inspector-status">' + esc((task && task.status) || "") + "</span></div>" +
@@ -136,6 +137,9 @@
     } else {
       html += '<p class="gb-step-empty">' + esc(t("tasks-step-empty", "No steps recorded yet.")) + "</p>";
     }
+    // #4110 — the dependency editor lives with the inspector: upstream and
+    // downstream links, a searchable "Blocked by" picker and a cycle preview.
+    html += '<div id="gb-task-dependencies" class="gb-task-deps-host"></div>';
     if (done.length) {
       html += '<details class="gb-step-done"><summary>' +
         esc(t("tasks-step-completed-summary", "Completed steps ({count})", { count: done.length })) +
@@ -151,6 +155,9 @@
     STATE.manifest = manifest;
     STATE.task = task;
     markSelectedStep();
+    if (window.GBTasksDependencies && typeof window.GBTasksDependencies.render === "function") {
+      window.GBTasksDependencies.render(task);
+    }
   }
 
   function cssEscape(value) {

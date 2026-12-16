@@ -150,6 +150,17 @@ migration-conflict-reason-required = 경고를 승인하려면 사유를 적어�
 migration-exec-tab = 실행
 migration-exec-start = 마이그레이션 시작
 migration-exec-pause = 일시 중지
+migration-exec-review-resume = 재개 검토
+migration-exec-review-checkpoint = 마지막 체크포인트: {at}
+migration-exec-review-staged-retries = 대기 중인 재시도: { $count }
+migration-exec-review-retries-ready = 다시 시작하면 대기 중인 재시도와 아직 처리하지 않은 항목이 포함됩니다.
+migration-exec-review-counts = 확인됨 {confirmed} · 미해결 {unresolved} · 미처리 {untouched} · 건너뜀 {skipped} · 알 수 없음 {unknown}
+migration-exec-review-new = 일시 중지된 계획에 포함되지 않은 새 작업: {count}
+migration-exec-review-loading = 저장된 체크포인트를 읽는 중…
+migration-exec-review-ready = 재개하면 미처리 작업을 계속합니다. 실패한 항목은 별도로 다시 시도하세요.
+migration-exec-review-stale = 작업 또는 계획이 변경되었습니다. 검토를 새로 고치세요.
+migration-exec-review-unverified = 일시 중지된 계획을 확인할 수 없습니다. 알 수 없는 수치는 대시로 표시됩니다. 계속하기 전에 매핑과 인벤토리를 검토하세요.
+migration-exec-review-unavailable = 저장된 체크포인트를 읽을 수 없습니다. 새로 고친 후 다시 시도하세요.
 migration-exec-resume = 다시 시작
 migration-exec-retry = 실패 항목 재시도
 migration-exec-cancel = 마이그레이션 취소
@@ -506,6 +517,14 @@ migration-cutover-verify-state-none = 검증 안 됨
 migration-cutover-verify-state-running = 실행 중
 migration-cutover-verify-state-passed = 통과
 migration-cutover-verify-state-failed = 실패
+migration-rollback-impact-title = 전환 이후 변경 사항 검토
+migration-rollback-impact-unavailable = 이 작업의 전환 후 평가를 사용할 수 없습니다.
+migration-rollback-impact-assessed = 전환: {cutover} · 읽기 전용 보고서 생성: {assessed}.
+migration-rollback-impact-expired = 기록된 복구 기한이 지났습니다.
+migration-rollback-impact-unknown = 레코드 변경을 확인할 수 없습니다. 복구 계획을 선택하기 전에 마이그레이션 관리자가 두 시스템을 검토해야 합니다.
+migration-rollback-impact-destination = 대상에서만 변경됨
+migration-rollback-impact-conflicts = 양쪽에서 변경됨. 검토 필요
+migration-rollback-impact-unchanged = 변경 없음
 migration-cutover-rollback-title = 롤백
 migration-cutover-rollback-hint = 롤백은 이전 라우팅과 SSO를 복원하고 대상 데이터를 그대로 둔 채 비활성화하며 사용자에게 알리고 사유를 기록합니다. 대상 데이터를 삭제하지 않습니다.
 migration-cutover-rollback-window = 기간 {window}
@@ -619,3 +638,45 @@ migration-exec-mode-preview = 미리보기 픽스처 — 실제 실행 아님
 migration-exec-mode-dry-run = 드라이런 — 쓰기 없음
 migration-exec-mode-verified = 검증된 실행
 migration-exec-mode-run = 실행 — 검증 대기 중
+
+migration-exec-review-dry-run-stale = 마지막 모의 실행 이후 저장된 매핑 또는 인벤토리가 변경되었습니다.
+
+migration-rollback-impact-source = 원본에서만 변경됨
+
+migration-bundle-zip = 마이그레이션 ZIP 패키지
+migration-bundle-review = 업로드하고 검토
+migration-bundle-size = 25 MiB 이하의 ZIP 파일을 선택하세요.
+migration-bundle-reviewed = 계획이 준비되었습니다. 가져올 항목 {pending}개, 기존 항목 {skipped}개, 거부 항목 {rejected}개.
+migration-bundle-read-failed = ZIP 파일을 읽을 수 없습니다.
+migration-exec-state-pause-requested = 현재 항목을 완료하는 중
+
+migration-bundle-retry-staged = 재개 검토에 항목 {count}개를 추가했습니다.
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = 읽기 전용 평가입니다. 이 패널을 미리 보거나 새로 고치거나 닫아도 라우팅이나 데이터는 변경되지 않습니다.
+migration-rollback-impact-scope = 범위: 표면 {surfaces}개 · 레코드 {records}개 · 적용 범위 {coverage}.
+migration-rollback-impact-scope-unverified = 범위: 표면 {surfaces}개 · 레코드 수 보고되지 않음 · 적용 범위 {coverage}.
+migration-rollback-impact-coverage-complete = 완전
+migration-rollback-impact-coverage-partial = 부분
+migration-rollback-impact-coverage-unknown = 알 수 없음
+migration-rollback-impact-obsolete = 이 평가는 오래되었습니다. 컷오버 리비전이 변경되었습니다. 사용하기 전에 새로 고치세요.
+migration-rollback-impact-freshness = 이 보고서는 5분이 지났습니다. 복구 계획을 확인하기 전에 새로 고치세요.
+migration-rollback-impact-partial = 적용 범위가 불완전합니다. 레코드 변경을 확인할 수 없으므로 위험이 없다고 볼 수 없습니다. 마이그레이션 관리자가 복구 계획을 선택하기 전에 두 시스템을 검토해야 합니다.
+migration-rollback-impact-routing-pill = 롤백으로 복원됨
+migration-rollback-impact-routing-detail = 라우팅된 표면 {count}개: {surfaces}.
+migration-rollback-impact-routing-none = 이 작업에 기록된 전환 표면이 없습니다.
+migration-rollback-impact-unknown-group = 범위 미확인
+migration-rollback-impact-not-verified = 확인되지 않음
+migration-rollback-impact-unknown-detail = 하나 또는 두 원장이 없거나 불완전하거나 신뢰할 수 없습니다. 어느 쪽에서든 레코드가 변경되었을 수 있습니다.
+migration-rollback-impact-destination-detail = 이 편집은 대상에 남습니다. 롤백해도 되돌려지지 않으므로 결정 전에 담당자와 검토하세요.
+migration-rollback-impact-conflicts-detail = 각 레코드를 수동으로 조정하고 유지할 버전을 선택하세요. 자동 병합은 없습니다.
+migration-rollback-impact-owner-default = 마이그레이션 관리자
+migration-rollback-impact-owner-review = 담당자: {owner} · {review}
+migration-rollback-impact-review-open = 미처리
+migration-rollback-impact-review-in-progress = 검토 중
+migration-rollback-impact-review-resolved = 검토됨
+migration-rollback-impact-no-reversal = 대상 편집은 절대 자동으로 되돌려지지 않습니다. 롤백은 라우팅과 SSO만 복원하며 데이터 검토는 담당자에게 남습니다.
+migration-rollback-impact-refresh-required = 영향 평가가 오래되었습니다. 롤백 전에 새로 고치세요.
+
+# CI i18n remediation
+migration-dryrun-obsolete = The dry run finished for an older map or snapshot.

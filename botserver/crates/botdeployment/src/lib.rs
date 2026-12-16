@@ -29,6 +29,7 @@ pub mod service;
 pub mod types;
 pub mod schema;
 pub mod models;
+pub mod paths;
 
 pub use forgejo::{ForgejoClient, ForgejoError, ForgejoRepo};
 pub use gateway::{DeployGateway, DeployGatewayConfig};

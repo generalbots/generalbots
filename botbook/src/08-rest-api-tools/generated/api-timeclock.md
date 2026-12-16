@@ -2,7 +2,7 @@
 
 # API / timeclock
 
-12 routes in the `timeclock` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+13 routes in the `timeclock` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,6 +10,7 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | POST | `/api/timeclock/clock` | schema not modeled | no | `botserver/crates/bottimeclock/src/routes.rs` |
+| GET | `/api/timeclock/events` | schema not modeled | no | `botserver/crates/bottimeclock/src/routes.rs` |
 | POST | `/api/timeclock/forms/break-end` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/timeclock.rs` |
 | POST | `/api/timeclock/forms/break-start` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/timeclock.rs` |
 | POST | `/api/timeclock/forms/clock-in` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/timeclock.rs` |

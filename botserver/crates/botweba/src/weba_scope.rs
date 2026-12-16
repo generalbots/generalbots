@@ -115,6 +115,40 @@ pub(crate) fn requester_owner(headers: &axum::http::HeaderMap) -> SiteOwner {
     SiteOwner { branch_id, org_id }
 }
 
+/// Whether `caller` may read or mutate a site owned by `owner` (#3629).
+///
+/// The site row's branch/organization is the authority: a caller from another
+/// tenant never matches, and handlers answer `404` exactly as they do for a
+/// missing id so the site's existence does not leak. Three deliberate
+/// exceptions:
+///
+/// * `local_owner` — the single-user desktop install has no tenant identity
+///   and owns the whole store;
+/// * a platform admin may act on a site that carries no owner at all (created
+///   before #3078) so it can be claimed on publish;
+/// * ownership is matched by branch first and by organization second, which
+///   keeps every member of a tenant inside its own `.gborg`.
+#[must_use]
+pub(crate) fn caller_owns_site(
+    owner: SiteOwner,
+    caller: SiteOwner,
+    platform_admin: bool,
+    local_owner: bool,
+) -> bool {
+    if local_owner {
+        return true;
+    }
+    if !owner.branch_id.is_nil() && owner.branch_id == caller.branch_id {
+        return true;
+    }
+    if !owner.org_id.is_nil() && owner.org_id == caller.org_id {
+        return true;
+    }
+    // A legacy site with no owner is claimable, but only by an administrator:
+    // an ordinary tenant user must be denied (404) rather than inherit it.
+    owner.branch_id.is_nil() && owner.org_id.is_nil() && platform_admin
+}
+
 /// Moves a snapshot written under the old nil branch to the resolved owner.
 ///
 /// Sites created before this fix live in the nil row. Without this, resolving
@@ -248,5 +282,73 @@ mod tests {
             resolve_site_owner(Uuid::nil(), Uuid::nil(), Uuid::nil(), Uuid::nil(), process);
         assert_eq!(unscoped.branch_id, process);
         assert!(unscoped.org_id.is_nil());
+    }
+
+    fn owner(branch: Uuid, org: Uuid) -> SiteOwner {
+        SiteOwner {
+            branch_id: branch,
+            org_id: org,
+        }
+    }
+
+    /// #3629 — the core rule: the site row's tenant decides, never the id.
+    #[test]
+    fn a_site_is_visible_only_to_its_own_branch_or_organization() {
+        let branch = Uuid::new_v4();
+        let org = Uuid::new_v4();
+        let site = owner(branch, org);
+
+        assert!(caller_owns_site(site, owner(branch, org), false, false));
+        // Same organization, another workspace: still the same tenant.
+        assert!(caller_owns_site(
+            site,
+            owner(Uuid::new_v4(), org),
+            false,
+            false
+        ));
+        // Another tenant's branch and organization: never.
+        assert!(!caller_owns_site(
+            site,
+            owner(Uuid::new_v4(), Uuid::new_v4()),
+            false,
+            false
+        ));
+    }
+
+    #[test]
+    fn a_caller_without_a_tenant_cannot_read_an_owned_site() {
+        let site = owner(Uuid::new_v4(), Uuid::new_v4());
+        assert!(!caller_owns_site(
+            site,
+            owner(Uuid::nil(), Uuid::nil()),
+            false,
+            false
+        ));
+    }
+
+    #[test]
+    fn a_plain_admin_stays_inside_its_own_tenant() {
+        let site = owner(Uuid::new_v4(), Uuid::new_v4());
+        let other = owner(Uuid::new_v4(), Uuid::new_v4());
+        assert!(!caller_owns_site(site, other, true, false));
+    }
+
+    #[test]
+    fn an_unowned_legacy_site_is_claimable_by_an_admin_only() {
+        let legacy = owner(Uuid::nil(), Uuid::nil());
+        let caller = owner(Uuid::new_v4(), Uuid::new_v4());
+        assert!(caller_owns_site(legacy, caller, true, false));
+        assert!(!caller_owns_site(legacy, caller, false, false));
+    }
+
+    #[test]
+    fn the_single_user_desktop_owner_sees_every_site() {
+        let site = owner(Uuid::new_v4(), Uuid::new_v4());
+        assert!(caller_owns_site(
+            site,
+            owner(Uuid::nil(), Uuid::nil()),
+            false,
+            true
+        ));
     }
 }

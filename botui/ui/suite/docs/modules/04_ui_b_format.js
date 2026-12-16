@@ -1,15 +1,30 @@
 "use strict";
 
+// #3867 — only these commands are markup toggles. docsFormat records the mark
+// and the pre-command range so the editor can send one mark event even when the
+// browser omits beforeinput's format inputType.
+function docsInlineMarkCommand(command) {
+  return command === "bold" || command === "italic" || command === "underline" ? command : "";
+}
+
 function docsFormat(command, value) {
   var article = getActiveArticle();
   if (!article) return;
   article.focus();
+  var mark = docsInlineMarkCommand(command);
+  var range = mark && typeof getSelectionCharacterOffsets === "function" ? getSelectionCharacterOffsets(article) : null;
+  article.__docsPendingFormat = range && range.end > range.start
+    ? { mark: mark, position: range.start, length: range.end - range.start }
+    : null;
+  var applied = false;
   try {
     gbFormat("styleWithCSS", true);
-    gbFormat(command, value);
+    applied = gbFormat(command, value);
   } catch (e) {
+    article.__docsPendingFormat = null;
     return;
   }
+  if (applied === false) article.__docsPendingFormat = null;
   article.dispatchEvent(new Event("input", { bubbles: true }));
   docsSyncFormatState();
 }
@@ -219,6 +234,20 @@ function bindFormatToolbar(host) {
     }
     scope.addEventListener("keyup", docsSyncFormatState);
     scope.addEventListener("mouseup", docsSyncFormatState);
+    // #3675 — the toolbar advertises Ctrl+B / Ctrl+I / Ctrl+U; handle them
+    // directly so the command works even when the browser does not map the
+    // native contenteditable shortcut.
+    scope.addEventListener("keydown", function (event) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (!event.target || event.target.isContentEditable !== true) return;
+      if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(event, { editor: true })) return;
+      var key = String(event.key || "").toLowerCase();
+      var command = key === "b" ? "bold" : key === "i" ? "italic" : key === "u" ? "underline" : "";
+      if (!command) return;
+      event.preventDefault();
+      event.stopPropagation();
+      docsFormat(command);
+    });
   }
   document.addEventListener("selectionchange", function () {
     var article = getActiveArticle();
@@ -312,8 +341,90 @@ if (!window.__gbDocsAiHook) {
     } catch (error) {
       textResp = detail.xhr.responseText;
     }
-    var target = document.getElementById("ai-result-panel") ||
-      document.getElementById("ai-result-modal");
-    if (target) target.textContent = textResp;
+    // #3848 — the decoded response belongs to the surface that issued the
+    // request. Resolve that surface's own target; never fall back to a global
+    // result id, which is the sidebar's panel when both surfaces are open.
+    var origin = detail.elt;
+    if (origin && document.contains && !document.contains(origin)) return;
+    var target = detail.target;
+    if (!target || !target.id || target.id.indexOf("ai-result-") !== 0) {
+      var holder = origin && origin.closest ? origin.closest("[hx-target]") : null;
+      var selector = holder ? holder.getAttribute("hx-target") : "";
+      target = selector ? document.querySelector(selector) : null;
+    }
+    if (!target || !target.id || target.id.indexOf("ai-result-") !== 0) return;
+    if (document.contains && !document.contains(target)) return;
+    var surface = origin && origin.closest
+      ? origin.closest(".dc-modal, .dc-panel")
+      : null;
+    if (surface && !surface.contains(target)) return;
+    target.textContent = textResp;
   });
+}
+
+// #3847 — the sidebar AI panel used to submit the literal action ("custom")
+// baked into hx-vals and sent the instruction the user typed as `selected_text`,
+// so the model never saw the edit. Read the live instruction control again at
+// submit: the edited text is the prompt, whitespace-only text is refused before
+// transport, and the value is sent whole (no slicing or truncation).
+if (!window.__gbDocsAiPanelHook) {
+  window.__gbDocsAiPanelHook = true;
+  document.addEventListener("click", function (event) {
+    var button = event.target && event.target.closest
+      ? event.target.closest('button[type="submit"]')
+      : null;
+    if (!button) return;
+    var form = button.closest ? button.closest("form") : null;
+    if (!form || form.getAttribute("hx-post") !== "/api/docs/ai/custom") return;
+    var field = form.querySelector
+      ? form.querySelector('textarea[name="prompt"], input[name="prompt"]')
+      : null;
+    if (!field || String(field.value || "").trim()) return;
+    if (event.preventDefault) event.preventDefault();
+    docsAiPanelRefuseEmpty(form, field);
+  });
+
+  document.addEventListener("htmx:configRequest", function (event) {
+    var detail = event.detail || {};
+    var path = detail.path || (detail.pathInfo && detail.pathInfo.requestPath) || "";
+    if (path !== "/api/docs/ai/custom") return;
+    var form = detail.elt && detail.elt.tagName === "FORM"
+      ? detail.elt
+      : (detail.elt && detail.elt.closest ? detail.elt.closest("form") : null);
+    if (!form || !form.querySelector) return;
+    var field = form.querySelector('textarea[name="prompt"], input[name="prompt"]');
+    if (!field) return;
+    var parameters = detail.parameters || (detail.parameters = {});
+    var instruction = String(field.value == null ? "" : field.value).trim();
+    if (!instruction) {
+      if (event.preventDefault) event.preventDefault();
+      delete parameters.prompt;
+      delete parameters.command;
+      docsAiPanelRefuseEmpty(form, field);
+      return;
+    }
+    // The live textarea is the sole instruction: overwrite the action literal
+    // htmx merged from hx-vals and keep the full edited text.
+    parameters.prompt = instruction;
+    delete parameters.command;
+  });
+}
+
+function docsAiPanelResult(form) {
+  var panel = form && form.closest ? form.closest("#ai-panel") : null;
+  return (panel && panel.querySelector ? panel.querySelector("#ai-result-panel") : null) ||
+    (form && form.parentNode && form.parentNode.querySelector
+      ? form.parentNode.querySelector("#ai-result-panel")
+      : null);
+}
+
+function docsAiPanelRefuseEmpty(form, field) {
+  if (field && field.focus) field.focus();
+  var target = docsAiPanelResult(form);
+  if (!target) return;
+  target.setAttribute("role", "alert");
+  target.setAttribute("aria-live", "assertive");
+  target.textContent = window.gbT
+    ? window.gbT("docs-ai-prompt-required", "Write an instruction before asking the AI.")
+    : "Write an instruction before asking the AI.";
 }

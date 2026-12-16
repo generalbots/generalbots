@@ -169,6 +169,31 @@
     color: var(--id-muted);
     padding: 40px 0;
 }
+.gb-store .store-error {
+    display: grid;
+    justify-items: center;
+    gap: var(--id-space-3);
+}
+.gb-store .store-error p {
+    margin: 0;
+}
+.gb-store .store-retry-btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--id-accent);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    cursor: pointer;
+}
+.gb-store .store-retry-btn:hover {
+    background: var(--id-accent-hover);
+}
+.gb-store .store-retry-btn:disabled {
+    opacity: var(--id-disabled-opacity);
+    cursor: wait;
+}
 
 /* #3541 — categories/search stay visible beside the detail sheet. */
 .store-body {
@@ -299,4 +324,50 @@
   .store-detail {
     position: static;
   }
+}
+
+/* #4057 — matched task/action shown under the app name. */
+.store-match {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--id-space-1);
+  min-inline-size: 0;
+  font-size: var(--text-2xs);
+}
+.store-match-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--id-space-1);
+  flex-wrap: wrap;
+}
+.store-match-label {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--id-ink);
+  font-weight: 600;
+}
+.store-match-summary,
+.store-match-requires,
+.store-match-next {
+  color: var(--id-muted);
+  overflow-wrap: anywhere;
+}
+.store-match-blocked { color: var(--id-danger-text); }
+.store-match-open {
+  min-block-size: 44px;
+  padding: 0 var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: transparent;
+  color: var(--id-accent-text);
+  font-family: inherit;
+  font-size: var(--text-2xs);
+  cursor: pointer;
+}
+.store-match-open:hover { background: var(--id-accent-soft); }
+.store-match-open:focus-visible { outline: none; box-shadow: var(--id-focus); }
+@media (max-width: 520px) {
+  .gb-store .store-header { align-items: stretch; }
+  .gb-store .store-search { min-width: 0; max-width: none; }
 }

@@ -150,6 +150,17 @@ migration-conflict-reason-required = Per accettare un avviso serve un motivo scr
 migration-exec-tab = Esegui
 migration-exec-start = Avvia migrazione
 migration-exec-pause = Sospendi
+migration-exec-review-resume = Rivedi ripresa
+migration-exec-review-checkpoint = Ultimo checkpoint: {at}
+migration-exec-review-staged-retries = Nuovi tentativi in coda: { $count }
+migration-exec-review-retries-ready = La ripresa include i nuovi tentativi in coda e gli elementi non ancora elaborati.
+migration-exec-review-counts = Confermati {confirmed} · Non risolti {unresolved} · Non elaborati {untouched} · Saltati {skipped} · Sconosciuti {unknown}
+migration-exec-review-new = Nuove attività fuori dal piano in pausa: {count}
+migration-exec-review-loading = Lettura dei checkpoint salvati…
+migration-exec-review-ready = La ripresa continua con gli elementi non elaborati. Riprova separatamente gli elementi non riusciti.
+migration-exec-review-stale = Il lavoro o il piano è cambiato. Aggiorna la verifica.
+migration-exec-review-unverified = Non è stato possibile verificare il piano in pausa. I trattini indicano valori sconosciuti. Rivedi la mappatura e l’inventario prima di continuare.
+migration-exec-review-unavailable = Impossibile leggere i checkpoint salvati. Aggiorna per riprovare.
 migration-exec-resume = Riprendi
 migration-exec-retry = Riprova errori
 migration-exec-cancel = Annulla migrazione
@@ -506,6 +517,14 @@ migration-cutover-verify-state-none = Non verificato
 migration-cutover-verify-state-running = In esecuzione
 migration-cutover-verify-state-passed = Superato
 migration-cutover-verify-state-failed = Non riuscito
+migration-rollback-impact-title = Esamina le modifiche dal passaggio
+migration-rollback-impact-unavailable = Non è disponibile una valutazione successiva al passaggio per questo lavoro.
+migration-rollback-impact-assessed = Passaggio: {cutover} · Rapporto in sola lettura generato: {assessed}.
+migration-rollback-impact-expired = Il termine di ripristino registrato è scaduto.
+migration-rollback-impact-unknown = Non è possibile verificare le modifiche ai record. L’amministratore della migrazione deve esaminare entrambi i sistemi prima di scegliere un piano di ripristino.
+migration-rollback-impact-destination = Modificati solo nella destinazione
+migration-rollback-impact-conflicts = Modificati da entrambe le parti. Revisione necessaria
+migration-rollback-impact-unchanged = Invariati
 migration-cutover-rollback-title = Ripristino
 migration-cutover-rollback-hint = Il ripristino riporta routing e SSO precedenti, mantiene i dati di destinazione intatti ma inattivi, avvisa gli utenti e registra il motivo. Non elimina mai i dati di destinazione.
 migration-cutover-rollback-window = Finestra di {window}
@@ -619,3 +638,45 @@ migration-exec-mode-preview = Fixture di anteprima — non è un'esecuzione real
 migration-exec-mode-dry-run = Prova a vuoto — nessuna scrittura
 migration-exec-mode-verified = Esecuzione verificata
 migration-exec-mode-run = Esecuzione — verifica in sospeso
+
+migration-exec-review-dry-run-stale = La mappatura o l’inventario salvato è cambiato dall’ultima simulazione.
+
+migration-rollback-impact-source = Modificato solo all’origine
+
+migration-bundle-zip = Pacchetto ZIP di migrazione
+migration-bundle-review = Carica e verifica
+migration-bundle-size = Scegli un file ZIP fino a 25 MiB.
+migration-bundle-reviewed = Piano pronto. {pending} da importare, {skipped} già presenti, {rejected} rifiutati.
+migration-bundle-read-failed = Impossibile leggere il file ZIP.
+migration-exec-state-pause-requested = Completamento dell’elemento corrente
+
+migration-bundle-retry-staged = {count} elementi aggiunti alla verifica di ripresa.
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = Valutazione di sola lettura. Anteprimare, aggiornare o chiudere questo pannello non modifica mai il routing né i dati.
+migration-rollback-impact-scope = Ambito: {surfaces} superfici · {records} record · copertura {coverage}.
+migration-rollback-impact-scope-unverified = Ambito: {surfaces} superfici · conteggio record non riportato · copertura {coverage}.
+migration-rollback-impact-coverage-complete = completa
+migration-rollback-impact-coverage-partial = parziale
+migration-rollback-impact-coverage-unknown = sconosciuta
+migration-rollback-impact-obsolete = Questa valutazione è obsoleta: la revisione del passaggio è cambiata. Aggiornala prima di usarla.
+migration-rollback-impact-freshness = Questo rapporto ha più di cinque minuti. Aggiornalo prima di confermare un piano di recupero.
+migration-rollback-impact-partial = La copertura è incompleta. Le modifiche ai record non possono essere verificate, quindi il rischio zero non è implicito: l’amministratore della migrazione deve esaminare entrambi i sistemi prima di scegliere un piano di recupero.
+migration-rollback-impact-routing-pill = Ripristinato dal rollback
+migration-rollback-impact-routing-detail = {count} superfici instradate: {surfaces}.
+migration-rollback-impact-routing-none = Nessuna superficie commutata è registrata per questo lavoro.
+migration-rollback-impact-unknown-group = Ambito non verificato
+migration-rollback-impact-not-verified = Non verificato
+migration-rollback-impact-unknown-detail = Uno o entrambi i registri mancano, sono incompleti o non affidabili. I record possono essere cambiati su entrambi i lati.
+migration-rollback-impact-destination-detail = Queste modifiche restano nella destinazione. Un rollback non le annulla; esaminale con il responsabile prima di decidere.
+migration-rollback-impact-conflicts-detail = Riconcilia ogni record manualmente e scegli quale versione mantenere. Nulla viene unito automaticamente.
+migration-rollback-impact-owner-default = Amministratore della migrazione
+migration-rollback-impact-owner-review = Responsabile: {owner} · {review}
+migration-rollback-impact-review-open = Aperta
+migration-rollback-impact-review-in-progress = In revisione
+migration-rollback-impact-review-resolved = Revisionata
+migration-rollback-impact-no-reversal = Le modifiche alla destinazione non vengono mai annullate automaticamente. Un rollback ripristina solo routing e SSO; la revisione dei dati resta al responsabile.
+migration-rollback-impact-refresh-required = La valutazione d’impatto è obsoleta. Aggiornala prima del rollback.
+
+# CI i18n remediation
+migration-dryrun-obsolete = The dry run finished for an older map or snapshot.

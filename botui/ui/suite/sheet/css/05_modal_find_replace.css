@@ -123,3 +123,138 @@
     }
 }
 
+
+/* #3798 — read-only Find panel. Navigation and replacement stay separate. */
+.sheet-find__head,
+.sheet-find__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--id-space-2, 0.5rem);
+}
+
+.sheet-find__head {
+    justify-content: space-between;
+}
+
+.sheet-find__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1, 0.25rem);
+    color: var(--id-text);
+    font-size: var(--text-xs, 0.75rem);
+}
+
+.sheet-find__field input {
+    min-inline-size: 12rem;
+    inline-size: 100%;
+    box-sizing: border-box;
+    padding: var(--id-space-2, 0.5rem);
+    font-size: var(--text-sm, 0.875rem);
+    color: var(--id-text);
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm, 0.25rem);
+}
+
+.sheet-find__field input:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.sheet-find__status {
+    flex: 1 1 10rem;
+    color: var(--id-muted);
+    font-size: var(--text-xs, 0.75rem);
+}
+
+.sheet-find button {
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+    padding: var(--id-space-2, 0.5rem) var(--id-space-3, 0.75rem);
+    font-size: var(--text-sm, 0.875rem);
+    color: var(--id-text);
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm, 0.25rem);
+    cursor: pointer;
+}
+
+.sheet-find button.sheet-find__primary {
+    color: var(--id-on-accent);
+    background: var(--id-accent);
+    border-color: var(--id-accent);
+}
+
+@media (max-width: 600px) {
+    .sheet-find__field input {
+        min-inline-size: 0;
+    }
+
+    .sheet-find__row,
+    .sheet-find__head {
+        gap: var(--id-space-1, 0.25rem);
+    }
+}
+
+/*
+ * Short sheet window (342x204 UAT): the form collapses to two 44px rows.
+ * The modal keeps its own height cap and the body is the only scroll owner,
+ * so no control may sit under the desktop behind the window.
+ */
+.sheet-find--compact {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+        "query nav nav"
+        "replacement actions actions";
+    align-items: end;
+    padding: var(--id-space-2, 0.5rem) !important;
+    gap: 6px !important;
+}
+
+.sheet-find--compact .sheet-find__head {
+    display: none;
+}
+
+.sheet-find--compact .sheet-find__field {
+    gap: 0;
+    min-inline-size: 0;
+}
+
+.sheet-find--compact .sheet-find__field > span,
+.sheet-find--compact .sheet-find__status {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.sheet-find--compact .sheet-find__field--query {
+    grid-area: query;
+}
+
+.sheet-find--compact .sheet-find__field--replacement {
+    grid-area: replacement;
+}
+
+.sheet-find--compact .sheet-find__nav {
+    grid-area: nav;
+    flex-wrap: nowrap;
+}
+
+.sheet-find--compact .sheet-find__actions {
+    grid-area: actions;
+    flex-wrap: nowrap;
+}
+
+.sheet-find--compact .sheet-find__field input {
+    min-block-size: 2.75rem;
+    min-inline-size: 0;
+}

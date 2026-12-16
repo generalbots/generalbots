@@ -11,6 +11,14 @@ use std::{future::poll_fn, pin::Pin, sync::OnceLock};
 
 use crate::shared::AppState;
 
+/// #3622 — proxy targets can carry `?token=` / `?access_token=` (legacy
+/// hand-offs and app previews). The raw target still goes to the backend, but
+/// the log line must never contain the credential, so it passes through the
+/// shared redaction pass first.
+fn redacted_proxy_target(target_url: &str) -> String {
+    botsecurity_core::redaction::redact_secrets(target_url)
+}
+
 /// Default cap (64 MiB) for a request body the UI proxy buffers before
 /// forwarding it to botserver. #2777: the previous `usize::MAX` let an
 /// anonymous chunked POST (notably `/webhook/*`) allocate without bound.
@@ -150,7 +158,10 @@ pub async fn proxy_api(
     let app_context = extract_app_context(&headers, path);
 
     let target_url = format!("{}{path}{query}", state.client.base_url());
-    debug!("Proxying {method} {path} to {target_url} (app: {app_context:?})");
+    debug!(
+        "Proxying {method} {path} to {} (app: {app_context:?})",
+        redacted_proxy_target(&target_url)
+    );
 
     let client = crate::ui_server::tls_policy::backend_http_client(state.client.base_url());
     let mut proxy_req = client.request(method.clone(), &target_url);
@@ -325,6 +336,17 @@ mod tests {
         assert_eq!(parse_body_limit(Some("0")), None);
         assert_eq!(parse_body_limit(Some("not-a-number")), None);
         assert_eq!(parse_body_limit(None), None);
+    }
+
+    #[test]
+    fn logged_proxy_target_redacts_token_query_parameters() {
+        let logged = redacted_proxy_target(
+            "http://backend/api/app?token=SENTINEL-JWT&keep=1&access_token=SENTINEL-2",
+        );
+        assert!(!logged.contains("SENTINEL-JWT"), "{logged}");
+        assert!(!logged.contains("SENTINEL-2"), "{logged}");
+        assert!(logged.starts_with("http://backend/api/app"), "{logged}");
+        assert!(logged.contains("[REDACTED]"), "{logged}");
     }
 
     #[test]

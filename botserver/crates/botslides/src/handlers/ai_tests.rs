@@ -17,6 +17,8 @@ fn request(command: &str) -> SlidesAiRequest {
         command: command.to_string(),
         slide_index: Some(2),
         presentation_id: Some("deck-1".to_string()),
+        slide_title: None,
+        slide_content: None,
     }
 }
 
@@ -83,6 +85,45 @@ fn prompts_carry_every_allowed_verb_and_the_request_context() {
         assert!(text.contains("deck-1"));
         assert!(text.contains("2"));
     }
+}
+
+#[test]
+fn the_model_sees_the_active_slide_title_and_content() {
+    let mut req = request("what does this slide say?");
+    req.slide_title = Some("Alpha".to_string());
+    req.slide_content = Some("title: Alpha\nchart: Q1 Sales 42".to_string());
+    let text = user_prompt(&req);
+    assert!(text.contains("Alpha"), "title missing from prompt: {text}");
+    assert!(
+        text.contains("Q1 Sales 42"),
+        "chart label missing from prompt: {text}"
+    );
+    assert!(text.contains("Slide index: 2"), "index missing: {text}");
+}
+
+#[test]
+fn a_blank_content_snapshot_adds_no_empty_section() {
+    let mut req = request("ideas");
+    req.slide_title = Some("   ".to_string());
+    req.slide_content = Some(String::new());
+    let text = user_prompt(&req);
+    assert!(!text.contains("Slide title:"), "blank title leaked: {text}");
+    assert!(
+        !text.contains("Slide content:"),
+        "blank content leaked: {text}"
+    );
+}
+
+#[test]
+fn the_ai_request_accepts_a_shell_string_index_and_the_content_fields() {
+    let req: SlidesAiRequest = serde_json::from_str(
+        r#"{"prompt":"explain","presentation_id":"deck-1","slide_index":"2",
+            "slide_title":"Alpha","slide_content":"title: Alpha\nchart: Q1"}"#,
+    )
+    .expect("shell form payload");
+    assert_eq!(req.slide_index, Some(2));
+    assert_eq!(req.slide_title.as_deref(), Some("Alpha"));
+    assert!(req.slide_content.as_deref().unwrap_or("").contains("Q1"));
 }
 
 #[test]

@@ -240,11 +240,14 @@ pub async fn handle_update_element<D: DriveOps>(
                         .map(str::to_string)
                 };
                 let num = |key: &str| style.get(key).and_then(|value| value.as_f64());
+                // #3877 — an empty value is the toolbar toggling the mark off.
+                // Store no mark instead of a stale "normal"/"" the next render
+                // would have to reinterpret.
                 if let Some(value) = text("font_weight") {
-                    existing.style.font_weight = Some(value);
+                    existing.style.font_weight = if value.is_empty() { None } else { Some(value) };
                 }
                 if let Some(value) = text("font_style") {
-                    existing.style.font_style = Some(value);
+                    existing.style.font_style = if value.is_empty() { None } else { Some(value) };
                 }
                 if let Some(value) = text("text_align") {
                     existing.style.text_align = Some(value);

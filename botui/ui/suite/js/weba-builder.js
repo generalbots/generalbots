@@ -4,11 +4,9 @@
   function id(x) { return document.getElementById(x); }
   function headers(extra) {
     var h = Object.assign({ Accept: "application/json" }, extra || {});
-    var tok = (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) ||
-      localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") ||
-      localStorage.getItem("gb-ws-token");
-    if (tok) h.Authorization = "Bearer " + tok;
-    return h;
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(h) : h;
   }
   function status(msg) { var el = id("webaStatus"); if (el) el.textContent = msg; }
   function json(url, opts) {
@@ -34,7 +32,7 @@
         var preview = document.createElement("button");
         preview.type = "button";
         preview.textContent = t("weba-preview", "Preview");
-        preview.onclick = function () { window.open("/render/" + app.slug, "_blank", "noopener,noreferrer"); };
+        preview.onclick = function () { window.GBOpen.external("/render/" + app.slug); };
         row.appendChild(preview);
         var captured = document.createElement("div");
         captured.className = "weba-site-submissions";

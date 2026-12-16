@@ -46,6 +46,8 @@ meet-msg-close = 关闭
 meet-msg-unread = 未读
 meet-msg-reaction = 回应
 meet-msg-sending = 发送中…
+meet-msg-send-wait = 上一条消息仍在发送。此草稿将保留。
+meet-msg-sent = 消息已发送
 meet-msg-files-retained = 删除后文件仍保留在 Drive 中
 meet-error-empty-body = 请先写一条消息
 meet-error-empty-search = 请输入搜索词
@@ -374,3 +376,6 @@ meet-msg-messages = messages
 meet-msg-exported = Export prepared and audited
 meet-msg-bot-token = Bot token (shown once)
 meet-msg-no-reports = No reports
+
+# CI i18n remediation
+meet-msg-send-unconfirmed = The message may not have been delivered. Check before resending.

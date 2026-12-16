@@ -25,8 +25,8 @@ pub struct SaveTargetInfo {
 
 /// Response of `POST /api/slides/save` (and the rename route that delegates to
 /// it). `id`, `success` and `message` keep the shape every existing caller
-/// expects; the extra fields are skipped when absent, so a deck saved without a
-/// Drive source serialises exactly as before.
+/// expects; a deck saved only as its own JSON model carries that object in
+/// `target`, so a client can never show success for a local-only deck (#4140).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PresentationSaveResponse {
     pub id: String,
@@ -53,13 +53,16 @@ pub struct PresentationSaveResponse {
 }
 
 impl PresentationSaveResponse {
-    /// A save that wrote the deck JSON and had no Drive package to update.
-    pub fn model_only(id: String, message: Option<String>) -> Self {
+    /// #4140 — a save that created/updated the deck's own Drive object
+    /// (`gbo/users/{owner}/presentations/{id}.json`) and had no Office package
+    /// to write back. The `target` is the deck's durable identity: a client can
+    /// report success only when this is present, never for a local-only deck.
+    pub fn model_saved(id: String, target: SaveTargetInfo, message: String) -> Self {
         Self {
             id,
             success: true,
-            message,
-            target: None,
+            message: Some(message),
+            target: Some(target),
             fidelity: Some("model_only".to_string()),
             reason: None,
             patch: None,

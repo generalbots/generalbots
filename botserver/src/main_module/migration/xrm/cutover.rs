@@ -60,6 +60,8 @@ impl Gate {
 /// The whole cutover document returned by `GET /cutover` and by each action.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CutoverDocument {
+    #[serde(default)]
+    pub rollback_impact: Option<RollbackImpact>,
     pub state: String,
     pub ready: bool,
     pub gates: Vec<Gate>,
@@ -72,6 +74,72 @@ pub struct CutoverDocument {
     pub rollback: Value,
     pub decommission: Value,
     pub cutoff_at: Option<String>,
+}
+
+/// Read-only scope assessment. A table checksum cannot establish which side
+/// changed an individual record, so live XRM reports that coverage as unknown.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RollbackImpact {
+    pub cutover_at: String,
+    pub assessed_at: String,
+    /// Optimistic version for the confirmation request.
+    pub cutover_revision: String,
+    /// Stable identity for publishers, including after verification or approval.
+    pub ledger_revision: String,
+    pub coverage: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub observation_id: Option<uuid::Uuid>,
+    pub surfaces: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) counts: Option<super::rollback_ledger::Counts>,
+}
+
+pub(super) fn check_rollback_revision(
+    row: &CutoverRow,
+    revision: Option<&str>,
+) -> Result<(), &'static str> {
+    let current = row.updated_at.to_rfc3339();
+    if revision != Some(current.as_str()) {
+        return Err("xrm_cutover_revision_changed");
+    }
+    if let Some(value) = row.rollback.get("deadline") {
+        let expiry = value
+            .as_str()
+            .and_then(|date| chrono::DateTime::parse_from_rfc3339(date).ok())
+            .ok_or("xrm_cutover_invalid_deadline")?;
+        if expiry.with_timezone(&chrono::Utc) <= chrono::Utc::now() {
+            return Err("xrm_cutover_recovery_expired");
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn rollback_impact(row: &CutoverRow) -> Option<RollbackImpact> {
+    let cutover_at = row.switch.get("switched_at")?.as_str()?;
+    let mut surfaces: Vec<String> = row
+        .switch
+        .get("surfaces")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|surface| matches!(*surface,
+            "mail" | "identity" | "calendar" | "contacts" | "files" | "bots" | "knowledge" | "settings"))
+        .map(str::to_owned)
+        .collect();
+    surfaces.sort_unstable();
+    surfaces.dedup();
+    Some(RollbackImpact {
+        cutover_at: cutover_at.to_owned(),
+        assessed_at: chrono::Utc::now().to_rfc3339(),
+        cutover_revision: row.updated_at.to_rfc3339(),
+        ledger_revision: row.switch.get("ledger_revision").and_then(Value::as_str)
+            .unwrap_or(cutover_at).to_owned(),
+        coverage: "unknown".into(),
+        observation_id: None,
+        counts: None,
+        surfaces,
+    })
 }
 
 /// Derive the document from the stored runs. Pure, so the test suite asserts
@@ -153,6 +221,7 @@ pub fn evaluate(
     let terminal = matches!(row.state.as_str(), "decommissioned" | "rolled_back");
     let ready = !terminal && gates.iter().all(Gate::is_ready);
     CutoverDocument {
+        rollback_impact: rollback_impact(row),
         state: row.state.clone(),
         ready,
         gates,

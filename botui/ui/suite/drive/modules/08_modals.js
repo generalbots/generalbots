@@ -54,14 +54,14 @@ function shareFile(path) {
     modal.id = "share-modal";
     modal.style.cssText = "position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: color-mix(in srgb, var(--id-paper) 85%, transparent); display: flex; align-items: center; justify-content: center; z-index: var(--z-system); backdrop-filter: blur(8px);";
     const container = document.createElement("div");
-    container.style.cssText = "background: var(--id-surface-solid); border: 1px solid #334155; border-radius: var(--id-radius-control); width: 90%; max-width: 560px; padding: 24px; box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--id-overlay) 50%, transparent);";
+    container.style.cssText = "background: var(--id-surface-solid); border:1px solid var(--id-line); border-radius: var(--id-radius-control); width: 90%; max-width: 560px; padding: 24px; box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--id-overlay) 50%, transparent);";
     container.innerHTML =
         '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">' +
         '<h3 style="margin:0; color:var(--id-muted); font-size:1.25rem;">Share "' + escapeHtml(fileName) + '"</h3>' +
         '<button onclick="document.getElementById(\'share-modal\').remove()" style="background:none; border:none; color:var(--id-muted); font-size: var(--id-text-3xl); cursor:pointer;">\u00D7</button></div>' +
         '<div style="display:flex; gap:10px; align-items:center; margin-bottom:12px;">' +
         '<label for="share-expiry" style="color:var(--id-muted); font-size: var(--id-text-xs);">Link expires</label>' +
-        '<select id="share-expiry" style="background:var(--id-paper); border:1px solid #334155; border-radius: var(--id-radius-sm); color:var(--id-muted); padding:8px 10px; font-size: var(--id-text-xs);">' +
+        '<select id="share-expiry" style="background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:8px 10px; font-size: var(--id-text-xs);">' +
         '<option value="7" selected>In 7 days</option>' +
         '<option value="1">In 1 day</option>' +
         '<option value="30">In 30 days</option>' +
@@ -71,15 +71,15 @@ function shareFile(path) {
         '</div>' +
         '<p id="share-status" style="color:var(--id-muted); font-size: var(--id-text-xs); margin:0 0 12px;"></p>' +
         '<div id="share-link-row" style="display:none; gap:8px; margin-bottom:16px;">' +
-        '<input type="text" id="share-link-input" readonly value="" style="flex-grow:1; background:var(--id-paper); border:1px solid #334155; border-radius: var(--id-radius-sm); color:var(--id-muted); padding:10px 14px; font-size: var(--id-text-xs);" />' +
+        '<input type="text" id="share-link-input" readonly value="" style="flex-grow:1; background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:10px 14px; font-size: var(--id-text-xs);" />' +
         '<button onclick="DriveModule.copyShareLink()" style="background:var(--id-accent); border:none; border-radius: var(--id-radius-sm); color:var(--id-surface-solid); padding:0 16px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">Copy</button>' +
         '<button onclick="DriveModule.revokeShareLinkFromModal(\'' + escapeJs(path) + '\')" style="background:var(--id-danger); border:none; border-radius: var(--id-radius-sm); color:var(--id-surface-solid); padding:0 16px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">Revoke</button>' +
         '</div>' +
-        '<div id="share-person-section" style="border-top:1px solid #334155; padding-top:14px;">' +
+        '<div id="share-person-section" style="border-top:1px solid var(--id-line); padding-top:14px;">' +
         '<h4 style="margin:0 0 8px; color:var(--id-muted); font-size: var(--id-text-sm);">Share with a person</h4>' +
         '<div style="display:flex; gap:8px;">' +
-        '<input id="share-recipient-input" type="search" placeholder="Email or username" autocomplete="off" style="flex-grow:1; background:var(--id-paper); border:1px solid #334155; border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 12px; font-size: var(--id-text-xs);" />' +
-        '<select id="share-role" style="background:var(--id-paper); border:1px solid #334155; border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 10px; font-size: var(--id-text-xs);">' +
+        '<input id="share-recipient-input" type="search" placeholder="Email or username" autocomplete="off" style="flex-grow:1; background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 12px; font-size: var(--id-text-xs);" />' +
+        '<select id="share-role" style="background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 10px; font-size: var(--id-text-xs);">' +
         '<option value="read">Can view</option>' +
         '<option value="write">Can edit</option>' +
         '</select>' +
@@ -87,22 +87,22 @@ function shareFile(path) {
         '<div id="share-recipient-results" style="margin-top:8px;"></div>' +
         '<p id="share-recipient-status" style="color:var(--id-muted); font-size: var(--id-text-xs); margin:8px 0 0;">Type at least two characters to find an account.</p>' +
         '</div>' +
-        '<div style="border-top:1px solid #334155; padding-top:14px; margin-top:14px;">' +
+        '<div style="border-top:1px solid var(--id-line); padding-top:14px; margin-top:14px;">' +
         '<h4 style="margin:0 0 8px; color:var(--id-muted); font-size: var(--id-text-sm);">Send the link by email</h4>' +
         '<div style="display:flex; gap:8px; margin-bottom:8px;">' +
-        '<select id="share-email-sender" style="background:var(--id-paper); border:1px solid #334155; border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 10px; font-size: var(--id-text-xs); max-width:220px;">' +
+        '<select id="share-email-sender" style="background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 10px; font-size: var(--id-text-xs); max-width:220px;">' +
         '<option value="">Loading senders…</option>' +
         '</select>' +
-        '<input id="share-email-to" type="text" placeholder="name@example.com, other@example.com" autocomplete="off" style="flex-grow:1; background:var(--id-paper); border:1px solid #334155; border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 12px; font-size: var(--id-text-xs);" />' +
+        '<input id="share-email-to" type="text" placeholder="name@example.com, other@example.com" autocomplete="off" style="flex-grow:1; background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 12px; font-size: var(--id-text-xs);" />' +
         '</div>' +
-        '<textarea id="share-email-message" rows="2" placeholder="Optional message" style="width:100%; box-sizing:border-box; background:var(--id-paper); border:1px solid #334155; border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 12px; font-size: var(--id-text-xs); resize:vertical;"></textarea>' +
+        '<textarea id="share-email-message" rows="2" placeholder="Optional message" style="width:100%; box-sizing:border-box; background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 12px; font-size: var(--id-text-xs); resize:vertical;"></textarea>' +
         '<div style="display:flex; align-items:center; gap:10px; margin-top:8px;">' +
         '<button id="share-email-send" onclick="DriveModule.sendShareEmail(\'' + escapeJs(path) + '\')" style="background:var(--id-accent); border:none; border-radius: var(--id-radius-sm); color:var(--id-surface-solid); padding:9px 16px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">Send link</button>' +
         '<span id="share-email-status" style="color:var(--id-muted); font-size: var(--id-text-xs);"></span>' +
         '</div>' +
         '</div>' +
         '<div style="display:flex; justify-content:flex-end; margin-top:16px;">' +
-        '<button onclick="document.getElementById(\'share-modal\').remove()" style="background:#334155; border:none; border-radius: var(--id-radius-sm); color:var(--id-muted); padding:10px 20px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">Close</button>' +
+        '<button onclick="document.getElementById(\'share-modal\').remove()" style="background:var(--id-fill); border:none; border-radius: var(--id-radius-sm); color:var(--id-muted); padding:10px 20px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">Close</button>' +
         '</div>';
     modal.appendChild(container);
     document.body.appendChild(modal);
@@ -231,7 +231,7 @@ function bindShareRecipientSearch(path) {
                 results.innerHTML = people.map(function (person) {
                     return '<button type="button" class="btn-primary" data-recipient="' + escapeHtml(person.id) +
                         '" data-email="' + escapeHtml(person.email) +
-                        '" style="display:block; width:100%; text-align:left; margin:4px 0; padding:8px 10px; background:var(--id-paper); border:1px solid #334155; border-radius: var(--id-radius-sm); color:var(--id-muted); cursor:pointer; font-size: var(--id-text-xs);">' +
+                        '" style="display:block; width:100%; text-align:left; margin:4px 0; padding:8px 10px; background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); cursor:pointer; font-size: var(--id-text-xs);">' +
                         escapeHtml(person.email) + ' <span style="color:var(--id-muted);">' + escapeHtml(person.username || "") + '</span></button>';
                 }).join("");
                 Array.prototype.forEach.call(results.querySelectorAll("[data-recipient]"), function (btn) {

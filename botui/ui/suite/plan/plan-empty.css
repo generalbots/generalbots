@@ -1,0 +1,70 @@
+/* Plan empty / recovery state (#3995) — loaded after plan.css. */
+.plan-empty-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 32px 16px;
+  overflow: auto;
+  background: var(--bg-primary);
+}
+
+.plan-empty-host[hidden],
+.plan-content[hidden] {
+  display: none;
+}
+
+.plan-start-state {
+  width: min(520px, 100%);
+  margin: auto 0;
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--id-surface-solid);
+  color: var(--text-primary);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  box-shadow: var(--id-shadow-card);
+}
+
+.plan-start-title {
+  margin: 0;
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.plan-start-body {
+  margin: 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+  line-height: 1.5;
+}
+
+.plan-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.plan-start-actions .plan-empty-action {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: var(--id-text-xs);
+}
+
+.plan-start-actions .plan-empty-action:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+@media (max-width: 420px) {
+  .plan-empty-host { padding: 20px 12px; }
+  .plan-start-state { padding: 22px 18px; }
+  .plan-start-actions { flex-direction: column; }
+  .plan-start-actions .plan-empty-action { width: 100%; }
+}

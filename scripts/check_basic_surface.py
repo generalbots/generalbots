@@ -51,6 +51,13 @@ PHANTOM_STATEMENTS = {
 
 # The forms the five reconciled issues depend on. A future edit that drops one
 # from either the catalog or the runtime must fail this guard, not the user.
+# Registrations whose registration function has an empty body are source
+# artefacts, not callable runtime forms. CREATE SITE's implementation is only
+# reachable through the `llm`/vibe bridge (which no BASIC registration calls),
+# so the catalog correctly marks it unavailable. Remove this entry when the
+# runtime registration is wired.
+UNWIRED_REGISTRATIONS = {"CREATE SITE"}
+
 REQUIRED_FORMS = {
     "USE TOOL": "keyword",
     "SEND SMS": "keyword",
@@ -148,6 +155,8 @@ def main() -> int:
         problems.append(f"advertised and declared unavailable at once: {name}")
 
     for name in inv.get("reactivated", []):
+        if normalize(name) in UNWIRED_REGISTRATIONS:
+            continue
         problems.append(
             f"registered but declared unavailable: {name} "
             "(move it back to get_all_keywords)"

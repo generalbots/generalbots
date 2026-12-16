@@ -1,6 +1,8 @@
 /* #3554 — retail metric formatting. A failed or missing reading is never shown
  * as zero: only a successful response may produce a real 0. The helpers are
- * pure so the offline regression test can drive them without a browser. */
+ * pure so the offline regression test can drive them without a browser.
+ * #4091 — one stock classifier drives the KPI, the alert list and the
+ * drill-down so an unmeasurable row can never be counted as healthy. */
 (function (global) {
     "use strict";
 
@@ -12,9 +14,13 @@
         return Number.isFinite(number) ? number : null;
     }
 
-    function money(value) {
+    function money(value, currency) {
         var number = finite(value);
-        return number === null ? DASH : "$" + number.toFixed(2);
+        if (number === null) return DASH;
+        if (global.GBMoney && typeof global.GBMoney.format === "function") {
+            return global.GBMoney.format({ amount: number, currency: currency || "USD" });
+        }
+        return "$" + number.toFixed(2);
     }
 
     function count(value, loaded) {
@@ -44,13 +50,57 @@
         return values.reduce(function (total, value) { return total + value; }, 0);
     }
 
-    function lowStock(stock, loaded) {
-        if (!loaded) return null;
-        return (Array.isArray(stock) ? stock : []).filter(function (row) {
-            var available = finite(row && row.available);
-            var minimum = finite(row && row.min);
-            return available !== null && minimum !== null && available <= minimum;
-        }).length;
+    /* #4091 — the only stock classifier. A row is low or ok only when both
+     * readings are finite; anything null, absent, blank or invalid is
+     * "unknown" and must never be counted as a passing check. */
+    function classify(row) {
+        var available = finite(row && row.available);
+        var minimum = finite(row && row.min);
+        if (available === null || minimum === null) return "unknown";
+        return available <= minimum ? "low" : "ok";
+    }
+
+    /* Aggregate for the low-stock KPI and the alert region. `state` is one of
+     * unloaded, empty, unmeasurable, mixed, partial, low or healthy:
+     * - unloaded      no successful stock response yet
+     * - empty         a successful response with no rows
+     * - unmeasurable  rows exist but none carries both readings
+     * - mixed         at least one low row plus unverified rows
+     * - partial       no low row, but some rows still need verification
+     * - low           every row assessed and at least one is low
+     * - healthy       every row assessed, none low (a real success) */
+    function stockAssessment(stock, loaded) {
+        var rows = Array.isArray(stock) ? stock : [];
+        var assessment = {
+            state: "unloaded", loaded: loaded === true, total: rows.length,
+            low: 0, unknown: 0, ok: 0
+        };
+        if (!assessment.loaded) return assessment;
+        if (rows.length === 0) {
+            assessment.state = "empty";
+            return assessment;
+        }
+        rows.forEach(function (row) {
+            var kind = classify(row);
+            if (kind === "unknown") assessment.unknown += 1;
+            else if (kind === "low") assessment.low += 1;
+            else assessment.ok += 1;
+        });
+        if (assessment.unknown === assessment.total) assessment.state = "unmeasurable";
+        else if (assessment.low > 0 && assessment.unknown > 0) assessment.state = "mixed";
+        else if (assessment.low > 0) assessment.state = "low";
+        else if (assessment.unknown > 0) assessment.state = "partial";
+        else assessment.state = "healthy";
+        return assessment;
+    }
+
+    /* KPI value: a numeric low count only when it is honest to state one. An
+     * unloaded list or a set where nothing (or nothing low) could be assessed
+     * stays unavailable instead of reporting a green zero. */
+    function lowStockValue(assessment) {
+        if (!assessment || assessment.state === "unloaded") return null;
+        if (assessment.unknown > 0 && assessment.low === 0) return null;
+        return assessment.low;
     }
 
     function activePromos(promos, loaded, branch) {
@@ -67,7 +117,8 @@
         var products = Array.isArray(source.topProducts) ? source.topProducts : [];
         var revenueValue = revenue(products, source.topProductsLoaded === true);
         var orderValue = orders(products, source.topProductsLoaded === true);
-        var lowValue = lowStock(source.stock, source.stockLoaded === true);
+        var stock = stockAssessment(source.stock, source.stockLoaded === true);
+        var lowValue = lowStockValue(stock);
         var promoValue = activePromos(source.promos, source.promosLoaded === true, source.currentBranch);
         return {
             "stat-revenue": revenueValue === null ? DASH : money(revenueValue),
@@ -84,7 +135,9 @@
         count: count,
         revenue: revenue,
         orders: orders,
-        lowStock: lowStock,
+        classify: classify,
+        stockAssessment: stockAssessment,
+        lowStockValue: lowStockValue,
         activePromos: activePromos,
         statValues: statValues
     };

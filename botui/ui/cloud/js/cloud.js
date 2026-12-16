@@ -293,7 +293,7 @@ async function openBilling(orgId) {
     });
     if (!res.ok) { await gbAlert(gbT('cloud-error-billing-portal', 'Failed to open billing portal')); return; }
     const data = await res.json();
-    if (data.url) window.open(data.url, '_blank');
+    if (data.url) window.GBOpen.external(data.url);
   } catch (err) { await gbAlert(gbT('cloud-error-prefix', 'Error:') + ' ' + err.message); }
 }
 

@@ -12,7 +12,7 @@ pub use crate::storage_docx_source::{
 pub use crate::storage_drive::{
     delete_document_from_drive, list_documents_from_drive, load_document_from_drive, save_document,
     save_document_to_drive, save_document_with_report,
-    save_document_with_report_and_policy, DriveSaveReport,
+    save_document_with_report_and_policy, set_document_classification, DriveSaveReport,
 };
 pub use crate::storage_drive_package::save_document_as_docx;
 pub use crate::storage_save_back::{

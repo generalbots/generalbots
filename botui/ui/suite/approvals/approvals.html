@@ -1,6 +1,7 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/review-queue.css" />
 <link rel="stylesheet" href="/suite/approvals/approvals.css" />
+<link rel="stylesheet" href="/suite/css/compact-forms.css?v=2" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <div class="gb-app gb-approvals" data-gb-app="approvals">
   <header class="gb-appr-header">
@@ -20,25 +21,29 @@
     <section class="gb-appr-panel" aria-labelledby="apprCreateHeading">
       <h2 id="apprCreateHeading" data-i18n="approvals-section-create"></h2>
       <form id="apprForm" autocomplete="off">
-        <label for="apprDocId" data-i18n="approvals-field-doc-id"></label>
-        <input id="apprDocId" type="text" required />
-        <label for="apprDocTitle" data-i18n="approvals-field-title"></label>
-        <input id="apprDocTitle" type="text" />
-        <label for="apprDocClass" data-i18n="approvals-field-class"></label>
-        <input id="apprDocClass" type="text" />
-        <label for="apprOwner" data-i18n="approvals-field-owner"></label>
-        <input id="apprOwner" type="text" required />
-        <label for="apprContent" data-i18n="approvals-field-content"></label>
-        <textarea id="apprContent" rows="3" required></textarea>
-        <label for="apprReviewers" data-i18n="approvals-field-reviewers"></label>
-        <input id="apprReviewers" type="text" />
-        <label for="apprCfo" data-i18n="approvals-field-cfo"></label>
-        <input id="apprCfo" type="text" />
-        <label for="apprSigner" data-i18n="approvals-field-signer"></label>
-        <input id="apprSigner" type="text" />
-        <label for="apprSla" data-i18n="approvals-field-sla"></label>
-        <input id="apprSla" type="number" min="1" />
-        <button type="submit" class="gb-appr-btn gb-appr-btn-primary" id="apprCreate" data-i18n="approvals-action-create"></button>
+        <div class="gb-appr-form-body">
+          <label for="apprDocId" data-i18n="approvals-field-doc-id"></label>
+          <input id="apprDocId" type="text" required />
+          <label for="apprDocTitle" data-i18n="approvals-field-title"></label>
+          <input id="apprDocTitle" type="text" />
+          <label for="apprDocClass" data-i18n="approvals-field-class"></label>
+          <input id="apprDocClass" type="text" />
+          <label for="apprOwner" data-i18n="approvals-field-owner"></label>
+          <input id="apprOwner" type="text" required />
+          <label for="apprContent" data-i18n="approvals-field-content"></label>
+          <textarea id="apprContent" rows="3" required></textarea>
+          <label for="apprReviewers" data-i18n="approvals-field-reviewers"></label>
+          <input id="apprReviewers" type="text" />
+          <label for="apprCfo" data-i18n="approvals-field-cfo"></label>
+          <input id="apprCfo" type="text" />
+          <label for="apprSigner" data-i18n="approvals-field-signer"></label>
+          <input id="apprSigner" type="text" />
+          <label for="apprSla" data-i18n="approvals-field-sla"></label>
+          <input id="apprSla" type="number" min="1" />
+        </div>
+        <div class="gb-appr-form-footer">
+          <button type="submit" class="gb-appr-btn gb-appr-btn-primary" id="apprCreate" data-i18n="approvals-action-create"></button>
+        </div>
       </form>
     </section>
 
@@ -89,6 +94,25 @@
       </form>
     </section>
   </div>
+
+  <dialog id="apprEditDialog" class="gb-appr-edit-dialog" aria-labelledby="apprEditTitle" aria-describedby="apprEditImpact">
+    <form id="apprEditForm" autocomplete="off">
+      <header class="gb-appr-edit-head">
+        <h2 id="apprEditTitle" data-i18n="approvals-edit-title"></h2>
+        <span id="apprEditRevision" class="gb-appr-mono"></span>
+      </header>
+      <p id="apprEditRecord" class="gb-appr-edit-record"></p>
+      <p id="apprEditImpact" class="gb-appr-rev-warning"></p>
+      <label for="apprEditContent" data-i18n="approvals-edit-label"></label>
+      <textarea id="apprEditContent" rows="12" spellcheck="false"></textarea>
+      <p id="apprEditSource" class="gb-appr-rev-note"></p>
+      <div id="apprEditStatus" class="gb-appr-status" role="status" aria-live="polite" aria-atomic="true"></div>
+      <div class="gb-appr-edit-actions">
+        <button type="button" class="gb-appr-btn" id="apprEditCancel" data-i18n="approvals-edit-cancel"></button>
+        <button type="submit" class="gb-appr-btn gb-appr-btn-primary" id="apprEditSave" data-i18n="approvals-edit-save"></button>
+      </div>
+    </form>
+  </dialog>
 </div>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/js/review-queue.js"></script>
@@ -96,9 +120,11 @@
 <script src="/suite/approvals/modules/02_api.js"></script>
 <script src="/suite/approvals/modules/03_render.js"></script>
 <script src="/suite/approvals/modules/04_events.js"></script>
+<script src="/suite/approvals/modules/04b_sla.js"></script>
 <script src="/suite/approvals/modules/05_revision.js"></script>
 <script src="/suite/approvals/modules/06_chat.js"></script>
 <script src="/suite/approvals/modules/07_review.js"></script>
 <script src="/suite/approvals/modules/07b_review_render.js"></script>
 <script src="/suite/approvals/modules/08_route.js"></script>
+<script src="/suite/approvals/modules/09_edit.js"></script>
 <script src="/suite/approvals/modules/99_init.js"></script>

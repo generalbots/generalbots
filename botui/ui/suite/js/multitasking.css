@@ -3,42 +3,50 @@
 /* --- Snap assist picker + ghost --- */
 .gb-snap-picker {
   position: fixed;
-  z-index: var(--z-overlay, 1600);
-  background: rgba(22, 24, 34, 0.97);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 12px;
-  padding: 10px;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  z-index: calc(var(--z-overlay, 1600) + 1);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  padding: var(--id-space-3);
+  box-shadow: var(--id-shadow-float);
+  font-family: var(--id-font-sans);
+  max-inline-size: 100vw;
+  max-block-size: 100dvh;
+  overflow: auto;
 }
 .gb-snap-picker-title {
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-sm);
   color: var(--id-muted);
-  margin-bottom: 8px;
-  padding: 0 2px;
+  margin: 0 0 var(--id-space-2);
 }
 .gb-snap-picker-grid {
   display: grid;
-  grid-template-columns: repeat(3, 44px);
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(44px, 1fr));
+  gap: var(--id-space-2);
 }
 .gb-snap-picker-grid button {
-  height: 34px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 6px;
-  cursor: pointer;
-  position: relative;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding: var(--id-space-2);
+  background: var(--id-fill);
+  color: inherit;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  font: inherit;
+  font-size: var(--id-text-sm);
 }
-.gb-snap-picker-grid button:hover { background: rgba(80, 140, 255, 0.3); }
-.gb-snap-picker-grid button[data-layout="full"] { border-color: rgba(80, 140, 255, 0.6); }
+.gb-snap-picker-grid button:enabled { cursor: pointer; }
+.gb-snap-picker-grid button:enabled:hover { background: var(--id-accent-soft); }
+.gb-snap-picker-grid button:focus-visible { box-shadow: var(--id-focus); outline: none; }
+.gb-snap-picker-grid button:disabled { color: var(--id-muted); }
 .gb-snap-ghost {
+  box-sizing: border-box;
   position: fixed;
   z-index: var(--z-overlay, 1600);
-  background: rgba(80, 140, 255, 0.16);
-  border: 2px solid rgba(80, 140, 255, 0.65);
-  border-radius: 8px;
+  background: var(--id-accent-soft);
+  border: 2px solid var(--id-accent);
   pointer-events: none;
-  transition: left 80ms ease, top 80ms ease, width 80ms ease, height 80ms ease;
 }
 
 /* --- Virtual desktop strip --- */
@@ -223,6 +231,82 @@
   font-size: var(--text-xs);
 }
 .taskbar-jumplist button:hover { background: rgba(80, 140, 255, 0.25); }
+
+/* --- #3741 compact single-app mode ---
+   Below the split minimum only one app is active. It uses the sheet geometry
+   and a switcher pinned above the taskbar; inactive windows are parked with
+   `display:none` + inert, never unmounted. */
+[data-gb-layout="single"] :is(.window-resize-grip, .gb-snap-picker, .gb-snap-ghost, [data-window-only]) {
+  display: none !important;
+}
+
+[data-gb-layout="single"] :is(.window-element-glass, .window-element).gb-window-sheet {
+  min-inline-size: 0;
+  min-block-size: 0;
+  border-radius: 0;
+  max-block-size: var(--gb-usable-height, 100dvh);
+}
+
+[data-gb-layout="single"] .gb-window-sheet .gb-window-content {
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.gb-app-switcher {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--gb-chrome-bottom, var(--taskbar-h, 30px)) + env(safe-area-inset-bottom, 0px) + 8px);
+  transform: translateX(-50%);
+  z-index: var(--z-overlay, 1600);
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-1, 4px);
+  max-width: calc(100vw - 16px);
+  padding: var(--id-space-1, 4px);
+  overflow-x: auto;
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  box-shadow: var(--id-shadow-float);
+}
+
+.gb-app-switcher-btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--id-space-3, 12px);
+  border: 1px solid transparent;
+  border-radius: var(--id-radius-bar);
+  background: transparent;
+  color: var(--id-muted);
+  font: inherit;
+  font-size: var(--id-text-sm, 13px);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.gb-app-switcher-btn[aria-selected="true"] {
+  background: var(--id-accent-soft);
+  border-color: var(--id-accent);
+  color: var(--id-ink);
+}
+
+.gb-app-switcher-btn:focus-visible {
+  box-shadow: var(--id-focus);
+}
+
+.gb-app-switcher-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -21,6 +21,7 @@
 
 pub mod api;
 pub mod api_cutover;
+mod api_rollback;
 pub mod cutover;
 pub mod cutover_store;
 pub mod dryrun;
@@ -28,6 +29,8 @@ pub mod inventory;
 pub mod manifest;
 pub mod manifest_api;
 pub mod map;
+mod rollback_connectors;
+mod rollback_ledger;
 pub mod routes;
 
 // Sibling helpers are private to the migration module; re-export them for the

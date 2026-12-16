@@ -1,19 +1,78 @@
 "use strict";
 (function () {
+  // #3877 — one toggle, one write. Each formatting command owns exactly one
+  // click handler and derives its next value from the element it will change.
+  // No second fixed-style listener may re-send the opposite value.
+  var TOGGLES = [
+    { id: "slBoldBtn", key: "font_weight", on: "bold", chord: "b" },
+    { id: "slItalicBtn", key: "font_style", on: "italic", chord: "i" },
+  ];
+
   function selectedElement() {
     var id = window.SlideCanvas && window.SlideCanvas.selectedId;
     if (!id) return null;
     return document.querySelector('#slide-canvas [data-id="' + id + '"]');
   }
 
+  // A collapsed caret inside a text box is still a selection for formatting:
+  // double-click editing focuses the inner paragraph and the canvas selection
+  // can be cleared while the caret stays there.
+  function caretElement() {
+    var selection = window.getSelection ? window.getSelection() : null;
+    var node = selection ? selection.anchorNode || selection.focusNode : null;
+    if (!node) return null;
+    var host = node.nodeType === 1 ? node : node.parentNode;
+    if (!host || typeof host.closest !== "function") return null;
+    var owner = host.closest(".sl-element");
+    var canvas = document.getElementById("slide-canvas");
+    return owner && canvas && canvas.contains(owner) ? owner : null;
+  }
+
+  function formatTarget() {
+    return selectedElement() || caretElement();
+  }
+
+  function currentValue(el, key) {
+    if (!el) return "";
+    var property = key === "font_weight" ? "fontWeight" : "fontStyle";
+    var inline = (el.style && el.style[property]) || "";
+    if (inline) return inline;
+    if (typeof window.getComputedStyle !== "function") return "";
+    var computed = window.getComputedStyle(el);
+    return (computed && computed[property]) || "";
+  }
+
+  function isActive(value, key) {
+    var text = String(value || "").toLowerCase();
+    if (key === "font_style") return text === "italic" || text === "oblique";
+    if (text === "bold" || text === "bolder") return true;
+    var weight = parseInt(text, 10);
+    return isFinite(weight) && weight >= 600;
+  }
+
+  function setPressed(button, active) {
+    if (button) button.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+
+  // The pressed state is read from the element every time, so it also follows
+  // undo/redo, collaboration updates and a newly selected element.
+  function syncToolbar() {
+    var el = formatTarget();
+    TOGGLES.forEach(function (spec) {
+      var button = document.getElementById(spec.id);
+      setPressed(button, !!el && isActive(currentValue(el, spec.key), spec.key));
+    });
+  }
+  window.GBSlidesToolbar = { sync: syncToolbar };
+
   function applyLocal(el, style) {
-    if (style.font_weight) el.style.fontWeight = style.font_weight;
-    if (style.font_style) el.style.fontStyle = style.font_style;
-    if (style.text_align) {
-      el.style.textAlign = style.text_align;
-      el.style.justifyContent = style.text_align === "center" ? "center" :
-        style.text_align === "right" ? "flex-end" : "flex-start";
+    if (Object.prototype.hasOwnProperty.call(style, "font_weight")) {
+      el.style.fontWeight = style.font_weight || "";
     }
+    if (Object.prototype.hasOwnProperty.call(style, "font_style")) {
+      el.style.fontStyle = style.font_style || "";
+    }
+    if (style.text_align) el.style.textAlign = style.text_align;
     if (style.color) el.style.color = style.color;
     if (style.fill) el.style.background = style.fill;
     if (style.font_size) el.style.fontSize = style.font_size + "px";
@@ -47,7 +106,7 @@
   }
 
   function persist(style) {
-    var el = selectedElement();
+    var el = formatTarget();
     if (!el) return;
     var keys = Object.keys(style || {});
     var before = readCurrentStyle(el, keys);
@@ -59,7 +118,7 @@
     }
     var canvas = document.getElementById("slide-canvas");
     var slide = canvas ? parseInt(canvas.dataset.slideId, 10) || 0 : 0;
-    window.gbSlidesWrite("/api/slides/element/update", {
+    fetch("/api/slides/element/update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -78,21 +137,24 @@
     if (window.recordSlidesSnapshot) window.recordSlidesSnapshot();
   }
 
-  function toggle(current, on, off) {
-    return current === on ? off : on;
-  }
-
-  function bindToggle(button, key, on, off) {
+  function bindToggle(button, key, on) {
+    // #3878 — this button owns its toggle; the generic [data-slides-style]
+    // binding below must not persist a second time (that double-pushed).
+    button._gbSlToggleBound = true;
     button.addEventListener("click", function (event) {
       event.preventDefault();
-      var el = selectedElement();
-      if (!el) return;
-      var current = key === "font_weight" ? el.style.fontWeight : el.style.fontStyle;
-      var next = toggle(current, on, off);
-      button.setAttribute("aria-pressed", next === on ? "true" : "false");
+      var el = formatTarget();
+      if (!el) {
+        syncToolbar();
+        return;
+      }
+      var active = isActive(currentValue(el, key), key);
       var style = {};
-      style[key] = next;
+      // Off writes "normal" in this same single update; the bug was a second
+      // listener re-sending the opposite value right after this one.
+      style[key] = active ? "normal" : on;
       persist(style);
+      syncToolbar();
     });
   }
 
@@ -122,10 +184,29 @@
   }
 
   function initToolbar() {
-    var bold = document.getElementById("slBoldBtn");
-    if (bold) bindToggle(bold, "font_weight", "bold", "normal");
-    var italic = document.getElementById("slItalicBtn");
-    if (italic) bindToggle(italic, "font_style", "italic", "normal");
+    TOGGLES.forEach(function (spec) {
+      var button = document.getElementById(spec.id);
+      if (button) bindToggle(button, spec.key, spec.on);
+    });
+    syncToolbar();
+
+    // #3675 — the shared catalogue advertises Control+B / Control+I, so the
+    // shortcuts must really format the selected element, not only the buttons.
+    if (!window.__slidesFormatKeysBound) {
+      window.__slidesFormatKeysBound = true;
+      document.addEventListener("keydown", function (event) {
+        var target = event.target;
+        if (target && target.nodeType === 1 && (target.isContentEditable ||
+          (target.closest && target.closest("input,textarea,select,[contenteditable='true']")))) return;
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+        var id = { b: "slBoldBtn", i: "slItalicBtn" }[String(event.key || "").toLowerCase()];
+        if (!id) return;
+        var button = document.getElementById(id);
+        if (!button) return;
+        event.preventDefault();
+        button.click();
+      });
+    }
 
     Array.prototype.forEach.call(
       document.querySelectorAll("[data-slides-align]"),
@@ -140,6 +221,7 @@
     Array.prototype.forEach.call(
       document.querySelectorAll("[data-slides-style]"),
       function (button) {
+        if (button._gbSlToggleBound) return; // #3878 — one click, one entry
         button.addEventListener("click", function (event) {
           event.preventDefault();
           var spec = (button.getAttribute("data-slides-style") || "").split(":");
@@ -185,6 +267,78 @@
   }
 })();
 
+// #3744 — a print document must keep the deck's own page geometry. The HTML
+// export already draws every slide at its logical CSS size (960×540 for a
+// deck, 960×1358 for a portrait poster), but the old print stylesheet forced
+// every sheet to 960×540. The browser then split a portrait slide across three
+// landscape pages. Read each slide's logical width/height from its own style,
+// give each distinct size a named CSS page and pin the slide to that page.
+function gbSlideStylePixels(style, property) {
+  var match = String(style || "").match(
+    new RegExp("(?:^|;)\\s*" + property + "\\s*:\\s*([0-9]*\\.?[0-9]+)\\s*px", "i")
+  );
+  return match ? parseFloat(match[1]) : null;
+}
+
+function gbSlidePageName(width, height) {
+  function clean(value) {
+    return String(Math.round(value * 100) / 100).replace(/\./g, "-");
+  }
+  return "gb-slide-" + clean(width) + "x" + clean(height);
+}
+
+function gbBuildSlidesPrintDocument(html) {
+  var source = String(html == null ? "" : html);
+  var pages = [];
+  var byName = {};
+
+  var withPage = source.replace(/<div\b([^>]*)>/gi, function (tag, attrs) {
+    if (!/\bclass\s*=\s*["'][^"']*\bslide\b[^"']*["']/i.test(attrs)) return tag;
+    var styleMatch = attrs.match(/\bstyle\s*=\s*["']([^"']*)["']/i);
+    if (!styleMatch) return tag;
+    var style = styleMatch[1];
+    var width = gbSlideStylePixels(style, "width");
+    var height = gbSlideStylePixels(style, "height");
+    if (!(width > 0) || !(height > 0)) return tag;
+    var name = gbSlidePageName(width, height);
+    if (!byName[name]) {
+      byName[name] = { name: name, width: width, height: height };
+      pages.push(byName[name]);
+    }
+    var nextStyle = style.replace(/;?\s*$/, "") + "; page: " + name + ";";
+    return tag.replace(styleMatch[0], 'style="' + nextStyle + '"');
+  });
+
+  var pageRules = pages.map(function (page) {
+    return "@page " + page.name + " { size: " + page.width + "px " + page.height + "px; margin: 0; }";
+  }).join("");
+  // A single logical size also gets the default page, so an engine that
+  // ignores the `page` property still prints one correctly sized sheet rather
+  // than falling back to a landscape default.
+  if (pages.length === 1) {
+    pageRules =
+      "@page { size: " + pages[0].width + "px " + pages[0].height + "px; margin: 0; }" +
+      pageRules;
+  }
+
+  var printCss =
+    "<style>" + pageRules +
+    "html,body{margin:0!important;padding:0!important;background:var(--id-surface-solid,#fff)!important;}" +
+    "@media print{" +
+    ".slide{margin:0!important;box-shadow:none!important;break-inside:avoid;page-break-inside:avoid;overflow:hidden;}" +
+    ".slide + .slide{break-before:page;page-break-before:always;}" +
+    "}" +
+    "</style>";
+  var doc = withPage.replace(/<\/head>/i, printCss + "</head>");
+  if (doc === withPage) doc = printCss + doc;
+  return doc;
+}
+
+window.GBSlidesPrint = {
+  pageNameFor: gbSlidePageName,
+  buildDocument: gbBuildSlidesPrintDocument
+};
+
 window.GBSlidesExport = function (event) {
   event.preventDefault();
   var form = event.target;
@@ -192,11 +346,11 @@ window.GBSlidesExport = function (event) {
   var format = formatSelect ? formatSelect.value : "pptx";
   var deck = (form.dataset && form.dataset.presentationId) ||
     window.__SLIDES_PRESENTATION_ID || "current";
-  var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-    window.localStorage.getItem("gb-access-token") ||
-    window.sessionStorage.getItem("gb-access-token") || "";
   var headers = { "Content-Type": "application/json" };
-  if (token) headers.Authorization = "Bearer " + token;
+  var security = window.GBSecurity;
+  if (security && typeof security.buildAuthHeaders === "function") {
+    headers = security.buildAuthHeaders(headers);
+  }
 
   // #3410 — animation timing lives in the deck, not in any of the export
   // formats this server writes. Say so before handing over the file.
@@ -244,14 +398,7 @@ window.GBSlidesExport = function (event) {
         return response.text();
       })
       .then(function (html) {
-        var printCss =
-          "<style>@page{size:960px 540px;margin:0;}" +
-          "html,body{margin:0!important;padding:0!important;background:var(--id-surface-solid)!important;}" +
-          ".slide{margin:0!important;box-shadow:none!important;" +
-          "page-break-after:always;break-after:page;page-break-inside:avoid;break-inside:avoid;}" +
-          ".slide:last-child{page-break-after:auto;break-after:auto;}</style>";
-        var doc = html.replace(/<\/head>/i, printCss + "</head>");
-        gbPrintHtml(doc);
+        gbPrintHtml(window.GBSlidesPrint.buildDocument(html));
         closeExportModal();
       })
       .catch(function (error) {

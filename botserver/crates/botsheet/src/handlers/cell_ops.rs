@@ -1,7 +1,9 @@
 use crate::auth::{resolve_user_id, resolve_user_name, SheetUser};
 use crate::collaboration::{broadcast_sheet_change, commit_cell_write, CellKey, WriteOutcome};
 use crate::formulas::{evaluate_formula, evaluate_formula_in};
-use crate::handlers::cascade::{preflight_recalc_workbook, recalc_after_edit, CascadeOutcome};
+use crate::handlers::cascade::{
+    preflight_recalc_with_graph, preflight_recalc_workbook, recalc_after_edit, CascadeOutcome,
+};
 use crate::handlers::cell_conflict::stale_write;
 use crate::state::SheetState;
 use crate::storage::import::create_new_spreadsheet;
@@ -15,14 +17,11 @@ use axum::{
     Json,
 };
 use botcore::shared::analytics::record_office_recalc_optional;
-use botsheet_core::dependency_graph::WorkbookDepGraph;
+use botsheet_core::dependency_graph::DepGraph;
 use botsheet_core::limits::max_recalc_cells;
 use chrono::Utc;
 use std::collections::HashMap;
 use std::sync::Arc;
-
-/// `grid_ops` prices its cascade with this helper.
-pub(crate) use crate::handlers::cascade::preflight_recalc;
 
 /// Bounds enforced across the grid (#786): the desktop grid is
 /// 1,048,576 rows × 16,384 columns.
@@ -55,6 +54,38 @@ pub(crate) fn cell_edit_blocked(
     protection.locked_cells.iter().any(|cell| cell == &key)
 }
 
+/// #4139 — one interpretation of the raw input for every write path: an
+/// explicit formula field wins over `value`, a leading apostrophe forces
+/// literal text (and is not stored), otherwise the `=` prefix is a formula.
+/// The returned tuple is `(raw input for the register, formula, force text)`.
+fn normalize_cell_input(req: &CellUpdateRequest) -> (String, Option<String>, bool) {
+    if req.text == Some(true) {
+        return (req.value.clone(), None, true);
+    }
+    if let Some(raw) = req
+        .formula
+        .as_deref()
+        .map(str::trim)
+        .filter(|formula| !formula.is_empty())
+    {
+        let formula = if raw.starts_with('=') {
+            raw.to_string()
+        } else {
+            format!("={raw}")
+        };
+        return (formula.clone(), Some(formula), false);
+    }
+    if let Some(literal) = req.value.strip_prefix('\'') {
+        return (literal.to_string(), None, true);
+    }
+    let formula = if req.value.starts_with('=') {
+        Some(req.value.clone())
+    } else {
+        None
+    };
+    (req.value.clone(), formula, false)
+}
+
 pub async fn handle_update_cell(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
@@ -75,6 +106,13 @@ pub async fn handle_update_cell(
         .await
     {
         Ok(s) => s,
+        // #3731 — a failed read is not a new workbook. Creating a blank draft
+        // here wrote it over the stored document and then applied the edit to
+        // it, so a transient storage failure turned the workbook empty. Refuse
+        // the write and let the caller retry.
+        Err(error) if !crate::handlers::sheet_is_missing(&error) => {
+            return Err(crate::handlers::sheet_storage_unavailable(&error));
+        }
         Err(_) => {
             // First edit on a brand-new sheet id: materialize a fresh document
             // in Drive so the session store can load it.
@@ -159,21 +197,36 @@ pub async fn handle_update_cell(
     // #2435: refuse the cascade before mutating, avoiding stale written values.
     let index = req.worksheet_index;
     let recalc_started = std::time::Instant::now();
-    // Multi-worksheet workbooks cascade across worksheets (#3203): build the
-    // workbook topology once here and reuse it for the pass after the write.
-    // A single-worksheet workbook keeps the per-sheet fast path.
-    let mut workbook_graph = if sheet.worksheets.len() > 1 {
-        Some(WorkbookDepGraph::build(&sheet.worksheets))
+    // Multi-worksheet workbooks cascade across worksheets (#3203). The
+    // topology is cached on the session and refreshed only for the edited
+    // cell (#3704), so a keystroke does not re-parse every formula. A
+    // single-worksheet workbook keeps the per-sheet fast path.
+    if sheet.worksheets.len() > 1 {
+        let workbook = session.lock_workbook_graph(&sheet.worksheets);
+        preflight_recalc_workbook(
+            &sheet.worksheets,
+            workbook.as_ref(),
+            index,
+            &[(req.row, req.col)],
+        )?;
     } else {
-        None
-    };
-    preflight_recalc_workbook(
-        &sheet.worksheets,
-        workbook_graph.as_ref(),
-        index,
-        &[(req.row, req.col)],
-    )?;
+        // One worksheet uses its cached graph, so even the budget check does
+        // not walk every cell before a keystroke (#3704).
+        let mut graphs = match session.dep_graphs.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if graphs.len() != sheet.worksheets.len() {
+            *graphs = sheet.worksheets.iter().map(DepGraph::build).collect();
+        }
+        preflight_recalc_with_graph(
+            &sheet.worksheets[index],
+            &graphs[index],
+            &[(req.row, req.col)],
+        )?;
+    }
 
+    let (input, formula_text, force_text) = normalize_cell_input(&req);
     // #3208 — decide the write against the authoritative version before the
     // cell is touched. A stale cursor returns the version the client missed and
     // leaves the sheet (and the register) as they were.
@@ -183,7 +236,7 @@ pub async fn handle_update_cell(
         &req.sheet_id,
         &user_id,
         CellKey::new(req.worksheet_index, req.row, req.col),
-        Some(req.value.clone()),
+        Some(input.clone()),
         req.since,
         crate::collaboration::CommitSource::UserEdit,
     )
@@ -194,20 +247,19 @@ pub async fn handle_update_cell(
     };
 
     let key = format!("{},{}", req.row, req.col);
-    let (value, formula, typed) = if req.value.starts_with('=') {
+    let (value, formula, typed) = if let Some(formula_text) = formula_text {
         let result = botsheet_core::engine::evaluate_typed_in(
-            &req.value,
+            &formula_text,
             &sheet.worksheets,
             req.worksheet_index,
         );
-        (
-            Some(result.display()),
-            Some(req.value.clone()),
-            Some(result),
-        )
+        (Some(result.display()), Some(formula_text), Some(result))
+    } else if force_text {
+        let typed = botsheet_core::engine::CellValue::Text(input.clone());
+        (Some(input.clone()), None, Some(typed))
     } else {
-        let typed = botsheet_core::engine::CellValue::parse(&req.value);
-        (Some(req.value.clone()), None, Some(typed))
+        let typed = botsheet_core::engine::CellValue::parse(&input);
+        (Some(input.clone()), None, Some(typed))
     };
 
     let worksheet = &mut sheet.worksheets[req.worksheet_index];
@@ -236,13 +288,14 @@ pub async fn handle_update_cell(
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         };
+        let mut workbook = session.lock_workbook_graph(&sheet.worksheets);
         recalc_after_edit(
             &mut sheet.worksheets,
             &mut graphs,
             index,
             &[(req.row, req.col)],
             max_recalc_cells(),
-            workbook_graph.as_mut(),
+            workbook.as_mut(),
         )
     };
     let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;
@@ -255,7 +308,7 @@ pub async fn handle_update_cell(
         &resolve_user_name(user.as_deref())?,
         req.row,
         req.col,
-        &req.value,
+        &input,
         req.worksheet_index,
         stamp.seq,
     )

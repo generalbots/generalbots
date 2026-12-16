@@ -34,19 +34,52 @@
     return node;
   };
 
+  // Keep the localized caption in its own span: the label text must survive a
+  // locale refresh and the control must stay a child, never a text overwrite.
+  function caption(key, fallback) {
+    return A.el("span", "sa-field-label", key, fallback);
+  }
+
+  // HTMLLabelElement.control is a read-only getter: assigning it throws in
+  // strict mode and aborted every audience dialog (#3896). Append the control,
+  // read the native association back, and expose it as a custom property.
+  function associate(label, control) {
+    if (control.parentNode !== label) label.appendChild(control);
+    label.controlNode = label.control || control;
+    return label;
+  }
+
   A.field = function (key, fallback, value, placeholderKey, placeholderFallback) {
-    var label = A.el("label", "sa-field", key, fallback);
+    var label = A.el("label", "sa-field");
     var input = document.createElement("input");
     input.type = "text";
     input.value = value === undefined || value === null ? "" : String(value);
     if (placeholderKey) A.labelled(input, "data-i18n-placeholder", placeholderKey, placeholderFallback);
-    label.appendChild(input);
-    label.control = input;
-    return label;
+    label.appendChild(caption(key, fallback));
+    return associate(label, input);
+  };
+
+  A.textarea = function (key, fallback, placeholderKey, placeholderFallback) {
+    var label = A.el("label", "sa-field");
+    var area = document.createElement("textarea");
+    if (placeholderKey) A.labelled(area, "data-i18n-placeholder", placeholderKey, placeholderFallback);
+    label.appendChild(caption(key, fallback));
+    return associate(label, area);
+  };
+
+  A.checkbox = function (key, fallback, checked, onChange) {
+    var label = A.el("label", "sa-check");
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = !!checked;
+    if (typeof onChange === "function") box.addEventListener("change", onChange);
+    label.appendChild(box);
+    label.appendChild(caption(key, fallback));
+    return associate(label, box);
   };
 
   A.select = function (key, fallback, entries, selected) {
-    var label = A.el("label", "sa-field", key, fallback);
+    var label = A.el("label", "sa-field");
     var control = document.createElement("select");
     entries.forEach(function (entry) {
       var option = document.createElement("option");
@@ -55,9 +88,8 @@
       if (entry[0] === selected) option.selected = true;
       control.appendChild(option);
     });
-    label.appendChild(control);
-    label.control = control;
-    return label;
+    label.appendChild(caption(key, fallback));
+    return associate(label, control);
   };
 
   A.localNote = function () {

@@ -251,13 +251,24 @@ fn collect_page(page: &PageLayout, entries: &mut Vec<StructureEntry>) {
             BlockKind::Table => (EntryKind::Table, Some(table_shape(block))),
             _ => (EntryKind::Body, None),
         };
+        // A table block may carry its words only in `cells` (the parser leaves
+        // `text` empty for those). Keep the cell text in the entry so `locate`
+        // can answer with the table instead of falling back to the page.
+        let text = match &table {
+            Some(_) if block.text.trim().is_empty() => table_rows(block)
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" "),
+            _ => block.text.clone(),
+        };
         entries.push(StructureEntry {
             page: page.page,
             block_id: block.id.clone(),
             kind,
             heading,
             heading_path: path.clone(),
-            text: block.text.clone(),
+            text,
             table,
         });
     }

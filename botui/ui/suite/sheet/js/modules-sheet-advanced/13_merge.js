@@ -50,23 +50,10 @@
   }
 
   function authHeaders(extra) {
-    const headers = extra ? Object.assign({}, extra) : {};
-    let token = "";
-    try {
-      if (typeof window.getGBAccessToken === "function") {
-        token = window.getGBAccessToken() || "";
-      }
-      if (!token) {
-        token =
-          localStorage.getItem("gb-access-token") ||
-          sessionStorage.getItem("gb-access-token") ||
-          "";
-      }
-    } catch (_) {
-      token = "";
-    }
-    if (token) headers.Authorization = "Bearer " + token;
-    return headers;
+    var headers = Object.assign({}, extra || {});
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
   }
 
   function rangePayload() {

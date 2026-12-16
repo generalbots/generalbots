@@ -19,48 +19,44 @@
     return fallback;
   }
 
-  function showFeedback(appId, msg, type) {
-    var id = String(appId || "gb-app") + "-feedback";
-    var el = document.getElementById(id);
-    if (!el) {
-      el = document.createElement("div");
-      el.id = id;
-      el.style.cssText = "position:fixed;top:16px;right:16px;padding:10px 16px;border-radius:6px;font-size:13px;z-index:var(--z-system);transition:opacity .3s";
-      document.body.appendChild(el);
-    }
-    el.textContent = msg;
-    el.style.background = type === "error" ? "#ef4444" : "#22c55e";
-    el.style.color = "#fff";
-    el.style.opacity = "1";
-    setTimeout(function () { el.style.opacity = "0"; }, 3000);
+  // #3668 — app feedback now lands on the shared GBToasts stack: identical
+  // messages are coalesced and errors stay on screen instead of fading.
+  function feedbackTitle(appId) {
+    var id = String(appId || "app");
+    return id.charAt(0).toUpperCase() + id.slice(1);
   }
 
+  function showFeedback(appId, msg, type) {
+    var kind = (type === "error" || type === "danger") ? "error" : (type || "success");
+    if (global.GBToasts && typeof global.GBToasts.show === "function") {
+      global.GBToasts.show(feedbackTitle(appId), String(msg), kind);
+      return;
+    }
+    if (typeof global.gbLogError === "function") {
+      global.gbLogError(new Error(String(msg)), "app-kit feedback");
+    } else if (global.console && typeof global.console.error === "function") {
+      global.console.error("app-kit feedback: " + msg);
+    }
+  }
+
+  // #3670 — delegate to the suite resolver. GBSecurity.getToken() owns the
+  // legacy key fallbacks (gb-ws-token, management_token, token, id_token,
+  // gb_token, management_token cookie); reading them here again would resurrect
+  // an independent credential path.
   function getAuthToken() {
     try {
+      if (global.GBSecurity && typeof global.GBSecurity.getToken === "function") {
+        var token = global.GBSecurity.getToken();
+        if (token) return token;
+      }
       if (global.GBSession && typeof global.GBSession.token === "function") {
         var sessionToken = global.GBSession.token();
         if (sessionToken) return sessionToken;
       }
-      if (global.GBSecurity && typeof global.GBSecurity.getToken === "function") {
-        var securityToken = global.GBSecurity.getToken();
-        if (securityToken) return securityToken;
-      }
       if (typeof global.getGBAccessToken === "function") {
-        var legacyToken = global.getGBAccessToken();
-        if (legacyToken) return legacyToken;
+        return global.getGBAccessToken() || null;
       }
     } catch (e) { window.gbLogError ? gbLogError(e, "getAuthToken") : console.error("getAuthToken", e); }
-    var keys = ["gb-access-token", "management_token", "token", "id_token", "gb_token"];
-    for (var i = 0; i < keys.length; i++) {
-      try {
-        var v = localStorage.getItem(keys[i]) || sessionStorage.getItem(keys[i]);
-        if (v) return v;
-      } catch (e2) { window.gbLogError ? gbLogError(e2, "getAuthToken") : console.error("getAuthToken", e2); }
-    }
-    try {
-      var match = String(document.cookie || "").match(/(?:^|;\s*)management_token=([^;]+)/);
-      if (match && match[1]) return decodeURIComponent(match[1]);
-    } catch (e3) { window.gbLogError ? gbLogError(e3, "getAuthToken") : console.error("getAuthToken", e3); }
     return null;
   }
 

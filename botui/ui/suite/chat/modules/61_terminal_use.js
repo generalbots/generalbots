@@ -107,7 +107,7 @@
             if (window.WindowManager && typeof window.WindowManager.openDeepLink === "function") {
                 window.WindowManager.openDeepLink("terminal", {});
             } else {
-                window.open("/suite/desktop.html?app=terminal", "_blank", "noopener");
+                window.GBOpen.app("terminal", {});
             }
         });
         takeoverRow.appendChild(takeoverBtn);
@@ -271,10 +271,10 @@
     overlay.id = "gb-terminal-audit";
     overlay.style.cssText = "position:fixed;inset:0;background:color-mix(in srgb, var(--id-paper) 80%, transparent);z-index:var(--z-system);display:flex;align-items:center;justify-content:center;";
     var panel = document.createElement("div");
-    panel.style.cssText = "background:var(--id-surface-solid);border:1px solid #334155;border-radius: var(--id-radius-control);width:90%;max-width:760px;max-height:80vh;overflow:auto;padding:20px;color:var(--id-muted);font:13px system-ui;";
+    panel.style.cssText = "background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:90%;max-width:760px;max-height:80vh;overflow:auto;padding:20px;color:var(--id-muted);font:13px var(--id-font-sans);";
     panel.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
       '<strong>Terminal audit trail</strong>' +
-      '<button id="gbTerminalAuditClose" style="background:#334155;border:none;border-radius: var(--id-radius-sm);color:var(--id-muted);padding:6px 12px;cursor:pointer;">Close</button></div>' +
+      '<button id="gbTerminalAuditClose" style="background:var(--id-fill);border:none;border-radius: var(--id-radius-sm);color:var(--id-muted);padding:6px 12px;cursor:pointer;">Close</button></div>' +
       '<p style="color:var(--id-muted);margin:0 0 12px;">Last 50 commands · retained 90 days. Denied requests are listed too.</p>' +
       '<div id="gbTerminalAuditBody">Loading…</div>';
     overlay.appendChild(panel);
@@ -300,7 +300,7 @@
       body.innerHTML = '<table style="width:100%;border-collapse:collapse;">' +
         '<thead><tr style="text-align:left;color:var(--id-muted);"><th style="padding:6px;">When</th><th>Command</th><th>Decision</th><th>Exit</th></tr></thead><tbody>' +
         entries.map(function (entry) {
-          return '<tr style="border-top:1px solid #334155;">' +
+          return '<tr style="border-top:1px solid var(--id-line);">' +
             '<td style="padding:6px;color:var(--id-muted);">' + escapeHtml(entry.created_at || "") + '</td>' +
             '<td style="padding:6px;"><code>' + escapeHtml(entry.command || "") + '</code></td>' +
             '<td style="padding:6px;">' + escapeHtml(entry.decision || "") + '</td>' +

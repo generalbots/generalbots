@@ -39,6 +39,7 @@ var css = read("botui/ui/suite/tickets/tickets-triage.css");
 var queueJs = read("botui/ui/suite/tickets/tickets-queue.js");
 var pane = read("botui/ui/suite/tickets/tickets-pane.js");
 var partial = read("botui/ui/suite/tickets/partials/sla.html");
+var page = read("botui/ui/suite/tickets/tickets.html");
 
 check("the SLA queue is ordered by the first unmet deadline", function () {
   assert(server.indexOf("response_deadline") >= 0, "response deadline");
@@ -80,8 +81,12 @@ check("reply posts through the UI route and returns the rendered case", function
 check("the pane distinguishes reply from internal note and never auto-posts", function () {
   assert(pane.indexOf("tickets-audience-reply") >= 0, "reply audience");
   assert(pane.indexOf("tickets-audience-internal") >= 0, "internal audience");
-  assert(pane.indexOf('"hx-post", "hx-target", "hx-swap"') >= 0, "drops htmx post");
+  assert(pane.indexOf('document.addEventListener("submit", onSubmitCapture, true)') >= 0,
+    "claims the submit in the capture phase, before htmx");
+  assert(pane.indexOf('"Content-Type": "application/json"') >= 0, "posts JSON");
   assert(pane.indexOf("is_internal: internal") >= 0, "sends a boolean");
+  assert(page.indexOf('id="ticket-detail" hx-ext="json-enc"') >= 0,
+    "the rendered form also falls back to json-enc");
   assert(pane.indexOf("gbLogError") >= 0, "logs a failed save");
 });
 

@@ -87,6 +87,7 @@ require("./webtest-office-fidelity/101_office_per_user_undo");
 require("./webtest-office-fidelity/102_sheet_recalc_report");
 require("./webtest-office-fidelity/103_sheet_anchored_undo");
 require("./webtest-office-fidelity/104_slides_anchored_undo");
+require("./webtest-office-fidelity/105_calendar_standalone_shared");
 require("./webtest-office-fidelity/30_coverage");
 
 harness.finish();

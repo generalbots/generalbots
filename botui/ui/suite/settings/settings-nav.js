@@ -31,6 +31,12 @@
     return !!rail && rail.classList.contains("open");
   }
 
+  // #3658 — inside the shared frame the compact select is the only navigation,
+  // so the legacy off-canvas drawer never opens a second one.
+  function frameActive() {
+    return !!(document.querySelector && document.querySelector(".settings-layout.gb-frame"));
+  }
+
   function setState(open) {
     var rail = sidebar();
     var shade = overlay();
@@ -49,7 +55,7 @@
   }
 
   function open() {
-    if (!mediaCompact()) return;
+    if (frameActive() || !mediaCompact()) return;
     lastFocused = document.activeElement;
     setState(true);
     var rail = sidebar();

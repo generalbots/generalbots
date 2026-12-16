@@ -6,8 +6,26 @@ var soUndoStack = [];
 var soRedoStack = [];
 var SO_UNDO_LIMIT = 100;
 
+// #3883 — the fallback is the only text every provider guarantees. With no
+// translation provider loaded (the issue's repro: slides.html opened without
+// one) soT returned it verbatim, and the cloud tOr returns it untouched when
+// the catalog has no entry (botui/ui/cloud/js/i18n-lite.js:126), so every
+// label shipped a literal "{n}". Fill the placeholders here too; an
+// already-translated value has no tokens left and passes through unchanged.
+function soInterpolate(text, params) {
+  var value = text == null ? "" : String(text);
+  if (!params || typeof params !== "object") return value;
+  Object.keys(params).forEach(function (name) {
+    value = value.split("{" + name + "}").join(String(params[name]));
+    // gbT entries may use the Fluent-style {$name} form (i18n-lite.js:120).
+    value = value.split("{$" + name + "}").join(String(params[name]));
+  });
+  return value;
+}
 function soT(key, fallback, params) {
-  return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  if (text == null) text = fallback == null ? key : fallback;
+  return soInterpolate(text, params);
 }
 
 function soScope() {
@@ -51,13 +69,26 @@ function soSave(name, value) {
 
 function soSlides() {
   var host = so$("#sidebar-thumbs");
-  var thumbs = host ? so$$(".sl-thumb", host) : [];
+  var thumbs = [];
+  if (host) {
+    // #3806 — a windowed rail keeps only the visible slice in the DOM; its
+    // model is the order source, so ask it for every thumbnail (mounted or
+    // detached) instead of reading the live children only.
+    var api = typeof window !== "undefined" ? window.GBSlidesThumbWindow : null;
+    if (api && typeof api.nodes === "function" && typeof api.active === "function" && api.active(host)) {
+      thumbs = api.nodes(host, ".sl-thumb") || [];
+    } else {
+      thumbs = so$$(".sl-thumb", host);
+    }
+  }
   var list = [];
   thumbs.forEach(function (thumb, position) {
-    var raw = thumb.getAttribute("data-index") || thumb.getAttribute("data-slide");
+    var resolved = thumb && thumb.closest ? thumb.closest(".sl-thumb") : thumb;
+    if (!resolved) return;
+    var raw = resolved.getAttribute("data-index") || resolved.getAttribute("data-slide");
     var index = parseInt(raw, 10);
     if (!isFinite(index)) index = position;
-    list.push({ index: index, thumb: thumb, elements: so$$(".sl-element", thumb), canvasElements: [] });
+    list.push({ index: index, thumb: resolved, elements: so$$(".sl-element", resolved), canvasElements: [] });
   });
   if (!list.length) {
     var fallbackCanvas = so$("#slide-canvas") || document.getElementById("slide-canvas");
@@ -259,28 +290,40 @@ function soConfirm(options) {
   });
 }
 
+// #3806 — a history record moves between stacks only after its restoration
+// succeeded. Popping first lost the only entry able to retry a failed restore
+// (the detached pair then stayed deleted with no way back).
+function soPeekHistory(stack) {
+  return stack.length ? stack[stack.length - 1] : null;
+}
 function soUndo() {
-  var action = soUndoStack.pop();
+  var action = soPeekHistory(soUndoStack);
   if (!action) { soStatus(soT("slides-outline-nothing-to-undo", "Nothing to undo")); return; }
   try {
     action.undo();
-    soRedoStack.push(action);
-    soStatus(soT("slides-outline-undone", "Undone: {action}", { action: action.label }));
   } catch (error) {
     soStatus(soT("slides-outline-undo-failed", "Undo failed"));
+    soUpdateUndoUI();
+    return;
   }
+  soUndoStack.pop();
+  soRedoStack.push(action);
+  soStatus(soT("slides-outline-undone", "Undone: {action}", { action: action.label }));
   soUpdateUndoUI();
 }
 function soRedo() {
-  var action = soRedoStack.pop();
+  var action = soPeekHistory(soRedoStack);
   if (!action) { soStatus(soT("slides-outline-nothing-to-redo", "Nothing to redo")); return; }
   try {
     action.redo();
-    soUndoStack.push(action);
-    soStatus(soT("slides-outline-redone", "Redone: {action}", { action: action.label }));
   } catch (error) {
     soStatus(soT("slides-outline-redo-failed", "Redo failed"));
+    soUpdateUndoUI();
+    return;
   }
+  soRedoStack.pop();
+  soUndoStack.push(action);
+  soStatus(soT("slides-outline-redone", "Redone: {action}", { action: action.label }));
   soUpdateUndoUI();
 }
 function soPushUndo(action) {

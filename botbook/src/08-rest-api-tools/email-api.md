@@ -290,16 +290,25 @@ row (`send_email.rs:325`).
 
 | Method | Path | Answer |
 |---|---|---|
-| GET | `/api/email/tracking/pixel/:tracking_id` | the 43-byte GIF; records `read_at`, `read_count`, `first_read_ip`, `last_read_ip`, `user_agent` |
+| GET | `/api/email/tracking/pixel/:tracking_id` | the 43-byte GIF; records a load event, `read_count`, `last_activity_at` and, when the load looks human, `is_read`/`eligible_read_count` |
 | GET | `/api/email/tracking/status/:tracking_id` | `ApiResponse<TrackingStatusResponse>` |
-| GET | `/api/email/tracking/list` | `ApiResponse<TrackingStatusResponse[]>`; `account_id`, `limit`, `offset`, `filter=all|read|unread` |
+| GET | `/api/email/tracking/list` | `ApiResponse<TrackingStatusResponse[]>`; `account_id` (narrows to one of the caller's own mailboxes), `limit`, `offset`, `filter` (`read`, `unread`, `unknown`) |
 | GET | `/api/email/tracking/stats` | `ApiResponse<TrackingStatsResponse>` |
 
-`TrackingStatusResponse` is `tracking_id`, `to_email`, `subject`, `sent_at`,
-`is_read`, `read_at`, `read_count` (`types.rs:54-63`); the stats are
-`total_sent`, `total_read`, `read_rate` (a percentage) and
-`avg_time_to_read_hours` (nullable). The reader's IP is stored but never logged
-(`tracking.rs:120`).
+Both status and list join `sent_email_tracking` to `user_email_accounts` and
+filter by `a.user_id` for an active mailbox, so a row is only returned to the
+account owner; the optional `account_id` parameter narrows that set and can
+never widen it (`handlers/tracking.rs:369-374`, `488-502`).
+`TrackingStatusResponse` carries `tracking_id`, `account_id` (the owning mailbox
+id, an identifier and not a credential), `to_email`, `subject`, `sent_at`,
+`is_read`, `read_at`, `read_count`, `eligible_read_count`, `estimated_opens`,
+`unknown_loads`, `confidence`, `uncertain`, `last_activity_at`, `expires_at` and
+`revoked_at` (`types.rs:137-166`). The stats are `total_sent`, `total_read`,
+`read_rate` (a percentage), `avg_time_to_read_hours` (nullable) and
+`estimated_opens`.
+
+The legacy `first_read_ip`, `last_read_ip` and `user_agent` columns remain for
+old rows, but the pixel path stores no IP and no user agent.
 
 `/api/email/latest` and `GET /api/email/campaign/:id` are placeholders that
 answer `{"success": false, "message": "Please use the new /api/email/list

@@ -11,15 +11,12 @@ use std::sync::Arc;
 
 use botcore::shared::state::AppState;
 
-/// #2530 Phase 3 — content-free view of the memory-admission policy. The
-/// cgroup ceiling and derived request budget are read once on first use and
-/// cached; no document bytes, names or tenant ids ever enter this snapshot.
-static ADMISSION: std::sync::OnceLock<botcore::MemoryAdmission> = std::sync::OnceLock::new();
-
+/// #2530 Phase 3 — content-free view of the memory-admission policy. It reads
+/// the same process-wide gate every Office route admits through (#3717), so
+/// the health numbers are the budget, queue and tenant shares actually in
+/// force; no document bytes, names or tenant ids ever enter the snapshot.
 pub fn admission_snapshot() -> botcore::AdmissionSnapshot {
-    ADMISSION
-        .get_or_init(botcore::MemoryAdmission::from_system)
-        .snapshot()
+    botcore::shared::memory_admission::process_admission().snapshot()
 }
 
 /// How long the anonymous `/health` surface reuses one Vault probe. The route
@@ -54,7 +51,7 @@ async fn cached_vault_health() -> botcoresecrets::VaultHealth {
 /// GET /ready — dependency-aware readiness for load balancers and the sidecar.
 pub async fn health_ready(
     State(state): State<Arc<AppState>>,
-) -> (StatusCode, Json<serde_json::Value>) {
+) -> axum::response::Response {
     super::readiness::readiness_response(&state).await
 }
 

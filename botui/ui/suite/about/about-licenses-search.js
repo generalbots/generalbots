@@ -6,10 +6,15 @@
   var state = { licenseRecord: "", licenses: [], trigger: null, loaded: false };
 
   function t(key, fallback, params) {
-    var value = window.gbT ? window.gbT(key, fallback) : fallback;
+    var value = typeof window.gbT === 'function'
+      ? window.gbT(key, fallback, params)
+      : fallback;
     if (!params) return value;
     Object.keys(params).forEach(function (name) {
-      value = value.split("{" + name + "}").join(String(params[name]));
+      value = String(value).replace(
+        new RegExp('\\{\\s*\\$?' + name + '\\s*\\}', 'g'),
+        String(params[name])
+      );
     });
     return value;
   }
@@ -50,26 +55,31 @@
 
   function ensureData() {
     if (state.loaded) return Promise.resolve(state.licenses);
-    state.loaded = true;
+    if (state.pending) return state.pending;
+    var retry = $("gb-licenses-retry");
+    show(retry, false);
     var status = $("gb-licenses-status");
     if (status) status.textContent = t("about-licenses-loading", "Loading license record...");
-    return Promise.all([
+    state.pending = Promise.all([
       fetch("/suite/about/licenses/NOTICE", { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).catch(function () { return ""; }),
       fetch("/suite/about/licenses/LICENSES-desktop.md", { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).catch(function () { return ""; })
     ]).then(function (result) {
-      state.licenseRecord = result[1] || "";
+      state.loaded = Boolean(result[0].trim() && result[1].trim());
+      if (result[1]) state.licenseRecord = result[1];
       var notice = $("gb-licenses-notice");
       var record = $("gb-licenses-record");
       if (notice && result[0]) notice.textContent = result[0];
       if (record && state.licenseRecord) record.textContent = state.licenseRecord;
       state.licenses = parseLicenses(state.licenseRecord);
       if (status) {
-        status.textContent = state.licenses.length
+        status.textContent = state.loaded
           ? ""
           : t("about-licenses-unavailable", "The license record is not available in this build.");
       }
+      show(retry, !state.loaded);
       return state.licenses;
-    });
+    }).finally(function () { state.pending = null; });
+    return state.pending;
   }
 
   function render(query) {
@@ -103,10 +113,11 @@
     if (!panel) return;
     state.trigger = state.trigger || document.activeElement;
     panel.hidden = false;
+    var search = $("gb-licenses-search");
+    if (search && query) search.value = query;
     ensureData().then(function () {
-      var search = $("gb-licenses-search");
-      if (search && query) search.value = query;
-      render(search ? search.value : "");
+      if (panel.hidden) return;
+      refresh();
       var heading = $("gb-licenses-heading");
       if (heading) {
         heading.setAttribute("tabindex", "-1");
@@ -133,6 +144,18 @@
   }
 
   function bind() {
+    var retry = $("gb-licenses-retry");
+    if (retry && retry.dataset.bound !== "1") {
+      retry.dataset.bound = "1";
+      retry.addEventListener("click", function () {
+        ensureData().then(function () {
+          refresh();
+          var target = retry.hidden ? $("gb-licenses-search") : retry;
+          var panel = $("gb-licenses-panel");
+          if (target && panel && !panel.hidden) target.focus();
+        });
+      });
+    }
     var closeButton = $("gb-licenses-close");
     if (closeButton && closeButton.dataset.bound !== "1") {
       closeButton.dataset.bound = "1";

@@ -19,7 +19,7 @@ pub mod storage;
 pub use evidence::{decode_data_url, inspect, ImageEvidence, MAX_IMAGE_BYTES};
 pub use layout::{
     parse_document, Block, BlockKind, BoundingBox, DocumentLayout, LayoutError, LayoutOcrEngine,
-    LayoutSource, PageLayout, PageStatus, ParseOptions, SourceKind, TableCell,
+    LayoutSource, PageLayout, PageStatus, ParseOptions, ReviewWord, SourceKind, TableCell,
 };
 pub use queue::{JobStatus, LayoutJob, LayoutQueue};
 pub use routes::configure;

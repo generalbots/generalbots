@@ -8,16 +8,47 @@
  * measured on a live run.
  *
  * Usage:
- *   node .github/scripts/a11y_perf_gate.mjs <url> [--require-desktop]
+ *   GB_CDP_URL=http://127.0.0.1:9222 node .github/scripts/a11y_perf_gate.mjs <url> [--require-desktop]
+ *   CHROME_PATH=/usr/bin/google-chrome node .github/scripts/a11y_perf_gate.mjs <url> [--require-desktop]
+ *
+ * The gate never uses Playwright's browser cache. Either an installed
+ * Chrome/Chromium is found on PATH (CHROME_PATH overrides), or a Chrome
+ * DevTools endpoint is supplied with GB_CDP_URL/CDP_URL. With neither, it exits
+ * with a "no CDP endpoint" error instead of silently skipping the audit.
  *
  * `--require-desktop` also fails when the audited page redirected away from
  * the requested shell URL. The botserver-served job sets it so a redirect to
  * /suite/login.html can never be mistaken for a passing desktop page.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+
+// No bundled or cached browser is used here. The gate runs against a Chrome
+// that the caller started (GB_CDP_URL / CDP_URL), or against a Chrome already
+// installed on PATH (CHROME_PATH overrides the lookup). The browser cache that
+// Playwright would download is deliberately not probed: this repository bans
+// Playwright/Puppeteer/Selenium, so the gate must never depend on a browser
+// that only exists because one of them downloaded it.
+const CDP_URL = process.env.GB_CDP_URL || process.env.CDP_URL || "";
+
+function onPath(names) {
+  for (const name of names) {
+    try {
+      const found = execFileSync("sh", ["-c", `command -v ${name}`], {
+        encoding: "utf8",
+      }).trim();
+      if (found) return found;
+    } catch {
+      // not on PATH
+    }
+  }
+  return null;
+}
 
 function findChrome() {
+  if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) {
+    return process.env.CHROME_PATH;
+  }
   const fixed = [
     "/usr/bin/google-chrome",
     "/usr/bin/google-chrome-stable",
@@ -26,22 +57,38 @@ function findChrome() {
     "/opt/google/chrome/chrome",
   ];
   for (const path of fixed) if (existsSync(path)) return path;
-  const playwright = `${process.env.HOME}/.cache/ms-playwright`;
-  if (existsSync(playwright)) {
-    for (const entry of readdirSync(playwright)) {
-      for (const rel of ["chrome-linux64/chrome", "chrome-linux/chrome"]) {
-        const path = `${playwright}/${entry}/${rel}`;
-        if (existsSync(path)) return path;
-      }
-    }
-  }
-  return null;
+  return onPath(["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]);
 }
 
-if (!process.env.CHROME_PATH) {
-  const chrome = findChrome();
-  if (chrome) process.env.CHROME_PATH = chrome;
+function cdpTarget(url) {
+  try {
+    const parsed = new URL(url);
+    if (!["http:", "https:", "ws:", "wss:"].includes(parsed.protocol)) return null;
+    const secure = parsed.protocol === "https:" || parsed.protocol === "wss:";
+    return {
+      hostname: parsed.hostname,
+      port: parsed.port || (secure ? "443" : "80"),
+    };
+  } catch {
+    return null;
+  }
 }
+
+// Lighthouse only drives Chromium over CDP. An installed Firefox is not enough
+// on its own; point GB_CDP_URL at the Chrome DevTools endpoint instead.
+const chrome = findChrome();
+const firefox = onPath(["firefox"]);
+const cdp = cdpTarget(CDP_URL);
+if (!chrome && !cdp) {
+  const seen = firefox ? `Firefox found at ${firefox}, but Lighthouse audits Chromium only. ` : "";
+  console.error(
+    `no CDP endpoint: ${seen}set GB_CDP_URL to a running Chrome DevTools endpoint ` +
+      "(for example http://127.0.0.1:9222) or install Chrome/Chromium on PATH " +
+      "and set CHROME_PATH. The Playwright browser cache is never used.",
+  );
+  process.exit(1);
+}
+if (chrome) process.env.CHROME_PATH = chrome;
 
 const args = process.argv.slice(2);
 const requireDesktop = args.includes("--require-desktop");
@@ -50,20 +97,25 @@ const url = args.find((arg) => !arg.startsWith("--")) ||
 // Unique per process: concurrent gate runs must not read each other's report.
 const out = `/tmp/lighthouse-gate-${process.pid}.json`;
 
-execFileSync(
-  "npx",
-  [
-    "-y",
-    "lighthouse@13",
-    url,
-    "--output=json",
-    `--output-path=${out}`,
-    "--only-categories=accessibility,performance",
-    "--quiet",
-    "--chrome-flags=--headless --no-sandbox --disable-gpu",
-  ],
-  { stdio: "inherit" },
-);
+const lighthouseArgs = [
+  "-y",
+  "lighthouse@13",
+  url,
+  "--output=json",
+  `--output-path=${out}`,
+  "--only-categories=accessibility,performance",
+  "--quiet",
+];
+if (cdp) {
+  // Connect to the supplied Chrome; it was started by the caller.
+  lighthouseArgs.push(`--port=${cdp.port}`);
+  if (!["localhost", "127.0.0.1", "::1"].includes(cdp.hostname)) {
+    lighthouseArgs.push(`--hostname=${cdp.hostname}`);
+  }
+} else {
+  lighthouseArgs.push("--chrome-flags=--headless --no-sandbox --disable-gpu");
+}
+execFileSync("npx", lighthouseArgs, { stdio: "inherit" });
 
 const report = JSON.parse(readFileSync(out, "utf8"));
 if (process.env.A11Y_KEEP_REPORT === "1") {

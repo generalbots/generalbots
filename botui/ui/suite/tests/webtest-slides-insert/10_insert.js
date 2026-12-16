@@ -277,7 +277,7 @@ test("RUNTIME: init adopts the legacy button and binds the Ctrl+Alt+I shortcut",
 
 test("RUNTIME: typeOf maps insert kinds onto the existing element API", function () {
   var expected = {
-    image: "image", video: "image", chart: "chart", table: "table",
+    image: "image", video: "video", chart: "chart", table: "table",
     shape: "shape", diagram: "shape", text: "text", icon: "text",
     equation: "text", field: "text", layout: "text", reuse: "text",
   };

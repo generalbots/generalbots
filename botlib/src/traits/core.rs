@@ -21,6 +21,9 @@ pub type BoxFutureOptionDriveMeta = std::pin::Pin<
 >;
 pub type BoxFutureDriveList =
     std::pin::Pin<Box<dyn std::future::Future<Output = Result<DriveListResult, String>> + Send>>;
+pub type BoxFutureDriveChildrenPage = std::pin::Pin<
+    Box<dyn std::future::Future<Output = Result<DriveChildrenPage, String>> + Send>,
+>;
 pub type BoxFutureOptionValue = std::pin::Pin<
     Box<dyn std::future::Future<Output = Result<Option<serde_json::Value>, String>> + Send>,
 >;
@@ -235,6 +238,19 @@ impl DriveListResult {
     }
 }
 
+/// One bounded page of immediate children (#3730).
+///
+/// `objects` are direct files only, never descendants: the storage request
+/// uses `/` as its delimiter. `common_prefixes` are the direct folders. The
+/// page carries the provider's continuation token so the caller can fetch the
+/// next page without listing everything and slicing it in memory.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct DriveChildrenPage {
+    pub objects: Vec<DriveListEntry>,
+    pub common_prefixes: Vec<String>,
+    pub next_cursor: Option<String>,
+}
+
 pub trait DriveRepository: Send + Sync + Debug {
     fn put_object(
         &self,
@@ -281,6 +297,28 @@ pub trait DriveRepository: Send + Sync + Debug {
         prefix: &str,
         delimiter: Option<&str>,
     ) -> BoxFutureDriveList;
+
+    /// List one bounded page of immediate children (#3730).
+    ///
+    /// The default keeps non-storage implementations (tests, no-op backends)
+    /// source-compatible. `S3Repository` overrides it with a single delimiter
+    /// request so a deep folder never enumerates its descendants.
+    fn list_children_page(
+        &self,
+        bucket: &str,
+        prefix: &str,
+        continuation: Option<String>,
+        limit: usize,
+    ) -> BoxFutureDriveChildrenPage {
+        let _ = (bucket, prefix, continuation, limit);
+        Box::pin(async {
+            Ok(DriveChildrenPage {
+                objects: Vec::new(),
+                common_prefixes: Vec::new(),
+                next_cursor: None,
+            })
+        })
+    }
 
     fn upload_file(
         &self,

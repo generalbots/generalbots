@@ -15,3 +15,5 @@ sheet-dv-operator = 运算符
 sheet-dv-value = 值
 sheet-dv-value2 = 第二个值（用于介于）
 sheet-dv-error = 错误消息
+sheet-cf-between-limits-required = 请输入最小值和最大值。
+sheet-cf-between-order = 结束值必须大于或等于起始值。

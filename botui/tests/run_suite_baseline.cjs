@@ -115,10 +115,11 @@ function isolate(record, baseDir) {
 function classify(record, result) {
   if (result.error && (result.error.code === "ETIMEDOUT" || result.signal === "SIGTERM")) return "timeout";
   if (result.status === 0) return "passed";
+  if (result.status === browser.EXIT_SKIP) return "skipped";
   if (record.category === "browser") {
     if (result.status === browser.EXIT_LAUNCH) return "launch-failure";
     const output = String(result.stderr || "") + String(result.stdout || "");
-    if (/LAUNCH-FAIL|CHROMIUM_|PLAYWRIGHT_UNAVAILABLE/.test(output)) return "launch-failure";
+    if (/LAUNCH-FAIL|CDP_ENDPOINT_|CDP_NOT_BROWSER/.test(output)) return "launch-failure";
   }
   return "failed";
 }
@@ -165,10 +166,10 @@ function runAppContract(timeout, baseDir) {
   };
 }
 
-function verifyBrowser() {
+async function verifyBrowser() {
   try {
-    const verified = browser.verifyChromium(process.env);
-    return { ok: true, executablePath: verified.executablePath, version: verified.version };
+    const found = await browser.detectBrowser(process.env);
+    return { ok: true, browser: found.browser, endpoint: found.endpoint };
   } catch (error) {
     return { ok: false, code: error.code || "UNKNOWN", message: error.message };
   }
@@ -180,7 +181,7 @@ function tailLines(text, limit) {
 }
 
 function totals(entries) {
-  const out = { passed: 0, failed: 0, "launch-failure": 0, timeout: 0, missing: 0, "static-failure": 0 };
+  const out = { passed: 0, failed: 0, "launch-failure": 0, timeout: 0, missing: 0, "static-failure": 0, skipped: 0 };
   entries.forEach((entry) => { out[entry.status] = (out[entry.status] || 0) + 1; });
   return out;
 }
@@ -192,34 +193,40 @@ function printCategory(name, entries) {
     String(t.passed).padStart(4) + " passed  " +
     String(t.failed).padStart(3) + " failed  " +
     String(t["launch-failure"]).padStart(2) + " launch  " +
+    String(t.skipped).padStart(2) + " skipped  " +
     String(t.timeout).padStart(2) + " timeout  " +
     String(t.missing).padStart(2) + " missing" +
     (t["static-failure"] ? "  " + t["static-failure"] + " static" : ""),
   );
 }
 
-function main() {
+async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const started = Date.now();
   const label = branchLabel(opts);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "gb-suite-" + stamp + "-"));
   const records = discover(opts);
-  const chromium = records.some((r) => r.category === "browser") ? verifyBrowser() : null;
+  const browserInfo = records.some((r) => r.category === "browser") ? await verifyBrowser() : null;
 
   console.log(`Suite baseline "${label}"`);
-  if (chromium) {
-    console.log(chromium.ok ? `  chromium: ${chromium.version} (${chromium.executablePath})` : `  chromium: ${chromium.code} — ${chromium.message}`);
+  if (browserInfo) {
+    console.log(browserInfo.ok
+      ? `  browser: ${browserInfo.browser} (${browserInfo.endpoint})`
+      : `  browser: ${browserInfo.code} — ${browserInfo.message}`);
   }
 
+  const noBrowser = Boolean(browserInfo) && !browserInfo.ok && browser.NO_BROWSER_CODES.indexOf(browserInfo.code) !== -1;
   const entries = [];
   records.forEach((record) => {
-    if (record.category === "browser" && chromium && !chromium.ok) {
+    if (record.category === "browser" && browserInfo && !browserInfo.ok) {
       entries.push({
         record,
-        status: "launch-failure",
+        status: noBrowser ? "skipped" : "launch-failure",
         duration: 0,
-        output: `LAUNCH-FAIL ${chromium.code}: ${chromium.message}`,
+        output: noBrowser
+          ? `SKIP ${record.file}: no Chrome/Firefox DevTools browser (${browserInfo.code})`
+          : `LAUNCH-FAIL ${browserInfo.code}: ${browserInfo.message}`,
         dir: "",
       });
       return;
@@ -251,8 +258,8 @@ function main() {
     : (summary["launch-failure"] ? 2 : 0);
   console.log(
     `Totals: ${summary.passed} passed, ${summary.failed} failed, ` +
-    `${summary["launch-failure"]} launch failures, ${summary.timeout} timeouts, ` +
-    `${summary.missing} missing`,
+    `${summary["launch-failure"]} launch failures, ${summary.skipped} skipped, ` +
+    `${summary.timeout} timeouts, ${summary.missing} missing`,
   );
 
   const report = {
@@ -260,12 +267,12 @@ function main() {
     label,
     started_at: new Date(started).toISOString(),
     duration_ms: Date.now() - started,
-    chromium,
+    browser: browserInfo,
     options: { only: opts.only, with_app_contract: opts.withAppContract, require_all: opts.requireAll },
     totals: summary,
     categories: ["node", "browser", "shared-ui", "app-contract"]
       .map((category) => ({ category, totals: totals(entries.filter((entry) => entry.record.category === category)) }))
-      .filter((item) => item.totals.passed + item.totals.failed + item.totals["launch-failure"] + item.totals.timeout + item.totals.missing + item.totals["static-failure"] > 0),
+      .filter((item) => item.totals.passed + item.totals.failed + item.totals["launch-failure"] + item.totals.skipped + item.totals.timeout + item.totals.missing + item.totals["static-failure"] > 0),
     tests: entries.map((entry) => ({
       file: entry.record.file,
       category: entry.record.category,
@@ -281,7 +288,7 @@ function main() {
 
   if (!opts.keep) {
     entries.forEach((entry) => {
-      if (entry.dir && (entry.status === "passed" || entry.status === "missing")) {
+      if (entry.dir && (entry.status === "passed" || entry.status === "missing" || entry.status === "skipped")) {
         fs.rmSync(entry.dir, { recursive: true, force: true });
       }
     });
@@ -289,4 +296,7 @@ function main() {
   process.exit(exitCode);
 }
 
-main();
+main().catch((error) => {
+  console.error(error);
+  process.exit(browser.EXIT_HARNESS);
+});

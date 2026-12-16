@@ -23,6 +23,7 @@
         chat: null,
         live: true,
         lastMinute: "",
+        draftGenerated: "",
     };
 
     function t(key, fallback, params) {
@@ -117,9 +118,39 @@
         }
     }
 
+    // #3684 — one concise working-hours band: 09:00-17:00 in each pinned
+    // zone, with that zone's current time and whether the shared instant is
+    // inside it. Kept next to the zone list so a meeting time is readable.
+    function zoneTime(zone, instant) {
+        try {
+            return new Intl.DateTimeFormat("en-GB", {
+                timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false
+            }).format(instant);
+        } catch (error) { return ""; }
+    }
+
+    function renderWorkband() {
+        var host = el("gb-clock-workband");
+        if (!host) return;
+        var zones = state.zones.length
+            ? state.zones.map(function (item) { return item.id; })
+            : [localZone()];
+        var start = "09:00";
+        var end = "17:00";
+        host.textContent = t("clock-workband-label", "Working hours") + " " + start + "–" + end + " · " +
+            zones.map(function (zone) {
+                var now = zoneTime(zone, state.instant);
+                var hour = parseInt(String(now).slice(0, 2), 10);
+                var inside = !isNaN(hour) && hour >= 9 && hour < 17;
+                return zone + " " + now + " " + t(inside ? "clock-workband-in" : "clock-workband-out",
+                    inside ? "within" : "outside");
+            }).join(" · ");
+    }
+
     function render() {
         renderZones();
         syncInputs();
+        renderWorkband();
     }
 
     function pinZone() {
@@ -136,18 +167,42 @@
         if (status) status.textContent = '';
     }
 
+    function showDraftStale() {
+        var refresh = el('gb-clock-refresh-draft');
+        if (refresh) refresh.hidden = false;
+        showStatus(t('clock-draft-stale',
+            'The selected time changed. Refresh the time block to keep your manual notes.'));
+    }
+
+    function clearDraftStale() {
+        var refresh = el('gb-clock-refresh-draft');
+        if (refresh) refresh.hidden = true;
+    }
+
     function setInstant(next, live) {
         if (!(next instanceof Date) || isNaN(next.getTime())) return;
+        var draftPanel = el('gb-clock-calendar-draft');
+        var draftField = el('gb-clock-draft-text');
+        var draftWasGenerated = draftField && draftField.value === state.draftGenerated;
         state.instant = next;
         state.live = live === true;
         render();
+        if (draftPanel && draftField && !draftPanel.hidden) {
+            if (draftWasGenerated || !draftField.value) {
+                state.draftGenerated = draftText();
+                draftField.value = state.draftGenerated;
+                clearDraftStale();
+            } else {
+                showDraftStale();
+            }
+        }
         updateChat();
     }
 
     function now() {
-        setInstant(new Date(), true);
         var status = el('gb-clock-compare-status');
         if (status) status.textContent = '';
+        setInstant(new Date(), true);
     }
 
     function formatLocal(instant) {
@@ -172,9 +227,33 @@
         var panel = el('gb-clock-calendar-draft');
         var text = el('gb-clock-draft-text');
         if (!panel || !text) return;
-        text.value = draftText();
+        if (!text.value || text.value === state.draftGenerated) {
+            state.draftGenerated = draftText();
+            text.value = state.draftGenerated;
+            clearDraftStale();
+        } else if (text.value !== state.draftGenerated) {
+            showDraftStale();
+        }
         panel.hidden = false;
         text.focus();
+    }
+
+    /* #4053 — refresh only the generated time/zone block. Every character the
+       user added after it is carried over once, and the snapshot is advanced
+       so Copy now uses the selected instant. */
+    function refreshDraft() {
+        var text = el('gb-clock-draft-text');
+        var panel = el('gb-clock-calendar-draft');
+        if (!text || (panel && panel.hidden)) return;
+        var current = text.value;
+        var previous = state.draftGenerated;
+        var note = "";
+        if (previous && current.indexOf(previous) === 0) note = current.slice(previous.length);
+        else if (current && current !== previous) note = "\n" + current;
+        state.draftGenerated = draftText();
+        text.value = state.draftGenerated + note;
+        clearDraftStale();
+        showStatus(t('clock-draft-updated', 'Time block updated. Your notes were kept.'));
     }
 
     function chatZones() {
@@ -280,6 +359,7 @@
         var exact = el('gb-clock-exact');
         var calendar = el('gb-clock-calendar');
         var copy = el('gb-clock-copy-draft');
+        var refresh = el('gb-clock-refresh-draft');
         var open = el('gb-clock-open-calendar');
         if (pin) pin.addEventListener('click', pinZone);
         if (back) back.addEventListener('click', now);
@@ -293,6 +373,7 @@
             if (!isNaN(next.getTime())) setInstant(next);
         });
         if (calendar) calendar.addEventListener('click', openDraft);
+        if (refresh) refresh.addEventListener('click', refreshDraft);
         if (copy) copy.addEventListener('click', copyDraft);
         if (open) open.addEventListener('click', openCalendar);
         bindChat();
@@ -312,6 +393,7 @@
 
     window.GBClockCompare = {
         draftText: draftText,
+        refreshDraft: refreshDraft,
         chatContext: chatContext,
         setInstant: setInstant,
         get state() { return state; },

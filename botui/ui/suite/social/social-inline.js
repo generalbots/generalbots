@@ -1,17 +1,12 @@
 "use strict";
 
-// #3516 — inline post composer for the selected community feed.
-//
-// Destination and audience stay visible while writing, the preview is a
-// compact rendering of the post, drafts are independent per community, and
-// publishing requires an explicit action. Attachments are reported as
-// unsupported instead of pretending an upload exists. The contextual Chat
-// handoff reviews a selection, keeps the post draft untouched and never sends.
+// #3516 — per-community drafts, explicit publication and private Chat handoff.
 (function (window) {
   if (window.GBSocialInline) return;
 
   var DRAFT_PREFIX = "gb-social-draft:";
   var MAX_LENGTH = 4000;
+  var volatileDrafts = new Map();
 
   function t(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -24,6 +19,7 @@
   }
 
   function storeGet(key) {
+    if (volatileDrafts.has(key)) return volatileDrafts.get(key);
     try { return localStorage.getItem(key) || ""; } catch (error) { return ""; }
   }
 
@@ -31,7 +27,8 @@
     try {
       if (value) localStorage.setItem(key, value);
       else localStorage.removeItem(key);
-    } catch (error) { /* blocked storage leaves the draft in the editor */ }
+      volatileDrafts.delete(key);
+    } catch (error) { volatileDrafts.set(key, value); }
   }
 
   function mount(host) {
@@ -42,6 +39,8 @@
     var loaded = false;
     var busy = false;
     var assist = null;
+    var draft = null;
+    var viewRevision = 0;
 
     host.innerHTML =
       '<section class="social-inline" aria-labelledby="socialInlineTitle">' +
@@ -93,43 +92,51 @@
           "</button>" +
           '<span class="social-inline-status" id="socialInlineStatus" role="status" aria-live="polite"></span>' +
         "</div>" +
+        '<div class="social-inline-receipt" id="socialInlineReceipt" role="status" aria-live="polite" hidden></div>' +
         '<div class="social-inline-assist" id="socialInlineAssist" hidden></div>' +
       "</section>";
 
-    var communitySelect = document.getElementById("socialInlineCommunity");
-    var audienceSelect = document.getElementById("socialInlineAudience");
-    var content = document.getElementById("socialInlineContent");
-    var preview = document.getElementById("socialInlinePreview");
+    var control = function (name) { return host.querySelector("#socialInline" + name); };
+    var communitySelect = control("Community");
+    var audienceSelect = control("Audience");
+    var content = control("Content");
+    var preview = control("Preview");
     var previewBody = preview.querySelector(".social-inline-preview-body");
-    var publish = document.getElementById("socialInlinePublish");
-    var refine = document.getElementById("socialInlineRefine");
-    var assistHost = document.getElementById("socialInlineAssist");
-    var status = document.getElementById("socialInlineStatus");
-    var draftState = document.getElementById("socialInlineDraft");
-    var count = document.getElementById("socialInlineCount");
+    var publish = control("Publish");
+    var refine = control("Refine");
+    var assistHost = control("Assist");
+    var status = control("Status");
+    var draftState = control("Draft");
+    var count = control("Count");
+    var receipt = control("Receipt");
 
     function draftKey(id) { return DRAFT_PREFIX + (id || "organization"); }
 
     function readDraft(id) {
       var raw = storeGet(draftKey(id));
-      if (!raw) return { text: "", audience: "" };
+      if (!raw) return { text: "", audience: "community", revision: "" };
       if (raw.charAt(0) === "{") {
         try {
           var saved = JSON.parse(raw);
           if (saved && typeof saved === "object") {
-            return { text: String(saved.text || ""), audience: String(saved.audience || "") };
+            return { text: String(saved.text || ""), audience: String(saved.audience || "community"), revision: saved.revision || "" };
           }
         } catch (error) { /* legacy plain-text draft */ }
       }
-      return { text: raw, audience: "" };
+      return { text: raw, audience: "community", revision: "" };
     }
 
-    function saveCurrent() {
-      if (!content) return;
-      storeSet(draftKey(current), JSON.stringify({
+    function saveCurrent(forceRevision) {
+      var audience = audienceSelect.value || "community";
+      if (draft && draft.text === content.value && draft.audience === audience &&
+          (!forceRevision || draft.revision)) return draft;
+      draft = {
         text: content.value,
-        audience: audienceSelect.value || "community"
-      }));
+        audience: audience,
+        revision: window.crypto?.randomUUID?.() || (Date.now() + ":" + Math.random())
+      };
+      storeSet(draftKey(current), JSON.stringify(draft));
+      return draft;
     }
 
     function setAudience(value) {
@@ -163,6 +170,25 @@
       if (community && community.can_post === false) return false;
       if (community && community.permissions && community.permissions.can_post === false) return false;
       return true;
+    }
+
+    function hideReceipt() {
+      receipt.hidden = true;
+      receipt.innerHTML = "";
+    }
+
+    function showReceipt(ok, label) {
+      receipt.hidden = false;
+      receipt.innerHTML = '<span class="social-inline-receipt-item ' +
+        (ok ? "is-ok" : "is-error") + '">' + (ok ? "✓ " : "✗ ") + esc(label) + "</span>";
+      if (!ok) {
+        receipt.innerHTML += '<button type="button" class="social-inline-retry" ' +
+          'id="socialInlineRetry">' + esc(t("social-retry-failed", "Retry this destination")) + "</button>";
+        var retry = document.getElementById("socialInlineRetry");
+        if (retry) retry.addEventListener("click", function () {
+          if (!publish.disabled) publish.click();
+        });
+      }
     }
 
     function updateDestination() {
@@ -199,6 +225,9 @@
 
     function restoreDraft(id) {
       var saved = readDraft(id);
+      draft = saved;
+      viewRevision += 1;
+      status.textContent = "";
       content.value = saved.text;
       setAudience(saved.audience);
       updatePreview();
@@ -327,6 +356,7 @@
     communitySelect.addEventListener("change", function () {
       saveCurrent();
       hideAssist();
+      hideReceipt();
       current = communitySelect.value;
       restoreDraft(current);
       updateDestination();
@@ -335,6 +365,7 @@
 
     audienceSelect.addEventListener("change", function () {
       saveCurrent();
+      status.textContent = "";
       updatePreview();
     });
 
@@ -377,11 +408,19 @@
       busy = true;
       publish.disabled = true;
       status.textContent = t("social-publishing", "Publishing…");
+      hideReceipt();
+      var sent = saveCurrent(true);
+      var destination = current;
+      var revision = viewRevision;
+      var ownsDraft = function () {
+        var audience = audienceSelect.value || "community";
+        return host.isConnected && host.contains(content) && current === destination &&
+          draft.revision === sent.revision && content.value === sent.text && audience === sent.audience;
+      };
       var body = new URLSearchParams();
       body.set("content", text);
-      body.set("visibility", audienceSelect.value || "community");
-      if (current) body.set("community_id", current);
-      var scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+      body.set("visibility", sent.audience);
+      if (destination) body.set("community_id", destination);
       try {
         var response = await fetch("/api/social/posts", {
           method: "POST",
@@ -389,16 +428,39 @@
           body: body.toString()
         });
         if (!response.ok) throw new Error("HTTP " + response.status);
-        storeSet(draftKey(current), "");
+        if (readDraft(destination).revision !== sent.revision) return;
+        storeSet(draftKey(destination), "");
+        if (!ownsDraft()) {
+          if (viewRevision === revision && current === destination) {
+            status.textContent = t("social-published", "Published.");
+            showReceipt(true, communityName());
+          }
+          return;
+        }
         content.value = "";
-        updatePreview();
+        draft = { text: "", audience: sent.audience, revision: "" };
+        draftState.textContent = t("social-draft-empty", "No draft yet");
+        if (viewRevision !== revision) return;
         hideAssist();
         status.textContent = t("social-published", "Published.");
-        if (typeof window.showFeed === "function") window.showFeed();
-        window.setTimeout(function () { window.scrollTo(0, scrollTop); }, 0);
+        showReceipt(true, communityName());
+        var clearedDraft = draft;
+        var stillOnFeed = function () {
+          var tab = document.querySelector(".social-tab.active");
+          return (!tab || tab.dataset.tab === "feed") && host.isConnected && draft === clearedDraft;
+        };
+        if (stillOnFeed() && typeof window.showFeed === "function") {
+          var scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+          window.showFeed(stillOnFeed);
+          window.setTimeout(function () {
+            if (stillOnFeed()) window.scrollTo(0, scrollTop);
+          }, 0);
+        }
       } catch (error) {
-        status.textContent = t("social-publish-failed", "Could not publish. Your text is still here.");
-        content.focus();
+        if (ownsDraft() && viewRevision === revision) {
+          status.textContent = t("social-publish-failed", "Could not publish. Your text is still here.");
+          showReceipt(false, communityName());
+        }
       } finally {
         busy = false;
         updateDestination();

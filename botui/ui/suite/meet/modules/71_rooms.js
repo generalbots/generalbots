@@ -278,14 +278,42 @@
 
     MM.renderRooms = renderRooms;
 
+    /**
+     * Switching conversations keeps each room's own unsent text. The outgoing
+     * room stores whatever the composer currently holds; the destination room
+     * gets its saved draft back, so a background acknowledgment in another
+     * room can neither delete it nor make it look sent.
+     */
+    function saveComposerDrafts() {
+        var roomId = MM.state.roomId;
+        if (!roomId) return;
+        // An empty composer never erases a stored draft: the draft may belong
+        // to a submission that is still awaiting acknowledgment.
+        var main = document.getElementById("mm-input");
+        if (main && main.value) MM.saveDraft(roomId, null, main.value);
+        if (MM.state.threadRoot) {
+            var thread = document.getElementById("mm-thread-input");
+            if (thread && thread.value) MM.saveDraft(roomId, MM.state.threadRoot, thread.value);
+        }
+    }
+
+    function restoreComposerDraft(roomId) {
+        var main = document.getElementById("mm-input");
+        if (main) main.value = MM.loadDraft(roomId, null);
+        var thread = document.getElementById("mm-thread-input");
+        if (thread) thread.value = "";
+    }
+
     MM.selectRoom = function (roomId) {
         if (!roomId) return;
+        saveComposerDrafts();
         MM.state.roomId = roomId;
         MM.state.threadRoot = null;
         MM.closeThread();
         MM.closeSearch();
         MM.closeMentions();
         if (typeof MM.closePins === "function") MM.closePins();
+        restoreComposerDraft(roomId);
         renderRooms();
         var room = MM.roomById(roomId);
         if (typeof MM.updateChannelHeader === "function") {

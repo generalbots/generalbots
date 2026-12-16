@@ -134,11 +134,7 @@ fn db_user_is_admin(state: &Arc<AppState>, user_id: &str, email: &str) -> Option
 /// database that cannot answer — callers must treat `None` as "no local
 /// verdict" and keep the existing behaviour rather than locking everyone out.
 /// `is_active` is nullable in the database, so a NULL counts as active.
-pub(super) fn db_user_is_active(
-    state: &Arc<AppState>,
-    user_id: &str,
-    email: &str,
-) -> Option<bool> {
+pub(super) fn db_user_is_active(state: &Arc<AppState>, user_id: &str, email: &str) -> Option<bool> {
     #[derive(diesel::QueryableByName)]
     struct ActiveRow {
         #[diesel(sql_type = diesel::sql_types::Bool)]

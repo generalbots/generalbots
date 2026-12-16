@@ -69,3 +69,14 @@ docs-tables-a11y-table-n = Tabella {$n}
 docs-tables-a11y-none = Questo documento non ha tabelle
 docs-tables-shortcut = Premere Ctrl+Alt+T per aprire gli strumenti da tavolo
 docs-tables-toolbar-hint = Modifica tabella — seleziona le celle o posiziona il cursore
+
+docs-table-insert-title = Inserisci tabella
+docs-table-rows = Righe
+docs-table-columns = Colonne
+docs-table-bounds = Righe del corpo 1–12 (viene aggiunta automaticamente una riga di intestazione) · Colonne 1–8
+docs-table-error-required = Inserisci un numero intero per righe e colonne.
+docs-table-error-both = Le righe devono essere 1–12 e le colonne 1–8, come numeri interi.
+docs-table-error-rows = Le righe devono essere un numero intero da 1 a 12.
+docs-table-error-columns = Le colonne devono essere un numero intero da 1 a 8.
+docs-table-insert = Inserisci
+docs-table-header-numbered = Intestazione {$number}

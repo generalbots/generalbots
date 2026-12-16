@@ -122,6 +122,8 @@
   window.SheetPresence = {
     cursor: function (msg) {
       if (!msg) return;
+      const A = window.GBCollabAudience;
+      if (A && !A.cursorAllowed(A.current())) { removeCursor(msg.user_id); return; }
       const cell = resolveCell(msg);
       if (!cell) {
         removeCursor(msg.user_id);
@@ -134,6 +136,8 @@
 
     typing: function (msg) {
       if (!msg) return;
+      const A = window.GBCollabAudience;
+      if (A && !A.typingAllowed(A.current())) { clearTyping(msg.user_id); return; }
       const cell = resolveCell(msg);
       if (!cell) return;
       const name = msg.user_name || msg.userId || "User";
@@ -144,7 +148,9 @@
     clearTyping: clearTyping,
 
     sync: function (users) {
-      const active = new Set((users || []).map(function (u) { return u.user_id; }));
+      const A = window.GBCollabAudience;
+      const safe = A ? A.visibleUsers(A.current(), users || []) : (users || []);
+      const active = new Set(safe.map(function (u) { return u.user_id; }));
       cursors.forEach(function (_, id) { if (!active.has(id)) removeCursor(id); });
       typing.forEach(function (_, id) { if (!active.has(id)) clearTyping(id); });
     },

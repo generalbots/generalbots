@@ -1,31 +1,57 @@
 /* ── #1441 B/C1 — record CRUD: New-record menu, sortable headers, detail
    drawer and the reporting cards. ─────────────────────────────────────── */
 .xrm-new-menu { position: relative; display: inline-flex; }
+/* #3758 — the menu is hosted at app level (outside the 44px trigger wrapper)
+   so narrow windows can flip or sheet it against the visible content area. */
+.xrm-new-host {
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-modal);
+    pointer-events: none;
+}
 .xrm-new-dropdown {
     position: absolute;
-    right: 0;
-    top: calc(100% + 4px);
-    min-width: 160px;
+    box-sizing: border-box;
+    min-width: min(160px, calc(100% - 16px));
+    max-width: calc(100% - 16px);
+    max-block-size: var(--xrm-menu-room, 100%);
     background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border-color, var(--id-line));
     border-radius: var(--id-radius-sm);
     box-shadow: var(--id-shadow-float);
     display: flex;
     flex-direction: column;
-    z-index: var(--z-modal);
-    overflow: hidden;
+    pointer-events: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
 }
 .xrm-new-dropdown[hidden] { display: none; }
+.xrm-new-dropdown.xrm-new-dropdown--sheet {
+    border-radius: var(--id-radius-sm);
+}
 .xrm-new-dropdown button {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
     background: none;
     border: none;
-    text-align: left;
-    padding: 8px 12px;
+    text-align: start;
+    min-block-size: 44px;
+    padding: 10px 14px;
     cursor: pointer;
     font-size: var(--id-text-xs);
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
     color: var(--text-primary, var(--id-ink));
 }
 .xrm-new-dropdown button:hover { background: var(--surface-hover, var(--id-fill)); }
+.xrm-new-dropdown button:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
 
 .grid-search {
     padding: 4px 8px;

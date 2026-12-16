@@ -43,3 +43,11 @@ timeclock-day-closed = Dia concluído
 timeclock-timeline-title = Linha do tempo do dia
 timeclock-timeline-empty = Ainda não há marcações hoje.
 timeclock-select-employee = Selecione um funcionário para ver a próxima marcação.
+timeclock-overtime-close-pending = Uma solicitação de hora extra ainda está sendo enviada. Fechar apenas ocultou o formulário.
+timeclock-overtime-sent-for = Solicitação de hora extra enviada para {employee} em {date}.
+timeclock-overtime-refused-for = A solicitação de hora extra de {employee} para {date} foi recusada.
+timeclock-overtime-unconfirmed-for = Não foi possível confirmar a entrega de {employee} para {date}. Verifique Hora extra.
+
+# #4038 — a repeated submit reuses the pending overtime request
+timeclock-overtime-sending = Enviando a solicitação de horas extras. Fechar esta caixa de diálogo mantém o envio pendente.
+timeclock-overtime-unconfirmed = Não foi possível confirmar a entrega. Verifique Horas extras antes de enviar novamente.

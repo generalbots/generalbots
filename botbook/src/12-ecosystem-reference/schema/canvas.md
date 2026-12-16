@@ -48,7 +48,7 @@ Part of the [generated database reference](./index.md).
 |---|---|---|---|---|---|
 | id | UUID | no | gen_random_uuid() | PK | — |
 | canvas_id | UUID | no | — | FK | canvases.id |
-| element_type | smallint | no | — | — | — |
+| element_type | VARCHAR(255) | no | — | — | — |
 | x | DOUBLE PRECISION | no | 0 | — | — |
 | y | DOUBLE PRECISION | no | 0 | — | — |
 | width | DOUBLE PRECISION | no | 100 | — | — |

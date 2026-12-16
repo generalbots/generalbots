@@ -37,30 +37,31 @@
   },
 
   close(id, opts) {
-    if (typeof this._requestClose === "function") return this._requestClose(id, opts);
-    const save = this._prepareEditorClose(id);
-    if (!save) return this._closeNow(id, opts);
-    return save.then(ok => {
-      if (ok) this._closeNow(id, opts);
-      return ok;
-    });
-  },
-
-  // Both individual close and Close All must wait for the editor's own
-  // save result. A replacement window must never inherit the old approval.
-  _prepareEditorClose(id) {
     const host = document.getElementById(`window-${id}`);
-    const app = host?.querySelector("[data-gb-app]");
-    if (typeof app?.gbBeforeClose !== "function") return null;
-    if (host.gbClosing) return host.gbClosing;
-    const focused = document.activeElement;
-    if (focused && host.contains(focused)) focused.blur();
-    host.inert = true;
-    host.gbClosing = Promise.resolve().then(() => app.gbBeforeClose())
-      .then(ok => ok === true && document.getElementById(`window-${id}`) === host)
-      .catch(error => { console.warn("Could not close editor", error); return false; })
-      .finally(() => { host.inert = false; delete host.gbClosing; });
-    return host.gbClosing;
+    const app = host && host.querySelector && host.querySelector("[data-gb-app]");
+    // Editors may need to finish an in-flight write before losing their DOM.
+    // A second click must not enqueue another save or close a reopened window.
+    if (app && typeof app.gbBeforeClose === "function"
+        && (!opts || opts.approvedWindow !== host)) {
+      if (host.gbClosing) return host.gbClosing;
+      const focused = document.activeElement;
+      if (focused && host.contains(focused)) focused.blur();
+      host.inert = true;
+      host.gbClosing = Promise.resolve().then(() => app.gbBeforeClose())
+        .then(ok => {
+          if (ok === true && document.getElementById(`window-${id}`) === host) {
+            return this.close(id, Object.assign({}, opts, { approvedWindow: host }));
+          }
+        })
+        .catch(error => console.warn("Could not close editor", error))
+        .finally(() => { host.inert = false; delete host.gbClosing; });
+      return host.gbClosing;
+    }
+    // #3379 — every close goes through the shared guard (see
+    // 04b_close_all.js). `_closeNow` is the raw teardown and only runs once
+    // the guard allows it; without 04b loaded it keeps the old behaviour.
+    if (typeof this._requestClose === "function") return this._requestClose(id, opts);
+    this._closeNow(id, opts);
   },
 
   _closeNow(id, opts) {
@@ -90,7 +91,7 @@
         el._gbWidthObserver.disconnect();
         el._gbWidthObserver = null;
       }
-      if (this.useGlassWindows) {
+      if (this.useGlassWindows && !opts.immediate) {
         el.classList.add("closing");
         setTimeout(() => el.remove(), 200);
       } else {
@@ -127,6 +128,7 @@
     if (obj.isMinimized) {
       el.style.display = "flex";
       obj.isMinimized = false;
+      if (obj.snapLayout) this._reflowSnappedWindows?.();
       this.focus(id);
     } else {
       el.style.display = "none";
@@ -148,13 +150,19 @@
       el.style.height = obj.previousState.height;
       el.style.top = obj.previousState.top;
       el.style.left = obj.previousState.left;
-      el.style.borderRadius = "";
+      el.style.borderRadius = obj.previousState.borderRadius || "";
       el.classList.remove("window-maximized-target");
       obj.isMaximized = false;
       const anyMaximized = this.openWindows.some((w) => w.isMaximized);
       if (!anyMaximized) document.body.classList.remove("window-maximized");
+      // #3661 — `previousState` was clamped for the viewport it was captured
+      // in. Leaving maximized mode on a smaller workspace must not restore the
+      // window off the right/bottom edge (title bar controls stay reachable).
+      if (typeof this._clampWindowIntoView === "function") {
+        this._clampWindowIntoView(id);
+      }
     } else {
-      obj.previousState = { width: el.style.width, height: el.style.height, top: el.style.top, left: el.style.left };
+      obj.previousState = { width: el.style.width, height: el.style.height, top: el.style.top, left: el.style.left, borderRadius: el.style.borderRadius };
       el.style.width = "100%";
       el.style.height = "100%";
       el.style.top = "0";
@@ -235,7 +243,7 @@
     const header = el.querySelector(".window-header-glass") || el.querySelector(".window-header");
     if (!header) return;
     let dragging = false, pointerId = null, startX = 0, startY = 0;
-    let initialLeft = 0, initialTop = 0, moved = false, previousUserSelect = "";
+    let initialLeft = 0, initialTop = 0, moved = false, previousUserSelect = "", dragFloating;
 
     const endDrag = () => {
       if (!dragging) return;
@@ -257,11 +265,12 @@
       if (e.target.closest(".window-dot") || e.target.closest("button") || e.target.closest(".window-resize-grip")) return;
       const id = el.id.replace("window-", "");
       this.focus(id);
-      if (this._isSheetMode()) return;
+      if (this._isSheetMode() || (this._isCompactLayout && this._isCompactLayout())) return;
       if (this.isFullscreen && this.isFullscreen(id)) return;
       const wd = this.openWindows.find((w) => w.id === id);
       if (wd && wd.isMaximized && !wd.noMaximize) this.toggleMaximize(id);
       dragging = true;
+      dragFloating = null;
       moved = false;
       pointerId = e.pointerId;
       startX = e.clientX;
@@ -278,17 +287,35 @@
 
     const onMove = (e) => {
       if (!dragging || e.pointerId !== pointerId) return;
-      if (this._isSheetMode()) { endDrag(); return; }
+      if (this._isSheetMode() || (this._isCompactLayout && this._isCompactLayout())) {
+        endDrag();
+        window.GBSnapAssist?.finishDrag(el.id.replace("window-", ""));
+        return;
+      }
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+      if (!moved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+        moved = true;
+        const id = el.id.replace("window-", "");
+        const wd = this.openWindows.find((w) => w.id === id);
+        if (wd && wd.snapLayout) {
+          dragFloating = wd.floatingState;
+          this.restoreWindow(id);
+          initialLeft = parseFloat(el.style.left) || 0;
+          initialTop = parseFloat(el.style.top) || 0;
+        }
+      }
+      if (!moved) return;
       el.style.left = `${Math.max(-200, initialLeft + dx)}px`;
       el.style.top = `${Math.max(0, initialTop + dy)}px`;
+      window.GBSnapAssist?.previewDrag(el.id.replace("window-", ""), e.clientX, e.clientY);
     };
 
     const onUp = (e) => {
       if (e && pointerId != null && e.pointerId !== pointerId) return;
+      const drop = moved && e && e.type === "pointerup" ? e : null;
       endDrag();
+      window.GBSnapAssist?.finishDrag(el.id.replace("window-", ""), drop, dragFloating);
     };
 
     header.style.touchAction = "none";
@@ -400,7 +427,7 @@
     });
 
     grip.addEventListener("keydown", (e) => {
-      if (!canResize()) return;
+      if (e.altKey || !canResize()) return;
       const step = e.shiftKey ? 48 : 16;
       const delta = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowDown: [0, step], ArrowUp: [0, -step] }[e.key];
       if (!delta) return;

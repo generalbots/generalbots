@@ -160,7 +160,13 @@ pub(super) fn chart_frame_xml(
         file_name: String::new(),
         xml: chart_part_xml(data, element.content.text.as_deref()),
     });
-    let xfrm = xfrm_xml(element.x, element.y, element.width, element.height);
+    let xfrm = xfrm_xml(
+        element.x,
+        element.y,
+        element.width,
+        element.height,
+        element.rotation,
+    );
     format!(
         "<p:graphicFrame><p:nvGraphicFramePr>\
          <p:cNvPr id=\"{id}\" name=\"Chart {id}\"/>\

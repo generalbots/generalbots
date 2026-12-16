@@ -97,6 +97,63 @@ mod tests {
         assert_eq!(canonical_for("/api/crm").as_deref(), Some("/api/xrm"));
     }
 
+    /// #3329 — the tombstone is generic on purpose: every child of the retired
+    /// prefix keeps its suffix below `/api/xrm`, including nested paths and
+    /// children no XRM screen exposes today (`tickets`). The rewrite is a prefix
+    /// map, not a per-path allow-list, so an unknown child still gets a hint
+    /// that never points back at the retired prefix.
+    #[test]
+    fn every_retired_crm_child_maps_to_its_xrm_sibling() {
+        // Top-level children observed on the pre-#3329 surface.
+        const CHILDREN: &[&str] = &[
+            "accounts",
+            "activities",
+            "ai",
+            "audit",
+            "campaigns",
+            "contact",
+            "contacts",
+            "count",
+            "deals",
+            "email",
+            "leads",
+            "lists",
+            "metrics",
+            "opportunities",
+            "orders",
+            "pipeline",
+            "quotes",
+            "revenue",
+            "search",
+            "segments",
+            "stats",
+            "templates",
+            "whatsapp",
+        ];
+        for child in CHILDREN {
+            let retired = format!("/api/crm/{child}");
+            assert_eq!(
+                canonical_for(&retired),
+                Some(format!("/api/xrm/{child}")),
+                "{retired} must map to /api/xrm/{child}"
+            );
+        }
+        // Nested children and static leaves keep the same shape.
+        for retired in [
+            "/api/crm/campaigns/42/send",
+            "/api/crm/lists/7/members",
+            "/api/crm/pipeline/stages",
+            "/api/crm/contact/by-email/a@example.com",
+            "/api/crm/tickets",
+        ] {
+            assert_eq!(
+                canonical_for(retired),
+                Some(retired.replacen(LEGACY_PREFIX, CANONICAL_PREFIX, 1)),
+                "{retired} must map to its /api/xrm sibling"
+            );
+        }
+    }
+
     #[test]
     fn lookalike_prefixes_are_not_rewritten() {
         assert_eq!(canonical_for("/api/crmx/accounts"), None);
@@ -170,7 +227,9 @@ mod tests {
             "duplicate legacy capability"
         );
         assert!(
-            SHIPPED_ROUTES.iter().all(|route| route.starts_with("/api/")),
+            SHIPPED_ROUTES
+                .iter()
+                .all(|route| route.starts_with("/api/")),
             "every shipped route must be an /api path"
         );
         for capability in CAPABILITIES {

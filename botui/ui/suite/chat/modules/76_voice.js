@@ -31,6 +31,7 @@
     fallbackNotified: false,
     liveNotified: false,
     prevAutoSpeak: null,
+    startedAt: 0,
   };
 
   function setPhase(phase) {
@@ -220,6 +221,7 @@
         recorder.start();
         state.recording = true;
         state.starting = false;
+        state.startedAt = Date.now();
         setPhase("listening");
         paint();
         state.monitoring = monitorSilence(stream, recorder);
@@ -269,6 +271,7 @@
     state.discard = false;
     state.recording = false;
     state.level = 0;
+    state.startedAt = 0;
     state.chunks = [];
     cleanupStream();
     if (state.phase === "listening") setPhase("idle");
@@ -297,11 +300,13 @@
       notify(tr("chat-voice-error", "Could not attach the recording."), "error");
       return;
     }
-    if (typeof window.sendMessage === "function") {
-      setPhase("thinking");
-      window.sendMessage("");
-      notify(tr("chat-voice-sent", "Voice message sent."), "success");
-    }
+    try {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    } catch (e) {   }
+    notify(
+      tr("chat-voice-attached", "Voice message attached. Review it and press Send."),
+      "success",
+    );
   }
 
   function scheduleNext() {
@@ -394,6 +399,19 @@
     if (state.duplex && state.mode !== "duplex") scheduleNext();
   });
 
+  /* #3708 — leaving the window is an explicit privacy boundary: discard an
+     unfinished one-shot recording and stop a live session so no device track
+     keeps running in the background. */
+  function stopForPrivacy() {
+    if (state.recording) stop(true);
+    if (state.duplex) setDuplex(false);
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden || document.visibilityState === "hidden") stopForPrivacy();
+  });
+  window.addEventListener("pagehide", stopForPrivacy);
+
   window.GBVoice = {
     start: start,
     stop: function () { stop(); },
@@ -408,6 +426,9 @@
       return state.level;
     },
     getPhase: function () { return state.phase; },
+    getElapsedMs: function () {
+      return state.recording && state.startedAt ? Date.now() - state.startedAt : 0;
+    },
   };
 
   if (document.readyState === "loading") {

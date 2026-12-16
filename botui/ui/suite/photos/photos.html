@@ -4,15 +4,27 @@
     <meta charset="UTF-8" />
     <title>Photos</title>
     <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/photos/photos.css?v=2" />
+<link rel="stylesheet" href="/suite/photos/photos.css?v=4" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 </head>
 <body>
     <div class="gb-photos" id="gb-photos">
         <div class="photos-toolbar">
             <h2 data-i18n="photos-title">Photos</h2>
             <button class="photos-refresh" id="photosRefresh" type="button"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg> <span data-i18n="photos-refresh">Refresh</span></button>
-            <span class="photos-count" id="photosCount"></span>
+            <button class="photos-refresh photos-select-toggle" id="photosSelectToggle" type="button" aria-pressed="false"><span data-i18n="photos-select">Select</span></button>
+            <span class="photos-count" id="photosCount" role="status" aria-live="polite" aria-atomic="true"></span>
         </div>
+        <div class="photos-selection-bar" id="photosSelectionBar" hidden>
+            <span class="photos-selection-count" id="photosSelectionCount" role="status" aria-live="polite" aria-atomic="true"></span>
+            <span class="photos-selection-hint" data-i18n="photos-selection-hint">Shift-click or Shift-Space selects a range.</span>
+            <button class="photos-retry" id="photosSelectVisible" type="button" data-i18n="photos-select-visible">Select visible</button>
+            <button class="photos-retry" id="photosSelectAll" type="button" data-i18n="photos-select-all">Select all results</button>
+            <button class="photos-retry" id="photosSelectionClear" type="button" data-i18n="photos-selection-clear">Clear</button>
+            <button class="photos-retry photos-primary" id="photosSelectionReview" type="button" data-i18n="photos-selection-review">Review selection</button>
+            <button class="photos-retry" id="photosSelectCancel" type="button" data-i18n="photos-select-cancel">Cancel</button>
+        </div>
+        <p class="photos-selection-status" id="photosSelectionStatus" role="status" aria-live="polite" aria-atomic="true"></p>
         <section class="photos-section photos-wallpapers" id="photosWallpapers" aria-labelledby="photosWallpapersTitle">
             <div class="photos-section-head">
                 <h3 id="photosWallpapersTitle" data-i18n="photos-wallpapers-title">Desktop wallpapers</h3>
@@ -37,11 +49,36 @@
             <div class="photos-section-head">
                 <h3 id="photosMineTitle" data-i18n="photos-my-title">My Photos</h3>
             </div>
-            <div class="photos-grid" id="photosGrid">
+            <div class="photos-grid" id="photosGrid" role="list" aria-labelledby="photosMineTitle">
                 <div class="photos-empty" data-i18n="photos-loading" role="status" aria-live="polite">Loading your images from Drive…</div>
             </div>
         </section>
-        <div class="photos-lightbox" id="photosLightbox" style="display:none">
+        <section class="photos-section photos-albums" aria-labelledby="photosAlbumsTitle">
+            <div class="photos-section-head">
+                <h3 id="photosAlbumsTitle" data-i18n="photos-albums-title">Albums</h3>
+            </div>
+            <p class="photos-section-desc" data-i18n="photos-albums-desc">Group photos without copying them.</p>
+            <div class="photos-album-list" id="photosAlbumsGrid">
+                <p class="photos-empty" data-i18n="photos-albums-empty">Saved albums appear here.</p>
+            </div>
+            <div class="photos-album-detail" id="photosAlbumDetail" hidden></div>
+            <p class="photos-album-status" id="photosAlbumStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+        </section>
+        <div class="photos-review" id="photosReviewPanel" role="dialog" aria-modal="true" aria-labelledby="photosReviewTitle" hidden>
+            <div class="photos-review-card">
+                <h3 id="photosReviewTitle" data-i18n="photos-album-review-title">Review selection</h3>
+                <p class="photos-review-summary" id="photosSelectionSummary" role="status" aria-live="polite" aria-atomic="true"></p>
+                <ul class="photos-review-list" id="photosSelectionList"></ul>
+                <label class="photos-album-name-label" for="photosAlbumName" data-i18n="photos-album-name-label">Album name</label>
+                <input class="photos-album-name" id="photosAlbumName" type="text" maxlength="80" autocomplete="off" data-i18n-placeholder="photos-album-name-label" />
+                <div class="photos-review-actions">
+                    <button class="photos-retry photos-primary" id="photosAlbumSave" type="button" data-i18n="photos-album-save">Save as album</button>
+                    <button class="photos-retry" id="photosReviewClose" type="button" data-i18n="photos-album-close">Close</button>
+                </div>
+                <p class="photos-review-status" id="photosReviewStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+            </div>
+        </div>
+        <div class="photos-lightbox" id="photosLightbox" role="dialog" aria-modal="true" aria-hidden="true" data-i18n-aria-label="photos-lb-preview" style="display:none">
             <button class="photos-lb-close" id="photosLbClose" type="button" data-i18n-aria-label="action-close" data-i18n-title="action-close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
             <div class="photos-lb-desktop" id="photosLbDesktop" aria-label="Desktop preview" data-i18n-aria-label="photos-lb-preview">
                 <img id="photosLbImg" alt="" />
@@ -61,13 +98,21 @@
                 </label>
                 <button type="button" class="photos-retry" id="photosLbApply" data-i18n="photos-wallpaper-set">Set as background</button>
                 <button type="button" class="photos-retry" id="photosLbUndo" data-i18n="action-undo" hidden>Undo</button>
+                <button type="button" class="photos-retry" id="photosChatOpen" data-i18n="photos-chat-ask">Help me choose the best fit</button>
             </div>
             <p class="photos-lb-status" id="photosLbStatus" role="status" aria-live="polite" aria-atomic="true"></p>
         </div>
+        <div class="photos-chat-host" id="photosChat"></div>
     </div>
     <script src="/suite/photos/modules/01_wallpapers.js?v=3"></script>
-    <script src="/suite/photos/modules/02_lightbox.js?v=2"></script>
+    <script src="/suite/photos/modules/02_lightbox.js?v=3"></script>
     <script src="/suite/photos/modules/03_email.js?v=1"></script>
-    <script src="/suite/photos/photos.js?v=3"></script>
+    <script src="/suite/photos/modules/05_selection.js?v=1"></script>
+    <script src="/suite/photos/modules/06_albums.js?v=1"></script>
+    <script src="/suite/photos/modules/07_gallery_selection.js?v=1"></script>
+    <script src="/suite/photos/modules/08_album_panel.js?v=1"></script>
+    <script src="/suite/photos/photos.js?v=4"></script>
+    <script src="/suite/js/entity-chat.js"></script>
+    <script src="/suite/photos/photos-chat.js?v=1"></script>
 </body>
 </html>

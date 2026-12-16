@@ -3,12 +3,14 @@
 //!
 //! #1730 — the handler file outgrew the 450-line limit, so it is split by
 //! responsibility: the handlers and their payload types stay in `handlers`,
-//! the JWT primitives in `jwt`, the HTML handoff pages in `pages` and the
-//! Suite session store in `session`. The public paths remain on this module so
-//! call sites (`api_setup.rs`) do not change.
+//! the JWT primitives in `jwt`, the browser-origin policy in `navigation`, the
+//! HTML handoff pages in `pages` and the Suite session store in `session`. The
+//! public paths remain on this module so call sites (`api_setup.rs`) do not
+//! change.
 
 mod handlers;
 mod jwt;
+mod navigation;
 mod pages;
 mod session;
 

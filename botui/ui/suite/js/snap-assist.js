@@ -1,272 +1,227 @@
 "use strict";
 
-
 window.GBSnapAssist = window.GBSnapAssist || {};
 
 (function (mod) {
-  function T(key, fallback, params) {
+  const layouts = window.GBSnapLayouts;
+  const labels = {
+    "top-left": "Top left", top: "Top half", "top-right": "Top right",
+    left: "Left half", full: "Fill workspace", right: "Right half",
+    "bottom-left": "Bottom left", bottom: "Bottom half", "bottom-right": "Bottom right",
+    "third-left": "Left third", "two-thirds": "Two thirds", "third-right": "Right third",
+  };
+  const edge = 12;
+  let picker, anchor, ghost, hoverTimer;
+
+  function t(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
 
-  function esc(s) {
-    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  function label(layout) {
+    return t("snap-layout-" + layout, labels[layout]);
   }
 
-  var ghost = null;
-  var dragState = null;
-  var EDGE = 12;  
-
-  var LAYOUTS = {
-    left: { x: 0, y: 0, w: 0.5, h: 1 },
-    right: { x: 0.5, y: 0, w: 0.5, h: 1 },
-    top: { x: 0, y: 0, w: 1, h: 0.5 },
-    bottom: { x: 0, y: 0.5, w: 1, h: 0.5 },
-    "top-left": { x: 0, y: 0, w: 0.5, h: 0.5 },
-    "top-right": { x: 0.5, y: 0, w: 0.5, h: 0.5 },
-    "bottom-left": { x: 0, y: 0.5, w: 0.5, h: 0.5 },
-    "bottom-right": { x: 0.5, y: 0.5, w: 0.5, h: 0.5 },
-    "third-left": { x: 0, y: 0, w: 1 / 3, h: 1 },
-    "third-right": { x: 2 / 3, y: 0, w: 1 / 3, h: 1 },
-    "two-thirds": { x: 1 / 3, y: 0, w: 2 / 3, h: 1 },
-    full: { x: 0, y: 0, w: 1, h: 1 },
-  };
-
-  function wm() {
-    return window.WindowManager || null;
-  }
-
-
-  var picker = null;
-
-  function snapBtn(layout, label) {
-    return '<button data-layout="' + layout + '" title="' +
-      esc(T("snap-layout-" + layout, label)) + '"></button>';
-  }
-
-  function openPicker(id, anchorEl) {
-    closePicker();
-    var app = (window.APPS_REGISTRY || []).find(function (a) { return a.id === id; });
-    var title = app ? app.title : id;
-    picker = document.createElement("div");
-    picker.className = "gb-snap-picker";
-    picker.setAttribute("role", "menu");
-    picker.innerHTML =
-      '<div class="gb-snap-picker-title">' +
-      esc(T("snap-title", 'Snap "' + title + '"', { app: title })) + '</div>' +
-      '<div class="gb-snap-picker-grid">' +
-      snapBtn("top-left", "Top left") +
-      snapBtn("top", "Top half") +
-      snapBtn("top-right", "Top right") +
-      snapBtn("left", "Left half") +
-      snapBtn("full", "Maximize") +
-      snapBtn("right", "Right half") +
-      snapBtn("bottom-left", "Bottom left") +
-      snapBtn("bottom", "Bottom half") +
-      snapBtn("bottom-right", "Bottom right") +
-      snapBtn("third-left", "Left third") +
-      snapBtn("two-thirds", "Two thirds") +
-      snapBtn("third-right", "Right third") +
-      "</div>";
-    var rect = anchorEl.getBoundingClientRect();
-    picker.style.left = Math.min(rect.left, window.innerWidth - 220) + "px";
-    picker.style.top = rect.bottom + 6 + "px";
-
-    picker.addEventListener("click", function (e) {
-      var btn = e.target.closest("button[data-layout]");
-      if (!btn) return;
-      applyLayout(id, btn.getAttribute("data-layout"));
-      closePicker();
-    });
-    document.addEventListener("click", closePicker, { once: true });
-    document.body.appendChild(picker);
-  }
-
-  function closePicker() {
-    if (picker) { picker.remove(); picker = null; }
-  }
-
-  function applyLayout(id, layout) {
-    var manager = wm();
-    if (!manager || !LAYOUTS[layout]) return;
-    var obj = manager.openWindows.find(function (w) { return w.id === id; });
-    if (!obj) return;
-    var el = document.getElementById("window-" + id);
-    if (!el) return;
-    if (layout === "full") {
-      if (!obj.isMaximized) manager.toggleMaximize(id);
-      return;
-    }
-    manager.snapWindow(id, layout === "two-thirds" ? "third-right" : layout);
-    if (layout === "left" || layout === "right") {
-      mod.pendingSide = layout === "left" ? "right" : "left";
-    }
-  }
-
-
-  function showGhost(layout) {
-    hideGhost();
-    ghost = document.createElement("div");
-    ghost.className = "gb-snap-ghost";
-    ghost.setAttribute("data-layout", layout);
-    applyGhostGeometry(layout);
-    document.body.appendChild(ghost);
-  }
-
-  function applyGhostGeometry(layout) {
-    if (!ghost) return;
-    var l = LAYOUTS[layout];
-    if (!l) return;
-    var pad = 4;
-    ghost.style.left = (l.x * window.innerWidth + pad) + "px";
-    ghost.style.top = (l.y * window.innerHeight + pad) + "px";
-    ghost.style.width = (l.w * window.innerWidth - pad * 2) + "px";
-    ghost.style.height = (l.h * window.innerHeight - pad * 2) + "px";
+  function target(id) {
+    const manager = window.WindowManager;
+    const el = document.getElementById("window-" + id);
+    const obj = manager && manager.openWindows.find((w) => w.id === id);
+    return manager && manager.canSnapWindow(obj, el) ? { manager, el, obj } : null;
   }
 
   function hideGhost() {
-    if (ghost) { ghost.remove(); ghost = null; }
+    if (ghost) ghost.remove();
+    ghost = null;
   }
 
-  function layoutForPointer(x, y) {
-    var w = window.innerWidth, h = window.innerHeight;
-    var res = [];
-    if (x < EDGE) res.push("left");
-    if (x > w - EDGE) res.push("right");
-    if (y < EDGE) res.push("top");
-    if (y > h - EDGE) res.push("bottom");
-    if (res.length === 0) return null;
-    var primary = res[0];
-    if (res.length === 2) {
-      var a = res[0], b = res[1];
-      var map = {
-        "left,top": "top-left", "top,left": "top-left",
-        "right,top": "top-right", "top,right": "top-right",
-        "left,bottom": "bottom-left", "bottom,left": "bottom-left",
-        "right,bottom": "bottom-right", "bottom,right": "bottom-right",
-      };
-      return map[primary + "," + res[1]] || primary;
+  function showGhost(id, layout) {
+    const win = target(id);
+    const rect = win && win.manager.resolveSnapRect(layout, id);
+    if (!rect) { hideGhost(); return; }
+    if (!ghost) {
+      ghost = document.createElement("div");
+      ghost.className = "gb-snap-ghost";
+      ghost.setAttribute("aria-hidden", "true");
+      document.body.appendChild(ghost);
     }
-    return primary;
+    const bounds = win.manager._snapUsableBounds();
+    ghost.style.left = (bounds.originLeft + rect.left) + "px";
+    ghost.style.top = (bounds.originTop + rect.top) + "px";
+    ghost.style.width = rect.width + "px";
+    ghost.style.height = rect.height + "px";
   }
 
-  function beginDrag(id, el) {
-    var manager = wm();
-    var obj = manager.openWindows.find(function (w) { return w.id === id; });
-    if (obj && obj.snapLayout) {
-      manager.restoreWindow(id);
+  function announce(win, message) {
+    let status = win.el.querySelector(":scope > .gb-snap-status");
+    if (!status) {
+      status = document.createElement("span");
+      status.className = "gb-snap-status sr-only";
+      status.setAttribute("role", "status");
+      status.setAttribute("aria-live", "polite");
+      win.el.appendChild(status);
     }
-    dragState = { id: id, x: 0, y: 0 };
-    document.addEventListener("pointermove", onDragMove);
-    document.addEventListener("pointerup", onDragUp);
+    setTimeout(() => { status.textContent = message; }, 0);
   }
 
-  function onDragMove(e) {
-    if (!dragState) return;
-    dragState.x = e.clientX;
-    dragState.y = e.clientY;
-    var layout = layoutForPointer(e.clientX, e.clientY);
-    if (layout) {
-      showGhost(layout);
-    } else {
-      hideGhost();
+  function applyLayout(id, layout, dragFloating) {
+    const win = target(id);
+    if (!win || !win.manager.snapWindow(id, layout, dragFloating)) return false;
+    announce(win, t("snap-status-applied", "Layout applied: {layout}", { layout: label(layout) }));
+    if (layout === "left" || layout === "right") {
+      mod.pendingSide = layout === "left" ? "right" : "left";
     }
+    return true;
   }
 
-  function onDragUp() {
-    if (!dragState) return;
-    var layout = layoutForPointer(dragState.x, dragState.y);
-    if (layout) {
-      var manager = wm();
-      var el = document.getElementById("window-" + dragState.id);
-      if (el && manager) {
-        var l = LAYOUTS[layout];
-        var pad = 4;
-        el.style.left = (l.x * window.innerWidth + pad) + "px";
-        el.style.top = (l.y * window.innerHeight + pad) + "px";
-        el.style.width = (l.w * window.innerWidth - pad * 2) + "px";
-        el.style.height = (l.h * window.innerHeight - pad * 2) + "px";
-        el.style.borderRadius = "0";
-        var obj = manager.openWindows.find(function (w) { return w.id === dragState.id; });
-        if (obj) {
-          obj.isMaximized = false;
-          obj.snapLayout = layout;
-          obj.previousState = { width: el.style.width, height: el.style.height, top: el.style.top, left: el.style.left };
-        }
-        if (layout === "left" || layout === "right") {
-          mod.pendingSide = layout === "left" ? "right" : "left";
-        }
-        window.dispatchEvent(new CustomEvent("gb-snap-applied", { detail: { id: dragState.id, layout: layout } }));
-      }
-    }
+  function closePicker(restoreFocus) {
+    clearTimeout(hoverTimer);
+    if (!picker) return;
+    if (restoreFocus && anchor.isConnected) anchor.focus();
+    anchor.removeAttribute("aria-expanded");
+    picker.remove();
+    picker = anchor = null;
     hideGhost();
-    dragState = null;
-    document.removeEventListener("pointermove", onDragMove);
-    document.removeEventListener("pointerup", onDragUp);
   }
 
+  function openPicker(id, trigger, moveFocus) {
+    const win = target(id);
+    if (!win) return;
+    closePicker(false);
+    anchor = trigger;
+    anchor.setAttribute("aria-expanded", "true");
+    picker = document.createElement("div");
+    picker.className = "gb-snap-picker";
+    picker.setAttribute("role", "group");
+    picker.setAttribute("aria-label", t("snap-title", 'Snap "{app}"', { app: win.obj.title || id }));
+    const hint = document.createElement("p");
+    hint.className = "gb-snap-picker-title";
+    hint.textContent = t("snap-picker-help", "Choose a layout. Press Escape to close.");
+    picker.appendChild(hint);
+    const grid = document.createElement("div");
+    grid.className = "gb-snap-picker-grid";
+    picker.appendChild(grid);
+    Object.keys(labels).forEach((layout) => {
+      if (!layouts[layout]) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label(layout);
+      button.disabled = !win.manager.resolveSnapRect(layout, id);
+      button.addEventListener("focus", () => showGhost(id, layout));
+      button.addEventListener("blur", hideGhost);
+      button.addEventListener("pointerenter", () => showGhost(id, layout));
+      button.addEventListener("pointerleave", hideGhost);
+      button.addEventListener("click", () => {
+        if (applyLayout(id, layout)) closePicker(true);
+      });
+      grid.appendChild(button);
+    });
+    if (win.obj.snapLayout) {
+      const restore = document.createElement("button");
+      restore.type = "button";
+      restore.textContent = t("snap-restore-window", "Restore floating window");
+      restore.addEventListener("click", () => {
+        win.manager.restoreWindow(id);
+        announce(win, t("snap-status-restored", "Floating window restored."));
+        closePicker(true);
+      });
+      grid.appendChild(restore);
+    }
+    document.body.appendChild(picker);
+    const rect = trigger.getBoundingClientRect();
+    picker.style.left = Math.max(0, Math.min(rect.left, window.innerWidth - picker.offsetWidth)) + "px";
+    picker.style.top = Math.max(0, Math.min(rect.bottom, window.innerHeight - picker.offsetHeight)) + "px";
+    if (moveFocus) (grid.querySelector("button:not(:disabled)") || trigger).focus();
+  }
+
+  function layoutForPointer(id, x, y) {
+    const win = target(id);
+    if (!win) return null;
+    const b = win.manager._snapUsableBounds();
+    x -= b.originLeft + b.left;
+    y -= b.originTop + b.top;
+    const horizontal = x < edge ? "left" : x >= b.width - edge ? "right" : "";
+    const vertical = y < edge ? "top" : y >= b.height - edge ? "bottom" : "";
+    return [vertical, horizontal].filter(Boolean).join("-") || null;
+  }
+
+  mod.previewDrag = function (id, x, y) {
+    closePicker(false);
+    showGhost(id, layoutForPointer(id, x, y));
+  };
+
+  mod.finishDrag = function (id, event, dragFloating) {
+    hideGhost();
+    if (!event) return;
+    const layout = layoutForPointer(id, event.clientX, event.clientY);
+    if (layout && applyLayout(id, layout, dragFloating)) {
+      window.dispatchEvent(new CustomEvent("gb-snap-applied", { detail: { id, layout } }));
+    }
+  };
+
+  function pickerTrigger(e) {
+    return e.target && e.target.closest(".window-dot-fullscreen");
+  }
+
+  function openFromTrigger(trigger, focus) {
+    const el = trigger.closest(".window-element-glass, .window-element");
+    if (el) openPicker(el.id.replace(/^window-/, ""), trigger, focus);
+  }
 
   function onKeyDown(e) {
-    if (!e.altKey || e.ctrlKey || e.metaKey) return;
-    var manager = wm();
+    if (picker && e.key === "Escape") {
+      const focused = picker.contains(document.activeElement) || document.activeElement === anchor;
+      if (focused) e.preventDefault();
+      closePicker(focused);
+      return;
+    }
+    const trigger = pickerTrigger(e);
+    if (trigger && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
+      const el = trigger.closest(".window-element-glass, .window-element");
+      if (el && target(el.id.replace(/^window-/, ""))) {
+        e.preventDefault();
+        openFromTrigger(trigger, true);
+      }
+      return;
+    }
+    if (e.defaultPrevented || !e.altKey || e.ctrlKey || e.metaKey) return;
+    const manager = window.WindowManager;
     if (!manager || !manager.activeWindowId) return;
-    var key = e.key;
-    var shift = e.shiftKey;
-    var layout = null;
-
-    if (key === "ArrowLeft") layout = shift ? "third-left" : "left";
-    else if (key === "ArrowRight") layout = shift ? "third-right" : "right";
-    else if (key === "ArrowUp") layout = shift ? "top" : "full";
-    else if (key === "ArrowDown") layout = "bottom";
-
-    if (!layout) return;
-    e.preventDefault();
-    applyLayout(manager.activeWindowId, layout);
+    const shortcuts = e.shiftKey
+      ? { ArrowLeft: "third-left", ArrowRight: "third-right", ArrowUp: "top", ArrowDown: "bottom" }
+      : { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "full", ArrowDown: "bottom" };
+    const layout = shortcuts[e.key];
+    if (layout && applyLayout(manager.activeWindowId, layout)) {
+      e.preventDefault();
+      closePicker(false);
+    }
   }
-
 
   mod.init = function () {
     if (mod.initialized) return;
     mod.initialized = true;
-
     document.addEventListener("mouseover", function (e) {
-      var dot = e.target.closest(".window-dot-fullscreen");
-      if (!dot) return;
-      var header = dot.closest(".window-header-glass");
-      if (!header) return;
-      var el = header.closest("[id^=window-]");
-      if (!el) return;
-      var id = el.id.replace("window-", "");
-      clearTimeout(mod.__hoverTimer);
-      mod.__hoverTimer = setTimeout(function () { openPicker(id, dot); }, 350);
+      const trigger = pickerTrigger(e);
+      if (!trigger || picker) return;
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(() => openFromTrigger(trigger, false), 350);
     });
     document.addEventListener("mouseout", function (e) {
-      if (e.target.closest(".window-dot-fullscreen")) {
-        clearTimeout(mod.__hoverTimer);
-      }
+      if (pickerTrigger(e)) clearTimeout(hoverTimer);
     });
+    document.addEventListener("contextmenu", function (e) {
+      const trigger = pickerTrigger(e);
+      const el = trigger && trigger.closest(".window-element-glass, .window-element");
+      if (!el || !target(el.id.replace(/^window-/, ""))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openFromTrigger(trigger, true);
+    }, true);
     document.addEventListener("click", function (e) {
-      if (!e.target.closest(".window-dot-fullscreen")) return;
-      clearTimeout(mod.__hoverTimer);
-      closePicker();
+      if (!picker || !picker.contains(e.target)) closePicker(false);
     });
-
-    document.addEventListener("pointerdown", function (e) {
-      var header = e.target.closest(".window-header-glass") || e.target.closest(".window-header");
-      if (!header) return;
-      if (e.target.closest(".window-dot") || e.target.closest("button")) return;
-      var el = header.closest("[id^=window-]");
-      if (!el) return;
-      var id = el.id.replace("window-", "");
-      var obj = wm().openWindows.find(function (w) { return w.id === id; });
-      if (obj && !obj.isMaximized) {
-        beginDrag(id, el);
-      }
-    });
-
     document.addEventListener("keydown", onKeyDown);
     window.addEventListener("resize", function () {
-      if (ghost) applyGhostGeometry(ghost.getAttribute("data-layout"));
+      closePicker(false);
+      hideGhost();
     });
   };
 })(window.GBSnapAssist);

@@ -6,6 +6,28 @@
   var dialog = null;
   var poll = null;
 
+  /* #3671 — the sync poller belongs to the exact Drive window instance. */
+  function driveSyncInstance() {
+    var scope = el("drive-sync-btn");
+    if (window.GBAppLifecycle && typeof window.GBAppLifecycle.instanceId === "function") {
+      return window.GBAppLifecycle.instanceId(scope) || "drive";
+    }
+    return "drive";
+  }
+
+  function stopPolling() {
+    if (poll) {
+      clearInterval(poll);
+      poll = null;
+    }
+  }
+
+  function disposeSync() {
+    stopPolling();
+    if (dialog && dialog.parentNode) dialog.parentNode.removeChild(dialog);
+    dialog = null;
+  }
+
   function token() {
     return sessionStorage.getItem("gb_access_token") || localStorage.getItem("gb_access_token") || "";
   }
@@ -243,12 +265,16 @@
     build();
     dialog.classList.remove("hidden");
     refresh();
-    if (!poll) poll = setInterval(function () { if (dialog && !dialog.classList.contains("hidden")) refresh(); }, 4000);
+    stopPolling();
+    if (window.GBAppLifecycle && typeof window.GBAppLifecycle.onDispose === "function") {
+      window.GBAppLifecycle.onDispose(driveSyncInstance(), disposeSync);
+    }
+    poll = setInterval(function () { if (dialog && !dialog.classList.contains("hidden")) refresh(); }, 4000);
   }
 
   function close() {
     if (dialog) dialog.classList.add("hidden");
-    if (poll) { clearInterval(poll); poll = null; }
+    stopPolling();
   }
 
   function init() {
@@ -261,6 +287,9 @@
     window.GBDriveSync.open = open;
     window.GBDriveSync.close = close;
     window.GBDriveSync.refresh = refresh;
+    if (window.GBAppLifecycle && typeof window.GBAppLifecycle.onDispose === "function") {
+      window.GBAppLifecycle.onDispose(driveSyncInstance(), disposeSync);
+    }
     var panel = (location.search.match(/[?&]panel=([^&]+)/) || [])[1];
     if (panel === "sync") open();
     api("/status").then(function (status) { setState(status.state); }).catch(function (err) {

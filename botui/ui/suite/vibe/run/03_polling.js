@@ -47,8 +47,17 @@
     }
 
     function pollRun() {
-        api("/api/vibe/run/" + state.runId).then(function (data) {
+        var requestedRunId = String(state.runId || "");
+        var requestedRevision = state.viewRevision;
+        if (!requestedRunId) return;
+        api("/api/vibe/run/" + requestedRunId).then(function (data) {
             if (!data || !data.run_id) return;
+            if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) {
+                if (window.VibeRunArchive && typeof window.VibeRunArchive.record === "function") {
+                    window.VibeRunArchive.record(data);
+                }
+                return;
+            }
             var changed = !state.run || String(data.state) !== String(state.run.state);
             state.run = data;
             renderRunCard();
@@ -65,11 +74,11 @@
                     var runProjectId = data.project_id;
                     var isDeploy = String(data.pipeline_mode || "").indexOf("deploy") !== -1;
                     if (runProjectId || data.project_name) {
-                        showDoneDeeplink(data, isDeploy, state.runId);
+                        showDoneDeeplink(data, isDeploy, requestedRunId);
                     }
                     if (isDeploy) {
                         if (runProjectId) {
-                            openProdTab(data.project_name || "", runProjectId, state.runId);
+                            openProdTab(data.project_name || "", runProjectId, requestedRunId);
                         }
                     } else {
                         announceRunFinished(data);
@@ -79,27 +88,29 @@
                     stopPolling();
                 }
             }
-            api("/api/vibe/metrics/" + state.runId).then(function (m) {
+            api("/api/vibe/metrics/" + requestedRunId).then(function (m) {
+                if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) return;
                 if (m && m.success && m.metrics) {
                     state.metrics = m.metrics;
                 }
             });
-            if (!state.loadedPipeline) loadPipeline();
+            if (!state.loadedPipeline) loadPipeline(requestedRunId, requestedRevision);
             if (data.state === "running") {
-                api("/api/vibe/events/" + state.runId).then(function (ev) {
+                api("/api/vibe/events/" + requestedRunId).then(function (ev) {
+                    if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) return;
                     var list = null;
                     if (ev && Array.isArray(ev.events)) list = ev.events;
                     else if (Array.isArray(ev)) list = ev;
                     if (!list) return;
                     var changed = list.length !== state.events.length;
                     state.events = list;
-                    renderSources();
+                    renderSources(requestedRunId, requestedRevision);
                     if (changed) renderEventLog();
                 });
             }
             if (state.runId && String(data.state) === "running") {
                 var seen = q("vibeLastMilestone");
-                if (seen && seen.textContent && isStaleMilestone(state.runId, seen.textContent)) {
+                if (seen && seen.textContent && isStaleMilestone(requestedRunId, seen.textContent)) {
                     seen.dataset.suppressed = "1";
                 }
             }

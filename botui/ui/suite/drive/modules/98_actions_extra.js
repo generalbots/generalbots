@@ -91,7 +91,15 @@ async function pasteInto(folderPath) {
     loadFiles(currentPath, currentBucket);
 }
 
-function askAIOnFile(path) {
+async function askAIOnFile(path) {
+    const mountGeneration = driveMountGeneration;
+    try {
+        if (window.loadDriveFeature) await window.loadDriveFeature("ai");
+    } catch (err) {
+        showNotification(driveT("app-service-unavailable", "Service unavailable"), "error");
+        return;
+    }
+    if (mountGeneration !== driveMountGeneration) return;
     if (window.DriveAI && typeof window.DriveAI.openWithFile === "function") {
         window.DriveAI.openWithFile(path);
     } else if (window.DriveModule && typeof window.DriveModule.showAIPanel === "function") {

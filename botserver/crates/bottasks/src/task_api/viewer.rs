@@ -117,14 +117,20 @@ mod tests {
     #[test]
     fn no_parameter_means_the_whole_branch() {
         assert_eq!(parse_assignee_filter(None, None), AssigneeFilter::Any);
-        assert_eq!(parse_assignee_filter(Some("  "), Some("")), AssigneeFilter::Any);
+        assert_eq!(
+            parse_assignee_filter(Some("  "), Some("")),
+            AssigneeFilter::Any
+        );
     }
 
     #[test]
     fn assigned_to_me_selects_the_caller_inbox() {
         assert_eq!(parse_assignee_filter(Some("me"), None), AssigneeFilter::Me);
         assert_eq!(parse_assignee_filter(Some("ME"), None), AssigneeFilter::Me);
-        assert_eq!(parse_assignee_filter(Some(" me "), None), AssigneeFilter::Me);
+        assert_eq!(
+            parse_assignee_filter(Some(" me "), None),
+            AssigneeFilter::Me
+        );
     }
 
     #[test]

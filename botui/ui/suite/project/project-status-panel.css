@@ -44,3 +44,53 @@
 .project-complete-title { margin: 0 0 var(--id-space-1); font-weight: 600; }
 .project-complete-hint { margin: 0 0 var(--id-space-1); color: var(--id-muted); }
 .project-complete-actions { display: flex; gap: var(--id-space-2); margin-top: var(--id-space-2); }
+
+/* #3856 — phone touch targets for the status panel.
+   At 390x844 the milestone and linked-task links measured 168x21 / 128x21:
+   an underlined desktop link with padding 0 and no minimum height. On a phone
+   they are primary actions, so every one gets a 44px block size and real
+   padding, and the panel cannot widen past the narrow frame. Desktop keeps the
+   compact link because this block is phone-only. */
+@media (max-width: 768px) {
+  .project-status-panel {
+    margin: var(--id-space-2) var(--id-space-3);
+    min-width: 0;
+    /* Six linked tasks plus six blockers would otherwise swallow the whole
+       phone frame; cap the panel and let it scroll instead of clipping. */
+    max-height: min(50vh, 420px);
+    overflow-y: auto;
+  }
+  .project-status-panel .project-status-head,
+  .project-status-panel .project-status-grid,
+  .project-status-panel .project-status-blockers,
+  .project-status-panel .project-status-list,
+  .project-status-panel .project-status-list li { min-width: 0; }
+  /* One shrinkable column: the 180px auto-fit floor could overflow a narrow
+     frame once the panel padding is counted. */
+  .project-status-panel .project-status-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--id-space-2);
+  }
+  .project-status-panel .project-status-task {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-height: 44px;
+    min-block-size: 44px;
+    padding: var(--id-space-2);
+    text-align: left;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .project-status-panel .project-status-list { gap: 0; }
+  /* The Chat handoff and the complete-preview buttons are panel actions too. */
+  .project-status-panel .project-blockers-chat,
+  .project-status-panel .project-complete-actions .btn-primary,
+  .project-status-panel .project-complete-actions .btn-secondary {
+    min-height: 44px;
+    min-block-size: 44px;
+  }
+  .project-status-panel .project-complete-actions { flex-wrap: wrap; }
+}

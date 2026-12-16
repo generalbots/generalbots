@@ -1,14 +1,21 @@
 use super::*;
+use axum::http::HeaderMap;
+use axum::response::Response;
 
 pub(super) mod local_admin;
+mod resolve_organization;
 mod resolve_role;
+mod session_cookie;
 
+use resolve_organization::resolve_login_organization;
 use resolve_role::resolve_login_roles;
+use session_cookie::login_response_with_cookie;
 
 pub async fn login(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(req): Json<LoginRequest>,
-) -> Result<Json<LoginResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Response, (StatusCode, Json<ErrorResponse>)> {
     info!("Login attempt for: {}", req.email);
 
     // Desktop edition: the wizard's administrator record is the account of
@@ -16,7 +23,7 @@ pub async fn login(
     // the directory happens to accept the same password.
     if is_desktop_edition() {
         if let Some(response) = local_admin_login(&state, &req.email, &req.password).await {
-            return Ok(Json(response));
+            return Ok(login_response_with_cookie(response, &headers));
         }
     }
 
@@ -291,6 +298,11 @@ pub async fn login(
             // Every Zitadel-authenticated user used to become an admin here,
             // which short-circuited the entire RBAC matrix.
             let roles = resolve_login_roles(&state, &user_id_str, &req.email);
+            // An opaque `gb_*` suite token has no signed claims, so the session
+            // cache is the only place its tenant can live. Cloud SSO sessions
+            // already carry the `org_id` claim; a direct directory login must
+            // carry the same scope or every org-scoped API falls back to nil.
+            let organization_id = resolve_login_organization(&state, &user_id_str, &req.email);
             let session_user = SessionUserData {
                 user_id: user_id_str.clone(),
                 email: req.email.clone(),
@@ -298,7 +310,7 @@ pub async fn login(
                 first_name: None,
                 last_name: None,
                 display_name: Some(req.email.split('@').next().unwrap_or("User").to_string()),
-                organization_id: None,
+                organization_id,
                 roles,
                 bucket: None,
                 created_at: chrono::Utc::now().timestamp(),
@@ -317,18 +329,21 @@ pub async fn login(
                 user_id_str
             );
 
-            return Ok(Json(LoginResponse {
-                success: true,
-                user_id: Some(user_id_str),
-                session_id: session_id.clone(),
-                access_token: Some(api_token),
-                refresh_token: None,
-                expires_in: Some(session_ttl_secs()),
-                requires_2fa: false,
-                session_token,
-                redirect: Some("/".to_string()),
-                message: Some("Login successful".to_string()),
-            }));
+            return Ok(login_response_with_cookie(
+                LoginResponse {
+                    success: true,
+                    user_id: Some(user_id_str),
+                    session_id: session_id.clone(),
+                    access_token: Some(api_token),
+                    refresh_token: None,
+                    expires_in: Some(session_ttl_secs()),
+                    requires_2fa: false,
+                    session_token,
+                    redirect: Some("/".to_string()),
+                    message: Some("Login successful".to_string()),
+                },
+                &headers,
+            ));
         } else {
             log::warn!(
                 "Zitadel sessions API failed for {}: {} — falling back to local credential check",
@@ -358,7 +373,10 @@ pub async fn login(
             first_name: None,
             last_name: None,
             display_name: Some(req.email.split('@').next().unwrap_or("Admin").to_string()),
-            organization_id: None,
+            // Same rule as the directory path: only an unambiguous membership
+            // is adopted, so a local administrator bound to one org keeps its
+            // tenant scope instead of silently falling back to nil.
+            organization_id: resolve_login_organization(&state, &user_id, &req.email),
             roles: vec!["admin".to_string()],
             bucket: None,
             created_at: chrono::Utc::now().timestamp(),
@@ -373,18 +391,21 @@ pub async fn login(
             req.email,
             user_id
         );
-        return Ok(Json(LoginResponse {
-            success: true,
-            user_id: Some(user_id),
-            session_id: None,
-            access_token: Some(api_token),
-            refresh_token: None,
-            expires_in: Some(session_ttl_secs()),
-            requires_2fa: false,
-            session_token: None,
-            redirect: Some("/".to_string()),
-            message: Some("Login successful".to_string()),
-        }));
+        return Ok(login_response_with_cookie(
+            LoginResponse {
+                success: true,
+                user_id: Some(user_id),
+                session_id: None,
+                access_token: Some(api_token),
+                refresh_token: None,
+                expires_in: Some(session_ttl_secs()),
+                requires_2fa: false,
+                session_token: None,
+                redirect: Some("/".to_string()),
+                message: Some("Login successful".to_string()),
+            },
+            &headers,
+        ));
     }
 
     // Zitadel sessions API failed — no fallback; Zitadel is the only auth provider

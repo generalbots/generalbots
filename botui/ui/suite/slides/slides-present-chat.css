@@ -1,0 +1,98 @@
+/* #3834 — speaker-notes review panel for the presenter handoff. Notes stay
+   private and are only added to the Chat draft after an explicit review. */
+.sl-present-notes-panel {
+  position: fixed;
+  right: var(--id-space-4, 16px);
+  bottom: var(--id-space-4, 16px);
+  z-index: 2140;
+  width: min(420px, calc(100vw - 24px));
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--id-space-3, 12px);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  box-shadow: var(--id-shadow-float);
+}
+.sl-present-notes-head {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2, 8px);
+}
+.sl-present-notes-title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--id-text-sm, 13px);
+  font-weight: 600;
+}
+.sl-present-notes-close {
+  border: 0;
+  background: transparent;
+  color: var(--id-muted);
+  font-size: var(--id-text-md, 16px);
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: var(--id-radius-sm);
+  cursor: pointer;
+}
+.sl-present-notes-close:hover,
+.sl-present-notes-close:focus-visible {
+  background: var(--id-fill);
+  color: var(--id-ink);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+.sl-present-notes-status {
+  margin: var(--id-space-2, 8px) 0;
+  min-height: 1.1em;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+.sl-present-notes-body {
+  max-height: 32vh;
+  overflow-y: auto;
+  padding: var(--id-space-2, 8px);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+  font-size: var(--id-text-sm, 13px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sl-present-notes-body[hidden] { display: none; }
+.sl-present-notes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2, 8px);
+  margin-top: var(--id-space-3, 12px);
+}
+.sl-present-notes-actions button {
+  min-height: 44px;
+  padding: 0 var(--id-space-3, 12px);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font: inherit;
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+}
+.sl-present-notes-actions button:hover,
+.sl-present-notes-actions button:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+.sl-present-notes-actions button.is-primary {
+  border-color: var(--id-accent);
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+}
+@media (max-width: 639px) {
+  .sl-present-notes-panel {
+    left: var(--id-space-2, 8px);
+    right: var(--id-space-2, 8px);
+    bottom: var(--id-space-2, 8px);
+    width: auto;
+  }
+}

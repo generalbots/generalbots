@@ -30,6 +30,51 @@
     return node;
   }
 
+  // Immediate, durable Add feedback: the toolbar region is part of the app
+  // markup, so a re-injected window announces into its own visible element.
+  function announceAdd(text) {
+    var node = document.getElementById("notesAddStatus");
+    if (!node) return;
+    node.textContent = text;
+  }
+
+  // The count the user can see on the board right now. Reading the rendered
+  // cards (not the pre-sync local queue) keeps a late sync from repeating a
+  // stale number in the Add announcement (#4134).
+  function boardCount() {
+    var board = document.getElementById("notesBoard");
+    var cards = board && typeof board.querySelectorAll === "function"
+      ? board.querySelectorAll(".note-card")
+      : null;
+    if (cards) return cards.length;
+    return window.GBNotes && typeof window.GBNotes.list === "function" ? window.GBNotes.list().length : 0;
+  }
+
+  var deferredCount = false;
+
+  function adding() {
+    announceAdd(t("notes-adding", "Adding note…"));
+  }
+
+  function added() {
+    deferredCount = false;
+    announceAdd(t("notes-added-count", "Note added. Notes on the board: {count}.", { count: boardCount() }));
+  }
+
+  // A note added before the first sync is only placed when the server list
+  // lands, so its count is announced then, from the merged board.
+  function deferCount() {
+    deferredCount = true;
+  }
+
+  function settleCount() {
+    if (deferredCount) added();
+  }
+
+  function addFailed() {
+    announceAdd(t("notes-add-failed", "Could not add the note. Check your connection and try again."));
+  }
+
   function update(failures, retry) {
     var node = host();
     if (!node) return;
@@ -59,5 +104,12 @@
     node.appendChild(button);
   }
 
-  window.GBNotesStatus = { update: update };
+  window.GBNotesStatus = {
+    update: update,
+    adding: adding,
+    added: added,
+    addFailed: addFailed,
+    deferCount: deferCount,
+    settleCount: settleCount,
+  };
 })();

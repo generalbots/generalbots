@@ -11,16 +11,16 @@ use botcore::{
     MemoryAdmission, MemoryPolicy, WorkClass,
 };
 use botsheet_core::types::Spreadsheet;
-use std::sync::OnceLock;
 
 pub use botcore::WorkClass as SheetWorkClass;
 
 const MIB: u64 = 1024 * 1024;
 
-static ADMISSION: OnceLock<MemoryAdmission> = OnceLock::new();
-
+/// The process-wide gate (#3717). Sheets shares the budget and the tenant
+/// shares with Docs, Slides, Drive, JSON saves and exports instead of
+/// reserving its own headroom beside them.
 pub fn admission() -> &'static MemoryAdmission {
-    ADMISSION.get_or_init(MemoryAdmission::from_system)
+    botcore::shared::memory_admission::process_admission()
 }
 
 /// Content-free snapshot for a health/status route (#2530 Phase 3).
@@ -275,10 +275,19 @@ mod tests {
                             | "cgroup_source"
                             | "cgroup_current_bytes"
                             | "request_budget_bytes"
+                            | "reserved_peak_bytes"
+                            | "peak_reserved_bytes"
                             | "active"
                             | "queued"
+                            | "queued_bytes"
+                            | "tenant_buckets"
+                            | "busiest_tenant_leases"
+                            | "max_leases_per_tenant"
                             | "admitted_total"
                             | "rejected_total"
+                            | "budget_refusals_total"
+                            | "tenant_refusals_total"
+                            | "queue_full_refusals_total"
                     ),
                     "unexpected snapshot field {key}"
                 );

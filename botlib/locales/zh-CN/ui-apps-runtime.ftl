@@ -52,8 +52,14 @@ slides-font-identity-heading = 标题
 slides-font-identity-body = 正文
 slides-font-identity-mono = 等宽
 docs-no-documents-yet = 还没有文档。点击 + 新建。
+# #3866 — Docs startup: the file area announces progress and offers a way back.
+docs-loading = 正在加载文档…
+docs-auth-required = 请重新登录以打开您的文档。
+docs-sign-in = 登录
+docs-load-failed = 无法加载您的文档。
+docs-retry = 重试
+docs-open-failed = 无法打开文档。
 docs-references = 参考文献
-docs-table-header-numbered = 表头 { $number }
 docs-reference-numbered = 参考文献 { $number }
 docs-no-references-yet = 尚无参考文献 — 请在下方添加一条，然后插入引文。
 docs-presenting = 演示中
@@ -86,6 +92,24 @@ templates-preview-title = 模板预览
 project-loading-projects = 正在加载项目...
 
 # semantic i18n key (#2542)
+project-list-empty = 未找到项目
+
+# semantic i18n key (#2542)
+project-list-load-failed = 无法加载项目
+
+# semantic i18n key (#2542)
+project-list-error = 加载项目时出错
+
+# semantic i18n key (#2542)
+project-list-retry = 重试
+
+# semantic i18n key (#2542)
+project-list-session-expired = 会话已过期。请登录以查看项目。
+
+# semantic i18n key (#2542)
+project-list-sign-in = 登录
+
+# semantic i18n key (#2542)
 project-select-project-title = 选择项目
 
 # semantic i18n key (#2542)
@@ -111,6 +135,55 @@ project-action-open = 📂 打开
 
 # semantic i18n key (#2542)
 project-action-export = ⬇ 导出
+
+# semantic i18n key (#3698)
+project-import-mpp-unsupported = 无法在此读取原生 Microsoft Project (.mpp) 文件。请在 Microsoft Project 中选择“文件”>“另存为”>“XML”，然后再次选择“打开”。未创建任何项目。
+project-import-choose-xml = 选择 XML
+project-import-mpp-action = Microsoft Project (.mpp)
+project-import-mpp-help = Microsoft Project 2010 及更高版本可直接打开。更早版本请使用“文件”>“另存为”>“XML”。
+# #4088 — 资源超负荷模拟
+project-load-title = 资源负荷
+project-load-hint = 临时预览 — 不会保存
+project-load-total-over = 总超负荷
+project-load-over-days = 超出容量的天数
+project-load-missing = 缺少估算
+project-load-hours = { $hours } 小时
+project-load-resource = 资源
+project-load-day = 日期
+project-load-assigned = 已分配
+project-load-available = 可用
+project-load-over = 超出
+project-load-tasks = 任务
+project-load-empty = 没有可模拟的带日期工时。为分配添加小时数即可查看负荷。
+project-load-table-caption = 按人员与日期的负荷
+project-load-reason-holiday = 假日
+project-load-reason-time-off = 请假
+project-load-reason-weekend = 非工作日
+project-load-candidate = 相关分配
+project-load-target = 移动到
+project-load-preview-action = 预览移动
+project-load-discard = 放弃预览
+project-load-select-empty = 没有可移动的超负荷分配
+project-load-status-feasible = 可行
+project-load-status-overload = 仍然超负荷
+project-load-status-blocked = 被依赖关系阻止
+project-load-status-delay = 推迟里程碑
+project-load-status-unknown = 未知 — 缺少估算
+project-load-status-cycle = 被依赖循环阻止
+project-load-status-invalid = 无法预览
+project-load-preview-title = 临时移动
+project-load-milestone = 里程碑
+project-load-load-line = 受影响日期的超负荷
+project-load-violation = { $task } 无法在 { $requested } 开始：{ $predecessor } 在 { $required } 结束。
+project-load-snapped = 目标日期不是工作日；已使用最近的工作日。
+project-load-critical-changed = 关键路径发生了变化。
+project-load-impacted = 受影响的任务
+project-load-task = 任务
+project-load-before = 之前
+project-load-after = 之后
+project-load-stale = 由于项目已更改，此预览已被放弃。
+project-import-mpp-version-unsupported = 此文件为 {version}。仅 Microsoft Project 2010 及更高版本可直接读取。请在 Microsoft Project 中选择“文件”>“另存为”>“XML”。未创建任何项目。
+project-import-mpp-password = 此 Microsoft Project (.mpp) 文件受密码保护，无法读取其内容。请在 Microsoft Project 中移除密码后重试，或将其另存为 XML。未创建任何项目。
 
 # semantic i18n key (#2542)
 project-zoom-quarter = 季度
@@ -402,8 +475,17 @@ campaigns-create-list = 创建列表
 # semantic i18n key (#2542)
 hr-management-title = 人力资源管理
 
-# semantic i18n key (#2542)
-hr-cycle-q1-2025-review = 2025年第一季度评审
+hr-dashboard-cycle = 绩效评估周期
+hr-dashboard-source-updated = 源数据更新时间
+hr-dashboard-on-leave = 休假中
+hr-sync-incomplete = 人力资源仪表板收到的响应不完整。
+hr-cycle-unconfigured = 没有活动的评估周期（未配置）
+hr-refreshed-label = 已核查
+hr-sync-denied-data = 访问被拒绝 — 显示最后获授权的数据。
+hr-sync-denied = 访问被拒绝 — HR 数据需要获授权的角色。
+hr-sync-stale = 数据已过期 — 刷新失败；显示最后加载的数据。
+hr-sync-error = 不可用 — 无法加载 HR 数据。
+hr-sync-partial = 部分加载 — 某些 HR 数据无法加载；总计可能不完整。
 
 # semantic i18n key (#2542)
 hr-tab-recruitment = 招聘
@@ -631,6 +713,18 @@ slides-files = 文件
 canvas-clear = 清空画布
 
 project-dependency-lag-days = 延迟天数
+project-critical-task = 关键
+project-dependency-lag = 延迟 { $days }
+
+project-more-actions = 更多操作
+project-action-details = 详情
+project-view-label = 视图
+project-view-gantt = 甘特图
+project-view-timeline = 时间线
+project-view-list = 列表
+project-view-board = 看板
+project-view-resources = 资源
+project-mobile-actions = 项目操作
 
 player-seek-back-10 = 后退 10 秒
 player-play-pause = 播放/暂停
@@ -676,6 +770,7 @@ campaigns-approval-rejected = 已拒绝
 campaigns-failed-request-review = 请求审核失败：{ $message }
 campaigns-failed-record-approval = 记录审批失败：{ $message }
 
+slides-ai-stale-slide = 演示文稿或幻灯片已更改。请检查所选内容后重试。
 slides-deck-prompt-label = 描述幻灯片
 slides-deck-prompt-placeholder = 例如：港口物流，6 页幻灯片
 slides-deck-page-count-placeholder = 页数
@@ -694,6 +789,20 @@ slides-deck-refining = 正在应用修改…
 slides-deck-refined = 已应用修改：{action}
 slides-deck-refine-error = 修改被拒绝。
 
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = 查看第 {n} 张幻灯片的备注
+slides-ai-notes-preview = 建议的演讲者备注
+slides-ai-notes-current = 当前备注
+slides-ai-notes-empty = 没有当前备注
+slides-ai-notes-apply = 应用
+slides-ai-notes-discard = 放弃
+slides-ai-notes-undo = 撤销
+slides-ai-notes-applying = 正在应用建议的备注…
+slides-ai-notes-applied = 已将备注应用到第 {n} 张幻灯片。
+slides-ai-notes-restoring = 正在恢复之前的备注…
+slides-ai-notes-undone = 之前的备注已恢复。
+slides-ai-notes-failed = 无法保存备注。请重试。
+
 # XRM quote/order approval (#3077)
 xrm-approve = 批准
 xrm-approved = 已批准
@@ -705,6 +814,8 @@ xrm-quote-no-product = 无目录产品
 sheet-delete-workbook = 删除工作簿
 sheet-delete-confirm = 为所有共享对象删除此工作簿？
 sheet-delete-done = 工作簿已删除
+sheet-ai-close = 关闭助手
+sheet-ai-panel = 表格助手
 
 # Sheet co-editing version cursor (#3208)
 sheet-conflict-title = 编辑期间此单元格已更改
@@ -729,9 +840,17 @@ sheet-recalc-warning-cycle = 其中 { $count } 个处于循环引用中，无法
 sheet-recalc-warning-dismiss = 关闭
 slides-deck-no-deck = 在细化幻灯片之前，请打开或创建演示文稿。
 slides-deck-prompt-refused = 细化被拒绝，请换一条指令。
+slides-deck-read-retry = 无法读取演示文稿。当前幻灯片未被更改，请重试。
+slides-deck-open-from-drive-retry = 无法从 Drive 打开文件。当前幻灯片未被更改，请重试。
+slides-deck-rename-retry = 无法重命名演示文稿。你的编辑已保留，请重试。
+slides-retry-action = 重试
+slides-save-not-persisted = 未保存 — 此演示文稿尚无服务器副本。您的编辑已保留，请重试。
 
 # #3362 — audit fixes
 project-load-failed = 无法加载所选项目。
+project-tasks-load-failed = 无法加载此项目的任务。
+project-loading-tasks = 正在加载任务…
+project-loading-resources = 正在加载资源…
 project-not-loaded = 请等待项目加载完成后再试。
 
 # #3357 — mobile layouts, contextual draft and denied-action feedback
@@ -746,6 +865,10 @@ hr-none = 没有匹配的记录
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 campaigns-service-unavailable = 营销活动当前不可用，未发送任何内容。
+# #4098 — monitor counts only measured activity; missing telemetry is explicit.
+campaigns-metric-not-measured = 未测量
+campaigns-totals-summary = { $count } 个营销活动
+campaigns-totals-unmeasured = { $count } 个未测量 — 总计不完整
 campaigns-publish-failed = 发布失败：{ $error }
 dashboards-state-denied = 您无权访问仪表板。
 dashboards-state-unavailable = 仪表板当前不可用。
@@ -808,15 +931,26 @@ templates-unknown-variable = [变量]
 
 # #3614 — 模板更改影响定时消息之前的预览。
 templates-impact-title = 受影响的定时消息
-templates-impact-summary = 仍有 { $count } 条定时消息使用此模板。保存更改会更新它们的发送内容。
+templates-impact-summary = 仍有 { $count } 条定时消息引用此模板。除非重新固定，否则它们会保留已固定的内容。
 templates-impact-checking = 正在检查受影响的定时消息…
 templates-impact-failed = 无法检查受影响的定时消息：{ $reason }
-templates-impact-confirm = 保存并更新 { $count } 条消息
+templates-impact-confirm = 保存并重新固定 { $count } 条消息
 templates-impact-cancel = 继续编辑
 templates-impact-unscheduled = 未设置发送时间
 templates-impact-status = 状态
 templates-impact-channel = 渠道
 templates-impact-scheduled-for = 定时发送
+templates-impact-preview-note = 仅预览 — 不会发送或加入队列。
+templates-impact-old = 当前发送内容
+templates-impact-proposed = 建议内容
+templates-impact-pinned = 已固定内容 { $version }
+templates-impact-untracked = 没有已固定内容
+templates-impact-changed = 已更改的变量：{ $vars }
+templates-impact-missing = 未映射的变量：{ $vars }
+templates-impact-approval = 批准不会续期：建议内容不在现有批准范围内。
+templates-impact-back-to-campaign = 返回活动
+campaigns-template-draft-kept = 已返回 { $campaign }。模板草稿已保留。
+campaigns-template-draft-restored = 已恢复 { $template } 的未保存模板草稿。
 
 # #3593 — 表格名称、结果数量和排序方向
 table-result-count = { $count } 条结果
@@ -861,6 +995,27 @@ campaigns-audience-denied = 无权预览此受众。排程保持锁定。
 campaigns-audience-unavailable = 受众预览不可用。恢复前排程保持锁定。
 campaigns-audience-load-failed = 列表不可用，无法显示受众数量。
 campaigns-audience-no-matches = 此受众没有符合条件的收件人。
+campaigns-audience-ready-frequency = 资格已重新计算：{eligible} 个符合、{held} 个被频率上限保留、{excluded} 个被排除。
+campaigns-frequency-title = 联系频率
+campaigns-frequency-hint = 统计滚动窗口内跨活动符合条件的送达。预览不会预留发送名额。
+campaigns-frequency-enable = 应用滚动联系上限
+campaigns-frequency-legend = 滚动策略
+campaigns-frequency-limit = 每个联系人消息数
+campaigns-frequency-window = 滚动窗口（天）
+campaigns-frequency-eligible = 符合
+campaigns-frequency-held = 被频率保留
+campaigns-frequency-suppressed = 因同意被排除
+campaigns-frequency-sample = 被频率上限保留的联系人
+campaigns-frequency-calculating = 正在重新统计最近的送达…
+campaigns-frequency-stale = 频率资格已过期。安排前请重新计算。
+campaigns-frequency-unavailable = 无法计算频率计数。恢复前安排保持阻止。
+campaigns-frequency-ready = 符合 {eligible}、被频率上限保留 {held}、因同意被排除 {suppressed}。
+campaigns-frequency-next = 下一个联系人将在 {time} 符合条件。
+campaigns-frequency-none-next = 没有保留联系人具有更晚的资格时间。
+campaigns-frequency-none-held = 所有匹配联系人仍在限制内。
+campaigns-frequency-held-item = {name} — 被频率保留（{limit} 中的 {exposure}），将在 {time} 再次符合。
+campaigns-frequency-roster = {matched} 个匹配，频率上限后有 {eligible} 个符合。
+campaigns-frequency-validation-stale = 频率资格已过期。安排前请重新计算。
 campaigns-validation-content = 排程前请添加消息内容。
 campaigns-validation-denied = 受众预览被拒绝，不允许排程。
 campaigns-validation-unavailable = 无法验证受众资格，不允许排程。
@@ -909,7 +1064,8 @@ project-blockers-chat = Summarize the blockers for this milestone
 project-blockers-context = Project {project} · milestone {milestone}
 project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
 project-blockers-placeholder = Ask about the blockers in this project
-project-blockers-stale = The project changed, so the draft was not created.
+project-blockers-stale = The project changed. Select the milestone again; the draft was not created.
+project-blockers-no-milestone = Select a milestone before summarizing its blockers.
 campaigns-image-need-prompt = 请先描述图像。
 campaigns-image-applied = 图像已生成，已自动应用到 {channel} 预览。
 campaigns-image-regenerate-prompt = 此图像的新提示词（重新生成）？
@@ -944,3 +1100,214 @@ collab-undo-slide = Slide { $index }
 collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
+sheet-open-failed-kept = 之前的工作簿仍然打开且未被更改。请重试打开请求的文件。
+sheet-pivot-stale-sheet = 此数据透视表属于另一个工作表。请关闭并重新打开该数据透视表。
+sheet-ai-stale-workbook = 此 AI 请求属于另一个工作簿。请关闭并重新打开助手。
+sheet-ai-change-range = 更改范围
+sheet-ai-range-use = 使用范围
+sheet-ai-range-cancel = 取消选择
+sheet-ai-select-cells = 请选择单元格…
+sheet-ai-range-updated = AI 目标已更新为 {range}
+sheet-ai-range-invalid = 请输入有效的范围，例如 B2:D8。
+sheet-ai-waiting = 正在等待助手…
+sheet-ai-cancel-request = 取消请求
+sheet-ai-request-cancelled = 请求已取消。
+sheet-ai-offline = 无法连接助手。请检查连接后重试。
+sheet-ai-request-error = 助手无法回答。请重试请求。
+sheet-ai-invalid-proposal = 无法读取助手的建议。
+sheet-ai-unsupported = 助手建议的更改无法在此对话框中应用。
+sheet-ai-discarded = 建议已放弃。
+sheet-ai-undone = 更改已撤销。
+sheet-ai-undo-failed = 无法撤销更改。请重试。
+sheet-ai-apply-failed = 更改未保存。请重试。
+sheet-ai-applied = 更改已应用。
+sheet-ai-applying = 正在应用建议的更改…
+sheet-ai-stale-preview = 等待建议期间单元格已更改。应用前请刷新。
+sheet-ai-empty-cell = （空）
+sheet-ai-refresh-proposal = 刷新建议
+sheet-ai-discard = 放弃
+sheet-ai-proposal = 建议的更改
+
+# Worksheet rename and cell-note dialogs (#3794)
+sheet-tab-rename-title = Rename worksheet
+sheet-tab-rename-prompt = Worksheet name
+sheet-tab-rename-action = Rename
+sheet-tab-rename-empty = Enter a worksheet name.
+sheet-tab-rename-duplicate = A worksheet with that name already exists.
+sheet-tab-rename-error = The worksheet could not be renamed. Try again.
+sheet-tab-rename-offline = You are offline. The worksheet was not renamed.
+sheet-note-add = Add note
+sheet-note-edit = Edit note
+sheet-note-clear = Clear note
+sheet-note-clear-error = The note could not be cleared. Try again.
+sheet-note-comment = Note
+sheet-note-empty = No note on this cell.
+sheet-note-error = The note could not be saved. Try again.
+sheet-note-offline = You are offline. The note was not saved.
+sheet-note-prompt = Note text
+sheet-note-save = Save note
+sheet-note-dialog-title = Note on { $ref }
+sheet-panel-back = 返回工作表
+docs-ai-prompt-required = 在请求 AI 之前请先输入指令。
+sheet-cell-update-failed = 无法更新 {cell}。已保留之前的值。
+sheet-cell-update-queued = {cell} 尚未保存 — 更改已排队，等待下次连接。
+sheet-cell-update-stale = 无法更新 {cell}。工作簿已先更改，因此保留了之前的值。
+
+# #3745 — inclusive task duration and the computed schedule values
+project-days-value = { $days }天
+project-analysis-title = 进度分析
+project-analysis-late-start = 最晚开始
+project-analysis-late-finish = 最晚完成
+project-analysis-total-float = 总浮动时间
+project-analysis-free-float = 自由浮动时间
+project-analysis-elapsed-span = 总工期
+open-chat = 打开聊天
+preview-recent-title = 最近的预览
+entity-chat-suggestions-loading = 正在准备建议…
+entity-chat-suggestions-unavailable = 建议不可用——请打开聊天或输入你的问题。
+entity-chat-suggestions-ready = 建议
+mail-inline-completion = 建议接下来的词
+entity-chat-contextual-title = 询问 {app}
+entity-chat-open-conversation = 打开聊天
+entity-chat-context-label = 此问题使用的上下文
+entity-chat-suggestions = 建议
+mail-inline-insert = 插入建议
+vision-copied = 已复制到剪贴板
+vision-copy-all = 全部复制
+vision-copy-empty = 请先选择文本
+vision-copy-failed = 无法复制文本
+vision-copy-selection = 复制所选内容
+vision-mode-unavailable = 此模式尚不可用，请使用“读取文本”。
+vision-recognized-text = 已识别的文本
+vision-revert-text = 还原
+vision-text-reverted = 文本已还原
+
+vision-word-review-heading = 检查不确定的词语
+vision-word-review-threshold = 检查置信度低于 {percent}% 的词语
+vision-word-review-threshold-explanation = 只有引擎评分低于此阈值的词语会进入队列。缺失的评分绝不会当作零。
+vision-word-review-remaining = 待检查：{count}
+vision-word-review-done = 本次运行已没有不确定的词语。
+vision-word-review-current = 当前文本
+vision-word-review-original = 原始文本
+vision-word-review-position = 第 {position} 个词语，共 {total} 个
+vision-word-review-confidence = 引擎评分：{percent}%
+vision-word-review-location = 源区域：左 {left}%，上 {top}%，宽 {width}%，高 {height}%
+vision-word-review-no-region = 此词语没有记录源区域。
+vision-word-review-next = 下一个不确定的词语
+vision-word-review-keep = 保留原文
+vision-word-review-correct = 更正
+vision-word-review-undo = 撤销
+vision-word-review-redo = 重做
+vision-word-review-unscored-heading = 没有评分的词语
+vision-word-review-unscored-hint = 这些词语没有引擎评分，因此不参与排序。请选择一个并与源图核对。
+vision-word-review-no-score = 无评分
+vision-word-review-trail-heading = 更正记录
+vision-word-review-trail-count = 已更正 {count} 个
+vision-word-review-select = 检查此词语
+video-image-to-video-check-status = 检查状态
+video-image-to-video-job-restored = 之前的片段仍可用，请使用“检查状态”读取。
+video-image-to-video-new-clip = 创建另一个片段
+video-image-to-video-status-error = 暂时无法检查此片段，请重试。
+vibe-git-no-files-selected = 提交前请至少选择一个文件。
+plugins-find-placeholder = 名称或命令
+plugins-find-label = 查找插件或命令
+plugins-find-empty = 没有已安装的插件或命令与此搜索匹配。
+o365-empty-folder-title = 文件夹为空
+editor-save-verify-failed = 无法验证最新的文件版本，未写入任何更改。
+editor-save-ahead = 已保存，较新的编辑尚未保存。
+vibe-deploy-start-failed = 部署启动失败：
+vibe-deploy-error = 部署错误：
+vibe-db-no-table = 未选择表
+video-image-to-video-history-no-match = 没有已完成的片段与此搜索匹配。
+video-image-to-video-history-search = 查找已完成的片段
+video-image-to-video-history-search-placeholder = 搜索模板或提示词
+video-image-to-video-history-unknown = 动态片段
+video-image-to-video-selection-expired = 之前的模板已不可用，请选择新模板。
+video-image-to-video-history-empty = 尚未生成任何片段。
+video-image-to-video-history-error = 无法加载最近的片段，请重试。
+video-image-to-video-history-failed = 此片段不可用。
+video-image-to-video-history-loading = 正在加载最近的片段…
+
+# #3799 — Sheet task dialogs: rename worksheet and cell note.
+sheet-tab-rename-description = 重命名“{ $sheet }”中的“{ $name }”。单元格、备注和格式都会保留。
+sheet-tab-rename-field = 工作表名称
+sheet-tab-rename-hint = 最多 31 个字符。名称在此工作簿中必须唯一。
+sheet-tab-rename-too-long = 请使用 31 个字符或更少。
+sheet-tab-rename-duplicate-name = 已存在名为“{ $name }”的工作表。
+sheet-note-description = 备注附加到 { $ref }，所有能打开此工作簿的人都能看到。
+sheet-note-field = 备注
+sheet-note-hint = 保持简短。要删除，请使用单元格菜单中的“清除备注”。
+sheet-note-required = 请输入备注，或使用“清除备注”将其删除。
+
+# #4109 — HR review progress: participant roster, private drafts and agreed follow-ups.
+
+hr-review-progress-title = 评估进度
+hr-review-progress-hint = 打开员工以查看带日期的证据、添加您的意见并约定后续目标。
+hr-review-roster-title = 评估名单
+hr-review-loading = 正在加载评估…
+hr-review-load-error = 无法加载评估。
+hr-review-retry = 重试
+hr-review-count = {total} 项评估中已完成 {done} 项
+hr-review-empty-cycle = 没有进行中的评估周期。请先启动周期以打开评估名单。
+hr-review-empty-roster = 此周期尚未有员工参与。
+hr-review-stage-self = 自评
+hr-review-stage-manager = 主管评估
+hr-review-stage-revision = 已请求修改
+hr-review-stage-completed = 已完成
+hr-review-pending-you = 等待您的意见
+hr-review-employee-id = 员工 ID
+hr-review-reviewer = 评估人
+hr-review-reviewer-change = 更换评估人
+hr-review-private-restricted = 私人备注仅员工和指定评估人可见。
+hr-review-dated-evidence = 带日期的证据
+hr-review-evidence-empty = 尚未记录证据。
+hr-review-employee-input = 员工意见
+hr-review-employee-input-hint = 此草稿在您分享前保持私密。
+hr-review-manager-feedback = 主管反馈
+hr-review-manager-feedback-hint = 分享反馈后员工即可阅读。
+hr-review-private-draft = 私人草稿
+hr-review-shared = 已共享
+hr-review-not-shared = 尚未共享
+hr-review-share = 与评估人共享
+hr-review-share-feedback = 与员工共享反馈
+hr-review-save-draft = 保存草稿
+hr-review-save-feedback = 保存反馈
+hr-review-acknowledge = 确认收到
+hr-review-agree = 同意
+hr-review-disagree = 不同意
+hr-review-agreement-separate = 确认收到并不代表同意。
+hr-review-acknowledged = 已于 {date} 确认收到
+hr-review-followups = 约定的后续目标
+hr-review-followup-title = 后续目标
+hr-review-followup-owner = 负责人
+hr-review-followup-due = 截止日期
+hr-review-followup-add = 添加后续目标
+hr-review-followup-empty = 尚无约定的后续目标。
+hr-review-followup-required = 后续目标需要目标、负责人和截止日期。
+hr-review-followup-open = 进行中
+hr-review-followup-done = 已完成
+hr-review-followup-reopen = 重新打开
+hr-review-followup-owned-by = 负责人：{owner}
+hr-review-followup-due-on = 截止：{date}
+hr-review-request-revision = 请求修改
+hr-review-finalize = 完成评估
+hr-review-stale = 此评估已在别处更改。您的文本已保留。
+hr-review-interrupted = 保存中断——您的文本仍在。
+hr-review-resume = 继续保存
+hr-review-actions-error = 无法保存评估操作。
+
+# CI i18n remediation
+editor-background-conflict = This file has a pending version conflict
+editor-recovery-title = RECOVERY
+editor-compare-more = Show more
+editor-compare-no-changes = No changes
+editor-compare-page = Page
+editor-conflict-postponed = Conflict postponed
+editor-conflict-recheck = Recheck conflict
+editor-draft-available = Draft available
+editor-draft-base-revision = Base revision
+editor-draft-discard = Discard draft
+editor-draft-restore = Restore draft
+editor-draft-restored = Draft restored
+editor-draft-server-changed = The server file changed
+editor-draft-unavailable = Draft unavailable

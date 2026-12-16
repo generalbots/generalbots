@@ -15,6 +15,9 @@ use std::sync::Arc;
 #[path = "system_setup.rs"]
 mod system_setup;
 
+#[path = "system_template_path.rs"]
+mod system_template_path;
+
 pub use system_setup::{
     configure_setup, get_setup_status, ConfigureSetupData, ConfigureSetupRequest,
     ConfigureSetupResponse, SetupStatusResponse,

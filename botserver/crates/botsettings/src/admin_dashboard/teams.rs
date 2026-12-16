@@ -7,6 +7,17 @@ use botcore::shared::state::AppState;
 
 use super::{format_number, get_conn};
 
+/// Escape usernames, bot names and descriptions before they reach the admin
+/// dashboard fragments (#3625 follow-up).
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 pub async fn dashboard_members(State(state): State<Arc<AppState>>) -> Html<String> {
     let mut conn = match get_conn(&state) {
         Some(c) => c,
@@ -63,8 +74,8 @@ pub async fn dashboard_members(State(state): State<Arc<AppState>>) -> Html<Strin
     </div>
     <span class="member-status {indicator}">{status}</span>
 </div>"##,
-            name = user.name,
-            role = user.role,
+            name = html_escape(&user.name),
+            role = html_escape(&user.role),
         ));
     }
 
@@ -122,7 +133,7 @@ pub async fn dashboard_roles(State(state): State<Arc<AppState>>) -> Html<String>
         <div class="role-bar-fill" style="width: {pct:.0}%; background: {color}"></div>
     </div>
 </div>"##,
-            role = row.role,
+            role = html_escape(&row.role),
             count = row.count,
             color = colors[i % colors.len()],
         ));
@@ -170,7 +181,8 @@ pub async fn dashboard_bots(State(state): State<Arc<AppState>>) -> Html<String> 
             .filter_map(|w| w.chars().next())
             .take(2)
             .collect();
-        let desc = bot.description.unwrap_or_else(|| "—".to_string());
+        let initials = html_escape(&initials);
+        let desc = html_escape(&bot.description.unwrap_or_else(|| "—".to_string()));
         let status_class = if running { "running" } else { "paused" };
         let status_text = if running { "Running" } else { "Paused" };
         items.push_str(&format!(
@@ -185,7 +197,7 @@ pub async fn dashboard_bots(State(state): State<Arc<AppState>>) -> Html<String> 
     </div>
     <span class="bot-status {status_class}">{status_text}</span>
 </div>"##,
-            name = bot.name,
+            name = html_escape(&bot.name),
             chats = format_number(bot.chat_count),
         ));
     }

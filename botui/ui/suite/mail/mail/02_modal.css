@@ -167,6 +167,34 @@ dialog.modal::backdrop {
     color: var(--text-secondary);
 }
 
+/* #3942 — the completion is a visual overlay, never serialized into the
+   contenteditable body. */
+.gb-mail-inline-ghost,
+.gb-mail-inline-insert {
+    position: fixed;
+    z-index: var(--z-tooltip, 3000);
+    pointer-events: none;
+}
+.gb-mail-inline-ghost {
+    max-width: min(70vw, 480px);
+    color: var(--id-muted);
+    opacity: .72;
+    white-space: pre-wrap;
+    font: inherit;
+}
+.gb-mail-inline-insert {
+    pointer-events: auto;
+    min-height: 30px;
+    padding: 4px 8px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    color: var(--id-accent-text);
+    font: inherit;
+    font-size: var(--id-text-xs);
+    cursor: pointer;
+}
+
 .compose-attachments {
     padding: 0 1.25rem;
     display: flex;
@@ -341,6 +369,27 @@ dialog.modal::backdrop {
     align-items: center;
     gap: 0.75rem;
     cursor: pointer;
+}
+
+/* #3902 — the saved-rule switch is a real control: keep a 44px hit area even
+   when the visible track is 44x24, and give a rejected write a readable line. */
+.rule-item .toggle-label {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    justify-content: flex-end;
+}
+
+.rule-item .rule-status {
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+}
+
+.rule-item .rule-status-error {
+    color: var(--error);
+}
+
+.rule-item .rule-status[hidden] {
+    display: none;
 }
 
 .toggle-switch {

@@ -4,3 +4,77 @@
     box-sizing: border-box;
 }
 
+
+/* #3754 — My Sheets cards must stay readable in a narrow Files pane, and a
+   long synthetic workbook title must never push the panel wider. */
+.sheet-app .ss-metadata-card {
+    min-inline-size: 0;
+    min-block-size: 44px;
+    overflow-wrap: anywhere;
+}
+.sheet-app .ss-metadata-card:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+.sheet-app .ss-card-name {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+.sheet-app .ss-list-error {
+    min-inline-size: 0;
+}
+
+/* #3802 — Advanced Actions cards must stay readable in the panel width and
+   still show a visible, announced reason when their tool cannot open. */
+.sheet-app .ss-action-grid {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.sheet-app .ss-action-card {
+    min-block-size: 48px;
+    padding: 12px;
+    background: var(--sheet-bg-elevated, var(--id-surface));
+    border: 1px solid var(--sheet-border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    color: var(--sheet-fg, var(--id-ink));
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+.sheet-app .ss-action-card:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+.sheet-app .ss-action-card[aria-busy="true"] {
+    cursor: progress;
+    opacity: 0.65;
+}
+.sheet-app .ss-action-desc {
+    margin-top: 4px;
+    color: var(--sheet-muted, var(--id-muted));
+    font-size: var(--id-text-xs);
+}
+.sheet-app .ss-action-status {
+    margin: 0;
+    color: var(--id-danger-icon);
+    font-size: var(--id-text-xs);
+}
+.sheet-app .ss-action-status:empty {
+    display: none;
+}
+.sheet-app .ss-action-retry {
+    margin-inline-start: 8px;
+    padding: 4px 8px;
+    background: var(--sheet-bg-elevated, var(--id-surface));
+    border: 1px solid var(--sheet-border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    color: var(--sheet-fg, var(--id-ink));
+    cursor: pointer;
+    font: inherit;
+}
+.sheet-app .ss-action-retry:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}

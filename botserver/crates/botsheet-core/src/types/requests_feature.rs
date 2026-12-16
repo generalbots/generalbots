@@ -125,6 +125,16 @@ fn value_to_agg_specs(v: &serde_json::Value) -> Vec<PivotFieldAgg> {
 pub struct PivotRequest {
     #[serde(default = "default_sheet_id", alias = "file_id", alias = "id")]
     pub sheet_id: String,
+    /// Worksheet (tab) that owns `source_range`. Omitted only for a legacy
+    /// single-worksheet workbook; a multi-tab workbook without a selector is
+    /// rejected instead of silently pivoting tab 0 (#3788).
+    #[serde(default)]
+    pub worksheet_index: Option<usize>,
+    /// Worksheet name captured when the dialog opened. When it no longer
+    /// matches the worksheet at `worksheet_index`, the handler refuses with
+    /// `409 pivot_source_changed` so a moved/renamed tab is not pivoted.
+    #[serde(default)]
+    pub worksheet_name: Option<String>,
     #[serde(default, alias = "range", alias = "data_range")]
     pub source_range: Option<String>,
     #[serde(default, deserialize_with = "de_string_vec")]

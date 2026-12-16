@@ -93,6 +93,7 @@ drive-list-error-desc = Drive 未能及时响应。请检查网络连接后重�
 drive-file-too-big = exceeds the 75 MB per-file Drive limit
 drive-upload-summary-failed = {done} uploaded, {failed} failed
 drive-upload-not-completed = Upload not completed
+drive-upload-target-fixed = 上传将继续保存到 { $path }。切换文件夹不会更改目标位置。
 drive-close = Close
 
 # Shared folder grant (#3033, #3100)
@@ -126,3 +127,29 @@ drive-link-copied = 链接已复制到剪贴板
 drive-copy-failed = 无法将链接复制到剪贴板。
 drive-link-failed = 无法创建分享链接。
 drive-share-link-title = 分享链接
+
+# #3730 — next bounded page of immediate children
+drive-load-more = 加载更多
+
+# #3718 — derived Office artifact classification
+artifact-classification-downgrade = 已显示标签；完整水印适用于预览和导出。
+artifact-classification-missing = 源文档没有分类；预览不可用。
+artifact-classification-expired = 此托管预览已过期。请重新打开源文档以获取新的预览。
+artifact-classification-level-public = 公开
+artifact-classification-level-internal = 内部
+artifact-classification-level-confidential = 机密
+artifact-classification-level-restricted = 受限
+artifact-classification-unknown = 无法识别源分类；未生成产物。
+artifact-classification-view-denied = 您没有查看此文档的权限。
+artifact-classification-expiry-missing = 临时导出需要先设置过期策略才能生成。
+artifact-classification-label-missing = 缺少源分类标签；未生成产物。
+artifact-classification-label-missing-alt = 请文档所有者设置分类标签后重试。
+artifact-classification-search-excerpt = 搜索摘录会去除必需的标签和水印。
+artifact-classification-search-excerpt-alt = 请打开带标签的预览，而不是索引摘录。
+artifact-classification-reshare-policy = 源策略不允许重新共享此派生内容。
+artifact-classification-reshare-audience = 源策略未记录此派生内容的已批准受众。
+artifact-classification-print-denied = 打印是与查看或导出分开的权限。
+artifact-classification-download-denied = 持久副本需要明确的下载权限。
+artifact-classification-export-denied = 导出是与查看、打印或重新共享分开的权限。
+artifact-classification-export-policy = 源分类策略未授权导出。
+artifact-classification-export-policy-alt = 请向文档所有者索取已批准导出的副本。

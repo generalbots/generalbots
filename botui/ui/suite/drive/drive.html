@@ -1,17 +1,17 @@
 <!-- Drive - File Management v1.0 -->
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/drive/drive.css" />
-<link rel="stylesheet" href="/suite/css/drive-identity.css?v=1" />
-<link rel="stylesheet" href="/suite/css/gb-panes.css?v=1" />
+<link rel="stylesheet" href="/suite/drive/drive.css?v=2" />
+<link rel="stylesheet" href="/suite/css/drive-identity.css?v=2" />
+<link rel="stylesheet" href="/suite/css/gb-panes.css?v=2" />
 <link rel="stylesheet" href="/suite/css/free-model-disclosure.css?v=1" />
 <link rel="stylesheet" href="/suite/css/entity-chat-app.css" />
-<script src="/suite/js/panes/01_contract.js?v=1"></script>
+<script src="/suite/js/panes/01_contract.js?v=2"></script>
 <div class="gb-app drive-container gb-panes" id="drive-app" data-gb-app="explorer" data-gb-panes data-gb-panes-primary=".drive-main" data-gb-panes-detail=".gb-preview-shell" data-gb-panes-rows=".drive-file-item" data-gb-panes-detail-mode="overlay">
 <!-- Sidebar -->
 <aside class="drive-sidebar" id="drive-sidebar" data-tour="drive.nav">
 <div class="drive-sidebar-header">
 <h2 data-i18n="nav-drive">Drive</h2>
-<button class="btn-icon" id="toggle-drive-sidebar" title="Collapse" data-i18n-title="action-collapse" aria-label="Collapse" data-i18n-aria-label="action-collapse">
+<button class="btn-icon" id="toggle-drive-sidebar" title="Collapse" data-i18n-title="action-collapse" aria-label="Collapse" data-i18n-aria-label="action-collapse" aria-controls="drive-sidebar" aria-expanded="true">
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" >
 <polyline points="11 17 6 12 11 7"></polyline>
 </svg>
@@ -249,9 +249,9 @@ Drive
 </div>
 <div id="folder-unsupported-note" data-i18n="drive-folder-unsupported" role="status" aria-live="polite" aria-atomic="true" hidden style="margin:8px 12px;padding:8px 12px;border-radius: var(--id-radius-sm);background:var(--id-fill,color-mix(in srgb, var(--id-paper) 5%, transparent));color:var(--id-muted);font-size: var(--id-text-xs);"></div>
 <!-- File Content Area - Populated by JavaScript -->
-<div class="drive-content" id="drive-content">
-<div class="loading-state">
-<div class="spinner"></div>
+<div class="drive-content" id="drive-content" aria-busy="true">
+<div class="loading-state" role="status" aria-live="polite">
+<div class="spinner" aria-hidden="true"></div>
 <p data-i18n="drive-loading-files">Loading files...</p>
 </div>
 </div>
@@ -318,7 +318,110 @@ Drive
 <div id="drive-live-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
-<script src="/suite/drive/drive-module-loader.js"></script>
+<!-- #3759 — Explorer sidebar state. This is layout glue owned by the fragment
+     (not a drive module): it flips the shipped Collapse control, mirrors the
+     state in aria-expanded and remembers the wide-window preference. -->
+<script data-drive-sidebar-controller>
+(function () {
+    "use strict";
+    var STORE_KEY = "gb.drive.sidebar.collapsed";
+    var NARROW_MAX = 720;
+    var app = document.getElementById("drive-app");
+    var sidebar = document.getElementById("drive-sidebar");
+    var toggle = document.getElementById("toggle-drive-sidebar");
+    if (!app || !sidebar || !toggle) return;
+
+    function readCollapsed() {
+        try {
+            return window.localStorage.getItem(STORE_KEY) === "1";
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function saveCollapsed(collapsed) {
+        try {
+            window.localStorage.setItem(STORE_KEY, collapsed ? "1" : "0");
+        } catch (error) {
+            return;
+        }
+    }
+
+    function isNarrow() {
+        var rect = app.getBoundingClientRect ? app.getBoundingClientRect() : null;
+        var width = (rect && rect.width) || app.clientWidth || window.innerWidth || 0;
+        return width > 0 && width < NARROW_MAX;
+    }
+
+    function state() {
+        return sidebar.getAttribute("data-drive-sidebar") || "";
+    }
+
+    function setExpanded(expanded) {
+        var key = expanded ? "action-collapse" : "action-expand";
+        var fallback = expanded ? "Collapse" : "Expand";
+        var label = typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+        toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+        toggle.setAttribute("data-i18n-title", key);
+        toggle.setAttribute("data-i18n-aria-label", key);
+        toggle.setAttribute("title", label);
+        toggle.setAttribute("aria-label", label);
+    }
+
+    function apply(expanded, persist) {
+        var narrow = isNarrow();
+        var overlay = narrow && expanded;
+        if (app.classList) app.classList.toggle("drive-sidebar-narrow", narrow);
+        sidebar.setAttribute("data-drive-sidebar", overlay ? "overlay" : expanded ? "expanded" : "collapsed");
+        setExpanded(expanded);
+        if (persist && !narrow) saveCollapsed(!expanded);
+    }
+
+    function toggleSidebar() {
+        var open = isNarrow() ? state() === "overlay" : state() === "expanded";
+        apply(!open, true);
+    }
+
+    toggle.addEventListener("click", function (event) {
+        if (event && event.preventDefault) event.preventDefault();
+        toggleSidebar();
+    });
+
+    document.addEventListener("click", function (event) {
+        var target = event && event.target;
+        if (state() !== "overlay" || !target) return;
+        if ((sidebar.contains && sidebar.contains(target)) ||
+            (toggle.contains && toggle.contains(target))) return;
+        apply(false, false);
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (!event || event.key !== "Escape" || state() !== "overlay") return;
+        apply(false, false);
+        if (toggle.focus) toggle.focus();
+    });
+
+    var lastNarrow = isNarrow();
+    apply(lastNarrow ? false : !readCollapsed(), false);
+
+    function onWidthChange() {
+        var narrow = isNarrow();
+        if (narrow === lastNarrow) return;
+        lastNarrow = narrow;
+        apply(narrow ? false : !readCollapsed(), false);
+    }
+
+    window.addEventListener("resize", onWidthChange, { passive: true });
+    if (typeof window.ResizeObserver === "function") {
+        try {
+            new window.ResizeObserver(onWidthChange).observe(app);
+        } catch (error) {
+            return;
+        }
+    }
+})();
+</script>
+<script src="/suite/drive/drive-module-loader.js?v=2"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/js/entity-chat-app.js?v=1"></script>
 <script src="/suite/drive/ask-assistant.js?v=1"></script>

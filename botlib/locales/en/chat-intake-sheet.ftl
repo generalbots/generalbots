@@ -21,3 +21,19 @@ gb-intake-recording = Recording… tap Voice again to stop.
 gb-intake-recorded = Voice message attached.
 gb-intake-unsupported = This option is not available on this device.
 gb-intake-error = Could not attach the file.
+
+# #3708 — one Add chooser and a visible Voice/recording surface.
+gb-intake-drive = Drive
+gb-intake-privacy = Camera and microphone start only after you choose. Files stay here until you send.
+gb-intake-drive-unavailable = Drive is not available in this workspace.
+gb-intake-camera-unavailable = Camera is not available in this workspace.
+gb-voice-settings-title = Voice
+gb-voice-privacy = Microphone access starts only after you choose. A recording is attached to your draft; nothing is sent until you press Send.
+gb-voice-recording = Recording
+gb-voice-recording-live = Live voice
+gb-voice-recording-stop = Stop
+gb-voice-recording-stop-label = Stop recording
+gb-voice-recording-started = Recording started. Use Stop to finish.
+gb-voice-recording-stopped = Recording stopped.
+chat-voice-attached = Voice message attached. Review it and press Send.
+chat-camera-attached = Photo attached. Review it and press Send.

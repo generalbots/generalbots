@@ -4,8 +4,9 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/billing/billing.css" />
 <link rel="stylesheet" href="/suite/billing/billing-balance.css" />
-<link rel="stylesheet" href="/suite/css/gb-panes.css?v=1" />
-<script src="/suite/js/panes/01_contract.js?v=1"></script>
+<link rel="stylesheet" href="/suite/css/gb-panes.css?v=2" />
+<script src="/suite/js/panes/01_contract.js?v=2"></script>
+<script src="/suite/billing/billing-dates.js?v=1"></script>
 
 <div class="billing-container gb-app gb-panes" data-gb-app="billing" data-gb-panes data-gb-panes-primary="#billingInvoicesSlot, .billing-view" data-gb-panes-detail="#billing-modal" data-gb-panes-rows=".billing-table tbody tr" data-gb-panes-detail-mode="overlay">
     <!-- Header -->
@@ -363,7 +364,9 @@
 <!-- Modal for forms -->
 <div id="billing-modal" class="billing-modal gb-pane gb-pane-detail">
     <div class="billing-modal-backdrop" onclick="closeBillingModal()"></div>
-<div id="billingModalSlot"></div>
+<div class="billing-modal-content" id="billing-modal-content">
+    <!-- Form content loaded via HTMX -->
+</div>
 </div>
 
 <script src="/suite/billing/billing-templates.js?v=1"></script>

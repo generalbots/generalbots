@@ -173,12 +173,10 @@
     }
 
     function authHeaders() {
-        try {
-            var token = window.localStorage ? localStorage.getItem("gb-access-token") : "";
-            return token ? { Authorization: "Bearer " + token } : {};
-        } catch (_) {
-            return {};
-        }
+        var security = window.GBSecurity;
+        return security && typeof security.buildAuthHeaders === "function"
+            ? security.buildAuthHeaders({})
+            : {};
     }
 
     /* Scans declarative mounts: <div data-gb-related="contact:<id>">. */

@@ -20,7 +20,10 @@
       .then(function (items) {
         S.listEl.innerHTML = "";
         S.commentAuthors = [];
-        var all = items || [];
+        var A = window.GBCollabAudience;
+        var all = (items || []).map(function (c) {
+          return A ? A.commentView(A.current(), c) : c;
+        }).filter(Boolean);
         var seen = {};
         all.forEach(function (c) {
           if (c.author_name && !seen[c.author_name]) {
@@ -65,11 +68,19 @@
     if (!S.presenceEl || !state.resourceId) return;
     req("/presence?resource_type=" + encodeURIComponent(state.resourceType) + "&resource_id=" + encodeURIComponent(state.resourceId))
       .then(function (items) {
-        S.presenceUsers = items || [];
+        var A = window.GBCollabAudience;
+        var pol = A ? A.current() : null;
+        var raw = items || [];
+        S.presenceUsers = A ? A.presenceView(pol, raw) : raw;
         refreshMentionCandidates();
-        if (!items || !items.length) { S.presenceEl.style.display = "none"; S.presenceEl.textContent = ""; return; }
-        var typing = items.filter(function (p) { return p.typing; });
-        var names = items.map(function (p) { return p.user_name; });
+        if (!raw.length) { S.presenceEl.style.display = "none"; S.presenceEl.textContent = ""; return; }
+        if (pol && (pol.presence === "count" || pol.presence === "coarse")) {
+          S.presenceEl.textContent = T("collab-collaborators", "Collaborators ({ $count })", { count: raw.length });
+          S.presenceEl.style.display = "inline-block";
+          return;
+        }
+        var typing = S.presenceUsers.filter(function (p) { return p.typing; });
+        var names = S.presenceUsers.map(function (p) { return p.user_name; });
         S.presenceEl.textContent = typing.length
           ? T("collab-presence-typing", "typing: { $names }", { names: names.join(", ") })
           : T("collab-presence-viewing", "viewing: { $names }", { names: names.join(", ") });
@@ -82,9 +93,11 @@
 
   function sendPresence(typing) {
     if (!state.resourceId) return;
+    var A = window.GBCollabAudience;
+    var allowed = !A || A.typingAllowed(A.current());
     req("/presence", {
       method: "POST",
-      body: JSON.stringify({ resource_type: state.resourceType, resource_id: state.resourceId, typing: !!typing })
+      body: JSON.stringify({ resource_type: state.resourceType, resource_id: state.resourceId, typing: allowed && !!typing })
     }).catch(function () {   });
   }
 
@@ -203,6 +216,9 @@
   }
 
   function refreshMentionCandidates() {
+    var A = window.GBCollabAudience;
+    var pol = A ? A.current() : null;
+    if (A && !A.mentionsAllowed(pol)) { S.mentionCandidates = []; return; }
     var seen = {};
     var out = [];
     function add(id, name) {

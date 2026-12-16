@@ -7,9 +7,12 @@ var vm = require("vm");
 var SUITE_DIR = path.resolve(__dirname, "..", "..");
 var CORE_REL = "sheet/js/modules-sheet-advanced/38_structured_core.js";
 var MODULE_RELS = [
+  "sheet/js/modules-sheet-advanced/37a_structured_geometry.js",
   CORE_REL,
+  "sheet/js/modules-sheet-advanced/38a_structured_commit.js",
   "sheet/js/modules-sheet-advanced/39_structured_sparklines.js",
   "sheet/js/modules-sheet-advanced/40_structured_slicer.js",
+  "sheet/js/modules-sheet-advanced/41a_structured_goalseek_solver.js",
   "sheet/js/modules-sheet-advanced/41_structured_goalseek.js",
   "sheet/js/modules-sheet-advanced/42_structured_scenarios.js",
 ];

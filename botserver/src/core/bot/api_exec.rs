@@ -184,12 +184,20 @@ async fn exec_endpoint_gated(
     // same string: the registered-route gate, the admin gate and the URL must
     // never see different paths.
     let path = resolve_path(&method_upper, path_template, params, ALLOWED_PARAM_KEYS)?;
-    if crate::security::user_role::is_admin_only_endpoint(
-        &state.conn,
-        user_id,
-        &method_upper,
-        &path,
-    ) {
+    // GHSA-x7gf-79ph-f85m: judge the caller inside the target bot's tenant.
+    // The loopback executor carries the bot id, so a tenant-A admin is a plain
+    // user when the call runs against a tenant-B bot.
+    let role = match bot_uuid {
+        Some(bot) => crate::security::user_role::resolve_user_role_for_bot(
+            &state.conn,
+            user_id,
+            bot,
+            None,
+        ),
+        None => crate::security::user_role::resolve_user_role(&state.conn, user_id),
+    };
+    let routes = crate::security::user_role::admin_only_routes(&state.conn);
+    if crate::security::user_role::admin_only_for_role(&routes, &role, &method_upper, &path) {
         return Err(format!(
             "endpoint {method_upper} {path} requires the admin role"
         ));

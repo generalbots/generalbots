@@ -46,6 +46,8 @@ meet-msg-close = Cerrar
 meet-msg-unread = sin leer
 meet-msg-reaction = Reaccionar
 meet-msg-sending = Enviando…
+meet-msg-send-wait = El mensaje anterior aún se está enviando. Este borrador se conserva aquí.
+meet-msg-sent = Mensaje enviado
 meet-msg-files-retained = Archivos conservados en Drive tras la eliminación
 meet-error-empty-body = Escribe un mensaje primero
 meet-error-empty-search = Escribe un término de búsqueda
@@ -374,3 +376,6 @@ meet-msg-messages = messages
 meet-msg-exported = Export prepared and audited
 meet-msg-bot-token = Bot token (shown once)
 meet-msg-no-reports = No reports
+
+# CI i18n remediation
+meet-msg-send-unconfirmed = The message may not have been delivered. Check before resending.

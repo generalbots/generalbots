@@ -4,12 +4,6 @@
 
 Families with fewer than 8 routes, grouped so the book stays navigable. `Inventory` and `Registered in` mean the same as on the family pages.
 
-## `dns`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| GET | `/api/dns/search` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-
 ## `domains`
 
 | Method | Path | Summary | Inventory | Registered in |
@@ -255,6 +249,7 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | GET | `/api/memory/items` | schema not modeled | no | `botserver/crates/botmemory/src/api.rs` |
 | POST | `/api/memory/items` | schema not modeled | no | `botserver/crates/botmemory/src/api.rs` |
 | DELETE | `/api/memory/items/:param` | schema not modeled | no | `botserver/crates/botmemory/src/api.rs` |
+| GET | `/api/memory/items/:param` | schema not modeled | no | `botserver/crates/botmemory/src/api.rs` |
 | PUT | `/api/memory/items/:param` | schema not modeled | no | `botserver/crates/botmemory/src/api.rs` |
 
 ## `mentions`

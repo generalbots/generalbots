@@ -58,6 +58,8 @@
             return;
         }
         jobs.selectedId = id;
+        jobs.selectionGeneration += 1;
+        jobs.auditRequest += 1;
         jobs.detail = null;
         jobs.detailError = "";
         jobs.audit = [];
@@ -74,6 +76,8 @@
             return;
         }
         jobs.selectedId = "";
+        jobs.selectionGeneration += 1;
+        jobs.auditRequest += 1;
         jobs.detail = null;
         jobs.detailStatus = "idle";
         if (region) {

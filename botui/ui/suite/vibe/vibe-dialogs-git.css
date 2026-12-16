@@ -15,6 +15,15 @@
     box-sizing: border-box;
 }
 
+/* The builder appends toolbar + shell; keep the command bar above the
+   review surface even inside a tool window, whose base rule is `row`. */
+.vibe-dialog.vibe-dialog-toolwindow.vibe-git-dialog {
+    flex-direction: column;
+    min-width: 0;
+    width: 100%;
+    overflow: hidden;
+}
+
 /* ── Toolbar ─────────────────────────────────────────────────────────── */
 .vibe-git-toolbar {
     display: flex;
@@ -52,6 +61,7 @@
     display: flex;
     gap: 8px;
     flex: 1 1 auto;
+    min-width: 0;
     min-height: 0;
 }
 
@@ -245,4 +255,51 @@
 .vibe-git-check {
     flex: 0 0 auto;
     accent-color: var(--id-accent-text);
+}
+
+@media (max-width: 900px) {
+    /* Covers both the floating dialog opened from mobile Tools and the
+       tool-window host: neither may keep the 720px desktop minimum. */
+    .vibe-dialog.vibe-git-dialog {
+        flex-direction: column;
+        min-width: 0;
+        width: min(720px, calc(100vw - 24px));
+        max-width: calc(100vw - 16px);
+        max-height: calc(100vh - 16px);
+        overflow: hidden;
+    }
+
+    .vibe-git-toolbar {
+        flex-wrap: wrap;
+        min-width: 0;
+    }
+
+    .vibe-git-toolbar .vibe-git-branch-sel {
+        min-width: 0;
+        flex: 1 1 120px;
+    }
+
+    .vibe-git-shell {
+        flex-direction: column;
+        overflow: auto;
+    }
+
+    .vibe-git-center {
+        flex: 1 1 240px;
+        min-height: 240px;
+    }
+
+    .vibe-git-commit-panel {
+        flex: 0 0 auto;
+        width: 100%;
+    }
+
+    .vibe-git-btnrow {
+        flex-wrap: wrap;
+    }
+
+    .vibe-git-btnrow .vibe-btn,
+    .vibe-git-stageall {
+        min-height: 44px;
+    }
 }

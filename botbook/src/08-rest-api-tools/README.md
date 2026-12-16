@@ -54,7 +54,7 @@ is `platform_public_routes()` in
 | Admin | `/api/admin/*` | `GET /api/admin/dashboard/stats` |
 | Drive files | `/api/files/*` | `GET /api/files/list`, `POST /api/files/write` |
 | Apps / catalog | `/api/apps/*` | `GET /api/apps/catalog` |
-| CRM / people | `/api/crm/*`, `/api/contacts/*` | see generated reference |
+| XRM / people | `/api/xrm/*`, `/api/contacts/*` | see generated reference; `/api/crm/*` answers `410 Gone` |
 | Products / billing | `/api/products/*`, `/api/billing/*` | see generated reference |
 | Analytics | `/api/analytics/*` | `GET /api/analytics/messages/count` |
 | Office events | `/api/events/*`, `/ws/events*` | `POST /api/events/publish`, `GET /ws/events/stream` |

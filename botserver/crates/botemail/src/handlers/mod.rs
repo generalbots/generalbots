@@ -7,6 +7,7 @@ pub mod integration;
 pub mod messages;
 pub mod nudges;
 pub mod oauth;
+pub mod schedule;
 pub mod signature_payload;
 pub mod signature_read;
 pub mod signature_write;

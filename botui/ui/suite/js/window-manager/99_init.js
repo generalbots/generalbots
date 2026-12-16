@@ -42,8 +42,12 @@ if (document.readyState === "loading") {
   function clampAllWindows() {
     var wm = window.WindowManager;
     if (!wm || !Array.isArray(wm.openWindows)) return;
+    // #3742 — snapped windows keep their fraction and are re-resolved against
+    // the new usable bounds; they are not clamped like floating windows.
+    if (typeof wm._reflowSnappedWindows === "function") wm._reflowSnappedWindows();
     wm.openWindows.forEach(function (w) {
       if (!w || !w.id) return;
+      if (w.snapLayout && wm._snapModeAvailable() && wm.resolveSnapRect(w.snapLayout, w.id)) return;
       if (wm.isFullscreen && wm.isFullscreen(w.id)) return;
       if (typeof wm._clampWindowIntoView === "function") wm._clampWindowIntoView(w.id);
     });
@@ -64,6 +68,10 @@ if (document.readyState === "loading") {
 
   function applyViewportChange() {
     syncChromeBottom();
+    var wm = window.WindowManager;
+    // #3741 — decide single-app vs split before the per-window clamp pass, so
+    // a parked window is never measured or reflowed as if it were visible.
+    if (wm && typeof wm._syncCompactLayout === "function") wm._syncCompactLayout();
     clampAllWindows();
     keepFocusedVisible();
   }

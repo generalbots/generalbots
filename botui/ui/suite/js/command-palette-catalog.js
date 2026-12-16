@@ -11,20 +11,79 @@
 (function (window) {
   if (window.GBPaletteCatalog) return;
 
-  var cache = [];
+  var cache = null;
+  var pending = null;
+  var generation = 0;
+  var scope = "";
+
+  function sessionScope() {
+    var auth = window.__GB_SESSION__ || {};
+    return JSON.stringify([
+      auth.user_id, auth.session_id, auth.bot_id, auth.bot_name, auth.organization_id, auth.role,
+      auth.is_authenticated === true
+    ]);
+  }
+
+  function invalidate() {
+    scope = sessionScope();
+    generation += 1;
+    cache = null;
+    pending = null;
+  }
 
   function load() {
-    if (cache.length) return Promise.resolve(cache);
-    return fetch("/api/apps/catalog", { credentials: "same-origin" })
+    if (scope !== sessionScope()) invalidate();
+    if (cache) return Promise.resolve(cache);
+    if (pending) return pending;
+    var requestGeneration = generation;
+    pending = fetch("/api/apps/catalog", { credentials: "same-origin", cache: "no-store" })
       .then(function (response) {
         if (!response.ok) throw new Error("catalog");
         return response.json();
       })
       .then(function (data) {
+        if (requestGeneration !== generation || scope !== sessionScope()) return null;
         cache = (data && Array.isArray(data.apps)) ? data.apps : [];
         return cache;
       })
-      .catch(function () { return cache; });
+      .catch(function () { return requestGeneration === generation ? [] : null; })
+      .finally(function () {
+        if (requestGeneration === generation) pending = null;
+      });
+    return pending;
+  }
+
+  function canOffer(appId, command) {
+    var WM = window.__GBWindowManager || {};
+    var canonical = WM.APP_ALIASES && WM.APP_ALIASES[appId] || appId;
+    if (WM.appAccessReason && WM.appAccessReason(canonical)) return false;
+    var catalogEntry = (cache || []).find(function (entry) { return entry.id === canonical; });
+    var registryEntry = (window.APPS_REGISTRY || []).find(function (entry) { return entry.id === canonical; });
+    if ((catalogEntry && (catalogEntry.enabled === false || catalogEntry.compiled === false)) ||
+        (registryEntry && (registryEntry.enabled === false || registryEntry.compiled === false))) return false;
+    return !command || !command.admin_only || !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
+  }
+
+  function commandDisposition(command) {
+    if (!command || !command.name) return Promise.resolve("context_required");
+    var auth = window.__GB_SESSION__ || {};
+    if (auth.is_authenticated !== true) {
+      var rule = command.access_policy && command.access_policy.default_route_rule;
+      var localOwner = window.productConfig && window.productConfig.no_security === true;
+      return Promise.resolve(localOwner || (rule && rule.public)
+        ? "route_allowed" : "context_required");
+    }
+    var started = sessionScope();
+    var requestGeneration = generation;
+    return fetch("/api/apps/command-access?name=" + encodeURIComponent(command.name), {
+      credentials: "same-origin",
+      cache: "no-store",
+    }).then(function (response) {
+      return response.ok ? response.json() : null;
+    }).then(function (data) {
+      if (started !== sessionScope() || requestGeneration !== generation) return "stale";
+      return data && data.disposition || "unavailable";
+    }).catch(function () { return "unavailable"; });
   }
 
   function apps(catalog) {
@@ -34,6 +93,7 @@
     var WM = window.__GBWindowManager || {};
     var list = (window.APPS_REGISTRY || []).filter(function (app) {
       var meta = flags[app.id] || app;
+      if (!canOffer(app.id)) return false;
       if (meta.internal === true || meta.hidden === true || meta.launcher_visibility === "internal") return false;
       if (meta.admin === true || meta.launcher_visibility === "admin") {
         return !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
@@ -43,7 +103,11 @@
     });
     if (!list.length) {
       list = entries.filter(function (app) {
-        if (app.internal === true || app.hidden === true) return false;
+        if (!canOffer(app.id) || app.internal === true ||
+            app.launcher_visibility === "internal" || app.hidden === true) return false;
+        if (app.admin === true || app.launcher_visibility === "admin") {
+          return !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
+        }
         return app.enabled !== false && app.compiled !== false;
       });
     }
@@ -52,7 +116,12 @@
 
   function focusedAppId() {
     var WM = window.WindowManager || {};
-    return String(WM.activeWindowId || window.__GBActiveAppId || "");
+    var id = String(WM.activeWindowId || window.__GBActiveAppId || "");
+    return id && typeof WM._windowAppId === "function" ? WM._windowAppId(id) : id;
+  }
+
+  function policyRevision() {
+    return JSON.stringify([generation, sessionScope()]);
   }
 
   function filterOptions(results, options) {
@@ -84,8 +153,12 @@
 
   window.GBPaletteCatalog = {
     load: load,
+    invalidate: invalidate,
     apps: apps,
+    canOffer: canOffer,
+    commandDisposition: commandDisposition,
     focusedAppId: focusedAppId,
+    policyRevision: policyRevision,
     filterOptions: filterOptions,
   };
 })(window);

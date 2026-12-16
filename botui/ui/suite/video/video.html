@@ -102,9 +102,24 @@
       <button type="submit" class="btn btn-primary" id="btnSubmitImageToVideo" data-i18n="video-image-to-video-submit">Generate clip</button>
     </form>
     <div class="image-to-video-status" id="i2vStatus" role="status" aria-live="polite"></div>
+    <div class="image-to-video-job-actions" id="i2vJobActions">
+      <button type="button" class="btn btn-sm" id="i2vCheckStatus" data-i18n="video-image-to-video-check-status">Check status</button>
+      <button type="button" class="btn btn-sm" id="i2vNewClip" data-i18n="video-image-to-video-new-clip">Create another clip</button>
+    </div>
     <div class="image-to-video-result" id="i2vResult" hidden>
       <a class="btn btn-sm" id="i2vDownload" href="#" download data-i18n="video-image-to-video-download">Download clip</a>
     </div>
+    <section class="image-to-video-history" aria-labelledby="i2vHistoryTitle">
+      <div class="image-to-video-history-head">
+        <h4 id="i2vHistoryTitle" data-i18n="video-image-to-video-history">Recent clips</h4>
+        <button type="button" class="btn btn-sm" id="i2vHistoryRefresh" data-i18n="action-refresh">Refresh</button>
+      </div>
+      <label class="sr-only" for="i2vHistorySearch" data-i18n="video-image-to-video-history-search">Find a completed clip</label>
+      <input type="search" id="i2vHistorySearch" data-i18n-placeholder="video-image-to-video-history-search-placeholder" placeholder="Search template or prompt" autocomplete="off">
+      <div id="i2vHistoryStatus" role="status" aria-live="polite"></div>
+      <div id="i2vHistoryList"></div>
+      <button type="button" class="btn btn-sm" id="i2vHistoryMore" hidden data-i18n="action-load-more">Load more</button>
+    </section>
   </section>
 
   <div class="modal-overlay" id="addCameraModal" role="dialog" aria-modal="true" aria-labelledby="addCameraModalTitle">

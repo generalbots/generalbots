@@ -17,6 +17,7 @@ GOAL: Process all github issues off-line first codeing, let github ci do the wor
 | **Branching** | ❌ NEVER change git branches without explicit user approval |
 | **Todos** | 📋 Update the todo list REGULARLY — after every completed step, when starting a new phase, and whenever priorities change. Long stretches without todo updates are forbidden |
 | **CDP control** | 🖥️ Browser automation MUST be fragmented: one short script = ONE action, print state, STOP. NEVER generate long all-in-one CDP scripts that batch many steps silently |
+| **Browser driver** | 🌐 **Chrome or Firefox**, driven by **Python over the CDP/DevTools endpoint** (9222). ❌ **Playwright, Puppeteer and Selenium are FORBIDDEN** — no dependency, no import, no script, no CI install. Keep at most **4 tabs** open at once (one per active issue); recycle a finished issue's tab immediately. Never close the browser itself |
 | **Containers** | 🧱 Everything runs on **Incus** (`incus` CLI, `images:ubuntu/24.04`). ❌ NEVER document or script `lxc`/`lxd` as the container layer — LXC is not a supported runtime for us (`raw.lxc` in an `incus config set` is an Incus config key and stays). |
 | **License** | The project is **MIT** and the copyright holder is **General Bots**. ❌ NEVER describe our own code as AGPL/GPL. ✅ Third-party AGPL notices (Stalwart, Forgejo, Garage, Skytable) are correct and MUST stay |
 | **Diesel schema** | 🗄️ `table!`/`joinable!` live ONLY in the `botschema` crate (#1497). NEVER copy a table into a feature crate — re-export `pub use botschema::<table>;`. Change schema via a migration → `diesel migration run` → `diesel print-schema` → update `botschema` → commit. There is no guard script for this today: the rule is enforced in review. |
@@ -30,8 +31,9 @@ GOAL: Process all github issues off-line first codeing, let github ci do the wor
 - **Login/Signup exclusivity:** `login.generalbots.org` (port 5000) is the **only** domain serving login/signup. Port 4000 (cloud) does NOT serve them — `/login` or `/signup` on 4000 redirects to 5000.
 
 ### Mandatory Browser Testing
-- 🚨 **ALL bot tests MUST be done via browser (Chrome CDP port 9222).** ❌ FORBIDDEN to use WebSocket (node wscat, direct WS scripts) — only the browser reflects the real state of chat, suggestions, buttons, network errors.
-- 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **One tab per active parallel issue — keep open only as many tabs as the current batch needs (typically 3–4); recycle tabs from finished issues; NEVER close the browser itself.**
+- 🚨 **ALL bot tests MUST be done via Chrome or Firefox, driven by Python over the CDP/DevTools port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). ❌ FORBIDDEN to use direct WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors.
+- 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **At most 4 tabs open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately; NEVER close the browser itself.**
+- 🔧 No browser on PATH? Use the provisioned Chrome for Testing headless shell: `~/.cache/vibe/chrome/chrome-headless-shell-linux64/chrome-headless-shell --no-sandbox --remote-debugging-port=9222 --user-data-dir=/tmp/<name>-profile about:blank`. Probe with `http://127.0.0.1:9222/json/version`, drive with a raw WebSocket (Python stdlib or `websocket-client`); see `/tmp/cdp_raw_test.py` for a working 100-line client.
 - Tool trouble? Go to the official website for proper install/instructions.
 
 ### Secrets & IPs
@@ -73,13 +75,20 @@ GOAL: Process all github issues off-line first codeing, let github ci do the wor
 
 | Item | Rule |
 |------|------|
-| **Agents per batch** | Up to **8** in parallel; one issue per agent, never two agents on the same issue |
+| **Issue scope** | Work the next open issue in this repository. **Another colleague works in this same worktree** — never edit or commit files they own; stage explicit paths only |
+| **Agents per batch** | Up to **60** in parallel on offline office issues (no UAT while the user tests later); one issue per agent, never two agents on the same issue. `vibe3` is an active parallel bucket; lanes may take issues from either label |
+| **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50-60 per batch across `vibe2` and `vibe3`: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to `dev2` per CI, and applies the `committed` label. The user runs the live tests afterwards |
+| **Lane I/O** | Lanes read files with the file tools/API (read/grep), not with heavy shell/pty sessions, so fifty parallel lanes do not overload the machine |
+| **UAT browser slots** | Every UAT lane keeps **one tab**, and at most **6 Chrome/Firefox windows** may run on this host at once. A lane that cannot get a window waits and retries; it never opens a second tab or kills another lane's browser |
+| **When a code lane finishes** | The driver commits the paths, pushes per CI, and applies the `committed` label to the issue with the commit sha in the closing comment |
+| **Closure gate** | Close an issue only with (a) a passing regression run quoted in the comment and (b) a real-browser UAT verdict for every visual/interaction criterion, or an explicitly recorded gap the driver accepts. An offline-only run is not UAT; say so in the comment instead of implying it |
 | **Overlap** | Agents must own **disjoint files**. Two agents may never edit the same crate/UI app |
 | **Code agents** | Read the issue + comments, fix in the working tree, **no commit / no push** — the driver commits |
 | **UAT agents** | Browser-only: run the dialog, screenshot, comment PASS/FAIL; no code changes |
 | **Compilation** | ❌ NEVER run `cargo` while another build is running — check `ps aux \| grep -E "[c]argo\|[r]ustc"` first; otherwise validate with `rustfmt --emit stdout <file> >/dev/null` and `node --check` |
 | **Server** | ❌ Agents never restart, rebuild or kill `botserver` — only the driver does, after a build completes |
-| **Browser** | One tab per active issue, per agent — keep open only as many tabs as the current batch needs (typically **3–4**, one per parallel issue). A finished issue's tabs may be closed/recycled; never navigate or close a tab another **active** agent owns; close the browser only on explicit request |
+| **Browser** | Chrome or Firefox driven by Python over CDP. At most **4 tabs** open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a tab another **active** agent owns; close the browser only on explicit request |
+| **Shared worktree** | A colleague commits to the same `dev2` worktree. ❌ Never `git add -A` or stage a whole directory; stage **explicit file paths** from the lane report only. Check `git log -3` and `git diff --cached --name-only` before each commit, `git pull --rebase --autostash` before each push, never force-push, and never touch files outside your issue (vibe, store, notepad, monitoring, clock, recycle) |
 | **Screenshots** | `/tmp/opencode/uat<issue>_<case>.png` — never in the repo |
 | **Closure** | Only the driver closes an issue, and only when the comment body shows per-criterion evidence (screenshot paths, command output, file:line) |
 
@@ -87,8 +96,8 @@ GOAL: Process all github issues off-line first codeing, let github ci do the wor
 
 ```
 Read AGENTS.md. You own issue #<N> "<title>". Run its UAT in the live app:
-- Chrome CDP http://127.0.0.1:9224; open your OWN new tab at http://localhost:3000/default
-  (authenticated). NEVER close or navigate other tabs.
+- Firefox CDP http://127.0.0.1:9224 (Python, no Playwright); open your OWN new tab at http://localhost:3000/default
+  (authenticated). Keep at most 4 tabs; NEVER close or navigate other tabs.
 - One message at a time: send, wait, read the reply, decide the next message.
 - Screenshots → /tmp/opencode/uat<N>_case<k>.png
 - Never restart/rebuild botserver, never run cargo, never commit or push.
@@ -432,12 +441,12 @@ Conventions:
 
 **Verification:** after login/SSO hop to `/drive`, the desktop shell must be visible (window manager, taskbar, app icons, title bar). Drive appears as a **window inside the desktop**, NOT a standalone full-page view.
 
-**Test in Chrome:** open `http://localhost:3000/`, log in (or SSO redirect), type `/drive` in the desktop launcher; or CDP: `http://localhost:9222/json/new?http://localhost:3000/drive`.
+**Test in Firefox:** open `http://localhost:3000/`, log in (or SSO redirect), type `/drive` in the desktop launcher; or over CDP: `http://localhost:9222/json/new?http://localhost:3000/drive` (Python only, no Playwright).
 
 ### Three Pillars of Bot Testing
 - **Drive (oc)** — all bot files come from OtterIO, manipulated via `oc` with Vault credentials
 - **Vault (.env)** — credentials ALWAYS from Vault; only `VAULT_*` variables may be in `.env`
-- **Chrome CDP (9222)** — visual debugging ALWAYS via remote Chrome, one tab per active parallel issue (typically 3–4); recycle finished issues' tabs. ❌ NEVER via direct WebSocket
+- **Firefox CDP (9222)** — visual debugging ALWAYS via remote Firefox, driven by Python over the DevTools protocol (never Playwright); at most 4 tabs, one per active issue; recycle finished issues' tabs. ❌ NEVER via direct WebSocket
 
 ---
 
@@ -777,16 +786,16 @@ Compilation is allowed while fixing issues. Never block on a build.
 5. **Find the bot** — `/tmp/oc ls local/` (each bucket = `{bot}.gbai`)
 6. **If bot not in drive, ask user** — do NOT copy from work dir. Ask: "Where can I get a copy of the .gbai to work on?"
 7. **Verify bot loaded** — check botserver logs for `[drive_monitor]` confirming bot sync
-8. **Start Chrome CDP** if not running (see [Chrome CDP Testing](#-chrome-cdp-testing-9222))
-9. **🚨 NEVER CLOSE THE BROWSER ITSELF** — keep only as many tabs as the current parallel batch needs (typically 3–4, one per active issue); recycle a finished issue's tabs, keep active tabs for user inspection
-10. **Open tabs via Playwright CDP** (connects to already-open Chrome on 9222; tabs persist after script):
+8. **Start Firefox with remote debugging** if not running (see [Firefox CDP Testing](#-chrome-cdp-testing-9222))
+9. **🚨 NEVER CLOSE THE BROWSER ITSELF** — at most 4 tabs open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately
+10. **Open tabs over CDP with Python** (Firefox on 9222; raw `http://127.0.0.1:9222/json` + WebSocket, no Playwright):
     ```python
-    from playwright.async_api import async_playwright
-    async with async_playwright() as p:
-        browser = await p.chromium.connect_over_cdp("http://localhost:9222")
-        page = await browser.contexts[0].new_page()
-        await page.goto('http://localhost:4000/cloud/signup')
-        # ... interact ... DO NOT close the browser
+    import json, urllib.request
+    tabs = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json/list"))
+    # reuse a finished issue's tab when possible; otherwise
+    urllib.request.urlopen("http://127.0.0.1:9222/json/new?http://localhost:3000/")
+    # drive it over the tab's webSocketDebuggerUrl (Runtime.evaluate, Page.navigate)
+    # ... interact ... DO NOT close the browser
     ```
 11. **Test 3 use cases in separate tabs:**
     - Case 1 (Greeting): Send "Hello", check welcome TALK + suggestion buttons

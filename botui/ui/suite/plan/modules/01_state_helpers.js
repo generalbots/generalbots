@@ -30,11 +30,20 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
   function isServerPlanId(id) { return SERVER_ID_RE.test(String(id || "")); }
   function authToken() {
     try {
-      return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-    } catch (_) { return ""; }
+      if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+        return window.GBSecurity.getToken() || "";
+      }
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        return window.GBSession.token() || "";
+      }
+    } catch (_) { /* shared session unavailable */ }
+    return "";
   }
   function authHeaders(extra) {
     const headers = Object.assign({ "Content-Type": "application/json" }, extra || {});
+    if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+      return window.GBSecurity.buildAuthHeaders(headers);
+    }
     const token = authToken();
     if (token) headers.Authorization = "Bearer " + token;
     return headers;
@@ -63,43 +72,136 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
       else if (k.startsWith("on") && typeof attrs[k] === "function") n.addEventListener(k.slice(2), attrs[k]);
       else n.setAttribute(k, attrs[k]);
     }
-    if (children) {
+    if (children != null) {
       const list = Array.isArray(children) ? children : [children];
-      list.forEach(function (c) { if (c != null) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+      // #3992 — a calendar number (and 0 in particular) is not a Node; text
+      // children become text nodes and real Nodes are appended untouched.
+      list.forEach(function (c) {
+        if (c == null) return;
+        const isNode = typeof c === "object" && typeof c.nodeType === "number";
+        n.appendChild(isNode ? c : document.createTextNode(String(c)));
+      });
     }
     return n;
   }
   function uid() { return "t_" + Math.random().toString(36).slice(2, 10); }
-  function today() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function startOfDay(timestamp) {
+    const date = new Date(timestamp);
+    date.setHours(0, 0, 0, 0);
+    return date.getTime();
+  }
+
+  function today() { return startOfDay(Date.now()); }
+
+  // Day offsets are calendar days, never 86 400 000 ms: a local day lasts 23
+  // or 25 hours across a daylight-saving transition, so adding milliseconds
+  // can leave a due date on the start day.
+  function addDays(timestamp, count) {
+    const date = new Date(timestamp);
+    date.setDate(date.getDate() + count);
+    return date.getTime();
+  }
+
+  // Compare local civil dates as UTC day numbers before subtracting. Saved
+  // timestamps may sit at noon, and local days are not always 24 hours long.
+  function dayNumber(timestamp) {
+    const date = new Date(timestamp);
+    const civil = new Date(0);
+    return civil.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+  }
+
+  function daysBetween(a, b) { return dayNumber(b) - dayNumber(a); }
+
+  function timelineBounds(tasks, currentDay = today()) {
+    let start = currentDay;
+    let end = addDays(currentDay, 30);
+    for (const task of tasks) {
+      const taskStart = task.start ?? currentDay;
+      start = Math.min(start, taskStart);
+      end = Math.max(end, task.end ?? addDays(taskStart, 1));
+    }
+    return { start: startOfDay(start), totalDays: Math.max(7, daysBetween(start, end) + 4) };
+  }
+
   function fmtDate(ts) { if (!ts) return "—"; const d = new Date(ts); return gbFormatDate(d, { locale: "pt-BR", day: "2-digit", month: "short" }); }
-  function daysBetween(a, b) { return Math.round((b - a) / 86400000); }
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 
+  function blankPlan() {
+    return { id: DEFAULT_PLAN_ID, title: "Meu Plano", tasks: [], members: [], createdAt: Date.now() };
+  }
+
   const Store = {
-    data: { id: DEFAULT_PLAN_ID, title: "Meu Plano", tasks: [], members: [], createdAt: Date.now() },
+    data: blankPlan(),
+    loadState: "loading",
+    firstUse: false,
     listeners: [],
     load: function () {
+      this.loadState = "loading";
+      this.firstUse = false;
+      this.data = blankPlan();
+      let raw = null;
       try {
-        const raw = localStorage.getItem(storageKey());
-        if (raw) this.data = JSON.parse(raw);
-      } catch (_) { window.gbLogError ? gbLogError(_, "load") : console.error("load", _); }
-      if (!this.data.tasks || !this.data.tasks.length) this.seed();
+        raw = localStorage.getItem(storageKey());
+      } catch (error) {
+        this.markUnreadable(error);
+        return;
+      }
+      if (raw === null || raw === undefined) {
+        this.loadState = "ready";
+        this.firstUse = true;
+        return;
+      }
+      let saved = null;
+      try {
+        saved = JSON.parse(raw);
+      } catch (error) {
+        this.markUnreadable(error);
+        return;
+      }
+      if (!saved || typeof saved !== "object" || !Array.isArray(saved.tasks)) {
+        this.markUnreadable(new Error("Invalid saved plan"));
+        return;
+      }
+      this.data = saved;
+      this.loadState = "ready";
+    },
+    markUnreadable: function (error) {
+      this.loadState = "unreadable";
+      if (window.gbLogError) window.gbLogError(error, "plan.load");
+      else console.error("plan.load", error);
     },
     save: function () {
+      if (this.loadState === "unreadable") return;
       try { localStorage.setItem(storageKey(), JSON.stringify(this.data)); } catch (_) { window.gbLogError ? gbLogError(_, "save") : console.error("save", _); }
     },
     seed: function () {
+      if (this.loadState !== "ready" || !Array.isArray(this.data.tasks) || this.data.tasks.length) return false;
       const now = today();
+      const date = (offset) => addDays(now, offset);
       this.data.tasks = [
-        { id: uid(), title: "Planejamento inicial", status: "done", priority: "high", start: now - 14, end: now - 7, progress: 100, assignee: "Ana", tags: ["planejamento"], depends: [] },
-        { id: uid(), title: "Setup do servidor", status: "done", priority: "high", start: now - 7, end: now - 2, progress: 100, assignee: "Bruno", tags: ["infra"], depends: [] },
-        { id: uid(), title: "Backend Rust", status: "inprogress", priority: "high", start: now - 2, end: now + 10, progress: 45, assignee: "Carla", tags: ["backend", "rust"], depends: [] },
-        { id: uid(), title: "Frontend HTMX", status: "inprogress", priority: "medium", start: now, end: now + 8, progress: 30, assignee: "Diego", tags: ["frontend"], depends: [] },
-        { id: uid(), title: "Integração Zitadel", status: "todo", priority: "high", start: now + 3, end: now + 12, progress: 0, assignee: "Ana", tags: ["auth"], depends: [] },
-        { id: uid(), title: "Testes E2E", status: "todo", priority: "medium", start: now + 10, end: now + 18, progress: 0, assignee: "Bruno", tags: ["qa"], depends: [] },
-        { id: uid(), title: "Deploy produção", status: "review", priority: "urgent", start: now + 16, end: now + 20, progress: 80, assignee: "Carla", tags: ["deploy"], depends: [] }
+        { id: uid(), title: "Planejamento inicial", status: "done", priority: "high", start: date(-14), end: date(-7), progress: 100, assignee: "Ana", tags: ["planejamento"], depends: [] },
+        { id: uid(), title: "Setup do servidor", status: "done", priority: "high", start: date(-7), end: date(-2), progress: 100, assignee: "Bruno", tags: ["infra"], depends: [] },
+        { id: uid(), title: "Backend Rust", status: "inprogress", priority: "high", start: date(-2), end: date(10), progress: 45, assignee: "Carla", tags: ["backend", "rust"], depends: [] },
+        { id: uid(), title: "Frontend HTMX", status: "inprogress", priority: "medium", start: now, end: date(8), progress: 30, assignee: "Diego", tags: ["frontend"], depends: [] },
+        { id: uid(), title: "Integração Zitadel", status: "todo", priority: "high", start: date(3), end: date(12), progress: 0, assignee: "Ana", tags: ["auth"], depends: [] },
+        { id: uid(), title: "Testes E2E", status: "todo", priority: "medium", start: date(10), end: date(18), progress: 0, assignee: "Bruno", tags: ["qa"], depends: [] },
+        { id: uid(), title: "Deploy produção", status: "review", priority: "urgent", start: date(16), end: date(20), progress: 80, assignee: "Carla", tags: ["deploy"], depends: [] }
       ];
-      this.save();
+      this.firstUse = false;
+      this.notify();
+      return true;
+    },
+    applySample: function () {
+      if (this.loadState !== "ready") return false;
+      if (!Array.isArray(this.data.tasks) || this.data.tasks.length) return false;
+      this.seed();
+      return true;
+    },
+    reset: function () {
+      this.data = blankPlan();
+      this.loadState = "ready";
+      this.firstUse = true;
+      this.notify();
     },
     subscribe: function (fn) { this.listeners.push(fn); return function () { this.listeners = this.listeners.filter(function (l) { return l !== fn; }); }.bind(this); },
     notify: function () { this.listeners.forEach(function (l) { l(this.data); }.bind(this)); this.save(); },
@@ -116,5 +218,5 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
 
   const View = { current: "kanban" };
 
-  Object.assign(app, { APP, DEFAULT_PLAN_ID, isServerPlanId, authToken, authHeaders, STATUSES, PRIORITIES, $, $$, el, uid, today, fmtDate, daysBetween, clamp, Store, View });
+  Object.assign(app, { APP, DEFAULT_PLAN_ID, isServerPlanId, authToken, authHeaders, STATUSES, PRIORITIES, $, $$, el, uid, today, addDays, fmtDate, daysBetween, timelineBounds, clamp, Store, View });
 })(window.__gbPlan = window.__gbPlan || {});

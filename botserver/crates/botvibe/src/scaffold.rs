@@ -29,6 +29,16 @@ pub enum ScaffoldSource {
     Existing,
 }
 
+/// Which projects Vibe owns the starter content for (#3927).
+///
+/// A `github` clone and an `import` replace the workspace with the caller's
+/// checkout (`.git` history, drawings and annotations included). Writing a
+/// starter into either one would mix generated files into that repository, so
+/// starter creation is limited to projects whose workspace starts empty.
+pub fn vibe_owns_workspace(source_control: &str) -> bool {
+    source_control != "github" && source_control != "import"
+}
+
 /// Scaffolds the starter files for a fresh project workspace.
 ///
 /// The LLM prompt is built from `description` (the New Project dialog's
@@ -251,16 +261,29 @@ fn write_files(
                 "scaffold exceeds {MAX_SCAFFOLD_BYTES} bytes (at {path:?})"
             ));
         }
-        crate::harness::write_rel_file(key, path, text.as_bytes())?;
+        write_scaffold_file(key, path, text.as_bytes())?;
     }
     if !files.keys().any(|p| p.trim() == "README.md") {
-        crate::harness::write_rel_file(
+        write_scaffold_file(
             key,
             "README.md",
             b"# Project\n\nScaffolded from your description by Vibe's AI.\n",
         )?;
     }
     Ok(())
+}
+
+/// Write one scaffold file without replacing anything that appeared while the
+/// model was generating (#3927). An imported, scaffold or agent file wins.
+fn write_scaffold_file(key: &str, path: &str, bytes: &[u8]) -> Result<(), String> {
+    match crate::harness::write_rel_file_new(key, path, bytes) {
+        Ok(true) => Ok(()),
+        Ok(false) => {
+            info!("Vibe: scaffold preserved existing '{path}' in '{key}'");
+            Ok(())
+        }
+        Err(e) => Err(e),
+    }
 }
 
 /// Removes remote (CDN) resource references from scaffolded HTML/CSS/JS so
@@ -315,6 +338,15 @@ fn strip_remote_resources(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn starter_ownership_excludes_cloned_and_imported_workspaces() {
+        assert!(vibe_owns_workspace("native"));
+        assert!(vibe_owns_workspace("git"));
+        assert!(vibe_owns_workspace(""));
+        assert!(!vibe_owns_workspace("github"));
+        assert!(!vibe_owns_workspace("import"));
+    }
 
     #[tokio::test]
     async fn falls_back_to_template_without_llm() {

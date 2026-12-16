@@ -144,6 +144,19 @@ vibe-transfer-search-placeholder = Search people…
 # -----------------------------------------------------------------------------
 vibe-db-env-production = production
 vibe-db-env-dev = dev (_dev twin)
+vibe-db-export-all = Export CSV
+vibe-db-export-page = Export current page
+vibe-db-query-heading = Query result
+vibe-db-query-empty = Query returned no rows.
+vibe-db-query-error = Query error: { $detail }
+vibe-db-query-failed = failed
+vibe-db-affected-rows = { $count } rows affected
+vibe-db-saved-cell = saved { $col } = { $value }
+vibe-db-export-failed = Export failed: { $detail }
+vibe-np-runtime-summary = Selected runtime: { $runtime }
+vibe-np-runtime-summary-plain = Selected runtime: { $runtime }
+vibe-np-runtime-changed = { $from } is not available for { $kind }; runtime set to { $to }. Returning to { $previous } restores { $from }.
+vibe-np-runtime-required = Choose a supported runtime for this project.
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = Project actions

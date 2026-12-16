@@ -105,11 +105,16 @@
 
   function saveToDrive() {
     if (!state.conversation || !state.path) return;
+    var source = {
+      conversation: state.conversation,
+      path: state.path,
+      name: currentName(),
+      generation: state.generation,
+    };
     status(t("preview-saving", "Saving to Drive…"), "busy");
     var headers = authHeaders ? authHeaders() : {};
-    fetchPreviewFile(state.conversation, state.path)
+    fetchPreviewFile(source.conversation, source.path)
       .then(function (bytes) {
-        var name = currentName();
         var writeHeaders = authHeaders({ "Content-Type": "application/json" });
         return fetch("/api/files/buckets", { headers: headers, credentials: "same-origin" })
           .then(function (r) { return r.ok ? r.json() : []; })
@@ -119,7 +124,7 @@
             var names = items.map(function (b) { return b && (b.name || b.bucket || b); })
               .filter(function (n) { return typeof n === "string" && n; });
             var bucket = names.filter(function (n) { return /\.gbai$/.test(n); })[0] || names[0];
-            var body = { path: name, content: bytesToBase64(bytes), scope: "user" };
+            var body = { path: source.name, content: bytesToBase64(bytes), scope: "user" };
             if (bucket) body.bucket = bucket;
             return fetch("/api/files/write", {
               method: "POST", headers: writeHeaders, credentials: "same-origin",
@@ -129,7 +134,11 @@
       })
       .then(function (res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
-        status(t("preview-saved", "Saved to Drive"), "ok");
+        if (source.generation === state.generation && source.path === state.path) {
+          status(t("preview-saved", "Saved to Drive") + ": " + source.name, "ok");
+        } else if (window.GBToasts) {
+          window.GBToasts.show(t("preview-saved", "Saved to Drive"), source.name, "success");
+        }
       })
       .catch(function (err) {
         status(t("preview-save-failed", "Save failed: {error}", { error: err.message }), "error");
@@ -244,7 +253,9 @@
       : "");
   }
 
-  function open(conversation, path, files) {
+  function open(conversation, path, files, options) {
+    var opts = N.recents ? N.recents.prepareOpen(options) : (options || {});
+    if (N.recents) N.recents.captureView(state, byId("gbPreviewBody"));
     var supplied = files ? siblingPaths(files) : [];
     var list = supplied.length ? supplied : discoverSiblings(path, conversation);
     if (path && list.indexOf(path) === -1) list.unshift(path);
@@ -258,11 +269,12 @@
     state.stable = 0;
     state.closed = false;
     state.generation += 1;
-    state.zoom = 1;
-    state.fit = true;
+    state.zoom = opts.zoom || 1;
+    state.fit = opts.fit === undefined ? true : opts.fit !== false;
+    state.restoreScroll = opts.scrollTop || 0;
     stop();
     setName();
-    setZoom(1, true);
+    setZoom(state.zoom, state.fit);
     refreshAssist();
     focusPreview(byId("gbPreview"));
     var body = byId("gbPreviewBody");
@@ -281,13 +293,24 @@
         if (generation !== state.generation) return;
         state.signature = signatureOf(bytes);
         render(bytes, mimeOf(state.path));
+        if (N.recents) {
+          N.recents.restoreView(state, body);
+          N.recents.record(state, state.signature, body);
+        }
         status(t("preview-updated-watching", "Updated · watching for changes"), "busy");
       })
       .catch(function (err) {
         if (generation !== state.generation) return;
-        status(t("preview-failed", "Preview failed: {error}", { error: err.message }), "error");
+        var missingRecent = !!(N.recents && N.recents.markMissing(state, err));
+        var failKey = missingRecent ? "preview-recent-unavailable" : "preview-failed";
+        var failText = missingRecent
+          ? t("preview-recent-unavailable", "This recent file is no longer available. Remove it from Recent previews or choose another item.")
+          : t("preview-failed", "Preview failed: {error}", { error: err.message });
+        status(failText, "error");
         if (body) body.innerHTML = '<div class="gb-preview-empty" role="alert">' +
-          t("preview-load-failed", "Could not load this file. Nothing from the previous file is shown.") + "</div>";
+          t(missingRecent ? "preview-recent-unavailable" : "preview-load-failed",
+            missingRecent ? "This recent file is no longer available. Remove it from Recent previews or choose another item."
+              : "Could not load this file. Nothing from the previous file is shown.") + "</div>";
       });
     state.timer = setInterval(function () { poll(generation); }, POLL_MS);
   }
@@ -366,6 +389,7 @@
       if (event.key === "Escape") {
         if (!owned) return;
         event.preventDefault();
+        if (N.recents && N.recents.isPanelOpen()) { N.recents.closePanel(true); return; }
         closePreview();
       } else if (event.altKey && event.key === "ArrowLeft") {
         if (!owned) return;

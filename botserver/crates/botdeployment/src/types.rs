@@ -12,7 +12,10 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
+use std::path::Path;
+
 use super::forgejo::ForgejoError;
+use super::paths::{validate_app_name, validate_relative_file_path};
 use super::{log_and_sanitize, StringError};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -201,10 +204,67 @@ impl GeneratedApp {
     }
 
     pub fn temp_dir(&self) -> Result<std::path::PathBuf, DeploymentError> {
+        validate_app_name(&self.name)?;
         let temp_dir = std::env::temp_dir()
             .join("gb-deployments")
             .join(&self.name);
         Ok(temp_dir)
+    }
+
+    /// Validate the whole payload before any filesystem path is assembled
+    /// (#3638). The handler calls this so a hostile name/path is a 400, not a
+    /// late write failure.
+    pub fn validate(&self) -> Result<(), DeploymentError> {
+        validate_app_name(&self.name)?;
+        for file in &self.files {
+            validate_relative_file_path(&file.path)?;
+        }
+        Ok(())
+    }
+
+    /// Write every file under `temp_dir`.
+    ///
+    /// `temp_dir` is created fresh by the caller. Each `files[].path` is a
+    /// plain relative path and the resolved parent is re-checked against the
+    /// canonical temp root, so neither an absolute path nor `..` nor a
+    /// planted symlink can write outside it (#3638).
+    pub fn write_files_to(&self, temp_dir: &Path) -> Result<(), DeploymentError> {
+        self.validate()?;
+        let canon_base = temp_dir.canonicalize().map_err(|e| {
+            DeploymentError::GitError(format!(
+                "Failed to canonicalize temp dir {}: {e}",
+                temp_dir.display()
+            ))
+        })?;
+        for file in &self.files {
+            let relative = validate_relative_file_path(&file.path)?;
+            let file_path = canon_base.join(&relative);
+            if let Some(parent) = file_path.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| {
+                    DeploymentError::GitError(format!(
+                        "Failed to create parent dir {}: {e}",
+                        parent.display()
+                    ))
+                })?;
+                if let Ok(canon_parent) = parent.canonicalize() {
+                    if !canon_parent.starts_with(&canon_base) {
+                        return Err(DeploymentError::ConfigurationError(
+                            "file path escapes the deployment temp dir".to_string(),
+                        ));
+                    }
+                }
+            }
+            if let Ok(canon_target) = file_path.canonicalize() {
+                if !canon_target.starts_with(&canon_base) {
+                    return Err(DeploymentError::ConfigurationError(
+                        "file path escapes the deployment temp dir".to_string(),
+                    ));
+                }
+            }
+            std::fs::write(&file_path, &file.content)
+                .map_err(|e| DeploymentError::GitError(format!("Failed to write file: {e}")))?;
+        }
+        Ok(())
     }
 
     pub fn add_file(&mut self, path: String, content: Vec<u8>) {

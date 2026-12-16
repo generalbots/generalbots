@@ -1,8 +1,9 @@
 # ON CHANGE 🟡 BETA
 
-`ON CHANGE` is listed by the compiler's directive table, but no runtime handler
-registers a folder monitor. A script that starts with `ON CHANGE` is not a
-working file watcher today.
+`ON CHANGE` has a `Directive` enum variant and a row in the compiler's
+mutually-exclusive trigger table, but the preprocessor never matches or inserts
+it. No runtime handler registers a folder monitor either. A script that starts
+with `ON CHANGE` is not a working file watcher today.
 
 ## Status
 
@@ -11,10 +12,11 @@ working file watcher today.
 | `ON CHANGE "path"` | no |
 | `ON CHANGE "path" EVENTS "create,modify"` | no |
 
-The name appears in `get_all_keywords()` and in the mutually-exclusive trigger
-table, which is why it looks implemented. Search the compiler and the runtime
-for a `register_custom_syntax(["ON", "CHANGE", …])` call and you will not find
-one.
+`get_all_keywords()` no longer advertises the name. The only remaining trace is
+the unused enum variant in `basic_errors.rs`, which is why it still looks
+implemented in the trigger table. Search the compiler for
+`Directive::OnChange` and the runtime for a `register_custom_syntax(["ON",
+"CHANGE", …])` call and you will find neither.
 
 ## What to use instead
 

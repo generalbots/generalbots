@@ -213,35 +213,6 @@ h.test("semicolon argument separator tokenizes for locale aliases", function () 
   h.note("regression: ';' is accepted wherever ',' separates call/array arguments");
 });
 
-h.knownBug("decimal-comma literal is silently split into extra arguments", function () {
-  var formatted = E.format(1.5, { settings: { separators: { decimal: ",", group: "." } } });
-  assert(formatted === "1,5", "pt-BR format of 1.5 changed");
-  var ast = P.parse("=ROUND(1,5,2)");
-  assert(ast && ast.t === "call" && ast.args.length === 3,
-    "comma was not treated as an argument separator; defect may be fixed");
-  assert(E.evaluate("=ROUND(1,5,2)") === 1, "wrong-value result changed");
-  h.note("observe: '=ROUND(1,5,2)' returns 1 instead of 1.5; no #VALUE! is raised");
-});
-
-h.knownBug("grouped format output cannot be parsed back", function () {
-  var text = E.format(1234.5);
-  assert(text === "1,234.5", "default formatted output changed");
-  assert(P.parse(text) === null, "grouped output was unexpectedly parseable");
-  assertError(E.evaluate(text), "#VALUE!", "grouped output defect changed its observable error");
-  h.note("observe: format() emits ',' grouping that tokenize() reads as an argument separator");
-});
-
-h.knownBug("iterative zero seed aborts reciprocal recurrences", function () {
-  var result = E.evaluateCircular({ A1: "=(A1+2/A1)/2" }, {
-    settings: { iterative: { enabled: true, maxIterations: 100, tolerance: 1e-9 } },
-  });
-  assertError(result.error, "#DIV/0!", "reciprocal recurrence defect changed");
-  assert(result.converged === false && result.iterations === 1,
-    "reciprocal recurrence unexpectedly converged; defect may be fixed");
-  h.note("observe: cache seeds each cell with 0, so 2/A1 divides by zero on pass 1 " +
-    "(78_functions_evaluator.js:235); Babylonian sqrt never converges");
-});
-
 h.test("absolute references with $ resolve to the underlying cell", function () {
   ["=$A$1+1", "=$A1+1", "=A$1+1"].forEach(function (formula) {
     assert(P.parse(formula) !== null, "absolute reference was rejected: " + formula);

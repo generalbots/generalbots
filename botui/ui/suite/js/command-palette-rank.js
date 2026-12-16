@@ -47,7 +47,7 @@
   }
 
   /** Score one candidate text against the folded needle. 0 means "no match". */
-  function scoreText(text, needle) {
+  function scoreText(text, needle, allowLoose) {
     if (!needle) return 1;
     var hay = fold(text);
     if (!hay) return 0;
@@ -60,6 +60,7 @@
       if (words[i].indexOf(needle) === 0) return 560;
     }
     if (hay.indexOf(needle) !== -1) return 380;
+    if (allowLoose === false) return 0;
     var at = 0;
     for (var c = 0; c < needle.length; c++) {
       at = hay.indexOf(needle.charAt(c), at);
@@ -80,10 +81,50 @@
 
   function commandAliases(command) {
     var names = [];
-    if (command.name) names.push(String(command.name).split(".").pop());
+    if (command.name) {
+      names.push(String(command.name));
+      names.push(String(command.name).split(".").pop());
+    }
     if (Array.isArray(command.aliases)) command.aliases.forEach(function (a) { names.push(a); });
     if (typeof command.alias === "string") names.push(command.alias);
     return names;
+  }
+
+  /**
+   * Split the raw input once (#3784). A single leading @ selects assistant
+   * mode: the marker is never part of the needle, and the caller keeps the
+   * original text in the input. Both "@docs.open" and "@ docs.open" fold to
+   * the same command text.
+   */
+  function parseQuery(raw) {
+    var original = String(raw == null ? "" : raw);
+    var trimmed = original.trim();
+    var assistant = trimmed.charAt(0) === "@";
+    var text = assistant ? trimmed.slice(1).trim() : trimmed;
+    return { raw: original, assistant: assistant, text: text, needle: fold(text) };
+  }
+
+  /*
+   * Why a query produced no rows (#3784). The overlay keeps the localized
+   * text: an unknown @ id is named back to the user, and the reason states
+   * that nothing was sent.
+   */
+  function describeEmpty(raw, filtered) {
+    var parsed = parseQuery(raw);
+    if (parsed.assistant && parsed.text) {
+      return {
+        key: "palette-empty-command",
+        fallback: 'No command matches "{query}". Nothing was sent.',
+        params: { query: "@" + parsed.text },
+      };
+    }
+    if (String(raw == null ? "" : raw).trim() || filtered) {
+      return { key: "palette-empty", fallback: "No matching apps or commands" };
+    }
+    return {
+      key: "palette-empty-hint",
+      fallback: "Start typing an app or command name. Nothing runs until you press Enter.",
+    };
   }
 
   /**
@@ -104,6 +145,10 @@
   /** Score and tie-break comparison for two candidate rows. */
   function compareRows(a, b) {
     if (b.score !== a.score) return b.score - a.score;
+    // #3787 — an exact toolbar label is the action the user is looking at.
+    // It wins a tie against a same-named server catalogue command.
+    if (!!a.local !== !!b.local) return a.local ? -1 : 1;
+    if (!!a.exactId !== !!b.exactId) return a.exactId ? -1 : 1;
     if (a.exact !== b.exact) return a.exact ? -1 : 1;
     if (a.focused !== b.focused) return a.focused ? -1 : 1;
     var group = GROUP_ORDER[a.group] - GROUP_ORDER[b.group];
@@ -144,7 +189,13 @@
    */
   function rank(options) {
     var opts = options || {};
-    var needle = fold(opts.query || "");
+    var parsed = parseQuery(opts.query);
+    var needle = parsed.needle;
+    var assistant = parsed.assistant;
+    // A dotted remainder is a qualified command id: only the complete name may
+    // match it, so an unknown id shows an explicit empty result instead of a
+    // loose prose hit (#3784).
+    var qualified = needle.indexOf(".") !== -1;
     var focused = String(opts.focused || "");
     var catalog = opts.catalog || [];
     var cmdByApp = {};
@@ -154,34 +205,52 @@
     (opts.apps || []).forEach(function (app) {
       if (opts.appFilter && app.id !== opts.appFilter) return;
       var title = app.title || app.id;
-      // Curated keywords are aliases (same class as a label); the prose
-      // description is a broad match and ranks below either.
-      var appScore = bestScore([title, app.id].concat(app.aliases || [], [app.keywords || ""]), needle);
-      var appBroad = bestScore([app.description || ""], needle);
-      var score = Math.max(appScore, appBroad > 0 ? appBroad - 100 : 0);
-      if (!needle) score = 1;
-      if (score > 0) {
-        rows.push({
-          type: "app",
-          group: "application",
-          appId: app.id,
-          title: title,
-          appTitle: title,
-          app: app,
-          score: score,
-          exact: appScore === 1000,
-          focused: app.id === focused,
-          order: title + "\u0000" + app.id,
-          needs: [],
-        });
+      // "@" lists commands only; the app itself is offered by its name.
+      if (!assistant) {
+        // Curated keywords are aliases (same class as a label); the prose
+        // description is a broad match and ranks below either.
+        var appScore = bestScore([title, app.id].concat(app.aliases || [], [app.keywords || ""]), needle);
+        var appBroad = bestScore([app.description || ""], needle);
+        var score = Math.max(appScore, appBroad > 0 ? appBroad - 100 : 0);
+        if (!needle) score = 1;
+        if (score > 0) {
+          rows.push({
+            type: "app",
+            group: "application",
+            appId: app.id,
+            title: title,
+            appTitle: title,
+            app: app,
+            score: score,
+            exact: appScore === 1000,
+            focused: app.id === focused,
+            order: title + "\u0000" + app.id,
+            needs: [],
+          });
+        }
       }
 
       (cmdByApp[app.id] || []).forEach(function (command) {
+        var policy = window.GBPaletteCatalog;
+        if (policy && policy.canOffer && !policy.canOffer(app.id, command)) return;
         var label = command.label || command.name || "";
+        var fullName = fold(command.name || "");
+        // The complete command name is always a candidate, so a qualified id
+        // ranks its own row first. A dotted id never falls back to the loose
+        // subsequence score.
+        var nameScore = fullName ? scoreText(command.name || "", needle, !qualified) : 0;
+        var exactId = Boolean(needle) && fullName === needle;
         var labelScore = bestScore([label], needle);
         var aliasScore = bestScore(commandAliases(command), needle);
-        var summaryScore = bestScore([command.summary || ""], needle);
-        var value = Math.max(labelScore, aliasScore, summaryScore > 0 ? summaryScore - 100 : 0);
+        var value;
+        if (assistant) {
+          // Assistant mode filters commands: ids, labels and short aliases,
+          // never unrelated prose from another command's summary.
+          value = qualified ? nameScore : Math.max(nameScore, labelScore, aliasScore);
+        } else {
+          var summaryScore = bestScore([command.summary || ""], needle);
+          value = Math.max(nameScore, labelScore, aliasScore, summaryScore > 0 ? summaryScore - 100 : 0);
+        }
         if (!needle) value = 1;
         if (value <= 0) return;
         var help = command.category === "help" || command.kind === "help";
@@ -195,7 +264,9 @@
           summary: command.summary,
           deepLink: command.deep_link || null,
           score: value,
-          exact: labelScore === 1000 || aliasScore === 1000,
+          exact: exactId || labelScore === 1000 || aliasScore === 1000,
+          exactId: exactId,
+          assistant: assistant,
           focused: app.id === focused,
           order: label + "\u0000" + String(command.name || "") + "\u0000" + app.id,
           destination: title + (command.name ? " · " + command.name : ""),
@@ -204,36 +275,80 @@
       });
     });
 
-    (opts.tours || []).forEach(function (tour) {
-      if (opts.appFilter && tour.id !== opts.appFilter) return;
-      var title = tour.title || tour.id;
-      var score = bestScore([title, tour.id], needle);
-      if (!needle) score = 1;
-      if (score <= 0) return;
-      rows.push({
-        type: "tour",
-        group: "help",
-        appId: tour.id,
-        appTitle: tour.appTitle || tour.id,
-        title: title,
-        summary: tour.summary || "",
-        score: score,
-        exact: bestScore([title], needle) === 1000,
-        focused: tour.id === focused,
-        order: title + "\u0000" + tour.id + "\u0000" + (tour.action || "start"),
-        destination: tour.appTitle || tour.id,
-        needs: [],
-        tourAction: tour.action || "start",
-        tourDisabled: !!tour.disabled,
-        disabled: !!tour.disabled,
+    // #3787 — local editor commands come from the focused app's own toolbar,
+    // not from the server catalog. They are only offered outside assistant
+    // mode and only when the user typed something, so opening the palette on
+    // an empty query keeps the app/action overview unchanged.
+    if (!assistant && needle) {
+      (opts.localCommands || []).forEach(function (local) {
+        var id = String(local.id || local.name || "");
+        if (!id) return;
+        if (opts.appFilter && local.appId !== opts.appFilter) return;
+        var label = local.label || id;
+        var nameScore = scoreText(id, needle, !qualified);
+        var labelScore = bestScore([label], needle);
+        var value = Math.max(nameScore, labelScore);
+        if (value <= 0) return;
+        var exactId = fold(id) === needle;
+        rows.push({
+          type: "local",
+          group: "action",
+          local: true,
+          id: id,
+          appId: local.appId,
+          appTitle: local.appTitle || local.appId,
+          title: label,
+          shortcut: local.shortcut || "",
+          disabled: !!local.disabled,
+          element: local.element,
+          instance: local.instance,
+          policyRevision: local.policyRevision,
+          score: value,
+          exact: labelScore === 1000 || exactId,
+          exactId: exactId,
+          assistant: false,
+          focused: local.appId === focused,
+          order: label + "\u0000" + id + "\u0000" + local.appId,
+          destination: local.appTitle || local.appId,
+          needs: [],
+        });
       });
-    });
+    }
+
+    if (!assistant) {
+      (opts.tours || []).forEach(function (tour) {
+        if (opts.appFilter && tour.id !== opts.appFilter) return;
+        var title = tour.title || tour.id;
+        var score = bestScore([title, tour.id], needle);
+        if (!needle) score = 1;
+        if (score <= 0) return;
+        rows.push({
+          type: "tour",
+          group: "help",
+          appId: tour.id,
+          appTitle: tour.appTitle || tour.id,
+          title: title,
+          summary: tour.summary || "",
+          score: score,
+          exact: bestScore([title], needle) === 1000,
+          focused: tour.id === focused,
+          order: title + "\u0000" + tour.id + "\u0000" + (tour.action || "start"),
+          destination: tour.appTitle || tour.id,
+          needs: [],
+          tourAction: tour.action || "start",
+          tourDisabled: !!tour.disabled,
+          disabled: !!tour.disabled,
+        });
+      });
+    }
 
     return orderRows(rows);
   }
 
   window.GBPaletteRank = {
     rank: rank,
+    parseQuery: parseQuery,
+    describeEmpty: describeEmpty,
     fold: fold,
     compareText: compareText,
     scoreText: scoreText,

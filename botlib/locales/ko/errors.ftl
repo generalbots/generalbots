@@ -126,11 +126,11 @@ error-llm-empty-response = 죄송합니다. 지금은 메시지를 처리할 수
 # =============================================================================
 
 error-email-send-failed = 이메일 전송 실패: { $message }
-mail-ui-no-account = 선택된 메일 계정이 없습니다: 설정 › 메일에서 계정(smtp_server, smtp_port, username, password)을(를) 설정하세요.
-mail-ui-not-configured = 메일 계정이 설정되지 않았습니다: 설정 › 메일에서 { $keys }을(를) 설정하세요.
-mail-ui-unreachable = 메일 서버 { $server }({ $port } 포트)에 연결할 수 없습니다: 이 계정의 smtp_server 및 smtp_port 설정을 확인하세요.
-mail-ui-auth-failed = 메일 서버 { $server }이(가) 자격 증명을 거부했습니다: 이 계정의 username 및 password 설정을 확인하세요.
-mail-ui-oauth-not-connected = 메일 계정에 OAuth2 토큰이 없습니다: 설정 › 메일에서 계정을 다시 연결하세요(auth_mode = oauth2).
+mail-ui-no-account = 이 메시지를 보내려면 이메일 계정을 추가하세요. 아무것도 전송되지 않았습니다.
+mail-ui-not-configured = 이 메시지를 보내려면 이메일 계정을 추가하세요. 아무것도 전송되지 않았습니다.
+mail-ui-unreachable = 메일 서버 { $server }의 { $port } 포트에 연결하지 못했습니다. 연결을 확인하고 다시 시도하세요.
+mail-ui-auth-failed = 메일 서버 { $server }에서 로그인을 거부했습니다. 다시 로그인한 후 재시도하세요.
+mail-ui-oauth-not-connected = 메일 로그인이 만료되었거나 거부되었습니다. 아무것도 전송되지 않았습니다.
 mail-ui-queued = 현재 메일 서버에 연결할 수 없습니다. 메시지는 로컬 대기열에 저장되었으며 자동으로 발송됩니다(다시 보낼 필요 없음).
 error-email-invalid-recipient = 잘못된 수신자 이메일 주소: { $email }
 error-email-attachment-failed = 파일 첨부 실패: { $filename }
@@ -230,6 +230,8 @@ error-collab-content-too-large = The content is too large.
 error-collab-grant-not-found = The grant was not found.
 error-collab-invalid-action = The action is invalid.
 error-collab-invalid-base-version = The base version is invalid.
+error-collab-invalid-client-op-id = 작업 ID가 올바르지 않습니다.
+error-collab-stale-base-version = 해당 기준 버전 이후 리소스가 변경되었습니다.
 error-collab-invalid-cursor = The 'before' cursor is invalid.
 error-collab-invalid-emoji = The emoji is invalid.
 error-collab-invalid-grantee-id = The grantee id is invalid.
@@ -262,6 +264,7 @@ error-drive-sync-field-absolute = { $field } must be an absolute path.
 error-drive-sync-field-drive-folder = The Drive folder
 error-drive-sync-field-local-folder = The local folder
 error-drive-sync-field-not-folder = { $field } is not a folder on this machine: { $path }
+error-drive-sync-field-outside-workspace = { $field } must be inside the caller's workspace: { $path }
 error-drive-sync-field-parent = { $field } must not contain '..'.
 error-drive-sync-field-required = { $field } is required.
 error-drive-sync-job-exists = A sync job named { $name } already exists.

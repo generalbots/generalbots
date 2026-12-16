@@ -181,6 +181,9 @@
             return;
         }
         if (MOVED[id]) {
+            if (id === "vibe-metrics" && window.VibeMetrics && typeof window.VibeMetrics.close === "function") {
+                window.VibeMetrics.close();
+            }
             var el = document.getElementById(MOVED[id].elId);
             if (el) {
                 stashHost().appendChild(el);

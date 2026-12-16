@@ -201,9 +201,11 @@
   function shiftDates(days) {
     var task = taskById(state.selectedId);
     if (!task) return;
+    var start = task.start ?? app.today();
+    var end = task.end ?? app.addDays(start, 1);
     var patch = {
-      start: (task.start || app.today()) + days * 86400000,
-      end: (task.end || app.today() + 86400000) + days * 86400000,
+      start: app.addDays(start, days),
+      end: app.addDays(end, days),
     };
     preview(task.id, patch);
   }

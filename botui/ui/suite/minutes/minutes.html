@@ -9,12 +9,12 @@
     <header class="min-header">
         <h1 data-i18n="minutes-title">Meeting Minutes</h1>
         <div class="min-header-actions">
-            <button class="min-btn" onclick="openMinModal('min-meeting-modal')">Agendar</button>
-            <button class="min-btn" onclick="openMinModal('min-action-modal')">Nova Ação</button>
-            <button class="min-btn" onclick="openMinModal('min-attendance-modal')">Presença</button>
-            <button class="min-btn" onclick="openMinModal('min-doc-modal')">Ata</button>
-            <button class="min-btn" onclick="openMinModal('min-sign-modal')" data-i18n="minutes-action-signature">Assinatura</button>
-            <button class="min-btn" hx-get="/suite/minutes/fragments/upcoming" hx-target="#min-content" hx-swap="innerHTML">Atualizar</button>
+            <button type="button" class="min-btn min-btn-primary" onclick="openMinModal('min-meeting-modal')" data-i18n="minutes-action-schedule">Schedule meeting</button>
+            <button type="button" class="min-btn" onclick="openMinModal('min-action-modal')" data-i18n="minutes-action-new">New action</button>
+            <button type="button" class="min-btn" onclick="openMinModal('min-attendance-modal')" data-i18n="minutes-action-attendance">Record attendance</button>
+            <button type="button" class="min-btn" onclick="openMinModal('min-doc-modal')" data-i18n="minutes-action-create-document">Create minutes</button>
+            <button type="button" class="min-btn" onclick="openMinModal('min-sign-modal')" data-i18n="minutes-action-signature">Signature</button>
+            <button type="button" class="min-btn" hx-get="/suite/minutes/fragments/upcoming" hx-target="#min-content" hx-swap="innerHTML" data-i18n="action-refresh">Refresh</button>
         </div>
     </header>
 

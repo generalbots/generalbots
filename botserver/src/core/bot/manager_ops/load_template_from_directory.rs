@@ -274,11 +274,55 @@ TALK response
 pub fn get_default_bot() -> (String, String) {
     ("default".to_string(), "Default Bot".to_string())
 }
+/// Pure tenant-scope predicate for `GET /api/bot/config` (#3639).
+///
+/// Mirrors the sibling `GET /api/bots/{bot_id}/config`: a bot's configuration
+/// is readable by a platform/tenant admin, when the bot is public, or when the
+/// bot's organization is one of the caller's verified organizations. Kept pure
+/// so the cross-tenant rule can be tested without a database.
+fn bot_config_in_scope(
+    is_public: bool,
+    bot_org_id: Uuid,
+    caller_org_ids: &[Uuid],
+    privileged: bool,
+) -> bool {
+    is_public || privileged || caller_org_ids.contains(&bot_org_id)
+}
+
+fn bot_config_error(status: axum::http::StatusCode, code: &str) -> crate::security::ResponseError {
+    crate::security::ResponseError::new(
+        (status, axum::Json(serde_json::json!({ "error": code }))).into_response(),
+    )
+}
+
 pub async fn get_bot_config(
     axum::extract::State(state): axum::extract::State<Arc<botcore::shared::state::AppState>>,
     axum::extract::Query(params): axum::extract::Query<HashMap<String, String>>,
+    req: axum::extract::Request,
 ) -> Result<axum::Json<serde_json::Value>, crate::security::ResponseError> {
+    use crate::security::auth_api::types::AuthenticatedUser;
+    use crate::security::user_role::{resolve_user_role_for_bot, ROLE_ADMIN};
     use botcore::shared::models::schema::bots;
+
+    // #3639 — this endpoint used to be anonymous and accepted any `bot_name`.
+    // Authentication is now required; the tenant check below authorizes the
+    // caller against the bot's own organization before any value is read.
+    let Some(user) = req.extensions().get::<AuthenticatedUser>() else {
+        return Err(bot_config_error(
+            axum::http::StatusCode::UNAUTHORIZED,
+            "authentication_required",
+        ));
+    };
+    let is_desktop_local = user
+        .metadata
+        .get("desktop_local")
+        .is_some_and(|value| value == "true");
+    if !user.is_authenticated() && !is_desktop_local {
+        return Err(bot_config_error(
+            axum::http::StatusCode::UNAUTHORIZED,
+            "authentication_required",
+        ));
+    }
 
     let mut conn = state.conn.get().map_err(|e| {
         log::error!("DB connection error in get_bot_config: {}", e);
@@ -287,62 +331,114 @@ pub async fn get_bot_config(
         )
     })?;
 
-    let cfg = botcore::config::ConfigManager::new(state.conn.clone());
+    let Some(name) = params.get("bot_name") else {
+        return Ok(axum::Json(serde_json::json!({})));
+    };
 
-    let sensitive_prefixes = [
-        "llm-key",
-        "llm-url",
-        "llm-server",
-        "secret",
-        "token",
-        "password",
-        "api-key",
-    ];
-    let mut map: HashMap<String, String> = if let Some(name) = params.get("bot_name") {
-        let bot_uuid = match bots::table
-            .filter(bots::name.eq(name))
-            .select(bots::id)
-            .first::<Uuid>(&mut conn)
-        {
-            Ok(v) => Some(v),
-            Err(e) => {
-                log::debug!("bot id lookup failed: {e}");
-                None
-            }
-        };
-        if let Some(bid) = bot_uuid {
-            cfg.get_all_config(&bid)
-        } else {
-            HashMap::new()
-        }
+    // One lookup supplies everything the scope check needs. An unknown bot and
+    // a foreign bot are deliberately indistinguishable to the caller.
+    let bot: Option<(Uuid, Uuid, bool)> = bots::table
+        .filter(bots::name.eq(name))
+        .select((bots::id, bots::org_id, bots::is_public))
+        .first(&mut conn)
+        .optional()
+        .map_err(|e| {
+            log::error!("get_bot_config bot lookup failed: {e}");
+            crate::security::boxed_error(
+                crate::security::error_sanitizer::SafeErrorResponse::internal_error(),
+            )
+        })?;
+    let Some((bot_id, bot_org_id, is_public)) = bot else {
+        return Err(bot_config_error(
+            axum::http::StatusCode::NOT_FOUND,
+            "bot_not_found",
+        ));
+    };
+    drop(conn);
+
+    let privileged = is_desktop_local
+        || resolve_user_role_for_bot(&state.conn, user.user_id, bot_id, None) == ROLE_ADMIN;
+    let mut conn = state.conn.get().map_err(|e| {
+        log::error!("DB connection error in get_bot_config: {}", e);
+        crate::security::boxed_error(
+            crate::security::error_sanitizer::SafeErrorResponse::internal_error(),
+        )
+    })?;
+
+    #[derive(diesel::QueryableByName)]
+    #[diesel(check_for_backend(diesel::pg::Pg))]
+    struct OrgRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        org_id: Uuid,
+    }
+    let caller_org_ids: Vec<Uuid> = if is_public || privileged {
+        Vec::new()
     } else {
-        HashMap::new()
-    }
-    .into_iter()
-    .filter(|(k, _)| {
-        !sensitive_prefixes
-            .iter()
-            .any(|prefix| k.to_lowercase().contains(prefix))
-    })
-    .collect();
+        match diesel::sql_query("SELECT org_id FROM user_organizations WHERE user_id = $1")
+            .bind::<diesel::sql_types::Uuid, _>(user.user_id)
+            .load::<OrgRow>(&mut conn)
+        {
+            Ok(rows) => rows.into_iter().map(|row| row.org_id).collect(),
+            Err(e) => {
+                // Fail closed: a membership lookup failure never grants scope.
+                log::error!("get_bot_config scope lookup failed: {e}");
+                return Err(crate::security::boxed_error(
+                    crate::security::error_sanitizer::SafeErrorResponse::internal_error(),
+                ));
+            }
+        }
+    };
 
-    if let Some(name) = params.get("bot_name") {
-        let is_public_val: bool = bots::table
-            .filter(bots::name.eq(name))
-            .select(bots::is_public)
-            .first(&mut conn)
-            .unwrap_or(false);
-        map.insert(
-            "is_public".to_string(),
-            if is_public_val {
-                "true".to_string()
-            } else {
-                "false".to_string()
-            },
-        );
+    if !bot_config_in_scope(is_public, bot_org_id, &caller_org_ids, privileged) {
+        return Err(bot_config_error(
+            axum::http::StatusCode::FORBIDDEN,
+            "forbidden",
+        ));
     }
+
+    let cfg = botcore::config::ConfigManager::new(state.conn.clone());
+    let map: HashMap<String, String> = cfg
+        .get_all_config(&bot_id)
+        .into_iter()
+        // #3639 — the ad-hoc substring list missed keys such as
+        // `embedding-key` or `vibe-llm-<agent>-key`. Use the same whole-word
+        // credential rule that routes values to Vault.
+        .filter(|(key, _)| !botsecurity_crypto::secrets::is_sensitive_key(key))
+        .collect();
+
+    let mut map = map;
+    map.insert(
+        "is_public".to_string(),
+        if is_public { "true" } else { "false" }.to_string(),
+    );
 
     Ok(axum::Json(
         serde_json::to_value(&map).unwrap_or(Default::default()),
     ))
+}
+
+#[cfg(test)]
+mod bot_config_scope_tests {
+    use super::bot_config_in_scope;
+    use uuid::Uuid;
+
+    #[test]
+    fn a_foreign_private_bot_is_not_visible() {
+        let caller_org = Uuid::new_v4();
+        let bot_org = Uuid::new_v4();
+        assert!(!bot_config_in_scope(false, bot_org, &[caller_org], false));
+    }
+
+    #[test]
+    fn a_bot_of_the_callers_organization_is_visible() {
+        let org = Uuid::new_v4();
+        assert!(bot_config_in_scope(false, org, &[org], false));
+    }
+
+    #[test]
+    fn public_bots_and_privileged_admins_are_visible() {
+        let bot_org = Uuid::new_v4();
+        assert!(bot_config_in_scope(true, bot_org, &[], false));
+        assert!(bot_config_in_scope(false, bot_org, &[], true));
+    }
 }

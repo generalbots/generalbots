@@ -28,8 +28,9 @@ pub use botsecurity_core::{
 
 // ─── botsecurity-auth ───
 pub use botsecurity_auth::{
-    api_keys, auth, auth_api, auth_provider, blacklist, csrf, jwt, mfa, password, platform_admin,
-    rate_limiter, rbac_middleware, request_limits, saas_jwt_auth, session, zitadel_auth,
+    access_policy, api_keys, auth, auth_api, auth_provider, blacklist, csrf, jwt, mfa, password,
+    platform_admin, rate_limiter, rbac_middleware, request_limits, saas_jwt_auth, session,
+    zitadel_auth,
 };
 #[cfg(feature = "cache")]
 pub use botsecurity_auth::{redis_blacklist_store, redis_csrf_store, redis_session_store};

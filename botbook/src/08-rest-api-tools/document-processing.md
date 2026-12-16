@@ -206,7 +206,12 @@ round-trip (`layout/mod.rs:55-63,161-169`).
 ## Jobs
 
 `POST /api/vision/layout` parses on the server's async runtime and answers
-`202` with `{job_id, status}` (`layout_handlers.rs:36-57`). A job record carries
+`202` with `{job_id, status}` (`layout_handlers.rs:36-57`). A caller that sends
+the same `document_id` again — a retry after a lost answer, or a second tab —
+gets `200 {job_id, status, reused: true}` for the existing job instead of a
+second paid parse (`layout_handlers.rs:43-54`, `queue.rs:190-206`). A failed job
+is never reused, so a deliberate resubmission still starts a new one. A job
+record carries
 `id`, `branch_id`, `document_id`, `file_name`, `status` (`queued`, `running`,
 `completed`, `failed`), `page_count`, `pages[]` with
 `{page, status, blocks, error}`, `error`, `created_at`, `updated_at` and — once

@@ -122,17 +122,23 @@ test("RUNTIME #2511: doc id falls back to current when no data-doc-id article is
   assertEqual(f.calls[0].body.id, "current", "autosave must use the fallback id");
 });
 
-test("RUNTIME #2511: translate modal wires language select, apply button and close", async function () {
+test("RUNTIME #3850: translate modal reviews before applying and applies once", async function () {
   var f = makeTranslateFixture({ translateResponse: { content: "<p>Traducido</p>" } });
   f.ctx.openTranslateModal();
   assert(f.modalHost.innerHTML.indexOf("translate-lang") >= 0, "modal must render the language select");
-  assert(f.modalHost.innerHTML.indexOf("translate-apply") >= 0, "modal must render the apply button");
-  assert(typeof f.applyButton.onclick === "function", "apply button must be wired");
+  assert(f.modalHost.innerHTML.indexOf("translate-start") >= 0, "modal must render the translate button");
+  assert(typeof f.startButton.onclick === "function", "translate button must be wired");
   f.langSelect.value = "Spanish";
+  await f.startButton.onclick();
+  assertEqual(f.article.innerHTML, "<p>Hello <strong>world</strong></p>", "a result must not apply before approval");
+  assert(f.modalHost.innerHTML.indexOf("translate-review") >= 0, "modal must render the review step");
+  assertEqual(f.calls[1].body.translate_lang, "Spanish", "selected language must drive translation");
+  assertEqual(f.statusElement.textContent, "Translation ready for review.", "review status must be announced");
   await f.applyButton.onclick();
   assertEqual(f.article.innerHTML, "<p>Traducido</p>", "apply must translate using the selected language");
-  assertEqual(f.calls[1].body.translate_lang, "Spanish", "selected language must drive translation");
   assertEqual(f.modalHost.innerHTML, "", "modal must close after applying");
+  await f.applyButton.onclick();
+  assertEqual(f.calls.length, 3, "a second apply must not write twice");
   f.ctx.openTranslateModal();
   f.ctx.closeTranslateModal();
   assertEqual(f.modalHost.innerHTML, "", "closeTranslateModal must clear the host");

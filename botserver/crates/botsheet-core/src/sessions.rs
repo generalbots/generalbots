@@ -5,27 +5,44 @@ use std::time::Duration;
 
 use chrono::Utc;
 
-use super::state::{
-    can_read_sheet, resolve_shared_sheet_access_async, save_sheet_to_drive, SheetState,
-};
-use crate::collab_log::{load_oplog_mirror, oplog_path, OpLog, OplogFile, SheetOp};
-use crate::dependency_graph::DepGraph;
-use crate::types::Spreadsheet;
+use super::state::{can_read_sheet, resolve_shared_sheet_access_async, SheetState};
+use crate::collab_log::{load_oplog_mirror, OpLog, OplogFile, SheetOp};
+use crate::dependency_graph::{DepGraph, WorkbookDepGraph};
+use crate::types::{Spreadsheet, Worksheet};
+
+mod persist;
+
+static NEXT_SESSION_CACHE_ID: AtomicU64 = AtomicU64::new(1);
 
 /// A live, in-memory document session (#789). Multiple clients mutate the same
 /// `Arc<SheetSession>`; the version counter and oplog give clients a cheap
 /// change feed, and a debounced background task persists to Drive so every
 /// keystroke does not hit object storage.
 pub struct SheetSession {
+    cache_id: u64,
     pub sheet: tokio::sync::RwLock<Spreadsheet>,
     /// Cached dependency graphs, one per worksheet, maintained incrementally
     /// on edit so recalculation never rebuilds the full topology (#784).
     pub dep_graphs: std::sync::Mutex<Vec<DepGraph>>,
+    /// Cached workbook-wide topology (#3203), maintained incrementally so a
+    /// multi-worksheet edit never rebuilds every formula's edges (#3704).
+    /// `None` for a single-worksheet workbook, which uses `dep_graphs`.
+    pub workbook_graph: std::sync::Mutex<Option<WorkbookDepGraph>>,
     pub version: AtomicU64,
     /// Bounded op tail + eviction watermark behind the version cursor (#3208).
     oplog: OpLog,
     pub last_access: AtomicI64,
     dirty: AtomicBool,
+    /// Highest oplog version whose Drive mirror write completed (#3705).
+    /// A lagging debounced snapshot must never replace a newer revision.
+    persisted_seq: AtomicU64,
+    /// Serialises mirror writes so an older snapshot cannot land after a
+    /// newer one and roll the durable revision back (#3705).
+    oplog_write: tokio::sync::Mutex<()>,
+    /// True while the debounced save task is alive (#3705). The `JoinHandle`
+    /// itself cannot be the guard: it stays `Some` after the task exits, so
+    /// every later edit batch was silently dropped.
+    save_running: AtomicBool,
     /// Set by `close` when the workbook is being deleted: a persist that was
     /// already scheduled must never write it back (#3052).
     deleted: AtomicBool,
@@ -35,21 +52,59 @@ pub struct SheetSession {
 impl SheetSession {
     fn new(sheet: Spreadsheet) -> Arc<Self> {
         let graphs = sheet.worksheets.iter().map(DepGraph::build).collect();
+        let workbook_graph = if sheet.worksheets.len() > 1 {
+            Some(WorkbookDepGraph::build(&sheet.worksheets))
+        } else {
+            None
+        };
         Arc::new(Self {
+            cache_id: NEXT_SESSION_CACHE_ID.fetch_add(1, Ordering::Relaxed),
             sheet: tokio::sync::RwLock::new(sheet),
             dep_graphs: std::sync::Mutex::new(graphs),
+            workbook_graph: std::sync::Mutex::new(workbook_graph),
             version: AtomicU64::new(0),
             oplog: OpLog::new(),
             last_access: AtomicI64::new(Utc::now().timestamp()),
             dirty: AtomicBool::new(false),
+            persisted_seq: AtomicU64::new(0),
+            oplog_write: tokio::sync::Mutex::new(()),
+            save_running: AtomicBool::new(false),
             deleted: AtomicBool::new(false),
             save_handle: Mutex::new(None),
         })
     }
 
+    /// Process-local identity for caches whose entries can outlive the session.
+    pub fn cache_id(&self) -> u64 {
+        self.cache_id
+    }
+
     pub fn touch(&self) {
         self.last_access
             .store(Utc::now().timestamp(), Ordering::Relaxed);
+    }
+
+    /// Locks the cached workbook topology and rebuilds it only when the
+    /// worksheet set changed (rename, insert, delete or reorder) or the
+    /// session was created before the workbook grew past one sheet. Callers
+    /// update it with `WorkbookDepGraph::on_edit` after a write (#3704).
+    pub fn lock_workbook_graph(
+        &self,
+        worksheets: &[Worksheet],
+    ) -> std::sync::MutexGuard<'_, Option<WorkbookDepGraph>> {
+        let mut guard = match self.workbook_graph.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if worksheets.len() <= 1 {
+            *guard = None;
+        } else if guard
+            .as_ref()
+            .map_or(true, |graph| !graph.covers(worksheets))
+        {
+            *guard = Some(WorkbookDepGraph::build(worksheets));
+        }
+        guard
     }
 
     /// Reserves the next sheet-wide version number. A write that is later
@@ -84,7 +139,10 @@ impl SheetSession {
     /// Seeds a freshly loaded session from its durable mirror (#3208).
     pub fn restore_ops(&self, file: OplogFile) {
         let version = self.oplog.restore(file);
-        self.version.store(version, Ordering::SeqCst);
+        // Never lower a version the live session already handed out (#3705):
+        // a lagging mirror must not roll an in-memory revision back.
+        self.version.fetch_max(version, Ordering::SeqCst);
+        self.persisted_seq.fetch_max(version, Ordering::SeqCst);
     }
 
     /// Highest version this session has handed out.
@@ -108,102 +166,11 @@ impl SheetSession {
         self.oplog.snapshot(self.latest_seq())
     }
 
-    /// Writes the oplog mirror next to the workbook. Best effort: a failed
-    /// mirror only costs the reconnect guarantee, never the edit itself.
-    async fn persist_oplog(&self, state: &SheetState, owner_id: &str, sheet_id: &str) {
-        let Some(drive) = state.drive.as_ref() else {
-            return;
-        };
-        let body = match serde_json::to_vec(&self.oplog_snapshot()) {
-            Ok(body) => body,
-            Err(e) => {
-                log::warn!("sheet {sheet_id} oplog serialization failed: {e}");
-                return;
-            }
-        };
-        if let Err(e) = drive
-            .put_object(
-                "gbo",
-                &oplog_path(owner_id, sheet_id),
-                body,
-                "application/json",
-            )
-            .await
-        {
-            log::warn!("sheet {sheet_id} oplog mirror failed: {e}");
-        }
-    }
-
-    /// Marks the session dirty and schedules a debounced persist. Consecutive
-    /// edits within 600 ms collapse into a single Drive write.
-    pub fn schedule_save(self: &Arc<Self>, state: &SheetState) {
-        self.dirty.store(true, Ordering::SeqCst);
-        let mut handle = match self.save_handle.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        if handle.is_some() {
-            return;
-        }
-        let session = Arc::clone(self);
-        let state = state.clone();
-        *handle = Some(tokio::spawn(async move {
-            loop {
-                tokio::time::sleep(Duration::from_millis(600)).await;
-                if !session.dirty.swap(false, Ordering::SeqCst) {
-                    break;
-                }
-                if let Err(e) = session.persist_now(&state).await {
-                    log::warn!("sheet session persist failed: {e}");
-                    session.dirty.store(true, Ordering::SeqCst);
-                }
-            }
-        }));
-    }
-
-    /// Writes the current state to Drive; runs the xlsx save-back hook too.
-    /// Returns what the passthrough did with the modelled cells (#3265) so the
-    /// plain save response can name the counters.
-    pub async fn persist_now(
-        &self,
-        state: &SheetState,
-    ) -> Result<crate::types::SheetSaveOutcome, String> {
-        // A deleted workbook must stay deleted: a debounced save scheduled
-        // before the delete used to recreate `.json` + sidecar seconds later,
-        // which is why `delete` reported success while the sheet still loaded
-        // (#3052).
-        if self.deleted.load(Ordering::SeqCst) {
-            log::debug!("sheet session persist skipped: workbook deleted");
-            return Ok(crate::types::SheetSaveOutcome::default());
-        }
-        let (owner, snapshot) = {
-            let sheet = self.sheet.read().await;
-            (sheet.owner_id.clone(), sheet.clone())
-        };
-        let outcome = save_sheet_to_drive(state, &owner, &snapshot).await?;
-        // The durable oplog ships with the workbook so a restart resumes the
-        // same version counter and a reconnecting client still finds its ops
-        // (#3208).
-        self.persist_oplog(state, &owner, &snapshot.id).await;
-        Ok(outcome)
-    }
-
     /// Returns the ops recorded since `since_seq` (exclusive). A client that
     /// reconnects asks for every op after the last one it applied, making the
     /// oplog the recovery mechanism for collab sessions (#789, #791).
     pub fn ops_since(&self, since_seq: u64) -> Vec<SheetOp> {
         self.oplog.ops_since(since_seq)
-    }
-
-    /// Stops a pending debounced save so a deleted workbook cannot be rewritten.
-    fn abort_scheduled_save(&self) {
-        let mut handle = match self.save_handle.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        if let Some(handle) = handle.take() {
-            handle.abort();
-        }
     }
 
     pub fn is_dirty(&self) -> bool {

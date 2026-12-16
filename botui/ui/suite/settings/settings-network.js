@@ -50,13 +50,14 @@
 
   function token() {
     try {
-      return (window.getGBAccessToken && window.getGBAccessToken()) ||
-        window.localStorage.getItem("gb-access-token") ||
-        window.sessionStorage.getItem("gb-access-token") ||
-        "";
-    } catch (e) {
-      return "";
-    }
+      if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+        return window.GBSecurity.getToken() || "";
+      }
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        return window.GBSession.token() || "";
+      }
+    } catch (e) { /* shared session unavailable */ }
+    return "";
   }
 
   function postMode(mode) {

@@ -99,10 +99,10 @@ fn cell_references_and_operators() {
 
 #[test]
 fn logic_functions_return_the_expected_branch() {
-    // The legacy dispatcher upper-cases the expression, so text branches and
-    // boolean literals come back upper-case.
-    assert_eq!(value("=IF(1>0,\"yes\",\"no\")"), "YES");
-    assert_eq!(value("=IF(1<0,\"yes\",\"no\")"), "NO");
+    // The legacy dispatcher used to upper-case the whole expression. It now
+    // canonicalizes call names only, so a text branch keeps its authored case.
+    assert_eq!(value("=IF(1>0,\"yes\",\"no\")"), "yes");
+    assert_eq!(value("=IF(1<0,\"yes\",\"no\")"), "no");
     assert_eq!(value("=AND(1,1,0)"), "FALSE");
     assert_eq!(value("=OR(0,0,1)"), "TRUE");
     assert_eq!(value("=NOT(0)"), "TRUE");

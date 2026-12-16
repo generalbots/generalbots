@@ -38,6 +38,16 @@ const SCRIPT = path.join(
   "tool_exec",
   "script.rs",
 );
+const LEGACY = path.join(
+  REPO,
+  "botserver",
+  "src",
+  "core",
+  "bot",
+  "ws",
+  "stream",
+  "tool_call.rs",
+);
 
 let passed = 0;
 let failed = 0;
@@ -63,6 +73,7 @@ const ui = read(SUGGESTIONS);
 const producer = read(PRODUCER);
 const direct = read(DIRECT);
 const script = read(SCRIPT);
+const legacy = read(LEGACY);
 
 // The chip renders text, never HTML from the suggestion payload.
 check(
@@ -109,7 +120,7 @@ check(
 
 // The backend gates both the chip and the model tool call on the session
 // association before running any script.
-[["direct", direct], ["script", script]].forEach(function (entry) {
+[["direct", direct], ["script", script], ["legacy ws", legacy]].forEach(function (entry) {
   const name = entry[0];
   const src = entry[1];
   check(
@@ -126,6 +137,10 @@ check(
     name + " path reads the association before deciding",
   );
 });
+check(
+  legacy.indexOf("#3574") !== -1,
+  "legacy ws path records the #3574 authority decision",
+);
 
 // The producer only describes an action; it never asserts an authority grant.
 check(
@@ -138,6 +153,9 @@ check(
 );
 
 console.log(
-  "suggestion_authority: " + (failed === 0 ? "ALL PASS" : failed + " FAILED"),
+  "suggestion_authority: " +
+    (failed === 0
+      ? "ALL PASS (" + passed + " checks)"
+      : failed + " FAILED (" + passed + " passed)"),
 );
 process.exit(failed === 0 ? 0 : 1);

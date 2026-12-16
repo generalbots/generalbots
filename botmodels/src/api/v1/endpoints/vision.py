@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 from PIL import Image
 
 from ....schemas.generation import (
+    BarcodeResponse,
     ImageDescribeResponse,
     QRCodeResponse,
     VideoDescribeResponse,
@@ -160,7 +161,7 @@ async def read_qrcode(
         )
 
 
-@router.post("/barcode")
+@router.post("/barcode", response_model=BarcodeResponse)
 async def read_barcode(
     file: UploadFile = File(...),
     api_key: str = Depends(verify_api_key),

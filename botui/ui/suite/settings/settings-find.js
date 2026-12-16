@@ -46,16 +46,44 @@
     if (id) {
       var label = document.querySelector('label[for="' + id.replace(/"/g, '\\"') + '"]');
       if (label) return text(label);
-      var wrapper = control.closest("label");
-      if (wrapper) return text(wrapper);
     }
+    var wrapper = control.closest ? control.closest("label") : null;
+    if (wrapper) return text(wrapper);
     var aria = control.getAttribute && control.getAttribute("aria-label");
-    return aria ? aria : "";
+    if (aria) return aria;
+    // A label that neither wraps the control nor carries for= is still the
+    // visible caption of its group (e.g. the Language selects).
+    var group = control.closest ? control.closest(".form-group, .setting-info") : null;
+    var caption = group ? text(group.querySelector("label, .setting-title")) : "";
+    if (caption) return caption;
+    // Theme and chat-background choices are buttons whose own text is the name.
+    var choice = /^(BUTTON|A)$/.test(control.tagName || "") ||
+      (control.getAttribute && control.getAttribute("role") === "radio");
+    return choice ? text(control) : "";
   }
 
   function sectionOf(node) {
     var section = node.closest ? node.closest(".settings-section") : null;
     return section && section.id ? section.id.replace(/-section$/, "") : "";
+  }
+
+  function headingOf(node) {
+    if (!node || !node.querySelector) return "";
+    return text(node.querySelector("h2, h3, legend, .setting-title"));
+  }
+
+  function detailOf(node) {
+    if (!node || !node.querySelector) return "";
+    return text(node.querySelector(".setting-desc, p"));
+  }
+
+  function metaLine(parts) {
+    var out = [];
+    parts.forEach(function (part) {
+      var value = String(part || "").trim();
+      if (value && out.indexOf(value) === -1) out.push(value);
+    });
+    return out.join(" · ");
   }
 
   function build() {
@@ -68,8 +96,11 @@
       var sectionLabel = nav ? text(nav) : text(section.querySelector("h1, h2"));
       var cards = section.querySelectorAll(".setting-card, .setting-row, fieldset");
       Array.prototype.forEach.call(cards, function (card) {
-        var heading = text(card.querySelector("h2, h3, legend, .setting-title"));
-        var description = text(card.querySelector(".setting-desc, p"));
+        var header = card.querySelector ? card.querySelector(".card-header") : null;
+        var hasRows = !!card.querySelector(".setting-row");
+        var cardHeading = hasRows && !header ? "" : headingOf(card);
+        var group = header ? headingOf(header) : cardHeading;
+        var groupDetail = header ? detailOf(header) : (hasRows ? "" : detailOf(card));
         var controls = card.querySelectorAll("input, select, textarea, button[role='radio'], .theme-option");
         if (!controls.length) return;
         Array.prototype.forEach.call(controls, function (control) {
@@ -77,18 +108,22 @@
           if (control.type === "hidden") return;
           if (seen.has(control)) return;
           seen.add(control);
+          // #3991 — name each control from its own row; the card heading is
+          // supporting context, never the title of every nested toggle.
+          var row = control.closest ? control.closest(".setting-row") : null;
           var label = controlLabel(control);
-          var value = heading || label || description;
-          if (!value) return;
-          var haystack = [sectionLabel, sectionId, heading, description, label,
+          var title = headingOf(row) || label || group;
+          if (!title) return;
+          var detail = detailOf(row) || (row ? "" : groupDetail);
+          var haystack = [sectionLabel, sectionId, cardHeading, group, title, detail, label,
             control.id, control.name, control.getAttribute("data-i18n"),
             control.getAttribute("data-i18n-placeholder"), options(control)]
             .filter(Boolean).join(" ").toLowerCase();
           items.push({
             section: sectionId,
             sectionLabel: sectionLabel,
-            title: value,
-            meta: [sectionLabel, description].filter(Boolean).join(" · "),
+            title: title,
+            meta: metaLine([sectionLabel, group, detail]),
             haystack: haystack,
             control: control
           });
@@ -105,7 +140,10 @@
       box.textContent = "";
     }
     var field = input();
-    if (field) field.setAttribute("aria-expanded", "false");
+    if (field) {
+      field.setAttribute("aria-expanded", "false");
+      field.removeAttribute("aria-activedescendant");
+    }
     current = -1;
     results = [];
   }
@@ -162,7 +200,10 @@
       empty.textContent = t("settings-find-none", "No setting matches “{query}”.", { query: query });
       box.appendChild(empty);
       box.hidden = false;
-      if (field) field.setAttribute("aria-expanded", "true");
+      if (field) {
+        field.setAttribute("aria-expanded", "true");
+        field.removeAttribute("aria-activedescendant");
+      }
       announce(empty.textContent);
       return;
     }

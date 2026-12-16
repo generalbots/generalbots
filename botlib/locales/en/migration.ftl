@@ -150,6 +150,17 @@ migration-conflict-reason-required = A written reason is required to accept a wa
 migration-exec-tab = Run
 migration-exec-start = Start job
 migration-exec-pause = Pause
+migration-exec-review-resume = Review resume
+migration-exec-review-checkpoint = Last checkpoint: {at}
+migration-exec-review-staged-retries = Queued retries: { $count }
+migration-exec-review-retries-ready = Resume includes the queued retries and untouched work.
+migration-exec-review-counts = Confirmed {confirmed} · Unresolved {unresolved} · Untouched {untouched} · Skipped {skipped} · Unknown {unknown}
+migration-exec-review-new = New work outside the paused plan: {count}
+migration-exec-review-loading = Reading the saved checkpoints…
+migration-exec-review-ready = Resume continues untouched work. Use Retry failed separately for unresolved items.
+migration-exec-review-stale = The job or plan changed. Refresh the review.
+migration-exec-review-unverified = The paused plan could not be verified. Unknown counts are shown as dashes. Review the mapping and inventory before continuing.
+migration-exec-review-unavailable = The saved checkpoints could not be read. Refresh to try again.
 migration-exec-resume = Resume
 migration-exec-retry = Retry failed
 migration-exec-cancel = Cancel job
@@ -506,6 +517,14 @@ migration-cutover-verify-state-none = Not verified
 migration-cutover-verify-state-running = Running
 migration-cutover-verify-state-passed = Passed
 migration-cutover-verify-state-failed = Failed
+migration-rollback-impact-title = Review changes since cutover
+migration-rollback-impact-unavailable = No post-cutover assessment is available for this job.
+migration-rollback-impact-assessed = Cutover: {cutover} · Read-only report generated: {assessed}.
+migration-rollback-impact-expired = The recorded recovery deadline has passed.
+migration-rollback-impact-unknown = Record changes cannot be verified. The migration administrator must review both systems before choosing a recovery plan.
+migration-rollback-impact-destination = Changed only at the destination
+migration-rollback-impact-conflicts = Changed on both sides. Review required
+migration-rollback-impact-unchanged = Unchanged
 migration-cutover-rollback-title = Rollback
 migration-cutover-rollback-hint = Rollback restores the previous routing and SSO, keeps the target data intact but inactive, notifies users and records the reason. It never deletes target data.
 migration-cutover-rollback-window = {window} window
@@ -619,3 +638,45 @@ migration-exec-mode-preview = Preview fixture — not a real run
 migration-exec-mode-dry-run = Dry run — no writes
 migration-exec-mode-verified = Verified execution
 migration-exec-mode-run = Execution — verification pending
+
+migration-exec-review-dry-run-stale = The saved mapping or inventory has changed since the last dry run.
+
+migration-rollback-impact-source = Changed only at the source
+
+migration-bundle-zip = Migration ZIP bundle
+migration-bundle-review = Upload and review
+migration-bundle-size = Choose a ZIP file up to 25 MiB.
+migration-bundle-reviewed = Plan ready. {pending} to import, {skipped} already present, {rejected} rejected.
+migration-bundle-read-failed = The ZIP could not be read.
+migration-exec-state-pause-requested = Finishing the current item
+
+migration-bundle-retry-staged = {count} items added to the resume review.
+
+# Rollback review — disposition of post-cutover changes (#4117)
+migration-rollback-impact-readonly = Read-only assessment. Previewing, refreshing or closing this panel never changes routing or data.
+migration-rollback-impact-scope = Scope: {surfaces} surfaces · {records} records · coverage {coverage}.
+migration-rollback-impact-scope-unverified = Scope: {surfaces} surfaces · record count not reported · coverage {coverage}.
+migration-rollback-impact-coverage-complete = complete
+migration-rollback-impact-coverage-partial = partial
+migration-rollback-impact-coverage-unknown = unknown
+migration-rollback-impact-obsolete = This assessment is obsolete: the cutover revision changed. Refresh before using it.
+migration-rollback-impact-freshness = This report is older than five minutes. Refresh before confirming a recovery plan.
+migration-rollback-impact-partial = Coverage is incomplete. Record changes cannot be verified, so zero risk is not implied: the migration administrator must review both systems before choosing a recovery plan.
+migration-rollback-impact-routing-pill = Restored by rollback
+migration-rollback-impact-routing-detail = {count} routed surfaces: {surfaces}.
+migration-rollback-impact-routing-none = No switched surface is recorded for this job.
+migration-rollback-impact-unknown-group = Scope not verified
+migration-rollback-impact-not-verified = Not verified
+migration-rollback-impact-unknown-detail = One or both ledgers are missing, incomplete or untrusted. Records may still have changed on either side.
+migration-rollback-impact-destination-detail = These edits stay at the destination. A rollback does not revert them; review them with the owner before deciding.
+migration-rollback-impact-conflicts-detail = Reconcile each record by hand and choose which version to keep. Nothing is merged automatically.
+migration-rollback-impact-owner-default = Migration administrator
+migration-rollback-impact-owner-review = Owner: {owner} · {review}
+migration-rollback-impact-review-open = Open
+migration-rollback-impact-review-in-progress = In review
+migration-rollback-impact-review-resolved = Reviewed
+migration-rollback-impact-no-reversal = Destination edits are never reversed automatically. A rollback restores routing and SSO only; the data review stays with its owner.
+migration-rollback-impact-refresh-required = The impact assessment is obsolete. Refresh it before rolling back.
+
+# CI i18n remediation
+migration-dryrun-obsolete = The dry run finished for an older map or snapshot.

@@ -116,15 +116,33 @@ fn system_prompt() -> String {
     )
 }
 
+fn clipped(value: &str, max: usize) -> &str {
+    match value.char_indices().nth(max) {
+        Some((offset, _)) => &value[..offset],
+        None => value,
+    }
+}
+
 fn user_prompt(req: &SlidesAiRequest) -> String {
-    format!(
+    let mut prompt = format!(
         "Command: {}\nPresentation id: {}\nSlide index: {}",
         req.command,
         req.presentation_id.as_deref().unwrap_or(""),
         req.slide_index
             .map(|index| index.to_string())
             .unwrap_or_else(|| "unknown".to_string())
-    )
+    );
+    if let Some(title) = req.slide_title.as_deref().map(str::trim) {
+        if !title.is_empty() {
+            prompt.push_str(&format!("\nSlide title: {}", clipped(title, 240)));
+        }
+    }
+    if let Some(content) = req.slide_content.as_deref().map(str::trim) {
+        if !content.is_empty() {
+            prompt.push_str(&format!("\nSlide content:\n{}", clipped(content, 4000)));
+        }
+    }
+    prompt
 }
 
 /// Parses an LLM answer into the typed response DTO. A malformed envelope is

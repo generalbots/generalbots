@@ -1,6 +1,7 @@
 //! Split from `crud.rs` — 251 lines.
 
 use super::*;
+use crate::handlers::save_report::{save_reply, saved_count};
 
 pub async fn handle_save_sheet(
     State(state): State<Arc<SheetState>>,
@@ -24,6 +25,32 @@ pub async fn handle_save_sheet(
         payload_bytes
     );
     let action = req.action.as_deref().unwrap_or("save");
+
+    // #3701 — a first-viewport preview is not the whole workbook. Refuse any
+    // save against it instead of persisting a truncated snapshot; the retained
+    // source stays untouched until the full import completes.
+    #[cfg(feature = "xlsx")]
+    if let Some(requested_id) = req.id.as_deref() {
+        if let Ok(session) = state
+            .sessions
+            .get_or_load(&state, &user_id, requested_id)
+            .await
+        {
+            let is_preview = {
+                let sheet = session.sheet.read().await;
+                crate::storage::xlsx_first_window::is_preview_sheet(&sheet)
+            };
+            if is_preview {
+                return Err((
+                    StatusCode::CONFLICT,
+                    Json(serde_json::json!({
+                        "error": "This sheet is still a first-viewport preview; wait for the full workbook before saving.",
+                        "code": "sheet_preview_incomplete",
+                    })),
+                ));
+            }
+        }
+    }
 
     if action == "rename" {
         let sheet_id = req.id.as_deref().ok_or_else(|| {
@@ -55,15 +82,15 @@ pub async fn handle_save_sheet(
             }
             sheet.name = name.to_string();
             sheet.updated_at = Utc::now();
+            state.sessions.record(
+                &session,
+                &state,
+                &user_id,
+                "rename",
+                serde_json::json!({ "sheet_id": sheet_id, "name": name }),
+            );
+            return saved_count(sheet_id, "Sheet renamed", sheet.worksheets.len());
         }
-        state.sessions.record(
-            &session,
-            &state,
-            &user_id,
-            "rename",
-            serde_json::json!({ "sheet_id": sheet_id, "name": name }),
-        );
-        return crate::handlers::save_report::saved(sheet_id, "Sheet renamed");
     }
 
     if req.worksheets.is_empty() {
@@ -76,6 +103,12 @@ pub async fn handle_save_sheet(
             // Persist the draft under the id the client already holds.
             let session = match state.sessions.get_or_load(&state, &user_id, sheet_id).await {
                 Ok(session) => session,
+                // #3731 — only an absent workbook may be materialised from
+                // this draft. A read that failed must not write a blank
+                // document over the one already in storage.
+                Err(error) if !crate::handlers::sheet_is_missing(&error) => {
+                    return Err(crate::handlers::sheet_storage_unavailable(&error));
+                }
                 Err(_) => {
                     let mut sheet = create_new_spreadsheet(&user_id);
                     sheet.id = sheet_id.to_string();
@@ -83,6 +116,7 @@ pub async fn handle_save_sheet(
                         sheet.name = name.to_string();
                     }
                     sheet.updated_at = Utc::now();
+                    let worksheet_count = sheet.worksheets.len();
                     let outcome = match save_sheet_to_drive(&state, &user_id, &sheet).await {
                         Ok(outcome) => outcome,
                         Err(e) => {
@@ -95,10 +129,10 @@ pub async fn handle_save_sheet(
                         }
                     };
                     let message = crate::storage::save_outcome_message(None, &outcome);
-                    return crate::handlers::save_report::save_reply(sheet_id, message, &outcome);
+                    return save_reply(sheet_id, message, &outcome, worksheet_count);
                 }
             };
-            {
+            let worksheet_count = {
                 let mut sheet = session.sheet.write().await;
                 if !crate::auth::acl_allows_edit(&sheet.owner_id, &sheet.acl, &user_id, &user_name)
                 {
@@ -108,7 +142,8 @@ pub async fn handle_save_sheet(
                     sheet.name = name.to_string();
                 }
                 sheet.updated_at = Utc::now();
-            }
+                sheet.worksheets.len()
+            };
             let outcome = match session.persist_now(&state).await {
                 Ok(outcome) => outcome,
                 Err(e) => {
@@ -125,7 +160,7 @@ pub async fn handle_save_sheet(
             // target the hook has no report, so it is computed from the retained
             // package.
             let message = crate::storage::save_outcome_message(None, &outcome);
-            return crate::handlers::save_report::save_reply(sheet_id, message, &outcome);
+            return save_reply(sheet_id, message, &outcome, worksheet_count);
         }
 
         let mut sheet = create_new_spreadsheet(&user_id);
@@ -133,6 +168,7 @@ pub async fn handle_save_sheet(
             .name
             .unwrap_or_else(|| "Untitled Spreadsheet".to_string());
         sheet.updated_at = Utc::now();
+        let worksheet_count = sheet.worksheets.len();
         let sheet_id = sheet.id.clone();
         let outcome = match save_sheet_to_drive(&state, &user_id, &sheet).await {
             Ok(outcome) => outcome,
@@ -146,7 +182,7 @@ pub async fn handle_save_sheet(
             }
         };
         let message = crate::storage::save_outcome_message(None, &outcome);
-        return crate::handlers::save_report::save_reply(&sheet_id, message, &outcome);
+        return save_reply(&sheet_id, message, &outcome, worksheet_count);
     }
 
     let sheet_id = req.id.unwrap_or_else(|| Uuid::new_v4().to_string());
@@ -154,7 +190,11 @@ pub async fn handle_save_sheet(
     // #2043 — a full-snapshot save must not erase the import identity: the
     // source bucket/path/bytes are what lets the save-back patch the opened
     // workbook instead of regenerating one.
-    let mut sheet = match load_sheet_from_drive(&state, &user_id, &Some(sheet_id.clone())).await {
+    // #4130 — a collaborator with an edit grant must save the owner's workbook,
+    // not fork a private copy. `load_sheet_by_id` is the same read the open
+    // endpoint uses: it resolves both the caller's namespace and a shared
+    // grant. The write below is anchored to the owner that read named.
+    let mut sheet = match load_sheet_by_id(&state, &user_id, &sheet_id).await {
         Ok(existing) => {
             // A view-only or comment-only grant must not become a write just
             // because the save body is a full snapshot (#3053).
@@ -168,6 +208,13 @@ pub async fn handle_save_sheet(
             }
             existing
         }
+        // #3731 — only a workbook that does not exist may be created from the
+        // client snapshot. A failed read used to fall into this arm as well,
+        // which let a transient storage error persist a blank workbook under
+        // the same id and destroy the stored one.
+        Err(error) if !crate::handlers::sheet_is_missing(&error) => {
+            return Err(crate::handlers::sheet_storage_unavailable(&error));
+        }
         Err(_) => crate::storage::create_new_spreadsheet(&user_id),
     };
     sheet.id = sheet_id.clone();
@@ -178,8 +225,22 @@ pub async fn handle_save_sheet(
     }
     sheet.worksheets = req.worksheets;
     sheet.updated_at = Utc::now();
+    let worksheet_count = sheet.worksheets.len();
 
-    let outcome = match save_sheet_to_drive(&state, &user_id, &sheet).await {
+    // The workbook lives in its owner's namespace. Saving under the caller
+    // would create a second private copy and the owner would never see the
+    // collaborator's edit.
+    let storage_owner = if sheet.owner_id == user_id
+        || sheet.owner_id.trim().is_empty()
+        || sheet.owner_id == "default-user"
+    {
+        user_id.clone()
+    } else if crate::state::can_write_sheet(&user_id, &sheet) {
+        sheet.owner_id.clone()
+    } else {
+        return Err(acl_denied());
+    };
+    let outcome = match save_sheet_to_drive(&state, &storage_owner, &sheet).await {
         Ok(outcome) => outcome,
         Err(e) => {
             return Err((
@@ -196,7 +257,7 @@ pub async fn handle_save_sheet(
     // kept verbatim; #3272 names a write that failed or is pending retry.
     let target = crate::storage::save_back_target(&sheet);
     let message = crate::storage::save_outcome_message(target.as_ref(), &outcome);
-    crate::handlers::save_report::save_reply(&sheet.id, message, &outcome)
+    save_reply(&sheet.id, message, &outcome, worksheet_count)
 }
 
 pub async fn handle_delete_sheet(
@@ -269,13 +330,11 @@ pub async fn handle_get_sheet_by_id(
         .sessions
         .get_or_load(&state, &user_id, &sheet_id)
         .await
-        .map_err(|e| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": e })),
-            )
-        })?;
+        // #3731 — keep a failed read distinct from an absent workbook.
+        .map_err(crate::handlers::sheet_load_error)?;
     let mut sheet = session.sheet.read().await.clone();
+    #[cfg(feature = "xlsx")]
+    crate::storage::xlsx_first_window::strip_preview_details(&mut sheet);
     botsheet_core::engine::formats::apply_formats_to_sheet_locale(
         &mut sheet,
         Lang::from_headers(&headers).number_locale(),
@@ -315,16 +374,27 @@ pub async fn handle_share_sheet(
         ));
     }
 
-    let session = state
+    let session = match state
         .sessions
         .get_or_load(&state, &user_id, &resolved_id)
         .await
-        .map_err(|e| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": e })),
-            )
-        })?;
+    {
+        Ok(session) => session,
+        // The catalogue named a workbook that no longer loads (a stale
+        // sidecar, or the `current` placeholder pointing at a file another
+        // owner removed). That is recoverable: ask for a save/retry instead
+        // of the generic 404 "content not found" that hid the cause (#4130).
+        Err(error) if crate::handlers::sheet_is_missing(&error) => {
+            return Err((
+                StatusCode::CONFLICT,
+                Json(serde_json::json!({
+                    "error": "The workbook could not be found for sharing. Save it again and retry.",
+                    "code": "sheet_not_saved",
+                })),
+            ));
+        }
+        Err(error) => return Err(crate::handlers::sheet_load_error(error)),
+    };
 
     let mut sheet = session.sheet.write().await;
     if sheet.owner_id != user_id {

@@ -180,3 +180,28 @@
 .handoff-chat-suggest{font-size:var(--text-2xs)}
 .handoff-modal-footer .btn-primary:disabled{opacity:var(--id-disabled-opacity);cursor:progress}
 @media(max-width:640px){.handoff-chat-host{margin:0 12px 12px}.handoff-conversation-context{gap:4px 10px}.handoff-item{flex-direction:column}.handoff-item-actions{flex-direction:row;flex-wrap:wrap;justify-content:flex-start;align-items:center}}
+
+/* #4115 — the briefing snapshot, the messages that arrived after it and a
+ * deliberate review. The panel sits above the thread; its controls are 44px
+ * touch targets and every text column wraps instead of widening the page. */
+.handoff-catchup{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--id-line);border-left:3px solid var(--id-warn);border-radius:var(--id-radius-control);background:var(--id-warn-soft)}
+.handoff-catchup[hidden]{display:none}
+.handoff-catchup-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.handoff-catchup-count{font-size:var(--id-text-xs);font-weight:600;color:var(--id-warn-text)}
+.handoff-catchup-actions{display:flex;flex-wrap:wrap;gap:6px}
+.handoff-catchup-actions button{min-height:44px;min-width:44px}
+.handoff-catchup-briefing{margin:0;font-size:var(--text-2xs);color:var(--id-muted)}
+.handoff-catchup-facts{display:grid;gap:4px;margin:0}
+.handoff-catchup-facts div{display:flex;gap:8px;justify-content:space-between;font-size:var(--text-2xs);min-width:0}
+.handoff-catchup-facts dt{color:var(--id-muted)}
+.handoff-catchup-facts dd{margin:0;color:var(--id-ink);text-align:end;overflow-wrap:anywhere;min-width:0}
+.handoff-catchup-list{display:grid;gap:4px;margin:0;padding-inline-start:18px;font-size:var(--id-text-xs);color:var(--id-ink)}
+.handoff-catchup-item{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px;align-items:baseline}
+.handoff-catchup-author{font-size:var(--text-2xs);font-weight:600;color:var(--id-muted);text-transform:uppercase;letter-spacing:.03em}
+.handoff-catchup-time{font-size:var(--text-2xs);color:var(--id-muted)}
+.handoff-catchup-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.handoff-catchup-uncertain{margin:0;font-size:var(--text-2xs);color:var(--id-danger-text)}
+.handoff-catchup-uncertain:empty{display:none}
+.handoff-message[data-catchup="new"]{border-color:var(--id-warn)}
+.handoff-message[data-catchup-first]{box-shadow:0 0 0 2px var(--id-accent-soft)}
+@media(max-width:640px){.handoff-catchup{padding:8px}.handoff-catchup-list{padding-inline-start:14px}.handoff-catchup-item{grid-template-columns:minmax(0,1fr)}.handoff-catchup-text{white-space:normal;overflow-wrap:anywhere}}

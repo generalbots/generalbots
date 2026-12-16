@@ -100,6 +100,19 @@ def scan_inventory() -> dict[tuple[str, str], dict]:
 ROUTE_RE = re.compile(r'\.route\(\s*"([^"]+)"\s*,')
 METHOD_RE = re.compile(r'\b(get|post|put|delete|patch|head|options|any)\s*\(')
 
+# #3329 — the pre-rename /api/crm/* surface is a 410 tombstone, not a callable
+# API. The route reference documents what a caller can use, so listing the
+# tombstone would advertise paths that always fail; the canonical /api/xrm/*
+# rows are the surface.
+RETIRED_ROUTE_PREFIXES = ("/api/crm",)
+
+
+def retired(route: str) -> bool:
+    return any(
+        route == prefix or route.startswith(prefix + "/")
+        for prefix in RETIRED_ROUTE_PREFIXES
+    )
+
 
 def scan_routes() -> tuple[dict[tuple[str, str], list[str]], int]:
     """Return {(method, path): [source files]} plus the number of nests."""
@@ -113,6 +126,8 @@ def scan_routes() -> tuple[dict[tuple[str, str], list[str]], int]:
         nests += len(re.findall(r"\.nest\(", text))
         for match in ROUTE_RE.finditer(text):
             route = match.group(1)
+            if retired(route):
+                continue
             tail = text[match.end(): match.end() + 400]
             # Stop at the next `.route(` or `.nest(`: reading a fixed 400-char
             # window used to absorb the *following* route's `get(`/`post(` and

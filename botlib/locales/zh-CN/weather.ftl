@@ -1,0 +1,10 @@
+weather-hourly-choose = 选择一个小时的时段
+weather-hourly-unavailable = 当天的逐小时预报不可用。
+weather-hourly-updated = 预报获取时间 { $time }
+weather-hourly-unknown = 未知
+weather-hourly-temperature = 气温 { $value }
+weather-hourly-rain = 降水概率 { $value }
+weather-hourly-wind = 风速 { $value }
+weather-hourly-summary = 预报摘要
+weather-hourly-copied = 已复制预报摘要。
+weather-hourly-copy-manual = 请手动复制所选的预报摘要。

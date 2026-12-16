@@ -57,12 +57,22 @@
     if (row === undefined || row === null || col === undefined || col === null) return null;
     var value = msg.content !== undefined && msg.content !== null ? msg.content : msg.value;
     if (value === undefined || value === null) value = payload.value;
+    var worksheet = msg.worksheet_index !== undefined && msg.worksheet_index !== null
+      ? msg.worksheet_index : payload.worksheet_index;
     return {
+      worksheet: worksheet === undefined || worksheet === null ? null : Number(worksheet),
       row: row,
       col: col,
       value: value === undefined || value === null ? "" : String(value),
       seq: typeof msg.seq === "number" ? msg.seq : 0
     };
+  }
+
+  /** The worksheet this grid is showing, when the grid knows its binding. */
+  function activeWorksheet(grid) {
+    var inst = grid && grid.instance;
+    if (inst && typeof inst.worksheetIndex === "number") return inst.worksheetIndex;
+    return null;
   }
 
   function paint(grid, row, col, value) {
@@ -79,6 +89,14 @@
   function applyRemote(docId, grid, msg) {
     var cell = cellOf(msg);
     if (!grid || !cell) return false;
+    // #3705 — the collaboration channel is per workbook, but the grid only
+    // shows one worksheet. A frame for another tab must never paint this
+    // tab's cell at the same row/column; switching tabs reloads that scope.
+    var active = activeWorksheet(grid);
+    if (active !== null && cell.worksheet !== null && cell.worksheet !== active) {
+      observe(docId, cell.seq);
+      return false;
+    }
     var key = cell.row + "," + cell.col;
     if (cell.seq && cell.seq <= seenSeq(docId, key)) {
       observe(docId, cell.seq);
@@ -87,7 +105,11 @@
     var existing = grid.cells.get(key) || {};
     var merged = Object.assign({}, existing, { value: cell.value });
     if (cell.seq) merged.__seq = cell.seq;
-    grid.cells.set(key, merged);
+    if (grid.cells && typeof grid.cells.applyServer === "function") {
+      grid.cells.applyServer(key, merged);
+    } else {
+      grid.cells.set(key, merged);
+    }
     if (cell.seq) markApplied(docId, key, cell.seq);
     observe(docId, cell.seq);
     paint(grid, cell.row, cell.col, cell.value);
@@ -116,7 +138,7 @@
 
   /** Adopts the server version as this browser's cursor (after a full load). */
   function refresh(docId) {
-    if (!docId) return Promise.resolve(0);
+    if (!docId || docId === "current") return Promise.resolve(0);
     return fetch(versionUrl(docId))
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
@@ -133,7 +155,7 @@
 
   /** Reconciles from the op log after a reconnect: missing ops applied once. */
   function reconcile(docId, gridFn) {
-    if (!docId) return Promise.resolve({ ok: false });
+    if (!docId || docId === "current") return Promise.resolve({ ok: false });
     var since = cursor(docId);
     return fetch(opsUrl(docId, since))
       .then(function (r) { return r.ok ? r.json() : null; })
@@ -151,6 +173,7 @@
           if (applyRemote(docId, grid, {
             row: payload.row,
             col: payload.col,
+            worksheet_index: payload.worksheet_index,
             value: payload.value,
             seq: op.seq,
             user_id: op.user_id

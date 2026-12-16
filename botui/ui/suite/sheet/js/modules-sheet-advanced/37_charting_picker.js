@@ -10,6 +10,13 @@
 
   function label(key, fallback) { return t(key, fallback); }
 
+  function hasNumbers(definition) {
+    const datasets = definition && definition.datasets ? definition.datasets : [];
+    return datasets.some(function (series) {
+      return (series.data || []).some(function (value) { return Number.isFinite(value); });
+    });
+  }
+
   function field(labelKey, fallback, control) {
     const row = document.createElement("label");
     row.className = "ss-charting-field";
@@ -239,9 +246,15 @@
       binsField.hidden = selectedType !== "histogram";
       depthField.hidden = selectedType !== "treemap" && selectedType !== "sunburst";
       analysisFields.hidden = hidden;
-      if (!def.datasets.length || !def.datasets.some(function (series) {
-        return series.data.some(function (value) { return value != null; });
-      })) {
+      const rangeIsValid = Boolean(window.SheetChartingData.parseRange(rangeInput.value));
+      const usable = rangeIsValid && hasNumbers(def);
+      apply.disabled = !usable;
+      if (!rangeIsValid) {
+        preview.textContent = label("sheet-charting-status-invalid-range", "Enter a range such as A1:D10.");
+        status.textContent = label("sheet-charting-status-invalid-range", "Enter a range such as A1:D10.");
+        return;
+      }
+      if (!usable) {
         preview.textContent = label("sheet-charting-status-empty", "No numeric data in the selected range.");
         status.textContent = label("sheet-charting-status-empty", "No numeric data in the selected range.");
         return;
@@ -303,11 +316,18 @@
     cancel.addEventListener("click", function () { closeDialog(dialog, restore, onKey, onDown); });
     apply.addEventListener("click", function () {
       if (!window.SheetChartingData.parseRange(rangeInput.value)) {
+        apply.disabled = true;
         status.textContent = label("sheet-charting-status-invalid-range", "Enter a range such as A1:D10.");
         rangeInput.focus();
         return;
       }
       const def = definition();
+      if (!hasNumbers(def)) {
+        apply.disabled = true;
+        status.textContent = label("sheet-charting-status-empty", "No numeric data in the selected range.");
+        rangeInput.focus();
+        return;
+      }
       if (source.id) {
         const list = window.SheetCharting.localCharts();
         const index = list.findIndex(function (item) { return item.id === source.id; });

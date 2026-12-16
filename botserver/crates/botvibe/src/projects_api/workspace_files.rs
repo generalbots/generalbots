@@ -350,7 +350,10 @@ pub(crate) async fn run_project_app(
     // Run is clicked (automatic project creation skips the explicit seeding in
     // `create_project`). Seed the starter (or calculator) template on the fly
     // so the Browser never opens against a blank "No web app yet" VM.
-    if files.is_empty() {
+    // #3927 — only a workspace Vibe owns gets a starter: an imported or cloned
+    // checkout whose clone failed/is unfinished must go back to its remote,
+    // never receive generated files that then block the retry.
+    if files.is_empty() && crate::scaffold::vibe_owns_workspace(&project.source_control) {
         let key = workspace_key(&project);
         // #1312 — same LLM-first scaffold as project creation so an
         // automatically created project also starts from AI-generated code.

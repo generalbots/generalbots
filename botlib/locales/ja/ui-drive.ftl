@@ -93,6 +93,7 @@ drive-list-error-desc = Drive が時間内に応答しませんでした。接�
 drive-file-too-big = exceeds the 75 MB per-file Drive limit
 drive-upload-summary-failed = {done} uploaded, {failed} failed
 drive-upload-not-completed = Upload not completed
+drive-upload-target-fixed = アップロードは { $path } に続行されます。フォルダーを切り替えても保存先は変わりません。
 drive-close = Close
 
 # Shared folder grant (#3033, #3100)
@@ -126,3 +127,29 @@ drive-link-copied = リンクをクリップボードにコピーしました
 drive-copy-failed = リンクをクリップボードにコピーできませんでした。
 drive-link-failed = 共有リンクを作成できませんでした。
 drive-share-link-title = 共有リンク
+
+# #3730 — next bounded page of immediate children
+drive-load-more = さらに読み込む
+
+# #3718 — derived Office artifact classification
+artifact-classification-downgrade = ラベルを表示中。完全な透かしはプレビューとエクスポートに適用されます。
+artifact-classification-missing = 元の文書に分類がありません。プレビューは利用できません。
+artifact-classification-expired = このホスト型プレビューは期限切れです。新しいプレビューのために元の文書を開き直してください。
+artifact-classification-level-public = 公開
+artifact-classification-level-internal = 社内
+artifact-classification-level-confidential = 機密
+artifact-classification-level-restricted = 制限
+artifact-classification-unknown = 元の分類を認識できません。成果物は作成されませんでした。
+artifact-classification-view-denied = この文書を表示する権限がありません。
+artifact-classification-expiry-missing = 一時エクスポートには、作成前に有効期限ポリシーが必要です。
+artifact-classification-label-missing = 元の分類ラベルがありません。成果物は作成されませんでした。
+artifact-classification-label-missing-alt = 文書の所有者に分類ラベルを設定してもらい、再試行してください。
+artifact-classification-search-excerpt = 検索抜粋では必須のラベルと透かしが失われます。
+artifact-classification-search-excerpt-alt = 抜粋を索引化する代わりに、ラベル付きプレビューを開いてください。
+artifact-classification-reshare-policy = 元のポリシーはこの派生品の再共有を許可していません。
+artifact-classification-reshare-audience = 元のポリシーにはこの派生品の承認済み対象者が記録されていません。
+artifact-classification-print-denied = 印刷は表示やエクスポートとは別の権限です。
+artifact-classification-download-denied = 永続コピーには明示的なダウンロード権限が必要です。
+artifact-classification-export-denied = エクスポートは表示、印刷、再共有とは別の権限です。
+artifact-classification-export-policy = 元の分類ポリシーはエクスポートを許可していません。
+artifact-classification-export-policy-alt = 文書の所有者にエクスポート承認済みのコピーを依頼してください。

@@ -321,3 +321,22 @@
 @media (prefers-reduced-motion: reduce) {
     #model-section .gb-prov-row { transition: none; }
 }
+
+#model-section .gb-prov-model-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#model-section .gb-prov-model-row select {
+    flex: 1;
+    min-width: 0;
+}
+
+#model-section .gb-prov-model-row button {
+    flex-shrink: 0;
+}
+
+#model-section .gb-prov-model-hint:empty {
+    display: none;
+}

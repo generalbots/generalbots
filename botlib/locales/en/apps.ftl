@@ -117,8 +117,31 @@ app-recycle-desc = Restore or permanently delete trashed files from Drive.
 
 # Timer modes (#2542)
 timer-mode-focus = Focus
+timer-mode-paused = { $mode } · Paused
 timer-mode-short-break = Short Break
 timer-mode-long-break = Long Break
+timer-mode-custom = Custom
+timer-custom-title = Custom countdown
+timer-custom-minutes = Minutes
+timer-custom-seconds = Seconds
+timer-custom-name = Routine name (optional)
+timer-custom-apply = Use countdown
+timer-routine-save = Save routine
+timer-routines-title = Saved focus routines
+timer-routines-empty = Save a named routine to reuse it offline.
+timer-routine-name-placeholder = e.g. Deep work
+timer-local-hint = Saved on this device for offline reuse.
+timer-routine-use = Use
+timer-routine-use-label = Use {name}
+timer-routine-delete = Delete
+timer-routine-delete-label = Delete {name}
+timer-routine-invalid-duration = Enter a duration between 1 second and 24 hours.
+timer-routine-name-required = Enter a name for this routine.
+timer-routine-saved = Saved {name}.
+timer-routine-loaded = Loaded {name}.
+timer-routine-deleted = Deleted {name}.
+timer-session-one = 1 session completed
+timer-session-many = {count} sessions completed
 
 # Timer transitions (#3547)
 timer-transition-complete = {from} complete — {to} is ready
@@ -127,6 +150,10 @@ timer-ready-hint = Tap Start when you are ready.
 
 # Calculator modes (#2542)
 calculator-mode-scientific = Scientific
+calculator-mode-standard = Standard
+calculator-mode-convert = Convert
+calculator-more-functions = More
+calculator-fewer-functions = Less
 
 # monitoring alerts i18n (#2542)
 monitoring-category-application = Application
@@ -169,6 +196,10 @@ monitoring-alert-details = Alert Details
 # clock/weather i18n (#2542)
 clock-tab-stopwatch = Stopwatch
 clock-tab-timer = Timer
+clock-timer-positive-duration = Enter a duration greater than zero.
+clock-timer-seconds-range = Seconds must be a whole number between 0 and 59.
+clock-timer-minutes-range = Minutes must be a whole number between 0 and 999.
+clock-timer-whole-number = Enter whole numbers for minutes and seconds.
 weather-search-prompt = Search for a city to see current conditions.
 
 # weather search failure states (#3548)
@@ -627,6 +658,7 @@ ann-day-label = Day
 ann-month-label = Month
 ann-max-runtime = Max runtime
 ann-next-runs = Next 3 runs
+ann-next-runs-tz = Timezone: { $tz }
 ann-runtime-5 = 5 minutes
 ann-runtime-15 = 15 minutes
 ann-runtime-30 = 30 minutes
@@ -799,6 +831,8 @@ kyc-action-submit-signature = Submit Signature
 
 # semantic i18n key (#2542)
 kyc-loading-certificate-data = Fetching certificate data
+kyc-no-signatures = No documents awaiting signature
+kyc-no-certificates = No digital certificates found
 
 # semantic i18n key (#2542)
 kyc-renew-certificate-title = Renew Certificate
@@ -925,6 +959,27 @@ jukebox-playlist-tape = PLAYLIST TAPE
 
 # semantic i18n key (#2542)
 jukebox-queue-empty = Queue is empty — pick a station to start
+
+# semantic i18n key (#3970)
+jukebox-next-ready = NEXT
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = Play the next ready track
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = Track actions
+
+# semantic i18n key (#3970)
+jukebox-play-next = Play next
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = Play this track next
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = Remove
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = Remove this track from the queue
 
 # semantic i18n key (#2542)
 biometry-title = Biometry & Digital Identity
@@ -1229,6 +1284,52 @@ retail-placeholder-branch-code = e.g. BR-01
 retail-placeholder-branch-name = Downtown
 retail-placeholder-discount = e.g. 10% or R$20
 
+# #4104 replenishment planning
+retail-replenish-tab = Replenishment
+retail-replenish-lead = Supplier lead time (days)
+retail-replenish-review = Days between reviews
+retail-replenish-safety = Safety stock
+retail-replenish-case = Case size
+retail-replenish-manual-demand = Manual demand per day
+retail-replenish-apply = Recalculate
+retail-replenish-sku = SKU
+retail-replenish-branch = Branch
+retail-replenish-target = Target cover
+retail-replenish-usable = Usable supply
+retail-replenish-shortfall = Shortfall
+retail-replenish-suggested = Proposed purchase
+retail-replenish-stockout = Projected stockout
+retail-replenish-basis = Demand basis
+retail-replenish-confidence = Confidence: {level}
+retail-replenish-demand-zero = Confirmed zero demand
+retail-replenish-demand-unmeasured = Unmeasured period
+retail-replenish-demand-manual = Manual estimate: {value}/day
+retail-replenish-demand-insufficient = Insufficient history: {days} of {required} selling days
+retail-replenish-demand-measured = Measured from {days} selling days
+retail-replenish-missing-days = {count} missing days
+retail-replenish-stockout-days = {count} stockout days
+retail-replenish-spike = Promotional spike excluded: {date}
+retail-replenish-conf-high = High
+retail-replenish-conf-medium = Medium
+retail-replenish-conf-low = Low
+retail-replenish-conf-none = None
+retail-replenish-conf-confirmed = Confirmed
+retail-replenish-conf-manual = Manual
+retail-replenish-empty = No stock rows for this branch yet.
+retail-replenish-readonly = Planning only. No purchase, supplier contact or stock change.
+retail-replenish-snapshot = Source snapshot {time} · {count} stock rows
+retail-replenish-formula-unmeasured = No demand estimate, so no target or purchase is proposed.
+retail-replenish-arrivals-counted = Counted arrivals: {list}
+retail-replenish-arrivals-excluded = Excluded arrivals: {list}
+retail-replenish-no-inbound = No confirmed arrival inside the horizon
+retail-replenish-interim = Shortage before the horizon ends.
+retail-replenish-late = late
+retail-replenish-unconfirmed = unconfirmed
+retail-replenish-cancelled = cancelled
+retail-replenish-past = already received
+retail-replenish-undated = undated
+retail-replenish-invalid = invalid quantity
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
@@ -1274,6 +1375,9 @@ pos-placeholder-search-products = Search products...
 
 # semantic i18n key (#2542)
 weather-placeholder-search-city = Search city… (e.g. São Paulo)
+weather-saved-places = Saved places
+weather-save-place = Save place
+weather-place-saved = Saved {city} to places.
 
 # semantic i18n key (#2542)
 widget-todo-placeholder-add = Add a task…
@@ -1776,6 +1880,8 @@ sheet-fill-down-series = Fill down · series
 sheet-fill-right-copy = Fill right · copy
 sheet-fill-right-series = Fill right · series
 sheet-fill-hint = Choose an option to preview the destination range.
+sheet-find-rejected = {count} cell(s) rejected
+sheet-find-pending = {count} cell(s) waiting for network
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1824,6 +1930,12 @@ learn-app-enroll-idempotent = You are already enrolled. This lesson keeps your c
 learn-app-enrolling = Enrolling…
 learn-app-enrolled-ok = Enrolled. Your progress will be saved as you complete lessons.
 learn-app-enroll-failed = Enrollment was not saved. Check your session and try again.
+learn-app-unenroll = Unenroll
+learn-app-unenroll-title = Leave course
+learn-app-unenroll-confirm = Leave {course}? Your progress in this course will be removed.
+learn-app-unenrolling = Leaving course…
+learn-app-unenrolled-ok = You left the course. You can enroll again at any time.
+learn-app-unenroll-failed = The course could not be left. Check your session and try again.
 learn-app-retry = Retry enrollment
 learn-app-explain-section = Explain this section
 learn-app-explain-question = Can you explain the main idea of this section?
@@ -1881,18 +1993,35 @@ learn-app-error-request = The request could not be completed. Please try again.
 # ---------------------------------------------------------------------------
 notes-arrange = Arrange
 notes-list-view = List view
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = Hide board
 notes-show-board = Show board
 notes-board-hidden = The board is hidden. Your notes are still saved.
 notes-chat-task = Turn this note into a task draft
 notes-chat-question = Turn this note into a task draft. Show me the draft and ask before creating anything.
 notes-chat-context = Note: {text}
+notes-share-note = Share note: {title}
+notes-delete-note = Delete note: {title}
 notes-save-failed-note = Could not save the note starting “{text}”.
 notes-save-failed-more = {count} notes need attention.
+notes-adding = Adding note…
+notes-added-count = Note added. Notes on the board: {count}.
+notes-add-failed = Could not add the note. Check your connection and try again.
 notes-board-view = Board view
 notes-undo-ready = Change applied. Undo is available.
 notes-undo-done = Change undone.
 notes-undo-empty = Nothing to undo.
+notes-find = Find notes
+notes-find-label = Find a note
+notes-find-placeholder = Search note text
+notes-find-count = Match {current} of {total}
+notes-find-none = No notes match.
+notes-find-prev = Previous result
+notes-find-next = Next result
+notes-find-close = Close find
+notes-find-results = Matching notes
+notes-find-hidden = Show the board to see search results.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1928,3 +2057,121 @@ timer-plan-title = Plan a focus block
 timer-plan-question = Help me plan a focus block and the breaks around it.
 timer-plan-context = {mode} · {minutes} min
 timer-chat-unavailable = Chat is not available here. Open Chat from the desktop to plan a focus block.
+
+# #3548 — weather place, observation time, units and freshness
+weather-units-label = Units
+weather-observed-at = Observed { $time }
+weather-updated-ago = Updated { $age } ago
+weather-age-unknown = unknown
+weather-age-now = just now
+weather-matches-title = Several places match — choose one.
+weather-chat-title = Weather assistant
+weather-chat-question = Explain this forecast indicator
+weather-units-metric = °C, km/h
+weather-units-imperial = °F, mph
+weather-age-minutes = { $n } min
+weather-age-hours = { $n } h
+weather-age-days = { $n } d
+
+# #3534 #3546 — contextual Chat for Time Clock and Photos
+timeclock-ask-chat = Ask about this step
+timeclock-chat-title = Time clock assistant
+timeclock-chat-question = How do I request a correction?
+photos-chat-ask = Help me choose the best fit
+photos-chat-title = Photos assistant
+photos-chat-question = Help me choose the best fit
+photos-chat-fit = fit
+photos-chat-ratio = ratio
+store-match-action = Matched action: { $label }
+store-match-task = Matches: { $label }
+store-match-next = Open this app to use this action.
+store-match-open = Open app
+store-task-timezones = compare time zones, timezone converter, check time in another city, comparing time zones
+store-task-stopwatch = time a lap, stopwatch, lap timer, timing a lap
+store-task-translation = review a translation, translate text, check a translation, reviewing a translation
+store-catalog-error = The store catalog could not be loaded.
+store-empty-search = No apps match your search.
+preview-recent-toggle = Recent previews
+preview-recent-clear = Clear history
+preview-recent-close = Close recent previews
+preview-recent-empty = No recent previews yet.
+preview-recent-remove = Remove
+preview-recent-open = Open {name}
+preview-recent-remove-label = Remove {name} from recent previews
+preview-recent-source-chat = Chat
+preview-recent-source-drive = Drive
+preview-recent-updated = Updated version
+preview-recent-missing = Missing
+preview-recent-just-now = just now
+preview-recent-minutes = {count} min ago
+preview-recent-hours = {count} h ago
+preview-recent-days = {count} d ago
+preview-recent-unavailable = This recent file is no longer available. Remove it from Recent previews or choose another item.
+preview-recent-removed = Removed from recent previews.
+preview-recent-history-cleared = Recent previews cleared. Files were not deleted.
+notes-remind-me = Remind me
+notes-reminder-edit = Edit reminder time
+notes-reminder-set = Reminder set for {time}.
+notes-reminder-due = Reminder due {time}
+notes-reminder-save = Save reminder
+notes-reminder-snooze = Snooze 10 minutes
+notes-reminder-dismiss = Dismiss reminder
+notes-reminder-clear = Clear reminder
+notes-reminder-invalid = Pick a valid date and time.
+notes-reminder-failed = Could not save the reminder in this browser.
+notes-reminder-limits = Reminders stay in this browser and appear when you return to Sticky Notes.
+notes-reminder-banner = Reminders to recover
+notes-reminder-item = {title} was due {time}
+notes-reminder-untitled = Untitled note
+notes-reminder-recover = Recover
+notes-reminder-recovered = Reminder recovered. The note is on the board.
+notes-reminder-dismissed = Reminder dismissed. The note stays on the board.
+notes-reminder-cleared = Reminder cleared. The note stays on the board.
+notes-reminder-snoozed = Reminder snoozed until {time}.
+
+# #4030 — sticky notes project groups.
+notes-count = {count} notes
+notes-count-one = 1 note
+notes-count-filtered = {visible} of {total} notes
+notes-groups-filter = Group
+notes-groups-all = All
+notes-groups-ungrouped = Ungrouped
+notes-groups-option = {name} ({count})
+notes-groups-count = {count} notes
+notes-groups-count-one = 1 note
+notes-groups-manage = Groups
+notes-groups-panel = Groups
+notes-groups-new = New group name
+notes-groups-create = Create group
+notes-groups-rename = Rename
+notes-groups-rename-name = Rename {name}
+notes-groups-rename-title = Rename group
+notes-groups-save = Save
+notes-groups-cancel = Cancel
+notes-groups-dissolve = Dissolve
+notes-groups-dissolve-name = Dissolve {name}
+notes-groups-dissolve-confirm = Dissolve "{name}"? Its notes return to Ungrouped.
+notes-groups-empty-title = No notes in this group
+notes-groups-empty-desc = Move a note here from its Move to group menu, or create a new one.
+notes-groups-empty-action = Show all notes
+notes-groups-none-yet = No groups yet.
+notes-groups-invalid = Give the group a name.
+notes-groups-duplicate = A group with that name already exists.
+notes-groups-created = Group created.
+notes-groups-renamed = Group renamed.
+notes-groups-dissolved = Group dissolved. Its notes are Ungrouped.
+notes-groups-moved = Note moved to {name}.
+notes-groups-failed = Could not save the group in this browser.
+notes-groups-retry = Retry
+notes-groups-move-note = Move note to group: {title}
+
+# plan empty state (#3995)
+plan-empty-title = No tasks yet
+plan-empty-body = Add your first task, or add sample work to explore the board.
+plan-empty-new-task = New task
+plan-empty-sample = Add sample tasks
+plan-empty-unreadable-title = Couldn't read this plan
+plan-empty-unreadable-body = The saved plan on this device couldn't be read. Nothing was overwritten.
+plan-empty-retry = Try again
+plan-empty-reset = Start a new plan
+plan-empty-reset-confirm = Start a new plan? The saved plan on this device will be replaced.

@@ -1,4 +1,4 @@
-@import url("/suite/project/project-layout-project.css");
+@import url("/suite/project/project-layout-project.css?v=2");
 
 
 .zoom-btn:hover {
@@ -158,6 +158,31 @@
 .gantt-bar.critical {
     background: var(--error-color);
     color: var(--id-surface-solid);
+    outline: 2px solid var(--id-accent);
+    outline-offset: 1px;
+}
+
+.gantt-critical-mark {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    width: 0;
+    height: 0;
+    margin-inline-start: 0.35rem;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-bottom: 7px solid currentColor;
+}
+
+/* #3745 — turning critical highlighting off must not hide any task. */
+.gantt-chart-body[data-show-critical="false"] .gantt-bar.critical {
+    background: var(--accent-color);
+    color: var(--id-on-accent);
+    outline: none;
+}
+
+.gantt-chart-body[data-show-critical="false"] .gantt-critical-mark {
+    display: none;
 }
 
 .gantt-bar.summary {
@@ -196,6 +221,13 @@
 
 .gantt-milestone.critical {
     border-bottom-color: var(--error-color);
+    outline: 2px solid var(--id-accent);
+    outline-offset: 2px;
+}
+
+.gantt-chart-body[data-show-critical="false"] .gantt-milestone.critical {
+    border-bottom-color: var(--warning-color);
+    outline: none;
 }
 
 .gantt-arrows {
@@ -207,10 +239,40 @@
     color: var(--text-muted);
 }
 
-.gantt-arrows path {
+.gantt-arrow {
+    pointer-events: auto;
+    outline: none;
+}
+
+.gantt-arrows .gantt-arrow-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 12;
+    pointer-events: stroke;
+}
+
+.gantt-arrow:focus-visible .gantt-arrow-hit {
+    stroke: var(--id-accent);
+    stroke-opacity: 0.35;
+}
+
+.gantt-arrows .gantt-arrow-line {
     fill: none;
     stroke: currentColor;
     stroke-width: 1.5;
+}
+
+.gantt-arrow.critical .gantt-arrow-line {
+    stroke: var(--id-accent);
+}
+
+.gantt-arrow-label {
+    fill: currentColor;
+    font-size: 10px;
+    paint-order: stroke;
+    stroke: var(--id-surface-solid);
+    stroke-width: 3px;
+    stroke-linejoin: round;
 }
 
 @media (prefers-reduced-motion: reduce) {

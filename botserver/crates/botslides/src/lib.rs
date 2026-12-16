@@ -1,6 +1,7 @@
 pub mod access;
 pub mod auth;
 pub mod collaboration;
+pub mod deck_write;
 pub mod deckgen;
 pub mod handlers;
 pub mod identity;
@@ -40,6 +41,14 @@ mod create_tests;
 #[cfg(test)]
 #[path = "insert_slide_tests.rs"]
 mod insert_slide_tests;
+
+#[cfg(test)]
+#[path = "insert_idempotency_tests.rs"]
+mod insert_idempotency_tests;
+
+#[cfg(test)]
+#[path = "legacy_insert_tests.rs"]
+mod legacy_insert_tests;
 
 #[cfg(test)]
 #[path = "route_contract_tests.rs"]

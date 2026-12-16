@@ -156,6 +156,7 @@
   function clearSheetBinding(inst) {
     if (!inst) return;
     inst.loadedSheet = null;
+    inst.lastLoadedSheet = null;
     inst.sheetId = "";
     inst.openSeq = (inst.openSeq || 0) + 1;
     inst.openPending = false;
@@ -170,9 +171,17 @@
     inst.openTarget = String(requestedId == null ? "" : requestedId);
     return inst.openSeq;
   }
-  function isSheetOpenCurrent(inst, token) {
+  function isSheetOpenCurrent(inst, token, requestedId) {
     if (!inst || token == null) return true;
-    return inst.openSeq === token && inst.openPending === true;
+    if (inst.openSeq !== token || inst.openPending !== true) return false;
+    // #3764 — the token is the per-window generation and openTarget is the
+    // workbook it was issued for. Both must match: a completion may only land
+    // in the window if no later open (for any workbook) superseded it.
+    if (requestedId !== undefined) {
+      var target = String(requestedId == null ? "" : requestedId).trim();
+      if (String(inst.openTarget || "").trim() !== target) return false;
+    }
+    return true;
   }
   function isSheetOpenPending(inst) {
     return !!(inst && inst.openPending);

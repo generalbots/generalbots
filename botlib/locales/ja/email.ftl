@@ -97,6 +97,24 @@ mail-dialog-start-date = 開始日
 mail-dialog-end-date = 終了日
 
 # semantic i18n key (#2542)
+mail-autoreply-error-date-invalid = 有効な開始日時と終了日時を入力してください。
+
+# semantic i18n key (#2542)
+mail-autoreply-error-end-before-start = 終了日時は開始日時より後にしてください。
+
+# semantic i18n key (#2542)
+mail-autoreply-error-body = 受信者に届く返信を入力してください。
+
+# semantic i18n key (#2542)
+mail-autoreply-saving = 保存中…
+
+# semantic i18n key (#2542)
+mail-autoreply-saved = 自動返信の設定を保存しました。
+
+# semantic i18n key (#2542)
+mail-autoreply-save-failed = 自動返信を保存できませんでした。もう一度お試しください。
+
+# semantic i18n key (#2542)
 mail-dialog-reply-only-org = 組織内のユーザーにのみ送信する
 
 # semantic i18n key (#2542)
@@ -213,6 +231,19 @@ mail-signatures-empty-action = 署名を作成
 mail-rules-empty-title = まだルールがありません
 mail-rules-empty-desc = ルールは受信メールを自動で整理・スター付け・削除します。たとえば特定の差出人すべてです。
 mail-rules-empty-action = ルールを作成
+mail-rules-error-title = ルールを読み込めませんでした
+mail-rules-error-desc = ルール一覧を読み込めませんでした。接続を確認して、もう一度お試しください。
+mail-rule-updating = 更新中…
+mail-rule-enabled = ルールを有効にしました
+mail-rule-disabled = ルールを無効にしました
+mail-rule-update-failed = ルールを更新できませんでした。もう一度お試しください。
+
+mail-rule-name-required = ルールに名前を付けてください。
+mail-rule-sender-required = 送信者アドレスの一部を入力してください（例: @company.com）。
+mail-rule-scope-hint = 新しく届くメールのみを確認します。受信箱に既にあるメールは変更されません。
+mail-rule-effect = 一致する新着メールは次のように処理されます: { $action }。
+mail-rule-created = ルール「{ $name }」を作成しました
+mail-rule-create-failed = ルールを作成できませんでした。もう一度お試しください。
 
 mail-recipient-suggestions = Recipient suggestions
 
@@ -299,6 +330,7 @@ mail-recipient-source-recent = 最近
 mail-recipient-source-directory = ディレクトリ
 mail-recipient-scope = { $account } の候補
 mail-recipient-invalid = { $address } は有効なメールアドレスではありません。
+mail-recipient-domain-unknown = { $address } は完全なメールアドレスではなく、組織のドメインが設定されていません。
 mail-recipient-duplicate = { $address } はすでに宛先です。
 mail-recipient-count = { $count } 件の宛先を選択中
 mail-recipient-added = { $count } 件のアドレスを追加しました
@@ -307,17 +339,32 @@ mail-recipient-removed = { $address } を削除しました
 mail-recipient-moved = { $address } を { $field } に移動しました。
 mail-recipient-move = 宛先を移動
 mail-recipient-move-to = 移動先
+mail-recipient-move-heading = { $address } の移動先…
 mail-recipient-remove = { $address } を削除
 mail-recipient-required = 宛先を1件以上追加してください。
 mail-recipient-fix-invalid = 送信前に強調されたアドレスを修正してください: { $address }
 mail-compose-minimize = 最小化
 mail-attachment-inline = 本文内
+mail-attachment-unreadable = { $name } を読み取れませんでした。メッセージは送信されていません。この添付ファイルを削除するか、ファイルを選び直してください。
+mail-attachment-unreadable-generic = 添付ファイルを読み取れませんでした。メッセージは送信されていません。添付ファイルを削除するか、ファイルを選び直してください。
 mail-schedule-date-required = 日時を選択してください
 mail-schedule-datetime-invalid = 有効な日時を選択してください
+mail-schedule-future-required = 未来の日時を選択してください
+mail-schedule-unavailable = 予約送信は利用できません。メッセージは下書きに残ります。
+mail-schedule-created = { $when } に予約しました
 mail-draft-kept = 下書きをこの端末に保存しました
 mail-draft-restored = 下書きを復元しました
+
+mail-compose-discard-title = この下書きを破棄しますか？
+mail-compose-discard-message = 編集画面を閉じ、未送信の宛先、件名、本文、添付ファイルを削除します。この端末に保存されたコピーも削除されます。
+mail-compose-discard-confirm = 下書きを破棄
+mail-compose-discard-cancel = 編集を続ける
 mail-draft-unsent = 未送信の下書きがあります。
 mail-draft-restore-action = 下書きを復元
+mail-draft-replace-title = 作成中の返信を置き換えますか？
+mail-draft-replace-message = 「{ $subject }」を復元しますか？この画面の宛先、件名、本文が置き換わります。書き続けると返信は保持されます。
+mail-draft-replace-confirm = 下書きで置き換える
+mail-draft-replace-cancel = 返信の作成を続ける
 mail-draft-attachment-missing = { $name } を再添付してください: 大きすぎて保存できませんでした。
 mail-draft-local-failed = 下書きはこのウィンドウにのみ残ります: ブラウザの保存領域がいっぱいです。
 mail-signature-editor-title = 署名デザイナー
@@ -462,6 +509,24 @@ mail-assist-offline = 選択したテキストから AI プロバイダーなし
 mail-assist-use-draft = 返信の下書きとして使用
 mail-assist-disclaimer = AI の文章は誤ることがあります。送信前に事実、名前、日付、添付を確認してください。
 mail-assist-failed = アシスタントが回答できませんでした。もう一度お試しください。
+mail-smart-reply-title = スマート返信
+mail-smart-reply-preparing = 候補を準備しています…
+mail-smart-reply-unavailable = スマート返信を利用できません。返信を書くか、もう一度お試しください。
+mail-smart-reply-templates = 返信テンプレート
+mail-smart-reply-question-1 = はい、お手伝いできます。
+mail-smart-reply-question-2 = 正確に答えるため、もう少し詳細が必要です。教えていただけますか？
+mail-smart-reply-question-3 = 事実を確認して、正確な情報でお答えします。
+mail-smart-reply-scheduling-1 = 提案された時間で問題ありません。
+mail-smart-reply-scheduling-2 = その時間は都合がつきません。別の時間を選べますか？
+mail-smart-reply-scheduling-3 = ご都合のよい時間をご確認ください。
+mail-smart-reply-thanks-1 = どういたしまして。
+mail-smart-reply-thanks-2 = お役に立ててうれしいです。
+mail-smart-reply-thanks-3 = 更新ありがとうございます。
+mail-smart-reply-data-1 = ご依頼の項目を送れます。
+mail-smart-reply-data-2 = 手持ちの内容を確認して共有します。
+mail-smart-reply-data-3 = どの項目が必要ですか？正しいものを送りたいです。
+mail-smart-reply-stale = メッセージが変わりました。もう一度返信を選択してください。
+mail-smart-reply-ready = { $name } への返信を確認できます
 mail-followup-title = このスレッドから作成
 mail-followup-status = 準備済み — まだ作成されていません
 mail-followup-destination = 作成先
@@ -500,6 +565,24 @@ mail-account-label = メールボックス
 mail-account-setup-hint = メールボックスのアドレスと、プロバイダーの受信・送信サーバー名を入力してください。接続を確認するまで保存されません。
 mail-accounts = アカウント
 mail-add-account = アカウントを追加
+
+# First-run sender/setup failures (#3831) — no server field names here.
+mail-setup-missing-sender = このメッセージを送信するにはメールアカウントを追加してください。何も送信されていません。
+mail-setup-missing-sender-detail = メッセージは開いたままです。アカウントを設定したら内容を確認して「送信」を押してください。
+mail-setup-auth-expired = メールのサインインが期限切れか拒否されました。何も送信されていません。
+mail-setup-auth-expired-detail = アカウントに再度サインインしてから、もう一度送信してください。メッセージは開いたままです。
+mail-setup-permission = このアカウントにはメール送信の権限がありません。何も送信されていません。
+mail-setup-permission-detail = 別の送信者を使うか、管理者に権限を依頼してから再試行してください。
+mail-setup-load-failed = メールアカウントを読み込めませんでした。何も送信されていません。
+mail-setup-load-failed-detail = 接続を確認して再試行してください。
+mail-setup-unreachable = メールサーバーに接続できませんでした。何も送信されていません。
+mail-setup-unreachable-detail = 接続とアカウントのサーバー設定を確認してから再試行してください。
+mail-setup-choose-account = このメッセージを送信するアカウントを選択してください。何も送信されていません。
+mail-setup-choose-account-detail = メールアカウントのいずれかを選択して、もう一度「送信」を押してください。
+mail-setup-choose-account-action = アカウントを選択
+mail-setup-loading = メールアカウントを読み込んでいます…
+mail-setup-unknown = メールサービスはこのメッセージを送信できませんでした。何も送信されていません。
+mail-setup-unknown-detail = 再試行してください。解決しない場合はアカウント設定を確認してください。
 mail-apply = 適用
 mail-archive-denied = セッションが切れました。メールをアーカイブするには再度サインインしてください。
 mail-archive-done = アーカイブしました。{ $count } 件のスレッドを移動しました。
@@ -538,11 +621,16 @@ mail-chat-includes = 追加される内容
 mail-chat-insert = 返信の下書きに追加
 mail-chat-inserted = 返信の下書きに追加しました。確認してから送信してください。
 mail-chat-messages = スレッド内のメッセージ: { $count }
+mail-chat-opening = 会話を開いています…
 mail-chat-question = 質問
 mail-chat-question-prefix = 質問: { $question }
+mail-chat-question-required = 先に質問を入力してください。
 mail-chat-reference = メッセージ: { $subject }
 mail-chat-remove-context = コンテキストを削除
 mail-chat-review = 内容を確認してから Chat の下書きに追加してください。
+mail-chat-review-empty = 先に Chat で返信を準備し、ここで確認してください。
+mail-chat-review-ready = 返信の準備ができました。下書きに追加する前に確認してください。
+mail-chat-review-stale = 返信の準備中に下書きが変更されました。提案をもう一度確認してください。
 mail-chat-sender = 差出人: { $sender }
 mail-chat-type-mail = メール
 mail-chat-unavailable = 現在 Chat を利用できません。Chat を開いて再試行してください。
@@ -554,6 +642,7 @@ mail-count-one = 1 件のスレッド
 mail-density-comfortable = ゆったり
 mail-density-compact = コンパクト
 mail-draft-reply-chat = このメッセージへの返信を下書き
+mail-reply-target-required = 返信するメッセージを選択してください。
 mail-empty-setup-action = メールボックスを追加
 mail-empty-setup-desc = メールを読むにはメールボックスが必要です。アドレスとプロバイダーのサーバー名を追加してください。保存前に接続を確認します。
 mail-empty-setup-title = 最初のメールボックスを接続
@@ -596,6 +685,14 @@ mail-reading-pane-hide = 閲覧ペインを隠す
 mail-reading-pane-show = 閲覧ペインを表示
 mail-refresh = 更新
 mail-shortcut-archive = スレッドをアーカイブ
+mail-forwarded-message = 転送されたメッセージ
+mail-forward-from = 差出人: { $value }
+mail-forward-date = 日付: { $value }
+mail-forward-subject = 件名: { $value }
+mail-forward-empty = 元のメッセージに本文がありません。
+mail-forward-attachments = 添付ファイル: { $value }
+mail-forward-load-failed = 元のメッセージを読み込めなかったため、転送しませんでした。
+mail-forward-attachments-unnamed = 添付ファイル: 含まれています（ファイル名は利用できません）
 mail-shortcut-compose = 新規メッセージ
 mail-shortcut-disabled-hint = 入力中はショートカットが一時停止します。
 mail-shortcut-forward = 転送
@@ -622,3 +719,19 @@ mail-tracking-prefs-saved = 通知設定を保存しました。
 mail-tracking-prefs-failed = 通知設定を保存できませんでした。
 mail-count-selected = { $count } 件選択中
 mail-search-results = 「{ $query }」の結果 { $count } 件
+mail-search-load-more = さらに読み込む
+mail-search-loaded = 「{ $query }」の { $count } 件を読み込み済み
+mail-search-loaded-count = { $count } 件を読み込み済み
+
+# #3675 — Mail compose toolbar commands (mail keeps its own namespace).
+mail-command-attach = ファイルを添付
+mail-command-bold = 太字
+mail-command-italic = 斜体
+mail-command-underline = 下線
+mail-command-bulleted-list = 箇条書き
+mail-command-numbered-list = 番号付きリスト
+mail-command-insert-link = リンクを挿入
+mail-command-insert-image = 画像を挿入
+mail-command-insert-template = テンプレートを挿入
+mail-command-insert-signature = 署名を挿入
+mail-placeholder-email = you@example.com

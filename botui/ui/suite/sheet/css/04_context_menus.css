@@ -1,7 +1,21 @@
 /* =============================================================================
  * 04 CONTEXT MENUS — Context menu, base modals, share modal, chart modal
  * Split from sheet.css on 2026-06-06 (Plan A cleanup, AGENTS.md <450 line rule)
- * =============================================================================
+ * ============================================================================= */
+
+/* #3743 — sort header and sort menu. The header keeps desktop density but is a
+   real 44px-wide button; touch pointers get the full 44x44 target. */
+.ss-sort-head { position:absolute; width:44px; height:24px; padding:0; border:0; background:transparent; color:var(--id-muted); font:inherit; line-height:24px; text-align:center; cursor:pointer; touch-action:manipulation; z-index:6; }
+.ss-sort-head:hover { color:var(--id-ink); background:var(--id-surface-solid); }
+.ss-sort-head:focus-visible { box-shadow:var(--id-focus); outline:none; }
+.ss-sort-menu { position:absolute; z-index:60; background:var(--sheet-bg-elevated,var(--id-paper)); border:1px solid var(--sheet-border,var(--id-line)); border-radius:var(--id-radius-sm); box-shadow:0 8px 24px color-mix(in srgb,var(--id-ink) 40%,transparent); min-width:200px; max-inline-size:100%; max-block-size:min(70dvh,24rem); overflow:auto; }
+.ss-sort-scope, .ss-sort-warning { padding:8px 14px; font-size:var(--id-text-xs); color:var(--id-muted); }
+.ss-sort-warning { color:var(--id-danger-text,var(--id-ink)); border-top:1px solid var(--id-line); }
+.ss-sort-item { display:block; width:100%; padding:8px 14px; background:none; border:none; color:var(--sheet-fg,var(--id-ink)); text-align:left; font:inherit; font-size:var(--id-text-xs); cursor:pointer; }
+.ss-sort-item:hover, .ss-sort-item:focus-visible { background:var(--id-surface-solid); }
+.ss-sort-item:focus-visible { box-shadow:var(--id-focus); outline:none; }
+@media (pointer:coarse) { .ss-sort-head { min-inline-size:44px; min-block-size:44px; } }
+
 /* =============================================================================
    CONTEXT MENU
    ============================================================================= */
@@ -132,6 +146,63 @@
 }
 
 /* =============================================================================
+   #3823 — MOBILE TYPOGRAPHY PANEL
+   The phone toolbar hides the format row, so the overflow menu opens this
+   visible editor instead of focusing a 0×0 original control. Every field and
+   action is a 44px touch target and can never widen the menu past the panel.
+   ============================================================================= */
+.sheet-type-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    box-sizing: border-box;
+}
+.sheet-type-panel .sheet-type-label {
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    color: var(--id-ink);
+}
+.sheet-type-panel .sheet-type-editor,
+.sheet-type-panel .sheet-type-apply,
+.sheet-type-panel .sheet-type-cancel {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+    color: var(--id-ink);
+    font: inherit;
+    font-size: 1rem;
+    box-sizing: border-box;
+}
+.sheet-type-panel .sheet-type-apply,
+.sheet-type-panel .sheet-type-cancel {
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.sheet-type-panel .sheet-type-apply {
+    background: var(--id-accent);
+    border-color: var(--id-accent);
+    color: var(--id-on-accent);
+    font-weight: 600;
+}
+.sheet-type-panel .sheet-type-status {
+    min-height: 1.25em;
+    font-size: var(--id-text-xs);
+    color: var(--id-text-muted, var(--id-gray-400));
+}
+.sheet-type-panel .sheet-type-status[data-state="error"] {
+    color: var(--id-danger-text);
+}
+
+/* =============================================================================
    RESPONSIVE
    ============================================================================= */
 
@@ -204,8 +275,34 @@
     }
     .sheet-main.sidebar-open .sheet-backdrop { display: block; }
 
-    .gb-mobile-sidebar-toggle { display: inline-flex; }
+    .gb-mobile-sidebar-toggle {
+        display: inline-flex;
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+    }
     .gb-mobile-sidebar-close { width: 44px; height: 44px; flex: 0 0 44px; }
+
+    /* #3795 — one scroll owner inside the drawer. The tab strip and close
+       control stay pinned; the active Files/Panels pane scrolls even when the
+       on-screen keyboard shortens the frame. The Files markup's inline
+       max-height scroller is neutralised so a nested scroll cannot trap the
+       last panel action below the safe area. */
+    #sheet-app .sheet-sidebar { overflow: hidden; }
+    #sheet-app .sheet-sidebar .sidebar-tabs { flex: 0 0 auto; }
+    #sheet-app .sheet-sidebar .sidebar-content {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+    #sheet-app .sheet-sidebar .sidebar-content .ss-sidebar-body {
+        max-height: none !important;
+        overflow: visible !important;
+        overflow-y: visible !important;
+    }
 
     /* #2290 overflow sheet: every hidden command gets a 44px row on a phone. */
     .toolbar-overflow-btn { min-width: 44px; min-height: 44px; }
@@ -214,6 +311,27 @@
         display: flex;
         align-items: center;
         padding: 10px 14px;
+    }
+
+    /* #3823 — keep the phone overflow sheet inside a 360/390px viewport and
+       give its typography editor full-width 44px controls. The menu itself
+       scrolls, so the command list is never clipped off-screen. */
+    .toolbar-overflow-menu {
+        max-width: calc(100vw - 16px);
+        max-height: min(70vh, calc(100dvh - 16px));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+    .sheet-type-panel {
+        min-width: 0;
+        max-width: 100%;
+    }
+    .sheet-type-panel :is(select, input, button) {
+        min-height: 44px;
+        max-width: 100%;
+        font-size: 1rem;
+        box-sizing: border-box;
     }
 
     /* #2515 — the two wrapped rows demanded ~374px in a phone-sized desktop

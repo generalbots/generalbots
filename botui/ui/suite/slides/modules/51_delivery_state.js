@@ -100,7 +100,9 @@
   };
 
   D.slideCount = function () {
-    var thumbs = document.querySelectorAll(".sl-thumb");
+    var thumbs = window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.railNodes
+      ? window.GBSlidesThumbWindow.railNodes()
+      : document.querySelectorAll(".sl-thumb");
     return thumbs.length || 1;
   };
   D.currentSlide = function () {
@@ -112,7 +114,9 @@
   D.jump = function (index) {
     var count = D.slideCount();
     var target = Math.max(0, Math.min(count - 1, Number(index) || 0));
-    var thumbs = document.querySelectorAll(".sl-thumb");
+    var thumbs = window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.railNodes
+      ? window.GBSlidesThumbWindow.railNodes()
+      : document.querySelectorAll(".sl-thumb");
     if (thumbs[target] && typeof thumbs[target].click === "function") {
       thumbs[target].click();
       return true;
@@ -149,16 +153,44 @@
     if (typeof onClick === "function") node.addEventListener("click", onClick);
     return node;
   };
+  // Keep the localized caption in its own span: the label text must survive a
+  // locale refresh and the control must stay a child, never a text overwrite.
+  D.caption = function (key, fallback) {
+    return D.el("span", "sd-field-label", key, fallback);
+  };
+
+  // HTMLLabelElement.control is a read-only getter: assigning it throws in
+  // strict mode and aborted every delivery dialog (#3895). Append the control,
+  // read the native association back, and expose it as a custom property.
+  D.associate = function (label, control) {
+    if (control.parentNode !== label) label.appendChild(control);
+    label.controlNode = label.control || control;
+    return label;
+  };
+
   D.field = function (key, fallback, value, placeholderKey, placeholderFallback) {
     var label = D.el("label", "sd-field");
-    D.labelled(label, "data-i18n", key, fallback);
     var input = document.createElement("input");
     input.type = "text";
     input.value = value === undefined || value === null ? "" : String(value);
     if (placeholderKey) D.labelled(input, "data-i18n-placeholder", placeholderKey, placeholderFallback);
-    label.appendChild(input);
-    label.control = input;
-    return label;
+    label.appendChild(D.caption(key, fallback));
+    return D.associate(label, input);
+  };
+
+  D.select = function (key, fallback, values, current) {
+    var label = D.el("label", "sd-field");
+    var select = document.createElement("select");
+    D.labelled(select, "data-i18n-aria-label", key, fallback);
+    (values || []).forEach(function (value) {
+      var option = document.createElement("option");
+      option.value = String(value);
+      option.textContent = String(value);
+      select.appendChild(option);
+    });
+    select.value = String(current === undefined || current === null ? "" : current);
+    label.appendChild(D.caption(key, fallback));
+    return D.associate(label, select);
   };
   D.localNote = function () {
     return D.el("p", "sd-local-note", "slides-delivery-local-only", "Local only — not saved to the server");

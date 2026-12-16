@@ -5,10 +5,16 @@ default-members = ["botserver", "botui", "botlib", "botschema"]
 # Vendored office-document crates kept out of the workspace on purpose: they
 # are third-party code (MIT) with a minimal zip-9 patch, not workspace members.
 # See `3rdparty/*/Cargo.toml` for the change log and the removal condition.
+# `botdevice` is a standalone Tauri Android/HarmonyOS app: it keeps its own
+# Cargo.lock and target/, is built with `cargo tauri android build` from its
+# own directory (botdevice/README.md), and pins Tauri directly instead of
+# inheriting workspace fields. Excluding it keeps webkit/GTK and the Android
+# plugin set out of every workspace build.
 exclude = [
   "3rdparty/docx-rs",
   "3rdparty/umya-spreadsheet",
   "3rdparty/pdf-extract",
+  "botdevice",
 ]
 members = [
   "botlib",

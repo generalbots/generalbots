@@ -9,6 +9,7 @@
   var anchor = null;
   var drag = null;
   var previousOrder = null;
+  var savePromise = null;
   var bound = false;
 
   function t(key, fallback, params) {
@@ -21,7 +22,11 @@
 
   function thumbs() {
     var list = host();
-    return list ? Array.prototype.slice.call(list.querySelectorAll(".sl-thumb")) : [];
+    if (!list) return [];
+    if (window.GBSlidesThumbWindow && typeof window.GBSlidesThumbWindow.nodes === "function") {
+      return window.GBSlidesThumbWindow.nodes(list, ".sl-thumb");
+    }
+    return Array.prototype.slice.call(list.querySelectorAll(".sl-thumb"));
   }
 
   function keyOf(thumb) {
@@ -35,30 +40,25 @@
   function order() {
     return thumbs().map(indexOf).filter(function (n) { return !isNaN(n); });
   }
-
   function identityOrder() {
     return thumbs().map(keyOf);
   }
-
   function authHeaders() {
     if (window.GBShared && window.GBShared.auth) {
       return window.GBShared.auth.headers({ "Content-Type": "application/json" });
     }
     return { "Content-Type": "application/json" };
   }
-
   function deck() {
     return (typeof window.getSlidesPresentationId === "function" && window.getSlidesPresentationId()) ||
       window.__SLIDES_PRESENTATION_ID || "current";
   }
-
   function status(text, tone) {
     var node = document.getElementById("sl-filmstrip-status");
     if (!node) return;
     node.textContent = text || "";
     node.setAttribute("data-tone", tone || "info");
   }
-
   function clearSelection() {
     selected = [];
     anchor = null;
@@ -68,12 +68,10 @@
     });
     renderBar();
   }
-
   function mark(thumb, on) {
     thumb.classList.toggle("is-selected", !!on);
     thumb.setAttribute("aria-selected", on ? "true" : "false");
   }
-
   function select(thumb, additive, range) {
     if (!thumb) return;
     var list = thumbs();
@@ -99,7 +97,6 @@
     list.forEach(function (node) { mark(node, selected.indexOf(node) >= 0); });
     renderBar();
   }
-
   function ensureBar() {
     var list = host();
     if (!list || !list.parentElement) return null;
@@ -127,7 +124,6 @@
     bar.querySelector('[data-film="clear"]').addEventListener("click", clearSelection);
     return bar;
   }
-
   function renderBar() {
     var bar = ensureBar();
     if (!bar) return;
@@ -147,9 +143,14 @@
     bar.querySelector('[data-film="undo"]').textContent = t("action-undo", "Undo");
     bar.querySelector('[data-film="clear"]').textContent = t("action-clear", "Clear");
   }
-
-  function marker() {
+  function thumbContainer() {
     var list = host();
+    if (!list) return null;
+    var first = list.querySelector(".sl-thumb");
+    return first && first.parentNode ? first.parentNode : list;
+  }
+  function marker() {
+    var list = thumbContainer();
     if (!list) return null;
     var node = list.querySelector("." + MARKER_CLASS);
     if (node) return node;
@@ -159,28 +160,28 @@
     list.appendChild(node);
     return node;
   }
-
   function hideMarker() {
     var list = host();
     var node = list && list.querySelector("." + MARKER_CLASS);
     if (node && node.parentNode) node.parentNode.removeChild(node);
   }
-
   function placeMarker(target, after) {
-    var list = host();
+    var list = thumbContainer();
     if (!list) return;
+    if (!target || target.parentNode !== list) {
+      hideMarker();
+      return;
+    }
     var node = marker();
     var reference = after ? target.nextSibling : target;
     if (reference && reference !== node) list.insertBefore(node, reference);
     else list.appendChild(node);
   }
-
   function block() {
     return selected.slice().sort(function (a, b) {
       return thumbs().indexOf(a) - thumbs().indexOf(b);
     });
   }
-
   function moveBlock(mode) {
     var list = host();
     var blockItems = block();
@@ -204,16 +205,26 @@
       return;
     }
     if (!previousOrder) previousOrder = identityOrder();
-    var reference = after ? target.nextSibling : target;
-    var fragment = document.createDocumentFragment();
-    blockItems.forEach(function (item) { fragment.appendChild(item); });
-    list.insertBefore(fragment, reference);
+    if (window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.active(list)) {
+      var remaining = all.filter(function (node) { return blockItems.indexOf(node) < 0; });
+      var at = remaining.indexOf(target);
+      if (at < 0) at = remaining.length;
+      if (after) at += 1;
+      var ordered = remaining.slice();
+      ordered.splice.apply(ordered, [at, 0].concat(blockItems));
+      window.GBSlidesThumbWindow.setOrder(list, ordered);
+    } else {
+      var container = thumbContainer() || list;
+      var reference = after ? target.nextSibling : target;
+      var fragment = document.createDocumentFragment();
+      blockItems.forEach(function (item) { fragment.appendChild(item); });
+      container.insertBefore(fragment, reference);
+    }
     renumber();
     placeMarker(target, after);
     status(t("slides-filmstrip-unsaved", "Order changed — save to apply it to the deck."), "warn");
     window.setTimeout(hideMarker, 900);
   }
-
   function renumber() {
     thumbs().forEach(function (thumb, index) {
       var label = thumb.querySelector(".sl-thumb-num");
@@ -230,16 +241,16 @@
       }
     });
   }
-
   function save() {
     var list = host();
-    if (!list) return;
+    if (!list) return Promise.resolve();
+    if (savePromise) return savePromise;
     var payload = order();
     if (!previousOrder) previousOrder = identityOrder();
     status(t("slides-saving", "Saving…"), "info");
     var button = document.querySelector("#" + BAR_ID + ' [data-film="save"]');
     if (button) button.disabled = true;
-    fetch("/api/slides/slide/reorder", {
+    savePromise = fetch("/api/slides/slide/reorder", {
       method: "POST",
       headers: authHeaders(),
       credentials: "same-origin",
@@ -258,10 +269,15 @@
         status(t("slides-save-failed", "Save failed: {error}", { error: error.message }), "error");
       })
       .then(function () {
+        savePromise = null;
         if (button) button.disabled = false;
       });
+    return savePromise;
   }
-
+  function flush() {
+    if (savePromise) return savePromise;
+    return previousOrder ? save() : Promise.resolve();
+  }
   function undo() {
     if (!previousOrder) {
       status(t("slides-filmstrip-no-undo", "There is no local order to undo."), "info");
@@ -271,20 +287,24 @@
     thumbs().forEach(function (thumb) { byKey[keyOf(thumb)] = thumb; });
     var list = host();
     if (!list) return;
-    previousOrder.forEach(function (key) {
-      if (byKey[key]) list.appendChild(byKey[key]);
-    });
+    var ordered = previousOrder.map(function (key) { return byKey[key]; }).filter(Boolean);
+    if (window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.active(list)) {
+      window.GBSlidesThumbWindow.setOrder(list, ordered);
+    } else {
+      ordered.forEach(function (node) {
+        var container = thumbContainer() || list;
+        container.appendChild(node);
+      });
+    }
     previousOrder = null;
     selected = [];
     renumber();
     resumeFetch();
   }
-
   function resumeFetch() {
     status(t("slides-filmstrip-local-undo", "Local order restored. Saving the original order…"), "info");
     save();
   }
-
   function autoScroll(event) {
     var list = host();
     if (!list) return;
@@ -293,7 +313,6 @@
     if (event.clientY < rect.top + edge) list.scrollTop -= 18;
     else if (event.clientY > rect.bottom - edge) list.scrollTop += 18;
   }
-
   function onDragStart(event) {
     var thumb = event.target.closest ? event.target.closest(".sl-thumb") : null;
     if (!thumb || selected.indexOf(thumb) < 0) return;
@@ -302,7 +321,6 @@
     event.dataTransfer.effectAllowed = "move";
     try { event.dataTransfer.setData("text/plain", keyOf(thumb)); } catch (error) { /* some engines */ }
   }
-
   function onDragOver(event) {
     var list = host();
     if (!drag || !list) return;
@@ -317,7 +335,6 @@
     placeMarker(target, event.clientY > rect.top + rect.height / 2);
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
   }
-
   function onDrop(event) {
     var list = host();
     if (!drag || !list) return;
@@ -326,21 +343,30 @@
     var markNext = mark && mark.nextSibling;
     var blockItems = block();
     if (mark && mark.parentNode) {
-      var fragment = document.createDocumentFragment();
-      blockItems.forEach(function (item) { fragment.appendChild(item); });
-      list.insertBefore(fragment, markNext);
+      if (window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.active(list)) {
+        var next = mark.nextSibling;
+        while (next && next.nodeType === 1 &&
+               (!next.classList || !next.classList.contains("sl-thumb"))) {
+          next = next.nextSibling;
+        }
+        var reference = next && next.classList && next.classList.contains("sl-thumb") ? next : null;
+        window.GBSlidesThumbWindow.moveBefore(list, blockItems, reference);
+      } else {
+        var container = thumbContainer() || list;
+        var fragment = document.createDocumentFragment();
+        blockItems.forEach(function (item) { fragment.appendChild(item); });
+        container.insertBefore(fragment, markNext);
+      }
       hideMarker();
       renumber();
       status(t("slides-filmstrip-unsaved", "Order changed — save to apply it to the deck."), "warn");
     }
     drag = null;
   }
-
   function onDragEnd() {
     drag = null;
     hideMarker();
   }
-
   function onPointerDown(event) {
     var thumb = event.target.closest ? event.target.closest(".sl-thumb") : null;
     if (!thumb) return;
@@ -368,8 +394,10 @@
       thumb.setAttribute("role", "option");
       if (!thumb.hasAttribute("aria-selected")) thumb.setAttribute("aria-selected", "false");
     });
-    if (selected.length && !selected.every(function (node) { return document.body.contains(node); })) {
-      clearSelection();
+    if (selected.length && !(window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.active(host()))) {
+      if (!selected.every(function (node) { return document.body.contains(node); })) {
+        clearSelection();
+      }
     }
   }
 
@@ -415,6 +443,7 @@
     selection: function () { return selected.slice(); },
     order: order,
     save: save,
+    flush: flush,
     undo: undo,
     clear: clearSelection,
   };

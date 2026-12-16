@@ -1,0 +1,36 @@
+# HR employee timeline (#4108)
+
+hr-timeline-tab = Chronologie
+hr-timeline-title = Chronologie de l'employé
+hr-timeline-view = Vue de la chronologie
+hr-timeline-view-employee = Employé
+hr-timeline-view-manager = Responsable
+hr-timeline-employee-label = Employé
+hr-timeline-dept-label = Département
+hr-timeline-owner-filter = Responsable
+hr-timeline-all = Tous
+hr-timeline-private-note = Les notes privées du réviseur et l'historique de recrutement ne font pas partie de cette chronologie.
+hr-timeline-empty = Aucun engagement ne correspond à ces filtres.
+hr-timeline-unavailable = La source de la chronologie est indisponible ; rien n'est affiché comme terminé.
+hr-timeline-derived = Les jalons sont proposés à partir de la date de début de chaque employé ; les enregistrements liés ne sont pas disponibles.
+hr-timeline-announce = {count} engagements affichés.
+hr-timeline-overdue = En retard
+hr-timeline-due-soon = Bientôt dû
+hr-timeline-unassigned = Non attribué
+hr-timeline-upcoming = À venir
+hr-timeline-completed = Terminé
+hr-timeline-waiting = En attente d'une dépendance
+hr-timeline-source-unavailable = Source liée indisponible — achèvement non confirmé
+hr-timeline-due = Échéance
+hr-timeline-dependency = Dépend de {label}
+hr-timeline-completed-by = Terminé par {name}
+hr-timeline-previous-owner = Précédemment {name}
+hr-timeline-evidence = Preuve : {label}
+hr-timeline-evidence-missing = Aucune preuve jointe
+hr-timeline-next-checkin = Prochain entretien : {label} — {date} ({owner})
+hr-timeline-next-none = Aucun entretien convenu.
+hr-timeline-proposed = Proposé : {date}
+hr-timeline-milestone-first-week = Entretien de la première semaine
+hr-timeline-milestone-thirty-day = Entretien de 30 jours
+hr-timeline-milestone-ninety-day = Évaluation de 90 jours
+hr-timeline-milestone-review = Première évaluation

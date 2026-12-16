@@ -9,7 +9,9 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
-fn default_domain_state() -> String { "none".to_string() }
+fn default_domain_state() -> String {
+    "none".to_string()
+}
 
 impl Default for WebAppConfig {
     fn default() -> Self {

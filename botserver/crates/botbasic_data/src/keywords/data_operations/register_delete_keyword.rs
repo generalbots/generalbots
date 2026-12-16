@@ -1,8 +1,17 @@
 use super::*;
 
+/// Local filesystem root of a bot's `gbdrive` tree — the same root `IMPORT`
+/// and `EXPORT` resolve into (#3636).
+fn bot_drive_base(state: &Arc<dyn BasicRuntime>, user: &UserSession) -> std::path::PathBuf {
+    let work = botbasic_core::utils::get_work_path();
+    let data_dir = state.config_value("data-dir").unwrap_or(work);
+    std::path::PathBuf::from(format!("{}/bots/{}/gbdrive", data_dir, user.bot_id))
+}
+
 pub fn register_delete_keyword(state: Arc<dyn BasicRuntime>, user: UserSession, engine: &mut Engine) {
     let state_clone = state.clone();
     let user_clone = user.clone();
+    let user_for_file_delete = user.clone();
     let user_roles = UserRoles::from_user_session(&user);
 
     if let Err(e) = engine
@@ -143,11 +152,14 @@ pub fn register_delete_keyword(state: Arc<dyn BasicRuntime>, user: UserSession, 
             } else {
                 trace!("DELETE file: {}", target);
 
-                let _state = Arc::clone(&state_clone2);
-
-                let file_path = std::path::Path::new(&target);
+                // #3636 — a file delete resolves under the bot's Drive root;
+                // an absolute host path, `..` or an escaping symlink is
+                // refused instead of handed to `std::fs::remove_file`.
+                let base = bot_drive_base(&state_clone2, &user_for_file_delete);
+                let file_path =
+                    crate::keywords::file_path::resolve_bot_local_path(&base, &target)?;
                 if file_path.exists() {
-                    std::fs::remove_file(file_path)
+                    std::fs::remove_file(&file_path)
                         .map_err(|e| format!("File delete error: {}", e))?;
                     Ok(Dynamic::from(true))
                 } else {

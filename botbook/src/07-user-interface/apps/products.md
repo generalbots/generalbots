@@ -121,6 +121,24 @@ The catalog supports two view modes:
 
 Toggle between views using the view buttons in the toolbar.
 
+### Narrow windows
+
+The catalog adapts to its own window width, not the browser width, so a
+Products window split beside a second app behaves like a phone-width window.
+As the catalog narrows, the mode tabs wrap and the search field and New
+Product action move to separate lines instead of pushing the action past the
+window edge. Services and Price Lists treat their New Service and New Price
+List actions the same way.
+
+Every mode tab and primary create action keeps a 44 px touch target in this
+compact layout. The selected tab is shown by its fill, outline and shadow, so
+the choice does not rely on color alone. The search results panel is clamped
+to the catalog width, and the search value, results and selected tab survive a
+window resize.
+
+Cancel — the close button, the backdrop or <kbd>Escape</kbd> — closes the form
+without writing anything and returns focus to the button that opened it.
+
 ---
 
 ## API Endpoints

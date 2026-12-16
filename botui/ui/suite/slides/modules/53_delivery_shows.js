@@ -100,16 +100,16 @@
         var preview = D.el("div", "sd-show-preview");
         preview.id = "sd-show-preview";
         api.body.appendChild(preview);
-        orderField.control.addEventListener("input", function () {
-          var result = parseOrder(orderField.control.value, D.slideCount());
+        orderField.controlNode.addEventListener("input", function () {
+          var result = parseOrder(orderField.controlNode.value, D.slideCount());
           preview.textContent = result.invalid
             ? D.tr("slides-delivery-shows-invalid", "Use slide numbers between 1 and { $n }, without repeats.",
               { n: D.slideCount() })
             : result.order.map(function (index) { return index + 1; }).join(" → ");
         });
         api.addButton("slides-delivery-shows-create", "Create show", function () {
-          var name = String(nameField.control.value || "").trim();
-          var result = parseOrder(orderField.control.value, D.slideCount());
+          var name = String(nameField.controlNode.value || "").trim();
+          var result = parseOrder(orderField.controlNode.value, D.slideCount());
           if (!name || result.invalid) {
             api.setStatus(result.invalid ? "slides-delivery-shows-invalid" : "slides-delivery-empty-name",
               result.invalid ? "Use slide numbers between 1 and { $n }, without repeats."

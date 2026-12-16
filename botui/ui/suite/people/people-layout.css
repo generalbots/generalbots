@@ -428,3 +428,22 @@
 .people-chat-host[hidden] { display: none; }
 .people-chat-host { margin-top: 8px; }
 
+
+
+/* Shared contact details stay readable in narrow directory windows. */
+.people-container .contact-card .contact-open {
+    min-block-size: 44px;
+}
+
+.shared-address-badge {
+    display: inline-block;
+    align-self: flex-start;
+    max-inline-size: 100%;
+    margin-block-start: var(--id-space-1);
+    padding: var(--id-space-1) var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    overflow-wrap: anywhere;
+}

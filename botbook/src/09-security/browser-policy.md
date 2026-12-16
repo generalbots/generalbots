@@ -119,7 +119,7 @@ no client bypass: a driver that skips the endpoint records nothing.
 | Global policy is stored but not applied | `PUT /api/browser/policy` writes the document into `user_preferences` under the nil user and `browser_policy`, and `GET` reads it back; `create_task` and `advance_task` never read it. Only the per-task `policy` in `plan` (or the defaults) is enforced. |
 | Task ownership is not checked | `pause`, `resume`, `cancel`, `advance` and `finish` resolve the caller but act on any task id. `list_user_tasks` does filter by user. Any authenticated user who knows a UUID can advance or finish that task. |
 | `domains` on the task is informational | `create_task` stores the requested domains in `tasks.domains`, but validation uses `PolicyConfig`, not that column. |
-| No driver in this crate | There is no Chromium or Playwright code here; execution lives in the external driver that calls `/advance`. |
+| No driver in this crate | There is no browser code here; execution lives in the external driver that calls `/advance`. |
 | No pricing | Cost caps depend entirely on driver-reported `cost_milli`. |
 
 ## Related pages

@@ -60,3 +60,6 @@ office-save-more-warnings = und {count} weitere Warnung(en)
 
 office-save-dismiss = Speicherhinweis schließen
 office-save-no-report = Der Server hat kein Speicherergebnis gemeldet.
+
+office-save-classification-export = Klassifizierung: {label}
+office-save-classification-downgrade = Klassifizierung: {label} — das Wasserzeichen wurde auf diesen Export nicht angewendet.

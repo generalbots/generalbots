@@ -167,7 +167,7 @@ crm.gbai/
 ## Quotes, Orders and Billing
 
 A quote or order is the billable document raised from a deal. The CRM Quotes &
-Orders tab (`/api/crm/quotes`, `/api/crm/orders`) stores it against the deal, the
+Orders tab (`/api/xrm/quotes`, `/api/xrm/orders`) stores it against the deal, the
 contact and the account, and approval turns it into a receivable in Billing.
 
 The list payload carries the invoice that covers each document
@@ -179,9 +179,9 @@ invoice or releases the stale approval and explains the refusal.
 
 | Step | What happens |
 |------|--------------|
-| Create | `POST /api/crm/quotes` or `POST /api/crm/orders` with `deal_id` (and optionally `product_id`). A `deal_id` that is not visible to the caller's workspace is rejected. The Quotes & Orders tab exposes a *New quote* and a *New order* form that post to these endpoints. |
+| Create | `POST /api/xrm/quotes` or `POST /api/xrm/orders` with `deal_id` (and optionally `product_id`). A `deal_id` that is not visible to the caller's workspace is rejected. The Quotes & Orders tab exposes a *New quote* and a *New order* form that post to these endpoints. |
 | Inherit | When the caller omits them, the amount comes from the catalog product or the deal value, the currency from the product/deal, and the tax rate from the product. |
-| Approve | `POST /api/crm/{quotes,orders}/:id/approve` reconciles the document and stores `approved` in the same transaction, so it either raises **one** invoice for its deal or leaves the document untouched. |
+| Approve | `POST /api/xrm/{quotes,orders}/:id/approve` reconciles the document and stores `approved` in the same transaction, so it either raises **one** invoice for its deal or leaves the document untouched. |
 | Compare | The Billing dashboard and `/api/billing/stats` report the same figure for every member of the workspace: `invoiced_total` (issued, not voided) reconciles with the approved document; `total_revenue` stays cash received. |
 
 Reconciliation rules:

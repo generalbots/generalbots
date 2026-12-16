@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, State};
-use axum::{Extension, Json};
+use axum::{Extension, Json, http::header::CACHE_CONTROL, response::IntoResponse};
 use botcore::shared::state::AppState;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -59,17 +59,24 @@ pub async fn get_cutover(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
-) -> Result<Json<CutoverDocument>, ApiError> {
+) -> Result<impl IntoResponse, ApiError> {
     let ctx = authorize(&state, &user, job_id)?;
-    let mut conn = state
-        .conn
-        .get()
-        .map_err(|error| super::api_error_internal("xrm pool", error))?;
-    Ok(Json(cutover_doc(&mut conn, ctx.job_id)?))
+    let mut document = {
+        let mut conn = state.conn.get()
+            .map_err(|error| super::api_error_internal("xrm pool", error))?;
+        cutover_doc(&mut conn, ctx.job_id)?
+    };
+    if let Some(impact) = document.rollback_impact.as_mut() {
+        let live = super::rollback_connectors::refresh(&ctx, impact).await;
+        if let Some(ledger) = live {
+            super::rollback_ledger::enrich(impact, ledger);
+        }
+    }
+    Ok(([(CACHE_CONTROL, "private, no-store")], Json(document)))
 }
 
 /// Read-modify-write of the one cutover row.
-fn mutate_cutover(
+pub(super) fn mutate_cutover(
     state: &Arc<AppState>,
     user: &AuthenticatedUser,
     ctx: &JobCtx,
@@ -82,7 +89,7 @@ fn mutate_cutover(
     let mut row = store::load_cutover(&mut conn, ctx.job_id)
         .map_err(|error| super::api_error_internal("read cutover", error))?;
     change(&mut row)?;
-    store::save_cutover(
+    let saved = store::save_cutover(
         &mut conn,
         ctx.job_id,
         ctx.org_id,
@@ -91,6 +98,9 @@ fn mutate_cutover(
         user.user_id,
     )
     .map_err(|error| super::api_error_internal("save cutover", error))?;
+    if !saved {
+        return Err(conflict("xrm_cutover_revision_changed"));
+    }
     cutover_doc(&mut conn, ctx.job_id)
 }
 
@@ -258,11 +268,13 @@ pub async fn post_switch(
     require_gate(&doc, "switch")?;
     drop(conn);
     let surfaces = body.0.get("surfaces").cloned().unwrap_or_else(|| json!([]));
+    let ledger_revision = Uuid::new_v4();
     let doc = mutate_cutover(&state, &user, &ctx, |row| {
         row.switch = json!({
             "state": "done",
             "surfaces": &surfaces,
             "switched_at": chrono::Utc::now().to_rfc3339(),
+            "ledger_revision": ledger_revision,
         });
         row.state = "switched".to_string();
         Ok(())
@@ -272,7 +284,11 @@ pub async fn post_switch(
         &user,
         ctx.job_id,
         "migration.xrm.switch",
-        &json!({ "surfaces": surfaces }),
+        &json!({
+            "surfaces": surfaces,
+            "cutover_at": doc.switch.get("switched_at"),
+            "ledger_revision": ledger_revision,
+        }),
     );
     Ok(Json(doc))
 }
@@ -366,50 +382,6 @@ pub async fn post_verify(
         ctx.job_id,
         "migration.xrm.verify",
         &json!({ "status": status, "counts_match": counts_match, "checksums_match": checksums_match }),
-    );
-    Ok(Json(doc))
-}
-
-pub async fn post_rollback(
-    State(state): State<Arc<AppState>>,
-    Extension(user): Extension<AuthenticatedUser>,
-    Path(job_id): Path<Uuid>,
-    body: Body,
-) -> Result<Json<CutoverDocument>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
-    let raw_reason = body.0.get("reason").and_then(Value::as_str).unwrap_or("");
-    if raw_reason.trim().is_empty() {
-        return Err(bad_request("xrm_rollback_reason_required"));
-    }
-    let reason: String = raw_reason.trim().chars().take(500).collect();
-    let waived = body
-        .0
-        .get("waived")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
-    let doc = mutate_cutover(&state, &user, &ctx, |row| {
-        let at = chrono::Utc::now().to_rfc3339();
-        row.rollback = json!({
-            "recorded_at": at,
-            "waived": waived,
-            "reason": reason,
-            "state": if waived { "waived" } else { "drilled" },
-        });
-        if !waived {
-            row.state = if matches!(row.state.as_str(), "switched" | "verified") {
-                "rolled_back".to_string()
-            } else {
-                "drill_recorded".to_string()
-            };
-        }
-        Ok(())
-    })?;
-    audit(
-        &state,
-        &user,
-        ctx.job_id,
-        "migration.xrm.rollback",
-        &json!({ "waived": waived }),
     );
     Ok(Json(doc))
 }

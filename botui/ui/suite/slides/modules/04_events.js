@@ -38,10 +38,108 @@ document.addEventListener("htmx:afterSwap", function (event) {
   position.value = String(current + 1);
 });
 
+// #3840 — "Criar com IA" used to submit the seed prompt baked into hx-vals
+// instead of the text the user typed. The fragment now keeps only the deck
+// identity in hx-vals; read the live control again here so a cached fragment
+// cannot resurrect the seed, trim it once, refuse an empty instruction and
+// stamp each request so a late reply cannot overwrite a newer generation.
+var slidesAiRequestSeq = 0;
+
+function slidesAiResultNode() {
+  var host = document.getElementById("slides-modal-container");
+  return host && host.querySelector ? host.querySelector("#ai-result") : null;
+}
+
+function slidesAiSay(message) {
+  var target = slidesAiResultNode();
+  if (target) target.textContent = message;
+}
+
+function slidesAiPromptField(form) {
+  return form && form.querySelector
+    ? form.querySelector('textarea[name="prompt"], input[name="prompt"]')
+    : null;
+}
+
+function slidesAiRefuseEmpty(field) {
+  if (field && field.focus) field.focus();
+  slidesAiSay(window.gbT ? window.gbT(
+    "slides-ai-prompt-required",
+    "Descreva a apresentação antes de continuar."
+  ) : "Descreva a apresentação antes de continuar.");
+}
+
+// `required` stops the browser's submit event for an empty control, so the
+// configRequest handler alone could not explain why nothing happened. Catch
+// the button too; whitespace-only text still reaches this path.
+document.addEventListener("click", function (event) {
+  var button = event.target && event.target.closest
+    ? event.target.closest('button[type="submit"]')
+    : null;
+  if (!button) return;
+  var form = button.closest ? button.closest("form") : null;
+  if (!form || form.getAttribute("hx-post") !== "/api/slides/ai") return;
+  var field = slidesAiPromptField(form);
+  if (!field || String(field.value || "").trim()) return;
+  if (event.preventDefault) event.preventDefault();
+  slidesAiRefuseEmpty(field);
+});
+
+document.addEventListener("htmx:configRequest", function (event) {
+  var detail = event.detail || {};
+  var path = detail.path || (detail.pathInfo && detail.pathInfo.requestPath) || "";
+  if (path !== "/api/slides/ai") return;
+  var form = detail.elt || event.target;
+  var field = slidesAiPromptField(form);
+  var parameters = detail.parameters || (detail.parameters = {});
+  var prompt = field && typeof field.value === "string" ? field.value.trim() : "";
+  if (!prompt) {
+    if (event.preventDefault) event.preventDefault();
+    delete parameters.prompt;
+    delete parameters.command;
+    slidesAiRefuseEmpty(field);
+    return;
+  }
+  // The textarea is the sole instruction: overwrite the value htmx merged
+  // from hx-vals and send the edited text exactly once.
+  parameters.prompt = prompt;
+  delete parameters.command;
+  var target = slidesAiResultNode();
+  var token = (slidesAiRequestSeq += 1);
+  if (target) target.__gbSlidesAiToken = token;
+  detail.__gbSlidesAiToken = token;
+  detail.__gbSlidesAiResult = target;
+  slidesAiSay(window.gbT ? window.gbT("slides-ai-generating", "Gerando slides…") : "Gerando slides…");
+});
+
 document.addEventListener("htmx:afterRequest", function (event) {
   var detail = event.detail || {};
-  var path = (detail.pathInfo && detail.pathInfo.requestPath) || "";
-  if (path !== "/api/slides/ai" || !detail.successful) return;
+  var path = (detail.pathInfo && detail.pathInfo.requestPath) || detail.path || "";
+  if (path !== "/api/slides/ai") return;
+  var requestConfig = detail.requestConfig || detail;
+  var token = requestConfig.__gbSlidesAiToken;
+  var pending = requestConfig.__gbSlidesAiResult;
+  var snapshot = requestConfig.__gbSlidesAiSnapshot || null;
+  var target = slidesAiResultNode();
+  if (!target) return;
+  // A newer submit replaced the generation, or the dialog was closed and
+  // reopened. Either way this reply belongs to a surface that no longer owns
+  // the panel, so discard it instead of showing an obsolete prompt's output.
+  if (token !== undefined && (!pending || pending !== target || target.__gbSlidesAiToken !== token)) return;
+  // The presenter moved to another slide (or deck) while the model was
+  // thinking: the answer belongs to the slide the request named, so keep it
+  // out of the panel rather than binding it to the wrong slide (#3842).
+  var stale = window.SlidesAI && typeof window.SlidesAI.rejectResult === "function"
+    ? window.SlidesAI.rejectResult(snapshot, target)
+    : "";
+  if (stale) return;
+  if (!detail.successful || !detail.xhr) {
+    target.textContent = window.gbT ? window.gbT(
+      "slides-ai-failed",
+      "Não foi possível gerar os slides. Tente novamente."
+    ) : "Não foi possível gerar os slides. Tente novamente.";
+    return;
+  }
   var text = "";
   try {
     var data = JSON.parse(detail.xhr.responseText);
@@ -49,9 +147,27 @@ document.addEventListener("htmx:afterRequest", function (event) {
   } catch (error) {
     text = detail.xhr.responseText;
   }
-  var host = document.getElementById("slides-modal-container");
-  var target = host ? host.querySelector("#ai-result") : null;
-  if (target) target.textContent = text;
+  // #3845 — keep a typed notes proposal inert and let the review surface show
+  // its preview, Apply and Undo controls. Plain answers keep the old path.
+  if (window.GBSlidesAiResult) {
+    var context;
+    if (window.SlidesAI && typeof window.SlidesAI.resultContext === "function") {
+      context = window.SlidesAI.resultContext(snapshot);
+    } else {
+      var canvas = document.getElementById("slide-canvas");
+      var liveIndex = canvas ? parseInt(canvas.dataset.slideId, 10) : NaN;
+      context = {
+        deckId: getSlidesPresentationId(),
+        slideIndex: isFinite(liveIndex) && liveIndex >= 0 ? liveIndex : null
+      };
+    }
+    if (typeof context.slideIndex === "number") {
+      target.setAttribute("data-ai-slide-index", String(context.slideIndex));
+    }
+    window.GBSlidesAiResult.render(target, data || { response: text }, context);
+  } else {
+    target.textContent = text;
+  }
 });
 
 function releaseSlidesPresenter() {
@@ -147,6 +263,11 @@ window.refreshSlideView = function (slideIndex) {
   );
   var thumbs = document.getElementById("sidebar-thumbs");
   if (thumbs) {
+    // #3711 — a larger deck updates the touched preview in place; the full
+    // rail is only requested when the change is structural (no slide index).
+    var rail = window.GBSlidesThumbWindow;
+    var target = slideIndex === undefined || slideIndex === null ? null : slideIndex;
+    if (rail && rail.refreshSlide && target !== null && rail.refreshSlide(thumbs, target, deck)) return;
     htmx.ajax(
       "GET",
       "/suite/slides/fragments/slide-thumbnails?id=" + encodeURIComponent(deck),
@@ -155,84 +276,12 @@ window.refreshSlideView = function (slideIndex) {
   }
 };
 
-document.addEventListener("click", function (e) {
-  var tab = e.target.closest("[data-sidebar-tab]");
-  if (tab) {
-    var which = tab.dataset.sidebarTab;
-    $$(".sidebar-tab").forEach(function (b) {
-      b.classList.toggle("active", b === tab);
-      b.style.background = b === tab ? "var(--id-surface-alt)" : "var(--id-surface-solid)";
-      b.style.color = b === tab ? "var(--id-text)" : "var(--id-muted)";
-    });
-    $$(".sidebar-content").forEach(function (c) {
-      c.style.display = c.dataset.sidebarContent === which ? "flex" : "none";
-    });
-    try { sessionStorage.setItem(SIDEBAR_TAB_KEY, which); } catch (_) { window.gbLogError ? gbLogError(_, "refreshSlideView") : console.error("refreshSlideView", _); }
-  }
-});
+// #4133 — the sidebar tabs and the Files catalogue are scoped to this Slides
+// window in 04c_sidebar_files.js; the document-wide handler here used to
+// toggle other apps' panels and open the wrong window's tab.
 
-function deletePresentation(id) {
-  if (!id) return;
-  var question = window.gbT ? window.gbT("slides-delete-confirm", "Delete this presentation?") : "Delete this presentation?";
-  var asked = (window.GBModal && typeof window.GBModal.confirm === "function")
-    ? window.GBModal.confirm(question, { destructive: true })
-    : Promise.resolve(false);
-  asked.then(function (confirmed) {
-    if (confirmed) deletePresentationConfirmed(id);
-  });
-  return asked;
-}
-
-function deletePresentationConfirmed(id) {
-  fetch("/api/slides/delete", {
-    method: "POST",
-    headers: Object.assign(
-      { "Content-Type": "application/json" },
-      (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
-        ? window.GBSidebarConvos.authHeaders()
-        : {}
-    ),
-    body: JSON.stringify({ id: id }),
-  })
-    .then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    })
-    .then(function () {
-      var scope = document.querySelector('[id^="window-body-slides"]') || document;
-      var list = scope.querySelector("#sidebar-files");
-      if (window.htmx && list) {
-        htmx.ajax("GET", "/suite/slides/fragments/presentation-list", {
-          target: list,
-          swap: "innerHTML",
-        });
-      }
-      if (window.__SLIDES_PRESENTATION_ID === id) {
-        window.__SLIDES_PRESENTATION_ID = null;
-      }
-      var status = scope.querySelector("#saveStatus");
-      if (status) status.textContent = (window.gbT ? window.gbT("slides-deleted", "Presentation deleted") : "Presentation deleted");
-    })
-    .catch(function (err) {
-      var scope = document.querySelector('[id^="window-body-slides"]') || document;
-      var status = scope.querySelector("#saveStatus");
-      if (status) {
-        status.textContent = window.gbT
-          ? window.gbT("slides-delete-failed", "Delete failed: {error}", { error: err.message })
-          : "Delete failed: " + err.message;
-      }
-    });
-}
-window.deletePresentation = deletePresentation;
-
-function initSidebar() {
-  var saved = null;
-  try { saved = sessionStorage.getItem(SIDEBAR_TAB_KEY); } catch (_) { window.gbLogError ? gbLogError(_, "initSidebar") : console.error("initSidebar", _); }
-  if (saved) {
-    var btn = document.querySelector('[data-sidebar-tab="' + saved + '"]');
-    if (btn) btn.click();
-  }
-}
+// #3799 — presentation deletion lives in 04a_delete_presentation.js and opens
+// the named Office task dialog instead of a generic confirm.
 
 function injectCanvasStyles() {
   if (document.getElementById("slides-canvas-styles")) return;
@@ -391,29 +440,51 @@ function initCollab() {
 }
 
 document.addEventListener("htmx:afterSwap", function (e) {
-  if (e.target.id === "slides-content" || (e.target.closest && e.target.closest("#slides-content"))) {
+  var target = (e.detail && e.detail.target) || e.target;
+  if (!target) return;
+  var viewHost = target.id === "slides-content"
+    ? target
+    : (target.closest ? target.closest("#slides-content") : null);
+  if (viewHost) {
     var view = document.getElementById("slides-view");
+    if (!view && viewHost.querySelector) {
+      view = viewHost.querySelector(".sl-view[data-presentation-id]") ||
+        viewHost.querySelector(".sl-view");
+    }
     if (view && view.dataset.presentationId) {
-      var adopted = view.dataset.presentationId;
-      if (adopted && adopted !== "current" && adopted !== "new") {
-        var switched = window.__SLIDES_PRESENTATION_ID !== adopted;
-        window.__SLIDES_PRESENTATION_ID = adopted;
-        var titleInput = document.getElementById("presTitle");
-        var heading = view.querySelector(".sl-view-header h2");
-        if (titleInput && heading && document.activeElement !== titleInput) titleInput.value = heading.textContent;
-        if (switched) {
-          SlideCanvas.selectedId = null;
-          rebindCollab();
-          if (window.htmx) htmx.ajax("GET", "/suite/slides/fragments/slide-thumbnails?id=" + encodeURIComponent(adopted),
-            { target: "#sidebar-thumbs", swap: "innerHTML" });
+      // #3756 — a metadata-card swap must bind the title, save target and
+      // filmstrip together. The explicit open path also lands here and is
+      // idempotent, so both paths share this sync.
+      if (window.gbSlidesSyncOpenedView) {
+        window.gbSlidesSyncOpenedView(view);
+      } else {
+        var adopted = view.dataset.presentationId;
+        if (adopted && adopted !== "current" && adopted !== "new") {
+          window.__SLIDES_PRESENTATION_ID = adopted;
+          var titleInput = document.getElementById("presTitle");
+          if (titleInput) {
+            titleInput.setAttribute(
+              "hx-vals",
+              JSON.stringify({ id: adopted, action: "rename" })
+            );
+            if (window.htmx && typeof htmx.process === "function") htmx.process(titleInput);
+          }
+          if (window.gbSlidesRequestThumbnails) window.gbSlidesRequestThumbnails(adopted);
         }
       }
     }
-    SlideCanvas.attach(document.getElementById("slides-content"));
+    SlideCanvas.attach(viewHost);
     if (typeof checkSlidesDraftOnLoad === "function") checkSlidesDraftOnLoad();
   }
-  if (e.target.id === "sidebar-thumbs" || (e.target.closest && e.target.closest("#sidebar-thumbs"))) {
-    $$(".sl-thumb", e.target).forEach(function (thumb) {
+  var thumbsHost = target.id === "sidebar-thumbs"
+    ? target
+    : (target.closest ? target.closest("#sidebar-thumbs") : null);
+  if (thumbsHost) {
+    var rail = thumbsHost.querySelector ? thumbsHost.querySelector("[data-deck-id]") : null;
+    var railId = rail && rail.getAttribute ? rail.getAttribute("data-deck-id") : "";
+    // Reject a late blank-deck rail; the requested deck is fetched again.
+    if (railId && window.gbSlidesRailOpened && window.gbSlidesRailOpened(railId) === false) return;
+    $$(".sl-thumb", thumbsHost).forEach(function (thumb) {
       thumb.addEventListener("click", function () {
         var slideId = thumb.dataset.slide;
         var view = document.getElementById("slides-content");
@@ -426,7 +497,10 @@ document.addEventListener("htmx:afterSwap", function (e) {
           });
         }
         if (window.SlidesPresenter && window.SlidesPresenter.isPresenter && window.SlidesPresenter.isPresenter()) {
-          var idx = $$(".sl-thumb").indexOf(thumb);
+          var all = window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.nodes
+            ? window.GBSlidesThumbWindow.nodes(thumbsHost, ".sl-thumb")
+            : $$(".sl-thumb");
+          var idx = all.indexOf(thumb);
           if (idx >= 0 && window.GBCollab) window.GBCollab.send("remote_nav", { slide_index: idx });
         }
       });

@@ -9,6 +9,8 @@ var REPO_DIR = path.resolve(SUITE_DIR, "..", "..", "..");
 var MODULE_RELS = [
   "slides/modules/10_insert_catalog.js",
   "slides/modules/11_insert_dialog.js",
+  "slides/modules/11a_insert_reuse.js",
+  "slides/modules/11b_insert_fields.js",
   "slides/modules/12_insert_actions.js",
   "slides/modules/13_insert_place.js",
 ];
@@ -371,7 +373,7 @@ function report() {
   gbLog.debug("TOTAL: " + (PASS + FAIL) + " | PASS: " + PASS + " | FAIL: " + FAIL);
   gbLog.debug("MODE: RUNTIME (one vm sandbox; real shipped IIFEs, stubbed host)" +
     " + STATIC (source/catalog assertions only)");
-  gbLog.debug("NOT COVERED: browser paint, real drag/drop dataTransfer, server-side legacy modals");
+  gbLog.debug("NOT COVERED: browser paint (UAT only)");
   gbLog.debug(rule);
   process.exitCode = FAIL > 0 ? 1 : 0;
 }

@@ -208,16 +208,7 @@ impl ForgejoClient {
         // (empty remote) or checked out a different default branch.
         git(&["checkout", "-q", "-B", "main"])?;
 
-        for file in &app.files {
-            let file_path = temp_dir.join(&file.path);
-            if let Some(parent) = file_path.parent() {
-                std::fs::create_dir_all(parent).map_err(|e| {
-                    DeploymentError::GitError(format!("Failed to create parent dir: {}", e))
-                })?;
-            }
-            std::fs::write(&file_path, &file.content)
-                .map_err(|e| DeploymentError::GitError(format!("Failed to write file: {}", e)))?;
-        }
+        app.write_files_to(&temp_dir)?;
 
         git(&["add", "-A"])?;
         // The workflow may already exist and be identical (re-deploy after a

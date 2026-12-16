@@ -299,7 +299,7 @@
       window.GBUiOrchestrator.focusEntity(r);
       return;
     }
-    var w = window.open(r.url, "_blank", "noopener,noreferrer");
+    var w = window.GBOpen.external(r.url);
     if (w) {
       try { w.opener = null; } catch (e) {
         if (window.gbLogError) window.gbLogError(e, "search"); else console.error("search open", e);

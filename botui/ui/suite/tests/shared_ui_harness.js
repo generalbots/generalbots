@@ -65,7 +65,13 @@ function El(tag, ownerDocument) {
 }
 Object.defineProperty(El.prototype, "textContent", {
   get: function () { return this._text; },
-  set: function (value) { this._text = String(value); this.children = []; this._map = {}; },
+  set: function (value) {
+    this._text = String(value);
+    this._textHistory = this._textHistory || [];
+    this._textHistory.push(this._text);
+    this.children = [];
+    this._map = {};
+  },
 });
 Object.defineProperty(El.prototype, "innerHTML", {
   get: function () { return this._html; },
@@ -75,18 +81,24 @@ Object.defineProperty(El.prototype, "innerHTML", {
     if (this._html.indexOf("data-gb-modal-accept") >= 0) {
       var root = new El("div", this.ownerDocument);
       this._map[".gb-modal"] = root;
-      this._map["[data-gb-modal-accept]"] = new El("button", this.ownerDocument);
-      root._map["[data-gb-modal-accept]"] = this._map["[data-gb-modal-accept]"];
+      var accept = new El("button", this.ownerDocument);
+      this._map["[data-gb-modal-accept]"] = accept;
+      root._map["[data-gb-modal-accept]"] = accept;
+      root._focusables = [];
       if (this._html.indexOf("data-gb-modal-cancel") >= 0) {
-        this._map["[data-gb-modal-cancel]"] = new El("button", this.ownerDocument);
-        root._map["[data-gb-modal-cancel]"] = this._map["[data-gb-modal-cancel]"];
+        var cancel = new El("button", this.ownerDocument);
+        this._map["[data-gb-modal-cancel]"] = cancel;
+        root._map["[data-gb-modal-cancel]"] = cancel;
+        root._focusables.push(cancel);
       }
       if (this._html.indexOf("data-gb-modal-input") >= 0) {
         var input = new El("input", this.ownerDocument);
         input.value = "typed value";
         this._map["[data-gb-modal-input]"] = input;
         root._map["[data-gb-modal-input]"] = input;
+        root._focusables.push(input);
       }
+      root._focusables.push(accept);
     }
     if (this._html.indexOf("gb-toast-body") >= 0) {
       this._map[".gb-toast-body"] = new El("div", this.ownerDocument);
@@ -123,6 +135,7 @@ El.prototype.addEventListener = function (type, handler) {
   this._listeners[type].push(handler);
 };
 El.prototype.click = function () {
+  if (this.disabled) return;
   var event = { target: this, preventDefault: function () {}, stopPropagation: function () {} };
   (this._listeners.click || []).forEach(function (handler) { handler(event); });
 };
@@ -147,7 +160,12 @@ El.prototype.querySelector = function (selector) {
   });
   return found;
 };
-El.prototype.querySelectorAll = function () { return []; };
+El.prototype.querySelectorAll = function (selector) {
+  if (this._focusables && /button|input|tabindex/.test(String(selector))) {
+    return this._focusables.filter(function (el) { return !el.disabled; });
+  }
+  return [];
+};
 
 function makeDocument() {
   var doc = {

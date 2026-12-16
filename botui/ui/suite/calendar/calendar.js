@@ -346,16 +346,20 @@
         loadEvents();
     }
 
-    function authHeaders() {
-        var token = '';
-        try {
-            token = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) ||
-                (window.localStorage ? localStorage.getItem('gb-access-token') : '');
-        } catch (e) {
-            token = '';
+    function authHeaders(extra) {
+        var headers = Object.assign({}, extra || {});
+        var security = window.GBSecurity;
+        if (security && typeof security.buildAuthHeaders === "function") {
+            return security.buildAuthHeaders(headers);
         }
-        return token ? { Authorization: 'Bearer ' + token } : {};
+        var shared = window.GBShared && window.GBShared.auth;
+        return shared ? shared.headers(headers) : headers;
     }
+
+    window.CalendarAuthHeaders = authHeaders;
+
+    // Direct navigation has no i18n runtime; keep the same fallback contract as the modules.
+    function t(key, fallback) { return typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback; }
 
     function eventStatus(status) {
         const grid = document.getElementById('calendar-grid');
@@ -371,10 +375,10 @@
             const link = document.createElement('a');
             link.href = (window.GB_LOGIN_URL || '/login') +
                 '?redirect=' + encodeURIComponent(window.location.origin + '/calendar');
-            link.textContent = window.gbT('auth-sign-in-to-account', 'Sign in to your General Bots account');
+            link.textContent = t('auth-sign-in-to-account', 'Sign in to your General Bots account');
             notice.appendChild(link);
         } else {
-            notice.textContent = window.gbT('calendar-unavailable', 'Calendar unavailable');
+            notice.textContent = t('calendar-unavailable', 'Calendar unavailable');
         }
         grid.before(notice);
     }

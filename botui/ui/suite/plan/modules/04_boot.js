@@ -22,9 +22,13 @@
     render();
     window.PlanStore = Store;
     window.PlanView = View;
-    ensureServerPlan().then(function (id) {
-      bindPlanCommentsBadge();
-      if (id) initCollab();
-    });
+    // An unreadable local plan is recovered, never replaced: do not create a
+    // server plan behind a failed read.
+    if (Store.loadState === "ready") {
+      ensureServerPlan().then(function (id) {
+        bindPlanCommentsBadge();
+        if (id) initCollab();
+      });
+    }
   });
 })(window.__gbPlan);

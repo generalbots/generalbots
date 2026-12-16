@@ -54,6 +54,7 @@
             detailStatus: "idle",
             detailError: "",
             detailRequest: 0,
+            selectionGeneration: 0,
             listRequest: 0,
             pollTimer: 0,
             pollAttempts: 0,
@@ -65,7 +66,18 @@
             audit: [],
             auditStatus: "idle",
             auditError: "",
-            form: null
+            auditRequest: 0,
+            form: null,
+            /* #4118 — reconciliation across the original sync and every
+               recovery attempt. Kept separate from `audit` on purpose: the
+               audit trail is one job, this view spans attempts. */
+            reconcile: null,
+            reconcileSignature: "",
+            reconcileScope: "",
+            reconcileFilter: "all",
+            reconcileOpen: "",
+            reconcileVerification: null,
+            reconcileVerifying: false
         };
         return state.jobs;
     };
@@ -95,6 +107,7 @@
             id: namespace.text(job.job_id, ""),
             provider: namespace.text(job.provider, ""),
             direction: namespace.text(job.direction, "import"),
+            accountId: namespace.text(job.account_id || job.accountId, ""),
             status: namespace.text(job.status, "running"),
             source: namespace.text(job.source, ""),
             destination: namespace.text(job.destination, ""),
@@ -140,6 +153,7 @@
         var bytes = Number(entry.bytes);
         return {
             item: namespace.text(entry.name || entry.remote_id || entry.item, ""),
+            remoteId: namespace.text(entry.remote_id || entry.remoteId, ""),
             status: namespace.text(entry.status, ""),
             detail: namespace.text(entry.reason || entry.detail, ""),
             remoteVersion: namespace.text(entry.remote_version || entry.replaced_version, ""),

@@ -290,6 +290,11 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
         summary: "registered in crates/botproject/src/lib.rs",
     },
     ApiEndpoint {
+        method: "GET",
+        path: "/api/tasks/stats",
+        summary: "registered in crates/bottasks/src/lib.rs",
+    },
+    ApiEndpoint {
         method: "POST",
         path: "/api/tax/calculate",
         summary: "registered in crates/bottax/src/routes.rs",

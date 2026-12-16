@@ -23,6 +23,7 @@ botcoresecrets = { workspace = true }
 botemail = { workspace = true, optional = true }
 botschema = { workspace = true, features = ["mail"] }
 chrono = { workspace = true, features = ["clock", "std"] }
+base64 = { workspace = true }
 diesel = { workspace = true, features = ["postgres", "uuid", "chrono", "serde_json", "r2d2", "numeric", "32-column-tables", "extras"] }
 log = { workspace = true }
 r2d2 = { workspace = true }

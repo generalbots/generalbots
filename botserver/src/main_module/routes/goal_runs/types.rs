@@ -185,7 +185,8 @@ pub(super) const RUN_COLUMNS: &str =
      r.schedule_mode, r.cron, r.cron_tz, r.failure_count, r.max_failures, \
      k.target_value::double precision AS target_value";
 pub(super) const RUN_FROM: &str =
-    " FROM goal_runs r LEFT JOIN okr_key_results k ON k.id = r.key_result_id \
+    " FROM goal_runs r JOIN okr_objectives o ON o.id = r.objective_id \
+      LEFT JOIN okr_key_results k ON k.id = r.key_result_id \
       LEFT JOIN users u ON u.id = r.user_id ";
 
 #[derive(Debug, diesel::QueryableByName)]
@@ -238,8 +239,7 @@ pub(super) fn run_json(run: &RunRow) -> Value {
     // #3222 — the engine pauses at the failure limit (no retry), but the
     // product must show the ⚠ failing state. `status` keeps the pause
     // semantics (resume/actions); `autopilot_state` is the derived badge state.
-    let failure_limit =
-        run.status == "paused" && run.reason.as_deref() == Some("failure_limit");
+    let failure_limit = run.status == "paused" && run.reason.as_deref() == Some("failure_limit");
     let autopilot_state = if failure_limit {
         "failed"
     } else {

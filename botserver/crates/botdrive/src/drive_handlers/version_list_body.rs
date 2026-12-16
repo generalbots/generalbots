@@ -55,37 +55,135 @@ fn version_belongs_to_file(allowed_prefix: &str, version: &str) -> bool {
     version.len() > allowed_prefix.len() && version.starts_with(allowed_prefix)
 }
 
-/// Copies the current object aside before it is overwritten. Called by the
-/// upload handler; failures are logged and never block the write itself.
+/// What happened to the revision a replace is about to overwrite (#3762).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SnapshotOutcome {
+    /// The key (or its bucket) does not exist yet, so a first creation
+    /// promises no previous revision and may proceed.
+    NewObject,
+    /// The previous bytes — including a legitimate zero-byte revision — are
+    /// safely stored at `version_key`.
+    Preserved { version_key: String, size: u64 },
+    /// The previous revision could not be captured. The live bytes must stay
+    /// untouched: a transient failure is not proof that the key is absent.
+    Unavailable(SnapshotFailure),
+}
+
+/// Why the previous revision is unavailable. `detail` is storage diagnostics
+/// for the log only — it is never sent to a client.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SnapshotFailure {
+    pub retriable: bool,
+    pub detail: String,
+}
+
+impl SnapshotFailure {
+    fn read(detail: String) -> Self {
+        Self {
+            retriable: true,
+            detail: format!("could not read the current object: {detail}"),
+        }
+    }
+
+    fn copy(detail: String) -> Self {
+        Self {
+            retriable: true,
+            detail: format!("could not store the previous revision: {detail}"),
+        }
+    }
+}
+
+/// True only when the storage answer proves the key or its bucket is absent.
+///
+/// A timeout, a 5xx or a transport error is *not* proof of absence: the caller
+/// must keep the current bytes instead of treating them as a new object.
+fn reports_absence(error: &str) -> bool {
+    let error = error.to_ascii_lowercase();
+    error.contains("status 404") || error.contains("nosuchkey") || error.contains("nosuchbucket")
+}
+
+/// Copies the current object aside without applying retention. The outcome is
+/// typed so a caller can never mistake a failed snapshot for a first creation.
+///
+/// Retention is deliberately separate (#3761): a restore must be able to keep
+/// the revision it is reading before pruning the history.
+async fn snapshot_current(
+    drive: &Arc<dyn botlib::traits::DriveRepository>,
+    bucket: &str,
+    key: &str,
+    scope: &FileScope,
+    uid: &str,
+) -> SnapshotOutcome {
+    match drive.get_object(bucket, key).await {
+        Ok(existing) => {
+            let size = existing.len() as u64;
+            let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%S%3fZ").to_string();
+            let version_key = format!("{}{}", versions_prefix(scope, uid, key), stamp);
+            if let Err(error) = drive.copy_object(bucket, key, &version_key).await {
+                warn!("version snapshot of {bucket}/{key} failed: {error}");
+                return SnapshotOutcome::Unavailable(SnapshotFailure::copy(error));
+            }
+            SnapshotOutcome::Preserved { version_key, size }
+        }
+        Err(error) if reports_absence(&error) => SnapshotOutcome::NewObject,
+        Err(error) => {
+            warn!("could not read {bucket}/{key} before the replace: {error}");
+            SnapshotOutcome::Unavailable(SnapshotFailure::read(error))
+        }
+    }
+}
+
+/// Copies the current object aside before it is overwritten. The outcome is
+/// typed so a caller can never mistake a failed snapshot for a first creation.
 pub async fn snapshot_before_write(
     drive: &Arc<dyn botlib::traits::DriveRepository>,
     bucket: &str,
     key: &str,
     scope: &FileScope,
     uid: &str,
-) {
-    match drive.get_object(bucket, key).await {
-        Ok(existing) if !existing.is_empty() => {
-            let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%S%3fZ").to_string();
-            let version_key = format!("{}{}", versions_prefix(scope, uid, key), stamp);
-            if let Err(error) = drive.copy_object(bucket, key, &version_key).await {
-                warn!("version snapshot failed: {error}");
-                return;
-            }
-            prune_versions(drive, bucket, scope, uid, key).await;
+) -> SnapshotOutcome {
+    let outcome = snapshot_current(drive, bucket, key, scope, uid).await;
+    if matches!(&outcome, SnapshotOutcome::Preserved { .. }) {
+        prune_versions(drive, bucket, scope, uid, key, None).await;
+    }
+    outcome
+}
+
+/// Guards every replace path: either the previous revision is safe (or the key
+/// is genuinely new), or the caller receives a retriable refusal and must not
+/// touch the live object. The message carries no storage detail.
+pub fn require_previous_revision(
+    outcome: SnapshotOutcome,
+) -> Result<SnapshotOutcome, (StatusCode, Json<serde_json::Value>)> {
+    match outcome {
+        SnapshotOutcome::Unavailable(failure) => {
+            warn!("replace refused, previous revision unavailable: {}", failure.detail);
+            let status = if failure.retriable {
+                StatusCode::SERVICE_UNAVAILABLE
+            } else {
+                StatusCode::INTERNAL_SERVER_ERROR
+            };
+            Err(err(
+                status,
+                "The previous revision could not be saved, so nothing was replaced. Try again.",
+            ))
         }
-        _ => {}
+        kept => Ok(kept),
     }
 }
 
 /// Keeps the newest `VERSIONS_KEPT` revisions; the list is already sorted by
 /// key, and the timestamp format sorts lexicographically.
+///
+/// `pinned` is the revision a restore is reading/copying. It is never deleted,
+/// so the operation can never prune its own source (#3761).
 async fn prune_versions(
     drive: &Arc<dyn botlib::traits::DriveRepository>,
     bucket: &str,
     scope: &FileScope,
     uid: &str,
     key: &str,
+    pinned: Option<&str>,
 ) {
     let prefix = versions_prefix(scope, uid, key);
     let Ok(mut objects) = drive
@@ -99,11 +197,57 @@ async fn prune_versions(
     }
     objects.sort_by(|a, b| a.key.cmp(&b.key));
     let excess = objects.len() - VERSIONS_KEPT;
-    for object in objects.into_iter().take(excess) {
-        if let Err(error) = drive.delete_object(bucket, &object.key).await {
-            warn!("could not prune version {}: {error}", object.key);
+    let mut deleted = 0;
+    for object in objects {
+        if deleted >= excess {
+            break;
+        }
+        if pinned == Some(object.key.as_str()) {
+            continue;
+        }
+        match drive.delete_object(bucket, &object.key).await {
+            Ok(()) => deleted += 1,
+            Err(error) => warn!("could not prune version {}: {error}", object.key),
         }
     }
+}
+
+/// Restores `version` over `key` in the order required by #3761:
+///
+/// 1. pin the selected revision's bytes before any retention work runs;
+/// 2. preserve the current object as a new snapshot (without pruning);
+/// 3. write the pinned bytes to the live key (the restore commits here);
+/// 4. only then apply retention, keeping the pinned revision.
+///
+/// A failed write leaves the live key untouched and removes the snapshot this
+/// call added, so the history is unchanged and a retry can succeed.
+pub(crate) async fn restore_revision(
+    drive: &Arc<dyn botlib::traits::DriveRepository>,
+    bucket: &str,
+    key: &str,
+    version: &str,
+    scope: &FileScope,
+    uid: &str,
+) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+    let pinned = drive
+        .get_object(bucket, version)
+        .await
+        .map_err(|error| err(StatusCode::INTERNAL_SERVER_ERROR, &error))?;
+    let outcome = snapshot_current(drive, bucket, key, scope, uid).await;
+    let snapshot_key = match require_previous_revision(outcome)? {
+        SnapshotOutcome::Preserved { version_key, .. } => Some(version_key),
+        _ => None,
+    };
+    if let Err(error) = drive.put_object(bucket, key, pinned, None).await {
+        if let Some(snapshot_key) = snapshot_key {
+            if let Err(cleanup) = drive.delete_object(bucket, &snapshot_key).await {
+                warn!("could not discard snapshot after failed restore: {cleanup}");
+            }
+        }
+        return Err(err(StatusCode::INTERNAL_SERVER_ERROR, &error));
+    }
+    prune_versions(drive, bucket, scope, uid, key, Some(version)).await;
+    Ok(())
 }
 
 /// POST /api/files/versions/list
@@ -201,64 +345,26 @@ pub async fn restore_version(
     // token would serve the restored (possibly private) revision. Revocation
     // is fail-closed — a DB failure returns 500 and no copy happens.
     revoke_links_for_key(&state, &bucket, &key)?;
-    // Keep the revision we are about to replace.
-    snapshot_before_write(drive, &bucket, &key, &scope, &uid).await;
-    drive
-        .copy_object(&bucket, &req.version, &key)
-        .await
-        .map_err(|error| err(StatusCode::INTERNAL_SERVER_ERROR, &error))?;
+    // #3761 / #3762 — pin the selected revision and keep the revision we are
+    // about to replace before writing the target. Retention runs only after
+    // the write succeeds. If the snapshot cannot be stored the restore is
+    // refused and the live object keeps its bytes; success is never reported
+    // without the promised revision.
+    restore_revision(drive, &bucket, &key, &req.version, &scope, &uid).await?;
     Ok(Json(
         serde_json::json!({ "success": true, "path": req.path }),
     ))
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{version_belongs_to_file, versions_prefix};
-    use crate::drive_types::FileScope;
+#[path = "version_list_body_tests.rs"]
+mod tests;
 
-    /// History lives under the caller's own scope and under the file's own key,
-    /// so another user (or another file) can never be restored over this one.
-    #[test]
-    fn history_prefix_is_scoped_to_user_and_file() {
-        assert_eq!(
-            versions_prefix(&FileScope::User, "u-1", "users/u-1/docs/a.txt"),
-            ".versions/users/u-1/docs/a.txt/"
-        );
-        assert_eq!(
-            versions_prefix(&FileScope::Bot, "", "docs/a.txt"),
-            ".versions/docs/a.txt/"
-        );
-        assert!(
-            !versions_prefix(&FileScope::User, "u-1", "users/u-1/docs/a.txt")
-                .contains("users/u-1/users/u-1")
-        );
-    }
+#[cfg(test)]
+#[path = "version_snapshot_tests.rs"]
+mod snapshot_tests;
 
-    #[test]
-    fn restore_accepts_only_a_revision_of_this_file() {
-        let prefix = versions_prefix(&FileScope::User, "u-1", "users/u-1/docs/a.txt");
-        assert!(version_belongs_to_file(
-            &prefix,
-            &format!("{prefix}20261101T120000000Z")
-        ));
-        assert!(
-            !version_belongs_to_file(
-                &prefix,
-                ".versions/users/u-1/docs/b.txt/20261101T120000000Z"
-            ),
-            "another file's history must be refused"
-        );
-        assert!(
-            !version_belongs_to_file(
-                &prefix,
-                ".versions/users/u-2/docs/a.txt/20261101T120000000Z"
-            ),
-            "another user's history must be refused"
-        );
-        assert!(
-            !version_belongs_to_file(&prefix, &prefix),
-            "the directory itself is not a revision"
-        );
-    }
-}
+#[cfg(test)]
+#[path = "version_restore_tests.rs"]
+mod version_restore_tests;
+

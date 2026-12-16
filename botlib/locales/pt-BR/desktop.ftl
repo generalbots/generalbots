@@ -2,6 +2,7 @@
 
 desktop-document-title = General Bots Desktop
 sidebar-toggle = Alternar barra lateral
+gb-frame-nav-label = Navegação
 sidebar-collapsed-chat = Chat
 sidebar-collapsed-terminal = Terminal
 sidebar-collapsed-drive = Arquivos
@@ -116,6 +117,7 @@ sidebar-sign-in = Entrar
 sidebar-add-pin = Adicionar fixado
 
 collab-collaborators = Colaboradores ({ $count })
+collab-audience-participant = Participante
 collab-no-one-else = Ninguém mais está aqui
 collab-unavailable = Colaboração indisponível
 collab-retry = Tentar novamente
@@ -189,6 +191,7 @@ activity-request-failed = Falha na requisição ({ $status })
 activity-load-more = Carregar mais
 activity-loading = Carregando…
 activity-empty = Nenhuma atividade ainda
+activity-hidden = Os detalhes da atividade estão ocultos pela classificação do documento
 activity-action-create = criou
 activity-action-edit = editou
 activity-action-comment = comentou em
@@ -231,7 +234,7 @@ snap-layout-top-left = Canto superior esquerdo
 snap-layout-top = Metade superior
 snap-layout-top-right = Canto superior direito
 snap-layout-left = Metade esquerda
-snap-layout-full = Maximizar
+snap-layout-full = Preencher área de trabalho
 snap-layout-right = Metade direita
 snap-layout-bottom-left = Canto inferior esquerdo
 snap-layout-bottom = Metade inferior
@@ -239,6 +242,10 @@ snap-layout-bottom-right = Canto inferior direito
 snap-layout-third-left = Terço esquerdo
 snap-layout-two-thirds = Dois terços
 snap-layout-third-right = Terço direito
+snap-picker-help = Escolha um layout. Pressione Esc para fechar.
+snap-status-applied = Layout aplicado: { $layout }
+snap-status-restored = Janela flutuante restaurada.
+snap-restore-window = Restaurar janela flutuante
 
 wstabs-close-tab = Fechar aba
 wstabs-new-tab = Nova aba de workspace
@@ -382,6 +389,25 @@ share-email-placeholder = nome@exemplo.com
 
 docs-export-denied = Você não tem permissão para exportar este documento.
 docs-save-denied = Você não tem permissão para editar este documento.
+docs-save-denied-not-saved = Você não tem permissão para editar este documento — suas alterações não foram salvas. Salve uma cópia para mantê-las.
+docs-save-failed = Falha ao salvar — suas alterações não foram salvas
+docs-save-draft-kept = Falha ao salvar — cópia local mantida
+docs-save-merged = Alterações de outro editor mescladas
+docs-save-conflict = Conflito — as duas versões foram mantidas; revise o documento
+docs-save-version-warning = Outro editor salvou primeiro — sua cópia local ainda foi mantida
+docs-save-draft-lost = Falha ao salvar — as alterações não foram salvas e nenhuma cópia local pôde ser mantida
+docs-save-retry = Tentar novamente
+docs-save-copy = Salvar uma cópia
+docs-offline-draft-saved = Você está offline — as alterações foram salvas localmente
+docs-local-copy-ready = Falha ao salvar. Uma cópia local está disponível.
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = Você tem alterações não salvas de uma sessão anterior
+offline-draft-restore = Restaurar
+offline-draft-expired = Sua cópia local expirou e foi removida.
+offline-draft-legacy = Uma cópia local de uma versão antiga não pode ser restaurada com segurança.
+offline-draft-corrupt = Uma cópia local não pôde ser lida e foi removida.
+offline-draft-newer = Uma cópia local foi criada por uma versão mais nova e não pode ser restaurada aqui.
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = Aplicativos principais
@@ -426,3 +452,23 @@ selection-pill-dismiss = Dispensar seleção
 selection-pill-label = Selecionado: { $title }
 selection-opened-chat = Seleção adicionada ao chat. Nada foi enviado ao bot.
 selection-unavailable = Abra o chat para usar esta seleção.
+window-switcher-label = Aplicativos abertos
+window-switcher-showing = Mostrando { $app }
+window-switcher-open = Mostrar { $app }
+
+# #3799 — task-specific Office close dialogs
+office-close-discard = Fechar sem salvar
+office-close-keep = Continuar editando
+office-task-working = Processando…
+docs-close-title = Fechar documento?
+docs-close-unsaved = As alterações não foram salvas. Fechar agora as descarta.
+docs-close-degraded = Uma cópia do documento foi salva, mas o arquivo original não foi atualizado. Fechar agora descarta as alterações restantes.
+sheet-close-title = Fechar planilha?
+sheet-close-unsaved = Não foi possível salvar as alterações. Fechar agora as descarta.
+modal-details = Detalhes técnicos
+slides-delete-title = Excluir apresentação?
+slides-delete-body = A apresentação e todos os seus slides serão excluídos permanentemente. Não é possível desfazer.
+slides-delete-action = Excluir apresentação
+slides-delete-cancel = Manter apresentação
+slides-delete-untitled = Apresentação sem título
+slides-delete-error = Não foi possível excluir a apresentação. Tente novamente.

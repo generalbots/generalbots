@@ -130,6 +130,92 @@ var key = "slides:anim:v1:deck1";
 check(!!store[key] && store[key].indexOf("wipe") !== -1,
   "the unsaved draft stays recoverable in localStorage");
 
+/* #3410 — an export must say that animation timing/transitions are not in the
+ * file before the download starts. 08_toolbar.js is loaded directly so this
+ * stays offline and does not need a browser. */
+function loadExport(withEffects) {
+  var events = [];
+  var removed = false;
+  var form = {
+    dataset: { presentationId: "deck1" },
+    querySelector: function () { return { value: "pptx" }; },
+    closest: function () { return { remove: function () { removed = true; } }; }
+  };
+  var sandbox = {
+    console: console,
+    Promise: Promise,
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout,
+    document: {
+      readyState: "loading",
+      addEventListener: function () {},
+      getElementById: function () { return null; },
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      createElement: function () { return { style: {}, click: function () {}, remove: function () {} }; },
+      body: { appendChild: function () {}, removeChild: function () {} }
+    },
+    URL: { createObjectURL: function () { return "blob:test"; }, revokeObjectURL: function () {} },
+    localStorage: { getItem: function () { return null; } },
+    sessionStorage: { getItem: function () { return null; } },
+    matchMedia: function () { return { matches: false }; },
+    gbT: fallbackTranslate,
+    GBToasts: {
+      show: function (title, message, level) {
+        events.push({ kind: "toast", title: title, message: message, level: level });
+      }
+    },
+    SlidesAnimation: {
+      state: {
+        slides: withEffects
+          ? { "0": { effects: [{ effect: "wipe", start: "after", duration: 1000 }], transition: null } }
+          : {}
+      }
+    },
+    fetch: function () {
+      events.push({ kind: "fetch" });
+      return new Promise(function () {});
+    }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(fs.readFileSync(path.join(MODULES, "08_toolbar.js"), "utf8"), sandbox,
+    { filename: "08_toolbar.js" });
+  sandbox.GBSlidesExport({ preventDefault: function () {}, target: form });
+  return { events: events, removed: removed };
+}
+
+var withEffects = loadExport(true);
+var disclosure = withEffects.events[0];
+check(!!disclosure && disclosure.kind === "toast" && disclosure.level === "warn",
+  "an animated deck warns before the export download");
+check(!!disclosure && /Animation timing and slide transitions/.test(disclosure.message) &&
+  /does not include them/.test(disclosure.message),
+  "the export warning names the unsupported effects");
+check(withEffects.events.length > 1 && withEffects.events[1].kind === "fetch",
+  "the warning is shown before the export request is sent");
+var withoutEffects = loadExport(false);
+check(!withoutEffects.events.some(function (event) { return event.kind === "toast"; }),
+  "a deck without animation data gets no misleading export warning");
+
+/* Keyboard, pointer/touch and narrow-width support are source contracts here;
+ * the browser pass belongs to the Desktop UAT, not this offline test. */
+var timeline = fs.readFileSync(path.join(MODULES, "16_anim_timeline.js"), "utf8");
+var transitions = fs.readFileSync(path.join(MODULES, "17_anim_transitions.js"), "utf8");
+var motion = fs.readFileSync(path.join(MODULES, "16b_anim_motion.js"), "utf8");
+var animationCss = fs.readFileSync(path.join(__dirname, "..", "slides", "slides-animation.css"), "utf8");
+check(/ev\.key === "Escape"/.test(timeline) && /ev\.key === "Escape"/.test(transitions),
+  "both animation panels close with the keyboard");
+check(/\(ev\.ctrlKey \|\| ev\.metaKey\) && String\(ev\.key\)\.toLowerCase\(\) === "z"/.test(timeline) &&
+  /\(ev\.ctrlKey \|\| ev\.metaKey\) && String\(ev\.key\)\.toLowerCase\(\) === "z"/.test(transitions),
+  "both animation panels undo and redo from the keyboard");
+check(/ev\.key !== "Tab"/.test(timeline) && /ev\.key !== "Tab"/.test(transitions),
+  "both animation panels keep focus inside the dialog");
+check(/pointerdown/.test(motion) && /pointermove/.test(motion) && /pointerup/.test(motion),
+  "the motion path is editable with pointer/touch events");
+check(/touch-action:\s*none/.test(animationCss) &&
+  /max-width:\s*calc\(100vw - 24px\)/.test(animationCss),
+  "the animation panel fits a 390px viewport and disables page pan while dragging");
+
 setTimeout(function () {
   check(P.status() === "saved", "the persistence status becomes saved after the server accepts it");
   if (failures.length) {

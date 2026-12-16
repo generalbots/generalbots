@@ -43,3 +43,11 @@ timeclock-day-closed = Day complete
 timeclock-timeline-title = Workday timeline
 timeclock-timeline-empty = No punches yet today.
 timeclock-select-employee = Select an employee to see the next punch.
+timeclock-overtime-close-pending = An overtime request is still being sent. Closing only hid the form.
+timeclock-overtime-sent-for = Overtime request sent for {employee} on {date}.
+timeclock-overtime-refused-for = The overtime request for {employee} on {date} was refused.
+timeclock-overtime-unconfirmed-for = Delivery for {employee} on {date} could not be confirmed. Check Overtime.
+
+# #4038 — a repeated submit reuses the pending overtime request
+timeclock-overtime-sending = Sending the overtime request. Closing this dialog leaves it pending.
+timeclock-overtime-unconfirmed = Delivery could not be confirmed. Check Overtime before sending again.

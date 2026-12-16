@@ -1,4 +1,36 @@
 use super::*;
+use crate::security::rbac_middleware::{build_default_route_permissions, RoutePermission};
+
+static DEFAULT_ROUTE_RULES: OnceLock<Vec<RoutePermission>> = OnceLock::new();
+type RouteRegistrationIndex = HashMap<(&'static str, &'static str), &'static str>;
+static ROUTE_REGISTRATIONS: OnceLock<RouteRegistrationIndex> = OnceLock::new();
+
+/// Catalog metadata describes the default middleware contract. Runtime grants,
+/// product overrides and object checks remain with the server.
+fn route_policy(method: &str, path: &str) -> serde_json::Value {
+    let rules = DEFAULT_ROUTE_RULES.get_or_init(build_default_route_permissions);
+    let rule = rules.iter().find(|rule| {
+        (rule.method == "*" || rule.method.eq_ignore_ascii_case(method))
+            && rule.matches_path(path)
+    });
+    let registrations = ROUTE_REGISTRATIONS.get_or_init(|| {
+        crate::core::bot::endpoint_inventory::all_routes()
+            .map(|route| ((route.method, route.path), route.summary))
+            .collect()
+    });
+    json!({
+        "binding": "rest",
+        "method": method,
+        "path": path,
+        "registration": registrations.get(&(method, path)),
+        "default_route_rule": rule.map(|rule| json!({
+            "pattern": rule.path_pattern,
+            "permission": rule.required_permission,
+            "roles": rule.required_roles,
+            "public": rule.allow_anonymous,
+        })),
+    })
+}
 
 pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json::Value> {
     let bearer = headers
@@ -109,13 +141,31 @@ pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json:
                         "path": c.path,
                         "summary": c.summary,
                         "derived": true,
+                        "admin_only": commands::admin_only_verb_binding(c.method, &c.path),
+                        "access_policy": route_policy(c.method, &c.path),
                     })
                 })
                 .collect();
             let mut commands: Vec<serde_json::Value> = commands::commands_for_app(id)
                 .iter()
                 .map(|c| {
-                    json!({ "name": c.name, "label": c.label, "summary": c.summary, "derived": false })
+                    // #3785 — a template alone is not a palette action: write
+                    // verbs also carry one for after execution. Only reviewed
+                    // open/list rows expose it so Enter opens the app with the
+                    // chosen record instead of drafting a Chat prompt.
+                    let navigation = commands::palette_navigation(c.name);
+                    json!({
+                        "name": c.name,
+                        "label": c.label,
+                        "summary": c.summary,
+                        "derived": false,
+                        "admin_only": c.admin_only,
+                        "access_policy": commands::verb_endpoint(c.name)
+                            .map(|binding| route_policy(binding.method, binding.path))
+                            .unwrap_or_else(|| json!({"binding": "no_static_rest_binding"})),
+                        "navigation": navigation,
+                        "deep_link": if navigation { c.deep_link } else { None },
+                    })
                 })
                 .collect();
             commands.extend(app_derived);
@@ -183,6 +233,10 @@ pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json:
             .map(|(k, l)| json!({"id": k, "label": l}))
             .collect::<Vec<_>>(),
         "labels": registry::category_labels(),
-        "surface": json!({ "curated_commands": commands::all_commands().len(), "harvested_endpoints": _derived_count }),
+        "surface": json!({
+            "curated_commands": commands::all_commands().len(),
+            "harvested_endpoints": _derived_count,
+            "access_policy_version": 1,
+        }),
     }))
 }

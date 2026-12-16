@@ -14,6 +14,10 @@
     return window.SheetVirtualGrid || null;
   }
 
+  function hasWorkbookWriter() {
+    return Boolean(window.SheetAPI && typeof window.SheetAPI.updateCell === "function");
+  }
+
   function sheetId() {
     try {
       if (window.SheetCore && typeof window.SheetCore.currentSheetId === "function") {
@@ -143,43 +147,45 @@
     return Number.isFinite(n) ? n : null;
   }
 
-  function writeValues(entries, labelKey, labelFallback) {
-    const grid = activeGrid();
-    const keys = [];
-    const refs = [];
-    entries.forEach(function (entry) {
-      const pos = parseRef(entry.ref);
-      if (!pos) return;
-      keys.push(pos.row + "," + pos.col);
-      refs.push(entry.ref);
-    });
-    if (!keys.length || !grid || !grid.cells) return false;
-    const undo = window.SheetUndo;
-    const previous = window.__gbSuspendUndo;
-    window.__gbSuspendUndo = true;
+  function worksheetIndex() {
     try {
-      if (undo && undo.beforeBulk) undo.beforeBulk(t(labelKey, labelFallback), keys);
-      entries.forEach(function (entry, index) {
-        if (index >= refs.length) return;
-        const pos = parseRef(entry.ref);
-        const value = String(entry.value);
-        grid.cells.set(pos.row + "," + pos.col, { value: value });
-        if (window.SheetAPI && window.SheetAPI.updateCell) {
-          const done = window.SheetAPI.updateCell(entry.ref, value);
-          if (done && typeof done.catch === "function") done.catch(function () {   });
-        }
-      });
-      if (undo && undo.recordBulk) undo.recordBulk();
-    } finally {
-      window.__gbSuspendUndo = previous;
+      const parsed = parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10);
+      return !isNaN(parsed) && parsed >= 0 ? parsed : 0;
+    } catch (_) {
+      return 0;
     }
-    grid.lastRenderedRange = null;
-    if (grid.requestRange) grid.requestRange();
-    return true;
   }
 
-  function writeValue(ref, value, labelKey, labelFallback) {
-    return writeValues([{ ref: ref, value: value }], labelKey, labelFallback);
+  // Name the exact place a commit lands. The dialog must show the workbook,
+  // the worksheet and how many cells the explicit Apply will change (#3809).
+  function scopeInfo() {
+    const sheet = window.__LOADED_SHEET || null;
+    const index = worksheetIndex();
+    const ws = sheet && sheet.worksheets && sheet.worksheets[index];
+    const workbook = sheet && (sheet.name || sheet.title || sheet.id)
+      ? String(sheet.name || sheet.title || sheet.id)
+      : sheetId();
+    const worksheet = ws && ws.name
+      ? String(ws.name)
+      : t("sheet-structured-sheet-number", "Sheet {number}", { number: String(index + 1) });
+    return { workbook: workbook, worksheet: worksheet, index: index };
+  }
+
+  function updateScope(node, count) {
+    if (!node) return;
+    const info = scopeInfo();
+    const total = Math.max(0, Number(count) || 0);
+    node.textContent = t("sheet-structured-scope",
+      "Write scope: workbook {workbook} · sheet {worksheet} · {count} cell(s) will change",
+      { workbook: info.workbook, worksheet: info.worksheet, count: String(total) });
+  }
+
+  function scopeLine(count) {
+    const node = document.createElement("p");
+    node.className = "ss-structured-scope";
+    node.setAttribute("role", "note");
+    updateScope(node, count);
+    return node;
   }
 
   function escapeHtml(value) {
@@ -203,7 +209,11 @@
 
   function createDialog(titleKey, titleFallback) {
     const restore = document.activeElement;
+    const geometry = window.SheetStructuredGeometry;
+    const owner = geometry ? geometry.owningWindow(restore) : null;
     const dialog = document.createElement("div");
+    const layer = document.createElement("div");
+    layer.className = "sheet-dialog-layer";
     dialog.className = "ss-structured-dialog";
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
@@ -266,16 +276,33 @@
       if (!dialog.contains(event.target)) api.close();
     }
 
+    function place() {
+      const region = geometry ? geometry.region(owner) : null;
+      if (!region) return;
+      ["top", "left", "width", "height"].forEach(function (key) {
+        layer.style.setProperty("--sheet-dialog-" + key, Math.round(region[key]) + "px");
+      });
+    }
+    function listen(on) {
+      const method = on + "EventListener";
+      [window, window.visualViewport, document].forEach(function (target) {
+        if (!target || typeof target[method] !== "function") return;
+        target[method]("resize", place);
+        target[method]("scroll", place, true);
+        target[method]("pointerup", place, true);
+      });
+    }
     const api = {
       dialog: dialog,
       body: body,
       footer: footer,
       status: status,
       close: function () {
-        if (!dialog.isConnected) return;
+        if (!layer.isConnected) return;
         document.removeEventListener("keydown", onKey, true);
         document.removeEventListener("pointerdown", onDown, true);
-        dialog.remove();
+        listen("remove");
+        layer.remove();
         if (restore && restore.isConnected && typeof restore.focus === "function") restore.focus();
       },
       setStatus: function (message, isError) { setStatus(dialog, message, isError); },
@@ -283,17 +310,48 @@
     close.addEventListener("click", api.close);
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("pointerdown", onDown, true);
-    const host = document.getElementById("sheet-modal-container") || document.body;
-    host.appendChild(dialog);
+    listen("add");
+    layer.appendChild(dialog);
+    (document.body || document.documentElement).appendChild(layer);
+    place();
     return api;
   }
 
-  function localNote() {
+  function localNote(key, fallback) {
     const note = document.createElement("p");
+    const noteKey = key || "sheet-structured-local-note";
+    const noteFallback = fallback || "Local only — kept in this browser, not saved to the workbook.";
     note.className = "ss-structured-local-note";
-    note.textContent = t("sheet-structured-local-note", "Local only — kept in this browser, not saved to the workbook.");
-    note.setAttribute("data-i18n", "sheet-structured-local-note");
+    note.textContent = t(noteKey, noteFallback);
+    note.setAttribute("data-i18n", noteKey);
     return note;
+  }
+
+  // The note must match what Apply can do: no writer means browser-local.
+  function previewNote() {
+    return hasWorkbookWriter()
+      ? localNote("sheet-structured-preview-note", "Preview stays in this browser. Apply changes the workbook.")
+      : localNote("sheet-structured-local-note", "Local only — kept in this browser, not saved to the workbook.");
+  }
+  function appliedMessage(result, savedKey, savedFallback, localKey, localFallback, params) {
+    return result && result.local ? t(localKey, localFallback, params) : t(savedKey, savedFallback, params);
+  }
+
+  // One honest sentence for every failed commit: partial batches name how
+  // many cells changed, a timeout stays "not confirmed", a refusal names why.
+  function failureMessage(result) {
+    const error = result && result.error
+      ? result.error
+      : t("sheet-structured-save-unconfirmed", "the workbook did not confirm the save");
+    if (result && result.partial) {
+      return t("sheet-structured-partial-applied", "Applied {changed} of {total} changes; {error}. Review the remaining cells.", {
+        changed: String(result.changed), total: String(result.total), error: error,
+      });
+    }
+    if (result && result.uncertain) {
+      return t("sheet-structured-apply-uncertain", "Not confirmed: {error}. Nothing changed in this browser; check the cell before retrying.", { error: error });
+    }
+    return t("sheet-structured-apply-failed", "Not applied: {error}. The preview is still available.", { error: error });
   }
 
   function notify(message, isError) {
@@ -313,12 +371,17 @@
     cellValue: cellValue,
     numeric: numeric,
     activeGrid: activeGrid,
-    writeValue: writeValue,
-    writeValues: writeValues,
+    scopeInfo: scopeInfo,
+    scopeLine: scopeLine,
+    updateScope: updateScope,
     escapeHtml: escapeHtml,
     createDialog: createDialog,
     setStatus: setStatus,
     localNote: localNote,
+    previewNote: previewNote,
+    hasWorkbookWriter: hasWorkbookWriter,
+    appliedMessage: appliedMessage,
+    failureMessage: failureMessage,
     notify: notify,
   };
   window.SheetStructured = api;

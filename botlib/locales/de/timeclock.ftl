@@ -43,3 +43,11 @@ timeclock-day-closed = Tag abgeschlossen
 timeclock-timeline-title = Tagesverlauf
 timeclock-timeline-empty = Heute noch keine Stempel.
 timeclock-select-employee = Wählen Sie einen Mitarbeiter, um den nächsten Stempel zu sehen.
+timeclock-overtime-close-pending = Ein Überstundenantrag wird noch gesendet. Das Schließen hat nur das Formular ausgeblendet.
+timeclock-overtime-sent-for = Überstundenantrag für {employee} am {date} gesendet.
+timeclock-overtime-refused-for = Der Überstundenantrag für {employee} am {date} wurde abgelehnt.
+timeclock-overtime-unconfirmed-for = Die Zustellung für {employee} am {date} konnte nicht bestätigt werden. Prüfen Sie Überstunden.
+
+# #4038 — a repeated submit reuses the pending overtime request
+timeclock-overtime-sending = Die Überstundenanfrage wird gesendet. Beim Schließen dieses Dialogs bleibt sie ausstehend.
+timeclock-overtime-unconfirmed = Die Zustellung konnte nicht bestätigt werden. Prüfen Sie Überstunden, bevor Sie erneut senden.

@@ -41,6 +41,11 @@
     return (container.closest && container.closest(".chart-panel")) || container.parentNode;
   }
 
+  function captureHistory(push, model) {
+    var root = model.container.closest && model.container.closest("[data-gb-app=analytics]");
+    if (window.GBBrushHistory) window.GBBrushHistory.capture(push, root);
+  }
+
   function enhance(container) {
     var api = chart();
     if (!api) return null;
@@ -115,6 +120,7 @@
       model.selection = { from: 0, to: model.series.buckets.length - 1 };
       model.cursor = 0;
       renderUI(ui, model);
+      captureHistory(true, model);
       plot.focus();
     });
     actions.appendChild(resetBtn);
@@ -175,7 +181,7 @@
       : t("analytics-brush-to", "To")));
     var input = document.createElement("input");
     input.type = "datetime-local";
-    input.step = "3600";
+    input.step = "60";
     input.addEventListener("change", function () { applyDates(model); });
     wrap.appendChild(input);
     host.appendChild(wrap);
@@ -190,11 +196,13 @@
     var start = Date.parse(model.series.start || "");
     if (!api || !isFinite(start) || !isFinite(from) || !isFinite(to)) return;
     var count = model.series.buckets.length;
-    var a = Math.max(0, Math.min(count - 1, Math.round((from - start) / 3600000)));
-    var b = Math.max(0, Math.min(count - 1, Math.round((to - start) / 3600000)));
+    var interval = api.bucketMilliseconds(model.series);
+    var a = Math.max(0, Math.min(count - 1, Math.round((from - start) / interval)));
+    var b = Math.max(0, Math.min(count - 1, Math.round((to - start) / interval)));
     model.selection = { from: Math.min(a, b), to: Math.max(a, b) };
     model.cursor = model.selection.from;
     renderUI(ui, model);
+    captureHistory(true, model);
   }
 
   function wirePlot(ui, plot, model) {
@@ -215,6 +223,7 @@
         try { plot.setPointerCapture(event.pointerId); } catch (e) { /* unsupported */ }
       }
       renderUI(ui, model);
+      captureHistory(false, model);
       event.preventDefault();
     });
     plot.addEventListener("pointermove", function (event) {
@@ -224,10 +233,13 @@
       model.cursor = index;
       model.selection = { from: model.dragAnchor, to: index };
       renderUI(ui, model);
+      captureHistory(false, model);
     });
     function stop() {
+      if (!dragging) return;
       dragging = false;
       model.dragAnchor = null;
+      captureHistory(true, model);
     }
     plot.addEventListener("pointerup", stop);
     plot.addEventListener("pointercancel", stop);
@@ -242,6 +254,7 @@
         if (event.shiftKey && model.selection) model.selection.to = next;
         else model.selection = { from: next, to: next };
         renderUI(ui, model);
+        captureHistory(false, model);
         return;
       }
       if (event.key === "Home" || event.key === "Escape") {
@@ -249,6 +262,7 @@
         model.selection = { from: 0, to: count - 1 };
         model.cursor = 0;
         renderUI(ui, model);
+        captureHistory(true, model);
         return;
       }
       if (event.key === "End") {
@@ -256,12 +270,14 @@
         model.cursor = count - 1;
         model.selection = { from: 0, to: count - 1 };
         renderUI(ui, model);
+        captureHistory(true, model);
         return;
       }
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         if (!model.selection) model.selection = { from: 0, to: count - 1 };
         renderUI(ui, model);
+        captureHistory(true, model);
         if (model.expanded) return;
       }
     });
@@ -276,9 +292,6 @@
     var from = Math.min(model.selection.from, model.selection.to);
     var to = Math.max(model.selection.from, model.selection.to);
     var selected = api.slice(series, from, to);
-    var total = api.aggregate(series, selected);
-    var before = api.baseline(series, from, to);
-    var full = from === 0 && to === count - 1;
 
     var described = api.describe(series, {
       from: from,
@@ -326,7 +339,7 @@
         total: api.fmt(series, api.aggregate(series, buckets)),
       }),
       t("analytics-brush-baseline-label", "Baseline: {baseline}", {
-        baseline: before == null ? "—" : api.fmt(series, before),
+        baseline: api.fmt(series, before),
       }),
       t("analytics-brush-permitted", "Permitted filters: {filters}", {
         filters: (series.filters || []).join(", "),
@@ -384,10 +397,12 @@
         panel.__gbBrushUI.parentNode.removeChild(panel.__gbBrushUI);
       }
       panel.__gbBrushUI = null;
-      enhance(target);
+      if (!enhance(target)) panel.__gbBrush = null;
+      restoreCurrent();
       return;
     }
     enhanceAll(target);
+    restoreCurrent();
   }
 
   document.addEventListener("htmx:afterSwap", onSwap);
@@ -406,9 +421,28 @@
     markStale: markStale,
   };
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { enhanceAll(document); });
-  } else {
+  function renderPanel(panel, model) {
+    if (panel && panel.__gbBrushUI) renderUI(panel.__gbBrushUI, model);
+  }
+
+  function restoreCurrent() {
+    var history = window.GBBrushHistory;
+    if (!history) return;
+    history.restore(window.history && window.history.state, false, renderPanel);
+  }
+
+  function boot() {
     enhanceAll(document);
+    var history = window.GBBrushHistory;
+    if (!history) return;
+    // A reload lands on a history entry that may already carry a filter/brush.
+    history.restore(window.history && window.history.state, false, renderPanel);
+    history.wire(renderPanel);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
   }
 })(window, document);

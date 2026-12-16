@@ -182,11 +182,26 @@
         });
     };
 
+    // An invite is pending only while it can still be redeemed. Revoked,
+    // expired and fully-used tokens stay in the store for audit but must not
+    // be presented as a usable "pending" invite (#3351).
+    function inviteIsPending(invite, now) {
+        if (!invite || invite.revoked_at) return false;
+        var at = now == null ? Date.now() : now;
+        if (invite.expires_at && Date.parse(invite.expires_at) <= at) return false;
+        if (invite.max_uses != null && Number(invite.uses || 0) >= Number(invite.max_uses)) {
+            return false;
+        }
+        return true;
+    }
+
+    window.meetInvitePending = inviteIsPending;
+
     function renderInvites(roomId, invites) {
         var list = document.getElementById('invite-list');
         if (!list) return;
         var rows = Array.isArray(invites) ? invites.filter(function (invite) {
-            return !invite.revoked_at;
+            return inviteIsPending(invite);
         }) : [];
         if (!rows.length) {
             list.innerHTML = '<p class="meet-invite-empty">' +

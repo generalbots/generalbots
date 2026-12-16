@@ -50,6 +50,9 @@ function docsApplyReadOnly(reason) {
       ".docs-toolbar button, .docs-toolbar select, .docs-toolbar input"
     ),
     function (control) {
+      // #3800 — Find stays available on a read-only document; only actions
+      // that would edit (Replace, Replace all, Undo) are refused.
+      if (control.id === "findReplaceBtn") return;
       control.disabled = true;
     }
   );
@@ -58,7 +61,10 @@ function docsApplyReadOnly(reason) {
   if (typeof setSaveStatus === "function") {
     setSaveStatus(docsT("docs-readonly-status", "Read-only — shared link"), false);
   }
-  var files = document.getElementById("sidebar-files");
+  // #4157 — clear this Docs window's file panel, never a Sheet window's.
+  var files = typeof docsSidebarPanel === "function"
+    ? docsSidebarPanel("files")
+    : document.getElementById("sidebar-files");
   if (files) files.innerHTML = "";
 }
 
@@ -114,11 +120,67 @@ function docsShareExpiryIso() {
   return isFinite(when.getTime()) ? when.toISOString() : "";
 }
 
+/* #4125 — only the Docs share dialog gets the expiry group. Its controls may
+ * not push Create link past the dialog edge, so the Docs layout lets rows wrap
+ * and the action row (role, expiry, help, Create link) live in a fixed footer
+ * below the scrollable body. Other consumers keep the shared dialog untouched. */
+function docsShareLayoutCss() {
+  if (document.getElementById("gb-docs-share-layout")) return;
+  var style = document.createElement("style");
+  style.id = "gb-docs-share-layout";
+  style.textContent = [
+    "#gb-share-dialog.gbs-docs-share .gbs-body{min-height:0;}",
+    "#gb-share-dialog.gbs-docs-share .gbs-footer{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;",
+    "padding:10px 16px 14px;border-top:1px solid var(--id-line);background:var(--id-fill);border-radius:0 0 var(--id-radius-control) var(--id-radius-control);}",
+    "#gb-share-dialog.gbs-docs-share .gbs-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;}",
+    "#gb-share-dialog.gbs-docs-share .gbs-row > *{min-width:0;max-width:100%;}",
+    "#gb-share-dialog.gbs-docs-share .gbs-row > .gbs-row{flex:1 0 100%;}",
+    "#gb-share-dialog.gbs-docs-share input,#gb-share-dialog.gbs-docs-share select{flex:1 1 120px;",
+    "min-width:0;max-width:100%;box-sizing:border-box;}",
+    "#gb-share-dialog.gbs-docs-share .gbs-expiry-row label{white-space:nowrap;}",
+    "#gb-share-dialog.gbs-docs-share .gbs-expiry-row .gbs-hint{flex:1 1 140px;}",
+    "#gb-share-dialog.gbs-docs-share .gbs-link{flex-wrap:wrap;min-width:0;}",
+    "#gb-share-dialog.gbs-docs-share .gbs-link-text{min-width:0;max-width:100%;}"
+  ].join("");
+  document.head.appendChild(style);
+}
+
+function docsShareAddFooter(dialog) {
+  var create = dialog.querySelector("#gbs-create-link");
+  var actions = create && create.parentNode;
+  var body = actions && actions.parentNode;
+  if (!body || body.className.indexOf("gbs-body") === -1) return null;
+  var footer = document.createElement("div");
+  footer.className = "gbs-footer";
+  body.parentNode.insertBefore(footer, body.nextElementSibling);
+  var label = actions.previousElementSibling;
+  if (label && label.className.indexOf("gbs-section") !== -1) footer.appendChild(label);
+  actions.id = "gbs-link-actions";
+  actions.classList.add("gbs-action-row");
+  footer.appendChild(actions);
+  return actions;
+}
+
+function docsShareRestoreBody(dialog) {
+  var footer = dialog.querySelector(".gbs-footer");
+  var body = dialog.querySelector(".gbs-body");
+  if (!footer || !body) return;
+  var actions = footer.querySelector("#gbs-link-actions");
+  var label = footer.querySelector(".gbs-section");
+  var expiry = footer.querySelector(".gbs-expiry-row");
+  if (expiry && expiry.parentNode) expiry.parentNode.removeChild(expiry);
+  var links = body.querySelector("#gbs-links");
+  if (label) body.insertBefore(label, links);
+  if (actions) body.insertBefore(actions, links);
+  footer.parentNode.removeChild(footer);
+}
+
 function docsInstallShareExpiry() {
   if (docsShareExpiryInstalled) return;
   var shared = window.GBCollabShare;
   if (!shared || typeof shared.open !== "function") return;
   docsShareExpiryInstalled = true;
+  docsShareLayoutCss();
 
   var originalOpen = shared.open;
   var originalFetch = window.fetch;
@@ -183,14 +245,21 @@ function docsInstallShareExpiry() {
   shared.open = function (opts) {
     current = opts || {};
     originalOpen.call(shared, opts);
-    if (current.resourceType !== "docs") return;
     var dialog = document.getElementById("gb-share-dialog");
-    if (!dialog || docsShareExpiryInput()) return;
+    if (!dialog) return;
+    if (current.resourceType !== "docs") {
+      dialog.classList.remove("gbs-docs-share");
+      docsShareRestoreBody(dialog);
+      return;
+    }
+    dialog.classList.add("gbs-docs-share");
+    if (docsShareExpiryInput()) return;
+    var actions = docsShareAddFooter(dialog);
     var create = dialog.querySelector("#gbs-create-link");
-    if (!create || !create.parentNode) return;
+    if (!actions || !create || !create.parentNode) return;
 
     var row = document.createElement("div");
-    row.className = "gbs-row";
+    row.className = "gbs-row gbs-expiry-row";
     var label = document.createElement("label");
     label.setAttribute("for", "gbs-docs-expiry");
     label.setAttribute("data-i18n", DOCS_EXPIRY_LABEL_KEY);
@@ -207,7 +276,7 @@ function docsInstallShareExpiry() {
     row.appendChild(label);
     row.appendChild(input);
     row.appendChild(hint);
-    create.parentNode.insertBefore(row, create);
+    actions.insertBefore(row, create);
     dialog.addEventListener("click", onShareClick, true);
   };
 

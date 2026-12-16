@@ -33,6 +33,12 @@ static PRESENTATION_CACHE: once_cell::sync::Lazy<RwLock<CacheMap>> =
 
 const CACHE_TTL_SECS: i64 = 3600;
 
+/// The only load error that means "this deck does not exist yet". Every other
+/// error is a transient read/parse failure and must never be treated as a
+/// missing deck: a caller that did so would overwrite the user's edited deck
+/// with a freshly built blank/imported one (#3734).
+pub const PRESENTATION_NOT_FOUND: &str = "Presentation not found";
+
 pub trait DriveOps: Clone + Send + Sync + 'static {
     fn put_object(
         &self,
@@ -216,8 +222,8 @@ pub async fn load_presentation_by_id<D: DriveOps>(
     );
 
     let bytes = drive.get_object("gbo", &path).await.map_err(|error| {
-        if error.contains("404") || error.contains("NoSuchKey") || error.contains("NoSuchBucket") {
-            "Presentation not found".to_string()
+        if error.contains("404") {
+            PRESENTATION_NOT_FOUND.to_string()
         } else {
             log::error!("presentation load failed: {error}");
             "Failed to load presentation".to_string()
@@ -235,7 +241,7 @@ pub async fn load_presentation_by_id<D: DriveOps>(
             "slides: deck {presentation_id} is owned by '{}', refusing read for '{user_id}'",
             presentation.owner_id
         );
-        return Err("Presentation not found".to_string());
+        return Err(PRESENTATION_NOT_FOUND.to_string());
     }
 
     Ok(presentation)
@@ -320,6 +326,13 @@ pub fn create_new_presentation(owner_id: &str) -> Presentation {
         updated_at: Utc::now(),
         source_bucket: None,
         source_path: None,
+        // A deck created in the app starts at the explicit Internal default.
+        classification: Some(serde_json::json!({
+            "level": "internal",
+            "label": "Internal",
+            "exportAuthorized": true,
+            "shareable": false
+        })),
     }
 }
 
@@ -331,13 +344,26 @@ fn escape_text(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// A content slide whose heading and body come from the request.
-fn slide_from_input(input: &DeckSlideInput, theme: &PresentationTheme) -> Slide {
-    let mut slide = create_content_slide(theme);
+/// Writes a typed heading/body onto the first two text elements of a slide.
+/// Both the deck builder and the single-slide insert route use it, so
+/// generated text follows the same schema no matter which path created the
+/// slide (#3712). The heading tag keeps the one the layout already uses, so a
+/// title slide stays an `h1` and a content slide stays an `h2`.
+pub(crate) fn apply_slide_input(slide: &mut Slide, input: &DeckSlideInput) {
     if let Some(title) = input.title.as_deref() {
         if let Some(element) = slide.elements.get_mut(0) {
+            let heading = if element
+                .content
+                .html
+                .as_deref()
+                .is_some_and(|html| html.starts_with("<h1>"))
+            {
+                "h1"
+            } else {
+                "h2"
+            };
             element.content.text = Some(title.to_string());
-            element.content.html = Some(format!("<h2>{}</h2>", escape_text(title)));
+            element.content.html = Some(format!("<{heading}>{}</{heading}>", escape_text(title)));
         }
     }
     if let Some(body) = input.body.as_deref() {
@@ -346,6 +372,12 @@ fn slide_from_input(input: &DeckSlideInput, theme: &PresentationTheme) -> Slide 
             element.content.html = Some(format!("<p>{}</p>", escape_text(body)));
         }
     }
+}
+
+/// A content slide whose heading and body come from the request.
+fn slide_from_input(input: &DeckSlideInput, theme: &PresentationTheme) -> Slide {
+    let mut slide = create_content_slide(theme);
+    apply_slide_input(&mut slide, input);
     slide
 }
 

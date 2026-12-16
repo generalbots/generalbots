@@ -1,9 +1,24 @@
 "use strict";
 
+// #3882 — the fallback is the only text guaranteed without a translation
+// provider. It must interpolate its placeholders too, otherwise the Reuse
+// failure renders a literal "{error}" exactly as the issue reported.
+function siFill(text, params) {
+  var value = text == null ? "" : String(text);
+  if (!params || typeof params !== "object") return value;
+  Object.keys(params).forEach(function (name) {
+    var token = String(params[name]);
+    value = value.split("{" + name + "}").join(token);
+    value = value.split("{$" + name + "}").join(token);
+    value = value.split("{ $" + name + " }").join(token);
+  });
+  return value;
+}
+
 function siT(key, fallback, params) {
-  return typeof window.gbT === "function"
-    ? window.gbT(key, fallback, params)
-    : fallback;
+  var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  if (text == null) text = fallback == null ? key : fallback;
+  return siFill(text, params);
 }
 
 var SI_CATEGORIES = [
@@ -72,10 +87,19 @@ var SI_IMAGE_OPTIONS = [
     ["crop", "slides-insert-fit-crop", "Crop"],
   ] },
 ];
-siAdd("media-image", "media", "slides-insert-media-url", "Image from URL", "image", "photo picture url", { glyph: "image", w: 420, h: 260, options: SI_IMAGE_OPTIONS });
-siAdd("media-drive", "media", "slides-insert-media-drive", "Image from Drive", "image", "drive file storage", { glyph: "folder", w: 420, h: 260, options: SI_IMAGE_OPTIONS });
-siAdd("media-upload", "media", "slides-insert-media-upload", "Upload image", "image", "upload local file", { glyph: "upload", w: 420, h: 260, options: SI_IMAGE_OPTIONS });
-siAdd("media-video", "media", "slides-insert-media-video", "Video from URL", "video", "movie mp4 link", { glyph: "video", w: 480, h: 270, options: SI_IMAGE_OPTIONS });
+
+// #3810 — a video link is not an image: it asks for a video URL only and is
+// stored through the slide media model, so it must not inherit the image
+// fields ("Choose an image file", "Image fit").
+var SI_VIDEO_OPTIONS = [
+  { type: "url", name: "url", key: "slides-insert-video-url-label", fallback: "Video URL", placeholderKey: "slides-insert-video-url-placeholder", placeholderFallback: "https://example.com/video.mp4", value: "" },
+  { type: "text", name: "alt", key: "slides-insert-video-description-label", fallback: "Description", placeholderKey: "slides-insert-video-description-placeholder", placeholderFallback: "Describe the video for screen readers", value: "" },
+];
+
+siAdd("media-image", "media", "slides-insert-media-url", "Image from URL", "image", "photo picture url", { glyph: "image", w: 420, h: 260, mediaSource: "url", options: SI_IMAGE_OPTIONS });
+siAdd("media-drive", "media", "slides-insert-media-drive", "Image from Drive", "image", "drive file storage", { glyph: "folder", w: 420, h: 260, mediaSource: "drive", options: SI_IMAGE_OPTIONS });
+siAdd("media-upload", "media", "slides-insert-media-upload", "Upload image", "image", "upload local file", { glyph: "upload", w: 420, h: 260, mediaSource: "file", options: SI_IMAGE_OPTIONS });
+siAdd("media-video", "media", "slides-insert-media-video", "Video from URL", "video", "movie mp4 link", { glyph: "video", w: 480, h: 270, mediaSource: "url", options: SI_VIDEO_OPTIONS });
 
 [["rectangle", "slides-insert-shape-rectangle", "Rectangle", "rect square"],
  ["rounded", "slides-insert-shape-rounded", "Rounded rectangle", "rounded corners"],

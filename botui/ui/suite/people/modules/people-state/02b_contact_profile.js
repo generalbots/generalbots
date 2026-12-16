@@ -4,6 +4,7 @@
         const apiFetch = scope.apiFetch;
         const normalizeContact = scope.normalizeContact;
         const escapeHtml = scope.escapeHtml;
+        const escapeAttr = scope.escapeAttr;
         const getInitials = scope.getInitials;
         const getAvatarColor = scope.getAvatarColor;
         const toSnakeBody = scope.toSnakeBody;
@@ -26,11 +27,9 @@
         }
 
         function showContact(id) {
-            let contact = state.contacts.find((c) => c.id === id);
-            if (!contact && state.duplicateIndex && state.duplicateIndex.get(id)) {
-                contact = state.contacts.find((c) => c.id === state.duplicateIndex.get(id));
-            }
-            if (!contact) contact = (state.directoryAll || []).find((c) => c.id === id);
+            id = String(id);
+            const contact = state.contacts.concat(state.directory || [], state.directoryAll || [],
+                state.secondaryDirectoryAll || []).find((entry) => entry.id === id);
             if (!contact) return;
             state.currentContact = contact;
             state.lastContactId = id;
@@ -46,11 +45,12 @@
             const updatedAt = formatPeopleDate(contact.updatedAt);
             detail.innerHTML = `
                 <div class="contact-header">
-                    <div class="contact-avatar large" style="background: ${getAvatarColor(name)}" aria-hidden="true">${initials}</div>
+                    <div class="contact-avatar large" style="background: ${getAvatarColor(name)}" aria-hidden="true">${escapeHtml(initials)}</div>
                     <h2 id="contact-detail-name">${escapeHtml(name)}</h2>
                     <p class="contact-title">${escapeHtml(contact.title || "")}</p>
                     <p class="contact-company">${escapeHtml(contact.company || "")}</p>
                     ${contact.status ? `<span class="badge contact-status">${escapeHtml(contact.status)}</span>` : ""}
+                    ${contact.sharedEmail ? `<span class="shared-address-badge">${escapeHtml(peopleT("people-shared-address", "Shared email address"))}</span>` : ""}
                     ${typeof scope.contactKindLabel === "function"
                         ? `<span class="badge contact-kind-badge">${escapeHtml(scope.contactKindLabel(contact))}</span>`
                         : ""}
@@ -68,6 +68,7 @@
                         ${updatedAt ? `<div class="field"><label>${escapeHtml(peopleT("label-updated", "Updated"))}</label><p>${escapeHtml(updatedAt)}</p></div>` : ""}
                     </div>
                 </div>` : ""}
+                <div class="people-history" data-relationship-history hidden></div>
                 <div class="detail-duplicates" data-duplicates hidden></div>
                 <div class="contact-quick-actions">
                     <button type="button" class="action-btn" data-action="refer-hr">${escapeHtml(peopleT("people-refer-hr", "Refer to HR"))}</button>
@@ -81,6 +82,7 @@
             `;
             panel.classList.add("open");
             panel.setAttribute("aria-hidden", "false");
+            if (typeof scope.renderRelationshipHistory === "function") scope.renderRelationshipHistory(contact);
             if (typeof scope.decorateProfile === "function") scope.decorateProfile(contact);
         }
 
@@ -128,14 +130,18 @@
             if (modal && modal.close) modal.close();
         }
 
-        function showPeopleNotice(message, kind) {
+        function showPeopleNotice(message, kind, options) {
             if (window.GBToasts && typeof window.GBToasts.show === "function") {
-                window.GBToasts.show("People", message, kind || "info");
+                window.GBToasts.show("People", message, kind || "info", options);
             } else if (typeof showToast === "function") {
                 showToast(message, kind || "info");
             } else {
                 console[kind === "error" ? "error" : "info"](message);
             }
+        }
+
+        function contactDraftStore() {
+            try { return window.sessionStorage || null; } catch (error) { return null; }
         }
 
         function confirmPeopleAction(message, title) {
@@ -170,16 +176,16 @@
             try {
                 const payload = toSnakeBody(data);
                 let saved = null;
+                let reused = false;
                 if (editingId) {
                     saved = await apiFetch(`/${editingId}`, {
                         method: "PUT",
                         body: JSON.stringify(payload),
                     });
                 } else {
-                    saved = await apiFetch("", {
-                        method: "POST",
-                        body: JSON.stringify(payload),
-                    });
+                    const creation = await scope.createDirectoryContact(payload);
+                    saved = creation.data;
+                    reused = creation.status === 200;
                 }
                 closeModal();
                 await loadContacts();
@@ -193,6 +199,9 @@
                         showContact(current.id);
                     }
                     setPeopleStatus(peopleT("people-saved", "Contact saved."));
+                } else if (reused && updated) {
+                    showContact(updated.id);
+                    setPeopleStatus(peopleT("people-existing-contact", "Opened the existing matching contact."));
                 } else {
                     setPeopleStatus(peopleT("people-created", "Contact added."));
                 }
@@ -234,7 +243,7 @@
         function hasReadableToken() {
             try {
                 if (window.GBSecurity && typeof window.GBSecurity.getToken === "function" && window.GBSecurity.getToken()) return true;
-                return !!(localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token"));
+                return !!(window.GBSession && typeof window.GBSession.isAuthenticated === "function" && window.GBSession.isAuthenticated());
             } catch (error) {
                 return false;
             }
@@ -282,52 +291,48 @@
                     label = person.email ? `${label} <${person.email}>` : `${label} [${String(person.id).slice(0, 8)}]`;
                 }
                 const draftKey = `gb-chat-draft:person:${contactId}`;
-                const draft = peopleT("people-message-draft", "Draft a message to {name} for my review. Do not send it.", { name: label }) + " ";
+                const draft = peopleT("people-message-draft",
+                    "Draft a message to {name} for my review. Do not send it.", { name: label });
+                const context = peopleT("people-chat-draft-prefix", "About {name}:", { name: label });
 
-                function seedDraft() {
-                    const input = document.getElementById("messageInput");
-                    if (!input) return false;
-                    // A draft belongs to the open Chat; never write person A's
-                    // text into person B's key when the window is reused.
-                    const switching = input.dataset.personDraftKey &&
-                        input.dataset.personDraftKey !== draftKey;
-                    if (input.dataset.personDraftKey !== draftKey) {
-                        input.dataset.personDraftKey = draftKey;
-                        if (!input.dataset.personDraftBound) {
-                            input.dataset.personDraftBound = "1";
-                            input.addEventListener("input", () => {
-                                const key = input.dataset.personDraftKey;
-                                if (key) sessionStorage.setItem(key, input.value);
-                            });
-                        }
-                    }
-                    // Existing text belongs to another draft; never overwrite it.
-                    if (!input.value.trim()) {
-                        const stored = sessionStorage.getItem(draftKey) || "";
-                        input.value = stored || draft;
-                        try { input.setSelectionRange(input.value.length, input.value.length); } catch (error) { /* no selection in some shells */ }
-                    } else if (switching) {
-                        // Keep the previous text but make the entity the user
-                        // just clicked explicit in the same composer.
-                        input.value = input.value.replace(/\s+$/, "") + "\n" + draft;
-                    }
-                    input.focus();
-                    return true;
+                function stillAvailable() {
+                    const current = (state.contacts || []).concat(state.directory || [])
+                        .find((item) => item.id === contactId);
+                    return Boolean(current) && chatAllowed();
                 }
 
-                if (window.WindowManager && typeof window.WindowManager.openDeepLink === "function") {
-                    window.WindowManager.openDeepLink("chat", { contact: contactId });
-                    let tries = 0;
-                    const timer = setInterval(() => {
-                        tries += 1;
-                        if (seedDraft() || tries > 20) clearInterval(timer);
-                    }, 250);
+                // The app no longer touches #messageInput: the shared handoff
+                // restores/prepares this contact's scoped draft, waits for Chat,
+                // revalidates the contact and moves focus. If Chat cannot open,
+                // the question is kept and the toast offers Retry.
+                const api = window.GBEntityChat;
+                if (!api || typeof api.handoff !== "function") {
+                    showPeopleNotice(peopleT("entity-chat-chat-unavailable",
+                        "Chat is not available here. Your question was kept."), "error");
                     return;
                 }
-                // No desktop shell: open Chat without putting the record id or
-                // name in the URL. The draft is restored from sessionStorage.
-                sessionStorage.setItem(draftKey, sessionStorage.getItem(draftKey) || draft);
-                window.location.href = "/#chat";
+                if (!stillAvailable()) {
+                    showPeopleNotice(peopleT("people-chat-entity-missing",
+                        "This contact is no longer in the directory. Refresh and try again."), "error");
+                    return;
+                }
+                const result = api.handoff("people", context, draft, {
+                    draftKey: draftKey,
+                    draftStore: contactDraftStore(),
+                    placement: "below",
+                    checkAccess: stillAvailable,
+                    onUnavailable: function (payload, retry) {
+                        showPeopleNotice(peopleT("entity-chat-chat-unavailable",
+                            "Chat is not available here. Your question was kept."), "error", {
+                            retry: retry
+                        });
+                    }
+                });
+                if (!result || result.ok === false) {
+                    showPeopleNotice((result && result.reason) ||
+                        peopleT("entity-chat-chat-unavailable",
+                            "Chat is not available here. Your question was kept."), "error");
+                }
             });
         }
 

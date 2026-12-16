@@ -166,6 +166,7 @@
     }
 
     function evaluate(snapshot) {
+        state.displayedSnapshot = snapshot;
         var metrics = snapshot.metrics || [];
         state.threshold = snapshot.freshness_threshold_seconds || state.threshold;
         var byId = {};
@@ -196,6 +197,22 @@
         } else {
             setStatus("unknown", t("monitoring-telemetry-unknown", "No samples yet"), stamp);
         }
+    }
+
+    // A failed poll is a state change like any other. While paused it must be
+    // folded into the same coalesced queue as successful snapshots, so the
+    // frozen view applies whichever state is latest only when it resumes.
+    // The offline marker keeps its critical severity on that single apply.
+    function offlinePayload() {
+        return { __telemetryOffline: true };
+    }
+
+    function applyPayload(payload) {
+        if (payload && payload.__telemetryOffline) {
+            markOffline();
+            return;
+        }
+        evaluate(payload);
     }
 
     function markOffline() {
@@ -251,6 +268,7 @@
                     throw new Error("telemetry disconnected");
                 }
                 state.lastOk = snapshot.generated_at;
+                if (live && live.isPaused()) state.compare && state.compare.offer(snapshot);
                 if (live) live.offer(snapshot);
                 else evaluate(snapshot);
                 var core = state.root ? state.root.querySelector("[data-telemetry-core-status]") : null;
@@ -259,6 +277,15 @@
             .catch(function (error) {
                 if (error && error.name === "AbortError" && state.controller !== controller) return;
                 if (!state.root || !state.root.isConnected) return;
+                // Paused views stay frozen: hold the offline transition in the
+                // coalesced queue instead of mutating status now. On resume the
+                // latest queued state (this warning or a newer snapshot) is the
+                // one applied, so the critical warning is never hidden forever.
+                if (live && live.isPaused()) {
+                    if (state.compare) state.compare.markUnavailable();
+                    live.offer(offlinePayload());
+                    return;
+                }
                 markOffline();
             })
             .finally(function () {
@@ -288,15 +315,29 @@
         live.destroy();
         live = null;
     }
+    state.compare = window.GBTelemetryCompare ? window.GBTelemetryCompare.create({
+        root: root,
+        t: t,
+        formatSample: formatSample,
+        formatTime: formatTime
+    }) : null;
     if (window.GBLiveUpdates) {
         live = window.GBLiveUpdates.create({
             root: root,
             pause: "#monitoring-pause-updates",
             pending: "#monitoring-pending",
-            onApply: evaluate,
-            onPause: function () { setRootState("paused"); },
-            onResume: function () { poll(); }
+            onApply: applyPayload,
+            onPause: function () {
+                if (state.compare) state.compare.captureBaseline(state.displayedSnapshot);
+                setRootState("paused");
+            },
+            onResume: function () {
+                if (state.compare) state.compare.clear();
+                poll();
+            }
         });
+    } else if (state.compare) {
+        state.compare.clear();
     }
     setRootState("unknown");
     bindRetry();

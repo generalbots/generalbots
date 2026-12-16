@@ -60,7 +60,8 @@
       staleReason: "",
       accepted: {},
       mapVersionAtRun: null,
-      snapshotIdAtRun: null
+      snapshotIdAtRun: null,
+      runGeneration: 0
     }
   };
 

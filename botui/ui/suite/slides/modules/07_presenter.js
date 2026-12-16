@@ -294,7 +294,9 @@
   function remoteNav(msg) {
     if (!msg || msg.slide_index === undefined || msg.slide_index === null) return;
     var idx = Number(msg.slide_index);
-    var thumbs = document.querySelectorAll(".sl-thumb");
+    var thumbs = window.GBSlidesThumbWindow && window.GBSlidesThumbWindow.railNodes
+      ? window.GBSlidesThumbWindow.railNodes()
+      : document.querySelectorAll(".sl-thumb");
     if (thumbs[idx]) thumbs[idx].click();
     announce((msg.user_name || "Presenter") + " moved to slide " + (idx + 1));
   }

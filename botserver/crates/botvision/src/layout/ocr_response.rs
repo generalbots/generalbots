@@ -15,12 +15,14 @@ const REGION_KEYS: &[&str] = &[
     "regions",
     "blocks",
     "lines",
-    "words",
     "detections",
     "items",
     "elements",
     "layouts",
 ];
+/// The engine's word list (#4000). These entries feed the review queue and are
+/// deliberately not parsed as layout regions.
+const WORD_KEYS: &[&str] = &["words"];
 const TEXT_KEYS: &[&str] = &[
     "text",
     "content",
@@ -55,20 +57,17 @@ pub fn parse(payload: &serde_json::Value) -> EngineResponse {
             return EngineResponse { pages };
         }
     }
-    if let Some(array) = find_array(root, REGION_KEYS) {
-        return EngineResponse {
-            pages: vec![EnginePage {
-                page: None,
-                text: text_of(root),
-                regions: parse_regions(array),
-            }],
-        };
+    let mut regions = find_array(root, REGION_KEYS)
+        .map(|array| parse_regions(array, false))
+        .unwrap_or_else(Default::default);
+    if let Some(words) = find_array(root, WORD_KEYS) {
+        regions.extend(parse_regions(words, true));
     }
     EngineResponse {
         pages: vec![EnginePage {
             page: None,
             text: text_of(root),
-            regions: Vec::new(),
+            regions,
         }],
     }
 }
@@ -97,7 +96,9 @@ fn unwrap_envelope<'a>(value: &'a serde_json::Value, depth: usize) -> &'a serde_
 
 /// True when the candidate already carries page or region data.
 fn has_useful_keys(value: &serde_json::Value) -> bool {
-    find_array(value, PAGE_LIST_KEYS).is_some() || find_array(value, REGION_KEYS).is_some()
+    find_array(value, PAGE_LIST_KEYS).is_some()
+        || find_array(value, REGION_KEYS).is_some()
+        || find_array(value, WORD_KEYS).is_some()
 }
 
 fn parse_page_entry(value: &serde_json::Value) -> Option<EnginePage> {
@@ -109,9 +110,12 @@ fn parse_page_entry(value: &serde_json::Value) -> Option<EnginePage> {
         });
     }
     let object = value.as_object()?;
-    let regions = find_array(value, REGION_KEYS)
-        .map(|array| parse_regions(array))
+    let mut regions = find_array(value, REGION_KEYS)
+        .map(|array| parse_regions(array, false))
         .unwrap_or_else(Default::default);
+    if let Some(words) = find_array(value, WORD_KEYS) {
+        regions.extend(parse_regions(words, true));
+    }
     Some(EnginePage {
         page: page_number(object),
         text: text_of(value),
@@ -119,7 +123,7 @@ fn parse_page_entry(value: &serde_json::Value) -> Option<EnginePage> {
     })
 }
 
-fn parse_regions(array: &[serde_json::Value]) -> Vec<EngineRegion> {
+fn parse_regions(array: &[serde_json::Value], word: bool) -> Vec<EngineRegion> {
     array
         .iter()
         .filter_map(|entry| {
@@ -131,6 +135,7 @@ fn parse_regions(array: &[serde_json::Value]) -> Vec<EngineRegion> {
                     label: None,
                     confidence: None,
                     cells: Vec::new(),
+                    word,
                 });
             }
             let object = entry.as_object()?;
@@ -145,6 +150,7 @@ fn parse_regions(array: &[serde_json::Value]) -> Vec<EngineRegion> {
                 label: label_of(entry),
                 confidence: confidence_of(entry),
                 cells: parse_cells(entry),
+                word,
             })
         })
         .collect()
@@ -331,6 +337,15 @@ fn parse_box(value: &serde_json::Value) -> Option<EngineBox> {
         number("bottom"),
     ) {
         return finish_box(left, top, right, bottom);
+    }
+    // BotModels reports each word as left/top plus a width/height (#4000).
+    if let (Some(left), Some(top), Some(width), Some(height)) = (
+        number("left"),
+        number("top"),
+        number("width"),
+        number("height"),
+    ) {
+        return finish_box(left, top, left + width, top + height);
     }
     if let (Some(x), Some(y)) = (number("x"), number("y")) {
         let width = number("width").or_else(|| number("w"))?;

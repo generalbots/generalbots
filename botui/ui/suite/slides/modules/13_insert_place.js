@@ -48,12 +48,10 @@ SlidesInsertPlace.point = function (item, at) {
 
 SlidesInsertPlace.post = function (path, payload) {
   var headers = { "Content-Type": "application/json" };
-  try {
-    var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-      window.localStorage.getItem("gb-access-token") ||
-      window.sessionStorage.getItem("gb-access-token");
-    if (token) headers.Authorization = "Bearer " + token;
-  } catch (e) {   }
+  var security = window.GBSecurity;
+  if (security && typeof security.buildAuthHeaders === "function") {
+    headers = security.buildAuthHeaders(headers);
+  }
   return fetch(path, {
     method: "POST",
     headers: headers,
@@ -74,7 +72,8 @@ SlidesInsertPlace.newId = function () {
 };
 
 SlidesInsertPlace.typeOf = function (item) {
-  if (item.kind === "image" || item.kind === "video") return "image";
+  if (item.kind === "image") return "image";
+  if (item.kind === "video") return "video";
   if (item.kind === "chart") return "chart";
   if (item.kind === "table") return "table";
   if (item.kind === "shape" || item.kind === "diagram") return "shape";
@@ -130,7 +129,7 @@ SlidesInsertPlace.payload = function (item, options, at, overrides) {
     payload.rows = options.rows || 3;
     payload.cols = options.cols || 3;
   }
-  if (item.kind === "image" || item.kind === "video") {
+  if (item.kind === "image") {
     payload.src = options.src || "";
     payload.alt = options.alt || "";
     payload.fit = options.fit || "contain";
@@ -201,11 +200,10 @@ SlidesInsertPlace.resolveDrive = function (path) {
   if (!path) return Promise.resolve("");
   if (/^https?:\/\//i.test(path)) return Promise.resolve(path);
   var headers = { "Content-Type": "application/json" };
-  try {
-    var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
-      window.localStorage.getItem("gb-access-token") || "";
-    if (token) headers.Authorization = "Bearer " + token;
-  } catch (e) {   }
+  var security = window.GBSecurity;
+  if (security && typeof security.buildAuthHeaders === "function") {
+    headers = security.buildAuthHeaders(headers);
+  }
   var scope = "user";
   try { scope = window.sessionStorage.getItem("drive-scope") || "user"; } catch (e) {   }
   return fetch("/api/files/share-link", {
@@ -280,6 +278,62 @@ SlidesInsertPlace.reusePayload = function (item, at) {
   return this.payload({ w: source.width || 200, h: source.height || 120, kind: "reuse" }, {}, at, overrides);
 };
 
+SlidesInsertPlace.videoMime = function (src) {
+  var clean = String(src || "").split(/[?#]/)[0].toLowerCase();
+  if (/\.webm$/.test(clean)) return "video/webm";
+  if (/\.ogv$/.test(clean)) return "video/ogg";
+  if (/\.m4v$/.test(clean)) return "video/x-m4v";
+  if (/\.mov$/.test(clean)) return "video/quicktime";
+  return "video/mp4";
+};
+
+// #3810 — a video is not a SlideElement: the deck stores it in the slide
+// media list, so it posts media_type "video" (never element_type "image").
+SlidesInsertPlace.videoPayload = function (item, options, at) {
+  var point = this.point(item, at);
+  return {
+    presentation_id: this.deck(),
+    slide_index: this.slide(),
+    media: {
+      id: this.newId(),
+      media_type: "video",
+      mime: this.videoMime(options.src),
+      src: options.src || "",
+      poster: null,
+      autoplay: false,
+      loop_playback: false,
+      muted: false,
+      controls: true,
+      start_time: null,
+      end_time: null,
+      volume: null,
+      x: point.x,
+      y: point.y,
+      width: item.w || 480,
+      height: item.h || 270,
+    },
+  };
+};
+
+SlidesInsertPlace.placeVideo = function (item, options, at) {
+  var self = this;
+  var add = function () {
+    if (!/\.(mp4|m4v|webm|mov|ogv)(?:[?#].*)?$/i.test(String(options.src || "").trim())) {
+      return Promise.reject(new Error(siT("slides-insert-video-unsupported", "This link is not a supported video. Use MP4, WebM or MOV.")));
+    }
+    return self.post("/api/slides/media", self.videoPayload(item, options, at))
+      .then(function () { self.refresh(); });
+  };
+  if (!options.src && options.drivePath) {
+    return this.resolveDrive(options.drivePath).then(function (url) {
+      if (!url) throw new Error(siT("slides-insert-video-unsupported", "This link is not a supported video. Use MP4, WebM or MOV."));
+      options.src = url;
+      return add();
+    });
+  }
+  return add();
+};
+
 SlidesInsertPlace.place = function (item, options, at) {
   options = options || {};
   var self = this;
@@ -303,6 +357,7 @@ SlidesInsertPlace.place = function (item, options, at) {
   if (item.kind === "diagram") {
     return Promise.all(this.diagram(item, options, at)).then(function () { self.refresh(); });
   }
+  if (item.kind === "video") return this.placeVideo(item, options, at);
   var src = options.src || "";
   if (options.drivePath && !src) {
     return this.resolveDrive(options.drivePath).then(function (url) {

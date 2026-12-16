@@ -1,5 +1,8 @@
 pub(crate) use crate::schema::{message_history, user_sessions, users};
 pub(crate) use crate::session_data::{SessionData, UserSession};
+pub(crate) use botsecurity_crypto::encryption::{
+    decrypt_field, derive_scope_key, encrypt_field, load_master_encryption_key,
+};
 pub(crate) use chrono::Utc;
 pub(crate) use diesel::prelude::*;
 pub(crate) use diesel::r2d2::{ConnectionManager, Pool};
@@ -11,7 +14,6 @@ pub(crate) use std::collections::{HashMap, HashSet};
 pub(crate) use std::error::Error;
 pub(crate) use std::sync::Arc;
 pub(crate) use uuid::Uuid;
-pub(crate) use botsecurity_crypto::encryption::{encrypt_field, decrypt_field, derive_scope_key, load_master_encryption_key};
 
 /// #3280 — shared session manager.
 ///
@@ -102,10 +104,53 @@ impl std::fmt::Debug for SessionRegistry {
     }
 }
 
+/// Whether a persisted session may be reused for `caller_user_id`.
+///
+/// `existing_owner` is the parsed `user_sessions.user_id` for the requested
+/// id, or `None` when no such row exists (or its owner is not a UUID). Reuse
+/// requires an exact owner match; a missing owner or a different owner falls
+/// back to minting a new session instead of adopting someone else's
+/// conversation (#3572).
+///
+/// Anonymous callers with no account still work: `/api/auth` gives them a
+/// fresh UUID per request, so an existing owner can only match an identity the
+/// same caller already holds. Otherwise the anonymous flow mints a new guest
+/// session exactly as before.
+pub fn session_owned_by(existing_owner: Option<Uuid>, caller_user_id: Uuid) -> bool {
+    existing_owner == Some(caller_user_id)
+}
+
+#[cfg(test)]
+mod ownership_tests {
+    use super::session_owned_by;
+    use uuid::Uuid;
+
+    fn owner() -> Uuid {
+        Uuid::from_u128(0x6f1c_2b3a_4d5e_4f60_8a7b_9c0d_1e2f_3a4b)
+    }
+
+    #[test]
+    fn identical_owner_is_reusable() {
+        let uuid = owner();
+        assert!(session_owned_by(Some(uuid), uuid));
+    }
+
+    #[test]
+    fn other_owner_is_not_reusable() {
+        let other = Uuid::from_u128(1);
+        assert!(!session_owned_by(Some(other), owner()));
+    }
+
+    #[test]
+    fn missing_session_is_not_reusable() {
+        assert!(!session_owned_by(None, owner()));
+    }
+}
+
 #[cfg(test)]
 mod concurrency_tests;
+mod get_conversation_history;
 mod session_manager;
 mod with_key;
-mod get_conversation_history;
 
 pub use with_key::org_id_for_bot;

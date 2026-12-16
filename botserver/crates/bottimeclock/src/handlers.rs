@@ -110,7 +110,8 @@ pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) ->
     // #3534 — recheck the server before retrying a punch, so a repeated
     // submission (or a lost response) never creates two punches.
     let now = Utc::now();
-    let events = reconcile::events_for_day(branch, req.employee_id, now.date_naive())?;
+    let day = reconcile::workday_date_for(branch, req.employee_id, now)?;
+    let events = reconcile::events_for_day(branch, req.employee_id, day)?;
     if let Some(last) = events.last() {
         let duplicate = last.kind == kind
             && now.signed_duration_since(last.at) <= chrono::Duration::seconds(120);
@@ -141,7 +142,7 @@ pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) ->
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
     // Keep the Records tab in step with the event log (#3534).
-    reconcile::reconcile_record(branch, req.employee_id, now.date_naive())?;
+    reconcile::reconcile_record(branch, req.employee_id, day)?;
     Ok(Json(ClockEvent {
         id, employee_id: req.employee_id, kind: kind.as_str().to_string(), timestamp: now, notes: req.notes,
     }))
@@ -166,7 +167,7 @@ pub async fn list_events(
     let date = match q.date.as_deref() {
         Some(value) => chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
             .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid date: {e}")))?,
-        None => Utc::now().date_naive(),
+        None => reconcile::workday_date_for(branch, employee_id, Utc::now())?,
     };
     let events = reconcile::events_for_day(branch, employee_id, date)?;
     Ok(Json(events.into_iter().map(|event| ClockEvent {

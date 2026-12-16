@@ -171,14 +171,14 @@ fn flush_block(
 mod tests {
     use super::parse_skill_package;
 
-    const PACKAGE: &str = "---\nname: webapp-testing\nversion: \"1.2.0\"\ndescription: Playwright toolkit\nauthor: example\n---\n\nUse the toolkit to drive a browser.\n";
+    const PACKAGE: &str = "---\nname: webapp-testing\nversion: \"1.2.0\"\ndescription: Web app toolkit\nauthor: example\n---\n\nUse the toolkit to drive a browser.\n";
 
     #[test]
     fn parses_front_matter_and_hashes_content() {
         let package = parse_skill_package(PACKAGE, None).expect("package parses");
         assert_eq!(package.id, "webapp-testing");
         assert_eq!(package.version, "1.2.0");
-        assert_eq!(package.description, "Playwright toolkit");
+        assert_eq!(package.description, "Web app toolkit");
         assert!(package.instructions.contains("drive a browser"));
         assert_eq!(package.hash.len(), 64);
         let again = parse_skill_package(PACKAGE, None).expect("idempotent");

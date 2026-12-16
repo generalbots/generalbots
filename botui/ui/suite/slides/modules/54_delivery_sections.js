@@ -87,13 +87,13 @@
         var nameField = D.field("slides-delivery-name", "Name", "");
         api.body.appendChild(nameField);
         var startField = D.field("slides-delivery-sections-start", "Starts at slide", "1");
-        startField.control.type = "number";
-        startField.control.min = "1";
-        startField.control.max = String(D.slideCount());
+        startField.controlNode.type = "number";
+        startField.controlNode.min = "1";
+        startField.controlNode.max = String(D.slideCount());
         api.body.appendChild(startField);
         api.addButton("slides-delivery-sections-create", "Add section", function () {
-          var name = String(nameField.control.value || "").trim();
-          var start = parseInt(startField.control.value, 10);
+          var name = String(nameField.controlNode.value || "").trim();
+          var start = parseInt(startField.controlNode.value, 10);
           if (!name || !isFinite(start) || start < 1 || start > D.slideCount()) {
             api.setStatus("slides-delivery-sections-invalid",
               "Enter a name and a slide number from 1 to { $n }.", { n: D.slideCount() });

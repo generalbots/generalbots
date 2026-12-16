@@ -11,12 +11,14 @@
 
 (function () {
     var DEBOUNCE_MS = 600;
-    var MAX_ATTACHMENT_BYTES = 1024 * 1024;
     var MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024;
     var timer = null;
     var restoring = false;
     var discarding = false;
+    var closingAfterDurableSave = false;
     var pendingOffer = null;
+    var offerShown = false;
+    var cachedAttachments = null;
 
     function mailT(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -45,21 +47,68 @@
     function status(message, kind) {
         var region = field("compose-draft-state");
         if (!region) return;
+        /* #3829 — an unsent-draft offer lives in this region. An autosave or
+         * explicit-save status must never replace it, or the affordance
+         * disappears before the reader can choose. Keep the offer and write
+         * the status beside it. */
+        if (offerShown) {
+            var note = typeof region.querySelector === "function"
+                ? region.querySelector(".mail-draft-note")
+                : null;
+            if (!note) {
+                note = document.createElement("span");
+                note.className = "mail-draft-note";
+                region.appendChild(note);
+            }
+            note.textContent = message || "";
+            note.dataset.kind = kind || "";
+            region.dataset.kind = kind || "";
+            return;
+        }
         region.textContent = message || "";
         region.dataset.kind = kind || "";
     }
 
-    function recipients() {
-        var chips = window.GBRecipientChips;
-        if (chips && typeof chips.valueFor === "function") {
-            return { to: chips.valueFor("to"), cc: chips.valueFor("cc"), bcc: chips.valueFor("bcc") };
-        }
-        return {
-            to: (field("compose-to") || {}).value || "",
-            cc: (field("compose-cc") || {}).value || "",
-            bcc: (field("compose-bcc") || {}).value || ""
-        };
+    /* #3763 — a quota/unavailable-storage failure is not a "kept" status.
+     * Show the real state and a retry action that only succeeds when the
+     * snapshot is actually written. The composer content is never touched. */
+    function showLocalFailure() {
+        status(mailT(
+            "mail-draft-local-failed",
+            "Draft not kept on this device: the browser storage write failed. Your text stays in this window."
+        ), "error");
+        var region = field("compose-draft-state");
+        if (!region) return;
+        var retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "btn-link";
+        retry.setAttribute("data-mail-draft-retry", "1");
+        retry.textContent = mailT("action-retry", "Retry");
+        retry.addEventListener("click", retryLocalSave);
+        region.appendChild(retry);
     }
+
+    function reportLocal(result) {
+        if (!result) return;
+        if (result.stored) {
+            status(mailT("mail-draft-kept", "Draft kept on this device"), "saved");
+        } else {
+            showLocalFailure();
+        }
+    }
+
+    function retryLocalSave() {
+        persistLocal().then(reportLocal);
+    }
+
+    function committedTo() {
+        var chips = window.GBRecipientChips;
+        if (chips && typeof chips.valueFor === "function") return chips.valueFor("to");
+        return (field("compose-to") || {}).value || "";
+    }
+
+    /* #3828 — the editable recipient model (chips + typed text) is kept by
+     * 02e_drafts_recipients.js; `to`/`cc`/`bcc` stay the delivery projection. */
 
     function bodyHtml() {
         var body = field("compose-body");
@@ -70,28 +119,61 @@
         return Array.isArray(window.__mailPendingAttachments) ? window.__mailPendingAttachments : [];
     }
 
-    function snapshot() {
-        var heading = recipients();
-        var data = {
+    function snapshotData(attachments) {
+        var draft = window.GBMailDraftRecipients.capture();
+        var heading = window.GBMailDraftRecipients.project(draft);
+        return {
             accountId: accountId(),
+            // The delivery projection: valid committed chips only. The editable
+            // state below is what a restored draft shows, not what Send uses.
             to: heading.to,
             cc: heading.cc,
             bcc: heading.bcc,
+            recipients: draft,
             subject: (field("compose-subject") || {}).value || "",
             body: bodyHtml(),
             inReplyTo: (field("compose-in-reply-to") || {}).value || "",
             draftId: form() ? form().getAttribute("data-draft-id") || "" : "",
             updatedAt: new Date().toISOString(),
-            attachments: []
+            attachments: attachments || []
         };
+    }
+
+    function limitAttachments(attachments) {
+        var total = 0;
+        return attachments.map(function (item) {
+            if (!item.dataUrl) return item;
+            total += item.dataUrl.length;
+            if (total > MAX_SNAPSHOT_BYTES) return { name: item.name, type: item.type, size: item.size, dataUrl: "" };
+            return item;
+        });
+    }
+
+    /* #3828 — a pagehide, visibilitychange or rotation cannot wait for the
+     * debounce nor for FileReader. Reuse the attachment bytes already read by
+     * the last snapshot and never carry a file that is no longer pending. */
+    function attachmentsSync() {
+        var cached = Array.isArray(cachedAttachments) ? cachedAttachments : [];
+        return files().map(function (item) {
+            for (var i = 0; i < cached.length; i += 1) {
+                var candidate = cached[i];
+                if (candidate && candidate.name === item.name &&
+                    Number(candidate.size || 0) === Number(item.size || 0)) {
+                    return candidate;
+                }
+            }
+            return { name: item.name || "", type: item.type || "", size: Number(item.size) || 0, dataUrl: "" };
+        });
+    }
+
+    function snapshotSync() {
+        return snapshotData(attachmentsSync());
+    }
+
+    function snapshot() {
         return window.GBMailDraftAttachments.meta().then(function (attachments) {
-            var total = 0;
-            data.attachments = attachments.map(function (item) {
-                if (!item.dataUrl) return item;
-                total += item.dataUrl.length;
-                if (total > MAX_SNAPSHOT_BYTES) return { name: item.name, type: item.type, size: item.size, dataUrl: "" };
-                return item;
-            });
+            var data = snapshotData(limitAttachments(attachments));
+            cachedAttachments = data.attachments;
             return data;
         });
     }
@@ -99,35 +181,89 @@
     function writeLocal(data) {
         try {
             window.localStorage.setItem(draftKey(), JSON.stringify(data));
+            return true;
         } catch (error) {
-            status(mailT("mail-draft-local-failed", "The draft stays in this window only: browser storage is full."), "error");
+            // Callers must not treat the in-memory snapshot as a durable copy.
             console.debug("[gb-mail] draft snapshot not stored", error);
+            return false;
         }
     }
 
     function persistLocal() {
         if (restoring || discarding) return Promise.resolve(null);
         return snapshot().then(function (data) {
-            writeLocal(data);
-            return data;
+            return { data: data, stored: writeLocal(data) };
         });
+    }
+
+    /* #3828 — rotation, backgrounding or a page hide cannot wait for the
+     * debounce. This writes the exact current state (including the address
+     * still being typed) before the page can go away. */
+    function flushLocal() {
+        if (restoring || discarding || offerPending()) return null;
+        if (!composeIsOpen() && !composerHasWork()) return null;
+        var data = snapshotSync();
+        return { data: data, stored: writeLocal(data) };
+    }
+
+    function composeIsOpen() {
+        var modal = field("compose-modal");
+        if (!modal) return false;
+        if (typeof modal.open === "boolean") return modal.open;
+        return !!(modal.hasAttribute && modal.hasAttribute("open"));
+    }
+
+    /* #3829 — while an older unsent draft is offered, the composer may already
+     * hold a reply. Autosaving it would rewrite the snapshot the offer points
+     * at (and the recipient chips dispatch gb-recipients-changed as the reply
+     * fills), so no local snapshot is written until the reader decides. */
+    function offerPending() {
+        return !!pendingOffer;
+    }
+
+    /* #3828 — the address still being typed is work too. Without it a composer
+     * holding nothing but a partial address was treated as empty, so the
+     * closing guard below could skip the snapshot that keeps that text. A chip
+     * that is invalid (blur committed it) is also work: it needs correction. */
+    function recipientWork() {
+        var model = window.GBMailDraftRecipients;
+        if (!model || typeof model.capture !== "function") return false;
+        var state = model.capture() || {};
+        if (typeof model.hasWork === "function") return !!model.hasWork(state);
+        return ["to", "cc", "bcc"].some(function (name) {
+            return String((state[name] || {}).pending || "").trim().length > 0;
+        });
+    }
+
+    function composerHasWork() {
+        var subject = field("compose-subject");
+        var body = field("compose-body");
+        var attachments = window.__mailPendingAttachments;
+        return !!(
+            recipientWork() ||
+            (subject && String(subject.value || "").trim()) ||
+            (body && String(body.innerHTML || "").trim()) ||
+            (Array.isArray(attachments) && attachments.length)
+        );
     }
 
     function scheduleLocalSave() {
         if (timer) clearTimeout(timer);
+        timer = null;
+        if (offerPending()) return;
+        // The recipient chips dispatch gb-recipients-changed during page init;
+        // a closed, empty composer must not overwrite a stored draft.
+        if (!composeIsOpen() && !composerHasWork()) return;
         timer = setTimeout(function () {
-            persistLocal().then(function (data) {
-                if (data) status(mailT("mail-draft-kept", "Draft kept on this device"), "saved");
-            });
+            if (offerPending()) return;
+            persistLocal().then(reportLocal);
         }, DEBOUNCE_MS);
     }
 
     function apply(data, offerRestore) {
         if (!data) return;
         restoring = true;
-        if (window.GBRecipientChips && typeof window.GBRecipientChips.setValues === "function") {
-            window.GBRecipientChips.setValues({ to: data.to, cc: data.cc, bcc: data.bcc });
-        }
+        window.GBMailDraftRecipients.restore(data);
         var subject = field("compose-subject");
         if (subject) subject.value = data.subject || "";
         var thread = field("compose-in-reply-to");
@@ -142,11 +278,18 @@
         var missing = (data.attachments || []).filter(function (item) {
             return item && item.name && !item.dataUrl;
         });
+        // #3779 — reset so a stale attachment selection cannot be mailed with it.
+        if (window.GBMailDraftAttachments && typeof window.GBMailDraftAttachments.reset === "function") {
+            window.GBMailDraftAttachments.reset();
+        }
         window.GBMailDraftAttachments.restore(data.attachments);
         restoring = false;
+        // The choice was made: the offer no longer needs protecting, so the
+        // next autosave may write this composer again.
+        pendingOffer = null;
+        offerShown = false;
         if (missing.length) {
-            // The server stores attachment metadata, not the bytes: name what
-            // must be attached again instead of claiming a complete restore.
+            // The server keeps names, not bytes: ask to attach the file again.
             status(mailT("mail-draft-attachment-reattach", "Reattach {name}: the draft keeps the file name only.", {
                 name: missing[0].name
             }), "warning");
@@ -167,21 +310,29 @@
     }
 
     function canRestore(data) {
-        return !!data && !!(data.to || data.cc || data.bcc || data.subject || data.body);
+        return !!data && !!(data.subject || data.body ||
+            window.GBMailDraftRecipients.canRestore(data));
     }
 
     function offerUnsentDraft(data) {
         var region = field("compose-draft-state");
         if (!region) return;
         region.textContent = "";
+        offerShown = true;
         var label = document.createElement("span");
         label.textContent = mailT("mail-draft-unsent", "An unsent draft is available.") + " ";
         var button = document.createElement("button");
         button.type = "button";
         button.className = "btn-link";
         button.textContent = mailT("mail-draft-restore-action", "Restore draft");
+        // #3829 — the editor may hold a full reply by the time this is tapped.
+        // 02b_drafts_restore.js asks before replacing it; declining keeps it.
         button.addEventListener("click", function () {
-            apply(data);
+            var restore = window.GBMailDraftRestore;
+            if (!restore || typeof restore.request !== "function") return;
+            restore.request(data, function () {
+                apply(data);
+            });
         });
         region.appendChild(label);
         region.appendChild(button);
@@ -192,8 +343,13 @@
         restoring = false;
         discarding = false;
         setTimeout(function () {
-            if (!canRestore(pendingOffer)) return;
-            var hasIntent = recipients().to || (field("compose-subject") || {}).value || bodyHtml().trim();
+            if (!canRestore(pendingOffer)) {
+                // Nothing worth offering: do not keep autosave blocked.
+                pendingOffer = null;
+                return;
+            }
+            var hasIntent = committedTo() || recipientWork() ||
+                (field("compose-subject") || {}).value || bodyHtml().trim();
             if (hasIntent) {
                 offerUnsentDraft(pendingOffer);
                 return;
@@ -259,37 +415,46 @@
     }
 
     function saveServer(data) {
-        return window.GBMailDraftsServer
-            ? window.GBMailDraftsServer.save(data)
-            : Promise.reject({ status: 0 });
+        return window.GBMailDraftsServer ? window.GBMailDraftsServer.save(data) : Promise.reject({ status: 0 });
     }
 
-    function save(explicit) {
+    function saveOutcome(explicit) {
         var current = form();
-        if (!current) return Promise.resolve(false);
-        if (window.GBRecipientChips && typeof window.GBRecipientChips.syncInput === "function") {
-            ["compose-to", "compose-cc", "compose-bcc"].forEach(function (id) {
-                var input = field(id);
-                if (input) window.GBRecipientChips.syncInput(input);
-            });
-        }
-        // An invalid address does not block a draft: Send refuses it, but the
-        // text must still be saved so nothing typed is lost.
+        if (!current) return Promise.resolve({ localStored: false, serverSaved: false, durable: true });
+        // #3828 — snapshot before committing, so typed text stays pending text
+        // instead of disappearing from the valid-only delivery projection.
         return snapshot().then(function (data) {
-            writeLocal(data);
+            var localStored = writeLocal(data);
+            var result = { localStored: localStored, serverSaved: false, durable: localStored };
             if (!data.accountId) {
-                if (explicit) status(mailT("mail-ui-no-account", "No mail account is selected."), "error");
-                return false;
+                if (!localStored) {
+                    showLocalFailure();
+                } else if (explicit) {
+                    status(mailT("mail-ui-no-account", "No mail account is selected."), "error");
+                }
+                return result;
             }
-            return saveServer(data).then(function (result) {
-                if (result.copied) {
+            return saveServer(data).then(function (saved) {
+                result.serverSaved = true;
+                // #3828 — the server row keeps committed recipients only, so a
+                // successful POST is not a durable copy of the address being
+                // typed. Without the device write the text lives nowhere but
+                // this window: never call that durable, or Minimize closes and
+                // drops it.
+                result.durable = !(!localStored && window.GBMailDraftRecipients.hasPending(data));
+                if (!result.durable) {
+                    showLocalFailure();
+                } else if (saved.copied) {
                     status(mailT("mail-draft-saved-copy", "Draft saved as a copy."), "success");
                 } else {
                     status(mailT("mail-draft-saved", "Draft saved"), "success");
                 }
-                return true;
+                return result;
             }).catch(function (error) {
-                if (!error || !error.status) {
+                if (!localStored) {
+                    // Neither the device nor the server has a durable copy.
+                    showLocalFailure();
+                } else if (!error || !error.status) {
                     status(mailT("mail-draft-offline", "Could not reach the server. Your text is kept; try again."), "error");
                 } else if (error.conflict) {
                     status(mailT("mail-draft-conflict", "This draft changed elsewhere. Your text is kept; save it as a copy."), "error");
@@ -298,8 +463,14 @@
                         error: error.status
                     }), "error");
                 }
-                return false;
+                return result;
             });
+        });
+    }
+
+    function save(explicit) {
+        return saveOutcome(explicit).then(function (result) {
+            return !!(result && result.serverSaved);
         });
     }
 
@@ -310,6 +481,7 @@
             console.debug("[gb-mail] draft snapshot not cleared", error);
         }
         pendingOffer = null;
+        offerShown = false;
         status("");
     }
 
@@ -346,8 +518,14 @@
     }
 
     function minimize() {
-        save(false).then(function () {
-            if (typeof window.closeCompose === "function") window.closeCompose();
+        return saveOutcome(false).then(function (result) {
+            // #3763 — Minimize closes only with a durable copy of the text.
+            if (!result || !result.durable) return result;
+            if (typeof window.closeCompose === "function") {
+                closingAfterDurableSave = true;
+                window.closeCompose();
+            }
+            return result;
         });
     }
 
@@ -357,10 +535,44 @@
         current.dataset.draftBound = "1";
         current.addEventListener("input", scheduleLocalSave);
         current.addEventListener("gb-recipients-changed", scheduleLocalSave);
+        /* #3828 — a phone interruption, a rotation or simply leaving the field
+         * must capture the token exactly as typed, before any commit and
+         * before the debounced save. */
+        current.addEventListener("focusout", function () {
+            flushLocal();
+        });
+        document.addEventListener("visibilitychange", function () {
+            if (document.hidden) flushLocal();
+        });
+        document.addEventListener("pagehide", function () {
+            flushLocal();
+        });
+        function rotationSave() {
+            flushLocal();
+            scheduleLocalSave();
+        }
+        document.addEventListener("orientationchange", rotationSave);
+        if (typeof window.addEventListener === "function") {
+            window.addEventListener("pagehide", function () {
+                flushLocal();
+            });
+            window.addEventListener("orientationchange", rotationSave);
+        }
         var modal = document.getElementById("compose-modal");
         if (modal) {
             modal.addEventListener("close", function () {
-                if (!discarding) persistLocal();
+                if (discarding) return;
+                // An undecided offer owns the stored snapshot: closing the
+                // composer must not overwrite it with the reply (or an empty
+                // form) before the reader chooses.
+                if (offerPending()) return;
+                if (closingAfterDurableSave) {
+                    closingAfterDurableSave = false;
+                    return;
+                }
+                persistLocal().then(function (result) {
+                    if (result && !result.stored) showLocalFailure();
+                });
             });
         }
     }
@@ -371,10 +583,10 @@
         minimize: minimize,
         discard: discard,
         clear: clear,
-        forget: clear,
         forget: forget,
         open: openServerDraft,
         persist: persistLocal,
+        flush: flushLocal,
         selfTest: function () { return true; }
     };
     window.openMailDraft = openServerDraft;

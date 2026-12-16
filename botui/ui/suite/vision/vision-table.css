@@ -1,0 +1,127 @@
+[data-gb-app="vision"] .vision-table-review{
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--id-space-3);
+}
+[data-gb-app="vision"] .vision-table-toolbar{
+  display: grid;
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+  background: var(--id-fill);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+}
+[data-gb-app="vision"] .vision-table-toolbar-main,
+[data-gb-app="vision"] .vision-table-actions,
+[data-gb-app="vision"] .vision-table-mobile-views{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+}
+[data-gb-app="vision"] .vision-table-toolbar-main{ justify-content: space-between; }
+[data-gb-app="vision"] .vision-table-local-note,
+[data-gb-app="vision"] [data-selected-count]{
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+[data-gb-app="vision"] .vision-table-mobile-views:not(:focus-within){ display: none; }
+[data-gb-app="vision"] .vision-table-scroll{
+  max-inline-size: 100%;
+  overflow: auto;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+}
+[data-gb-app="vision"] .vision-reviewed-grid{
+  border-collapse: collapse;
+  min-inline-size: 100%;
+  font-size: var(--id-text-xs);
+}
+[data-gb-app="vision"] .vision-reviewed-grid th,
+[data-gb-app="vision"] .vision-reviewed-grid td{
+  min-inline-size: 110px;
+  padding: var(--id-space-1);
+  border: 1px solid var(--id-line);
+  vertical-align: top;
+  background: var(--id-paper);
+}
+[data-gb-app="vision"] .vision-reviewed-grid tr.is-header-row th:not(.vision-row-select){
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--id-paper);
+}
+[data-gb-app="vision"] .vision-reviewed-grid tr.is-row-selected td,
+[data-gb-app="vision"] .vision-reviewed-grid tr.is-row-selected th:not(.vision-row-select){
+  background: var(--id-selected-bg);
+}
+[data-gb-app="vision"] .vision-reviewed-grid .vision-row-select{
+  min-inline-size: 44px;
+  width: 44px;
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 2;
+  text-align: center;
+  background: var(--id-surface-solid);
+}
+[data-gb-app="vision"] .vision-row-select input{
+  width: 20px;
+  height: 20px;
+  accent-color: var(--id-accent);
+}
+[data-gb-app="vision"] .vision-table-input{
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  resize: vertical;
+  padding: var(--id-space-1);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--id-ink);
+  font: inherit;
+  line-height: 1.35;
+}
+[data-gb-app="vision"] .vision-table-input:focus{
+  outline: none;
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+}
+[data-gb-app="vision"] .vision-table-cell.is-focused{
+  outline: 2px solid var(--id-accent);
+  outline-offset: -2px;
+}
+[data-gb-app="vision"] .vision-table-cell.is-inferred{ border-style: dashed; }
+[data-gb-app="vision"] .vision-table-inferred-note,
+[data-gb-app="vision"] .vision-table-fallback{
+  padding: var(--id-space-3);
+  color: var(--id-muted);
+  background: var(--id-fill);
+  border-radius: var(--id-radius-sm);
+  font-size: var(--id-text-xs);
+}
+[data-gb-app="vision"] .vision-table-fallback pre,
+[data-gb-app="vision"] .vision-table-original pre{
+  max-height: 220px;
+  margin-top: var(--id-space-2);
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: var(--id-font-mono);
+}
+[data-gb-app="vision"] .vision-table-original{
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+[data-gb-app="vision"] .vision-table-original summary{ cursor: pointer; }
+
+@container vision-content (max-width: 768px) {
+  [data-gb-app="vision"] .results-layout:has(.upload-preview:not([hidden])) .vision-table-mobile-views{
+    display: flex;
+  }
+  [data-gb-app="vision"] .results-layout.vision-mobile-grid:has(.vision-table-mobile-views) .upload-preview{
+    display: none;
+  }
+  [data-gb-app="vision"] .results-layout.vision-mobile-source:has(.upload-preview:not([hidden]))
+    :is(.vision-table-toolbar, .vision-reviewed-table, .vision-table-original):not(:focus-within){
+    display: none;
+  }
+}

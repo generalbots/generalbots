@@ -7,8 +7,11 @@
   var NAV_ID = "docs-heading-nav";
   var state = { tag: null, originalTag: null, block: null, style: null, range: null, opener: null };
 
-  function t(key, fallback) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  function t(key, fallback, params) {
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    return Object.keys(params || {}).reduce(function (out, name) {
+      return out.split("{" + name + "}").join(String(params[name]));
+    }, text);
   }
 
   function article() {
@@ -338,6 +341,22 @@
     return (root && (root.dataset.revision || root.dataset.version)) || "draft";
   }
 
+  function excerptOf(text) {
+    if (text.length <= 160) return text;
+    var cut = text.slice(0, 160);
+    if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
+    return cut + "…";
+  }
+
+  function improveContext(docId, text) {
+    return t("docs-improve-context", "Document {id} · revision {rev} · {chars} characters: {excerpt}", {
+      id: String(docId).slice(0, 8),
+      rev: revision(),
+      chars: text.length,
+      excerpt: excerptOf(text),
+    });
+  }
+
   function openImprove() {
     if (!editable()) {
       guidance("docs-style-readonly", "This document is read-only.");
@@ -345,39 +364,48 @@
     }
     var range = selectionRange();
     var text = range ? String(range.toString() || "").trim() : "";
-    if (!range || !text) {
-      guidance("docs-improve-select", "Select the paragraph you want to improve first.");
+    if (!range || range.collapsed === true || !text) {
+      guidance("docs-improve-select", "Select a passage you want to improve first.");
+      return;
+    }
+    // Chat reviews one passage: a range that starts in one block and ends in
+    // another would silently join two paragraphs into a single draft. Reject
+    // it here, before any window opens, with a reason the person can act on.
+    var startBlock = blockFor(range.startContainer);
+    var endBlock = blockFor(range.endContainer);
+    if (!startBlock || !endBlock || startBlock !== endBlock) {
+      guidance("docs-improve-single-paragraph",
+        "Select text inside one paragraph to improve it, then try again.");
       return;
     }
     var root = article();
     var docId = (root && root.dataset.docId) || "document";
-    var expected = text;
-    var expectedRange = range.cloneRange();
     if (!window.GBEntityChat || typeof window.GBEntityChat.open !== "function") {
       guidance("entity-chat-unavailable", "The assistant panel is unavailable.");
       return;
     }
-    window.GBEntityChat.open({
-      app: "docs",
-      title: t("docs-improve-title", "Improve this paragraph"),
-      context: {
-        label: t("docs-improve-context", "Document {id} · revision {rev} · {chars} characters", {
-          id: String(docId).slice(0, 8),
-          rev: revision(),
-          chars: expected.length,
-        }),
-      },
-      question: t("docs-improve-question", "Improve this paragraph. Keep its meaning and preserve the surrounding formatting."),
-      placeholder: t("docs-improve-placeholder", "Describe how the paragraph should improve"),
-      resolve: function () {
-        var current = article();
-        var stillThere = current && current.contains(expectedRange.startContainer) &&
-          String(expectedRange.toString() || "").trim() === expected;
-        return stillThere && editable()
-          ? { allowed: true }
-          : { allowed: false, message: t("docs-improve-stale", "The selected paragraph changed, so the draft was not created. Select it again.") };
-      },
+    // #3941 — keep the exact captured range for the reviewed replacement; the
+    // direct Improve command still opens the same Chat draft as before.
+    var captured = window.GBDocsImproveReview &&
+      typeof window.GBDocsImproveReview.capture === "function"
+      ? window.GBDocsImproveReview.capture({ operation: "improve", awaiting: true })
+      : null;
+    // Open hands the reviewed prompt to the real Chat composer. A selection
+    // can span inline formatting, so its text — not just a paragraph caret —
+    // travels as scoped context. Nothing is sent: Chat only stages the draft.
+    var started = window.GBEntityChat.open({
+      type: "app",
+      id: "docs",
+      name: t("docs-improve-title", "Improve this paragraph"),
+      noMention: true,
+      context: improveContext(docId, text),
+      question: t("docs-improve-question",
+        "Improve the selected passage. Keep its meaning and preserve the surrounding formatting."),
+      docsImproveAnchor: captured && captured.id ? captured.id : ""
     });
+    if (started === false) {
+      guidance("entity-chat-unavailable", "The assistant panel is unavailable.");
+    }
   }
 
   document.addEventListener("keydown", onKey, true);

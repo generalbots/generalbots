@@ -81,6 +81,7 @@
     if (!box) return;
     buildPad(box.querySelector("#gb-calc-pad"), app.STANDARD_KEYS);
     buildPad(box.querySelector("#gb-calc-sci"), app.SCI_KEYS);
+    buildPad(box.querySelector("#gb-calc-sci-functions"), app.SCI_MORE_KEYS);
   };
 
   app.renderTabs = function () {
@@ -88,18 +89,30 @@
     if (!box) return;
     var isConv = app.state.tab === "convert";
     var isSci = app.state.tab === "scientific";
+    box.classList.toggle("is-scientific", isSci);
     box.querySelectorAll(".gb-calc-tab").forEach(function (tab) {
       var isActive = tab.getAttribute("data-tab") === app.state.tab;
       tab.classList.toggle("active", isActive);
       tab.setAttribute("aria-selected", isActive ? "true" : "false");
       tab.setAttribute("tabindex", isActive ? "0" : "-1");
     });
-    var sci = box.querySelector("#gb-calc-sci");
+    var sci = box.querySelector("#gb-panel-scientific");
     var conv = box.querySelector("#gb-calc-converter");
     var pad = box.querySelector("#gb-calc-pad");
     if (sci) sci.hidden = !isSci;
     if (conv) conv.hidden = !isConv;
-    if (pad) pad.hidden = isConv;
+    // #3679 — scientific mode owns a complete keypad, so the standard pad is
+    // not stacked underneath it (that used to push 0, . and = out of view).
+    if (pad) pad.hidden = isConv || isSci;
+    var functions = box.querySelector("#gb-calc-sci-functions");
+    if (functions) functions.hidden = !app.state.sciMore;
+    var more = box.querySelector("#gb-calc-sci-toggle");
+    if (more) {
+      more.setAttribute("aria-expanded", app.state.sciMore ? "true" : "false");
+      var labelKey = app.state.sciMore ? "calculator-fewer-functions" : "calculator-more-functions";
+      more.setAttribute("data-i18n", labelKey);
+      more.textContent = t(labelKey, app.state.sciMore ? "Less" : "More");
+    }
   };
 
   app.renderAngle = function () {
@@ -109,7 +122,9 @@
     app.renderModeHint();
   };
 
-  // #3539 — active angle mode and conversion direction stay next to the input.
+  // #3539 — active conversion direction stays next to the input.
+  // #3679 — the angle unit lives in the toolbar button, so repeating it in the
+  // hint rendered the angle twice. Keep the hint for conversion units only.
   app.renderModeHint = function () {
     var box = root();
     var hint = box ? box.querySelector("#gb-calc-modehint") : null;
@@ -121,8 +136,6 @@
       if (from && to && from.value && to.value) {
         parts.push(from.value + " → " + to.value);
       }
-    } else {
-      parts.push(app.state.angle.toUpperCase());
     }
     hint.textContent = parts.join(" · ");
   };
@@ -235,7 +248,11 @@
     var box = root();
     if (!box) return;
     var catSelect = box.querySelector("#gb-calc-conv-cat");
-    if (!catSelect || catSelect.options.length) return;
+    if (!catSelect) return;
+    if (catSelect.options.length) {
+      app.computeConverter();
+      return;
+    }
     fillSelect(catSelect, Object.keys(app.CONV_CATEGORIES));
     catSelect.value = "Length";
     app.onConverterCategory();
@@ -257,26 +274,57 @@
     app.computeConverter();
   };
 
+  function converterDecimalSeparator() {
+    var locale = document.documentElement.lang || (window.navigator && window.navigator.language) || "en";
+    var parts = new Intl.NumberFormat(locale, { numberingSystem: "latn" }).formatToParts(1.1);
+    return parts.find(function (part) { return part.type === "decimal"; }).value;
+  }
+
+  function parseConverterAmount(text, separator) {
+    if (separator !== ".") {
+      if (text.includes(".")) return NaN;
+      text = text.replace(separator, ".");
+    }
+    if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) return NaN;
+    return Number(text);
+  }
+
   app.computeConverter = function () {
     var box = root();
     if (!box) return;
     var out = box.querySelector("#gb-calc-conv-out");
-    if (!out) return;
+    var input = box.querySelector("#gb-calc-conv-amt");
+    var error = box.querySelector("#gb-calc-conv-error");
+    if (!out || !input || !error) return;
     app.renderModeHint();
-    var amount = parseFloat(box.querySelector("#gb-calc-conv-amt").value);
+    var text = input.value.trim();
+    var separator = converterDecimalSeparator();
+    var amount = parseConverterAmount(text, separator);
     var from = box.querySelector("#gb-calc-conv-from").value;
     var to = box.querySelector("#gb-calc-conv-to").value;
-    if (isNaN(amount) || !from || !to) {
+    var category = app.CONV_CATEGORIES[box.querySelector("#gb-calc-conv-cat").value];
+    var result = NaN;
+    if (Number.isFinite(amount) && category && from && to) {
+      result = category.special
+        ? convertTemperature(amount, from, to)
+        : amount * (category.units[from] / category.units[to]);
+    }
+    var validResult = Number.isFinite(result);
+    var invalid = text !== "" && !validResult;
+    var message = invalid
+      ? t(
+        "calculator-convert-invalid-amount",
+        "Enter a valid number using " + separator + " as the decimal separator. Omit digit grouping.",
+        { separator: separator }
+      )
+      : "";
+    input.setAttribute("aria-invalid", String(invalid));
+    if (error.textContent !== message) error.textContent = message;
+    if (!validResult) {
       out.textContent = "—";
       return;
     }
-    var result;
-    if (app.CONV_CATEGORIES[box.querySelector("#gb-calc-conv-cat").value].special) {
-      result = convertTemperature(amount, from, to);
-    } else {
-      var units = app.CONV_CATEGORIES[box.querySelector("#gb-calc-conv-cat").value].units;
-      result = (amount * units[from]) / units[to];
-    }
-    out.textContent = engine ? engine.format(result) : String(result);
+    var formatted = engine ? engine.format(result) : String(result);
+    out.textContent = formatted.replace(".", separator);
   };
 })(window.GBCalc);

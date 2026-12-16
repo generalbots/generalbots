@@ -126,7 +126,16 @@
     }
   }
 
+  /* The post-cutover disposition report lives in 08f2_cutover_impact.js so the
+   * assessment stays a pure projection of the engine document (#4117). */
+  function renderRollbackImpact() {
+    if (M.cutoverImpact && typeof M.cutoverImpact.render === "function") {
+      M.cutoverImpact.render();
+    }
+  }
+
   function renderRollback() {
+    renderRollbackImpact();
     var rollback = C.section("rollback");
     var hours = Number(rollback.window_hours || 72);
     var pill = document.querySelector("[data-cutover-rollback-state]");

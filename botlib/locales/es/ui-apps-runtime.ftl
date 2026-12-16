@@ -138,7 +138,35 @@ sheet-strikethrough = Tachado
 sheet-merge-cells = Combinar Celdas
 sheet-merge-refresh-failed = No se pudo actualizar la hoja después de combinar
 sheet-pivot-table = Tabla Dinámica
+sheet-pivot-stale-sheet = Esta tabla dinámica pertenece a otra hoja. Cierre y vuelva a abrir la tabla dinámica.
+sheet-ai-stale-workbook = Esta solicitud de IA pertenece a otro libro. Cierre y vuelva a abrir el asistente.
+sheet-ai-change-range = Cambiar intervalo
+sheet-ai-range-use = Usar intervalo
+sheet-ai-range-cancel = Cancelar selección
+sheet-ai-select-cells = Seleccione las células…
+sheet-ai-range-updated = Objetivo de IA actualizado a {range}
+sheet-ai-range-invalid = Introduzca un intervalo válido, como B2:D8.
+sheet-ai-waiting = Esperando al asistente…
+sheet-ai-cancel-request = Cancelar solicitud
+sheet-ai-request-cancelled = Solicitud cancelada.
+sheet-ai-offline = No se puede contactar con el asistente. Compruebe la conexión y vuelva a intentarlo.
+sheet-ai-request-error = El asistente no pudo responder. Vuelva a intentar la solicitud.
 sheet-ai-assistant = Asistente de IA
+sheet-ai-close = Cerrar asistente
+sheet-ai-panel = Asistente de la hoja
+sheet-ai-proposal = Cambio propuesto
+sheet-ai-discard = Descartar
+sheet-ai-refresh-proposal = Actualizar propuesta
+sheet-ai-empty-cell = (vacío)
+sheet-ai-stale-preview = La celda cambió mientras la propuesta esperaba. Actualícela antes de aplicar.
+sheet-ai-applying = Aplicando el cambio propuesto…
+sheet-ai-applied = Cambio aplicado.
+sheet-ai-apply-failed = El cambio no se guardó. Inténtelo de nuevo.
+sheet-ai-undo-failed = No se pudo deshacer el cambio. Inténtelo de nuevo.
+sheet-ai-undone = Cambio deshecho.
+sheet-ai-discarded = Propuesta descartada.
+sheet-ai-unsupported = El asistente propuso un cambio que este diálogo no puede aplicar.
+sheet-ai-invalid-proposal = No se pudo leer la propuesta del asistente.
 sheet-insert-chart = Insertar Gráfico
 sheet-custom-format = Formato Numérico Personalizado
 sheet-find-replace = Buscar y Reemplazar
@@ -162,6 +190,7 @@ sheet-tab-rename-prompt = Nuevo nombre de la hoja:
 sheet-invalid-value = Valor inválido
 sheet-loading = Cargando...
 sheet-panel-load-error = Error al cargar el panel.
+sheet-panel-back = Volver a la hoja
 sheet-sidebar-load-error = Error al cargar las hojas de cálculo.
 sheet-sidebar-load-first = Cargue primero una hoja de cálculo.
 sheet-my-sheets = Mis Hojas de Cálculo
@@ -234,11 +263,58 @@ project-select-project-resources = Seleccione un proyecto para ver los recursos
 project-resources-failed = Error al cargar los recursos
 project-resources-empty = Ningún recurso asignado a este proyecto
 project-resources-error = Error al cargar los recursos
+# #4088 — simulación de sobrecarga de recursos
+project-load-title = Carga de recursos
+project-load-hint = Vista temporal — no se guarda nada
+project-load-total-over = Sobrecarga total
+project-load-over-days = Días por encima de la capacidad
+project-load-missing = Estimaciones ausentes
+project-load-hours = { $hours } h
+project-load-resource = Recurso
+project-load-day = Día
+project-load-assigned = Asignado
+project-load-available = Disponible
+project-load-over = Exceso
+project-load-tasks = Tareas
+project-load-empty = No hay esfuerzo con fechas para simular. Añade horas a las asignaciones para ver la carga.
+project-load-table-caption = Carga por persona y día
+project-load-reason-holiday = Festivo
+project-load-reason-time-off = Ausencia
+project-load-reason-weekend = Día no laborable
+project-load-candidate = Asignación contribuyente
+project-load-target = Mover a
+project-load-preview-action = Vista previa del movimiento
+project-load-discard = Descartar vista previa
+project-load-select-empty = No hay asignación sobrecargada que mover
+project-load-status-feasible = Viable
+project-load-status-overload = Todavía sobrecargado
+project-load-status-blocked = Bloqueado por una dependencia
+project-load-status-delay = Retrasa el hito
+project-load-status-unknown = Desconocido — faltan estimaciones
+project-load-status-cycle = Bloqueado por un ciclo de dependencias
+project-load-status-invalid = No se puede previsualizar
+project-load-preview-title = Movimiento temporal
+project-load-milestone = Hito
+project-load-load-line = Sobrecarga en los días afectados
+project-load-violation = { $task } no puede empezar el { $requested }: { $predecessor } termina el { $required }.
+project-load-snapped = La fecha no es un día laborable; se usó el día laborable más cercano.
+project-load-critical-changed = La ruta crítica cambió.
+project-load-impacted = Tareas afectadas
+project-load-task = Tarea
+project-load-before = Antes
+project-load-after = Después
+project-load-stale = Esta vista previa se descartó porque el proyecto cambió.
 project-task-not-found = Tarea no encontrada
 project-dependency-add-failed = Error al añadir la dependencia
 project-dependency-remove-failed = Error al eliminar la dependencia
 project-error = Error: {error}
 project-import-failed = Error al importar: {error}
+project-import-mpp-unsupported = Los archivos nativos de Microsoft Project (.mpp) no se pueden leer aquí. En Microsoft Project, elija Archivo > Guardar como > XML y luego elija Abrir de nuevo. No se creó ningún proyecto.
+project-import-choose-xml = Elegir XML
+project-import-mpp-action = Microsoft Project (.mpp)
+project-import-mpp-help = Microsoft Project 2010 y posteriores se pueden abrir directamente. Versiones anteriores: Archivo > Guardar como > XML.
+project-import-mpp-version-unsupported = Este archivo es {version}. Solo Microsoft Project 2010 y posteriores se pueden leer directamente. En Microsoft Project, elija Archivo > Guardar como > XML. No se creó ningún proyecto.
+project-import-mpp-password = Este archivo de Microsoft Project (.mpp) está protegido con contraseña, por lo que su contenido no se puede leer. Quite la contraseña en Microsoft Project y vuelva a intentarlo o guárdelo como XML. No se creó ningún proyecto.
 project-select-project-first = Seleccione primero un proyecto
 project-export-failed = Error al exportar: {error}
 project-name-required = Introduzca un nombre de proyecto
@@ -280,7 +356,13 @@ slides-font-identity-heading = Títulos
 slides-font-identity-body = Texto
 slides-font-identity-mono = Monoespaciado
 docs-no-documents-yet = Aún no hay documentos. Haz clic en + Nuevo.
-docs-table-header-numbered = Encabezado { $number }
+# #3866 — Docs startup: the file area announces progress and offers a way back.
+docs-loading = Cargando documentos…
+docs-auth-required = Inicia sesión de nuevo para abrir tus documentos.
+docs-sign-in = Iniciar sesión
+docs-load-failed = No se pudieron cargar tus documentos.
+docs-retry = Reintentar
+docs-open-failed = No se pudo abrir el documento.
 docs-reference-numbered = Referencia { $number }
 docs-no-references-yet = Aún no hay referencias — añade una abajo y luego inserta una cita.
 docs-presenting = Presentando
@@ -311,6 +393,24 @@ templates-preview-title = Vista previa de plantilla
 
 # semantic i18n key (#2542)
 project-loading-projects = Cargando proyectos...
+
+# semantic i18n key (#2542)
+project-list-empty = No se encontraron proyectos
+
+# semantic i18n key (#2542)
+project-list-load-failed = No se pudieron cargar los proyectos
+
+# semantic i18n key (#2542)
+project-list-error = Error al cargar los proyectos
+
+# semantic i18n key (#2542)
+project-list-retry = Reintentar
+
+# semantic i18n key (#2542)
+project-list-session-expired = Tu sesión expiró. Inicia sesión para ver los proyectos.
+
+# semantic i18n key (#2542)
+project-list-sign-in = Iniciar sesión
 
 # semantic i18n key (#2542)
 project-select-project-title = Selecciona un proyecto
@@ -611,8 +711,17 @@ campaigns-create-list = Crear lista
 # semantic i18n key (#2542)
 hr-management-title = Gestión de RR. HH.
 
-# semantic i18n key (#2542)
-hr-cycle-q1-2025-review = Revisión del T1 2025
+hr-dashboard-cycle = Ciclo de evaluación
+hr-dashboard-source-updated = Datos de origen actualizados
+hr-dashboard-on-leave = De permiso
+hr-sync-incomplete = Respuesta incompleta del panel de RR. HH.
+hr-cycle-unconfigured = No hay un ciclo de evaluación activo (sin configurar)
+hr-refreshed-label = Verificado
+hr-sync-denied-data = Acceso denegado: se muestran los últimos datos autorizados.
+hr-sync-denied = Acceso denegado: los datos de RR. HH. requieren un rol autorizado.
+hr-sync-stale = Desactualizado: la actualización falló; se muestran los últimos datos cargados.
+hr-sync-error = No disponible: no se pudieron cargar los datos de RR. HH.
+hr-sync-partial = Parcial: algunos datos de RR. HH. no se pudieron cargar; es posible que los totales estén incompletos.
 
 # semantic i18n key (#2542)
 hr-tab-recruitment = Reclutamiento
@@ -838,6 +947,18 @@ sheet-formula-placeholder = Introduzca valor o fórmula
 slides-files = Archivos
 
 project-dependency-lag-days = Días de retraso
+project-critical-task = Crítica
+project-dependency-lag = Retraso { $days }
+
+project-more-actions = Más acciones
+project-action-details = Detalles
+project-view-label = Vista
+project-view-gantt = Gantt
+project-view-timeline = Cronología
+project-view-list = Lista
+project-view-board = Tablero
+project-view-resources = Recursos
+project-mobile-actions = Acciones del proyecto
 
 player-seek-back-10 = Retroceder 10 s
 player-play-pause = Reproducir/Pausar
@@ -871,6 +992,7 @@ campaigns-approval-rejected = Rechazado
 campaigns-failed-request-review = No se pudo solicitar la revisión: { $message }
 campaigns-failed-record-approval = No se pudo registrar la aprobación: { $message }
 
+slides-ai-stale-slide = La presentación o la diapositiva cambiaron. Revisa la selección e inténtalo de nuevo.
 slides-deck-prompt-label = Describe una presentación
 slides-deck-prompt-placeholder = ej. logística portuaria, 6 diapositivas
 slides-deck-page-count-placeholder = Diapositivas
@@ -888,6 +1010,20 @@ slides-deck-refine-needed = Escribe primero el comando de refinado.
 slides-deck-refining = Aplicando el refinado…
 slides-deck-refined = Refinado aplicado: {action}
 slides-deck-refine-error = El refinado fue rechazado.
+
+# Slides AI notes proposal (#3845)
+slides-ai-notes-review = Revisar notas de la diapositiva {n}
+slides-ai-notes-preview = Notas del ponente propuestas
+slides-ai-notes-current = Notas actuales
+slides-ai-notes-empty = Sin notas actuales
+slides-ai-notes-apply = Aplicar
+slides-ai-notes-discard = Descartar
+slides-ai-notes-undo = Deshacer
+slides-ai-notes-applying = Aplicando las notas propuestas…
+slides-ai-notes-applied = Notas aplicadas a la diapositiva {n}.
+slides-ai-notes-restoring = Restaurando las notas anteriores…
+slides-ai-notes-undone = Se restauraron las notas anteriores.
+slides-ai-notes-failed = No se pudieron guardar las notas. Inténtalo de nuevo.
 
 # XRM quote/order approval (#3077)
 xrm-approve = Aprobar
@@ -924,9 +1060,17 @@ sheet-recalc-warning-cycle = { $count } de ellas están en un ciclo de referenci
 sheet-recalc-warning-dismiss = Descartar
 slides-deck-no-deck = Abre o crea una presentación antes de refinar una diapositiva.
 slides-deck-prompt-refused = El refinamiento fue rechazado. Prueba otra instrucción.
+slides-deck-read-retry = No se pudo leer la presentación. Tu presentación actual no cambió; inténtalo de nuevo.
+slides-deck-open-from-drive-retry = No se pudo abrir el archivo desde Drive. Tu presentación actual no cambió; inténtalo de nuevo.
+slides-deck-rename-retry = No se pudo cambiar el nombre de la presentación. Tus cambios se conservaron; inténtalo de nuevo.
+slides-retry-action = Inténtalo de nuevo
+slides-save-not-persisted = No guardado — esta presentación aún no tiene copia en el servidor. Tus cambios se conservan; inténtalo de nuevo.
 
 # #3362 — audit fixes
 project-load-failed = No se pudo cargar el proyecto seleccionado.
+project-tasks-load-failed = No se pudieron cargar las tareas de este proyecto.
+project-loading-tasks = Cargando tareas…
+project-loading-resources = Cargando recursos…
 project-not-loaded = Espera a que el proyecto termine de cargar e inténtalo de nuevo.
 
 # #3357 — mobile layouts, contextual draft and denied-action feedback
@@ -941,6 +1085,10 @@ hr-none = No hay registros coincidentes
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 campaigns-service-unavailable = Las campañas no están disponibles ahora. No se envió nada.
+# #4098 — monitor counts only measured activity; missing telemetry is explicit.
+campaigns-metric-not-measured = Sin medición
+campaigns-totals-summary = { $count } campañas
+campaigns-totals-unmeasured = { $count } sin medir — totales parciales
 campaigns-publish-failed = Error al publicar: { $error }
 dashboards-state-denied = No tienes acceso a los paneles.
 dashboards-state-unavailable = Los paneles no están disponibles ahora.
@@ -1003,15 +1151,26 @@ templates-unknown-variable = [variable]
 
 # #3614 — vista previa del impacto antes de que un cambio de plantilla llegue a los mensajes programados.
 templates-impact-title = Mensajes programados afectados
-templates-impact-summary = { $count } mensaje(s) programado(s) todavía usa(n) esta plantilla. Guardar el cambio actualizará lo que enviarán.
+templates-impact-summary = { $count } mensaje(s) programado(s) todavía hace(n) referencia a esta plantilla. Mantienen su contenido fijado hasta que lo vuelvas a fijar.
 templates-impact-checking = Comprobando los mensajes programados afectados…
 templates-impact-failed = No se pudieron comprobar los mensajes programados afectados: { $reason }
-templates-impact-confirm = Guardar y actualizar { $count } mensaje(s)
+templates-impact-confirm = Guardar y volver a fijar { $count } mensaje(s)
 templates-impact-cancel = Seguir editando
 templates-impact-unscheduled = Sin fecha de envío
 templates-impact-status = Estado
 templates-impact-channel = Canal
 templates-impact-scheduled-for = Programado para
+templates-impact-preview-note = Solo vista previa: no se envía ni se encola nada.
+templates-impact-old = Envía actualmente
+templates-impact-proposed = Propuesto
+templates-impact-pinned = Contenido fijado { $version }
+templates-impact-untracked = Sin contenido fijado
+templates-impact-changed = Variables cambiadas: { $vars }
+templates-impact-missing = Variables sin asignar: { $vars }
+templates-impact-approval = La aprobación no se renueva: el contenido propuesto no está cubierto por la aprobación existente.
+templates-impact-back-to-campaign = Volver a la campaña
+campaigns-template-draft-kept = Volver a { $campaign }. Se conserva el borrador de la plantilla.
+campaigns-template-draft-restored = Se restauró el borrador sin guardar de la plantilla { $template }.
 
 # #3593 — nombres de tabla, recuento de resultados y dirección de orden
 table-result-count = { $count } resultados
@@ -1053,6 +1212,27 @@ campaigns-audience-denied = Sin autorización para previsualizar esta audiencia.
 campaigns-audience-unavailable = La vista previa de audiencia no está disponible. La programación sigue bloqueada hasta que vuelva.
 campaigns-audience-load-failed = Las listas no están disponibles. No se pueden mostrar los recuentos.
 campaigns-audience-no-matches = Ningún destinatario elegible coincide con esta audiencia.
+campaigns-audience-ready-frequency = Elegibilidad recalculada: {eligible} elegibles, {held} retenidos por el límite de frecuencia, {excluded} excluidos.
+campaigns-frequency-title = Frecuencia de contacto
+campaigns-frequency-hint = Cuenta entregas válidas entre campañas dentro de la ventana móvil. La vista previa no reserva envíos.
+campaigns-frequency-enable = Aplicar un límite móvil de contacto
+campaigns-frequency-legend = Política móvil
+campaigns-frequency-limit = Mensajes por contacto
+campaigns-frequency-window = Ventana móvil (días)
+campaigns-frequency-eligible = elegibles
+campaigns-frequency-held = retenidos por frecuencia
+campaigns-frequency-suppressed = excluidos por consentimiento
+campaigns-frequency-sample = Contactos retenidos por el límite de frecuencia
+campaigns-frequency-calculating = Recalculando entregas recientes…
+campaigns-frequency-stale = La elegibilidad por frecuencia está desactualizada. Recalcula antes de programar.
+campaigns-frequency-unavailable = No se pudieron calcular los recuentos de frecuencia. La programación queda bloqueada hasta que vuelvan.
+campaigns-frequency-ready = {eligible} elegibles, {held} retenidos por el límite de frecuencia, {suppressed} excluidos por consentimiento.
+campaigns-frequency-next = El próximo contacto será elegible el {time}.
+campaigns-frequency-none-next = Ningún contacto retenido tiene una elegibilidad posterior.
+campaigns-frequency-none-held = Todos los contactos coincidentes siguen dentro del límite.
+campaigns-frequency-held-item = {name} — retenido por frecuencia ({exposure} de {limit}), elegible de nuevo el {time}.
+campaigns-frequency-roster = {matched} coincidentes, {eligible} elegibles tras el límite de frecuencia.
+campaigns-frequency-validation-stale = La elegibilidad por frecuencia está desactualizada. Recalcula antes de programar.
 campaigns-validation-content = Añada contenido al mensaje antes de programar.
 campaigns-validation-denied = Se denegó la vista previa de audiencia; no se permite programar.
 campaigns-validation-unavailable = No se pudo verificar la elegibilidad; no se permite programar.
@@ -1101,7 +1281,8 @@ project-blockers-chat = Summarize the blockers for this milestone
 project-blockers-context = Project {project} · milestone {milestone}
 project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
 project-blockers-placeholder = Ask about the blockers in this project
-project-blockers-stale = The project changed, so the draft was not created.
+project-blockers-stale = The project changed. Select the milestone again; the draft was not created.
+project-blockers-no-milestone = Select a milestone before summarizing its blockers.
 campaigns-image-need-prompt = Describe primero la imagen.
 campaigns-image-applied = Imagen generada: se aplica automáticamente a la vista previa de {channel}.
 campaigns-image-regenerate-prompt = ¿Nuevo prompt para esta imagen (regenerar)?
@@ -1136,3 +1317,186 @@ collab-undo-slide = Slide { $index }
 collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
+sheet-open-failed-kept = El libro anterior sigue abierto y no se ha modificado. Reintenta abrir el archivo solicitado.
+
+# Worksheet rename and cell-note dialogs (#3794)
+sheet-tab-rename-title = Rename worksheet
+sheet-tab-rename-action = Rename
+sheet-tab-rename-empty = Enter a worksheet name.
+sheet-tab-rename-duplicate = A worksheet with that name already exists.
+sheet-tab-rename-error = The worksheet could not be renamed. Try again.
+sheet-tab-rename-offline = You are offline. The worksheet was not renamed.
+sheet-note-add = Add note
+sheet-note-edit = Edit note
+sheet-note-clear = Clear note
+sheet-note-clear-error = The note could not be cleared. Try again.
+sheet-note-comment = Note
+sheet-note-empty = No note on this cell.
+sheet-note-error = The note could not be saved. Try again.
+sheet-note-offline = You are offline. The note was not saved.
+sheet-note-prompt = Note text
+sheet-note-save = Save note
+sheet-note-dialog-title = Note on { $ref }
+docs-ai-prompt-required = Escribe una instrucción antes de pedir a la IA.
+sheet-cell-update-failed = No se pudo actualizar {cell}. Se mantuvo el valor anterior.
+sheet-cell-update-queued = {cell} aún no se guardó: el cambio está en cola para la próxima conexión.
+sheet-cell-update-stale = No se pudo actualizar {cell}. El libro cambió primero, así que se mantuvo el valor anterior.
+
+# #3745 — inclusive task duration and the computed schedule values
+project-days-value = { $days }d
+project-analysis-title = Análisis del cronograma
+project-analysis-late-start = Inicio tardío
+project-analysis-late-finish = Fin tardío
+project-analysis-total-float = Holgura total
+project-analysis-free-float = Holgura libre
+project-analysis-elapsed-span = Duración total
+open-chat = Abrir el chat
+preview-recent-title = Vistas previas recientes
+entity-chat-suggestions-loading = Preparando sugerencias…
+entity-chat-suggestions-unavailable = Sugerencias no disponibles: usa Abrir el chat o escribe tu propia pregunta.
+entity-chat-suggestions-ready = Sugerencias
+mail-inline-completion = Sugerir siguientes palabras
+entity-chat-contextual-title = Preguntar sobre {app}
+entity-chat-open-conversation = Abrir el chat
+entity-chat-context-label = Contexto usado en esta pregunta
+entity-chat-suggestions = Sugerencias
+mail-inline-insert = Insertar sugerencia
+vision-copied = Copiado al portapapeles
+vision-copy-all = Copiar todo
+vision-copy-empty = Selecciona texto primero
+vision-copy-failed = No se pudo copiar el texto
+vision-copy-selection = Copiar selección
+vision-mode-unavailable = Este modo aún no está disponible; usa Leer texto.
+vision-recognized-text = Texto reconocido
+vision-revert-text = Revertir
+vision-text-reverted = Texto revertido
+
+vision-word-review-heading = Revisar palabras dudosas
+vision-word-review-threshold = Revisar palabras por debajo de {percent} % de confianza
+vision-word-review-threshold-explanation = Solo se ponen en cola las palabras puntuadas por el motor por debajo de este umbral. Una puntuación ausente nunca se trata como cero.
+vision-word-review-remaining = {count} por revisar
+vision-word-review-done = No quedan palabras dudosas en esta ejecución.
+vision-word-review-current = Texto actual
+vision-word-review-original = Texto original
+vision-word-review-position = Palabra {position} de {total}
+vision-word-review-confidence = Puntuación del motor: {percent} %
+vision-word-review-location = Área de origen: izquierda {left} %, arriba {top} %, ancho {width} %, alto {height} %
+vision-word-review-no-region = No se registró un área de origen para esta palabra.
+vision-word-review-next = Siguiente palabra dudosa
+vision-word-review-keep = Mantener original
+vision-word-review-correct = Corregir
+vision-word-review-undo = Deshacer
+vision-word-review-redo = Rehacer
+vision-word-review-unscored-heading = Palabras sin puntuación
+vision-word-review-unscored-hint = Estas palabras no tienen puntuación del motor, así que no se clasifican. Seleccione una y compruébela con el origen.
+vision-word-review-no-score = Sin puntuación
+vision-word-review-trail-heading = Historial de correcciones
+vision-word-review-trail-count = {count} corregidas
+vision-word-review-select = Revisar esta palabra
+video-image-to-video-check-status = Comprobar estado
+video-image-to-video-job-restored = Un clip anterior sigue disponible. Usa Comprobar estado para leerlo.
+video-image-to-video-new-clip = Crear otro clip
+video-image-to-video-status-error = Aún no se pudo comprobar este clip. Inténtalo de nuevo.
+vibe-git-no-files-selected = Selecciona al menos un archivo antes de confirmar.
+plugins-find-placeholder = Nombre o comando
+plugins-find-label = Buscar un plugin o comando
+plugins-find-empty = Ningún plugin o comando instalado coincide con esta búsqueda.
+o365-empty-folder-title = La carpeta está vacía
+editor-save-verify-failed = No se pudo verificar la última versión del archivo. No se escribieron cambios.
+editor-save-ahead = Guardado. Las ediciones más recientes siguen sin guardar.
+vibe-deploy-start-failed = Error al iniciar el despliegue de
+vibe-deploy-error = Error de despliegue en
+vibe-db-no-table = ninguna tabla seleccionada
+video-image-to-video-history-no-match = Ningún clip completado coincide con esta búsqueda.
+video-image-to-video-history-search = Buscar un clip completado
+video-image-to-video-history-search-placeholder = Buscar plantilla o prompt
+video-image-to-video-history-unknown = Clip de movimiento
+video-image-to-video-selection-expired = La plantilla anterior ya no está disponible. Elige una nueva plantilla.
+video-image-to-video-history-empty = Aún no se ha generado ningún clip.
+video-image-to-video-history-error = No se pudieron cargar los clips recientes. Inténtalo de nuevo.
+video-image-to-video-history-failed = Este clip no está disponible.
+video-image-to-video-history-loading = Cargando clips recientes…
+
+# #3799 — Sheet task dialogs: rename worksheet and cell note.
+sheet-tab-rename-description = Cambia el nombre de “{ $name }” en “{ $sheet }”. Las celdas, notas y el formato se mantienen.
+sheet-tab-rename-field = Nombre de la hoja
+sheet-tab-rename-hint = Hasta 31 caracteres. Los nombres deben ser únicos en este libro.
+sheet-tab-rename-too-long = Usa 31 caracteres o menos.
+sheet-tab-rename-duplicate-name = Ya existe una hoja llamada “{ $name }”.
+sheet-note-description = La nota está adjunta a { $ref } y es visible para todos los que puedan abrir este libro.
+sheet-note-field = Nota
+sheet-note-hint = Sé breve. Usa Borrar nota en el menú de la celda para quitarla.
+sheet-note-required = Escribe una nota o usa Borrar nota para quitarla.
+
+# #4109 — HR review progress: participant roster, private drafts and agreed follow-ups.
+
+hr-review-progress-title = Progreso de las evaluaciones
+hr-review-progress-hint = Abre a una persona para leer las evidencias fechadas, añadir tu aportación y acordar los seguimientos.
+hr-review-roster-title = Lista de evaluaciones
+hr-review-loading = Cargando evaluaciones…
+hr-review-load-error = No se pudieron cargar las evaluaciones.
+hr-review-retry = Reintentar
+hr-review-count = {done} de {total} evaluaciones completadas
+hr-review-empty-cycle = No hay un ciclo de evaluación activo. Inicia un ciclo para abrir la lista.
+hr-review-empty-roster = Aún no hay empleados inscritos en este ciclo.
+hr-review-stage-self = Autoevaluación
+hr-review-stage-manager = Evaluación del gerente
+hr-review-stage-revision = Revisión solicitada
+hr-review-stage-completed = Completada
+hr-review-pending-you = Pendiente de tu aportación
+hr-review-employee-id = ID del empleado
+hr-review-reviewer = Evaluador
+hr-review-reviewer-change = Cambiar evaluador
+hr-review-private-restricted = Las notas privadas solo son visibles para el empleado y el evaluador asignado.
+hr-review-dated-evidence = Evidencias fechadas
+hr-review-evidence-empty = Aún no hay evidencias registradas.
+hr-review-employee-input = Aportación del empleado
+hr-review-employee-input-hint = Este borrador permanece privado hasta que lo compartas.
+hr-review-manager-feedback = Comentarios del gerente
+hr-review-manager-feedback-hint = Comparte los comentarios para que el empleado pueda leerlos.
+hr-review-private-draft = Borrador privado
+hr-review-shared = Compartido
+hr-review-not-shared = Aún no compartido
+hr-review-share = Compartir con el evaluador
+hr-review-share-feedback = Compartir los comentarios con el empleado
+hr-review-save-draft = Guardar borrador
+hr-review-save-feedback = Guardar comentarios
+hr-review-acknowledge = Confirmar recepción
+hr-review-agree = De acuerdo
+hr-review-disagree = En desacuerdo
+hr-review-agreement-separate = Confirmar la recepción no significa estar de acuerdo.
+hr-review-acknowledged = Recepción confirmada el {date}
+hr-review-followups = Objetivos de seguimiento acordados
+hr-review-followup-title = Objetivo de seguimiento
+hr-review-followup-owner = Responsable
+hr-review-followup-due = Fecha límite
+hr-review-followup-add = Añadir seguimiento
+hr-review-followup-empty = Aún no hay seguimientos acordados.
+hr-review-followup-required = Un seguimiento necesita un objetivo, un responsable y una fecha.
+hr-review-followup-open = Abierto
+hr-review-followup-done = Hecho
+hr-review-followup-reopen = Reabrir
+hr-review-followup-owned-by = Responsable: {owner}
+hr-review-followup-due-on = Vence: {date}
+hr-review-request-revision = Solicitar revisión
+hr-review-finalize = Finalizar evaluación
+hr-review-stale = Esta evaluación cambió en otro lugar. Tu texto se conserva.
+hr-review-interrupted = Guardado interrumpido: tu texto sigue aquí.
+hr-review-resume = Reanudar guardado
+hr-review-actions-error = No se pudo guardar la acción de la evaluación.
+
+# CI i18n remediation
+editor-background-conflict = This file has a pending version conflict
+editor-recovery-title = RECOVERY
+editor-compare-more = Show more
+editor-compare-no-changes = No changes
+editor-compare-page = Page
+editor-conflict-postponed = Conflict postponed
+editor-conflict-recheck = Recheck conflict
+editor-draft-available = Draft available
+editor-draft-base-revision = Base revision
+editor-draft-discard = Discard draft
+editor-draft-restore = Restore draft
+editor-draft-restored = Draft restored
+editor-draft-server-changed = The server file changed
+editor-draft-unavailable = Draft unavailable

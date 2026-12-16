@@ -1,4 +1,4 @@
-@import url("/suite/analytics/analytics-dashboard-metric.css");
+@import url("/suite/analytics/analytics-dashboard-metric.css?v=2");
 
 
 .chart-btn:hover {
@@ -223,3 +223,96 @@
     margin: 0 0 1rem 0;
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+.analytics-container {
+    container-type: inline-size;
+}
+
+.analytics-container :is(.header-title, .header-actions, .analytics-main, .chart-panel) {
+    min-inline-size: 0;
+}
+
+.analytics-container .analytics-header,
+.analytics-container .header-actions,
+.analytics-container .chart-header {
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+
+.analytics-container .time-selector {
+    max-inline-size: 100%;
+    min-block-size: 44px;
+}
+
+.analytics-container :is(.time-selector, .btn-refresh, .chart-btn):focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.analytics-container .chart-actions .chart-btn,
+.analytics-period-info .chart-btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+}
+
+.analytics-period-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding: 0 var(--id-space-3) var(--id-space-2);
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+    overflow-wrap: anywhere;
+}
+
+.analytics-period-info .chart-btn[hidden] {
+    display: none;
+}
+
+@container (max-width: 900px) {
+    .analytics-container .analytics-layout,
+    .analytics-container .charts-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .analytics-container :is(.metrics-sidebar, .activity-sidebar) {
+        display: none;
+    }
+}
+
+[data-period-panel] > .chart-container {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    inline-size: 100%;
+    min-inline-size: 0;
+    block-size: 100%;
+    padding: 0;
+    gap: var(--id-space-2);
+}
+
+[data-period-panel] .chart-container > svg {
+    inline-size: 100%;
+    block-size: 100%;
+}
+
+[data-period-panel] .chart-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 1px;
+    min-inline-size: 0;
+}
+
+[data-period-panel] .chart-bar {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    background: var(--id-accent);
+}
+
+[data-period-panel] .chart-labels {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    column-gap: var(--id-space-1);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}

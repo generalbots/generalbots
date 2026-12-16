@@ -35,7 +35,7 @@ END IF
 ' Check if contact exists, create if not
 contact_id = ""
 IF contact_email THEN
-    existing = GET "/api/crm/contacts?search=" + contact_email
+    existing = GET "/api/xrm/contacts?search=" + contact_email
     IF UBOUND(existing) > 0 THEN
         contact_id = FIRST(existing).id
         TALK "Contato encontrado: " + FIRST(existing).first_name + " " + FIRST(existing).last_name
@@ -48,7 +48,7 @@ IF contact_email THEN
         first_name = FIRST(parts)
         last_name = LAST(parts)
 
-        new_contact = POST "/api/crm/contacts", #{
+        new_contact = POST "/api/xrm/contacts", #{
             first_name: first_name,
             last_name: last_name,
             email: contact_email,
@@ -63,11 +63,11 @@ END IF
 ' Check if account exists, create if not
 account_id = ""
 IF company THEN
-    existing_acc = GET "/api/crm/accounts?search=" + company
+    existing_acc = GET "/api/xrm/accounts?search=" + company
     IF UBOUND(existing_acc) > 0 THEN
         account_id = FIRST(existing_acc).id
     ELSE
-        new_account = POST "/api/crm/accounts", #{
+        new_account = POST "/api/xrm/accounts", #{
             name: company
         }
         account_id = new_account.id
@@ -76,7 +76,7 @@ IF company THEN
 END IF
 
 ' Create the deal
-deal = POST "/api/crm/deals", #{
+deal = POST "/api/xrm/deals", #{
     title: title,
     value: value,
     stage: stage,

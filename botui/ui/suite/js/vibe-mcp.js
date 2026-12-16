@@ -3,6 +3,30 @@ window.vibeMcp = window.vibeMcp || {
         this.refreshServers();
     },
 
+    /* #4150 — Vibe never resolves or forwards a bearer token. The HttpOnly
+     * session cookie authenticates the request; the shared GBSession
+     * transport owns same-origin enforcement and CSRF. A missing transport is
+     * not a reason to fall back to Web Storage. */
+    request: function (path, options) {
+        const session = window.GBSession;
+        if (session && typeof session.fetchCookie === "function") {
+            return session.fetchCookie(path, options || {});
+        }
+        const init = Object.assign({ credentials: "same-origin", redirect: "error" }, options || {});
+        const headers = Object.assign({}, init.headers || {});
+        Object.keys(headers).forEach(function (name) {
+            if (/^(?:authorization|x-session-id)$/i.test(name)) delete headers[name];
+        });
+        const csrf = window.GBSecurity && typeof window.GBSecurity.getCsrfToken === "function"
+            ? window.GBSecurity.getCsrfToken()
+            : null;
+        if (csrf && !headers["X-CSRF-Token"]) headers["X-CSRF-Token"] = csrf;
+        init.headers = headers;
+        const native = document.__gbNativeSessionFetch;
+        if (typeof native === "function") return native.call(window, path, init);
+        return fetch(path, init);
+    },
+
     refreshServers: async function() {
         const listContainer = document.getElementById('mcpServerList');
         if (listContainer) {
@@ -10,10 +34,9 @@ window.vibeMcp = window.vibeMcp || {
         }
 
         try {
-            const headers = { 'Content-Type': 'application/json' };
-            const token = localStorage.getItem('gb-access-token') || sessionStorage.getItem('gb-access-token') || '';
-            if (token) headers['Authorization'] = 'Bearer ' + token;
-            const response = await fetch('/api/sources/mcp', { headers });
+            const response = await this.request('/api/sources/mcp', {
+                headers: { 'Content-Type': 'application/json' }
+            });
             if (!response.ok) throw new Error('Failed to fetch MCP servers (HTTP ' + response.status + ')');
             const contentType = response.headers.get('content-type') || '';
             if (!contentType.includes('application/json')) {
@@ -42,10 +65,10 @@ window.vibeMcp = window.vibeMcp || {
 
     toggleServer: async function(name, enable) {
         try {
-            const response = await fetch(`/api/sources/mcp/${encodeURIComponent(name)}/${enable ? 'enable' : 'disable'}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' }
-            });
+            const response = await this.request(
+                `/api/sources/mcp/${encodeURIComponent(name)}/${enable ? 'enable' : 'disable'}`,
+                { method: 'POST', headers: { 'Content-Type': 'application/json' } }
+            );
             if (response.ok) {
                 this.refreshServers();
             } else {

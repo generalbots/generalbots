@@ -1,0 +1,206 @@
+/* #4087 — manual recurring tasks: repeat controls, occurrence preview and
+   series scope. All colours, spacing, radii and motion come from the identity
+   tokens; the panel follows the Assistant toolbar hierarchy (label, field,
+   readable rule, then the occurrence list). */
+
+.task-repeat-group {
+  margin-top: var(--id-space-4, 16px);
+}
+
+.task-repeat-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-3, 12px);
+  min-width: 0;
+}
+
+.task-repeat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--id-space-3, 12px);
+}
+
+.task-repeat-field {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.task-repeat-field[hidden] {
+  display: none;
+}
+
+.task-repeat-field label {
+  display: block;
+  margin-bottom: var(--id-space-1, 4px);
+  font-size: var(--id-text-xs, 12px);
+  font-weight: 500;
+  color: var(--id-muted);
+}
+
+.task-repeat-field input,
+.task-repeat-field select {
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+  padding: var(--id-space-2, 8px) var(--id-space-3, 12px);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control, 8px);
+  background: var(--id-surface-solid, var(--id-surface));
+  color: var(--id-text);
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.task-repeat-field input:focus-visible,
+.task-repeat-field select:focus-visible,
+.task-occurrence input:focus-visible,
+.task-series-cancel:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.task-repeat-rule {
+  color: var(--id-muted);
+  font-size: var(--id-text-sm, 13px);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.task-occurrence-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2, 8px);
+  min-width: 0;
+}
+
+.task-occurrence {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) auto minmax(180px, 1fr);
+  align-items: center;
+  gap: var(--id-space-2, 8px);
+  padding: var(--id-space-3, 12px);
+  border: 1px solid var(--id-line-soft, var(--id-line));
+  border-radius: var(--id-radius-card, 10px);
+  background: var(--id-fill, var(--id-surface));
+  min-width: 0;
+}
+
+.task-occurrence-when {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--id-text);
+  font-size: var(--id-text-sm, 13px);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.task-occurrence-moved {
+  color: var(--id-muted);
+  font-size: var(--id-text-xs, 12px);
+  font-weight: 400;
+}
+
+.task-occurrence-skip,
+.task-occurrence-move {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2, 8px);
+  min-height: 44px;
+  color: var(--id-text);
+  font-size: var(--id-text-sm, 13px);
+  white-space: nowrap;
+}
+
+.task-occurrence-skip input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--id-accent);
+}
+
+.task-occurrence-move span {
+  color: var(--id-muted);
+}
+
+.task-occurrence-move input {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--id-space-2, 8px);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control, 8px);
+  background: var(--id-surface-solid, var(--id-surface));
+  color: var(--id-text);
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.task-occurrence-empty {
+  padding: var(--id-space-3, 12px);
+  border: 1px dashed var(--id-line);
+  border-radius: var(--id-radius-card, 10px);
+  color: var(--id-muted);
+  font-size: var(--id-text-sm, 13px);
+  overflow-wrap: anywhere;
+}
+
+.task-edit-series {
+  padding: var(--id-space-3, 12px);
+  border: 1px solid var(--id-line-soft, var(--id-line));
+  border-radius: var(--id-radius-card, 10px);
+  background: var(--id-fill, var(--id-surface));
+}
+
+.task-edit-series[hidden] {
+  display: none;
+}
+
+.task-edit-series > label:first-child {
+  color: var(--id-ink);
+  font-size: var(--id-text-sm, 13px);
+  font-weight: 600;
+}
+
+#task-edit-series-summary {
+  color: var(--id-text);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.task-edit-series select {
+  width: 100%;
+  min-height: 44px;
+}
+
+.task-series-cancel {
+  min-height: 44px;
+  margin-top: var(--id-space-2, 8px);
+}
+
+@media (max-width: 550px) {
+  .task-repeat-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .task-occurrence {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .task-occurrence-move {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 390px) {
+  .task-occurrence,
+  .task-edit-series {
+    padding: var(--id-space-2, 8px);
+  }
+
+  .task-series-cancel {
+    width: 100%;
+  }
+}

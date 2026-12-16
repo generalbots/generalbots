@@ -17,21 +17,6 @@
         else console.error(where, err);
     }
 
-    function accessToken() {
-        try {
-            if (typeof window.getGBAccessToken === "function") {
-                var token = window.getGBAccessToken();
-                if (token) return token;
-            }
-        } catch (e) {
-            logError(e, "terminal.token");
-        }
-        return localStorage.getItem("gb-access-token") ||
-            sessionStorage.getItem("gb-access-token") ||
-            localStorage.getItem("gb_token") ||
-            sessionStorage.getItem("gb_token") || "";
-    }
-
     function capabilityMessage() {
         var cfg = window.productConfig;
         if (cfg && cfg.terminal_available === false) {
@@ -59,9 +44,9 @@
 
     function authHeaders(json) {
         var headers = json ? { "Content-Type": "application/json" } : {};
-        var token = accessToken();
-        if (token) headers.Authorization = "Bearer " + token;
-        return headers;
+        var security = window.GBSecurity;
+        return security && typeof security.buildAuthHeaders === "function"
+            ? security.buildAuthHeaders(headers) : headers;
     }
 
     async function resolveUserVm() {

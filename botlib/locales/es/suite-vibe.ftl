@@ -138,6 +138,19 @@ vibe-run-telemetry = telemetría de ejecución
 # -----------------------------------------------------------------------------
 vibe-db-env-production = producción
 vibe-db-env-dev = desarrollo (gemelo _dev)
+vibe-db-export-all = Exportar CSV
+vibe-db-export-page = Exportar página actual
+vibe-db-query-heading = Resultado de la consulta
+vibe-db-query-empty = La consulta no devolvió filas.
+vibe-db-query-error = Error de consulta: { $detail }
+vibe-db-query-failed = falló
+vibe-db-affected-rows = { $count } filas afectadas
+vibe-db-saved-cell = guardado { $col } = { $value }
+vibe-db-export-failed = Error al exportar: { $detail }
+vibe-np-runtime-summary = Entorno de ejecución seleccionado: { $runtime }
+vibe-np-runtime-summary-plain = Entorno de ejecución seleccionado: { $runtime }
+vibe-np-runtime-changed = { $from } no está disponible para { $kind }; entorno cambiado a { $to }. Volver a { $previous } restaura { $from }.
+vibe-np-runtime-required = Elige un entorno de ejecución compatible con este proyecto.
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = Acciones del proyecto

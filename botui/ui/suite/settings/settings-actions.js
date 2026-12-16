@@ -5,7 +5,7 @@
         } else if (window.openDeepLink) {
             window.openDeepLink('integrations', params);
         } else {
-            var w = window.open('/suite/desktop.html?app=integrations', '_blank', 'noopener,noreferrer'); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openIntegrationsWindow") : console.error("openIntegrationsWindow", e); } }
+            window.GBOpen.app('integrations', {});
         }
         return false;
     };
@@ -16,21 +16,17 @@
         } else if (window.openDeepLink) {
             window.openDeepLink('about', {});
         } else {
-            var w = window.open('/suite/desktop.html?app=about', '_blank', 'noopener,noreferrer'); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openAboutWindow") : console.error("openAboutWindow", e); } }
+            window.GBOpen.app('about', {});
         }
         return false;
     };
 
     window.__gbDirectoryIssuer = null;
     (function () {
-        var token = "";
-        try {
-            token = localStorage.getItem("gb-access-token") ||
-                sessionStorage.getItem("gb-access-token") ||
-                localStorage.getItem("management_token") ||
-                "";
-        } catch (e) { token = ""; }
-        var headers = token ? { Authorization: "Bearer " + token } : {};
+        var headers = {};
+        if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+            headers = window.GBSecurity.buildAuthHeaders(headers);
+        }
         fetch('/api/auth/directory-config', { headers: headers, cache: 'no-store' })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (cfg) {
@@ -45,7 +41,7 @@
             ? window.__gbDirectoryIssuer + (window.__gbDirectoryIssuer.indexOf('/ui') === -1 ? '/ui/console' : '')
             : null;
         if (target) {
-            var w = window.open(target, '_blank', 'noopener,noreferrer'); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openZitadelConsole") : console.error("openZitadelConsole", e); } }
+            var w = window.GBOpen.external(target); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openZitadelConsole") : console.error("openZitadelConsole", e); } }
         } else {
             if (typeof showToast === 'function') {
                 showToast('Directory address unavailable', 'error');
@@ -363,7 +359,7 @@
         if (!base) {
             base = (window.location.origin || '').replace(/:(3000|8080)$/, ':4000');
         }
-        var w = window.open(base.replace(/\/$/, '') + '/cloud/billing', '_blank', 'noopener,noreferrer'); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openCloudBilling") : console.error("openCloudBilling", e); } }
+        var w = window.GBOpen.external(base.replace(/\/$/, '') + '/cloud/billing'); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openCloudBilling") : console.error("openCloudBilling", e); } }
         return false;
     };
 

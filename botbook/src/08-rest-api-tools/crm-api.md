@@ -1,18 +1,20 @@
-# CRM API 🟡 BETA
+# XRM API (formerly CRM) 🟡 BETA
 
-> **The HTTP contract behind the CRM (Sales) app.** The route list is generated
-> from the router — [API / crm](./generated/api-crm.md) — and this page documents
-> the bodies, answers and record model.
+> **The HTTP contract behind the XRM (Sales) app.** The route list is generated
+> from the router — [API / xrm](./generated/api-xrm.md) — and this page documents
+> the bodies, answers and record model. The pre-#3329 `/api/crm/*` prefix is a
+> `410 Gone` tombstone that names the canonical `/api/xrm/*` path.
 
-The code is `botserver/crates/botcontacts/` (contacts, accounts, leads, deals,
-opportunities, activities, pipeline stages, audit) plus
+The code is `botserver/crates/botxrm/` (contacts, accounts, leads, deals,
+opportunities, activities, pipeline stages, audit), `botserver/crates/botmarketing/`
+(campaigns, lists, templates), `botserver/crates/botemail/` (contact lookup) and
 `botserver/crates/botsales/` (quotes and orders, mounted under the same prefix).
 There is no `botcrm` crate. Every route is mounted by
-`configure_all_routes()` in `botserver/crates/botcontacts/src/routes.rs:1-100`
-under the `contacts` feature
-(`botserver/src/main_module/routes/feature_merge_office/api_surfaces.rs:177-204`).
+`configure_all_routes()` in `botserver/crates/botxrm/src/routes.rs` plus the
+feature routers merged by
+`botserver/src/main_module/routes/feature_merge_office/api_surfaces.rs`.
 `/api/sales/*` is retired: it answers `410 Gone` with a `canonical` hint
-(`botserver/crates/botsales/src/routes.rs:25-82`).
+(`botserver/crates/botxrm/src/routes_sales.rs`).
 
 > **The generated page over-reports methods.** `scripts/gen_api_reference.py`
 > reads every verb in the 400 characters after a `.route(` call
@@ -61,14 +63,14 @@ prefix only decides which fields the caller sends and how the row is classified:
 
 | Entity | Table | Routes operate on |
 |---|---|---|
-| Contact | `crm_contacts` | `/api/crm/contacts*` |
-| Account | `crm_accounts` | `/api/crm/accounts*` |
-| Lead | `crm_deals` (no `lead_id`, a lead stage) | `/api/crm/leads*` |
-| Deal | `crm_deals` | `/api/crm/deals*` |
-| Opportunity | `crm_deals` (advanced stage, or `lead_id` set) | `/api/crm/opportunities*` |
-| Pipeline stage | `crm_pipeline_stages` | `/api/crm/pipeline/stages*` |
-| Activity | `crm_activities` | `/api/crm/activities*` |
-| Audit row | `crm_audit_logs` | `/api/crm/audit` |
+| Contact | `crm_contacts` | `/api/xrm/contacts*` |
+| Account | `crm_accounts` | `/api/xrm/accounts*` |
+| Lead | `crm_deals` (no `lead_id`, a lead stage) | `/api/xrm/leads*` |
+| Deal | `crm_deals` | `/api/xrm/deals*` |
+| Opportunity | `crm_deals` (advanced stage, or `lead_id` set) | `/api/xrm/opportunities*` |
+| Pipeline stage | `crm_pipeline_stages` | `/api/xrm/pipeline/stages*` |
+| Activity | `crm_activities` | `/api/xrm/activities*` |
+| Audit row | `crm_audit_logs` | `/api/xrm/audit` |
 
 The classification is a fixed list, not a query on `won`:
 `LEAD_STAGES = ["new", "lead", "contacted"]` and
@@ -83,7 +85,7 @@ reads it; the opportunity routes create and return `CrmDeal` rows.
 |---|---|
 | Read or create a record | The resource JSON itself, no envelope |
 | List | A bare array |
-| A list that paginates | The same array; contacts, accounts, leads, opportunities and activities also send `X-Total-Count`, while `/api/crm/deals` honours `limit`/`offset` without the header |
+| A list that paginates | The same array; contacts, accounts, leads, opportunities and activities also send `X-Total-Count`, while `/api/xrm/deals` honours `limit`/`offset` without the header |
 | Successful delete | `204 No Content`, no body |
 | Validation failure | `400` and a **plain-text** message (`(StatusCode, String)`), not JSON |
 | Record missing in this branch | `404` and a plain-text message |
@@ -96,14 +98,14 @@ reads it; the opportunity routes create and return `CrmDeal` rows.
 
 | Method | Path | Body / query | Answer |
 |---|---|---|---|
-| GET | `/api/crm/contacts` | `search`, `status`, `limit` (default 50), `offset` | `CrmContact[]` + `X-Total-Count` |
-| POST | `/api/crm/contacts` | `CreateContactRequest` | `CrmContact` |
-| GET | `/api/crm/contacts/:id` | — | `CrmContact` |
-| PUT | `/api/crm/contacts/:id` | `UpdateContactRequest` | `CrmContact` |
-| DELETE | `/api/crm/contacts/:id` | — | `204` |
-| POST | `/api/crm/contacts/bulk` | `{ids[], action, owner_id?}` | `{updated, deleted, failed[]}` |
-| GET | `/api/crm/contacts/export` | — | `text/csv` |
-| POST | `/api/crm/contacts/import` | CSV body, or JSON rows | `CsvImportReport` |
+| GET | `/api/xrm/contacts` | `search`, `status`, `limit` (default 50), `offset` | `CrmContact[]` + `X-Total-Count` |
+| POST | `/api/xrm/contacts` | `CreateContactRequest` | `CrmContact` |
+| GET | `/api/xrm/contacts/:id` | — | `CrmContact` |
+| PUT | `/api/xrm/contacts/:id` | `UpdateContactRequest` | `CrmContact` |
+| DELETE | `/api/xrm/contacts/:id` | — | `204` |
+| POST | `/api/xrm/contacts/bulk` | `{ids[], action, owner_id?}` | `{updated, deleted, failed[]}` |
+| GET | `/api/xrm/contacts/export` | — | `text/csv` |
+| POST | `/api/xrm/contacts/import` | CSV body, or JSON rows | `CsvImportReport` |
 
 `CreateContactRequest` (`botserver/crates/botcontacts/src/requests.rs:6-20`) is
 `first_name`, `last_name`, `email`, `phone`, `mobile`, `company`, `job_title`,
@@ -136,11 +138,11 @@ the caller's branch.
 
 | Method | Path | Body / query | Answer |
 |---|---|---|---|
-| GET | `/api/crm/accounts` | `search`, `limit`, `offset` | `CrmAccount[]` + `X-Total-Count` |
-| POST | `/api/crm/accounts` | `CreateAccountRequest` | `CrmAccount` |
-| GET | `/api/crm/accounts/:id` | — | `CrmAccount` |
-| PUT | `/api/crm/accounts/:id` | `UpdateAccountRequest` | `CrmAccount` |
-| DELETE | `/api/crm/accounts/:id` | — | `204`, or `409` while deals reference it |
+| GET | `/api/xrm/accounts` | `search`, `limit`, `offset` | `CrmAccount[]` + `X-Total-Count` |
+| POST | `/api/xrm/accounts` | `CreateAccountRequest` | `CrmAccount` |
+| GET | `/api/xrm/accounts/:id` | — | `CrmAccount` |
+| PUT | `/api/xrm/accounts/:id` | `UpdateAccountRequest` | `CrmAccount` |
+| DELETE | `/api/xrm/accounts/:id` | — | `204`, or `409` while deals reference it |
 
 `CreateAccountRequest` requires `name` and accepts `website`, `industry`,
 `employees_count`, `phone`, `email`, `annual_revenue`, `address_line1`,
@@ -159,16 +161,16 @@ the account (`handlers/accounts.rs:339-352`).
 
 | Method | Path | Body / query | Answer |
 |---|---|---|---|
-| GET | `/api/crm/leads` | `stage`, `search`, `source`, `department_id`, `limit`, `offset` | `CrmDeal[]` + `X-Total-Count` |
-| POST | `/api/crm/leads` | `CreateLeadForm` | `CrmDeal` |
-| GET | `/api/crm/leads/:id` | — | `CrmDeal` |
-| PUT | `/api/crm/leads/:id` | `UpdateLeadRequest` | `CrmDeal` |
-| DELETE | `/api/crm/leads/:id` | — | `204`, or `409` while it backs a conversion |
-| PUT | `/api/crm/leads/:id/stage` | **query** `?stage=` | `CrmDeal` |
-| POST | `/api/crm/leads/:id/convert` | no body | the created `CrmDeal` (opportunity) |
-| POST | `/api/crm/leads/bulk` | `{ids[], action, stage?, owner_id?}` | `{updated, deleted, failed[]}` |
-| GET | `/api/crm/leads/export` | same filters as the list | `text/csv`, capped at 50 000 rows |
-| POST | `/api/crm/leads/import` | CSV body, or JSON rows; `?dry_run=true` validates only | `CsvImportReport` |
+| GET | `/api/xrm/leads` | `stage`, `search`, `source`, `department_id`, `limit`, `offset` | `CrmDeal[]` + `X-Total-Count` |
+| POST | `/api/xrm/leads` | `CreateLeadForm` | `CrmDeal` |
+| GET | `/api/xrm/leads/:id` | — | `CrmDeal` |
+| PUT | `/api/xrm/leads/:id` | `UpdateLeadRequest` | `CrmDeal` |
+| DELETE | `/api/xrm/leads/:id` | — | `204`, or `409` while it backs a conversion |
+| PUT | `/api/xrm/leads/:id/stage` | **query** `?stage=` | `CrmDeal` |
+| POST | `/api/xrm/leads/:id/convert` | no body | the created `CrmDeal` (opportunity) |
+| POST | `/api/xrm/leads/bulk` | `{ids[], action, stage?, owner_id?}` | `{updated, deleted, failed[]}` |
+| GET | `/api/xrm/leads/export` | same filters as the list | `text/csv`, capped at 50 000 rows |
+| POST | `/api/xrm/leads/import` | CSV body, or JSON rows; `?dry_run=true` validates only | `CsvImportReport` |
 
 `CreateLeadForm` contains the person **and** the deal in one payload: `title`,
 `first_name`, `last_name`, `email`, `phone`, `company`, `job_title`, `source`,
@@ -202,20 +204,20 @@ header `title,first_name,last_name,email,phone,company,job_title,source,value,cu
 
 | Method | Path | Body / query | Answer |
 |---|---|---|---|
-| GET | `/api/crm/opportunities` | `stage`, `search`, `source`, `department_id`, `limit`, `offset` | `CrmDeal[]` + `X-Total-Count` |
-| POST | `/api/crm/opportunities` | `CreateOpportunityRequest` | `CrmDeal` |
-| GET | `/api/crm/opportunities/:id` | — | `CrmDeal` |
-| PUT | `/api/crm/opportunities/:id` | `UpdateOpportunityRequest` | `CrmDeal` |
-| DELETE | `/api/crm/opportunities/:id` | — | `204` |
-| POST | `/api/crm/opportunities/:id/close` | `{won, actual_close_date?, lost_reason?}` | `CrmDeal` |
-| GET | `/api/crm/opportunities/:id/attachments` | — | `AttachmentRow[]` |
-| POST | `/api/crm/opportunities/:id/attachments` | `{name, path, mime?, size?}` | `AttachmentRow` |
-| DELETE | `/api/crm/opportunities/:id/attachments/:attachment_id` | — | `{"success": true}` |
-| GET | `/api/crm/deals` | `stage`, `search`, `status` (`open`/`closed`/`won`/`lost`), `owner_id`, `department_id`, `source`, `limit`, `offset` | `CrmDeal[]` |
-| POST | `/api/crm/deals` | `CreateDealRequest` | `CrmDeal` |
-| GET | `/api/crm/deals/:id` | — | `CrmDeal` |
-| PUT | `/api/crm/deals/:id` | `UpdateDealRequest` | `CrmDeal` |
-| DELETE | `/api/crm/deals/:id` | — | `204` |
+| GET | `/api/xrm/opportunities` | `stage`, `search`, `source`, `department_id`, `limit`, `offset` | `CrmDeal[]` + `X-Total-Count` |
+| POST | `/api/xrm/opportunities` | `CreateOpportunityRequest` | `CrmDeal` |
+| GET | `/api/xrm/opportunities/:id` | — | `CrmDeal` |
+| PUT | `/api/xrm/opportunities/:id` | `UpdateOpportunityRequest` | `CrmDeal` |
+| DELETE | `/api/xrm/opportunities/:id` | — | `204` |
+| POST | `/api/xrm/opportunities/:id/close` | `{won, actual_close_date?, lost_reason?}` | `CrmDeal` |
+| GET | `/api/xrm/opportunities/:id/attachments` | — | `AttachmentRow[]` |
+| POST | `/api/xrm/opportunities/:id/attachments` | `{name, path, mime?, size?}` | `AttachmentRow` |
+| DELETE | `/api/xrm/opportunities/:id/attachments/:attachment_id` | — | `{"success": true}` |
+| GET | `/api/xrm/deals` | `stage`, `search`, `status` (`open`/`closed`/`won`/`lost`), `owner_id`, `department_id`, `source`, `limit`, `offset` | `CrmDeal[]` |
+| POST | `/api/xrm/deals` | `CreateDealRequest` | `CrmDeal` |
+| GET | `/api/xrm/deals/:id` | — | `CrmDeal` |
+| PUT | `/api/xrm/deals/:id` | `UpdateDealRequest` | `CrmDeal` |
+| DELETE | `/api/xrm/deals/:id` | — | `204` |
 
 `CreateOpportunityRequest` is `name` (required, non-blank), `lead_id`,
 `account_id`, `contact_id`, `value`, `currency`, `stage`, `expected_close_date`
@@ -251,8 +253,8 @@ declared size up to 100 MiB
 
 | Method | Path | Body / query | Answer |
 |---|---|---|---|
-| GET | `/api/crm/activities` | `limit`, `offset` (no type/date filter) | `CrmActivity[]` + `X-Total-Count` |
-| POST | `/api/crm/activities` | `CreateActivityRequest` | `CrmActivity` |
+| GET | `/api/xrm/activities` | `limit`, `offset` (no type/date filter) | `CrmActivity[]` + `X-Total-Count` |
+| POST | `/api/xrm/activities` | `CreateActivityRequest` | `CrmActivity` |
 
 `CreateActivityRequest` is `activity_type` (required string), `subject`,
 `description`, `contact_id`, `lead_id`, `opportunity_id`, `account_id`,
@@ -263,10 +265,10 @@ the request, although `CrmActivity` has `outcome` and `completed_at` columns.
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
-| GET | `/api/crm/pipeline/stages` | — | `CrmPipelineStage[]` |
-| POST | `/api/crm/pipeline/stages` | `{name, stage_order?, probability?}` | `CrmPipelineStage` |
-| PUT | `/api/crm/pipeline/stages/:id` | partial stage | `CrmPipelineStage` |
-| DELETE | `/api/crm/pipeline/stages/:id` | — | `204`, or `409` while deals use the stage |
+| GET | `/api/xrm/pipeline/stages` | — | `CrmPipelineStage[]` |
+| POST | `/api/xrm/pipeline/stages` | `{name, stage_order?, probability?}` | `CrmPipelineStage` |
+| PUT | `/api/xrm/pipeline/stages/:id` | partial stage | `CrmPipelineStage` |
+| DELETE | `/api/xrm/pipeline/stages/:id` | — | `204`, or `409` while deals use the stage |
 
 A branch starts with six seeded stages — `new` (10 %), `qualified` (25 %),
 `proposal` (50 %), `negotiation` (75 %), `won` (100 %), `lost` (0 %) — created
@@ -280,7 +282,7 @@ verified there (`stages.rs:130-136`).
 
 ## Statistics
 
-`GET /api/crm/stats` takes no query and answers `CrmStats`
+`GET /api/xrm/stats` takes no query and answers `CrmStats`
 (`botserver/crates/botcontacts/src/requests.rs:206-232`,
 `handlers/crm.rs:210-334`):
 
@@ -303,21 +305,21 @@ There is no `period` or `owner_id` parameter and no nested `contacts`/`leads`/
 These paths answer **HTML**, not JSON, and exist for the CRM app's HTMX cards
 (`botserver/crates/botcontacts/src/routes.rs:58-89`):
 
-`/api/crm/count`, `/api/crm/pipeline`, `/api/crm/search`,
-`/api/crm/contacts/search`, `/api/crm/accounts/search`,
-`/api/crm/opportunities/search`, `/api/crm/contacts/suggestions`,
-`/api/crm/stats/{pipeline-value,conversion-rate,avg-deal,won-month}` and the
+`/api/xrm/count`, `/api/xrm/pipeline`, `/api/xrm/search`,
+`/api/xrm/contacts/search`, `/api/xrm/accounts/search`,
+`/api/xrm/opportunities/search`, `/api/xrm/contacts/suggestions`,
+`/api/xrm/stats/{pipeline-value,conversion-rate,avg-deal,won-month}` and the
 `/api/ui/crm/*` twins (grids, record drawer
 `/api/ui/crm/records/:entity/:id` for `contact`, `account`, `deal`, `lead` or
 `opportunity`, and the forecast/funnel cards).
 
-`/api/crm/contacts/suggestions` (#3083) is the JSON exception in this group: it
+`/api/xrm/contacts/suggestions` (#3083) is the JSON exception in this group: it
 returns visibility-scoped recipients for the Mail composer
 (`botserver/crates/botcontacts/src/ui/fragments/recipient_suggestions.rs`).
 
 ## Audit trail
 
-`GET /api/crm/audit?entity=&entity_id=&limit=&offset=` returns newest-first
+`GET /api/xrm/audit?entity=&entity_id=&limit=&offset=` returns newest-first
 `CrmAuditLog` rows for the branch
 (`botserver/crates/botcontacts/src/handlers/csv_io.rs:385-420`). Every
 state-changing handler writes one row; `before`/`after` hold serialized record
@@ -329,12 +331,12 @@ Mounted by `botserver/crates/botsales/src/routes.rs:56-82`.
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
-| GET | `/api/crm/quotes` | — | `{"items": [Quote, …]}`, at most 500 |
-| POST | `/api/crm/quotes` | `NewQuote` | `{"item": {…}}` |
-| POST | `/api/crm/quotes/:id/approve` | — | `{"item": {…, invoice_id, invoice_number, invoice_total, reused}}` |
-| GET | `/api/crm/orders` | — | `{"items": [Order, …]}` |
-| POST | `/api/crm/orders` | `NewOrder` | `{"item": {…}}` |
-| POST | `/api/crm/orders/:id/approve` | — | same approval envelope |
+| GET | `/api/xrm/quotes` | — | `{"items": [Quote, …]}`, at most 500 |
+| POST | `/api/xrm/quotes` | `NewQuote` | `{"item": {…}}` |
+| POST | `/api/xrm/quotes/:id/approve` | — | `{"item": {…, invoice_id, invoice_number, invoice_total, reused}}` |
+| GET | `/api/xrm/orders` | — | `{"items": [Order, …]}` |
+| POST | `/api/xrm/orders` | `NewOrder` | `{"item": {…}}` |
+| POST | `/api/xrm/orders/:id/approve` | — | same approval envelope |
 
 `NewQuote` is `quote_number`, `title`, `customer`, `amount` (string decimal),
 `currency`, `tax_rate`, `product_id`, `valid_until`, `status`, `deal_id`,
@@ -360,7 +362,7 @@ Two route families exist in the crate but are absent from a normal build:
 external sync builds `/sync/accounts*` in
 `botserver/crates/botcontacts/src/sync_routes.rs`, but nothing enables
 `botcontacts/external_sync` (`botserver/Cargo.toml:163` forwards only
-`botcontacts/tasks`), so no `/api/crm/sync/*` route exists; and
+`botcontacts/tasks`), so no `/api/xrm/sync/*` route exists; and
 `calendar_routes.rs` builds `/events/*` without the `/api` prefix behind
 `botcontacts/calendar`, which is likewise not enabled.
 
@@ -376,9 +378,9 @@ derived from rows that already exist; no new table is required.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/crm/revenue/attribution` | Aggregate, reproducible attribution report (JSON) |
-| GET | `/api/crm/revenue/contacts/:id/bridge` | One contact with every touch, segment, suppression and deal, each carrying its source table |
-| GET | `/api/crm/revenue/contacts/:id/timeline` | The same contact's touches, sorted by `occurred_at` |
+| GET | `/api/xrm/revenue/attribution` | Aggregate, reproducible attribution report (JSON) |
+| GET | `/api/xrm/revenue/contacts/:id/bridge` | One contact with every touch, segment, suppression and deal, each carrying its source table |
+| GET | `/api/xrm/revenue/contacts/:id/timeline` | The same contact's touches, sorted by `occurred_at` |
 | GET | `/api/ui/crm/revenue/attribution` | Server-rendered HTML fragment for the CRM revenue card (HTMX) |
 
 The first three routes return JSON; the fourth returns an HTML fragment whose
@@ -388,7 +390,7 @@ contact id answers 404, and database details are never returned to the client.
 
 ### Aggregate report query parameters
 
-`GET /api/crm/revenue/attribution` accepts optional filters. Omitting both
+`GET /api/xrm/revenue/attribution` accepts optional filters. Omitting both
 yields the whole branch.
 
 | Parameter | Type | Required | Description |
@@ -467,6 +469,6 @@ but some recipients are unattributed and ROI stays `null`:
 
 ## See also
 
-- [API / crm](./generated/api-crm.md) — generated route inventory
+- [API / xrm](./generated/api-xrm.md) — generated route inventory
 - [People API](./people-api.md) — directory contacts served from the same table
 - [Products API](./products-api.md) — catalog used by quote and order drafts

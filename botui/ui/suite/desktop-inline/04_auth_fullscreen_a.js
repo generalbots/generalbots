@@ -282,14 +282,50 @@
                             };
                         }
                         const initialApp = routeApp || defaultEntry;
-                        const response = await fetch(initialApp.hxGet);
-                        if (response.ok) {
-                            const htmlContent = await response.text();
-                            window.wm.open(
-                                initialApp.id,
-                                initialApp.title,
-                                htmlContent,
-                            );
+                        var bootAttempts = 0;
+                        var bootApp = async function () {
+                            bootAttempts += 1;
+                            var response = await fetch(initialApp.hxGet, {
+                                credentials: "same-origin",
+                                cache: "no-store"
+                            });
+                            if (!response.ok) throw new Error("HTTP " + response.status);
+                            var htmlContent = await response.text();
+                            window.wm.open(initialApp.id, initialApp.title, htmlContent);
+                        };
+                        try {
+                            await bootApp();
+                        } catch (bootError) {
+                            // #4142 — retry only the idempotent partial fetch. A
+                            // failed shell boot must never invent a successful
+                            // save or loop forever; the recovery surface keeps
+                            // the requested app/hash and lets the user retry.
+                            var retry = function () {
+                                if (bootAttempts >= 3) {
+                                    window.location.reload();
+                                    return;
+                                }
+                                if (window.GBDiagnostics && typeof window.GBDiagnostics.recovery === "function") {
+                                    window.GBDiagnostics.recovery({
+                                        detail: "Retry " + bootAttempts + " of 3. Your session and local drafts are unchanged.",
+                                        retry: async function () {
+                                            try {
+                                                await bootApp();
+                                                if (typeof window.GBDiagnostics.closeRecovery === "function") {
+                                                    window.GBDiagnostics.closeRecovery();
+                                                }
+                                                if (typeof window.gbHideBootSplash === "function") window.gbHideBootSplash();
+                                            } catch (retryError) {
+                                                retry();
+                                            }
+                                        }
+                                    });
+                                } else {
+                                    window.location.reload();
+                                }
+                            };
+                            retry();
+                            return;
                         }
                         if (window.__TAURI_INTERNALS__ || window.GBTAURI) {
                             try {
@@ -345,7 +381,7 @@
                     menu.style.left = Math.min(x, window.innerWidth - 190) + "px";
                     menu.style.top = Math.min(y, window.innerHeight - 150) + "px";
                     menu.innerHTML =
-                        '<div class="desktop-context-item" onclick="if(window.openDeepLink){window.openDeepLink(\'settings\',{});}else{var t=window.open(\'/suite/settings/index.html\',\'_blank\');if(t){try{t.opener=null;}catch (e) { window.gbLogError ? gbLogError(e, "openDesktopMenu") : console.error("openDesktopMenu", e); }setTimeout(function(){window.focus();},50);}}">' +
+                        '<div class="desktop-context-item" onclick="if(window.GBOpen){window.GBOpen.app(\'settings\',{});}else if(window.openDeepLink){window.openDeepLink(\'settings\',{});}">' +
                         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' +
                         '<span>Settings</span></div>' +
                         '<div class="desktop-context-item" onclick="window.location.reload()">' +
@@ -377,14 +413,6 @@
                     }
                 });
 
-                window.addEventListener("gb-theme-changed", function (e) {
-                    if (e.detail && e.detail.theme) {
-                        document.documentElement.setAttribute(
-                          "data-theme",
-                          e.detail.theme,
-                        );
-                    }
-                });
                 window.addEventListener("gb-wallpaper-changed", function (e) {
                     if (e.detail && e.detail.name) {
                         document.body.setAttribute(

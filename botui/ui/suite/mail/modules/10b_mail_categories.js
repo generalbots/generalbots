@@ -151,10 +151,29 @@
     return activeFilter.slice();
   }
 
+  // #3746 — the category chip has its own row. Writing it into
+  // #mail-search-chips erased the sender, folder and attachment chips whenever
+  // a label was applied or cleared.
+  function categoryChipHost() {
+    var host = document.getElementById("mail-category-chips");
+    if (host) return host;
+    var anchor = document.getElementById("mail-search-chips");
+    if (!anchor || !anchor.parentNode) return null;
+    host = document.createElement("div");
+    host.id = "mail-category-chips";
+    host.className = "mail-search-chips mail-category-chips";
+    host.setAttribute("role", "status");
+    host.setAttribute("aria-live", "polite");
+    host.setAttribute("aria-atomic", "true");
+    host.hidden = true;
+    anchor.parentNode.appendChild(host);
+    return host;
+  }
+
   function renderFilterChips() {
-    var host = document.getElementById("mail-search-chips");
+    var host = categoryChipHost();
     if (!host) return;
-    while (host.firstChild) host.removeChild(host.firstChild);
+    host.textContent = "";
     if (!activeFilter.length) {
       host.hidden = true;
       return;
@@ -215,9 +234,14 @@
       if (field.type === "checkbox") field.checked = false;
       else field.value = "";
     });
+    // #3746 — clearing the visible fields must also clear the stored active
+    // query, or a reload would bring the chips back.
+    if (window.GBMailSearch) window.GBMailSearch.clear({ reload: false });
     setCategories([]);
     var filters = document.getElementById("search-filters");
     if (filters) filters.hidden = true;
+    var toggle = document.querySelector('[aria-controls="search-filters"]');
+    if (toggle) toggle.setAttribute("aria-expanded", "false");
     var folder = window.GBMailTriage ? window.GBMailTriage.currentFolder() : "inbox";
     if (window.htmx) {
       window.htmx.ajax("GET", "/api/ui/email/list?folder=" + encodeURIComponent(folder), {

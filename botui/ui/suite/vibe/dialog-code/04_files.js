@@ -2,6 +2,8 @@
     "use strict";
     var M = D.__code;
     var D = window.VibeDialogs;
+    var pendingReads = {};
+    var openSerial = 0;
     function loadFiles() {
         var list = document.getElementById("vibeCodeFileList");
         if (!list) return;
@@ -34,21 +36,40 @@
             M.confirmDiscard(function () { M.openFile(name); });
             return;
         }
+        var requestId = ++openSerial;
         M.state.current = name;
+        M.state.loadedPath = null;
+        M.state.loading = true;
         var nameEl = document.getElementById("vibeCodeFileName");
         if (nameEl) {
             nameEl.textContent = M.displayName(name);
             nameEl.className = "vibe-status ok";
         }
         M.setValue("Loading...");
-        D.api(
-            "/api/vibe/projects/" + encodeURIComponent(pid) + "/files/content?path=" + encodeURIComponent(name),
-        ).then(function (data) {
+        var key = String(pid) + "\u0000" + String(name);
+        if (!pendingReads[key]) {
+            pendingReads[key] = D.api(
+                "/api/vibe/projects/" + encodeURIComponent(pid) + "/files/content?path=" + encodeURIComponent(name),
+            ).finally(function () { delete pendingReads[key]; });
+        }
+        pendingReads[key].then(function (data) {
+            if (requestId !== openSerial || M.selectedProjectId() !== pid || M.state.current !== name) return;
             var content = (data && data.content != null) ? String(data.content) : "";
+            M.state.loading = false;
+            if (!data || data.success === false) {
+                M.state.loadedPath = null;
+                M.setValue("");
+                M.setStatus("error loading " + M.displayName(name) + ": " + ((data && data.error) || "failed"), true);
+                return;
+            }
+            M.state.loadedPath = name;
             M.setValue(content);
-            M.setStatus((data && data.success) ? "loaded " + M.displayName(name) : "error loading " + M.displayName(name) + ": " + ((data && data.error) || "failed"), !(data && data.success));
+            M.setStatus("loaded " + M.displayName(name), false);
             M.highlightActive();
         }).catch(function (err) {
+            if (requestId !== openSerial || M.selectedProjectId() !== pid || M.state.current !== name) return;
+            M.state.loading = false;
+            M.state.loadedPath = null;
             M.setValue("");
             M.setStatus("error loading " + M.displayName(name) + ": " + err, true);
         });
@@ -69,6 +90,10 @@
         var pid = M.selectedProjectId();
         if (!pid) {
             M.setStatus("select a project first", true);
+            return;
+        }
+        if (M.state.loading || M.state.loadedPath !== M.state.current) {
+            M.setStatus("wait for the file to finish loading before saving", true);
             return;
         }
         var doSave = function (path) {
@@ -118,6 +143,8 @@
             name = name.trim();
             if (M.state.files.indexOf(name) === -1) M.state.files.push(name);
             M.state.current = name;
+            M.state.loadedPath = name;
+            M.state.loading = false;
             var nameEl = document.getElementById("vibeCodeFileName");
             M.setValue("");
             if (nameEl) {

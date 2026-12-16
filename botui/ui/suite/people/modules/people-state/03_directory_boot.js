@@ -1,204 +1,360 @@
-(() => {
-    "use strict";
-    const scope = window.__peopleScope;
-    const { root, state, t, el, find, button, displayName, avatar, api, isContacts, profileType, contactsQuery,
-        showProfile, closeProfile, openChat, notice } = scope;
-    const pageSize = 30;
-    const list = find(".pp-list");
-    const count = find(".pp-count");
-    const prev = find('[data-action="prev"]');
-    const next = find('[data-action="next"]');
-    const search = find("#people-search");
-    const status = find("#people-status");
-    const filters = find("#people-filters");
-    const filterButton = find('[data-action="filter"]');
-    const add = find('[data-action="add"]');
-    let pending;
-    let timer;
-    let contacts;
+(function () {
+        function peopleT(key, fallback, params) {
+            return window.gbT ? window.gbT(key, fallback, params) : fallback;
+        }
 
-    function rowNode(row) {
-        const type = state.view === "groups" ? "group" : profileType();
-        const item = el("div", null, "pp-row");
-        item.dataset.id = row.id;
-        if (row.id === state.selected) item.setAttribute("aria-current", "true");
-        const profile = button(null, () => showProfile(type, row.id), "pp-profile");
-        if (type === "contact") profile.dataset.openContact = row.id;
-        const identity = el("span", null, "pp-who");
-        identity.append(el("strong", displayName(row)));
-        const summary = type === "group" ? row.description : [row.job_title, row.department || row.company].filter(Boolean).join(" · ");
-        if (summary) identity.append(el("small", summary));
-        if (type === "contact") {
-            if (row.status) identity.append(el("small", row.status));
-            if (row.duplicateIds?.length) identity.append(el("small", t("people-duplicate-badge", "Possible duplicate"), "pp-duplicate"));
-        }
-        profile.append(avatar(row), identity);
-        if (row.email) profile.append(el("span", row.email, "pp-email"));
-        if (row.is_active === false) profile.append(el("small", t("label-inactive", "Inactive"), "pp-inactive"));
-        item.append(profile);
-        if (type !== "group") {
-            const label = t("entity-chat-open", "Open in Chat");
-            const chat = button(label, () => openChat(row, type), "pp-chat");
-            chat.setAttribute("aria-label", label + " · " + displayName(row));
-            item.append(chat);
-        }
-        return item;
-    }
+        const scope = window.__peopleScope;
+        const state = scope.state;
+        const loadContacts = scope.loadContacts;
+        const renderContacts = scope.renderContacts;
+        const applyFilters = scope.applyFilters;
+        const applyLetter = scope.applyLetter;
+        const escapeHtml = scope.escapeHtml;
+        const openDeepLinkedContact = scope.openDeepLinkedContact;
 
-    // Keep server offsets separate from displayed rows. A duplicate may be on
-    // the next API page, so retain the raw contacts while paging one search.
-    async function contactPage(params, signal, paging) {
-        const query = params.toString();
-        if (!paging || contacts?.query !== query) {
-            contacts = { query, raw: [], items: [], remaining: Infinity };
-        }
-        const page = contacts;
-        while (page.items.length < state.offset + pageSize && page.remaining > 0) {
-            params.set("limit", 200);
-            params.set("offset", page.raw.length);
-            const result = await api("/api/people/directory?" + params, { signal });
-            if (signal.aborted || !root.isConnected) return;
-            if (!Array.isArray(result.data)) throw new Error();
-            page.raw.push(...result.data);
-            page.remaining = result.data.length ? Math.max(0, result.total - page.raw.length) : 0;
-            page.canManage = result.canManage;
-            page.items = scope.dedupeContacts(page.raw).items;
-        }
-        state.directoryAll = page.raw;
-        return {
-            data: page.items.slice(state.offset, state.offset + pageSize),
-            total: page.items.length + page.remaining, canManage: page.canManage
-        };
-    }
-
-    async function load(reset = false, paging = false) {
-        clearTimeout(timer);
-        pending?.abort();
-        pending = new AbortController();
-        const { signal } = pending;
-        if (reset) state.offset = 0;
-        state.search = search.value.trim();
-        prev.disabled = next.disabled = true;
-        count.textContent = t("label-loading", "Loading…");
-        list.setAttribute("aria-busy", "true");
-        const scrollTop = reset || paging ? 0 : list.scrollTop;
-        list.replaceChildren();
-        root.querySelectorAll("[data-export]").forEach(item => { item.hidden = true; });
-        try {
-            const groups = state.view === "groups";
-            const params = isContacts() ? contactsQuery() : new URLSearchParams();
-            if (state.search) params.set("search", state.search);
-            if (state.view === "recent") params.set("recent", "true");
-            if (!status.hidden && status.value) params.set("is_active", status.value);
-            let response;
-            if (isContacts() && scope.dedupeContacts) {
-                response = await contactPage(params, signal, paging);
-            } else {
-                params.set("limit", pageSize);
-                params.set("offset", state.offset);
-                const url = groups ? "/api/people/teams" : (isContacts() ? "/api/people/directory?" : "/api/people?") + params;
-                response = await api(url, { signal });
+        function init() {
+            bindAdvancedSearch();
+            bindSearch();
+            bindDirectoryKeyboard();
+            bindContactsKeyboard();
+            bindShortcuts();
+            loadContacts();
+            const params = window.__gbAppParams__ || {};
+            if (params.person_id) {
+                openDeepLinkedContact(params.person_id);
             }
-            if (signal.aborted || !root.isConnected) return;
-            let { data, total } = response;
-            add.hidden = groups || (!isContacts() && !response.canManage);
-            root.querySelectorAll("[data-export]").forEach(item => { item.hidden = !response.canManage; });
-            if (!Array.isArray(data)) throw new Error();
-            if (groups) {
-                const key = state.search.toLocaleLowerCase();
-                const matches = data.filter(row => [row.name, row.description].join(" ").toLocaleLowerCase().includes(key));
-                total = matches.length;
-                data = matches.slice(state.offset, state.offset + pageSize);
-            }
-            if (!data.length && state.offset) return load(true);
-            state.rows = data;
-            if (data.length) {
-                list.replaceChildren(...data.map(rowNode));
-                list.scrollTop = scrollTop;
-            } else {
-                list.append(el("p", t("label-no-results", "No results found"), "pp-placeholder"));
-            }
-            count.textContent = total ? (state.offset + 1) + "–" + (state.offset + data.length) + " / " + total : "0";
-            prev.disabled = state.offset === 0;
-            next.disabled = state.offset + data.length >= total;
-        } catch {
-            if (signal.aborted) return;
-            count.textContent = "";
-            const retry = button(t("action-retry", "Retry"), () => load());
-            list.replaceChildren(el("p", t("xrm-load-failed", "Could not load records"), "pp-placeholder"), retry);
-        } finally {
-            if (!signal.aborted) list.removeAttribute("aria-busy");
         }
-    }
 
-    function toggleFilter(show) {
-        filters.hidden = !show;
-        filterButton.setAttribute("aria-expanded", String(show));
-    }
-    function selectView(view) {
-        if (state.selected) closeProfile();
-        state.view = view;
-        root.querySelectorAll(".pp-tabs button").forEach(tab => tab.setAttribute("aria-pressed", String(tab.dataset.view === view)));
-        const contacts = isContacts();
-        state.directoryAll = [];
-        if (!contacts) find("#people-import-review").hidden = true;
-        filterButton.hidden = !contacts;
-        toggleFilter(contacts && Object.keys(state.filters).length > 0);
-        status.hidden = contacts || view === "groups";
-        add.hidden = !contacts;
-        add.dataset.i18n = contacts ? "people-add" : "people-workspace-add";
-        add.textContent = contacts ? t("people-add", "Add contact") : t("people-workspace-add", "Add person");
-        search.placeholder = contacts ? t("people-search", "Search contacts…") : view === "groups" ?
-            t("people-tab-groups", "Groups") : t("people-workspace-search", "Search by name, role, department or email");
-        search.value = "";
-        notice("");
-        return load(true);
-    }
-    search.oninput = () => {
-        pending?.abort();
-        clearTimeout(timer);
-        timer = setTimeout(() => load(true), 220);
-    };
-    root.addEventListener("keydown", event => {
-        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || find("dialog[open]")) return;
-        if (event.key === "/" && !event.target.matches("input, textarea, select") && !event.target.isContentEditable) {
-            event.preventDefault();
-            search.focus();
-            search.select();
+        function bindAdvancedSearch() {
+            const form = document.querySelector(".adv-search-form");
+            const runBtn = document.getElementById("adv-search-run");
+            if (runBtn) {
+                runBtn.addEventListener("click", () => {
+                    state.filters.name = (document.getElementById("adv-search-name") || {}).value || "";
+                    state.filters.email = (document.getElementById("adv-search-email") || {}).value || "";
+                    state.filters.company = (document.getElementById("adv-search-company") || {}).value || "";
+                    state.filters.title = (document.getElementById("adv-search-title") || {}).value || "";
+                    state.filters.tags = (document.getElementById("adv-search-tags") || {}).value || "";
+                    state.filters.source = (document.getElementById("adv-search-source") || {}).value || "";
+                    loadContacts();
+                });
+            }
+            if (form) {
+                form.addEventListener("reset", () => {
+                    state.filters.name = "";
+                    state.filters.email = "";
+                    state.filters.company = "";
+                    state.filters.title = "";
+                    state.filters.tags = "";
+                    state.filters.source = "";
+                    window.setTimeout(loadContacts, 0);
+                });
+            }
+            const exportBtn = document.getElementById("adv-search-export-csv");
+            if (exportBtn) exportBtn.addEventListener("click", (event) => window.exportCsv(event.currentTarget));
+            const exportPackBtn = document.getElementById("adv-search-export-pack");
+            if (exportPackBtn) exportPackBtn.addEventListener("click", (event) => window.exportPack(event.currentTarget));
+            const importBtn = document.getElementById("adv-search-import-csv");
+            const importInput = document.getElementById("adv-search-import-input");
+            if (importBtn && importInput) {
+                importBtn.addEventListener("click", () => importInput.click());
+                importInput.addEventListener("change", function (event) { window.importCsv(event); });
+            }
+
         }
-    });
-    search.onkeydown = event => {
-        if (event.key === "Enter") load(true);
-        if (event.key === "Escape" && !state.selected) {
-            event.preventDefault();
-            status.value = "";
-            filters.reset();
+
+        function bindSearch() {
+            var input = document.getElementById("people-search");
+            if (input) {
+                input.addEventListener("input", function () {
+                    state.filters.name = (input.value || "").toLowerCase();
+                    renderContacts(applyLetter(applyFilters(state.contacts)));
+                    if (state.directory) renderDirectory(state.directory);
+                });
+            }
         }
-    };
-    status.onchange = () => load(true);
-    prev.onclick = () => { state.offset = Math.max(0, state.offset - pageSize); load(false, true); };
-    next.onclick = () => { state.offset += pageSize; load(false, true); };
-    find('[data-action="reload"]').onclick = () => load();
-    root.querySelectorAll(".pp-tabs button").forEach(tab => { tab.onclick = () => selectView(tab.dataset.view); });
-    filterButton.onclick = () => toggleFilter(filters.hidden);
-    for (const letter of "ABCDEFGHIJKLMNOPQRSTUVWXYZ#") filters.elements.letter.add(new Option(letter, letter));
-    filters.onsubmit = event => {
-        event.preventDefault();
-        state.filters = Object.fromEntries([...new FormData(filters)].filter(([, value]) => value.trim()));
-        load(true);
-    };
-    filters.onreset = () => {
-        state.filters = {};
-        search.value = "";
-        load(true);
-    };
-    scope.load = load;
-    const params = window.__gbAppParams__ || {};
-    // Existing person_id links in the suite target XRM contacts.
-    const contact = params.contact_id || params.person_id;
-    selectView(contact ? "contacts" : "directory").then(() => {
-        if (!root.isConnected || state.selected) return;
-        if (contact && isContacts()) showProfile("contact", contact);
-        else if (params.employee_id && state.view === "directory") showProfile("person", params.employee_id);
-    });
-})();
+
+        async function apiGetPeople(path) {
+            var resp = await fetch("/api/people" + path, {
+                headers: scope.authHeaders({ "Content-Type": "application/json" }),
+            });
+            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            var ct = resp.headers.get("content-type") || "";
+            return ct.includes("application/json") ? await resp.json() : null;
+        }
+
+        function showTab(tab, btn) {
+            document.querySelectorAll(".tab-btn").forEach(function (b) {
+                b.classList.remove("active");
+                b.setAttribute("aria-selected", "false");
+            });
+            document.querySelectorAll(".tab-content").forEach(function (c) {
+                c.classList.remove("active");
+            });
+            var content = document.getElementById(tab + "-tab");
+            if (content) content.classList.add("active");
+            if (btn) {
+                btn.classList.add("active");
+                btn.setAttribute("aria-selected", "true");
+            }
+            if (tab === "contacts") {
+                loadContacts();
+            } else if (tab === "groups") {
+                loadGroups();
+            } else if (tab === "directory") {
+                loadDirectory();
+            } else if (tab === "recent") {
+                loadRecent();
+            }
+        }
+
+        function filterByLetter(letter, btn) {
+            document.querySelectorAll(".alpha-btn").forEach(function (b) {
+                b.classList.remove("active");
+                b.setAttribute("aria-pressed", "false");
+            });
+            if (btn) {
+                btn.classList.add("active");
+                btn.setAttribute("aria-pressed", "true");
+            }
+            state.activeLetter = letter;
+            renderContacts(applyLetter(applyFilters(state.contacts)));
+        }
+
+        // #3388 — the list is a set of real buttons, so Enter/Space open the
+        // profile without a mouse. Focus returns to the list on Back.
+        function openContact(id) {
+            if (id && scope.showContact) scope.showContact(id);
+        }
+
+        function bindContactsKeyboard() {
+            var list = document.getElementById("contacts-list");
+            if (!list) return;
+            list.addEventListener("click", function (event) {
+                var button = event.target.closest("[data-open-contact]");
+                if (button) openContact(button.getAttribute("data-open-contact"));
+            });
+        }
+
+        function isTypingTarget(target) {
+            if (!target) return false;
+            var tag = String(target.tagName || "").toLowerCase();
+            return tag === "input" || tag === "textarea" || tag === "select" || !!target.isContentEditable;
+        }
+
+        function focusSearch() {
+            var input = document.getElementById("people-search");
+            if (!input) return;
+            input.focus();
+            if (input.select) input.select();
+        }
+
+        function clearSearch() {
+            var input = document.getElementById("people-search");
+            if (input) input.value = "";
+            Object.keys(state.filters || {}).forEach(function (key) {
+                state.filters[key] = "";
+            });
+            ["adv-search-name", "adv-search-email", "adv-search-company",
+                "adv-search-title", "adv-search-tags", "adv-search-source"].forEach(function (id) {
+                var node = document.getElementById(id);
+                if (node) node.value = "";
+            });
+            state.activeLetter = "all";
+            document.querySelectorAll(".alpha-btn").forEach(function (button) {
+                var isAll = (button.textContent || "").trim().toLowerCase() === "all";
+                button.classList.toggle("active", isAll);
+                button.setAttribute("aria-pressed", isAll ? "true" : "false");
+            });
+            loadContacts();
+        }
+
+        function bindShortcuts() {
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "/" && !isTypingTarget(event.target)) {
+                    event.preventDefault();
+                    focusSearch();
+                    return;
+                }
+                if (event.key !== "Escape") return;
+                if (document.querySelector("dialog[open]")) return;
+                var panel = document.getElementById("contact-panel");
+                if (panel && panel.classList.contains("open")) {
+                    event.preventDefault();
+                    scope.closeContactPanel();
+                    var selected = state.lastContactId &&
+                        document.querySelector('[data-open-contact="' + state.lastContactId + '"]');
+                    if (selected) selected.focus();
+                    return;
+                }
+                if (document.activeElement === document.getElementById("people-search")) {
+                    event.preventDefault();
+                    clearSearch();
+                }
+            });
+        }
+
+        async function loadGroups() {
+            var el = document.getElementById("groups-list");
+            if (!el) return;
+            try {
+                var teams = await apiGetPeople("/teams");
+                teams = Array.isArray(teams) ? teams : [];
+                if (!teams.length) {
+                    el.innerHTML = '<div class="empty-state"><p>No groups yet</p></div>';
+                    return;
+                }
+                el.innerHTML = teams.map(function (t) {
+                    var color = t.color || "#4ECDC4";
+                    return '<div class="group-card" style="border-left:4px solid ' + color + '">' +
+                        '<div class="group-name">' + escapeHtml(t.name || "") + "</div>" +
+                        '<div class="group-desc">' + escapeHtml(t.description || "") + "</div>" +
+                        "</div>";
+                }).join("");
+            } catch (e) {
+                el.innerHTML = '<div class="empty-state"><p>Unable to load groups</p></div>';
+            }
+        }
+
+        function directoryMatches(person, query) {
+            if (!query) return true;
+            var text = [
+                person.first_name, person.last_name, person.firstName,
+                person.lastName, person.email, person.job_title, person.department,
+            ].filter(Boolean).join(" ").toLowerCase();
+            return text.indexOf(query) !== -1;
+        }
+
+        function renderDirectory(people) {
+            var el = document.getElementById("directory-tree");
+            if (!el) return;
+            var query = (document.getElementById("people-search") || {}).value || "";
+            query = query.trim().toLowerCase();
+            var items = people.filter(function (person) {
+                return directoryMatches(person, query);
+            });
+            if (!items.length) {
+                el.innerHTML = '<div class="empty-state"><p>' +
+                    (people.length ? peopleT("people-no-match", "No people match your search") : peopleT("people-no-directory", "No directory entries")) +
+                    "</p></div>";
+                return;
+            }
+            el.innerHTML = items.map(function (p) {
+                var name = ((p.first_name || p.firstName || "") + " " + (p.last_name || p.lastName || "")).trim();
+                var id = p.id || p.contact_id || "";
+                var meta = [p.job_title || p.title || "", p.department || "",
+                    p.sharedEmail ? p.phone || p.mobile : ""].filter(Boolean).join(" • ");
+                var shared = p.sharedEmail
+                    ? '<span class="shared-address-badge">' + escapeHtml(peopleT("people-shared-address", "Shared email address")) + '</span>'
+                    : "";
+                return '<div class="directory-item" role="option" tabindex="0" data-person-id="' +
+                    escapeHtml(String(id)) + '">' +
+                    '<div class="directory-name">' + escapeHtml(name) + "</div>" +
+                    '<div class="directory-meta">' + escapeHtml(meta) + "</div>" + shared +
+                    '<button type="button" class="icon-btn small directory-chat" data-person-id="' +
+                    escapeHtml(String(id)) + '" title="' + peopleT("people-chat", "Chat") + '">' + peopleT("people-chat", "Chat") + "</button>" +
+                    "</div>";
+            }).join("");
+        }
+
+        async function loadDirectory() {
+            var el = document.getElementById("directory-tree");
+            if (!el) return;
+            el.innerHTML = '<div class="empty-state"><p>' + peopleT("people-loading-directory", "Loading directory…") + "</p></div>";
+            try {
+                var people = await apiGetPeople("/directory?limit=500");
+                people = Array.isArray(people) ? people : (people && (people.items || people.contacts)) || [];
+                if (scope.normalizeContact) people = people.map(scope.normalizeContact);
+                // The Directory tab follows the same one-row-per-person rule
+                // as the Contacts list (#3388).
+                var deduped = typeof scope.dedupeContacts === "function"
+                    ? scope.dedupeContacts(people)
+                    : { items: people, index: new Map() };
+                state.secondaryDirectoryAll = people.filter(Boolean);
+                state.directory = deduped.items;
+                state.secondaryDuplicateIndex = deduped.index;
+                renderDirectory(deduped.items);
+            } catch (e) {
+                el.innerHTML = '<div class="empty-state"><p>Unable to load directory</p></div>';
+            }
+        }
+
+        function openDirectoryPerson(id) {
+            if (!id) return;
+            if (scope.showContact) scope.showContact(id);
+        }
+
+        function bindDirectoryKeyboard() {
+            var tree = document.getElementById("directory-tree");
+            if (!tree) return;
+            tree.addEventListener("keydown", function (e) {
+                var items = Array.prototype.slice.call(tree.querySelectorAll(".directory-item"));
+                if (!items.length) return;
+                var index = items.indexOf(document.activeElement);
+                if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    items[Math.min(items.length - 1, index + 1)].focus();
+                } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    items[Math.max(0, index - 1)].focus();
+                } else if (e.key === "Enter" || e.key === " ") {
+                    if (index >= 0) {
+                        e.preventDefault();
+                        openDirectoryPerson(items[index].dataset.personId);
+                    }
+                }
+            });
+            tree.addEventListener("click", function (e) {
+                var chat = e.target.closest(".directory-chat");
+                if (chat) {
+                    e.stopPropagation();
+                    if (scope.startChat) scope.startChat(chat.dataset.personId);
+                    return;
+                }
+                var item = e.target.closest(".directory-item");
+                if (item) openDirectoryPerson(item.dataset.personId);
+            });
+        }
+
+        async function loadRecent() {
+            var el = document.getElementById("recent-list");
+            if (!el) return;
+            try {
+                var people = await apiGetPeople("");
+                people = Array.isArray(people) ? people : [];
+                people.sort(function (a, b) {
+                    return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+                });
+                people = people.slice(0, 10);
+                if (!people.length) {
+                    el.innerHTML = '<div class="empty-state"><p>No recent contacts</p></div>';
+                    return;
+                }
+                el.innerHTML = people.map(function (p) {
+                    var name = ((p.first_name || "") + " " + (p.last_name || "")).trim();
+                    return '<div class="recent-item">' +
+                        '<div class="recent-name">' + escapeHtml(name) + "</div>" +
+                        '<div class="recent-meta">' + escapeHtml(p.email || "") + "</div>" +
+                        "</div>";
+                }).join("");
+            } catch (e) {
+                el.innerHTML = '<div class="empty-state"><p>Unable to load recent contacts</p></div>';
+            }
+        }
+
+        if (document.readyState === "loading") {
+            (function(){ var __cb = init; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
+        } else {
+            init();
+        }
+
+        window.showTab = showTab;
+        window.filterByLetter = filterByLetter;
+        Object.assign(window.__peopleScope, {
+            init: init, showTab: showTab, filterByLetter: filterByLetter,
+            bindAdvancedSearch: bindAdvancedSearch, bindSearch: bindSearch,
+            bindContactsKeyboard: bindContactsKeyboard, bindShortcuts: bindShortcuts,
+            focusSearch: focusSearch, clearSearch: clearSearch,
+            loadDirectory: loadDirectory, renderDirectory: renderDirectory,
+        });
+    })();

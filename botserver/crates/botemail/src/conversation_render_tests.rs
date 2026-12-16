@@ -1,7 +1,10 @@
 //! Renderer tests for the conversation list and pane (#3232).
 
-use super::{action_buttons, color_for_index, count_span, empty_state, reply_targets, styles_from};
+use super::{
+    action_buttons, color_for_index, count_span, detail_html, empty_state, reply_targets, styles_from,
+};
 use crate::conversation::{build_conversations, MessageFacts};
+use std::collections::HashMap;
 use uuid::Uuid;
 
 fn conversation(unread: bool) -> crate::conversation::Conversation {
@@ -89,6 +92,7 @@ fn reply_targets_are_bare_addresses_not_display_names() {
         to_addresses: Some("eric@example.com, zoe@example.com".to_string()),
         body_text: Some("body".to_string()),
         body_html: None,
+        uid: 0,
         has_attachments: false,
         is_read: true,
         is_flagged: false,
@@ -97,6 +101,35 @@ fn reply_targets_are_bare_addresses_not_display_names() {
     let (to, cc) = reply_targets(&message, "eric@example.com");
     assert_eq!(to, "ana@example.com");
     assert_eq!(cc, "zoe@example.com");
+}
+
+#[test]
+fn thread_messages_carry_the_original_attachment_names() {
+    let value = conversation(false);
+    let id = Uuid::new_v4();
+    let message = crate::conversation_store::StoredMessage {
+        id,
+        account_id: Uuid::new_v4(),
+        folder: "INBOX".to_string(),
+        message_id_header: Some("<b@x.com>".to_string()),
+        in_reply_to: None,
+        subject: "Budget".to_string(),
+        normalized_subject: "budget".to_string(),
+        from_address: "Ana <ana@example.com>".to_string(),
+        to_addresses: Some("eric@example.com".to_string()),
+        body_text: Some("body".to_string()),
+        body_html: None,
+        uid: 42,
+        has_attachments: true,
+        is_read: true,
+        is_flagged: false,
+        received_at: chrono::Utc::now(),
+    };
+    let mut names = HashMap::new();
+    names.insert(id, vec!["report.pdf".to_string(), "budget.xlsx".to_string()]);
+    let html = detail_html(&value, &[message], &Default::default(), "inbox", &[], &names);
+    assert!(html.contains(r#"data-forward-has-attachments="1""#));
+    assert!(html.contains(r#"data-forward-attachments="report.pdf, budget.xlsx""#));
 }
 
 #[test]

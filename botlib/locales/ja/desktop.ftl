@@ -2,6 +2,7 @@
 
 desktop-document-title = General Bots デスクトップ
 sidebar-toggle = サイドバーの表示切替
+gb-frame-nav-label = ナビゲーション
 sidebar-collapsed-chat = チャット
 sidebar-collapsed-terminal = ターミナル
 sidebar-collapsed-drive = Drive
@@ -110,6 +111,7 @@ sidebar-sign-in = サインイン
 sidebar-add-pin = PIN を追加
 
 collab-collaborators = 共同編集者 ({ $count })
+collab-audience-participant = 参加者
 collab-no-one-else = 他の人はここにいません
 collab-unavailable = コラボレーションを利用できません
 collab-retry = 再試行
@@ -182,6 +184,7 @@ activity-request-failed = リクエストに失敗しました ({ $status })
 activity-load-more = さらに読み込む
 activity-loading = 読み込んでいます…
 activity-empty = アクティビティはまだありません
+activity-hidden = アクティビティの詳細は文書の分類により非表示です
 activity-action-create = が作成しました
 activity-action-edit = が編集しました
 activity-action-comment = がコメントしました
@@ -223,7 +226,7 @@ snap-layout-top-left = 左上
 snap-layout-top = 上半分
 snap-layout-top-right = 右上
 snap-layout-left = 左半分
-snap-layout-full = 最大化
+snap-layout-full = ワークスペース全体
 snap-layout-right = 右半分
 snap-layout-bottom-left = 左下
 snap-layout-bottom = 下半分
@@ -231,6 +234,10 @@ snap-layout-bottom-right = 右下
 snap-layout-third-left = 左 1/3
 snap-layout-two-thirds = 2/3
 snap-layout-third-right = 右 1/3
+snap-picker-help = レイアウトを選択してください。Esc キーで閉じます。
+snap-status-applied = 適用したレイアウト: { $layout }
+snap-status-restored = ウィンドウを元の位置とサイズに戻しました。
+snap-restore-window = ウィンドウを元の位置とサイズに戻す
 
 wstabs-close-tab = タブを閉じる
 wstabs-new-tab = 新しいワークスペースタブ
@@ -376,6 +383,25 @@ share-email-placeholder = name@example.com
 
 docs-export-denied = このドキュメントをエクスポートする権限がありません。
 docs-save-denied = このドキュメントを編集する権限がありません。
+docs-save-denied-not-saved = このドキュメントを編集する権限がありません — 変更は保存されていません。変更を残すにはコピーを保存してください。
+docs-save-failed = 保存に失敗しました — 変更は保存されていません
+docs-save-draft-kept = 保存に失敗しました — 下書きはローカルに保持されています
+docs-save-merged = 別の編集者の変更を統合しました
+docs-save-conflict = 競合 — 両方の版を保持しています。文書を確認してください
+docs-save-version-warning = 別の編集者が先に保存しました — 下書きは保持されています
+docs-save-draft-lost = 保存に失敗しました — 変更は保存されず、ローカルコピーも保持できませんでした
+docs-save-retry = 再試行
+docs-save-copy = コピーを保存
+docs-offline-draft-saved = オフラインです — 変更はローカルに保存されています
+docs-local-copy-ready = 保存に失敗しました。ローカルの下書きが利用できます。
+
+# #3723 — local draft recovery/disposal messages
+offline-draft-previous-session = 以前のセッションの未保存の変更があります
+offline-draft-restore = 復元
+offline-draft-expired = ローカル下書きの有効期限が切れたため削除しました。
+offline-draft-legacy = 古いバージョンのローカル下書きは安全に復元できません。
+offline-draft-corrupt = ローカル下書きを読み取れなかったため削除しました。
+offline-draft-newer = 新しいバージョンで作成されたローカル下書きはここでは復元できません。
 
 # #3007 — shell accessibility names (sidebar rail, feedback box, OS tray popover, Start search)
 sidebar-main-apps = メインアプリ
@@ -420,3 +446,23 @@ selection-pill-dismiss = 選択を解除
 selection-pill-label = 選択中: { $title }
 selection-opened-chat = 選択内容をチャットに追加しました。ボットには何も送信されていません。
 selection-unavailable = この選択を使うにはチャットを開いてください。
+window-switcher-label = 開いているアプリ
+window-switcher-showing = { $app } を表示中
+window-switcher-open = { $app } を表示
+
+# #3799 — task-specific Office close dialogs
+office-close-discard = 保存せずに閉じる
+office-close-keep = 編集を続ける
+office-task-working = 処理中…
+docs-close-title = 文書を閉じますか？
+docs-close-unsaved = 変更は保存されていません。閉じると破棄されます。
+docs-close-degraded = 文書のコピーは保存されましたが、元のファイルは更新されていません。閉じると残りの変更は破棄されます。
+sheet-close-title = スプレッドシートを閉じますか？
+sheet-close-unsaved = 変更を保存できませんでした。閉じると破棄されます。
+modal-details = 技術的な詳細
+slides-delete-title = プレゼンテーションを削除しますか？
+slides-delete-body = プレゼンテーションとすべてのスライドが完全に削除されます。この操作は元に戻せません。
+slides-delete-action = プレゼンテーションを削除
+slides-delete-cancel = プレゼンテーションを残す
+slides-delete-untitled = 無題のプレゼンテーション
+slides-delete-error = プレゼンテーションを削除できませんでした。もう一度お試しください。

@@ -7,8 +7,8 @@
 //! socket, so this module never trusts an inbound `user_id`.
 
 use super::{
-    get_mentions, get_presence, get_selections, get_typing, MentionNotification, SelectionInfo,
-    TypingIndicator,
+    get_mentions, get_presence, get_selections, get_typing, sheet_audience, MentionNotification,
+    SelectionInfo, TypingIndicator,
 };
 use crate::state::SheetState;
 use crate::types::CollabMessage;
@@ -27,6 +27,7 @@ pub(super) async fn handle_message(
     let user_id = collab_msg.user_id.clone();
     let user_name = collab_msg.user_name.clone();
     let user_color = collab_msg.user_color.clone();
+    let audience = sheet_audience(&sheet_id);
 
     // #3050 — the client heartbeat was ignored, so an idle user's `last_active`
     // aged past the 75 s TTL and the roster swept a connected participant.
@@ -47,8 +48,14 @@ pub(super) async fn handle_message(
                     user.last_active = Utc::now();
                 }
             }
+            if !audience.cursor {
+                return;
+            }
         }
         "typing_start" => {
+            if !audience.typing {
+                return;
+            }
             if let (Some(row), Some(col), Some(ws_idx)) =
                 (collab_msg.row, collab_msg.col, collab_msg.worksheet_index)
             {
@@ -69,8 +76,14 @@ pub(super) async fn handle_message(
             if let Some(indicators) = typing.get_mut(&sheet_id) {
                 indicators.retain(|t| t.user_id != user_id);
             }
+            if !audience.typing {
+                return;
+            }
         }
         "selection" => {
+            if !audience.selection {
+                return;
+            }
             if let Some(value) = &collab_msg.value {
                 if let Ok(sel) = serde_json::from_str::<serde_json::Value>(value) {
                     let mut selections = get_selections().write().await;

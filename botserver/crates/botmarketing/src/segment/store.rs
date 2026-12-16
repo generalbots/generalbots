@@ -20,6 +20,7 @@ use super::evaluate::{
     candidate_matches, consent_flags, is_suppressed, ConsentFlags, SegmentCandidate,
     SUPPRESSED_STATUSES,
 };
+use super::frequency::FrequencyPreview;
 
 /// #3079 — a contact whose stored email opt-in is explicitly `false` is a
 /// suppression, even when its XRM lifecycle status is still active.
@@ -234,6 +235,11 @@ pub struct SegmentPreview {
     pub matched_count: i64,
     pub suppressed_count: i64,
     pub first_matches: Vec<SegmentPreviewMatch>,
+    /// #4099 — present only when the caller asked for a rolling frequency
+    /// limit. Counts are mutually exclusive: `eligible_count` excludes the
+    /// contacts held by the limit and the consent-suppressed matches.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub frequency: Option<FrequencyPreview>,
 }
 
 /// Result of an idempotent materialization refresh.
@@ -291,6 +297,7 @@ pub fn preview_segment(
         matched_count,
         suppressed_count,
         first_matches,
+        frequency: None,
     })
 }
 

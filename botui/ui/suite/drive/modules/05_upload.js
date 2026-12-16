@@ -74,7 +74,7 @@ function entryToFile(planItem) {
     });
 }
 
-async function createPlanDirectories(plan, basePath, bucket) {
+async function createPlanDirectories(plan, basePath, bucket, scope) {
     var failures = [];
     for (var i = 0; i < plan.dirs.length; i++) {
         var relDir = plan.dirs[i];
@@ -90,7 +90,7 @@ async function createPlanDirectories(plan, basePath, bucket) {
                     bucket: bucket,
                     path: parent,
                     name: name,
-                    scope: currentScope,
+                    scope: scope,
                 }),
             });
         } catch (err) {
@@ -102,76 +102,89 @@ async function createPlanDirectories(plan, basePath, bucket) {
 }
 
 async function uploadPlan(plan) {
-    var basePath = currentPath;
-    var bucket = getEffectiveBucket();
+    /* #3770 — a folder upload belongs to the folder that was open when the
+       drop started; every file, folder and queue row uses that binding. */
+    var uploadTarget = {
+        bucket: getEffectiveBucket(),
+        path: currentPath || "",
+        scope: currentScope,
+    };
+    var basePath = uploadTarget.path;
+    var bucket = uploadTarget.bucket;
+    var scope = uploadTarget.scope;
     var total = plan.files.length;
     var uploaded = 0;
     var failed = [];
     var progressEl = showUploadProgress(total);
+    beginDriveUploadTarget(uploadTarget);
 
-    var label = document.getElementById("gb-upload-label");
-    if (label && plan.dirs.length) label.textContent = gbT("drive-creating-folders", "Creating folders...");
-    var dirFailures = (plan.errors || []).slice();
-    dirFailures = dirFailures.concat(await createPlanDirectories(plan, basePath, bucket));
+    try {
+        var label = document.getElementById("gb-upload-label");
+        if (label && plan.dirs.length) label.textContent = gbT("drive-creating-folders", "Creating folders...");
+        var dirFailures = (plan.errors || []).slice();
+        dirFailures = dirFailures.concat(await createPlanDirectories(plan, basePath, bucket, scope));
 
-    for (var i = 0; i < total; i++) {
-        var item = plan.files[i];
-        updateUploadProgress(progressEl, i, total, item.relPath);
-        try {
-            var file = await gbcPrepareUploadFile(await entryToFile(item));
-            var content = await readFileAsBase64(file);
-            var targetPath = basePath ? basePath + "/" + item.relPath : item.relPath;
-            var queueId = bucket + ":" + targetPath;
-            await gbcQueueRemember({
-                id: queueId,
-                bucket: bucket,
-                path: targetPath,
-                name: file.name,
-                size: file.size,
-                content: content,
-                scope: currentScope,
-                at: Date.now(),
-            });
-            await apiRequest("/write", {
-                method: "POST",
-                body: JSON.stringify({
+        for (var i = 0; i < total; i++) {
+            var item = plan.files[i];
+            updateUploadProgress(progressEl, i, total, item.relPath);
+            try {
+                var file = await gbcPrepareUploadFile(await entryToFile(item));
+                var content = await readFileAsBase64(file);
+                var targetPath = basePath ? basePath + "/" + item.relPath : item.relPath;
+                var queueId = bucket + ":" + targetPath;
+                await gbcQueueRemember({
+                    id: queueId,
                     bucket: bucket,
                     path: targetPath,
+                    name: file.name,
+                    size: file.size,
                     content: content,
-                    scope: currentScope,
-                }),
-            });
-            await gbcQueueForget(queueId);
-            uploaded++;
-        } catch (err) {
-            failed.push(item.relPath + " (" + uploadFailureReason(err) + ")");
-            console.error("Upload failed for " + item.relPath + ":", err);
+                    scope: scope,
+                    at: Date.now(),
+                });
+                await apiRequest("/write", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        bucket: bucket,
+                        path: targetPath,
+                        content: content,
+                        scope: scope,
+                    }),
+                });
+                await gbcQueueForget(queueId);
+                uploaded++;
+            } catch (err) {
+                failed.push(item.relPath + " (" + uploadFailureReason(err) + ")");
+                console.error("Upload failed for " + item.relPath + ":", err);
+            }
         }
-    }
 
-    var failedCount = failed.length + dirFailures.length;
-    if (failedCount === 0) {
-        hideUploadProgress(progressEl);
-        if (total > 0) {
-            showNotification("Uploaded " + uploaded + " file(s)" + (plan.dirs.length ? " in " + plan.dirs.length + " folder(s)" : ""), "success");
+        var failedCount = failed.length + dirFailures.length;
+        if (failedCount === 0) {
+            hideUploadProgress(progressEl);
+            if (total > 0) {
+                showNotification("Uploaded " + uploaded + " file(s)" + (plan.dirs.length ? " in " + plan.dirs.length + " folder(s)" : ""), "success");
+            } else {
+                showNotification("Created " + plan.dirs.length + " folder(s)", "success");
+            }
         } else {
-            showNotification("Created " + plan.dirs.length + " folder(s)", "success");
+            var names = failed.concat(dirFailures);
+            var preview = names.slice(0, 3).join(", ") + (names.length > 3 ? " +" + (names.length - 3) + " more" : "");
+            var failLabel = document.getElementById("gb-upload-label");
+            var failDetail = document.getElementById("gb-upload-detail");
+            if (failLabel) failLabel.textContent = failedCount + " item(s) failed";
+            if (failDetail) failDetail.textContent = uploaded + " of " + total + " file(s) uploaded";
+            setTimeout(function () {
+                if (progressEl && progressEl.parentNode) progressEl.remove();
+            }, 15000);
+            var summary = total > 0
+                ? "Uploaded " + uploaded + " of " + total + " file(s)"
+                : "Folder creation incomplete";
+            showNotification(summary + "; " + failedCount + " failed: " + preview,
+                uploaded === 0 && failed.length > 0 ? "error" : "warning");
         }
-    } else {
-        var names = failed.concat(dirFailures);
-        var preview = names.slice(0, 3).join(", ") + (names.length > 3 ? " +" + (names.length - 3) + " more" : "");
-        var failLabel = document.getElementById("gb-upload-label");
-        var failDetail = document.getElementById("gb-upload-detail");
-        if (failLabel) failLabel.textContent = failedCount + " item(s) failed";
-        if (failDetail) failDetail.textContent = uploaded + " of " + total + " file(s) uploaded";
-        setTimeout(function () {
-            if (progressEl && progressEl.parentNode) progressEl.remove();
-        }, 15000);
-        var summary = total > 0
-            ? "Uploaded " + uploaded + " of " + total + " file(s)"
-            : "Folder creation incomplete";
-        showNotification(summary + "; " + failedCount + " failed: " + preview,
-            uploaded === 0 && failed.length > 0 ? "error" : "warning");
+    } finally {
+        endDriveUploadTarget(uploadTarget);
     }
     loadFiles(currentPath, currentBucket);
 }

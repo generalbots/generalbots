@@ -2,7 +2,7 @@
 //!
 //! The DSN comes from Vault (`gbo/migration/xrm`, field `dsn`) or, on a developer
 //! machine, `XRM_SOURCE_DSN`; it is never logged or serialized. Live
-//! queries open a separate connection inside `SET TRANSACTION READ ONLY` with
+//! queries open a separate connection inside `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY` with
 //! statement and lock timeouts. `migration_cutover.source_writable = false`
 //! blocks every run (`SourceFrozen`); post-freeze steps call [`require_frozen`]
 //! and fail with `SourceNotFrozen` while the source is still writable.
@@ -246,14 +246,13 @@ async fn resolve_dsn() -> Result<String, XrmError> {
     }
 }
 
-/// Run a closure inside a separate read-only transaction.
-fn with_read<T>(
+pub(super) fn with_read<T>(
     dsn: &str,
     work: impl FnOnce(&mut PgConnection) -> Result<T, XrmError>,
 ) -> Result<T, XrmError> {
     let mut conn = PgConnection::establish(dsn).map_err(|_| XrmError::Unavailable)?;
     conn.transaction::<T, XrmError, _>(|conn| {
-        diesel::sql_query("SET TRANSACTION READ ONLY").execute(conn)?;
+        diesel::sql_query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY").execute(conn)?;
         diesel::sql_query(format!(
             "SET LOCAL statement_timeout = '{STATEMENT_TIMEOUT}'"
         ))

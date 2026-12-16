@@ -13,8 +13,11 @@
 //! The caller's role is applied here, once, before anything is returned: a
 //! regular session never receives an admin-only row (catalog flag or the
 //! deployment's `rbac_api_permissions` matrix), and the executor still refuses
-//! the call when the model names a gated verb directly.
+//! the call when the model names a gated verb directly. The role is the one the
+//! caller holds **in the target bot's tenant** (GHSA-x7gf-79ph-f85m), so an
+//! admin of another tenant gets the regular-user answer.
 
+use super::command_auth::TenantRole;
 use super::*;
 
 mod entries;
@@ -109,14 +112,17 @@ pub(super) fn catalog_answer(
     answer
 }
 
-/// The chat command. Reads `family`, `query` and `limit`; the caller's role is
-/// resolved once and the deployment matrix is read once for the whole answer.
+/// The chat command. Reads `family`, `query` and `limit`; the caller's role in
+/// the target bot's tenant is resolved once and the deployment matrix is read
+/// once for the whole answer. `bot_id` is the bot the session runs for, so a
+/// tenant-A admin sees the regular-user catalog of a tenant-B bot.
 pub(super) fn execute(
     state: &Arc<AppState>,
     user_id: Uuid,
+    bot_id: Uuid,
     obj: &serde_json::Map<String, Value>,
 ) -> Result<Value, String> {
-    let role = crate::security::user_role::resolve_user_role(&state.conn, user_id);
+    let role = TenantRole::resolve(state, user_id, bot_id);
     let family = obj.get("family").and_then(Value::as_str);
     let query = obj.get("query").and_then(Value::as_str);
     let limit = obj
@@ -124,15 +130,14 @@ pub(super) fn execute(
         .and_then(Value::as_u64)
         .map(|value| value as usize)
         .unwrap_or(DEFAULT_LIMIT);
-    let routes = if role == crate::security::user_role::ROLE_ADMIN {
-        Ok(Vec::new())
-    } else {
-        crate::security::user_role::admin_only_routes(&state.conn)
-    };
-    let endpoint_admin = |method: &str, path: &str| {
-        crate::security::user_role::admin_only_for_role(&routes, &role, method, path)
-    };
-    Ok(catalog_answer(&role, family, query, limit, &endpoint_admin))
+    let endpoint_admin = |method: &str, path: &str| role.denies_endpoint(method, path);
+    Ok(catalog_answer(
+        role.role(),
+        family,
+        query,
+        limit,
+        &endpoint_admin,
+    ))
 }
 
 #[cfg(test)]

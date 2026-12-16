@@ -71,6 +71,7 @@ function loadDriveFileIntoEditor(linkParams) {
           if (typeof attachEditorHandlers === 'function') attachEditorHandlers(contentEl);
         }
         if (article) {
+          if (typeof capturePendingSaves === 'function') capturePendingSaves();
           article.innerHTML = content;
           if (article.dataset) article.dataset.docId = 'vm-' + vmPath;
           if (typeof docsAfterContentLoad === 'function') docsAfterContentLoad(article);
@@ -135,6 +136,7 @@ function loadDriveFileIntoEditor(linkParams) {
         attachEditorHandlers(contentEl);
       }
       if (article) {
+        if (typeof capturePendingSaves === "function") capturePendingSaves();
         if (typeof docsSanitizeHtml === "function") {
           article.innerHTML = docsSanitizeHtml(doc.content || "");
         } else if (doc.content) {
@@ -142,6 +144,9 @@ function loadDriveFileIntoEditor(linkParams) {
         }
         if (article.dataset) article.dataset.docId = doc.id || file;
         if (typeof docsAfterContentLoad === 'function') docsAfterContentLoad(article);
+        // #3769 — a deep link opens the document without an htmx swap into
+        // #docs-content, so offer its stored draft from this load path too.
+        if (typeof checkDocDraftOnLoad === 'function') checkDocDraftOnLoad();
         if (window.updatePageCount) window.updatePageCount();
       }
       var scope2 = document.querySelector('[id^="window-body-docs"]') || document;

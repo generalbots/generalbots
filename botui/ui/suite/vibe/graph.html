@@ -3,6 +3,7 @@
 <link rel="stylesheet" href="/suite/vibe/vibe-workbench.css" />
 <link rel="stylesheet" href="/suite/vibe/vibe-deploy.css" />
 <link rel="stylesheet" href="/suite/vibe/agents-sidebar.css" />
+<link rel="stylesheet" href="/suite/css/components/09_diagram_outline.css" />
 
 <div class="gb-app vibe-container" id="vibeWindow" data-gb-app="vibe-graph" style="height:100%">
   <div id="vibeGraphPanel" style="display:flex; position:absolute; inset:0; z-index:5; flex-direction:column; border:none; border-radius:0; background:var(--surface,var(--id-surface-solid));">
@@ -20,6 +21,7 @@
       <div style="flex:1; min-height:0; position:relative;">
         <canvas id="vibeGraphCanvas" style="width:100%; height:100%; display:block;"></canvas>
       </div>
+      <div id="vibeGraphOutline" hidden style="width:280px; min-width:240px; min-height:0; border-left:1px solid var(--border,var(--id-ink)); overflow:auto;"></div>
       <!-- Context rail: what the user asked (key points), the TODO plan and
            the project's AGENTS.md directives — the same context the agent
            works from. -->
@@ -45,11 +47,14 @@
 
 <script src="/suite/vibe/vibe-state.js?v=5"></script>
 <script src="/suite/vibe/vibe-broadcast.js?v=1"></script>
-<script src="/suite/vibe/vibe-helpers.js?v=12"></script>
+<script src="/suite/chat/chat-sanitize.js?v=2"></script>
+<script src="/suite/vibe/vibe-helpers.js?v=14"></script>
 <script src="/suite/vibe/graph/01_graph_state.js?v=8"></script>
 <script src="/suite/vibe/graph/02_graph_data.js?v=8"></script>
 <script src="/suite/vibe/graph/03_graph_render.js?v=8"></script>
 <script src="/suite/vibe/graph/04_graph_wire.js?v=8"></script>
+<script src="/suite/js/diagram-outline.js?v=1"></script>
+<script src="/suite/vibe/graph/05_graph_outline.js?v=1"></script>
 <script>
 (function () {
     "use strict";

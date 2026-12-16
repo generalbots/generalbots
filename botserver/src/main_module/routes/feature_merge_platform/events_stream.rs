@@ -1,11 +1,12 @@
-//! #3475 — administrative event stream contract.
+//! #3475/#3643 — administrative event stream contract.
 //!
 //! Filtered subscriptions keep the #2503 live contract: any authenticated
 //! consumer receives only the event types it names, starting at the tail of
-//! the stream. The unfiltered stream is the administrator's inspection
-//! surface: it requires an administrator identity and starts with the most
-//! recent [`ADMIN_BACKLOG`] envelopes so opening the console shows history
-//! instead of an empty timeline. Live events continue after that backlog.
+//! the stream **and only envelopes owned by its verified org/branch**. The
+//! unfiltered stream is the administrator's inspection surface: it requires an
+//! administrator identity and starts with the most recent [`ADMIN_BACKLOG`]
+//! envelopes so opening the console shows history instead of an empty
+//! timeline. Live events continue after that backlog, still tenant-scoped.
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
@@ -15,7 +16,7 @@ use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
 use botcore::shared::state::AppState;
-use botevents::office::runtime::runtime;
+use botevents::office::runtime::{runtime, EventTenantScope};
 use botevents::NativeEnvelope;
 use serde::Deserialize;
 use serde_json::json;
@@ -24,6 +25,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use super::events_scope::caller_scope;
 use crate::security::user_role::{derive_stable_user_uuid, resolve_user_role, ROLE_ADMIN};
 
 type NativeEventStream = Pin<Box<dyn futures::Stream<Item = Result<SseEvent, Infallible>> + Send>>;
@@ -110,13 +112,37 @@ fn error_json(status: StatusCode, code: &str) -> axum::response::Response {
     (status, Json(json!({ "error": code }))).into_response()
 }
 
-/// Authenticates the handshake and enforces the administrative contract for
-/// the unfiltered stream. Returns the event-type filter (`[]` means all).
+/// Returns a copy of the request headers with the stream credential promoted
+/// to `Authorization: Bearer`, so the shared tenant-scope resolver sees exactly
+/// the token `authorize` accepted (#3643). `EventSource`/WebSocket cannot set
+/// an Authorization header, so the credential arrives as `?access_token=` or
+/// the `gb-access-token` cookie.
+fn scope_headers(headers: &HeaderMap, params: &StreamQuery) -> HeaderMap {
+    let mut scoped = headers.clone();
+    let token = params
+        .access_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|token| !token.is_empty())
+        .map(str::to_string)
+        .or_else(|| cookie_value(headers, "gb-access-token"));
+    if let Some(token) = token {
+        if let Ok(value) = format!("Bearer {token}").parse() {
+            scoped.insert(header::AUTHORIZATION, value);
+        }
+    }
+    scoped
+}
+
+/// Authenticates the handshake, resolves the caller's verified tenant scope
+/// and enforces the administrative contract for the unfiltered stream.
+/// Returns the event-type filter (`[]` means all) and the tenant scope that
+/// every delivered envelope must match.
 fn authorize(
     state: &AppState,
     headers: &HeaderMap,
     params: &StreamQuery,
-) -> Result<Vec<String>, axum::response::Response> {
+) -> Result<(Vec<String>, EventTenantScope), axum::response::Response> {
     let token = params
         .access_token
         .clone()
@@ -131,7 +157,15 @@ fn authorize(
     if types.is_empty() && !caller_is_admin(state, &caller) {
         return Err(error_json(StatusCode::FORBIDDEN, "admin_required"));
     }
-    Ok(types)
+    // #3643 — authentication is not authorization: the stream is process-wide,
+    // so each subscriber is pinned to the org/branch of its verified token.
+    // Missing or unresolvable scope fails closed instead of falling back to the
+    // global feed.
+    let tenant_headers = scope_headers(headers, params);
+    let Some(scope) = caller_scope(&tenant_headers, state) else {
+        return Err(error_json(StatusCode::FORBIDDEN, "tenant_scope_required"));
+    };
+    Ok((types, scope))
 }
 
 /// First stream index a subscriber sees. Filtered consumers start at the tail;
@@ -153,23 +187,21 @@ async fn stream_events(
     Query(params): Query<StreamQuery>,
     headers: HeaderMap,
 ) -> Result<Sse<NativeEventStream>, axum::response::Response> {
-    let types = authorize(&state, &headers, &params)?;
+    let (types, scope) = authorize(&state, &headers, &params)?;
     let start = stream_start(runtime().stream().len(), types.is_empty());
-    let pending: Vec<NativeEnvelope> = runtime().stream().since(start).into_iter().rev().collect();
-    // Advance past everything captured in the backlog; the socket continues
-    // from the first envelope that arrived after it was built.
-    let cursor = start + pending.len();
+    let (backlog, cursor) = runtime().stream().since_scoped(start, &scope);
+    let pending: Vec<NativeEnvelope> = backlog.into_iter().rev().collect();
     let stream = futures::stream::unfold(
-        (cursor, types, pending),
-        move |(mut cursor, types, mut pending)| async move {
+        (cursor, types, pending, scope),
+        move |(mut cursor, types, mut pending, scope)| async move {
             loop {
                 if pending.is_empty() {
-                    let fresh = runtime().stream().since(cursor);
+                    let (fresh, next) = runtime().stream().since_scoped(cursor, &scope);
+                    cursor = next;
                     if fresh.is_empty() {
                         tokio::time::sleep(Duration::from_millis(400)).await;
                         continue;
                     }
-                    cursor += fresh.len();
                     pending = fresh.into_iter().rev().collect();
                 }
                 let envelope = match pending.pop() {
@@ -181,7 +213,7 @@ async fn stream_events(
                 }
                 let data = serde_json::to_string(&envelope).unwrap_or_else(|_| "{}".to_string());
                 let event = SseEvent::default().event("native").data(data);
-                return Some((Ok(event), (cursor, types, pending)));
+                return Some((Ok(event), (cursor, types, pending, scope)));
             }
         },
     );
@@ -198,19 +230,19 @@ async fn events_ws(
     Query(params): Query<StreamQuery>,
     headers: HeaderMap,
 ) -> axum::response::Response {
-    let types = match authorize(&state, &headers, &params) {
-        Ok(types) => types,
+    let (types, scope) = match authorize(&state, &headers, &params) {
+        Ok(authorized) => authorized,
         Err(response) => return response,
     };
     let start = stream_start(runtime().stream().len(), types.is_empty());
-    let backlog: Vec<NativeEnvelope> = runtime().stream().since(start);
-    let cursor = start + backlog.len();
-    ws.on_upgrade(move |socket| serve_events_ws(socket, types, cursor, backlog))
+    let (backlog, cursor) = runtime().stream().since_scoped(start, &scope);
+    ws.on_upgrade(move |socket| serve_events_ws(socket, types, scope, cursor, backlog))
 }
 
 async fn serve_events_ws(
     mut socket: WebSocket,
     types: Vec<String>,
+    scope: EventTenantScope,
     mut cursor: usize,
     backlog: Vec<NativeEnvelope>,
 ) {
@@ -227,9 +259,9 @@ async fn serve_events_ws(
     loop {
         tokio::select! {
             _ = ticker.tick() => {
-                let fresh = runtime().stream().since(cursor);
+                let (fresh, next) = runtime().stream().since_scoped(cursor, &scope);
+                cursor = next;
                 for envelope in fresh {
-                    cursor += 1;
                     if !types.is_empty()
                         && !types.iter().any(|name| name == &envelope.event_type)
                     {
@@ -263,7 +295,58 @@ pub(super) fn merge_events_stream(api_router: &mut Router<Arc<AppState>>) {
 
 #[cfg(test)]
 mod events_stream_tests {
-    use super::{parse_types, stream_start, ADMIN_BACKLOG};
+    use super::{parse_types, scope_headers, stream_start, StreamQuery, ADMIN_BACKLOG};
+    use axum::http::{header, HeaderMap, HeaderValue};
+
+    fn query_with_token(token: Option<&str>) -> StreamQuery {
+        StreamQuery {
+            types: None,
+            access_token: token.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn a_query_token_becomes_the_tenant_scope_credential() {
+        let scoped = scope_headers(&HeaderMap::new(), &query_with_token(Some("tok")));
+        assert_eq!(
+            scoped.get(header::AUTHORIZATION),
+            Some(&HeaderValue::from_static("Bearer tok"))
+        );
+    }
+
+    #[test]
+    fn a_query_token_is_the_credential_the_scope_resolver_sees() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer from-header"),
+        );
+        let scoped = scope_headers(&headers, &query_with_token(Some("from-query")));
+        assert_eq!(
+            scoped.get(header::AUTHORIZATION),
+            Some(&HeaderValue::from_static("Bearer from-query"))
+        );
+    }
+
+    #[test]
+    fn a_cookie_token_is_promoted_when_no_query_token_is_present() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_static("theme=dark; gb-access-token=cookie-token"),
+        );
+        let scoped = scope_headers(&headers, &query_with_token(None));
+        assert_eq!(
+            scoped.get(header::AUTHORIZATION),
+            Some(&HeaderValue::from_static("Bearer cookie-token"))
+        );
+    }
+
+    #[test]
+    fn no_token_leaves_the_scope_headers_unchanged() {
+        let scoped = scope_headers(&HeaderMap::new(), &query_with_token(None));
+        assert!(scoped.get(header::AUTHORIZATION).is_none());
+    }
 
     #[test]
     fn empty_filter_is_the_admin_all_stream() {

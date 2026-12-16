@@ -145,8 +145,9 @@
 
       actions.doPublish = function () {
         // Double tap or a retry while the first request is still open must not
-        // fan out twice. The server keeps its own idempotency; this guard stops
-        // the duplicate request at the source.
+        // fan out twice. The server also stores the result under the client's
+        // idempotency key, so a retry after a lost response is replayed rather
+        // than sent again; this guard stops the duplicate request at the source.
         if (publishPending) return Promise.resolve();
         setPending(true);
         var status = document.getElementById("studio-publish-status");

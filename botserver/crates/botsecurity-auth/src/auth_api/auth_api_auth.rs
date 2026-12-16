@@ -47,7 +47,7 @@ pub async fn authenticate_with_extracted_data(
     if let Some(key) = data.api_key {
         let mut user = registry.authenticate_api_key(&key).await?;
         if let Some(bid) = data.bot_id {
-            user = user.with_current_bot(bid);
+            user = user.with_authorized_bot(bid);
         }
         return Ok(user);
     }
@@ -61,7 +61,7 @@ pub async fn authenticate_with_extracted_data(
                     user.user_id
                 );
                 if let Some(bid) = data.bot_id {
-                    user = user.with_current_bot(bid);
+                    user = user.with_authorized_bot(bid);
                 }
                 return Ok(user);
             }

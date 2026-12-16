@@ -9,6 +9,8 @@
         var core = ctx.core;
         var API_BASE = ctx.apiBase;
         var LOAD_TIMEOUT_MS = ctx.timeoutMs;
+        var APP_FRAME_SANDBOX = "allow-same-origin allow-scripts allow-forms allow-popups";
+        var REMOTE_FRAME_SANDBOX = "allow-scripts allow-forms allow-popups allow-modals";
         var urlInput = q("browser-url");
 
         function activePage() {
@@ -19,30 +21,32 @@
             return root.querySelector('.browser-page[data-page="' + index + '"]');
         }
 
+        /* Index 0 is a real history position, so only null/undefined mean
+           "no entry yet". A truthiness test treated 0 as absent and dropped
+           the first entry on the second navigation. */
+        function historyIndex(page) {
+            return page && page.historyIndex != null ? page.historyIndex : -1;
+        }
+
         function syncHistory() {
             var page = activePage();
             if (!page) return;
             var back = q("btn-back");
             var forward = q("btn-forward");
-            if (back) back.disabled = (page.historyIndex || -1) <= 0;
-            if (forward) forward.disabled = (page.historyIndex || -1) >= page.history.length - 1;
-        }
-
-        function resolveAccessToken() {
-            if (window.getGBAccessToken) {
-                var readable = window.getGBAccessToken();
-                if (readable) return readable;
-            }
-            return "";
+            var index = historyIndex(page);
+            if (back) back.disabled = index <= 0;
+            if (forward) forward.disabled = index >= page.history.length - 1;
         }
 
         function authHeaders() {
-            var token = resolveAccessToken();
-            return token ? { Authorization: "Bearer " + token } : {};
+            var security = window.GBSecurity;
+            return security && typeof security.buildAuthHeaders === "function"
+                ? security.buildAuthHeaders({}) : {};
         }
 
         function cancelPage(page) {
             if (!page) return;
+            if (ctx.onPageCancelled) ctx.onPageCancelled(page);
             page.loadToken = (page.loadToken || 0) + 1;
             if (page.timer) { clearTimeout(page.timer); page.timer = null; }
             if (page.abort) {
@@ -56,9 +60,11 @@
             var host = pageEl(index);
             var iframe = core.ensureIframe(host);
             if (!host || !iframe) return false;
+            if (iframe.getAttribute("sandbox") !== APP_FRAME_SANDBOX) iframe.setAttribute("sandbox", APP_FRAME_SANDBOX);
             core.clearNotice(host);
             cancelPage(page);
             var token = page.loadToken;
+            page.find = { query: "", count: 0 };
             page.url = url;
             page.title = core.titleFromUrl(url);
             page.info = t("browser-loading", "Loading…");
@@ -112,7 +118,7 @@
             }
             if (!core.isUrl(url)) url = "https://www.google.com/search?q=" + encodeURIComponent(url);
             if (!skipHistory) {
-                page.history = page.history.slice(0, (page.historyIndex || -1) + 1);
+                page.history = page.history.slice(0, historyIndex(page) + 1);
                 page.history.push(url);
                 page.historyIndex = page.history.length - 1;
             }
@@ -223,7 +229,10 @@
                     return;
                 }
                 var iframe = core.ensureIframe(host);
-                if (iframe) iframe.srcdoc = embedKind === "text" ? plainTextDocument(content) : content;
+                if (iframe) {
+                    if (iframe.getAttribute("sandbox") !== REMOTE_FRAME_SANDBOX) iframe.setAttribute("sandbox", REMOTE_FRAME_SANDBOX);
+                    iframe.srcdoc = embedKind === "text" ? plainTextDocument(content) : content;
+                }
                 page.embedKind = null;
                 page.title = String(data.title || core.titleFromUrl(url));
                 page.url = String(data.url || url);
@@ -252,7 +261,7 @@
 
         function goBack() {
             var page = activePage();
-            if (!page || (page.historyIndex || -1) <= 0) return;
+            if (!page || historyIndex(page) <= 0) return;
             page.historyIndex -= 1;
             navigateTo(page.history[page.historyIndex], true, page);
             syncHistory();
@@ -260,7 +269,7 @@
 
         function goForward() {
             var page = activePage();
-            if (!page || page.historyIndex >= page.history.length - 1) return;
+            if (!page || historyIndex(page) >= page.history.length - 1) return;
             page.historyIndex += 1;
             navigateTo(page.history[page.historyIndex], true, page);
             syncHistory();
@@ -295,7 +304,11 @@
             if (!page || !host) return;
             cancelPage(page);
             var iframe = core.ensureIframe(host);
-            if (iframe) { iframe.removeAttribute("srcdoc"); iframe.src = "about:blank"; }
+            if (iframe) {
+                if (iframe.getAttribute("sandbox") !== APP_FRAME_SANDBOX) iframe.setAttribute("sandbox", APP_FRAME_SANDBOX);
+                iframe.removeAttribute("srcdoc");
+                iframe.src = "about:blank";
+            }
             core.clearNotice(host);
             page.url = "";
             page.title = t("browser-new-tab", "New Tab");

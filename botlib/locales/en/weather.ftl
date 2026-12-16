@@ -1,0 +1,10 @@
+weather-hourly-choose = Choose an hourly interval
+weather-hourly-unavailable = Hourly forecast unavailable for this day.
+weather-hourly-updated = Forecast fetched { $time }
+weather-hourly-unknown = Unknown
+weather-hourly-temperature = Temperature { $value }
+weather-hourly-rain = Precipitation chance { $value }
+weather-hourly-wind = Wind { $value }
+weather-hourly-summary = Forecast summary
+weather-hourly-copied = Forecast summary copied.
+weather-hourly-copy-manual = Copy the selected forecast summary manually.

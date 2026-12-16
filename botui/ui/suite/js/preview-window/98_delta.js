@@ -40,6 +40,7 @@
     var host = body();
     if (!host) return;
     var frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "allow-scripts allow-forms allow-popups allow-modals");
     frame.style.cssText = "width:100%;height:100%;border:0;background:#fff;";
     frame.srcdoc = String(html || "");
     host.innerHTML = "";

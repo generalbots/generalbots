@@ -70,16 +70,34 @@
 }
 .gbch-toggles { display: flex; flex-wrap: wrap; margin-bottom: 4px; }
 .gbch-series-colors { display: flex; flex-wrap: wrap; margin-top: 4px; }
-.gbch-grid { overflow-x: auto; border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); }
-.gbch-grid-row { display: flex; gap: 6px; padding: 5px; align-items: center; }
+.gbch-grid {
+  --gbch-track-min: 132px;
+  overflow-x: auto;
+  border: 1px solid var(--id-line); border-radius: var(--id-radius-sm);
+}
+/* Header and every data row read the same explicit track list (--gbch-template,
+   set by the editor from the runtime series count), so series N owns one column
+   x position in all rows. When the tracks do not fit, the grid scrolls instead
+   of sizing the columns independently (#3874). */
+.gbch-grid-row {
+  display: grid;
+  grid-template-columns: var(--gbch-template, minmax(132px, 1fr));
+  gap: 6px; padding: 5px; align-items: center;
+  min-width: calc(var(--gbch-cols, 1) * (var(--gbch-track-min) + 6px));
+}
 .gbch-grid-row:nth-child(even) { background: var(--id-fill); }
 .gbch-grid-head { background: var(--id-fill); font-weight: 600; font-size: var(--id-text-xs); }
-.gbch-grid-cell { display: flex; align-items: center; gap: 4px; min-width: 130px; }
+.gbch-grid-cell { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .gbch-grid-row input {
-  min-width: 84px; max-width: 130px; padding: 4px 6px;
+  width: 100%; min-width: 0; box-sizing: border-box;
+  padding: 4px 6px;
   border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); font-size: var(--id-text-sm); background: var(--gb-field); color: var(--id-ink);
 }
-.gbch-grid-cell .gbch-btn { padding: 3px 7px; font-size: var(--id-text-xs); }
+.gbch-grid-cell input { flex: 1 1 0; }
+.gbch-grid-cell .gbch-btn {
+  flex: 0 0 auto; padding: 3px 6px;
+  font-size: var(--id-text-xs); white-space: nowrap;
+}
 .gbch-grid-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .gbch-link-status { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; }
 .gbch-badge {
@@ -111,5 +129,5 @@
 @media (max-width: 640px) {
   .gbch-overlay { padding: 6px; }
   .gbch-dialog { width: 100%; max-height: 98vh; }
-  .gbch-grid-cell { min-width: 104px; }
+  .gbch-grid { --gbch-track-min: 112px; }
 }

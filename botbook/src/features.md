@@ -57,7 +57,7 @@ cargo build --features "full"
 |---------|--------------|-------------|
 | `calendar` | None | Calendar functionality |
 | `tasks` | cron, automation | Task management with scheduling |
-| `project` | quick-xml | Project management (MS Project) |
+| `project` | quick-xml | Project management (MS Project XML; native `.mpp` is refused) |
 | `goals` | None | Goals tracking |
 | `workspace` | None | Single workspace |
 | `tickets` | None | Ticket system |

@@ -37,7 +37,9 @@ import json
 import sys
 from pathlib import Path
 
-from recovery_exercise_eval import evaluate, render_report
+from recovery_exercise_eval import evaluate
+from recovery_exercise_report import render_report
+from recovery_exercise_timeline_selftest import timeline_self_test
 from recovery_exercise_schema import (
     DEPENDENCIES,
     exercise_template,
@@ -145,6 +147,164 @@ def self_test() -> int:
     report = render_report(objectives, exercise, clean)
     check("RTO actual" in report and "RPO actual" in report, "report must show RTO and RPO separately")
     check("Service restoration elapsed" in report, "report must show time to restore service")
+    check(
+        "| `saved-document` | PASS | 2100s | 3600s | 120s | 300s | PASS |" in report,
+        "clean control must show verified evidence and exact timing",
+    )
+    check(
+        "| authentication | restored | 2026-12-01T00:25:00Z | `private:authentication-3586` |" in report,
+        "clean control must show a verified restored dependency",
+    )
+
+    timeline_self_test(objectives, exercise, check)
+
+    def report_for(mutator) -> tuple[dict, str]:
+        data = copy.deepcopy(exercise)
+        mutator(data)
+        measured = evaluate(objectives, data)
+        return measured, render_report(objectives, data, measured)
+
+    def workflow_row(rendered: str, identifier: str) -> str:
+        return next((line for line in rendered.splitlines() if line.startswith(f"| `{identifier}` |")), "")
+
+    measured, failed_report = report_for(
+        lambda e: e["dependencies"]["authentication"].__setitem__("restored", False)
+    )
+    check(
+        measured["dependencies"]["authentication"]["state"] == "failed",
+        "a failed dependency must be typed as failed",
+    )
+    check("| authentication | failed |" in failed_report, "report must label a failed dependency as failed")
+    check("| authentication | restored |" not in failed_report, "report must not label a failed dependency restored")
+
+    def drop_authentication(entry) -> None:
+        entry["dependencies"].pop("authentication")
+
+    measured, missing_report = report_for(drop_authentication)
+    check(
+        measured["dependencies"]["authentication"]["state"] == "missing",
+        "a missing dependency must be typed as missing",
+    )
+    check("| authentication | missing |" in missing_report, "report must label a missing dependency as missing")
+
+    measured, unverified_report = report_for(
+        lambda e: e["dependencies"]["authentication"].pop("verified_at")
+    )
+    check(
+        measured["dependencies"]["authentication"]["state"] == "unverified",
+        "a dependency without verification time must be unverified",
+    )
+    check("| authentication | unverified |" in unverified_report, "report must expose unverified dependencies")
+
+    measured, unverified_report = report_for(
+        lambda e: e["dependencies"]["authentication"].__setitem__("evidence_reference", "")
+    )
+    check(
+        measured["dependencies"]["authentication"]["state"] == "unverified",
+        "a dependency without evidence reference must be unverified",
+    )
+
+    measured, outage_report = report_for(lambda e: e.pop("outage_started_at"))
+    check(
+        [item.get("id") for item in measured["workflows"]] == ["saved-document", "pending-workflow"],
+        "an unknown outage must still identify every required workflow",
+    )
+    check(
+        all(item.get("rto_seconds") is None and item.get("rpo_seconds") is None for item in measured["workflows"]),
+        "an unknown outage must leave actuals unavailable, not zero",
+    )
+    for identifier in ("saved-document", "pending-workflow"):
+        row = workflow_row(outage_report, identifier)
+        check("unavailable" in row and "| 0s |" not in row, f"{identifier} must render unavailable without a crash")
+    check("None" not in outage_report, "an unknown outcome must not leak a Python None")
+
+    measured, ready_report = report_for(lambda e: e["workflows"][0].pop("ready_at"))
+    row = workflow_row(ready_report, "saved-document")
+    check("| unavailable | 3600s | 120s | 300s | unverified |" in row, "missing ready_at must show only the RTO unavailable")
+    check(measured["workflows"][0]["rpo_seconds"] == 120.0, "a missing RTO must not erase an observed RPO")
+    check("Nones" not in ready_report, "a missing value must not render as Nones")
+
+    measured, zero_report = report_for(
+        lambda e: e["workflows"][0].__setitem__("newest_recoverable_at", "2026-12-01T00:00:00Z")
+    )
+    check(measured["workflows"][0]["rpo_seconds"] == 0.0, "an observed zero-loss RPO must stay zero")
+    check("| 0s | 300s | PASS |" in zero_report, "an observed zero must remain visible, not unavailable")
+
+    measured, precision_report = report_for(
+        lambda e: e["workflows"][0].__setitem__("newest_recoverable_at", "2026-11-30T23:54:59.900Z")
+    )
+    check(measured["workflows"][0]["rpo_seconds"] == 300.1, "300.1 s must survive the evaluator")
+    check("| 300.1s | 300s | FAIL |" in precision_report, "300.1 s must stay distinguishable from 300 s in the table")
+    check("missed its RPO: 300.1s" in precision_report, "findings must keep the same precision as the table")
+
+    measured, reopen_report = report_for(
+        lambda e: e["workflows"][0]["trace"][3].__setitem__("ok", False)
+    )
+    check(measured["workflows"][0]["evidence_met"] is False, "a failed step must fail workflow evidence")
+    check(
+        "| `saved-document` | FAIL | 2100s | 3600s | 120s | 300s | PASS |" in reopen_report,
+        "a failed step must be distinguishable from the timing verdict",
+    )
+
+    measured, absent_report = report_for(lambda e: e["workflows"].pop(0))
+    check(
+        measured["workflows"][0]["id"] == "saved-document" and measured["workflows"][0]["missing"] is True,
+        "a missing workflow must still produce an identified measurement",
+    )
+    check(
+        "| `saved-document` | FAIL | unavailable | 3600s | unavailable | 300s | unverified |" in absent_report,
+        "a missing workflow must render explicitly, not disappear",
+    )
+
+    for shape in (
+        {},
+        [],
+        {"workflows": "unknown", "dependencies": []},
+        {"workflows": [None], "dependencies": {"authentication": None}},
+    ):
+        measured = evaluate(objectives, shape)
+        rendered = render_report(objectives, shape, measured)
+        check("End-to-end recovery exercise" in rendered, f"unknown shape {shape!r} must render without a crash")
+    check(
+        render_report({}, {}, {}).startswith("# End-to-end recovery exercise"),
+        "missing objectives and result must render",
+    )
+    malformed = render_report(objectives, exercise, {"workflows": 5, "failures": "unknown"})
+    check(
+        "End-to-end recovery exercise" in malformed and "**FAIL**" in malformed,
+        "an unexpected result shape must render as a failure without a crash",
+    )
+
+    import io
+    import tempfile
+    from contextlib import redirect_stderr, redirect_stdout
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        objectives_path = root / "objectives.json"
+        exercise_path = root / "exercise.json"
+        report_path = root / "report.md"
+        json_path = root / "result.json"
+        objectives_path.write_text(json.dumps(objectives), encoding="utf-8")
+        broken = copy.deepcopy(exercise)
+        broken.pop("outage_started_at")
+        exercise_path.write_text(json.dumps(broken), encoding="utf-8")
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            code = main([
+                "--objectives", str(objectives_path),
+                "--exercise", str(exercise_path),
+                "--json", str(json_path),
+                "--report", str(report_path),
+            ])
+        output = stdout.getvalue() + stderr.getvalue()
+        check(code == 1, f"missing outage must exit 1, got {code}")
+        check(report_path.is_file() and json_path.is_file(), "missing outage must still write both reports")
+        if report_path.is_file():
+            rendered = report_path.read_text(encoding="utf-8")
+            check("saved-document" in rendered and "pending-workflow" in rendered, "report must identify each workflow")
+            check("| 0s |" not in rendered, "an absent measurement must never appear as zero")
+        check("Traceback" not in output, "missing outage must not print a traceback")
 
     def mutated(mutator, target="exercise") -> list[str]:
         data = copy.deepcopy(exercise)
@@ -161,7 +321,10 @@ def self_test() -> int:
         ("checksum mismatch", lambda e: e["workflows"][0]["trace"][3].__setitem__("checksum_after", "sha256:def"), "checksum"),
         ("duplicate queue work", lambda e: e["workflows"][1]["trace"][4].__setitem__("duplicates", 1), "duplicate"),
         ("lost queue work", lambda e: e["workflows"][1]["trace"][4].__setitem__("lost", 1), "lost"),
-        ("RTO missed", lambda e: e["workflows"][0].__setitem__("ready_at", "2026-12-01T02:00:00Z"), "missed its RTO"),
+        ("RTO missed", lambda e: (
+            e.__setitem__("service_restored_at", "2026-12-01T03:00:00Z"),
+            e["workflows"][0].__setitem__("ready_at", "2026-12-01T02:00:00Z"),
+        ), "missed its RTO"),
         ("RPO missed", lambda e: e["workflows"][0].__setitem__("newest_recoverable_at", "2026-11-30T22:00:00Z"), "missed its RPO"),
         ("cleanup left artifacts", lambda e: e["cleanup"].__setitem__("synthetic_artifacts_remaining", 1), "cleanup"),
         ("failure without decision", lambda e: e["failures"].append({"summary": "x"}), "corrective_action"),

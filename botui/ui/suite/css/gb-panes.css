@@ -1,12 +1,21 @@
-/* General Bots — shared list+detail pane contract (#2415).
+/* General Bots — shared list+detail pane contract (#2415, #3666).
  *
- * Form factor is decided by MEASURED VIEWPORT WIDTH ONLY (no UA / device
- * sniffing):
+ * Form factor is decided by the MEASURED INLINE SIZE OF THE PANE ROOT — never
+ * by the viewport or the user agent. A 550px app inside a 1440px desktop is
+ * compact; a 1200px app on a 1280px screen is wide.
+ *
  *   wide     >= 1025px : apps keep their own layout, this file is a no-op.
  *   medium    768..1024: two panes separated by a labelled resize handle.
  *   compact   <  768px : one pane at a time. Selecting a row in the primary
  *                        pane pushes the detail pane; Back returns to the
  *                        list with its scroll offset, filter and selection.
+ *
+ * Each pane root is a size query container (`container-type: inline-size`);
+ * the @container blocks below are the declarative path. A container query
+ * cannot style the container itself, so 01_contract.js measures the same root
+ * with a ResizeObserver and mirrors the breakpoint as .gb-panes-compact /
+ * .gb-panes-medium / .gb-panes-wide. Those classes drive the root layout and
+ * are the fallback signal for browsers without container query support.
  *
  * Opt in: add .gb-panes to the group root and .gb-pane.gb-pane-primary /
  * .gb-pane.gb-pane-detail to the two surfaces. 01_contract.js reads the
@@ -28,6 +37,12 @@
 .gb-pane {
   min-width: 0;
   min-height: 0;
+}
+
+/* The pane root is its own size query container. */
+.gb-panes {
+  container-type: inline-size;
+  container-name: gb-panes;
 }
 
 /* Back control — present in every pane contract, shown only in compact. */
@@ -79,17 +94,28 @@
 }
 
 /* ------------------------------------------------------------------ *
- * MEDIUM (768–1024): two panes + labelled resize handle              *
+ * Root layout — driven by the ResizeObserver mode class               *
+ * (a container query cannot style the container itself)               *
  * ------------------------------------------------------------------ */
-@media (min-width: 768px) and (max-width: 1024px) {
-  .gb-panes:not([data-gb-panes-detail-mode="overlay"]) {
-    display: grid;
-    grid-template-columns: var(--gb-pane-primary-size) var(--gb-pane-handle) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    min-height: 0;
-    overflow: hidden;
-  }
+.gb-panes.gb-panes-medium:not([data-gb-panes-detail-mode="overlay"]) {
+  display: grid;
+  grid-template-columns: var(--gb-pane-primary-size) var(--gb-pane-handle) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
 
+.gb-panes.gb-panes-compact {
+  position: relative;
+  display: block;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------------ *
+ * MEDIUM (768–1024 of the pane): two panes + labelled resize handle  *
+ * ------------------------------------------------------------------ */
+@container gb-panes (min-width: 768px) and (max-width: 1024px) {
   .gb-panes:not([data-gb-panes-detail-mode="overlay"]) > .gb-pane {
     display: block;
     min-height: 0;
@@ -134,16 +160,9 @@
 }
 
 /* ------------------------------------------------------------------ *
- * COMPACT (< 768): one pane at a time                                 *
+ * COMPACT (< 768 of the pane): one pane at a time                    *
  * ------------------------------------------------------------------ */
-@media (max-width: 767px) {
-  .gb-panes {
-    position: relative;
-    display: block;
-    min-height: 0;
-    overflow: hidden;
-  }
-
+@container gb-panes (max-width: 767px) {
   .gb-panes > .gb-pane {
     display: block;
     width: 100%;
@@ -178,12 +197,6 @@
     display: none;
   }
 
-  /* Never fall back to horizontal page scrolling on a narrow viewport. */
-  html:has(.gb-panes),
-  body:has(.gb-panes) {
-    overflow-x: hidden;
-  }
-
   /* A drawer/modal detail becomes a full-screen pane in compact. */
   .gb-panes[data-gb-panes-detail-mode="overlay"].is-detail-open .gb-pane-detail {
     position: fixed;
@@ -198,6 +211,89 @@
     border-radius: 0;
     right: auto;
     transform: none;
+  }
+}
+
+/* Fallback for browsers without container queries: the ResizeObserver mode
+ * class carries the same breakpoints without @container. */
+@supports not (container-type: inline-size) {
+  .gb-panes.gb-panes-medium:not([data-gb-panes-detail-mode="overlay"]) > .gb-pane {
+    display: block;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .gb-panes.gb-panes-medium:not([data-gb-panes-detail-mode="overlay"]) > .gb-pane-detail {
+    position: static;
+    inset: auto;
+    z-index: auto;
+  }
+
+  .gb-panes.gb-panes-medium:not([data-gb-panes-detail-mode="overlay"]) > .gb-panes-resize {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--border);
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  .gb-panes.gb-panes-compact > .gb-pane {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow: auto;
+  }
+
+  .gb-panes.gb-panes-compact:not([data-gb-panes-detail-mode="overlay"]) > .gb-pane-detail {
+    position: static;
+    inset: auto;
+    z-index: auto;
+  }
+
+  .gb-panes.gb-panes-compact > .gb-pane-detail,
+  .gb-panes.gb-panes-compact[data-gb-panes-detail-mode="overlay"] .gb-pane-detail {
+    display: none;
+  }
+
+  .gb-panes.gb-panes-compact.is-detail-open > .gb-pane-primary {
+    display: none;
+  }
+
+  .gb-panes.gb-panes-compact.is-detail-open > .gb-pane-detail {
+    display: block;
+  }
+
+  .gb-panes.gb-panes-compact .gb-pane-back {
+    display: inline-flex;
+  }
+
+  .gb-panes.gb-panes-compact .gb-panes-resize {
+    display: none;
+  }
+
+  .gb-panes.gb-panes-compact[data-gb-panes-detail-mode="overlay"].is-detail-open .gb-pane-detail {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-overlay, 1600);
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    max-height: 100%;
+    margin: 0;
+    border-radius: 0;
+    right: auto;
+    transform: none;
+  }
+}
+
+/* Page-level guard: only a genuinely narrow viewport must never grow a
+ * horizontal scrollbar because of a narrow pane. */
+@media (max-width: 767px) {
+  html:has(.gb-panes),
+  body:has(.gb-panes) {
+    overflow-x: hidden;
   }
 }
 

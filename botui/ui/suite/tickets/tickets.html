@@ -11,8 +11,9 @@
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <link rel="stylesheet" href="/suite/tickets/tickets-list.css?v=2" />
 <link rel="stylesheet" href="/suite/tickets/tickets-conversation.css?v=2" />
-<link rel="stylesheet" href="/suite/tickets/tickets-triage.css?v=1" />
+<link rel="stylesheet" href="/suite/tickets/tickets-triage.css?v=2" />
 <link rel="stylesheet" href="/suite/tickets/tickets-responsive.css?v=2" />
+<link rel="stylesheet" href="/suite/tickets/tickets-escalation.css?v=1" />
 
 <div class="gb-app tickets-container" data-gb-app="tickets">
     <!-- Header -->
@@ -330,7 +331,10 @@
         </div>
 
         <!-- Ticket Detail -->
-        <div class="ticket-detail" id="ticket-detail">
+        <!-- #3515 UAT — json-enc keeps the server-rendered comment form JSON
+             even before tickets-pane.js claims the submit (the REST API and the
+             /api/ui comments route answer 415 to urlencoded bodies). -->
+        <div class="ticket-detail" id="ticket-detail" hx-ext="json-enc">
             <div class="ticket-detail-empty">                <svg
                     width="48"
                     height="48"
@@ -352,6 +356,7 @@
             </div>
         </div>
     </div>
+    <aside id="ticket-escalation-host" class="ticket-escalation-host" role="dialog" aria-live="polite" hidden></aside>
     <div id="ticketsAssistant"></div>
 </div>
 
@@ -361,8 +366,10 @@
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/tickets/tickets-pane.js?v=2"></script>
-<script src="/suite/tickets/tickets-queue.js?v=1"></script>
+<script src="/suite/tickets/tickets-pane.js?v=3"></script>
+<script src="/suite/tickets/tickets-escalation-model.js?v=1"></script>
+<script src="/suite/tickets/tickets-escalation.js?v=1"></script>
+<script src="/suite/tickets/tickets-queue.js?v=2"></script>
 <script src="/suite/tickets/tickets.js?v=2"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />

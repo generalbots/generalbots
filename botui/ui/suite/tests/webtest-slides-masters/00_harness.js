@@ -11,7 +11,9 @@ var MODULE_RELS = [
   "slides/modules/61_masters_cascade.js",
   "slides/modules/62_masters_dialog.js",
   "slides/modules/63_masters_panels_a.js",
-  "slides/modules/64_masters_panels_b.js"
+  "slides/modules/64_masters_panels_b.js",
+  "slides/modules/64b_masters_review.js",
+  "slides/modules/64c_masters_review_dom.js"
 ];
 
 var PASS = 0;
@@ -108,7 +110,7 @@ function report() {
   });
   gbLog.debug(rule);
   gbLog.debug("TOTAL: " + (PASS + FAIL) + " | PASS: " + PASS + " | FAIL: " + FAIL);
-  gbLog.debug("MODE: runtime (vm sandbox, real shipped modules 60-64, stubbed window/document/gbT/clock/uid)");
+  gbLog.debug("MODE: runtime (vm sandbox, real shipped modules 60-64c, stubbed window/document/gbT/clock/uid)");
   gbLog.debug("      + STATIC source assertions for DOM-bound dialog/panel helpers (never executed)");
   gbLog.debug(rule);
   process.exitCode = FAIL > 0 ? 1 : 0;

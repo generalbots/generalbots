@@ -1,8 +1,21 @@
 async function addDependency(taskId) {
     const predecessorId = document.getElementById('dep-predecessor').value;
     const dependencyType = document.getElementById('dep-type').value;
-    const lagDays = parseInt(document.getElementById('dep-lag').value || '0', 10);
+    const lagInput = document.getElementById('dep-lag');
+    if (lagInput && typeof lagInput.reportValidity === 'function' && !lagInput.reportValidity()) return;
+    const rawLag = lagInput ? String(lagInput.value || '').trim() : '';
+    const lagDays = rawLag === '' ? 0 : (lagInput && Number.isFinite(lagInput.valueAsNumber)
+        ? lagInput.valueAsNumber : Number(rawLag));
     if (!predecessorId) return;
+    if (!Number.isSafeInteger(lagDays)) {
+        if (lagInput) {
+            lagInput.setCustomValidity(projectT('project-dependency-lag-integer', 'Enter a whole number of days.'));
+            lagInput.reportValidity();
+            lagInput.focus();
+        }
+        return;
+    }
+    if (lagInput) lagInput.setCustomValidity('');
 
     try {
         const resp = await fetch(`/api/tasks/${taskId}/dependencies`, {

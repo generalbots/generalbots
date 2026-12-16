@@ -79,3 +79,27 @@ browser-error-restricted = 로그인 필요
 browser-error-unavailable = 페이지 사용 불가
 browser-error-empty = 빈 페이지
 browser-error-unsupported = 지원되지 않는 파일
+browser-find-in-page = Find in page
+browser-find-placeholder = Find in this page
+browser-find-previous = Previous
+browser-find-next = Next
+browser-find-count = { $count } matches
+browser-find-no-results = No matches
+browser-find-unavailable = Find is unavailable for this page
+browser-collections = Collections
+browser-collection-name-placeholder = Collection name
+browser-collection-note-placeholder = Note (optional)
+browser-collection-save = Save selected tabs
+browser-collection-open = Open
+browser-collection-needs-name = Choose a name and at least one tab.
+browser-collection-save-failed = The collection could not be saved.
+browser-collection-saved = Collection saved
+browser-copy-address = Copy address
+browser-address-copied = Address copied
+browser-copy-address-failed = Could not copy the address
+browser-bookmark-not-saved = Bookmark was not saved. Retry or copy the address.
+browser-help-find = Find text without leaving this page
+browser-help-collections = Save and reopen selected tabs
+
+# CI i18n remediation
+browser-find-label = Find in page

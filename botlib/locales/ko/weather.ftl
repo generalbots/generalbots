@@ -1,0 +1,10 @@
+weather-hourly-choose = 한 시간 구간 선택
+weather-hourly-unavailable = 이 날짜의 시간별 예보를 사용할 수 없습니다.
+weather-hourly-updated = 예보를 가져온 시각 { $time }
+weather-hourly-unknown = 알 수 없음
+weather-hourly-temperature = 기온 { $value }
+weather-hourly-rain = 강수 확률 { $value }
+weather-hourly-wind = 풍속 { $value }
+weather-hourly-summary = 예보 요약
+weather-hourly-copied = 예보 요약을 복사했습니다.
+weather-hourly-copy-manual = 선택한 예보 요약을 직접 복사하세요.

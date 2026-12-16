@@ -11,6 +11,18 @@ use crate::schema::*;
 use crate::ui::SessionListQuery;
 use crate::AttendantConfig;
 
+/// Escape stored session, queue and agent values before they reach the
+/// assistant console fragments (follow-up to #3625). Customer names, subjects,
+/// notes and queue descriptions all originate outside the platform.
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 pub async fn sessions_table(
     State(config): State<Arc<AttendantConfig>>,
     Query(query): Query<SessionListQuery>,
@@ -88,7 +100,7 @@ pub async fn sessions_table(
 <td class="session-status"><span class="{}">{}</span></td>
 <td class="session-time">{}</td>
 </tr>"##,
-                        id, id, number, customer, channel, channel, subj, priority_badge, status_class, status, time
+                        id, id, html_escape(&number), html_escape(&customer), html_escape(&channel), html_escape(&channel), html_escape(&subj), priority_badge, status_class, html_escape(&status), time
                     )
                 })
                 .collect();
@@ -226,12 +238,12 @@ pub async fn session_detail(
 <button class="btn btn-danger" hx-put="/api/attendant/sessions/{}/end" hx-swap="none">End Session</button>
 </div>
 </div>"##,
-                number, status, status,
-                customer_name, customer_email, customer_phone,
-                channel, channel,
-                subject_text, priority_text,
+                html_escape(&number), html_escape(&status), html_escape(&status),
+                html_escape(&customer_name), html_escape(&customer_email), html_escape(&customer_phone),
+                html_escape(&channel), html_escape(&channel),
+                html_escape(&subject_text), priority_text,
                 created_time, assigned_time, ended_time,
-                message_text, notes_text,
+                html_escape(&message_text), html_escape(&notes_text),
                 id, id, id
             ))
         }
@@ -284,7 +296,7 @@ pub async fn queues_list(State(config): State<Arc<AttendantConfig>>) -> Html<Str
 <p class="queue-description">{}</p>
 <div class="queue-stats" hx-get="/api/ui/attendant/queues/{}/stats" hx-trigger="load" hx-swap="innerHTML"></div>
 </div>"##,
-                        id, name, priority, description, id
+                        id, html_escape(&name), priority, html_escape(&description), id
                     )
                 })
                 .collect();
@@ -387,7 +399,7 @@ pub async fn agent_status_list(State(config): State<Arc<AttendantConfig>>) -> Ht
 <span class="last-activity">Last: {}</span>
 </div>
 </div>"##,
-                        id, status_class, &agent_id.to_string()[..8], status, current, max, last_time
+                        id, status_class, &agent_id.to_string()[..8], html_escape(&status), current, max, last_time
                     )
                 })
                 .collect();

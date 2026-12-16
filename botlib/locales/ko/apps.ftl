@@ -117,8 +117,31 @@ app-recycle-desc = Drive에서 삭제한 파일을 복원하거나 영구 삭제
 
 # Timer modes (#2542)
 timer-mode-focus = 집중
+timer-mode-paused = { $mode } · 일시정지
 timer-mode-short-break = 짧은 휴식
 timer-mode-long-break = 긴 휴식
+timer-mode-custom = 사용자 지정
+timer-custom-title = 사용자 지정 카운트다운
+timer-custom-minutes = 분
+timer-custom-seconds = 초
+timer-custom-name = 루틴 이름(선택 사항)
+timer-custom-apply = 카운트다운 사용
+timer-routine-save = 루틴 저장
+timer-routines-title = 저장된 집중 루틴
+timer-routines-empty = 이름을 지정한 루틴을 저장하면 오프라인에서 다시 사용할 수 있습니다.
+timer-routine-name-placeholder = 예: 깊은 작업
+timer-local-hint = 오프라인에서 다시 사용할 수 있도록 이 기기에 저장됩니다.
+timer-routine-use = 사용
+timer-routine-use-label = {name} 사용
+timer-routine-delete = 삭제
+timer-routine-delete-label = {name} 삭제
+timer-routine-invalid-duration = 1초에서 24시간 사이의 시간을 입력하세요.
+timer-routine-name-required = 이 루틴의 이름을 입력하세요.
+timer-routine-saved = {name} 저장됨.
+timer-routine-loaded = {name} 불러옴.
+timer-routine-deleted = {name} 삭제됨.
+timer-session-one = 세션 1개 완료
+timer-session-many = 세션 {count}개 완료
 
 # Timer transitions (#3547)
 timer-transition-complete = {from} 완료 — {to} 준비됨
@@ -127,6 +150,10 @@ timer-ready-hint = 준비되면 시작을 누르세요.
 
 # Calculator modes (#2542)
 calculator-mode-scientific = 공학용
+calculator-mode-standard = 표준
+calculator-mode-convert = 변환
+calculator-more-functions = 더 보기
+calculator-fewer-functions = 접기
 
 # monitoring alerts i18n (#2542)
 monitoring-category-application = 애플리케이션
@@ -169,6 +196,10 @@ monitoring-alert-details = 알림 세부 정보
 # clock/weather i18n (#2542)
 clock-tab-stopwatch = 스톱워치
 clock-tab-timer = 타이머
+clock-timer-positive-duration = 0보다 큰 시간을 입력하세요.
+clock-timer-seconds-range = 초는 0에서 59 사이의 정수여야 합니다.
+clock-timer-minutes-range = 분은 0에서 999 사이의 정수여야 합니다.
+clock-timer-whole-number = 분과 초에는 정수를 입력하세요.
 weather-search-prompt = 도시를 검색하여 현재 날씨를 확인하세요.
 
 # weather search failure states (#3548)
@@ -627,6 +658,7 @@ ann-day-label = 일
 ann-month-label = 월
 ann-max-runtime = 최대 실행 시간
 ann-next-runs = 다음 3회 실행
+ann-next-runs-tz = 시간대: { $tz }
 ann-runtime-5 = 5분
 ann-runtime-15 = 15분
 ann-runtime-30 = 30분
@@ -799,6 +831,8 @@ kyc-action-submit-signature = 서명 제출
 
 # semantic i18n key (#2542)
 kyc-loading-certificate-data = 인증서 데이터를 가져오는 중
+kyc-no-signatures = No documents awaiting signature
+kyc-no-certificates = No digital certificates found
 
 # semantic i18n key (#2542)
 kyc-renew-certificate-title = 인증서 갱신
@@ -925,6 +959,27 @@ jukebox-playlist-tape = 플레이리스트 테이프
 
 # semantic i18n key (#2542)
 jukebox-queue-empty = 대기열이 비어 있습니다 — 시작할 스테이션을 선택하세요
+
+# semantic i18n key (#3970)
+jukebox-next-ready = 다음
+
+# semantic i18n key (#3970)
+jukebox-next-ready-label = 다음 준비된 트랙 재생
+
+# semantic i18n key (#3970)
+jukebox-queue-actions = 트랙 작업
+
+# semantic i18n key (#3970)
+jukebox-play-next = 다음 재생
+
+# semantic i18n key (#3970)
+jukebox-play-next-label = 이 트랙을 다음에 재생
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue = 삭제
+
+# semantic i18n key (#3970)
+jukebox-remove-from-queue-label = 이 트랙을 대기열에서 삭제
 
 # semantic i18n key (#2542)
 biometry-title = 생체 인식 및 디지털 신원
@@ -1229,6 +1284,52 @@ retail-placeholder-branch-code = 예: BR-01
 retail-placeholder-branch-name = 도심점
 retail-placeholder-discount = 예: 10% 또는 ₩20,000
 
+# #4104 replenishment planning
+retail-replenish-tab = 보충 계획
+retail-replenish-lead = 공급 리드타임(일)
+retail-replenish-review = 검토 간격(일)
+retail-replenish-safety = 안전 재고
+retail-replenish-case = 케이스 크기
+retail-replenish-manual-demand = 일일 수동 수요
+retail-replenish-apply = 다시 계산
+retail-replenish-sku = SKU
+retail-replenish-branch = 지점
+retail-replenish-target = 목표 커버
+retail-replenish-usable = 사용 가능 공급
+retail-replenish-shortfall = 부족량
+retail-replenish-suggested = 제안 구매량
+retail-replenish-stockout = 예상 재고 소진
+retail-replenish-basis = 수요 근거
+retail-replenish-confidence = 신뢰도: {level}
+retail-replenish-demand-zero = 수요 0 확인됨
+retail-replenish-demand-unmeasured = 측정되지 않은 기간
+retail-replenish-demand-manual = 수동 추정: 하루 {value}
+retail-replenish-demand-insufficient = 이력 부족: 판매일 {days}/{required}
+retail-replenish-demand-measured = 판매일 {days}일 측정
+retail-replenish-missing-days = 누락 {count}일
+retail-replenish-stockout-days = 재고 소진 {count}일
+retail-replenish-spike = 프로모션 급증 제외: {date}
+retail-replenish-conf-high = 높음
+retail-replenish-conf-medium = 보통
+retail-replenish-conf-low = 낮음
+retail-replenish-conf-none = 없음
+retail-replenish-conf-confirmed = 확인됨
+retail-replenish-conf-manual = 수동
+retail-replenish-empty = 이 지점의 재고 행이 아직 없습니다.
+retail-replenish-readonly = 계획 전용입니다. 구매, 공급업체 연락, 재고 변경은 없습니다.
+retail-replenish-snapshot = 원본 스냅샷 {time} · 재고 행 {count}
+retail-replenish-formula-unmeasured = 수요 추정이 없어 목표나 구매 제안이 없습니다.
+retail-replenish-arrivals-counted = 집계된 입고: {list}
+retail-replenish-arrivals-excluded = 제외된 입고: {list}
+retail-replenish-no-inbound = 기간 내 확인된 입고가 없습니다
+retail-replenish-interim = 기간 종료 전에 부족합니다.
+retail-replenish-late = 지연
+retail-replenish-unconfirmed = 미확인
+retail-replenish-cancelled = 취소됨
+retail-replenish-past = 이미 입고됨
+retail-replenish-undated = 날짜 없음
+retail-replenish-invalid = 잘못된 수량
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
@@ -1274,6 +1375,9 @@ pos-placeholder-search-products = 상품 검색...
 
 # semantic i18n key (#2542)
 weather-placeholder-search-city = 도시 검색… (예: 상파울루)
+weather-saved-places = 저장된 장소
+weather-save-place = 장소 저장
+weather-place-saved = {city}을(를) 저장했습니다.
 
 # semantic i18n key (#2542)
 widget-todo-placeholder-add = 작업 추가…
@@ -1776,6 +1880,8 @@ sheet-fill-down-series = 아래로 채우기 · 계열
 sheet-fill-right-copy = 오른쪽으로 채우기 · 복사
 sheet-fill-right-series = 오른쪽으로 채우기 · 계열
 sheet-fill-hint = 옵션을 선택하면 대상 범위를 미리 볼 수 있습니다.
+sheet-find-rejected = {count}개 셀이 거부됨
+sheet-find-pending = {count}개 셀이 네트워크 대기 중
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1824,6 +1930,12 @@ learn-app-enroll-idempotent = 이미 등록되어 있습니다. 확인된 진행
 learn-app-enrolling = 등록 중…
 learn-app-enrolled-ok = 등록되었습니다. 레슨을 완료하면 진행 상황이 저장됩니다.
 learn-app-enroll-failed = 등록이 저장되지 않았습니다. 세션을 확인한 후 다시 시도하세요.
+learn-app-unenroll = 등록 취소
+learn-app-unenroll-title = 코스 나가기
+learn-app-unenroll-confirm = {course}에서 나가시겠습니까? 이 코스의 진행 상황이 삭제됩니다.
+learn-app-unenrolling = 코스에서 나가는 중…
+learn-app-unenrolled-ok = 코스에서 나갔습니다. 언제든지 다시 등록할 수 있습니다.
+learn-app-unenroll-failed = 코스에서 나가지 못했습니다. 세션을 확인한 후 다시 시도하세요.
 learn-app-retry = 등록 다시 시도
 learn-app-explain-section = 이 섹션 설명
 learn-app-explain-question = 이 섹션의 핵심 내용을 설명해 주시겠어요?
@@ -1881,18 +1993,35 @@ learn-app-error-request = 요청을 완료할 수 없습니다. 다시 시도하
 # ---------------------------------------------------------------------------
 notes-arrange = 정렬
 notes-list-view = 목록 보기
+notes-pin = Pin note: {title}
+notes-unpin = Unpin note: {title}
 notes-hide-board = 보드 숨기기
 notes-show-board = 보드 표시
 notes-board-hidden = 보드가 숨겨져 있습니다. 노트는 계속 저장되어 있습니다.
 notes-chat-task = 이 노트를 작업 초안으로
 notes-chat-question = 이 노트를 작업 초안으로 바꿔 주세요. 만들기 전에 초안을 보여 주고 확인을 받으세요.
 notes-chat-context = 노트: {text}
+notes-share-note = 메모 공유: {title}
+notes-delete-note = 메모 삭제: {title}
 notes-save-failed-note = “{text}”(으)로 시작하는 노트를 저장할 수 없습니다.
 notes-save-failed-more = {count}개 노트를 확인해야 합니다.
+notes-adding = 메모를 추가하는 중…
+notes-added-count = 메모를 추가했습니다. 보드의 메모: {count}개.
+notes-add-failed = 메모를 추가하지 못했습니다. 연결을 확인하고 다시 시도하세요.
 notes-board-view = 보드 보기
 notes-undo-ready = 변경 사항이 적용되었습니다. 실행 취소할 수 있습니다.
 notes-undo-done = 변경 사항을 되돌렸습니다.
 notes-undo-empty = 실행 취소할 변경 사항이 없습니다.
+notes-find = 노트 찾기
+notes-find-label = 노트 찾기
+notes-find-placeholder = 노트 본문 검색
+notes-find-count = {total}개 중 {current}번째
+notes-find-none = 일치하는 노트가 없습니다.
+notes-find-prev = 이전 결과
+notes-find-next = 다음 결과
+notes-find-close = 찾기 닫기
+notes-find-results = 일치하는 노트
+notes-find-hidden = 보드를 표시하면 검색 결과를 볼 수 있습니다.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1928,3 +2057,121 @@ timer-plan-title = 집중 블록 계획
 timer-plan-question = 집중 블록과 그 주변 휴식 시간을 계획하도록 도와주세요.
 timer-plan-context = {mode} · {minutes}분
 timer-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 집중 블록을 계획하세요.
+
+# #3548 — weather place, observation time, units and freshness
+weather-units-label = 단위
+weather-observed-at = 관측 { $time }
+weather-updated-ago = { $age } 전 업데이트
+weather-age-unknown = 알 수 없음
+weather-age-now = 방금
+weather-matches-title = 여러 장소가 일치합니다 — 하나를 선택하세요.
+weather-chat-title = 날씨 도우미
+weather-chat-question = 이 예보 지표를 설명해 주세요
+weather-units-metric = °C, km/h
+weather-units-imperial = °F, mph
+weather-age-minutes = { $n } min
+weather-age-hours = { $n } h
+weather-age-days = { $n } d
+
+# #3534 #3546 — contextual Chat for Time Clock and Photos
+timeclock-ask-chat = 이 단계에 대해 질문
+timeclock-chat-title = 근태 도우미
+timeclock-chat-question = 정정은 어떻게 신청하나요?
+photos-chat-ask = 가장 좋은 맞춤을 선택하도록 도와주세요
+photos-chat-title = 사진 도우미
+photos-chat-question = 가장 좋은 맞춤을 선택하도록 도와주세요
+photos-chat-fit = 맞춤
+photos-chat-ratio = 비율
+store-match-action = 일치하는 작업: { $label }
+store-match-task = 일치: { $label }
+store-match-next = 이 작업을 사용하려면 앱을 여세요.
+store-match-open = 앱 열기
+store-task-timezones = 시간대 비교, 시간대 변환기, 다른 도시 시간 확인
+store-task-stopwatch = 랩 시간 측정, 스톱워치, 랩 타이머
+store-task-translation = 번역 검토, 텍스트 번역, 번역 확인
+store-catalog-error = 앱 카탈로그를 불러오지 못했습니다.
+store-empty-search = 검색과 일치하는 앱이 없습니다.
+preview-recent-toggle = 최근 미리 보기
+preview-recent-clear = 기록 지우기
+preview-recent-close = 최근 미리 보기 닫기
+preview-recent-empty = 최근 미리 보기가 없습니다.
+preview-recent-remove = 제거
+preview-recent-open = {name} 열기
+preview-recent-remove-label = 최근 미리 보기에서 {name} 제거
+preview-recent-source-chat = 채팅
+preview-recent-source-drive = Drive
+preview-recent-updated = 업데이트된 버전
+preview-recent-missing = 없음
+preview-recent-just-now = 방금 전
+preview-recent-minutes = {count}분 전
+preview-recent-hours = {count}시간 전
+preview-recent-days = {count}일 전
+preview-recent-unavailable = 이 최근 파일은 더 이상 사용할 수 없습니다. 최근 미리 보기에서 제거하거나 다른 항목을 선택하세요.
+preview-recent-removed = 최근 미리 보기에서 제거했습니다.
+preview-recent-history-cleared = 최근 미리 보기를 지웠습니다. 파일은 삭제되지 않았습니다.
+notes-remind-me = 알림
+notes-reminder-edit = 알림 시간 편집
+notes-reminder-set = {time}에 알림을 설정했습니다.
+notes-reminder-due = {time} 알림
+notes-reminder-save = 알림 저장
+notes-reminder-snooze = 10분 미루기
+notes-reminder-dismiss = 알림 닫기
+notes-reminder-clear = 알림 지우기
+notes-reminder-invalid = 유효한 날짜와 시간을 선택하세요.
+notes-reminder-failed = 이 브라우저에 알림을 저장하지 못했습니다.
+notes-reminder-limits = 알림은 이 브라우저에 저장되며 스티커 노트로 돌아오면 표시됩니다.
+notes-reminder-banner = 복구할 알림
+notes-reminder-item = {title}의 기한이 {time}이었습니다
+notes-reminder-untitled = 제목 없는 노트
+notes-reminder-recover = 복구
+notes-reminder-recovered = 알림을 복구했습니다. 노트가 보드에 있습니다.
+notes-reminder-dismissed = 알림을 닫았습니다. 노트는 보드에 남아 있습니다.
+notes-reminder-cleared = 알림을 지웠습니다. 노트는 보드에 남아 있습니다.
+notes-reminder-snoozed = 알림을 {time}까지 미뤘습니다.
+
+# #4030 — sticky notes project groups.
+notes-count = 메모 {count}개
+notes-count-one = 메모 1개
+notes-count-filtered = 전체 {total}개 중 {visible}개 메모
+notes-groups-filter = 그룹
+notes-groups-all = 전체
+notes-groups-ungrouped = 그룹 없음
+notes-groups-option = {name} ({count})
+notes-groups-count = 메모 {count}개
+notes-groups-count-one = 메모 1개
+notes-groups-manage = 그룹
+notes-groups-panel = 그룹
+notes-groups-new = 새 그룹 이름
+notes-groups-create = 그룹 만들기
+notes-groups-rename = 이름 바꾸기
+notes-groups-rename-name = {name} 이름 바꾸기
+notes-groups-rename-title = 그룹 이름 바꾸기
+notes-groups-save = 저장
+notes-groups-cancel = 취소
+notes-groups-dissolve = 그룹 해제
+notes-groups-dissolve-name = {name} 해제
+notes-groups-dissolve-confirm = "{name}" 그룹을 해제할까요? 메모는 그룹 없음으로 돌아갑니다.
+notes-groups-empty-title = 이 그룹에 메모가 없습니다
+notes-groups-empty-desc = 카드의 그룹으로 이동 메뉴에서 이곳으로 메모를 옮기거나 새로 만드세요.
+notes-groups-empty-action = 모든 메모 보기
+notes-groups-none-yet = 아직 그룹이 없습니다.
+notes-groups-invalid = 그룹 이름을 입력하세요.
+notes-groups-duplicate = 같은 이름의 그룹이 이미 있습니다.
+notes-groups-created = 그룹을 만들었습니다.
+notes-groups-renamed = 그룹 이름을 바꿨습니다.
+notes-groups-dissolved = 그룹을 해제했습니다. 메모는 그룹 없음에 있습니다.
+notes-groups-moved = 메모를 {name}(으)로 옮겼습니다.
+notes-groups-failed = 이 브라우저에 그룹을 저장하지 못했습니다.
+notes-groups-retry = 다시 시도
+notes-groups-move-note = 메모를 그룹으로 이동: {title}
+
+# plan empty state (#3995)
+plan-empty-title = 아직 작업이 없습니다
+plan-empty-body = 첫 작업을 추가하거나 샘플 작업으로 보드를 살펴보세요.
+plan-empty-new-task = 새 작업
+plan-empty-sample = 샘플 작업 추가
+plan-empty-unreadable-title = 이 계획을 읽을 수 없습니다
+plan-empty-unreadable-body = 이 기기에 저장된 계획을 읽을 수 없습니다. 아무것도 덮어쓰지 않았습니다.
+plan-empty-retry = 다시 시도
+plan-empty-reset = 새 계획 시작
+plan-empty-reset-confirm = 새 계획을 시작하시겠습니까? 이 기기에 저장된 계획이 대체됩니다.

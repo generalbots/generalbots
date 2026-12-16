@@ -53,7 +53,9 @@ pub(super) fn password_hash_matches(salt: &str, hash: &str, password: &str) -> b
             }
         };
     }
-    !salt.is_empty() && !hash.is_empty() && salted_digest(salt, password) == hash
+    !salt.is_empty()
+        && !hash.is_empty()
+        && botsecurity::constant_time::eq_str(&salted_digest(salt, password), hash)
 }
 
 /// The first administrator record on disk, optionally only the one for `email`.
@@ -238,7 +240,8 @@ pub(super) fn local_admin_user_id(email: &str, password: &str) -> Option<String>
             password_hash_matches(file_salt, file_hash, password)
         } else {
             let file_password = json.get("password").and_then(|v| v.as_str()).unwrap_or("");
-            legacy_plaintext_match = !file_password.is_empty() && file_password == password;
+            legacy_plaintext_match = !file_password.is_empty()
+                && botsecurity::constant_time::eq_str(file_password, password);
             legacy_plaintext_match
         };
         if matched {

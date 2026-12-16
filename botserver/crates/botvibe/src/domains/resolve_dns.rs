@@ -11,8 +11,12 @@ impl ProjectDomains {
     pub fn verify_dns(&self, domain: &str, env: &str) -> Result<serde_json::Value, String> {
         let domain = Self::validate_domain(domain)?;
         let env = env.trim().to_lowercase();
-        let mut conn = self.conn()?;
-        let row = self.select_by_domain_env(&mut conn, &domain, &env)?;
+        // Scope the lookup connection: the ownership check below opens its own,
+        // so a small pool (max_size 1) cannot deadlock.
+        let row = {
+            let mut conn = self.conn()?;
+            self.select_by_domain_env(&mut conn, &domain, &env)?
+        };
         let expected = row.verify_token.clone().unwrap_or_else(String::new);
 
         // #1268 — platform-subdomain hosts ({app}.{published_domain()}) sit
@@ -20,8 +24,15 @@ impl ProjectDomains {
         // and needs no TXT round-trip. Mark them verified so the deploy
         // pipeline's TLS stage can proceed (custom domains still require the
         // manual TXT token below).
-        if domain.ends_with(&format!(".{}", crate::publish::published_domain())) {
+        if let Some(label) =
+            domain.strip_suffix(&format!(".{}", crate::publish::published_domain()))
+        {
+            // GHSA-79rf-pwwm-hg8j: verify ownership from the binding's project
+            // rows, never from the hostname suffix alone.
+            let project = self.project_row(row.project_id)?;
+            self.require_owned_platform_label(&project, label)?;
             let row_id = row.id;
+            let mut conn = self.conn()?;
             diesel::sql_query(
                 "UPDATE project_domains SET verified = true, updated_at = NOW() WHERE id = $1",
             )
@@ -182,7 +193,7 @@ impl ProjectDomains {
     pub(crate) fn project_row(&self, project_id: Uuid) -> Result<ProjectRow, String> {
         let mut conn = self.conn()?;
         diesel::sql_query(
-            "SELECT org_id, branch_id, name, \
+            "SELECT org_id, branch_id, name, project_type, \
              payload->'deployments'->-1->>'deploy_target' AS deploy_target \
              FROM vibe_projects WHERE id = $1",
         )

@@ -23,17 +23,13 @@
     }
 
     async function api(path, options) {
-        options = options || {};
+        options = Object.assign({}, options || {});
         options.headers = Object.assign({}, options.headers || {});
-        var token =
-            (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) ||
-            localStorage.getItem("token") ||
-            localStorage.getItem("id_token") ||
-            localStorage.getItem("gb-access-token") ||
-            sessionStorage.getItem("gb-access-token") ||
-            "";
-        if (token) options.headers.Authorization = "Bearer " + token;
-        var resp = await fetch(path, options);
+        if (options.body && typeof options.body !== "string") {
+            options.headers["Content-Type"] = "application/json";
+            options.body = JSON.stringify(options.body);
+        }
+        var resp = await vibeAuthFetch(path, options);
         var data;
         try {
             data = await resp.json();

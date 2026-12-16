@@ -17,19 +17,6 @@ Part of the [generated database reference](./index.md).
 | list_id | UUID | yes | — | — | — |
 | sent_at | TIMESTAMP | no | NOW() | — | — |
 
-### email_crm_links
-
-- Domain: `email_integration` · Feature gate: `always available` · Migration: `6.5.29-email-crm-campaigns`
-- Rust source: `botschema/src/email_integration.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| email_id | UUID | no | — | FK | emails.id |
-| contact_id | UUID | yes | — | — | — |
-| opportunity_id | UUID | yes | — | — | — |
-| logged_at | TIMESTAMP | no | NOW() | — | — |
-
 ### email_flags
 
 - Domain: `email_integration` · Feature gate: `always available` · Migration: `6.5.29-email-crm-campaigns`
@@ -68,6 +55,19 @@ Part of the [generated database reference](./index.md).
 | email_id | UUID | no | — | FK | emails.id |
 | snooze_until | TIMESTAMP | no | — | — | — |
 | created_at | TIMESTAMP | no | NOW() | — | — |
+
+### email_xrm_links
+
+- Domain: `email_integration` · Feature gate: `always available` · Migration: `6.5.29-email-crm-campaigns`
+- Rust source: `botschema/src/email_integration.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| email_id | UUID | no | — | FK | emails.id |
+| contact_id | UUID | yes | — | — | — |
+| opportunity_id | UUID | yes | — | — | — |
+| logged_at | TIMESTAMP | no | NOW() | — | — |
 
 ### feature_flags
 

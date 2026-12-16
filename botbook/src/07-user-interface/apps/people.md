@@ -12,6 +12,18 @@ People is the contact management and directory module in General Bots Suite. Mai
 
 ---
 
+People keeps distinct contacts separate when they share an email address.
+The directory groups records for duplicate review only when the normalized
+name, email, and phone details agree. Import uses the same identity check.
+
+## Shared window frame
+
+People uses the same frame as the Assistant. The Contacts, Groups, Directory
+and Recent destinations sit in the left rail, while the search field and **Add
+Contact** stay in the header. The rail collapses to 48px and remembers the
+choice; below 900px of frame width the identical navigation becomes one select,
+so only one navigation system is on screen at a time.
+
 ## Features
 
 ### Contacts
@@ -73,6 +85,31 @@ Track interactions and history with contacts.
 | **Calls** | Phone call logs and notes |
 | **Notes** | Internal notes and comments |
 | **Files** | Shared documents and attachments |
+
+### Relationship History
+
+Each profile now shows a dated, person-centred relationship history built from
+explicit record identities only:
+
+- Events come from CRM activities, support cases, calendar appointments and
+  marketing touches. A record joins the timeline only when it carries the
+  contact's own id (or an id explicitly bound to that profile) — never because
+  a name or email looks similar. Namesakes and mailbox-only rows stay out.
+- Role and organization are shown as of the event date, from the event's own
+  stamp or a date-effective membership. The contact's current employer never
+  relabels an older event. Concurrent roles, no recorded employer and missing
+  dates each get an explicit label.
+- The latest confirmed interaction and the next open commitment are called out
+  at the top of the section.
+- Duplicate mirrors collapse to one entry using the source plus its origin id;
+  when sources disagree, the authoritative source is shown and the conflict is
+  noted.
+- Filter by organization, source and outstanding commitments. History pages
+  with **Load more**; opening an event shows its source link and **Return to
+  timeline** restores the same position and filters.
+- If a source fails, the rest of the history still renders with a partial
+  coverage message and a retry control. Restricted HR fields are never read
+  into the timeline.
 
 ---
 
@@ -152,7 +189,7 @@ People operations are available via REST API:
 | `/api/people/teams`, `/teams/:id`, `/teams/:id/members` | GET, POST, DELETE | teams and membership |
 | `/api/people/departments`, `/skills` | GET, POST | departments and skill catalogue |
 | `/api/people/time-off`, `/time-off/:id/approve` | GET, POST, PUT | time off |
-| `/api/crm/contacts` | — | CRM contact records (see the generated REST reference) |
+| `/api/xrm/contacts` | — | CRM contact records (see the generated REST reference) |
 | `/api/directory/groups/list`, `/create` | GET, POST | directory groups |
 | `/api/directory/groups/:id/members`, `/members/add`, `/members/remove` | GET, POST | group membership |
 | `/api/directory/groups/:id/invites/send` | POST | record an invitation (no mail is sent) |

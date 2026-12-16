@@ -29,17 +29,13 @@ static ALLOWED_COMMANDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
         "rm",
         // #917 — `sh` is deliberately absent: `sh -c "..."` executes arbitrary
         // code with no blocked metacharacter, and no harness tool needs it.
-        "node",
-        "npm",
-        "npx",
-        "cargo",
-        "python3",
-        "python",
-        "botserver",
-        "botc",
-        "caddy",
-        "incus",
-        "wsl",
+        //
+        // SECURITY (GHSA-hw47-fqcr-xc6x): this harness runs on the botserver
+        // host, not inside a project VM. General-purpose interpreters (`node`,
+        // `npm`, `npx`, `python`, `cargo`), service binaries (`botserver`,
+        // `botc`, `caddy`) and the orchestrator (`incus`) must never be
+        // reachable here: any of them turns an allowlist entry into arbitrary
+        // command execution. Project commands belong to the project VM.
         "dig",
         "nslookup",
         // #1486 — CodeGraph: pre-indexed code knowledge graph (symbols, call
@@ -62,7 +58,9 @@ const MAX_ARGS: usize = 64;
 /// a missing binary rather than a missing `PATH` entry.
 ///
 /// Constant, never inherited from the botserver process: the guard decides what
-/// the child can see.
+/// the child can see. Unix only: Windows keeps `PATH`/`PATHEXT` from its own
+/// environment block (see `prepare_command`).
+#[cfg(not(target_os = "windows"))]
 const CHILD_PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 
 #[derive(Debug, Clone, PartialEq, Eq)]

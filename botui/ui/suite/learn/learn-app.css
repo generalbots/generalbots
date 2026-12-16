@@ -292,3 +292,17 @@
   font-size: var(--id-text-xs);
   color: var(--id-muted);
 }
+
+/* #3688 — app windows are narrower than the viewport, so compact Learn
+   layout follows its own container instead of the browser media query. */
+[data-gb-app="learn"] { container: learn-content / inline-size; }
+[data-gb-app="learn"] .learn-app-stats { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+@container learn-content (max-width: 700px) {
+  .learn-app-stats { padding: 12px; }
+  .learn-app-tabs { flex-wrap: wrap; padding: 0 12px; }
+  .learn-app-tab { padding: 8px 10px; }
+  .learn-app-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container learn-content (max-width: 420px) {
+  .learn-app-stats { grid-template-columns: minmax(0, 1fr); }
+}

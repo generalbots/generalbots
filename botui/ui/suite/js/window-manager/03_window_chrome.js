@@ -103,25 +103,38 @@
     const vw = Math.max(160, window.innerWidth);
     const vh = (vv && vv.height) ? vv.height : window.innerHeight;
     const offsetTop = (vv && vv.offsetTop) ? vv.offsetTop : 0;
-    let bottom = vh + offsetTop - margin;
-    const taskbar = document.getElementById("taskbar") || document.querySelector(".toolbar-v15");
-    if (taskbar) {
-      const tb = taskbar.getBoundingClientRect();
-      if (tb.top > 0 && tb.top < vh + offsetTop) bottom = Math.min(bottom, tb.top - margin);
+    const ws = typeof this.getWorkspace === "function" ? this.getWorkspace() : null;
+    const wsRect = ws && typeof ws.getBoundingClientRect === "function"
+      ? ws.getBoundingClientRect() : null;
+    let left = 0, top = 0, right = vw, bottom = offsetTop + vh;
+    if (wsRect && wsRect.width > 0 && wsRect.height > 0) {
+      left = wsRect.left + (ws.clientLeft || 0);
+      top = wsRect.top + (ws.clientTop || 0);
+      right = Math.min(left + (ws.clientWidth || wsRect.width), vw);
+      bottom = Math.min(top + (ws.clientHeight || wsRect.height), bottom);
     }
-    if (bottom < offsetTop + margin + 120) bottom = offsetTop + margin + 120;
+    const taskbar = document.getElementById("taskbar")
+      || (typeof document.querySelector === "function" ? document.querySelector(".toolbar-v15") : null);
+    const tb = taskbar && taskbar.getBoundingClientRect && taskbar.getBoundingClientRect();
+    if (tb && tb.top > 0) bottom = Math.min(bottom, tb.top);
+
+    const visibleTop = Math.max(top, offsetTop);
+    const visibleLeft = Math.max(0, left);
+    const width = Math.max(0, right - left);
+    const height = Math.max(120, bottom - visibleTop - margin * 2);
     return {
-      margin,
-      offsetTop,
-      width: vw,
-      top: margin + offsetTop,
-      bottom,
-      height: Math.max(120, bottom - margin - offsetTop),
+      margin, offsetTop, width, height, top: margin, bottom: margin + height, workspaceRect: wsRect,
+      snapBounds: {
+        left: visibleLeft - left, top: visibleTop - top,
+        width: Math.max(0, right - visibleLeft), height: Math.max(0, bottom - visibleTop),
+        originLeft: left, originTop: top,
+      },
     };
   },
 
+  _clearDesktopWindowBounds(el) { desktopBounds.delete(el); },
+
   _isSheetMode() {
-    // Match compact layout when a desktop browser is resized with a mouse.
     return window.innerWidth < 768;
   },
 
@@ -129,12 +142,10 @@
     const win = document.getElementById(`window-${id}`);
     if (!win) return;
     if (typeof this._syncResizeGrip === "function") this._syncResizeGrip(win);
-    if (document.body.classList.contains("window-maximized")) return;
+    if (win.classList.contains("window-maximized-target")) return;
     const b = this._viewportBounds();
 
     if (this._isSheetMode()) {
-      // Do not let the temporary phone width overwrite a desktop window's
-      // CSS sizing or the user's last drag/resize coordinates.
       if (!desktopBounds.has(win)) {
         const { left, top, width, height } = win.style;
         desktopBounds.set(win, { left, top, width, height });
@@ -159,19 +170,30 @@
     win.style.maxHeight = "";
 
     const rect = win.getBoundingClientRect();
-    const curTop = parseInt(win.style.top || "0", 10) || 0;
-    const curLeft = parseInt(win.style.left || "0", 10) || 0;
-    const availW = b.width - b.margin * 2;
-    const clampH = rect.height > b.height ? Math.floor(b.height) : null;
-    const clampW = rect.width > availW ? Math.floor(availW) : null;
-    const finalH = clampH === null ? rect.height : clampH;
-    const finalW = clampW === null ? rect.width : clampW;
-    let top = curTop;
-    let left = curLeft;
-    if (rect.top < b.top) top = curTop + (b.top - rect.top);
-    if (rect.left < b.margin) left = curLeft + (b.margin - rect.left);
-    if (rect.left + finalW > b.width - b.margin) left = curLeft - (rect.left + finalW - (b.width - b.margin));
-    if (rect.top + finalH > b.bottom) top = curTop - (rect.top + finalH - b.bottom);
+    const curTop = parseFloat(win.style.top || "0") || 0;
+    const curLeft = parseFloat(win.style.left || "0") || 0;
+    // #3661 — use transform-free layout metrics. `getBoundingClientRect` still
+    // includes winOpenIn's scale(0.98)/translate when the idle settle runs
+    // during the open animation, so a 1216px window measured ~1192px and its
+    // left landed at 20 instead of 8. offsetWidth/Height and the workspace-
+    // relative style offset are the real geometry.
+    const layoutW = win.offsetWidth || rect.width;
+    const layoutH = win.offsetHeight || rect.height;
+    const availW = Math.max(160, b.width - b.margin * 2);
+    const clampH = layoutH > b.height ? Math.floor(b.height) : null;
+    const clampW = layoutW > availW ? Math.floor(availW) : null;
+    const finalH = clampH === null ? layoutH : clampH;
+    const finalW = clampW === null ? layoutW : clampW;
+    let targetLeft = curLeft;
+    let targetTop = curTop;
+    if (curLeft < b.margin) targetLeft = b.margin;
+    if (curLeft + finalW > b.width - b.margin) targetLeft = b.width - b.margin - finalW;
+    if (curTop < b.margin) targetTop = b.margin;
+    if (curTop + finalH > b.margin + b.height) targetTop = b.margin + b.height - finalH;
+    targetLeft = Math.max(b.margin, targetLeft);
+    targetTop = Math.max(b.margin, targetTop);
+    const left = targetLeft;
+    const top = targetTop;
 
     if (clampH !== null) {
       win.style.height = `${clampH}px`;
@@ -181,11 +203,12 @@
       win.style.width = `${clampW}px`;
       win.style.maxWidth = `${clampW}px`;
     }
-    win.style.top = `${Math.max(b.top, top)}px`;
+    win.style.top = `${Math.max(b.margin, top)}px`;
     win.style.left = `${Math.max(b.margin, left)}px`;
     this._syncWindowWidthState(id);
   },
 
+  // #2341 — universal per-app sanity affordance.
   _sanityButton(id) {
     const label = window.gbT ? window.gbT("app-actions", "App actions") : "App actions";
     return `<button type="button" class="window-sanity-btn" data-app-id="${id}" ` +
@@ -197,16 +220,28 @@
       `</button>`;
   },
 
+  _chatButton(id) {
+    const label = window.gbT ? window.gbT("open-chat", "Open Chat") : "Open Chat";
+    if (this._windowAppId(id) === "chat") return "";
+    return `<button type="button" class="window-chat-btn" data-app-id="${id}" ` +
+      `title="${escapeText(label)}" aria-label="${escapeText(label)}" data-i18n-title="open-chat" data-i18n-aria-label="open-chat" ` +
+      `onclick="(window.GBEntityChat && window.GBEntityChat.activate ? window.GBEntityChat.activate('${id}') : (window.WindowManager && window.WindowManager.openDeepLink && window.WindowManager.openDeepLink('chat', {})))">` +
+      `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">` +
+      `<path d="M21 11.5a8.4 8.4 0 0 1-9 8.5 9.7 9.7 0 0 1-4.1-.9L3 21l1.6-4.1A8.2 8.2 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z"/>` +
+      `</svg><span class="window-chat-btn-label">Chat</span></button>`;
+  },
+
   _glassHeader(id, title, opts) {
     const fullscreen = opts && opts.noMaximize !== true
-      ? `<div class="window-dot window-dot-fullscreen" role="button" tabindex="0" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" onclick="window.WindowManager.toggleFullscreen('${id}')"></div>`
+      ? `<div class="window-dot window-dot-fullscreen" role="button" tabindex="0" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" aria-keyshortcuts="Shift+F10" onclick="window.WindowManager.toggleFullscreen('${id}')"></div>`
       : "";
     const safeTitle = escapeText(title);
     return `<div class="window-header-glass">
       <div class="window-header-lead">${appIcon(id)}</div>
       <div class="window-title" title="${safeTitle}">${safeTitle}</div>
       <div class="window-dot-controls">
-        ${window.GBEntityChat?.header(id) || ""}${this._sanityButton(id)}
+        ${this._chatButton(id)}
+        ${this._sanityButton(id)}
         <div class="window-dot window-dot-minimize" role="button" tabindex="0" title="Minimize" data-i18n-title="window-minimize" aria-label="Minimize" data-i18n-aria-label="window-minimize" onclick="window.WindowManager.toggleMinimize('${id}')"></div>
         ${fullscreen}
         <div class="window-dot window-dot-close" role="button" tabindex="0" title="Close" data-i18n-title="window-close" aria-label="Close" data-i18n-aria-label="window-close" onclick="window.WindowManager.close('${id}')"></div>
@@ -221,9 +256,9 @@
   _legacyHeader(id, title, opts) {
     const safeTitle = escapeText(title);
     const fullscreen = opts && opts.noMaximize !== true
-      ? `<button class="btn-fullscreen hover:text-gray-600" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" onclick="window.WindowManager.toggleFullscreen('${id}')"><svg class="icon-enter" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><svg class="icon-exit" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>`
+      ? `<button class="btn-fullscreen hover:text-gray-600" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" aria-keyshortcuts="Shift+F10" onclick="window.WindowManager.toggleFullscreen('${id}')"><svg class="icon-enter" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><svg class="icon-exit" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>`
       : "";
-    return `<div class="window-header"><div class="font-mono text-xs font-bold text-brand-600 tracking-wide">${safeTitle}</div><div class="flex space-x-3 text-gray-400">${window.GBEntityChat?.header(id) || ""}${this._sanityButton(id)}<button class="btn-minimize hover:text-gray-600" onclick="window.WindowManager.toggleMinimize('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>${fullscreen}<button class="btn-close hover:text-red-500" onclick="window.WindowManager.close('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></div>`;
+    return `<div class="window-header"><div class="font-mono text-xs font-bold text-brand-600 tracking-wide">${safeTitle}</div><div class="flex space-x-3 text-gray-400">${this._chatButton(id)}${this._sanityButton(id)}<button class="btn-minimize hover:text-gray-600" onclick="window.WindowManager.toggleMinimize('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>${fullscreen}<button class="btn-close hover:text-red-500" onclick="window.WindowManager.close('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></div>`;
   },
 
   _legacyBody(id) {
@@ -258,6 +293,7 @@
     body.dataset.windowApp = appId;
     body.setAttribute("data-gb-window-app", appId);
     body.classList.add("gb-window-surface");
+    body.dataset.gbWindowFirstFrame = "reserved";
     this._setWindowStyleState(body, "loading");
     const win = document.getElementById(`window-${id}`);
     if (win) {
@@ -314,6 +350,8 @@
     if (!links.length) {
       queueChromeWork(function () {
         body.classList.add("gb-window-ready");
+        body.dataset.gbWindowFirstFrame = "ready";
+        document.dispatchEvent(new CustomEvent("gb:window-first-frame", { detail: { windowId: body.dataset.windowId, appId: body.dataset.windowApp } }));
         mark("ready");
         reclampAfterReveal();
       });
@@ -335,6 +373,8 @@
       done = true;
       clearTimeout(timer);
       body.classList.add("gb-window-ready");
+      body.dataset.gbWindowFirstFrame = "ready";
+      document.dispatchEvent(new CustomEvent("gb:window-first-frame", { detail: { windowId: body.dataset.windowId, appId: body.dataset.windowApp } }));
       mark(failed ? "failed" : (timedOut && remaining > 0 ? "timed-out" : "ready"));
       reclampAfterReveal();
     };

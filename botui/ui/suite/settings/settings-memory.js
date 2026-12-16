@@ -25,12 +25,14 @@
     }
     function token() {
         try {
-            if (window.GBSession && typeof window.GBSession.token === "function") {
-                var live = window.GBSession.token();
-                if (live) return live;
+            if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+                return window.GBSecurity.getToken() || "";
             }
-        } catch (e) { /* core session unavailable */ }
-        return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
+            if (window.GBSession && typeof window.GBSession.token === "function") {
+                return window.GBSession.token() || "";
+            }
+        } catch (e) { /* shared session unavailable */ }
+        return "";
     }
     function isAuthenticated() {
         try {

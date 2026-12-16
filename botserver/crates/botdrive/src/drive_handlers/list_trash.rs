@@ -81,6 +81,11 @@ pub async fn trash_file(
     let prefix = resolve_scope_prefix(&scope, &uid);
     let relative = normalize_path(&req.path);
     let key = scoped_key(&prefix, &req.path);
+    // GHSA-p3r3-8r4v-hmp2: bot scope must not trash another user's tree.
+    if !crate::tenant_access::path_belongs_to_owner(&key, &uid) && !is_platform_admin(&state, &user)
+    {
+        return Err(err(StatusCode::FORBIDDEN, "Access denied for this path"));
+    }
     // #1640 — a distinct stamp per delete keeps repeated deletes of the same
     // path (and same-named files from different folders) from colliding.
     let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%S%3fZ").to_string();
@@ -283,8 +288,12 @@ pub async fn restore_trash(
             // #2799 — restore writes the saved bytes back to `destination`;
             // links minted for that key must not serve them afterwards.
             revoke_links_for_key(&state, &row.bucket, &destination)?;
-            // #1640 — restoring over a live file must not destroy it silently.
-            snapshot_before_write(drive, &row.bucket, &destination, &scope, &uid).await;
+            // #1640 / #3762 — restoring over a live file must not destroy it
+            // silently. A missing previous revision refuses this child so the
+            // trash entry stays retriable.
+            require_previous_revision(
+                snapshot_before_write(drive, &row.bucket, &destination, &scope, &uid).await,
+            )?;
             drive
                 .put_object(&row.bucket, &destination, data, None)
                 .await
@@ -307,6 +316,10 @@ pub async fn restore_trash(
         if restores_as_empty_folder(listed, restored, row.size) {
             let marker = folder_marker(&row.original_path);
             revoke_links_for_key(&state, &row.bucket, &marker)?;
+            // The marker can exist from an earlier restore: keep it too.
+            require_previous_revision(
+                snapshot_before_write(drive, &row.bucket, &marker, &scope, &uid).await,
+            )?;
             drive
                 .put_object(&row.bucket, &marker, Vec::new(), None)
                 .await
@@ -322,7 +335,11 @@ pub async fn restore_trash(
         // #2799 — the restored bytes land on `original_path`; a pre-existing
         // link to that key would otherwise keep resolving to the new content.
         revoke_links_for_key(&state, &row.bucket, &row.original_path)?;
-        snapshot_before_write(drive, &row.bucket, &row.original_path, &scope, &uid).await;
+        // #3762 — the restored bytes replace `original_path`; refuse the write
+        // when its previous revision cannot be stored.
+        require_previous_revision(
+            snapshot_before_write(drive, &row.bucket, &row.original_path, &scope, &uid).await,
+        )?;
         drive
             .put_object(&row.bucket, &row.original_path, data, None)
             .await
@@ -441,6 +458,91 @@ pub async fn purge_expired_trash(state: &Arc<AppState>) -> Result<usize, String>
     }
     botlog::safe_info!("trash purge: removed {purged} expired row(s)");
     Ok(purged)
+}
+
+/// GHSA-p3r3-8r4v-hmp2 — `trash_file` is the module's only caller of the owner
+/// guard. `trash_key` rebuilds the exact key the handler feeds it (scope prefix
+/// plus `scoped_key`), so the decision table is pinned with no database and no
+/// Drive.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tenant_access::path_belongs_to_owner;
+
+    const OWNER: &str = "6f1c2f9e-0000-4000-8000-000000000001";
+    const OTHER: &str = "6f1c2f9e-0000-4000-8000-000000000002";
+
+    fn trash_key(scope: &FileScope, owner: &str, path: &str) -> String {
+        scoped_key(&resolve_scope_prefix(scope, owner), path)
+    }
+
+    #[test]
+    fn trash_key_under_the_callers_users_prefix_is_accepted() {
+        let key = trash_key(&FileScope::User, OWNER, "docs/report.docx");
+        assert_eq!(key, format!("users/{OWNER}/docs/report.docx"));
+        assert!(path_belongs_to_owner(&key, OWNER));
+    }
+
+    #[test]
+    fn trash_key_under_another_users_prefix_is_rejected() {
+        let path = format!("users/{OTHER}/docs/report.docx");
+        let key = trash_key(&FileScope::Bot, OWNER, &path);
+        assert_eq!(key, path);
+        assert!(!path_belongs_to_owner(&key, OWNER));
+    }
+
+    #[test]
+    fn bot_scope_trash_key_inside_the_callers_users_prefix_is_accepted() {
+        for path in [
+            format!("users/{OWNER}/docs/report.docx"),
+            format!("/users/{OWNER}/docs/report.docx"),
+            "main.gbai/acme.gbdrive/budget.xlsx".to_string(),
+        ] {
+            let key = trash_key(&FileScope::Bot, OWNER, &path);
+            assert!(
+                path_belongs_to_owner(&key, OWNER),
+                "path={path:?} key={key:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn trash_traversal_cannot_promote_a_foreign_owner_to_the_caller() {
+        // `normalize_path` removes `.`/`..` without stepping the key upwards,
+        // so traversal can only collapse the path. Whatever still names
+        // `users/<other>/` is refused, encoded segments included.
+        let foreign = [
+            format!("../users/{OTHER}/private.txt"),
+            format!("users/../{OTHER}/private.txt"),
+            format!("users/./{OTHER}/private.txt"),
+            format!("/users/{OTHER}/private.txt"),
+            format!("users/%2e%2e%2f{OTHER}/private.txt"),
+            format!("users/{OWNER}%2f..%2f{OTHER}/private.txt"),
+        ];
+        for path in foreign {
+            let key = trash_key(&FileScope::Bot, OWNER, &path);
+            assert!(
+                !path_belongs_to_owner(&key, OWNER),
+                "path={path:?} key={key:?}"
+            );
+        }
+        // Traversal written inside the caller's user scope is contained in the
+        // caller's prefix instead of retargeting the other owner.
+        let contained = trash_key(
+            &FileScope::User,
+            OWNER,
+            &format!("../../{OTHER}/private.txt"),
+        );
+        assert!(
+            contained.starts_with(&format!("users/{OWNER}/")),
+            "{contained:?}"
+        );
+        assert!(
+            !contained.contains(&format!("users/{OTHER}/")),
+            "{contained:?}"
+        );
+        assert!(path_belongs_to_owner(&contained, OWNER));
+    }
 }
 
 /// #1640 — hourly retention job. The interval is configurable for tests; the

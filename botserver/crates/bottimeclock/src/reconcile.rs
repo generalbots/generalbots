@@ -5,7 +5,7 @@
 //! valid next, and how `timeclock_records` follows the event log.
 
 use axum::http::StatusCode;
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use diesel::RunQueryDsl;
 use uuid::Uuid;
 
@@ -30,27 +30,26 @@ pub struct StoredEvent {
 }
 
 fn day_bounds(date: NaiveDate) -> Result<(DateTime<Utc>, DateTime<Utc>), (StatusCode, String)> {
-    let start = date
+    // Fetch a wide window so the `Out` of an overnight run (or a late `In` on
+    // the previous day) is visible; `select_workday` below then keeps only the
+    // runs that start on `date`, so one shift is never split at UTC midnight.
+    let start = (date - Duration::days(1))
         .and_hms_opt(0, 0, 0)
         .map(|naive| naive.and_utc())
         .ok_or_else(|| (StatusCode::BAD_REQUEST, format!("Invalid date '{date}'")))?;
-    let next = date
-        .succ_opt()
-        .ok_or_else(|| (StatusCode::BAD_REQUEST, format!("Invalid date '{date}'")))?;
-    let end = next
+    let end = (date + Duration::days(2))
         .and_hms_opt(0, 0, 0)
         .map(|naive| naive.and_utc())
         .ok_or_else(|| (StatusCode::BAD_REQUEST, format!("Invalid date '{date}'")))?;
     Ok((start, end))
 }
 
-/// Loads the punches of one employee on one calendar day, oldest first.
-pub fn events_for_day(
+fn events_between(
     branch: Uuid,
     employee_id: Uuid,
-    date: NaiveDate,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
 ) -> Result<Vec<StoredEvent>, (StatusCode, String)> {
-    let (start, end) = day_bounds(date)?;
     let pool = db::pool()?;
     let mut conn = pool
         .get()
@@ -94,6 +93,72 @@ pub fn events_for_day(
             })
         })
         .collect())
+}
+
+/// Keeps only the runs that clock in on `date`, so an overnight interval is
+/// reconciled as one shift on its starting day (#3534).
+fn select_workday(events: Vec<StoredEvent>, date: NaiveDate) -> Vec<StoredEvent> {
+    let mut runs: Vec<Vec<StoredEvent>> = Vec::new();
+    let mut current: Option<Vec<StoredEvent>> = None;
+    for event in events {
+        if event.kind == PunchKind::In {
+            if let Some(run) = current.take() {
+                runs.push(run);
+            }
+            current = Some(vec![event]);
+            continue;
+        }
+        let kind = event.kind;
+        let mut run = current.take().unwrap_or_default();
+        run.push(event);
+        if kind == PunchKind::Out {
+            runs.push(run);
+        } else {
+            current = Some(run);
+        }
+    }
+    if let Some(run) = current.take() {
+        runs.push(run);
+    }
+    runs.into_iter()
+        .filter(|run| {
+            run.first()
+                .map(|event| event.at.date_naive() == date)
+                .unwrap_or(false)
+        })
+        .flatten()
+        .collect()
+}
+
+/// Loads the punches of one employee on one calendar day, oldest first.
+pub fn events_for_day(
+    branch: Uuid,
+    employee_id: Uuid,
+    date: NaiveDate,
+) -> Result<Vec<StoredEvent>, (StatusCode, String)> {
+    let (start, end) = day_bounds(date)?;
+    let events = events_between(branch, employee_id, start, end)?;
+    Ok(select_workday(events, date))
+}
+
+/// Resolves the workday `now` belongs to, so an overnight shift keeps its
+/// starting day after midnight instead of being split (#3534).
+pub fn workday_date_for(
+    branch: Uuid,
+    employee_id: Uuid,
+    now: DateTime<Utc>,
+) -> Result<NaiveDate, (StatusCode, String)> {
+    let events = events_between(
+        branch,
+        employee_id,
+        now - Duration::days(2),
+        now + Duration::days(1),
+    )?;
+    let punches: Vec<WorkdayPunch> = events
+        .iter()
+        .map(|event| WorkdayPunch::new(event.kind, event.at))
+        .collect();
+    Ok(botclock::workday::workday_date(&punches, now))
 }
 
 /// Reconciles the day's punches into a timeline up to `now`.

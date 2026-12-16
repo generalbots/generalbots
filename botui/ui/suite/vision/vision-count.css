@@ -1,0 +1,319 @@
+/* #4061 — carton counting panel: overlay markers stay tied to the photo box. */
+
+[data-gb-app="vision"] .vision-count-host {
+  margin-top: var(--id-space-6);
+  min-inline-size: 0;
+}
+
+[data-gb-app="vision"] .vision-count-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-3);
+  min-inline-size: 0;
+  padding: var(--id-space-4);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+  box-shadow: var(--id-shadow-card);
+  container: vision-count / inline-size;
+}
+
+[data-gb-app="vision"] .vision-count-header h3 {
+  font-size: var(--id-text-md);
+  font-weight: 600;
+}
+
+[data-gb-app="vision"] .vision-count-hint {
+  margin-top: var(--id-space-1);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+[data-gb-app="vision"] .vision-count-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+  min-inline-size: 0;
+}
+
+[data-gb-app="vision"] .vision-count-toolbar .btn,
+[data-gb-app="vision"] .vision-count-expected input {
+  min-block-size: 44px;
+}
+
+[data-gb-app="vision"] .vision-count-expected {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+[data-gb-app="vision"] .vision-count-expected input {
+  inline-size: 5.5rem;
+  padding: 0 var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font: inherit;
+}
+
+[data-gb-app="vision"] .vision-count-expected input:focus-visible {
+  outline: 0;
+  box-shadow: var(--id-focus);
+}
+
+[data-gb-app="vision"] .vision-count-live {
+  padding: var(--id-space-2) var(--id-space-3);
+  border-left: 3px solid var(--id-selected-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+  color: var(--id-text);
+  font-size: var(--id-text-sm);
+}
+
+[data-gb-app="vision"] .vision-count-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--id-space-4);
+  min-inline-size: 0;
+}
+
+[data-gb-app="vision"] .vision-count-stage {
+  min-inline-size: 0;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+}
+
+[data-gb-app="vision"] .vision-count-stage:focus-visible {
+  outline: 0;
+  box-shadow: var(--id-focus);
+}
+
+[data-gb-app="vision"] .vision-count-frame {
+  position: relative;
+  overflow: auto;
+  max-block-size: 28rem;
+  min-inline-size: 0;
+}
+
+[data-gb-app="vision"] .vision-count-layer {
+  position: relative;
+  transform-origin: 0 0;
+  inline-size: 100%;
+}
+
+[data-gb-app="vision"] .vision-count-image {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  user-select: none;
+}
+
+[data-gb-app="vision"] .vision-count-image-empty {
+  padding: var(--id-space-8) var(--id-space-4);
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+  text-align: center;
+}
+
+[data-gb-app="vision"] .vision-count-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+[data-gb-app="vision"] .vision-count-marker {
+  position: absolute;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+[data-gb-app="vision"] .vision-count-marker[hidden] {
+  display: none;
+}
+
+[data-gb-app="vision"] .vision-count-dot {
+  display: block;
+  inline-size: 18px;
+  block-size: 18px;
+  margin: auto;
+  border: 2px solid var(--id-on-accent);
+  border-radius: 50%;
+  background: var(--id-muted);
+  box-shadow: var(--id-shadow-btn);
+}
+
+[data-gb-app="vision"] .vision-count-marker.state-suggested .vision-count-dot {
+  background: var(--id-warn);
+}
+
+[data-gb-app="vision"] .vision-count-marker.state-accepted .vision-count-dot {
+  background: var(--id-success);
+}
+
+[data-gb-app="vision"] .vision-count-marker.state-rejected .vision-count-dot {
+  background: var(--id-danger);
+}
+
+[data-gb-app="vision"] .vision-count-marker.selected .vision-count-dot {
+  inline-size: 26px;
+  block-size: 26px;
+  border-color: var(--id-accent);
+  box-shadow: var(--id-accent-glow);
+}
+
+[data-gb-app="vision"] .vision-count-marker.duplicate .vision-count-dot {
+  border-style: dashed;
+}
+
+[data-gb-app="vision"] .vision-count-marker:focus-visible {
+  outline: 0;
+}
+
+[data-gb-app="vision"] .vision-count-marker:focus-visible .vision-count-dot {
+  outline: 2px solid var(--id-accent);
+  outline-offset: 2px;
+}
+
+[data-gb-app="vision"] .vision-count-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-3);
+  min-inline-size: 0;
+}
+
+[data-gb-app="vision"] .vision-count-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: var(--id-space-2);
+}
+
+[data-gb-app="vision"] .vision-count-count {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+}
+
+[data-gb-app="vision"] .vision-count-count-label {
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+[data-gb-app="vision"] .vision-count-count strong {
+  font-size: var(--id-text-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-gb-app="vision"] .vision-count-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  margin: 0;
+  padding: 0;
+  max-block-size: 24rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+[data-gb-app="vision"] .vision-count-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  font-size: var(--id-text-xs);
+  text-align: start;
+  cursor: pointer;
+}
+
+[data-gb-app="vision"] .vision-count-row:hover {
+  background: var(--id-fill);
+}
+
+[data-gb-app="vision"] .vision-count-row.selected {
+  border-color: var(--id-selected-line);
+  background: var(--id-selected-bg);
+  color: var(--id-selected-text);
+}
+
+[data-gb-app="vision"] .vision-count-row:focus-visible {
+  outline: 0;
+  box-shadow: var(--id-focus);
+}
+
+[data-gb-app="vision"] .vision-count-row-index {
+  font-family: var(--id-font-mono);
+  font-weight: 600;
+}
+
+[data-gb-app="vision"] .vision-count-row-state {
+  font-weight: 600;
+}
+
+[data-gb-app="vision"] .vision-count-row-state.state-suggested {
+  color: var(--id-warn-text);
+}
+
+[data-gb-app="vision"] .vision-count-row-state.state-accepted {
+  color: var(--id-success-text);
+}
+
+[data-gb-app="vision"] .vision-count-row-state.state-rejected {
+  color: var(--id-danger-text);
+}
+
+[data-gb-app="vision"] .vision-count-row-origin {
+  color: var(--id-muted);
+}
+
+[data-gb-app="vision"] .vision-count-row-duplicate {
+  padding: 0 var(--id-space-1);
+  border: 1px dashed var(--id-warn);
+  border-radius: var(--id-radius-pill);
+  color: var(--id-warn-text);
+}
+
+[data-gb-app="vision"] .vision-count-empty {
+  padding: var(--id-space-3);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+@container vision-count (max-width: 620px) {
+  [data-gb-app="vision"] .vision-count-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-gb-app="vision"] .vision-count-frame {
+    max-block-size: 18rem;
+  }
+}
+
+@media (max-width: 550px) {
+  [data-gb-app="vision"] .vision-count-panel {
+    padding: var(--id-space-3);
+  }
+
+  [data-gb-app="vision"] .vision-count-toolbar .btn {
+    flex: 1 1 auto;
+  }
+}

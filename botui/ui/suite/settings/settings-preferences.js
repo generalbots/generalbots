@@ -31,18 +31,6 @@
         }, {signal: window.gbAdminNav.signal});
     })();
 
-    document.querySelectorAll('.theme-card').forEach(card => {
-        card.addEventListener('click', function () {
-            const theme = this.dataset.theme;
-            document.body.setAttribute('data-theme', theme);
-            localStorage.setItem('gb-theme', theme);
-
-            document.querySelectorAll('.theme-card').forEach(c => c.classList.remove('active'));
-            this.classList.add('active');
-        });
-    });
-
-
     function currentUserIsAdmin() {
         try {
             var raw = localStorage.getItem('gb-user');
@@ -77,15 +65,11 @@
         if (typeof window.authHeaders === 'function') {
             try { return window.authHeaders(); } catch (e) { window.gbLogError ? gbLogError(e, 'settingsAuthHeaders') : console.error('settingsAuthHeaders', e); }
         }
-        var h = {};
-        try {
-            var t = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) ||
-                localStorage.getItem('gb-access-token') ||
-                sessionStorage.getItem('gb-access-token') ||
-                localStorage.getItem('gb-ws-token');
-            if (t) h.Authorization = 'Bearer ' + t;
-        } catch (e) { window.gbLogError ? gbLogError(e, 'settingsAuthHeaders') : console.error('settingsAuthHeaders', e); }
-        return h;
+        if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === 'function') {
+            try { return window.GBSecurity.buildAuthHeaders({}); }
+            catch (e) { window.gbLogError ? gbLogError(e, 'settingsAuthHeaders') : console.error('settingsAuthHeaders', e); }
+        }
+        return {};
     }
 
     applySettingsRbac();
@@ -96,7 +80,7 @@
             if (u && u.roles && u.roles.length) {
                 try {
                     var stored = {};
-                    try { stored = gbStoreGet('gb-user', {}) || {}; } catch (e) { window.gbLogError ? gbLogError(e, "applySettingsRbac") : console.error("applySettingsRbac", e); }
+                    try { stored = (typeof window.gbStoreGet === 'function' ? window.gbStoreGet('gb-user', {}) : JSON.parse(localStorage.getItem('gb-user') || '{}')) || {}; } catch (e) { window.gbLogError ? gbLogError(e, "applySettingsRbac") : console.error("applySettingsRbac", e); }
                     stored.roles = u.roles;
                     localStorage.setItem('gb-user', JSON.stringify(stored));
                 } catch (e) { window.gbLogError ? gbLogError(e, "applySettingsRbac") : console.error("applySettingsRbac", e); }
@@ -180,69 +164,49 @@
       }
     };
 
-    (function initThemeOptions() {
-        const savedTheme = localStorage.getItem('gb-theme') || 'sentient';
-
-        document.querySelectorAll('.theme-option').forEach(opt => {
-            if (opt.dataset.theme === savedTheme) {
-                opt.classList.add('active');
-            } else {
-                opt.classList.remove('active');
-            }
-        });
-
-        document.querySelectorAll('.theme-card').forEach(card => {
-            if (card.dataset.theme === savedTheme) {
-                card.classList.add('active');
-            } else {
-                card.classList.remove('active');
-            }
-        });
-    })();
-
     (function initSettingsThemeGrid() {
-        function render() {
-            var grid = document.getElementById('settings-theme-grid');
-            var tm = window.ThemeManager;
-            if (!grid || !tm || typeof tm.getAvailableThemes !== 'function') return false;
+        const grid = document.getElementById("settings-theme-grid");
+        const scheme = document.getElementById("settings-theme-scheme");
+        const reset = document.getElementById("settings-theme-reset");
+        const custom = document.getElementById("settings-theme-custom");
+        const state = window.GBThemeState;
+        const manager = window.ThemeManager;
+        if (!grid || !state || !manager) return;
 
-            var themes = tm.getAvailableThemes() || [];
-            var active = document.documentElement.getAttribute('data-theme') || '';
-            grid.innerHTML = '';
-            themes.forEach(function (theme) {
-                var id = theme.id || theme.name || '';
-                var label = theme.label || theme.name || id;
-                var btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'theme-option' + (id === active ? ' active' : '');
-                btn.setAttribute('data-theme', id);
-                btn.innerHTML = '<span>' + label + '</span>';
-                btn.addEventListener('click', function () {
-                    tm.set(id);
-                    Array.prototype.forEach.call(grid.children, function (other) {
-                        other.classList.toggle('active', other === btn);
-                    });
-                });
-                grid.appendChild(btn);
+        function reflect() {
+            const active = state.state();
+            scheme.value = active.scheme;
+            custom.hidden = active.accent !== "custom";
+            Array.from(grid.children).forEach((button) => {
+                const selected = button.dataset.theme === active.accent;
+                button.classList.toggle("active", selected);
+                button.setAttribute("aria-pressed", String(selected));
             });
-            return true;
         }
 
-        if (!render()) {
-            var tries = 0;
-            var timer = setInterval(function () {
-                tries += 1;
-                if (render() || tries > 20) clearInterval(timer);
-            }, 150);
+        function preview(choice) {
+            window.GBSettingsPreview.previewTheme(choice).then(reflect);
         }
-        window.addEventListener('gb:themechange', function () {
-            var grid = document.getElementById('settings-theme-grid');
-            if (!grid) return;
-            var active = document.documentElement.getAttribute('data-theme') || '';
-            Array.prototype.forEach.call(grid.children, function (btn) {
-                btn.classList.toggle('active', btn.getAttribute('data-theme') === active);
-            });
+
+        grid.replaceChildren();
+        manager.getAvailableThemes().forEach((theme) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "theme-option";
+            button.dataset.theme = theme.id;
+            button.textContent = manager.label(theme);
+            button.addEventListener("click", () => preview({ scheme: state.get().scheme, accent: theme.id }));
+            grid.appendChild(button);
         });
+        scheme.onchange = () => preview({ ...state.get(), scheme: scheme.value });
+        reset.onclick = () => preview(state.defaults());
+        window.addEventListener("gb:themechange", reflect);
+        window.addEventListener("htmx:beforeCleanupElement", function cleanup(event) {
+            if (event.detail.elt !== grid) return;
+            window.removeEventListener("gb:themechange", reflect);
+            window.removeEventListener("htmx:beforeCleanupElement", cleanup);
+        });
+        reflect();
     })();
 
     (function loadTranslations() {

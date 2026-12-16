@@ -15,7 +15,57 @@ function setSaveStatus(text, isError) {
   if (el) {
     el.textContent = text;
     el.style.color = isError ? SAVE_ERR_COLOR : SAVE_OK_COLOR;
+    // #4127 — only a conflict warning wraps; every other status keeps the
+    // compact single-line receipt of the status bar.
+    el.removeAttribute("data-conflict");
   }
+}
+
+// #3732 — the failure module owns the retry/copy actions. A cached page or a
+// Node harness that loaded only this file keeps the explicit error line instead
+// of promising recovery it cannot offer.
+function docsSaveFailureStatus(text, options) {
+  if (typeof setSaveFailureStatus === "function") {
+    setSaveFailureStatus(text, options);
+    return;
+  }
+  setSaveStatus(text, true);
+}
+
+// #4127 — the green "Saved / written in place" receipt describes one write.
+// It is not a history: once the document changes, or a write is refused
+// because another editor moved first, that receipt is no longer the current
+// result and must be removed instead of stacked above the conflict warning.
+function docsSaveReceiptHost() {
+  // #4137 — Docs, Sheet and Slides share one desktop document, so the receipt
+  // must be resolved inside the Docs window instead of the first office window
+  // in document order.
+  if (window.GBOfficeSaveNotice && typeof window.GBOfficeSaveNotice.findHost === "function") {
+    return window.GBOfficeSaveNotice.findHost({ app: "docs" });
+  }
+  var id = window.GBOfficeSaveNotice && window.GBOfficeSaveNotice.HOST_ID;
+  return document.getElementById(id || "officeSaveStatus");
+}
+
+function docsClearSaveReceipt() {
+  var host = docsSaveReceiptHost();
+  if (!host) return;
+  while (host.firstChild) host.removeChild(host.firstChild);
+  // Drop the dedupe signature too, so the next outcome renders in full.
+  host.removeAttribute("data-gb-office-signature");
+  host.hidden = true;
+}
+
+// #4127 — a conflict replaces the success receipt and is rendered as a
+// warning that wraps to the full width of the status bar (no ellipsis), so the
+// explanation is readable at 1366x768 and 1024x768.
+function setSaveConflictStatus(text) {
+  var el = document.getElementById("saveStatus");
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = SAVE_ERR_COLOR;
+  el.setAttribute("data-conflict", "1");
+  docsClearSaveReceipt();
 }
 
 // Keep the queue across desktop window remounts. A delayed response from an
@@ -51,6 +101,37 @@ function docsWriteRequest(url, options) {
   return session && session.fetch ? session.fetch(url, options) : fetch(url, options);
 }
 function docDraftKey(id) { return "docs:" + (id || "unknown"); }
+// #3769 — a recovery prompt belongs to exactly one stored draft. The initial
+// mount, a deep link and the htmx swap that follows them may all report the
+// same document, so the check is idempotent per draft record and a prompt the
+// user already acted on never comes back for that record.
+var docsDraftPrompts = window.docsDraftPrompts || (window.docsDraftPrompts = new Map());
+var docsDraftRestoring = window.docsDraftRestoring || (window.docsDraftRestoring = new Map());
+var docsDraftBannerOwned = false;
+var docsDraftBannerDoc = "";
+
+function docsDraftRecordSignature(docId, state, draft) {
+  var stamp = draft && draft.t !== undefined ? String(draft.t) : "";
+  return String(docId) + "|" + String(state) + "|" + stamp;
+}
+
+// Only hide the banner when this module raised it: the offline store is shared
+// with other apps and their message must not be dismissed by a Docs save.
+function docsHideDraftBanner() {
+  if (!docsDraftBannerOwned || !window.GBOfflineDraft) return;
+  docsDraftBannerOwned = false;
+  docsDraftBannerDoc = "";
+  if (typeof window.GBOfflineDraft.hideBanner === "function") {
+    window.GBOfflineDraft.hideBanner();
+  }
+}
+
+function docsShowDraftBanner(text, opts, docId) {
+  if (!window.GBOfflineDraft) return;
+  docsDraftBannerOwned = true;
+  docsDraftBannerDoc = String(docId || "");
+  window.GBOfflineDraft.showBanner(text, opts);
+}
 function resolveDocsSaveId(id) {
   var docId = id;
   if (!docId || docId === "current") {
@@ -64,7 +145,83 @@ function resolveDocsSaveId(id) {
   if (!docId || docId === "current") return "";
   return String(docId);
 }
-function scheduleSave(id, content, title) {
+function docsServerTitle(docId) {
+  var view = document.getElementById("doc-view");
+  if (!view || !view.dataset) return undefined;
+  if (view.dataset.id && String(view.dataset.id) !== String(docId)) return undefined;
+  return typeof view.dataset.title === "string" ? view.dataset.title : undefined;
+}
+
+// #3725 — the keystroke path must not stringify the whole article. Callers that
+// already hold a body pass a string; the editor passes a provider that is read
+// once at flush time, after the 1.5 s debounce (or on blur/close).
+function docsArticleContent(article, docId) {
+  return function () {
+    if (!article) return null;
+    if (article.isConnected === false) return null;
+    var current = article.dataset ? article.dataset.docId : null;
+    if (docId && current && String(current) !== String(docId)) return null;
+    var html = article.innerHTML;
+    // #3897 — the page setup lives in the saved body, not only in the live
+    // article, so a reload restores the paper instead of the defaults.
+    return typeof window.docsPageLayoutContent === "function"
+      ? window.docsPageLayoutContent(article, html)
+      : html;
+  };
+}
+
+function docsResolveContent(value) {
+  if (typeof value !== "function") return value;
+  try { return value(); } catch (error) { return null; }
+}
+
+// The conflict sender is a separate module so this queue stays focused. A
+// cached page or a Node harness that only loads this file keeps the historical
+// single-request behaviour instead of crashing on a missing global.
+function docsLegacySave(docId, entry, localBody, url) {
+  var payload = JSON.stringify({ id: docId, content: localBody, title: entry.title });
+  return docsWriteRequest(url, {
+    method: "POST",
+    keepalive: document.hidden && new Blob([payload]).size < 60000,
+    headers: { "Content-Type": "application/json" },
+    body: payload
+  }).then(function (response) {
+    if (response.status === 401 || response.status === 403) {
+      var denial = new Error("denied");
+      denial.denied = true;
+      throw denial;
+    }
+    if (!response.ok) throw new Error("http " + response.status);
+    return response.json();
+  }).then(function (saved) {
+    return { saved: saved, body: localBody, prepared: { expectedVersion: entry.baseVersion } };
+  });
+}
+
+function scheduleSaveArticle(article, title) {
+  if (!article) return;
+  var id = article.dataset ? article.dataset.docId : null;
+  // Resolve "current"/empty before binding the provider, so the flush compares
+  // against the real document id (resolveDocsSaveId may mint it here).
+  if (typeof resolveDocsSaveId === "function") id = resolveDocsSaveId(id);
+  scheduleSave(id, docsArticleContent(article, id), title);
+}
+
+// A document switch replaces the article before the provider is read. Capture
+// the pending body while the old DOM is still connected so the debounced write
+// keeps the old document's edits.
+function capturePendingSaves() {
+  docsWrites.forEach(function (entry) {
+    if (!entry || !entry.next || typeof entry.content !== "function") return;
+    var captured = docsResolveContent(entry.content);
+    if (captured !== null && captured !== undefined) entry.content = captured;
+  });
+}
+
+function scheduleSave(id, content) {
+  // The static/perf contract keeps this two-argument declaration; the rename
+  // path passes the pending title as the third argument.
+  var title = arguments.length > 2 ? arguments[2] : undefined;
   if (typeof docsIsReadOnly === "function" && docsIsReadOnly()) return;
   var docId = resolveDocsSaveId(id);
   if (!docId) {
@@ -73,35 +230,116 @@ function scheduleSave(id, content, title) {
   }
   var entry = docsWrites.get(docId) || {};
   docsWrites.set(docId, entry);
-  if (title !== undefined) entry.title = title;
+  if (title !== undefined) {
+    if (entry.title === undefined) {
+      var baseTitle = docsServerTitle(docId);
+      if (baseTitle !== undefined) entry.baseTitle = baseTitle;
+    }
+    entry.title = title;
+  }
   entry.failed = false;
+  entry.content = content;
   clearTimeout(entry.timer);
   function active() {
     var article = typeof getActiveArticle === "function" && getActiveArticle();
     return !entry.next && (!article || article.dataset.docId === docId);
   }
   setSaveStatus("Saving...", false);
+  // #4127 — a new edit invalidates the receipt of the previous write; the
+  // status bar shows the state of this write only.
+  docsClearSaveReceipt();
   entry.next = function () {
-    var payload = JSON.stringify({ id: docId, content: content, title: entry.title });
-    return docsWriteRequest(entry.title === undefined ? "/api/docs/autosave" : "/api/docs/save", {
-      method: "POST",
-      keepalive: document.hidden && new Blob([payload]).size < 60000,
-      headers: { "Content-Type": "application/json" },
-      body: payload
-    })
-      .then(function (r) {
-        if (r.status === 401 || r.status === 403) {
-          var denial = new Error("denied");
-          denial.denied = true;
-          throw denial;
-        }
-        if (!r.ok) throw new Error("http " + r.status);
-        return r.json();
-      })
-      .then(function (saved) {
+    var localBody = docsResolveContent(entry.content);
+    // A provider whose article left the DOM has nothing current to send; never
+    // fall back to a stale synchronous capture from the typing path.
+    if (localBody === null || localBody === undefined) return Promise.resolve();
+    var body = localBody;
+    if (typeof docsSeedConflictEntry === "function") docsSeedConflictEntry(entry, docId);
+    var guard = typeof docsConflictGuard === "function" ? docsConflictGuard() : null;
+    var sendSave = typeof docsSendSave === "function" ? docsSendSave : docsLegacySave;
+    return sendSave(
+      docId,
+      entry,
+      localBody,
+      entry.title === undefined ? "/api/docs/autosave" : "/api/docs/save"
+    )
+      .then(function (result) {
+        var saved = result.saved;
+        body = result.body;
         if (!saved || saved.success !== true || saved.id !== docId) throw new Error("Save refused");
         if (entry.next) return;
+        // #3710 — a conditional write refuses a stale base with a 409, which
+        // docsSendSave merges and retries. A server that predates the
+        // precondition still answers 200: the reply's previous_version is then
+        // the only proof the edit landed on our base, so a mismatch is
+        // reported, never painted green.
+        var observed = guard
+          ? guard.observe(docId, result.prepared.expectedVersion, saved)
+          : { mismatch: false };
+        if (guard) guard.accept(docId, entry, saved, body);
+        var savedArticle = typeof getActiveArticle === "function" ? getActiveArticle() : null;
+        if (savedArticle && savedArticle.dataset &&
+            String(savedArticle.dataset.docId) === String(docId)) {
+          if (guard && guard.state(docId).baseVersion !== null) {
+            savedArticle.dataset.serverVersion = String(guard.state(docId).baseVersion);
+          }
+          savedArticle.dataset.serverBase = "1";
+        }
+        if (entry.title !== undefined) {
+          // #4122 — a confirmed rename updates every title surface together.
+          if (typeof docsApplyDocumentTitle === "function") {
+            if (active()) docsApplyDocumentTitle(entry.title, docId);
+          } else {
+            var savedView = document.getElementById("doc-view");
+            if (savedView && savedView.dataset && active()) savedView.dataset.title = entry.title;
+          }
+        }
+        if (observed.mismatch) {
+          // Keep the local body until the user reviews the other revision; the
+          // server copy already changed, so this draft is the recovery path.
+          var conflictKept = false;
+          if (window.GBOfflineDraft) {
+            var conflictMeta = {};
+            if (entry.title !== undefined) conflictMeta.title = entry.title;
+            if (entry.baseTitle !== undefined) conflictMeta.baseTitle = entry.baseTitle;
+            try {
+              conflictKept = window.GBOfflineDraft.save(docDraftKey(docId), body, conflictMeta) === true;
+            } catch (draftError) {
+              console.debug("[gb-docs] Conflict draft write failed:", draftError);
+              conflictKept = false;
+            }
+          }
+          if (!conflictKept) {
+            // #3769 — storage (quota) refused the recovery copy: neither the
+            // draft nor its pending rename may be promised, and the loss stays
+            // queued so closing or retrying never looks like a clean save.
+            entry.failed = true;
+            if (active()) {
+              docsSaveFailureStatus(
+                docsT("docs-save-draft-lost",
+                  "Save failed — changes were not saved and no local copy could be kept"),
+                {
+                  retry: function () { scheduleSave(docId, body, entry.title); },
+                  copy: function () { docsSaveRecoverableCopy(body, entry.title); }
+                }
+              );
+            }
+            return;
+          }
+          entry.sourceUnchanged = true;
+          if (active()) {
+            setSaveConflictStatus(
+              docsT("docs-save-version-warning",
+                "Another editor saved first — your draft is still kept")
+            );
+          }
+          return;
+        }
         if (window.GBOfflineDraft) window.GBOfflineDraft.clear(docDraftKey(docId));
+        // #3769 — the draft is gone, so the sticky recovery prompt must go too;
+        // a later document load for the same id should start from a clean state.
+        docsHideDraftBanner();
+        docsDraftPrompts.delete(docId);
         // #3270 — the response names the file that was written and its
         // fidelity; a degraded save must never look like a green check.
         var degraded = saved.fidelity === "model_only" || saved.fidelity === "not_written";
@@ -112,11 +350,17 @@ function scheduleSave(id, content, title) {
         if (window.GBOfficeOutcome) {
           degraded = degraded || window.GBOfficeOutcome.isDegraded(window.GBOfficeOutcome.normalize(saved));
         }
+        // #4127 — the write just landed on the current revision, so any
+        // earlier conflict is resolved: its later save is the current result.
+        if (guard && typeof guard.settle === "function") guard.settle(docId);
+        var mergeStatus = guard ? guard.status(docId) : "";
         if (active()) setSaveStatus(
-          degraded
-            ? docsT("office-save-title-degraded", "Saved with a warning")
-            : docsT("docs-all-changes-saved", "All changes saved"),
-          false
+          mergeStatus
+            ? mergeStatus
+            : (degraded
+              ? docsT("office-save-title-degraded", "Saved with a warning")
+              : docsT("docs-all-changes-saved", "All changes saved")),
+          !!mergeStatus || degraded
         );
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("docs", "save");
         if (window.GBCollabActivity) {
@@ -133,7 +377,7 @@ function scheduleSave(id, content, title) {
           window.GBCollabVersions.snapshot({
             resourceType: "docs",
             resourceId: String(docId),
-            content: content
+            content: body
           }).catch(function (err) {
             console.debug("[gb-docs] Collab snapshot failed:", err);
           });
@@ -145,19 +389,117 @@ function scheduleSave(id, content, title) {
       .catch(function (err) {
         if (entry.next) return;
         entry.failed = true;
+        var failedBody = err && err.body !== undefined ? err.body : body;
         if (err && err.denied) {
-          if (active()) setSaveStatus(docsT("docs-save-denied", "You do not have permission to edit this document."), true);
+          // #3732 — a denial is still a lost write. Say so and hand the editor
+          // a copy it can keep, instead of only naming the permission error.
+          if (active()) {
+            docsSaveFailureStatus(
+              docsT("docs-save-denied-not-saved",
+                "You do not have permission to edit this document — your changes were not saved. Save a copy to keep them."),
+              { copy: function () { docsSaveRecoverableCopy(failedBody, entry.title); } }
+            );
+          }
           return;
         }
-        if (window.GBOfflineDraft) window.GBOfflineDraft.save(docDraftKey(docId), content);
-        if (!active()) return;
-        setSaveStatus(window.GBOfflineDraft ? "Save failed — draft kept locally" : "Save failed", true);
+        var kept = false;
         if (window.GBOfflineDraft) {
-          window.GBOfflineDraft.showBanner("You're offline — changes are saved locally");
+          var meta = {};
+          if (entry.title !== undefined) meta.title = entry.title;
+          if (entry.baseTitle !== undefined) meta.baseTitle = entry.baseTitle;
+          try {
+            kept = window.GBOfflineDraft.save(
+              docDraftKey(docId),
+              failedBody,
+              meta
+            ) === true;
+          } catch (saveError) {
+            console.debug("[gb-docs] Draft write failed:", saveError);
+            kept = false;
+          }
         }
+        if (!active()) return;
+        if (kept) {
+          var guardNow = typeof docsConflictGuard === "function" ? docsConflictGuard() : null;
+          var conflictStatus = err && err.conflict && guardNow ? guardNow.status(docId) : "";
+          if (conflictStatus) {
+            setSaveConflictStatus(conflictStatus);
+          } else {
+            setSaveStatus(
+              docsT("docs-save-draft-kept", "Save failed — draft kept locally"),
+              true
+            );
+          }
+          docsShowDraftBanner(
+            // #3732 — a server 503 does not prove the browser is offline. Only
+            // say "offline" when the browser actually reports it.
+            (typeof window.GBOfflineDraft.isOnline === "function" &&
+              window.GBOfflineDraft.isOnline() === false)
+              ? docsT("docs-offline-draft-saved", "You're offline — changes are saved locally")
+              : docsT("docs-local-copy-ready", "Save failed. A local draft is available."),
+            null,
+            docId
+          );
+          return;
+        }
+        docsSaveFailureStatus(
+          window.GBOfflineDraft
+            ? docsT("docs-save-draft-lost", "Save failed — changes were not saved and no local copy could be kept")
+            : docsT("docs-save-failed", "Save failed — your changes were not saved"),
+          {
+            retry: function () { scheduleSave(docId, entry.content, entry.title); },
+            copy: function () { docsSaveRecoverableCopy(failedBody, entry.title); }
+          }
+        );
       });
   };
   entry.timer = setTimeout(function () { flushDocSave(docId); }, SAVE_DEBOUNCE_MS);
+}
+
+function docsCloseName(article) {
+  var host = article && article.closest ? article.closest("[data-gb-app]") : null;
+  var input = host && host.querySelector ? host.querySelector("#docTitle") : document.getElementById("docTitle");
+  var name = input && typeof input.value === "string" ? input.value.trim() : "";
+  if (!name && article && article.dataset && article.dataset.title) {
+    name = String(article.dataset.title).trim();
+  }
+  return name || docsT("docs-untitled", "Untitled Document");
+}
+
+// #3799 — closing is a task, not a generic confirmation. The dialog names the
+// document, states whether the file or only a copy was written, and makes the
+// destructive verb explicit; Cancel keeps the window open.
+function docsConfirmClose(id, article, pending) {
+  var name = docsCloseName(article);
+  var degraded = !!(pending && pending.sourceUnchanged && !pending.failed);
+  var status = degraded
+    ? docsT("docs-close-degraded", "The Docs copy was saved, but the original file was not updated. Closing now discards the remaining changes.")
+    : docsT("docs-close-unsaved", "Changes were not saved. Closing now discards them.");
+  var title = docsT("docs-close-title", "Close document?");
+  var confirmLabel = docsT("office-close-discard", "Close without saving");
+  var cancelLabel = docsT("office-close-keep", "Keep editing");
+  var description = name + " — " + status;
+  if (window.GBOfficeTaskDialog && typeof window.GBOfficeTaskDialog.open === "function") {
+    return window.GBOfficeTaskDialog.open({
+      id: "docs-close-" + (id || "current"),
+      title: title,
+      description: description,
+      confirmLabel: confirmLabel,
+      cancelLabel: cancelLabel,
+      destructive: true,
+      restoreFocus: false
+    }).then(function (result) { return !!(result && result.confirmed); });
+  }
+  // A cached page without the task shell still gets explicit labels.
+  if (window.GBModal && typeof window.GBModal.confirm === "function") {
+    return window.GBModal.confirm(description, {
+      title: title,
+      confirmLabel: confirmLabel,
+      cancelLabel: cancelLabel,
+      destructive: true
+    }).then(function (confirmed) { return confirmed === true; });
+  }
+  return Promise.resolve(false);
 }
 
 function bindDocsClose(article) {
@@ -168,13 +510,32 @@ function bindDocsClose(article) {
     await flushDocSave(id);
     if (!docsWrites.has(id)) return true;
     var pending = docsWrites.get(id);
-    var warning = pending.sourceUnchanged && !pending.failed
-      ? "The Docs copy was saved, but the original file was not updated. Close anyway?"
-      : "This document was not saved. Close anyway?";
-    if (!window.confirm(warning)) return false;
+    if (!await docsConfirmClose(id, article, pending)) return false;
     docsWrites.delete(id);
     return true;
   };
+}
+
+function applyDraftTitle(docId, title) {
+  // #4122 — a restored rename lands on the same title surfaces as a save.
+  if (typeof docsApplyDocumentTitle === "function") {
+    docsApplyDocumentTitle(title, docId);
+    return;
+  }
+  var input = document.getElementById("docTitle");
+  if (input) input.value = title;
+  var view = document.getElementById("doc-view");
+  if (view && view.dataset && (!view.dataset.id || String(view.dataset.id) === String(docId))) {
+    view.dataset.title = title;
+  }
+  var rows = document.querySelectorAll ? document.querySelectorAll("button[data-doc-id]") : [];
+  for (var i = 0; i < rows.length; i += 1) {
+    var row = rows[i];
+    if (row && row.tagName !== "ARTICLE" && row.dataset &&
+        String(row.dataset.docId) === String(docId)) {
+      row.textContent = title;
+    }
+  }
 }
 
 function restoreDocDraft() {
@@ -187,11 +548,41 @@ function restoreDocDraft() {
   var draft = window.GBOfflineDraft.load(docDraftKey(docId));
   if (!draft) return;
   if (typeof docsIsReadOnly === "function" && docsIsReadOnly()) return;
-  // Restore what the user will actually see, using the same ordered save path.
+  // #3769 — a duplicate Restore (double click, or a second prompt for the same
+  // record) must not schedule the recovered body twice.
+  var signature = docsDraftRecordSignature(docId, "ok", draft);
+  if (docsDraftRestoring.get(docId) === signature) return;
+  docsDraftRestoring.set(docId, signature);
+  // Taking the action settles the prompt: hide it before the save runs so a
+  // failed write does not leave a stale Restore button next to its own notice.
+  docsHideDraftBanner();
+  // #3769 — the draft carries the rename and body together. A legacy body-only
+  // draft has no title, so it restores the body without inventing a rename.
+  var restoreTitle = typeof draft.title === "string";
+  if (restoreTitle && typeof draft.baseTitle === "string" && draft.baseTitle) {
+    var serverTitle = docsServerTitle(docId);
+    if (serverTitle !== undefined && serverTitle !== draft.baseTitle) restoreTitle = false;
+  }
   article.innerHTML = sanitizeDocsDraftHtml(draft.c);
-  scheduleSave(docId, article.innerHTML);
+  // Queue the title while the view still shows the title the draft started
+  // from, so a later failure keeps the conflict baseline instead of treating
+  // the recovered rename as the server title.
+  if (restoreTitle) scheduleSave(docId, article.innerHTML, draft.title);
+  else scheduleSave(docId, article.innerHTML);
+  if (restoreTitle) applyDraftTitle(docId, draft.title);
   if (window.updatePageCount) window.updatePageCount();
   if (window.GBOfflineDraft.isOnline()) flushDocSave(docId);
+}
+
+function docDraftUnavailableMessage(state) {
+  var fallbacks = {
+    expired: "Your local draft expired and was removed.",
+    legacy: "A local draft from an older version can't be restored safely.",
+    corrupt: "A local draft could not be read and was removed.",
+    newer: "A local draft was created by a newer version and can't be restored here."
+  };
+  if (!fallbacks[state]) return "";
+  return docsT("offline-draft-" + state, fallbacks[state]);
 }
 
 function checkDocDraftOnLoad() {
@@ -202,42 +593,209 @@ function checkDocDraftOnLoad() {
     ? docsEnsureArticleDocId(article)
     : (article.dataset ? article.dataset.docId : "");
   if (!docId || docId === "current") return;
-  if (!window.GBOfflineDraft.has(docDraftKey(docId))) return;
-  window.GBOfflineDraft.showBanner(
-    "You have unsaved changes from a previous session",
-    { sticky: true, actionLabel: "Restore", onAction: restoreDocDraft }
+  var loaded = typeof window.GBOfflineDraft.loadState === "function"
+    ? window.GBOfflineDraft.loadState(docDraftKey(docId))
+    : { state: window.GBOfflineDraft.has(docDraftKey(docId)) ? "ok" : "missing" };
+  var draftState = loaded && loaded.state ? loaded.state : "missing";
+  // Another identity's draft is never acknowledged. Expired/legacy/corrupt
+  // records get a precise explanation instead of a silent disappearance.
+  if (draftState === "missing" || draftState === "other-user" ||
+      draftState === "unavailable") {
+    docsHideDraftBanner();
+    return;
+  }
+  if (typeof docsIsReadOnly === "function" && docsIsReadOnly()) return;
+  // One prompt per stored record: the initial load and a following swap both
+  // land here, and neither may offer a second Restore for the same draft. A
+  // different document takes the banner over, so returning to this one prompts
+  // again while its draft still exists.
+  var signature = docsDraftRecordSignature(docId, draftState, loaded && loaded.draft);
+  var sameRecord = docsDraftPrompts.get(docId) === signature;
+  if (sameRecord && ((docsDraftBannerOwned && docsDraftBannerDoc === String(docId)) ||
+      docsDraftRestoring.get(docId) === signature)) return;
+  docsDraftPrompts.set(docId, signature);
+  if (draftState !== "ok") {
+    docsShowDraftBanner(docDraftUnavailableMessage(draftState), null, docId);
+    return;
+  }
+  docsShowDraftBanner(
+    docsT("offline-draft-previous-session", "You have unsaved changes from a previous session"),
+    { sticky: true, actionLabel: docsT("offline-draft-restore", "Restore"), onAction: restoreDocDraft },
+    docId
   );
 
 }
 
+// #3846 — the AI driver is an API, not an htmx fragment. It has to build the
+// same request the editor form would: resolve the live document and selection
+// at call time, send the instruction plus the selected text (or the current
+// body when there is no selection), and attach the version scope. The caller's
+// id is a legacy hint only — using it verbatim sent `current` or a document
+// that had already been switched away, while an id-and-action-only body made
+// the server skip generation entirely.
+var docsAiInstructions = {
+  summarize: "Summarize the selected passage concisely, preserving the key facts.",
+  expand: "Expand the selected passage with additional relevant detail and examples, keeping its meaning.",
+  improve: "Improve the selected passage: fix grammar, spelling, clarity and flow while preserving its meaning.",
+  simplify: "Rewrite the selected passage more simply and concisely, using everyday words."
+};
+
+function docsAiText(value) {
+  return String(value == null ? "" : value).replace(/\r\n?/g, "\n");
+}
+
+function docsAiActiveArticle() {
+  var article = typeof getActiveArticle === "function" ? getActiveArticle() : null;
+  if (article) return article;
+  return document.querySelector("article[contenteditable]") ||
+    document.querySelector("article[data-doc-id]");
+}
+
+function docsAiEmptyMessage() {
+  return typeof docsT === "function"
+    ? docsT("docs-ai-empty", "This document is still empty. Add or select text first.")
+    : "This document is still empty. Add or select text first.";
+}
+
+function docsAiDocumentId(article) {
+  var id = article && article.dataset ? String(article.dataset.docId || "") : "";
+  if (!id || id === "current") {
+    var view = document.getElementById("doc-view");
+    if (view && view.dataset && view.dataset.id && view.dataset.id !== "current") {
+      id = String(view.dataset.id);
+    }
+  }
+  if (!id || id === "current") {
+    if (article && typeof docsEnsureArticleDocId === "function") {
+      id = String(docsEnsureArticleDocId(article) || "");
+    }
+  }
+  return id && id !== "current" ? id : "";
+}
+
+function docsAiSelection(article) {
+  var selection = null;
+  try {
+    selection = window.getSelection ? window.getSelection() : null;
+  } catch (error) {
+    selection = null;
+  }
+  if (!selection || !selection.rangeCount) return null;
+  var range = null;
+  try {
+    range = selection.getRangeAt(0);
+  } catch (error) {
+    return null;
+  }
+  if (!range) return null;
+  var node = range.commonAncestorContainer;
+  var inArticle = !!article && (article === node ||
+    (typeof article.contains === "function" && article.contains(node)));
+  if (!inArticle) return null;
+  var text = docsAiText(range.toString ? range.toString() : "");
+  if (!text.trim()) return null;
+  var selectionScope = { text: text, characters: text.length };
+  if (typeof getSelectionCharacterOffsets === "function") {
+    try {
+      var offsets = getSelectionCharacterOffsets(article);
+      if (offsets && isFinite(offsets.start) && isFinite(offsets.end)) {
+        selectionScope.start = Math.max(0, Number(offsets.start));
+        selectionScope.end = Math.max(selectionScope.start, Number(offsets.end));
+      }
+    } catch (error) {
+      selectionScope.start = undefined;
+    }
+  }
+  return selectionScope;
+}
+
+function docsAiRequest(action, id, prompt) {
+  var article = docsAiActiveArticle();
+  var docId = docsAiDocumentId(article);
+  if (!article || !docId) return Promise.resolve(docsAiEmptyMessage());
+  var selection = docsAiSelection(article);
+  var documentText = docsAiText(article.innerText || article.textContent || "");
+  // Live text wins over any id/text captured by the caller: unsaved edits are
+  // part of the request, and a switched document never sends the old body.
+  var text = selection ? selection.text : documentText;
+  if (!text.trim()) return Promise.resolve(docsAiEmptyMessage());
+  var custom = docsAiText(prompt).trim();
+  var instruction = custom || docsAiInstructions[action] || action;
+  var revision = article.dataset
+    ? String(article.dataset.revision || article.dataset.version || "")
+    : "";
+  var scope = selection ? "selection" : "document";
+  var source = {
+    document_id: docId,
+    revision: revision,
+    scope: scope,
+    characters: text.length
+  };
+  if (selection) {
+    source.selection = {
+      start: selection.start,
+      end: selection.end,
+      characters: selection.characters
+    };
+  }
+  var body = {
+    // `id`, `doc_id` and `document_id` all resolve to the live document; the
+    // argument is deliberately not forwarded.
+    id: docId,
+    doc_id: docId,
+    document_id: docId,
+    revision: revision,
+    action: action,
+    command: instruction,
+    prompt: instruction,
+    text: text,
+    selected_text: text,
+    scope: scope,
+    source: source
+  };
+  if (selection && selection.start !== undefined) {
+    body.selection = {
+      start: selection.start,
+      end: selection.end,
+      characters: selection.characters
+    };
+  }
+  // #3720 — a direct driver call must obey the same destination/consent notice
+  // as the assistant form. Without a granted notice it sends nothing.
+  var destinationGuard = window.DocsAiDestination
+    && typeof window.DocsAiDestination.authorize === "function"
+    ? window.DocsAiDestination.authorize(body)
+    : null;
+  if (destinationGuard && !destinationGuard.allowed) {
+    return Promise.resolve(destinationGuard.message || "The selected text was not sent.");
+  }
+  return fetch("/api/docs/ai", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify(body)
+  }).then(function (r) {
+    if (r && r.ok === false) throw new Error("http " + r.status);
+    return r.json();
+  }).then(function (j) {
+    if (!j) return "";
+    if (j.result === "unavailable" && j.error) return j.error;
+    return j.content || j.response || j.text || (j.result && j.result !== "success" ? j.result : "");
+  }).catch(function () { return ""; });
+}
+
 var DocumentAIDriver = {
-  summarize: function (id) {
-    return fetch("/api/docs/ai", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: id, action: "summarize" })
-    }).then(function (r) { return r.json(); }).then(function (j) { return j.content || j.response || (j.result && j.result !== "success" ? j.result : ""); }).catch(function () { return ""; });
+  summarize: function (id, prompt) {
+    return docsAiRequest("summarize", id, prompt);
   },
   expand: function (id, prompt) {
-    return fetch("/api/docs/ai", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: id, action: "expand", prompt: prompt })
-    }).then(function (r) { return r.json(); }).then(function (j) { return j.content || j.response || (j.result && j.result !== "success" ? j.result : ""); }).catch(function () { return ""; });
+    return docsAiRequest("expand", id, prompt);
   },
-  improve: function (id) {
-    return fetch("/api/docs/ai", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: id, action: "improve" })
-    }).then(function (r) { return r.json(); }).then(function (j) { return j.content || j.response || (j.result && j.result !== "success" ? j.result : ""); }).catch(function () { return ""; });
+  improve: function (id, prompt) {
+    return docsAiRequest("improve", id, prompt);
   },
-  simplify: function (id) {
-    return fetch("/api/docs/ai", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: id, action: "simplify" })
-    }).then(function (r) { return r.json(); }).then(function (j) { return j.content || j.response || (j.result && j.result !== "success" ? j.result : ""); }).catch(function () { return ""; });
+  simplify: function (id, prompt) {
+    return docsAiRequest("simplify", id, prompt);
   }
 };
 

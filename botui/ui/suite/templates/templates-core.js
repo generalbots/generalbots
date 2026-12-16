@@ -259,6 +259,9 @@
                 request: request,
                 reload: load,
                 notify: notice,
+                onSuspend: opts.onSuspend,
+                onSaved: opts.onSaved,
+                onBackToCampaign: opts.onBackToCampaign,
             };
             editor = window.GBTemplatesEditor.create(editorDeps);
             return editor;
@@ -290,6 +293,15 @@
                 return row;
             },
             focusSearch: function () { if (searchEl) searchEl.focus(); },
+            resumeDraft: function (snapshot) {
+                return editor && typeof editor.resume === "function" ? editor.resume(snapshot) : false;
+            },
+            suspend: function () {
+                return editor && typeof editor.suspend === "function" ? editor.suspend() : null;
+            },
+            isEditing: function () {
+                return editor && typeof editor.isOpen === "function" ? editor.isOpen() : false;
+            },
             editor: function () { return editor; },
         };
         root.__gbTemplatesInstance = instance;

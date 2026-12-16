@@ -46,6 +46,8 @@ meet-msg-close = Close
 meet-msg-unread = unread
 meet-msg-reaction = React
 meet-msg-sending = Sending…
+meet-msg-send-wait = Still sending the previous message. This draft stays here.
+meet-msg-sent = Message sent
 meet-msg-files-retained = Files kept in Drive after the delete
 meet-error-empty-body = Write a message first
 meet-error-empty-search = Type a search term
@@ -374,3 +376,6 @@ meet-msg-messages = messages
 meet-msg-exported = Export prepared and audited
 meet-msg-bot-token = Bot token (shown once)
 meet-msg-no-reports = No reports
+
+# CI i18n remediation
+meet-msg-send-unconfirmed = The message may not have been delivered. Check before resending.

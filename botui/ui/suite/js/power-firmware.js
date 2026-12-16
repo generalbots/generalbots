@@ -4,9 +4,9 @@
   function id(x) { return document.getElementById(x); }
   function headers() {
     var h = { "Content-Type": "application/json", Accept: "application/json" };
-    var tok = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-    if (tok) h.Authorization = "Bearer " + tok;
-    return h;
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(h) : h;
   }
   function setProfile(profile) {
     fetch("/api/os/power-profile", {

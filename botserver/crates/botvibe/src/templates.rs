@@ -290,6 +290,21 @@ pub fn is_calculator_project(name: &str) -> bool {
     n.contains("calculator") || n.contains("calc")
 }
 
+/// Write one template file without replacing anything already present (#3927).
+///
+/// A file can appear while the seed runs (an import landing, the LLM scaffold,
+/// or the agent). Starter content must yield to it; the existing bytes win.
+fn seed_file(key: &str, rel: &str, bytes: &[u8]) -> Result<(), String> {
+    match crate::harness::write_rel_file_new(key, rel, bytes) {
+        Ok(true) => Ok(()),
+        Ok(false) => {
+            log::info!("Vibe: seed preserved existing '{rel}' in '{key}'");
+            Ok(())
+        }
+        Err(e) => Err(e),
+    }
+}
+
 /// Pick the built-in starter matching a project's kind and framework, then
 /// seed it into the workspace at `workspace_root()/{key}`. Calculator-style
 /// names win (regardless of type); otherwise the matrix is:
@@ -319,19 +334,19 @@ pub fn seed_project_workspace(
     let calculator = is_calculator_project(project_name);
     let fw = framework.unwrap_or("").to_lowercase();
     let template = if calculator {
-        crate::harness::write_rel_file(&key, "calc.js", CALCULATOR_CALC_JS.as_bytes())?;
-        crate::harness::write_rel_file(&key, "index.js", CALCULATOR_INDEX_JS.as_bytes())?;
-        crate::harness::write_rel_file(&key, "test.js", CALCULATOR_TEST_JS.as_bytes())?;
-        crate::harness::write_rel_file(&key, "package.json", CALCULATOR_PACKAGE_JSON.as_bytes())?;
+        seed_file(&key, "calc.js", CALCULATOR_CALC_JS.as_bytes())?;
+        seed_file(&key, "index.js", CALCULATOR_INDEX_JS.as_bytes())?;
+        seed_file(&key, "test.js", CALCULATOR_TEST_JS.as_bytes())?;
+        seed_file(&key, "package.json", CALCULATOR_PACKAGE_JSON.as_bytes())?;
         "calculator"
     } else if project_type.eq_ignore_ascii_case("website") {
-        crate::harness::write_rel_file(&key, "index.html", WEBSITE_INDEX_HTML.as_bytes())?;
+        seed_file(&key, "index.html", WEBSITE_INDEX_HTML.as_bytes())?;
         "website"
     } else if fw == "python" {
-        crate::harness::write_rel_file(&key, "app.py", PYTHON_APP_PY.as_bytes())?;
+        seed_file(&key, "app.py", PYTHON_APP_PY.as_bytes())?;
         "python"
     } else if fw == "node" {
-        crate::harness::write_rel_file(&key, "index.js", NODE_INDEX_JS.as_bytes())?;
+        seed_file(&key, "index.js", NODE_INDEX_JS.as_bytes())?;
         "node"
     } else {
         "starter"
@@ -341,7 +356,7 @@ pub fn seed_project_workspace(
     } else {
         STARTER_README
     };
-    crate::harness::write_rel_file(&key, "README.md", readme.as_bytes())?;
+    seed_file(&key, "README.md", readme.as_bytes())?;
 
     log::info!("Vibe: seeded workspace '{key}' with {template} template");
     Ok(())

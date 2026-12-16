@@ -173,8 +173,13 @@ pub struct UserLevelInfo {
     pub xp_in_current_level: i32,
 }
 
+/// Legacy `POST /api/learn/enroll` body. `user_id` is optional (it defaults to
+/// the nil UUID) and is only accepted when it matches the authenticated
+/// caller; the canonical `POST /api/learn/courses/:id/enroll` carries no user
+/// id at all (#911).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EnrollRequest {
+    #[serde(default)]
     pub user_id: Uuid,
     pub course_id: Uuid,
 }

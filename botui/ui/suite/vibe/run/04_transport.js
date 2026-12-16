@@ -2,10 +2,15 @@
 
     function runFocus(runId) {
         if (!runId) return;
+        if (state.runId && String(state.runId) !== String(runId) && typeof snapshotOutput === "function") {
+            snapshotOutput(activeProjectId());
+        }
+        state.viewRevision += 1;
         state.runId = String(runId);
         state.run = null;
         state.metrics = null;
         state.events = [];
+        state.loadedPipeline = false;
         state.progress = 0;
         state.phase = "planning";
         state.stageDone = {};
@@ -84,9 +89,9 @@
                 var files = (data && data.files) || [];
                 var hasIndex = files.some(function (f) { return f === "index.html"; });
                 if (!hasIndex) return null;
-                var token = (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) || localStorage.getItem("token") || localStorage.getItem("id_token") || localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-                var base = window.location.origin + "/api/vibe/projects/" + encodeURIComponent(projectId) + "/serve/index.html";
-                return token ? base + "?token=" + encodeURIComponent(token) : base;
+                /* #3622 — same-origin serve route: the HttpOnly session cookie
+                 * authenticates the iframe, so the JWT never goes in the URL. */
+                return window.location.origin + "/api/vibe/projects/" + encodeURIComponent(projectId) + "/serve/index.html";
             })
             .catch(function () { return null; });
     }
@@ -121,7 +126,7 @@
             return;
         }
         if (!previewTab || previewTab.window.closed) {
-            var previewWindow = window.open("about:blank", "_blank");
+            var previewWindow = window.GBOpen.popup("about:blank");
             if (!previewWindow) {
                 uiMsg("⚠️ Allow pop-ups to open the project preview.");
                 return;
@@ -204,7 +209,7 @@
         var slug = String(projectName || "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
         var host = (window.location.hostname || "").split(".").slice(-2).join(".");
         var direct = slug ? "https://" + slug + "." + host + "/" : null;
-        var w = window.open("about:blank", "_blank");
+        var w = window.GBOpen.popup("about:blank");
         if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openProdTab") : console.error("openProdTab", e); } }
         if (!w) {
             if (typeof vibeSafeMsg === "function") {

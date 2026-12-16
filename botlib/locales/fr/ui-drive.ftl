@@ -93,6 +93,7 @@ drive-list-error-desc = Drive n'a pas répondu à temps. Vérifiez votre connexi
 drive-file-too-big = exceeds the 75 MB per-file Drive limit
 drive-upload-summary-failed = {done} uploaded, {failed} failed
 drive-upload-not-completed = Upload not completed
+drive-upload-target-fixed = L'envoi continue vers { $path }. Changer de dossier ne change pas la destination.
 drive-close = Close
 
 # Shared folder grant (#3033, #3100)
@@ -126,3 +127,29 @@ drive-link-copied = Lien copié dans le presse-papiers
 drive-copy-failed = Impossible de copier le lien dans le presse-papiers.
 drive-link-failed = Impossible de créer le lien de partage.
 drive-share-link-title = Lien de partage
+
+# #3730 — next bounded page of immediate children
+drive-load-more = Charger plus
+
+# #3718 — derived Office artifact classification
+artifact-classification-downgrade = Libellé affiché ; le filigrane complet s'applique à l'aperçu et à l'exportation.
+artifact-classification-missing = Le document source n'a pas de classification ; l'aperçu n'est pas disponible.
+artifact-classification-expired = Cet aperçu hébergé a expiré. Rouvrez le document source pour un nouvel aperçu.
+artifact-classification-level-public = Public
+artifact-classification-level-internal = Interne
+artifact-classification-level-confidential = Confidentiel
+artifact-classification-level-restricted = Restreint
+artifact-classification-unknown = La classification source n'est pas reconnue ; l'artefact n'a pas été produit.
+artifact-classification-view-denied = Vous n'avez pas l'autorisation de consulter ce document.
+artifact-classification-expiry-missing = Une exportation temporaire nécessite une politique d'expiration avant d'être produite.
+artifact-classification-label-missing = Le libellé de classification source est absent ; l'artefact n'a pas été produit.
+artifact-classification-label-missing-alt = Demandez au propriétaire du document de définir le libellé de classification, puis réessayez.
+artifact-classification-search-excerpt = Un extrait de recherche supprimerait le libellé et le filigrane requis.
+artifact-classification-search-excerpt-alt = Ouvrez l'aperçu étiqueté au lieu d'indexer un extrait.
+artifact-classification-reshare-policy = La politique source n'autorise pas le repartage de ce dérivé.
+artifact-classification-reshare-audience = La politique source ne consigne aucun public approuvé pour ce dérivé.
+artifact-classification-print-denied = L'impression est une autorisation distincte de la consultation ou de l'exportation.
+artifact-classification-download-denied = Une copie durable nécessite une autorisation de téléchargement explicite.
+artifact-classification-export-denied = L'exportation est une autorisation distincte de la consultation, de l'impression ou du repartage.
+artifact-classification-export-policy = La politique de classification source n'autorise pas l'exportation.
+artifact-classification-export-policy-alt = Demandez au propriétaire du document une copie approuvée pour l'exportation.

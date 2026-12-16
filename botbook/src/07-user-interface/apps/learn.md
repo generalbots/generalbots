@@ -26,6 +26,10 @@ Create and manage learning courses with multimedia content.
 | **Add Modules** | Organize content into lessons and sections |
 | **Set Prerequisites** | Define required courses before enrollment |
 
+### Loading and empty states
+
+The course, certification and badge grids use the shared suite state renderer. A request in flight shows skeletons announced as a status region; an empty catalog names what is missing; a denied request shows a permission message with **Try again**; retrying repeats only the failed request.
+
 ### Certifications
 
 Track professional certifications and credentials.

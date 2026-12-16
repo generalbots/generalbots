@@ -33,6 +33,21 @@
       });
   }
 
+  // The disclosure and the notification are only meaningful after the sender
+  // opted in to tracking for this message. They stay disabled while the
+  // tracking checkbox is off, even when the account permits both.
+  function syncTrackingFollowers(tracking, disclosure, notify) {
+    var optedIn = !!(tracking && tracking.checked);
+    if (disclosure) {
+      disclosure.disabled = !optedIn || disclosure.dataset.capability === "0";
+      if (!optedIn) disclosure.checked = false;
+    }
+    if (notify) {
+      notify.disabled = !optedIn || notify.dataset.capability === "0";
+      if (!optedIn) notify.checked = false;
+    }
+  }
+
   function applyCapabilities(capabilities) {
     var bar = document.getElementById("compose-tone-bar");
     if (bar) bar.hidden = !capabilities.tone_edits;
@@ -42,6 +57,7 @@
     if (tracking) {
       tracking.disabled = !capabilities.tracking;
       tracking.dataset.capability = capabilities.tracking ? "1" : "0";
+      if (!capabilities.tracking) tracking.checked = false;
     }
     if (disclosure) {
       disclosure.disabled = !capabilities.tracking;
@@ -49,9 +65,9 @@
     }
     if (notify) {
       var canNotify = !!(capabilities.notifications && capabilities.tracking);
-      notify.disabled = !canNotify;
       notify.dataset.capability = canNotify ? "1" : "0";
     }
+    syncTrackingFollowers(tracking, disclosure, notify);
   }
 
   function selectionInsideCompose() {
@@ -321,14 +337,7 @@
     if (!track || track.dataset.toneBound === "1") return;
     track.dataset.toneBound = "1";
     track.addEventListener("change", function () {
-      if (disclosure) {
-        disclosure.disabled = !track.checked || disclosure.dataset.capability === "0";
-        if (!track.checked) disclosure.checked = false;
-      }
-      if (notify) {
-        notify.disabled = !track.checked || notify.dataset.capability === "0";
-        if (!track.checked) notify.checked = false;
-      }
+      syncTrackingFollowers(track, disclosure, notify);
     });
   }
 
