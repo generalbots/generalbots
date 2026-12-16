@@ -320,8 +320,7 @@
                 creator: "vibe-new"
             }
         };
-        var intent = (state.desc || "").trim()
-            || "Scaffold, implement and verify the " + kind.name + " project '" + name + "'";
+        var intent = payload.description;
         npStatus("CREATING " + name.toUpperCase() + "…", "running");
         try {
             var resp = await vibeAuthFetch("/api/vibe/projects", {
@@ -348,7 +347,8 @@
                 return;
             }
             var canonical = Object.assign({}, data.project || {});
-            var canonicalId = canonical.id || canonical.project_id || project.id || project.project_id;
+            var canonicalId = canonical.id || canonical.project_id;
+            if (!canonicalId) throw new Error("The project response is missing its ID");
             var canonicalName = canonical.name || name;
             canonical.id = canonicalId;
             canonical.project_id = canonicalId;
@@ -396,9 +396,10 @@
             if (typeof vibeAddMsg === "function") {
                 vibeAddMsg("system", "Project '" + canonicalName + "' (" + kind.name + ", " + tier + ") created.");
             }
-            npStatus("STARTING RUN FOR " + canonicalName.toUpperCase() + "…", "running");
-            if (source.id === "internal" && window.VibeRun && typeof window.VibeRun.start === "function") {
-                window.VibeRun.start(intent).then(function () {
+            if (intent && source.id === "internal" && window.VibeRun && typeof window.VibeRun.start === "function") {
+                npStatus("STARTING RUN FOR " + canonicalName.toUpperCase() + "…", "running");
+                var continuation = intent + "\nReview the starter files already created for this brief. Keep working parts and implement only what remains.";
+                window.VibeRun.start(continuation).then(function () {
                     npStatus("RUN STARTED — " + canonicalName.toUpperCase(), "running");
                 }).catch(function () {
                     npStatus("RUN FAILED TO START — " + canonicalName.toUpperCase(), "error");

@@ -14,7 +14,7 @@ impl AgentLoop {
         &self,
         run: &mut VibeRun,
         completed_msg: &str,
-        verification_failed: bool,
+        review_failure: Option<&str>,
     ) {
         let requires_mutation = Self::intent_requires_mutation(&run.intent);
         let successful_mutation = run.tool_calls.iter().any(|call| {
@@ -54,12 +54,13 @@ impl AgentLoop {
                 message.push_str("; failed or unverified action(s): ");
                 message.push_str(&unsuccessful_actions.join(", "));
             }
-            if verification_failed {
-                message.push_str(". The latest workspace changes also failed verification");
+            if let Some(reason) = review_failure {
+                message.push_str(". ");
+                message.push_str(reason);
             }
             Some(message)
-        } else if verification_failed {
-            Some("The latest workspace changes failed verification. Produced files remain in the workspace.".to_string())
+        } else if let Some(reason) = review_failure {
+            Some(format!("{reason} Produced files remain in the workspace."))
         } else if requires_mutation && !successful_mutation {
             let mut message =
                 "Agent did not complete a successful mutation — requested edit was not applied"

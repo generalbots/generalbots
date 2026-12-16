@@ -42,8 +42,8 @@ pub fn vibe_owns_workspace(source_control: &str) -> bool {
 /// Scaffolds the starter files for a fresh project workspace.
 ///
 /// The LLM prompt is built from `description` (the New Project dialog's
-/// "what do you want to build?"); when empty, the project name/type alone is
-/// used so even prompt-less creation is LLM-driven. Every failure path
+/// "what do you want to build?"). A blank brief uses the built-in starter
+/// immediately. A provider failure also
 /// falls back to the built-in template (`templates::seed_project_workspace`)
 /// so creation remains robust offline. Never clobbers a non-empty workspace.
 ///
@@ -95,9 +95,10 @@ async fn scaffold_with_settings(
         return Ok(ScaffoldSource::Existing);
     }
     let is_bot = project_type.eq_ignore_ascii_case("bot");
-    if !is_bot {
+    let brief = description.map(str::trim).filter(|brief| !brief.is_empty());
+    if !is_bot && brief.is_some() {
         if let Some(files) =
-            llm_scaffold(project_name, project_type, framework, description, settings).await
+            llm_scaffold(project_name, project_type, framework, brief, settings).await
         {
             match write_files(key, &files) {
                 Ok(()) => {

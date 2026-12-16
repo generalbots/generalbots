@@ -157,14 +157,10 @@ impl AgentLoop {
     /// respected (and vice versa). Returns `None` when no explicit verdict token
     /// is present.
     pub(crate) fn last_verdict(response: &str) -> Option<bool> {
-        let last_failed = response.rfind("FAILED");
-        let last_verified = response.rfind("VERIFIED");
-        match (last_failed, last_verified) {
-            // VERIFIED appearing after FAILED (or only VERIFIED present) -> pass.
-            (Some(f), Some(v)) => Some(v > f),
-            (Some(_), None) => Some(false),
-            (None, Some(_)) => Some(true),
-            (None, None) => None,
+        match response.trim() {
+            "VERIFIED" => Some(true),
+            "FAILED" => Some(false),
+            _ => None,
         }
     }
 
@@ -252,46 +248,42 @@ impl AgentLoop {
         &self,
         context: &mut crate::types::VibeContext,
         run: &VibeRun,
-    ) -> bool {
-        let question = "Verify the latest tool results above are consistent and complete. Reply with exactly VERIFIED or FAILED.";
-        context.add_user_message(question.to_string());
+        cost_fallback_per_1m: f64,
+    ) -> Result<(), &'static str> {
+        let question = "Review the latest tool results for the requested change. Reply exactly VERIFIED or FAILED. A review of tool results is not a test execution.";
         let (model, api_key, api_url) = self.resolve_llm(run);
-        let system = self
-            .prompt_manager
-            .system_prompt_for(run.use_case, &run.config.lang);
+        let system = self.prompt_manager.system_prompt_for(run.use_case, &run.config.lang);
         let prompt = self.prompt_manager.compose_prompt(context, question);
-        // Use the plain (no-tools) call so the model replies with text
-        // (VERIFIED/FAILED) instead of a tool-call JSON envelope.
-        let response = match self
-            .call_llm_plain(&api_url, &api_key, &model, &system, &prompt)
-            .await
-        {
-            Ok((response, _usage)) => response,
-            Err(e) => {
-                // Verification is a gate, not a blocker: when the LLM is
-                // unavailable, keep the run going instead of failing work.
-                warn!(
-                    "Vibe run {} self-verification LLM call failed: {e}",
-                    run.run_id
-                );
-                return true;
+        let started = std::time::Instant::now();
+        let (response, usage) = match self.call_llm_plain(&api_url, &api_key, &model, &system, &prompt).await {
+            Ok(result) => result,
+            Err(error) => {
+                warn!("Vibe run {} could not complete model review: {error}", run.run_id);
+                return Err("The model could not review the latest workspace change.");
             }
         };
-        context.add_assistant_message(response.clone());
-        match Self::last_verdict(&response) {
-            Some(false) => false,
-            Some(true) => true,
-            None => {
-                // Reasoning models (e.g. gpt-oss) may answer in prose instead of
-                // the literal VERIFIED/FAILED token. Equivalent to the LLM-error
-                // path below: a verification that produced no explicit verdict
-                // must not condemn real executed work.
-                warn!(
-                    "Vibe run {} self-verification replied without an explicit verdict; treating as verified",
-                    run.run_id
-                );
-                true
-            }
+        let verdict = Self::last_verdict(&response);
+        if let Some(usage) = usage {
+            self.telemetry.record_tool_call(ToolCallRecord {
+                run_id: run.run_id,
+                use_case: run.use_case,
+                tool_name: "llm/chat".to_string(),
+                latency_ms: started.elapsed().as_millis() as u64,
+                tokens: Some(usage.prompt_tokens.saturating_add(usage.completion_tokens)),
+                cost: estimate_llm_cost(&model, usage.prompt_tokens, usage.completion_tokens, cost_fallback_per_1m),
+                success: true,
+                error: None,
+                metadata: std::collections::HashMap::from([
+                    ("purpose".to_string(), "workspace_review".to_string()),
+                    ("input_tokens".to_string(), usage.prompt_tokens.to_string()),
+                    ("output_tokens".to_string(), usage.completion_tokens.to_string()),
+                ]),
+            }).await;
+        }
+        match verdict {
+            Some(true) => Ok(()),
+            Some(false) => Err("Model review rejected the latest workspace change. Inspect the last tool result in the run history."),
+            None => Err("Model review did not return an explicit verdict for the latest change."),
         }
     }
 }

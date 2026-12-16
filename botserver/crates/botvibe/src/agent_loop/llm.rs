@@ -69,7 +69,7 @@ impl AgentLoop {
         match result {
             Ok(()) => {
                 if run.state == VibeRunState::Running {
-                    self.finish_truthfully(run, "Agent loop completed successfully", false)
+                    self.finish_truthfully(run, "Agent loop completed successfully", None)
                         .await;
                 }
             }

@@ -149,21 +149,12 @@ fn local_windows_builds_exact_title_tool_arguments() {
 }
 
 #[test]
-fn last_verdict_uses_final_token() {
-    // Historical FAILED mention must not override a trailing VERIFIED.
-    assert_eq!(
-        AgentLoop::last_verdict("The first test FAILED but was corrected. VERIFIED"),
-        Some(true)
-    );
-    assert_eq!(AgentLoop::last_verdict("Looks good. VERIFIED"), Some(true));
-    assert_eq!(
-        AgentLoop::last_verdict("FAILED: server.js still missing"),
-        Some(false)
-    );
-    assert_eq!(
-        AgentLoop::last_verdict("Everything passed: VERIFIED. Wait, no — FAILED"),
-        Some(false)
-    );
+fn review_requires_an_explicit_unambiguous_verdict() {
+    assert_eq!(AgentLoop::last_verdict(" VERIFIED\n"), Some(true));
+    assert_eq!(AgentLoop::last_verdict("FAILED"), Some(false));
+    assert_eq!(AgentLoop::last_verdict("UNVERIFIED"), None);
+    assert_eq!(AgentLoop::last_verdict("No tests ran, cannot mark VERIFIED"), None);
+    assert_eq!(AgentLoop::last_verdict("VERIFIED\nFAILED"), None);
     assert_eq!(AgentLoop::last_verdict("No explicit verdict here"), None);
     assert_eq!(AgentLoop::last_verdict(""), None);
 }

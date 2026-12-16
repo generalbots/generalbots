@@ -35,7 +35,7 @@ impl AgentLoop {
                 .await
             {
                 ToolStep::Executed | ToolStep::Skipped => {
-                    self.finish_truthfully(run, "Local project action completed", false)
+                    self.finish_truthfully(run, "Local project action completed", None)
                         .await;
                 }
             }
@@ -60,6 +60,7 @@ impl AgentLoop {
 
         let mut empty_parse_rounds: u32 = 0;
         let mut verify_failures: u32 = 0;
+        let mut review_failure = None;
         for step in 0..max_steps {
             if run.state == VibeRunState::Cancelled {
                 info!("Vibe run {} cancelled at step {}", run.run_id, step);
@@ -173,7 +174,7 @@ impl AgentLoop {
                     run.final_response = Some(llm_response.clone());
                     context.add_assistant_message(llm_response);
                     self.finish_truthfully(
-                        run, "Agent finished — no more tool calls", verify_failures > 0,
+                        run, "Agent finished — no more tool calls", review_failure,
                     ).await;
                     return;
                 }
@@ -246,43 +247,24 @@ impl AgentLoop {
             }
 
             if step_mutated {
-                self.broadcast_event(run, "verifying", "Self-verifying latest changes", progress);
-                let verified = self.verify_latest(&mut context, run).await;
-                if !verified {
-                    verify_failures += 1;
-                    context.add_assistant_message(
-                        "Self-verification failed for the latest change. Recheck and correct it before proceeding."
-                            .to_string(),
-                    );
-                    if verify_failures >= MAX_VERIFY_FAILURES {
-                        // vibe33 #814 — a repeated failed verification must
-                        // not soft-complete with unverified work. Fail the
-                        // run with a distinct verdict; the produced workspace
-                        // artifacts are NOT deleted, only the run verdict is
-                        // honest about them.
-                        run.transition(VibeRunState::Failed);
-                        run.error = Some(
-                            "Self-verification failed repeatedly; run failed (produced artifacts remain in the workspace)."
-                                .to_string(),
-                        );
-                        self.sync_active_run(run).await;
-                        warn!(
-                            "Vibe run {} self-verification failed repeatedly; run failed",
-                            run.run_id
-                        );
-                        self.telemetry
-                            .record_run_completion(run, 0, None, 0.0)
-                            .await;
-                        self.broadcast_event(
-                            run,
-                            "failed",
-                            "Self-verification failed repeatedly; run failed",
-                            100,
-                        );
-                        return;
+                self.broadcast_event(run, "verifying", "Reviewing the latest tool results", progress);
+                match self.verify_latest(&mut context, run, cost_fallback_per_1m).await {
+                    Ok(()) => {
+                        verify_failures = 0;
+                        review_failure = None;
                     }
-                } else {
-                    verify_failures = 0;
+                    Err(reason) => {
+                        review_failure = Some(reason);
+                        verify_failures += 1;
+                        self.broadcast_event(run, "verifying", reason, progress);
+                        context.add_user_message(
+                            format!("{reason} Use the last tool result to address the issue. Keep earlier work.")
+                        );
+                        if verify_failures >= MAX_VERIFY_FAILURES {
+                            self.finish_truthfully(run, "Agent finished", review_failure).await;
+                            return;
+                        }
+                    }
                 }
             }
 
@@ -294,7 +276,7 @@ impl AgentLoop {
                 self.finish_truthfully(
                     run,
                     "Tool-call limit reached — run finished with the work produced so far",
-                    verify_failures > 0,
+                    review_failure,
                 )
                 .await;
                 return;
@@ -305,7 +287,7 @@ impl AgentLoop {
 
         if run.state == VibeRunState::Running {
             self.finish_truthfully(
-                run, "Max steps reached — loop completed", verify_failures > 0,
+                run, "Max steps reached — loop completed", review_failure,
             ).await;
         }
     }
