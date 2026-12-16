@@ -8012,7 +8012,7 @@ pub fn parse_main_args(args: &[String]) -> Result<(MainArgs, Vec<String>), Strin
             Some((n, v)) => (n.to_string(), Some(v.to_string())),
             None => (arg.clone(), None),
         };
-        let mut value_for = |i: &mut usize, flag: &str| -> Result<String, String> {
+        let value_for = |i: &mut usize, flag: &str| -> Result<String, String> {
             if let Some(v) = inline_val.clone() { return Ok(v); }
             take_value(i, args, flag)
         };

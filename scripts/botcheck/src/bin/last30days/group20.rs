@@ -12646,7 +12646,7 @@ pub mod pipeline {
         let nominations_raw = array_from(bundle.get("nominations"));
         let mut ranked: Vec<(f64, String, String, Nomination)> = Vec::new();
         let mut junk_weak_signal: Option<(f64, String)> = None;
-        for entry in nominations_raw {
+        for entry in &nominations_raw {
             let nomination_value = entry.get("nomination").cloned().unwrap_or_else(|| entry.clone());
             let mut nomination: Nomination = match serde_json::from_value(nomination_value) {
                 Ok(value) => value,

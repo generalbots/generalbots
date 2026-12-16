@@ -4119,7 +4119,7 @@ pub fn weighted_rrf(
 
     let mut fused: Vec<Candidate> = candidates.into_values().collect();
     fused.sort_by(candidate_sort_key);
-    let mut fused = apply_per_author_cap(
+    let fused = apply_per_author_cap(
         fused,
         MAX_ITEMS_PER_AUTHOR,
         first_party_handles,
