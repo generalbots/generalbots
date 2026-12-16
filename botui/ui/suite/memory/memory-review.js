@@ -160,19 +160,35 @@ function memSelect(id) {
 
 async function memSelectUnlisted(id) {
     if (!id) return;
-    if (MemState.items.some(function (item) { return item.id === id; })) {
-        memSelect(id);
-        return;
-    }
+    // A Chat reference always resolves against the current workspace through
+    // the single-item route. A cached row may have been removed or belong to
+    // an older workspace, so it is never shown without that confirmation.
     try {
         const data = await memApi("/api/memory/items/" + encodeURIComponent(id));
         const item = data && data.memory;
-        if (!item) return;
-        if (!MemState.items.some(function (entry) { return entry.id === item.id; })) {
-            MemState.items = MemState.items.concat([item]);
-        }
+        if (!item || item.id == null) throw new Error("Memory not found");
+        const index = MemState.items.findIndex(function (entry) {
+            return String(entry.id) === String(item.id);
+        });
+        if (index >= 0) MemState.items[index] = item;
+        else MemState.items = MemState.items.concat([item]);
+        if (MemState.pendingSelection === id) MemState.pendingSelection = "";
         memSelect(item.id);
-    } catch (e) { /* unavailable: keep the current selection */ }
+    } catch (e) {
+        if (e && e.status === 404) {
+            MemState.items = MemState.items.filter(function (entry) {
+                return String(entry.id) !== String(id);
+            });
+            if (MemState.selectedId != null && String(MemState.selectedId) === String(id)) {
+                MemState.selectedId = null;
+                MemState.draft = "";
+                MemState.forgetOpen = false;
+                memStoreSelection(null);
+            }
+            renderAll();
+        }
+        if (MemState.pendingSelection === id) MemState.pendingSelection = "";
+    }
 }
 
 async function memSaveDraft() {
@@ -194,6 +210,7 @@ async function memSaveDraft() {
     MemState.saving = true;
     memSetDetailBusy("saving");
     memSetState(memT("memory-saving", "Saving…"), false);
+    const itemId = item.id;
     try {
         const data = await memApi("/api/memory/items/" + encodeURIComponent(item.id), {
             method: "PUT",
@@ -201,16 +218,18 @@ async function memSaveDraft() {
         });
         if (data && data.memory) Object.assign(item, data.memory);
         else item.content = next;
-        MemState.draft = String(item.content || next);
         MemState.saving = false;
+        if (MemState.selectedId === itemId) {
+            MemState.draft = String(item.content || next);
+        }
         memSetState(memT("memory-saved", "Memory saved."), false);
         renderAll();
-        memFocusText();
+        if (MemState.selectedId === itemId) memFocusText();
     } catch (err) {
         MemState.saving = false;
         memSetState(memT("memory-save-failed", "Save failed: {error}", { error: err.message }), true);
         renderDetail();
-        memFocusText();
+        if (MemState.selectedId === itemId) memFocusText();
     }
 }
 

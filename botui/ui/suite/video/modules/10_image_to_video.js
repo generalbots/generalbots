@@ -41,6 +41,14 @@
 
   const historySay = (message) => { if (historyStatus) historyStatus.textContent = message || ""; };
 
+  function clearResult() {
+    if (result) result.hidden = true;
+    if (download) {
+      download.removeAttribute("href");
+      delete download.dataset.exportId;
+    }
+  }
+
   function renderHistory() {
     if (!historyList) return;
     const query = String((historySearch && historySearch.value) || "").trim().toLowerCase();
@@ -175,16 +183,22 @@
   }
 
   function setJob(exportId, run) {
+    const previousId = job.id;
     job = {
       id: String(exportId || ""),
       status: String((run && run.status) || "").toLowerCase(),
       name: (run && run.name) || String(exportId || "")
     };
+    if ((previousId && previousId !== job.id) ||
+        job.status === "failed" || job.status === "error") {
+      clearResult();
+    }
     try { sessionStorage.setItem(jobStorageKey, JSON.stringify(job)); } catch (err) { /* optional recovery */ }
     if (checkStatus) checkStatus.disabled = requestPending || !job.id;
   }
 
   function restoreJob() {
+    clearResult();
     try {
       const saved = JSON.parse(sessionStorage.getItem(jobStorageKey) || "null");
       if (saved && saved.id) {
@@ -207,12 +221,13 @@
       say(t("video-image-to-video-done", "Clip ready: {name}").replace("{name}", run.name || exportId));
       if (download) {
         download.href = "/api/video/exports/" + encodeURIComponent(exportId) + "/download";
-        result.hidden = false;
         download.dataset.exportId = exportId;
+        if (result) result.hidden = false;
       }
       return true;
     }
     if (state === "failed" || state === "error") {
+      clearResult();
       say(t("video-image-to-video-failed", "The clip could not be generated."));
       return true;
     }
@@ -247,6 +262,7 @@
       return;
     }
     setBusy(true);
+    clearResult();
     const body = new FormData();
     body.set("template_id", selected);
     body.set("prompt", promptField.value);
@@ -255,6 +271,7 @@
       body.set("duration_ms", String(Number(durationField.value) * 1000));
     }
     say(t("video-image-to-video-running", "Generating the clip…"));
+    let accepted = false;
     try {
       const response = await fetch("/api/video/image-to-video", {
         method: "POST",
@@ -265,6 +282,7 @@
       const submitted = await response.json();
       const exportId = submitted.export_id || (submitted.run && submitted.run.id) || "";
       if (!exportId) throw new Error("missing id");
+      accepted = true;
       setJob(exportId, submitted.run || { status: "pending" });
       let done = false;
       for (let attempt = 0; attempt < 40 && !done; attempt += 1) {
@@ -277,7 +295,14 @@
         say(t("video-image-to-video-still-running", "The clip is still rendering. Use Check status to read it again."));
       }
     } catch (err) {
-      say(t("video-image-to-video-error", "The clip request was refused."));
+      if (accepted) {
+        // The creation was accepted; only the status read failed. Keep the job
+        // id recoverable so Check status can retry it without another POST.
+        say(t("video-image-to-video-status-error", "Could not check this clip yet. Try again."));
+      } else {
+        clearResult();
+        say(t("video-image-to-video-error", "The clip request was refused."));
+      }
     } finally {
       setBusy(false);
     }
@@ -292,8 +317,7 @@
     job = { id: "", status: "", name: "" };
     try { sessionStorage.removeItem(jobStorageKey); } catch (err) { /* optional recovery */ }
     grid.querySelectorAll(".template-card").forEach((node) => node.setAttribute("aria-pressed", "false"));
-    if (result) result.hidden = true;
-    if (download) { download.removeAttribute("href"); delete download.dataset.exportId; }
+    clearResult();
     if (checkStatus) checkStatus.disabled = true;
     say("");
   });

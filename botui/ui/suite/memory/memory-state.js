@@ -32,7 +32,9 @@ async function memApi(endpoint, options = {}) {
     const response = await request;
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body.error || "Request failed (" + response.status + ")");
+        const error = new Error(body.error || "Request failed (" + response.status + ")");
+        error.status = response.status;
+        throw error;
     }
     return response.json();
 }

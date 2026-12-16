@@ -81,6 +81,7 @@
 
   function showLoadFailure(error) {
     var list = document.getElementById("recycleList");
+    clearPending();
     invalidateItems();
     setEmptyDisabled(true);
     if (list) {
@@ -131,7 +132,10 @@
     if (running) return Promise.resolve();
     var seq = ++loadSeq;
     loading = true;
-    if (!pending) hideStatus();
+    // A refresh may return a changed list, so an armed countdown must stop
+    // before its old ids can be sent to the empty endpoint.
+    clearPending();
+    hideStatus();
     invalidateItems();
     setEmptyDisabled(true);
     list.innerHTML = '<div class="recycle-empty">' + escapeHtml(t("label-loading", "Loading…")) + "</div>";
@@ -267,11 +271,13 @@
   }
 
   function beginEmptyCountdown() {
-    if (running || pending) return;
+    if (running || pending || loading || !currentItems.length) return;
     clearPending();
+    var ids = currentItems.map(function (item) { return item.id; });
+    if (!ids.length) return;
     var emptyButton = document.getElementById("recycleEmpty");
     if (emptyButton) emptyButton.disabled = true;
-    pending = { ids: currentItems.map(function (item) { return item.id; }), seconds: CONFIRM_SECONDS - 1 };
+    pending = { ids: ids, seconds: CONFIRM_SECONDS - 1 };
     renderCountdown();
     pending.timer = window.setInterval(function () {
       if (!pending) return;
@@ -287,7 +293,7 @@
   }
 
   function empty() {
-    if (running || pending) return;
+    if (running || pending || loading) return;
     if (!currentItems.length) {
       toast("recycle-empty-nothing", "There is nothing to delete.", "info");
       return;
