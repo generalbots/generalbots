@@ -19,13 +19,26 @@
                 document.getElementById('dirty-indicator').style.display = 'inline-block';
             });
 
-        function showMagicPanel() {
-            document.getElementById('magic-panel').classList.add('visible');
+
+        function showMagicPanel(invoker) {
+            const panel = document.getElementById('magic-panel');
+            if (!panel) return;
+            panel.magicPanelInvoker = invoker || document.activeElement;
+            panel.classList.add('visible');
             runMagicAnalysis();
         }
 
         function hideMagicPanel() {
-            document.getElementById('magic-panel').classList.remove('visible');
+            const panel = document.getElementById('magic-panel');
+            if (!panel) return;
+            panel.classList.remove('visible');
+            const magicPanelInvoker = panel.magicPanelInvoker;
+            if (magicPanelInvoker && typeof magicPanelInvoker.focus === 'function') {
+                magicPanelInvoker.focus({ preventScroll: true });
+            } else {
+                document.getElementById('text-editor')?.focus({ preventScroll: true });
+            }
+            panel.magicPanelInvoker = null;
         }
 
         async function runMagicAnalysis() {
@@ -102,8 +115,14 @@
         }
 
         document.addEventListener('keydown', (e) => {
+            if (e.defaultPrevented || !e.target.closest?.('.editor-container')) return;
+            if (e.key === 'Escape' && document.getElementById('magic-panel')?.classList.contains('visible')) {
+                e.preventDefault();
+                hideMagicPanel();
+                return;
+            }
             if (e.ctrlKey && e.key === 'm') {
                 e.preventDefault();
-                showMagicPanel();
+                showMagicPanel(document.activeElement);
             }
         });

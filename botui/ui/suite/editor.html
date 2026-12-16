@@ -60,7 +60,7 @@
                     </button>
                     <button
                         class="btn btn-small btn-magic"
-                        onclick="showMagicPanel()"
+                        onclick="showMagicPanel(this)"
                         title="AI Improvements (Ctrl+M)" ><span data-icon="sparkle" aria-hidden="true"></span> <span data-i18n="editor-magic">Magic</span>
                     </button>
                     <button class="btn btn-small" id="editor-ask" type="button" data-entity-chat-trigger
@@ -84,7 +84,7 @@
             <div class="magic-panel" id="magic-panel">
                 <div class="magic-header">
                     <h3><span data-icon="sparkle" aria-hidden="true"></span> <span data-i18n="editor-ai-improvements-title">AI Improvements</span></h3>
-                    <button class="magic-close" onclick="hideMagicPanel()">×</button>
+                    <button type="button" class="magic-close" aria-label="Close" data-i18n-aria-label="action-close" onclick="hideMagicPanel()">×</button>
                 </div>
                 <div class="magic-content" id="magic-content">
                     <div class="magic-loading" data-i18n="editor-analyzing-code">Analyzing code...</div>
