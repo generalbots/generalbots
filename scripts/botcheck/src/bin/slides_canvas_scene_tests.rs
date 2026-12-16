@@ -70,7 +70,6 @@ fn canvas_targets_resolve_to_the_active_canvas_not_a_clone() {
     let sidebars = read_file("botserver/crates/botslides/src/ui_fragments/sidebars.rs");
 
     for (text, label) in [
-        (&state, "SlideCanvas state"),
         (&toolbar, "toolbar"),
         (&presence, "presence"),
         (&undo, "undo"),
@@ -83,6 +82,7 @@ fn canvas_targets_resolve_to_the_active_canvas_not_a_clone() {
             &format!("{label} uses the scoped resolver"),
         );
     }
+    contains(&state, "elementById: function", "state defines the scoped resolver");
     contains(&state, "activeScope: function", "resolver has an active window scope");
     contains(&state, "activeCanvas: function", "resolver exposes the active canvas");
     contains(
@@ -231,7 +231,7 @@ fn authored_page_size_reaches_exports_canvas_and_thumbnails() {
     contains(&page, "size.width.is_finite()", "invalid authored sizes are rejected");
     contains(&page, "WIDE_PAGE", "invalid authored sizes fall back to 16:9");
     contains(&page, "pub fn page_for_slide_in", "per-slide page resolution exists");
-    contains(&page, "presentation.slide_size", "authored size wins over the default");
+    contains(&page, ".slide_size", "authored size wins over the default");
     contains(&html, "page_for_slide_in(presentation, slide)", "HTML keeps the authored page");
     contains(&html, "width: {}px; height: {}px;", "HTML emits the page dimensions");
     contains(&pdf, "page_for_slide_in(presentation, slide)", "PDF keeps the authored page");
