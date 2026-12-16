@@ -533,7 +533,7 @@ fn self_test(patterns: &Patterns) -> u8 {
         "param canonicalisation",
     );
 
-    let retired = evaluate(&[], &[], &[], 0, &mounted, false);
+    let retired = evaluate(&[], &Vec::new(), &[], 0, &mounted, false);
     verify(
         retired
             .iter()
