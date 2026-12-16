@@ -1,5 +1,18 @@
 #!/usr/bin/env python3
-"""Check the source inventory against the built-in suite registry (#3664)."""
+"""Check the source inventory against the built-in suite registry (#3664).
+
+The inventory classifies every registered suite resource as user, bot, branch,
+organization, shared catalog or local. A classification is only useful when
+the cited source really carries the matching scope, so this guard also checks
+that each non-local row cites a file whose text names the declared boundary
+token. Unclassified rows are reported at their inventory line (a warning
+annotation under GitHub Actions) and do not fail the build: they are the work
+queue the issue tracks.
+
+Usage:
+    python3 scripts/suite_data_scope_check.py
+    python3 scripts/suite_data_scope_check.py --self-test
+"""
 
 import os
 import sys
@@ -13,8 +26,150 @@ HEADER = "| App ID | Resource and operations | Owner scope | Source files | Obse
 SEPARATOR = "| --- | --- | --- | --- | --- |"
 SCOPES = {"user", "bot", "branch", "organization", "shared catalog", "local", "unclassified"}
 
+# A row is expected to cite a source that names the boundary it claims. Local
+# rows are browser storage and need no server token; unclassified rows have not
+# made a claim yet.
+SCOPE_EVIDENCE = {
+    "user": ("owner", "user_id", "user"),
+    "bot": ("bot",),
+    "branch": ("branch",),
+    "organization": ("org",),
+    "shared catalog": ("catalog", "public", "nil", "shared", "template"),
+}
+
+
+def split_row(line):
+    fields = [field.strip() for field in line.strip().split("|")]
+    if len(fields) != 7 or fields[0] or fields[-1] or not all(fields[1:-1]):
+        return None
+    return fields[1:-1]
+
+
+def source_text(root, source):
+    path = (root / source.strip("`")).resolve()
+    try:
+        inside = path.is_relative_to(root.resolve())
+    except ValueError:
+        return None
+    if not inside or not path.is_file():
+        return None
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def audit(rows, apps, read_source):
+    """Audit numbered rows against the registry and source evidence.
+
+    ``rows`` is a sequence of ``(line_number, text)``; ``read_source`` returns
+    the source text or ``None``. Returns ``(errors, gaps)`` where each gap is
+    ``(line_number, message)``.
+    """
+    apps = set(apps)
+    seen = set()
+    inventoried = set()
+    gaps = []
+    errors = []
+    for number, line in rows:
+        location = f"{INVENTORY}:{number}"
+        fields = split_row(line)
+        if fields is None:
+            errors.append(f"{location}: expected five nonempty table cells")
+            continue
+        app, resource, scope, evidence, _ = fields
+        if app not in apps:
+            errors.append(f"{location}: unknown registry app {app}")
+        if (app, resource) in seen:
+            errors.append(f"{location}: duplicate resource {app} / {resource}")
+        seen.add((app, resource))
+        inventoried.add(app)
+        if scope not in SCOPES:
+            errors.append(f"{location}: invalid owner scope {scope!r}")
+            continue
+        if scope == "unclassified":
+            gaps.append((number, f"Unclassified data scope: {app} / {resource}"))
+            continue
+        sources = [cell.strip().strip("`") for cell in evidence.split(",")]
+        texts = []
+        for source in sources:
+            text = read_source(source)
+            if text is None:
+                errors.append(f"{location}: invalid source file {source}")
+            else:
+                texts.append(text.lower())
+        tokens = SCOPE_EVIDENCE.get(scope, ())
+        if tokens and not any(token in text for text in texts for token in tokens):
+            errors.append(
+                f"{location}: {scope} classification has no source naming "
+                f"{'/'.join(tokens)}"
+            )
+
+    for app in sorted(apps - inventoried):
+        errors.append(f"{INVENTORY}: registry app {app} has no data scope entry")
+    if not apps:
+        errors.append("suite registry is empty")
+    return errors, gaps
+
+
+def run_self_test():
+    """Prove the gate fails closed on each classification mistake."""
+    apps = {"about", "banking", "docs"}
+    sources = {
+        "suite/docs.html": "<html>docs</html>",
+        "suite/banking.html": "<html>banking</html>",
+        "rust/docs_user.rs": "// verified owner, user_id from the session",
+        "rust/banking_branch.rs": "WHERE banking_accounts.branch_id = $1",
+        "rust/banking_plain.rs": "SELECT * FROM banking_accounts",
+    }
+    good = [
+        "| about | Product metadata | unclassified | `suite/docs.html` | Needs an owner decision. |",
+        "| banking | Accounts | branch | `rust/banking_branch.rs` | Queries filter by branch. |",
+        "| docs | Documents | user | `rust/docs_user.rs` | Verified owner prefix. |",
+    ]
+    cases = [
+        ("valid inventory", good, []),
+        ("invalid scope",
+         ["| banking | Accounts | planet | `rust/banking_branch.rs` | x |"],
+         ["invalid owner scope"]),
+        ("unknown app",
+         ["| nowhere | Accounts | branch | `rust/banking_branch.rs` | x |"],
+         ["unknown registry app"]),
+        ("duplicate resource", [good[1], good[1]], ["duplicate resource"]),
+        ("missing app entry", [good[1]], ["docs has no data scope entry"]),
+        ("missing source",
+         ["| banking | Accounts | branch | `rust/absent.rs` | x |"],
+         ["invalid source file"]),
+        ("evidence mismatch",
+         ["| banking | Accounts | branch | `rust/banking_plain.rs` | x |"],
+         ["no source naming branch"]),
+        ("malformed row", ["| banking | Accounts | branch |"],
+         ["expected five nonempty table cells"]),
+    ]
+    failures = []
+    for name, rows, expected in cases:
+        numbered = [(index + 2, line) for index, line in enumerate(rows)]
+        errors, gaps = audit(numbered, apps, lambda source: sources.get(source))
+        joined = "\n".join(errors)
+        if name == "valid inventory":
+            if errors:
+                failures.append(f"valid inventory was rejected: {joined}")
+            if len(gaps) != 1 or "about" not in gaps[0][1]:
+                failures.append("unclassified row was not reported as a gap")
+            continue
+        for marker in expected:
+            if marker not in joined:
+                failures.append(f"{name}: expected {marker!r} in {joined!r}")
+    for failure in failures:
+        print(f"self-test: {failure}", file=sys.stderr)
+    return 1 if failures else 0
+
 
 def main() -> int:
+    if "--self-test" in sys.argv:
+        return run_self_test()
+    if run_self_test():
+        return 1
     try:
         lines = (ROOT / INVENTORY).read_text(encoding="utf-8").splitlines()
         section = lines.index(SECTION)
@@ -29,55 +184,42 @@ def main() -> int:
         print(f"{INVENTORY}: cannot read inventory table ({error})", file=sys.stderr)
         return 1
 
-    apps = registry_ids()
-    seen = set()
-    inventoried = set()
-    gaps = []
+    rows = []
     errors = []
     table_interrupted = False
     for number, line in enumerate(lines[header + 2:end], start=header + 3):
         if not line.strip():
             table_interrupted = True
             continue
-        location = f"{INVENTORY}:{number}"
         if table_interrupted:
-            errors.append(f"{location}: inventory rows must form one contiguous table")
+            errors.append(f"{INVENTORY}:{number}: inventory rows must form one contiguous table")
             table_interrupted = False
-        fields = [field.strip() for field in line.strip().split("|")]
-        if len(fields) != 7 or fields[0] or fields[-1] or not all(fields[1:-1]):
-            errors.append(f"{location}: expected five nonempty table cells")
-            continue
-        app, resource, scope, evidence, _ = fields[1:-1]
-        if app not in apps:
-            errors.append(f"{location}: unknown registry app {app}")
-        if (app, resource) in seen:
-            errors.append(f"{location}: duplicate resource {app} / {resource}")
-        seen.add((app, resource))
-        if scope not in SCOPES:
-            errors.append(f"{location}: invalid owner scope {scope!r}")
-        elif scope == "unclassified":
-            gaps.append((number, f"Unclassified data scope: {app} / {resource}"))
-        for source in evidence.split(", "):
-            path = (ROOT / source.strip("`")).resolve()
-            if not path.is_relative_to(ROOT.resolve()) or not path.is_file():
-                errors.append(f"{location}: invalid source file {source}")
-        inventoried.add(app)
+        rows.append((number, line))
 
-    for app in sorted(apps - inventoried):
-        errors.append(f"{INVENTORY}: registry app {app} has no data scope entry")
-    if not apps:
-        errors.append("suite registry is empty")
+    apps = registry_ids()
+    audited, gaps = audit(rows, apps, lambda source: source_text(ROOT, source))
+    errors.extend(audited)
     for number, gap in gaps:
         if os.environ.get("GITHUB_ACTIONS") == "true":
-            escaped_gap = gap.replace("%", "%25")
-            print(f"::warning file={INVENTORY},line={number}::{escaped_gap}")
+            print(f"::warning file={INVENTORY},line={number}::{gap.replace('%', '%25')}")
         else:
             print(f"{INVENTORY}:{number}: {gap}")
     for error in errors:
         print(error, file=sys.stderr)
     if errors:
         return 1
-    print(f"Suite data scope: {len(apps)} apps inventoried, {len(gaps)} unclassified resource groups")
+    counts = {scope: 0 for scope in SCOPES}
+    for _, line in rows:
+        fields = split_row(line)
+        if fields is not None:
+            counts[fields[2]] = counts.get(fields[2], 0) + 1
+    summary = ", ".join(
+        f"{scope} {counts[scope]}" for scope in sorted(counts) if counts[scope]
+    )
+    print(
+        f"Suite data scope: {len(apps)} apps inventoried, "
+        f"{len(gaps)} unclassified resource groups ({summary})"
+    )
     return 0
 
 

@@ -20,6 +20,7 @@ exposure) and is a hard requirement for any new feature that persists rows.
   - [Object storage namespaces carry the verified owner (#2135)](#object-storage-namespaces-carry-the-verified-owner-2135)
   - [Slides and Paper persist the verified owner (#2137)](#slides-and-paper-persist-the-verified-owner-2137)
   - [Plans are owned and the collaboration socket is authenticated (#2136)](#plans-are-owned-and-the-collaboration-socket-is-authenticated-2136)
+- [Suite Data Scope Inventory](#suite-data-scope-inventory)
 - [Covered Apps](#covered-apps)
 - [Adding a New Data App: Checklist](#adding-a-new-data-app-checklist)
 
@@ -370,6 +371,34 @@ The crate now has a single authorization module,
 columns). `POST /api/plan` is the only creation path, so the client no longer
 chooses a plan id; the Plan app (`botui/ui/suite/plan/modules/`) creates the
 server plan on boot and sends the suite token on every call.
+
+## Suite Data Scope Inventory
+
+The branch-level rule above says who owns a row. The per-app inventory says
+which boundary each suite resource actually uses: `user`, `bot`, `branch`,
+`organization`, `shared catalog` or browser `local`. It lives in
+`security/assurance/suite-data-scope.md` and is checked by
+`scripts/suite_data_scope_check.py`; the guard validates registry coverage,
+duplicate rows, labels, cited files and that a classified row cites a source
+naming its boundary. Rows still marked `unclassified` are reported by name and
+are the remaining audit queue.
+
+Office documents, Slides and Paper are `user`-owned under
+`users/{verified owner}/…`; Docs sharing is a grant inside the organization ACL,
+never a shared fallback owner. Banking, HR, Tax, Vision, KYC, Timeclock,
+Minutes, POS, Handoff, Research, Tasks, Retail, Fraud, Meet, Attendant,
+Integrations and automations are `branch`-scoped. Notes and personal Drive reads
+are `user`-scoped; the public product storefront and built-in app metadata are
+explicitly `shared catalog`. Calculator, Clock, Notepad, Store install state,
+Timer and the Weather browser cache are `local`.
+
+The offline fixture
+`botui/ui/suite/tests/issue_3664_scope_contract_offline.js` covers two branches
+of one organization, a second organization, a shared catalog row, a second
+personal owner and a user with approved access to both branches. It checks
+filtered rows, counts, a later page, write destinations, missing-context
+denial, an unclassified row and a delayed job after a branch switch. It is a
+contract test, not runtime or browser evidence.
 
 ## Covered Apps
 
