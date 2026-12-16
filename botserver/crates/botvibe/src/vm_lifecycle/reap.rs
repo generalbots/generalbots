@@ -168,12 +168,22 @@ impl VmLifecycle {
 
         // A concurrent request may have inserted the winning row. Provision
         // the persisted identity and tier, so every request converges on it.
-        if let Err(e) = self.provision_container(&inst.container_name, &inst.tier).and_then(|()| {
+        let result = (|| {
+            // A running row whose container disappeared cannot bill through
+            // the interruption and into the newly provisioned instance.
+            if inst.status == "running" {
+                let observed = self.provider_state(&inst.container_name)?;
+                if observed != super::recovery::ProviderState::Running {
+                    self.reconcile_snapshot(inst.clone(), Ok(observed))?;
+                }
+            }
+            self.provision_container(&inst.container_name, &inst.tier)?;
             match self.provider_state(&inst.container_name)? {
                 super::recovery::ProviderState::Running => Ok(()),
                 _ => Err("The VM provider did not confirm startup".to_string()),
             }
-        }) {
+        })();
+        if let Err(e) = result {
             self.set_failed(&inst.id, &e)?;
             return Err(e);
         }
@@ -185,8 +195,13 @@ impl VmLifecycle {
         let inst = self.lookup_by_id(&vm_id)?;
         let _operation = vm_operation(inst.project_id, &inst.env)?;
         let inst = self.lookup_by_id(&vm_id)?;
-        if self.linux_exists(&inst.container_name)? {
-            self.linux_delete(&inst.container_name)?;
+        match self.provider_state(&inst.container_name)? {
+            super::recovery::ProviderState::Running => {
+                let stopped = self.stop_observed(inst)?;
+                self.linux_delete(&stopped.container_name)?;
+            }
+            super::recovery::ProviderState::Stopped => self.linux_delete(&inst.container_name)?,
+            super::recovery::ProviderState::Missing => {}
         }
         let mut conn = self.conn()?;
         diesel::sql_query("DELETE FROM vm_instances WHERE id = $1")
@@ -283,7 +298,12 @@ impl VmLifecycle {
                                 }
                             }
                         }
-                        Ok(false) => match self.linux_start(&vm.container_name) {
+                        Ok(false) => match self.update_vm_observation(&vm.id, "stopped", None)
+                            .and_then(|()| self.linux_start(&vm.container_name))
+                            .and_then(|()| match self.provider_state(&vm.container_name)? {
+                                super::recovery::ProviderState::Running => Ok(()),
+                                _ => Err("The provider did not confirm starting the VM".to_string()),
+                            }) {
                             Ok(()) => {
                                 if let Err(e) = self.set_status(&vm.id, "running") {
                                     log::error!(

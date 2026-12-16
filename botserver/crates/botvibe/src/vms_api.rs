@@ -161,7 +161,6 @@ async fn get_vm(
 async fn delete_vm(
     Extension(lifecycle): Extension<VmLifecycleRef>,
     Extension(rbac): Extension<ProjectRbac>,
-    Extension(metering): Extension<VMeteringRef>,
     Extension(user): Extension<AuthenticatedUser>,
     Path((_project_id, vm_id)): Path<(Uuid, Uuid)>,
 ) -> ApiResult {
@@ -174,12 +173,7 @@ async fn delete_vm(
         Err(e) => return forbidden(e),
     }
     match lifecycle.delete(vm_id) {
-        Ok(()) => {
-            if let Err(e) = metering.accrue_vm_hours(vm.project_id, &vm.env, vm.created_at) {
-                log::warn!("Vibe vm metering: accrue VM hours failed: {e}");
-            }
-            ok_deleted()
-        }
+        Ok(()) => ok_deleted(),
         Err(e) => err(e),
     }
 }
@@ -187,7 +181,6 @@ async fn delete_vm(
 async fn stop_vm(
     Extension(lifecycle): Extension<VmLifecycleRef>,
     Extension(rbac): Extension<ProjectRbac>,
-    Extension(metering): Extension<VMeteringRef>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(vm_id): Path<Uuid>,
 ) -> ApiResult {
@@ -200,12 +193,7 @@ async fn stop_vm(
         Err(e) => return forbidden(e),
     }
     match lifecycle.stop(vm_id) {
-        Ok(vm) => {
-            if let Err(e) = metering.accrue_vm_hours(vm.project_id, &vm.env, vm.created_at) {
-                log::warn!("Vibe vm metering: accrue VM hours failed: {e}");
-            }
-            ok(vm)
-        }
+        Ok(vm) => ok(vm),
         Err(e) => err(e),
     }
 }

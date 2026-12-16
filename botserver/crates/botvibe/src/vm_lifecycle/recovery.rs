@@ -34,6 +34,18 @@ fn instance_state(snapshot: &serde_json::Value, name: &str) -> Result<ProviderSt
 }
 
 impl VmLifecycle {
+    pub(crate) fn sample_running_usage(&self, instance: &VmInstance) -> Result<(), String> {
+        let _operation = vm_operation(instance.project_id, &instance.env)?;
+        let vm = self.lookup_by_id(&instance.id)?;
+        if vm.status != "running" {
+            return Ok(());
+        }
+        match self.provider_state(&vm.container_name) {
+            Ok(ProviderState::Running) => self.update_vm_observation(&vm.id, "running", None),
+            observed => self.reconcile_snapshot(vm, observed).map(|_| ()),
+        }
+    }
+
     pub(super) fn provider_state(&self, name: &str) -> Result<ProviderState, String> {
         self.skip_if_unavailable()?;
         instance_state(&self.linux_list()?, name)

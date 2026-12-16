@@ -1,109 +1,135 @@
-//! VM-hour accrual and sampling for the metering engine.
-//!
-//! Split out of `metering.rs` to keep both files under the 450-line limit; the
-//! functions live in an `impl VMetering` block and use the crate-visible pool
-//! accessor.
+//! VM-hour accounting from confirmed running intervals.
 
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use uuid::Uuid;
 
-use super::metering::{F64Cell, MeterKind, VMetering, VMeteringRef};
+use crate::vm_lifecycle::VmLifecycle;
+use super::metering::{MeterKind, VMetering, VMeteringRef};
+
+/// Advance the checkpoint and record its interval in one transaction. The VM
+/// row lock makes competing sampler/stop transactions settle each interval
+/// once. Legacy rows start measuring at their next confirmed observation.
+pub(crate) fn record_observation(
+    conn: &mut PgConnection,
+    vm_id: Uuid,
+    status: &str,
+    error: Option<&str>,
+    account_running_time: bool,
+    observed_at: DateTime<Utc>,
+) -> Result<(), String> {
+    diesel::sql_query(
+        "WITH sample AS (
+            SELECT vm.id, vm.project_id, vm.env, vm.status, vm.usage_checkpoint_at,
+                   COALESCE(project.org_id, vm.org_id) AS org_id
+            FROM vm_instances AS vm
+            LEFT JOIN vibe_projects AS project ON project.id = vm.project_id
+            WHERE vm.id = $1 FOR UPDATE OF vm
+         ), settled AS (
+            INSERT INTO metering_usage
+                (org_id, project_id, env, meter, amount, period_start, period_end, vm_instance_id)
+            SELECT org_id, project_id, env, $6,
+                   EXTRACT(EPOCH FROM ($5 - usage_checkpoint_at))::float8 / 3600.0,
+                   usage_checkpoint_at, $5, id
+            FROM sample
+            WHERE $4 AND status = 'running' AND usage_checkpoint_at < $5
+         )
+         UPDATE vm_instances AS vm
+         SET status = $2, error = $3,
+             updated_at = CASE WHEN vm.status IS DISTINCT FROM $2
+                                    OR vm.error IS DISTINCT FROM $3 THEN $5 ELSE updated_at END,
+             usage_checkpoint_at = CASE WHEN $2 = 'running'
+                 THEN GREATEST($5, sample.usage_checkpoint_at) ELSE NULL END
+         FROM sample WHERE vm.id = sample.id",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(vm_id)
+    .bind::<diesel::sql_types::Text, _>(status)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(error)
+    .bind::<diesel::sql_types::Bool, _>(account_running_time)
+    .bind::<diesel::sql_types::Timestamptz, _>(observed_at)
+    .bind::<diesel::sql_types::Text, _>(MeterKind::VmHours.as_str())
+    .execute(conn)
+    .map_err(|error| format!("record VM observation: {error}"))?;
+    Ok(())
+}
 
 impl VMetering {
-    pub fn accrue_vm_hours(
-        &self,
-        project_id: Uuid,
-        env: &str,
-        vm_created_at: DateTime<Utc>,
-    ) -> Result<(), String> {
-        let elapsed = (Utc::now() - vm_created_at).num_seconds().max(0) as f64 / 3600.0;
-        let window = Self::window_seconds() as f64 / 3600.0;
-        let hours = elapsed.min(window);
-        if hours <= 0.0 {
-            return Ok(());
-        }
-        self.add_for_project(project_id, env, MeterKind::VmHours, hours)
-    }
-
-    /// #769 — Pending VM hours for a running VM: elapsed hours capped to the
-    /// metering window, minus what this environment already recorded in that
-    /// window. Idempotent under repeated sampling.
-    fn pending_vm_hours(
-        &self,
-        project_id: Uuid,
-        env: &str,
-        vm_created_at: DateTime<Utc>,
-    ) -> Result<f64, String> {
-        let mut conn = self.conn()?;
-        let window = Self::window_seconds();
-        let elapsed = (Utc::now() - vm_created_at).num_seconds().max(0) as f64 / 3600.0;
-        let window_hours = window as f64 / 3600.0;
-        let recorded: f64 = diesel::sql_query(
-            "SELECT COALESCE(SUM(amount), 0)::float8 AS value FROM metering_usage \
-             WHERE project_id = $1 AND env = $2 AND meter = $3 \
-             AND period_start >= NOW() - make_interval(secs => $4)",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(project_id)
-        .bind::<diesel::sql_types::Text, _>(env)
-        .bind::<diesel::sql_types::Text, _>(MeterKind::VmHours.as_str())
-        .bind::<diesel::sql_types::BigInt, _>(window)
-        .get_result::<F64Cell>(&mut conn)
-        .map(|c| c.value)
-        .map_err(|e| format!("recorded usage sum: {e}"))?;
-        Ok((elapsed.min(window_hours) - recorded).max(0.0))
-    }
-
-    /// Idempotent tick: accrue the pending VM hours of every running VM.
     pub fn sample_running_vm_hours(&self) -> Result<(), String> {
-        let mut conn = self.conn()?;
-        #[derive(diesel::QueryableByName)]
-        struct RunningVm {
-            #[diesel(sql_type = diesel::sql_types::Uuid)]
-            project_id: Uuid,
-            #[diesel(sql_type = diesel::sql_types::Text)]
-            env: String,
-            #[diesel(sql_type = diesel::sql_types::Timestamptz)]
-            created_at: DateTime<Utc>,
-        }
-        let vms = diesel::sql_query(
-            "SELECT project_id, env, MAX(created_at) AS created_at \
-             FROM vm_instances WHERE status = 'running' \
-             GROUP BY project_id, env",
-        )
-        .load::<RunningVm>(&mut conn)
-        .map_err(|e| format!("running vm list: {e}"))?;
-        drop(conn);
-        for vm in vms {
-            let pending = match self.pending_vm_hours(vm.project_id, &vm.env, vm.created_at) {
-                Ok(p) => p,
-                Err(e) => {
-                    log::warn!("metering sampler pending hours: {e}");
-                    continue;
+        let lifecycle = VmLifecycle::new(self.pool.clone());
+        for vm in lifecycle.list_all()? {
+            if vm.status == "running" {
+                if let Err(error) = lifecycle.sample_running_usage(&vm) {
+                    log::warn!("Vibe metering: could not sample VM {}: {error}", vm.id);
                 }
-            };
-            if pending <= 0.001 {
-                continue;
-            }
-            if let Err(e) =
-                self.add_for_project(vm.project_id, &vm.env, MeterKind::VmHours, pending)
-            {
-                log::warn!("metering sampler accrual failed: {e}");
             }
         }
         Ok(())
     }
 
-    /// Background sampler service (auto_service pattern): every `every_secs`
-    /// accrues the pending VM hours of the running project VMs.
     pub fn spawn_vm_hours_sampler(metering: VMeteringRef, every_secs: u64) {
         tokio::spawn(async move {
             loop {
                 tokio::time::sleep(tokio::time::Duration::from_secs(every_secs)).await;
-                if let Err(e) = metering.sample_running_vm_hours() {
-                    log::warn!("metering sampler tick failed: {e}");
+                let metering = metering.clone();
+                match tokio::task::spawn_blocking(move || metering.sample_running_vm_hours()).await {
+                    Ok(Ok(())) => {}
+                    Ok(Err(error)) => log::warn!("Vibe metering sampler: {error}"),
+                    Err(error) => log::warn!("Vibe metering sampler task: {error}"),
                 }
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use diesel::connection::SimpleConnection;
+
+    #[test]
+    #[ignore = "requires isolated PostgreSQL via BOTVIBE_TEST_DATABASE_URL"]
+    fn samples_stop_retries_and_restarts_settle_each_interval_once() -> Result<(), Box<dyn std::error::Error>> {
+        let mut conn = PgConnection::establish(&std::env::var("BOTVIBE_TEST_DATABASE_URL")?)?;
+        // Temporary tables shadow any permanent application data in this
+        // connection. Each observation uses a separate committed statement.
+        conn.batch_execute(
+            "CREATE TEMP TABLE vm_instances (
+                id UUID PRIMARY KEY, project_id UUID, env TEXT, org_id UUID, status TEXT,
+                error TEXT, updated_at TIMESTAMPTZ, usage_checkpoint_at TIMESTAMPTZ
+             );
+             CREATE TEMP TABLE vibe_projects (id UUID PRIMARY KEY, org_id UUID);
+             CREATE TEMP TABLE metering_usage (
+                org_id UUID, project_id UUID, env TEXT, meter TEXT, amount FLOAT8,
+                period_start TIMESTAMPTZ, period_end TIMESTAMPTZ, vm_instance_id UUID
+             );",
+        )?;
+        let start = DateTime::from_timestamp(1_800_000_000, 0).ok_or("invalid fixture time")?;
+        let vm_id = Uuid::new_v4();
+        diesel::sql_query(
+            "INSERT INTO vm_instances (id, project_id, env, org_id, status, updated_at)
+             VALUES ($1, $1, 'development', $1, 'created', $2)",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(vm_id)
+        .bind::<diesel::sql_types::Timestamptz, _>(start)
+        .execute(&mut conn)?;
+
+        for (minutes, status, settle) in [
+            (0, "running", true), (60, "running", true), (120, "running", true),
+            (150, "stopped", true), (180, "stopped", true),
+        ] {
+            record_observation(
+                &mut conn, vm_id, status, None, settle, start + chrono::Duration::minutes(minutes),
+            )?;
+        }
+        let total = |conn: &mut PgConnection| {
+            diesel::sql_query("SELECT SUM(amount)::float8 AS value FROM metering_usage")
+                .get_result::<crate::metering::F64Cell>(conn)
+                .map(|sum| sum.value)
+        };
+        assert_eq!(total(&mut conn)?, 2.5);
+        record_observation(&mut conn, vm_id, "running", None, true, start + chrono::Duration::hours(4))?;
+        record_observation(&mut conn, vm_id, "stopped", None, true, start + chrono::Duration::hours(5))?;
+        assert_eq!(total(&mut conn)?, 3.5);
+        Ok(())
     }
 }

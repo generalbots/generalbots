@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS vm_instances (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE vm_instances ADD COLUMN IF NOT EXISTS usage_checkpoint_at TIMESTAMPTZ;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_vm_instances_project_env ON vm_instances(project_id, env);
 CREATE INDEX IF NOT EXISTS idx_vm_instances_branch ON vm_instances(branch_id);
 CREATE INDEX IF NOT EXISTS idx_vm_instances_status ON vm_instances(status);
@@ -215,15 +216,7 @@ impl VmLifecycle {
     /// Marks a VM row `failed` and records the underlying provisioning error
     /// (#924) so a later request cannot mistake the dead row for a live VM.
     pub(crate) fn set_failed(&self, id: &Uuid, error: &str) -> Result<(), String> {
-        let mut conn = self.conn()?;
-        diesel::sql_query(
-            "UPDATE vm_instances SET status = 'failed', error = $2, updated_at = NOW() WHERE id = $1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(*id)
-        .bind::<diesel::sql_types::Text, _>(error)
-        .execute(&mut conn)
-        .map_err(|e| format!("mark vm failed: {e}"))?;
-        Ok(())
+        self.update_vm_observation(id, "failed", Some(error))
     }
 
     pub fn stop(&self, vm_id: Uuid) -> Result<VmInstance, String> {
@@ -234,15 +227,17 @@ impl VmLifecycle {
     }
 
     pub(super) fn stop_observed(&self, inst: VmInstance) -> Result<VmInstance, String> {
+        let mut confirmed_stop = false;
         match self.provider_state(&inst.container_name) {
             Ok(ProviderState::Stopped) => {}
             Ok(ProviderState::Running) => {
+                self.update_vm_observation(&inst.id, "running", None)?;
                 if let Err(error) = self.linux_stop(&inst.container_name) {
                     self.mark_unavailable(&inst, &error)?;
                     return Err(error);
                 }
                 match self.provider_state(&inst.container_name) {
-                    Ok(ProviderState::Stopped) => {}
+                    Ok(ProviderState::Stopped) => confirmed_stop = true,
                     observed => {
                         self.reconcile_snapshot(inst, observed)?;
                         return Err("The VM provider did not confirm that the instance stopped".to_string());
@@ -256,7 +251,7 @@ impl VmLifecycle {
                 }));
             }
         }
-        self.update_vm_observation(&inst.id, "stopped", inst.error.as_deref())?;
+        self.persist_vm_observation(&inst.id, "stopped", inst.error.as_deref(), confirmed_stop)?;
         self.lookup_by_id(&inst.id)
     }
 
@@ -294,16 +289,20 @@ impl VmLifecycle {
         status: &str,
         error: Option<&str>,
     ) -> Result<(), String> {
+        self.persist_vm_observation(id, status, error, status == "running")
+    }
+
+    pub(super) fn persist_vm_observation(
+        &self,
+        id: &Uuid,
+        status: &str,
+        error: Option<&str>,
+        account_running_time: bool,
+    ) -> Result<(), String> {
         let mut conn = self.conn()?;
-        diesel::sql_query(
-            "UPDATE vm_instances SET status = $2, error = $3, updated_at = NOW() WHERE id = $1",
+        crate::metering_vm_hours::record_observation(
+            &mut conn, *id, status, error, account_running_time, Utc::now(),
         )
-        .bind::<diesel::sql_types::Uuid, _>(*id)
-        .bind::<diesel::sql_types::Text, _>(status)
-        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(error)
-        .execute(&mut conn)
-        .map_err(|e| format!("update vm: {e}"))?;
-        Ok(())
     }
 
     pub(crate) fn lookup(&self, project_id: &Uuid, env: &str) -> Result<VmInstance, String> {

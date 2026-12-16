@@ -146,18 +146,16 @@ impl VMetering {
         amount: f64,
     ) -> Result<(), String> {
         let mut conn = self.conn()?;
-        let window = Self::window_seconds();
         diesel::sql_query(
             "INSERT INTO metering_usage \
              (org_id, project_id, env, meter, amount, period_start, period_end) \
-             VALUES ($1, $2, $3, $4, $5, NOW() - make_interval(secs => $6), NOW())",
+             VALUES ($1, $2, $3, $4, $5, NOW(), NOW())",
         )
         .bind::<diesel::sql_types::Uuid, _>(org_id)
         .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(project_id)
         .bind::<diesel::sql_types::Text, _>(env)
         .bind::<diesel::sql_types::Text, _>(meter.as_str())
         .bind::<diesel::sql_types::Float8, _>(amount)
-        .bind::<diesel::sql_types::BigInt, _>(window)
         .execute(&mut conn)
         .map_err(|e| format!("meter add: {e}"))?;
         Ok(())
@@ -174,8 +172,11 @@ impl VMetering {
             amount: f64,
         }
         let rows = diesel::sql_query(
-            "SELECT meter, SUM(amount)::float8 AS amount FROM metering_usage \
-             WHERE project_id = $1 AND period_start >= NOW() - make_interval(secs => $2) \
+            "SELECT meter, SUM(CASE WHEN vm_instance_id IS NOT NULL THEN \
+                 EXTRACT(EPOCH FROM (period_end - GREATEST(period_start, NOW() - make_interval(secs => $2))))::float8 / 3600.0 \
+                 ELSE amount END)::float8 AS amount FROM metering_usage \
+             WHERE project_id = $1 AND period_end > NOW() - make_interval(secs => $2) \
+             AND (meter <> 'vm_hours' OR vm_instance_id IS NOT NULL) \
              GROUP BY meter ORDER BY meter",
         )
         .bind::<diesel::sql_types::Uuid, _>(project_id)
@@ -267,9 +268,12 @@ impl VMetering {
             return cap_decision(plan, meter, 0.0, cap);
         }
         let used: F64Cell = diesel::sql_query(
-            "SELECT COALESCE(SUM(amount), 0)::float8 AS value FROM metering_usage \
+            "SELECT COALESCE(SUM(CASE WHEN vm_instance_id IS NOT NULL THEN \
+                 EXTRACT(EPOCH FROM (period_end - GREATEST(period_start, NOW() - make_interval(secs => $3))))::float8 / 3600.0 \
+                 ELSE amount END), 0)::float8 AS value FROM metering_usage \
              WHERE org_id = $1 AND meter = $2 \
-             AND period_start >= NOW() - make_interval(secs => $3)",
+             AND (meter <> 'vm_hours' OR vm_instance_id IS NOT NULL) \
+             AND period_end > NOW() - make_interval(secs => $3)",
         )
         .bind::<diesel::sql_types::Uuid, _>(org_id)
         .bind::<diesel::sql_types::Text, _>(meter.as_str())
