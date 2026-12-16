@@ -402,25 +402,48 @@
         });
     }
 
-    async function openVibe(path, line) {
+    var pendingOpens = {};
+    var openNavigation = 0;
+
+    function openVibe(path, line) {
         if (!projectId() || !path) return;
         if (buffers[path]) { activate(path, line); return; }
-        var response = await api(fileUrl(path));
-        if (!response.ok) {
-            showState(t("editor-file-load-failed", "Could not open {path}.", { path: path }), true);
-            return;
+        // #3929 — keep one pending read per project + path and only let the
+        // latest navigation create a pane. A slow duplicate must never add a
+        // second textarea or replace the buffer tracked by Save.
+        var key = String(projectId()) + "\u0000" + String(path);
+        if (pendingOpens[key]) {
+            pendingOpens[key].line = line;
+            return pendingOpens[key].promise;
         }
-        var data = await response.json();
-        var content = data && typeof data.content === "string" ? data.content : "";
-        var buffer = createPane(path, content);
-        buffer.serverRevision = data && (data.revision || data.etag) || "";
-        activate(path, line);
-        var draft = findDraft(path);
-        if (draft && draft.c !== content) {
-            draft.changedOnServer = typeof draft.baseContent === "string" && draft.baseContent !== content;
-            showState(t("editor-draft-available", "A local draft is available in Recovery. It will not replace the server file automatically."), false);
-            renderRecoveryList();
-        }
+        var navigation = ++openNavigation;
+        var entry = { line: line };
+        entry.promise = (async function () {
+            var response = await api(fileUrl(path));
+            if (navigation !== openNavigation) return;
+            if (!response.ok) {
+                showState(t("editor-file-load-failed", "Could not open {path}.", { path: path }), true);
+                return;
+            }
+            var data = await response.json();
+            if (navigation !== openNavigation) return;
+            if (buffers[path]) { activate(path, entry.line); return; }
+            var content = data && typeof data.content === "string" ? data.content : "";
+            var buffer = createPane(path, content);
+            buffer.serverRevision = data && (data.revision || data.etag) || "";
+            activate(path, entry.line);
+            var draft = findDraft(path);
+            if (draft && draft.c !== content) {
+                draft.changedOnServer = typeof draft.baseContent === "string" && draft.baseContent !== content;
+                showState(t("editor-draft-available", "A local draft is available in Recovery. It will not replace the server file automatically."), false);
+                renderRecoveryList();
+            }
+        })();
+        pendingOpens[key] = entry;
+        entry.promise.finally(function () {
+            if (pendingOpens[key] === entry) delete pendingOpens[key];
+        });
+        return entry.promise;
     }
 
     function closeBuffer(path) {
