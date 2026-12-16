@@ -51,11 +51,11 @@
 
   function label(action, deps) {
     var fallbacks = {
-      brightness: "brightness", contrast: "contrast", saturation: "saturation", blur: "blur",
-      grayscale: "grayscale", sepia: "sepia", invert: "invert", rotate: "rotation",
-      flipH: "horizontal flip", flipV: "vertical flip", reset: "all edits",
+      brightness: "photo-editor-action-brightness", contrast: "photo-editor-action-contrast", saturation: "photo-editor-action-saturation", blur: "photo-editor-action-blur",
+      grayscale: "photo-editor-action-grayscale", sepia: "photo-editor-action-sepia", invert: "photo-editor-action-invert", rotate: "photo-editor-action-rotate",
+      flipH: "photo-editor-action-flip-h", flipV: "photo-editor-action-flip-v", reset: "photo-editor-action-reset",
     };
-    return deps.t("photo-editor-action-" + action, fallbacks[action] || "adjustment");
+    return deps.t(fallbacks[action] || "photo-editor-action-adjustment");
   }
 
   function updateUi(st, deps) {

@@ -168,3 +168,5 @@ photos-album-undo = 실행 취소
 photos-album-undone = { $name }을(를) "{ $album }"에 복원했습니다.
 photos-album-missing = { $name }이(가) Drive에 없습니다.
 photos-album-preview = 미리보기
+
+photo-editor-action-adjustment = adjustment

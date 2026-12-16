@@ -168,3 +168,5 @@ photos-album-undo = Undo
 photos-album-undone = { $name } restored to "{ $album }".
 photos-album-missing = { $name } is no longer in your Drive.
 photos-album-preview = Preview
+
+photo-editor-action-adjustment = adjustment

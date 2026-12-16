@@ -168,3 +168,5 @@ photos-album-undo = Desfazer
 photos-album-undone = { $name } restaurada em "{ $album }".
 photos-album-missing = { $name } não está mais no seu Drive.
 photos-album-preview = Pré-visualizar
+
+photo-editor-action-adjustment = adjustment

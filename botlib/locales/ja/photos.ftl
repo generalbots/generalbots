@@ -168,3 +168,5 @@ photos-album-undo = 元に戻す
 photos-album-undone = { $name } を「{ $album }」に戻しました。
 photos-album-missing = { $name } は Drive に存在しません。
 photos-album-preview = プレビュー
+
+photo-editor-action-adjustment = adjustment
