@@ -77,6 +77,6 @@ pub use model::{model_slides, slide_paragraphs, ModelShape, ModelSlide, ModelTab
 pub use notes_create::notes_master;
 pub use alignment::{align_slides, SlideAlignment};
 pub use preserve::{preserve_pptx, PreservedPptx};
-pub use preserve_export::{export_presentation_pptx, ExportedPptx};
+pub use preserve_export::{export_presentation_pptx, export_pptx_with_original, ExportedPptx};
 pub use source::{SourceSlide, SourceTexts};
 pub use surgery::{apply_slide_changes, inherited_layout, NewSlide, SlideChanges};

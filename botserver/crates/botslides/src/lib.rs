@@ -1,6 +1,7 @@
 pub mod access;
 pub mod auth;
 pub mod collaboration;
+pub mod deck_write;
 pub mod deckgen;
 pub mod handlers;
 pub mod identity;
