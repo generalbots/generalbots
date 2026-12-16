@@ -44,6 +44,8 @@
             namespace.jobsToggleDeadLetter(root);
         } else if (action === "jobs-audit") {
             namespace.jobsLoadAudit(root);
+        } else if (action === "jobs-reconcile-verify") {
+            namespace.jobsReconcileVerify(root);
         } else if (action === "jobs-open-files") {
             namespace.jobsOpenFiles(root);
         }
@@ -82,6 +84,15 @@
 
     function handleClick(root, event) {
         if (handlePickerClick(root, event.target)) {
+            return;
+        }
+        var reconcileOpen = event.target.closest("[data-jobs-reconcile-key]");
+        if (reconcileOpen) {
+            namespace.jobsReconcileOpen(root, reconcileOpen.getAttribute("data-jobs-reconcile-key"));
+            return;
+        }
+        if (event.target.closest("[data-jobs-reconcile-back]")) {
+            namespace.jobsReconcileBack(root);
             return;
         }
         var opener = event.target.closest("[data-jobs-open]");
@@ -147,6 +158,9 @@
         if (target.matches("[data-jobs-filter-status]") && jobs) {
             jobs.filterStatus = target.value;
             namespace.jobsRenderList(root);
+        }
+        if (target.matches("[data-jobs-reconcile-filter]") && jobs) {
+            namespace.jobsReconcileFilter(root, target.value);
         }
     }
 
