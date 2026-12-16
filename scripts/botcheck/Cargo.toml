@@ -100,3 +100,28 @@ required-features = ["tools"]
 name = "check-botbook-identity"
 path = "src/bin/check-botbook-identity.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "check-doc-ips"
+path = "src/bin/check-doc-ips.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-deprecated-web-apis"
+path = "src/bin/check-deprecated-web-apis.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-no-playwright"
+path = "src/bin/check-no-playwright.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-empty-promise-catches"
+path = "src/bin/check-empty-promise-catches.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-console-log"
+path = "src/bin/check-console-log.rs"
+required-features = ["tools"]
