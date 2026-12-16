@@ -107,7 +107,7 @@ function enter(f) {
   input.dispatchEvent(f.event({ type: "keydown", key: "Enter", target: input }));
 }
 
-(function main() {
+(async function main() {
   const f = open();
   const rank = f.win.GBPaletteRank;
   check(!!rank && typeof rank.parseQuery === "function", "GBPaletteRank.parseQuery is exported");
@@ -182,6 +182,9 @@ function enter(f) {
   check(f.deepLinks.length + f.prompts.length === beforeTyping,
     "typing a qualified id never runs or stages the command");
   enter(f);
+  // #3663 routes activation through a policy promise; yield once so a real
+  // browser (or this harness) runs the disposition microtask before asserting.
+  await Promise.resolve();
   check(f.prompts.length === 1, "Enter on a command that needs a value asks for it");
   check(f.deepLinks.length === 1 && f.deepLinks[0].app === "docs",
     "Enter on docs.open opens the Docs deep link", f.deepLinks[0]);
