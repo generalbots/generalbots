@@ -3,9 +3,8 @@
 /* #3483 — one accessible suggestion list for To and Cc (recent, directory,
  * XRM) with Arrow/Enter/Escape keyboard control; a stale response is dropped
  * by its snapshot and Bcc never asks, so a blind copy stays private.
- * #3818 — the panel lives in the composer <dialog> (top layer) with its own
- * stacking context, 44px rows and a swallowed dismissing tap; hosted on
- * <body> it sat under the modal and the tap hit the composer instead. */
+ * #3818 — the panel lives in the composer <dialog> (top layer), with 44px
+ * rows and a swallowed dismissing tap; on <body> it sat under the modal. */
 
 (function () {
     var requestId = 0;
@@ -340,6 +339,7 @@
             event.preventDefault();
             highlight(highlighted - 1);
         } else if (event.key === "Enter" || event.key === "Tab") {
+            if (highlighted < 0) highlighted = event.key === "Enter" && window.GBPeopleAddress ? window.GBPeopleAddress.strongMatch(token(context.input), items) : -1;
             if (highlighted < 0) return;
             event.preventDefault();
             event.stopImmediatePropagation();

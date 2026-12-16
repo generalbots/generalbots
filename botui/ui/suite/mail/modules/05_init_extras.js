@@ -1,5 +1,9 @@
 /* Mail app — split from mail/mail.js for #1731 */
   function initMail() {
+    if (window.GBMailBoot && typeof window.GBMailBoot.start === "function") {
+      window.GBMailBoot.start();
+      return;
+    }
     initFolderHandlers();
     document.body.removeEventListener("change", handleCheckboxChange);
     document.body.addEventListener("change", handleCheckboxChange);

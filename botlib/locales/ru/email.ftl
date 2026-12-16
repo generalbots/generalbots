@@ -330,6 +330,7 @@ mail-recipient-source-recent = Недавние
 mail-recipient-source-directory = Каталог
 mail-recipient-scope = Подсказки для { $account }
 mail-recipient-invalid = { $address } — недопустимый адрес электронной почты.
+mail-recipient-domain-unknown = { $address } — не полный адрес электронной почты, и домен организации не настроен.
 mail-recipient-duplicate = { $address } уже получатель.
 mail-recipient-count = Получателей выбрано: { $count }
 mail-recipient-added = Добавлено адресов: { $count }

@@ -349,12 +349,29 @@
     }
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
+  var mountedRoot = null;
+  function mount() {
+    var root = layout();
+    if (!root) return false;
+    mountedRoot = root;
     fillAccountSelect();
     applyPrefs();
     bind();
-    if (window.GBMailView && typeof window.GBMailView.init === "function") window.GBMailView.init();
-  });
+    if (window.GBMailView && typeof window.GBMailView.init === "function") {
+      window.GBMailView.init();
+    }
+    return true;
+  }
+
+  /* #4153 — the desktop injects mail.html after DOMContentLoaded, so the
+   * old listener never ran for a launcher or restored window. Mount now and
+   * let GBMailBoot remount the same controller on a reopened window body. */
+  if (typeof document.addEventListener === "function" &&
+      document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mount);
+  } else {
+    mount();
+  }
   document.addEventListener("htmx:afterSwap", function (event) {
     var target = event.detail && event.detail.target;
     if (!target) return;
@@ -376,5 +393,7 @@
     refreshView: refreshView,
     accountKey: accountKey,
     bind: bind,
+    mount: mount,
+    mountedRoot: function () { return mountedRoot; },
   };
 })(window, document);

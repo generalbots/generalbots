@@ -330,6 +330,7 @@ mail-recipient-source-recent = 最近
 mail-recipient-source-directory = ディレクトリ
 mail-recipient-scope = { $account } の候補
 mail-recipient-invalid = { $address } は有効なメールアドレスではありません。
+mail-recipient-domain-unknown = { $address } は完全なメールアドレスではなく、組織のドメインが設定されていません。
 mail-recipient-duplicate = { $address } はすでに宛先です。
 mail-recipient-count = { $count } 件の宛先を選択中
 mail-recipient-added = { $count } 件のアドレスを追加しました
