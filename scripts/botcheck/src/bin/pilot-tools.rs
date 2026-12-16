@@ -7134,7 +7134,7 @@ mod signoff {
         extra.sort();
         let mut missing: Vec<&str> = allowed
             .iter()
-            .filter(|key| !map.contains_key(*key))
+            .filter(|key| !map.contains_key(**key))
             .copied()
             .collect();
         missing.sort();
