@@ -14,6 +14,7 @@ use std::io::Cursor;
 mod chart_model;
 mod chart_parse;
 mod chart_ranges;
+mod chart_table;
 
 use self::chart_model::{build_definition, config_from_definition, ChartLocation};
 use self::chart_parse::parse_chart;
@@ -22,7 +23,9 @@ use self::chart_parse::parse_chart;
 // reader the imported charts use, so the panel never shows an empty series.
 pub(crate) use self::chart_ranges::{
     resolve_range_labels as resolve_chart_labels, resolve_range_values as resolve_chart_values,
+    ResolvedChartData, ResolvedChartSeries,
 };
+pub(crate) use self::chart_table::resolve_chart_data;
 
 const DEFAULT_WIDTH: u32 = 300;
 const DEFAULT_HEIGHT: u32 = 180;

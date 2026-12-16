@@ -1,14 +1,14 @@
-/* Docs rich table editing (#2482).
- * All table appearance is theme-bound: colours come from the suite CSS
- * custom properties, never from per-cell inline colours. Style choices are
- * expressed as classes on the table so they survive save/load and DOCX HTML
- * import without a rewrite of the imported markup. */
-
+/* Docs rich table editing (#2482, #4205, #4206).
+ * Table appearance is theme-bound: colours come from the suite CSS custom
+ * properties. Design choices are stored as classes/attributes on the table so
+ * they survive save/load and DOCX HTML import. */
 .docs-doc-view table.docs-table {
   border-collapse: collapse;
   margin: 0.8em 0;
   width: 100%;
   color: var(--gb-text, var(--b-text, var(--id-ink)));
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
 .docs-doc-view table.docs-table caption {
   caption-side: top;
@@ -25,9 +25,11 @@
   font-size: var(--id-text-md);
   vertical-align: top;
   outline: none;
+  background-clip: padding-box;
 }
 .docs-doc-view table.docs-table th {
   background: var(--gb-accent-soft, var(--id-accent-soft));
+  color: var(--gb-text, var(--id-ink));
   font-weight: 600;
 }
 .docs-doc-view table.docs-table td.docs-cell-shade,
@@ -40,41 +42,73 @@
 .docs-doc-view table.docs-table th.docs-cell-valign-middle { vertical-align: middle; }
 .docs-doc-view table.docs-table td.docs-cell-valign-bottom,
 .docs-doc-view table.docs-table th.docs-cell-valign-bottom { vertical-align: bottom; }
-
-/* Header row semantics: a repeated thead is the semantic "repeat header"
- * contract used by browsers and by the DOCX writer's w:tblHeader mapping. */
 .docs-doc-view table.docs-table thead th { vertical-align: middle; }
 .docs-doc-view table.docs-table[data-docs-tbl-repeat="1"] thead { display: table-header-group; }
 
-/* Style picker choices. */
-.docs-doc-view table.docs-tbl-style-plain { border: 0; }
-.docs-doc-view table.docs-tbl-style-plain th,
-.docs-doc-view table.docs-tbl-style-plain td { border: 0; }
+/* Presets are deliberately distinct and use low-specificity selectors. */
 .docs-doc-view table.docs-tbl-style-grid th,
-.docs-doc-view table.docs-tbl-style-grid td { border: 1px solid var(--gb-border-strong, var(--id-line)); }
-.docs-doc-view table.docs-tbl-style-banded tbody tr:nth-child(even) td,
-.docs-doc-view table.docs-tbl-style-banded tbody tr:nth-child(even) th {
+.docs-doc-view table.docs-tbl-style-grid td {
+  border: 1px solid var(--gb-border-strong, var(--id-line));
+}
+.docs-doc-view table.docs-tbl-style-grid th {
   background: var(--gb-accent-soft, var(--id-accent-soft));
+  border-bottom-width: 2px;
+}
+.docs-doc-view table.docs-tbl-style-plain:not([data-docs-tbl-borders="1"]),
+.docs-doc-view table.docs-tbl-style-plain:not([data-docs-tbl-borders="1"]) th,
+.docs-doc-view table.docs-tbl-style-plain:not([data-docs-tbl-borders="1"]) td {
+  border: 0;
+}
+.docs-doc-view table.docs-tbl-style-plain:not([data-docs-tbl-borders="1"]) th {
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+}
+.docs-doc-view table.docs-tbl-style-banded th {
+  background: var(--gb-accent-soft, var(--id-accent-soft));
+}
+.docs-doc-view table.docs-tbl-style-banded:not([data-docs-tbl-banded="0"]) tbody tr:nth-child(even) > th,
+.docs-doc-view table.docs-tbl-style-banded:not([data-docs-tbl-banded="0"]) tbody tr:nth-child(even) > td,
+.docs-doc-view table.docs-tbl-banded tbody tr:nth-child(even) > th,
+.docs-doc-view table.docs-tbl-banded tbody tr:nth-child(even) > td {
+  background: var(--gb-accent-soft, var(--id-accent-soft));
+}
+.docs-doc-view table.docs-tbl-style-accent {
+  border-color: var(--gb-accent-soft, var(--id-accent-soft));
 }
 .docs-doc-view table.docs-tbl-style-accent th {
   color: var(--id-on-accent);
   background: var(--gb-accent, var(--id-accent));
+  border-color: var(--gb-accent, var(--id-accent));
+  font-weight: 700;
 }
-.docs-doc-view table.docs-tbl-style-accent td { border-color: var(--gb-accent-soft, var(--id-accent-soft)); }
+.docs-doc-view table.docs-tbl-style-accent td {
+  border-color: var(--gb-accent-soft, var(--id-accent-soft));
+}
 .docs-doc-view table.docs-tbl-style-minimal th,
 .docs-doc-view table.docs-tbl-style-minimal td {
   border: 0;
   border-bottom: 1px solid var(--gb-border, var(--id-line));
   background: transparent;
 }
+.docs-doc-view table.docs-tbl-style-minimal th {
+  border-bottom: 2px solid var(--gb-border-strong, var(--id-line));
+  font-weight: 700;
+}
 
-/* Border / banding / padding switches. */
+/* Border/banding state and direct overrides. */
 .docs-doc-view table.docs-tbl-noborders,
 .docs-doc-view table.docs-tbl-noborders th,
-.docs-doc-view table.docs-tbl-noborders td { border: 0; }
-.docs-doc-view table.docs-tbl-borders th,
-.docs-doc-view table.docs-tbl-borders td { border: 2px solid var(--gb-border-strong, var(--id-line)); }
-.docs-doc-view table.docs-tbl-banded tbody tr:nth-child(even) {
+.docs-doc-view table.docs-tbl-noborders td,
+.docs-doc-view table.docs-table[data-docs-tbl-borders="0"] th,
+.docs-doc-view table.docs-table[data-docs-tbl-borders="0"] td {
+  border: 0;
+}
+.docs-doc-view table.docs-tbl-style-plain[data-docs-tbl-borders="1"] th,
+.docs-doc-view table.docs-tbl-style-plain[data-docs-tbl-borders="1"] td {
+  border: 1px solid var(--gb-border, var(--id-line));
+}
+.docs-doc-view table.docs-tbl-style-plain[data-docs-tbl-borders="1"] th {
   background: var(--gb-accent-soft, var(--id-accent-soft));
 }
 .docs-doc-view table.docs-tbl-pad-compact th,
@@ -82,24 +116,35 @@
 .docs-doc-view table.docs-tbl-pad-relaxed th,
 .docs-doc-view table.docs-tbl-pad-relaxed td { padding: 12px 16px; }
 
+/* Optional editing guides for plain tables: visibly dashed and never printed. */
+@media screen {
+  article.docs-doc-view table.docs-tbl-style-plain:not([data-docs-tbl-borders="1"]) td:focus,
+  article.docs-doc-view table.docs-tbl-style-plain:not([data-docs-tbl-borders="1"]) th:focus {
+    outline: 1px dashed var(--gb-accent, var(--id-accent));
+    outline-offset: -3px;
+  }
+}
+
 /* Cell selection highlight, kept outside the document content so it never
- * pollutes the saved innerHTML. The selection is drawn via a class on the
- * live cells only while the toolbar is open and removed on commit. */
+ * pollutes the saved innerHTML. */
 .docs-doc-view td.gb-dtbl-selected,
 .docs-doc-view th.gb-dtbl-selected {
   box-shadow: inset 0 0 0 2px var(--gb-accent, var(--id-accent));
 }
 
-/* ---- Contextual toolbar ---- */
+/* ---- Contextual toolbar (#4205) ---- */
 #gb-docs-tbl-toolbar {
   position: fixed;
-  z-index: var(--z-overlay);
+  z-index: var(--z-popover, 1100);
   display: none;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2px;
-  max-width: min(760px, 96vw);
-  padding: 5px 6px;
+  gap: 4px;
+  max-width: calc(100vw - 16px);
+  max-height: min(50vh, 300px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 6px 8px;
   border: 1px solid var(--gb-border-strong, var(--id-line));
   border-radius: var(--id-radius-sm);
   background: var(--id-surface-solid);
@@ -108,37 +153,77 @@
   font-family: var(--id-font-sans);
 }
 #gb-docs-tbl-toolbar.gb-dtbl-open { display: flex; }
+#gb-docs-tbl-toolbar.gb-dtbl-suspended,
+#gb-docs-tbl-toolbar[hidden] { display: none; }
 #gb-docs-tbl-toolbar .gb-dtbl-group {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 2px;
   padding: 0 5px;
   border-right: 1px solid var(--gb-border, var(--id-line));
 }
 #gb-docs-tbl-toolbar .gb-dtbl-group:last-of-type { border-right: 0; }
+#gb-docs-tbl-toolbar .gb-dtbl-group[data-docs-table-group="danger"] {
+  padding-left: 8px;
+  border-left: 1px solid var(--id-danger-line, var(--gb-border, var(--id-line)));
+}
 #gb-docs-tbl-toolbar button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 5px;
+  gap: 5px;
+  min-width: 32px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0 7px;
   border: 1px solid transparent;
   border-radius: var(--id-radius-sm);
   background: transparent;
   color: inherit;
+  font: inherit;
   font-size: var(--text-2xs);
   cursor: pointer;
 }
-#gb-docs-tbl-toolbar button:hover,
-#gb-docs-tbl-toolbar button:focus-visible {
+#gb-docs-tbl-toolbar .gb-dtbl-btn-label {
+  white-space: nowrap;
+  font-size: var(--text-2xs);
+  line-height: 1;
+}
+#gb-docs-tbl-toolbar button:hover {
   background: var(--gb-accent, var(--id-accent));
   color: var(--id-on-accent);
+}
+#gb-docs-tbl-toolbar button:focus-visible {
+  background: var(--gb-accent-soft, var(--id-accent-soft));
+  color: var(--id-accent-text);
+  box-shadow: var(--id-focus);
   outline: none;
 }
 #gb-docs-tbl-toolbar button[aria-pressed="true"] {
   background: var(--gb-accent-soft, var(--id-accent-soft));
   color: var(--id-accent-text);
+  border-color: var(--id-accent-soft);
+}
+#gb-docs-tbl-toolbar button[aria-pressed="mixed"] {
+  background: var(--gb-accent-soft, var(--id-accent-soft));
+  color: var(--id-accent-text);
+  border: 1px dashed var(--gb-accent, var(--id-accent));
+}
+#gb-docs-tbl-toolbar button.gb-dtbl-danger {
+  color: var(--id-danger-text);
+}
+#gb-docs-tbl-toolbar button.gb-dtbl-danger:hover,
+#gb-docs-tbl-toolbar button.gb-dtbl-danger:focus-visible {
+  background: var(--id-danger-soft, var(--id-fill));
+  color: var(--id-danger-text);
+}
+#gb-docs-tbl-toolbar button:disabled,
+#gb-docs-tbl-toolbar button[aria-disabled="true"] {
+  opacity: 0.42;
+  cursor: not-allowed;
+  background: transparent;
+  color: var(--id-muted);
 }
 #gb-docs-tbl-toolbar .gb-dtbl-status {
   flex-basis: 100%;
@@ -147,7 +232,15 @@
   color: var(--gb-muted, var(--id-muted));
   padding: 2px 4px 0;
 }
-#gb-docs-tbl-toolbar svg { display: block; }
+#gb-docs-tbl-toolbar svg { display: block; flex: 0 0 auto; }
+
+@media (max-width: 760px) {
+  #gb-docs-tbl-toolbar { max-width: calc(100vw - 12px); }
+  #gb-docs-tbl-toolbar .gb-dtbl-btn-label { display: none; }
+}
+@media (pointer: coarse) {
+  #gb-docs-tbl-toolbar button { min-width: 44px; min-height: 44px; height: 44px; padding: 0 10px; }
+}
 
 /* ---- Dialog & results panel ---- */
 .gb-dtbl-backdrop {
@@ -201,15 +294,86 @@
   font-size: var(--id-text-xs);
   cursor: pointer;
 }
+.gb-dtbl-dialog button:focus-visible,
+.gb-dtbl-dialog .gb-dtbl-style-option:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
 .gb-dtbl-dialog button.gb-dtbl-primary {
   border-color: var(--gb-accent, var(--id-accent));
   background: var(--gb-accent, var(--id-accent));
   color: var(--id-on-accent);
   font-weight: 600;
 }
-.gb-dtbl-style-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.gb-dtbl-style-list button { text-align: left; }
-.gb-dtbl-style-list button[aria-pressed="true"] { border-color: var(--gb-accent, var(--id-accent)); }
+.gb-dtbl-style-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.gb-dtbl-dialog .gb-dtbl-style-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px;
+  text-align: left;
+  border-color: var(--gb-border-strong, var(--id-line));
+  background: var(--id-paper);
+  color: var(--id-ink);
+}
+.gb-dtbl-dialog .gb-dtbl-style-option:hover { border-color: var(--gb-accent, var(--id-accent)); }
+.gb-dtbl-dialog .gb-dtbl-style-option.is-current,
+.gb-dtbl-dialog .gb-dtbl-style-option[aria-pressed="true"] {
+  border-color: var(--gb-accent, var(--id-accent));
+  background: var(--gb-accent-soft, var(--id-accent-soft));
+  box-shadow: inset 0 0 0 1px var(--gb-accent, var(--id-accent));
+}
+.gb-dtbl-dialog .gb-dtbl-style-option.is-current:focus-visible,
+.gb-dtbl-dialog .gb-dtbl-style-option[aria-pressed="true"]:focus-visible {
+  box-shadow: var(--id-focus), inset 0 0 0 1px var(--gb-accent, var(--id-accent));
+}
+.gb-dtbl-style-name { font-weight: 600; font-size: var(--id-text-xs); padding-right: 18px; }
+.gb-dtbl-style-current {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--id-radius-pill);
+  background: var(--gb-accent, var(--id-accent));
+  color: var(--id-on-accent);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+}
+.gb-dtbl-style-thumb {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 58px;
+  overflow: hidden;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+}
+.gb-dtbl-style-thumb-row { display: flex; flex: 1 1 0; min-height: 0; }
+.gb-dtbl-style-thumb-cell {
+  flex: 1 1 0;
+  border-right: 1px solid var(--id-line);
+  border-bottom: 1px solid var(--id-line);
+}
+.gb-dtbl-style-thumb-cell:last-child { border-right: 0; }
+.gb-dtbl-style-thumb-row:last-child .gb-dtbl-style-thumb-cell { border-bottom: 0; }
+.gb-dtbl-style-thumb[data-style="plain"] .gb-dtbl-style-thumb-cell { border-color: transparent; }
+.gb-dtbl-style-thumb[data-style="plain"] .gb-dtbl-style-thumb-row.is-head .gb-dtbl-style-thumb-cell { background: transparent; border-bottom: 1px dashed var(--id-line); }
+.gb-dtbl-style-thumb[data-style="grid"] .gb-dtbl-style-thumb-cell { border-color: var(--id-line); }
+.gb-dtbl-style-thumb[data-style="grid"] .gb-dtbl-style-thumb-row.is-head .gb-dtbl-style-thumb-cell { background: var(--id-accent-soft); border-bottom-width: 2px; }
+.gb-dtbl-style-thumb[data-style="banded"] .gb-dtbl-style-thumb-row.is-head .gb-dtbl-style-thumb-cell { background: var(--id-accent-soft); }
+.gb-dtbl-style-thumb[data-style="banded"] .gb-dtbl-style-thumb-row:nth-child(3) .gb-dtbl-style-thumb-cell { background: var(--id-accent-soft); }
+.gb-dtbl-style-thumb[data-style="accent"] .gb-dtbl-style-thumb-cell { border-color: var(--id-accent-soft); }
+.gb-dtbl-style-thumb[data-style="accent"] .gb-dtbl-style-thumb-row.is-head .gb-dtbl-style-thumb-cell { background: var(--id-accent); border-color: var(--id-accent); }
+.gb-dtbl-style-thumb[data-style="minimal"] .gb-dtbl-style-thumb-cell { border: 0; border-bottom: 1px solid var(--id-line); }
+.gb-dtbl-style-thumb[data-style="minimal"] .gb-dtbl-style-thumb-row.is-head .gb-dtbl-style-thumb-cell { background: transparent; border-bottom: 2px solid var(--id-line); }
 
 .gb-dtbl-results { display: flex; flex-direction: column; gap: 6px; min-height: 60px; font-size: var(--id-text-xs) }
 .gb-dtbl-result {
@@ -224,3 +388,12 @@
 .gb-dtbl-result .gb-dtbl-issue { flex: 1; }
 .gb-dtbl-result button { padding: 4px 10px; }
 .gb-dtbl-status-line { min-height: 18px; font-size: var(--text-2xs); color: var(--gb-muted, var(--id-muted)); }
+
+@media print {
+  #gb-docs-tbl-toolbar,
+  #gb-docs-tbl-toolbar.gb-dtbl-open { display: none; }
+  .docs-doc-view td.gb-dtbl-selected,
+  .docs-doc-view th.gb-dtbl-selected { box-shadow: none; }
+  .docs-doc-view table.docs-tbl-style-plain td:focus,
+  .docs-doc-view table.docs-tbl-style-plain th:focus { outline: none; }
+}

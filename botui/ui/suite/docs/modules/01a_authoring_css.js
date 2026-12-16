@@ -10,10 +10,10 @@ var DocsAuthoringCss = window.DocsAuthoringCss || (function () {
   function ensureCss() {
     if (document.getElementById(CSS_ID)) return;
     var css = [
-      "article.docs-doc-view table.docs-table{border-collapse:collapse;margin:0.8em 0;width:100%;}",
-      "article.docs-doc-view table.docs-table td,article.docs-doc-view table.docs-table th{",
-      "border:1px solid var(--id-line);padding:6px 10px;min-width:60px;font-size: var(--id-text-sm);vertical-align:top;}",
-      "article.docs-doc-view table.docs-table th{background:var(--id-fill);font-weight:600;}",
+      ":where(article.docs-doc-view) :where(table.docs-table){border-collapse:collapse;margin:0.8em 0;width:100%;}",
+      ":where(article.docs-doc-view) :where(table.docs-table) :where(td,th){",
+      "border:1px solid var(--gb-border,var(--id-line));padding:6px 10px;min-width:60px;font-size:var(--id-text-md);vertical-align:top;}",
+      ":where(article.docs-doc-view) :where(table.docs-table) :where(th){background:var(--gb-accent-soft,var(--id-accent-soft));font-weight:600;}",
       "article.docs-doc-view img.docs-image{max-width:100%;height:auto;border-radius: var(--id-radius-sm);margin:0.5em 0;}",
       "article.docs-doc-view sup.docs-citation{cursor:pointer;color:var(--id-hl-function);font-weight:600;",
       "padding:0 2px;white-space:nowrap;}",

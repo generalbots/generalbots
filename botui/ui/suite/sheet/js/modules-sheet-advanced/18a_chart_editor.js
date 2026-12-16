@@ -5,11 +5,11 @@ window.SheetChartEditor = (function () {
     row.style.cssText = "display:block;margin-bottom:8px;";
     const span = document.createElement("span");
     span.textContent = labelText;
-    span.style.cssText = "display:block;font-size: var(--id-text-xs);color:var(--sheet-muted,var(--id-gray-400));margin-bottom:3px;";
+    span.style.cssText = "display:block;font-size: var(--id-text-xs);color:var(--sheet-fg,var(--id-ink));opacity:0.82;margin-bottom:3px;";
     control.style.cssText =
       "width:100%;box-sizing:border-box;padding:5px 7px;border-radius: var(--id-radius-sm);" +
-      "border:1px solid var(--sheet-border,var(--id-ink));background:var(--sheet-bg,var(--id-ink));" +
-      "color:var(--sheet-fg,var(--id-gray-100));font:13px system-ui,sans-serif;";
+      "border:1px solid var(--sheet-border,var(--id-line));background:var(--sheet-bg,var(--id-paper));" +
+      "color:var(--sheet-fg,var(--id-ink));font:var(--id-text-sm)/1.3 var(--id-font-sans,system-ui,sans-serif);";
     row.appendChild(span);
     row.appendChild(control);
     return row;
@@ -18,6 +18,12 @@ window.SheetChartEditor = (function () {
   function open(chart, anchorEl, onApply) {
     const existing = document.getElementById("ss-chart-editor");
     if (existing) existing.remove();
+    const original = {
+      chart_type: chart.chart_type || "bar",
+      title: chart.title || "",
+      data_range: chart.data_range || "",
+      label_range: chart.label_range || "",
+    };
 
     const box = document.createElement("div");
     box.id = "ss-chart-editor";
@@ -50,6 +56,12 @@ window.SheetChartEditor = (function () {
     rangeInput.id = "ssChartRange";
     rangeInput.placeholder = "A1:B11";
 
+    const labelInput = document.createElement("input");
+    labelInput.type = "text";
+    labelInput.value = chart.label_range || "";
+    labelInput.id = "ssChartLabelRange";
+    labelInput.placeholder = "A2:A11";
+
     const actions = document.createElement("div");
     actions.style.cssText = "display:flex;gap:8px;justify-content:flex-end;margin-top:10px;";
     const cancel = document.createElement("button");
@@ -71,6 +83,7 @@ window.SheetChartEditor = (function () {
     box.appendChild(field("Title", titleInput));
     box.appendChild(field("Type", typeSelect));
     box.appendChild(field("Data range", rangeInput));
+    box.appendChild(field("Category range", labelInput));
     box.appendChild(actions);
     document.body.appendChild(box);
 
@@ -97,11 +110,16 @@ window.SheetChartEditor = (function () {
     save.addEventListener("click", function () {
       close();
       if (typeof onApply === "function") {
-        onApply({
-          chart_type: typeSelect.value,
-          title: titleInput.value,
-          data_range: rangeInput.value.trim(),
-        });
+        const changes = {};
+        const nextTitle = titleInput.value;
+        const nextType = typeSelect.value;
+        const nextRange = rangeInput.value.trim();
+        const nextLabel = labelInput.value.trim();
+        if (nextTitle !== original.title) changes.title = nextTitle;
+        if (nextType !== original.chart_type) changes.chart_type = nextType;
+        if (nextRange && nextRange !== original.data_range) changes.data_range = nextRange;
+        if (nextLabel !== original.label_range) changes.label_range = nextLabel;
+        if (Object.keys(changes).length) onApply(changes);
       }
     });
     setTimeout(function () {

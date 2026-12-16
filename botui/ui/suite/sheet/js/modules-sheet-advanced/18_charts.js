@@ -66,13 +66,16 @@
     return gbFormatNumber(n, { maximumFractionDigits: 2 });
   }
 
+  const LABEL_FILL = "var(--sheet-fg, var(--id-ink))";
+  const MUTED_FILL = "var(--sheet-muted, var(--id-muted))";
+
   function drawYAxis(svgParts, pad, plotH, max, w) {
     const ticks = 4;
     for (let i = 0; i <= ticks; i++) {
       const val = (max / ticks) * i;
       const y = pad.t + plotH - (i / ticks) * plotH;
       svgParts.push('<line x1="' + pad.l + '" y1="' + y + '" x2="' + (w - pad.r) + '" y2="' + y + '" stroke="var(--sheet-border, var(--id-line))" stroke-width="0.5"/>');
-      svgParts.push('<text x="' + (pad.l - 4) + '" y="' + (y + 3) + '" fill="var(--sheet-muted, var(--id-muted))" font-size="9" text-anchor="end">' + escapeXml(fmtTick(val)) + '</text>');
+      svgParts.push('<text x="' + (pad.l - 4) + '" y="' + (y + 3) + '" fill="' + LABEL_FILL + '" font-size="10" text-anchor="end">' + escapeXml(fmtTick(val)) + '</text>');
     }
   }
 
@@ -84,8 +87,8 @@
       const d = sets[i];
       const label = d.label || ("Series " + (i + 1));
       svgParts.push('<rect x="' + x + '" y="' + (y - 8) + '" width="10" height="10" fill="' + escapeXml(d.color || "var(--id-accent)") + '"/>');
-      svgParts.push('<text x="' + (x + 14) + '" y="' + y + '" fill="var(--sheet-muted, var(--id-muted))" font-size="9">' + escapeXml(label) + '</text>');
-      x += 14 + label.length * 6 + 14;
+      svgParts.push('<text x="' + (x + 14) + '" y="' + y + '" fill="' + LABEL_FILL + '" font-size="10">' + escapeXml(label) + '</text>');
+      x += 14 + label.length * 6.5 + 14;
       if (x > w - 20) break;
     }
   }
@@ -99,7 +102,7 @@
     const parts = [];
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
     parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
-    parts.push('<text x="' + (w / 2) + '" y="14" fill="var(--id-text)" font-size="11" text-anchor="middle" font-family="sans-serif">' + escapeXml(c.title || "Chart") + '</text>');
+    parts.push('<text x="' + (w / 2) + '" y="15" fill="' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle" font-family="sans-serif">' + escapeXml(c.title || "Chart") + '</text>');
     drawYAxis(parts, pad, plotH, max, w);
     const count = Math.max(labels.length, 1);
     const series = c.datasets.length || 1;
@@ -115,7 +118,7 @@
         parts.push('<rect x="' + x + '" y="' + y + '" width="' + Math.max(1, barW - 1) + '" height="' + bh + '" fill="' + escapeXml(d.color || "var(--id-accent)") + '"/>');
       }
       if (labels[i] != null) {
-        parts.push('<text x="' + (pad.l + i * groupW + groupW / 2) + '" y="' + (pad.t + plotH + 12) + '" fill="var(--sheet-muted, var(--id-muted))" font-size="9" text-anchor="middle">' + escapeXml(String(labels[i])) + '</text>');
+        parts.push('<text x="' + (pad.l + i * groupW + groupW / 2) + '" y="' + (pad.t + plotH + 13) + '" fill="' + LABEL_FILL + '" font-size="10" text-anchor="middle">' + escapeXml(String(labels[i])) + '</text>');
       }
     }
     drawLegend(parts, c, w, h - 4);
@@ -132,7 +135,7 @@
     const parts = [];
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
     parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
-    parts.push('<text x="' + (w / 2) + '" y="14" fill="var(--id-text)" font-size="11" text-anchor="middle">' + escapeXml(c.title || "Chart") + '</text>');
+    parts.push('<text x="' + (w / 2) + '" y="15" fill="' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle">' + escapeXml(c.title || "Chart") + '</text>');
     drawYAxis(parts, pad, plotH, max, w);
     const count = Math.max(labels.length, 1);
     for (let sIdx = 0; sIdx < c.datasets.length; sIdx++) {
@@ -148,7 +151,7 @@
     }
     for (let i = 0; i < labels.length; i++) {
       const x = pad.l + (count === 1 ? plotW / 2 : (i / (count - 1 || 1)) * plotW);
-      parts.push('<text x="' + x + '" y="' + (pad.t + plotH + 12) + '" fill="var(--sheet-muted, var(--id-muted))" font-size="9" text-anchor="middle">' + escapeXml(String(labels[i])) + '</text>');
+      parts.push('<text x="' + x + '" y="' + (pad.t + plotH + 13) + '" fill="' + LABEL_FILL + '" font-size="10" text-anchor="middle">' + escapeXml(String(labels[i])) + '</text>');
     }
     drawLegend(parts, c, w, h - 4);
     parts.push('</svg>');
@@ -163,7 +166,7 @@
     const parts = [];
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
     parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
-    parts.push('<text x="' + (w / 2) + '" y="14" fill="var(--id-text)" font-size="11" text-anchor="middle">' + escapeXml(c.title || "Chart") + '</text>');
+    parts.push('<text x="' + (w / 2) + '" y="15" fill="' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle">' + escapeXml(c.title || "Chart") + '</text>');
     const colors = ["var(--id-accent)", "#ef4444", "#22c55e", "#eab308", "#a855f7", "#06b6d4", "#f97316", "#ec4899"];
     const labels = c.labels && c.labels.length ? c.labels : [];
     let a0 = -Math.PI / 2;
@@ -188,21 +191,39 @@
     const ly = h - 8;
     for (let i = 0; i < slices.length && i < 6; i++) {
       parts.push('<rect x="' + lx + '" y="' + (ly - 8) + '" width="8" height="8" fill="' + slices[i].color + '"/>');
-      parts.push('<text x="' + (lx + 11) + '" y="' + ly + '" fill="var(--sheet-muted, var(--id-muted))" font-size="9">' + escapeXml(String(slices[i].label)) + '</text>');
-      lx += 11 + String(slices[i].label).length * 6 + 10;
+      parts.push('<text x="' + (lx + 11) + '" y="' + ly + '" fill="' + LABEL_FILL + '" font-size="10">' + escapeXml(String(slices[i].label)) + '</text>');
+      lx += 11 + String(slices[i].label).length * 6.5 + 10;
       if (lx > w - 20) break;
     }
     parts.push('</svg>');
     return parts.join("");
   }
 
-  function sheetId() {
-    if (window.__SHEET_INITIAL_ID) return window.__SHEET_INITIAL_ID;
+  function liveSheetId() {
+    var inst = null;
+    try {
+      var D = window.SheetDefaults || {};
+      inst = D.getActiveSheetInstance ? D.getActiveSheetInstance() : null;
+    } catch (_) {
+      inst = null;
+    }
+    if (inst && inst.loadedSheet && inst.loadedSheet.id) return String(inst.loadedSheet.id);
+    if (inst && inst.sheetId) return String(inst.sheetId);
+    if (window.SheetCharts && typeof window.SheetCharts.currentSheetId === "function") {
+      var current = window.SheetCharts.currentSheetId();
+      if (current) return String(current);
+    }
+    if (window.__LOADED_SHEET && window.__LOADED_SHEET.id) return String(window.__LOADED_SHEET.id);
+    if (window.__SHEET_INITIAL_ID) return String(window.__SHEET_INITIAL_ID);
     try {
       return sessionStorage.getItem("sheet_active_id") || "current";
     } catch (_) {
       return "current";
     }
+  }
+
+  function sheetId() {
+    return liveSheetId();
   }
 
   function persistPosition(chart) {
@@ -211,7 +232,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sheet_id: sheetId(),
+          sheet_id: chartSheetId(),
           worksheet_index: wsIndex(),
           chart_id: chart.id,
           position: chart.position,
@@ -245,8 +266,7 @@
   }
 
   function chartSheetId() {
-    if (window.__LOADED_SHEET && window.__LOADED_SHEET.id) return window.__LOADED_SHEET.id;
-    return sheetId();
+    return liveSheetId();
   }
 
   function reloadWorkbook() {
@@ -269,6 +289,7 @@
     if (changes.chart_type) payload.chart_type = changes.chart_type;
     if (changes.title != null) payload.title = changes.title;
     if (changes.data_range) payload.data_range = changes.data_range;
+    if (changes.label_range) payload.label_range = changes.label_range;
     return fetch("/api/sheet/chart/update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

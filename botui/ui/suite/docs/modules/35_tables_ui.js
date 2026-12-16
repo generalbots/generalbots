@@ -2,35 +2,63 @@
 (function (window) {
   var NS = (window.DocsTables = window.DocsTables || {});
   var UI = (window.DocsTablesUI = window.DocsTablesUI || {});
+  var SVG_NS = "http://www.w3.org/2000/svg";
   var toolbar = null;
   var statusNode = null;
+  var lastRange = null;
+  var recentStyles = [];
+  var VALIGN = ["top", "middle", "bottom"];
 
-  var BUTTONS = [
-    ["structure", "insertRowAbove", "docs-tables-insert-row-above", "Insert row above", "M3 8h18M12 3v10"],
-    ["structure", "insertRowBelow", "docs-tables-insert-row-below", "Insert row below", "M3 16h18M12 21V11"],
-    ["structure", "deleteRow", "docs-tables-delete-row", "Delete row", "M3 12h18M8 6l8 12M16 6L8 18"],
-    ["columns", "insertColLeft", "docs-tables-insert-col-left", "Insert column to the left", "M8 3v18M3 12h10"],
-    ["columns", "insertColRight", "docs-tables-insert-col-right", "Insert column to the right", "M16 3v18M11 12h10"],
-    ["columns", "deleteCol", "docs-tables-delete-col", "Delete column", "M12 3v18M6 8l12 8M18 8L6 16"],
-    ["cells", "merge", "docs-tables-merge", "Merge cells", "M3 4h8v16H3zM13 4h8v16h-8zM11 12h2"],
-    ["cells", "split", "docs-tables-split", "Split cells", "M12 3v18M3 12h18"],
-    ["look", "header", "docs-tables-header-row", "Toggle header row", "M3 4h18v6H3zM3 12h18v8H3z"],
-    ["look", "banded", "docs-tables-banded-rows", "Toggle banded rows", "M3 4h18v5H3zM3 10h18v5H3zM3 16h18v5H3z"],
-    ["look", "borders", "docs-tables-borders", "Toggle borders", "M3 3h18v18H3zM3 12h18M12 3v18"],
-    ["look", "shading", "docs-tables-shading", "Toggle cell shading", "M4 4h16v16H4zM4 12h16"],
-    ["padding", "padInc", "docs-tables-padding-inc", "Increase cell padding", "M4 4h16v16H4zM8 8h8v8H8z"],
-    ["padding", "padDec", "docs-tables-padding-dec", "Decrease cell padding", "M4 4h16v16H4zM10 10h4v4h-4z"],
-    ["padding", "valignTop", "docs-tables-valign-top", "Align cell content to top", "M4 4h16v16H4zM8 8h8"],
-    ["padding", "valignMiddle", "docs-tables-valign-middle", "Align cell content to middle", "M4 4h16v16H4zM8 12h8"],
-    ["padding", "valignBottom", "docs-tables-valign-bottom", "Align cell content to bottom", "M4 4h16v16H4zM8 16h8"],
-    ["size", "colWidth", "docs-tables-col-width", "Set column width", "M4 4h8v16H4zM14 9h6M14 15h6"],
-    ["size", "autofit", "docs-tables-autofit", "Autofit columns", "M3 6h18M3 12h12M3 18h16"],
-    ["size", "sortAsc", "docs-tables-sort-asc", "Sort column A to Z", "M7 4v16M4 7l3-3 3 3M14 6h6M14 12h4M14 18h2"],
-    ["size", "sortDesc", "docs-tables-sort-desc", "Sort column Z to A", "M7 4v16M4 17l3 3 3-3M14 6h2M14 12h4M14 18h6"],
-    ["convert", "textToTable", "docs-tables-text-to-table", "Convert text to table", "M3 5h8v14H3zM13 5h8v14h-8zM3 12h18"],
-    ["convert", "tableToText", "docs-tables-table-to-text", "Convert table to text", "M3 5h18v14H3zM6 9h12M6 13h12M6 17h8"],
-    ["convert", "styles", "docs-tables-styles", "Table styles", "M12 3l3 5 6 1-4 4 1 6-6-3-6 3 1-6-4-4 6-1z"],
-    ["convert", "a11y", "docs-tables-a11y-check", "Check table accessibility", "M12 3l9 16H3zM12 9v5M12 17h.01"],
+  var GROUPS = [
+    {
+      id: "table", key: "docs-command-insert", fallback: "Insert", buttons: [
+        ["insertRowAbove", "docs-tables-insert-row-above", "Insert row above", "M3 8h18M12 3v10"],
+        ["insertRowBelow", "docs-tables-insert-row-below", "Insert row below", "M3 16h18M12 21V11", true],
+        ["insertColLeft", "docs-tables-insert-col-left", "Insert column to the left", "M8 3v18M3 12h10"],
+        ["insertColRight", "docs-tables-insert-col-right", "Insert column to the right", "M16 3v18M11 12h10", true],
+      ],
+    },
+    {
+      id: "cells", key: "docs-tables-merge", fallback: "Merge cells", buttons: [
+        ["merge", "docs-tables-merge", "Merge cells", "M3 4h8v16H3zM13 4h8v16h-8zM11 12h2", true],
+        ["split", "docs-tables-split", "Split cells", "M12 3v18M3 12h18"],
+      ],
+    },
+    {
+      id: "design", key: "docs-tables-styles", fallback: "Table styles", buttons: [
+        ["header", "docs-tables-header-row", "Toggle header row", "M3 4h18v6H3zM3 12h18v8H3z", true],
+        ["banded", "docs-tables-banded-rows", "Toggle banded rows", "M3 4h18v5H3zM3 10h18v5H3zM3 16h18v5H3z", true],
+        ["borders", "docs-tables-borders", "Toggle borders", "M3 3h18v18H3zM3 12h18M12 3v18", true],
+        ["shading", "docs-tables-shading", "Toggle cell shading", "M4 4h16v16H4zM4 12h16"],
+        ["styles", "docs-tables-styles", "Table styles", "M12 3l3 5 6 1-4 4 1 6-6-3-6 3 1-6-4-4 6-1z", true],
+      ],
+    },
+    {
+      id: "layout", key: "docs-command-alignment", fallback: "Alignment", buttons: [
+        ["padInc", "docs-tables-padding-inc", "Increase cell padding", "M4 4h16v16H4zM8 8h8v8H8z"],
+        ["padDec", "docs-tables-padding-dec", "Decrease cell padding", "M4 4h16v16H4zM10 10h4v4h-4z"],
+        ["valignTop", "docs-tables-valign-top", "Align cell content to top", "M4 4h16v16H4zM8 8h8"],
+        ["valignMiddle", "docs-tables-valign-middle", "Align cell content to middle", "M4 4h16v16H4zM8 12h8"],
+        ["valignBottom", "docs-tables-valign-bottom", "Align cell content to bottom", "M4 4h16v16H4zM8 16h8"],
+        ["colWidth", "docs-tables-col-width", "Set column width", "M4 4h8v16H4zM14 9h6M14 15h6"],
+        ["autofit", "docs-tables-autofit", "Autofit columns", "M3 6h18M3 12h12M3 18h16"],
+        ["sortAsc", "docs-tables-sort-asc", "Sort column A to Z", "M7 4v16M4 7l3-3 3 3M14 6h6M14 12h4M14 18h2"],
+        ["sortDesc", "docs-tables-sort-desc", "Sort column Z to A", "M7 4v16M4 17l3 3 3-3M14 6h2M14 12h4M14 18h6"],
+      ],
+    },
+    {
+      id: "danger", key: "docs-tables-delete-row", fallback: "Delete row", buttons: [
+        ["deleteRow", "docs-tables-delete-row", "Delete row", "M3 12h18M8 6l8 12M16 6L8 18", false, true],
+        ["deleteCol", "docs-tables-delete-col", "Delete column", "M12 3v18M6 8l12 8M18 8L6 16", false, true],
+      ],
+    },
+    {
+      id: "convert", key: "docs-tables-table-to-text", fallback: "Convert table to text", buttons: [
+        ["textToTable", "docs-tables-text-to-table", "Convert text to table", "M3 5h8v14H3zM13 5h8v14h-8zM3 12h18"],
+        ["tableToText", "docs-tables-table-to-text", "Convert table to text", "M3 5h18v14H3zM6 9h12M6 13h12M6 17h8"],
+        ["a11y", "docs-tables-a11y-check", "Check table accessibility", "M12 3l9 16H3zM12 9v5M12 17h.01"],
+      ],
+    },
   ];
 
   function el(tag, className) {
@@ -38,16 +66,27 @@
     if (className) node.setAttribute("class", className);
     return node;
   }
+  function svgNode(tag) {
+    if (document.createElementNS) return document.createElementNS(SVG_NS, tag);
+    var node = el(tag);
+    node.setAttribute("xmlns", SVG_NS);
+    return node;
+  }
   function icon(path) {
-    var svg = el("svg");
+    var svg = svgNode("svg");
     svg.setAttribute("width", "15");
     svg.setAttribute("height", "15");
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("fill", "none");
     svg.setAttribute("stroke", "currentColor");
     svg.setAttribute("stroke-width", "1.8");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
     svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML = '<path d="' + path + '"/>';
+    svg.setAttribute("focusable", "false");
+    var shape = svgNode("path");
+    shape.setAttribute("d", path);
+    svg.appendChild(shape);
     return svg;
   }
   function label(node, key, fallback) {
@@ -58,12 +97,20 @@
     node.setAttribute("aria-label", value);
     return node;
   }
-  function button(action, key, fallback, path, primary) {
-    var node = el("button", primary ? "gb-dtbl-primary" : "");
+  function button(action, key, fallback, path, primary, danger) {
+    var classes = "gb-dtbl-btn" + (primary ? " gb-dtbl-has-label" : "") + (danger ? " gb-dtbl-danger" : "");
+    var node = el("button", classes);
     node.setAttribute("type", "button");
     node.setAttribute("data-docs-table-action", action);
+    node.setAttribute("tabindex", "-1");
     label(node, key, fallback);
     node.appendChild(icon(path));
+    if (primary) {
+      var text = el("span", "gb-dtbl-btn-label");
+      text.setAttribute("data-i18n", key);
+      text.textContent = NS.tr(key, fallback);
+      node.appendChild(text);
+    }
     return node;
   }
 
@@ -72,87 +119,269 @@
     toolbar = el("div");
     toolbar.id = "gb-docs-tbl-toolbar";
     toolbar.setAttribute("role", "toolbar");
+    toolbar.setAttribute("aria-orientation", "horizontal");
     label(toolbar, "docs-tables-toolbar", "Table tools");
-    var group = null;
-    var last = "";
-    BUTTONS.forEach(function (spec) {
-      if (spec[0] !== last) {
-        group = el("div", "gb-dtbl-group");
-        toolbar.appendChild(group);
-        last = spec[0];
-      }
-      group.appendChild(button(spec[1], spec[2], spec[3], spec[4]));
+    var first = null;
+    GROUPS.forEach(function (groupSpec) {
+      var group = el("div", "gb-dtbl-group");
+      var groupLabel = NS.tr(groupSpec.key, groupSpec.fallback);
+      group.setAttribute("role", "group");
+      group.setAttribute("data-docs-table-group", groupSpec.id);
+      group.setAttribute("data-i18n-aria-label", groupSpec.key);
+      group.setAttribute("aria-label", groupLabel);
+      groupSpec.buttons.forEach(function (spec) {
+        var node = button(spec[0], spec[1], spec[2], spec[3], spec[4], spec[5]);
+        group.appendChild(node);
+        if (!first) first = node;
+      });
+      toolbar.appendChild(group);
     });
+    if (first) first.setAttribute("tabindex", "0");
     statusNode = el("div", "gb-dtbl-status");
     statusNode.setAttribute("role", "status");
     statusNode.setAttribute("aria-live", "polite");
     toolbar.appendChild(statusNode);
     (document.body || document.documentElement).appendChild(toolbar);
     toolbar.addEventListener("click", onClick);
+    toolbar.addEventListener("keydown", function (event) {
+      if (UI.onToolbarKeyDown) UI.onToolbarKeyDown(event);
+    });
+    toolbar.addEventListener("focusin", function (event) {
+      var node = closestFrom(event.target, "button", toolbar);
+      if (!node || node.disabled) return;
+      rovingTab(node);
+    });
+    toolbar.addEventListener("mousedown", function (event) {
+      var node = closestFrom(event.target, "button", toolbar);
+      if (!node || node.disabled) return;
+      if (event.preventDefault) event.preventDefault();
+    });
     return toolbar;
   }
 
   UI.setStatus = function (message) {
     if (!statusNode) return;
-    statusNode.textContent = message || "";
+    var next = message || "";
+    if (statusNode.textContent === next) return;
+    statusNode.textContent = next;
   };
+  UI.rememberStyle = function (name) {
+    if (!NS.STYLE_PRESETS || !NS.STYLE_PRESETS[name]) return;
+    recentStyles = [name].concat(recentStyles.filter(function (item) { return item !== name; })).slice(0, 4);
+  };
+  UI.recentStyles = function () { return recentStyles.slice(); };
+
+  function relabel() {
+    if (!toolbar) return;
+    label(toolbar, "docs-tables-toolbar", "Table tools");
+    GROUPS.forEach(function (groupSpec) {
+      var group = toolbar.querySelector('[data-docs-table-group="' + groupSpec.id + '"]');
+      if (group) {
+        var groupLabel = NS.tr(groupSpec.key, groupSpec.fallback);
+        group.setAttribute("data-i18n-aria-label", groupSpec.key);
+        group.setAttribute("aria-label", groupLabel);
+      }
+      groupSpec.buttons.forEach(function (spec) {
+        var node = toolbar.querySelector('[data-docs-table-action="' + spec[0] + '"]');
+        if (!node) return;
+        label(node, spec[1], spec[2]);
+        var text = node.querySelector(".gb-dtbl-btn-label");
+        if (text) {
+          text.setAttribute("data-i18n", spec[1]);
+          text.textContent = NS.tr(spec[1], spec[2]);
+        }
+      });
+    });
+    if (toolbar.classList.contains("gb-dtbl-open")) {
+      UI.setStatus(NS.tr("docs-tables-toolbar-hint", "Editing table — select cells or place the cursor"));
+      if (UI.scheduleRefresh) UI.scheduleRefresh();
+    }
+  }
+
+  function hideToolbar() {
+    if (!toolbar) return;
+    toolbar.classList.remove("gb-dtbl-open");
+    toolbar.classList.add("gb-dtbl-suspended");
+    UI.setStatus("");
+  }
+  function showToolbar() {
+    if (!toolbar) return;
+    toolbar.classList.remove("gb-dtbl-suspended");
+    toolbar.classList.add("gb-dtbl-open");
+  }
 
   UI.init = function () {
     build();
     if (document.addEventListener) {
       document.addEventListener("selectionchange", function () { UI.refresh(); });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && toolbar && toolbar.contains(event.target)) {
+          event.preventDefault();
+          if (event.stopPropagation) event.stopPropagation();
+          restoreSelection();
+        }
+      }, true);
       window.addEventListener("localeChanged", function () { relabel(); });
+      if (UI.bindPlacement) UI.bindPlacement();
     }
     UI.refresh();
   };
 
-  function relabel() {
-    if (!toolbar) return;
-    BUTTONS.forEach(function (spec) {
-      var node = toolbar.querySelector('[data-docs-table-action="' + spec[1] + '"]');
-      if (node) label(node, spec[2], spec[3]);
-    });
-    label(toolbar, "docs-tables-toolbar", "Table tools");
+  function rememberSelection() {
+    try {
+      var sel = window.getSelection ? window.getSelection() : null;
+      if (!sel || !sel.rangeCount || !sel.getRangeAt) return;
+      var range = sel.getRangeAt(0);
+      if (!range) return;
+      lastRange = typeof range.cloneRange === "function" ? range.cloneRange() : range;
+    } catch (error) {   }
   }
+  function restoreSelection() {
+    var restored = false;
+    try {
+      if (lastRange && window.getSelection) {
+        var sel = window.getSelection();
+        if (sel.removeAllRanges && sel.addRange) {
+          sel.removeAllRanges();
+          sel.addRange(lastRange);
+          restored = true;
+        }
+      }
+    } catch (error) { restored = false; }
+    if (!restored && NS.cellFromSelection && NS.focusCell) {
+      var cur = NS.cellFromSelection();
+      if (cur) NS.focusCell(cur.table, cur.row, cur.col);
+    }
+  }
+  UI.restoreSelection = restoreSelection;
 
   UI.refresh = function (table) {
     if (!toolbar) return;
     table = table || NS.activeTable();
-    if (!table) {
-      toolbar.classList.remove("gb-dtbl-open");
-      UI.setStatus("");
+    if (!table || (UI.modalOpen && UI.modalOpen())) {
+      hideToolbar();
       return;
     }
-    toolbar.classList.add("gb-dtbl-open");
+    rememberSelection();
+    showToolbar();
+    var design = NS.resolveDesign ? NS.resolveDesign(table) : null;
+    if (design) toolbar.setAttribute("data-docs-tbl-style", design.style);
     UI.setStatus(NS.tr("docs-tables-toolbar-hint", "Editing table — select cells or place the cursor"));
-    setPressed("banded", (table.getAttribute("class") || "").indexOf("docs-tbl-banded") >= 0);
-    setPressed("borders", (table.getAttribute("class") || "").indexOf("docs-tbl-noborders") < 0);
-    setPressed("header", !!table.tHead);
-    position(table);
+    if (design) {
+      setPressed("header", design.header);
+      setPressed("banded", design.banded);
+      setPressed("borders", design.borders);
+    }
+    updateCellControls(table);
+    updateDisabled(table);
+    ensureRovingTab();
+    if (UI.position) UI.position(table);
   };
 
-  function setPressed(action, pressed) {
+  function setPressed(action, value) {
     var node = toolbar.querySelector('[data-docs-table-action="' + action + '"]');
-    if (node) node.setAttribute("aria-pressed", pressed ? "true" : "false");
+    if (!node) return;
+    if (value === "mixed") node.setAttribute("aria-pressed", "mixed");
+    else node.setAttribute("aria-pressed", value ? "true" : "false");
+  }
+  function setDisabled(action, disabled) {
+    var node = toolbar.querySelector('[data-docs-table-action="' + action + '"]');
+    if (!node) return;
+    node.disabled = !!disabled;
+    if (disabled) {
+      node.setAttribute("disabled", "");
+      node.setAttribute("aria-disabled", "true");
+      node.setAttribute("tabindex", "-1");
+    } else {
+      node.removeAttribute("disabled");
+      node.removeAttribute("aria-disabled");
+      node.setAttribute("tabindex", "-1");
+    }
+  }
+  function cellHasClass(cell, name) {
+    return !!cell && String(cell.getAttribute("class") || "").split(/\s+/).indexOf(name) >= 0;
+  }
+  function updateCellControls(table) {
+    var selected = NS.selectedCells ? NS.selectedCells(table) : [];
+    if (!selected.length && NS.cellFromSelection) {
+      var cur = NS.cellFromSelection();
+      if (cur && cur.cell) selected = [cur.cell];
+    }
+    var shaded = 0;
+    selected.forEach(function (cell) { if (cellHasClass(cell, "docs-cell-shade")) shaded += 1; });
+    setPressed("shading", shaded === 0 ? false : (shaded === selected.length ? true : "mixed"));
+    var align = [];
+    selected.forEach(function (cell) {
+      var found = "";
+      VALIGN.forEach(function (value) {
+        if (cellHasClass(cell, "docs-cell-valign-" + value)) found = value;
+      });
+      align.push(found);
+    });
+    var distinct = align.filter(function (value, index) { return align.indexOf(value) === index; });
+    VALIGN.forEach(function (value) {
+      if (selected.length && distinct.length === 1 && distinct[0] === value) setPressed("valign" + value.charAt(0).toUpperCase() + value.slice(1), true);
+      else if (selected.length && distinct.length > 1) setPressed("valign" + value.charAt(0).toUpperCase() + value.slice(1), "mixed");
+      else setPressed("valign" + value.charAt(0).toUpperCase() + value.slice(1), false);
+    });
+  }
+  function updateDisabled(table) {
+    var model = NS.buildModel ? NS.buildModel(table) : null;
+    var selected = NS.selectedCells ? NS.selectedCells(table) : [];
+    if (!selected.length && NS.cellFromSelection) {
+      var cur = NS.cellFromSelection();
+      if (cur && cur.cell) selected = [cur.cell];
+    }
+    setDisabled("deleteRow", !model || model.rows <= 1);
+    setDisabled("deleteCol", !model || model.cols <= 1);
+    setDisabled("merge", selected.length < 2);
+    var canSplit = selected.some(function (cell) {
+      return parseInt(cell.getAttribute("rowspan") || "1", 10) > 1 ||
+        parseInt(cell.getAttribute("colspan") || "1", 10) > 1;
+    });
+    setDisabled("split", !canSplit);
+    var hasSpans = !!model && model.placements.some(function (p) {
+      return p.ref.rowSpan > 1 || p.ref.colSpan > 1;
+    });
+    setDisabled("sortAsc", hasSpans);
+    setDisabled("sortDesc", hasSpans);
+    var classes = String(table.getAttribute("class") || "").split(/\s+/);
+    setDisabled("padDec", classes.indexOf("docs-tbl-pad-compact") >= 0);
+    setDisabled("padInc", classes.indexOf("docs-tbl-pad-relaxed") >= 0);
   }
 
-  function position(table) {
-    if (!table.getBoundingClientRect || !toolbar.offsetWidth) return;
-    try {
-      var rect = table.getBoundingClientRect();
-      var width = toolbar.offsetWidth || 600;
-      var left = Math.max(8, Math.min(rect.left, (window.innerWidth || 1200) - width - 8));
-      var top = rect.top > 60 ? rect.top - 42 : rect.bottom + 6;
-      toolbar.style.left = left + "px";
-      toolbar.style.top = top + "px";
-    } catch (error) {   }
+  function closestFrom(node, selector, root) {
+    var cursor = node;
+    while (cursor && cursor !== root && cursor.nodeType === 1) {
+      if (cursor.matches ? cursor.matches(selector) : (cursor.getAttribute && cursor.getAttribute("data-docs-table-action"))) {
+        return cursor;
+      }
+      cursor = cursor.parentNode;
+    }
+    return null;
+  }
+  function toolbarButtons() {
+    if (!toolbar || !toolbar.querySelectorAll) return [];
+    return Array.prototype.slice.call(toolbar.querySelectorAll("button"));
+  }
+  function rovingTab(node) {
+    toolbarButtons().forEach(function (item) {
+      item.setAttribute("tabindex", item === node ? "0" : "-1");
+    });
+  }
+  function ensureRovingTab() {
+    var buttons = toolbarButtons();
+    var hasTabStop = buttons.some(function (node) {
+      return node.getAttribute("tabindex") === "0" && !node.disabled;
+    });
+    if (hasTabStop) return;
+    var first = buttons.filter(function (node) { return !node.disabled; })[0];
+    if (first) first.setAttribute("tabindex", "0");
   }
 
   function onClick(event) {
-    var target = event.target;
-    while (target && target !== toolbar && !target.getAttribute) target = target.parentNode;
-    var node = target && target.getAttribute ? target.closest("[data-docs-table-action]") : null;
-    if (!node || !toolbar.contains(node)) return;
+    var node = closestFrom(event.target, "[data-docs-table-action]", toolbar);
+    if (!node || !toolbar.contains(node) || node.disabled) return;
     dispatch(node.getAttribute("data-docs-table-action"));
   }
 
@@ -176,7 +405,7 @@
       case "valignTop": ops.vAlign && ops.vAlign("top"); break;
       case "valignMiddle": ops.vAlign && ops.vAlign("middle"); break;
       case "valignBottom": ops.vAlign && ops.vAlign("bottom"); break;
-      case "autofit": ops.autofit && ops.autofit(); break;
+      case "autofit": if (UI.openAutofitDialog) UI.openAutofitDialog(); else if (ops.autofit) ops.autofit(); break;
       case "sortAsc": ops.sort && ops.sort(false); break;
       case "sortDesc": ops.sort && ops.sort(true); break;
       case "tableToText": ops.tableToText && ops.tableToText(); break;
@@ -192,13 +421,20 @@
 
   UI.toggle = function () {
     if (!toolbar) return;
-    var open = toolbar.classList.toggle("gb-dtbl-open");
-    if (open) UI.refresh();
+    if (toolbar.classList.contains("gb-dtbl-open")) {
+      toolbar.classList.remove("gb-dtbl-open");
+      return;
+    }
+    if (UI.modalOpen && UI.modalOpen()) return;
+    toolbar.classList.remove("gb-dtbl-suspended");
+    toolbar.classList.add("gb-dtbl-open");
+    UI.refresh();
   };
 
   UI.el = el;
   UI.makeButton = button;
   UI.label = label;
+  UI.icon = icon;
   UI.shortcutHint = function () {
     return NS.tr("docs-tables-shortcut", "Press Ctrl+Alt+T to open table tools");
   };

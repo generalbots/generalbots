@@ -95,6 +95,9 @@
       return;
     }
     if (dialogOpen() || event.ctrlKey || event.metaKey || event.altKey) return;
+    var optionsToolbar = document.getElementById ? document.getElementById("gb-docs-tbl-toolbar") : null;
+    var target = event.target;
+    if (optionsToolbar && target && (target === optionsToolbar || optionsToolbar.contains(target))) return;
     if (event.key === "Tab" && NS.activeTable()) { NAV.handleTab(event); return; }
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].indexOf(event.key) >= 0) {
       NAV.handleArrow(event);

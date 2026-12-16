@@ -1,6 +1,7 @@
 //! Sort, filter, chart and conditional-format data operations.
 
 mod charts;
+mod charts_model;
 mod conditional_format;
 mod sort_filter;
 

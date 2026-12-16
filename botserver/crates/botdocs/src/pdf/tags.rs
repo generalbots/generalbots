@@ -48,6 +48,14 @@ pub(crate) fn is_page_break(tag: &str) -> bool {
     matches!(name, "div" | "hr" | "p") && lower.contains("page-break")
 }
 
+/// `colspan`/`rowspan` value clamped to a sane positive span.
+pub(crate) fn parse_span(tag: &str, name: &str) -> usize {
+    attribute_value(tag, name)
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .unwrap_or(1)
+        .clamp(1, 64)
+}
+
 /// `<ol start="3">` continues numbering from three.
 pub(crate) fn parse_start(tag: &str) -> usize {
     let lower = tag.to_ascii_lowercase();

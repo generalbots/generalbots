@@ -56,6 +56,10 @@ impl Layouter {
         self.bottom
     }
 
+    pub(crate) fn content_top(&self) -> f32 {
+        self.top
+    }
+
     pub(crate) fn cursor(&self) -> f32 {
         self.y
     }

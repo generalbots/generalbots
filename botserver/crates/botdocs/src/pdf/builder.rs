@@ -2,9 +2,10 @@
 //! public types and this state machine stay small enough to review.
 
 use super::blocks::{Block, BlockKind, InlineRun};
-use super::table::{Table, TableRow};
+use super::table::{TableCell, Table, TableRow};
 use super::tags::{
-    attribute_value, is_page_break, is_unsupported_embed, parse_start, tag_name, trim_runs,
+    attribute_value, is_page_break, is_unsupported_embed, parse_span, parse_start, tag_name,
+    trim_runs,
 };
 use crate::storage_core::decode_html_entities;
 
@@ -141,7 +142,7 @@ impl Builder {
         if let (Some(table), Some(index)) = (self.table.as_mut(), self.cell) {
             if let Some(row) = table.rows.last_mut() {
                 if let Some(cell) = row.cells.get_mut(index) {
-                    *cell = text;
+                    cell.text = text;
                 }
             }
         }
@@ -158,7 +159,7 @@ impl Builder {
         }
     }
 
-    fn open_table_cell(&mut self, header: bool) {
+    fn open_table_cell(&mut self, header: bool, tag: &str) {
         self.commit_cell();
         if self.table.is_none() {
             return;
@@ -170,13 +171,15 @@ impl Builder {
         {
             self.open_table_row(false);
         }
+        let colspan = parse_span(tag, "colspan");
+        let rowspan = parse_span(tag, "rowspan");
         if let Some(table) = self.table.as_mut() {
             if let Some(row) = table.rows.last_mut() {
                 if header {
                     row.header = true;
                 }
                 let index = row.cells.len();
-                row.cells.push(String::new());
+                row.cells.push(TableCell::spanning("", colspan, rowspan));
                 self.cell = Some(index);
             }
         }
@@ -204,7 +207,7 @@ impl Builder {
                     self.commit_cell();
                     self.open_table_row(false);
                 }
-                "td" | "th" => self.open_table_cell(name == "th"),
+                "td" | "th" => self.open_table_cell(name == "th", tag),
                 _ => {}
             }
             return;

@@ -249,6 +249,138 @@
     color: var(--sheet-muted, var(--id-muted));
 }
 
+/* #4211 — the shared modal shell paints a fixed dark surface. The chart form
+ * now keeps its labels and controls readable in both themes instead of using
+ * a light-theme ink token on top of that dark panel. */
+#chart-modal .ss-modal-content {
+    background: var(--sheet-bg-elevated, var(--id-surface-solid));
+    border-color: var(--sheet-border, var(--id-line));
+    color: var(--sheet-fg, var(--id-ink));
+}
+
+#chart-modal .ss-modal-header {
+    border-bottom-color: var(--sheet-border, var(--id-line));
+}
+
+#chart-modal .ss-modal-header h3 {
+    color: var(--sheet-fg, var(--id-ink));
+}
+
+#chart-modal .ss-modal-header button {
+    color: var(--sheet-muted, var(--id-muted));
+}
+
+.gb-chart-form {
+    color: var(--sheet-fg, var(--id-ink));
+    font: var(--id-text-base)/1.35 var(--id-font-sans);
+}
+
+.gb-chart-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--sheet-fg, var(--id-ink));
+    font-size: var(--id-text-sm);
+    font-weight: 500;
+}
+
+.gb-chart-field > span {
+    color: inherit;
+}
+
+.gb-chart-field input,
+.gb-chart-field select {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--sheet-border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--sheet-bg, var(--id-paper));
+    color: var(--sheet-fg, var(--id-ink));
+    font: var(--id-text-base)/1.3 var(--id-font-sans);
+}
+
+.gb-chart-field input::placeholder {
+    color: var(--sheet-muted, var(--id-muted));
+    opacity: 1;
+}
+
+.gb-chart-field input:focus-visible,
+.gb-chart-field select:focus-visible,
+.gb-chart-submit:focus-visible,
+.gb-chart-retry:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.gb-chart-preview {
+    min-height: 84px;
+    padding: 10px;
+    border: 1px solid var(--sheet-border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--sheet-bg, var(--id-paper));
+    color: var(--sheet-fg, var(--id-ink));
+}
+
+.gb-chart-preview-hint {
+    margin: 0;
+    color: var(--sheet-muted, var(--id-muted));
+    font-size: var(--id-text-sm);
+}
+
+.gb-chart-preview-svg svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.gb-chart-series-list {
+    margin: 8px 0 0;
+    padding-inline-start: 18px;
+    color: var(--sheet-fg, var(--id-ink));
+    font-size: var(--id-text-sm);
+}
+
+.gb-chart-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.gb-chart-submit,
+.gb-chart-retry {
+    min-height: 40px;
+    padding: 10px 14px;
+    border-radius: var(--id-radius-sm);
+    border: 1px solid var(--id-accent);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+}
+
+.gb-chart-submit {
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+}
+
+.gb-chart-submit:disabled {
+    opacity: 0.65;
+    cursor: progress;
+}
+
+.gb-chart-retry {
+    background: transparent;
+    color: var(--sheet-fg, var(--id-ink));
+    border-color: var(--sheet-border, var(--id-line));
+}
+
+.gb-chart-status {
+    min-height: 1.2em;
+    margin: 0;
+    color: var(--id-danger-icon, var(--id-danger));
+    font-size: var(--id-text-sm);
+}
+
 @media (max-width: 720px) {
     .ss-charting-body { grid-template-columns: 1fr; }
     .ss-charting-dialog { inset: 4% 2% auto; transform: none; width: 96vw; }

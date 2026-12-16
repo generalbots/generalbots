@@ -398,3 +398,47 @@ test("STATIC #2482: modelToTable applies row and section attributes before appen
   assert(applySection >= 0 && applyRow >= 0 && append > applyRow,
     "attributes must be applied before the section is appended");
 });
+
+/* #4205 / #4206 — table toolbar visibility, placement and design state. */
+test("RUNTIME #4206: design presets resolve borders/banding and sync classes/attributes", function () {
+  var env = h.tableEnvironment(); var NS = env.NS; var t = h.element("table", [["class", "docs-table"]]);
+  assert(typeof NS.resolveDesign === "function" && typeof NS.setDesignState === "function", "design helpers exported");
+  assert(NS.resolveDesign(t).style === "grid" && NS.resolveDesign(t).borders === true, "default resolves to grid");
+  NS.setDesignState(t, { style: "plain" }); var plain = NS.resolveDesign(t);
+  assert(plain.style === "plain" && plain.borders === false && plain.banded === false, "plain removes borders/banding");
+  assert(t.getAttribute("class").indexOf("docs-tbl-style-plain") >= 0 && t.getAttribute("class").indexOf("docs-tbl-noborders") >= 0, "plain syncs classes");
+  assert(t.getAttribute("data-docs-tbl-borders") === "0" && t.getAttribute("data-docs-tbl-banded") === "0", "plain records state");
+  NS.setDesignState(t, { style: "banded" }); var banded = NS.resolveDesign(t);
+  assert(banded.style === "banded" && banded.banded === true && banded.borders === true, "banded enables stripes/borders");
+  assert(t.getAttribute("class").indexOf("docs-tbl-banded") >= 0 && t.getAttribute("data-docs-tbl-banded") === "1", "banded syncs toggle state");
+  var accent = h.element("table", [["class", "docs-table docs-tbl-style-accent"]]);
+  assert(NS.resolveDesign(accent).style === "accent" && NS.resolveDesign(accent).borders, "accent resolves from class");
+  var oldBanded = h.element("table", [["class", "docs-table docs-tbl-style-banded"]]);
+  assert(NS.resolveDesign(oldBanded).banded === true, "saved banded tables read back enabled");
+});
+test("STATIC #4205: namespace icons, grouping, labels, keyboard, measured placement and modal suspension", function () {
+  var src = readFile("docs/modules/35_tables_ui.js");
+  var placement = readFile("docs/modules/35c_tables_toolbar_placement.js");
+  var css = readFile("docs/docs-tables.css");
+  assert(src.indexOf("createElementNS(SVG_NS, tag)") >= 0 && src.indexOf('svgNode("svg")') >= 0 && src.indexOf('svgNode("path")') >= 0 && src.indexOf("innerHTML = '<path") < 0 && src.indexOf('shape.setAttribute("d", path)') >= 0, "svg/path use createElementNS");
+  assert(src.indexOf('role", "toolbar"') >= 0 && src.indexOf('role", "group"') >= 0 && src.indexOf('id: "danger"') >= 0 && src.indexOf("gb-dtbl-danger") >= 0 && src.indexOf("setDisabled") >= 0 && src.indexOf('aria-pressed", "mixed"') >= 0, "groups, danger, disabled and mixed state");
+  assert(src.indexOf("data-i18n-title") >= 0 && src.indexOf("aria-label") >= 0 && src.indexOf("Escape") >= 0 && src.indexOf("restoreSelection") >= 0 && src.indexOf("UI.onToolbarKeyDown") >= 0 && src.indexOf("gb-dtbl-btn-label") >= 0, "labels, visible labels and keyboard Escape");
+  assert(placement.indexOf("toolbarRect.height") >= 0 && placement.indexOf("getBoundingClientRect") >= 0 && placement.indexOf("overlaps(box, cellRect)") >= 0 && placement.indexOf("overlaps(box, headerRect)") >= 0 && placement.indexOf('data-docs-tbl-placement') >= 0 && placement.indexOf("safeBottom") >= 0, "measured placement avoids cell/header");
+  assert(placement.indexOf('addEventListener("scroll"') >= 0 && placement.indexOf('visualViewport.addEventListener("resize"') >= 0 && placement.indexOf('visualViewport.addEventListener("scroll"') >= 0 && placement.indexOf('window.addEventListener("resize"') >= 0 && placement.indexOf("MutationObserver") >= 0 && placement.indexOf("[aria-modal='true']") >= 0, "recalculates and suspends for dialogs");
+  assert(src.indexOf("hideToolbar") >= 0 && src.indexOf("gb-dtbl-suspended") >= 0 && css.indexOf("gb-dtbl-suspended") >= 0 && css.indexOf("z-index: var(--z-popover") >= 0 && css.indexOf("pointer: coarse") >= 0 && css.indexOf("44px") >= 0, "hidden below modals with touch targets");
+  assert(readFile("docs/modules/37_tables_nav.js").indexOf("optionsToolbar.contains(target)") >= 0, "table nav yields to focused toolbar");
+});
+test("STATIC #4206: distinct presets, low-specificity baseline, synced controls and picker preview", function () {
+  var css = readFile("docs/docs-tables.css");
+  var authoring = readFile("docs/modules/01a_authoring_css.js");
+  var format = readFile("docs/modules/34b_tables_format.js");
+  var dialogs = readFile("docs/modules/35b_tables_dialogs.js");
+  assert(css.indexOf("docs-tbl-style-accent th") >= 0 && css.indexOf("background: var(--gb-accent") >= 0 && css.indexOf("color: var(--id-on-accent)") >= 0, "accent header uses accent and contrasting text");
+  assert(css.indexOf('docs-tbl-style-plain:not([data-docs-tbl-borders="1"])') >= 0 && css.indexOf("outline: 1px dashed") >= 0 && css.indexOf("@media print") >= 0, "plain has no printed borders and distinct guides");
+  assert(css.indexOf("docs-tbl-style-minimal") >= 0 && css.indexOf("docs-tbl-style-grid") >= 0 && css.indexOf("docs-tbl-style-banded") >= 0 && css.indexOf('docs-tbl-style-banded:not([data-docs-tbl-banded="0"])') >= 0, "grid/banded/minimal rules and banding override");
+  assert(authoring.indexOf(":where(article.docs-doc-view) :where(table.docs-table)") >= 0 && authoring.indexOf("article.docs-doc-view table.docs-table th{background") < 0, "authoring defaults are low specificity");
+  assert(format.indexOf('stripInlineDesignProps(clone, "full")') >= 0 && format.indexOf("NS.setDesignState(clone, { style: key })") >= 0 && format.indexOf('stripInlineDesignProps(clone, "border")') >= 0 && format.indexOf("NS.setDesignState(clone, { borders: !design.borders })") >= 0 && format.indexOf('stripInlineDesignProps(clone, "banded")') >= 0 && format.indexOf("NS.setDesignState(clone, { banded: !design.banded })") >= 0, "preset/control ops strip imported defaults and sync");
+  assert(dialogs.indexOf("gb-dtbl-style-thumb") >= 0 && dialogs.indexOf('data-style", key') >= 0 && dialogs.indexOf('aria-pressed", isCurrent') >= 0 && dialogs.indexOf('aria-current", "true"') >= 0 && dialogs.indexOf("NS.setDesignState(target, { style: name })") >= 0 && dialogs.indexOf("onClose: restore") >= 0, "picker shows thumbnails, current design, preview and restore");
+  var html = readFile("docs.html");
+  assert(html.indexOf("35_tables_ui.js") < html.indexOf("35c_tables_toolbar_placement.js") && html.indexOf("35c_tables_toolbar_placement.js") < html.indexOf("35b_tables_dialogs.js"), "placement module loads before dialogs");
+});

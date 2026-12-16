@@ -38,7 +38,9 @@
     function close() {
       document.removeEventListener("keydown", onKey, true);
       if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+      if (typeof config.onClose === "function") config.onClose();
       if (restore && restore.focus) restore.focus();
+      if (typeof UI.refresh === "function") UI.refresh();
     }
     function focusables() {
       return Array.prototype.filter.call(
@@ -65,8 +67,10 @@
     backdrop.addEventListener("click", function (event) { if (event.target === backdrop) close(); });
     document.addEventListener("keydown", onKey, true);
     host.appendChild(backdrop);
+    if (typeof UI.refresh === "function") UI.refresh();
     var first = focusables()[0];
     if (first) first.focus();
+    if (typeof config.onReady === "function") config.onReady(close, dialog);
     return close;
   };
 
@@ -127,30 +131,143 @@
 
   UI.openStylePicker = function () {
     var styles = [
-      ["docs-tbl-style-plain", "docs-tables-style-plain", "Plain"],
-      ["docs-tbl-style-grid", "docs-tables-style-grid", "Grid"],
-      ["docs-tbl-style-banded", "docs-tables-style-banded", "Banded rows"],
-      ["docs-tbl-style-accent", "docs-tables-style-accent", "Accent"],
-      ["docs-tbl-style-minimal", "docs-tables-style-minimal", "Minimal"],
+      ["plain", "docs-tables-style-plain", "Plain"],
+      ["grid", "docs-tables-style-grid", "Grid"],
+      ["banded", "docs-tables-style-banded", "Banded rows"],
+      ["accent", "docs-tables-style-accent", "Accent"],
+      ["minimal", "docs-tables-style-minimal", "Minimal"],
     ];
+    var table = NS.activeTable ? NS.activeTable() : null;
+    var current = table && NS.resolveDesign ? NS.resolveDesign(table).style : "";
+    var snapshot = table ? {
+      table: table,
+      className: table.getAttribute("class") || "",
+      style: table.getAttribute("data-docs-tbl-style"),
+      borders: table.getAttribute("data-docs-tbl-borders"),
+      banded: table.getAttribute("data-docs-tbl-banded"),
+    } : null;
+    var committed = false;
+    function restore() {
+      if (!snapshot || committed) return;
+      var target = snapshot.table;
+      if (!target || !target.setAttribute) return;
+      if (snapshot.className) target.setAttribute("class", snapshot.className);
+      else target.removeAttribute("class");
+      if (snapshot.style === null) target.removeAttribute("data-docs-tbl-style");
+      else target.setAttribute("data-docs-tbl-style", snapshot.style);
+      if (snapshot.borders === null) target.removeAttribute("data-docs-tbl-borders");
+      else target.setAttribute("data-docs-tbl-borders", snapshot.borders);
+      if (snapshot.banded === null) target.removeAttribute("data-docs-tbl-banded");
+      else target.setAttribute("data-docs-tbl-banded", snapshot.banded);
+    }
+    function preview(name) {
+      if (!snapshot || committed || !NS.setDesignState) return;
+      var target = snapshot.table;
+      if (!target || !target.getAttribute) return;
+      restore();
+      NS.setDesignState(target, { style: name });
+    }
+    function thumbnail() {
+      var thumb = UI.el("span", "gb-dtbl-style-thumb");
+      thumb.setAttribute("aria-hidden", "true");
+      for (var r = 0; r < 3; r++) {
+        var row = UI.el("span", "gb-dtbl-style-thumb-row" + (r === 0 ? " is-head" : ""));
+        for (var c = 0; c < 3; c++) row.appendChild(UI.el("span", "gb-dtbl-style-thumb-cell"));
+        thumb.appendChild(row);
+      }
+      return thumb;
+    }
     var closeDialog = UI.openDialog({
       titleKey: "docs-tables-styles", titleFallback: "Table styles", applyKey: null,
+      onClose: restore,
       render: function (body) {
         var grid = UI.el("div", "gb-dtbl-style-list");
         styles.forEach(function (spec) {
-          var styleButton = UI.el("button");
+          var key = spec[0];
+          var isCurrent = key === current;
+          var styleButton = UI.el("button", "gb-dtbl-style-option" + (isCurrent ? " is-current" : ""));
           styleButton.setAttribute("type", "button");
+          styleButton.setAttribute("data-docs-table-style", key);
           styleButton.setAttribute("data-i18n", spec[1]);
-          styleButton.textContent = NS.tr(spec[1], spec[2]);
+          styleButton.setAttribute("aria-pressed", isCurrent ? "true" : "false");
+          if (isCurrent) styleButton.setAttribute("aria-current", "true");
+          var thumb = thumbnail();
+          thumb.setAttribute("data-style", key);
+          styleButton.appendChild(thumb);
+          var caption = UI.el("span", "gb-dtbl-style-name");
+          caption.setAttribute("data-i18n", spec[1]);
+          caption.textContent = NS.tr(spec[1], spec[2]);
+          styleButton.appendChild(caption);
+          if (isCurrent) {
+            var marker = UI.el("span", "gb-dtbl-style-current");
+            marker.setAttribute("aria-hidden", "true");
+            marker.textContent = "\u2713";
+            styleButton.appendChild(marker);
+          }
+          styleButton.addEventListener("mouseenter", function () { preview(key); });
+          styleButton.addEventListener("mouseleave", function () { if (!committed) restore(); });
+          styleButton.addEventListener("focus", function () { preview(key); });
+          styleButton.addEventListener("blur", function () { if (!committed) restore(); });
           styleButton.addEventListener("click", function () {
-            if (NS.ops && NS.ops.applyStyle) NS.ops.applyStyle(spec[0]);
+            restore();
+            committed = true;
             closeDialog();
+            if (NS.ops && NS.ops.applyStyle) NS.ops.applyStyle(key);
           });
           grid.appendChild(styleButton);
         });
         body.appendChild(grid);
       },
+      onReady: function (close, dialog) {
+        var selected = dialog.querySelector('.gb-dtbl-style-option[aria-pressed="true"]') ||
+          dialog.querySelector(".gb-dtbl-style-option");
+        if (selected && selected.focus) selected.focus();
+      },
     });
+    return closeDialog;
   };
 
+
+  UI.openAutofitDialog = function () {
+    var table = NS.activeTable && NS.activeTable();
+    var current = table && table.getAttribute ? table.getAttribute("data-docs-tbl-fit") || "" : "";
+    var options = [
+      ["contents", "docs-tables-fit-contents", "Fit to contents"],
+      ["page", "docs-tables-fit-page", "Fit to page"],
+      ["fixed", "docs-tables-fit-fixed", "Fixed width"],
+      ["distribute", "docs-tables-fit-distribute", "Distribute columns"],
+    ];
+    var closeDialog = UI.openDialog({
+      titleKey: "docs-tables-fit-title",
+      titleFallback: "Table width and column fit",
+      applyKey: null,
+      render: function (body) {
+        var list = UI.el("div", "gb-dtbl-style-list");
+        var widthField = UI.field("number", "docs-tables-width-label", "Width in pixels", "gb-dtbl-fit-width");
+        widthField.input.min = "20";
+        widthField.input.max = "4000";
+        options.forEach(function (spec) {
+          var button = UI.el("button", "gb-dtbl-style-option");
+          button.setAttribute("type", "button");
+          button.setAttribute("data-docs-tbl-fit", spec[0]);
+          button.setAttribute("data-i18n", spec[1]);
+          button.setAttribute("aria-pressed", current === spec[0] ? "true" : "false");
+          if (current === spec[0]) button.setAttribute("aria-current", "true");
+          button.textContent = NS.tr(spec[1], spec[2]);
+          button.addEventListener("click", function () {
+            var px = parseInt(widthField.input.value, 10);
+            closeDialog();
+            if (NS.ops && NS.ops.autofit) {
+              if (spec[0] === "fixed" && px > 0) NS.ops.autofit("fixed", px);
+              else NS.ops.autofit(spec[0]);
+            }
+          });
+          list.appendChild(button);
+        });
+        body.appendChild(list);
+        body.appendChild(widthField.wrap);
+      },
+    });
+    return closeDialog;
+  };
 })(window);
