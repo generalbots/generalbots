@@ -30,7 +30,6 @@ use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const SCAN_ROOT: &str = "botui/ui";
-const SKIP_SEGMENTS: &[&str] = &["vendor", "node_modules", "tests"];
 const ALLOWED_FILES: &[&str] = &[
     "botui/ui/suite/js/gb-modal.js",
     "botui/ui/suite/js/gb-shared.js",

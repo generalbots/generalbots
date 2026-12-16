@@ -330,7 +330,7 @@ fn inventory(root: &Path, patterns: &Patterns, catalog: &Value) -> Result<Vec<Js
             ),
         };
         results.push(Json::Obj(vec![
-            ("id".to_string(), Json::Str(app_id)),
+            ("id".to_string(), Json::Str(app_id.clone())),
             ("embedded_route".to_string(), embedded.map_or(Json::Null, Json::Str)),
             ("catalog_source_route".to_string(), catalog_source.map_or(Json::Null, Json::Str)),
             ("transport".to_string(), Json::Str(transports.get(&app_id)
