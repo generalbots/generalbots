@@ -1284,6 +1284,52 @@ retail-placeholder-branch-code = e.g. BR-01
 retail-placeholder-branch-name = Downtown
 retail-placeholder-discount = e.g. 10% or R$20
 
+# #4104 replenishment planning
+retail-replenish-tab = Replenishment
+retail-replenish-lead = Supplier lead time (days)
+retail-replenish-review = Days between reviews
+retail-replenish-safety = Safety stock
+retail-replenish-case = Case size
+retail-replenish-manual-demand = Manual demand per day
+retail-replenish-apply = Recalculate
+retail-replenish-sku = SKU
+retail-replenish-branch = Branch
+retail-replenish-target = Target cover
+retail-replenish-usable = Usable supply
+retail-replenish-shortfall = Shortfall
+retail-replenish-suggested = Proposed purchase
+retail-replenish-stockout = Projected stockout
+retail-replenish-basis = Demand basis
+retail-replenish-confidence = Confidence: {level}
+retail-replenish-demand-zero = Confirmed zero demand
+retail-replenish-demand-unmeasured = Unmeasured period
+retail-replenish-demand-manual = Manual estimate: {value}/day
+retail-replenish-demand-insufficient = Insufficient history: {days} of {required} selling days
+retail-replenish-demand-measured = Measured from {days} selling days
+retail-replenish-missing-days = {count} missing days
+retail-replenish-stockout-days = {count} stockout days
+retail-replenish-spike = Promotional spike excluded: {date}
+retail-replenish-conf-high = High
+retail-replenish-conf-medium = Medium
+retail-replenish-conf-low = Low
+retail-replenish-conf-none = None
+retail-replenish-conf-confirmed = Confirmed
+retail-replenish-conf-manual = Manual
+retail-replenish-empty = No stock rows for this branch yet.
+retail-replenish-readonly = Planning only. No purchase, supplier contact or stock change.
+retail-replenish-snapshot = Source snapshot {time} · {count} stock rows
+retail-replenish-formula-unmeasured = No demand estimate, so no target or purchase is proposed.
+retail-replenish-arrivals-counted = Counted arrivals: {list}
+retail-replenish-arrivals-excluded = Excluded arrivals: {list}
+retail-replenish-no-inbound = No confirmed arrival inside the horizon
+retail-replenish-interim = Shortage before the horizon ends.
+retail-replenish-late = late
+retail-replenish-unconfirmed = unconfirmed
+retail-replenish-cancelled = cancelled
+retail-replenish-past = already received
+retail-replenish-undated = undated
+retail-replenish-invalid = invalid quantity
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)

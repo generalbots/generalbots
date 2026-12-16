@@ -1282,6 +1282,52 @@ retail-placeholder-branch-code = p. ej. BR-01
 retail-placeholder-branch-name = Centro
 retail-placeholder-discount = p. ej. 10% o R$20
 
+# #4104 replenishment planning
+retail-replenish-tab = Reposición
+retail-replenish-lead = Plazo del proveedor (días)
+retail-replenish-review = Días entre revisiones
+retail-replenish-safety = Existencias de seguridad
+retail-replenish-case = Tamaño de la caja
+retail-replenish-manual-demand = Demanda manual por día
+retail-replenish-apply = Recalcular
+retail-replenish-sku = SKU
+retail-replenish-branch = Sucursal
+retail-replenish-target = Cobertura objetivo
+retail-replenish-usable = Suministro utilizable
+retail-replenish-shortfall = Déficit
+retail-replenish-suggested = Compra propuesta
+retail-replenish-stockout = Agotamiento previsto
+retail-replenish-basis = Base de la demanda
+retail-replenish-confidence = Confianza: {level}
+retail-replenish-demand-zero = Demanda cero confirmada
+retail-replenish-demand-unmeasured = Periodo no medido
+retail-replenish-demand-manual = Estimación manual: {value}/día
+retail-replenish-demand-insufficient = Historial insuficiente: {days} de {required} días de venta
+retail-replenish-demand-measured = Medido en {days} días de venta
+retail-replenish-missing-days = {count} días faltantes
+retail-replenish-stockout-days = {count} días sin existencias
+retail-replenish-spike = Pico promocional excluido: {date}
+retail-replenish-conf-high = Alta
+retail-replenish-conf-medium = Media
+retail-replenish-conf-low = Baja
+retail-replenish-conf-none = Ninguna
+retail-replenish-conf-confirmed = Confirmada
+retail-replenish-conf-manual = Manual
+retail-replenish-empty = Aún no hay filas de existencias para esta sucursal.
+retail-replenish-readonly = Solo planificación. Sin compra, contacto con proveedor ni cambios de existencias.
+retail-replenish-snapshot = Instantánea de origen {time} · {count} filas de existencias
+retail-replenish-formula-unmeasured = No hay estimación de demanda, así que no se propone meta ni compra.
+retail-replenish-arrivals-counted = Entregas contadas: {list}
+retail-replenish-arrivals-excluded = Entregas excluidas: {list}
+retail-replenish-no-inbound = Ninguna entrega confirmada dentro del horizonte
+retail-replenish-interim = Déficit antes de que termine el horizonte.
+retail-replenish-late = tardía
+retail-replenish-unconfirmed = sin confirmar
+retail-replenish-cancelled = cancelada
+retail-replenish-past = ya recibida
+retail-replenish-undated = sin fecha
+retail-replenish-invalid = cantidad no válida
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)

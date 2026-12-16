@@ -1284,6 +1284,52 @@ retail-placeholder-branch-code = 例如：BR-01
 retail-placeholder-branch-name = 市中心
 retail-placeholder-discount = 例如：10% 或 ¥20
 
+# #4104 replenishment planning
+retail-replenish-tab = 补货
+retail-replenish-lead = 供应商交货期（天）
+retail-replenish-review = 复核间隔（天）
+retail-replenish-safety = 安全库存
+retail-replenish-case = 箱规
+retail-replenish-manual-demand = 每日手动需求
+retail-replenish-apply = 重新计算
+retail-replenish-sku = SKU
+retail-replenish-branch = 门店
+retail-replenish-target = 目标覆盖
+retail-replenish-usable = 可用供应
+retail-replenish-shortfall = 缺口
+retail-replenish-suggested = 建议采购
+retail-replenish-stockout = 预计缺货
+retail-replenish-basis = 需求依据
+retail-replenish-confidence = 置信度：{level}
+retail-replenish-demand-zero = 已确认零需求
+retail-replenish-demand-unmeasured = 未测量期间
+retail-replenish-demand-manual = 手动估算：每天 {value}
+retail-replenish-demand-insufficient = 历史不足：{days}/{required} 个销售日
+retail-replenish-demand-measured = 基于 {days} 个销售日
+retail-replenish-missing-days = 缺失 {count} 天
+retail-replenish-stockout-days = 缺货 {count} 天
+retail-replenish-spike = 已排除促销高峰：{date}
+retail-replenish-conf-high = 高
+retail-replenish-conf-medium = 中
+retail-replenish-conf-low = 低
+retail-replenish-conf-none = 无
+retail-replenish-conf-confirmed = 已确认
+retail-replenish-conf-manual = 手动
+retail-replenish-empty = 该门店暂无库存记录。
+retail-replenish-readonly = 仅用于计划。不采购、不联系供应商、不更改库存。
+retail-replenish-snapshot = 来源快照 {time} · {count} 条库存
+retail-replenish-formula-unmeasured = 没有需求估算，因此不提供目标或采购建议。
+retail-replenish-arrivals-counted = 计入的到货：{list}
+retail-replenish-arrivals-excluded = 排除的到货：{list}
+retail-replenish-no-inbound = 覆盖期内没有已确认到货
+retail-replenish-interim = 覆盖期结束前会出现短缺。
+retail-replenish-late = 延迟
+retail-replenish-unconfirmed = 未确认
+retail-replenish-cancelled = 已取消
+retail-replenish-past = 已收货
+retail-replenish-undated = 无日期
+retail-replenish-invalid = 数量无效
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)

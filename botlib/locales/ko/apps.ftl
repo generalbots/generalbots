@@ -1284,6 +1284,52 @@ retail-placeholder-branch-code = 예: BR-01
 retail-placeholder-branch-name = 도심점
 retail-placeholder-discount = 예: 10% 또는 ₩20,000
 
+# #4104 replenishment planning
+retail-replenish-tab = 보충 계획
+retail-replenish-lead = 공급 리드타임(일)
+retail-replenish-review = 검토 간격(일)
+retail-replenish-safety = 안전 재고
+retail-replenish-case = 케이스 크기
+retail-replenish-manual-demand = 일일 수동 수요
+retail-replenish-apply = 다시 계산
+retail-replenish-sku = SKU
+retail-replenish-branch = 지점
+retail-replenish-target = 목표 커버
+retail-replenish-usable = 사용 가능 공급
+retail-replenish-shortfall = 부족량
+retail-replenish-suggested = 제안 구매량
+retail-replenish-stockout = 예상 재고 소진
+retail-replenish-basis = 수요 근거
+retail-replenish-confidence = 신뢰도: {level}
+retail-replenish-demand-zero = 수요 0 확인됨
+retail-replenish-demand-unmeasured = 측정되지 않은 기간
+retail-replenish-demand-manual = 수동 추정: 하루 {value}
+retail-replenish-demand-insufficient = 이력 부족: 판매일 {days}/{required}
+retail-replenish-demand-measured = 판매일 {days}일 측정
+retail-replenish-missing-days = 누락 {count}일
+retail-replenish-stockout-days = 재고 소진 {count}일
+retail-replenish-spike = 프로모션 급증 제외: {date}
+retail-replenish-conf-high = 높음
+retail-replenish-conf-medium = 보통
+retail-replenish-conf-low = 낮음
+retail-replenish-conf-none = 없음
+retail-replenish-conf-confirmed = 확인됨
+retail-replenish-conf-manual = 수동
+retail-replenish-empty = 이 지점의 재고 행이 아직 없습니다.
+retail-replenish-readonly = 계획 전용입니다. 구매, 공급업체 연락, 재고 변경은 없습니다.
+retail-replenish-snapshot = 원본 스냅샷 {time} · 재고 행 {count}
+retail-replenish-formula-unmeasured = 수요 추정이 없어 목표나 구매 제안이 없습니다.
+retail-replenish-arrivals-counted = 집계된 입고: {list}
+retail-replenish-arrivals-excluded = 제외된 입고: {list}
+retail-replenish-no-inbound = 기간 내 확인된 입고가 없습니다
+retail-replenish-interim = 기간 종료 전에 부족합니다.
+retail-replenish-late = 지연
+retail-replenish-unconfirmed = 미확인
+retail-replenish-cancelled = 취소됨
+retail-replenish-past = 이미 입고됨
+retail-replenish-undated = 날짜 없음
+retail-replenish-invalid = 잘못된 수량
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
