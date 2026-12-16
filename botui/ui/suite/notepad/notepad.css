@@ -146,6 +146,19 @@
   margin-top: var(--id-space-2);
 }
 
+/* #3684 — the command bar must wrap before the compact menu breakpoint:
+   between 521 and 900 px the full set of buttons overflowed the window. */
+@media (max-width: 900px) {
+  .gb-notepad-bar {
+    flex-wrap: wrap;
+  }
+
+  .gb-notepad-select {
+    flex: 1 1 160px;
+    max-width: none;
+  }
+}
+
 @media (max-width: 520px) {
   .gb-notepad-bar,
   .gb-notepad-find,
