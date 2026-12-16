@@ -230,6 +230,28 @@ fn latest_revision_of_an_offer_code_wins() {
 }
 
 #[test]
+fn newer_revision_supersedes_older_currency_and_schedule() {
+    let seller = Uuid::new_v4();
+    let mut old = revision(seller, "shared-a", "USD", Some("3.99"), None, 0);
+    old.revision = 1;
+
+    let mut changed_currency = revision(seller, "shared-a", "EUR", Some("4.99"), None, 0);
+    changed_currency.revision = 2;
+    assert!(matches!(
+        resolve_offer(&[old.clone(), changed_currency], &request(seller, "usd")),
+        Err(OfferResolutionError::CurrencyMismatch { .. })
+    ));
+
+    let mut scheduled = old.clone();
+    scheduled.revision = 2;
+    scheduled.effective_from = now() + chrono::Duration::days(1);
+    assert_eq!(
+        resolve_offer(&[old, scheduled], &request(seller, "usd")),
+        Err(OfferResolutionError::NotYetEffective)
+    );
+}
+
+#[test]
 fn public_projection_exposes_only_public_copy_and_amounts() {
     let seller = Uuid::new_v4();
     let rev = revision(seller, "shared-a", "USD", Some("3.99"), None, 0);
@@ -290,6 +312,13 @@ fn publish_validation_requires_same_seller_branch_and_currency() {
         min_quantity: 1,
     };
     assert_eq!(validate_offer_draft(&draft, seller, &source, now()), Ok(()));
+
+    let mut other_list_snapshot = source.clone();
+    other_list_snapshot.price_list_id = Uuid::new_v4();
+    assert_eq!(
+        validate_offer_draft(&draft, seller, &other_list_snapshot, now()),
+        Err(OfferValidationError::ListItemNotInPriceList)
+    );
 
     let mut foreign_product = source.clone();
     foreign_product.product_branch_id = other;

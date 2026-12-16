@@ -198,7 +198,8 @@ pub fn validate_offer_draft(
     if source.price_list_branch_id != seller_branch_id {
         return Err(OfferValidationError::PriceListNotInSellerBranch);
     }
-    if source.price_list_item_list_id != draft.price_list_id
+    if source.price_list_id != draft.price_list_id
+        || source.price_list_item_list_id != draft.price_list_id
         || source.price_list_item_id != draft.price_list_item_id
     {
         return Err(OfferValidationError::ListItemNotInPriceList);
@@ -335,6 +336,11 @@ impl PublicOffer {
             .ok_or(OfferResolutionError::PriceMissing)?;
         let unit_amount_minor =
             to_minor_units(price, &currency).map_err(OfferResolutionError::from_money)?;
+        if unit_amount_minor < 0 {
+            return Err(OfferResolutionError::InvalidMoney(
+                MoneyError::NegativeAmount.to_string(),
+            ));
+        }
         let availability = availability_of(revision, now);
         Ok(Self {
             offer_code: revision.offer_code.clone(),
@@ -358,7 +364,7 @@ impl PublicOffer {
     }
 }
 
-fn list_is_current(revision: &PublishedOfferRevision, now: DateTime<Utc>) -> bool {
+pub(super) fn list_is_current(revision: &PublishedOfferRevision, now: DateTime<Utc>) -> bool {
     let day = now.date_naive();
     if let Some(from) = revision.price_list_valid_from {
         if day < from {

@@ -1,7 +1,7 @@
 //! Single offer resolver shared by store, signup, plan comparison, quotes and checkout.
 
 use super::money::{currency_exponent, normalize_currency, to_minor_units, MoneyError};
-use super::offer::{BillingPeriod, PublishedOfferRevision};
+use super::offer::{list_is_current, BillingPeriod, PublishedOfferRevision};
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
@@ -39,7 +39,7 @@ pub enum OfferResolutionError {
 }
 
 impl OfferResolutionError {
-    fn from_money(error: MoneyError) -> Self {
+    pub(crate) fn from_money(error: MoneyError) -> Self {
         match error {
             MoneyError::UnsupportedCurrency(c) => Self::UnsupportedCurrency(c),
             other => Self::InvalidMoney(other.to_string()),
@@ -79,11 +79,13 @@ pub fn resolve_offer(
         });
     }
 
-    // Same seller + SKU + period; the latest revision of each offer code wins.
+    // Same seller + SKU + period; the latest revision of each offer code wins
+    // even when the newest revision changed currency or availability, so an
+    // older superseded revision can never keep pricing.
     let mut latest_by_code: std::collections::BTreeMap<String, &PublishedOfferRevision> =
         std::collections::BTreeMap::new();
     let mut any_for_sku = false;
-    let mut any_for_currency = false;
+    let mut found_currencies: Vec<String> = Vec::new();
     for revision in revisions {
         if revision.seller_branch_id != request.seller_branch_id {
             continue;
@@ -95,10 +97,10 @@ pub fn resolve_offer(
             continue;
         }
         any_for_sku = true;
-        if normalize_currency(&revision.currency) != expected_currency {
-            continue;
+        let currency = normalize_currency(&revision.currency);
+        if currency != expected_currency && !found_currencies.contains(&currency) {
+            found_currencies.push(currency);
         }
-        any_for_currency = true;
         match latest_by_code.get(&revision.offer_code) {
             Some(existing) if existing.revision >= revision.revision => {}
             _ => {
@@ -109,10 +111,12 @@ pub fn resolve_offer(
     if !any_for_sku {
         return Err(OfferResolutionError::OfferNotFound);
     }
-    if !any_for_currency {
+    latest_by_code.retain(|_, revision| normalize_currency(&revision.currency) == expected_currency);
+    if latest_by_code.is_empty() {
+        found_currencies.sort();
         return Err(OfferResolutionError::CurrencyMismatch {
             expected: expected_currency,
-            found: String::new(),
+            found: found_currencies.join(","),
         });
     }
 

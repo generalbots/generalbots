@@ -97,6 +97,79 @@ fn currency_and_on_behalf_requirements_are_enforced() {
 }
 
 #[test]
+fn registry_replaces_scoped_mappings_and_rejects_blank_scope() {
+    let seller = Uuid::from_bytes([1; 16]);
+    let customer = Uuid::from_bytes([9; 16]);
+    let offer = Uuid::from_bytes([4; 16]);
+    let mut registry = SettlementRegistry::new();
+
+    let mut price = ProcessorPriceMapping {
+        provider_branch_id: seller,
+        account_reference: "acct_a".into(),
+        environment: SettlementEnvironment::Test,
+        offer_id: offer,
+        offer_revision: 2,
+        currency: "USD".into(),
+        interval: "monthly".into(),
+        processor_price_id: "price_old".into(),
+    };
+    registry.register_processor_price(price.clone());
+    price.processor_price_id = "price_new".into();
+    registry.register_processor_price(price.clone());
+    assert_eq!(registry.processor_prices.len(), 1);
+    assert_eq!(
+        registry
+            .processor_price_for(
+                seller,
+                "acct_a",
+                SettlementEnvironment::Test,
+                offer,
+                2,
+                "usd",
+                "monthly",
+            )
+            .map(|mapping| mapping.processor_price_id.as_str()),
+        Some("price_new")
+    );
+    let mut blank_account = price;
+    blank_account.account_reference = " ".into();
+    assert!(!price_mapping_matches(
+        &blank_account,
+        seller,
+        " ",
+        SettlementEnvironment::Test,
+        offer,
+        2,
+        "usd",
+        "monthly"
+    ));
+
+    let mut customer_mapping = ProcessorCustomerMapping {
+        provider_branch_id: seller,
+        account_reference: "acct_a".into(),
+        environment: SettlementEnvironment::Test,
+        customer_branch_id: customer,
+        processor_customer_id: "cus_old".into(),
+    };
+    registry.register_customer_mapping(customer_mapping.clone());
+    customer_mapping.processor_customer_id = "cus_new".into();
+    registry.register_customer_mapping(customer_mapping);
+    assert_eq!(registry.customer_mappings.len(), 1);
+    assert_eq!(
+        registry
+            .customer_mapping_for(
+                seller,
+                "acct_a",
+                SettlementEnvironment::Test,
+                customer,
+                "cus_new",
+            )
+            .map(|mapping| mapping.processor_customer_id.as_str()),
+        Some("cus_new")
+    );
+}
+
+#[test]
 fn customer_and_price_mappings_are_scoped_by_account_and_environment() {
     let seller = Uuid::from_bytes([1; 16]);
     let customer = Uuid::from_bytes([9; 16]);

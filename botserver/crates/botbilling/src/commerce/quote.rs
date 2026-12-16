@@ -4,7 +4,8 @@ use super::money::{
     apply_tax_rate, checked_add_minor, checked_mul_minor, currency_exponent, normalize_currency,
     MoneyError,
 };
-use super::offer::{BillingPeriod, PublishedOfferRevision, ResolvedOffer};
+use super::offer::{BillingPeriod, PublishedOfferRevision};
+use super::resolver::ResolvedOffer;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -295,8 +296,11 @@ pub fn compute_quote(input: QuoteInput) -> Result<QuoteSnapshot, QuoteError> {
     if input.discount_minor > subtotal {
         return Err(QuoteError::DiscountExceedsSubtotal);
     }
-    let discount_on_recurring = input.discount_minor.min(recurring_base);
-    let discount_on_one_time = input.discount_minor - discount_on_recurring;
+    // Apply discounts to one-time charges first (setup fees and one-time
+    // add-ons), then to recurring charges. Each taxable bucket is rounded
+    // once in minor units after the discount is allocated.
+    let discount_on_one_time = input.discount_minor.min(one_time_base);
+    let discount_on_recurring = input.discount_minor - discount_on_one_time;
     let recurring_after_discount = recurring_base - discount_on_recurring;
     let one_time_after_discount = one_time_base - discount_on_one_time;
     if input.discount_minor > 0 {

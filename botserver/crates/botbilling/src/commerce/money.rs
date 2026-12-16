@@ -321,6 +321,8 @@ mod tests {
         assert_eq!(from_minor_units(399, "JPY").map(|v| v.to_string()), Ok("399".into()));
         assert_eq!(format_minor(399, "USD"), Ok("3.99 USD".into()));
         assert_eq!(format_minor(5, "USD"), Ok("0.05 USD".into()));
+        assert_eq!(format_minor(1234, "KWD"), Ok("1.234 KWD".into()));
+        assert_eq!(format_minor(-5, "USD"), Ok("-0.05 USD".into()));
     }
 
     #[test]

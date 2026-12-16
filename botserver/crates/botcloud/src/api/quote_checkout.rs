@@ -286,14 +286,14 @@ pub(crate) async fn handle_quote_checkout(
             .create_customer(botbilling::stripe_integration::CreateCustomerParams {
                 email: body.email.clone(),
                 name: Some(customer_name.clone()),
-                organization_id: invoice_id,
+                organization_id: quote.customer_account_org_id,
                 metadata: HashMap::new(),
             })
             .await
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Stripe customer: {e}")))?;
         if let Err(error) = crate::payment_cards::persist_customer_mapping(
             &service,
-            quote.seller_branch_id,
+            quote.customer_account_branch_id,
             &stripe_customer.id,
             &body.email,
         ) {

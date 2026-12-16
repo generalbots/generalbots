@@ -194,6 +194,10 @@ fn retiry_keeps_history_but_removes_public_price_and_invalidates_only_provider()
     assert_eq!(store.resolve(&request(seller_a, "usd")).map(|r| r.unit_amount_minor), Ok(399));
     assert!(store.public_projection(seller_b, now()).is_empty());
     assert!(store.revision(seller_b, "shared-b", 1).is_some());
+    assert_eq!(
+        store.retire(seller_b, b, 1, now()),
+        Err(CloudOfferStoreError::AlreadyRetired)
+    );
 }
 
 #[test]
@@ -275,6 +279,72 @@ fn non_two_decimal_currency_public_price_uses_minor_units() {
     assert_eq!(public[0].unit_amount_minor, 399);
     assert_eq!(normalize_currency(&public[0].currency), "JPY");
     assert_eq!(public[0].availability, OfferAvailability::Available);
+}
+
+#[test]
+fn historical_revisions_survive_a_draft_code_rename() {
+    let seller = Uuid::new_v4();
+    let mut store = CloudOfferStore::new();
+    let id = publish(&mut store, seller, "shared-a", "USD", "3.99", None);
+    let record = store.record(id).expect("record").clone();
+    let mut renamed = record.draft.clone();
+    renamed.offer_code = "shared-b".into();
+    let mut source = record.source.clone();
+    source.unit_price = dec("4.99");
+    store
+        .update_draft(seller, id, 1, renamed, source, now())
+        .expect("rename draft");
+    let outcome = store.publish(seller, id, 1, now()).expect("publish rev 2");
+    assert_eq!(outcome.revision.revision, 2);
+
+    assert_eq!(
+        store
+            .revision(seller, "shared-a", 1)
+            .and_then(|rev| rev.unit_price.as_ref())
+            .map(|price| price.to_string()),
+        Some("3.99".into())
+    );
+    assert_eq!(
+        store
+            .revision(seller, "shared-b", 2)
+            .and_then(|rev| rev.unit_price.as_ref())
+            .map(|price| price.to_string()),
+        Some("4.99".into())
+    );
+    assert!(store.revision(seller, "shared-b", 1).is_none());
+    assert_eq!(store.revision_for_offer(seller, id, 1).map(|rev| rev.revision), Some(1));
+    assert_eq!(store.revision_for_offer(seller, id, 2).map(|rev| rev.revision), Some(2));
+    assert!(store.revision_for_offer(seller, Uuid::new_v4(), 1).is_none());
+    assert_eq!(
+        store.resolve(&request(seller, "usd")).map(|resolved| resolved.revision.revision),
+        Ok(2)
+    );
+}
+
+#[test]
+fn legacy_seed_failure_is_not_recorded_as_seeded() {
+    let seller = Uuid::new_v4();
+    let other = Uuid::new_v4();
+    let mut store = CloudOfferStore::new();
+    let seed = legacy_offer_seeds()
+        .into_iter()
+        .next()
+        .expect("legacy seed");
+    let draft = bind_draft(draft(&seed.offer_code, &seed.currency), seller);
+    let mut invalid_source = source(seller, &seed.currency, "3.99", None);
+    invalid_source.price_list_branch_id = other;
+    let binding = LegacySeedBinding {
+        draft,
+        source: invalid_source,
+    };
+    assert_eq!(
+        store.seed_legacy_once(seller, vec![binding], now()),
+        Err(CloudOfferStoreError::Validation(
+            OfferValidationError::PriceListNotInSellerBranch
+        ))
+    );
+    assert!(!store.is_legacy_seeded(seller));
+    assert!(store.offers_for_seller(seller).is_empty());
 }
 
 #[test]

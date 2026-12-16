@@ -32,6 +32,13 @@ fn normalized_code(code: &str) -> String {
     code.trim().to_ascii_lowercase()
 }
 
+fn normalized_group(group: Option<&str>) -> Option<String> {
+    group
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_ascii_lowercase)
+}
+
 impl CloudOfferStore {
     pub fn new() -> Self {
         Self::default()
@@ -172,12 +179,16 @@ impl CloudOfferStore {
             if let CloudOfferStoreError::Validation(_) = self.validate_record_projection(other) {
                 continue;
             }
-            let same_target = other.draft.sku.eq_ignore_ascii_case(record.draft.sku.trim())
+            let same_target = other
+                .draft
+                .sku
+                .trim()
+                .eq_ignore_ascii_case(record.draft.sku.trim())
                 && other.draft.period == record.draft.period
                 && botbilling::commerce::normalize_currency(&other.draft.currency)
                     == botbilling::commerce::normalize_currency(&record.draft.currency);
-            let same_group = other.source.price_list_customer_group
-                == record.source.price_list_customer_group;
+            let same_group = normalized_group(other.source.price_list_customer_group.as_deref())
+                == normalized_group(record.source.price_list_customer_group.as_deref());
             let record_end = record
                 .draft
                 .effective_until
@@ -285,6 +296,9 @@ impl CloudOfferStore {
                 current: record.current_revision,
             });
         }
+        if record.state == OfferLifecycleState::Retired {
+            return Err(CloudOfferStoreError::AlreadyRetired);
+        }
         if record.state != OfferLifecycleState::Published {
             return Err(CloudOfferStoreError::NotPublished);
         }
@@ -306,20 +320,55 @@ impl CloudOfferStore {
     }
 
     /// Historical revision lookup. Retired and superseded revisions remain
-    /// readable forever; they are immutable.
+    /// readable forever; they are immutable. Renaming a draft code does not
+    /// hide the revisions published under the previous code.
     pub fn revision(
         &self,
         seller_branch_id: Uuid,
         offer_code: &str,
         revision: u64,
     ) -> Option<&PublishedOfferRevision> {
-        let offer_id = *self
+        let code = normalized_code(offer_code);
+        if let Some(offer_id) = self
             .by_seller_code
-            .get(&(seller_branch_id, normalized_code(offer_code)))?;
+            .get(&(seller_branch_id, code.clone()))
+        {
+            if let Some(found) = self.revisions.get(offer_id).and_then(|revisions| {
+                revisions.iter().find(|candidate| {
+                    candidate.revision == revision
+                        && normalized_code(&candidate.offer_code) == code
+                })
+            }) {
+                return Some(found);
+            }
+        }
+        self.offers
+            .values()
+            .filter(|record| record.seller_branch_id == seller_branch_id)
+            .filter_map(|record| self.revisions.get(&record.offer_id))
+            .flat_map(|revisions| revisions.iter())
+            .find(|candidate| {
+                candidate.revision == revision
+                    && normalized_code(&candidate.offer_code) == code
+            })
+    }
+
+    /// Historical revision lookup by immutable offer identity, used by the
+    /// authenticated revision endpoint so a draft rename never breaks history.
+    pub fn revision_for_offer(
+        &self,
+        seller_branch_id: Uuid,
+        offer_id: Uuid,
+        revision: u64,
+    ) -> Option<&PublishedOfferRevision> {
+        let record = self.offers.get(&offer_id)?;
+        if record.seller_branch_id != seller_branch_id {
+            return None;
+        }
         self.revisions
             .get(&offer_id)?
             .iter()
-            .find(|r| r.revision == revision)
+            .find(|candidate| candidate.revision == revision)
     }
 
     /// Current published revisions of one seller, including customer-specific

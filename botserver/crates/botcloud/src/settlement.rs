@@ -178,7 +178,10 @@ pub fn customer_mapping_matches(
     matches!(
         mapping,
         Some(mapping)
-            if mapping.provider_branch_id == provider_branch_id
+            if !provider_branch_id.is_nil()
+                && !account_reference.trim().is_empty()
+                && !processor_customer_id.trim().is_empty()
+                && mapping.provider_branch_id == provider_branch_id
                 && mapping.account_reference == account_reference
                 && mapping.environment == environment
                 && mapping.customer_branch_id == customer_branch_id
@@ -210,14 +213,16 @@ pub fn price_mapping_matches(
     currency: &str,
     interval: &str,
 ) -> bool {
-    mapping.provider_branch_id == provider_branch_id
+    !provider_branch_id.is_nil()
+        && !account_reference.trim().is_empty()
+        && !mapping.processor_price_id.trim().is_empty()
+        && mapping.provider_branch_id == provider_branch_id
         && mapping.account_reference == account_reference
         && mapping.environment == environment
         && mapping.offer_id == offer_id
         && mapping.offer_revision == offer_revision
         && normalize_currency(&mapping.currency) == normalize_currency(currency)
-        && mapping.interval.eq_ignore_ascii_case(interval)
-        && !mapping.processor_price_id.trim().is_empty()
+        && mapping.interval.eq_ignore_ascii_case(interval.trim())
 }
 
 #[derive(Debug, Default, Clone)]
@@ -239,10 +244,25 @@ impl SettlementRegistry {
     }
 
     pub fn register_processor_price(&mut self, mapping: ProcessorPriceMapping) {
+        self.processor_prices.retain(|existing| {
+            existing.provider_branch_id != mapping.provider_branch_id
+                || existing.account_reference != mapping.account_reference
+                || existing.environment != mapping.environment
+                || existing.offer_id != mapping.offer_id
+                || existing.offer_revision != mapping.offer_revision
+                || normalize_currency(&existing.currency) != normalize_currency(&mapping.currency)
+                || !existing.interval.eq_ignore_ascii_case(mapping.interval.trim())
+        });
         self.processor_prices.push(mapping);
     }
 
     pub fn register_customer_mapping(&mut self, mapping: ProcessorCustomerMapping) {
+        self.customer_mappings.retain(|existing| {
+            existing.provider_branch_id != mapping.provider_branch_id
+                || existing.account_reference != mapping.account_reference
+                || existing.environment != mapping.environment
+                || existing.customer_branch_id != mapping.customer_branch_id
+        });
         self.customer_mappings.push(mapping);
     }
 

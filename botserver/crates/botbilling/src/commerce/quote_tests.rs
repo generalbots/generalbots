@@ -196,12 +196,38 @@ fn invalid_currency_addon_discount_and_expiry_are_typed_errors() {
 }
 
 #[test]
+fn discount_is_applied_to_one_time_charges_before_recurring() {
+    let mut req = input(revision(BillingPeriod::Monthly, "3.99", 0), 399);
+    req.setup_fee_minor = 200;
+    req.discount_minor = 50;
+    let quote = compute_quote(req).expect("discounted quote");
+    // Recurring 399 unchanged; one-time 200 - 50 = 150.
+    // Tax: 399 * 7.5% = 29.925 -> 30; 150 * 7.5% = 11.25 -> 11.
+    assert_eq!(quote.recurring_amount_minor, 429);
+    assert_eq!(quote.tax_minor, 41);
+    assert_eq!(quote.total_minor, 590);
+    let discount_line = quote
+        .lines
+        .iter()
+        .find(|line| line.kind == QuoteLineKind::Discount)
+        .expect("discount line");
+    assert!(!discount_line.recurring);
+}
+
+#[test]
 fn price_change_requires_renewed_consent_and_expiry_is_enforced() {
     let original = compute_quote(input(revision(BillingPeriod::Monthly, "3.99", 0), 399))
         .expect("original quote");
     let changed = compute_quote(input(revision(BillingPeriod::Monthly, "3.99", 0), 499))
         .expect("changed quote");
     assert!(original.requires_renewed_consent_for(&changed));
+    let mut exempt = original.clone();
+    exempt.tax_status = TaxStatus::Exempt;
+    exempt.tax_minor = 0;
+    exempt.total_minor = 399;
+    exempt.due_now_minor = 399;
+    exempt.recurring_amount_minor = 399;
+    assert!(original.requires_renewed_consent_for(&exempt));
     assert!(!original.requires_renewed_consent_for(&original));
     assert!(!original.is_zero_value());
     assert!(original.is_expired(now() + chrono::Duration::minutes(31)));

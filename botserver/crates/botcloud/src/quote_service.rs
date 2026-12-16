@@ -137,6 +137,12 @@ impl QuoteService {
         if updated.quote_id != quote_id {
             return Err(QuoteServiceError::QuoteNotFound);
         }
+        if updated.customer_account_branch_id != current.customer_account_branch_id
+            || updated.customer_account_org_id != current.customer_account_org_id
+            || updated.seller_branch_id != current.seller_branch_id
+        {
+            return Err(QuoteServiceError::Refused(QuoteRefusal::AccountMismatch));
+        }
         let next_revision = current.quote_revision.saturating_add(1);
         updated.quote_revision = next_revision;
         updated.status = QuoteStatus::Review;
@@ -164,7 +170,9 @@ impl QuoteService {
         if let Some(existing_order_id) = self.idempotency_orders.get(key).copied() {
             if let Some(order) = self.orders.get(&existing_order_id) {
                 if order.quote_id == request.quote_id
+                    && order.quote_revision == request.quote_revision
                     && order.customer_account_branch_id == request.account_branch_id
+                    && order.customer_account_org_id == request.account_org_id
                 {
                     let quote = self
                         .quotes
@@ -334,10 +342,9 @@ impl QuoteService {
             return Err(QuoteServiceError::Refused(QuoteRefusal::OrderNotPayable));
         }
         if let Some(existing) = order.invoice_id {
-            if existing == request.invoice_id {
-                return Ok(order);
+            if existing != request.invoice_id {
+                return Err(QuoteServiceError::Refused(QuoteRefusal::InvoiceAlreadyBound));
             }
-            return Err(QuoteServiceError::Refused(QuoteRefusal::InvoiceAlreadyBound));
         }
         let consistent = order.seller_branch_id == request.issuer_branch_id
             && order.customer_account_branch_id == request.customer_branch_id
@@ -349,6 +356,9 @@ impl QuoteService {
             && order.due_now_minor == request.amount_due_minor;
         if !consistent {
             return Err(QuoteServiceError::Refused(QuoteRefusal::InvoiceMismatch));
+        }
+        if order.invoice_id == Some(request.invoice_id) {
+            return Ok(order);
         }
         let updated = self
             .orders
@@ -396,9 +406,7 @@ impl QuoteService {
             .get_mut(&order_id)
             .ok_or(QuoteServiceError::Refused(QuoteRefusal::OrderNotFound))?;
         updated.processor_session_id = Some(processor_session_id.to_string());
-        if updated.status == OrderStatus::Draft {
-            updated.status = OrderStatus::AwaitingPayment;
-        }
+        updated.status = OrderStatus::AwaitingPayment;
         Ok(updated.clone())
     }
 

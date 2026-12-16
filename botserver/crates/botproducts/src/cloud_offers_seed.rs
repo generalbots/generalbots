@@ -33,7 +33,19 @@ impl CloudOfferStore {
             }
             match self.create_draft(seller_branch_id, binding.draft, binding.source, now) {
                 Ok(id) => created.push(id),
-                Err(error) => return Err(error),
+                Err(error) => {
+                    for created_id in created.drain(..) {
+                        if let Some(record) = self.offers.remove(&created_id) {
+                            let key = (
+                                record.seller_branch_id,
+                                normalized_code(&record.draft.offer_code),
+                            );
+                            self.by_seller_code.remove(&key);
+                        }
+                        self.revisions.remove(&created_id);
+                    }
+                    return Err(error);
+                }
             }
         }
         self.legacy_seeded_sellers.insert(seller_branch_id);

@@ -305,6 +305,47 @@ fn price_change_before_commit_supersedes_but_accepted_quote_cannot_be_repriced()
 }
 
 #[test]
+fn idempotency_key_is_bound_to_account_org_and_quote_revision() {
+    let mut service = QuoteService::new();
+    let q = service.create_quote(quote("3.99", "shared", 0, 399)).expect("quote");
+    let prof = profile();
+    let price = processor_price();
+    let first = service
+        .confirm_quote(paid_request(&q, "idem-bound", &prof, &price))
+        .expect("first confirmation");
+    let mut wrong_org = paid_request(&q, "idem-bound", &prof, &price);
+    wrong_org.account_org_id = Uuid::new_v4();
+    assert_eq!(
+        service.confirm_quote(wrong_org),
+        Err(QuoteServiceError::Refused(QuoteRefusal::IdempotencyKeyReuse))
+    );
+    let mut wrong_revision = paid_request(&q, "idem-bound", &prof, &price);
+    wrong_revision.quote_revision = 9;
+    assert_eq!(
+        service.confirm_quote(wrong_revision),
+        Err(QuoteServiceError::Refused(QuoteRefusal::IdempotencyKeyReuse))
+    );
+    assert_eq!(service.get_order(first.order.order_id), Some(&first.order));
+}
+
+#[test]
+fn supersede_rejects_a_quote_moved_to_another_account() {
+    let mut service = QuoteService::new();
+    let old = service.create_quote(quote("3.99", "shared", 0, 399)).expect("old quote");
+    let mut moved = quote("4.99", "shared", 0, 499);
+    moved.quote_id = old.quote_id;
+    moved.customer_account_branch_id = Uuid::new_v4();
+    assert_eq!(
+        service.supersede_uncommitted(old.quote_id, moved),
+        Err(QuoteServiceError::Refused(QuoteRefusal::AccountMismatch))
+    );
+    assert_eq!(
+        service.get_quote(old.quote_id).map(|quote| quote.quote_revision),
+        Some(1)
+    );
+}
+
+#[test]
 fn invoice_and_payment_binding_reject_mismatches_and_stay_idempotent() {
     let mut service = QuoteService::new();
     let q = service.create_quote(quote("3.99", "shared", 0, 399)).expect("quote");
@@ -339,6 +380,10 @@ fn invoice_and_payment_binding_reject_mismatches_and_stay_idempotent() {
         .attach_invoice(attach(invoice_id, 2, 429))
         .expect("idempotent invoice");
     assert_eq!(repeated.invoice_id, Some(invoice_id));
+    assert_eq!(
+        service.attach_invoice(attach(invoice_id, 2, 430)),
+        Err(QuoteServiceError::Refused(QuoteRefusal::InvoiceMismatch))
+    );
     assert_eq!(
         service.attach_invoice(attach(Uuid::new_v4(), 2, 429)),
         Err(QuoteServiceError::Refused(QuoteRefusal::InvoiceAlreadyBound))

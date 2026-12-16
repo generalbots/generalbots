@@ -1,6 +1,6 @@
 //! Immutable quote snapshot and its pure validation helpers.
 
-use super::quote::{QuoteError, QuoteStatus};
+use super::quote::{QuoteError, QuoteLine, QuoteStatus, TaxStatus};
 use super::offer::BillingPeriod;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
@@ -69,8 +69,16 @@ impl QuoteSnapshot {
             || self.offer_revision != updated.offer_revision
             || self.currency != updated.currency
             || self.quantity != updated.quantity
+            || self.period != updated.period
+            || self.subtotal_minor != updated.subtotal_minor
+            || self.discount_minor != updated.discount_minor
+            || self.tax_minor != updated.tax_minor
             || self.total_minor != updated.total_minor
             || self.due_now_minor != updated.due_now_minor
+            || self.recurring_amount_minor != updated.recurring_amount_minor
+            || self.next_charge_date != updated.next_charge_date
+            || self.trial_days != updated.trial_days
+            || self.tax_status != updated.tax_status
             || self.terms_version != updated.terms_version
     }
 

@@ -7,7 +7,7 @@ use botbilling::commerce::{
 };
 use serde::Deserialize;
 
-type OfferApiError = (StatusCode, Json<serde_json::Value>);
+pub type OfferApiError = (StatusCode, Json<serde_json::Value>);
 
 fn offer_error(status: StatusCode, code: &str, message: &str) -> OfferApiError {
     (
@@ -47,7 +47,7 @@ fn store_error(error: CloudOfferStoreError) -> OfferApiError {
 }
 
 #[derive(Debug, Deserialize)]
-pub(crate) struct CloudOfferDraftBody {
+pub struct CloudOfferDraftBody {
     pub offer_id: Option<Uuid>,
     pub expected_revision: Option<u64>,
     pub offer_code: String,
@@ -76,13 +76,13 @@ pub(crate) struct CloudOfferDraftBody {
 }
 
 #[derive(Debug, Deserialize)]
-pub(crate) struct OfferActionBody {
+pub struct OfferActionBody {
     pub offer_id: Uuid,
     pub expected_revision: u64,
 }
 
 #[derive(Debug, Deserialize)]
-pub(crate) struct OfferPreviewBody {
+pub struct OfferPreviewBody {
     pub offer_id: Uuid,
 }
 
@@ -140,7 +140,7 @@ fn load_source(
     })
 }
 
-pub(crate) async fn save_cloud_offer_draft(
+pub async fn save_cloud_offer_draft(
     State(state): State<Arc<ProductsState>>,
     headers: HeaderMap,
     Json(body): Json<CloudOfferDraftBody>,
@@ -212,7 +212,7 @@ pub(crate) async fn save_cloud_offer_draft(
     })))
 }
 
-pub(crate) async fn preview_cloud_offer(
+pub async fn preview_cloud_offer(
     State(state): State<Arc<ProductsState>>,
     headers: HeaderMap,
     Json(body): Json<OfferPreviewBody>,
@@ -246,7 +246,7 @@ pub(crate) async fn preview_cloud_offer(
     })))
 }
 
-pub(crate) async fn publish_cloud_offer(
+pub async fn publish_cloud_offer(
     State(state): State<Arc<ProductsState>>,
     headers: HeaderMap,
     Json(body): Json<OfferActionBody>,
@@ -273,7 +273,7 @@ pub(crate) async fn publish_cloud_offer(
     })))
 }
 
-pub(crate) async fn retire_cloud_offer(
+pub async fn retire_cloud_offer(
     State(state): State<Arc<ProductsState>>,
     headers: HeaderMap,
     Json(body): Json<OfferActionBody>,
@@ -296,7 +296,7 @@ pub(crate) async fn retire_cloud_offer(
     })))
 }
 
-pub(crate) async fn list_cloud_offers(
+pub async fn list_cloud_offers(
     State(state): State<Arc<ProductsState>>,
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, OfferApiError> {
@@ -325,7 +325,7 @@ pub(crate) async fn list_cloud_offers(
     Ok(Json(serde_json::json!({ "offers": offers })))
 }
 
-pub(crate) async fn get_cloud_offer_revision(
+pub async fn get_cloud_offer_revision(
     State(state): State<Arc<ProductsState>>,
     headers: HeaderMap,
     Path((offer_id, revision)): Path<(Uuid, u64)>,
@@ -340,7 +340,7 @@ pub(crate) async fn get_cloud_offer_revision(
         .filter(|record| record.seller_branch_id == seller_branch_id)
         .ok_or_else(|| offer_error(StatusCode::NOT_FOUND, "offer_not_found", "Offer not found"))?;
     let revision = store
-        .revision(seller_branch_id, &record.draft.offer_code, revision)
+        .revision_for_offer(seller_branch_id, record.offer_id, revision)
         .ok_or_else(|| offer_error(StatusCode::NOT_FOUND, "revision_not_found", "Offer revision not found"))?;
     Ok(Json(serde_json::json!({ "revision": revision })))
 }

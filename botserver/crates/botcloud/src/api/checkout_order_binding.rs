@@ -235,12 +235,12 @@ pub(crate) fn verify_order_checkout(
         return Err(OrderBindingRefusal::TermsVersionChanged);
     }
 
-    if binding.order_quote_id != binding.quote_id()
-        || binding.order_quote_revision != binding.quote_revision
-    {
+    if binding.order_quote_id != binding.quote_id() {
         return Err(OrderBindingRefusal::OrderQuoteMismatch);
     }
-    if binding.quote_revision != binding.requested_quote_revision {
+    if binding.order_quote_revision != binding.quote_revision
+        || binding.order_quote_revision != binding.requested_quote_revision
+    {
         return Err(OrderBindingRefusal::OrderQuoteRevisionMismatch);
     }
     if binding.order_offer_id != binding.quote_offer_id {

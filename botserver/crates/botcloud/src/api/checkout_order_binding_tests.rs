@@ -133,6 +133,18 @@ fn metadata_and_session_mismatches_are_typed() {
         verify_order_checkout(&binding),
         Err(OrderBindingRefusal::UnsupportedSessionMode)
     );
+    let mut binding = valid(&base_meta);
+    binding.order_quote_revision = 1;
+    assert_eq!(
+        verify_order_checkout(&binding),
+        Err(OrderBindingRefusal::OrderQuoteRevisionMismatch)
+    );
+    let mut binding = valid(&base_meta);
+    binding.order_quote_id = id(99);
+    assert_eq!(
+        verify_order_checkout(&binding),
+        Err(OrderBindingRefusal::OrderQuoteMismatch)
+    );
 }
 
 #[test]
