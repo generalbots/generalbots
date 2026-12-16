@@ -258,10 +258,14 @@
 }
 
 @media (max-width: 900px) {
-    .vibe-dialog.vibe-dialog-toolwindow.vibe-git-dialog {
+    /* Covers both the floating dialog opened from mobile Tools and the
+       tool-window host: neither may keep the 720px desktop minimum. */
+    .vibe-dialog.vibe-git-dialog {
         flex-direction: column;
         min-width: 0;
-        width: 100%;
+        width: min(720px, calc(100vw - 24px));
+        max-width: calc(100vw - 16px);
+        max-height: calc(100vh - 16px);
         overflow: hidden;
     }
 

@@ -31,6 +31,8 @@ check(/\.vibe-git-shell\s*\{[^}]*min-width:\s*0/.test(css),
   "the Git shell can shrink inside the containing window");
 check(/@media\s*\(max-width:\s*900px\)/.test(css),
   "the compact layout covers tablet-width windows, not only phones");
+check(/@media\s*\(max-width:\s*900px\)[\s\S]*?\.vibe-dialog\.vibe-git-dialog\s*\{[^}]*min-width:\s*0/.test(css),
+  "the compact rule also covers the floating dialog opened from mobile Tools");
 check(/@media\s*\(max-width:\s*900px\)[\s\S]*?\.vibe-git-shell\s*\{[^}]*flex-direction:\s*column/.test(css),
   "compact widths stack the review and commit panes");
 check(/@media\s*\(max-width:\s*900px\)[\s\S]*?\.vibe-git-commit-panel\s*\{[^}]*width:\s*100%/.test(css),
