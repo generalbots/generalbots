@@ -179,7 +179,8 @@ pub struct ParsedTestLog {
 
 fn normalize_rel(raw: &str) -> String {
     let mut parts: Vec<&str> = Vec::new();
-    for part in raw.replace('\\', "/").split('/') {
+    let normalized = raw.replace('\\', "/");
+    for part in normalized.split('/') {
         match part {
             "" | "." => {}
             ".." => {
