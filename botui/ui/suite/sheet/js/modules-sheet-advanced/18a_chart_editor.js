@@ -5,7 +5,7 @@ window.SheetChartEditor = (function () {
     row.style.cssText = "display:block;margin-bottom:8px;";
     const span = document.createElement("span");
     span.textContent = labelText;
-    span.style.cssText = "display:block;font-size: var(--id-text-xs);color:var(--sheet-fg,var(--id-ink));opacity:0.82;margin-bottom:3px;";
+    span.style.cssText = "display:block;font-size: var(--id-text-xs);color:var(--sheet-fg,var(--id-ink));margin-bottom:3px;";
     control.style.cssText =
       "width:100%;box-sizing:border-box;padding:5px 7px;border-radius: var(--id-radius-sm);" +
       "border:1px solid var(--sheet-border,var(--id-line));background:var(--sheet-bg,var(--id-paper));" +
@@ -42,11 +42,16 @@ window.SheetChartEditor = (function () {
 
     const typeSelect = document.createElement("select");
     typeSelect.id = "ssChartType";
-    [["bar", "Bar"], ["line", "Line"], ["pie", "Pie"]].forEach(function (pair) {
+    const typeOptions = [["bar", "Bar"], ["column", "Column"], ["line", "Line"], ["area", "Area"], ["pie", "Pie"], ["scatter", "Scatter"]];
+    const currentType = chart.chart_type || "bar";
+    if (!typeOptions.some(function (pair) { return pair[0] === currentType; })) {
+      typeOptions.push([currentType, currentType]);
+    }
+    typeOptions.forEach(function (pair) {
       const option = document.createElement("option");
       option.value = pair[0];
       option.textContent = pair[1];
-      if (chart.chart_type === pair[0]) option.selected = true;
+      if (currentType === pair[0]) option.selected = true;
       typeSelect.appendChild(option);
     });
 

@@ -70,12 +70,15 @@ pub(crate) fn resolve_values_checked(
         Ok(areas) => areas,
         Err(status) => return (Vec::new(), status),
     };
-    let mut values = Vec::new();
+    let mut out = Vec::new();
     for (ws_idx, r0, c0, r1, c1) in areas {
+        let Some(worksheet) = worksheets.get(ws_idx) else {
+            continue;
+        };
         for r in r0..=r1 {
             for c in c0..=c1 {
                 let key = format!("{r},{c}");
-                if let Some(cell) = worksheets[ws_idx].data.get(&key) {
+                if let Some(cell) = worksheet.data.get(&key) {
                     if let Some(num) = parse_number(cell) {
                         values.push(num);
                     }
@@ -101,10 +104,13 @@ pub(crate) fn resolve_range_labels(
     };
     let mut labels = Vec::new();
     for (ws_idx, r0, c0, r1, c1) in areas {
+        let Some(worksheet) = worksheets.get(ws_idx) else {
+            continue;
+        };
         for r in r0..=r1 {
             for c in c0..=c1 {
                 let key = format!("{r},{c}");
-                if let Some(cell) = worksheets[ws_idx].data.get(&key) {
+                if let Some(cell) = worksheet.data.get(&key) {
                     labels.push(cell.value.clone().unwrap_or_default());
                 }
             }
@@ -160,7 +166,12 @@ pub(super) fn resolve_areas(
                 Some(index) => index,
                 None => return Err(RangeStatus::MissingSheet),
             },
-            None => default_ws,
+            None => {
+                if worksheets.get(default_ws).is_none() {
+                    return Err(RangeStatus::MissingSheet);
+                }
+                default_ws
+            }
         };
         let Some((r0, c0, r1, c1)) = parse_range_bounds(cell_part) else {
             return Err(RangeStatus::MissingRange);
@@ -410,3 +421,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "chart_table_tests.rs"]
+mod table_tests;

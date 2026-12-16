@@ -13,6 +13,9 @@ mod regressions;
 #[cfg(test)]
 #[path = "suite_assets/tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "suite_assets/chart_contracts.rs"]
+mod chart_contracts;
 
 const ROOT: &str = "botui/ui/suite";
 const USAGE: &str =

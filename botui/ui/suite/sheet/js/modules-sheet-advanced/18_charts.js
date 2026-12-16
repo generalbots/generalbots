@@ -67,7 +67,6 @@
   }
 
   const LABEL_FILL = "var(--sheet-fg, var(--id-ink))";
-  const MUTED_FILL = "var(--sheet-muted, var(--id-muted))";
 
   function drawYAxis(svgParts, pad, plotH, max, w) {
     const ticks = 4;
@@ -199,6 +198,11 @@
     return parts.join("");
   }
 
+  function isRealId(value) {
+    var text = String(value == null ? "" : value).trim();
+    return text !== "" && text !== "current" && text !== "loading";
+  }
+
   function liveSheetId() {
     var inst = null;
     try {
@@ -207,19 +211,19 @@
     } catch (_) {
       inst = null;
     }
-    if (inst && inst.loadedSheet && inst.loadedSheet.id) return String(inst.loadedSheet.id);
-    if (inst && inst.sheetId) return String(inst.sheetId);
+    if (inst && inst.loadedSheet && isRealId(inst.loadedSheet.id)) return String(inst.loadedSheet.id);
+    if (inst && isRealId(inst.sheetId)) return String(inst.sheetId);
     if (window.SheetCharts && typeof window.SheetCharts.currentSheetId === "function") {
       var current = window.SheetCharts.currentSheetId();
-      if (current) return String(current);
+      if (isRealId(current)) return String(current);
     }
-    if (window.__LOADED_SHEET && window.__LOADED_SHEET.id) return String(window.__LOADED_SHEET.id);
-    if (window.__SHEET_INITIAL_ID) return String(window.__SHEET_INITIAL_ID);
+    if (window.__LOADED_SHEET && isRealId(window.__LOADED_SHEET.id)) return String(window.__LOADED_SHEET.id);
     try {
-      return sessionStorage.getItem("sheet_active_id") || "current";
-    } catch (_) {
-      return "current";
-    }
+      var stored = sessionStorage.getItem("sheet_active_id");
+      if (isRealId(stored)) return String(stored);
+    } catch (_) {}
+    if (isRealId(window.__SHEET_INITIAL_ID)) return String(window.__SHEET_INITIAL_ID);
+    return "current";
   }
 
   function sheetId() {
@@ -288,11 +292,12 @@
     };
     if (changes.chart_type) payload.chart_type = changes.chart_type;
     if (changes.title != null) payload.title = changes.title;
-    if (changes.data_range) payload.data_range = changes.data_range;
-    if (changes.label_range) payload.label_range = changes.label_range;
+    if (changes.data_range != null) payload.data_range = changes.data_range;
+    if (changes.label_range != null) payload.label_range = changes.label_range;
     return fetch("/api/sheet/chart/update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
       body: JSON.stringify(payload),
     })
       .then(function (r) { return r.json(); })
@@ -385,6 +390,7 @@
     layer.innerHTML = c.chart_type === "pie" ? pieChart(c, w, h) : c.chart_type === "line" ? lineChart(c, w, h) : barChart(c, w, h);
     g.bodyInner.appendChild(layer);
     makeInteractable(layer, c);
+    return layer;
   }
 
   function renderAll() {

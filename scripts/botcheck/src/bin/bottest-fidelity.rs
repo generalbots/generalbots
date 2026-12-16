@@ -3,6 +3,8 @@
 
 #[path = "bottest_support/mod.rs"]
 mod support;
+#[path = "bottest_fidelity/mod.rs"]
+mod office_fidelity;
 
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -608,6 +610,25 @@ fn compare_pair(
             )
         }
     };
+    let semantic = match office_fidelity::compare_files(original, roundtrip) {
+        Ok(c) => c,
+        Err(err) => {
+            let status = if err.starts_with("original:") {
+                "unreadable-original"
+            } else if err.starts_with("roundtrip:") {
+                "unreadable-roundtrip"
+            } else {
+                "invalid-package"
+            };
+            let mut entry = shell(relpath, kind, status, 0.0, false, None, &err);
+            if let Some(map) = entry.as_object_mut() {
+                map.insert("semantic_ok".to_string(), Value::Bool(false));
+                map.insert("deltas".to_string(), Value::Array(Vec::new()));
+            }
+            return entry;
+        }
+    };
+    let semantic_ok = semantic.passed();
     let mut features: Vec<Value> = Vec::new();
     let mut weighted = 0.0f64;
     let mut total_weight = 0.0f64;
@@ -657,20 +678,54 @@ fn compare_pair(
         };
         features.push(feature);
     }
+    let semantic_score = if semantic_ok { 1.0 } else { 0.0 };
+    weighted += semantic_score;
+    total_weight += 1.0;
+    let mut semantic_feature = Map::new();
+    map_insert(
+        &mut semantic_feature,
+        "name",
+        Value::String("semantic_contract".to_string()),
+    );
+    map_insert(
+        &mut semantic_feature,
+        "type",
+        Value::String("semantic".to_string()),
+    );
+    map_insert(
+        &mut semantic_feature,
+        "score",
+        number_from_f64(semantic_score),
+    );
+    map_insert(
+        &mut semantic_feature,
+        "status",
+        Value::String(if semantic_ok { "match" } else { "failed" }.to_string()),
+    );
+    features.push(Value::Object(semantic_feature));
     let score = if total_weight > 0.0 {
         round_places(weighted / total_weight, 6)
     } else {
         0.0
     };
-    shell(
+    let passed = score >= threshold && semantic_ok;
+    let mut entry = shell(
         relpath,
         kind,
         "matched",
         score,
-        score >= threshold,
+        passed,
         Some(features),
         "",
-    )
+    );
+    if let Some(map) = entry.as_object_mut() {
+        map.insert("semantic_ok".to_string(), Value::Bool(semantic_ok));
+        map.insert(
+            "deltas".to_string(),
+            Value::Array(semantic.deltas.iter().map(|d| d.to_value()).collect()),
+        );
+    }
+    entry
 }
 
 fn build_report(
@@ -717,6 +772,7 @@ fn build_report(
     let mut unreadable = 0i64;
     let mut passed_files = 0i64;
     let mut failed_files = 0i64;
+    let mut semantic_failures = 0i64;
     for e in &entries {
         let status = e
             .get("status")
@@ -727,6 +783,16 @@ fn build_report(
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
         let score = e.get("score").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let semantic_ok = if status == "matched" {
+            e.get("semantic_ok")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false)
+        } else {
+            false
+        };
+        if !semantic_ok {
+            semantic_failures += 1;
+        }
         sum_scores += score;
         if status == "matched" {
             matched += 1;
@@ -769,11 +835,24 @@ fn build_report(
         "files_failed",
         number_from_i64(failed_files),
     );
+    map_insert(
+        &mut summary,
+        "semantic_failures",
+        number_from_i64(semantic_failures),
+    );
     map_insert(&mut summary, "overall_score", number_from_f64(overall));
     map_insert(
         &mut summary,
         "passed",
-        Value::Bool(total > 0 && overall >= threshold),
+        Value::Bool(
+            total > 0
+                && overall >= threshold
+                && failed_files == 0
+                && missing == 0
+                && extra == 0
+                && unreadable == 0
+                && semantic_failures == 0,
+        ),
     );
     if !note.is_empty() {
         map_insert(&mut summary, "note", Value::String(note.to_string()));
@@ -1554,6 +1633,12 @@ fn self_test() -> bool {
             && render_markdown(&degraded_report).contains("FAIL"),
         "",
     );
+    check_result(
+        &mut results,
+        "semantic negative and harmless controls",
+        office_fidelity::self_test(),
+        "",
+    );
     println!("fixtures: {}", root.display());
     results.iter().all(|b| *b)
 }
@@ -1597,7 +1682,7 @@ fn parse_args(args: &[String]) -> Result<Opts, i32> {
             continue;
         }
         if arg == "-h" || arg == "--help" {
-            println!("usage: bottest-fidelity --original DIR --roundtrip DIR [--threshold F] [--text-weight F] [--json PATH] [--md PATH]\n       bottest-fidelity --self-test");
+            println!("usage: bottest-fidelity --original DIR --roundtrip DIR [--threshold F] [--text-weight F] [--json PATH] [--md PATH]\n       bottest-fidelity --self-test\n       bottest-fidelity verify-manifest --manifest PATH [--root DIR]\n       bottest-fidelity certify --manifest PATH --original DIR --roundtrip DIR [--json PATH] [--md PATH]\n       bottest-fidelity negative-controls --manifest PATH [--root DIR]");
             return Err(-1);
         }
         let (flag, inline) = match arg.split_once('=') {
@@ -1669,6 +1754,15 @@ fn write_text_file(path: &Path, text: &str) -> Result<(), String> {
 
 fn run() -> i32 {
     let mut args: Vec<String> = env::args().skip(1).collect();
+    if let Some(first) = args.first().cloned() {
+        if matches!(
+            first.as_str(),
+            "verify-manifest" | "certify" | "check-corpus" | "negative-controls"
+        ) {
+            args.remove(0);
+            return office_fidelity::run_cli(&first, &args);
+        }
+    }
     if let Some(first) = args.first().cloned() {
         match first.as_str() {
             "self-test" | "self_test" => {

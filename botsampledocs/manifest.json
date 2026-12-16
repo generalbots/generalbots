@@ -1,0 +1,498 @@
+{
+  "schema_version": 1,
+  "corpus": "botsampledocs",
+  "revision": "2026-12-16.1",
+  "issue": 4246,
+  "epic": 4245,
+  "status": "scaffolding",
+  "immutability": "Every pinned file is content-addressed by SHA-256. Consumers must copy it to an isolated working directory for open/edit/save probes and must never overwrite the pristine reference.",
+  "cache_resolution": {
+    "order": [
+      "BOTSAMPLEDOCS_CACHE/<sha256>/<basename>",
+      "repository local_path",
+      "source.repository at source.revision"
+    ],
+    "offline_after_fetch": true,
+    "missing_behavior": "fail-explicitly",
+    "folder_behavior": "A missing, hash-mismatched or structurally simplified fixture fails the required suite. The workday fallback is only used for language coverage and never silently replaces a complex case."
+  },
+  "reference_environment": {
+    "application": "Microsoft Office desktop (Word, Excel, PowerPoint)",
+    "build": null,
+    "os": null,
+    "locale_list": ["en-US", "pt-BR"],
+    "render": {
+      "scale": 1.0,
+      "format": "PNG",
+      "dpi": 144,
+      "status": "pin-required-before-native-certification"
+    },
+    "fonts": {
+      "pinned": false,
+      "reference_fonts": ["Calibri", "Carlito", "Cambria", "Arial"],
+      "note": "Record licensed font file hashes or reproducible legal installation instructions before accepting visual baselines."
+    }
+  },
+  "provenance": {
+    "repository": "generalbots/generalbots",
+    "revision": "81da013d4bae9bca8fdbcc8a7dbee8d5a92d7482",
+    "license": "Repository test fixtures; redistribution follows the repository LICENSE. All three are synthetic starter documents with no customer data.",
+    "personal_metadata_stripped": false,
+    "native_desktop_roundtrip": "not-run",
+    "note": "These three pinned starters are separate from the future combined DOCX-AGREEMENT-01, XLSX-CLOSE-01 and PPTX-BOARD-01 files authored in desktop Office."
+  },
+  "fallback_language_corpus": {
+    "repository": "generalbots/generalbots",
+    "revision": "8f03fa45c837242830dd77fa41d20f7dc48dd64c",
+    "catalog_url": "https://raw.githubusercontent.com/generalbots/generalbots/8f03fa45c837242830dd77fa41d20f7dc48dd64c/bottemplates/sample-workday/catalog.json",
+    "archive_url": "https://raw.githubusercontent.com/generalbots/generalbots/8f03fa45c837242830dd77fa41d20f7dc48dd64c/bottemplates/sample-workday/sample-workdays-10x10.zip",
+    "archive_sha256": "6346bc44f0427e5e46ac377ffafd79f1e20552a5bd896fd4d9793acc93790084",
+    "office_entries": 200,
+    "docx_entries": 100,
+    "xlsx_entries": 100,
+    "pptx_entries": 0,
+    "scope": "Preserve all 200 files for locale/language coverage only; never substitute them for a pinned complex case."
+  },
+  "cases": [
+    {
+      "id": "DOCX-RESUME-01",
+      "target_combined_case": "DOCX-AGREEMENT-01",
+      "format": "docx",
+      "status": "pinned-starter-native-pending",
+      "issues": [4245, 4246, 4247, 4248, 4255, 4256, 4257, 4258],
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "81da013d4bae9bca8fdbcc8a7dbee8d5a92d7482",
+        "path": "bottest/tests/fixtures/office-fidelity/Alex_Rivera_Resume_Futuristic.docx",
+        "local_path": "bottest/tests/fixtures/office-fidelity/Alex_Rivera_Resume_Futuristic.docx",
+        "sha256": "6c4bd777d19cad248c570ecbcca3e18159ba7665aff13379ea3297657c43310d",
+        "bytes": 39302,
+        "license": "Repository test fixture; synthetic; redistribution follows repository LICENSE.",
+        "locale": "en-US",
+        "producing_application": "unknown (original starter fixture; not generated in this harness)",
+        "metadata_note": "Hash is pinned before any metadata stripping; a stripped revision must get a new hash and manifest revision."
+      },
+      "expected_structure": {
+        "required_parts": [
+          "[Content_Types].xml",
+          "_rels/.rels",
+          "word/document.xml",
+          "word/_rels/document.xml.rels",
+          "word/styles.xml",
+          "word/numbering.xml",
+          "word/settings.xml"
+        ],
+        "required_relationships": [
+          {"owner": "word/document.xml", "type_suffix": "/styles", "target": "word/styles.xml"},
+          {"owner": "word/document.xml", "type_suffix": "/numbering", "target": "word/numbering.xml"},
+          {"owner": "word/document.xml", "type_suffix": "/settings", "target": "word/settings.xml"}
+        ],
+        "counts": {
+          "paragraphs": 61,
+          "tables": 7,
+          "cells": 34,
+          "sections": 1
+        },
+        "package_violations": []
+      },
+      "selectors": [
+        {"kind": "story", "part": "word/document.xml"},
+        {"kind": "table", "index": 0, "address": "word/document.xml:tbl[1]"},
+        {"kind": "section", "index": 0, "part": "word/document.xml"}
+      ],
+      "edit": {
+        "applied": false,
+        "description": "No-edit save control for the pinned starter. The combined DOCX-AGREEMENT-01 edit is TERM-12 -> TERM-18.",
+        "allowed_deltas": []
+      },
+      "native_expected": {
+        "status": "not-run",
+        "no_edit_save_sha256": null,
+        "edited_save_sha256": null,
+        "accept_all_sha256": null,
+        "reject_all_sha256": null,
+        "page_count": null,
+        "visible_objects": null
+      },
+      "visual": {
+        "baseline": null,
+        "scale": 1.0,
+        "tolerances": {"page_count": 0, "clipping": 0},
+        "approved_by": null,
+        "note": "Independent reviewer approval is required before replacing a baseline."
+      },
+      "results": {
+        "open_verified": "not run",
+        "round_trip_verified": "not run",
+        "protected_read_only": "not run",
+        "failed": false,
+        "not_run_reason": "Desktop Office and product routes are not available in the offline botcheck harness."
+      }
+    },
+    {
+      "id": "XLSX-PAINEL-01",
+      "target_combined_case": "XLSX-CLOSE-01",
+      "format": "xlsx",
+      "status": "pinned-starter-native-pending",
+      "issues": [4245, 4246, 4247, 4249, 4251, 4252, 4253, 4254, 4262, 4264],
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "81da013d4bae9bca8fdbcc8a7dbee8d5a92d7482",
+        "path": "bottest/tests/fixtures/office-fidelity/Painel_Financeiro_Completo.xlsx",
+        "local_path": "bottest/tests/fixtures/office-fidelity/Painel_Financeiro_Completo.xlsx",
+        "sha256": "39e3e650a0fd430cb76424c947acb028344a2d0d402df499d548923b6192a33b",
+        "bytes": 54128,
+        "license": "Repository test fixture; synthetic; redistribution follows repository LICENSE.",
+        "locale": "pt-BR",
+        "producing_application": "unknown (original starter fixture; not generated in this harness)",
+        "metadata_note": "Pivot-labelled sheets do not exercise native pivot caches; see issue #4254."
+      },
+      "expected_structure": {
+        "required_parts": [
+          "[Content_Types].xml",
+          "_rels/.rels",
+          "xl/workbook.xml",
+          "xl/_rels/workbook.xml.rels",
+          "xl/styles.xml",
+          "xl/theme/theme1.xml",
+          "xl/worksheets/sheet1.xml",
+          "xl/worksheets/sheet7.xml",
+          "xl/charts/chart1.xml",
+          "xl/charts/chart4.xml",
+          "xl/drawings/drawing1.xml"
+        ],
+        "required_relationships": [
+          {"owner": "xl/workbook.xml", "type_suffix": "/worksheet", "target": "xl/worksheets/sheet1.xml"},
+          {"owner": "xl/workbook.xml", "type_suffix": "/styles", "target": "xl/styles.xml"},
+          {"owner": "xl/worksheets/sheet1.xml", "type_suffix": "/drawing", "target": "xl/drawings/drawing1.xml"}
+        ],
+        "counts": {
+          "sheets": 7,
+          "cells": 6773,
+          "formulas": 1436,
+          "merges": 38,
+          "charts": 4
+        },
+        "package_violations": []
+      },
+      "selectors": [
+        {"kind": "sheet", "name": "Dashboard", "part": "xl/worksheets/sheet1.xml"},
+        {"kind": "sheet", "name": "Dados", "part": "xl/worksheets/sheet2.xml"},
+        {"kind": "chart", "part": "xl/charts/chart1.xml"},
+        {"kind": "formula_cell", "sheet": "Dashboard", "cell": "F7"}
+      ],
+      "edit": {
+        "applied": false,
+        "description": "No-edit save control for the pinned starter. The combined XLSX-CLOSE-01 edit raises the uniquely keyed first January posting by 1 and requires chart/pivot refresh.",
+        "allowed_deltas": []
+      },
+      "native_expected": {
+        "status": "not-run",
+        "no_edit_save_sha256": null,
+        "edited_save_sha256": null,
+        "print_areas": null,
+        "recalculated_values": null,
+        "page_count": null
+      },
+      "visual": {
+        "baseline": null,
+        "scale": 1.0,
+        "tolerances": {"page_count": 0, "print_area": 0},
+        "approved_by": null,
+        "note": "Record print ranges and render settings before native baseline approval."
+      },
+      "results": {
+        "open_verified": "not run",
+        "round_trip_verified": "not run",
+        "protected_read_only": "not run",
+        "failed": false,
+        "not_run_reason": "Desktop Excel and product routes are not available in the offline botcheck harness."
+      }
+    },
+    {
+      "id": "PPTX-NUTRITION-01",
+      "target_combined_case": "PPTX-BOARD-01",
+      "format": "pptx",
+      "status": "pinned-starter-native-pending",
+      "issues": [4245, 4246, 4247, 4250, 4259, 4260, 4261, 4263],
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "81da013d4bae9bca8fdbcc8a7dbee8d5a92d7482",
+        "path": "bottest/tests/fixtures/office-fidelity/Rice_and_Beans_Nutrition.pptx",
+        "local_path": "bottest/tests/fixtures/office-fidelity/Rice_and_Beans_Nutrition.pptx",
+        "sha256": "c93cbd2f6e7d9bb98350ba26c9af23a1674f33908316f33d0cff1c25ae4eeeb0",
+        "bytes": 3149431,
+        "license": "Repository test fixture; synthetic; redistribution follows repository LICENSE.",
+        "locale": "en-US",
+        "producing_application": "unknown (original starter fixture; not generated in this harness)",
+        "metadata_note": "No speaker notes or timing in this starter; the combined PPTX-BOARD-01 case adds them."
+      },
+      "expected_structure": {
+        "required_parts": [
+          "[Content_Types].xml",
+          "_rels/.rels",
+          "ppt/presentation.xml",
+          "ppt/_rels/presentation.xml.rels",
+          "ppt/slides/slide1.xml",
+          "ppt/slides/slide6.xml",
+          "ppt/slides/slide11.xml",
+          "ppt/slides/_rels/slide6.xml.rels",
+          "ppt/slideMasters/slideMaster1.xml",
+          "ppt/slideLayouts/slideLayout1.xml",
+          "ppt/slideLayouts/slideLayout11.xml",
+          "ppt/media/image2.jpg",
+          "ppt/media/image5.jpg"
+        ],
+        "required_relationships": [
+          {"owner": "ppt/presentation.xml", "type_suffix": "/slide", "target": "ppt/slides/slide1.xml"},
+          {"owner": "ppt/slides/slide6.xml", "type_suffix": "/image", "target": "ppt/media/image5.jpg"},
+          {"owner": "ppt/slides/slide6.xml", "type_suffix": "/image", "target": "ppt/media/image2.jpg"}
+        ],
+        "counts": {
+          "slides": 11,
+          "shapes": 180,
+          "pictures": 12,
+          "masters": 1,
+          "layouts": 11
+        },
+        "package_violations": []
+      },
+      "selectors": [
+        {"kind": "slide", "index": 6, "part": "ppt/slides/slide6.xml"},
+        {"kind": "picture", "part": "ppt/slides/slide6.xml", "shape_id": 6, "shape_name": "Picture 5"},
+        {"kind": "picture", "part": "ppt/slides/slide6.xml", "shape_id": 10, "shape_name": "Picture 9"}
+      ],
+      "edit": {
+        "applied": false,
+        "description": "No-edit save control for the pinned starter. The combined PPTX-BOARD-01 edit replaces Q3 review with Q4 review on the second visible slide.",
+        "allowed_deltas": []
+      },
+      "native_expected": {
+        "status": "not-run",
+        "no_edit_save_sha256": null,
+        "edited_save_sha256": null,
+        "slide_count": 11,
+        "notes_render_sha256": null
+      },
+      "visual": {
+        "baseline": null,
+        "scale": 1.0,
+        "tolerances": {"slide_count": 0, "clipping": 0, "font_fallback": []},
+        "approved_by": null,
+        "note": "Render each slide and notes page at fixed scale before approval."
+      },
+      "results": {
+        "open_verified": "not run",
+        "round_trip_verified": "not run",
+        "protected_read_only": "not run",
+        "failed": false,
+        "not_run_reason": "Desktop PowerPoint and product routes are not available in the offline botcheck harness."
+      }
+    }
+  ],
+  "planned_combined_cases": [
+    {
+      "id": "DOCX-AGREEMENT-01",
+      "format": "docx",
+      "status": "not-run-native-authoring-required",
+      "local_path": "botsampledocs/cases/DOCX-AGREEMENT-01.docx",
+      "sha256": null,
+      "required_structure": [
+        "three sections: portrait, landscape, portrait",
+        "first and even page headers",
+        "inherited footer",
+        "page fields",
+        "running clause numbers and cross-references",
+        "nested merged table spanning pages",
+        "footnote",
+        "floating image",
+        "comment crossing runs",
+        "tracked insertion and deletion",
+        "RTL and accented names"
+      ],
+      "required_parts": [
+        "word/document.xml",
+        "word/header1.xml",
+        "word/header2.xml",
+        "word/footer1.xml",
+        "word/footnotes.xml",
+        "word/comments.xml",
+        "word/settings.xml"
+      ],
+      "edit": {
+        "description": "Replace the unique plain clause token TERM-12 with TERM-18.",
+        "allowed_deltas": [
+          {"kind": "text_token_replacement", "part": "word/document.xml", "from": "TERM-12", "to": "TERM-18", "count": 1}
+        ],
+        "native_checks": [
+          "Reopen in Word and update fields/references.",
+          "Resolve an isolated copy with Accept All and compare with native branch.",
+          "Resolve a second isolated copy with Reject All and compare with native branch."
+        ]
+      },
+      "native_expected": {"accept_all_text": null, "reject_all_text": null, "page_count": null},
+      "visual": {"baseline": null, "scale": 1.0, "tolerances": {}},
+      "issues": [4248, 4255, 4256, 4257, 4258]
+    },
+    {
+      "id": "XLSX-CLOSE-01",
+      "format": "xlsx",
+      "status": "not-run-native-authoring-required",
+      "local_path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
+      "sha256": null,
+      "required_structure": [
+        "two fiscal years of dated transactions",
+        "hidden lookup tab",
+        "structured table",
+        "scoped names",
+        "shared formulas",
+        "validation and conditional formats",
+        "two real PivotTables sharing one cache",
+        "separate chart sheet",
+        "print titles, panes and combo chart"
+      ],
+      "required_parts": [
+        "xl/workbook.xml",
+        "xl/worksheets/sheet1.xml",
+        "xl/pivotCaches/pivotCacheDefinition1.xml",
+        "xl/pivotTables/pivotTable1.xml",
+        "xl/pivotTables/pivotTable2.xml",
+        "xl/chartsheets/sheet1.xml",
+        "xl/charts/chart1.xml"
+      ],
+      "edit": {
+        "description": "Increase the uniquely keyed first January posting by 1, then perform full recalculation and explicit pivot refresh.",
+        "allowed_deltas": [
+          {"kind": "xlsx_value_change", "sheet": "Transactions", "cell": "B7", "delta": 1}
+        ],
+        "native_checks": [
+          "Record exact cells, affected chart series and PivotTable group totals before and after.",
+          "Verify hidden lookup data and print preview."
+        ]
+      },
+      "native_expected": {"recalculated_values": null, "pivot_totals": null, "chart_series": null, "print_areas": null},
+      "visual": {"baseline": null, "scale": 1.0, "tolerances": {}},
+      "issues": [4249, 4251, 4252, 4253, 4254, 4262, 4264]
+    },
+    {
+      "id": "PPTX-BOARD-01",
+      "format": "pptx",
+      "status": "not-run-native-authoring-required",
+      "local_path": "botsampledocs/cases/PPTX-BOARD-01.pptx",
+      "sha256": null,
+      "required_structure": [
+        "two masters with different theme fonts",
+        "reused layout names",
+        "nonnumeric slide order",
+        "hidden slide",
+        "linked section navigation",
+        "nested rotated groups",
+        "timing targets",
+        "speaker notes and comments",
+        "editable embedded-workbook chart",
+        "SmartArt and cropped pictures"
+      ],
+      "required_parts": [
+        "ppt/presentation.xml",
+        "ppt/slideMasters/slideMaster1.xml",
+        "ppt/slideMasters/slideMaster2.xml",
+        "ppt/notesSlides/notesSlide1.xml",
+        "ppt/charts/chart1.xml",
+        "ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx",
+        "ppt/diagrams/data1.xml"
+      ],
+      "edit": {
+        "description": "Replace only Q3 review with Q4 review on the second visible slide.",
+        "allowed_deltas": [
+          {"kind": "text_token_replacement", "part": "ppt/slides/slide2.xml", "from": "Q3 review", "to": "Q4 review", "count": 1}
+        ],
+        "native_checks": [
+          "Check theme inheritance, navigation and notes pages in PowerPoint.",
+          "Check animation targets, chart data and SmartArt editability."
+        ]
+      },
+      "native_expected": {"theme_fonts": null, "timing_targets": null, "chart_data": null, "smartart_editable": null},
+      "visual": {"baseline": null, "scale": 1.0, "tolerances": {}},
+      "issues": [4250, 4259, 4260, 4261, 4263]
+    }
+  ],
+  "negative_controls": [
+    {
+      "id": "NEG-DOCX-CHANGED-HEADER",
+      "format": "docx",
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "8f03fa45c837242830dd77fa41d20f7dc48dd64c",
+        "archive_url": "https://raw.githubusercontent.com/generalbots/generalbots/8f03fa45c837242830dd77fa41d20f7dc48dd64c/bottemplates/sample-workday/sample-workdays-10x10.zip",
+        "archive_sha256": "6346bc44f0427e5e46ac377ffafd79f1e20552a5bd896fd4d9793acc93790084",
+        "member_hint": "finance/en/FIN-204 Fee review.docx",
+        "sha256": "9c3fe74a88f3e699e087ff08958c0099f7eee7b232e41a972d9f9052694190fa",
+        "local_path": null
+      },
+      "mutation": {
+        "kind": "xml_text_replace",
+        "part": "word/header1.xml",
+        "from": "FIN-204",
+        "to": "FIN-999"
+      },
+      "expected_diagnostic": {
+        "category": "header",
+        "parts": ["word/header1.xml"],
+        "must_include": ["word/header1.xml", "FIN-204", "FIN-999", "section"],
+        "require_nonzero_exit": true,
+        "reject_even_at_threshold_1": true
+      }
+    },
+    {
+      "id": "NEG-XLSX-WRONG-FORMULA",
+      "format": "xlsx",
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "8f03fa45c837242830dd77fa41d20f7dc48dd64c",
+        "archive_url": "https://raw.githubusercontent.com/generalbots/generalbots/8f03fa45c837242830dd77fa41d20f7dc48dd64c/bottemplates/sample-workday/sample-workdays-10x10.zip",
+        "archive_sha256": "6346bc44f0427e5e46ac377ffafd79f1e20552a5bd896fd4d9793acc93790084",
+        "member_hint": "finance/en/FIN-204 Daily review.xlsx",
+        "sha256": "ae68d63653ee2b02f5f37281b97446e4f5641f55715b957429e5cfc61e84a9d7",
+        "local_path": null
+      },
+      "mutation": {
+        "kind": "xlsx_formula_replace",
+        "part": "xl/worksheets/sheet1.xml",
+        "cell": "F7",
+        "from": "D7-E7",
+        "to": "D7+E7",
+        "keep_cached_value": "0"
+      },
+      "expected_diagnostic": {
+        "category": "formula",
+        "parts": ["xl/worksheets/sheet1.xml"],
+        "must_include": ["F7", "D7-E7", "D7+E7", "stale cache"],
+        "require_nonzero_exit": true,
+        "reject_even_at_threshold_1": true
+      }
+    },
+    {
+      "id": "NEG-PPTX-SWAPPED-PICTURES",
+      "format": "pptx",
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "81da013d4bae9bca8fdbcc8a7dbee8d5a92d7482",
+        "path": "bottest/tests/fixtures/office-fidelity/Rice_and_Beans_Nutrition.pptx",
+        "local_path": "bottest/tests/fixtures/office-fidelity/Rice_and_Beans_Nutrition.pptx",
+        "sha256": "c93cbd2f6e7d9bb98350ba26c9af23a1674f33908316f33d0cff1c25ae4eeeb0"
+      },
+      "mutation": {
+        "kind": "swap_relationship_targets",
+        "part": "ppt/slides/_rels/slide6.xml.rels",
+        "swap": ["../media/image5.jpg", "../media/image2.jpg"]
+      },
+      "expected_diagnostic": {
+        "category": "picture",
+        "parts": ["ppt/slides/slide6.xml"],
+        "must_include": ["ppt/slides/slide6.xml", "shape", "relationship", "sha256"],
+        "require_nonzero_exit": true,
+        "reject_even_at_threshold_1": true
+      }
+    }
+  ]
+}

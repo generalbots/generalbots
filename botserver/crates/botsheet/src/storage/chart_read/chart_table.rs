@@ -68,14 +68,8 @@ fn resolve_rect(
         .get(ws_idx)
         .map(|ws| ws.name.as_str())
         .unwrap_or("");
-    let header_row = (r0..=r1).any(|r| {
-        (c0..=c1).any(|c| {
-            let text = cell_text(worksheets, ws_idx, r, c);
-            !text.is_empty() && parse_number_text(&text).is_none()
-        })
-    }) && has_data_below_or_beside(r0, r1, c0, c1);
     let first_col_labels = c1 > c0
-        && (r0..=r1).any(|r| {
+        && (r0 + 1..=r1).any(|r| {
             let text = cell_text(worksheets, ws_idx, r, c0);
             !text.is_empty() && parse_number_text(&text).is_none()
         });
@@ -86,6 +80,11 @@ fn resolve_rect(
             series: Vec::new(),
         };
     }
+    let header_row = r1 > r0
+        && (first_data_col..=c1).any(|c| {
+            let text = cell_text(worksheets, ws_idx, r0, c);
+            !text.is_empty() && parse_number_text(&text).is_none()
+        });
     let first_data_row = if header_row { r0 + 1 } else { r0 };
     let labels = if first_col_labels {
         (first_data_row..=r1)
@@ -149,10 +148,6 @@ fn resolve_rect(
     RectResult { labels, series }
 }
 
-fn has_data_below_or_beside(r0: u32, r1: u32, c0: u32, c1: u32) -> bool {
-    r1 > r0 || c1 > c0
-}
-
 fn cell_text(worksheets: &[Worksheet], ws_idx: usize, row: u32, col: u32) -> String {
     let key = format!("{row},{col}");
     worksheets
@@ -199,10 +194,10 @@ fn format_ref(sheet_name: &str, r0: u32, c0: u32, r1: u32, c1: u32) -> String {
 }
 
 fn quote_sheet_name(name: &str) -> String {
-    if name
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '_')
-    {
+    let mut chars = name.chars();
+    let valid_start = matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_');
+    let valid_rest = chars.all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if valid_start && valid_rest {
         return name.to_string();
     }
     format!("'{}'", name.replace('\'', "''"))

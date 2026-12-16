@@ -19,7 +19,7 @@
     padding: 1px 5px;
     border-radius: var(--id-radius-sm);
     border: 1px solid var(--id-warn);
-    background: color-mix(in srgb, var(--id-ink) 88%, transparent);
+    background: var(--id-warn-bg, var(--sheet-bg-elevated, var(--id-surface-solid)));
     color: var(--id-warn-text);
     font: 9px system-ui, sans-serif;
     pointer-events: none;
@@ -33,7 +33,7 @@
     padding: 1px 4px;
     border: 1px solid var(--sheet-border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    background: color-mix(in srgb, var(--id-ink) 92%, transparent);
+    background: var(--sheet-bg-elevated, var(--id-surface-solid));
     color: var(--sheet-fg, var(--id-ink));
     font: 9px system-ui, sans-serif;
     cursor: pointer;
@@ -249,25 +249,25 @@
     color: var(--sheet-muted, var(--id-muted));
 }
 
-/* #4211 — the shared modal shell paints a fixed dark surface. The chart form
- * now keeps its labels and controls readable in both themes instead of using
- * a light-theme ink token on top of that dark panel. */
+/* #4211 — the shared modal shell paints a fixed dark surface through inline
+ * styles, so the chart modal must override those properties with important
+ * declarations to keep labels and controls readable in both themes. */
 #chart-modal .ss-modal-content {
-    background: var(--sheet-bg-elevated, var(--id-surface-solid));
-    border-color: var(--sheet-border, var(--id-line));
-    color: var(--sheet-fg, var(--id-ink));
+    background: var(--sheet-bg-elevated, var(--id-surface-solid)) !important;
+    border-color: var(--sheet-border, var(--id-line)) !important;
+    color: var(--sheet-fg, var(--id-ink)) !important;
 }
 
 #chart-modal .ss-modal-header {
-    border-bottom-color: var(--sheet-border, var(--id-line));
+    border-bottom-color: var(--sheet-border, var(--id-line)) !important;
 }
 
 #chart-modal .ss-modal-header h3 {
-    color: var(--sheet-fg, var(--id-ink));
+    color: var(--sheet-fg, var(--id-ink)) !important;
 }
 
 #chart-modal .ss-modal-header button {
-    color: var(--sheet-muted, var(--id-muted));
+    color: var(--sheet-muted, var(--id-muted)) !important;
 }
 
 .gb-chart-form {

@@ -1,0 +1,15 @@
+//! Office fidelity corpus certifier (#4246/#4247).
+//!
+//! Exposes semantic package comparison to the legacy `bottest-fidelity`
+//! comparator and the manifest/case/negative-control commands.
+
+pub mod certify;
+pub mod package;
+pub mod xml;
+
+pub use certify::{run_cli, self_test};
+pub use package::{
+    apply_allowed_deltas, compare_files, compare_files_with_allowance, compare_packages,
+    kind_from_path, load_package_bytes, load_package_path, structural_counts,
+    validate_expected_structure, Delta, Package, SemanticComparison,
+};

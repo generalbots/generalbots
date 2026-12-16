@@ -52,10 +52,49 @@ pub(super) fn datasets_from_resolved(
 
 pub(super) fn raw_type_for(chart_type: &str) -> &'static str {
     match chart_type.trim().to_ascii_lowercase().as_str() {
-        "line" | "area" | "scatter" | "radar" => "lineChart",
-        "pie" | "donut" | "doughnut" => "pieChart",
+        "line" | "line_chart" => "lineChart",
+        "area" | "area_chart" => "areaChart",
+        "scatter" | "scatter_chart" => "scatterChart",
+        "radar" | "radar_chart" => "radarChart",
+        "pie" | "pie_chart" => "pieChart",
+        "donut" | "doughnut" | "donut_chart" | "doughnut_chart" => "doughnutChart",
         "column" => "colChart",
         _ => "barChart",
+    }
+}
+
+/// Builds the workbook-backed chart definition for a newly created chart so
+/// named series, source-sheet references and Excel bindings survive later
+/// edits, refreshes and export (#4214).
+pub(super) fn definition_from_resolved(
+    chart_type: &str,
+    title: &str,
+    position: &ChartPosition,
+    resolved: &ResolvedChartData,
+    part_index: usize,
+) -> ChartDefinition {
+    let to_col = position.col + (position.width / 64).max(4);
+    let to_row = position.row + (position.height / 20).max(8);
+    ChartDefinition {
+        part: format!("xl/charts/chart{}.xml", part_index.max(1)),
+        drawing_part: None,
+        anchor: Some(ChartAnchor {
+            from_row: position.row,
+            from_col: position.col,
+            to_row: Some(to_row),
+            to_col: Some(to_col),
+        }),
+        position: Some(position.clone()),
+        raw_type: raw_type_for(chart_type).to_string(),
+        chart_type: chart_type.to_string(),
+        title: title.to_string(),
+        legend_position: Some("r".to_string()),
+        series: resolved
+            .series
+            .iter()
+            .map(series_from_resolved)
+            .collect(),
+        passthrough: Default::default(),
     }
 }
 
@@ -237,5 +276,17 @@ mod tests {
         assert_eq!(anchor.from_col, 0);
         assert_eq!(def.position.map(|position| position.col), Some(0));
         assert_eq!(def.part, "xl/charts/chart1.xml");
+    }
+
+    #[test]
+    fn type_edit_keeps_native_ooxml_raw_type_and_bindings() {
+        let mut def = definition();
+        apply_definition_edit(&mut def, Some("scatter"), None, None);
+        assert_eq!(def.chart_type, "scatter");
+        assert_eq!(def.raw_type, "scatterChart");
+        assert_eq!(def.part, "xl/charts/chart1.xml");
+        assert_eq!(def.drawing_part.as_deref(), Some("xl/drawings/drawing1.xml"));
+        assert_eq!(raw_type_for("area"), "areaChart");
+        assert_eq!(raw_type_for("doughnut"), "doughnutChart");
     }
 }

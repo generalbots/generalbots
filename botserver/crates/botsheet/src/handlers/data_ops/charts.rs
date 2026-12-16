@@ -1,8 +1,13 @@
 //! Chart create/delete mutations.
+//!
+//! Workbook ids (including `current`/`loading`) resolve through the shared
+//! `resolve_sheet_id` session loader in `charts_persist`.
 
 use super::charts_model::{
     apply_definition_edit, apply_definition_position, datasets_from_resolved,
+    definition_from_resolved,
 };
+use super::charts_persist::{load_chart_session, persist_chart_mutation, HandlerError};
 use crate::auth::{resolve_user_id, SheetUser};
 use crate::state::SheetState;
 use crate::storage::chart_read::resolve_chart_data;
@@ -15,41 +20,9 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use botsheet_core::sessions::SheetSession;
 use chrono::Utc;
 use std::sync::Arc;
 use uuid::Uuid;
-
-type HandlerError = (StatusCode, Json<serde_json::Value>);
-
-/// Resolves the live workbook id (including the modal's `current` placeholder)
-/// and maps access/session failures to explicit statuses instead of a blanket
-/// 404. A missing or stale id is named as such in the response.
-async fn load_chart_session(
-    state: &Arc<SheetState>,
-    user_id: &str,
-    requested_id: &str,
-) -> Result<(Arc<SheetSession>, String), HandlerError> {
-    let sheet_id =
-        botsheet_core::state::resolve_sheet_id(state, user_id, requested_id.trim()).await;
-    if sheet_id.trim().is_empty() {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "Sheet not found" })),
-        ));
-    }
-    match state.sessions.get_or_load(state, user_id, &sheet_id).await {
-        Ok(session) => Ok((session, sheet_id)),
-        Err(error) if error.to_ascii_lowercase().contains("access denied") => Err((
-            StatusCode::FORBIDDEN,
-            Json(serde_json::json!({ "error": "Access denied" })),
-        )),
-        Err(error) => Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": error })),
-        )),
-    }
-}
 
 pub async fn handle_create_chart(
     State(state): State<Arc<SheetState>>,
@@ -74,6 +47,7 @@ pub async fn handle_create_chart(
         ));
     }
 
+    let original = sheet.clone();
     // Resolve the table before mutably borrowing the worksheet so named
     // series, categories and source-sheet references are all stored (#4214).
     let resolved = resolve_chart_data(
@@ -83,41 +57,59 @@ pub async fn handle_create_chart(
         &sheet.worksheets,
     );
     let datasets = datasets_from_resolved(&resolved, &[]);
-    let worksheet = &mut sheet.worksheets[req.worksheet_index];
+    let title = req.title.unwrap_or_else(|| "Chart".to_string());
+    let position = req.position.unwrap_or_else(|| {
+        let (row, col) = req
+            .anchor
+            .as_deref()
+            .and_then(botsheet_core::formulas::refs::parse_cell_ref)
+            .unwrap_or((0, 5));
+        ChartPosition {
+            row,
+            col,
+            width: 400,
+            height: 300,
+        }
+    });
+    let part_index = sheet
+        .worksheets
+        .iter()
+        .flat_map(|worksheet| worksheet.charts.iter().flatten())
+        .count()
+        + 1;
+    let definition = definition_from_resolved(
+        &req.chart_type,
+        &title,
+        &position,
+        &resolved,
+        part_index,
+    );
     let chart = ChartConfig {
         id: Uuid::new_v4().to_string(),
         chart_type: req.chart_type,
-        title: req.title.unwrap_or_else(|| "Chart".to_string()),
+        title,
         data_range: req.data_range,
         label_range: resolved
             .series
             .first()
             .and_then(|series| series.categories_ref.clone())
-            .or(req.label_range)
+            .or_else(|| req.label_range.clone())
             .unwrap_or_default(),
-        position: req.position.unwrap_or_else(|| {
-            let (row, col) = req
-                .anchor
-                .as_deref()
-                .and_then(botsheet_core::formulas::refs::parse_cell_ref)
-                .unwrap_or((0, 5));
-            ChartPosition {
-                row,
-                col,
-                width: 400,
-                height: 300,
-            }
-        }),
+        position,
         options: ChartOptions::default(),
         datasets,
         labels: resolved.labels,
-        definition: None,
+        definition: Some(definition),
     };
 
+    let worksheet = &mut sheet.worksheets[req.worksheet_index];
     let charts = worksheet.charts.get_or_insert_with(Vec::new);
     charts.push(chart);
 
     sheet.updated_at = Utc::now();
+    let snapshot = sheet.clone();
+    drop(sheet);
+    persist_chart_mutation(&state, &user_id, &session, original, snapshot).await?;
     state.sessions.record(
         &session,
         &state,
@@ -157,6 +149,7 @@ pub async fn handle_move_chart(
         ));
     }
 
+    let original = sheet.clone();
     let position = req.position.clone();
     let worksheet = &mut sheet.worksheets[req.worksheet_index];
     let mut found = false;
@@ -180,6 +173,9 @@ pub async fn handle_move_chart(
     }
 
     sheet.updated_at = Utc::now();
+    let snapshot = sheet.clone();
+    drop(sheet);
+    persist_chart_mutation(&state, &user_id, &session, original, snapshot).await?;
     state.sessions.record(
         &session,
         &state,
@@ -222,6 +218,7 @@ pub async fn handle_update_chart(
         ));
     }
 
+    let original = sheet.clone();
     let existing = sheet.worksheets[req.worksheet_index]
         .charts
         .as_ref()
@@ -257,7 +254,8 @@ pub async fn handle_update_chart(
         let label_range = if label_changed {
             req.label_range.as_deref()
         } else if data_changed {
-            None
+            (!current_label_range.trim().is_empty())
+                .then_some(current_label_range.as_str())
         } else {
             req.label_range.as_deref()
         };
@@ -321,6 +319,9 @@ pub async fn handle_update_chart(
     }
 
     sheet.updated_at = Utc::now();
+    let snapshot = sheet.clone();
+    drop(sheet);
+    persist_chart_mutation(&state, &user_id, &session, original, snapshot).await?;
     state.sessions.record(
         &session,
         &state,
@@ -359,12 +360,25 @@ pub async fn handle_delete_chart(
         ));
     }
 
+    let original = sheet.clone();
     let worksheet = &mut sheet.worksheets[req.worksheet_index];
+    let mut found = false;
     if let Some(ref mut charts) = worksheet.charts {
+        let before = charts.len();
         charts.retain(|chart| chart.id != req.chart_id);
+        found = charts.len() != before;
+    }
+    if !found {
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "Chart not found" })),
+        ));
     }
 
     sheet.updated_at = Utc::now();
+    let snapshot = sheet.clone();
+    drop(sheet);
+    persist_chart_mutation(&state, &user_id, &session, original, snapshot).await?;
     state.sessions.record(
         &session,
         &state,

@@ -19,16 +19,25 @@
     return text !== "" && text !== "current" && text !== "loading";
   }
 
+  function isRealId(value) {
+    var text = String(value == null ? "" : value).trim();
+    return text !== "" && text !== "current" && text !== "loading";
+  }
+
   function sheetId() {
     var inst = activeInstance();
     if (inst && inst.loadedSheet && isRealId(inst.loadedSheet.id)) return String(inst.loadedSheet.id);
     if (inst && isRealId(inst.sheetId)) return String(inst.sheetId);
-    if (window.__LOADED_SHEET && isRealId(window.__LOADED_SHEET.id)) return String(window.__LOADED_SHEET.id);
-    if (isRealId(window.__SHEET_INITIAL_ID)) return String(window.__SHEET_INITIAL_ID);
     if (window.SheetCore && typeof window.SheetCore.currentSheetId === "function") {
       var fromCore = window.SheetCore.currentSheetId();
       if (isRealId(fromCore)) return String(fromCore);
     }
+    if (window.__LOADED_SHEET && isRealId(window.__LOADED_SHEET.id)) return String(window.__LOADED_SHEET.id);
+    try {
+      var stored = sessionStorage.getItem("sheet_active_id");
+      if (isRealId(stored)) return String(stored);
+    } catch (_) {}
+    if (isRealId(window.__SHEET_INITIAL_ID)) return String(window.__SHEET_INITIAL_ID);
     return "current";
   }
 
@@ -139,12 +148,13 @@
       return;
     }
     var bound = Data.bindRange(range);
-    var explicitLabels = labelInput && labelInput.value.trim()
-      ? Data.bindRange(labelInput.value.trim())
-      : null;
-    var labels = explicitLabels && explicitLabels.labels && explicitLabels.labels.length
-      ? explicitLabels.labels
-      : bound.labels;
+    var labels = bound.labels;
+    if (labelInput && labelInput.value.trim()) {
+      var explicitLabels = typeof Data.rangeLabels === "function"
+        ? Data.rangeLabels(labelInput.value.trim())
+        : (Data.bindRange(labelInput.value.trim()).labels || []);
+      if (explicitLabels && explicitLabels.length) labels = explicitLabels;
+    }
     var series = (bound.series || []).filter(function (item) {
       return (item.data || []).some(function (value) { return value != null; });
     });
@@ -270,6 +280,25 @@
     else if (window.htmx && typeof window.htmx.trigger === "function") window.htmx.trigger(form, "submit");
   }
 
+  function reloadChartSheet(form) {
+    var liveId = form.dataset.boundSheetId || sheetId();
+    if (!isRealId(liveId)) return;
+    fetch("/api/sheet/load?id=" + encodeURIComponent(liveId), { credentials: "same-origin" })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (sheet) {
+        if (!sheet || sheet.error) return;
+        window.__LOADED_SHEET = sheet;
+        if (window.SheetChartsRender && typeof window.SheetChartsRender.renderAll === "function") {
+          window.SheetChartsRender.renderAll();
+        } else if (window.SheetCharting && typeof window.SheetCharting.renderAll === "function") {
+          window.SheetCharting.renderAll();
+        }
+        if (window.SheetTabs && typeof window.SheetTabs.render === "function") window.SheetTabs.render();
+        else if (window.SheetCore && typeof window.SheetCore.renderTabBar === "function") window.SheetCore.renderTabBar();
+      })
+      .catch(function () { /* the form is already closed; the next load reconciles */ });
+  }
+
   function chartFormAfterRequest(event, form) {
     if (!form) return;
     setFormBusy(form, false);
@@ -279,6 +308,7 @@
       hideFormRetry(form);
       var modal = form.closest ? form.closest(".ss-modal") : null;
       if (modal && modal.parentNode) modal.parentNode.removeChild(modal);
+      reloadChartSheet(form);
       return;
     }
     var status = detail.xhr && detail.xhr.status ? Number(detail.xhr.status) : 0;

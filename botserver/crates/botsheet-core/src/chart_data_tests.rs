@@ -145,6 +145,19 @@ fn splits_comma_separated_multi_series_spec() {
 }
 
 #[test]
+fn reversed_and_malformed_cell_ranges_are_normalized_and_rejected() {
+    assert_eq!(
+        parse_range_token("Data!G4:G2"),
+        Some(("Data".to_string(), 1, 6, 3, 6))
+    );
+    assert_eq!(parse_range_token("Data!A1:B2extra"), None);
+    assert_eq!(
+        parse_range_token("'Bob''s Sheet'!$C$3:$B$1"),
+        Some(("Bob's Sheet".to_string(), 0, 1, 2, 2))
+    );
+}
+
+#[test]
 fn parses_quoted_and_plain_tokens() {
     assert_eq!(
         parse_range_token("'Pivots'!$B$5:$B$9"),
@@ -256,4 +269,62 @@ fn missing_named_sheet_marks_series_dangling_without_reading_owner_sheet() {
             .iter()
             .all(|series| series.values.is_empty())
     );
+    assert!(chart.labels.is_empty());
+}
+
+#[test]
+fn refresh_updates_series_name_from_name_ref_and_keeps_it_when_missing() {
+    let mut dashboard = worksheet("Dashboard", vec![]);
+    dashboard.charts = Some(vec![defined_chart()]);
+    let mut monthly = monthly_sheet();
+    monthly
+        .data
+        .insert("0,1".to_string(), text_cell("Revenue"));
+    let mut sheets = vec![dashboard, monthly];
+    assert_eq!(refresh_chart_data(&mut sheets), 1);
+    let chart = &sheets[0].charts.as_ref().expect("charts")[0];
+    assert_eq!(chart.datasets[0].label, "Revenue");
+    let definition = chart.definition.as_ref().expect("definition");
+    assert_eq!(definition.series[0].name.as_deref(), Some("Revenue"));
+    assert_eq!(
+        definition.series[0].name_ref.as_deref(),
+        Some("'Monthly'!$B$1")
+    );
+
+    let mut missing = worksheet("Dashboard", vec![]);
+    let mut cfg = defined_chart();
+    cfg.labels = vec!["Jan".to_string(), "Feb".to_string()];
+    if let Some(definition) = cfg.definition.as_mut() {
+        definition.series[0].name_ref = Some("'Gone'!$B$1".to_string());
+    }
+    missing.charts = Some(vec![cfg]);
+    let mut sheets = vec![missing, monthly_sheet()];
+    assert_eq!(refresh_chart_data(&mut sheets), 0);
+    let chart = &sheets[0].charts.as_ref().expect("charts")[0];
+    assert_eq!(chart.datasets[0].label, "Sales");
+    assert_eq!(
+        chart
+            .definition
+            .as_ref()
+            .and_then(|definition| definition.series[0].name.as_deref()),
+        Some("Sales")
+    );
+}
+
+#[test]
+fn refresh_resolves_union_value_refs_and_reversed_ranges() {
+    let mut dashboard = worksheet("Dashboard", vec![]);
+    let mut cfg = defined_chart();
+    if let Some(definition) = cfg.definition.as_mut() {
+        definition.series.truncate(1);
+        definition.series[0].values_ref =
+            Some("'Monthly'!$B$3:$B$2,'Monthly'!$B$2:$B$2".to_string());
+    }
+    dashboard.charts = Some(vec![cfg]);
+    let mut sheets = vec![dashboard, monthly_sheet()];
+    assert_eq!(refresh_chart_data(&mut sheets), 1);
+    let chart = &sheets[0].charts.as_ref().expect("charts")[0];
+    assert_eq!(chart.datasets.len(), 1);
+    assert_eq!(chart.datasets[0].data, vec![-40.0, 80.0, -40.0]);
+    assert_eq!(chart.labels, vec!["Jan", "Feb"]);
 }

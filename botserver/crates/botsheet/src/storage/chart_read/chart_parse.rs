@@ -98,17 +98,24 @@ fn append_text(
         Target::Name
     } else if stack_ends_with(stack, &[b"ser", b"cat", b"strRef", b"f"])
         || stack_ends_with(stack, &[b"ser", b"cat", b"numRef", b"f"])
+        || stack_ends_with(stack, &[b"ser", b"xVal", b"numRef", b"f"])
+        || stack_ends_with(stack, &[b"ser", b"xVal", b"strRef", b"f"])
     {
         Target::CatRef
     } else if stack_ends_with(stack, &[b"ser", b"cat", b"strLit", b"pt", b"v"])
         || stack_ends_with(stack, &[b"ser", b"cat", b"numLit", b"pt", b"v"])
+        || stack_ends_with(stack, &[b"ser", b"xVal", b"numLit", b"pt", b"v"])
     {
         Target::LiteralCategory
     } else if stack_ends_with(stack, &[b"ser", b"val", b"numRef", b"f"])
         || stack_ends_with(stack, &[b"ser", b"val", b"strRef", b"f"])
+        || stack_ends_with(stack, &[b"ser", b"yVal", b"numRef", b"f"])
+        || stack_ends_with(stack, &[b"ser", b"yVal", b"strRef", b"f"])
     {
         Target::ValRef
-    } else if stack_ends_with(stack, &[b"ser", b"val", b"numLit", b"pt", b"v"]) {
+    } else if stack_ends_with(stack, &[b"ser", b"val", b"numLit", b"pt", b"v"])
+        || stack_ends_with(stack, &[b"ser", b"yVal", b"numLit", b"pt", b"v"])
+    {
         Target::LiteralValue
     } else {
         return;
