@@ -3130,7 +3130,6 @@
   "python-artifact 5f1e7bade61f406f scripts/tests/test_basic_unavailable.py": 1,
   "python-artifact 5f8a034718da76e2 scripts/check_basic_surface.py": 1,
   "python-artifact 603290beff75508f scripts/basic_catalog.py": 1,
-  "python-artifact 603bd09179d02bb0 scripts/check_jwt_secret.py": 1,
   "python-artifact 611e8fc64220f95d botskills/research/last30days/scripts/lib/dates.py": 1,
   "python-artifact 630ee1d409e9eaf5 scripts/botbook_svgs/registry.py": 1,
   "python-artifact 6331643d6a64a512 botskills/research/last30days/scripts/lib/web_search_keyless.py": 1,

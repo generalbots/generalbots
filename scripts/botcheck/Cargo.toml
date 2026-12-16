@@ -200,3 +200,8 @@ required-features = ["tools"]
 name = "check-osv-allowlist"
 path = "src/bin/check-osv-allowlist.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "check-jwt-secret"
+path = "src/bin/check-jwt-secret.rs"
+required-features = ["tools"]

@@ -546,8 +546,8 @@ jobs:
       - name: Single JWT secret resolver (#2140)
         run: |
           set -euo pipefail
-          python3 scripts/check_jwt_secret.py --check
-          python3 scripts/check_jwt_secret.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-jwt-secret -- --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-jwt-secret -- --self-test
           python3 scripts/gate_selftests.py --gate jwt-secret
 
       # IMP-09 — the six security headers must reach every response of every
