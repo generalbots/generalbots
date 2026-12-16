@@ -506,8 +506,10 @@ impl PageParser {
 
     fn current_key(&self) -> Option<String> {
         for (_, attrs) in self.stack.iter().rev() {
-            if let Some(value) = attrs.get("data-i18n") {
-                return value.clone();
+            match attrs.get("data-i18n") {
+                Some(Some(text)) => return Some(text.clone()),
+                Some(None) => return None,
+                None => {}
             }
         }
         None
@@ -595,7 +597,7 @@ impl PageParser {
                 self.ids.insert(identifier.clone());
             }
         }
-        if matches!(attrs.get("data-authoritative-locale"), Some(Some(value)) if value == AUTHORITATIVE)
+        if matches!(attrs.get("data-authoritative-locale"), Some(Some(value)) if value.as_str() == AUTHORITATIVE)
         {
             self.authoritative = true;
         }
@@ -605,7 +607,7 @@ impl PageParser {
             }
         }
         if tag == "main"
-            && matches!(attrs.get("id"), Some(Some(identifier)) if identifier == "main")
+            && matches!(attrs.get("id"), Some(Some(identifier)) if identifier.as_str() == "main")
         {
             self.main_id = true;
             self.main_focusable = attrs.contains_key("tabindex");
@@ -649,7 +651,7 @@ impl PageParser {
             if unsafe_href {
                 self.errors.push("link without a safe href".to_string());
             }
-            if matches!(attrs.get("target"), Some(Some(target)) if target == "_blank") {
+            if matches!(attrs.get("target"), Some(Some(target)) if target.as_str() == "_blank") {
                 self.errors
                     .push("link opens a new tab without warning".to_string());
             }
@@ -698,7 +700,7 @@ impl PageParser {
             }
         }
         if let Some((top, _)) = self.stack.last() {
-            if top == tag {
+            if top.as_str() == tag {
                 self.stack.pop();
             }
         }
@@ -975,7 +977,7 @@ fn check_pages(
                     .and_then(|value| value.as_deref())
                     .map(|class| class.split_whitespace().any(|item| item == "skip-link"))
                     .unwrap_or(false);
-                if tag != "a" || !is_skip || parser.skip_href.as_deref() != Some("#main") {
+                if tag.as_str() != "a" || !is_skip || parser.skip_href.as_deref() != Some("#main") {
                     errors.push(format!(
                         "{label}: first focusable element must be the skip link to #main"
                     ));
@@ -1066,7 +1068,7 @@ fn check_pages(
             }
         }
         for (href, _text, has_i18n) in &parser.links {
-            if !has_i18n {
+            if !*has_i18n {
                 errors.push(format!(
                     "{label}: link {} is not covered by a data-i18n key",
                     py_repr_opt(href)
@@ -1175,7 +1177,7 @@ fn self_test() -> Result<bool, Box<dyn std::error::Error>> {
     }
     let mut parser = PageParser::new();
     parser.parse(
-        r#"<html lang="pt-BR"><body><a class="skip-link" href="#main" data-i18n="skip-to-content">Ir</a></body></html>"#,
+        r##"<html lang="pt-BR"><body><a class="skip-link" href="#main" data-i18n="skip-to-content">Ir</a></body></html>"##,
     );
     if !parser.errors.is_empty()
         || !parser.keys.contains("skip-to-content")
