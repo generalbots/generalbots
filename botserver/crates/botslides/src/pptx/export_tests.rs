@@ -162,6 +162,37 @@ fn table_exports_as_native_graphic_frame_without_flattened_text() {
 }
 
 #[test]
+fn table_exports_authored_rotation() {
+    let mut table = element(
+        "table",
+        ElementContent {
+            table_data: Some(TableData {
+                rows: 1,
+                cols: 1,
+                cells: vec![vec![TableCell {
+                    content: "Rotated".to_string(),
+                    ..Default::default()
+                }]],
+                col_widths: Vec::new(),
+                row_heights: Vec::new(),
+            }),
+            ..Default::default()
+        },
+    );
+    table.rotation = -30.0;
+    let bytes = exported(vec![table]);
+    let slide = part_text(&bytes, "ppt/slides/slide1.xml");
+    assert!(
+        slide.contains("<p:graphicFrame>"),
+        "table must stay a native graphic frame"
+    );
+    assert!(
+        slide.contains("rot=\"-1800000\""),
+        "the authored table rotation must reach the rebuilt package: {slide}"
+    );
+}
+
+#[test]
 fn chart_exports_as_native_chart_part_without_flattened_text() {
     let chart = element(
         "chart",

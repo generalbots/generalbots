@@ -249,6 +249,66 @@ fn a_model_shape_rotation_is_refused_instead_of_labeled_preserved() {
 }
 
 #[test]
+fn a_model_picture_rotation_is_refused_instead_of_labeled_preserved() {
+    let pic = "<p:pic><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"127000\" cy=\"127000\"/></a:xfrm></p:spPr>\
+        <p:blipFill><a:blip r:embed=\"rId2\"/></p:blipFill></p:pic>";
+    let slide = format!("<p:sld><p:cSld><p:spTree>{pic}</p:spTree></p:cSld></p:sld>");
+    let presentation =
+        "<p:presentation><p:sldIdLst><p:sldId id=\"256\" r:id=\"rId1\"/></p:sldIdLst></p:presentation>";
+    let pres_rels =
+        "<Relationships><Relationship Id=\"rId1\" Type=\"slide\" Target=\"slides/slide1.xml\"/></Relationships>";
+    let slide_rels =
+        "<Relationships><Relationship Id=\"rId2\" Type=\"image\" Target=\"../media/image1.png\"/></Relationships>";
+    let deck = package(&[
+        ("ppt/presentation.xml".to_string(), presentation.to_string()),
+        (
+            "ppt/_rels/presentation.xml.rels".to_string(),
+            pres_rels.to_string(),
+        ),
+        ("ppt/slides/slide1.xml".to_string(), slide),
+        (
+            "ppt/slides/_rels/slide1.xml.rels".to_string(),
+            slide_rels.to_string(),
+        ),
+        (
+            "ppt/media/image1.png".to_string(),
+            "not-a-real-png".to_string(),
+        ),
+    ]);
+    let source = load_pptx_preserving(&deck).expect("source must parse");
+    let imported = load_pptx(&deck).expect("import must parse");
+    let mut model = model_slides(&imported);
+    model[0].picture_rotations[0] = 20.0;
+    match preserve_pptx(&deck, &SourceTexts::of(&source), &model).expect("preserve") {
+        PreservedPptx::Refused(report) => assert!(
+            report
+                .warning_codes()
+                .contains("picture_transform_unsupported"),
+            "picture rotation must be refused, got {}",
+            report.warning_codes()
+        ),
+        other => panic!("a rotated picture must not be reported preserved: {other:?}"),
+    }
+}
+
+#[test]
+fn a_model_table_rotation_is_refused_instead_of_labeled_preserved() {
+    let deck = full_deck(&[&table(&[&["Name", "Total"], &["Rice", "10"]])], &[None]);
+    let source = load_pptx_preserving(&deck).expect("source must parse");
+    let imported = load_pptx(&deck).expect("import must parse");
+    let mut model = model_slides(&imported);
+    model[0].table_rotations[0] = 30.0;
+    match preserve_pptx(&deck, &SourceTexts::of(&source), &model).expect("preserve") {
+        PreservedPptx::Refused(report) => assert!(
+            report.warning_codes().contains("shape_rotation_unsupported"),
+            "table rotation must be refused, got {}",
+            report.warning_codes()
+        ),
+        other => panic!("a rotated table must not be reported preserved: {other:?}"),
+    }
+}
+
+#[test]
 fn pptx_tables_and_charts_import_as_selectable_elements() {
     let body = table(&[&["Sales", "4"], &["Region", "Qty"]]);
     let deck = full_deck(&[body.as_str()], &[None]);

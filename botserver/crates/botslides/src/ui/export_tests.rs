@@ -581,3 +581,115 @@ fn html_export_paints_pictures_shapes_css_colors_and_authored_pages() {
         "an imported picture must never become an empty box: {html}"
     );
 }
+
+#[test]
+fn html_export_skips_merged_continuation_cells_and_paints_cell_style() {
+    let merged = TableCell {
+        content: "Wide".to_string(),
+        colspan: 2,
+        rowspan: 2,
+        style: Some(ElementStyle {
+            fill: Some("112233".to_string()),
+            color: Some("fefefe".to_string()),
+            font_size: Some(18.0),
+            font_weight: Some("bold".to_string()),
+            ..Default::default()
+        }),
+    };
+    let table = element(
+        "table",
+        ElementContent {
+            table_data: Some(TableData {
+                rows: 2,
+                cols: 3,
+                cells: vec![
+                    vec![
+                        merged,
+                        TableCell::default(),
+                        TableCell {
+                            content: "Top".to_string(),
+                            ..Default::default()
+                        },
+                    ],
+                    vec![
+                        TableCell::default(),
+                        TableCell::default(),
+                        TableCell {
+                            content: "Bottom".to_string(),
+                            ..Default::default()
+                        },
+                    ],
+                ],
+                col_widths: Vec::new(),
+                row_heights: Vec::new(),
+            }),
+            ..Default::default()
+        },
+    );
+
+    let html = export_to_html(&presentation("Merged", vec![slide(vec![table])]));
+    assert!(
+        html.contains("colspan=\"2\"") && html.contains("rowspan=\"2\""),
+        "the merged cell keeps both spans: {html}"
+    );
+    assert_eq!(
+        html.matches("<th").count(),
+        2,
+        "only the two visible header cells are emitted: {html}"
+    );
+    assert_eq!(
+        html.matches("<td").count(),
+        1,
+        "the continuation cells must not become extra grid cells: {html}"
+    );
+    assert!(html.contains("Wide"), "{html}");
+    assert!(html.contains("Top") && html.contains("Bottom"), "{html}");
+    assert!(
+        html.contains("background:#112233;") && html.contains("color:#fefefe;"),
+        "cell fill and text colour survive: {html}"
+    );
+    assert!(
+        html.contains("font-size:18px;"),
+        "cell size survives: {html}"
+    );
+    assert!(
+        !html.contains("></td>") && !html.contains("></th>"),
+        "covered slots are skipped instead of emitted empty: {html}"
+    );
+}
+
+#[test]
+fn html_export_theme_ink_text_fill_and_line_strokes() {
+    let mut body = text("Body", Some(20.0));
+    body.style.color = Some("#zzzzzz".to_string());
+    body.style.fill = Some("445566".to_string());
+    let mut line = element(
+        "shape",
+        ElementContent {
+            shape_type: Some("line".to_string()),
+            ..Default::default()
+        },
+    );
+    line.style.stroke = Some("aabbcc".to_string());
+    line.style.stroke_width = Some(4.0);
+    let mut deck = presentation("Themed", vec![slide(vec![body, line])]);
+    deck.theme.colors.text = "#f0e0d0".to_string();
+
+    let html = export_to_html(&deck);
+    assert!(
+        html.contains("color: #f0e0d0"),
+        "an invalid text colour falls back to the deck theme ink: {html}"
+    );
+    assert!(
+        html.contains("background: #445566"),
+        "a text box keeps its authored fill: {html}"
+    );
+    assert!(
+        html.contains("border-top: 4px solid #aabbcc"),
+        "a line keeps its authored stroke and width: {html}"
+    );
+    assert!(
+        !html.contains("border: 4px solid #aabbcc"),
+        "a line must not turn into a full four-sided box border: {html}"
+    );
+}

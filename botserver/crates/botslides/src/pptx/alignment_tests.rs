@@ -14,7 +14,9 @@ fn source_slide(part: &str, texts: &[&str]) -> SourceSlide {
         tables: Vec::new(),
         pictures: 0,
         picture_frames: Vec::new(),
+        picture_rotations: Vec::new(),
         charts: 0,
+        chart_rotations: Vec::new(),
         notes: None,
     }
 }
@@ -43,7 +45,10 @@ fn model_slide(texts: &[&str]) -> ModelSlide {
         tables: Vec::new(),
         pictures: 0,
         picture_frames: Vec::new(),
+        picture_rotations: Vec::new(),
         charts: 0,
+        chart_rotations: Vec::new(),
+        table_rotations: Vec::new(),
         other: Vec::new(),
         notes: Vec::new(),
         part_xml: String::new(),

@@ -136,7 +136,15 @@ pub fn scan_shapes(xml: &str) -> Vec<Shape> {
 }
 
 fn shape_rotation(block: &str) -> f64 {
-    let Some(start) = find_open(block, 0, "<a:xfrm") else {
+    // A `p:sp` carries `a:xfrm`; a picture / table / chart graphic frame
+    // carries `p:xfrm` (or `a:xfrm` for the picture's own `p:spPr`).
+    let open = match (find_open(block, 0, "<a:xfrm"), find_open(block, 0, "<p:xfrm")) {
+        (Some(a), Some(p)) => Some(a.min(p)),
+        (Some(a), None) => Some(a),
+        (None, Some(p)) => Some(p),
+        (None, None) => None,
+    };
+    let Some(start) = open else {
         return 0.0;
     };
     let Some(tag_end) = block[start..].find('>') else {
@@ -144,8 +152,32 @@ fn shape_rotation(block: &str) -> f64 {
     };
     attribute_text(&block[start..start + tag_end + 1], "rot")
         .and_then(|value| value.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite())
         .map(|value| value / 60_000.0)
         .unwrap_or(0.0)
+}
+
+pub(super) fn xfrm_rotation(block: &str) -> f64 {
+    shape_rotation(block)
+}
+
+/// Authored rotation of every picture (`p:pic`) in a slide, in document order.
+pub fn scan_picture_rotations(xml: &str) -> Vec<f64> {
+    block_ranges(xml, "<p:pic", "</p:pic>")
+        .into_iter()
+        .map(|(start, end)| shape_rotation(&xml[start..end]))
+        .collect()
+}
+
+/// Authored rotation of every chart frame (`p:graphicFrame` with `c:chart`) in
+/// a slide, in document order.
+pub fn scan_chart_rotations(xml: &str) -> Vec<f64> {
+    block_ranges(xml, "<p:graphicFrame", "</p:graphicFrame>")
+        .into_iter()
+        .map(|(start, end)| &xml[start..end])
+        .filter(|block| block.contains("<c:chart"))
+        .map(shape_rotation)
+        .collect()
 }
 
 /// Authored frames of every picture (`p:pic`) in a slide, in document order.

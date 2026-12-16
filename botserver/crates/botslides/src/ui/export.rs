@@ -1,36 +1,121 @@
 use crate::identity::{first_family, DEFAULT_INK, DEFAULT_SURFACE, DEFAULT_TEXT};
-use crate::types::{Presentation, PresentationTheme, Slide, TableData};
+use crate::types::{Presentation, PresentationTheme, Slide, SlideElement, TableData};
 use crate::ui_fragments::sidebars::css_color;
+
+/// A single, CSS-safe font family for an inline style attribute.
+fn css_font_family(value: &str) -> String {
+    let family = first_family(value);
+    let cleaned: String = family
+        .chars()
+        .filter(|ch| !matches!(ch, ';' | '{' | '}' | '<' | '>' | '"' | '\'') && !ch.is_control())
+        .collect();
+    let cleaned = cleaned.trim();
+    if cleaned.is_empty() {
+        crate::identity::DEFAULT_FONT.to_string()
+    } else {
+        cleaned.to_string()
+    }
+}
+
+fn push_text_style(style: &mut String, element: &SlideElement, fallback_ink: &str) {
+    let color = css_color(element.style.color.as_deref(), fallback_ink);
+    style.push_str(&format!(
+        " color: {}; font-size: {}px;",
+        color,
+        element
+            .style
+            .font_size
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .unwrap_or(18.0)
+    ));
+    if let Some(family) = element.style.font_family.as_deref() {
+        if !family.trim().is_empty() {
+            style.push_str(&format!(" font-family: {};", css_font_family(family)));
+        }
+    }
+    if let Some(weight) = element.style.font_weight.as_deref() {
+        if !weight.is_empty() {
+            style.push_str(&format!(" font-weight: {};", weight));
+        }
+    }
+    if let Some(font_style) = element.style.font_style.as_deref() {
+        if !font_style.is_empty() {
+            style.push_str(&format!(" font-style: {};", font_style));
+        }
+    }
+    if let Some(align) = element.style.text_align.as_deref() {
+        if !align.is_empty() {
+            style.push_str(&format!(" text-align: {};", align));
+        }
+    }
+    if let Some(line_height) = element
+        .style
+        .line_height
+        .filter(|value| value.is_finite())
+    {
+        style.push_str(&format!(" line-height: {};", line_height));
+    }
+}
 
 fn table_html(data: &TableData, theme: &PresentationTheme) -> String {
     // The table follows the deck theme, so a generated deck exports in the same
     // colours and typeface it was designed with (#3169).
+    let font = xml_escape(&css_font_family(&theme.fonts.body));
+    let text_color = css_color(Some(&theme.colors.text), DEFAULT_INK);
+    let background = css_color(Some(&theme.colors.background), DEFAULT_SURFACE);
+    let border = css_color(Some(&theme.colors.text_light), DEFAULT_TEXT);
     let mut html = format!(
         r#"<table style="border-collapse:collapse;width:100%;height:100%;font-size:12px;font-family:{};color:{};background:{};">"#,
-        first_family(&theme.fonts.body),
-        theme.colors.text,
-        theme.colors.background
+        font, text_color, background
     );
+    let row_count = data.cells.len();
+    let max_cols = data
+        .cols
+        .max(data.cells.iter().map(Vec::len).max().unwrap_or(0));
+    let mut covered = vec![vec![false; max_cols]; row_count];
     for (row_index, row) in data.cells.iter().enumerate() {
         html.push_str("<tr>");
-        for cell in row {
+        for (col_index, cell) in row.iter().enumerate() {
+            if col_index >= max_cols {
+                break;
+            }
+            if covered[row_index][col_index] {
+                continue;
+            }
+            // A merged cell is stored once with its span; the grid slots it
+            // occupies still exist as continuation cells. Skip those slots so
+            // the HTML table never grows an extra column per merge.
+            let colspan = cell
+                .colspan
+                .max(1)
+                .min(max_cols.saturating_sub(col_index).max(1));
+            let rowspan = cell
+                .rowspan
+                .max(1)
+                .min(row_count.saturating_sub(row_index).max(1));
+            for covered_row in covered.iter_mut().skip(row_index).take(rowspan) {
+                for slot in covered_row.iter_mut().skip(col_index).take(colspan) {
+                    *slot = true;
+                }
+            }
             let tag = if row_index == 0 { "th" } else { "td" };
             let span = format!(
                 "{}{}",
-                if cell.colspan > 1 {
-                    format!(" colspan=\"{}\"", cell.colspan)
+                if colspan > 1 {
+                    format!(" colspan=\"{}\"", colspan)
                 } else {
                     String::new()
                 },
-                if cell.rowspan > 1 {
-                    format!(" rowspan=\"{}\"", cell.rowspan)
+                if rowspan > 1 {
+                    format!(" rowspan=\"{}\"", rowspan)
                 } else {
                     String::new()
                 }
             );
+            let style = cell_style_css(cell, theme, &text_color, &border);
             html.push_str(&format!(
-                r#"<{tag}{span} style="border:1px solid {};padding:3px 6px;text-align:left;">{}</{tag}>"#,
-                theme.colors.text_light,
+                r#"<{tag}{span} style="{}">{}</{tag}>"#,
+                xml_escape(&style),
                 xml_escape(&cell.content)
             ));
         }
@@ -38,6 +123,66 @@ fn table_html(data: &TableData, theme: &PresentationTheme) -> String {
     }
     html.push_str("</table>");
     html
+}
+
+fn cell_style_css(
+    cell: &crate::types::TableCell,
+    theme: &PresentationTheme,
+    text_color: &str,
+    border: &str,
+) -> String {
+    let fallback_ink = css_color(Some(&theme.colors.text), DEFAULT_INK);
+    let mut style = format!(
+        "border:1px solid {border};padding:3px 6px;text-align:left;color:{};",
+        css_color(Some(text_color), &fallback_ink)
+    );
+    let Some(cell_style) = cell.style.as_ref() else {
+        return style;
+    };
+    if let Some(fill) = cell_style.fill.as_deref() {
+        style.push_str(&format!(
+            "background:{};",
+            css_color(Some(fill), "transparent")
+        ));
+    }
+    if let Some(color) = cell_style.color.as_deref() {
+        style.push_str(&format!(
+            "color:{};",
+            css_color(Some(color), &fallback_ink)
+        ));
+    }
+    if let Some(size) = cell_style
+        .font_size
+        .filter(|value| value.is_finite() && *value > 0.0)
+    {
+        style.push_str(&format!("font-size:{}px;", size.clamp(1.0, 400.0)));
+    }
+    if let Some(family) = cell_style.font_family.as_deref() {
+        if !family.trim().is_empty() {
+            style.push_str(&format!(
+                "font-family:{};",
+                css_font_family(family)
+            ));
+        }
+    }
+    if let Some(weight) = cell_style.font_weight.as_deref() {
+        if matches!(weight, "normal" | "bold" | "bolder" | "lighter")
+            || weight.parse::<u16>().is_ok()
+        {
+            style.push_str(&format!("font-weight:{};", weight));
+        }
+    }
+    if let Some(font_style) = cell_style.font_style.as_deref() {
+        if matches!(font_style, "normal" | "italic" | "oblique") {
+            style.push_str(&format!("font-style:{};", font_style));
+        }
+    }
+    if let Some(align) = cell_style.text_align.as_deref() {
+        if matches!(align, "left" | "center" | "right" | "justify") {
+            style.push_str(&format!("text-align:{};", align));
+        }
+    }
+    style
 }
 
 pub fn export_to_html(presentation: &Presentation) -> String {
@@ -50,6 +195,12 @@ pub fn export_to_html(presentation: &Presentation) -> String {
 <title>"#,
     );
     html.push_str(&xml_escape(&presentation.name));
+    let theme_background = css_color(
+        Some(&presentation.theme.colors.background),
+        DEFAULT_SURFACE,
+    );
+    let theme_text = css_color(Some(&presentation.theme.colors.text), DEFAULT_INK);
+    let theme_font = css_font_family(&presentation.theme.fonts.body);
     // The body carries the deck's own typeface and background, taken from the
     // theme the deck was generated with (#3169).
     html.push_str(&format!(
@@ -64,8 +215,7 @@ body {{ font-family: {}, sans-serif; background: {}; }}
 </head>
 <body>
 "#,
-        first_family(&presentation.theme.fonts.body),
-        presentation.theme.colors.background
+        theme_font, theme_background
     ));
 
     for slide in &presentation.slides {
@@ -77,10 +227,18 @@ body {{ font-family: {}, sans-serif; background: {}; }}
         // so the printed sheet keeps the 1:√2 aspect ratio (#3095). Imported
         // decks keep their authored PowerPoint page size (#4192).
         let page = crate::layouts::page_for_slide_in(presentation, slide);
+        let slide_bg = css_color(
+            slide
+                .background
+                .color
+                .as_deref()
+                .or(Some(&presentation.theme.colors.background)),
+            &theme_background,
+        );
         html.push_str(&format!(
             r#" <div class="slide" style="background-color: {}; background: {}; width: {}px; height: {}px;">
 "#,
-            xml_escape(slide.background.color.as_deref().unwrap_or(&presentation.theme.colors.background)),
+            xml_escape(&slide_bg),
             xml_escape(&bg_css),
             page.width,
             page.height
@@ -91,7 +249,7 @@ body {{ font-family: {}, sans-serif; background: {}; }}
                 "left: {}px; top: {}px; width: {}px; height: {}px;",
                 element.x, element.y, element.width, element.height
             );
-            if element.rotation != 0.0 {
+            if element.rotation.is_finite() && element.rotation != 0.0 {
                 style.push_str(&format!(
                     " transform: rotate({}deg); transform-origin: center center;",
                     element.rotation
@@ -100,7 +258,11 @@ body {{ font-family: {}, sans-serif; background: {}; }}
             if element.z_index != 0 {
                 style.push_str(&format!(" z-index: {};", element.z_index));
             }
-            if let Some(opacity) = element.style.opacity {
+            if let Some(opacity) = element
+                .style
+                .opacity
+                .filter(|value| value.is_finite())
+            {
                 style.push_str(&format!(" opacity: {};", opacity.clamp(0.0, 1.0)));
             }
             let kind = element.element_type.as_str();
@@ -111,7 +273,7 @@ body {{ font-family: {}, sans-serif; background: {}; }}
                     .as_ref()
                     .map(|data| table_html(data, &presentation.theme))
                     .or_else(|| element.content.html.clone())
-                    .or_else(|| element.content.text.clone())
+                    .or_else(|| element.content.text.as_deref().map(xml_escape))
                 {
                     Some(content) => content,
                     None => String::new(),
@@ -127,7 +289,7 @@ body {{ font-family: {}, sans-serif; background: {}; }}
                         )
                     })
                     .or_else(|| element.content.html.clone())
-                    .or_else(|| element.content.text.clone())
+                    .or_else(|| element.content.text.as_deref().map(xml_escape))
                 {
                     Some(content) => content,
                     None => String::new(),
@@ -151,15 +313,25 @@ body {{ font-family: {}, sans-serif; background: {}; }}
                         .unwrap_or("rectangle");
                     let fill = css_color(element.style.fill.as_deref(), "transparent");
                     style.push_str(&format!(" background: {fill};"));
-                    if let Some(stroke) = element.style.stroke.as_deref() {
-                        let width = element.style.stroke_width.unwrap_or(1.0);
-                        let stroke_color = css_color(Some(stroke), "transparent");
-                        style.push_str(&format!(" border: {width}px solid {stroke_color};"));
-                    }
+                    let width = element
+                        .style
+                        .stroke_width
+                        .filter(|value| value.is_finite() && *value > 0.0)
+                        .unwrap_or(1.0)
+                        .min(1000.0);
+                    let stroke_color = element
+                        .style
+                        .stroke
+                        .as_deref()
+                        .map(|stroke| css_color(Some(stroke), "transparent"));
                     match shape_type {
                         "circle" | "ellipse" | "oval" => style.push_str(" border-radius: 50%;"),
                         "rounded" | "roundrect" | "roundRect" => {
-                            let radius = element.style.border_radius.unwrap_or(12.0);
+                            let radius = element
+                                .style
+                                .border_radius
+                                .filter(|value| value.is_finite())
+                                .unwrap_or(12.0);
                             style.push_str(&format!(" border-radius: {radius}px;"));
                         }
                         "triangle" => {
@@ -169,51 +341,43 @@ body {{ font-family: {}, sans-serif; background: {}; }}
                             " clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);",
                         ),
                         "line" => {
-                            style.push_str(" background: transparent; border-top: 1px solid currentColor;")
+                            let line_color = stroke_color.clone().unwrap_or_else(|| {
+                                css_color(element.style.color.as_deref(), &theme_text)
+                            });
+                            style.push_str(&format!(
+                                " background: transparent; border-top: {width}px solid {line_color};"
+                            ));
                         }
                         _ => {
-                            if let Some(radius) = element.style.border_radius {
+                            if let Some(radius) = element
+                                .style
+                                .border_radius
+                                .filter(|value| value.is_finite())
+                            {
                                 style.push_str(&format!(" border-radius: {radius}px;"));
                             }
+                        }
+                    }
+                    if shape_type != "line" {
+                        if let Some(stroke_color) = stroke_color {
+                            style.push_str(&format!(
+                                " border: {width}px solid {stroke_color};"
+                            ));
                         }
                     }
                     element
                         .content
                         .text
                         .as_deref()
+                        .or(element.content.html.as_deref())
                         .map(xml_escape)
                         .unwrap_or_default()
                 }
                 _ => {
-                    let color =
-                        css_color(element.style.color.as_deref(), DEFAULT_INK);
-                    style.push_str(&format!(
-                        " color: {}; font-size: {}px;",
-                        color,
-                        element.style.font_size.unwrap_or(18.0)
-                    ));
-                    if let Some(family) = element.style.font_family.as_deref() {
-                        if !family.trim().is_empty() {
-                            style.push_str(&format!(" font-family: {};", family));
-                        }
-                    }
-                    if let Some(weight) = element.style.font_weight.as_deref() {
-                        if !weight.is_empty() {
-                            style.push_str(&format!(" font-weight: {};", weight));
-                        }
-                    }
-                    if let Some(font_style) = element.style.font_style.as_deref() {
-                        if !font_style.is_empty() {
-                            style.push_str(&format!(" font-style: {};", font_style));
-                        }
-                    }
-                    if let Some(align) = element.style.text_align.as_deref() {
-                        if !align.is_empty() {
-                            style.push_str(&format!(" text-align: {};", align));
-                        }
-                    }
-                    if let Some(line_height) = element.style.line_height {
-                        style.push_str(&format!(" line-height: {};", line_height));
+                    push_text_style(&mut style, element, &theme_text);
+                    if let Some(fill) = element.style.fill.as_deref() {
+                        let fill = css_color(Some(fill), "transparent");
+                        style.push_str(&format!(" background: {fill};"));
                     }
                     style.push_str(" white-space: pre-wrap; overflow: hidden;");
                     match element.content.html.as_deref() {
@@ -231,7 +395,9 @@ body {{ font-family: {}, sans-serif; background: {}; }}
             html.push_str(&format!(
                 r#" <div class="element element-{}" style="{}">{}</div>
 "#,
-                kind, style, content
+                xml_escape(kind),
+                xml_escape(&style),
+                content
             ));
         }
 

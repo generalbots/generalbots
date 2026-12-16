@@ -20,6 +20,7 @@ use crate::types::{PptxPatchReport, PptxPatchWarning};
 
 use super::alignment::align_entries;
 use super::model::{ModelShape, ModelSlide};
+use super::planning::rotation_differs;
 use super::source::SourceSlide;
 
 /// The in-place patches and the structural edits of one slide's shapes.
@@ -51,6 +52,20 @@ pub fn plan_shapes(
                 });
                 return None;
             };
+            // The clone carries the anchor's `a:xfrm/@rot`; an inserted shape
+            // can only be written when its rotation matches that anchor.
+            let anchor_rotation = source
+                .shapes
+                .get(anchor.index)
+                .map(|shape| shape.rotation)
+                .unwrap_or(0.0);
+            if rotation_differs(anchor_rotation, model_shape.rotation) {
+                report.warn(PptxPatchWarning::ShapeRotationUnsupported {
+                    slide: index,
+                    shape: model_index,
+                });
+                return None;
+            }
             report.re_emitted = report.re_emitted.saturating_add(model_shape.paragraphs.len());
             inserted.push(ShapeInsert {
                 anchor: anchor.index,
@@ -68,7 +83,7 @@ pub fn plan_shapes(
             });
             return None;
         };
-        if (source_shape.rotation - model_shape.rotation).abs() > 0.01 {
+        if rotation_differs(source_shape.rotation, model_shape.rotation) {
             report.warn(PptxPatchWarning::ShapeRotationUnsupported {
                 slide: index,
                 shape: model_index,

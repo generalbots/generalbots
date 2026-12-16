@@ -29,7 +29,10 @@ pub use plan::{
     SlidePatch, SlideStructure, TableCellPlan, TableColumnPlan, TableGridPatch, TableGridPlan,
     TablePatch, TableRowPlan, TextFormat, EMU_PER_PX, MIN_EXTENT_PX,
 };
-pub use scan::{paragraph_texts, scan_picture_frames, scan_shapes, shape_blocks};
+pub use scan::{
+    paragraph_texts, scan_chart_rotations, scan_picture_frames, scan_picture_rotations,
+    scan_shapes, shape_blocks,
+};
 
 #[cfg(test)]
 #[path = "patch_tests.rs"]
@@ -76,8 +79,12 @@ pub struct SlideInfo {
     pub pictures: usize,
     /// Authored picture frames in document order, for change detection.
     pub picture_frames: Vec<GeometryPx>,
+    /// Authored picture rotations in degrees, in document order.
+    pub picture_rotations: Vec<f64>,
     /// Chart references of the slide — content the patch path does not model.
     pub charts: usize,
+    /// Authored chart frame rotations in degrees, in document order.
+    pub chart_rotations: Vec<f64>,
     /// The slide's notes page, when it has one (#3268).
     pub notes: Option<notes::NotesPart>,
 }
@@ -105,7 +112,9 @@ pub fn load_pptx_preserving(bytes: &[u8]) -> Result<OoxmlPresentation, String> {
             tables: table::scan_tables(&xml),
             pictures: scan::count_pictures(&xml),
             picture_frames: scan_picture_frames(&xml),
+            picture_rotations: scan_picture_rotations(&xml),
             charts: scan::count_charts(&xml),
+            chart_rotations: scan_chart_rotations(&xml),
             notes: slide_notes(&mut archive, part_name),
         });
     }

@@ -48,17 +48,53 @@ pub fn plan_slide(
         });
         return None;
     }
-    // #4194 — picture geometry is outside the positional shape patch; a moved
-    // or resized picture must not be reported as a preserved package.
-    if let Some(picture) = source
+    // #4194 — picture geometry/rotation is outside the positional shape patch;
+    // a moved, resized or rotated picture must not be reported as preserved.
+    let picture_count = source
         .picture_frames
-        .iter()
-        .zip(model.picture_frames.iter())
-        .position(|(source_rect, model_rect)| model_rect.differs_from(source_rect))
-    {
+        .len()
+        .min(model.picture_frames.len());
+    if let Some(picture) = (0..picture_count).find(|index| {
+        let index = *index;
+        model.picture_frames[index].differs_from(&source.picture_frames[index])
+            || rotation_differs(
+                source.picture_rotations.get(index).copied().unwrap_or(0.0),
+                model.picture_rotations.get(index).copied().unwrap_or(0.0),
+            )
+    }) {
         report.warn(PptxPatchWarning::PictureTransformUnsupported {
             slide: index,
             picture,
+        });
+        return None;
+    }
+    // Tables and charts are graphic frames: their rotation is not rewritten by
+    // the in-place cell patch or the slide rebuilder.
+    if let Some(table) = source
+        .tables
+        .iter()
+        .zip(model.table_rotations.iter())
+        .position(|(source_table, model_rotation)| {
+            rotation_differs(source_table.rotation, *model_rotation)
+        })
+    {
+        report.warn(PptxPatchWarning::ShapeRotationUnsupported {
+            slide: index,
+            shape: table,
+        });
+        return None;
+    }
+    if let Some(chart) = source
+        .chart_rotations
+        .iter()
+        .zip(model.chart_rotations.iter())
+        .position(|(source_rotation, model_rotation)| {
+            rotation_differs(*source_rotation, *model_rotation)
+        })
+    {
+        report.warn(PptxPatchWarning::ShapeRotationUnsupported {
+            slide: index,
+            shape: chart,
         });
         return None;
     }
@@ -87,6 +123,12 @@ pub fn plan_slide(
         edits.patches.push(notes_patch);
     }
     Some(edits)
+}
+
+/// A rotation edit the preserve path cannot write. A non-finite model value is
+/// treated as an edit (and will be refused) instead of comparing false.
+pub(super) fn rotation_differs(source: f64, model: f64) -> bool {
+    !model.is_finite() || (source - model).abs() > 0.01
 }
 
 /// The first kind of unmodelled content the model holds more of than the

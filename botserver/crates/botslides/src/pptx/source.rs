@@ -26,8 +26,12 @@ pub struct SourceSlide {
     pub pictures: usize,
     /// Authored picture frames in document order (#4194).
     pub picture_frames: Vec<GeometryPx>,
+    /// Authored picture rotations in degrees, in document order (#4194).
+    pub picture_rotations: Vec<f64>,
     /// Chart references of the slide (content the patch path does not model).
     pub charts: usize,
+    /// Authored chart frame rotations in degrees, in document order (#4194).
+    pub chart_rotations: Vec<f64>,
     /// The slide's notes page, when the package has one (#3268).
     pub notes: Option<NotesPart>,
 }
@@ -54,7 +58,9 @@ impl SourceTexts {
                     tables: slide.tables.clone(),
                     pictures: slide.pictures,
                     picture_frames: slide.picture_frames.clone(),
+                    picture_rotations: slide.picture_rotations.clone(),
                     charts: slide.charts,
+                    chart_rotations: slide.chart_rotations.clone(),
                     notes: slide.notes.clone(),
                 })
                 .collect(),

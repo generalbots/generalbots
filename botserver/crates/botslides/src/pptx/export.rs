@@ -61,8 +61,17 @@ pub(super) fn fill_xml(style: &ElementStyle, default: &str) -> String {
     }
 }
 
-pub(super) fn xfrm_emu_xml(x: i64, y: i64, cx: i64, cy: i64) -> String {
-    xfrm_emu_xml_rot(x, y, cx, cy, "")
+/// Geometry with an authored rotation in degrees. Table frames keep their
+/// summed grid extent, so they cannot go through `xfrm_xml` (which takes the
+/// model's own width/height).
+pub(super) fn xfrm_emu_xml_with_rotation(
+    x: i64,
+    y: i64,
+    cx: i64,
+    cy: i64,
+    rotation: f64,
+) -> String {
+    xfrm_emu_xml_rot(x, y, cx, cy, &rotation_attr(rotation))
 }
 
 fn xfrm_emu_xml_rot(x: i64, y: i64, cx: i64, cy: i64, rot: &str) -> String {

@@ -26,6 +26,7 @@ pub fn slide_paragraphs(slide: &Slide) -> Vec<String> {
         .collect()
 }
 
+#[derive(Debug, Clone)]
 pub struct ModelShape {
     pub paragraphs: Vec<String>,
     pub rect: GeometryPx,
@@ -37,18 +38,26 @@ pub struct ModelShape {
 }
 
 /// One native table of the editor model.
+#[derive(Debug, Clone)]
 pub struct ModelTable {
     pub rows: Vec<Vec<String>>,
 }
 
 /// One slide of the editor model, in presentation order.
+#[derive(Debug, Clone)]
 pub struct ModelSlide {
     pub shapes: Vec<ModelShape>,
     pub tables: Vec<ModelTable>,
     pub pictures: usize,
     /// Picture frames in document order, for change detection (#4194).
     pub picture_frames: Vec<GeometryPx>,
+    /// Picture rotations in degrees, in document order (#4194).
+    pub picture_rotations: Vec<f64>,
     pub charts: usize,
+    /// Chart frame rotations in degrees, in document order (#4194).
+    pub chart_rotations: Vec<f64>,
+    /// Table frame rotations in degrees, in table order (#4194).
+    pub table_rotations: Vec<f64>,
     /// Element types the patch path does not model (a media clip, an embed).
     /// Their presence on a slide with a source package is refused, never
     /// dropped.
@@ -88,9 +97,12 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
         .map(|slide| {
             let mut shapes = Vec::new();
             let mut tables = Vec::new();
+            let mut table_rotations = Vec::new();
             let mut pictures = 0usize;
             let mut picture_frames = Vec::new();
+            let mut picture_rotations = Vec::new();
             let mut charts = 0usize;
+            let mut chart_rotations = Vec::new();
             let mut other = Vec::new();
             for element in &slide.elements {
                 match element.element_type.as_str() {
@@ -103,8 +115,12 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                             width: element.width,
                             height: element.height,
                         });
+                        picture_rotations.push(element.rotation);
                     }
-                    "chart" => charts = charts.saturating_add(1),
+                    "chart" => {
+                        charts = charts.saturating_add(1);
+                        chart_rotations.push(element.rotation);
+                    }
                     "table" => {
                         if let Some(table) = &element.content.table_data {
                             tables.push(ModelTable {
@@ -118,6 +134,7 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                                     })
                                     .collect(),
                             });
+                            table_rotations.push(element.rotation);
                         }
                     }
                     kind => other.push(kind.to_string()),
@@ -131,7 +148,10 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                 tables,
                 pictures,
                 picture_frames,
+                picture_rotations,
                 charts,
+                chart_rotations,
+                table_rotations,
                 other,
                 notes: slide
                     .notes

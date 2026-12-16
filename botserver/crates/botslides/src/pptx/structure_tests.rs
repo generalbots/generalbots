@@ -47,6 +47,30 @@ fn a_new_shape_is_patched_as_a_clone_of_its_neighbour() {
 }
 
 #[test]
+fn a_new_shape_with_a_different_rotation_is_refused() {
+    let original = full_deck(&[&text_box(10, 20, 400, 100, &["Body"], true)], &[None]);
+    let mut added = shape(&["Rotated"], (10.0, 200.0, 400.0, 100.0));
+    added.rotation = 30.0;
+    match preserve_pptx(
+        &original,
+        &source_of(&original),
+        &[model(vec![
+            shape(&["Body"], (10.0, 20.0, 400.0, 100.0)),
+            added,
+        ])],
+    )
+    .expect("preserve")
+    {
+        PreservedPptx::Refused(report) => assert_eq!(
+            report.warning_codes(),
+            "shape_rotation_unsupported",
+            "a rotated inserted shape cannot inherit the anchor rotation"
+        ),
+        other => panic!("a rotated new shape must be refused: {other:?}"),
+    }
+}
+
+#[test]
 fn a_removed_shape_drops_only_that_shape() {
     let original = full_deck(
         &[&text_box(10, 20, 400, 100, &["Keep", "Gone"], true)],
