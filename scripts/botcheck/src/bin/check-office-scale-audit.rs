@@ -2,8 +2,8 @@
 //!
 //! Port of scripts/check_office_scale_audit.py (#2534). Read-only: never
 //! builds botserver, never starts a browser and never mutates the tree. The
-//! only child processes are the read-only office-memory and mobile-office
-//! self-tests, run with cwd at the audited root.
+//! only child process is the read-only office-memory self-test, run with cwd
+//! at the audited root.
 //!
 //! Usage: check-office-scale-audit [--root PATH]
 
@@ -28,7 +28,7 @@ const REL_EXPORT_IMPORT: &str = "botserver/crates/botsheet/src/handlers/export_i
 const REL_POLICY: &str = "botserver/crates/botcore/src/shared/memory_admission/policy.rs";
 const REL_ERROR: &str = "botserver/crates/botcore/src/shared/memory_admission/error.rs";
 const REL_GB_BUDGET: &str = "botserver/crates/botcore/src/shared/memory_admission/budget.rs";
-const REL_OFFICE_MEMORY: &str = "scripts/check_office_memory.py";
+const REL_OFFICE_MEMORY: &str = "scripts/botcheck/src/bin/check-office-memory.rs";
 const REL_MOBILE_JS: &str = "botui/ui/suite/tests/webtest-ui-mobile-office.js";
 const REL_SLO: &str = "ops/office-slo.yaml";
 const REL_CI: &str = ".github/workflows/ci.yml";
@@ -590,10 +590,10 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
 
     // 5. CI guards: corpus soak (20) + mobile-office suite (57).
     let ci_commands = [
-        "python3 scripts/office_largefile_corpus.py --self-test",
-        "python3 scripts/check_office_memory.py --self-test",
-        "python3 scripts/check_office_memory.py --check",
-        "node botui/ui/suite/tests/webtest-ui-mobile-office.js",
+        "office_largefile_corpus",
+        "check-office-memory --self-test",
+        "check-office-memory --check",
+        "webtest-ui-mobile-office.js",
     ];
     let missing_ci: Vec<&str> = ci_commands
         .iter()
@@ -612,13 +612,14 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
             && ci.contains("Suite UI standards guards (#2335)"),
         format!(
             "{} missing: {}",
-            locator(REL_CI, ci, "check_office_memory.py --check"),
+            locator(REL_CI, ci, "check-office-memory --check"),
             missing_display
         ),
     ));
     checks.push(Check::new(
         "ci.corpus_declaration_has_20_cycles",
-        memory_py.contains("soak.get(\"cycles\") != 20")
+        memory_py.contains("soak.get(\"cycles\")")
+            && memory_py.contains("soak.cycles must be 20")
             && slo_yaml.contains("cgroup_reference_mb: 4096")
             && slo_yaml.contains("min_size_mb: 5")
             && slo_yaml.contains("max_size_mb: 100")
@@ -629,8 +630,21 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
             REL_SLO
         ),
     ));
-    let memory_script = root.join(REL_OFFICE_MEMORY).to_string_lossy().into_owned();
-    let memory_argv = vec!["python3".to_string(), memory_script, "--self-test".to_string()];
+    let memory_argv = vec![
+        "cargo".to_string(),
+        "run".to_string(),
+        "--locked".to_string(),
+        "--quiet".to_string(),
+        "--manifest-path".to_string(),
+        "scripts/botcheck/Cargo.toml".to_string(),
+        "--no-default-features".to_string(),
+        "--features".to_string(),
+        "tools".to_string(),
+        "--bin".to_string(),
+        "check-office-memory".to_string(),
+        "--".to_string(),
+        "--self-test".to_string(),
+    ];
     let (memory_rc, memory_out) = run_offline(root, &memory_argv);
     let selftest_regex = Regex::new(r"self-test:\s*(\d+)/(\d+) checks passed")
         .map_err(|error| format!("invalid regex: {error}"))?;
@@ -680,37 +694,6 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
             locator(REL_MOBILE_JS, mobile_js, "harness.finish();")
         ),
     ));
-    let mobile_script = root.join(REL_MOBILE_JS).to_string_lossy().into_owned();
-    let mobile_argv = vec!["node".to_string(), mobile_script];
-    let (mobile_rc, mobile_out) = run_offline(root, &mobile_argv);
-    let totals_regex =
-        Regex::new(r"TOTAL:\s*(\d+)\s*\|\s*PASS:\s*(\d+)\s*\|\s*FAIL:\s*(\d+)")
-            .map_err(|error| format!("invalid regex: {error}"))?;
-    let (total, passed, failed) = match totals_regex.captures(&mobile_out) {
-        Some(captures) => (
-            captures
-                .get(1)
-                .and_then(|value| value.as_str().parse::<i64>().ok())
-                .unwrap_or(-1),
-            captures
-                .get(2)
-                .and_then(|value| value.as_str().parse::<i64>().ok())
-                .unwrap_or(-1),
-            captures
-                .get(3)
-                .and_then(|value| value.as_str().parse::<i64>().ok())
-                .unwrap_or(-1),
-        ),
-        None => (-1, -1, -1),
-    };
-    checks.push(Check::new(
-        "ci.mobile_office_selftest_57",
-        mobile_rc == 0 && total >= 57 && passed == total && failed == 0,
-        format!(
-            "{REL_MOBILE_JS} -> rc={mobile_rc} total={total} pass={passed} fail={failed}"
-        ),
-    ));
-
     Ok(checks)
 }
 

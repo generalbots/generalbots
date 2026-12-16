@@ -14,20 +14,20 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const AUDIT_JOBS: [&str; 6] = ["supply-chain", "osv", "secrets", "python", "sbom", "workflow-lint"];
 const PARITY_MARKERS: [(&str, &str); 15] = [
     ("cargo-deny --all-features check advisories bans licenses sources", "cargo-deny advisories/bans/licenses/sources"),
-    ("python3 scripts/audit-report.py", "RustSec advisory DB record"),
-    ("python3 scripts/check_osv_allowlist.py", "OSV dated allowlist gate"),
+    ("audit-report.py", "RustSec advisory DB record"),
+    ("--bin check-osv-allowlist", "OSV dated allowlist gate"),
     ("scripts/osv_allowlist_npm.txt", "npm lockfile advisory baseline"),
     ("gitleaks git", "full-history secret scan"),
     ("pip-audit", "Python dependency audit"),
     ("syft dir:.", "SPDX SBOM generation"),
     ("actionlint", "workflow syntax lint"),
-    ("python3 scripts/check_pip_audit_coverage.py", "pip-audit coverage"),
-    ("python3 scripts/check_workflow_pinning.py", "uses: SHA pinning"),
-    ("python3 scripts/check_component_checksums.py", "component checksum pins"),
+    ("--bin check-pip-audit-coverage", "pip-audit coverage"),
+    ("--bin check-workflow-pinning", "uses: SHA pinning"),
+    ("--bin check-component-checksums", "component checksum pins"),
     ("--js-manifest botui/ui/suite/js/vendor/vendored-js.toml", "vendored JS hash pins"),
-    ("python3 scripts/check_third_party_licenses.py", "third-party license entries"),
-    ("python3 scripts/check_workflow_downloads.py", "download checksum verification"),
-    ("python3 scripts/check_supply_chain_gates.py", "this parity gate"),
+    ("--bin check-third-party-licenses", "third-party license entries"),
+    ("--bin check-workflow-downloads", "download checksum verification"),
+    ("--bin check-supply-chain-gates", "this parity gate"),
 ];
 const SERVER_URL: &str = "github.server_url";
 const GITHUB_ONLY: &str = "github.server_url == 'https://github.com'";

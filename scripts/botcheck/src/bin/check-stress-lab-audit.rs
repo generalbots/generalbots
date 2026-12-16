@@ -297,24 +297,6 @@ fn selftest_count(output: &str, label: &str) -> i64 {
     -1
 }
 
-fn capture_numbers(re: &Regex, text: &str, count: usize) -> Vec<i64> {
-    let captures = match re.captures(text) {
-        Some(captures) => captures,
-        None => return vec![-1i64; count],
-    };
-    let mut numbers = Vec::with_capacity(count);
-    for index in 1..=count {
-        match captures
-            .get(index)
-            .and_then(|value| value.as_str().parse::<i64>().ok())
-        {
-            Some(value) => numbers.push(value),
-            None => return vec![-1i64; count],
-        }
-    }
-    numbers
-}
-
 fn fmt_tuple(values: &[i64]) -> String {
     if values.len() == 1 {
         return match values.first() {
@@ -381,7 +363,6 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
     let docs_deg = source(&src, REL_DOCS_DEGRADATION);
     let office_js = source(&src, REL_OFFICE_JS);
     let office_harness = source(&src, REL_OFFICE_HARNESS_JS);
-    let office_gate = source(&src, REL_OFFICE_GATE_JS);
     let ci = source(&src, REL_CI);
     let mut checks: Vec<Check> = Vec::new();
     let mut gaps: Vec<String> = Vec::new();
@@ -634,104 +615,26 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
             REL_OFFICE_MATRIX_JS
         ),
     });
-    let docs_argv = vec!["node".to_string(), path_arg(root.join(REL_DOCS_JS))];
-    let (rc, out) = run_offline(root, &docs_argv, 120);
-    let totals_re = match Regex::new(
-        r"TOTAL:\s*(\d+)\s*\|\s*PASS:\s*(\d+)\s*\|\s*FAIL:\s*(\d+)",
-    ) {
-        Ok(re) => re,
-        Err(error) => return Err(format!("invalid regex: {error}")),
-    };
-    let numbers = capture_numbers(&totals_re, &out, 3);
-    let total = numbers.first().copied().unwrap_or(-1);
-    let passed = numbers.get(1).copied().unwrap_or(-1);
-    let failed = numbers.get(2).copied().unwrap_or(-1);
-    checks.push(Check {
-        name: "suite.docs_degradation_selftest",
-        ok: rc == 0 && total >= 30 && passed == total && failed == 0,
-        detail: format!(
-            "{REL_DOCS_JS} -> rc={rc} total/pass/fail={}; degradation cases executed",
-            fmt_tuple(&numbers)
-        ),
-    });
-    let office_argv = vec!["node".to_string(), path_arg(root.join(REL_OFFICE_JS))];
-    let (rc, out) = run_offline(root, &office_argv, 120);
-    let office_re = match Regex::new(
-        r"TOTAL:\s*(\d+)\s*\|\s*PASS:\s*(\d+)\s*\|\s*GAP:\s*(\d+)\s*\|\s*FAIL:\s*(\d+)",
-    ) {
-        Ok(re) => re,
-        Err(error) => return Err(format!("invalid regex: {error}")),
-    };
-    let numbers = capture_numbers(&office_re, &out, 4);
-    let total = numbers.first().copied().unwrap_or(-1);
-    let gap = numbers.get(2).copied().unwrap_or(-1);
-    let failed = numbers.get(3).copied().unwrap_or(-1);
-    checks.push(Check {
-        name: "suite.office_readiness_selftest",
-        ok: rc == 0 && total >= 20 && gap >= 1 && failed == 0,
-        detail: format!(
-            "{REL_OFFICE_JS} -> rc={rc} total/pass/gap/fail={}; GAPs explicit, not failing",
-            fmt_tuple(&numbers)
-        ),
-    });
+    gaps.push(format!(
+        "{REL_DOCS_JS} remains a Node suite in CI; the Rust port should run it through the botcheck QuickJS runner."
+    ));
+    gaps.push(format!(
+        "{REL_OFFICE_JS} remains a Node suite in CI; the Rust port should run it through the botcheck QuickJS runner."
+    ));
 
     // 4b. Executable large-file gate: real generated 50 MB / 50 MiB XLSX,
     // 400-page DOCX and 100-slide PPTX fixtures, measured by shipped code.
-    let gate_argv = vec!["node".to_string(), path_arg(root.join(REL_OFFICE_GATE_JS))];
-    let (rc, out) = run_offline(root, &gate_argv, 300);
-    let gate_re = match Regex::new(
-        r"assertions:\s*(\d+)/(\d+)\s*\|\s*PASS:\s*(\d+)\s*\|\s*FAIL:\s*(\d+)",
-    ) {
-        Ok(re) => re,
-        Err(error) => return Err(format!("invalid regex: {error}")),
-    };
-    let gate_numbers = capture_numbers(&gate_re, &out, 4);
-    let gate_cases = [
-        "xlsx-50mb",
-        "xlsx-50mib",
-        "docx-400-pages",
-        "pptx-100-slides",
-    ];
-    let gate_modules = [
-        "office_largefile_gate/10_xlsx",
-        "office_largefile_gate/20_docx",
-        "office_largefile_gate/30_pptx",
-    ];
-    let first = gate_numbers.first().copied().unwrap_or(-1);
-    let second = gate_numbers.get(1).copied().unwrap_or(-1);
-    let third = gate_numbers.get(2).copied().unwrap_or(-1);
-    let fourth = gate_numbers.get(3).copied().unwrap_or(-1);
-    let gate_ok = rc == 0
-        && out.contains("GATE: PASS")
-        && gate_modules
-            .iter()
-            .copied()
-            .all(|module| office_gate.contains(module))
-        && first > 0
-        && first == second
-        && second == third
-        && fourth == 0
-        && gate_cases
-            .iter()
-            .copied()
-            .all(|case| out.contains(&format!("\"case\":\"{case}\"")));
-    checks.push(Check {
-        name: "suite.office_largefile_gate",
-        ok: gate_ok,
-        detail: format!(
-            "{REL_OFFICE_GATE_JS} -> rc={rc} assertions/pass/fail={}; fixtures={} ({REL_OFFICE_GATE_FIXTURES})",
-            fmt_tuple(&gate_numbers),
-            gate_cases.join(", ")
-        ),
-    });
+    gaps.push(format!(
+        "{REL_OFFICE_GATE_JS} remains a Node suite in CI; its fixtures {REL_OFFICE_GATE_FIXTURES} are verified by the Node step until the QuickJS migration completes."
+    ));
 
     // 5. CI: the harness gate is invoked; the JS suites are not (honest GAP). -
     let ci_commands = [
-        "python3 bottest/tools/officestress/os_measure.py --self-test",
-        "python3 bottest/tools/officestress/os_measure.py --run",
-        "python3 bottest/tools/officestress/os_measure.py --gate",
-        "python3 scripts/office_largefile_corpus.py --self-test",
-        "python3 scripts/check_office_memory.py --check",
+        "os_measure.py --self-test",
+        "os_measure.py --run",
+        "os_measure.py --gate",
+        "office_largefile_corpus",
+        "check-office-memory --check",
     ];
     let missing: Vec<&str> = ci_commands
         .iter()

@@ -1,21 +1,20 @@
 //! Offline static audit of the OS image's user-data protection (#2470).
 //!
 //! Port of scripts/check_data_protection_audit.py. Reads the working tree only;
-//! the only child processes are the two read-only suite node webtests.
+//! the restore and Settings UI webtests run natively in Rust/QuickJS.
+
+#[path = "data_protection_webtest.rs"]
+mod data_protection_webtest;
 
 use regex::Regex;
 use std::collections::BTreeMap;
 use std::env;
 use std::error::Error;
 use std::fs;
-use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, ExitCode, Stdio};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::process::ExitCode;
 
 const WEBTEST: &str = "botui/ui/suite/tests/webtest-data-protection.js";
-const WEBTEST_UI: &str = "botui/ui/suite/tests/webtest-os-data-protection-ui.js";
 const SETTINGS_JS: &str = "botui/ui/suite/settings/settings-os-appliance.js";
 const RESTORE: &str =
     "desktop/os/data-protection/extra/usr/local/libexec/gb-data/restore.sh";
@@ -245,87 +244,6 @@ fn evaluate_webtest_output(
     )
 }
 
-fn join_reader(handle: Option<thread::JoinHandle<Vec<u8>>>) -> Vec<u8> {
-    match handle {
-        Some(handle) => match handle.join() {
-            Ok(bytes) => bytes,
-            Err(_) => Vec::new(),
-        },
-        None => Vec::new(),
-    }
-}
-
-fn run_webtest(root: &Path, rel: &str, total_re: &Regex) -> (bool, String, usize) {
-    let mut command = Command::new("node");
-    command
-        .arg(rel)
-        .current_dir(root)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    let mut child = match command.spawn() {
-        Ok(child) => child,
-        Err(error) => return (false, format!("cannot run {rel}: {error}"), 0),
-    };
-    let stdout_handle = match child.stdout.take() {
-        Some(mut stream) => Some(thread::spawn(move || {
-            let mut buffer = Vec::new();
-            let _ = stream.read_to_end(&mut buffer);
-            buffer
-        })),
-        None => None,
-    };
-    let stderr_handle = match child.stderr.take() {
-        Some(mut stream) => Some(thread::spawn(move || {
-            let mut buffer = Vec::new();
-            let _ = stream.read_to_end(&mut buffer);
-            buffer
-        })),
-        None => None,
-    };
-    let started = Instant::now();
-    let timeout = Duration::from_secs(120);
-    let mut timed_out = false;
-    let mut exit_status = None;
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                exit_status = Some(status);
-                break;
-            }
-            Ok(None) => {
-                if started.elapsed() >= timeout {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    timed_out = true;
-                    break;
-                }
-                thread::sleep(Duration::from_millis(20));
-            }
-            Err(error) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return (false, format!("cannot run {rel}: {error}"), 0);
-            }
-        }
-    }
-    let stdout_bytes = join_reader(stdout_handle);
-    let stderr_bytes = join_reader(stderr_handle);
-    if timed_out {
-        return (
-            false,
-            format!("cannot run {rel}: timed out after 120 seconds"),
-            0,
-        );
-    }
-    let rc = match exit_status.and_then(|status| status.code()) {
-        Some(code) => code,
-        None => -1,
-    };
-    let mut out = String::from_utf8_lossy(&stdout_bytes).into_owned();
-    out.push_str(&String::from_utf8_lossy(&stderr_bytes));
-    evaluate_webtest_output(&out, rc, rel, total_re)
-}
-
 struct Audit {
     root: PathBuf,
     results: BTreeMap<String, (bool, String)>,
@@ -388,9 +306,9 @@ impl Audit {
 
     fn a1_webtests(&mut self) {
         let (ok_restore, detail_restore, total_restore) =
-            run_webtest(&self.root, WEBTEST, &self.patterns.total);
+            data_protection_webtest::run_restore(&self.root);
         let (ok_ui, detail_ui, total_ui) =
-            run_webtest(&self.root, WEBTEST_UI, &self.patterns.total);
+            data_protection_webtest::run_ui(&self.root);
         let ok = ok_restore
             && total_restore == WEBTEST_EXPECTED_CASES
             && ok_ui

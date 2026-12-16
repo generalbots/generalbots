@@ -264,7 +264,7 @@ required-features = ["tools"]
 [[bin]]
 name = "check-data-protection-audit"
 path = "src/bin/check-data-protection-audit.rs"
-required-features = ["tools"]
+required-features = ["tools", "runner"]
 
 [[bin]]
 name = "check-record-retention-audit"
