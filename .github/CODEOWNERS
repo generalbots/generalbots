@@ -28,7 +28,7 @@
 /.github/workflows/                 @rodrigorodriguez
 /.github/dependabot.yml             @rodrigorodriguez
 /.github/CODEOWNERS                 @rodrigorodriguez
-/scripts/check_workflow_pinning.py  @rodrigorodriguez
+/scripts/botcheck/src/bin/check-workflow-pinning.rs  @rodrigorodriguez
 
 # Anything shipped to the browser: a compromised vendor bundle is stored XSS.
 /botui/ui/                          @rodrigorodriguez

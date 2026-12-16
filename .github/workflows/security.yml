@@ -322,7 +322,7 @@ jobs:
           python3 scripts/check_pip_audit_coverage.py --self-test
           python3 scripts/check_pip_audit_coverage.py
       - name: Every `uses:` must be a commit SHA
-        run: python3 scripts/check_workflow_pinning.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workflow-pinning
       - name: Security audits are not GitHub-only (#2744)
         run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-workflow-host-neutral
       - name: Security/crypto dependencies are exactly pinned (#2672)

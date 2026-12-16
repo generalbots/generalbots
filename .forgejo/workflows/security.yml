@@ -228,7 +228,7 @@ jobs:
           python3 scripts/check_pip_audit_coverage.py --self-test
           python3 scripts/check_pip_audit_coverage.py
       - name: Every `uses:` must be a commit SHA
-        run: python3 scripts/check_workflow_pinning.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workflow-pinning
       - name: Component checksums are pinned
         run: python3 scripts/check_component_checksums.py
       - name: Vendored JavaScript assets are hash-pinned (#2742)

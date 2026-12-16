@@ -3330,7 +3330,6 @@
   "python-artifact d360a20c08e9b6d8 scripts/release_supply_chain.py": 1,
   "python-artifact d45b115a49b2264e scripts/tests/test_basic_reference.py": 1,
   "python-artifact d54ecf2470e601c5 scripts/restore_drill_checks.py": 1,
-  "python-artifact d58a9fac5b4b7b13 scripts/check_workflow_pinning.py": 1,
   "python-artifact d62abc96d64e9bb3 botskills/research/last30days/scripts/lib/hackernews.py": 1,
   "python-artifact d67266bb5c36c5af scripts/security/build_offline_bundle.py": 1,
   "python-artifact d740488023bce267 bottest/tools/officestress/os_zip.py": 1,

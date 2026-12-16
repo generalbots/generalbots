@@ -175,3 +175,8 @@ required-features = ["tools"]
 name = "check-third-party-licenses"
 path = "src/bin/check-third-party-licenses.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "check-workflow-pinning"
+path = "src/bin/check-workflow-pinning.rs"
+required-features = ["tools"]
