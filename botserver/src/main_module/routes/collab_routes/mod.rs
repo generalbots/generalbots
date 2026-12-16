@@ -37,6 +37,9 @@ mod dto;
 mod engagement;
 mod helpers;
 mod link_inventory;
+// #3716 — the conditional snapshot commit is split out of `versions.rs` so
+// both modules stay inside the size limit.
+mod snapshot;
 // #3370 — the server-backed in-app notification feed (bell) and the share
 // dispatch that writes into it.
 mod notifications;
@@ -79,6 +82,7 @@ pub use link_inventory::*;
 pub use links::*;
 pub use notifications::*;
 pub use permissions::*;
+pub use snapshot::*;
 pub(crate) use share_notify::*;
 #[cfg(any(feature = "mail", feature = "digest"))]
 pub(crate) use share_email::*;

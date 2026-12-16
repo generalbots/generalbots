@@ -87,6 +87,8 @@ mod access_gate;
 mod extract_user_from_token;
 mod get_collab_channels;
 mod handle_docs_connection;
+// #3716 — per-socket coalescing and the explicit resync frame.
+mod send_queue;
 
 use extract_user_from_token::*;
 pub use get_collab_channels::*;

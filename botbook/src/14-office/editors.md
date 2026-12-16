@@ -101,19 +101,19 @@ The editors emit browser performance marks named `gb.office.<app>.<stage>` for `
 
 ## Collaboration revisions
 
-A shared resource (a document, workbook or deck) has one durable revision in the
-server's collaboration log, addressed by `resource_type` and `resource_id`.
-Every accepted operation is appended with a Lamport revision that is strictly
-greater than the resource's converged revision, the highest revision already in
-the log and the base the caller observed. The log row and the converged revision
-are written in one transaction under a per-resource database lock, so two server
-processes sharing the database cannot hand one revision to two operations or
-move the revision backwards.
+A resource written through the collaboration API (a document, workbook or deck)
+has one durable revision in the server's operation log, addressed by
+`resource_type` and `resource_id`. Every accepted operation is appended with a
+Lamport revision that is strictly greater than the resource's converged
+revision, the highest revision already in the log and the base the caller
+observed. The log row and the converged revision are written in one transaction
+under a per-resource database lock, so two server processes sharing the database
+cannot hand one revision to two operations or move the revision backwards.
 
 | Call | Contract |
 |---|---|
 | `POST /api/collab/ops` | Appends an operation. A `base_version` behind the converged revision produces an operation flagged `conflict` that does not advance the revision until it is resolved. `client_op_id` is an idempotency key: a retry returns the committed operation (`replayed: true`) instead of appending a duplicate. A committed response reports `durable: true`. |
-| `GET /api/collab/ops/sync` | Answers a reconnect cursor. `state` is `first_sync` (no cursor yet), `resume` (replay `ops`, continue from `next`) or `resync_required`. `has_more` means the page was cut by the limit. |
+| `GET /api/collab/ops/sync` | Answers a reconnect cursor. `state` is `first_sync` (no cursor yet: load the body at `to`, no operations replayed), `resume` (replay `ops`, continue from `next`) or `resync_required` (reload the body at `to`). `has_more` means the page was cut by the limit. |
 | `GET /api/collab/conflicts` | Lists unresolved concurrent operations; `POST /api/collab/conflicts/:id/resolve` accepts the server state or rebases the operation. |
 | `POST /api/collab/versions` | Stores a snapshot with its SHA-256. A caller that sends `base_version` makes the commit conditional: once the resource has moved, the request is refused with `409` instead of storing a snapshot taken from an older revision. |
 
@@ -123,9 +123,8 @@ below the oldest retained operation, or it names a revision written before
 writers were serialised, when one number could label two operations. The client
 must reload the resource body and resume from the returned `to`. The log has no
 automatic pruning today, so only a restore, an explicit prune or a legacy cursor
-produces that state. Unsent local work stays in the client's own queue and is
-replayed as a new operation; the server never removes an operation it has
-acknowledged.
+produces that state. A client that keeps unsent local work replays it as a new
+operation; the server never removes an operation it has acknowledged.
 
 **Current limitation:** the Sheet, Docs and Slides editors still keep their own
 revision state — the Drive operation-log mirror in `botsheet-core`, the
@@ -134,7 +133,9 @@ three — instead of submitting every edit through the shared log. The durable
 revision above therefore covers resources written through `/api/collab/ops`;
 editor content relies on its per-document store. Presence, cursors, typing and
 undo are held in process memory in every mode, so a deployment with more than
-one server process does not share them live.
+one server process does not share them live. A Docs socket that falls behind its
+room buffer now receives an explicit `resync` frame and stays connected instead
+of being closed.
 
 ## See Also
 
