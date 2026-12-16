@@ -10,7 +10,11 @@ CREATE TABLE IF NOT EXISTS cloud_workspace_migrations (
     branch_id UUID NOT NULL,
     workspace_id UUID NOT NULL REFERENCES cloud_workspaces(id) ON DELETE CASCADE,
     plan_revision TEXT NOT NULL,
-    phase TEXT NOT NULL DEFAULT 'draft',
+    phase TEXT NOT NULL DEFAULT 'draft' CHECK (phase IN (
+        'draft', 'approved', 'rehearsing', 'rehearsal_failed', 'rehearsed',
+        'ready_for_cutover', 'cutover_live', 'accepted', 'rolled_back',
+        'decommissioned'
+    )),
     paused BOOLEAN NOT NULL DEFAULT FALSE,
     payload JSONB NOT NULL CHECK (jsonb_typeof(payload) = 'object'),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -24,7 +28,7 @@ CREATE INDEX IF NOT EXISTS idx_cloud_workspace_migrations_scope
 CREATE UNIQUE INDEX IF NOT EXISTS idx_cloud_workspace_migrations_single_active
     ON cloud_workspace_migrations (workspace_id)
     WHERE phase IN (
-        'approved', 'rehearsing', 'rehearsed',
+        'approved', 'rehearsing', 'rehearsal_failed', 'rehearsed',
         'ready_for_cutover', 'cutover_live', 'accepted'
     );
 
@@ -36,11 +40,26 @@ CREATE TABLE IF NOT EXISTS cloud_workspace_migration_manifests (
     PRIMARY KEY (job_id, sha256)
 );
 
+CREATE OR REPLACE FUNCTION cloud_workspace_migration_manifest_immutable()
+RETURNS TRIGGER AS $$
+BEGIN
+    RAISE EXCEPTION 'cloud_workspace_migration_manifests rows are immutable';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_cloud_workspace_migration_manifests_immutable
+    ON cloud_workspace_migration_manifests;
+CREATE TRIGGER trg_cloud_workspace_migration_manifests_immutable
+    BEFORE UPDATE ON cloud_workspace_migration_manifests
+    FOR EACH ROW EXECUTE FUNCTION cloud_workspace_migration_manifest_immutable();
+
 CREATE TABLE IF NOT EXISTS cloud_workspace_migration_checkpoints (
     job_id UUID NOT NULL REFERENCES cloud_workspace_migrations(id) ON DELETE CASCADE,
     step TEXT NOT NULL,
     input_digest TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN (
+        'pending', 'in_progress', 'completed', 'failed'
+    )),
     result_digest TEXT,
     items_completed BIGINT NOT NULL DEFAULT 0,
     payload JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -56,6 +75,19 @@ CREATE TABLE IF NOT EXISTS cloud_workspace_migration_events (
     payload JSONB NOT NULL CHECK (jsonb_typeof(payload) = 'object'),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE OR REPLACE FUNCTION cloud_workspace_migration_event_append_only()
+RETURNS TRIGGER AS $$
+BEGIN
+    RAISE EXCEPTION 'cloud_workspace_migration_events is append-only';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_cloud_workspace_migration_events_append_only
+    ON cloud_workspace_migration_events;
+CREATE TRIGGER trg_cloud_workspace_migration_events_append_only
+    BEFORE UPDATE ON cloud_workspace_migration_events
+    FOR EACH ROW EXECUTE FUNCTION cloud_workspace_migration_event_append_only();
 
 CREATE INDEX IF NOT EXISTS idx_cloud_workspace_migration_events_job
     ON cloud_workspace_migration_events (job_id, created_at ASC);

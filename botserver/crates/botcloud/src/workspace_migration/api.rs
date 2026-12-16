@@ -4,11 +4,13 @@
 use super::engine::WorkspaceMigrationJob;
 use super::model::*;
 use super::store;
-use crate::api::{authorize_org_scope, base64_url_decode};
+use crate::api::authorize_org_scope;
 use crate::SaasService;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
+use botsecurity::botsecurity_core::canonical_identity::canonical_user_id;
+use botsecurity::botsecurity_core::verified_jwt::{bearer_token, verify_saas_jwt};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -56,45 +58,70 @@ fn refusal_response(refusal: MigrationRefusal) -> ApiError {
     (status, Json(body))
 }
 
-fn jwt_claims(headers: &HeaderMap) -> Value {
-    let Some(token) = headers
-        .get("authorization")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
-    else {
-        return Value::Null;
-    };
-    let mut parts = token.split('.');
-    let Some(payload) = parts.nth(1) else {
-        return Value::Null;
-    };
-    let Ok(bytes) = base64_url_decode(payload) else {
-        return Value::Null;
-    };
-    match serde_json::from_slice::<Value>(&bytes) {
-        Ok(value) => value,
-        Err(_) => Value::Null,
-    }
+struct VerifiedIdentity {
+    actor: Uuid,
+    email: Option<String>,
+    roles: Vec<String>,
 }
 
-/// Stable actor id from the verified JWT subject (same UUIDv5 derivation as
-/// login/RBAC when the subject is not already a UUID).
-fn actor_from_headers(headers: &HeaderMap) -> Uuid {
-    let claims = jwt_claims(headers);
-    if let Some(subject) = claims.get("sub").and_then(Value::as_str).filter(|s| !s.trim().is_empty()) {
-        if let Ok(id) = Uuid::parse_str(subject) {
-            return id;
-        }
-        return Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("zitadel:{subject}").as_bytes());
-    }
-    Uuid::nil()
+fn unauthorized() -> ApiError {
+    error_response(StatusCode::UNAUTHORIZED, "unauthorized", "")
 }
 
-fn actor_email(headers: &HeaderMap) -> Option<String> {
-    jwt_claims(headers)
-        .get("email")
-        .and_then(Value::as_str)
-        .map(str::to_string)
+/// Only a signature-verified JWT subject may name the actor.
+fn verified_identity(headers: &HeaderMap) -> Result<VerifiedIdentity, ApiError> {
+    let token = bearer_token(headers).ok_or_else(unauthorized)?;
+    let verified = verify_saas_jwt(token).map_err(|_| unauthorized())?;
+    let actor = canonical_user_id(&verified.sub).ok_or_else(unauthorized)?;
+    if actor.is_nil() {
+        return Err(unauthorized());
+    }
+    Ok(VerifiedIdentity {
+        actor,
+        email: verified.email,
+        roles: verified.roles,
+    })
+}
+
+fn role_string(
+    service: &Arc<SaasService>,
+    headers: &HeaderMap,
+    org_id: Uuid,
+    identity: &VerifiedIdentity,
+    customer_owner_id: Option<Uuid>,
+) -> String {
+    let mut roles = identity.roles.clone();
+    if customer_owner_id == Some(identity.actor) {
+        roles.push("customer_owner".to_string());
+    }
+    let Ok(mut conn) = service.pool().get() else {
+        return roles.join(",");
+    };
+    if crate::api::is_super_admin(headers, &mut conn).unwrap_or(false) {
+        roles.push("platform_admin".to_string());
+    }
+    if let Ok(Some(role)) = store::membership_role(&mut conn, identity.actor, org_id) {
+        roles.push(role);
+    }
+    roles.sort();
+    roles.dedup();
+    roles.join(",")
+}
+
+fn effective_role(
+    service: &Arc<SaasService>,
+    headers: &HeaderMap,
+    org_id: Uuid,
+    identity: &VerifiedIdentity,
+    job: &WorkspaceMigrationJob,
+) -> String {
+    role_string(
+        service,
+        headers,
+        org_id,
+        identity,
+        Some(job.customer.customer_owner_id),
+    )
 }
 
 fn authorize_workspace(
@@ -136,6 +163,11 @@ pub async fn plan_migration(
     Json(body): Json<PlanMigrationBody>,
 ) -> Result<Json<Value>, ApiError> {
     let branch_id = authorize_workspace(&service, &headers, org_id, workspace_id)?;
+    let identity = verified_identity(&headers)?;
+    let caller_roles = role_string(&service, &headers, org_id, &identity, None);
+    if !super::roles::is_elevated_role(&caller_roles) {
+        return Err(error_response(StatusCode::FORBIDDEN, "forbidden", ""));
+    }
     let source = SourceScope {
         org_id,
         branch_id,
@@ -145,7 +177,7 @@ pub async fn plan_migration(
     let customer = CustomerAuthorization {
         customer_owner_id: body.customer_owner_id,
         source_org_id: org_id,
-        authorized: true,
+        authorized: identity.actor == body.customer_owner_id,
     };
     let job = WorkspaceMigrationJob::plan_from_inventory(
         body.id.unwrap_or_else(Uuid::new_v4),
@@ -289,19 +321,22 @@ pub async fn migration_action(
     let mut job = store::load_job(service.pool(), org_id, branch_id, workspace_id, job_id)
         .map_err(|error| internal("load job", error))?
         .ok_or_else(|| refusal_response(MigrationRefusal::NotFound))?;
-    let actor = actor_from_headers(&headers);
-    let actor = if actor.is_nil() { job.customer.customer_owner_id } else { actor };
-    let role = body.approver_role.clone().unwrap_or_default();
-    let now = body.now.unwrap_or_else(Utc::now);
+    let identity = verified_identity(&headers)?;
+    let actor = identity.actor;
+    let role = effective_role(&service, &headers, org_id, &identity, &job);
+    let now = Utc::now();
     let action = body.action.as_str();
 
     let result: Result<(), MigrationRefusal> = match action {
         "approve" => {
             let kind = body.approval_kind.unwrap_or(ApprovalKind::CustomerOwner);
-            let revision = body
-                .target_revision
-                .clone()
-                .unwrap_or_else(|| job.plan_revision().to_string());
+            let revision = body.target_revision.clone().unwrap_or_else(|| match kind {
+                ApprovalKind::Rollback | ApprovalKind::Decommission => job
+                    .cutover_revision
+                    .clone()
+                    .unwrap_or_else(|| job.plan_revision().to_string()),
+                _ => job.plan_revision().to_string(),
+            });
             let decision = body.decision.unwrap_or(ApprovalDecision::Approved);
             let note = body.note.clone().unwrap_or_default();
             job.approve(kind, actor, &role, &revision, decision, &note, now)
@@ -395,8 +430,8 @@ pub async fn migration_action(
             "job": job,
         })));
     }
-    let email = actor_email(&headers);
-    if let Some(email) = email.as_deref() {
+    let email = identity.email.as_deref();
+    if let Some(email) = email {
         tracing::info!("workspace migration {action} by {email} on job {job_id} ok={ok}");
     }
     Ok(Json(json!({ "ok": ok, "job": job })))

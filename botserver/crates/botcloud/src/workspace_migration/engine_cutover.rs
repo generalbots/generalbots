@@ -21,6 +21,13 @@ impl WorkspaceMigrationJob {
         {
             return Ok(());
         }
+        if self.active_writer != ActiveWriter::Source {
+            return Err(MigrationRefusal::InvalidState {
+                phase: self.phase,
+                action: "freeze_source".to_string(),
+                reason: "source is not the active writer".to_string(),
+            });
+        }
         if self.phase != MigrationPhase::ReadyForCutover {
             return Err(MigrationRefusal::InvalidState {
                 phase: self.phase,
@@ -80,9 +87,17 @@ impl WorkspaceMigrationJob {
                 reason: "cutover requires verified sync and frozen source".to_string(),
             });
         }
-        if self.verification.is_none() {
+        let Some(verification) = self.verification.as_ref() else {
             return Err(MigrationRefusal::VerificationFailed {
                 reasons: vec!["final verification evidence is missing".to_string()],
+            });
+        };
+        if verification.manifest_sha256 != self.manifest.sha256
+            || verification.verified_items != self.manifest.items.len() as u64
+            || verification.checks.critical_counts != self.manifest.counts
+        {
+            return Err(MigrationRefusal::VerificationFailed {
+                reasons: vec!["final verification does not match the current manifest".to_string()],
             });
         }
         if let Some(refusal) = super::planning::preflight_refusal(
@@ -109,6 +124,11 @@ impl WorkspaceMigrationJob {
                 now: now.to_rfc3339(),
             });
         };
+        if window.timezone.trim().is_empty() || window.operational_owner.trim().is_empty() {
+            return Err(MigrationRefusal::WindowInvalid {
+                reason: "window timezone and operational owner are required".to_string(),
+            });
+        }
         if now < window.starts_at || now > window.ends_at {
             return Err(MigrationRefusal::WindowNotOpen {
                 now: now.to_rfc3339(),
@@ -171,8 +191,19 @@ impl WorkspaceMigrationJob {
         actor_id: Uuid,
         now: DateTime<Utc>,
     ) -> Result<(), MigrationRefusal> {
-        if self.switched_at.is_none() || self.active_writer != ActiveWriter::Destination {
+        if self.switched_at.is_none()
+            || self.active_writer != ActiveWriter::Destination
+            || !matches!(
+                self.phase,
+                MigrationPhase::CutoverLive | MigrationPhase::Accepted
+            )
+        {
             return Err(MigrationRefusal::NotSwitched);
+        }
+        if write.object_key.trim().is_empty() || write.digest.trim().is_empty() {
+            return Err(MigrationRefusal::Malformed {
+                field: "destination write".to_string(),
+            });
         }
         if self.destination_writes.iter().any(|existing| {
             existing.object_key == write.object_key

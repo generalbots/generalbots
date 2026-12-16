@@ -61,10 +61,12 @@ fn capacity_check(manifest: &InventoryManifest, destination: &DestinationTarget)
 }
 
 fn region_check(destination: &DestinationTarget) -> Result<(), MigrationRefusal> {
-    let approved = destination
-        .approved_regions
-        .iter()
-        .any(|region| region.eq_ignore_ascii_case(destination.region.trim()));
+    let region = destination.region.trim();
+    let approved = !region.is_empty()
+        && destination
+            .approved_regions
+            .iter()
+            .any(|candidate| candidate.trim().eq_ignore_ascii_case(region));
     if approved {
         Ok(())
     } else {
@@ -75,7 +77,9 @@ fn region_check(destination: &DestinationTarget) -> Result<(), MigrationRefusal>
 }
 
 fn compatibility_check(destination: &DestinationTarget, manifest: &InventoryManifest) -> Result<(), MigrationRefusal> {
-    if destination.compatibility_version.trim() != destination.required_compatibility.trim() {
+    let actual = destination.compatibility_version.trim();
+    let expected = destination.required_compatibility.trim();
+    if actual.is_empty() || expected.is_empty() || actual != expected {
         return Err(MigrationRefusal::CompatibilityBlocked {
             expected: destination.required_compatibility.clone(),
             actual: destination.compatibility_version.clone(),
@@ -88,7 +92,7 @@ fn compatibility_check(destination: &DestinationTarget, manifest: &InventoryMani
             !destination
                 .supported_features
                 .iter()
-                .any(|supported| supported.eq_ignore_ascii_case(feature))
+                .any(|supported| supported.trim().eq_ignore_ascii_case(feature))
         })
         .collect();
     if missing.is_empty() {
@@ -109,7 +113,13 @@ fn ownership_check(customer: &CustomerAuthorization, destination: &DestinationTa
     }
 }
 
-fn binding_error(options: &ReviewOptions) -> Option<String> {
+pub(super) fn options_secret(options: &ReviewOptions) -> Option<String> {
+    serde_json::to_value(options)
+        .ok()
+        .and_then(|value| scan_for_secret(&value))
+}
+
+pub(super) fn binding_error(options: &ReviewOptions) -> Option<String> {
     if options.operational_owner.trim().is_empty() {
         return Some("operational_owner is required".to_string());
     }
@@ -133,10 +143,8 @@ fn binding_error(options: &ReviewOptions) -> Option<String> {
             return Some(format!("binding {} is not approved", binding.name));
         }
     }
-    if let Ok(value) = serde_json::to_value(options) {
-        if let Some(key) = scan_for_secret(&value) {
-            return Some(format!("secret value present in bundle field {key}"));
-        }
+    if let Some(key) = options_secret(options) {
+        return Some(format!("secret value present in bundle field {key}"));
     }
     None
 }
@@ -247,7 +255,13 @@ pub fn preflight(
         "billing_owner",
     ));
 
-    let binding_problem = binding_error(options);
+    let binding_problem = binding_error(options).or_else(|| {
+        destination
+            .secret_store_ref
+            .trim()
+            .is_empty()
+            .then(|| "destination secret_store_ref is required".to_string())
+    });
     checks.push(check(
         "credential_rebinding",
         binding_problem.is_none(),
@@ -265,6 +279,7 @@ pub fn preflight(
         .items
         .iter()
         .filter_map(|item| scan_for_secret(&item.metadata))
+        .chain(options_secret(options))
         .collect();
     checks.push(check(
         "secret_scan",
@@ -342,6 +357,7 @@ pub fn preflight_refusal(
         .items
         .iter()
         .find_map(|item| scan_for_secret(&item.metadata))
+        .or_else(|| options_secret(options))
     {
         return Some(MigrationRefusal::SecretInBundle { key });
     }
@@ -353,6 +369,11 @@ pub fn preflight_refusal(
     if let Some(problem) = binding_error(options) {
         return Some(MigrationRefusal::PreflightBlocked {
             checks: vec![problem],
+        });
+    }
+    if destination.secret_store_ref.trim().is_empty() {
+        return Some(MigrationRefusal::PreflightBlocked {
+            checks: vec!["credential_rebinding".to_string()],
         });
     }
     None
@@ -384,61 +405,3 @@ pub fn compute_plan_revision(
     }
 }
 
-/// Builds the customer-facing review. The caller must have validated options.
-pub fn build_review(
-    job_id: Uuid,
-    manifest: &InventoryManifest,
-    source: &SourceScope,
-    destination: &DestinationTarget,
-    customer: &CustomerAuthorization,
-    options: &ReviewOptions,
-    window: Option<&MigrationWindow>,
-) -> Result<MigrationReview, MigrationRefusal> {
-    if let Some(problem) = binding_error(options) {
-        return Err(MigrationRefusal::Malformed { field: problem });
-    }
-    if let Some(window) = window {
-        if window.starts_at >= window.ends_at {
-            return Err(MigrationRefusal::WindowInvalid {
-                reason: "window must end after it starts".to_string(),
-            });
-        }
-        if window.timezone.trim().is_empty() {
-            return Err(MigrationRefusal::WindowInvalid {
-                reason: "window timezone is required".to_string(),
-            });
-        }
-    }
-    let report = preflight(manifest, customer, destination, options);
-    let plan_revision = compute_plan_revision(manifest, source, destination, options, window);
-    let seller_transfer_required = destination.seller_id != source.seller_id;
-    let last_reversible_point = if window.is_some() {
-        "before the first destination write after cutover; routing rollback is verified"
-    } else {
-        "before the first destination write after cutover"
-    };
-    Ok(MigrationReview {
-        job_id,
-        plan_revision,
-        manifest_sha256: manifest.sha256.clone(),
-        estimated_downtime_secs: options.estimated_downtime_secs,
-        copy_size_bytes: manifest.total_bytes,
-        item_counts: manifest.counts.clone(),
-        unsupported_dependencies: manifest.unsupported.clone(),
-        exclusions: manifest.exclusions.clone(),
-        renewed_permissions: options.renewed_permissions.clone(),
-        operational_owner: options.operational_owner.clone(),
-        cutover_timezone: options.cutover_timezone.clone(),
-        last_reversible_point: last_reversible_point.to_string(),
-        recovery_objective: RecoveryObjective {
-            rpo_secs: options.recovery_objective_secs / 2,
-            rto_secs: options.recovery_objective_secs,
-        },
-        seller_transfer_required,
-        historical_seller_id: source.seller_id,
-        accounting_stays_at_issuer: true,
-        credential_bindings: options.credential_bindings.clone(),
-        retention_days: options.retention_days,
-        preflight: report,
-    })
-}

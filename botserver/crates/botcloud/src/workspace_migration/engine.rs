@@ -1,7 +1,7 @@
 //! Recoverable migration job state machine: planning, approvals and checkpoints.
 
 use super::model::*;
-use super::planning::{build_review, preflight_refusal};
+use super::planning::build_review;
 use chrono::{DateTime, Utc};
 use std::collections::BTreeMap;
 use uuid::Uuid;
@@ -52,6 +52,7 @@ impl WorkspaceMigrationJob {
         if !(customer.authorized && customer.source_org_id == source.org_id) {
             return Err(MigrationRefusal::Unauthorized);
         }
+        super::inventory::validate_manifest(&manifest)?;
         if manifest.source != source
             || manifest.destination_org_id != destination.org_id
             || manifest.destination_branch_id != destination.branch_id
@@ -186,6 +187,9 @@ impl WorkspaceMigrationJob {
         actor_id: Uuid,
         now: DateTime<Utc>,
     ) -> Result<(), MigrationRefusal> {
+        if self.paused {
+            return Err(MigrationRefusal::Paused);
+        }
         if self.switched_at.is_some() || self.phase == MigrationPhase::Decommissioned {
             return Err(MigrationRefusal::InvalidState {
                 phase: self.phase,
@@ -193,12 +197,32 @@ impl WorkspaceMigrationJob {
                 reason: "manifest cannot change after cutover or decommission".to_string(),
             });
         }
+        if current.source != self.source
+            || current.destination_org_id != self.destination.org_id
+            || current.destination_branch_id != self.destination.branch_id
+            || current.destination_workspace_id != self.destination.workspace_id
+        {
+            return Err(MigrationRefusal::SnapshotDrift {
+                expected: self.manifest.sha256.clone(),
+                actual: current.sha256,
+            });
+        }
+        super::inventory::validate_manifest(&current)?;
         if let Err(refusal) = super::inventory::detect_drift(&self.manifest, &current) {
             let previous = self.review.plan_revision.clone();
             self.manifest = current;
             self.rebuild_review()?;
             let phase_before = self.phase;
             self.phase = MigrationPhase::Draft;
+            self.backup = None;
+            self.checkpoints.clear();
+            self.snapshots.clear();
+            self.destination_writes.clear();
+            self.verification = None;
+            self.id_map.clear();
+            self.active_writer = ActiveWriter::Source;
+            self.billing.source_active = true;
+            self.billing.destination_active = false;
             self.audit(
                 actor_id,
                 "plan.drift_detected",
@@ -227,6 +251,9 @@ impl WorkspaceMigrationJob {
         actor_id: Uuid,
         now: DateTime<Utc>,
     ) -> Result<MigrationReview, MigrationRefusal> {
+        if self.paused {
+            return Err(MigrationRefusal::Paused);
+        }
         if self.switched_at.is_some()
             || !matches!(self.phase, MigrationPhase::Draft | MigrationPhase::Approved)
         {
@@ -263,171 +290,4 @@ impl WorkspaceMigrationJob {
         );
         Ok(self.review.clone())
     }
-
-    pub(super) fn valid_approval(&self, kind: ApprovalKind, revision: &str) -> bool {
-        self.approvals.iter().any(|approval| {
-            approval.kind == kind
-                && approval.decision == ApprovalDecision::Approved
-                && approval.target_revision == revision
-        })
-    }
-
-    pub(super) fn require_approval(
-        &self,
-        kind: ApprovalKind,
-        revision: &str,
-    ) -> Result<(), MigrationRefusal> {
-        if self.valid_approval(kind, revision) {
-            return Ok(());
-        }
-        let stale = self.approvals.iter().find(|approval| {
-            approval.kind == kind && approval.decision == ApprovalDecision::Approved
-        });
-        match stale {
-            Some(approval) => Err(MigrationRefusal::StaleApproval {
-                kind,
-                expected: revision.to_string(),
-                actual: approval.target_revision.clone(),
-            }),
-            None => Err(MigrationRefusal::ApprovalRequired { kind }),
-        }
-    }
-
-    pub(super) fn require_plan_approvals(&self) -> Result<(), MigrationRefusal> {
-        let revision = self.review.plan_revision.clone();
-        self.require_approval(ApprovalKind::CustomerOwner, &revision)?;
-        if self.review.seller_transfer_required {
-            self.require_approval(ApprovalKind::SellerTransfer, &revision)?;
-        }
-        Ok(())
-    }
-
-    /// Records one approval decision. Approval is revision-bound; a stale
-    /// revision is refused instead of silently accepted.
-    pub fn approve(
-        &mut self,
-        kind: ApprovalKind,
-        approver_id: Uuid,
-        approver_role: &str,
-        target_revision: &str,
-        decision: ApprovalDecision,
-        note: &str,
-        now: DateTime<Utc>,
-    ) -> Result<(), MigrationRefusal> {
-        if self.paused {
-            return Err(MigrationRefusal::Paused);
-        }
-        let expected = match kind {
-            ApprovalKind::Rollback | ApprovalKind::Decommission => self
-                .cutover_revision
-                .clone()
-                .unwrap_or_else(|| self.review.plan_revision.clone()),
-            _ => self.review.plan_revision.clone(),
-        };
-        if target_revision != expected {
-            return Err(MigrationRefusal::StaleApproval {
-                kind,
-                expected,
-                actual: target_revision.to_string(),
-            });
-        }
-        if kind == ApprovalKind::CustomerOwner && approver_id != self.customer.customer_owner_id {
-            return Err(MigrationRefusal::Unauthorized);
-        }
-        if kind == ApprovalKind::SellerTransfer
-            && !self.review.seller_transfer_required
-            && decision == ApprovalDecision::Approved
-        {
-            return Err(MigrationRefusal::InvalidState {
-                phase: self.phase,
-                action: "approve".to_string(),
-                reason: "seller transfer approval is not required for this plan".to_string(),
-            });
-        }
-        if matches!(kind, ApprovalKind::CustomerOwner | ApprovalKind::SellerTransfer) {
-            let other = if kind == ApprovalKind::CustomerOwner {
-                ApprovalKind::SellerTransfer
-            } else {
-                ApprovalKind::CustomerOwner
-            };
-            let same_actor = self.approvals.iter().any(|approval| {
-                approval.kind == other
-                    && approval.decision == ApprovalDecision::Approved
-                    && approval.target_revision == target_revision
-                    && approval.approver_id == approver_id
-            });
-            if same_actor && decision == ApprovalDecision::Approved {
-                return Err(MigrationRefusal::InvalidState {
-                    phase: self.phase,
-                    action: "approve".to_string(),
-                    reason: "customer and seller transfer approvals require separate approvers"
-                        .to_string(),
-                });
-            }
-        }
-        if decision == ApprovalDecision::Approved
-            && matches!(kind, ApprovalKind::CustomerOwner | ApprovalKind::SellerTransfer)
-        {
-            if let Some(refusal) = preflight_refusal(
-                &self.manifest,
-                &self.customer,
-                &self.destination,
-                &self.options,
-            ) {
-                return Err(refusal);
-            }
-        }
-        if let Some(existing) = self.approvals.iter_mut().find(|approval| {
-            approval.kind == kind
-                && approval.approver_id == approver_id
-                && approval.target_revision == target_revision
-        }) {
-            existing.decision = decision;
-            existing.approver_role = approver_role.to_string();
-            existing.note = note.to_string();
-            existing.created_at = now;
-        } else {
-            self.approvals.push(Approval {
-                id: Uuid::new_v4(),
-                kind,
-                approver_id,
-                approver_role: approver_role.to_string(),
-                target_revision: target_revision.to_string(),
-                decision,
-                note: note.to_string(),
-                created_at: now,
-            });
-        }
-        let from = self.phase;
-        self.audit(
-            approver_id,
-            "approval.recorded",
-            Some(from),
-            Some(from),
-            format!(
-                "kind={} decision={:?} revision={target_revision}",
-                kind.as_str(),
-                decision
-            ),
-            now,
-        );
-        if decision == ApprovalDecision::Approved
-            && matches!(kind, ApprovalKind::CustomerOwner | ApprovalKind::SellerTransfer)
-            && self.phase == MigrationPhase::Draft
-        {
-            if self.require_plan_approvals().is_ok() {
-                self.phase = MigrationPhase::Approved;
-                self.audit(
-                    approver_id,
-                    "plan.approved",
-                    Some(MigrationPhase::Draft),
-                    Some(MigrationPhase::Approved),
-                    format!("revision={}", self.review.plan_revision),
-                    now,
-                );
-            }
-        }
-        Ok(())
-    }
-
 }

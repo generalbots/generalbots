@@ -10,6 +10,8 @@
 
 pub mod api;
 pub mod engine;
+pub mod engine_approval;
+pub mod engine_acceptance;
 pub mod engine_cutover;
 pub mod engine_rehearsal;
 pub mod engine_rollback;
@@ -19,10 +21,17 @@ pub mod model;
 pub mod model_recovery;
 pub mod model_refusal;
 pub mod planning;
+pub mod planning_review;
+mod roles;
+mod secret_scan;
 pub mod store;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_audit;
+#[cfg(test)]
+mod tests_audit_rollback;
 
 pub use engine::WorkspaceMigrationJob;
 pub use model::*;

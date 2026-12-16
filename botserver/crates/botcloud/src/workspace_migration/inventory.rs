@@ -25,57 +25,7 @@ fn value_digest<T: serde::Serialize>(value: &T) -> String {
     }
 }
 
-/// Recursively finds a secret-looking metadata key. Secret *references* are
-/// allowed (keys ending in `_ref`/`_refs`/`_path`/`_id`/`_name`).
-#[must_use]
-pub fn scan_for_secret(value: &Value) -> Option<String> {
-    match value {
-        Value::Object(map) => {
-            for (key, child) in map {
-                let lowered = key.to_ascii_lowercase();
-                let is_reference = lowered.ends_with("_ref")
-                    || lowered.ends_with("_refs")
-                    || lowered.ends_with("_path")
-                    || lowered.ends_with("_id")
-                    || lowered.ends_with("_name");
-                let is_secret = !is_reference
-                    && (lowered == "password"
-                        || lowered == "passwd"
-                        || lowered == "secret"
-                        || lowered == "token"
-                        || lowered == "api_key"
-                        || lowered == "apikey"
-                        || lowered == "private_key"
-                        || lowered == "access_key"
-                        || lowered == "authorization"
-                        || lowered.ends_with("_secret")
-                        || lowered.ends_with("_password")
-                        || lowered.ends_with("_token")
-                        || lowered.ends_with("_api_key")
-                        || lowered.ends_with("_private_key"));
-                if is_secret && !is_empty_scalar(child) {
-                    return Some(key.clone());
-                }
-                if let Some(found) = scan_for_secret(child) {
-                    return Some(found);
-                }
-            }
-            None
-        }
-        Value::Array(items) => items.iter().find_map(scan_for_secret),
-        _ => None,
-    }
-}
-
-fn is_empty_scalar(value: &Value) -> bool {
-    match value {
-        Value::Null => true,
-        Value::String(text) => text.trim().is_empty(),
-        Value::Array(items) => items.is_empty(),
-        Value::Object(map) => map.is_empty(),
-        _ => false,
-    }
-}
+pub use super::secret_scan::scan_for_secret;
 
 /// Builds a sealed, sorted manifest. Any item owned by a neighboring tenant is
 /// refused instead of being silently copied.
@@ -99,6 +49,7 @@ pub fn build_manifest(
         (left.category, left.key.as_str()).cmp(&(right.category, left.key.as_str()))
     });
 
+    let mut seen = std::collections::BTreeSet::new();
     for item in &items {
         if item.owner_org_id != source.org_id
             || item.owner_branch_id != source.branch_id
@@ -111,8 +62,23 @@ pub fn build_manifest(
         if item.key.trim().is_empty() || item.digest.trim().is_empty() {
             return Err(MigrationRefusal::Malformed { field: "item".to_string() });
         }
+        if !seen.insert(item.key.clone()) {
+            return Err(MigrationRefusal::Malformed {
+                field: "duplicate item key".to_string(),
+            });
+        }
         if let Some(key) = scan_for_secret(&item.metadata) {
             return Err(MigrationRefusal::SecretInBundle { key });
+        }
+    }
+    for exclusion in &exclusions {
+        if exclusion.key.trim().is_empty() || exclusion.reason.trim().is_empty() {
+            return Err(MigrationRefusal::Malformed { field: "exclusion".to_string() });
+        }
+    }
+    for item in &unsupported {
+        if item.key.trim().is_empty() || item.reason.trim().is_empty() {
+            return Err(MigrationRefusal::Malformed { field: "unsupported".to_string() });
         }
     }
 
@@ -143,7 +109,7 @@ pub fn build_manifest(
 }
 
 /// Hash covering every transfer decision in the manifest, independent of item
-/// ordering and of the stored hash itself.
+/// ordering, generation time and the stored hash itself.
 #[must_use]
 pub fn manifest_digest(manifest: &InventoryManifest) -> String {
     let mut normalized = manifest.clone();
@@ -157,7 +123,58 @@ pub fn manifest_digest(manifest: &InventoryManifest) -> String {
     normalized.unsupported.sort_by(|left, right| {
         (left.category, left.key.as_str()).cmp(&(right.category, right.key.as_str()))
     });
-    value_digest(&normalized)
+    let mut value = match serde_json::to_value(&normalized) {
+        Ok(value) => value,
+        Err(error) => {
+            tracing::error!("workspace migration manifest digest failed: {error}");
+            return value_digest(&normalized);
+        }
+    };
+    if let Value::Object(map) = &mut value {
+        map.remove("sha256");
+        map.remove("generated_at");
+    }
+    value_digest(&value)
+}
+
+/// Verifies scope isolation, item shape, secret scan and the stored seal of a
+/// manifest received from persistence or an API caller.
+pub fn validate_manifest(manifest: &InventoryManifest) -> Result<(), MigrationRefusal> {
+    if manifest.schema_version != MANIFEST_SCHEMA_VERSION {
+        return Err(MigrationRefusal::Malformed {
+            field: "schema_version".to_string(),
+        });
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for item in &manifest.items {
+        if item.owner_org_id != manifest.source.org_id
+            || item.owner_branch_id != manifest.source.branch_id
+            || item.owner_workspace_id != manifest.source.workspace_id
+        {
+            return Err(MigrationRefusal::NeighborIncluded {
+                item: item.key.clone(),
+            });
+        }
+        if item.key.trim().is_empty() || item.digest.trim().is_empty() {
+            return Err(MigrationRefusal::Malformed { field: "item".to_string() });
+        }
+        if !seen.insert(item.key.clone()) {
+            return Err(MigrationRefusal::Malformed {
+                field: "duplicate item key".to_string(),
+            });
+        }
+        if let Some(key) = scan_for_secret(&item.metadata) {
+            return Err(MigrationRefusal::SecretInBundle { key });
+        }
+    }
+    let recomputed = manifest_digest(manifest);
+    if manifest.sha256 != recomputed {
+        return Err(MigrationRefusal::SnapshotDrift {
+            expected: manifest.sha256.clone(),
+            actual: recomputed,
+        });
+    }
+    Ok(())
 }
 
 /// Recomputes the stored hash, used after loading JSON from persistence.
@@ -223,7 +240,23 @@ pub fn detect_drift(
         }
     }
 
-    if stored.exclusions != current.exclusions || stored.unsupported != current.unsupported {
+    let mut stored_exclusions = stored.exclusions.clone();
+    let mut current_exclusions = current.exclusions.clone();
+    stored_exclusions.sort_by(|left, right| {
+        (left.category, left.key.as_str()).cmp(&(right.category, right.key.as_str()))
+    });
+    current_exclusions.sort_by(|left, right| {
+        (left.category, left.key.as_str()).cmp(&(right.category, right.key.as_str()))
+    });
+    let mut stored_unsupported = stored.unsupported.clone();
+    let mut current_unsupported = current.unsupported.clone();
+    stored_unsupported.sort_by(|left, right| {
+        (left.category, left.key.as_str()).cmp(&(right.category, right.key.as_str()))
+    });
+    current_unsupported.sort_by(|left, right| {
+        (left.category, left.key.as_str()).cmp(&(right.category, right.key.as_str()))
+    });
+    if stored_exclusions != current_exclusions || stored_unsupported != current_unsupported {
         return Err(MigrationRefusal::SnapshotDrift {
             expected: stored.sha256.clone(),
             actual: current.sha256.clone(),
@@ -293,8 +326,10 @@ pub fn verify_destination_items(
             None => reasons.push(format!("{}: missing at destination", item.key)),
         }
     }
-    if destination_hashes.len() > manifest.items.len() {
-        reasons.push("destination has extra objects".to_string());
+    for key in destination_hashes.keys() {
+        if !manifest.items.iter().any(|item| &item.key == key) {
+            reasons.push(format!("{key}: extra object at destination"));
+        }
     }
     if reasons.is_empty() {
         Ok(verified)

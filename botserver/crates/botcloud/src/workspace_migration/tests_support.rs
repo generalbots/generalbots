@@ -1,4 +1,5 @@
 use super::super::engine::WorkspaceMigrationJob;
+use super::super::inventory::build_manifest;
 use super::super::model::*;
 use chrono::{DateTime, Duration, TimeZone, Utc};
 use serde_json::json;
@@ -243,6 +244,39 @@ pub(super) fn comparison(
             disposition,
         }],
     }
+}
+
+pub(super) fn manifest_for(
+    scope: &SourceScope,
+    generated_at: DateTime<Utc>,
+) -> InventoryManifest {
+    let dest = destination(scope.seller_id);
+    build_manifest(
+        scope.clone(),
+        dest.org_id,
+        dest.branch_id,
+        dest.workspace_id,
+        inventory(scope),
+        Vec::new(),
+        Vec::new(),
+        generated_at,
+    )
+    .expect("manifest")
+}
+
+pub(super) fn rehearsed_job() -> WorkspaceMigrationJob {
+    let mut job = make_job(source().seller_id);
+    approve(&mut job, owner(), "customer_owner", ApprovalKind::CustomerOwner);
+    job.set_backup(backup(&job), owner(), t0()).expect("backup");
+    let digest = job.manifest.sha256.clone();
+    job.rehearse_restore(&digest, owner(), t0()).expect("rehearsal");
+    job
+}
+
+pub(super) fn verified_job() -> WorkspaceMigrationJob {
+    let mut job = rehearsed_job();
+    job.verify_final(checks(&job), owner(), t0()).expect("verify");
+    job
 }
 
 pub(super) fn written_job() -> WorkspaceMigrationJob {

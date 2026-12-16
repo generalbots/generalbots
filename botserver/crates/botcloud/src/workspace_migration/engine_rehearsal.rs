@@ -49,17 +49,25 @@ impl WorkspaceMigrationJob {
                 checkpoint.status == StepStatus::Completed && checkpoint.input_digest == input_digest
             });
         if existing_done {
-            if self.phase == MigrationPhase::Approved {
-                self.phase = MigrationPhase::Rehearsed;
-            }
-            return if restored_manifest_sha == self.manifest.sha256 {
-                Ok(())
-            } else {
-                Err(MigrationRefusal::SnapshotDrift {
+            if restored_manifest_sha != self.manifest.sha256 {
+                return Err(MigrationRefusal::SnapshotDrift {
                     expected: self.manifest.sha256.clone(),
                     actual: restored_manifest_sha.to_string(),
-                })
-            };
+                });
+            }
+            if self.phase == MigrationPhase::Approved {
+                let before = self.phase;
+                self.phase = MigrationPhase::Rehearsed;
+                self.audit(
+                    actor_id,
+                    "rehearsal.passed",
+                    Some(before),
+                    Some(MigrationPhase::Rehearsed),
+                    format!("items={}", self.manifest.items.len()),
+                    now,
+                );
+            }
+            return Ok(());
         }
         if self.phase == MigrationPhase::Approved {
             self.phase = MigrationPhase::Rehearsing;
@@ -147,6 +155,7 @@ impl WorkspaceMigrationJob {
                 reason: "copy requires a successful restore rehearsal".to_string(),
             });
         }
+        self.require_plan_approvals()?;
         let input_digest = self.manifest.sha256.clone();
         let already_done = self
             .checkpoints
@@ -263,12 +272,16 @@ impl WorkspaceMigrationJob {
             reasons.push("duplicate jobs are still enabled".to_string());
         }
         if !reasons.is_empty() {
-            let phase = self.phase;
+            let before = self.phase;
+            if self.phase == MigrationPhase::ReadyForCutover {
+                self.phase = MigrationPhase::Rehearsed;
+                self.verification = None;
+            }
             self.audit(
                 actor_id,
                 "verification.failed",
-                Some(phase),
-                Some(phase),
+                Some(before),
+                Some(self.phase),
                 reasons.join("; "),
                 now,
             );

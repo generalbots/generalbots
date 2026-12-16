@@ -41,6 +41,9 @@ impl WorkspaceMigrationJob {
         actor_id: Uuid,
         now: DateTime<Utc>,
     ) -> Result<(), MigrationRefusal> {
+        if self.paused {
+            return Err(MigrationRefusal::Paused);
+        }
         if !backup.encrypted
             || backup.key_ref.trim().is_empty()
             || backup.uri_ref.trim().is_empty()
@@ -52,6 +55,20 @@ impl WorkspaceMigrationJob {
         if backup.sha256.trim().is_empty() {
             return Err(MigrationRefusal::Malformed {
                 field: "backup sha256".to_string(),
+            });
+        }
+        if !matches!(
+            self.phase,
+            MigrationPhase::Draft
+                | MigrationPhase::Approved
+                | MigrationPhase::Rehearsing
+                | MigrationPhase::RehearsalFailed
+                | MigrationPhase::Rehearsed
+        ) {
+            return Err(MigrationRefusal::InvalidState {
+                phase: self.phase,
+                action: "set_backup".to_string(),
+                reason: "backup reference cannot change after cutover".to_string(),
             });
         }
         if let Some(existing) = &self.backup {
@@ -99,6 +116,11 @@ impl WorkspaceMigrationJob {
         if self.paused {
             return Err(MigrationRefusal::Paused);
         }
+        if input_digest.trim().is_empty() {
+            return Err(MigrationRefusal::Malformed {
+                field: "step input digest".to_string(),
+            });
+        }
         let key = step.as_str().to_string();
         match self.checkpoints.get_mut(&key) {
             Some(existing) => {
@@ -140,6 +162,14 @@ impl WorkspaceMigrationJob {
         note: Option<String>,
         now: DateTime<Utc>,
     ) -> Result<StepCheckpoint, MigrationRefusal> {
+        if self.paused {
+            return Err(MigrationRefusal::Paused);
+        }
+        if result_digest.trim().is_empty() {
+            return Err(MigrationRefusal::Malformed {
+                field: "step result digest".to_string(),
+            });
+        }
         let key = step.as_str().to_string();
         let Some(existing) = self.checkpoints.get(&key).cloned() else {
             return Err(MigrationRefusal::InvalidState {
@@ -177,6 +207,9 @@ impl WorkspaceMigrationJob {
         note: &str,
         now: DateTime<Utc>,
     ) -> Result<(), MigrationRefusal> {
+        if self.paused {
+            return Err(MigrationRefusal::Paused);
+        }
         let key = step.as_str().to_string();
         let Some(checkpoint) = self.checkpoints.get_mut(&key) else {
             return Err(MigrationRefusal::InvalidState {
@@ -187,6 +220,13 @@ impl WorkspaceMigrationJob {
         };
         if checkpoint.input_digest != input_digest {
             return Err(MigrationRefusal::StepInputChanged { step });
+        }
+        if checkpoint.status == StepStatus::Completed {
+            return Err(MigrationRefusal::InvalidState {
+                phase: self.phase,
+                action: "fail_step".to_string(),
+                reason: format!("completed step {} cannot be marked failed", step.as_str()),
+            });
         }
         checkpoint.status = StepStatus::Failed;
         checkpoint.updated_at = now;
