@@ -292,7 +292,7 @@ exclusions = 0
     write_file(
         root,
         "workspace-test-matrix.toml",
-        r#"[meta]
+        r##"[meta]
 workflow = ".github/workflows/ci.yml"
 
 [expected]
@@ -312,7 +312,7 @@ owner = "workspace-test maintainers"
 reason = "reviewed fixture crate that is not in the CI selection yet"
 follow_up = "#4162 follow-up: add the crate after the memory check"
 crates = ["new-crate"]
-"#,
+"##,
     )?;
     let clean = build_matrix_report(root, None)?;
     expect(
@@ -326,7 +326,7 @@ crates = ["new-crate"]
     write_file(
         root,
         "workspace-test-matrix.toml",
-        r#"[meta]
+        r##"[meta]
 workflow = ".github/workflows/ci.yml"
 
 [expected]
@@ -346,7 +346,7 @@ owner = "workspace-test maintainers"
 reason = "reviewed fixture crate that is not in the CI selection yet"
 follow_up = "#4162 follow-up: add the crate after the memory check"
 crates = ["new-crate"]
-"#,
+"##,
     )?;
     let stale = build_matrix_report(root, None)?;
     expect(

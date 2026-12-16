@@ -493,7 +493,7 @@ fn build_verify_report(manifest_path: &Path, root: &Path) -> Result<Value, Strin
     for control in &negative {
         let id = get_str(control, "id").to_string();
         if !id.is_empty() {
-            negative_ids.push(id);
+            negative_ids.push(id.clone());
         }
         let source = control.get("source").cloned().unwrap_or(Value::Null);
         let local = source.get("local_path").and_then(|v| v.as_str());
