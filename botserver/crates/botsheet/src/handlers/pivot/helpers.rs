@@ -63,6 +63,43 @@ pub(super) fn cell_to_number(v: Option<&crate::types::CellData>) -> Option<f64> 
     }
 }
 
+/// Build one measure observation for a cell (#4213).
+///
+/// COUNT cares whether a value is present, not whether it is numeric:
+/// - a typed `Number` (including zero and date serials) is populated and numeric;
+/// - typed `Text` is populated when non-empty, but never numeric even if the
+///   text looks like a number (`0123`);
+/// - typed `Bool` is populated and non-numeric;
+/// - `Empty`, an empty/whitespace string and error values are not populated;
+/// - untyped cells (CSV/ODS) use the same trimmed-string / parse fallback as
+///   `cell_to_number`, while rejecting canonical spreadsheet error literals.
+pub(super) fn cell_to_observation(
+    v: Option<&crate::types::CellData>,
+) -> super::aggregate::ObservedValue {
+    use botsheet_core::engine::value::CellValue;
+    use super::aggregate::ObservedValue;
+
+    let Some(cell) = v else {
+        return ObservedValue::empty();
+    };
+    let numeric = cell_to_number(Some(cell)).filter(|value| value.is_finite());
+    let populated = match cell.typed.as_ref() {
+        Some(CellValue::Empty | CellValue::Error(_)) => false,
+        Some(CellValue::Number(_) | CellValue::Bool(_)) => true,
+        Some(CellValue::Text(text)) => !text.trim().is_empty(),
+        None => {
+            let text = cell_to_string(Some(cell));
+            let trimmed = text.trim();
+            !trimmed.is_empty()
+                && botsheet_core::engine::value::canonical_error_literal(trimmed).is_none()
+        }
+    };
+    ObservedValue {
+        populated,
+        numeric,
+    }
+}
+
 pub(super) fn collect_field_index(
     header_row: u32,
     start_col: u32,
@@ -82,7 +119,57 @@ pub(super) fn collect_field_index(
 
 #[cfg(test)]
 mod tests {
-    use super::parse_range;
+    use super::{cell_to_observation, parse_range};
+    use crate::types::CellData;
+    use botsheet_core::engine::value::CellValue;
+
+    #[test]
+    fn observations_distinguish_text_zero_empty_and_error() {
+        let text = CellData {
+            value: Some("X1".to_string()),
+            typed: Some(CellValue::Text("X1".to_string())),
+            ..CellData::default()
+        };
+        let observation = cell_to_observation(Some(&text));
+        assert!(observation.populated);
+        assert_eq!(observation.numeric, None);
+
+        let numeric_text = CellData {
+            value: Some("0123".to_string()),
+            typed: Some(CellValue::Text("0123".to_string())),
+            ..CellData::default()
+        };
+        let observation = cell_to_observation(Some(&numeric_text));
+        assert!(observation.populated);
+        assert_eq!(observation.numeric, None);
+
+        let zero = CellData {
+            value: Some("0".to_string()),
+            typed: Some(CellValue::Number(0.0)),
+            ..CellData::default()
+        };
+        let observation = cell_to_observation(Some(&zero));
+        assert!(observation.populated);
+        assert_eq!(observation.numeric, Some(0.0));
+
+        let empty = CellData {
+            value: Some("   ".to_string()),
+            typed: Some(CellValue::Text("   ".to_string())),
+            ..CellData::default()
+        };
+        let observation = cell_to_observation(Some(&empty));
+        assert!(!observation.populated);
+        assert_eq!(observation.numeric, None);
+
+        let error = CellData {
+            value: Some("#DIV/0!".to_string()),
+            typed: Some(CellValue::Error("#DIV/0!".to_string())),
+            ..CellData::default()
+        };
+        let observation = cell_to_observation(Some(&error));
+        assert!(!observation.populated);
+        assert_eq!(observation.numeric, None);
+    }
 
     #[test]
     fn a1_ranges_are_zero_based_and_inclusive() {

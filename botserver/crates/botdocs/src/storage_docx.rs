@@ -5,6 +5,7 @@ use base64::Engine as _;
 use docx_rs::*;
 
 use crate::storage_core::escape_html;
+use crate::storage_docx_tables::{push_data_tag_html, push_table_html};
 
 /// Largest image inlined into the editor HTML. Bigger payloads would make the
 /// converted document several megabytes and the editor sluggish.
@@ -172,7 +173,7 @@ fn paragraph_inner_html(para: &Paragraph, images: &HashMap<String, String>) -> S
 /// Full block HTML for one paragraph, body or table cell. `extra_inner` carries
 /// content appended after the runs (the paragraph's equations). An empty
 /// paragraph is kept as its own block so its spacing does not collapse.
-fn paragraph_block_html(
+pub(crate) fn paragraph_block_html(
     para: &Paragraph,
     images: &HashMap<String, String>,
     extra_inner: &str,
@@ -187,60 +188,6 @@ fn paragraph_block_html(
     html
 }
 
-/// Renders a table with one `<p>` per cell paragraph. Cells used to append the
-/// runs of every paragraph straight into the `<td>`, so a résumé cell holding a
-/// job title, dates and a description became one run of text with the paragraph
-/// boundaries gone (#3811). Nested tables keep their own rows instead of being
-/// dropped, so the editor's paragraph list still matches `word/document.xml`.
-fn push_table_html(html: &mut String, table: &Table, images: &HashMap<String, String>) {
-    html.push_str("<table style=\"border-collapse:collapse;width:100%\">");
-    for row in &table.rows {
-        let TableChild::TableRow(tr) = row;
-        html.push_str("<tr>");
-        for cell in &tr.cells {
-            let TableRowChild::TableCell(tc) = cell;
-            html.push_str(
-                "<td style=\"border:1px solid #ccc;padding:8px;vertical-align:top;overflow-wrap:anywhere\">",
-            );
-            for content in &tc.children {
-                match content {
-                    TableCellContent::Paragraph(para) => {
-                        html.push_str(&paragraph_block_html(para, images, ""));
-                    }
-                    TableCellContent::Table(nested) => push_table_html(html, nested, images),
-                    TableCellContent::StructuredDataTag(tag) => {
-                        push_data_tag_html(html, tag, images);
-                    }
-                    _ => {}
-                }
-            }
-            html.push_str("</td>");
-        }
-        html.push_str("</tr>");
-    }
-    html.push_str("</table>");
-}
-
-/// Paragraphs wrapped in a structured document tag keep their own blocks too.
-fn push_data_tag_html(
-    html: &mut String,
-    tag: &StructuredDataTag,
-    images: &HashMap<String, String>,
-) {
-    for child in &tag.children {
-        match child {
-            StructuredDataTagChild::Paragraph(para) => {
-                html.push_str(&paragraph_block_html(para, images, ""));
-            }
-            StructuredDataTagChild::Table(table) => push_table_html(html, table, images),
-            StructuredDataTagChild::StructuredDataTag(nested) => {
-                push_data_tag_html(html, nested, images);
-            }
-            _ => {}
-        }
-    }
-}
-
 pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
     let docx = docx_rs::read_docx(bytes).map_err(|e| format!("Failed to parse DOCX: {e}"))?;
     let images = document_images(&docx);
@@ -248,6 +195,8 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
     // part and appended to their paragraph here. This is the *fallback* path
     // (`load_docx_preserving` normally wins); the ordered importer is
     // `math_omml::paragraph_inline_html`.
+    let table_import = crate::docx_table::parse_docx_table_import(bytes);
+    let mut table_cursor = crate::docx_table::TableRenderCursor::new(&table_import);
     let paragraph_math = crate::ooxml::main_document_xml(bytes)
         .map(|xml| crate::math_omml::document_paragraph_math(&xml))
         .unwrap_or_default();
@@ -268,9 +217,13 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
                 paragraph_index += 1;
                 html.push_str(&paragraph_block_html(&para, &images, &extra_inner));
             }
-            DocumentChild::Table(table) => push_table_html(&mut html, &table, &images),
+            DocumentChild::Table(table) => {
+                push_table_html(&mut html, &table, &images, &mut table_cursor)
+            }
             // A structured document tag keeps its paragraphs as blocks.
-            DocumentChild::StructuredDataTag(tag) => push_data_tag_html(&mut html, &tag, &images),
+            DocumentChild::StructuredDataTag(tag) => {
+                push_data_tag_html(&mut html, &tag, &images, &mut table_cursor)
+            }
             // A generated table of contents is plain text for the editor.
             DocumentChild::TableOfContents(toc) => {
                 html.push_str("<div class=\"gb-docx-toc\">");

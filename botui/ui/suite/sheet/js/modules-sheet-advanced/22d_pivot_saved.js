@@ -1,0 +1,327 @@
+"use strict";
+
+/*
+ * #4216 — saved pivot definitions, explicit insertion/refresh, and workbook
+ * reconciliation. Preview stays local; only Insert/Update/Refresh/Delete issue
+ * a network request, and success is announced after the response and reload.
+ */
+(function () {
+  var F = window.SheetPivotFields;
+  var M = window.SheetPivotModel;
+  var STORE_PREFIX = "gb-sheet-pivots:";
+
+  function authHeaders(extra) {
+    var headers = Object.assign({}, extra || {});
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
+  }
+
+  function parseJson(response) {
+    return response.json().catch(function () { return {}; }).then(function (data) {
+      if (!response.ok) {
+        var error = new Error((data && (data.error || data.message)) || "HTTP " + response.status);
+        error.status = response.status;
+        error.code = data && data.code;
+        error.data = data;
+        throw error;
+      }
+      return data || {};
+    });
+  }
+
+  function postJson(url, body) {
+    var options = {
+      method: "POST",
+      credentials: "same-origin",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(body),
+    };
+    var request = window.GBSession && typeof window.GBSession.fetch === "function"
+      ? window.GBSession.fetch(url, options) : fetch(url, options);
+    return request.then(parseJson);
+  }
+
+  function currentSheetId() {
+    return (window.__LOADED_SHEET && window.__LOADED_SHEET.id) ||
+      window.__SHEET_INITIAL_ID || "current";
+  }
+
+  function activeInstance() {
+    try {
+      return window.SheetDefaults && typeof window.SheetDefaults.getActiveSheetInstance === "function"
+        ? window.SheetDefaults.getActiveSheetInstance() : null;
+    } catch (_) { return null; }
+  }
+
+  function notify(message, isError) {
+    if (typeof window.sheetNotify === "function") {
+      window.sheetNotify(message, isError);
+      return;
+    }
+    console[isError ? "error" : "log"](message);
+  }
+
+  function readLocal(sheetId) {
+    try {
+      var raw = localStorage.getItem(STORE_PREFIX + sheetId);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+      return parsed && Array.isArray(parsed.entries) ? parsed.entries : [];
+    } catch (_) { return []; }
+  }
+
+  function writeLocal(sheetId, entries) {
+    try {
+      localStorage.setItem(STORE_PREFIX + sheetId, JSON.stringify({ entries: entries }));
+      return true;
+    } catch (_) { return false; }
+  }
+
+  function mapAgg(token) {
+    var t = String(token || "sum").toLowerCase();
+    if (t === "count" || t === "count_numbers") return "COUNT";
+    if (t === "average" || t === "avg") return "AVG";
+    if (t === "maximum" || t === "max") return "MAX";
+    if (t === "minimum" || t === "min") return "MIN";
+    return "SUM";
+  }
+
+  function worksheetIndexByName(sheet, name) {
+    if (!sheet || !name || !Array.isArray(sheet.worksheets)) return -1;
+    for (var i = 0; i < sheet.worksheets.length; i += 1) {
+      if (sheet.worksheets[i] && sheet.worksheets[i].name === name) return i;
+    }
+    return -1;
+  }
+
+  function sourceWorksheetFor(sheet, source) {
+    if (!sheet || !Array.isArray(sheet.worksheets) || !source) return null;
+    if (typeof source.worksheetIndex === "number" && sheet.worksheets[source.worksheetIndex]) {
+      var byIndex = sheet.worksheets[source.worksheetIndex];
+      if (!source.worksheetName || byIndex.name === source.worksheetName) return byIndex;
+    }
+    var found = worksheetIndexByName(sheet, source.worksheetName || source.sheetName);
+    return found >= 0 ? sheet.worksheets[found] : null;
+  }
+
+  function fromNativePivot(pivot, ws, wsIndex, sheet) {
+    var srcName = pivot.source && pivot.source.sheet;
+    var srcIndex = worksheetIndexByName(sheet, srcName);
+    if (srcIndex < 0 && sheet && sheet.worksheets && sheet.worksheets.length === 1) srcIndex = 0;
+    var fields = Array.isArray(pivot.fields) ? pivot.fields : [];
+    var rows = [], cols = [], filters = [], values = [];
+    fields.forEach(function (field) {
+      var name = field.name || ("Column " + F.colName(field.index || 0));
+      if (field.axis === "row") rows.push({ field: name });
+      else if (field.axis === "column") cols.push({ field: name });
+      else if (field.axis === "page") filters.push({ field: name, operator: "include", values: [] });
+      else if (field.axis === "data") {
+        values.push({ field: name, agg: mapAgg(field.aggregation) });
+      }
+    });
+    var destIndex = typeof pivot.worksheet_index === "number" ? pivot.worksheet_index : wsIndex;
+    var rangeText = pivot.source && pivot.source.range ? pivot.source.range : "";
+    var sourceWs = srcIndex >= 0 && sheet.worksheets ? sheet.worksheets[srcIndex] : null;
+    var parsed = F.parseRange(rangeText);
+    return {
+      id: "native:" + destIndex + ":" + (pivot.name || "pivot"),
+      name: pivot.name || (ws && ws.name) || "Pivot",
+      native: true,
+      static: false,
+      source: {
+        worksheetIndex: srcIndex >= 0 ? srcIndex : 0,
+        worksheetName: srcName || (sourceWs && sourceWs.name) || "",
+        range: rangeText,
+      },
+      destination: {
+        worksheetIndex: destIndex,
+        worksheetName: pivot.worksheet_name || (ws && ws.name) || "",
+        startCell: pivot.location || "A1",
+      },
+      definition: { rows: rows, cols: cols, values: values, filters: filters },
+      sourceFingerprint: sourceWs && parsed ? F.fingerprint(sourceWs, parsed) : "",
+      degraded: !!(pivot.source && pivot.source.status && pivot.source.status !== "ok"),
+    };
+  }
+
+  function annotate(entry, sheet) {
+    var copy = {};
+    Object.keys(entry).forEach(function (key) { copy[key] = entry[key]; });
+    copy.source = Object.assign({}, entry.source || {});
+    copy.destination = Object.assign({}, entry.destination || {});
+    var src = sourceWorksheetFor(sheet, copy.source);
+    var srcIndex = worksheetIndexByName(sheet, copy.source.worksheetName);
+    if (src && srcIndex >= 0) copy.source.worksheetIndex = srcIndex;
+    copy.sourceMissing = !src;
+    var range = F.parseRange(copy.source.range);
+    copy.sourceRangeValid = !!range;
+    var fp = src && range ? F.fingerprint(src, range) : "";
+    copy.currentFingerprint = fp;
+    copy.stale = !!copy.sourceMissing || (!copy.sourceFingerprint && !copy.native) ||
+      (!!copy.sourceFingerprint && !!fp && copy.sourceFingerprint !== fp) ||
+      !range || !src;
+    var destIndex = copy.destination.worksheetName
+      ? worksheetIndexByName(sheet, copy.destination.worksheetName) : -1;
+    if (destIndex < 0 && typeof copy.destination.worksheetIndex === "number" &&
+        sheet && sheet.worksheets && sheet.worksheets[copy.destination.worksheetIndex]) {
+      destIndex = copy.destination.worksheetIndex;
+    }
+    if (destIndex >= 0) copy.destination.worksheetIndex = destIndex;
+    copy.destinationExists = destIndex >= 0;
+    return copy;
+  }
+
+  function listEntries(sheet, sheetId) {
+    sheet = sheet || window.__LOADED_SHEET || null;
+    var id = sheetId || (sheet && sheet.id) || currentSheetId();
+    var entries = readLocal(id);
+    var byId = {};
+    entries.forEach(function (entry) { if (entry && entry.id) byId[entry.id] = entry; });
+    if (sheet && Array.isArray(sheet.worksheets)) {
+      sheet.worksheets.forEach(function (ws, wsIndex) {
+        var pivots = ws && Array.isArray(ws.pivots) ? ws.pivots : [];
+        pivots.forEach(function (pivot, index) {
+          var native = fromNativePivot(pivot, ws, wsIndex, sheet);
+          native.id = native.id || ("native:" + wsIndex + ":" + index);
+          if (!byId[native.id]) byId[native.id] = native;
+        });
+      });
+    }
+    var out = Object.keys(byId).map(function (key) {
+      return annotate(byId[key], sheet);
+    });
+    out.sort(function (a, b) {
+      var da = typeof a.destination.worksheetIndex === "number" ? a.destination.worksheetIndex : 9999;
+      var db = typeof b.destination.worksheetIndex === "number" ? b.destination.worksheetIndex : 9999;
+      return da === db ? String(a.name || "").localeCompare(String(b.name || "")) : da - db;
+    });
+    return out;
+  }
+
+  function saveLocalEntry(sheetId, entry) {
+    var entries = readLocal(sheetId);
+    var replaced = false;
+    for (var i = 0; i < entries.length; i += 1) {
+      if (entries[i] && entries[i].id === entry.id) {
+        entries[i] = entry;
+        replaced = true;
+        break;
+      }
+    }
+    if (!replaced) entries.push(entry);
+    writeLocal(sheetId, entries);
+    return entries;
+  }
+
+  function removeLocalEntry(sheetId, id) {
+    var entries = readLocal(sheetId).filter(function (entry) { return entry && entry.id !== id; });
+    writeLocal(sheetId, entries);
+    return entries;
+  }
+
+  function applySheet(sheet) {
+    if (!sheet) return;
+    window.__LOADED_SHEET = sheet;
+    if (sheet.id) window.__SHEET_INITIAL_ID = sheet.id;
+    var inst = activeInstance();
+    if (inst) {
+      inst.loadedSheet = sheet;
+      if (sheet.id) inst.sheetId = sheet.id;
+    }
+  }
+
+  function loadFreshSheet(sheetId) {
+    var id = sheetId || currentSheetId();
+    return fetch("/api/sheet/load?id=" + encodeURIComponent(id), {
+      method: "GET",
+      credentials: "same-origin",
+      headers: authHeaders(),
+    }).then(parseJson).then(function (sheet) {
+      applySheet(sheet);
+      return sheet;
+    });
+  }
+
+  function openWorksheet(index, sheet) {
+    if (typeof index !== "number" || index < 0) return;
+    var inst = activeInstance();
+    if (inst) inst.worksheetIndex = index;
+    if (window.SheetDefaults) window.SheetDefaults.WORKSHEET_INDEX = index;
+    if (window.SheetTabs && typeof window.SheetTabs.render === "function") window.SheetTabs.render();
+    else if (window.SheetCore && typeof window.SheetCore.renderTabBar === "function") window.SheetCore.renderTabBar();
+    else if (window.SheetTabs && typeof window.SheetTabs.switchWorksheet === "function") {
+      window.SheetTabs.switchWorksheet(index);
+      return;
+    }
+    if (window.SheetTabs && typeof window.SheetTabs.switchWorksheet === "function") {
+      window.SheetTabs.switchWorksheet(index);
+    } else if (typeof document !== "undefined" && document.dispatchEvent) {
+      try {
+        document.dispatchEvent(new CustomEvent("gb-sheet-tab", { detail: { index: index }, bubbles: true }));
+      } catch (_) { /* older DOM hosts */ }
+    }
+    if (sheet && typeof sheet.onWorksheetOpened === "function") sheet.onWorksheetOpened(index);
+  }
+
+  function responseMeta(response) {
+    var pivot = response && (response.pivot || response.committed_pivot);
+    var dest = response && (response.destination || response.target || response.committed_sheet ||
+      response.committed_worksheet) || {};
+    var index = response && typeof response.worksheet_index === "number" ? response.worksheet_index :
+      (typeof dest.worksheet_index === "number" ? dest.worksheet_index :
+        (typeof dest.index === "number" ? dest.index : null));
+    if (index === null && pivot && typeof pivot.worksheet_index === "number") index = pivot.worksheet_index;
+    var name = (response && (response.worksheet_name || response.pivot_name || response.name)) ||
+      dest.worksheet_name || dest.name || (pivot && (pivot.worksheet_name || pivot.name)) || "";
+    var location = dest.location || dest.start_cell || (response && response.location) ||
+      (pivot && pivot.location) || "";
+    var saved = response && response.pivot_id ? response.pivot_id :
+      (pivot && pivot.id ? pivot.id : "");
+    var explicitStatic = response &&
+      (response.native_persistence === false || response.static_copy === true ||
+        response.pivot_persistence === "static" || response.persistence === "static" ||
+        response.save_outcome === "static_copy");
+    var native = response && (response.native_persistence === true || response.native === true ||
+      response.pivot_persistence === "native" || response.persistence === "native" ||
+      (pivot && typeof pivot === "object"));
+    return {
+      index: index, name: name, location: location, pivotId: saved,
+      staticCopy: explicitStatic ? true : !native,
+    };
+  }
+
+  function assertPersisted(response) {
+    if (!response) return;
+    if (response.ok === false || response.success === false || response.committed === false ||
+        response.persisted === false || response.saved === false) {
+      var error = new Error(response.error || response.message || "The pivot was not saved.");
+      error.code = response.code || "pivot_not_saved";
+      error.data = response;
+      throw error;
+    }
+    if (response.save_outcome && /fail|error/i.test(String(response.save_outcome))) {
+      var saveError = new Error(response.error || response.message || "The pivot could not be saved.");
+      saveError.code = response.code || "pivot_save_failed";
+      saveError.data = response;
+      throw saveError;
+    }
+  }
+
+  window.SheetPivotSaved = {
+    listEntries: listEntries,
+    loadFreshSheet: loadFreshSheet,
+    applySheet: applySheet,
+    openWorksheet: openWorksheet,
+    currentSheetId: currentSheetId,
+    notify: notify,
+    responseMeta: responseMeta,
+    assertPersisted: assertPersisted,
+    postJson: postJson,
+    saveLocalEntry: saveLocalEntry,
+    removeLocalEntry: removeLocalEntry,
+    sourceWorksheetFor: sourceWorksheetFor,
+    worksheetIndexByName: worksheetIndexByName,
+  };
+})();

@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 mod package;
 mod runs;
 mod scan;
+mod tables;
 
 pub(crate) use scan::{own_content, scan_paragraphs};
 
@@ -95,6 +96,15 @@ pub enum DocxPatchWarning {
     /// #3264 — the stored package cannot be read at all, so no paragraph was
     /// patched. `detail` is the [`DocxPatchError`] code.
     PackageUnreadable { detail: String },
+    /// #4210 — the editor changed a table style (classes such as
+    /// `docs-tbl-style-*`, inline table/cell formatting, row or cell style).
+    /// Writing only paragraph text would silently drop that edit, so the
+    /// package is left untouched instead.
+    TableStyleChange { table: usize },
+    /// #4210 — the editor added, removed or reshaped table rows/cells,
+    /// including empty ones. The paragraph patcher cannot write a structural
+    /// table edit safely, so the package is left untouched instead.
+    TableStructureChange { table: usize },
 }
 
 impl DocxPatchWarning {
@@ -103,6 +113,8 @@ impl DocxPatchWarning {
             Self::ParagraphCountDrift { .. } => "paragraph_count_drift",
             Self::UnpatchableParagraph { .. } => "unpatchable_paragraph",
             Self::PackageUnreadable { .. } => "package_unreadable",
+            Self::TableStyleChange { .. } => "table_style_change",
+            Self::TableStructureChange { .. } => "table_structure_change",
         }
     }
 }
@@ -158,6 +170,34 @@ pub fn patch_docx(
 ) -> Result<DocxPatchOutcome, DocxPatchError> {
     let xml = read_document_part(original)?;
     let (patched, report) = patch_document_xml(&xml, model_paragraphs);
+    finish_patch(original, xml, patched, report)
+}
+
+/// Patch the text of `model_paragraphs` into `original`, using `content_html`
+/// to detect table edits that the paragraph patcher cannot apply (#4210).
+///
+/// An unsupported table style or empty-row/cell edit is refused with a typed
+/// [`DocxPatchWarning`]; the stored package is then left byte-for-byte
+/// untouched instead of silently losing the edit. Untouched tables keep their
+/// `w:tblPr`/`w:tblStyle` and empty rows/cells when a paragraph edit is
+/// applied.
+pub fn patch_docx_with_content(
+    original: &[u8],
+    model_paragraphs: &[String],
+    content_html: &str,
+) -> Result<DocxPatchOutcome, DocxPatchError> {
+    let xml = read_document_part(original)?;
+    let (patched, report) =
+        patch_document_xml_with_content(&xml, model_paragraphs, Some(content_html));
+    finish_patch(original, xml, patched, report)
+}
+
+fn finish_patch(
+    original: &[u8],
+    xml: String,
+    patched: Option<String>,
+    report: DocxPatchReport,
+) -> Result<DocxPatchOutcome, DocxPatchError> {
     let Some(patched) = patched else {
         return Ok(DocxPatchOutcome {
             report,
@@ -185,6 +225,21 @@ pub(crate) fn patch_document_xml(
     xml: &str,
     model_paragraphs: &[String],
 ) -> (Option<String>, DocxPatchReport) {
+    patch_document_xml_with_content(xml, model_paragraphs, None)
+}
+
+/// Same as [`patch_document_xml`], with optional editor HTML whose table
+/// structure/style edits are checked before any paragraph splice (#4210).
+pub(crate) fn patch_document_xml_with_content(
+    xml: &str,
+    model_paragraphs: &[String],
+    content_html: Option<&str>,
+) -> (Option<String>, DocxPatchReport) {
+    if let Some(html) = content_html {
+        if let Some(warning) = tables::check_table_edits(xml, html) {
+            return (None, DocxPatchReport::refused(warning));
+        }
+    }
     let spans = scan_paragraphs(xml);
     let mut targets: Vec<usize> = Vec::new();
     let mut source_texts: Vec<String> = Vec::new();
@@ -265,3 +320,6 @@ pub(crate) fn patch_document_xml(
 #[cfg(test)]
 #[path = "../docx_patch_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "../docx_patch_table_tests.rs"]
+mod table_tests;

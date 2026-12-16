@@ -13,9 +13,20 @@ use botsheet_core::types::{PivotRequest, PivotResult, Spreadsheet, Worksheet};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
-use aggregate::{Aggregation, PivotAggregator};
+use aggregate::{Aggregation, ObservedValue, PivotAggregator};
 use build::build_pivot_worksheet;
-use helpers::{cell_to_number, cell_to_string, collect_field_index, parse_range};
+use helpers::{
+    cell_to_observation, cell_to_string, collect_field_index, parse_range,
+};
+
+/// One requested value measure: its source column, display field and
+/// normalized aggregation token (#4213).
+#[derive(Debug, Clone)]
+pub(super) struct ValueSpec {
+    pub(super) column: u32,
+    pub(super) field: String,
+    pub(super) aggregation: String,
+}
 
 /// Resolve the worksheet that owns the pivot's `source_range`.
 ///
@@ -169,10 +180,16 @@ pub async fn handle_pivot(
         .iter()
         .map(|f| resolve(f))
         .collect::<Result<Vec<_>, _>>()?;
-    let value_specs: Vec<(u32, String)> = req
+    let value_specs: Vec<ValueSpec> = req
         .values
         .iter()
-        .map(|p| Ok((resolve(&p.field)?, p.agg.to_uppercase())))
+        .map(|p| {
+            Ok(ValueSpec {
+                column: resolve(&p.field)?,
+                field: p.field.clone(),
+                aggregation: p.agg.to_uppercase(),
+            })
+        })
         .collect::<Result<Vec<_>, _>>()?;
     if value_specs.is_empty() {
         return Err((
@@ -184,56 +201,63 @@ pub async fn handle_pivot(
     }
 
     let mut aggregations = Vec::with_capacity(value_specs.len());
-    for (index, (_, raw_agg)) in value_specs.iter().enumerate() {
-        match Aggregation::parse(raw_agg) {
+    for spec in &value_specs {
+        match Aggregation::parse(&spec.aggregation) {
             Some(aggregation) => aggregations.push(aggregation),
             None => {
-                let field = req
-                    .values
-                    .get(index)
-                    .map(|spec| spec.field.as_str())
-                    .unwrap_or("");
                 return Err((
                     StatusCode::BAD_REQUEST,
                     Json(json!({
                         "error": format!(
-                            "Unsupported aggregation '{raw_agg}' for field '{field}'; use SUM, COUNT, AVG, MIN or MAX"
+                            "Unsupported aggregation '{}' for field '{}'; use SUM, COUNT, COUNT_NUMBERS, AVG, MIN or MAX",
+                            spec.aggregation, spec.field
                         ),
                         "code": "pivot_unsupported_aggregation",
-                        "field": field,
-                        "agg": raw_agg,
+                        "field": spec.field,
+                        "agg": spec.aggregation,
                     })),
                 ));
             }
         }
     }
 
+    let row_label = if req.rows.is_empty() {
+        value_specs
+            .first()
+            .map(|spec| spec.field.clone())
+            .unwrap_or_else(|| "Row".to_string())
+    } else {
+        req.rows.join(" / ")
+    };
+
     let mut aggregator = PivotAggregator::new(value_specs.len());
 
     for r in (r1 + 1)..=r2 {
         let row_key = if row_cols.is_empty() {
-            String::new()
+            None
         } else {
             let parts: Vec<String> = row_cols
                 .iter()
                 .map(|c| cell_to_string(worksheet.data.get(&format!("{r},{c}"))))
                 .collect();
-            parts.join("\x00")
+            Some(parts.join("\x00"))
         };
         let col_key = if col_cols.is_empty() {
-            String::new()
+            None
         } else {
             let parts: Vec<String> = col_cols
                 .iter()
                 .map(|c| cell_to_string(worksheet.data.get(&format!("{r},{c}"))))
                 .collect();
-            parts.join("\x00")
+            Some(parts.join("\x00"))
         };
 
-        let mut observed: Vec<Option<f64>> = Vec::with_capacity(value_specs.len());
-        for (col, _) in &value_specs {
-            observed.push(cell_to_number(worksheet.data.get(&format!("{r},{col}"))));
-        }
+        let observed: Vec<ObservedValue> = value_specs
+            .iter()
+            .map(|spec| {
+                cell_to_observation(worksheet.data.get(&format!("{r},{}", spec.column)))
+            })
+            .collect();
         aggregator.observe(row_key, col_key, &observed);
     }
 
@@ -260,9 +284,17 @@ pub async fn handle_pivot(
         }
     }
 
+    let value_metadata: Vec<Value> = value_specs
+        .iter()
+        .map(|spec| json!({ "field": spec.field, "agg": spec.aggregation }))
+        .collect();
     let result = json!({
         "rowKeys": &aggregated.row_keys,
         "colKeys": &aggregated.col_keys,
+        "rowLabel": &row_label,
+        "rowFields": &req.rows,
+        "colFields": &req.cols,
+        "values": value_metadata,
         "cells": cells,
         "rowTotals": row_totals,
         "colTotals": col_totals,
@@ -271,7 +303,7 @@ pub async fn handle_pivot(
 
     // Materialize the pivot as a second worksheet so it appears as its own tab
     // in the UI (UAT SHEET-05: "pivot table is created on a second tab").
-    let pivot_ws = build_pivot_worksheet(&aggregated, &value_specs);
+    let pivot_ws = build_pivot_worksheet(&aggregated, &value_specs, &row_label);
     {
         let mut sheet_w = session.sheet.write().await;
         // #3788 — the tab can be renamed, removed or reordered between the

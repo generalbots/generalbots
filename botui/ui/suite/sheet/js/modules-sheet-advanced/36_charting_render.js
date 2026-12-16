@@ -211,7 +211,14 @@
 
   function makeLayer(def, local, id) {
     if (!window.SheetChartsRender || typeof window.SheetChartsRender.renderChart !== "function") return null;
-    const layer = window.SheetChartsRender.renderChart(def);
+    const body = gridBody();
+    const before = body ? Array.from(body.querySelectorAll(".ss-chart-float")) : [];
+    const returned = window.SheetChartsRender.renderChart(def);
+    const layer = returned || (body
+      ? Array.from(body.querySelectorAll(".ss-chart-float")).find(function (el) {
+        return before.indexOf(el) < 0;
+      })
+      : null);
     if (!layer) return null;
     return decorate(layer, def, local, id);
   }

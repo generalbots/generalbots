@@ -59,7 +59,11 @@ fn plan_docx_package(
         report,
     };
     let paragraphs = html_to_paragraphs(request.content);
-    let report = match crate::docx_patch::patch_docx(original, &paragraphs) {
+    let report = match crate::docx_patch::patch_docx_with_content(
+        original,
+        &paragraphs,
+        request.content,
+    ) {
         Ok(outcome) => {
             if let Some(patched) = outcome.bytes {
                 return Ok(PlannedPackage {

@@ -356,6 +356,59 @@ h.test("the handler feeds observations to the accumulator, not finalized cells",
     );
 });
 
+h.test("#4213 row-only pivot preview uses the row field and counts text IDs once", function () {
+    var app = boot();
+    var element = app.modal();
+    app.state.result = {
+        rowKeys: ["East", "West"],
+        colKeys: [],
+        rowFields: ["Region"],
+        colFields: [],
+        rowLabel: "Region",
+        values: [{ field: "OrderID", agg: "COUNT" }],
+        cells: {
+            "East\u0000\u00000": 2,
+            "West\u0000\u00000": 1,
+        },
+        rowTotals: { East: 2, West: 1 },
+        colTotals: {},
+        grandTotal: 3,
+    };
+    return app.run(element, "COUNT").then(function () {
+        var box = element.querySelector("#pivot-result");
+        var table = box.querySelector("table");
+        check(!!table, "row-only pivot table rendered");
+        var rows = table.children.filter(function (node) {
+            return node.nodeType === 1 && node.tagName === "TR";
+        });
+        check(rows.length === 4, "header, East, West and total rows rendered; got " + rows.length);
+        var cellsOf = function (index) {
+            return rows[index].children.filter(function (node) { return node.nodeType === 1; });
+        };
+        deepEqual(
+            cellsOf(0).map(function (cell) { return cell.textContent; }),
+            ["Region", "OrderID (COUNT)"],
+            "row-only header has one labelled measure column and no blank duplicate"
+        );
+        deepEqual(
+            cellsOf(1).map(function (cell) { return cell.textContent; }),
+            ["East", "2"],
+            "East count"
+        );
+        deepEqual(
+            cellsOf(2).map(function (cell) { return cell.textContent; }),
+            ["West", "1"],
+            "West count"
+        );
+        deepEqual(
+            cellsOf(3).map(function (cell) { return cell.textContent; }),
+            ["Total", "3"],
+            "grand count"
+        );
+        check(box.innerHTML.indexOf("(blank)") < 0, "unassigned column axis has no blank member");
+    });
+});
+
 h.test("a measured zero renders 0 and an empty numeric group renders blank", function () {
     var app = boot();
     var element = app.modal();

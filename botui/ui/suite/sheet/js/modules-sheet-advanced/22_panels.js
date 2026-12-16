@@ -277,6 +277,7 @@
       escapeHtml(label("pivot.agg", "Aggregation")) +
       '<select name="agg" style="padding:8px;background:var(--sheet-bg, var(--id-surface-solid));border:1px solid var(--sheet-border, var(--id-line));border-radius: var(--id-radius-sm);color:var(--sheet-fg, var(--id-ink));">' +
       '<option value="SUM">SUM</option><option value="COUNT">COUNT</option>' +
+      '<option value="COUNT_NUMBERS">COUNT NUMBERS</option>' +
       '<option value="AVG">AVG</option><option value="MIN">MIN</option><option value="MAX">MAX</option>' +
       "</select></label>" +
       '<button type="submit" style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:10px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;">' +
@@ -325,7 +326,26 @@
   }
 
   function displayKey(value) {
-    return escapeHtml(String(value || "").split("\u0000").join(" / ")) || "(blank)";
+    var text = String(value == null ? "" : value).split("\u0000").join(" / ");
+    return escapeHtml(text) || "(blank)";
+  }
+
+  function measureSpecs(result, valueLabel) {
+    if (Array.isArray(result.values) && result.values.length) {
+      return result.values.map(function (entry) {
+        return { field: entry.field || "", agg: entry.agg || "" };
+      });
+    }
+    return [{ field: valueLabel || "", agg: "" }];
+  }
+
+  function measureLabel(spec) {
+    return spec.agg ? spec.field + " (" + spec.agg + ")" : spec.field;
+  }
+
+  function measureAt(value, index) {
+    if (Array.isArray(value)) return value[index];
+    return index === 0 ? value : null;
   }
 
   function renderPivot(container, result, valueLabel) {
@@ -337,38 +357,96 @@
     var cells = result.cells || {}, rowTotals = result.rowTotals || {}, colTotals = result.colTotals || {};
     var shownRows = rowKeys.slice(0, CELL_LIMIT);
     var shownCols = colKeys.slice(0, CELL_LIMIT);
-    var cellValue = function (rowKey, colKey) {
-      return formatValue(cells[rowKey + "\u0000" + colKey + "\u0000" + 0]);
+    var specs = measureSpecs(result, valueLabel);
+    var measureCount = specs.length;
+    var rowFields = Array.isArray(result.rowFields) ? result.rowFields : null;
+    var colFields = Array.isArray(result.colFields) ? result.colFields : null;
+    var hasRowAxis = rowFields ? rowFields.length > 0 : true;
+    var hasColAxis = colFields ? colFields.length > 0 : colKeys.length > 0;
+    var rowHeader = result.rowLabel || (rowFields && rowFields.length ? rowFields.join(" / ") : (valueLabel || label("pivot.row", "Row")));
+    var cellValue = function (rowKey, colKey, measureIndex) {
+      return formatValue(cells[rowKey + "\u0000" + colKey + "\u0000" + measureIndex]);
     };
     var th = 'padding:6px 8px;border-bottom:1px solid var(--sheet-border, var(--id-ink));text-align:left;color:var(--sheet-fg, var(--id-gray-100));';
     var td = "padding:6px 8px;border-bottom:1px solid var(--sheet-border, var(--id-line));color:var(--id-text);";
     var html = '<div style="overflow:auto;max-height:50vh;"><table style="border-collapse:collapse;width:100%;font-size: var(--id-text-xs);">';
-    html += "<tr><th style=\"" + th + "\">" + escapeHtml(valueLabel) + "</th>";
-    if (shownCols.length === 0) {
-      html += '<th style="' + th + '">' + escapeHtml(valueLabel) + "</th>";
-    }
-    shownCols.forEach(function (colKey) {
-      html += '<th style="' + th + '">' + displayKey(colKey) + "</th>";
-    });
-    html += '<th style="' + th + '">' + escapeHtml(label("pivot.total", "Total")) + "</th></tr>";
-    shownRows.forEach(function (rowKey) {
-      html += "<tr><th style=\"" + th + '">' + displayKey(rowKey) + "</th>";
-      if (shownCols.length === 0) {
-        html += '<td style="' + td + '">' + cellValue(rowKey, "") + "</td>";
-      }
-      shownCols.forEach(function (colKey) {
-        html += '<td style="' + td + '">' + cellValue(rowKey, colKey) + "</td>";
+    html += "<tr><th style=\"" + th + "\">" + escapeHtml(rowHeader) + "</th>";
+    if (!hasColAxis) {
+      specs.forEach(function (spec) {
+        html += '<th style="' + th + '">' + escapeHtml(measureLabel(spec)) + "</th>";
       });
-      html += '<td style="' + td + '">' + formatValue(rowTotals[rowKey]) + "</td></tr>";
-    });
-    html += '<tr><th style="' + th + '">' + escapeHtml(label("pivot.total", "Total")) + "</th>";
-    if (shownCols.length === 0) {
-      html += '<td style="' + td + '"></td>';
+    } else {
+      shownCols.forEach(function (colKey) {
+        if (measureCount === 1) {
+          html += '<th style="' + th + '">' + displayKey(colKey) + "</th>";
+        } else {
+          specs.forEach(function (spec) {
+            html += '<th style="' + th + '">' + displayKey(colKey) + " (" + escapeHtml(spec.agg) + ")</th>";
+          });
+        }
+      });
+      if (measureCount === 1) {
+        html += '<th style="' + th + '">' + escapeHtml(label("pivot.total", "Total")) + "</th>";
+      } else {
+        specs.forEach(function (spec) {
+          html += '<th style="' + th + '">' + escapeHtml(label("pivot.total", "Total")) + " (" + escapeHtml(spec.agg) + ")</th>";
+        });
+      }
     }
-    shownCols.forEach(function (colKey) {
-      html += '<td style="' + td + '">' + formatValue(colTotals[colKey]) + "</td>";
-    });
-    html += '<td style="' + td + '">' + formatValue(result.grandTotal) + "</td></tr>";
+    html += "</tr>";
+    if (hasRowAxis) {
+      shownRows.forEach(function (rowKey) {
+        html += "<tr><th style=\"" + th + '">' + displayKey(rowKey) + "</th>";
+        if (!hasColAxis) {
+          for (var measure = 0; measure < measureCount; measure += 1) {
+            html += '<td style="' + td + '">' + cellValue(rowKey, "", measure) + "</td>";
+          }
+        } else {
+          shownCols.forEach(function (colKey) {
+            for (var cellMeasure = 0; cellMeasure < measureCount; cellMeasure += 1) {
+              html += '<td style="' + td + '">' + cellValue(rowKey, colKey, cellMeasure) + "</td>";
+            }
+          });
+          for (var totalMeasure = 0; totalMeasure < measureCount; totalMeasure += 1) {
+            html += '<td style="' + td + '">' + formatValue(measureAt(rowTotals[rowKey], totalMeasure)) + "</td>";
+          }
+        }
+        html += "</tr>";
+      });
+      html += '<tr><th style="' + th + '">' + escapeHtml(label("pivot.total", "Total")) + "</th>";
+      if (!hasColAxis) {
+        for (var grandMeasure = 0; grandMeasure < measureCount; grandMeasure += 1) {
+          html += '<td style="' + td + '">' + formatValue(measureAt(result.grandTotal, grandMeasure)) + "</td>";
+        }
+      } else {
+        shownCols.forEach(function (colKey) {
+          for (var colMeasure = 0; colMeasure < measureCount; colMeasure += 1) {
+            html += '<td style="' + td + '">' + formatValue(measureAt(colTotals[colKey], colMeasure)) + "</td>";
+          }
+        });
+        for (var totalGrand = 0; totalGrand < measureCount; totalGrand += 1) {
+          html += '<td style="' + td + '">' + formatValue(measureAt(result.grandTotal, totalGrand)) + "</td>";
+        }
+      }
+      html += "</tr>";
+    } else {
+      html += '<tr><th style="' + th + '">' + escapeHtml(label("pivot.total", "Total")) + "</th>";
+      if (!hasColAxis) {
+        for (var onlyGrand = 0; onlyGrand < measureCount; onlyGrand += 1) {
+          html += '<td style="' + td + '">' + formatValue(measureAt(result.grandTotal, onlyGrand)) + "</td>";
+        }
+      } else {
+        shownCols.forEach(function (colKey) {
+          for (var colOnlyMeasure = 0; colOnlyMeasure < measureCount; colOnlyMeasure += 1) {
+            html += '<td style="' + td + '">' + formatValue(measureAt(colTotals[colKey], colOnlyMeasure)) + "</td>";
+          }
+        });
+        for (var colOnlyGrand = 0; colOnlyGrand < measureCount; colOnlyGrand += 1) {
+          html += '<td style="' + td + '">' + formatValue(measureAt(result.grandTotal, colOnlyGrand)) + "</td>";
+        }
+      }
+      html += "</tr>";
+    }
     html += "</table></div>";
     if (rowKeys.length > CELL_LIMIT || colKeys.length > CELL_LIMIT) {
       html +=

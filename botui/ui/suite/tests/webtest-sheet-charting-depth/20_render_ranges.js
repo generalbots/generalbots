@@ -163,12 +163,36 @@ test("renderSvg re-reads expanded range data on the next call", function () {
   deep(e.data.model(def).series[0].data, [10, 99]);
   equal(after, e.charting.renderSvg(def, 480, 300), "render not deterministic after change");
 });
-test("range values are clamped to the definition's min/max options", function () {
+test("range values stay immutable and min/max only describe the viewport", function () {
   e.setGrid(gridRows({ "0,0": "Q", "0,1": "V", "1,0": "a", "1,1": -5, "2,0": "b", "2,1": 20 }));
   var model = e.data.model(rangeDef("A1:B3", { min: 0, max: 15 }));
-  deep(model.series[0].data, [0, 15]);
-  equal(model.min, 0);
-  equal(model.max, 15);
+  deep(model.series[0].data, [-5, 20]);
+  equal(model.min, -5);
+  equal(model.max, 20);
+  deep(model.bounds, { low: 0, high: 15 });
+});
+test("#4212 waterfall limits keep the original total and negative bar", function () {
+  e.setGrid(gridRows({
+    "0,0": "Step", "0,1": "Value",
+    "1,0": "a", "1,1": -40,
+    "2,0": "b", "2,1": 80,
+    "3,0": "c", "3,1": 50,
+  }));
+  var plainDef = rangeDef("A1:B4");
+  plainDef.chart_type = "waterfall";
+  var limitedDef = rangeDef("A1:B4", { min: 0, max: 50 });
+  limitedDef.chart_type = "waterfall";
+  var model = e.data.model(limitedDef);
+  deep(model.series[0].data, [-40, 80, 50], "source values remain immutable");
+  deep(model.bounds, { low: 0, high: 50 }, "bounds stay viewport metadata");
+  var plain = e.charting.renderSvg(plainDef, 480, 300);
+  assert(plain.indexOf(">90<") !== -1, "initial total is 90");
+  assert(plain.indexOf("-40") !== -1, "negative delta label is present");
+  assert(plain.indexOf('fill="#D55E00"') !== -1, "negative bar is drawn");
+  var limited = e.charting.renderSvg(limitedDef, 480, 300);
+  assert(limited.indexOf(">90<") !== -1, "limits keep total 90");
+  assert(limited.indexOf(">100<") === -1, "limits must not rewrite values into total 100");
+  assert(limited.indexOf("-40") !== -1, "off-scale negative delta stays labelled");
 });
 test("empty ranges stay finite end to end", function () {
   e.setGrid({ cells: e.makeMap([]) });

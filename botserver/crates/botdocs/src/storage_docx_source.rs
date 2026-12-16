@@ -195,7 +195,11 @@ pub(crate) async fn bytes_with_fidelity_from(
             });
         }
         let paragraphs = html_to_paragraphs(content);
-        let refusal = match crate::docx_patch::patch_docx(&original_bytes, &paragraphs) {
+        let refusal = match crate::docx_patch::patch_docx_with_content(
+            &original_bytes,
+            &paragraphs,
+            content,
+        ) {
             Ok(outcome) => {
                 report = outcome.report;
                 if let Some(patched) = outcome.bytes {

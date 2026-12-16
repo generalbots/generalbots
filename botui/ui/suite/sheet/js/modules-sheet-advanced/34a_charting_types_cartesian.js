@@ -25,6 +25,25 @@
     return Number.isFinite(value) ? value : 0;
   }
 
+  function viewportBounds(ctx, paddedLow, paddedHigh) {
+    const bounds = (ctx.model && ctx.model.bounds) || {};
+    const explicitLow = bounds.low != null && Number.isFinite(Number(bounds.low)) ? Number(bounds.low) : null;
+    const explicitHigh = bounds.high != null && Number.isFinite(Number(bounds.high)) ? Number(bounds.high) : null;
+    const low = explicitLow != null ? explicitLow : paddedLow;
+    const high = explicitHigh != null ? explicitHigh : paddedHigh;
+    if (high > low) return { low: low, high: high };
+    return { low: low - 1, high: high + 1 };
+  }
+
+  function clippedBarRange(fromY, toY, plotTop, plotBottom) {
+    const low = Math.min(fromY, toY);
+    const high = Math.max(fromY, toY);
+    if (high < plotTop || low > plotBottom) return null;
+    const top = Math.max(plotTop, low);
+    const bottom = Math.min(plotBottom, high);
+    return { top: top, bottom: bottom, offTop: high < plotTop, offBottom: low > plotBottom };
+  }
+
   function waterfall(ctx) {
     const parts = [];
     const series = ctx.model.series[0];
@@ -48,34 +67,66 @@
     const high = Math.max.apply(null, highs);
     const paddedLow = low < 0 ? low * 1.1 : 0;
     const paddedHigh = high > 0 ? high * 1.1 : 1;
-    const scale = ctxScale(ctx, paddedLow, paddedHigh);
+    // Explicit min/max options only control the viewport (#4212). Running
+    // totals and step deltas always come from the immutable source values.
+    const view = viewportBounds(ctx, paddedLow, paddedHigh);
+    const scale = ctxScale(ctx, view.low, view.high);
     S.axes(parts, ctx.geo, scale, labels, function (value) { return S.fmt(value); });
     const band = ctx.geo.bandWidth(labels.length);
     const geo = ctx.geo;
+    const plotTop = geo.pad.t;
+    const plotBottom = geo.pad.t + geo.plotH;
     steps.forEach(function (step, index) {
       const centre = geo.bandX(index, labels.length);
       const x = centre - band * 0.3;
       const yFrom = scale.y(step.from);
       const yTo = scale.y(step.to);
       const fill = step.delta >= 0 ? "#009E73" : "#D55E00";
-      parts.push(S.rect(x, Math.min(yFrom, yTo), band * 0.6, Math.max(1, Math.abs(yFrom - yTo)), {
-        fill: fill, stroke: P.outline(fill), rx: 1,
-      }));
-      parts.push(S.text(centre, Math.min(yFrom, yTo) - 3, (step.delta >= 0 ? "+" : "") + S.fmt(step.delta), {
+      const clipped = clippedBarRange(yFrom, yTo, plotTop, plotBottom);
+      if (clipped) {
+        parts.push(S.rect(x, clipped.top, band * 0.6, Math.max(1, clipped.bottom - clipped.top), {
+          fill: fill, stroke: P.outline(fill), rx: 1,
+        }));
+      } else {
+        // Entirely off-scale: keep a compact marker at the viewport edge so
+        // the clipped value is still visible and labelled.
+        const markerY = yTo < plotTop ? plotTop : plotBottom - 2;
+        parts.push(S.rect(x, markerY, band * 0.6, 2, {
+          fill: fill, stroke: P.outline(fill), opacity: 0.35, rx: 1,
+        }));
+      }
+      const barTop = clipped ? clipped.top : Math.min(yFrom, yTo);
+      const labelY = clipped
+        ? Math.max(plotTop + 8, Math.min(plotBottom - 4, barTop - 3))
+        : (yTo < plotTop ? plotTop + 8 : plotBottom - 4);
+      parts.push(S.text(centre, labelY, (step.delta >= 0 ? "+" : "") + S.fmt(step.delta), {
         anchor: "middle", size: 8, fill: fill,
       }));
       if (index < steps.length - 1) {
-        parts.push(S.line(centre + band * 0.3, yTo, geo.bandX(index + 1, labels.length) - band * 0.3, yTo, {
+        const connectorY = Math.max(plotTop, Math.min(plotBottom, yTo));
+        parts.push(S.line(centre + band * 0.3, connectorY, geo.bandX(index + 1, labels.length) - band * 0.3, connectorY, {
           stroke: "var(--sheet-muted, #94a3b8)", width: 0.8, dash: "3,2",
         }));
       }
     });
     const totalX = geo.bandX(steps.length, labels.length) - band * 0.3;
     const totalY = scale.y(running);
-    parts.push(S.rect(totalX, Math.min(totalY, scale.y(0)), band * 0.6, Math.max(1, Math.abs(totalY - scale.y(0))), {
-      fill: "#0072B2", stroke: P.outline("#0072B2"), rx: 1,
-    }));
-    parts.push(S.text(totalX + band * 0.3, Math.min(totalY, scale.y(0)) - 3, S.fmt(running), {
+    const zeroY = scale.y(0);
+    const totalClipped = clippedBarRange(totalY, zeroY, plotTop, plotBottom);
+    if (totalClipped) {
+      parts.push(S.rect(totalX, totalClipped.top, band * 0.6, Math.max(1, totalClipped.bottom - totalClipped.top), {
+        fill: "#0072B2", stroke: P.outline("#0072B2"), rx: 1,
+      }));
+    } else {
+      const markerY = totalY < plotTop ? plotTop : plotBottom - 2;
+      parts.push(S.rect(totalX, markerY, band * 0.6, 2, {
+        fill: "#0072B2", stroke: P.outline("#0072B2"), opacity: 0.35, rx: 1,
+      }));
+    }
+    const totalLabelY = totalClipped
+      ? Math.max(plotTop + 8, Math.min(plotBottom - 4, totalClipped.top - 3))
+      : (totalY < plotTop ? plotTop + 8 : plotBottom - 4);
+    parts.push(S.text(totalX + band * 0.3, totalLabelY, S.fmt(running), {
       anchor: "middle", size: 8, fill: "#0072B2",
     }));
     return parts;

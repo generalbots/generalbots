@@ -16,7 +16,7 @@ const ROWS: [(&str, &str, f64); 7] = [
 fn run(aggregation: Aggregation) -> AggregatedPivot {
     let mut aggregator = PivotAggregator::new(1);
     for (row, col, amount) in ROWS {
-        aggregator.observe(row.to_string(), col.to_string(), &[Some(amount)]);
+        aggregator.observe_numeric(row.to_string(), col.to_string(), &[Some(amount)]);
     }
     aggregator.finish(&[aggregation])
 }
@@ -139,7 +139,7 @@ fn reordering_source_rows_keeps_the_result_equivalent() {
         let forward = run(aggregation);
         let mut reversed_builder = PivotAggregator::new(1);
         for (row, col, amount) in ROWS.iter().rev() {
-            reversed_builder.observe(
+            reversed_builder.observe_numeric(
                 (*row).to_string(),
                 (*col).to_string(),
                 &[Some(*amount)],
@@ -168,7 +168,7 @@ fn reordering_source_rows_keeps_the_result_equivalent() {
 #[test]
 fn empty_numeric_groups_stay_distinct_from_measured_zero() {
     let mut empty = PivotAggregator::new(1);
-    empty.observe("A".to_string(), "East".to_string(), &[None]);
+    empty.observe_numeric("A".to_string(), "East".to_string(), &[None]);
     let empty = empty.finish(&[Aggregation::Sum]);
     assert_eq!(cell(&empty, "A", "East"), None);
     assert_eq!(row_total(&empty, "A"), None);
@@ -176,7 +176,7 @@ fn empty_numeric_groups_stay_distinct_from_measured_zero() {
     assert_eq!(empty.grand_totals.as_slice(), &[None][..]);
 
     let mut zero = PivotAggregator::new(1);
-    zero.observe("A".to_string(), "East".to_string(), &[Some(0.0)]);
+    zero.observe_numeric("A".to_string(), "East".to_string(), &[Some(0.0)]);
     let zero = zero.finish(&[Aggregation::Sum]);
     assert_eq!(cell(&zero, "A", "East"), Some(0.0));
     assert_eq!(row_total(&zero, "A"), Some(0.0));
@@ -187,12 +187,12 @@ fn empty_numeric_groups_stay_distinct_from_measured_zero() {
 #[test]
 fn measures_are_never_added_together() {
     let mut aggregator = PivotAggregator::new(2);
-    aggregator.observe(
+    aggregator.observe_numeric(
         "A".to_string(),
         "East".to_string(),
         &[Some(10.0), Some(100.0)],
     );
-    aggregator.observe(
+    aggregator.observe_numeric(
         "A".to_string(),
         "East".to_string(),
         &[Some(20.0), Some(50.0)],
@@ -220,7 +220,7 @@ fn measures_are_never_added_together() {
 fn negative_values_keep_metric_semantics() {
     let mut aggregator = PivotAggregator::new(1);
     for amount in [-10.0, -20.0, 5.0] {
-        aggregator.observe("A".to_string(), "East".to_string(), &[Some(amount)]);
+        aggregator.observe_numeric("A".to_string(), "East".to_string(), &[Some(amount)]);
     }
 
     let sum = aggregator.clone().finish(&[Aggregation::Sum]);
@@ -244,4 +244,88 @@ fn unsupported_aggregations_are_rejected() {
     assert_eq!(Aggregation::parse(" avg "), Some(Aggregation::Average));
     assert_eq!(Aggregation::parse("MEAN"), Some(Aggregation::Average));
     assert_eq!(Aggregation::parse("COUNT"), Some(Aggregation::Count));
+    assert_eq!(
+        Aggregation::parse("COUNT_NUMBERS"),
+        Some(Aggregation::CountNumbers)
+    );
+    assert_eq!(
+        Aggregation::parse("COUNTNUMS"),
+        Some(Aggregation::CountNumbers)
+    );
+}
+
+#[test]
+fn count_counts_populated_text_ids_while_count_numbers_reports_zero() {
+    let mut aggregator = PivotAggregator::new(1);
+    for region in ["East", "East", "West"] {
+        aggregator.observe(
+            Some(region.to_string()),
+            None,
+            &[ObservedValue::text()],
+        );
+    }
+    let count = aggregator.clone().finish(&[Aggregation::Count]);
+    assert_eq!(cell(&count, "East", ""), Some(2.0));
+    assert_eq!(cell(&count, "West", ""), Some(1.0));
+    assert_eq!(row_total(&count, "East"), Some(2.0));
+    assert_eq!(count.grand_totals, vec![Some(3.0)]);
+
+    let numeric = aggregator.finish(&[Aggregation::CountNumbers]);
+    assert_eq!(cell(&numeric, "East", ""), Some(0.0));
+    assert_eq!(cell(&numeric, "West", ""), Some(0.0));
+    assert_eq!(numeric.grand_totals, vec![Some(0.0)]);
+}
+
+#[test]
+fn count_counts_zero_and_excludes_empty_and_error_values() {
+    let mut aggregator = PivotAggregator::new(1);
+    aggregator.observe(
+        Some("East".to_string()),
+        None,
+        &[ObservedValue::number(0.0)],
+    );
+    aggregator.observe(
+        Some("East".to_string()),
+        None,
+        &[ObservedValue::empty()],
+    );
+    aggregator.observe(
+        Some("West".to_string()),
+        None,
+        &[ObservedValue::text()],
+    );
+    let count = aggregator.clone().finish(&[Aggregation::Count]);
+    assert_eq!(cell(&count, "East", ""), Some(1.0));
+    assert_eq!(cell(&count, "West", ""), Some(1.0));
+    assert_eq!(count.grand_totals, vec![Some(2.0)]);
+
+    let count_numbers = aggregator.finish(&[Aggregation::CountNumbers]);
+    assert_eq!(cell(&count_numbers, "East", ""), Some(1.0));
+    assert_eq!(cell(&count_numbers, "West", ""), Some(0.0));
+}
+
+#[test]
+fn unassigned_column_axis_does_not_create_a_blank_member() {
+    let mut row_only = PivotAggregator::new(1);
+    row_only.observe(
+        Some("East".to_string()),
+        None,
+        &[ObservedValue::number(10.0)],
+    );
+    let pivot = row_only.finish(&[Aggregation::Sum]);
+    assert!(pivot.row_axis);
+    assert!(!pivot.col_axis);
+    assert_eq!(pivot.row_keys, vec!["East".to_string()]);
+    assert_eq!(pivot.col_keys, Vec::<String>::new());
+    assert_eq!(cell(&pivot, "East", ""), Some(10.0));
+
+    let mut blank = PivotAggregator::new(1);
+    blank.observe(
+        Some("East".to_string()),
+        Some(String::new()),
+        &[ObservedValue::number(10.0)],
+    );
+    let pivot = blank.finish(&[Aggregation::Sum]);
+    assert!(pivot.col_axis);
+    assert_eq!(pivot.col_keys, vec![String::new()]);
 }

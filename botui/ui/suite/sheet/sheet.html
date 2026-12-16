@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="/suite/sheet/css/17_conflict.css" />
 <link rel="stylesheet" href="/suite/sheet/css/18_recalc_warning.css" />
 <link rel="stylesheet" href="/suite/sheet/css/19_panel_inspector.css" />
-<link rel="stylesheet" href="/suite/sheet/css/20_ai_panel.css" />
+<link rel="stylesheet" href="/suite/sheet/css/20_ai_panel.css" /><link rel="stylesheet" href="/suite/sheet/css/21_pivot.css" /><link rel="stylesheet" href="/suite/sheet/css/21a_pivot_result.css" />
 <link rel="stylesheet" href="/suite/css/toolbar-overflow.css" />
 <link rel="stylesheet" href="/suite/css/collab.css" />
 <link rel="stylesheet" href="/suite/css/collab-undo-preview.css" />
@@ -247,7 +247,7 @@
                 <button class="sidebar-panel-btn" onclick="openSheetComments()" style="padding:8px;background:var(--sheet-bg-elevated);color:var(--sheet-fg);border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);cursor:pointer;text-align:left;font-size: var(--id-text-xs);"><span data-icon="message" aria-hidden="true"></span> <span data-i18n="sheet-comments">Comments</span></button>
                 <button class="sidebar-panel-btn" onclick="openSheetPanel('protection')" style="padding:8px;background:var(--sheet-bg-elevated);color:var(--sheet-fg);border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);cursor:pointer;text-align:left;font-size: var(--id-text-xs);"><span data-icon="lock" aria-hidden="true"></span> <span data-i18n="sheet-protection">Protection</span></button>
                 <button class="sidebar-panel-btn" onclick="openSheetPanel('array-formulas')" style="padding:8px;background:var(--sheet-bg-elevated);color:var(--sheet-fg);border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);cursor:pointer;text-align:left;font-size: var(--id-text-xs);"><span data-icon="hash" aria-hidden="true"></span> <span data-i18n="sheet-array-formulas">Array Formulas</span></button>
-                <button class="sidebar-panel-btn" onclick="openSheetPanel('advanced-ranges')" style="padding:8px;background:var(--sheet-bg-elevated);color:var(--sheet-fg);border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);cursor:pointer;text-align:left;font-size: var(--id-text-xs);"><span data-icon="settings" aria-hidden="true"></span> <span data-i18n="sheet-advanced-ranges">Advanced Actions</span></button>
+                <button class="sidebar-panel-btn" onclick="openSheetPanel('advanced-ranges')" style="padding:8px;background:var(--sheet-bg-elevated);color:var(--sheet-fg);border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);cursor:pointer;text-align:left;font-size: var(--id-text-xs);"><span data-icon="settings" aria-hidden="true"></span> <span data-i18n="sheet-advanced-ranges">Advanced Actions</span></button><button class="sidebar-panel-btn" type="button" onclick="if(window.GBSheetPivotOpen)GBSheetPivotOpen({focus:'saved'})" style="padding:8px;background:var(--sheet-bg-elevated);color:var(--sheet-fg);border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);cursor:pointer;text-align:left;font-size: var(--id-text-xs);"><span data-icon="grid" aria-hidden="true"></span> <span data-i18n="sheet-pivot-table">Pivot Table</span></button>
             </div>
         </aside>
 
@@ -332,7 +332,9 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/20a_find_replace_core.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/20c_find_replace_panel.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/21_presence.js"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/22_panels.js?v=2"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/22_panels.js?v=2"></script><script src="/suite/sheet/js/modules-sheet-advanced/22a_pivot_fields.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22a2_pivot_estimate.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22b_pivot_engine.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/22c_pivot_shell.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22c2_pivot_preview.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22c_pivot_dialog.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/22d_pivot_saved.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22d2_pivot_commit.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22e_pivot_saved_ui.js"></script>
 <!-- #3052 — the per-window binding helpers (01_constants) must exist before
      the boot block runs: a late boot may never downgrade a bound window to the
      placeholder id. -->

@@ -127,6 +127,13 @@ fn request() -> PivotRequest {
 /// Runs the shipped handler against a fresh in-memory Drive and returns the
 /// API answer plus the workbook as it was persisted.
 async fn run_pivot(book: Spreadsheet) -> (serde_json::Value, Spreadsheet) {
+    run_pivot_request(book, request()).await
+}
+
+async fn run_pivot_request(
+    book: Spreadsheet,
+    request: PivotRequest,
+) -> (serde_json::Value, Spreadsheet) {
     const KEY: &str = "users/u-1/sheets/book.json";
     let drive = Arc::new(MemoryDrive::default());
     let drive_ops: Arc<dyn DriveOps> = drive.clone();
@@ -145,7 +152,7 @@ async fn run_pivot(book: Spreadsheet) -> (serde_json::Value, Spreadsheet) {
     let Json(answer) = handle_pivot(
         State(Arc::clone(&state)),
         Some(Extension(user)),
-        Json(request()),
+        Json(request),
     )
     .await
     .expect("pivot succeeds");
@@ -216,4 +223,105 @@ async fn plan_headers_cannot_break_a_pivot_on_actual() {
         "Pivot",
         "a valid Actual pivot is saved, not refused"
     );
+}
+
+fn text_id_book() -> Spreadsheet {
+    let mut book = workbook();
+    let sheet = &mut book.worksheets[1];
+    sheet.data.clear();
+    for (col, header) in ["Region", "Sales", "OrderID"].iter().enumerate() {
+        sheet.data.insert(format!("0,{col}"), text(header));
+    }
+    for (row, (region, sales, order)) in [
+        ("East", "10", "X1"),
+        ("East", "10", "X2"),
+        ("West", "80", "X3"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let row = row + 1;
+        sheet.data.insert(format!("{row},0"), text(region));
+        sheet.data.insert(format!("{row},1"), text(sales));
+        sheet.data.insert(format!("{row},2"), text(order));
+    }
+    book
+}
+
+fn row_only_request(field: &str, agg: &str) -> PivotRequest {
+    PivotRequest {
+        sheet_id: "book".to_string(),
+        worksheet_index: Some(1),
+        worksheet_name: Some("Actual".to_string()),
+        source_range: Some("A1:C4".to_string()),
+        rows: vec!["Region".to_string()],
+        cols: Vec::new(),
+        values: vec![PivotFieldAgg {
+            field: field.to_string(),
+            agg: agg.to_string(),
+        }],
+        filter: None,
+    }
+}
+
+#[tokio::test]
+async fn row_only_count_text_ids_has_no_blank_column_and_saved_cells_match() {
+    let (answer, saved) =
+        run_pivot_request(text_id_book(), row_only_request("OrderID", "COUNT")).await;
+
+    assert_eq!(answer["colKeys"], json!([]));
+    assert_eq!(answer["rowKeys"], json!(["East", "West"]));
+    assert_eq!(answer["rowLabel"], json!("Region"));
+    assert_eq!(answer["grandTotal"], json!(3.0));
+    assert_eq!(
+        answer["cells"]["East\u{0000}\u{0000}0"],
+        json!(2.0),
+        "East count includes both text IDs"
+    );
+    assert_eq!(
+        answer["cells"]["West\u{0000}\u{0000}0"],
+        json!(1.0),
+        "West count includes its text ID"
+    );
+
+    let pivot = saved.worksheets.last().expect("pivot tab");
+    let cell = |row: u32, col: u32| {
+        pivot
+            .data
+            .get(&format!("{row},{col}"))
+            .and_then(|cell| cell.value.as_deref())
+            .unwrap_or("")
+            .to_string()
+    };
+    assert_eq!(cell(0, 0), "Region");
+    assert_eq!(cell(1, 0), "East");
+    assert_eq!(cell(1, 1), "2");
+    assert_eq!(cell(2, 0), "West");
+    assert_eq!(cell(2, 1), "1");
+    assert_eq!(cell(3, 0), "Total");
+    assert_eq!(cell(3, 1), "3");
+    assert_eq!(cell(0, 2), "", "no duplicate blank/total column");
+}
+
+#[tokio::test]
+async fn row_only_sum_keeps_one_measure_column_and_numeric_count_on_text_is_zero() {
+    let (sum, saved) =
+        run_pivot_request(text_id_book(), row_only_request("Sales", "SUM")).await;
+    assert_eq!(sum["grandTotal"], json!(100.0));
+    let pivot = saved.worksheets.last().expect("pivot tab");
+    assert_eq!(
+        pivot.data["1,1"].value.as_deref(),
+        Some("20"),
+        "East sales cell"
+    );
+    assert_eq!(
+        pivot.data["2,1"].value.as_deref(),
+        Some("80"),
+        "West sales cell"
+    );
+
+    let (count_numbers, _) =
+        run_pivot_request(text_id_book(), row_only_request("OrderID", "COUNT_NUMBERS")).await;
+    assert_eq!(count_numbers["grandTotal"], json!(0.0));
+    assert_eq!(count_numbers["cells"]["East\u{0000}\u{0000}0"], json!(0.0));
 }
