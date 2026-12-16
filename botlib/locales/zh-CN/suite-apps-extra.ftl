@@ -739,3 +739,4 @@ lists-import-counts-label = Import row counts
 lists-import-dup-optout = already opted out; kept suppressed
 lists-import-undo = Undo import ({count})
 lists-import-undone = Import undone. Existing memberships were not changed.
+social-retry-failed = Retry this destination

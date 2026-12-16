@@ -314,3 +314,13 @@
   .social-inline-status { flex: 1 1 100%; }
   .social-inline-count { margin-left: 0; }
 }
+
+/* #3686 — publish feedback is a per-destination receipt, with a retry that
+   only re-sends the failed destination and leaves the draft editable. */
+.social-inline-receipt { display: flex; flex-wrap: wrap; align-items: center; gap: var(--id-space-2); font-size: var(--id-text-xs); }
+.social-inline-receipt[hidden] { display: none; }
+.social-inline-receipt-item { padding: var(--id-space-1) var(--id-space-2); border-radius: var(--id-radius-sm); border: 1px solid var(--id-line); }
+.social-inline-receipt-item.is-ok { border-color: var(--id-success-line); background: var(--id-success-soft); color: var(--id-success-text); }
+.social-inline-receipt-item.is-error { border-color: var(--id-danger-line); background: var(--id-danger-soft); color: var(--id-danger-text); }
+.social-inline-retry { min-block-size: 44px; padding: var(--id-space-1) var(--id-space-3); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); background: var(--id-surface-solid); color: var(--id-ink); font: inherit; cursor: pointer; }
+.social-inline-retry:focus-visible { box-shadow: var(--id-focus); outline: none; }
