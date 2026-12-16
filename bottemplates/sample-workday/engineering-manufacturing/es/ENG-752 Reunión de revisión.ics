@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//General Bots//Sample//EN
+BEGIN:VEVENT
+UID:ENG-752-es@workday.example.test
+DTSTAMP:20260916T090000Z
+DTSTART:20260916T110000
+DTEND:20260916T113000
+SUMMARY:ENG-752 Reunión de revisión · Mantenimiento de la línea de mo
+ ntaje
+DESCRIPTION:Confirma el horario de mantenimiento tras la revisión técni
+ ca de los repuestos.
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR

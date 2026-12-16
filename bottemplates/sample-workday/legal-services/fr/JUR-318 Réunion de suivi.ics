@@ -1,0 +1,14 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//General Bots//Sample//EN
+BEGIN:VEVENT
+UID:JUR-318-fr@workday.example.test
+DTSTAMP:20260916T090000Z
+DTSTART:20260916T110000
+DTEND:20260916T113000
+SUMMARY:JUR-318 Réunion de suivi · Révision des contrats
+DESCRIPTION:Sélectionnez les documents prêts à signer et renvoyez les 
+ annexes à corriger.
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR
