@@ -10,8 +10,9 @@ const ROOT: &str = "botui/ui/suite";
 
 fn scan_text(text: &str, pattern: &Regex) -> Vec<(usize, String)> {
     let mut found = Vec::new();
-    for matched in pattern.find_iter(text) {
-        let Some(value) = matched.get(1).and_then(|g| g.as_str().parse::<i64>().ok()) else { continue };
+    for caps in pattern.captures_iter(text) {
+        let Some(matched) = caps.get(0) else { continue };
+        let Some(value) = caps.get(1).and_then(|g| g.as_str().parse::<i64>().ok()) else { continue };
         if (0..=99).contains(&value) {
             continue;
         }
