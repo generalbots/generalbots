@@ -67,6 +67,19 @@
       var button = document.getElementById(spec.id);
       setPressed(button, !!el && isActive(currentValue(el, spec.key), spec.key));
     });
+    var size = document.getElementById("slFontSize");
+    if (size && document.activeElement !== size) {
+      if (!el) size.value = "";
+      else {
+        var rawSize = (el.style && el.style.fontSize) || "";
+        if (!rawSize && typeof window.getComputedStyle === "function") {
+          var computed = window.getComputedStyle(el);
+          rawSize = computed && computed.fontSize || "";
+        }
+        var numericSize = parseFloat(rawSize);
+        size.value = isFinite(numericSize) ? String(numericSize) : "";
+      }
+    }
   }
   window.GBSlidesToolbar = { sync: syncToolbar };
 
@@ -256,18 +269,37 @@
 
     var size = document.getElementById("slFontSize");
     if (size) {
+      var originalSize = "";
       var applySize = function () {
-        var raw = String(size.value || "").replace(/[^0-9.]/g, "");
-        var value = parseFloat(raw);
-        if (!isFinite(value) || value <= 0) return;
+        var raw = String(size.value || "").trim();
+        // Accept a decimal point or one locale decimal comma; reject all
+        // other characters instead of silently deleting them (12,5 -> 125).
+        if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(raw)) {
+          size.value = originalSize;
+          return;
+        }
+        var value = Number(raw.replace(",", "."));
+        if (!isFinite(value) || value <= 0) {
+          size.value = originalSize;
+          return;
+        }
         value = Math.round(value * 100) / 100;
         size.value = String(value);
+        var target = formatTarget();
+        if (!target || parseFloat(target.style.fontSize) === value) return;
         persist({ font_size: value });
+        originalSize = size.value;
       };
+      size.addEventListener("focus", function () { originalSize = size.value; });
       size.addEventListener("change", applySize);
       size.addEventListener("blur", applySize);
       size.addEventListener("keydown", function (e) {
         if (e.key === "Enter") { e.preventDefault(); applySize(); }
+        else if (e.key === "Escape") {
+          e.preventDefault();
+          size.value = originalSize;
+          size.blur();
+        }
       });
     }
     var family = document.getElementById("slFontFamily");

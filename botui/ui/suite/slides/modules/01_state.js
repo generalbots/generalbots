@@ -46,6 +46,7 @@ var SlideCanvas = {
     var self = this;
     this.elements.forEach(function (el) { self.bindElement(el); });
     this.bindGlobalKeys();
+    this.bindDeleteButton();
     this.bindCanvasScroll(host);
     this.bindQuickShapes();
     this.bindRotationInput();
@@ -89,5 +90,28 @@ var SlideCanvas = {
       if (list[i].getAttribute && list[i].getAttribute("data-id") === id) return list[i];
     }
     return null;
+  },
+
+  bindDeleteButton: function () {
+    var scope = this.activeScope ? this.activeScope() : document;
+    var button = scope && scope.querySelector ? scope.querySelector("#slDeleteBtn") : null;
+    if (!button) return;
+    if (!button.__slidesDeleteBound) {
+      button.__slidesDeleteBound = true;
+      button.addEventListener("click", function (event) {
+        event.preventDefault();
+        if ((this.activeScope ? this.activeScope() : document) !== scope) return;
+        var selected = this.selectedId && this.elementById(this.selectedId);
+        if (selected) this.deleteElement(selected);
+      }.bind(this));
+    }
+    this.syncDeleteButton();
+  },
+
+  syncDeleteButton: function () {
+    var scope = this.activeScope ? this.activeScope() : document;
+    var button = scope && scope.querySelector ? scope.querySelector("#slDeleteBtn") : null;
+    if (!button) return;
+    button.disabled = !(this.selectedId && this.elementById(this.selectedId));
   }
 };

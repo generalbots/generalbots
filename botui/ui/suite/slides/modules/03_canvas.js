@@ -21,6 +21,7 @@ SlideCanvas.bindCanvasClick = function () {
 SlideCanvas.deselectAll = function () {
   var self = this;
   this.selectedId = null;
+  if (this.syncDeleteButton) this.syncDeleteButton();
   var canvas = this.activeCanvas ? this.activeCanvas() : this.canvas;
   $$(".sl-element", canvas).forEach(function (el) {
     el.style.outline = "none";
@@ -42,9 +43,12 @@ SlideCanvas.deselectAll = function () {
 
 SlideCanvas.selectElement = function (el) {
   var self = this;
-  this.selectedId = el.dataset.id;
   var canvas = (el.closest && el.closest(".sl-canvas")) ||
     (this.activeCanvas ? this.activeCanvas() : this.canvas);
+  if (!canvas || (canvas.contains && !canvas.contains(el)) ||
+      (this.activeCanvas && canvas !== this.activeCanvas())) return;
+  this.selectedId = el.dataset.id;
+  if (this.syncDeleteButton) this.syncDeleteButton();
   $$(".sl-element", canvas).forEach(function (x) {
     if (x.classList && x.classList.contains && x.classList.contains("sl-preview-element")) return;
     var isSel = x === el;
@@ -165,6 +169,8 @@ SlideCanvas.deleteElement = function (el) {
   if (!el) return;
   var canvas = (el.closest && el.closest(".sl-canvas")) ||
     (this.activeCanvas ? this.activeCanvas() : this.canvas);
+  if (!canvas || (canvas.contains && !canvas.contains(el)) ||
+      (this.activeCanvas && canvas !== this.activeCanvas())) return;
   var slide = canvas ? canvas.dataset.slideId : "0";
   var deck = (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "";
   var elementId = el.dataset.id;
@@ -172,13 +178,11 @@ SlideCanvas.deleteElement = function (el) {
   var parent = el.parentNode;
   var nextSibling = el.nextSibling;
   var wasSelected = this.selectedId === elementId;
-  if (window.SlidesUndo && typeof window.SlidesUndo.recordDelete === "function" && !(window.SlidesUndo.isApplying && window.SlidesUndo.isApplying())) {
-    window.SlidesUndo.recordDelete(elementId, el, slideIndex);
-  }
   this.removeHandles(el);
   el.remove();
   if (wasSelected) {
     this.selectedId = null;
+    if (this.syncDeleteButton) this.syncDeleteButton();
     var rg = document.getElementById("rotation-group");
     if (rg) rg.style.display = "none";
   }
@@ -190,6 +194,15 @@ SlideCanvas.deleteElement = function (el) {
       slide_index: slideIndex,
       element_id: elementId
     })
+  }).then(function (response) {
+    if (!response || !response.ok) throw new Error("HTTP " + (response && response.status || "error"));
+    if (typeof response.json === "function") return response.json();
+    return null;
+  }).then(function (result) {
+    if (result && result.success === false) throw new Error(result.message || "Delete refused");
+    if (window.SlidesUndo && typeof window.SlidesUndo.recordDelete === "function" && !(window.SlidesUndo.isApplying && window.SlidesUndo.isApplying())) {
+      window.SlidesUndo.recordDelete(elementId, el, slideIndex);
+    }
   }).catch(function (err) {
     console.error("[gb-slides] Failed to delete element:", err);
     // #4190 — a failed delete restores the object, selection and preview so
@@ -197,10 +210,12 @@ SlideCanvas.deleteElement = function (el) {
     if (parent && parent.isConnected !== false && (!parent.contains || !parent.contains(el))) {
       var reference = nextSibling && nextSibling.parentNode === parent ? nextSibling : null;
       try { parent.insertBefore(el, reference); } catch (_) { parent.appendChild(el); }
-      if (wasSelected && this && typeof this.selectElement === "function" && !this.selectedId) {
+      if (wasSelected && this && typeof this.selectElement === "function" && !this.selectedId &&
+          (this.activeCanvas ? this.activeCanvas() === canvas : this.canvas === canvas)) {
         this.selectElement(el);
       }
     }
+    if (window.SlidesUndo && typeof window.SlidesUndo.updateButtons === "function") window.SlidesUndo.updateButtons();
     if (window.GBToasts && window.GBToasts.show) {
       window.GBToasts.show(
         siT("slides-delete-failed-title", "Delete failed"),
@@ -218,12 +233,17 @@ SlideCanvas.bindGlobalKeys = function () {
   if (SlideCanvas._globalKeysBound) return;
   SlideCanvas._globalKeysBound = true;
   document.addEventListener("keydown", function (e) {
+    var focused = document.querySelector(".window-element-glass.window-focused, .window-element.window-focused");
+    var activeCanvas = self.activeCanvas ? self.activeCanvas() : self.canvas;
+    if (focused && (!activeCanvas || !focused.contains(activeCanvas))) return;
+    if (self.canvas !== activeCanvas) return;
     if (e.target.isContentEditable) return;
     if (e.target.closest && e.target.closest("input,textarea,select,[contenteditable=true]")) return;
     if (!self.selectedId) return;
     var el = self.elementById(self.selectedId);
     if (!el) {
       self.selectedId = null;
+      if (self.syncDeleteButton) self.syncDeleteButton();
       var rg = document.getElementById("rotation-group");
       if (rg) rg.style.display = "none";
       return;
