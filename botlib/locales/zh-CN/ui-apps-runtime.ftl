@@ -560,13 +560,48 @@ hr-employment-contractor = 承包商
 hr-employment-intern = 实习生
 
 # semantic i18n key (#2542)
-hr-job-postings = 职位发布
+hr-job-postings = 内部空缺
 
 # semantic i18n key (#2542)
-hr-post-job = 发布职位
+hr-post-job = 添加内部空缺
 
 # semantic i18n key (#2542)
 hr-pipeline-overview = 流程概览
+
+# #4441 — internal vacancies and truthful pipeline states
+hr-internal-vacancies = 内部空缺
+hr-add-internal-vacancy = 添加内部空缺
+hr-internal-vacancies-empty = 尚未保存内部空缺。
+hr-vacancies-unavailable = 无法加载内部空缺。
+hr-vacancy-internal = 内部
+hr-vacancy-candidates = { $count } 名候选人
+hr-vacancy-opened = 开放日期：{ $date }
+hr-vacancy-opened-label = 开放日期
+hr-vacancy-status-open = 开放
+hr-vacancy-status-closed = 关闭
+hr-vacancy-details = 内部空缺详情
+hr-vacancy-visibility = 可见性
+hr-vacancy-public-posting = 公开发布
+hr-vacancy-public-unavailable = 不可用。此页面仅保存内部空缺，不存在公开职位页面。
+hr-vacancy-applications = 申请流程
+hr-vacancy-applications-unavailable = 不可用。内部空缺不保存申请阶段；导入的联系人和审核决定不计为申请。
+hr-internal-vacancy-note = 仅保存用于内部 HR 跟踪。不会创建公开职位页面或外部通知。
+hr-vacancy-title-label = 空缺标题
+hr-vacancy-select-department = 选择部门
+hr-vacancy-title-required = 请输入空缺标题。
+hr-vacancy-department-required = 请选择部门。
+hr-save-internal-vacancy = 保存内部空缺
+hr-vacancy-saved = 内部空缺已保存。
+hr-vacancy-save-failed = 无法保存内部空缺。
+hr-vacancy-not-found = 空缺详情不可用。请重新加载列表。
+hr-pipeline-applied = 已申请
+hr-pipeline-screening = 筛选
+hr-pipeline-interview = 面试
+hr-pipeline-hired = 已录用
+hr-pipeline-unavailable-note = 内部空缺不保存申请阶段。导入的联系人和审核决定不计为申请。
+hr-pipeline-partial-note = 没有已存数据的阶段显示为不可用。
+hr-pipeline-load-failed-note = 由于无法加载招聘数据，流程计数不可用。
+hr-dept-hr = 人事
 
 # semantic i18n key (#2542)
 hr-todays-attendance = 今日考勤

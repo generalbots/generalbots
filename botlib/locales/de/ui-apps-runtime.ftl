@@ -560,13 +560,48 @@ hr-employment-contractor = Auftragnehmer
 hr-employment-intern = Praktikant
 
 # semantic i18n key (#2542)
-hr-job-postings = Stellenausschreibungen
+hr-job-postings = Interne Stellen
 
 # semantic i18n key (#2542)
-hr-post-job = Stelle veröffentlichen
+hr-post-job = Interne Stelle hinzufügen
 
 # semantic i18n key (#2542)
 hr-pipeline-overview = Pipeline-Übersicht
+
+# #4441 — internal vacancies and truthful pipeline states
+hr-internal-vacancies = Interne Stellen
+hr-add-internal-vacancy = Interne Stelle hinzufügen
+hr-internal-vacancies-empty = Noch keine internen Stellen gespeichert.
+hr-vacancies-unavailable = Interne Stellen konnten nicht geladen werden.
+hr-vacancy-internal = Intern
+hr-vacancy-candidates = { $count } Kandidaten
+hr-vacancy-opened = Eröffnet: { $date }
+hr-vacancy-opened-label = Eröffnungsdatum
+hr-vacancy-status-open = Offen
+hr-vacancy-status-closed = Geschlossen
+hr-vacancy-details = Details der internen Stelle
+hr-vacancy-visibility = Sichtbarkeit
+hr-vacancy-public-posting = Öffentliche Ausschreibung
+hr-vacancy-public-unavailable = Nicht verfügbar. Dieser Bildschirm speichert nur interne Stellen; es gibt keine öffentliche Stellenanzeige.
+hr-vacancy-applications = Bewerbungsübersicht
+hr-vacancy-applications-unavailable = Nicht verfügbar. Bewerbungsphasen werden für interne Stellen nicht gespeichert; importierte Kontakte und Prüfentscheidungen gelten nicht als Bewerbungen.
+hr-internal-vacancy-note = Nur zur internen HR-Nachverfolgung gespeichert. Es werden keine öffentliche Stelle und keine externe Benachrichtigung erstellt.
+hr-vacancy-title-label = Stellentitel
+hr-vacancy-select-department = Abteilung auswählen
+hr-vacancy-title-required = Geben Sie einen Stellentitel ein.
+hr-vacancy-department-required = Wählen Sie eine Abteilung.
+hr-save-internal-vacancy = Interne Stelle speichern
+hr-vacancy-saved = Interne Stelle gespeichert.
+hr-vacancy-save-failed = Die interne Stelle konnte nicht gespeichert werden.
+hr-vacancy-not-found = Stellendetails sind nicht verfügbar. Laden Sie die Liste neu.
+hr-pipeline-applied = Beworben
+hr-pipeline-screening = Vorauswahl
+hr-pipeline-interview = Interview
+hr-pipeline-hired = Eingestellt
+hr-pipeline-unavailable-note = Bewerbungsphasen werden für interne Stellen nicht gespeichert. Importierte Kontakte und Prüfentscheidungen werden nicht als Bewerbungen gezählt.
+hr-pipeline-partial-note = Phasen ohne gespeicherte Daten werden als nicht verfügbar angezeigt.
+hr-pipeline-load-failed-note = Die Pipeline-Zahlen sind nicht verfügbar, weil die Recruiting-Daten nicht geladen werden konnten.
+hr-dept-hr = Personal
 
 # semantic i18n key (#2542)
 hr-todays-attendance = Heutige Anwesenheit

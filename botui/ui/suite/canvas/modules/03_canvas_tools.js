@@ -218,4 +218,41 @@
         if (status) status.textContent = (window.gbT ? window.gbT("canvas-saved", "Saved") : "Saved");
     }
 
+    C.showContextMenu = function showContextMenu(e) {
+        var menu = document.getElementById("context-menu");
+        if (!menu) return;
+        menu.classList.remove("hidden");
+        menu.style.position = "fixed";
+        menu.style.left = e.clientX + "px";
+        menu.style.top = e.clientY + "px";
+        var close = function () { menu.classList.add("hidden"); document.removeEventListener("click", close); };
+        setTimeout(function () { document.addEventListener("click", close); }, 0);
+    }
+
+    C.pickImage = function pickImage(done) {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/*";
+        input.onchange = function () {
+            const file = input.files && input.files[0];
+            if (!file) {
+                done(null);
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function () {
+                const img = new Image();
+                img.onload = function () {
+                    done(img);
+                };
+                img.onerror = function () {
+                    done(null);
+                };
+                img.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+        };
+        input.click();
+    }
+
 })();

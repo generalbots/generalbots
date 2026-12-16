@@ -796,13 +796,48 @@ hr-employment-contractor = Contraente
 hr-employment-intern = Stagista
 
 # semantic i18n key (#2542)
-hr-job-postings = Postazioni di lavoro
+hr-job-postings = Posizioni interne
 
 # semantic i18n key (#2542)
-hr-post-job = Posta di lavoro
+hr-post-job = Aggiungi posizione interna
 
 # semantic i18n key (#2542)
-hr-pipeline-overview = Panoramica delle condotte
+hr-pipeline-overview = Panoramica del processo
+
+# #4441 — internal vacancies and truthful pipeline states
+hr-internal-vacancies = Posizioni interne
+hr-add-internal-vacancy = Aggiungi posizione interna
+hr-internal-vacancies-empty = Nessuna posizione interna salvata.
+hr-vacancies-unavailable = Impossibile caricare le posizioni interne.
+hr-vacancy-internal = Interna
+hr-vacancy-candidates = { $count } candidati
+hr-vacancy-opened = Aperta: { $date }
+hr-vacancy-opened-label = Data di apertura
+hr-vacancy-status-open = Aperta
+hr-vacancy-status-closed = Chiusa
+hr-vacancy-details = Dettagli della posizione interna
+hr-vacancy-visibility = Visibilità
+hr-vacancy-public-posting = Pubblicazione pubblica
+hr-vacancy-public-unavailable = Non disponibile. Questa schermata salva solo posizioni interne; non esiste una pagina pubblica.
+hr-vacancy-applications = Pipeline delle candidature
+hr-vacancy-applications-unavailable = Non disponibile. Le fasi di candidatura non sono archiviate per le posizioni interne; contatti importati e decisioni di revisione non sono conteggiati come candidature.
+hr-internal-vacancy-note = Salvata solo per il monitoraggio interno delle risorse umane. Non viene creata alcuna pagina pubblica né notifica esterna.
+hr-vacancy-title-label = Titolo della posizione
+hr-vacancy-select-department = Seleziona un reparto
+hr-vacancy-title-required = Inserisci il titolo della posizione.
+hr-vacancy-department-required = Scegli un reparto.
+hr-save-internal-vacancy = Salva posizione interna
+hr-vacancy-saved = Posizione interna salvata.
+hr-vacancy-save-failed = Impossibile salvare la posizione interna.
+hr-vacancy-not-found = I dettagli della posizione non sono disponibili. Ricarica l'elenco.
+hr-pipeline-applied = Candidature
+hr-pipeline-screening = Screening
+hr-pipeline-interview = Colloquio
+hr-pipeline-hired = Assunte
+hr-pipeline-unavailable-note = Le fasi di candidatura non sono archiviate per le posizioni interne. Contatti importati e decisioni di revisione non sono conteggiati come candidature.
+hr-pipeline-partial-note = Le fasi senza dati archiviati sono mostrate come non disponibili.
+hr-pipeline-load-failed-note = I totali della pipeline non sono disponibili perché non è stato possibile caricare i dati di selezione.
+hr-dept-hr = Risorse umane
 
 # semantic i18n key (#2542)
 hr-todays-attendance = La partecipazione di oggi

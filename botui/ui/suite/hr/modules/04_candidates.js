@@ -119,9 +119,10 @@
             }));
             reviewsDenied = false;
         } catch (error) {
+            const status = error && error.status;
             reviews = new Map();
-            reviewsDenied = String(error && error.status) === '401' ||
-                String(error && error.status) === '403';
+            reviewsDenied = String(status) === '401' || String(status) === '403';
+            if (!reviewsDenied) throw error;
         }
     }
 
@@ -410,7 +411,7 @@
                 app.esc(denied
                     ? t('hr-queue-restricted', 'HR administrator access required')
                     : t('app-service-unavailable', 'Service unavailable')) + '</p></div>';
-            if (count) count.textContent = '0';
+            if (count) count.textContent = t('status-unavailable', 'Unavailable');
         }
     }
 

@@ -796,13 +796,48 @@ hr-employment-contractor = Contractor
 hr-employment-intern = Intern
 
 # semantic i18n key (#2542)
-hr-job-postings = Job Postings
+hr-job-postings = Internal vacancies
 
 # semantic i18n key (#2542)
-hr-post-job = Post Job
+hr-post-job = Add internal vacancy
 
 # semantic i18n key (#2542)
-hr-pipeline-overview = Pipeline Overview
+hr-pipeline-overview = Pipeline overview
+
+# #4441 — internal vacancies and truthful pipeline states
+hr-internal-vacancies = Internal vacancies
+hr-add-internal-vacancy = Add internal vacancy
+hr-internal-vacancies-empty = No internal vacancies saved yet.
+hr-vacancies-unavailable = Internal vacancies could not be loaded.
+hr-vacancy-internal = Internal
+hr-vacancy-candidates = { $count } candidates
+hr-vacancy-opened = Opened: { $date }
+hr-vacancy-opened-label = Opened date
+hr-vacancy-status-open = Open
+hr-vacancy-status-closed = Closed
+hr-vacancy-details = Internal vacancy details
+hr-vacancy-visibility = Visibility
+hr-vacancy-public-posting = Public posting
+hr-vacancy-public-unavailable = Unavailable. This screen saves internal vacancies only; there is no public job page.
+hr-vacancy-applications = Application pipeline
+hr-vacancy-applications-unavailable = Unavailable. Application stages are not stored for internal vacancies; imported contacts and review decisions are not counted as applications.
+hr-internal-vacancy-note = Saved for internal HR tracking only. No public job page or external notification is created.
+hr-vacancy-title-label = Vacancy title
+hr-vacancy-select-department = Select a department
+hr-vacancy-title-required = Enter a vacancy title.
+hr-vacancy-department-required = Choose a department.
+hr-save-internal-vacancy = Save internal vacancy
+hr-vacancy-saved = Internal vacancy saved.
+hr-vacancy-save-failed = Could not save the internal vacancy.
+hr-vacancy-not-found = Vacancy details are unavailable. Reload the list.
+hr-pipeline-applied = Applied
+hr-pipeline-screening = Screening
+hr-pipeline-interview = Interview
+hr-pipeline-hired = Hired
+hr-pipeline-unavailable-note = Application stages are not stored for internal vacancies. Imported contacts and review decisions are not counted as applications.
+hr-pipeline-partial-note = Stages without stored data are shown as unavailable.
+hr-pipeline-load-failed-note = Pipeline counts are unavailable because recruitment data could not be loaded.
+hr-dept-hr = HR
 
 # semantic i18n key (#2542)
 hr-todays-attendance = Today's Attendance

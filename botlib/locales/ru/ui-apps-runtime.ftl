@@ -796,13 +796,48 @@ hr-employment-contractor = Контрактор
 hr-employment-intern = Стажёр
 
 # semantic i18n key (#2542)
-hr-job-postings = Размещение работы
+hr-job-postings = Внутренние вакансии
 
 # semantic i18n key (#2542)
-hr-post-job = Почтовая должность
+hr-post-job = Добавить внутреннюю вакансию
 
 # semantic i18n key (#2542)
-hr-pipeline-overview = Обзор трубопровода
+hr-pipeline-overview = Обзор воронки
+
+# #4441 — internal vacancies and truthful pipeline states
+hr-internal-vacancies = Внутренние вакансии
+hr-add-internal-vacancy = Добавить внутреннюю вакансию
+hr-internal-vacancies-empty = Внутренних вакансий пока нет.
+hr-vacancies-unavailable = Не удалось загрузить внутренние вакансии.
+hr-vacancy-internal = Внутренняя
+hr-vacancy-candidates = { $count } кандидатов
+hr-vacancy-opened = Открыта: { $date }
+hr-vacancy-opened-label = Дата открытия
+hr-vacancy-status-open = Открыта
+hr-vacancy-status-closed = Закрыта
+hr-vacancy-details = Сведения о внутренней вакансии
+hr-vacancy-visibility = Видимость
+hr-vacancy-public-posting = Публикация
+hr-vacancy-public-unavailable = Недоступно. Этот экран сохраняет только внутренние вакансии; публичной страницы вакансии нет.
+hr-vacancy-applications = Воронка откликов
+hr-vacancy-applications-unavailable = Недоступно. Этапы откликов не хранятся для внутренних вакансий; импортированные контакты и решения проверяющих не считаются откликами.
+hr-internal-vacancy-note = Сохраняется только для внутреннего учёта HR. Публичная страница вакансии и внешние уведомления не создаются.
+hr-vacancy-title-label = Название вакансии
+hr-vacancy-select-department = Выберите отдел
+hr-vacancy-title-required = Укажите название вакансии.
+hr-vacancy-department-required = Выберите отдел.
+hr-save-internal-vacancy = Сохранить внутреннюю вакансию
+hr-vacancy-saved = Внутренняя вакансия сохранена.
+hr-vacancy-save-failed = Не удалось сохранить внутреннюю вакансию.
+hr-vacancy-not-found = Сведения о вакансии недоступны. Обновите список.
+hr-pipeline-applied = Отклики
+hr-pipeline-screening = Скрининг
+hr-pipeline-interview = Собеседование
+hr-pipeline-hired = Наняты
+hr-pipeline-unavailable-note = Этапы откликов не хранятся для внутренних вакансий. Импортированные контакты и решения проверяющих не считаются откликами.
+hr-pipeline-partial-note = Этапы без сохранённых данных показаны как недоступные.
+hr-pipeline-load-failed-note = Счётчики воронки недоступны, так как не удалось загрузить данные подбора.
+hr-dept-hr = Кадры
 
 # semantic i18n key (#2542)
 hr-todays-attendance = Сегодняшнее присутствие

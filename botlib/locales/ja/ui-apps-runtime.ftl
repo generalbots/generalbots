@@ -560,13 +560,48 @@ hr-employment-contractor = 契約社員
 hr-employment-intern = インターン
 
 # semantic i18n key (#2542)
-hr-job-postings = 求人掲載
+hr-job-postings = 社内募集
 
 # semantic i18n key (#2542)
-hr-post-job = 求人を掲載
+hr-post-job = 社内募集を追加
 
 # semantic i18n key (#2542)
 hr-pipeline-overview = パイプライン概要
+
+# #4441 — internal vacancies and truthful pipeline states
+hr-internal-vacancies = 社内募集
+hr-add-internal-vacancy = 社内募集を追加
+hr-internal-vacancies-empty = 保存された社内募集はまだありません。
+hr-vacancies-unavailable = 社内募集を読み込めませんでした。
+hr-vacancy-internal = 社内
+hr-vacancy-candidates = 候補者 { $count } 名
+hr-vacancy-opened = 開始日: { $date }
+hr-vacancy-opened-label = 開始日
+hr-vacancy-status-open = 募集中
+hr-vacancy-status-closed = 終了
+hr-vacancy-details = 社内募集の詳細
+hr-vacancy-visibility = 公開範囲
+hr-vacancy-public-posting = 公開掲載
+hr-vacancy-public-unavailable = 利用できません。この画面は社内募集のみを保存し、公開求人ページはありません。
+hr-vacancy-applications = 応募パイプライン
+hr-vacancy-applications-unavailable = 利用できません。社内募集では応募段階が保存されません。インポートされた連絡先やレビュー判断は応募として数えません。
+hr-internal-vacancy-note = 社内の人事管理用にのみ保存されます。公開求人ページや外部通知は作成されません。
+hr-vacancy-title-label = 募集職種名
+hr-vacancy-select-department = 部署を選択
+hr-vacancy-title-required = 募集職種名を入力してください。
+hr-vacancy-department-required = 部署を選択してください。
+hr-save-internal-vacancy = 社内募集を保存
+hr-vacancy-saved = 社内募集を保存しました。
+hr-vacancy-save-failed = 社内募集を保存できませんでした。
+hr-vacancy-not-found = 募集の詳細は利用できません。一覧を再読み込みしてください。
+hr-pipeline-applied = 応募
+hr-pipeline-screening = 書類選考
+hr-pipeline-interview = 面接
+hr-pipeline-hired = 採用
+hr-pipeline-unavailable-note = 社内募集では応募段階が保存されません。インポートされた連絡先やレビュー判断は応募として数えません。
+hr-pipeline-partial-note = 保存データのない段階は利用不可として表示されます。
+hr-pipeline-load-failed-note = 採用データを読み込めなかったため、パイプラインの件数は利用できません。
+hr-dept-hr = 人事
 
 # semantic i18n key (#2542)
 hr-todays-attendance = 本日の出勤状況

@@ -500,13 +500,48 @@ hr-employment-contractor = 계약직
 hr-employment-intern = 인턴
 
 # semantic i18n key (#2542)
-hr-job-postings = 채용 공고
+hr-job-postings = 내부 공석
 
 # semantic i18n key (#2542)
-hr-post-job = 채용 공고 등록
+hr-post-job = 내부 공석 추가
 
 # semantic i18n key (#2542)
 hr-pipeline-overview = 파이프라인 개요
+
+# #4441 — internal vacancies and truthful pipeline states
+hr-internal-vacancies = 내부 공석
+hr-add-internal-vacancy = 내부 공석 추가
+hr-internal-vacancies-empty = 저장된 내부 공석이 아직 없습니다.
+hr-vacancies-unavailable = 내부 공석을 불러올 수 없습니다.
+hr-vacancy-internal = 내부
+hr-vacancy-candidates = 후보자 { $count }명
+hr-vacancy-opened = 개시일: { $date }
+hr-vacancy-opened-label = 개시일
+hr-vacancy-status-open = 모집 중
+hr-vacancy-status-closed = 마감
+hr-vacancy-details = 내부 공석 세부 정보
+hr-vacancy-visibility = 공개 범위
+hr-vacancy-public-posting = 공개 공고
+hr-vacancy-public-unavailable = 사용할 수 없습니다. 이 화면은 내부 공석만 저장하며 공개 채용 페이지가 없습니다.
+hr-vacancy-applications = 지원 파이프라인
+hr-vacancy-applications-unavailable = 사용할 수 없습니다. 내부 공석에는 지원 단계가 저장되지 않으며, 가져온 연락처와 검토 결정은 지원으로 집계되지 않습니다.
+hr-internal-vacancy-note = 내부 HR 추적용으로만 저장됩니다. 공개 채용 페이지나 외부 알림은 생성되지 않습니다.
+hr-vacancy-title-label = 공석 제목
+hr-vacancy-select-department = 부서 선택
+hr-vacancy-title-required = 공석 제목을 입력하세요.
+hr-vacancy-department-required = 부서를 선택하세요.
+hr-save-internal-vacancy = 내부 공석 저장
+hr-vacancy-saved = 내부 공석이 저장되었습니다.
+hr-vacancy-save-failed = 내부 공석을 저장할 수 없습니다.
+hr-vacancy-not-found = 공석 세부 정보를 사용할 수 없습니다. 목록을 새로 고치세요.
+hr-pipeline-applied = 지원
+hr-pipeline-screening = 서류 검토
+hr-pipeline-interview = 면접
+hr-pipeline-hired = 채용
+hr-pipeline-unavailable-note = 내부 공석에는 지원 단계가 저장되지 않습니다. 가져온 연락처와 검토 결정은 지원으로 집계되지 않습니다.
+hr-pipeline-partial-note = 저장된 데이터가 없는 단계는 사용할 수 없음으로 표시됩니다.
+hr-pipeline-load-failed-note = 채용 데이터를 불러올 수 없어 파이프라인 수를 사용할 수 없습니다.
+hr-dept-hr = 인사
 
 # semantic i18n key (#2542)
 hr-todays-attendance = 오늘 출근 현황

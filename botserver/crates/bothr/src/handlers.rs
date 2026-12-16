@@ -117,9 +117,20 @@ pub async fn list_recruitment(headers: HeaderMap) -> Result<Json<serde_json::Val
     .load(&mut conn).map_err(db::map_diesel_err)?;
     let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
         "id": r.id, "position": r.position, "department": r.department,
-        "status": r.status, "candidates": r.candidates, "opened_at": r.opened_at,
+        "status": r.status, "visibility": "internal",
+        "candidates": r.candidates, "opened_at": r.opened_at,
     })).collect();
-    Ok(Json(serde_json::json!({"items": items})))
+    // Internal vacancies have no stored application stages; reviewer decisions
+    // and imported contacts are not applications, so every stage is unknown.
+    Ok(Json(serde_json::json!({
+        "items": items,
+        "pipeline": {
+            "applied": serde_json::Value::Null,
+            "screening": serde_json::Value::Null,
+            "interview": serde_json::Value::Null,
+            "hired": serde_json::Value::Null,
+        },
+    })))
 }
 
 pub async fn list_attendance(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -347,8 +358,10 @@ pub async fn create_recruitment(headers: HeaderMap, Json(item): Json<serde_json:
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let id = Uuid::new_v4();
     let now = Utc::now();
-    let position = item.get("position").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let department = item.get("department").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let position = crate::recruitment::clean_position(item.get("position").and_then(|v| v.as_str()))
+        .map_err(|message| (StatusCode::UNPROCESSABLE_ENTITY, message.to_string()))?;
+    let department = crate::recruitment::clean_department(item.get("department").and_then(|v| v.as_str()))
+        .map_err(|message| (StatusCode::UNPROCESSABLE_ENTITY, message.to_string()))?;
     diesel::sql_query(
         "INSERT INTO hr_recruitment (id, position, department, status, candidates, opened_at, branch_id, updated_at)
          VALUES ($1, $2, $3, 'open', 0, $4, $5, $4)",
@@ -359,7 +372,7 @@ pub async fn create_recruitment(headers: HeaderMap, Json(item): Json<serde_json:
     .bind::<diesel::sql_types::Timestamptz, _>(now)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn).map_err(db::map_diesel_err)?;
-    Ok(Json(serde_json::json!({"item": {"id": id, "position": position, "department": department, "status": "open", "candidates": 0, "opened_at": now}})))
+    Ok(Json(serde_json::json!({"item": {"id": id, "position": position, "department": department, "status": "open", "visibility": "internal", "candidates": 0, "opened_at": now}})))
 }
 
 pub async fn start_review_cycle(headers: HeaderMap, Json(item): Json<serde_json::Value>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {

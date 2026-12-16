@@ -795,13 +795,48 @@ hr-employment-contractor = Prestador de serviço
 hr-employment-intern = Estagiário
 
 # semantic i18n key (#2542)
-hr-job-postings = Vagas publicadas
+hr-job-postings = Vagas internas
 
 # semantic i18n key (#2542)
-hr-post-job = Publicar vaga
+hr-post-job = Adicionar vaga interna
 
 # semantic i18n key (#2542)
 hr-pipeline-overview = Visão geral do pipeline
+
+# #4441 — internal vacancies and truthful pipeline states
+hr-internal-vacancies = Vagas internas
+hr-add-internal-vacancy = Adicionar vaga interna
+hr-internal-vacancies-empty = Nenhuma vaga interna salva ainda.
+hr-vacancies-unavailable = Não foi possível carregar as vagas internas.
+hr-vacancy-internal = Interna
+hr-vacancy-candidates = { $count } candidatos
+hr-vacancy-opened = Aberta em: { $date }
+hr-vacancy-opened-label = Data de abertura
+hr-vacancy-status-open = Aberta
+hr-vacancy-status-closed = Encerrada
+hr-vacancy-details = Detalhes da vaga interna
+hr-vacancy-visibility = Visibilidade
+hr-vacancy-public-posting = Publicação pública
+hr-vacancy-public-unavailable = Indisponível. Esta tela salva apenas vagas internas; não existe página pública de vaga.
+hr-vacancy-applications = Funil de candidaturas
+hr-vacancy-applications-unavailable = Indisponível. As etapas de candidatura não são armazenadas para vagas internas; contatos importados e decisões de revisão não são contados como candidaturas.
+hr-internal-vacancy-note = Salva apenas para acompanhamento interno de RH. Nenhuma página pública de vaga ou notificação externa é criada.
+hr-vacancy-title-label = Título da vaga
+hr-vacancy-select-department = Selecione um departamento
+hr-vacancy-title-required = Informe o título da vaga.
+hr-vacancy-department-required = Escolha um departamento.
+hr-save-internal-vacancy = Salvar vaga interna
+hr-vacancy-saved = Vaga interna salva.
+hr-vacancy-save-failed = Não foi possível salvar a vaga interna.
+hr-vacancy-not-found = Os detalhes da vaga estão indisponíveis. Recarregue a lista.
+hr-pipeline-applied = Inscritas
+hr-pipeline-screening = Triagem
+hr-pipeline-interview = Entrevista
+hr-pipeline-hired = Contratadas
+hr-pipeline-unavailable-note = As etapas de candidatura não são armazenadas para vagas internas. Contatos importados e decisões de revisão não são contados como candidaturas.
+hr-pipeline-partial-note = As etapas sem dados armazenados aparecem como indisponíveis.
+hr-pipeline-load-failed-note = Os totais do funil estão indisponíveis porque não foi possível carregar os dados de recrutamento.
+hr-dept-hr = RH
 
 # semantic i18n key (#2542)
 hr-todays-attendance = Presença de hoje
