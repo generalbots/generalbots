@@ -3,7 +3,7 @@
 use crate::xrm_tools::okr_mapping::{columns_for, TABLES};
 use crate::xrm_tools::sqlite::Connection;
 use crate::xrm_tools::value::{
-    parse_int_strict, py_str, py_truthy, str_or_empty, value_as_float, Row, Value,
+    parse_int_strict, py_str, py_truthy, str_or_empty, Row, Value,
 };
 use std::collections::BTreeMap;
 use std::path::Path;

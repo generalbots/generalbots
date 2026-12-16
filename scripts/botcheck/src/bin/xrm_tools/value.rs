@@ -1,7 +1,7 @@
 //! Shared value, JSON, hashing and unicode helpers.
 
 pub use serde_json::Value;
-use serde_json::{Map, Number};
+use serde_json::Map;
 use std::collections::{BTreeMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 

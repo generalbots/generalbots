@@ -86,7 +86,7 @@ fn normalize_language(value: &str) -> String {
 }
 
 fn normalize_email(value: &Value) -> String {
-    py_casefold(text_value(Some(value)).trim().as_str())
+    py_casefold(text_value(Some(value)).trim())
 }
 
 fn normalize_status(value: &str, allowed: &HashSet<&str>, fallback: &str) -> String {
@@ -696,7 +696,7 @@ pub fn run(records: &[Row], target: &str, dry_run: bool) -> Result<Value, String
             }
         }
     }
-    let mut totals = BTreeMap::new();
+    let mut totals = serde_json::Map::new();
     for name in ["insert", "update", "skip", "duplicate"] {
         let mut total = 0i64;
         for table in TABLE_ORDER {
@@ -782,7 +782,7 @@ fn parse_args(argv: &[String]) -> Result<Args, String> {
             Some((name, value)) if name.starts_with("--") => (name.to_string(), Some(value.to_string())),
             _ => (arg.clone(), None),
         };
-        let mut take_value = |index: &mut usize| -> Result<String, String> {
+        let take_value = |index: &mut usize| -> Result<String, String> {
             if let Some(value) = inline.clone() {
                 return Ok(value);
             }

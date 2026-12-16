@@ -524,7 +524,7 @@ pub fn main_cli(argv: &[String]) -> i32 {
             Some((name, value)) if name.starts_with("--") => (name.to_string(), Some(value.to_string())),
             _ => (arg.clone(), None),
         };
-        let mut take_value = |index: &mut usize| -> Result<String, String> {
+        let take_value = |index: &mut usize| -> Result<String, String> {
             if let Some(value) = inline.clone() {
                 return Ok(value);
             }

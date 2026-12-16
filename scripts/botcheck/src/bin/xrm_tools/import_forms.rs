@@ -482,7 +482,7 @@ pub fn run(records: &[Row], target: &str, dry_run: bool) -> Result<Value, String
     let form_run_count = runs.len() as i64;
     let prompt_count = prompts.len() as i64;
     store.close();
-    let mut totals = BTreeMap::new();
+    let mut totals = serde_json::Map::new();
     for key in ["insert", "update", "skip", "duplicate"] {
         let mut total = 0i64;
         for table in TABLE_ORDER {
@@ -579,7 +579,7 @@ pub fn main_cli(argv: &[String]) -> i32 {
             Some((name, value)) if name.starts_with("--") => (name.to_string(), Some(value.to_string())),
             _ => (arg.clone(), None),
         };
-        let mut take_value = |index: &mut usize| -> Result<String, String> {
+        let take_value = |index: &mut usize| -> Result<String, String> {
             if let Some(value) = inline.clone() {
                 return Ok(value);
             }

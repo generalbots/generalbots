@@ -283,7 +283,7 @@ pub fn run(rows: &[Row], source_meta: &Row, target: &str, dry_run: bool) -> Resu
             }
         }
     }
-    let mut totals = BTreeMap::new();
+    let mut totals = serde_json::Map::new();
     for key in ["insert", "update", "skip", "duplicate"] {
         let mut total = 0i64;
         for table in TABLES {
@@ -452,7 +452,7 @@ fn parse_args(argv: &[String]) -> Result<Args, String> {
             Some((name, value)) if name.starts_with("--") => (name.to_string(), Some(value.to_string())),
             _ => (arg.clone(), None),
         };
-        let mut take_value = |index: &mut usize| -> Result<String, String> {
+        let take_value = |index: &mut usize| -> Result<String, String> {
             if let Some(value) = inline.clone() {
                 return Ok(value);
             }

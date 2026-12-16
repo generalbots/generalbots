@@ -92,7 +92,7 @@ pub fn round_digits(value: f64, digits: i32) -> f64 {
 }
 
 pub fn ceiling_for(case_id: &str, profile: &str) -> Result<f64, String> {
-    let (_, _, _, base) =
+    let (_, _, base) =
         case_spec(case_id).ok_or_else(|| format!("unknown case '{case_id}'"))?;
     let limit =
         profile_limit(profile).ok_or_else(|| format!("unknown profile '{profile}'"))?;

@@ -3,7 +3,7 @@
 use crate::xrm_tools::categories::normalize_name;
 use crate::xrm_tools::sqlite::Connection;
 use crate::xrm_tools::value::{
-    json_dumps, json_dumps_indent, obj, path_suffix, pick, py_casefold, py_str, py_str_or_empty,
+    json_dumps, json_dumps_indent, obj, path_suffix, pick, py_casefold, py_str,
     row_to_value, str_or_empty, value_to_row, Row, Value,
 };
 use serde_json::Number;
@@ -635,7 +635,7 @@ pub fn run(rows: &[Row], source_meta: &Row, target: &str, dry_run: bool) -> Resu
             inc(&mut counts, "jobs", &job_status);
         }
     }
-    let mut totals = BTreeMap::new();
+    let mut totals = serde_json::Map::new();
     for key in ["insert", "update", "skip", "duplicate"] {
         let mut total = 0i64;
         for table in TABLES {
@@ -699,7 +699,7 @@ pub fn main_cli(argv: &[String]) -> i32 {
             Some((name, value)) if name.starts_with("--") => (name.to_string(), Some(value.to_string())),
             _ => (arg.clone(), None),
         };
-        let mut take_value = |index: &mut usize| -> Result<String, String> {
+        let take_value = |index: &mut usize| -> Result<String, String> {
             if let Some(value) = inline.clone() {
                 return Ok(value);
             }

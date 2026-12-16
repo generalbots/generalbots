@@ -1,7 +1,7 @@
 //! Desktop-shell and redirect diagrams.
 
 use crate::diagrams::{escape, fmt_g, head};
-use crate::render::WIDTH;
+use crate::render::{fit, WIDTH};
 
 const MARGIN: f64 = 24.0;
 

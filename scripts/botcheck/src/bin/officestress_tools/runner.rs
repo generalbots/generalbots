@@ -358,7 +358,7 @@ fn exitcode(status: i32) -> i32 {
 
 fn run_process(command: &[String], timeout: i64) -> Result<(i32, f64, String), WorkloadError> {
     let program = command.first().cloned().unwrap_or_default();
-    let mut child = Command::new(&program)
+    let child = Command::new(&program)
         .args(&command[1..])
         .stdin(Stdio::inherit())
         .stdout(Stdio::null())
@@ -491,8 +491,7 @@ pub fn run_once(
     let command = format_command_str(&template, fields)?;
     let before = env.server_pid.and_then(read_proc_rss);
     let mut source = "proc:/proc/<pid>/status".to_string();
-    let mut exit_code: i64;
-    let mut process_peak: Option<f64> = None;
+    let exit_code: i64;
     let peak: f64;
     let baseline: f64;
     let returned: f64;
@@ -506,6 +505,7 @@ pub fn run_once(
         baseline = before.map(|values| values.0).unwrap_or(0.0);
         returned = after.0;
     } else {
+        let process_peak: Option<f64>;
         if prefer_time {
             if let Some(time_binary) = &env.time_binary {
                 let (code, timed_peak, timed_source) = run_timed(time_binary, &command, timeout)?;

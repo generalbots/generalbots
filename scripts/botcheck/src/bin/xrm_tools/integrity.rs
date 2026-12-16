@@ -47,7 +47,6 @@ pub fn normalize_tags(value: Option<&Value>) -> String {
             for item in items_value {
                 items.push(item_text(item));
             }
-            parsed_list = true;
         }
         _ => {
             let text = match value {

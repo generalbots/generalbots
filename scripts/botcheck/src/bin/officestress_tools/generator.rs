@@ -38,7 +38,9 @@ pub fn generate(config: &Config, out: &Path) -> Result<Value, String> {
         (digest, size)
     } else {
         let parts = build_parts(config)?;
-        build_archive(&target, &parts, config.target_bytes, config.seed)?
+        let (size, digest) =
+            build_archive(&target, &parts, config.target_bytes, config.seed)?;
+        (digest, size)
     };
     if size != config.target_bytes {
         return Err(format!(
@@ -215,7 +217,7 @@ pub fn verify_manifest(out: &Path) -> Result<i32, String> {
 pub fn self_test() -> i32 {
     let mut checks: i64 = 0;
     let mut failures: Vec<String> = Vec::new();
-    let mut check = |condition: bool, label: String, checks: &mut i64, failures: &mut Vec<String>| {
+    let check = |condition: bool, label: String, checks: &mut i64, failures: &mut Vec<String>| {
         *checks += 1;
         if !condition {
             failures.push(label);

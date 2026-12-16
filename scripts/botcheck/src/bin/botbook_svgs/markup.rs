@@ -388,7 +388,7 @@ pub fn structure(sources: &[String], focus: &str) -> Result<Structure, String> {
     let key = (sources.to_vec(), focus.to_owned());
     let cache = STRUCTURES.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
     {
-        let mut guard = match cache.lock() {
+        let guard = match cache.lock() {
             Ok(guard) => guard,
             Err(poison) => poison.into_inner(),
         };
