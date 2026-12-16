@@ -6796,8 +6796,8 @@ pub fn build_recipe(config: &Config, profile_dir: &str, url: &str) -> Value {
             "note": "This host uses the standard browser-cookie path (Keychain / Firefox / Safari extract). No box-chrome login is needed; run `setup --allow-browser-cookies` as usual.",
         });
     }
-    if let Some(box) = which_bin(BOX_CHROME_BIN) {
-        let box_path = box.to_string_lossy().to_string();
+    if let Some(box_bin) = which_bin(BOX_CHROME_BIN) {
+        let box_path = box_bin.to_string_lossy().to_string();
         return json!({
             "applies": true, "box_chrome": box_path, "port": EXTRAS_CDP_PORT,
             "profile_dir": profile_dir, "url": url,

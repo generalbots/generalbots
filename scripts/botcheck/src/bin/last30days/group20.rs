@@ -12875,13 +12875,11 @@ pub mod pipeline {
             }
         });
         diag.insert("local_mode".to_string(), json!(!reasoning_provider_available));
-        diag.insert(
-            "reasoning_provider".to_string(),
-            json!({
-                let value = config_str(config, "LAST30DAYS_REASONING_PROVIDER").to_ascii_lowercase();
-                if value.is_empty() { "auto".to_string() } else { value }
-            }),
-        );
+        let reasoning_provider = {
+            let value = config_str(config, "LAST30DAYS_REASONING_PROVIDER").to_ascii_lowercase();
+            if value.is_empty() { "auto".to_string() } else { value }
+        };
+        diag.insert("reasoning_provider".to_string(), json!(reasoning_provider));
         let x_backend = if let Some(source) = x_status.get("source").filter(|v| !v.is_null()) {
             value_str(Some(source))
         } else if x_host_lane_declared(config) {
