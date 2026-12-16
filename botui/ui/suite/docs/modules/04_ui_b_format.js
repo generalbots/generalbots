@@ -70,6 +70,42 @@ function docsNormalizeLegacyFontSize(article, ptValue) {
   }
 }
 
+// Apply an inline property to selected text runs instead of wrapping the Range
+// fragment as a whole: a cross-paragraph fragment can contain block elements,
+// which must never become children of an inline span. Character offsets keep
+// the operation independent of the current markup (links and existing marks).
+function docsApplyInlineTextStyle(article, start, end, property, value) {
+  var walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT, null);
+  var nodes = [];
+  var textOffset = 0;
+  var node;
+  while ((node = walker.nextNode())) {
+    var nodeStart = textOffset;
+    var nodeEnd = nodeStart + (node.nodeValue || "").length;
+    textOffset = nodeEnd;
+    if (nodeEnd > start && nodeStart < end) {
+      nodes.push({ node: node, start: Math.max(0, start - nodeStart), end: Math.min(nodeEnd - nodeStart, end - nodeStart) });
+    }
+  }
+  for (var i = nodes.length - 1; i >= 0; i--) {
+    var part = nodes[i];
+    var selected = part.node;
+    if (part.end < selected.nodeValue.length) selected.splitText(part.end);
+    if (part.start > 0) selected = selected.splitText(part.start);
+    var span = document.createElement("span");
+    span.style[property] = value;
+    selected.parentNode.insertBefore(span, selected);
+    span.appendChild(selected);
+  }
+}
+
+function docsCommitInlineStyle(article, start, end, property, value) {
+  var apply = function () { docsApplyInlineTextStyle(article, start, end, property, value); };
+  var virtual = article.__docsVirtualCtrl;
+  if (virtual && typeof virtual.formatTransaction === "function") virtual.formatTransaction(apply);
+  else apply();
+}
+
 function docsApplyFontSize(value) {
   if (!value) return;
   var raw = String(value).replace(/pt$/i, "").trim();
@@ -78,6 +114,8 @@ function docsApplyFontSize(value) {
   n = Math.round(n * 100) / 100;
   var article = getActiveArticle();
   if (!article) return;
+  var saved = typeof docsSavedSelection === "function" ? docsSavedSelection(article) : null;
+  if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
   article.focus();
   var sel = window.getSelection ? window.getSelection() : null;
   if (!sel || sel.rangeCount === 0) return;
@@ -87,54 +125,10 @@ function docsApplyFontSize(value) {
     if (sizeInput0) sizeInput0.value = String(n);
     return;
   }
-  try {
-    var anc = range.commonAncestorContainer;
-    var el = anc && anc.nodeType === 1 ? anc : (anc ? anc.parentNode : null);
-    if (el && el !== article && article.contains(el)) {
-      var er = document.createRange();
-      er.selectNodeContents(el);
-      if (range.compareBoundaryPoints(Range.START_TO_START, er) >= 0 &&
-          range.compareBoundaryPoints(Range.END_TO_END, er) <= 0) {
-        el.style.fontSize = n + "pt";
-        var sizeInput1 = document.getElementById("docFontSize") || (document.querySelector("#window-body-docs #docFontSize"));
-        if (sizeInput1) sizeInput1.value = String(n);
-        article.dispatchEvent(new Event("input", { bubbles: true }));
-        docsSyncFormatState();
-        return;
-      }
-    }
-  } catch (e0) { window.gbLogError ? gbLogError(e0, "docsApplyFontSize") : console.error("docsApplyFontSize", e0); }
-  var span = document.createElement('span');
-  span.style.fontSize = n + "pt";
-  try {
-    range.surroundContents(span);
-  } catch (e) {
-    try {
-      var contents = range.extractContents();
-      span.appendChild(contents);
-      range.insertNode(span);
-    } catch (e2) {
-      return;
-    }
-  }
-  try {
-    var fonts = span.querySelectorAll('font[size]');
-    for (var i = 0; i < fonts.length; i++) {
-      var f = fonts[i];
-      var inner = document.createElement('span');
-      if (f.getAttribute('style')) inner.setAttribute('style', f.getAttribute('style'));
-      if (f.face && !inner.style.fontFamily) inner.style.fontFamily = f.face;
-      if (f.color && !inner.style.color) inner.style.color = f.color;
-      while (f.firstChild) inner.appendChild(f.firstChild);
-      if (f.parentNode) f.parentNode.replaceChild(inner, f);
-    }
-  } catch (e3) { window.gbLogError ? gbLogError(e3, "docsApplyFontSize") : console.error("docsApplyFontSize", e3); }
-  try {
-    var nr = document.createRange();
-    nr.selectNodeContents(span);
-    sel.removeAllRanges();
-    sel.addRange(nr);
-  } catch (e4) { window.gbLogError ? gbLogError(e4, "docsApplyFontSize") : console.error("docsApplyFontSize", e4); }
+  var offsets = typeof docsSelectionOffsets === "function" ? docsSelectionOffsets(article) : null;
+  if (!offsets || offsets.end <= offsets.start) return;
+  docsCommitInlineStyle(article, offsets.start, offsets.end, "fontSize", n + "pt");
+  if (typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved || offsets, false);
   var sizeInput = document.getElementById("docFontSize") || (document.querySelector("#window-body-docs #docFontSize"));
   if (sizeInput) sizeInput.value = String(n);
   article.dispatchEvent(new Event("input", { bubbles: true }));
@@ -145,53 +139,18 @@ function docsApplyFontFamily(value) {
   if (!value) return;
   var article = getActiveArticle();
   if (!article) return;
+  var saved = typeof docsSavedSelection === "function" ? docsSavedSelection(article) : null;
+  if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
   article.focus();
   try {
     var sel = window.getSelection ? window.getSelection() : null;
     if (!sel || sel.rangeCount === 0) return;
     var range = sel.getRangeAt(0);
     if (range.collapsed) return;
-    try {
-      var anc = range.commonAncestorContainer;
-      var el = anc && anc.nodeType === 1 ? anc : (anc ? anc.parentNode : null);
-      if (el && el !== article && article.contains(el)) {
-        var er = document.createRange();
-        er.selectNodeContents(el);
-        if (range.compareBoundaryPoints(Range.START_TO_START, er) >= 0 &&
-            range.compareBoundaryPoints(Range.END_TO_END, er) <= 0) {
-          el.style.fontFamily = value;
-          article.dispatchEvent(new Event("input", { bubbles: true }));
-          docsSyncFormatState();
-          return;
-        }
-      }
-    } catch (e0) { window.gbLogError ? gbLogError(e0, "docsApplyFontFamily") : console.error("docsApplyFontFamily", e0); }
-    var span = document.createElement('span');
-    span.style.fontFamily = value;
-    try {
-      range.surroundContents(span);
-    } catch (e2) {
-      var contents = range.extractContents();
-      if (!contents || !contents.childNodes || !contents.childNodes.length) return;
-      span.appendChild(contents);
-      range.insertNode(span);
-    }
-    try {
-      var fonts = span.querySelectorAll('font[face]');
-      for (var i = 0; i < fonts.length; i++) {
-        var f = fonts[i];
-        var inner = document.createElement('span');
-        if (f.getAttribute('style')) inner.setAttribute('style', f.getAttribute('style'));
-        if (f.size && !inner.style.fontSize) inner.style.fontSize = '';
-        if (f.color && !inner.style.color) inner.style.color = f.color;
-        while (f.firstChild) inner.appendChild(f.firstChild);
-        if (f.parentNode) f.parentNode.replaceChild(inner, f);
-      }
-    } catch (e4) { window.gbLogError ? gbLogError(e4, "docsApplyFontFamily") : console.error("docsApplyFontFamily", e4); }
-    var nr = document.createRange();
-    nr.selectNodeContents(span);
-    sel.removeAllRanges();
-    sel.addRange(nr);
+    var offsets = typeof docsSelectionOffsets === "function" ? docsSelectionOffsets(article) : null;
+    if (!offsets || offsets.end <= offsets.start) return;
+    docsCommitInlineStyle(article, offsets.start, offsets.end, "fontFamily", value);
+    if (typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved || offsets, false);
   } catch (e3) {
     return;
   }

@@ -395,19 +395,36 @@ function insertPageBreak() {
     "border-top:1px dashed var(--id-line);margin:0 0 8px;";
   var next = document.createElement("p");
   next.innerHTML = "<br>";
-  if (range) {
-    range.collapse(false);
-    range.insertNode(next);
-    next.parentNode.insertBefore(br, next);
-    var after = document.createRange();
-    after.setStart(next, 0);
-    after.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(after);
-  } else {
-    article.appendChild(br);
-    article.appendChild(next);
-  }
+  var breakHtml = '<div class="docs-page-break" contenteditable="false" style="' +
+    br.getAttribute("style") + '"></div><p><br></p>';
+  var insert = function () {
+    if (range) {
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    // insertHTML is a single native editing transaction. In a virtualized
+    // document, record the same edit in the virtual editor's transaction stack.
+    if (typeof document.execCommand === "function" &&
+        document.execCommand("insertHTML", false, breakHtml)) return true;
+    // Older engines may reject insertHTML; retain a local fallback.
+    if (range) {
+      range.insertNode(next);
+      next.parentNode.insertBefore(br, next);
+      var after = document.createRange();
+      after.setStart(next, 0);
+      after.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(after);
+    } else {
+      article.appendChild(br);
+      article.appendChild(next);
+    }
+    return true;
+  };
+  var virtual = article.__docsVirtualCtrl;
+  if (virtual && typeof virtual.formatTransaction === "function") virtual.formatTransaction(insert);
+  else insert();
   scheduleSave(article.dataset.docId, article.innerHTML);
   updatePageCount();
   if (typeof docsAfterContentLoad === "function") docsAfterContentLoad(article);
