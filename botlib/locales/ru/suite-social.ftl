@@ -47,3 +47,9 @@ social-refine-empty = Сначала напишите черновик, зате
 social-refine-context = Черновик поста для {community} ({audience}): {excerpt}
 social-refine-private = Chat хранит эту доработку приватно. Ничего не публикуется, пока вы не опубликуете.
 social-publish-hint = Опубликовать (Ctrl+Enter)
+
+# #4429 — person follow is unavailable; no praise write is made
+social-people-to-follow = Люди, на которых можно подписаться
+social-people-empty = Нет предложений
+social-follow = Подписаться
+social-follow-unavailable = Подписка на людей пока недоступна. Запрос на подписку не отправлен.

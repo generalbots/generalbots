@@ -216,27 +216,37 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         function loadPeopleSuggestions() {
             var el = document.getElementById('people-suggestions');
             if (!el) return;
-            fetch('/api/social/people').then(function(r){return r.json()}).then(function(list){
-                if (!list || !list.length) { el.innerHTML = '<p class="empty-state">No suggestions</p>'; return; }
+            fetch('/api/social/people').then(function(r){
+                if (!r.ok) throw new Error('people ' + r.status);
+                return r.json();
+            }).then(function(list){
+                if (!el.isConnected) return;
+                if (!list || !list.length) {
+                    el.innerHTML = '<p class="empty-state" data-i18n="social-people-empty">No suggestions</p>';
+                    return;
+                }
+                var note = '<p class="person-follow-note" id="peopleFollowUnavailable" role="note" '
+                    + 'data-i18n="social-follow-unavailable">Following is not available yet. No follow request was sent.</p>';
                 el.innerHTML = list.map(function(p){
-                    return '<div class="person-item"><span class="person-name">' + escapeHtml(p.name) + '</span><button type="button" class="btn-follow" onclick="followPerson(\'' + p.user_id + '\')">Follow</button></div>';
-                }).join('');
-            }).catch(function(){ el.innerHTML = '<p class="empty-state">Could not load</p>'; });
+                    return '<div class="person-item">'
+                        + '<span class="person-name">' + escapeHtml(p.name) + '</span>'
+                        + '<button type="button" class="btn-follow" disabled '
+                        + 'aria-describedby="peopleFollowUnavailable" '
+                        + 'data-i18n-title="social-follow-unavailable" '
+                        + 'title="Following is not available yet. No follow request was sent.">'
+                        + '<span data-i18n="social-follow">Follow</span></button>'
+                        + '</div>';
+                }).join('') + note;
+            }).catch(function(){
+                if (!el.isConnected) return;
+                el.innerHTML = '<p class="empty-state">Could not load</p>';
+            });
         }
 
-        function followPerson(userId) {
-            fetch('/api/social/praise', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ to_user_id: userId, badge_type: 'follow', message: 'Following you', is_public: true })
-            }).then(function(){
-                if (window.GBAlerts) window.GBAlerts.info('Social', 'Following!');
-            }).catch(function(err){
-                console.error("[gb-social] Follow request failed:", err);
-                if (window.GBAlerts && window.GBAlerts.error) {
-                    window.GBAlerts.error('Social', 'Could not follow user');
-                }
-            });
+        // No person-follow endpoint is mounted. Keep this global neutral so any
+        // inline handler retained by a previously loaded view cannot write praise.
+        function followPerson() {
+            return false;
         }
 
         function addPostImage() {

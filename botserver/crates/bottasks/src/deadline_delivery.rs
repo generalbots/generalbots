@@ -17,7 +17,10 @@ use crate::deadline_store::{
     reconcile_task_reminders, ReminderJobRow,
 };
 use crate::state::TasksState;
-use crate::task_api::deadline_rules::needs_owner_followup;
+use crate::task_api::deadline_rules::{
+    is_paused_status, needs_owner_followup, DUE_SOON_DUE_SQL, OVERDUE_DUE_SQL,
+    RISK_EXCLUDED_STATUS_SQL,
+};
 use crate::task_api::redistribution::{
     preview_redistribution, BackupCandidate, TaskContext,
 };
@@ -462,7 +465,7 @@ pub(crate) fn load_candidates(
     conn: &mut PgConnection,
     branch_id: Uuid,
 ) -> Result<Vec<BackupCandidate>, String> {
-    let rows: Vec<CandidateRow> = diesel::sql_query(
+    let rows: Vec<CandidateRow> = diesel::sql_query(format!(
         "SELECT u.id AS id, u.is_active AS is_active, \
            (EXISTS (SELECT 1 FROM branches b JOIN organizations o ON o.org_id = b.org_id \
                     WHERE b.id = $1 \
@@ -473,9 +476,10 @@ pub(crate) fn load_candidates(
                        WHERE cu.id = u.id AND c.branch_id = $1)) AS same_branch, \
            COALESCE((SELECT SUM(GREATEST(COALESCE(t.estimated_hours, 0) - COALESCE(t.actual_hours, 0), 0)) \
                      FROM tasks t WHERE t.assignee_id = u.id AND t.branch_id = $1 \
-                       AND t.status NOT IN ('done','complete','completed','resolved','canceled','cancelled','paused','on_hold')), 0)::float8 AS committed_hours \
+                       AND t.status NOT IN ({RISK_EXCLUDED_STATUS_SQL})), 0)::float8 AS committed_hours \
          FROM users u WHERE u.is_active = true",
-    )
+        RISK_EXCLUDED_STATUS_SQL = RISK_EXCLUDED_STATUS_SQL,
+    ))
     .bind::<SqlUuid, _>(branch_id)
     .load(conn)
     .map_err(|error| format!("Candidate query error: {error}"))?;
@@ -647,6 +651,9 @@ fn dispatch_job(
     };
     if crate::deadline_store::task_is_closed(&task) {
         return suppress_job(conn, job, "task_closed", now);
+    }
+    if is_paused_status(&task.status) {
+        return suppress_job(conn, job, "task_paused", now);
     }
     if task.due_date.is_none() {
         return suppress_job(conn, job, "deadline_cleared", now);
@@ -825,20 +832,22 @@ pub(crate) fn monitoring_summary(
         #[diesel(sql_type = diesel::sql_types::BigInt)]
         n: i64,
     }
-    let overdue = diesel::sql_query(
+    let overdue = diesel::sql_query(format!(
         "SELECT count(*)::bigint AS n FROM tasks WHERE branch_id = $1 \
-         AND status NOT IN ('done','complete','completed','resolved','canceled','cancelled','paused','on_hold') \
-         AND due_date IS NOT NULL AND due_date < NOW()",
-    )
+         AND status NOT IN ({RISK_EXCLUDED_STATUS_SQL}) AND {OVERDUE_DUE_SQL}",
+        RISK_EXCLUDED_STATUS_SQL = RISK_EXCLUDED_STATUS_SQL,
+        OVERDUE_DUE_SQL = OVERDUE_DUE_SQL,
+    ))
     .bind::<SqlUuid, _>(branch_id)
     .get_result::<CountRow>(conn)
     .map_err(|error| format!("Monitoring query error: {error}"))?
     .n;
-    let due_soon = diesel::sql_query(
+    let due_soon = diesel::sql_query(format!(
         "SELECT count(*)::bigint AS n FROM tasks WHERE branch_id = $1 \
-         AND status NOT IN ('done','complete','completed','resolved','canceled','cancelled','paused','on_hold') \
-         AND due_date IS NOT NULL AND due_date >= NOW() AND due_date <= NOW() + INTERVAL '24 hours'",
-    )
+         AND status NOT IN ({RISK_EXCLUDED_STATUS_SQL}) AND {DUE_SOON_DUE_SQL}",
+        RISK_EXCLUDED_STATUS_SQL = RISK_EXCLUDED_STATUS_SQL,
+        DUE_SOON_DUE_SQL = DUE_SOON_DUE_SQL,
+    ))
     .bind::<SqlUuid, _>(branch_id)
     .get_result::<CountRow>(conn)
     .map_err(|error| format!("Monitoring query error: {error}"))?

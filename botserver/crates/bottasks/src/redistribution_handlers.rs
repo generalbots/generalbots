@@ -14,6 +14,10 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::state::TasksState;
+use crate::task_api::deadline_rules::{
+    DUE_SOON_DUE_SQL, OVERDUE_DUE_SQL, RISK_EXCLUDED_STATUS_SQL,
+};
+use crate::task_api::filter_scope::page_bounds;
 use crate::task_api::handlers::{internal_error_response, resolve_branch};
 use crate::task_api::viewer::viewer_user_id;
 
@@ -23,6 +27,22 @@ pub struct DeadlineListQuery {
     pub project_id: Option<Uuid>,
     pub assignee_id: Option<Uuid>,
     pub mine: Option<bool>,
+    /// Bounded pagination for large risk lists (#4306).
+    pub offset: Option<i64>,
+    pub limit: Option<i64>,
+}
+
+#[derive(QueryableByName)]
+struct CountRow {
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    n: i64,
+}
+
+struct DeadlinePage {
+    tasks: Vec<serde_json::Value>,
+    total: i64,
+    offset: i64,
+    limit: i64,
 }
 
 #[derive(QueryableByName)]
@@ -56,7 +76,7 @@ async fn load_deadline_list(
     headers: &HeaderMap,
     query: &DeadlineListQuery,
     bucket: &str,
-) -> Result<Vec<serde_json::Value>, Response> {
+) -> Result<DeadlinePage, Response> {
     let branch_id = resolve_branch(state, headers);
     let mut conn = state
         .pool
@@ -83,56 +103,47 @@ async fn load_deadline_list(
             "Select a task, project or owner before listing deadlines",
         ));
     }
+    let (offset, limit) = page_bounds(query.offset, query.limit);
     let mut conditions = vec![
         "branch_id = $1".to_string(),
-        "status NOT IN ('done','complete','completed','resolved','canceled','cancelled','paused','on_hold')".to_string(),
+        format!("status NOT IN ({RISK_EXCLUDED_STATUS_SQL})"),
+        "($2::uuid IS NULL OR id = $2)".to_string(),
+        "($3::uuid IS NULL OR project_id = $3)".to_string(),
+        "($4::uuid IS NULL OR assignee_id = $4)".to_string(),
     ];
-    let mut index = 1usize;
-    let mut bind_task = false;
-    if query.task_id.is_some() {
-        index += 1;
-        conditions.push(format!("id = ${index}"));
-        bind_task = true;
-    }
-    let mut bind_project = false;
-    if query.project_id.is_some() {
-        index += 1;
-        conditions.push(format!("project_id = ${index}"));
-        bind_project = true;
-    }
-    let mut bind_assignee = false;
-    if assignee_filter.is_some() {
-        index += 1;
-        conditions.push(format!("assignee_id = ${index}"));
-        bind_assignee = true;
-    }
     match bucket {
-        "overdue" => conditions.push("due_date IS NOT NULL AND due_date < NOW()".to_string()),
-        "due-soon" => conditions.push(
-            "due_date IS NOT NULL AND due_date >= NOW() AND due_date <= NOW() + INTERVAL '24 hours'".to_string(),
-        ),
+        "overdue" => conditions.push(OVERDUE_DUE_SQL.to_string()),
+        "due-soon" => conditions.push(DUE_SOON_DUE_SQL.to_string()),
         _ => conditions.push("due_date IS NOT NULL".to_string()),
     }
+    let where_sql = conditions.join(" AND ");
+    let total = diesel::sql_query(format!(
+        "SELECT count(*) AS n FROM tasks WHERE {where_sql}"
+    ))
+    .bind::<SqlUuid, _>(branch_id)
+    .bind::<SqlNullable<SqlUuid>, _>(query.task_id)
+    .bind::<SqlNullable<SqlUuid>, _>(query.project_id)
+    .bind::<SqlNullable<SqlUuid>, _>(assignee_filter)
+    .get_result::<CountRow>(&mut conn)
+    .map_err(|error| internal_error_response(format!("Deadline count error: {error}")))?
+    .n;
     let sql = format!(
         "SELECT id, title, status, assignee_id, project_id, due_date, due_all_day, \
-                due_timezone, due_date_only FROM tasks WHERE {} \
-         ORDER BY due_date ASC, id ASC LIMIT 200",
-        conditions.join(" AND ")
+                due_timezone, due_date_only FROM tasks WHERE {where_sql} \
+         ORDER BY due_date ASC, id ASC LIMIT $5 OFFSET $6"
     );
-    let mut builder = diesel::sql_query(&sql).bind::<SqlUuid, _>(branch_id);
-    if bind_task {
-        builder = builder.bind::<SqlUuid, _>(query.task_id.unwrap_or(Uuid::nil()));
-    }
-    if bind_project {
-        builder = builder.bind::<SqlUuid, _>(query.project_id.unwrap_or(Uuid::nil()));
-    }
-    if bind_assignee {
-        builder = builder.bind::<SqlUuid, _>(assignee_filter.unwrap_or(Uuid::nil()));
-    }
-    let rows = builder
+    let rows = diesel::sql_query(&sql)
+        .bind::<SqlUuid, _>(branch_id)
+        .bind::<SqlNullable<SqlUuid>, _>(query.task_id)
+        .bind::<SqlNullable<SqlUuid>, _>(query.project_id)
+        .bind::<SqlNullable<SqlUuid>, _>(assignee_filter)
+        .bind::<diesel::sql_types::BigInt, _>(limit)
+        .bind::<diesel::sql_types::BigInt, _>(offset)
         .load::<DeadlineRow>(&mut conn)
-        .map_err(|error| internal_error_response(format!("Deadline query error: {error}")))?;
-    Ok(rows
+        .map_err(|response| {
+            internal_error_response(format!("Deadline query error: {response}"))
+        })?;
+    let tasks = rows
         .into_iter()
         .map(|row| {
             json!({
@@ -147,7 +158,28 @@ async fn load_deadline_list(
                 "due_date_only": row.due_date_only,
             })
         })
-        .collect())
+        .collect();
+    Ok(DeadlinePage {
+        tasks,
+        total,
+        offset,
+        limit,
+    })
+}
+
+fn deadline_page_response(page: DeadlinePage) -> Response {
+    let visible = page.tasks.len() as i64;
+    Json(json!({
+        "tasks": page.tasks,
+        "count": visible,
+        "total": page.total,
+        "visible": visible,
+        "offset": page.offset,
+        "limit": page.limit,
+        "has_more": page.offset + visible < page.total,
+        "read_only": true,
+    }))
+    .into_response()
 }
 
 pub async fn handle_deadline_overdue(
@@ -156,7 +188,7 @@ pub async fn handle_deadline_overdue(
     Query(query): Query<DeadlineListQuery>,
 ) -> Response {
     match load_deadline_list(&state, &headers, &query, "overdue").await {
-        Ok(tasks) => Json(json!({"tasks": tasks, "count": tasks.len(), "read_only": true})).into_response(),
+        Ok(page) => deadline_page_response(page),
         Err(response) => response,
     }
 }
@@ -167,7 +199,7 @@ pub async fn handle_deadline_due_soon(
     Query(query): Query<DeadlineListQuery>,
 ) -> Response {
     match load_deadline_list(&state, &headers, &query, "due-soon").await {
-        Ok(tasks) => Json(json!({"tasks": tasks, "count": tasks.len(), "read_only": true})).into_response(),
+        Ok(page) => deadline_page_response(page),
         Err(response) => response,
     }
 }

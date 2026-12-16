@@ -171,7 +171,14 @@
     namespace.installProviderSourceEvents = function (root) {
         if (root.dataset.providerSourceReady === "true") return;
         root.dataset.providerSourceReady = "true";
-        root.addEventListener("click", function (event) {
+        var listen = function (target, type, handler, options) {
+            if (typeof namespace.listenRoot === "function") {
+                namespace.listenRoot(root, target, type, handler, options);
+            } else {
+                target.addEventListener(type, handler, options);
+            }
+        };
+        listen(root, "click", function (event) {
             var button = event.target.closest("[data-provider-source-action]");
             if (!button || !root.contains(button)) return;
             var state = namespace.getState(root);
@@ -196,7 +203,7 @@
                 namespace.renderProviderSource(root);
             }
         });
-        root.addEventListener("submit", function (event) {
+        listen(root, "submit", function (event) {
             if (!event.target.matches("[data-provider-form]")) return;
             event.preventDefault();
             namespace.saveProviderDefinition(root, event.target);

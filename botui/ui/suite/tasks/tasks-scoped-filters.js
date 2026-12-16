@@ -12,6 +12,7 @@
   var listPollTimer = null;
   var listFallbackTimer = null;
   var listRequestSeq = 0;
+  var statsRequestSeq = 0;
 
   /* #3671 — the list poller and its document listeners belong to the exact
    * window instance, never to the app id shared by sibling windows. */
@@ -46,13 +47,20 @@
   }
 
   function updateFilterCounts() {
-    fetch("/api/ui/tasks/stats")
+    // #4306 — badge counts follow the same owner/priority/stage facets as the
+    // list, and a slow older response must never replace the chosen scope.
+    var statsUrl = window.GBTasksFilterState
+      ? window.GBTasksFilterState.buildUrl("/api/ui/tasks/stats", false)
+      : "/api/ui/tasks/stats";
+    var seq = ++statsRequestSeq;
+    fetch(statsUrl, { credentials: "include" })
       .then(function (response) {
         if (!response.ok) throw new Error("Failed to fetch stats");
         return response.text();
       })
       .then(function (html) { return parseTaskStatsFragment(html); })
       .then(function (stats) {
+        if (seq !== statsRequestSeq) return;
         var mappings = [
           ["count-all", stats.total],
           ["count-complete", stats.completed !== undefined ? stats.completed : stats.complete],
@@ -71,6 +79,7 @@
         });
       })
       .catch(function (e) {
+        if (seq !== statsRequestSeq) return;
         console.warn("Failed to load task stats:", e);
       });
   }

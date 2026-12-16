@@ -17,7 +17,10 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::state::TasksState;
-use crate::task_api::deadline_rules::{due_bucket, DueBucket, RISK_EXCLUDED_STATUS_SQL};
+use crate::task_api::deadline_rules::{
+    due_bucket, DueBucket, DUE_SOON_DUE_SQL, OVERDUE_DUE_SQL, RISK_EXCLUDED_STATUS_SQL,
+};
+use crate::task_api::filter_scope::{canonical_priority, canonical_stage, page_bounds};
 use crate::task_api::viewer::{parse_assignee_filter, AssigneeFilter};
 
 #[derive(Deserialize)]
@@ -40,10 +43,8 @@ struct CountRow {
     n: i64,
 }
 
-#[derive(Deserialize)]
-pub struct UiStatsQuery {
-    pub branch_id: Option<String>,
-}
+/// Facet scope for the HTMX stat badges, shared with the list query.
+pub type UiStatsQuery = crate::task_api::stats::StatsQuery;
 
 #[derive(diesel::QueryableByName)]
 struct TaskRow {
@@ -200,8 +201,7 @@ pub async fn handle_ui_tasks_list(
     let priority = query.priority.clone();
     let assigned_to = query.assigned_to.clone();
     let assignee_id = query.assignee_id.clone();
-    let limit = query.limit.unwrap_or(100).clamp(1, 100);
-    let offset = query.offset.unwrap_or(0).clamp(0, 1_000_000);
+    let (offset, limit) = page_bounds(query.offset, query.limit);
     let risk_filter = matches!(
         filter.as_str(),
         "overdue" | "due-soon" | "due_soon" | "due soon"
@@ -247,28 +247,18 @@ pub async fn handle_ui_tasks_list(
             ),
             "paused" => conditions.push("status IN ('paused','on_hold')".to_string()),
             "overdue" => conditions.push(format!(
-                "status NOT IN ({RISK_EXCLUDED_STATUS_SQL}) AND due_date IS NOT NULL AND due_date < NOW()"
+                "status NOT IN ({RISK_EXCLUDED_STATUS_SQL}) AND {OVERDUE_DUE_SQL}"
             )),
             "due-soon" | "due_soon" | "due soon" => conditions.push(format!(
-                "status NOT IN ({RISK_EXCLUDED_STATUS_SQL}) AND due_date IS NOT NULL AND due_date >= NOW() AND due_date <= NOW() + INTERVAL '24 hours'"
+                "status NOT IN ({RISK_EXCLUDED_STATUS_SQL}) AND {DUE_SOON_DUE_SQL}"
             )),
             _ => {}
         }
-        if let Some(stage) = stage.as_deref() {
-            match stage {
-                "plan" | "build" | "review" | "deploy" | "monitor" => {
-                    conditions.push(format!("stage = '{stage}'"));
-                }
-                _ => {}
-            }
+        if let Some(stage) = canonical_stage(stage.as_deref()) {
+            conditions.push(format!("stage = '{stage}'"));
         }
-        if let Some(priority) = priority.as_deref() {
-            match priority {
-                "low" | "medium" | "high" | "urgent" => {
-                    conditions.push(format!("priority = '{priority}'"));
-                }
-                _ => {}
-            }
+        if let Some(priority) = canonical_priority(priority.as_deref()) {
+            conditions.push(format!("priority = '{priority}'"));
         }
         if assignee_id.is_some() {
             conditions.push("assignee_id = $2".to_string());
@@ -466,8 +456,9 @@ pub async fn handle_ui_tasks_list(
 pub async fn handle_ui_tasks_stats(
     State(state): State<Arc<TasksState>>,
     headers: HeaderMap,
+    Query(query): Query<UiStatsQuery>,
 ) -> impl IntoResponse {
-    let stats = crate::task_api::stats::load_task_stats(&state, &headers).await;
+    let stats = crate::task_api::stats::load_task_stats(&state, &headers, &query).await;
     Html(format!(
         r#"<div class="task-stats">
   <span class="stat"><b>{total}</b> all</span>

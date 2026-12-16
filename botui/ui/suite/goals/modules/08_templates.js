@@ -260,7 +260,8 @@
   }
 
   function splitKeyResultLine(line) {
-    let rest = line;
+    const raw = String(line || "");
+    let rest = raw;
     const tail = [];
     for (let i = 0; i < 4; i += 1) {
       const at = rest.lastIndexOf(" | ");
@@ -277,9 +278,9 @@
         scoring_type: tail[3] || "linear",
       };
     }
-    const parts = line.split("|").map(function (part) { return part.trim(); });
+    const parts = raw.split("|").map(function (part) { return part.trim(); });
     return {
-      title: parts[0] || line,
+      title: parts[0] || raw,
       metric_type: parts[1] || "number",
       suggested_target: optionalNumber(parts[2], null),
       weight: optionalNumber(parts[3], 1),
@@ -287,52 +288,77 @@
     };
   }
 
+  function keyResultProjection(item) {
+    return [
+      String(item.title || "").trim(),
+      item.metric_type || "number",
+      item.suggested_target == null ? "" : Number(item.suggested_target),
+      item.weight == null ? 1 : Number(item.weight),
+      item.scoring_type || "linear",
+    ].join("|");
+  }
+
+  function keyResultMatch(row, original) {
+    const nonTitle = [
+      (original.metric_type || "number") === row.metric_type,
+      (original.suggested_target == null ? "" : Number(original.suggested_target)) ===
+        (row.suggested_target == null ? "" : Number(row.suggested_target)),
+      (original.weight == null ? 1 : Number(original.weight)) === Number(row.weight),
+      (original.scoring_type || "linear") === row.scoring_type,
+    ].filter(Boolean).length;
+    const title = String(original.title || "").trim() === String(row.title || "").trim();
+    return { score: nonTitle + (title ? 1 : 0), nonTitle: nonTitle };
+  }
+
   function parseKeyResults(raw, originals) {
-    const rows = String(raw || "").split("\n").map(function (line) { return line.trim(); })
+    const rows = String(raw || "").replace(/\r\n?/g, "\n").split("\n")
+      .map(function (line) { return line.trim(); })
       .filter(Boolean).map(splitKeyResultLine);
     const remaining = (originals || []).map(function (kr, index) {
-      return { kr: kr, index: index, used: false };
+      return { kr: kr || {}, index: index, used: false };
     });
-    const projection = function (item) {
-      return [
-        String(item.title || "").trim(),
-        item.metric_type || "number",
-        item.suggested_target == null ? "" : Number(item.suggested_target),
-        item.weight == null ? 1 : Number(item.weight),
-        item.scoring_type || "linear",
-      ].join("|");
-    };
     const matches = new Array(rows.length).fill(null);
+    // Exact visible projections first, independent of row order. Nearest
+    // original index breaks ties between duplicate rows so editing one of
+    // them keeps the hidden metadata on the other one intact.
     rows.forEach(function (row, rowIndex) {
-      const key = projection(row);
-      const exact = remaining.find(function (entry) { return !entry.used && projection(entry.kr) === key; });
-      if (exact) { exact.used = true; matches[rowIndex] = exact.kr; }
-    });
-    rows.forEach(function (row, rowIndex) {
-      if (matches[rowIndex]) return;
+      const key = keyResultProjection(row);
       let best = null;
-      let bestScore = -1;
       let bestDistance = Infinity;
       remaining.forEach(function (entry) {
-        if (entry.used) return;
-        const original = entry.kr || {};
-        const score = [
-          String(original.title || "").trim() === String(row.title || "").trim(),
-          (original.metric_type || "number") === row.metric_type,
-          (original.suggested_target == null ? "" : Number(original.suggested_target)) ===
-            (row.suggested_target == null ? "" : Number(row.suggested_target)),
-          (original.weight == null ? 1 : Number(original.weight)) === Number(row.weight),
-          (original.scoring_type || "linear") === row.scoring_type,
-        ].filter(Boolean).length;
+        if (entry.used || keyResultProjection(entry.kr) !== key) return;
         const distance = Math.abs(entry.index - rowIndex);
-        if (score > bestScore || (score === bestScore && distance < bestDistance)) {
-          best = entry; bestScore = score; bestDistance = distance;
-        }
+        if (!best || distance < bestDistance) { best = entry; bestDistance = distance; }
       });
-      if (best && bestScore >= 3) {
-        best.used = true;
-        matches[rowIndex] = best.kr;
-      }
+      if (best) { best.used = true; matches[rowIndex] = best.kr; }
+    });
+    // Changed rows are paired one-to-one by resemblance; a title match alone
+    // never counts, so a replaced row cannot silently inherit hidden fields.
+    const candidates = [];
+    rows.forEach(function (row, rowIndex) {
+      if (matches[rowIndex]) return;
+      remaining.forEach(function (entry) {
+        if (entry.used) return;
+        const match = keyResultMatch(row, entry.kr);
+        if (match.nonTitle < 2) return;
+        candidates.push({
+          rowIndex: rowIndex,
+          entry: entry,
+          score: match.score,
+          distance: Math.abs(entry.index - rowIndex),
+        });
+      });
+    });
+    candidates.sort(function (left, right) {
+      return (right.score - left.score) ||
+        (left.distance - right.distance) ||
+        (left.rowIndex - right.rowIndex) ||
+        (left.entry.index - right.entry.index);
+    });
+    candidates.forEach(function (candidate) {
+      if (matches[candidate.rowIndex] || candidate.entry.used) return;
+      candidate.entry.used = true;
+      matches[candidate.rowIndex] = candidate.entry.kr;
     });
     return rows.map(function (row, index) {
       const original = matches[index];

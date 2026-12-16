@@ -4,6 +4,7 @@ pub mod dependencies;
 pub mod dependency_graph;
 pub mod engine;
 pub mod engine_persist;
+pub mod filter_scope;
 pub mod handlers;
 pub mod handlers_read;
 pub mod html_renderers_cards;

@@ -47,3 +47,9 @@ social-refine-empty = Chat에 수정을 요청하기 전에 초안을 작성하�
 social-refine-context = {community}({audience}) 게시물 초안: {excerpt}
 social-refine-private = Chat은 이 수정을 비공개로 유지합니다. 게시할 때까지 아무것도 게시되지 않습니다.
 social-publish-hint = 게시(Ctrl+Enter)
+
+# #4429 — person follow is unavailable; no praise write is made
+social-people-to-follow = 팔로우할 사람
+social-people-empty = 추천이 없습니다
+social-follow = 팔로우
+social-follow-unavailable = 사람 팔로우 기능은 아직 사용할 수 없습니다. 팔로우 요청이 전송되지 않았습니다.

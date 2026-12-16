@@ -3,15 +3,17 @@ use axum::{
     http::StatusCode,
     response::Json,
 };
-use botlib::security::SafeCommand;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 use botcore::shared::state::AppState;
 
+use crate::command::run_git;
+use crate::diff;
 use crate::path_guard::{
     ensure_git_path_contained, resolve_repo, validate_git_path, validate_ref_name,
 };
+use crate::porcelain;
 
 #[derive(Deserialize)]
 pub struct GitQuery {
@@ -34,6 +36,8 @@ pub struct GitStatusResponse {
     pub repo: String,
     pub branch: Option<String>,
     pub files: Vec<GitFileStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -81,22 +85,6 @@ pub struct GitBranch {
     pub current: bool,
 }
 
-fn run_git(repo: &str, args: &[&str]) -> Result<String, String> {
-    let mut cmd = SafeCommand::new("git").map_err(|e| e.to_string())?;
-    cmd = cmd.arg("-C")?;
-    cmd = cmd.trusted_arg(repo)?;
-    for a in args {
-        cmd = cmd.trusted_arg(a)?;
-    }
-    let out = cmd.execute().map_err(|e| e.to_string())?;
-    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
-    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
-    if !out.status.success() {
-        return Err(if stderr.is_empty() { stdout } else { stderr });
-    }
-    Ok(stdout)
-}
-
 pub async fn git_status(
     State(_state): State<Arc<AppState>>,
     Query(params): Query<GitStatusQuery>,
@@ -104,36 +92,27 @@ pub async fn git_status(
     let repo = resolve_repo(params.repo.as_deref());
     let branch_out = run_git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]);
     let branch = branch_out.ok();
-    let status_out = match run_git(&repo, &["status", "--porcelain=v1"]) {
-        Ok(s) => s,
+    let (files, error) = match porcelain::collect_status(&repo) {
+        Ok(entries) => (
+            entries
+                .into_iter()
+                .map(|entry| GitFileStatus {
+                    file: entry.path,
+                    status: entry.status,
+                })
+                .collect(),
+            None,
+        ),
         Err(e) => {
             log::warn!("git status failed for {repo}: {e}");
-            String::new()
+            (Vec::new(), Some(e))
         }
     };
-    let files = status_out.lines().filter_map(|line| {
-        if line.len() < 3 {
-            return None;
-        }
-        let code = &line[..2];
-        let file = line[3..].trim();
-        let status = match code {
-            " M" | "M " | "MM" => "modified",
-            "??" => "untracked",
-            "A" => "added",
-            "D" | " D" => "deleted",
-            "R" => "renamed",
-            _ => "changed",
-        };
-        Some(GitFileStatus {
-            file: file.to_string(),
-            status: status.to_string(),
-        })
-    }).collect();
     Ok(Json(GitStatusResponse {
         repo,
         branch,
         files,
+        error,
     }))
 }
 
@@ -148,15 +127,19 @@ pub async fn git_diff(
     })?;
     let repo = resolve_repo(params.repo.as_deref());
     ensure_git_path_contained(&repo, file).map_err(|_| StatusCode::BAD_REQUEST)?;
-    let out = run_git(&repo, &["diff", "HEAD", "--", file]);
-    let diff = match out {
-        Ok(d) => d,
-        Err(_) => run_git(&repo, &["diff", "--cached", "--", file]).unwrap_or_else(|e| {
-            log::warn!("git diff --cached failed for {repo} {file}: {e}");
-            String::new()
-        }),
-    };
-    Ok(Json(serde_json::json!({ "file": file, "diff": diff })))
+    let outcome = diff::build_file_diff(&repo, file);
+    if let Some(error) = &outcome.error {
+        log::warn!("git diff failed for {repo} {file}: {error}");
+    }
+    let mut body = serde_json::json!({
+        "file": file,
+        "diff": outcome.diff,
+        "state": outcome.state,
+    });
+    if let Some(error) = outcome.error {
+        body["error"] = serde_json::Value::String(error);
+    }
+    Ok(Json(body))
 }
 
 pub async fn git_commit(
@@ -333,25 +316,13 @@ pub async fn git_tree(
         String::new()
     });
     let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    let status_out = run_git(&repo, &["status", "--porcelain=v1", "-z"]).unwrap_or_else(|e| {
-        log::warn!("git status failed for {repo}: {e}");
-        String::new()
-    });
-    let mut status_by_path: std::collections::HashMap<String, String> =
-        std::collections::HashMap::new();
-    for record in status_out.split('\0').filter(|r| r.len() > 3) {
-        let code = record[..2].trim().to_string();
-        let path = record[3..].trim().to_string();
-        let letter = match code.as_str() {
-            "M" | "MM" | "AM" => "M",
-            "??" => "U",
-            "A" => "A",
-            "D" => "D",
-            "R" => "R",
-            _ => "M",
-        };
-        status_by_path.insert(path, letter.to_string());
-    }
+    let status_by_path = match porcelain::collect_status(&repo) {
+        Ok(entries) => porcelain::status_letter_map(&entries),
+        Err(e) => {
+            log::warn!("git status failed for {repo}: {e}");
+            std::collections::HashMap::new()
+        }
+    };
     for path in listing.split('\0').filter(|p| !p.is_empty()) {
         let rel = path.trim().to_string();
         if rel.is_empty() {

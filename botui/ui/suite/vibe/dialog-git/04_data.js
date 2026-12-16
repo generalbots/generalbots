@@ -20,6 +20,7 @@
     function loadStatus() {
         D.api("/api/git/status?repo=" + encodeURIComponent(M.repoName()))
             .then(function (data) {
+                if (data && data.error) throw new Error(data.error);
                 M.state.files = (data && data.files) || [];
                 M.state.branch = (data && data.branch) || null;
                 var count = document.getElementById("vibeGitCount");

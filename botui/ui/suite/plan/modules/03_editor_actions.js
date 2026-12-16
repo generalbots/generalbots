@@ -41,7 +41,11 @@
           '<button class="plan-btn plan-btn-primary" id="plan-save" data-i18n="action-save">' + (window.gbT ? window.gbT("action-save", "Save") : "Save") + '</button>' +
         '</div>' +
       '</div>';
-    function close() { modal.innerHTML = ""; }
+    if (modal.dataset) modal.dataset.taskId = task.id;
+    function close() {
+      modal.innerHTML = "";
+      if (modal.removeAttribute) modal.removeAttribute("data-task-id");
+    }
     $("#plan-modal-close").onclick = close;
     $("#plan-modal-backdrop").onclick = close;
     $("#plan-cancel").onclick = close;
@@ -56,13 +60,19 @@
       return isNaN(date.getTime()) ? null : date.getTime();
     }
     $("#plan-save").onclick = function () {
+      const parseDateInput = function (value, current) {
+        if (!value) return current;
+        if (current != null && toDateInput(current) === value) return current;
+        const parsed = inputToTime(value);
+        return parsed == null ? current : parsed;
+      };
       const patch = {
         title: $("#f-title").value.trim() || task.title,
         status: $("#f-status").value,
         priority: $("#f-priority").value,
         assignee: $("#f-assignee").value.trim(),
-        start: $("#f-start").value ? inputToTime($("#f-start").value) : task.start,
-        end: $("#f-end").value ? inputToTime($("#f-end").value) : task.end,
+        start: parseDateInput($("#f-start").value, task.start),
+        end: parseDateInput($("#f-end").value, task.end),
         progress: clamp(parseInt($("#f-progress").value, 10) || 0, 0, 100),
         tags: $("#f-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
       };
@@ -177,6 +187,7 @@
       assignee: task.assignee || null,
       start: task.start || null,
       end: task.end || null,
+      progress: clamp(parseInt(task.progress, 10) || 0, 0, 100),
       tags: task.tags || []
     };
     fetch(mode === "create" ? "/api/plan/task" : "/api/plan/task/update", {

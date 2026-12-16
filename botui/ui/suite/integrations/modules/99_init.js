@@ -36,6 +36,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("integrations");
 
     if (!namespace.htmxInitializerBound) {
         namespace.htmxInitializerBound = true;
+        document.addEventListener("htmx:beforeCleanupElement", function (event) {
+            if (typeof namespace.disposeRootsWithin === "function") {
+                namespace.disposeRootsWithin(event && event.target);
+            }
+        });
         document.addEventListener("htmx:afterSwap", function (event) {
             initializeAll(event.target);
         });

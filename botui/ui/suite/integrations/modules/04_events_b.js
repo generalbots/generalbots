@@ -227,10 +227,105 @@
     }
     namespace.configureAria = configureAria;
 
+    // #4411 — every per-root listener belongs to the exact catalog root. The
+    // controller is removable, registered with the owning window instance and
+    // stored in a WeakMap so detached roots are never retained globally.
+    var rootControllers = namespace.rootControllers || new WeakMap();
+    namespace.rootControllers = rootControllers;
+
+    function rootInstanceId(root) {
+        if (window.GBAppLifecycle && typeof window.GBAppLifecycle.instanceId === "function") {
+            var id = window.GBAppLifecycle.instanceId(root);
+            if (id) return String(id);
+        }
+        var host = root && typeof root.closest === "function"
+            ? root.closest(".window-element, .window-element-glass, .window") : null;
+        return host && host.id ? String(host.id).replace(/^window-/, "") : "";
+    }
+
+    function rootController(root) {
+        var existing = rootControllers.get(root);
+        if (existing && !existing.disposed) return existing;
+        var controller = {
+            disposed: false,
+            listeners: [],
+            unsubscribe: null,
+            listen: function (target, type, handler, options) {
+                if (controller.disposed || !target || typeof target.addEventListener !== "function") return;
+                target.addEventListener(type, handler, options);
+                controller.listeners.push({ target: target, type: type, handler: handler, options: options });
+            },
+            dispose: function () {
+                if (controller.disposed) return;
+                controller.disposed = true;
+                if (typeof controller.unsubscribe === "function") {
+                    try { controller.unsubscribe(); } catch (ignore) { /* already removed */ }
+                    controller.unsubscribe = null;
+                }
+                controller.listeners.splice(0).reverse().forEach(function (entry) {
+                    try { entry.target.removeEventListener(entry.type, entry.handler, entry.options); } catch (ignore) { /* detached */ }
+                });
+                if (rootControllers.get(root) === controller) rootControllers.delete(root);
+                if (namespace.states && typeof namespace.states.delete === "function") namespace.states.delete(root);
+                if (root && root.dataset) {
+                    delete root.dataset.integrationsReady;
+                    delete root.dataset.providerSourceReady;
+                    delete root.dataset.connectedControlsReady;
+                }
+            }
+        };
+        var instance = rootInstanceId(root);
+        if (instance && window.GBAppLifecycle && typeof window.GBAppLifecycle.onDispose === "function") {
+            try { controller.unsubscribe = window.GBAppLifecycle.onDispose(instance, controller.dispose); } catch (ignore) {
+                controller.unsubscribe = null;
+            }
+        } else if (instance) {
+            controller.listen(document, "gb-window-close", function (event) {
+                if (event && event.detail && String(event.detail.id) === instance) controller.dispose();
+            });
+        }
+        rootControllers.set(root, controller);
+        return controller;
+    }
+
+    namespace.ensureRootController = rootController;
+    namespace.listenRoot = function (root, target, type, handler, options) {
+        var controller = rootController(root);
+        if (controller) controller.listen(target, type, handler, options);
+    };
+    namespace.disposeRoot = function (root) {
+        var controller = root && rootControllers.get(root);
+        if (controller) controller.dispose();
+    };
+    namespace.disposeRootsWithin = function (scope) {
+        if (!scope) return;
+        var selector = ".integrations-app[data-integrations-app]";
+        if (typeof scope.matches === "function" && scope.matches(selector)) namespace.disposeRoot(scope);
+        if (typeof scope.querySelectorAll === "function") {
+            Array.prototype.forEach.call(scope.querySelectorAll(selector), function (root) {
+                namespace.disposeRoot(root);
+            });
+        }
+    };
+    function rootIsLive(root, state) {
+        var controller = rootControllers.get(root);
+        if (!controller || controller.disposed || namespace.getState(root) !== state) return false;
+        if (!root.dataset || root.dataset.integrationsReady !== "true") return false;
+        if (typeof root.isConnected === "boolean") return root.isConnected;
+        if (typeof document !== "undefined") {
+            if (typeof document.contains === "function") return document.contains(root);
+            if (document.documentElement && typeof document.documentElement.contains === "function") {
+                return document.documentElement.contains(root);
+            }
+        }
+        return true;
+    }
+
     namespace.initializeRoot = function (root) {
-        if (root.dataset.integrationsReady === "true") {
+        if (!root || (root.dataset && root.dataset.integrationsReady === "true")) {
             return;
         }
+        rootController(root);
         root.dataset.integrationsReady = "true";
         try {
             start(root);
@@ -282,13 +377,18 @@
     }
 
     function start(root) {
+        var controller = rootController(root);
+        function listen(target, type, handler, options) {
+            controller.listen(target, type, handler, options);
+        }
         var state = namespace.createState(root);
         state.connectedStatus = "idle";
         state.rotateTarget = null;
         state.statusFilter = "all";
         oauthReturn(root, state);
         namespace.syncStatusButtons(root, state);
-        window.addEventListener("gb-preview-changed", function () {
+        listen(window, "gb-preview-changed", function () {
+            if (!rootIsLive(root, state)) return;
             var next = namespace.preferredStatusFilter(state.providers);
             if (state.statusFilter === next) return;
             state.statusFilter = next;
@@ -296,9 +396,9 @@
             namespace.renderExplore(root);
         });
         configureAria(root, state);
-        root.addEventListener("click", function (event) { handleClick(root, event); });
-        root.addEventListener("input", function (event) { handleInput(root, event); });
-        root.addEventListener("submit", function (event) {
+        listen(root, "click", function (event) { handleClick(root, event); });
+        listen(root, "input", function (event) { handleInput(root, event); });
+        listen(root, "submit", function (event) {
             if (event.target.matches("[data-connect-form]")) {
                 event.preventDefault();
                 namespace.submitConnectForm(root, event.target);
@@ -307,7 +407,7 @@
                 namespace.saveOAuthClient(root, event.target);
             }
         });
-        root.addEventListener("keydown", function (event) {
+        listen(root, "keydown", function (event) {
             namespace.trapDetailFocus(root, event);
             handleTabKeys(root, event);
             handleCategoryTabKeys(root, event);

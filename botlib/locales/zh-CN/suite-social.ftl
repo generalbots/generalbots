@@ -47,3 +47,9 @@ social-refine-empty = 请先写草稿，再请 Chat 润色。
 social-refine-context = 面向{community}（{audience}）的帖子草稿：{excerpt}
 social-refine-private = Chat 会保密此修订。在您发布之前不会发布任何内容。
 social-publish-hint = 发布（Ctrl+Enter）
+
+# #4429 — person follow is unavailable; no praise write is made
+social-people-to-follow = 推荐关注的人
+social-people-empty = 暂无推荐
+social-follow = 关注
+social-follow-unavailable = 关注用户功能尚不可用。未发送任何关注请求。

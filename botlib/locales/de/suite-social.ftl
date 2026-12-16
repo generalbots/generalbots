@@ -47,3 +47,9 @@ social-refine-empty = Schreiben Sie zuerst einen Entwurf, bevor Sie Chat um eine
 social-refine-context = Beitragsentwurf für {community} ({audience}): {excerpt}
 social-refine-private = Chat hält diese Überarbeitung privat. Nichts wird veröffentlicht, bis Sie veröffentlichen.
 social-publish-hint = Veröffentlichen (Strg+Enter)
+
+# #4429 — person follow is unavailable; no praise write is made
+social-people-to-follow = Personen zum Folgen
+social-people-empty = Keine Vorschläge
+social-follow = Folgen
+social-follow-unavailable = Personen folgen ist noch nicht verfügbar. Es wurde keine Follow-Anfrage gesendet.

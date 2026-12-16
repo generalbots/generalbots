@@ -45,6 +45,14 @@ pub(crate) const TERMINAL_STATUS_SQL: &str =
 pub(crate) const RISK_EXCLUDED_STATUS_SQL: &str =
     "'done','complete','completed','resolved','canceled','cancelled','paused','on_hold'";
 
+/// Deadline side of an overdue predicate (the status predicate is joined from
+/// `RISK_EXCLUDED_STATUS_SQL` by every caller).
+pub(crate) const OVERDUE_DUE_SQL: &str = "due_date IS NOT NULL AND due_date < NOW()";
+
+/// Deadline side of the inclusive 24-hour due-soon window.
+pub(crate) const DUE_SOON_DUE_SQL: &str =
+    "due_date IS NOT NULL AND due_date >= NOW() AND due_date <= NOW() + INTERVAL '24 hours'";
+
 pub(crate) const DUE_SOON_HOURS: i64 = 24;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

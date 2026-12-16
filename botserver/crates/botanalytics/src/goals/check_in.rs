@@ -29,11 +29,11 @@ pub async fn create_check_in(
         .filter(|key| !key.is_empty() && key.len() <= 128)
         .map(str::to_string);
 
-    let record = tokio::task::spawn_blocking(move || {
+    let (record, created) = tokio::task::spawn_blocking(move || {
         let mut conn = pool_clone
             .get()
             .map_err(|e| GoalsError::Database(e.to_string()))?;
-        conn.transaction::<CheckInRecord, GoalsError, _>(|conn| {
+        conn.transaction::<(CheckInRecord, bool), GoalsError, _>(|conn| {
             // Lock the key-result row so concurrent legitimate check-ins each
             // see the previous value written by the one before them.
             let target = okr_key_results::table
@@ -50,6 +50,25 @@ pub async fn create_check_in(
                 .first::<(BigDecimal, Uuid, BigDecimal, BigDecimal, BigDecimal, String)>(conn)
                 .optional()
                 .map_err(|e| GoalsError::Database(e.to_string()))?;
+            let checkin_id = match &request_key {
+                Some(key) => Uuid::new_v5(
+                    &Uuid::NAMESPACE_DNS,
+                    format!("goals-checkin:{org_id}:{branch_id}:{key_result_id}:{key}").as_bytes(),
+                ),
+                None => Uuid::new_v4(),
+            };
+            if request_key.is_some() {
+                let existing = okr_checkins::table
+                    .find(checkin_id)
+                    .filter(okr_checkins::key_result_id.eq(key_result_id))
+                    .filter(okr_checkins::branch_id.eq(branch_id))
+                    .first::<CheckInRecord>(conn)
+                    .optional()
+                    .map_err(|e| GoalsError::Database(e.to_string()))?;
+                if let Some(existing) = existing {
+                    return Ok((existing, false));
+                }
+            }
             let (previous_value, objective_id, derived_status) = match &target {
                 Some((value, objective_id, start, target_value, weight, scoring)) => {
                     let input = KeyResultScoreInput::new(
@@ -71,23 +90,6 @@ pub async fn create_check_in(
             // the key results it owns. The refusal is a typed 409.
             if let Some(objective_id) = objective_id {
                 writable_objective(conn, org_id, branch_id, objective_id)?;
-            }
-            let checkin_id = match &request_key {
-                Some(key) => Uuid::new_v5(
-                    &Uuid::NAMESPACE_DNS,
-                    format!("goals-checkin:{org_id}:{branch_id}:{key_result_id}:{key}").as_bytes(),
-                ),
-                None => Uuid::new_v4(),
-            };
-            if request_key.is_some() {
-                let existing = okr_checkins::table
-                    .find(checkin_id)
-                    .first::<CheckInRecord>(conn)
-                    .optional()
-                    .map_err(|e| GoalsError::Database(e.to_string()))?;
-                if let Some(existing) = existing {
-                    return Ok(existing);
-                }
             }
             let new_checkin = CheckInRecord {
                 id: checkin_id,
@@ -113,10 +115,11 @@ pub async fn create_check_in(
                 .execute(conn)
                 .map_err(|e| GoalsError::Database(e.to_string()))?;
             if inserted == 0 {
-                return okr_checkins::table
+                let existing = okr_checkins::table
                     .find(new_checkin.id)
                     .first::<CheckInRecord>(conn)
-                    .map_err(|e| GoalsError::Database(e.to_string()));
+                    .map_err(|e| GoalsError::Database(e.to_string()))?;
+                return Ok((existing, false));
             }
             match &derived_status {
                 Some(status) => diesel::update(okr_key_results::table.find(key_result_id))
@@ -177,19 +180,21 @@ pub async fn create_check_in(
                     objective_id,
                 )?;
             }
-            Ok(new_checkin)
+            Ok((new_checkin, true))
         })
     })
     .await
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
-    info!("Created check-in for key result: {key_result_id}");
-    super::alerts_eval::evaluate_key_result_best_effort(
-        &eval_pool,
-        org_id,
-        branch_id,
-        key_result_id,
-    );
+    if created {
+        info!("Created check-in for key result: {key_result_id}");
+        super::alerts_eval::evaluate_key_result_best_effort(
+            &eval_pool,
+            org_id,
+            branch_id,
+            key_result_id,
+        );
+    }
     Ok(Json(record_to_checkin(record)))
 }
 

@@ -79,6 +79,9 @@
     if (host) {
       host.innerHTML = "";
       host.classList.remove("open");
+      host.__checkInForm = null;
+      host.__checkInHtml = null;
+      host.__checkInGeneration = (typeof host.__checkInGeneration === "number" ? host.__checkInGeneration : 0) + 1;
     }
   }
 

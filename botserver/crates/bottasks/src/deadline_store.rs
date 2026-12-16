@@ -521,12 +521,15 @@ pub(crate) fn load_task(
 pub(crate) fn sync_all_active_policy_tasks(
     conn: &mut PgConnection,
 ) -> Result<usize, String> {
+    // The worker reconciles the full authorized policy scope, never a
+    // paginated risk-list page. Terminal/paused rows stay in the scan on
+    // purpose so reconciliation can suppress jobs queued before they closed.
     let ids: Vec<IdRow> = diesel::sql_query(
         "SELECT DISTINCT t.id AS id FROM tasks t \
          JOIN task_reminder_policies p ON p.branch_id = t.branch_id AND p.status = 'active' \
           AND (p.task_id = t.id OR (p.task_id IS NULL AND p.project_id IS NOT NULL AND p.project_id = t.project_id) \
                OR (p.task_id IS NULL AND p.project_id IS NULL AND p.scope = 'branch')) \
-         WHERE t.due_date IS NOT NULL",
+         WHERE t.due_date IS NOT NULL ORDER BY t.id ASC",
     )
     .load::<IdRow>(conn)
     .map_err(|error| format!("Reminder scan error: {error}"))?;

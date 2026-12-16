@@ -47,3 +47,9 @@ social-refine-empty = Rédigez un brouillon avant de demander à Chat de l’am�
 social-refine-context = Brouillon de publication pour {community} ({audience}) : {excerpt}
 social-refine-private = Chat garde cette révision privée. Rien n’est publié tant que vous ne publiez pas.
 social-publish-hint = Publier (Ctrl+Entrée)
+
+# #4429 — person follow is unavailable; no praise write is made
+social-people-to-follow = Personnes à suivre
+social-people-empty = Aucune suggestion
+social-follow = Suivre
+social-follow-unavailable = Suivre des personnes n'est pas encore disponible. Aucune demande de suivi n'a été envoyée.
