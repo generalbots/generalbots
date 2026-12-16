@@ -678,8 +678,8 @@ jobs:
       - name: Design system guard (DESIGN-SYSTEM.md)
         run: |
           set -euo pipefail
-          python3 scripts/check_design_system.py --self-test
-          python3 scripts/check_design_system.py --strict
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-design-system -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-design-system -- --strict
 
       # #2310 — one corrupt localStorage key used to throw inside the desktop
       # boot chain and leave the user with no way to clear it. Every JSON read

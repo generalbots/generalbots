@@ -3240,7 +3240,6 @@
   "python-artifact a1df507492d49b41 scripts/recovery_objectives.py": 1,
   "python-artifact a22c00031a0eb9aa botskills/research/last30days/scripts/lib/x_judge.py": 1,
   "python-artifact a29e0083449468b3 scripts/iso27001_assurance/publication_rules.py": 1,
-  "python-artifact a45f820b54c87cae scripts/check_design_system.py": 1,
   "python-artifact a46b59b3dcf02c72 scripts/security/offline_bundle_verify.py": 1,
   "python-artifact a4dd5f74ba80406e scripts/botbook_svgs/diagrams.py": 1,
   "python-artifact a520ae84ed9c6a0c botskills/research/last30days/scripts/lib/brightdata.py": 1,
