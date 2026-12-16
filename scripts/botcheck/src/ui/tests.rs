@@ -10,7 +10,7 @@ fn test_runs_unchanged_static_mail_case() {
     let source = include_str!("../../../../botui/ui/suite/tests/issue_3680_mail_narrow_offline.js");
     assert!(run(root(), source)
         .expect("static mail case")
-        .contains("2 passed, 0 failed"));
+        .contains("3 passed, 0 failed"));
 }
 
 #[test]
