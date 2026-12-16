@@ -2,6 +2,7 @@
 (function (app) {
   "use strict";
   const { state, t, escapeHtml } = app;
+  let reviewLoads = 0;
   function reviewState() {
     if (!state.review) {
       state.review = {
@@ -242,9 +243,9 @@
   }
   async function loadWeeklyReview(options) {
     const review = reviewState();
-    if (review.loading) return;
     const append = !!(options && options.append && !options.force);
-    review.loading = true;
+    if (append && review.loading) return;
+    const sequence = ++reviewLoads; review.loading = true;
     status(reviewT("goals-review-loading", "Loading the weekly review…"), "loading", false);
     try {
       const response = await fetch(
@@ -254,6 +255,7 @@
       if (!response.ok) throw new Error("HTTP " + response.status);
       const payload = await response.json();
       if (!payload || !Array.isArray(payload.items)) throw new Error("invalid payload");
+      if (sequence !== reviewLoads) return;
       if (append) {
         const seen = {};
         review.items.forEach((entry) => { if (entry && entry.key_result_id) seen[entry.key_result_id] = true; });
@@ -285,6 +287,7 @@
         status(reviewT("goals-review-updated", "Weekly review updated."), "success", false);
       }
     } catch (error) {
+      if (sequence !== reviewLoads) return;
       console.error("Failed to load the weekly review:", error);
       review.failed = true;
       if (!review.loaded) {
@@ -297,9 +300,7 @@
         renderWeeklyReview();
       }
       status(reviewT("goals-review-error", "The review could not be loaded."), "error", true);
-    } finally {
-      review.loading = false;
-    }
+    } finally { if (sequence === reviewLoads) review.loading = false; }
   }
   function loadMoreWeeklyReview() {
     const review = reviewState();
@@ -415,10 +416,8 @@
         filters.owner = (document.getElementById("goals-review-owner") || {}).value || "";
         filters.team = (document.getElementById("goals-review-team") || {}).value || "";
         renderWeeklyReview();
-        const review = reviewState();
-        if (review.hasMore || review.truncated || Number(review.total || 0) > review.items.length) {
-          loadWeeklyReview({ force: true });
-        }
+        // Server filters before its bounded scan; clearing a filter must re-query.
+        loadWeeklyReview({ force: true });
       });
     });
   }

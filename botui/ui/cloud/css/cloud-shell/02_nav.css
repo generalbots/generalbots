@@ -1,0 +1,261 @@
+.cloud-shell .mgmt-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  padding: var(--id-space-2);
+  flex: 1;
+}
+
+.cloud-shell .mgmt-nav-group {
+  display: grid;
+  gap: 2px;
+  padding-block-end: var(--id-space-2);
+}
+
+.cloud-shell .mgmt-nav-section {
+  padding: var(--id-space-3) var(--id-space-2) var(--id-space-1);
+  color: var(--id-muted);
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cloud-shell .mgmt-nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  min-height: 44px;
+  padding: 0 var(--id-space-3);
+  margin: 0;
+  border: 0;
+  border-radius: var(--id-radius-control);
+  color: var(--id-text);
+  font: 500 var(--id-text-sm)/1.2 var(--id-font-sans);
+  text-decoration: none;
+  transition: background var(--id-dur-fast) var(--id-ease), color var(--id-dur-fast) var(--id-ease);
+}
+
+.cloud-shell .mgmt-nav-link:hover {
+  background: var(--id-hover-bg);
+  border: 0;
+  color: var(--id-ink);
+}
+
+.cloud-shell .mgmt-nav-link.active,
+.cloud-shell .mgmt-nav-link[aria-current="page"] {
+  background: var(--id-selected-bg);
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--id-selected-line);
+  color: var(--id-selected-text);
+  font-weight: 600;
+}
+
+.cloud-shell .mgmt-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: currentColor;
+  opacity: 0.86;
+}
+
+.cloud-shell .mgmt-nav-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cloud-shell .mgmt-nav-link.active .mgmt-nav-icon {
+  opacity: 1;
+}
+
+.cloud-shell .mgmt-nav-label {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.cloud-shell .mgmt-nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-fill);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  font-weight: 600;
+  line-height: 1;
+  margin-left: auto;
+}
+
+.cloud-shell .mgmt-sidebar-footer {
+  display: grid;
+  gap: var(--id-space-2);
+  margin-top: auto;
+  padding: var(--id-space-3);
+  border-block-start: 1px solid var(--id-line);
+}
+
+.cloud-shell .mgmt-user-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  min-height: 44px;
+  padding: var(--id-space-1) var(--id-space-2);
+  border-radius: var(--id-radius-control);
+}
+
+.cloud-shell .mgmt-user-chip:hover {
+  background: var(--id-hover-bg);
+}
+
+.cloud-shell .mgmt-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--id-radius-pill);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+  font-weight: 600;
+  font-size: var(--id-text-sm);
+}
+
+.cloud-shell .mgmt-user-email {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cloud-shell .mgmt-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid transparent;
+  border-radius: var(--id-radius-control);
+  background: transparent;
+  color: var(--id-muted);
+  cursor: pointer;
+}
+
+.cloud-shell .mgmt-logout:hover {
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+}
+
+.cloud-shell .cloud-signup-box {
+  display: grid;
+  gap: var(--id-space-2);
+  padding-block-start: var(--id-space-2);
+  border-block-start: 1px solid var(--id-line);
+}
+
+.cloud-shell .cloud-signup-box a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  color: var(--id-text);
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cloud-shell .cloud-signup-box a:first-child {
+  border-color: transparent;
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+}
+
+.cloud-shell .cloud-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--id-space-3);
+  padding-block-start: var(--id-space-2);
+  border-block-start: 1px solid var(--id-line);
+  font-size: var(--id-text-xs);
+}
+
+.cloud-shell .cloud-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--id-muted);
+  text-decoration: none;
+}
+
+.cloud-shell .cloud-footer-links a:hover {
+  color: var(--id-accent-text);
+}
+
+.cloud-shell.is-collapsed .mgmt-nav-section,
+.cloud-shell.is-collapsed .mgmt-nav-badge,
+.cloud-shell.is-collapsed .cloud-rail-brand-text,
+.cloud-shell.is-collapsed .mgmt-user-email,
+.cloud-shell.is-collapsed .cloud-signup-box,
+.cloud-shell.is-collapsed .cloud-footer-links {
+  display: none;
+}
+
+.cloud-shell.is-collapsed .mgmt-nav-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.cloud-shell.is-collapsed .cloud-rail-head {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--id-space-2);
+  padding-inline: var(--id-space-2);
+}
+
+.cloud-shell.is-collapsed .mgmt-nav {
+  padding-inline: var(--id-space-2);
+}
+
+.cloud-shell.is-collapsed .mgmt-nav-link {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.cloud-shell.is-collapsed .mgmt-sidebar-footer {
+  justify-items: center;
+  padding-inline: var(--id-space-1);
+}
+
+.cloud-shell.is-collapsed .mgmt-user-chip {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.cloud-shell.is-collapsed .mgmt-logout {
+  display: none;
+}
+

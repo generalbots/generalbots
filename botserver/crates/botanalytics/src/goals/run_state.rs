@@ -104,12 +104,13 @@ impl RunSlot {
     #[must_use]
     pub fn reached_target(&self, value: f64) -> bool {
         match self.target_value {
-            Some(target) => super::scoring::key_result_reached(
-                self.scoring_type,
-                self.start_value.unwrap_or(0.0),
-                target,
-                value,
-            ),
+            Some(target) => {
+                // Without a stored baseline, fall back to the target (zero span)
+                // instead of 0.0: for an inverse goal 0 -> 30 would otherwise
+                // mark a halfway reading of 45 as already complete.
+                let start = self.start_value.unwrap_or(target);
+                super::scoring::key_result_reached(self.scoring_type, start, target, value)
+            }
             None => false,
         }
     }
@@ -346,7 +347,11 @@ fn demo_outcome(run: &RunSlot, demo_allowed: bool) -> SlotOutcome {
     let Some(target) = run.target_value else {
         return failed(REASON_NO_TARGET, "demo run has no target value".to_string());
     };
-    let current = run.last_value.or(run.current_value).unwrap_or(0.0);
+    let current = run
+        .last_value
+        .or(run.current_value)
+        .or(run.start_value)
+        .unwrap_or(0.0);
     let value = if matches!(run.scoring_type, ScoringType::Inverse) {
         next_lower_value(current, target, run.step_value)
     } else {

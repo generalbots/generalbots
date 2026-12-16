@@ -1,0 +1,230 @@
+/* #4228 — Cloud portal shell.
+ * Uses Assistant/Suite identity tokens only (--id-*): paper, ink, line,
+ * accent, radius, spacing, motion and focus. No parallel palette.
+ */
+
+.cloud-page {
+  background: var(--id-paper);
+  color: var(--id-text);
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-base);
+  line-height: 1.5;
+}
+
+.cloud-skip-link {
+  position: fixed;
+  inset-block-start: var(--id-space-2);
+  inset-inline-start: var(--id-space-2);
+  z-index: 1000;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--id-space-4);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  box-shadow: var(--id-shadow-float);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(calc(-100% - var(--id-space-6)));
+  transition: transform var(--id-dur-fast) var(--id-ease);
+}
+
+.cloud-skip-link:focus,
+.cloud-skip-link:focus-visible {
+  transform: none;
+  outline: 2px solid transparent;
+  box-shadow: var(--id-focus);
+}
+
+.cloud-page :focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--id-focus);
+}
+
+.mgmt-shell.cloud-shell {
+  --cloud-rail-w: 16.5rem;
+  display: grid;
+  grid-template-columns: var(--cloud-rail-w) minmax(0, 1fr);
+  min-block-size: 100dvh;
+  background: var(--id-paper);
+  color: var(--id-text);
+  font: 400 var(--id-text-base)/1.5 var(--id-font-sans);
+  transition: grid-template-columns var(--id-dur-normal) var(--id-ease);
+}
+
+.cloud-shell.is-collapsed {
+  --cloud-rail-w: 4.5rem;
+}
+
+.cloud-shell .mgmt-sidebar.cloud-rail {
+  position: sticky;
+  inset: auto;
+  inset-block-start: 0;
+  width: auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  background: var(--id-surface-solid);
+  border-inline-end: 1px solid var(--id-line);
+  color: var(--id-text);
+  z-index: 40;
+  overflow: hidden auto;
+}
+
+.cloud-shell .mgmt-main {
+  margin-left: 0;
+  min-width: 0;
+  min-height: 100dvh;
+  background: var(--id-paper);
+  color: var(--id-text);
+}
+
+.cloud-shell .mgmt-main:focus {
+  outline: 2px solid transparent;
+  box-shadow: none;
+}
+
+.cloud-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  min-height: 64px;
+  padding: var(--id-space-3) var(--id-space-3);
+  border-block-end: 1px solid var(--id-line);
+}
+
+.cloud-rail-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  min-width: 0;
+  color: var(--id-ink);
+  text-decoration: none;
+  font-family: var(--id-font-heading);
+  font-weight: 600;
+}
+
+.cloud-rail-brand img {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  object-fit: contain;
+}
+
+.cloud-rail-brand-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.cloud-rail-brand-text strong {
+  font-size: var(--id-text-md);
+  color: var(--id-ink);
+  white-space: nowrap;
+}
+
+.cloud-rail-brand-text small {
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.cloud-rail-collapse,
+.cloud-menu-button,
+.cloud-rail-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  cursor: pointer;
+  transition: background var(--id-dur-fast) var(--id-ease), color var(--id-dur-fast) var(--id-ease);
+}
+
+.cloud-rail-collapse:hover,
+.cloud-menu-button:hover,
+.cloud-rail-close:hover {
+  background: var(--id-hover-bg);
+  color: var(--id-ink);
+}
+
+.cloud-rail-collapse svg,
+.cloud-menu-button svg,
+.cloud-rail-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cloud-rail-close,
+.cloud-menu-button {
+  display: none;
+}
+
+.cloud-rail-region {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cloud-rail-loading,
+.cloud-rail-error {
+  margin: var(--id-space-3);
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+}
+
+.cloud-rail-error {
+  display: grid;
+  gap: var(--id-space-2);
+  border-color: var(--id-danger-line);
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+}
+
+.cloud-rail-error button {
+  min-height: 44px;
+  padding: 0 var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cloud-skeleton-line {
+  display: block;
+  height: 12px;
+  margin-block: var(--id-space-2);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-fill);
+  animation: cloud-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.cloud-skeleton-line:nth-child(2) { width: 72%; }
+.cloud-skeleton-line:nth-child(3) { width: 86%; }
+.cloud-skeleton-line:nth-child(4) { width: 60%; }
+
+@keyframes cloud-skeleton-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+.cloud-page.has-shell-error .cloud-skeleton-line {
+  animation: none;
+}
+

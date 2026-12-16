@@ -240,17 +240,17 @@ pub(super) fn run_json(run: &RunRow) -> Value {
         .as_deref()
         .map(ScoringType::from_label)
         .unwrap_or(ScoringType::Linear);
-    let start_value = run.start_value.unwrap_or(0.0);
+    let baseline = run.start_value.or(run.target_value).unwrap_or(0.0);
     let percent = match (run.target_value, run.last_value) {
         (Some(target), Some(value)) => {
-            key_result_progress_percent(scoring_type, start_value, target, value)
+            key_result_progress_percent(scoring_type, baseline, target, value)
         }
         _ => 0,
     };
     let suspect_completion = completion_is_suspect(
         &run.status,
         scoring_type,
-        start_value,
+        baseline,
         run.target_value,
         run.last_value,
     );

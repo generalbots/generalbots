@@ -11,7 +11,7 @@
 //! the output/value parsing are covered by executed tests
 //! (`run_policy_tests.rs`).
 
-use super::scoring::{key_result_reached, ScoringType};
+use super::scoring::{key_result_progress_percent, key_result_reached, ScoringType};
 
 /// Review code emitted for a historical run marked `completed` whose last
 /// measurement never reached the target under its scoring semantics.
@@ -340,19 +340,9 @@ pub fn completion_is_suspect(
     }
 }
 
-/// Completion percentage of the key result, clamped to 0..=100.
+/// Completion percentage of a key result, clamped to 0..=100. Delegates to the
+/// shared scoring rules so missing/non-finite evidence never reads as complete.
 #[must_use]
 pub fn progress_percent(start: f64, target: f64, current: f64) -> u8 {
-    if !start.is_finite() || !target.is_finite() || !current.is_finite() || target == start {
-        return 100;
-    }
-    let ratio = (current - start) / (target - start);
-    let percent = (ratio * 100.0).round();
-    if percent <= 0.0 {
-        return 0;
-    }
-    if percent >= 100.0 {
-        return 100;
-    }
-    u8::try_from(percent as i64).unwrap_or(100)
+    key_result_progress_percent(ScoringType::Linear, start, target, current)
 }

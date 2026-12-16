@@ -81,7 +81,7 @@ pub(super) fn write_check_in(
         Some(target) => {
             let input = KeyResultScoreInput::new(
                 run.scoring_type,
-                run.start_value.unwrap_or(0.0),
+                run.start_value.unwrap_or(target),
                 target,
                 value,
                 1.0,

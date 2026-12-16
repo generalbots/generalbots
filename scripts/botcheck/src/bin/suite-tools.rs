@@ -32,6 +32,9 @@ mod html_tests;
 #[cfg(test)]
 #[path = "suite_tools/vault_tests.rs"]
 mod vault_tests;
+#[cfg(test)]
+#[path = "suite_tools/goals_4217_tests.rs"]
+mod goals_4217_tests;
 
 use std::env;
 use std::process::ExitCode;

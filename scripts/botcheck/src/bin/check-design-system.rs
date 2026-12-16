@@ -120,6 +120,143 @@ fn check_focus_usage(ui_root: &Path, patterns: &Patterns) -> Result<Vec<String>,
     Ok(failures)
 }
 
+const CLOUD_SHELL_LOCALES: [&str; 10] = [
+    "en", "pt-BR", "de", "es", "fr", "it", "ja", "ko", "ru", "zh-CN",
+];
+const CLOUD_SHELL_KEYS: [&str; 26] = [
+    "cloud-skip-to-content", "cloud-navigation", "cloud-menu", "cloud-close-navigation",
+    "cloud-rail-collapse", "cloud-rail-expand", "cloud-workspace-label", "cloud-workspace-default",
+    "cloud-provider-label", "cloud-provider-default", "cloud-provider-shared", "cloud-provider-private",
+    "cloud-provider-byok", "cloud-breadcrumb-label", "cloud-section-daily", "cloud-section-subscriptions",
+    "cloud-section-account", "cloud-section-provider", "cloud-nav-loading", "cloud-nav-load-failed",
+    "cloud-navigation-announcement", "cloud-context-updated", "cloud-page-announcement", "cloud-sign-out",
+    "cloud-nav-alpha", "cloud-footer-docs",
+];
+
+fn check_cloud_shell(root: &Path) -> Vec<String> {
+    let mut failures = Vec::new();
+    let cloud = root.join("botui/ui/cloud");
+    let required = [
+        "css/cloud-shell.css",
+        "css/cloud-shell/01_base.css",
+        "css/cloud-shell/02_nav.css",
+        "css/cloud-shell/03_context.css",
+        "css/cloud-shell/04_responsive.css",
+        "js/cloud-shell.js",
+        "js/cloud-shell-context.js",
+        "js/cloud-shell-nav.js",
+        "partials/sidebar.html",
+    ];
+    for rel in required {
+        if !cloud.join(rel).is_file() {
+            failures.push(format!("C1 cloud shell file missing: {rel}"));
+        }
+    }
+    if let Ok(entries) = fs::read_dir(&cloud) {
+        for entry in entries.filter_map(|e| e.ok()) {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("html") {
+                continue;
+            }
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("cloud page");
+            let Ok(text) = fs::read_to_string(&path) else { continue };
+            if !text.contains("/cloud/js/cloud-shell.js") {
+                failures.push(format!("C2 {name} does not load the cloud shell bootstrap"));
+            }
+            if text.contains("mgmt-main") {
+                for part in ["cloud-shell-context.js", "cloud-shell-nav.js"] {
+                    if !text.contains(part) {
+                        failures.push(format!("C2 {name} does not load {part}"));
+                    }
+                }
+            }
+        }
+    }
+    let Ok(hex) = Regex::new(r"#[0-9a-fA-F]{6}\b") else {
+        return vec!["C0 cloud shell regex failed".to_string()];
+    };
+    if let Ok(entries) = fs::read_dir(cloud.join("css/cloud-shell")) {
+        for entry in entries.filter_map(|e| e.ok()) {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("css") {
+                continue;
+            }
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("cloud shell css");
+            let Ok(text) = fs::read_to_string(&path) else { continue };
+            if text.contains("http://") || text.contains("https://") {
+                failures.push(format!("C3 {name} references an external asset"));
+            }
+            if hex.is_match(&text) {
+                failures.push(format!("C3 {name} hardcodes a hex colour instead of an identity token"));
+            }
+            if !text.contains("var(--id-") {
+                failures.push(format!("C3 {name} does not consume identity tokens"));
+            }
+        }
+    }
+    let shell_js = fs::read_to_string(cloud.join("js/cloud-shell.js")).unwrap_or_default();
+    for needle in ["data-color-scheme", "gb-cloud-theme", "prefers-color-scheme", "cloud-shell.css"] {
+        if !shell_js.contains(needle) {
+            failures.push(format!("C4 cloud-shell.js missing {needle}"));
+        }
+    }
+    let context_js = fs::read_to_string(cloud.join("js/cloud-shell-context.js")).unwrap_or_default();
+    for needle in [
+        "cloud-breadcrumb-label", "cloud-workspace-label", "cloud-provider-label",
+        "data-cloud-primary", "aria-current", "gb:cloud-context-change",
+    ] {
+        if !context_js.contains(needle) {
+            failures.push(format!("C5 cloud-shell-context.js missing {needle}"));
+        }
+    }
+    for needle in ["gb-cloud-workspace", "gb-cloud-provider", "gb-cloud-section", "gb-cloud-rail-collapsed"] {
+        if !shell_js.contains(needle) {
+            failures.push(format!("C4 shell context storage key missing {needle}"));
+        }
+    }
+    let nav_js = fs::read_to_string(cloud.join("js/cloud-shell-nav.js")).unwrap_or_default();
+    for needle in [
+        "cloud-skip-to-content", "aria-expanded", "Escape", "inert", "popstate",
+        "pageshow", "aria-live", "cloud/partials/sidebar.html",
+    ] {
+        if !nav_js.contains(needle) {
+            failures.push(format!("C6 cloud-shell-nav.js missing {needle}"));
+        }
+    }
+    let sidebar = fs::read_to_string(cloud.join("partials/sidebar.html")).unwrap_or_default();
+    if sidebar.contains("<script") {
+        failures.push("C7 sidebar partial must not carry inline scripts".to_string());
+    }
+    for needle in [
+        "id=\"sidebar-email\"", "id=\"sidebar-avatar\"", "id=\"sidebar-logout\"",
+        "id=\"sidebar-signup\"", "id=\"nav-vouchers\"", "data-cloud-group=\"daily\"",
+        "data-cloud-group=\"subscriptions\"", "data-cloud-group=\"account\"",
+        "data-cloud-group=\"provider\"", "data-role-gated=\"provider\"",
+    ] {
+        if !sidebar.contains(needle) {
+            failures.push(format!("C7 sidebar partial missing {needle}"));
+        }
+    }
+    let responsive = fs::read_to_string(cloud.join("css/cloud-shell/04_responsive.css")).unwrap_or_default();
+    if !responsive.contains("prefers-reduced-motion") || !responsive.contains("48rem") {
+        failures.push("C8 responsive shell CSS missing reduced-motion or compact breakpoint".to_string());
+    }
+    for locale in CLOUD_SHELL_LOCALES {
+        let path = root.join(format!("botlib/locales/{locale}/cloud.ftl"));
+        let Ok(text) = fs::read_to_string(&path) else {
+            failures.push(format!("C9 locale catalog missing: {locale}/cloud.ftl"));
+            continue;
+        };
+        for key in CLOUD_SHELL_KEYS {
+            let prefix = format!("{key} =");
+            if !text.lines().any(|line| line.starts_with(prefix.as_str())) {
+                failures.push(format!("C9 {locale}/cloud.ftl missing key {key}"));
+            }
+        }
+    }
+    failures
+}
+
 fn scan(root: &Path, patterns: &Patterns) -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let ui = root.join("botui/ui");
     let doc = root.join("DESIGN-SYSTEM.md");
@@ -144,6 +281,7 @@ fn scan(root: &Path, patterns: &Patterns) -> Result<Vec<String>, Box<dyn std::er
     }
     failures.extend(check_theme_accent_only(&theme_files, patterns));
     failures.extend(check_focus_usage(&ui, patterns)?);
+    failures.extend(check_cloud_shell(root));
     Ok(failures)
 }
 

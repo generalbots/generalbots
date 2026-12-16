@@ -275,22 +275,12 @@ pub(crate) fn key_result_signal(input: &KeyResultSignal<'_>) -> (bool, serde_jso
         None => (0.0, 0.0, false, false),
     };
     let behind_pace = evaluation.behind_pace;
-    let check_in_due = input.last_check_in.map_or(true, |last| {
-        input
-            .today
-            .signed_duration_since(last)
-            .num_days()
-            >= input
-                .threshold_days
-                .unwrap_or(DEFAULT_CADENCE_DAYS as i32)
-                .max(1) as i64
-    });
 
     let active = match input.rule {
         AlertRuleKind::AtRisk => status == "at_risk",
         AlertRuleKind::OffTrack => status == "off_track" || status == "behind" || pace_off_track,
         AlertRuleKind::DueSoon => due_soon,
-        AlertRuleKind::CheckInOverdue => check_in_due && behind_pace && !completed,
+        AlertRuleKind::CheckInOverdue => evaluation.evidence_stale,
         AlertRuleKind::TargetHit => target_hit,
     };
 
