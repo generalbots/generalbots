@@ -11,15 +11,16 @@ window.CampStudio.audience = {
   selected: "",
   preview: null,
   previewState: "idle",
+  frequency: null,
   requestId: 0,
   mounted: false,
   approvalState: "none",
   approvalBase: "",
   approvalStale: false,
 
-  t: function (key, fallback) {
+  t: function (key, fallback, params) {
     return typeof window.campaignsT === "function"
-      ? window.campaignsT(key, fallback)
+      ? window.campaignsT(key, fallback, params)
       : fallback;
   },
 
@@ -38,6 +39,7 @@ window.CampStudio.audience = {
       this.bindPanel();
       this.mounted = true;
     }
+    if (window.CampStudio.frequency) window.CampStudio.frequency.mount(form);
     this.loadLists();
   },
 
@@ -129,7 +131,10 @@ window.CampStudio.audience = {
       self.validate();
     });
     var schedule = document.getElementById("campaign-schedule");
-    if (schedule) schedule.addEventListener("change", function () { self.validate(); });
+    if (schedule) schedule.addEventListener("change", function () {
+      self.refresh();
+      self.validate();
+    });
   },
 
   loadLists: function () {
@@ -173,6 +178,7 @@ window.CampStudio.audience = {
     this.approvalBase = this.snapshot();
     this.approvalStale = false;
     this.renderStale();
+    if (window.CampStudio.frequency) window.CampStudio.frequency.restore(metrics.frequency);
     this.refresh();
     window.CampStudio.events.emit("campaign-context", {
       id: campaign ? campaign.id : "",
@@ -219,10 +225,24 @@ window.CampStudio.audience = {
     el.className = "studio-audience-status" + (isError ? " is-error" : "");
   },
 
+  previewRequest: function () {
+    var request = {};
+    var frequency = window.CampStudio.frequency;
+    if (!frequency || !frequency.enabled()) return request;
+    request.frequency = frequency.policy();
+    var schedule = document.getElementById("campaign-schedule");
+    if (schedule && schedule.value) {
+      var at = new Date(schedule.value);
+      if (!isNaN(at.getTime())) request.scheduled_at = at.toISOString();
+    }
+    return request;
+  },
+
   refresh: function () {
     var self = this;
     var id = this.selected;
     var current = ++this.requestId;
+    var frequency = window.CampStudio.frequency;
     var count = document.getElementById("campaign-audience-count");
     var excluded = document.getElementById("campaign-audience-excluded");
     var source = document.getElementById("campaign-audience-list-name");
@@ -234,9 +254,11 @@ window.CampStudio.audience = {
     if (sample) sample.textContent = "";
     if (!id) {
       this.preview = null;
+      this.frequency = null;
       this.previewState = "all";
       if (count) count.textContent = "—";
       if (excluded) excluded.textContent = "—";
+      if (frequency) frequency.reset();
       this.setStatus(this.t("campaigns-audience-pick-list",
         "Pick a list to calculate exclusions exactly."));
       window.CampStudio.events.emit("audience-changed", null);
@@ -244,27 +266,43 @@ window.CampStudio.audience = {
       return;
     }
     this.previewState = "loading";
+    if (frequency && frequency.enabled()) frequency.loading();
     this.setStatus(this.t("campaigns-audience-calculating", "Calculating audience…"));
-    window.CampStudio.api.previewList(id).then(function (payload) {
+    window.CampStudio.api.previewList(id, this.previewRequest()).then(function (payload) {
       if (current !== self.requestId) return;
       var preview = (payload && payload.preview) || {};
       self.preview = preview;
       self.previewState = "ready";
-      if (count) count.textContent = String(preview.matched_count || 0);
+      self.frequency = preview.frequency || null;
+      var eligible = self.frequency
+        ? Number(self.frequency.eligible_count) || 0
+        : Number(preview.matched_count) || 0;
+      if (count) count.textContent = String(eligible);
       if (excluded) excluded.textContent = String(preview.suppressed_count || 0);
       self.renderSample(preview.first_matches || []);
-      self.setStatus(self.t("campaigns-audience-ready",
-        "Eligibility recalculated: {eligible} eligible, {excluded} suppressed.",
-        { eligible: preview.matched_count || 0, excluded: preview.suppressed_count || 0 }));
+      if (frequency) frequency.render(self.frequency, preview.matched_count || 0);
+      self.setStatus(self.frequency
+        ? self.t("campaigns-audience-ready-frequency",
+          "Eligibility recalculated: {eligible} eligible, {held} held by the frequency limit, {excluded} suppressed.",
+          {
+            eligible: eligible,
+            held: self.frequency.held_count || 0,
+            excluded: preview.suppressed_count || 0
+          })
+        : self.t("campaigns-audience-ready",
+          "Eligibility recalculated: {eligible} eligible, {excluded} suppressed.",
+          { eligible: eligible, excluded: preview.suppressed_count || 0 }));
       window.CampStudio.events.emit("audience-changed", preview);
       self.validate();
     }).catch(function (error) {
       if (current !== self.requestId) return;
       self.preview = null;
+      self.frequency = null;
       self.previewState = error && (error.status === 401 || error.status === 403)
         ? "denied" : "unavailable";
       if (count) count.textContent = "—";
       if (excluded) excluded.textContent = "—";
+      if (frequency) frequency.unavailable();
       self.setStatus(self.previewState === "denied"
         ? self.t("campaigns-audience-denied",
           "Not authorized to preview this audience. Scheduling stays blocked.")
@@ -317,6 +355,12 @@ window.CampStudio.audience = {
       "Audience eligibility could not be verified; scheduling is not allowed."));
     if (this.approvalStale) problems.push(this.t("campaigns-validation-approval",
       "The approval is out of date for this revision."));
+    var frequency = window.CampStudio.frequency;
+    if (frequency && frequency.enabled() && frequency.state === "stale" &&
+        this.previewState !== "all") {
+      problems.push(this.t("campaigns-frequency-validation-stale",
+        "Frequency eligibility is out of date. Recalculate before scheduling."));
+    }
     var blocked = problems.length > 0;
     if (el) {
       el.textContent = blocked ? problems.join(" ") : "";

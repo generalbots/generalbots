@@ -54,11 +54,12 @@ window.CampStudio.api = {
     return resp.json();
   },
 
-  async previewList(id) {
+  async previewList(id, request) {
+    var body = request && typeof request === "object" ? request : {};
     const resp = await fetch("/api/xrm/lists/" + encodeURIComponent(id) + "/preview", {
       method: "POST",
       headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
-      body: "{}",
+      body: JSON.stringify(body),
     });
     if (!resp.ok) {
       const error = new Error("Audience preview failed: " + resp.status);

@@ -204,10 +204,19 @@ window.CampStudio.actions = {
     if (st.templateId) payload.metrics.template_id = st.templateId;
     if (audience && audience.selected) payload.metrics.list_id = audience.selected;
     if (audience && audience.preview) {
+      var frequencyPreview = audience.frequency;
       payload.metrics.audience = {
-        eligible: audience.preview.matched_count || 0,
+        eligible: frequencyPreview ? frequencyPreview.eligible_count || 0
+          : audience.preview.matched_count || 0,
         excluded: audience.preview.suppressed_count || 0
       };
+      if (frequencyPreview) {
+        payload.metrics.audience.held = frequencyPreview.held_count || 0;
+      }
+    }
+    // #4099 — keep the policy that produced the preview; no slot is consumed.
+    if (window.CampStudio.frequency && window.CampStudio.frequency.enabled()) {
+      payload.metrics.frequency = window.CampStudio.frequency.policy();
     }
     if (budget) payload.budget = parseFloat(budget);
     if (scheduled) {

@@ -1,0 +1,172 @@
+/* #4099 — Campaign Studio rolling contact frequency preview. Tokens only
+   (DESIGN-SYSTEM.md): no ad-hoc colours, fonts, radii or shadows; 44px touch
+   targets; the wide rows wrap so the page never scrolls sideways. */
+
+#campaign-form > .studio-frequency {
+  grid-column: 1 / -1;
+}
+
+.studio-frequency {
+  margin: var(--id-space-4) 0;
+  padding: var(--id-space-4);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-paper);
+  display: grid;
+  gap: var(--id-space-2);
+  min-width: 0;
+}
+
+.studio-frequency-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.studio-frequency-title {
+  margin: 0;
+  font: 600 var(--id-text-lg) / 1.3 var(--id-font-heading);
+  color: var(--id-ink);
+}
+
+.studio-frequency-hint {
+  margin: 4px 0 0;
+  max-width: 62ch;
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+}
+
+.studio-frequency-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--id-space-2);
+  min-width: 0;
+}
+
+.studio-frequency-fields[disabled] {
+  opacity: 0.55;
+}
+
+.studio-frequency-legend {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.studio-frequency-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+}
+
+.studio-frequency-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface);
+  color: var(--id-ink);
+  font: inherit;
+}
+
+.studio-frequency-field input:focus-visible,
+.studio-frequency .studio-check input:focus-visible {
+  outline: none;
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+}
+
+.studio-frequency .studio-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+}
+
+.studio-frequency-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0;
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+
+.studio-frequency-stats strong {
+  color: var(--id-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-frequency-next,
+.studio-frequency-status,
+.studio-frequency-empty {
+  margin: 0;
+  min-height: 1.2em;
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+}
+
+.studio-frequency-status.is-error {
+  color: var(--id-danger-text);
+}
+
+.studio-frequency-held {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.studio-frequency-held li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  padding: 4px 8px;
+  border: 1px solid var(--id-line-soft);
+  border-radius: var(--id-radius-pill);
+  font-size: var(--id-text-xs);
+  min-width: 0;
+}
+
+.studio-frequency-name {
+  font-weight: 600;
+  color: var(--id-ink);
+}
+
+.studio-frequency-time {
+  color: var(--id-muted);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .studio-frequency {
+    padding: var(--id-space-3);
+  }
+
+  .studio-frequency-head {
+    flex-direction: column;
+  }
+
+  .studio-frequency-fields {
+    grid-template-columns: 1fr;
+  }
+}
