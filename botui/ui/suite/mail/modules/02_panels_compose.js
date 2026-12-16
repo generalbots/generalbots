@@ -55,7 +55,21 @@
   window.mailClearSelection = mailClearSelection;
   function refreshMailList() {
     var folderEl = document.querySelector('[data-folder="' + currentFolder + '"]');
-    if (folderEl && typeof htmx !== "undefined") htmx.trigger(folderEl, "click");
+    if (folderEl && typeof htmx !== "undefined") {
+      htmx.trigger(folderEl, "click");
+      return;
+    }
+    var boot = window.GBMailBoot;
+    if (boot && typeof boot.start === "function") {
+      boot.start({ force: true, folder: currentFolder || "inbox" });
+      return;
+    }
+    var status = document.getElementById("mail-status");
+    if (status) {
+      status.textContent = typeof window.gbT === "function"
+        ? window.gbT("mail-refresh-unavailable", "Unable to refresh emails. Please try again.")
+        : "Unable to refresh emails. Please try again.";
+    }
   }
 
   /* #4284 — inserting the default signature must explain failures and missing

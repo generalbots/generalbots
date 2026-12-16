@@ -736,3 +736,4 @@ mail-command-insert-image = 画像を挿入
 mail-command-insert-template = テンプレートを挿入
 mail-command-insert-signature = 署名を挿入
 mail-placeholder-email = you@example.com
+mail-refresh-unavailable = メールを更新できませんでした。もう一度お試しください。

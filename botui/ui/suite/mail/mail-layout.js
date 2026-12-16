@@ -88,7 +88,7 @@
     '        <button type="button" id="mail-density-toggle" class="icon-btn" data-i18n-title="mail-density-comfortable" data-i18n-aria-label="mail-density-comfortable" title="Comfortable" aria-expanded="false">&#9776;</button>',
     '        <button type="button" id="mail-reader-toggle" class="icon-btn" data-i18n-title="mail-reading-pane-hide" data-i18n-aria-label="mail-reading-pane-hide" title="Hide reading pane" aria-expanded="true">&#9681;</button>',
     '        <button type="button" class="icon-btn" onclick="refreshMailList()" data-i18n-title="mail-refresh" data-i18n-aria-label="mail-refresh" title="Refresh">&#8635;</button>',
-    '        <button type="button" class="icon-btn" onclick="document.getElementById(\'mail-shortcuts-modal\').showModal()" data-i18n-title="mail-shortcuts-title" data-i18n-aria-label="mail-shortcuts-title" title="Keyboard shortcuts">?</button>',
+    '        <button type="button" id="mail-shortcuts-button" class="icon-btn" onclick="GBMailKeys.openGuide()" data-i18n-title="mail-shortcuts-title" data-i18n-aria-label="mail-shortcuts-title" title="Keyboard shortcuts">?</button>',
     '      </div>',
     '      <div class="mail-mobile-actions">',
     '        <button type="button" id="mail-drawer-toggle" class="icon-btn mail-drawer-toggle" aria-controls="mail-sidebar" aria-expanded="false" data-i18n-title="mail-rail-toggle" data-i18n-aria-label="mail-rail-toggle" title="Show or hide the mailboxes">',
@@ -136,7 +136,7 @@
   var guide = [
     '<dialog id="mail-shortcuts-modal" class="modal modal-small" aria-labelledby="mail-shortcuts-title">',
     '  <div class="modal-header"><h2 id="mail-shortcuts-title" data-i18n="mail-shortcuts-title">Keyboard shortcuts</h2>',
-    '    <button class="icon-btn" type="button" onclick="document.getElementById(\'mail-shortcuts-modal\').close()" data-i18n-aria-label="action-close" aria-label="Close">&times;</button></div>',
+    '    <button class="icon-btn" type="button" data-mail-shortcuts-close onclick="document.getElementById(\'mail-shortcuts-modal\').close()" data-i18n-aria-label="action-close" aria-label="Close">&times;</button></div>',
     '  <dl class="mail-shortcut-list">',
     '    <dt>j / &darr;</dt><dd data-i18n="mail-shortcut-next">Next conversation</dd>',
     '    <dt>k / &uarr;</dt><dd data-i18n="mail-shortcut-previous">Previous conversation</dd>',

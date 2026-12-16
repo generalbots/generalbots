@@ -736,3 +736,4 @@ mail-command-insert-image = Insérer une image
 mail-command-insert-template = Insérer un modèle
 mail-command-insert-signature = Insérer une signature
 mail-placeholder-email = vous@exemple.fr
+mail-refresh-unavailable = Impossible d’actualiser les e-mails. Réessayez.

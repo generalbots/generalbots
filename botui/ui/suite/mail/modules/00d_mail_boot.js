@@ -225,6 +225,7 @@
     var opts = options || {};
     var list = listElement();
     if (!list) return false;
+    if (state.list === list && state.phase === "loading") return true;
     if (!opts.force && state.list === list) {
       if (state.phase === "loading" || state.phase === "ready" || state.phase === "error") {
         return true;
@@ -286,7 +287,8 @@
         fail(list);
         return;
       }
-      window.htmx.ajax("GET", "/api/ui/email/list?folder=inbox", {
+      var folder = typeof opts.folder === "string" && opts.folder ? opts.folder : "inbox";
+      window.htmx.ajax("GET", "/api/ui/email/list?folder=" + encodeURIComponent(folder), {
         target: "#mail-list",
         swap: "innerHTML",
       });

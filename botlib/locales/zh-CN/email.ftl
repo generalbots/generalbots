@@ -736,3 +736,4 @@ mail-command-insert-image = 插入图片
 mail-command-insert-template = 插入模板
 mail-command-insert-signature = 插入签名
 mail-placeholder-email = you@example.com
+mail-refresh-unavailable = 无法刷新邮件，请重试。

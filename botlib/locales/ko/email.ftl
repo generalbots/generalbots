@@ -736,3 +736,4 @@ mail-command-insert-image = 이미지 삽입
 mail-command-insert-template = 템플릿 삽입
 mail-command-insert-signature = 서명 삽입
 mail-placeholder-email = you@example.com
+mail-refresh-unavailable = 이메일을 새로 고칠 수 없습니다. 다시 시도해 주세요.

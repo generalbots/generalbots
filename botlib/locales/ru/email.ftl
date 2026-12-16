@@ -736,3 +736,4 @@ mail-command-insert-image = Вставить изображение
 mail-command-insert-template = Вставить шаблон
 mail-command-insert-signature = Вставить подпись
 mail-placeholder-email = you@example.com
+mail-refresh-unavailable = Не удалось обновить письма. Попробуйте ещё раз.
