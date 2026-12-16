@@ -141,6 +141,12 @@
       // A workbook opened while this call was in flight wins over the draft.
       if (!draft || !draft.id || !stillScratch()) return;
       setState({ sheetId: draft.id });
+      // #4156 — the draft model names its first worksheet even though the grid
+      // binds by id only. Keep the count so an immediate rename/save card does
+      // not claim the workbook has no sheets.
+      if (inst && draft.worksheets && draft.worksheets.length) {
+        inst.worksheetCount = draft.worksheets.length;
+      }
       if (draftInput && !draftInput.dataset.modified) draftInput.value = draft.name || draftInput.value;
       if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(inst);
     }).catch(function (error) {

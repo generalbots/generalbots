@@ -46,7 +46,7 @@ async function saveSheet(arg) {
         });
     }).then(function(j) {
         if (!stillOpen()) return false;
-        if (!j || j.success !== true) throw new Error((j && j.message) || "Save failed");
+        if (!j || j.success === false) throw new Error((j && j.message) || "Save failed");
         // #3270 — the save response names the file written and the fidelity
         // achieved. Show that instead of a bare "✓ Sheet saved" toast.
         if (window.GBOfficeSaveNotice) {
@@ -76,9 +76,14 @@ async function saveSheet(arg) {
                 _sheetIsRealWorkbookId(savedId)) {
             var confirmedName = (j && j.name) || name || _t('sheet-untitled', 'Untitled Spreadsheet');
             var loadedForCount = (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET || null;
+            // #4156 — a launcher draft has no loadedSheet yet, so the card used
+            // to claim "0 sheet(s)" for a workbook whose server copy has one.
+            // Prefer the acknowledged count, then the loaded model, then the
+            // count the boot draft carried.
             var worksheetCount = j && typeof j.worksheet_count === 'number'
                 ? j.worksheet_count
-                : ((loadedForCount && loadedForCount.worksheets) ? loadedForCount.worksheets.length : 0);
+                : ((loadedForCount && loadedForCount.worksheets) ? loadedForCount.worksheets.length
+                    : ((ctx.inst && typeof ctx.inst.worksheetCount === 'number') ? ctx.inst.worksheetCount : 0));
             _sheetUpsertWorkbookCard(ctx, {
                 id: savedId,
                 name: confirmedName,

@@ -17,3 +17,4 @@ command-share = 分享
 command-toggle-sidebar = 切换侧边栏
 command-print = 打印
 command-find = 查找和替换
+command-export-format = 导出格式
