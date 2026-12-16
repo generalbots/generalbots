@@ -97,7 +97,7 @@ fn check_path(url: &str, label: &str, problems: &mut Vec<String>) {
 
 type Mapping = Vec<(String, String)>;
 
-fn mapping_get(mapping: &Mapping, key: &str) -> Option<&str> {
+fn mapping_get<'a>(mapping: &'a Mapping, key: &str) -> Option<&'a str> {
     mapping
         .iter()
         .find(|(old, _)| old == key)

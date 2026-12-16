@@ -2,6 +2,7 @@ use super::util::{env_or, json_truthy, make_temp_dir, now_secs, py_str, run_capt
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::fs::OpenOptions;
+use std::io::Write;
 use std::net::TcpListener;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};

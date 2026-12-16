@@ -121,19 +121,19 @@ jobs:
               exit 1
             fi
             git fetch --tags --force
-            TAG="$(python3 scripts/next_version.py --bump "$BUMP" --write)"
+            TAG="$(cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- next_version --bump "$BUMP" --write)"
             BUMPED="true"
             echo "::notice::computed ${TAG} from the commits since the last product tag"
           else
             TAG="${INPUT_TAG:-$REF_NAME}"
-            python3 scripts/next_version.py --check
+            cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- next_version --check
           fi
-          python3 scripts/release_version.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version --check
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::release tag must look like vMAJOR.MINOR.PATCH (got '$TAG')"
             exit 1
           fi
-          CARGO_VERSION="$(python3 scripts/release_version.py current)"
+          CARGO_VERSION="$(cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version current)"
           if [ "$BUMPED" = "true" ]; then
             if [ "${TAG#v}" != "$CARGO_VERSION" ]; then
               echo "::error::the bump produced ${TAG} but Cargo.toml says ${CARGO_VERSION}"
@@ -167,7 +167,7 @@ jobs:
             echo
             echo "- source: $( [ "$BUMPED" = "true" ] && echo "computed (bump=${BUMP})" || echo "existing tag" )"
             echo "- commit: $(git rev-parse --short HEAD)"
-            echo "- artifacts: $(python3 scripts/next_version.py --check)"
+            echo "- artifacts: $(cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- next_version --check)"
           } >> "$GITHUB_STEP_SUMMARY"
 
   release:
@@ -208,7 +208,7 @@ jobs:
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          if ! python3 scripts/whats_new.py --file NEWS.md render --version "$VERSION" >> "$GITHUB_STEP_SUMMARY"; then
+          if ! cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- whats_new --file NEWS.md render --version "$VERSION" >> "$GITHUB_STEP_SUMMARY"; then
             echo "::warning::NEWS.md has no section for ${VERSION}; continuing without release notes"
           fi
           {
@@ -243,8 +243,8 @@ jobs:
           VERSION: ${{ needs.release.outputs.version }}
         run: |
           set -euo pipefail
-          python3 scripts/release_version.py --root . sync "${VERSION#v}"
-          python3 scripts/release_version.py --root . check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version --root . sync "${VERSION#v}"
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version --root . check
           {
             echo "BOTSERVER_BUILD_VERSION=${VERSION#v}"
             echo "BOTSERVER_COMMIT=$(git rev-parse HEAD)"
@@ -397,7 +397,7 @@ jobs:
           if [ -d dist/installers ]; then
             cp -a dist/installers/. dist/payload/installers/
           fi
-          python3 scripts/build-self-extractor.py \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- build-self-extractor \
             --app target/release/botapp \
             --payload dist/payload \
             --out dist/generalbots
@@ -776,8 +776,8 @@ jobs:
           VERSION: ${{ needs.release.outputs.version }}
         run: |
           $version = $env:VERSION -replace '^v', ''
-          python scripts/release_version.py --root . sync $version
-          python scripts/release_version.py --root . check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version --root . sync $version
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version --root . check
           Add-Content -Path $env:GITHUB_ENV -Value "BOTSERVER_BUILD_VERSION=$version"
           Add-Content -Path $env:GITHUB_ENV -Value "BOTSERVER_COMMIT=$(git rev-parse HEAD)"
           $built = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
@@ -1047,7 +1047,7 @@ jobs:
           if (Test-Path dist/installers) {
             Copy-Item -Path dist/installers -Destination dist/payload -Recurse -Force
           }
-          python scripts/build-self-extractor.py `
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- build-self-extractor `
             --app target/release/botapp.exe `
             --payload dist/payload `
             --out dist/generalbots.exe
@@ -2302,8 +2302,8 @@ jobs:
           RELEASE_TAG: ${{ needs.release.outputs.version }}
         run: |
           set -euo pipefail
-          python3 scripts/verify_release_artifact.py --self-test
-          python3 scripts/verify_release_artifact.py \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- verify_release_artifact --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- verify_release_artifact \
             --dist dist \
             --manifest dist/MANIFEST.json \
             --tag "$RELEASE_TAG" \

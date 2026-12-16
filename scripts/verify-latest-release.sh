@@ -135,7 +135,7 @@ done
 # The source tree should agree with the released product version. This is a
 # warning, not a failure: a build that failed for a newer commit must not make
 # the (still valid) stable links look broken.
-source_version="$(python3 "$ROOT/scripts/release_version.py" --root "$ROOT" current)"
+source_version="$(cargo run --locked --quiet --manifest-path "$ROOT/scripts/botcheck/Cargo.toml" --no-default-features --features tools,audit --bin content-tools -- release_version --root "$ROOT" current)"
 expected="${tag#v}"
 if [ "$source_version" != "$expected" ]; then
   notice "latest release ${tag} does not match the source version ${source_version}"

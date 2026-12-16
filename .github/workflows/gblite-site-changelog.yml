@@ -100,7 +100,7 @@ jobs:
             echo "::error file=$notes::missing release notes for General Bots Lite $VERSION. Add $notes (same shape as release-notes/gblite/1.0.1.json, all ten languages) on the released commit, then re-run this workflow with version $VERSION."
             exit 1
           fi
-          python3 scripts/gblite_changelog.py check "$notes" --version "$VERSION"
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gblite_changelog check "$notes" --version "$VERSION"
 
       - name: Require the website token
         env:
@@ -129,7 +129,7 @@ jobs:
             exit 1
           fi
           git switch -c "$BRANCH"
-          result="$(python3 ../product/scripts/gblite_changelog.py insert "../product/release-notes/gblite/$VERSION.json" changelog/gblite.json --date "$RELEASE_DATE")"
+          result="$(cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gblite_changelog insert "../product/release-notes/gblite/$VERSION.json" changelog/gblite.json --date "$RELEASE_DATE")"
           echo "$result"
           python3 .github/scripts/validate_changelog.py changelog/gblite.json
           if [ "$result" = "unchanged" ]; then
@@ -137,7 +137,7 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          site="$(python3 ../product/scripts/gblite_changelog.py site-version VERSION.md "$VERSION" --date "$(date -u +%Y-%m-%d)")"
+          site="$(cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gblite_changelog site-version VERSION.md "$VERSION" --date "$(date -u +%Y-%m-%d)")"
           echo "website version $site"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
@@ -149,7 +149,7 @@ jobs:
         run: |
           set -euo pipefail
           title="Novidades: General Bots Lite $VERSION"
-          python3 product/scripts/gblite_changelog.py pr-body "product/release-notes/gblite/$VERSION.json" \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gblite_changelog pr-body "product/release-notes/gblite/$VERSION.json" \
             --release-url "$RELEASE_URL" > "$RUNNER_TEMP/pr-body.md"
           cd website
           git config user.name "github-actions[bot]"

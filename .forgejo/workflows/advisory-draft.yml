@@ -79,8 +79,8 @@ jobs:
           ADVISORY_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 scripts/draft_advisories.py --self-test
-          python3 scripts/draft_advisories.py \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin advisory-tools -- draft_advisories --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin advisory-tools -- draft_advisories \
             --osv-report /tmp/osv-rust.json \
             --osv-report /tmp/osv-npm.json \
             --pip-audit-report /tmp/pip-audit.json \

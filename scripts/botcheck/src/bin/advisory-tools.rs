@@ -2545,7 +2545,7 @@ fn cve_json5_selftest_run() -> i32 {
 
 fn cmd_cve_json5(args: &[String]) -> i32 {
     let Some(command) = args.first().map(String::as_str) else {
-        eprintln!("usage: cve_json5.py {generate,validate,self-test} ...");
+        eprintln!("usage: cve_json5.py {{generate,validate,self-test}} ...");
         return 2;
     };
     let rest = &args[1..];
@@ -3136,7 +3136,7 @@ fn advisory_check_files(files: &[PathBuf]) -> Vec<(String, Vec<String>)> {
         let text = match fs::read_to_string(file) {
             Ok(value) => value,
             Err(error) => {
-                results.push((name.clone(), vec![format!("{file}: cannot read file: {error}")]));
+                results.push((name.clone(), vec![format!("{name}: cannot read file: {error}")]));
                 continue;
             }
         };
@@ -6121,11 +6121,11 @@ fn cmd_security_exception_registers(args: &[String]) -> i32 {
                         } else {
                             println!("security_exception_registers self-test: ok");
                         }
-                        0
+                        return 0;
                     }
                     Err(error) => {
                         eprintln!("error: {error}");
-                        2
+                        return 2;
                     }
                 }
             }

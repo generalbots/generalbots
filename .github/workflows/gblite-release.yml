@@ -203,7 +203,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          python scripts/stage_windows_installers.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- stage_windows_installers
           if ($LASTEXITCODE -ne 0) { throw "offline payload staging failed with exit code $LASTEXITCODE" }
 
       # First boot must work with downloads disabled: the installer's only
@@ -233,7 +233,7 @@ jobs:
           if (-not ($resources.Name -contains '../botserver/botserver-installers/*')) {
             throw 'tauri config does not embed the installer cache as installers/'
           }
-          python scripts/stage_windows_installers.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- stage_windows_installers --check
           if ($LASTEXITCODE -ne 0) { throw "offline payload check failed with exit code $LASTEXITCODE" }
 
       # THE GATE FOR A REAL FIRST INSTALL. Without the desktop shell, the
@@ -548,8 +548,8 @@ jobs:
           version="${GBLITE_TAG#gblite-v}"
           notes="notes-src/release-notes/gblite/$version.json"
           if [ -f "$notes" ]; then
-            python3 notes-src/scripts/gblite_changelog.py check "$notes" --version "$version"
-            python3 notes-src/scripts/gblite_changelog.py markdown "$notes" --langs pt,en > "$RUNNER_TEMP/gblite-notes.md"
+            cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gblite_changelog check "$notes" --version "$version"
+            cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gblite_changelog markdown "$notes" --langs pt,en > "$RUNNER_TEMP/gblite-notes.md"
             echo "GBLITE_NOTES=$RUNNER_TEMP/gblite-notes.md" >> "$GITHUB_ENV"
           else
             echo "::warning::no $notes; the release gets GitHub's generated notes only"

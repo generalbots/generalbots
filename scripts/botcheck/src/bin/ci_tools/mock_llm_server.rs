@@ -4,6 +4,7 @@ use super::{normalize_path, reply_for, user_text, vm_pdf_decision, write_log, Co
 use serde_json::{json, Map, Value};
 use std::io::{BufReader, Write};
 use std::net::TcpStream;
+use std::sync::Arc;
 
 fn parse_json_body(raw: &[u8], state: &State) -> Value {
     if raw.is_empty() {

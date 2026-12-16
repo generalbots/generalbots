@@ -2,11 +2,11 @@
 
 use crate::guards_core::{
     page_files, services_for, sorted_ports, violation, Violation, ANCHORED_SERVICES,
-    PRODUCT_MAJORS,
+    PRODUCT_MAJORS, SERVICES,
 };
 use crate::util::{read_lossy, rel_posix};
 use regex::Regex;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 pub(crate) fn product_version(root: &Path) -> Result<String, String> {

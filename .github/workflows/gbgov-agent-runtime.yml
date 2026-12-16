@@ -85,7 +85,7 @@ jobs:
           shellcheck -S warning "${scripts[@]}"
           python3 -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]))' \
             scripts/gbgov/rootfs/overlay/usr/local/share/generalbots/incus-preseed.yaml
-          python3 scripts/gbgov/agent_runtime_manifest.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin gb7-tools -- agent-runtime-manifest --self-test
           bash scripts/build_vm_image.sh --profile "$WORKSPACE_PROFILE" --verify
 
   rootfs:
@@ -118,7 +118,7 @@ jobs:
             --out "dist/$file" --info "$RUNNER_TEMP/rootfs.info"
           sudo chown -R "$(id -u):$(id -g)" dist "$RUNNER_TEMP/rootfs.info"
           fact() { sed -n "s/^$1=//p" "$RUNNER_TEMP/rootfs.info"; }
-          python3 scripts/gbgov/agent_runtime_manifest.py asset \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin gb7-tools -- agent-runtime-manifest asset \
             --role wsl_rootfs --file "dist/$file" --out meta/wsl_rootfs.asset.json \
             --set "distro_name=$PRODUCT_FILE" --set compression=gzip \
             --set debian_suite=trixie --set "debian_snapshot=$SNAPSHOT" \
@@ -199,7 +199,7 @@ jobs:
           mkdir -p dist meta
           sudo mv "$exported" "dist/$file"
           sudo chown -R "$(id -u):$(id -g)" dist
-          python3 scripts/gbgov/agent_runtime_manifest.py asset \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin gb7-tools -- agent-runtime-manifest asset \
             --role workspace_image --file "dist/$file" --out meta/workspace_image.asset.json \
             --set "incus_fingerprint=$(fact FINGERPRINT)" \
             --set "alias=$(fact ALIAS)" --set "profile=$(fact PROFILE)" \
@@ -298,7 +298,7 @@ jobs:
           [ "$GITHUB_REF_TYPE" = "tag" ] && tag="$GITHUB_REF_NAME"
           built_at=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)
           mkdir -p out
-          python3 scripts/gbgov/agent_runtime_manifest.py merge \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin gb7-tools -- agent-runtime-manifest merge \
             --fragments meta --version "$VERSION" --tag "$tag" --commit "$GITHUB_SHA" \
             --built-at "$built_at" --snapshot "$SNAPSHOT" \
             --out out/agent-runtime-manifest.json --sums out/SHA256SUMS
@@ -357,7 +357,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -l dist
-          python3 scripts/gbgov/agent_runtime_manifest.py verify \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin gb7-tools -- agent-runtime-manifest verify \
             --manifest dist/agent-runtime-manifest.json --dir dist
           (cd dist && sha256sum -c SHA256SUMS)
 

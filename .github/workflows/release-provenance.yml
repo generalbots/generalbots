@@ -58,7 +58,7 @@ jobs:
       - name: Check out the gate
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Prove the chain check fails closed
-        run: python3 scripts/release_supply_chain.py --self-test
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- release_supply_chain --self-test
 
   supply-chain:
     name: Sign, inventory, attest and verify
@@ -127,7 +127,7 @@ jobs:
           COMMIT: ${{ steps.release.outputs.commit }}
         run: |
           set -euo pipefail
-          python3 scripts/verify_release_artifact.py \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- verify_release_artifact \
             --dist release \
             --manifest release/MANIFEST.json \
             --tag "$TAG" \
@@ -153,7 +153,7 @@ jobs:
       - name: Generate SLSA v1.0 provenance
         run: |
           set -euo pipefail
-          python3 scripts/release_supply_chain.py provenance \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- release_supply_chain provenance \
             --manifest release/MANIFEST.json \
             --out release/provenance.slsa.json
           python3 -c "import json; d=json.load(open('release/provenance.slsa.json')); print('builder:', d['predicate']['runDetails']['builder']['id']); print('invocation:', d['predicate']['runDetails']['metadata']['invocationId'])"
@@ -164,7 +164,7 @@ jobs:
           {
             echo SHA256SUMS
             echo MANIFEST.json
-            python3 scripts/release_supply_chain.py list-assets --dir release
+            cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- release_supply_chain list-assets --dir release
             echo sbom-source.cdx.json
             echo provenance.slsa.json
           } > /tmp/gb-sign-list
@@ -192,7 +192,7 @@ jobs:
           }
           if ! {
             (cd release && sha256sum -c SHA256SUMS >/dev/null)
-            python3 scripts/release_supply_chain.py verify --dir release
+            cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- release_supply_chain verify --dir release
             while IFS= read -r name; do
               cosign verify-blob \
                 --bundle "release/$name.bundle" \

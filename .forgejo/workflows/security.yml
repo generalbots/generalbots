@@ -64,7 +64,7 @@ jobs:
       - name: Audit report (stale ignores + advisory DB record)
         run: |
           set -euo pipefail
-          python3 scripts/audit-report.py --advisory-db-path "${RUSTSEC_ADVISORY_DB_PATH}" --skip-cargo-deny
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- audit-report --advisory-db-path "${RUSTSEC_ADVISORY_DB_PATH}" --skip-cargo-deny
       - name: Evaluate deny.toml
         # --all-features audits the union of every shipping graph.
         # Accepted risks live in deny.toml with a date; a new advisory fails here.

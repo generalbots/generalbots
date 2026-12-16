@@ -550,3 +550,63 @@ required-features = ["tools"]
 name = "security-tools"
 path = "src/bin/security-tools.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "botbook-svgs"
+path = "src/bin/botbook-svgs.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "quality-tools"
+path = "src/bin/quality-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "office-tools"
+path = "src/bin/office-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "officestress-tools"
+path = "src/bin/officestress-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "botserver-tools"
+path = "src/bin/botserver-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "templates-tools"
+path = "src/bin/templates-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "xrm-tools"
+path = "src/bin/xrm-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "xrm-tests"
+path = "src/bin/xrm-tests.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "gb7-tools"
+path = "src/bin/gb7-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "content-tools"
+path = "src/bin/content-tools.rs"
+required-features = ["tools", "audit"]
+
+[[bin]]
+name = "ops-tools"
+path = "src/bin/ops-tools.rs"
+required-features = ["tools", "audit"]
+
+[[bin]]
+name = "last30days"
+path = "src/bin/last30days.rs"
+required-features = ["tools", "audit"]

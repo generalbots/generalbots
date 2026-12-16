@@ -291,13 +291,9 @@ pub fn run_capture(
         buffer
     });
     let started = Instant::now();
-    let mut status = None;
-    loop {
+    let status = loop {
         match child.try_wait() {
-            Ok(Some(done)) => {
-                status = Some(done);
-                break;
-            }
+            Ok(Some(done)) => break done,
             Ok(None) => {}
             Err(error) => return Err(RunError::Spawn(error)),
         }
@@ -311,11 +307,11 @@ pub fn run_capture(
             }
         }
         thread::sleep(Duration::from_millis(10));
-    }
+    };
     let stdout = stdout_handle.join().unwrap_or_default();
     let stderr = stderr_handle.join().unwrap_or_default();
     Ok(Capture {
-        code: status.and_then(|value| value.code()),
+        code: status.code(),
         stdout: String::from_utf8_lossy(&stdout).into_owned(),
         stderr: String::from_utf8_lossy(&stderr).into_owned(),
     })

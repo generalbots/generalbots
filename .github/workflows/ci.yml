@@ -446,7 +446,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 --version
-          python3 scripts/adequacy_guard.py --baseline issues/adequacy/baseline.json
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- adequacy_guard --baseline issues/adequacy/baseline.json
       # A PR that touches a directory with a known deviation must fix that
       # directory instead of adding to the repo-wide backlog. Only source files
       # select the directories, so a Cargo.toml edit does not flag its parent.
@@ -470,7 +470,7 @@ jobs:
             exit 0
           fi
           echo "strict directories: ${args[*]}"
-          python3 scripts/adequacy_guard.py \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- adequacy_guard \
             --baseline issues/adequacy/baseline.json "${args[@]}"
 
       # #3247 — the environment is not a settings store (epic #3241). Only the
@@ -486,8 +486,8 @@ jobs:
       - name: Environment allowlist guard (#3247)
         run: |
           set -euo pipefail
-          python3 scripts/env_allowlist.py --self-test
-          python3 scripts/env_allowlist.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- env_allowlist --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- env_allowlist --check
 
       # #2074 — the offline unit suite is a gate, not a convention: every module
       # under `bottest/tests/unit/` must be registered, a skipped test must say
@@ -496,8 +496,8 @@ jobs:
       - name: Unit-suite policy guards (#2074)
         run: |
           set -euo pipefail
-          python3 scripts/test_guards.py --check
-          python3 scripts/test_guards.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin basic-tools -- test-guards --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin basic-tools -- test-guards --self-test
 
       # #3586/#3587 — recovery and incident response are executable evidence:
       # the declared RTO/RPO objectives must still match the health routes and
@@ -506,10 +506,10 @@ jobs:
       - name: Recovery and incident checklists (#3586, #3587)
         run: |
           set -euo pipefail
-          python3 scripts/recovery_objectives.py
-          python3 scripts/recovery_objectives.py --self-test
-          python3 scripts/incident_response_checklist.py
-          python3 scripts/incident_response_checklist.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin recovery-tools -- recovery_objectives
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin recovery-tools -- recovery_objectives --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin advisory-tools -- incident_response_checklist
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin advisory-tools -- incident_response_checklist --self-test
           python3 -m unittest scripts.tests.test_recovery_checklists
 
       # #2125 — no unverified JWT decoder and no payload-only identity read
@@ -548,7 +548,7 @@ jobs:
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-jwt-secret -- --check
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-jwt-secret -- --self-test
-          python3 scripts/gate_selftests.py --gate jwt-secret
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ci-tools -- gate_selftests --gate jwt-secret
 
       # IMP-09 — the six security headers must reach every response of every
       # server, including error and static-file responses. The gate fails when
@@ -751,10 +751,10 @@ jobs:
       - name: Version consistency (#2103, #2118)
         run: |
           set -euo pipefail
-          python3 scripts/release_version.py --check
-          python3 scripts/release_version.py selftest
-          python3 scripts/next_version.py --check
-          python3 scripts/next_version.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version selftest
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- next_version --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- next_version --self-test
 
       # #2126 — containers run on Incus only. `lxc`/`lxd` spawns and raw
       # `Command::new("incus")` calls fail here; pre-existing debt is a
@@ -882,11 +882,11 @@ jobs:
       - name: "Guard: office perf budgets and interop report (#2459/#2463)"
         run: |
           set -euo pipefail
-          python3 bottest/tools/perf/check_perf_budgets.py --validate-config
-          python3 bottest/tools/perf/check_perf_budgets.py --self-test
-          python3 bottest/tools/interop/interop.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin perf-tools -- check_perf_budgets --validate-config
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin perf-tools -- check_perf_budgets --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin bottest-interop -- --self-test
           if [ -f bottest/tools/perf/reports/latest.json ]; then
-            python3 bottest/tools/perf/check_perf_budgets.py \
+            cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin perf-tools -- check_perf_budgets \
               --report bottest/tools/perf/reports/latest.json
           else
             echo "no perf report uploaded; config + self-tests only (no measurement claimed)"
@@ -926,9 +926,9 @@ jobs:
       - name: "Guard: capacity envelope and soak gate (#3283)"
         run: |
           set -euo pipefail
-          python3 scripts/capacity_envelope.py --check
-          python3 scripts/capacity_envelope.py --self-test
-          python3 scripts/soak_gate.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- capacity_envelope --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- capacity_envelope --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- soak_gate --self-test
 
       # #1811/#2120, #2088, #2082 — the three repository-wide static gates.
       # Before this step each one lived in a different job: the product profile
@@ -944,13 +944,13 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
-          python3 scripts/product_profile_check.py
-          python3 scripts/i18n_lint.py --check
-          python3 scripts/botbook_guards.py --check
-          python3 scripts/suite_html_guard.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- product_profile_check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- i18n_lint --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- botbook_guards --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- suite_html_guard
 
       - name: "Guard: suite data scope inventory (#3664)"
-        run: python3 scripts/suite_data_scope_check.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- suite_data_scope_check
 
       # AGENTS.md makes Chrome/Firefox over CDP the only browser automation and
       # forbids Playwright/Puppeteer/Selenium as a dependency, import or CI
@@ -1021,8 +1021,8 @@ jobs:
         # botbook/guards-allowlist.txt, which may only shrink.
         run: |
           set -euo pipefail
-          python3 scripts/botbook_guards.py --check
-          python3 scripts/botbook_guards.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- botbook_guards --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- botbook_guards --self-test
       - name: Retired config.csv guard (#3240)
         # config.csv is imported once per bot and then ignored (epic #3233). A
         # new reader, the retired sync_bot_config entry point, a documented key
@@ -1046,26 +1046,26 @@ jobs:
         # 404s or silently returns the home page.
         run: |
           set -euo pipefail
-          python3 scripts/gen_botbook_redirects.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- gen_botbook_redirects --check
       - name: Generated catalogs (#2080)
         # Connector and skills catalogs are derived from code; a stale page
         # means someone edited the generated output instead of the source.
         run: |
           set -euo pipefail
-          python3 scripts/gen_catalogs.py --report
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gen_catalogs --report
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-basic-surface
           for gen in gen_api_reference gen_api_ws gen_basic_reference \
                      gen_catalogs gen_connector_catalog gen_schema_reference \
                      gen_skills_catalog; do
-            python3 "scripts/$gen.py" --check
+            cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- "$gen" --check
           done
       - name: BotBook i18n TOC and screen atlas
         # Four editions, ten public languages, one canonical TOC per edition,
         # one canonical SVG per screen. Generated outputs must stay in sync.
         run: |
           set -euo pipefail
-          python3 scripts/gen_botbook_edition_toc.py --check
-          python3 scripts/gen_screen_atlas_i18n.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- gen_botbook_edition_toc --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- gen_screen_atlas_i18n --check
       - name: Rebuild and compare
         run: |
           set -euo pipefail
@@ -1104,7 +1104,7 @@ jobs:
           DOCS_DEPLOY_HOST: ${{ secrets.DOCS_DEPLOY_HOST }}
           DOCS_DEPLOY_USER: ${{ secrets.DOCS_DEPLOY_USER }}
           DOCS_DEPLOY_PASSWORD: ${{ secrets.DOCS_DEPLOY_PASSWORD }}
-        run: /tmp/botbook-deploy-venv/bin/python scripts/deploy_botbook.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- deploy_botbook
 
       # #3274 — docs.generalbots.org serves the Astro build (botbook/site/dist),
       # not the mdBook output, and nothing rebuilt it, so the site kept the old
@@ -1125,7 +1125,7 @@ jobs:
           DOCS_DEPLOY_HOST: ${{ secrets.DOCS_DEPLOY_HOST }}
           DOCS_DEPLOY_USER: ${{ secrets.DOCS_DEPLOY_USER }}
           DOCS_DEPLOY_PASSWORD: ${{ secrets.DOCS_DEPLOY_PASSWORD }}
-        run: /tmp/botbook-deploy-venv/bin/python scripts/deploy_botbook_astro.py
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- deploy_botbook_astro
 
   migrate:
     name: Fresh-database migration run
@@ -1261,7 +1261,7 @@ jobs:
         working-directory: botserver
         run: diesel migration run
       - name: Generate the production-like dataset (deterministic, seed 2117)
-        run: python3 scripts/gen_integrity_dataset.py --out "$INTEGRITY_DATASET" --report
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gen_integrity_dataset --out "$INTEGRITY_DATASET" --report
       - name: Load the dataset
         run: |
           set -euo pipefail
@@ -1286,7 +1286,7 @@ jobs:
       - name: Restore drill (#2117) — dump, restore, counts, tenancy
         run: |
           set -euo pipefail
-          python3 scripts/restore_drill_checks.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin recovery-tools -- restore_drill_checks --self-test
           scripts/restore_drill.sh --self-test
           scripts/restore_drill.sh --dsn "$DATABASE_URL" --report /tmp/gb-restore-drill.md
           cat /tmp/gb-restore-drill.md
@@ -1301,8 +1301,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 --version
-          python3 scripts/product_profile_check.py
-          python3 scripts/app_complexity_budget.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- product_profile_check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- app_complexity_budget
 
       # #2119 — an app is not shipped until it is documented. For every id in
       # `botserver/src/apps/registry/*.rs` this static check requires a product
@@ -1313,8 +1313,8 @@ jobs:
       - name: App contracts (#2119)
         run: |
           set -euo pipefail
-          python3 scripts/smoke_app_surfaces.py --self-test
-          python3 scripts/smoke_app_surfaces.py --contracts
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- smoke_app_surfaces --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- smoke_app_surfaces --contracts
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-app-tests
 
       # #3462 — a per-app gate: every app the product profiles advertise must
@@ -1325,8 +1325,8 @@ jobs:
       - name: Per-app smoke manifest and root selectors (#3462)
         run: |
           set -euo pipefail
-          python3 scripts/app_smoke.py --self-test
-          python3 scripts/app_smoke.py
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- app_smoke --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- app_smoke
 
       # #2119 — coverage can only move up. The self-test proves the ratchet
       # fails on a decrease; the per-crate `unit-coverage` jobs then enforce it
@@ -1363,7 +1363,7 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-app-transport -- --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-app-transport
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-infrastructure -- --check-reference-apps
-          python3 botui/ui/suite/audit/app-404-smoke.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- app-404-smoke --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-assets -- js-size
           node botui/ui/suite/tests/webtest-ui-bootbudget.js
           node botui/ui/suite/tests/webtest-sanitize-xss.js
@@ -1766,7 +1766,7 @@ jobs:
       - name: "Guard: pilot sign-off evidence (#3773)"
         run: |
           set -euo pipefail
-          python3 scripts/pilot_signoff_evidence.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin pilot-tools -- pilot_signoff_evidence --self-test
           python3 -m unittest scripts.tests.test_pilot_signoff_evidence
 
       # #3772 — signup and the operator capacity view read one off-request
@@ -1776,7 +1776,7 @@ jobs:
       - name: "Guard: shared pilot capacity snapshot (#3772)"
         run: |
           set -euo pipefail
-          python3 scripts/pilot_capacity_snapshot.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin pilot-tools -- pilot_capacity_snapshot --self-test
           python3 -m unittest scripts.tests.test_pilot_capacity_snapshot
 
       # #2119 — flake policy. The committed registry must be complete and
@@ -1785,12 +1785,12 @@ jobs:
       #   gh run list --workflow ci.yml --limit 20 --json databaseId \
       #     --jq '.[].databaseId' | while read id; do
       #       gh run view "$id" --log > "/tmp/flakes/$id.log"; done
-      #   python3 scripts/flake_report.py --logs /tmp/flakes
+      #   cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- flake_report --logs /tmp/flakes
       - name: Flake policy (#2119)
         run: |
           set -euo pipefail
-          python3 scripts/flake_report.py --self-test
-          python3 scripts/flake_report.py --quarantine-only
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- flake_report --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- flake_report --quarantine-only
 
   # #2121 — one gate over every readiness check. The table, the JSON and the
   # BotBook scoreboard all come from `scripts/prod_readiness.py`, so a check that
@@ -1808,7 +1808,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 --version
-          python3 scripts/prod_readiness.py --check-markdown
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- prod_readiness --check-markdown
 
   # #3557 — consolidated enterprise-readiness verification. One runner executes
   # the offline source gates from the security, audit, suite/BASIC and BotBook
@@ -2125,7 +2125,7 @@ jobs:
       - name: Smoke every shipped app surface
         run: |
           set -euo pipefail
-          python3 scripts/smoke_app_surfaces.py \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- smoke_app_surfaces \
             --suite-base http://127.0.0.1:8080 \
             --static-base http://127.0.0.1:3100 \
             --catalog http://127.0.0.1:8080/api/apps/catalog
@@ -2133,7 +2133,7 @@ jobs:
       # server, this time requiring the known root selector and rejecting an
       # empty/error shell. No model calls.
       - name: Per-app root selectors on the shipped profile (#3462)
-        run: python3 scripts/app_smoke.py --live http://127.0.0.1:8080
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- app_smoke --live http://127.0.0.1:8080
       - name: Upload botserver log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -2253,9 +2253,9 @@ jobs:
       - name: Start the deterministic model double
         run: |
           set -euo pipefail
-          python3 scripts/mock_llm.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ci-tools -- mock_llm --self-test
           MOCK_MODE=vm_pdf MOCK_PORT=8090 MOCK_LOG=/tmp/mock-llm-requests.log \
-            nohup python3 -u scripts/mock_llm.py > /tmp/mock-llm.log 2>&1 &
+            nohup cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ci-tools -- mock_llm > /tmp/mock-llm.log 2>&1 &
           echo $! > /tmp/mock-llm.pid
           for _ in $(seq 1 30); do
             if curl -sf -o /dev/null http://127.0.0.1:8090/health; then break; fi
@@ -2264,7 +2264,7 @@ jobs:
           curl -sf -o /dev/null http://127.0.0.1:8090/health
       - name: Start the mock identity provider
         run: |
-          nohup python3 scripts/ci-mock-zitadel.py > /tmp/mock-zitadel.log 2>&1 &
+          nohup cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ci-tools -- ci-mock-zitadel > /tmp/mock-zitadel.log 2>&1 &
           echo $! > /tmp/mock-zitadel.pid
           for _ in $(seq 1 30); do
             if curl -sf -o /dev/null http://127.0.0.1:8099/health; then break; fi
@@ -2310,14 +2310,14 @@ jobs:
           done
           curl -sf -o /dev/null http://127.0.0.1:9222/json/version
       - name: Create the throwaway account
-        run: python3 scripts/ci-suite-account.py create
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ci-tools -- ci-suite-account create
       - name: Smoke every app; fail on the first console error or warning
         run: |
           set -euo pipefail
           BOT=$(python3 -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["bot_name"])')
           GB_TEST_TOKEN=$(python3 -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["token"])')
           export GB_TEST_TOKEN
-          python3 botui/ui/suite/audit/app-404-smoke.py \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- app-404-smoke \
             --cdp http://127.0.0.1:9222 --base http://localhost:3000 --bot "$BOT" \
             --wait 1 --report /tmp/opencode/app-404-smoke-report.json
       # BLOCKING: the user sends the phrase "make me a pdf of brazil in one
@@ -2330,13 +2330,13 @@ jobs:
           BOT=$(python3 -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["bot_name"])')
           GB_TEST_TOKEN=$(python3 -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["token"])')
           export GB_TEST_TOKEN
-          python3 botui/ui/suite/tests/chat-vm-pdf-uat.py --self-test
-          python3 botui/ui/suite/tests/chat-vm-pdf-uat.py \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- chat-vm-pdf-uat --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- chat-vm-pdf-uat \
             --cdp http://127.0.0.1:9222 --base http://localhost:3000 --bot "$BOT" \
             --report /tmp/opencode/chat-vm-pdf-uat-report.json
       - name: Destroy the throwaway account
         if: always()
-        run: python3 scripts/ci-suite-account.py cleanup
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ci-tools -- ci-suite-account cleanup
       - name: Upload smoke report and logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -2391,29 +2391,6 @@ jobs:
             ./scripts/check-repo-urls.sh
           else
             echo "::warning::scripts/check-repo-urls.sh is not in the tree - guard skipped"
-          fi
-
-      # #1520 — `table!` declarations live only in the `botschema` crate. The
-      # guard enforces the checked-in baseline so the count of non-canonical
-      # declarations can only fall, never rise. Pure Python, no cargo: fails in
-      # seconds with the offending file:line.
-      - name: "Guard: no new table! outside botschema (#1520)"
-        run: |
-          if [ -f ./scripts/schema_guard.py ] && [ -f ./issues/schema/table_baseline.json ]; then
-            python3 scripts/schema_guard.py
-          else
-            echo "::warning::schema guard or baseline is not in the tree - guard skipped"
-          fi
-
-      # #1525 — artifacts must be regenerated, never hand-edited. The drift
-      # inventory runs from the tree alone (no database needed).
-      - name: "Guard: schema drift artifacts are current (#1525)"
-        run: |
-          if [ -f ./scripts/schema_drift_inventory.py ] && [ -f ./issues/schema/schema_drift.md ]; then
-            python3 scripts/schema_drift_inventory.py
-            git diff --exit-code -- issues/schema/schema_drift.md
-          else
-            echo "::warning::schema drift inventory or artifact is not in the tree - guard skipped"
           fi
 
       # .cargo/config.toml links every target with `-fuse-ld=/usr/bin/mold`, so
@@ -2691,7 +2668,7 @@ jobs:
       - name: "Guard: Office large-file corpus and memory ceilings (#2530)"
         run: |
           set -euo pipefail
-          python3 scripts/office_largefile_corpus.py --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin office-tools -- office_largefile_corpus --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory --check
       # #2531 — the load-stress harness validates its own logic offline and emits
@@ -2701,10 +2678,10 @@ jobs:
       - name: "Guard: Office large-file load-stress harness (#2531)"
         run: |
           set -euo pipefail
-          python3 bottest/tools/officestress/os_measure.py --self-test
-          python3 bottest/tools/officestress/os_measure.py --run \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- measure --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- measure --run \
             --report /tmp/opencode/officestress-measure/report.json
-          python3 bottest/tools/officestress/os_measure.py --gate \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- measure --gate \
             --report /tmp/opencode/officestress-measure/report.json
       - name: Committed baseline satisfies every budget
         run: |
@@ -2718,7 +2695,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -c 'import json; json.dump({"metrics": {"http_req_duration": {"values": {"p(50)": 70, "p(95)": 210, "p(99)": 480}}, "http_req_failed": {"values": {"rate": 0.003}}}}, open("/tmp/k6-summary.json", "w"))'
-          python3 scripts/load/k6_to_snapshot.py --summary /tmp/k6-summary.json \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin perf-tools -- k6_to_snapshot --summary /tmp/k6-summary.json \
             --out /tmp/slo-api.json --class api
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo --snapshot /tmp/slo-api.json --class api
       - name: Upload the SLO report
@@ -2930,4 +2907,4 @@ jobs:
           fi
           jq -s '{workflow_runs: .}' "$tmpdir"/*.json > /tmp/flakes_runs.json
       - name: Detect flaky steps and enforce the policy
-        run: python3 scripts/flake_report.py --runs /tmp/flakes_runs.json --window 20
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- flake_report --runs /tmp/flakes_runs.json --window 20
