@@ -3,6 +3,8 @@
 //! Subcommands use the Python script stem (underscores; hyphens are accepted
 //! too).
 
+#[path = "../workspace_tests.rs"]
+mod workspace_tests;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -3115,7 +3117,7 @@ fn smoke_run_check(base_arg: Option<String>) -> i32 {
         },
     };
     if base.is_empty() {
-        for error in errors {
+        for error in &errors {
             eprintln!("FAIL {error}");
         }
         eprintln!(
@@ -4518,7 +4520,7 @@ fn env_self_test() -> i32 {
             return 1;
         }
     };
-    let base = tmp;
+    let base = tmp.clone();
     let _ = fs::create_dir_all(base.join("botserver/src"));
     let _ = fs::create_dir_all(base.join("botserver/tests"));
     let baseline = base.join("scripts/env_allowlist_baseline.txt");
@@ -5235,189 +5237,106 @@ fn cmd_flake_report(args: &[String]) -> i32 {
 }
 
 // ---------------------------------------------------------------------------
-// unit_coverage_report
+// unit_coverage_report (#4162)
 // ---------------------------------------------------------------------------
 
-const UNIT_SKIP_DIRS: [&str; 5] = ["target", "node_modules", ".git", "work", "botserver-stack"];
-const UNIT_ROOT_CRATES: [&str; 5] = ["botapp", "botlib", "botschema", "bottest", "botui"];
-
-fn unit_no_test_reason(crate_name: &str) -> &'static str {
-    match crate_name {
-        "botchannelbindings" => "Diesel models plus three routes; the only pure function is the `ChannelBinding::empty()` constructor.",
-        "botchannels-core" => "Provider metadata and token-expiry helpers that read the system clock; no injected clock, so the expiry branches need a small refactor first.",
-        "botcoresession" => "Session store over Diesel and Valkey; the one pure helper (`is_placeholder_title`) is a four-line predicate.",
-        "boteditor" => "File CRUD plus a local `html_escape` that duplicates `botuifragments::htmx_escape` (covered there).",
-        "bothandoff" => "Thin CRUD: handlers/db/routes/storage over the `handoff_*` tables.",
-        "bothr" => "Thin CRUD: handlers/db/routes/storage over the `hr_*` tables.",
-        "botitsm" => "Thin CRUD: handlers/db/routes/storage over the `itsm_*` tables.",
-        "botlegal" => "Contract DTOs and expiry helpers that read the clock; no pure parser.",
-        "botmultimodal" => "Configuration readers over the `ConfigProvider` trait; every path is I/O.",
-        "botnvidia" => "Shells out to `nvidia-smi`; no pure logic.",
-        "botpublic" => "Twelve lines of route registration.",
-        "botsales" => "Thin CRUD: leads and quotes over the `sales_*` tables.",
-        "bottasks" => "**Gap:** the scheduler queries `system_automations`; `should_run_now` reads the clock directly, so it needs an injected `now` before it can be unit-tested.",
-        _ => "**Unclassified** — needs a tier decision.",
-    }
-}
-
-fn unit_crate_dirs(root: &Path) -> Vec<String> {
-    let mut found: BTreeSet<String> = BTreeSet::new();
-    let crates_root = root.join("botserver").join("crates");
-    if crates_root.is_dir() {
-        for entry in sorted_dir_entries(&crates_root) {
-            if entry.is_dir() && entry.join("Cargo.toml").is_file() {
-                found.insert(path_name(&entry));
+fn unit_coverage_page(root: &Path, config: Option<&Path>) -> Result<String, String> {
+    let config_exists = match config {
+        Some(path) => {
+            if path.is_absolute() {
+                path.is_file()
+            } else {
+                root.join(path).is_file()
             }
         }
+        None => root.join(workspace_tests::DEFAULT_CONFIG).is_file(),
+    };
+    if !config_exists && config.is_none() && !root.join(".github/workflows/ci.yml").is_file() {
+        let inventory = workspace_tests::load_inventory(root)?;
+        return Ok(workspace_tests::render_inventory_only_page(&inventory));
     }
-    for name in UNIT_ROOT_CRATES {
-        let path = root.join(name);
-        if path.is_dir() && path.join("Cargo.toml").is_file() {
-            found.insert(name.to_string());
-        }
-    }
-    found.into_iter().collect()
-}
-
-fn unit_analyse(root: &Path, crate_name: &str) -> (usize, Vec<String>, usize) {
-    let mut base = root
-        .join("botserver")
-        .join("crates")
-        .join(crate_name);
-    if !base.is_dir() {
-        base = root.join(crate_name);
-    }
-    let skip: HashSet<String> = UNIT_SKIP_DIRS.iter().map(|s| s.to_string()).collect();
-    let files: Vec<PathBuf> = walk_files(&base, &skip, true)
-        .into_iter()
-        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("rs"))
-        .collect();
-    let test_attr = rx(r"(?m)^\s*#\[(?:tokio::)?test(?:\([^\]]*\))?\]");
-    let mut count = 0usize;
-    let mut topics: BTreeSet<String> = BTreeSet::new();
-    for path in &files {
-        let text = read_lossy_or_empty(path);
-        count += test_attr.find_iter(&text).count();
-        let name = path_name(path);
-        if name.ends_with("_tests.rs") {
-            topics.insert(name[..name.len() - "_tests.rs".len()].to_string());
-        } else if path.to_string_lossy().contains("/tests/") {
-            let (stem, _) = python_splitext(&name);
-            topics.insert(format!("{stem} (integration)"));
-        }
-    }
-    (count, topics.into_iter().collect(), files.len())
-}
-
-fn unit_describe(topics: &[String], tests: usize) -> String {
-    if tests == 0 {
-        return "—".to_string();
-    }
-    if topics.is_empty() {
-        return "inline `#[cfg(test)]` modules".to_string();
-    }
-    let shown: Vec<String> = topics
-        .iter()
-        .take(4)
-        .map(|topic| format!("`{topic}`"))
-        .collect();
-    let mut text = shown.join(", ");
-    if topics.len() > 4 {
-        text.push_str(&format!(", +{} more", topics.len() - 4));
-    }
-    text
-}
-
-fn unit_build(root: &Path) -> String {
-    let mut rows: Vec<(String, usize, Vec<String>, usize)> = Vec::new();
-    for crate_name in unit_crate_dirs(root) {
-        let (tests, topics, files) = unit_analyse(root, &crate_name);
-        rows.push((crate_name, tests, topics, files));
-    }
-    rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    let total_tests: usize = rows.iter().map(|r| r.1).sum();
-    let total_files: usize = rows.iter().map(|r| r.3).sum();
-    let zero: Vec<&(String, usize, Vec<String>, usize)> =
-        rows.iter().filter(|r| r.1 == 0).collect();
-    let under_five: Vec<&(String, usize, Vec<String>, usize)> =
-        rows.iter().filter(|r| r.1 > 0 && r.1 < 5).collect();
-    let mut lines: Vec<String> = Vec::new();
-    lines.push("# Unit test coverage by crate".to_string());
-    lines.push(String::new());
-    lines.push("Deterministic inventory of the offline unit tests in the Rust workspace: one row per crate, the number of `#[test]` / `#[tokio::test]` functions it owns, and the modules those tests live in. It is generated from the tree — never edited by hand:".to_string());
-    lines.push(String::new());
-    lines.push("```bash".to_string());
-    lines.push("python3 scripts/unit_coverage_report.py".to_string());
-    lines.push("```".to_string());
-    lines.push(String::new());
-    lines.push("The count is a *function* count, not a line-coverage percentage. A crate with many tests can still miss a branch; the per-module line and branch numbers come from the `cargo-llvm-cov` job (#2074). What this page guarantees is that no crate is silently absent from the unit gate.".to_string());
-    lines.push(String::new());
-    lines.push("## Summary".to_string());
-    lines.push(String::new());
-    lines.push(format!("- Crates in the workspace: **{}**", rows.len()));
-    lines.push(format!("- `.rs` files scanned: **{total_files}**"));
-    lines.push(format!("- Test functions: **{total_tests}**"));
-    lines.push(format!("- Crates with no tests: **{}**", zero.len()));
-    lines.push(format!("- Crates with 1–4 tests: **{}**", under_five.len()));
-    lines.push(String::new());
-    lines.push("Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph does not fit the 4.5 GiB dev container in one go (AGENTS.md).".to_string());
-    lines.push(String::new());
-    lines.push("## Coverage by crate".to_string());
-    lines.push(String::new());
-    lines.push("| Crate | Tests | What the tests cover |".to_string());
-    lines.push("|-------|------:|----------------------|".to_string());
-    for (crate_name, tests, topics, _files) in &rows {
-        lines.push(format!(
-            "| `{crate_name}` | {tests} | {} |",
-            unit_describe(topics, *tests)
-        ));
-    }
-    lines.push(String::new());
-    lines.push("## Crates without unit tests".to_string());
-    lines.push(String::new());
-    lines.push("Every crate below has zero test functions. The reason states whether it is thin glue (Tier C: covered by the integration suite and listed in `coverage-exclusions.toml`) or a **gap** — a crate that does hold pure logic and still needs a test.".to_string());
-    lines.push(String::new());
-    lines.push("| Crate | Reason |".to_string());
-    lines.push("|-------|--------|".to_string());
-    for (crate_name, _tests, _topics, _files) in zero {
-        lines.push(format!(
-            "| `{crate_name}` | {} |",
-            unit_no_test_reason(crate_name)
-        ));
-    }
-    lines.push(String::new());
-    lines.push("## Crates with fewer than five tests".to_string());
-    lines.push(String::new());
-    lines.push("| Crate | Tests | What the tests cover |".to_string());
-    lines.push("|-------|------:|----------------------|".to_string());
-    for (crate_name, tests, topics, _files) in under_five {
-        lines.push(format!(
-            "| `{crate_name}` | {tests} | {} |",
-            unit_describe(topics, *tests)
-        ));
-    }
-    lines.push(String::new());
-    lines.join("\n")
+    let report = workspace_tests::build_matrix_report(root, config)?;
+    Ok(workspace_tests::render_unit_coverage_page(&report))
 }
 
 fn cmd_unit_coverage_report(args: &[String]) -> i32 {
-    let root = repo_root();
-    let page = unit_build(&root);
-    if args.iter().any(|a| a == "--stdout") {
+    let mut root = repo_root();
+    let mut config: Option<PathBuf> = None;
+    let mut check = false;
+    let mut stdout = false;
+    let mut index = 0usize;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--stdout" => stdout = true,
+            "--check" => check = true,
+            "--root" => {
+                index += 1;
+                if let Some(value) = args.get(index) {
+                    root = normalize_path(Path::new(value));
+                } else {
+                    eprintln!("unit_coverage_report: --root needs a path");
+                    return 2;
+                }
+            }
+            "--config" => {
+                index += 1;
+                if let Some(value) = args.get(index) {
+                    config = Some(PathBuf::from(value));
+                } else {
+                    eprintln!("unit_coverage_report: --config needs a path");
+                    return 2;
+                }
+            }
+            "--help" | "-h" => {
+                println!("usage: quality-tools unit_coverage_report [--stdout] [--check] [--root ROOT] [--config PATH]");
+                return 0;
+            }
+            other => {
+                eprintln!("unit_coverage_report: unknown option `{other}`");
+                return 2;
+            }
+        }
+        index += 1;
+    }
+    let page = match unit_coverage_page(&root, config.as_deref()) {
+        Ok(page) => page,
+        Err(error) => {
+            eprintln!("unit_coverage_report: {error}");
+            return 1;
+        }
+    };
+    if stdout {
         print!("{page}");
         let _ = std::io::stdout().flush();
         return 0;
     }
-    let output = root
-        .join("botbook")
-        .join("src")
-        .join("dev")
-        .join("reference")
-        .join("unit-coverage.md");
+    let output = workspace_tests::coverage_page_path(&root);
+    if check {
+        match fs::read_to_string(&output) {
+            Ok(existing) if existing == page => {
+                println!("{} is current", rel_to(&output, &root));
+                return 0;
+            }
+            Ok(_) => {
+                eprintln!(
+                    "{} is stale; run quality-tools unit_coverage_report",
+                    rel_to(&output, &root)
+                );
+                return 1;
+            }
+            Err(error) => {
+                eprintln!("cannot read {}: {error}", output.display());
+                return 1;
+            }
+        }
+    }
     if let Some(parent) = output.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    let _ = fs::write(&output, page);
+    if let Err(error) = fs::write(&output, page) {
+        eprintln!("cannot write {}: {error}", output.display());
+        return 1;
+    }
     println!("wrote {}", rel_to(&output, &root));
     0
 }
@@ -6073,9 +5992,19 @@ fn slo_gate_objective(identifier: &str, fields: &Map<String, Value>) -> Result<V
         .map(py_display_value)
         .unwrap_or_default();
     let ratio = fields.get("target").cloned();
-    let threshold = fields.get("threshold_ms").cloned();
-    let latency = LATENCY_METRICS.contains(&metric_kind.as_str());
-    if latency && threshold.as_ref().map(|v| matches!(v, Value::Null)).unwrap_or(true) {
+    let hotpath = metric_kind == "hotpath_latency";
+    let threshold = if hotpath {
+        fields.get("threshold_us").cloned()
+    } else {
+        fields.get("threshold_ms").cloned()
+    };
+    let latency = hotpath || LATENCY_METRICS.contains(&metric_kind.as_str());
+    if hotpath && threshold.as_ref().map(|v| matches!(v, Value::Null)).unwrap_or(true) {
+        return Err(format!(
+            "objective {identifier} is a hotpath_latency objective without threshold_us; a microsecond budget cannot be derived"
+        ));
+    }
+    if latency && !hotpath && threshold.as_ref().map(|v| matches!(v, Value::Null)).unwrap_or(true) {
         return Err(format!(
             "objective {identifier} is a latency objective without threshold_ms; a millisecond budget cannot be derived"
         ));
@@ -6098,7 +6027,10 @@ fn slo_gate_objective(identifier: &str, fields: &Map<String, Value>) -> Result<V
     entry.insert("metric".to_string(), Value::String(metric_kind));
     if latency {
         entry.insert("stat".to_string(), Value::String("p95".to_string()));
-        entry.insert("unit".to_string(), Value::String("ms".to_string()));
+        entry.insert(
+            "unit".to_string(),
+            Value::String(if hotpath { "us".to_string() } else { "ms".to_string() }),
+        );
         let threshold_value = value_to_f64(
             threshold.as_ref().unwrap_or(&Value::Null),
         )?;
