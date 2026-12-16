@@ -107,6 +107,90 @@ fn empty_and_wrapped_lines_keep_their_cell_blocks() {
     );
 }
 
+/// #4210 — new files/regeneration emit a native Word table with the authored
+/// grid, colspan/rowspan merges and one Word paragraph per cell paragraph,
+/// instead of flattening the table into body paragraphs.
+#[test]
+fn new_docx_export_emits_native_table_with_paragraphs_and_spans() -> Result<(), String> {
+    let html = concat!(
+        "<p>Before</p>",
+        "<table class=\"docs-table docs-tbl-style-grid\">",
+        "<colgroup><col data-twips=\"2000\" style=\"width:133px\">",
+        "<col data-twips=\"4000\" style=\"width:267px\"></colgroup>",
+        "<thead><tr><th>Header A</th><th>Header B</th></tr></thead>",
+        "<tbody>",
+        "<tr><td><p>First paragraph</p><p>Second paragraph</p></td>",
+        "<td rowspan=\"2\"><p>Tall</p></td></tr>",
+        "<tr><td><p>Row two</p></td></tr>",
+        "<tr><td colspan=\"2\"><p>Wide footer</p></td></tr>",
+        "</tbody></table>",
+        "<p>After</p>"
+    );
+    let bytes = convert_html_to_docx("Report", html).map_err(|error| format!("export: {error}"))?;
+    let xml = crate::ooxml::main_document_xml(&bytes)
+        .map_err(|error| format!("document xml: {error}"))?;
+
+    assert!(xml.contains("<w:tbl>"), "table is a native Word table: {xml}");
+    assert!(xml.contains("<w:gridCol w:w=\"2000\""), "authored colgroup width kept: {xml}");
+    assert!(xml.contains("<w:gridCol w:w=\"4000\""), "second grid column kept: {xml}");
+    assert!(xml.contains("<w:gridSpan w:val=\"2\""), "colspan became gridSpan: {xml}");
+    assert!(xml.contains("<w:vMerge w:val=\"restart\""), "rowspan start kept: {xml}");
+    assert!(xml.contains("<w:vMerge w:val=\"continue\""), "rowspan continuation emitted: {xml}");
+
+    let opened = crate::ooxml::load_docx_preserving(&bytes).map_err(|error| format!("open: {error}"))?;
+    let paragraphs: Vec<&str> = opened
+        .paragraphs
+        .iter()
+        .map(|paragraph| paragraph.text.as_str())
+        .collect();
+    for expected in [
+        "Before",
+        "Header A",
+        "First paragraph",
+        "Second paragraph",
+        "Tall",
+        "Row two",
+        "Wide footer",
+        "After",
+    ] {
+        assert!(
+            paragraphs.contains(&expected),
+            "missing paragraph `{expected}` in {paragraphs:?}"
+        );
+    }
+    assert!(
+        !paragraphs.iter().any(|text| text.contains("First paragraphSecond paragraph")),
+        "cell paragraphs must not be concatenated: {paragraphs:?}"
+    );
+
+    let reopened = convert_docx_to_html(&bytes).map_err(|error| format!("reopen: {error}"))?;
+    assert!(reopened.contains("<table"), "reopened package has a table: {reopened}");
+    assert!(reopened.contains("data-grid=\"2000 4000\""), "grid round-trips: {reopened}");
+    assert!(reopened.contains("colspan=\"2\""), "gridSpan round-trips: {reopened}");
+    assert!(reopened.contains("rowspan=\"2\""), "vMerge round-trips: {reopened}");
+    Ok(())
+}
+
+#[test]
+fn new_docx_export_keeps_plain_table_borderless_and_table_text_out_of_body() -> Result<(), String> {
+    let html = concat!(
+        "<p>Before</p>",
+        "<table class=\"docs-table docs-tbl-style-plain\" data-docs-tbl-borders=\"0\">",
+        "<tbody><tr><td>Plain cell</td><td>Second cell</td></tr></tbody></table>",
+        "<p>After</p>"
+    );
+    let bytes = convert_html_to_docx("Plain", html).map_err(|error| format!("export: {error}"))?;
+    let xml = crate::ooxml::main_document_xml(&bytes)
+        .map_err(|error| format!("document xml: {error}"))?;
+    assert!(xml.contains("<w:tbl>"), "native table emitted");
+    assert!(xml.contains("Plain cell") && xml.contains("Second cell"));
+    assert!(
+        !xml.contains(r#"w:val="single""#),
+        "plain table must not print cell borders: {xml}"
+    );
+    Ok(())
+}
+
 #[test]
 fn an_edited_cell_paragraph_round_trips_without_merging() -> Result<(), String> {
     let original = cell_docx(&["Job title", "2020 - 2024", "Led the platform team"]);

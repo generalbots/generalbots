@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::io::Cursor;
 
 use base64::Engine as _;
 use docx_rs::*;
@@ -242,96 +241,15 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
 }
 
 pub fn convert_html_to_docx(title: &str, html_content: &str) -> Result<Vec<u8>, String> {
-    let (body, header_text, footer_text) =
-        crate::storage_docx_hf::extract_header_footer_zones(html_content);
-    let page_start = crate::storage_docx_hf::extract_page_start(html_content);
-    let mut docx = Docx::new();
-
-    if !title.is_empty() {
-        let title_para = Paragraph::new().add_run(Run::new().add_text(title).bold().size(48));
-        docx = docx.add_paragraph(title_para);
-        docx = docx.add_paragraph(Paragraph::new());
-    }
-
-    let parsed = crate::storage_core::parse_html_with_math(&body);
-    let mut math_index = 0usize;
-    for para_data in parsed.paragraphs {
-        let runs = crate::math_docx::runs_with_math(&para_data.text, &mut math_index);
-        let mut paragraph = Paragraph::new();
-        match para_data.style.as_str() {
-            "h1" => {
-                paragraph = paragraph.style("Heading1");
-                for run in runs {
-                    paragraph = paragraph.add_run(run.bold().size(32));
-                }
-            }
-            "h2" => {
-                paragraph = paragraph.style("Heading2");
-                for run in runs {
-                    paragraph = paragraph.add_run(run.bold().size(28));
-                }
-            }
-            "h3" => {
-                paragraph = paragraph.style("Heading3");
-                for run in runs {
-                    paragraph = paragraph.add_run(run.bold().size(24));
-                }
-            }
-            "li" => {
-                paragraph = paragraph.add_run(Run::new().add_text("• "));
-                for run in runs {
-                    paragraph = paragraph.add_run(run);
-                }
-            }
-            "blockquote" => {
-                paragraph = paragraph.indent(Some(720), None, None, None);
-                for run in runs {
-                    paragraph = paragraph.add_run(run.italic());
-                }
-            }
-            "code" => {
-                for run in runs {
-                    paragraph = paragraph.add_run(
-                        run.fonts(RunFonts::new().ascii("Courier New")),
-                    );
-                }
-            }
-            _ => {
-                for mut run in runs {
-                    if para_data.bold {
-                        run = run.bold();
-                    }
-                    if para_data.italic {
-                        run = run.italic();
-                    }
-                    if para_data.underline {
-                        run = run.underline("single");
-                    }
-                    paragraph = paragraph.add_run(run);
-                }
-            }
-        }
-        docx = docx.add_paragraph(paragraph);
-    }
-
-    docx = crate::storage_docx_hf::apply_docx_header_footer(
-        docx,
-        header_text,
-        footer_text,
-        page_start,
-    );
-
-    let mut buf = Cursor::new(Vec::new());
-    docx.build()
-        .pack(&mut buf)
-        .map_err(|e| format!("Failed to build DOCX: {e}"))?;
-    // #3195 — each equation left a placeholder run; swap it for the OMML.
-    crate::math_docx::inject_math_into_docx(&buf.into_inner(), &parsed.math)
+    // New files and explicit regeneration share the fallback exporter's native
+    // Word table builder (#4210), so a table is never flattened into body text.
+    crate::handlers_api::export::html_to_docx_full(title, html_content)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
 
     /// #2150 — a page break must survive the conversion as a document-level
     /// boundary, never as a plain `<br>` (which renders one endless page).

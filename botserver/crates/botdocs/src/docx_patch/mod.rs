@@ -27,6 +27,8 @@ use serde::{Deserialize, Serialize};
 mod package;
 mod runs;
 mod scan;
+mod table_attrs;
+mod table_scan;
 mod tables;
 
 pub(crate) use scan::{own_content, scan_paragraphs};
@@ -187,8 +189,22 @@ pub fn patch_docx_with_content(
     content_html: &str,
 ) -> Result<DocxPatchOutcome, DocxPatchError> {
     let xml = read_document_part(original)?;
-    let (patched, report) =
-        patch_document_xml_with_content(&xml, model_paragraphs, Some(content_html));
+    // The editor HTML is generated from the package; compare its table
+    // markup against the same package re-imported, so imported styles/empty
+    // rows are accepted and real style/structure edits are refused.
+    let baseline_html = if xml.contains("<w:tbl")
+        || content_html.to_ascii_lowercase().contains("<table")
+    {
+        crate::storage_docx::convert_docx_to_html(original).ok()
+    } else {
+        None
+    };
+    let (patched, report) = patch_document_xml_with_baseline(
+        &xml,
+        model_paragraphs,
+        Some(content_html),
+        baseline_html.as_deref(),
+    );
     finish_patch(original, xml, patched, report)
 }
 
@@ -235,8 +251,17 @@ pub(crate) fn patch_document_xml_with_content(
     model_paragraphs: &[String],
     content_html: Option<&str>,
 ) -> (Option<String>, DocxPatchReport) {
+    patch_document_xml_with_baseline(xml, model_paragraphs, content_html, None)
+}
+
+fn patch_document_xml_with_baseline(
+    xml: &str,
+    model_paragraphs: &[String],
+    content_html: Option<&str>,
+    baseline_html: Option<&str>,
+) -> (Option<String>, DocxPatchReport) {
     if let Some(html) = content_html {
-        if let Some(warning) = tables::check_table_edits(xml, html) {
+        if let Some(warning) = tables::check_table_edits(xml, html, baseline_html) {
             return (None, DocxPatchReport::refused(warning));
         }
     }

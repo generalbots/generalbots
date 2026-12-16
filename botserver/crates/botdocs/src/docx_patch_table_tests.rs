@@ -6,9 +6,9 @@
 //! silently dropped from the saved package.
 
 use super::*;
-use std::io::{Cursor, Write};
+use std::io::{Cursor, Read, Write};
 use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipWriter};
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 const NAMESPACES: &str = concat!(
     r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" "#,
@@ -204,6 +204,183 @@ fn changed_empty_cell_shape_is_refused() -> Result<(), String> {
     assert!(patched.is_none(), "a removed empty cell must not be ignored");
     assert_eq!(
         report.warnings,
+        vec![DocxPatchWarning::TableStructureChange { table: 0 }]
+    );
+    Ok(())
+}
+
+#[test]
+fn deleting_a_whole_table_is_refused_instead_of_silently_ignored() -> Result<(), String> {
+    let (xml, model) = table_document();
+    let (patched, report) =
+        patch_document_xml_with_content(&xml, &model, Some("<p>Before</p><p>After</p>"));
+    assert!(patched.is_none(), "a deleted table must not save as a no-op");
+    assert_eq!(
+        report.warnings,
+        vec![DocxPatchWarning::TableStructureChange { table: 0 }]
+    );
+    Ok(())
+}
+
+const IMPORTED_NS: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main""#;
+
+fn imported_table_package() -> Result<(Vec<u8>, String), String> {
+    let document_xml = format!(
+        concat!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+            r#"<w:document {IMPORTED_NS}><w:body>"#,
+            r#"<w:p><w:r><w:t>Before</w:t></w:r></w:p>"#,
+            r#"<w:tbl w:tblCaption="Imported &amp; styled">"#,
+            r#"<w:tblPr><w:tblStyle w:val="TableGrid"/>"#,
+            r#"<w:tblW w:w="6000" w:type="dxa"/>"#,
+            r#"<w:tblLayout w:type="fixed"/>"#,
+            r#"<w:tblLook w:val="04A0" w:firstRow="1"/>"#,
+            r#"<w:tblBorders>"#,
+            r#"<w:top w:val="single" w:sz="4" w:space="0" w:color="112233"/>"#,
+            r#"<w:left w:val="single" w:sz="4" w:space="0" w:color="112233"/>"#,
+            r#"<w:bottom w:val="single" w:sz="4" w:space="0" w:color="112233"/>"#,
+            r#"<w:right w:val="single" w:sz="4" w:space="0" w:color="112233"/>"#,
+            r#"<w:insideH w:val="single" w:sz="4" w:space="0" w:color="112233"/>"#,
+            r#"<w:insideV w:val="single" w:sz="4" w:space="0" w:color="112233"/>"#,
+            r#"</w:tblBorders></w:tblPr>"#,
+            r#"<w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="4000"/></w:tblGrid>"#,
+            r#"<w:tr><w:trPr><w:tblHeader/></w:trPr>"#,
+            r#"<w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/>"#,
+            r#"<w:shd w:val="clear" w:color="auto" w:fill="D9E2F3"/></w:tcPr>"#,
+            r#"<w:p><w:r><w:t>Header</w:t></w:r></w:p></w:tc>"#,
+            r#"<w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr>"#,
+            r#"<w:p><w:r><w:t>Value</w:t></w:r></w:p></w:tc></w:tr>"#,
+            r#"<w:tr><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/>"#,
+            r#"<w:gridSpan w:val="2"/></w:tcPr>"#,
+            r#"<w:p><w:r><w:t>Wide</w:t></w:r></w:p></w:tc></w:tr>"#,
+            r#"<w:tr><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/>"#,
+            r#"<w:vMerge w:val="restart"/></w:tcPr>"#,
+            r#"<w:p><w:r><w:t>Merged</w:t></w:r></w:p></w:tc>"#,
+            r#"<w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr>"#,
+            r#"<w:p><w:r><w:t>kept</w:t></w:r></w:p></w:tc></w:tr>"#,
+            r#"<w:tr><w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/><w:vMerge/></w:tcPr>"#,
+            r#"<w:p/></w:tc><w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr>"#,
+            r#"<w:p><w:r><w:t>Right</w:t></w:r></w:p></w:tc></w:tr>"#,
+            r#"</w:tbl><w:p><w:r><w:t>After</w:t></w:r></w:p>"#,
+            r#"</w:body></w:document>"#
+        ),
+        IMPORTED_NS = IMPORTED_NS
+    );
+    let seed = docx_rs::Docx::new()
+        .add_paragraph(docx_rs::Paragraph::new().add_run(docx_rs::Run::new().add_text("seed")))
+        .build();
+    let mut cursor = Cursor::new(Vec::new());
+    seed.pack(&mut cursor)
+        .map_err(|error| format!("pack seed: {error}"))?;
+    let seed = cursor.into_inner();
+    let mut archive = ZipArchive::new(Cursor::new(seed)).map_err(|error| format!("zip: {error}"))?;
+    let mut out = Cursor::new(Vec::new());
+    {
+        let mut writer = ZipWriter::new(&mut out);
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        for index in 0..archive.len() {
+            let mut entry = archive.by_index(index).map_err(|error| format!("entry: {error}"))?;
+            let name = entry.name().map_err(|error| format!("name: {error}"))?.to_string();
+            let mut content = Vec::new();
+            entry
+                .read_to_end(&mut content)
+                .map_err(|error| format!("read {name}: {error}"))?;
+            if name.ends_with('/') {
+                continue;
+            }
+            writer
+                .start_file(name.as_str(), options)
+                .map_err(|error| format!("start {name}: {error}"))?;
+            let bytes = if name == "word/document.xml" {
+                document_xml.as_bytes()
+            } else {
+                content.as_slice()
+            };
+            writer
+                .write_all(bytes)
+                .map_err(|error| format!("write {name}: {error}"))?;
+        }
+        writer.finish().map_err(|error| format!("finish: {error}"))?;
+    }
+    let package = out.into_inner();
+    let html = crate::storage_docx::convert_docx_to_html(&package)
+        .map_err(|error| format!("import html: {error}"))?;
+    Ok((package, html))
+}
+
+#[test]
+fn imported_word_table_cell_edit_patches_and_keeps_table_properties() -> Result<(), String> {
+    let (original, html) = imported_table_package()?;
+    assert!(html.contains("data-grid=\"2000 4000\""), "import metadata present: {html}");
+    assert!(html.contains("aria-label=\"Imported &amp; styled\""), "caption present: {html}");
+    assert!(html.contains("data-docs-tbl-repeat=\"1\""), "repeating header present: {html}");
+    let edited_html = html.replace("kept", "kept edited");
+    assert_ne!(edited_html, html);
+    let model = crate::storage_core::html_to_paragraphs(&edited_html);
+    let outcome = patch_docx_with_content(&original, &model, &edited_html)
+        .map_err(|error| error.code().to_string())?;
+    assert!(
+        outcome.report.warnings.is_empty(),
+        "one-cell edit on an imported table must patch, warnings: {}",
+        outcome.report.warning_codes()
+    );
+    let bytes = outcome.bytes.ok_or("the imported table save must produce bytes")?;
+    let saved_xml = crate::ooxml::main_document_xml(&bytes)
+        .map_err(|error| format!("read saved xml: {error}"))?;
+    assert!(saved_xml.contains("kept edited"), "cell text edit landed");
+    assert!(saved_xml.contains("TableGrid"), "table style kept: {saved_xml}");
+    assert!(saved_xml.contains("D9E2F3"), "cell shading kept: {saved_xml}");
+    assert!(saved_xml.contains("gridSpan"), "merged cell kept: {saved_xml}");
+    assert!(saved_xml.contains("tblHeader"), "repeating header kept: {saved_xml}");
+    Ok(())
+}
+
+#[test]
+fn imported_word_table_style_edit_is_refused() -> Result<(), String> {
+    let (original, html) = imported_table_package()?;
+    let edited_html = html.replace(
+        r#"class="docs-table"#,
+        r#"class="docs-table docs-tbl-style-accent"#,
+    );
+    assert_ne!(edited_html, html);
+    let model = crate::storage_core::html_to_paragraphs(&edited_html);
+    let outcome = patch_docx_with_content(&original, &model, &edited_html)
+        .map_err(|error| error.code().to_string())?;
+    assert!(!outcome.patched());
+    assert_eq!(
+        outcome.report.warnings,
+        vec![DocxPatchWarning::TableStyleChange { table: 0 }]
+    );
+    Ok(())
+}
+
+#[test]
+fn imported_word_table_cell_format_edit_is_refused() -> Result<(), String> {
+    let (original, html) = imported_table_package()?;
+    let edited_html = html.replacen("D9E2F3", "123456", 1);
+    assert_ne!(edited_html, html, "fixture carries the imported cell fill");
+    let model = crate::storage_core::html_to_paragraphs(&edited_html);
+    let outcome = patch_docx_with_content(&original, &model, &edited_html)
+        .map_err(|error| error.code().to_string())?;
+    assert!(!outcome.patched(), "a cell fill edit must not be silently dropped");
+    assert_eq!(
+        outcome.report.warnings,
+        vec![DocxPatchWarning::TableStyleChange { table: 0 }]
+    );
+    Ok(())
+}
+
+#[test]
+fn imported_word_table_merge_edit_is_refused_as_structure_change() -> Result<(), String> {
+    let (original, html) = imported_table_package()?;
+    let edited_html = html.replacen(r#" colspan="2""#, "", 1);
+    assert_ne!(edited_html, html);
+    let model = crate::storage_core::html_to_paragraphs(&edited_html);
+    let outcome = patch_docx_with_content(&original, &model, &edited_html)
+        .map_err(|error| error.code().to_string())?;
+    assert!(!outcome.patched(), "a merge edit must not be silently dropped");
+    assert_eq!(
+        outcome.report.warnings,
         vec![DocxPatchWarning::TableStructureChange { table: 0 }]
     );
     Ok(())

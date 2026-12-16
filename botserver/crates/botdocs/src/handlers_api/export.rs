@@ -31,7 +31,7 @@ use std::time::Instant;
 // Pure DOCX rendering, below the handler limit (#2452 follow-up).
 #[path = "export_docx.rs"]
 mod export_docx;
-use export_docx::html_to_docx_full;
+pub(crate) use export_docx::html_to_docx_full;
 
 // #3264 — fidelity headers ("a rebuild is never `preserved`").
 #[path = "export_fidelity.rs"]
