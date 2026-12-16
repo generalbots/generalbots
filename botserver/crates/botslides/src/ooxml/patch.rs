@@ -87,10 +87,32 @@ fn patch_slide_xml(
 ) -> Result<Option<String>, String> {
     let shapes = scan_shapes(xml);
     let tables = table::scan_tables(xml);
+    let timing = super::timing::scan_timing(xml);
     let mut edits: Vec<Edit> = Vec::new();
     let mut seq = 0usize;
 
     if let Some(patch) = patch {
+        for shape_patch in &patch.shapes {
+            let changes_paragraph_count = shape_patch.paragraphs.iter().any(|op| {
+                matches!(
+                    op,
+                    ParagraphOp::Remove { .. } | ParagraphOp::Insert { .. }
+                )
+            });
+            if changes_paragraph_count {
+                if let Some(id) = shapes
+                    .get(shape_patch.shape)
+                    .and_then(|shape| shape.id)
+                {
+                    if timing.paragraph_edit_forbidden(id) {
+                        return Err(format!(
+                            "{}: shape {} is an animated paragraph target and cannot split its paragraph range",
+                            patch.part, shape_patch.shape
+                        ));
+                    }
+                }
+            }
+        }
         plan_edits(xml, patch, &shapes, &tables, &mut edits, &mut seq)?;
     }
     if let Some(structure) = structure {

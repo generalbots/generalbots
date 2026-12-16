@@ -46,6 +46,10 @@ pub const ERR_VAULT_UNAVAILABLE: &str = "vault_unavailable";
 pub const ERR_STORAGE_UNAVAILABLE: &str = "storage_unavailable";
 /// Prefix for parameter or credential-shape validation failures; HTTP 400.
 pub const ERR_INVALID_REQUEST: &str = "invalid_request";
+/// A banking feed connection may only call read-only actions.
+pub const ERR_ACTION_NOT_READ_ONLY: &str = "action_not_read_only";
+/// Banking consent is missing, expired, revoked or for another workspace.
+pub const ERR_CONSENT_INACTIVE: &str = "consent_inactive";
 
 /// Outcome of one provider action invocation, safe for chat and API output.
 #[derive(Debug, Clone, Serialize)]

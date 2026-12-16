@@ -12,9 +12,6 @@ use super::xlsx_xml::{is_spreadsheet_ns, xml_unescape, XmlScanner};
 
 #[derive(Debug, Clone)]
 pub(crate) struct ScannedFormula {
-    pub body_start: usize,
-    pub body_end: usize,
-    pub self_closing: bool,
     pub formula_type: Option<String>,
     pub si: Option<String>,
     pub shared_ref: Option<String>,
@@ -66,7 +63,6 @@ pub(crate) struct ScannedSheet {
 
 struct PendingFormula {
     body_start: usize,
-    self_closing: bool,
     formula_type: Option<String>,
     si: Option<String>,
     shared_ref: Option<String>,
@@ -74,7 +70,6 @@ struct PendingFormula {
 
 struct PendingCell {
     start: usize,
-    open_end: usize,
     prefix: String,
     qname: String,
     reference: Option<String>,
@@ -88,7 +83,6 @@ struct PendingRow {
     open_end: usize,
     prefix: String,
     qname: String,
-    self_closing: bool,
 }
 
 pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
@@ -115,19 +109,16 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
         let spreadsheet = is_spreadsheet_ns(tag.ns.as_deref());
         if tag.closing {
             if spreadsheet && tag.local == "f" {
-                if let Some(pending) = cell.as_mut().and_then(|c| c.pending_formula.take()) {
+                if let Some(pending) = cell.as_mut().and_then(|cell| cell.pending_formula.take()) {
                     let body = &xml[pending.body_start..tag.start];
-                    cell.as_mut().map(|c| {
-                        c.formula = Some(ScannedFormula {
-                            body_start: pending.body_start,
-                            body_end: tag.start,
-                            self_closing: pending.self_closing,
+                    if let Some(current) = cell.as_mut() {
+                        current.formula = Some(ScannedFormula {
                             formula_type: pending.formula_type,
                             si: pending.si,
                             shared_ref: pending.shared_ref,
                             text: xml_unescape(body),
-                        })
-                    });
+                        });
+                    }
                 }
                 continue;
             }
@@ -187,16 +178,12 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
             if let Some(current) = cell.as_mut() {
                 let pending = PendingFormula {
                     body_start: tag.end,
-                    self_closing: tag.self_closing,
                     formula_type: plain(&tag, "t"),
                     si: plain(&tag, "si"),
                     shared_ref: plain(&tag, "ref"),
                 };
                 if tag.self_closing {
                     current.formula = Some(ScannedFormula {
-                        body_start: tag.end,
-                        body_end: tag.end,
-                        self_closing: true,
                         formula_type: pending.formula_type,
                         si: pending.si,
                         shared_ref: pending.shared_ref,
@@ -229,7 +216,6 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
             } else {
                 cell = Some(PendingCell {
                     start: tag.start,
-                    open_end: tag.end,
                     prefix,
                     qname,
                     reference: plain(&tag, "r"),
@@ -265,7 +251,6 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
                     open_end: tag.end,
                     prefix: tag.prefix.clone(),
                     qname: tag.qname.clone(),
-                    self_closing: false,
                 });
             }
             continue;

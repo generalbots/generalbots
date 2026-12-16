@@ -3,7 +3,7 @@
 
 use chrono::{DateTime, NaiveDate, Utc};
 use diesel::prelude::*;
-use diesel::sql_types::{Bool, Int4, Jsonb, Nullable, Text, Timestamptz, Uuid as SqlUuid};
+use diesel::sql_types::{Int4, Jsonb, Nullable, Text, Timestamptz, Uuid as SqlUuid};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -482,7 +482,14 @@ pub(crate) fn reconcile_task_reminders(
              (branch_id, task_id, policy_id, recipient_id, due_revision, stage, \
               scheduled_for, status, attempts, max_attempts, next_attempt_at, created_at, updated_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, 'queued', 0, $8, $7, $9, $9) \
-             ON CONFLICT (task_id, due_revision, recipient_id, policy_id, stage) DO NOTHING",
+             ON CONFLICT (task_id, due_revision, recipient_id, policy_id, stage) \
+             DO UPDATE SET status = 'queued', scheduled_for = EXCLUDED.scheduled_for, \
+               next_attempt_at = EXCLUDED.scheduled_for, attempts = 0, last_error = NULL, \
+               updated_at = EXCLUDED.updated_at, claimed_by = NULL, claimed_at = NULL, \
+               lease_expires_at = NULL \
+             WHERE task_reminder_jobs.status = 'suppressed' \
+               AND task_reminder_jobs.last_error IN \
+                 ('task_closed','task_paused','blocked_dependency','no_active_policy','policy_inactive')",
         )
         .bind::<SqlUuid, _>(task.branch_id)
         .bind::<SqlUuid, _>(task.id)

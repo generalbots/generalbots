@@ -149,7 +149,7 @@ check("the server CPM handles FS, SS, FF and SF links with signed lag", () => {
   });
   assert(schedule.includes("dependency_type"));
   assert(schedule.includes("lag_days"));
-  assert(schedule.includes("1 + edge.lag"));
+  assert(schedule.includes("fsStartOffset(succDuration) + edge.lag"));
   assert(analysis.includes("build_schedule"));
 });
 

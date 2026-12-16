@@ -5,6 +5,7 @@
 //! MCP exchange (`initialize` → `notifications/initialized` → paginated
 //! `tools/list`). No command is invoked for the health check.
 
+use super::mcp_discovery_http::{post_jsonrpc, post_notification};
 use crate::state::McpServerInfo;
 use crate::types::McpToolView;
 use chrono::{DateTime, Utc};
@@ -14,7 +15,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-const LATEST_PROTOCOL_VERSION: &str = "2025-06-18";
+mod mcp_discovery_http;
+
+pub(super) const LATEST_PROTOCOL_VERSION: &str = "2025-06-18";
 const MAX_PAGES: usize = 20;
 const MAX_TOOLS: usize = 1000;
 

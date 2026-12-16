@@ -8,7 +8,6 @@
 use crate::types::CellData;
 use botsheet_core::engine::value::CellValue;
 
-use super::xlsx_cell_emit::parse_attributes;
 use super::xlsx_xml::{is_spreadsheet_ns, xml_escape, xml_unescape, XmlScanner};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

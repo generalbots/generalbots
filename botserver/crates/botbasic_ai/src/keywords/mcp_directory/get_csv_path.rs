@@ -212,7 +212,11 @@ impl McpCsvLoader {
                 };
                 McpConnection {
                     connection_type: ConnectionType::Stdio,
-                    url: format!("{}:{}", command, args_vec.join(" ")),
+                    url: if args_vec.is_empty() {
+                        command
+                    } else {
+                        format!("{} {}", command, args_vec.join(" "))
+                    },
                     port: None,
                     timeout_seconds: 30,
                     max_retries: 3,

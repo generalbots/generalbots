@@ -58,7 +58,13 @@ fn display_duration_prefers_stored_duration_then_date_span() {
         duration_days: Some(0),
         ..Task::default()
     };
-    assert_eq!(task_duration_days(&milestone), Some(1));
+    assert_eq!(task_duration_days(&milestone), Some(0));
+    let long_milestone = Task {
+        is_milestone: true,
+        duration_days: Some(2),
+        ..Task::default()
+    };
+    assert_eq!(task_duration_days(&long_milestone), Some(2));
     assert_eq!(task_duration_days(&Task::default()), None);
 }
 
@@ -75,6 +81,18 @@ fn cpm_duration_semantics_remain_inclusive() {
         ..Task::default()
     };
     assert_eq!(duration_of(&span), 3);
+    let milestone = Task {
+        is_milestone: true,
+        duration_days: Some(0),
+        ..Task::default()
+    };
+    assert_eq!(duration_of(&milestone), 0);
+    let long_milestone = Task {
+        is_milestone: true,
+        duration_days: Some(2),
+        ..Task::default()
+    };
+    assert_eq!(duration_of(&long_milestone), 2);
 }
 
 #[test]

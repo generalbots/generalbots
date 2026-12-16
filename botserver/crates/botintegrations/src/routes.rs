@@ -3,6 +3,7 @@ use std::sync::Arc;
 use axum::routing::{get, post};
 use axum::Router;
 
+use crate::banking_handlers;
 use crate::handlers_actions;
 use crate::handlers_automations;
 use crate::handlers_connections;
@@ -52,6 +53,18 @@ pub fn configure_connection_routes() -> Router<Arc<IntegrationState>> {
         .route(
             "/api/bots/:bot_id/integration-connections/:connection_id/setup",
             get(handlers_setup::status).post(handlers_setup::review_permissions),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/consent",
+            get(banking_handlers::get).post(banking_handlers::authorize),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/renew",
+            post(banking_handlers::renew),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/revoke",
+            post(banking_handlers::revoke),
         )
         .route(
             "/api/bots/:bot_id/integration-actions/invoke",

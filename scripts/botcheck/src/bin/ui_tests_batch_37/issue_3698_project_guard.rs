@@ -98,11 +98,21 @@ fn mpp_guard_source_contracts_and_locale_labels() {
     let html = suite("project/project.html");
     let rust = read("botserver/crates/botproject/src/import/import_ms_project_mpp.rs");
     require_match(&html, r#"accept="\.xml,\.csv,\.json""#, "accept excludes .mpp");
-    require_absent(&html, r#"accept="[^"]*\.mpp"#, "no .mpp in accept");
+    require_absent(&html, r#"accept="[^"]*\.mpp"#, "no .mpp in default accept");
     require_text(
         &html,
-        "Native .mpp files must be saved as XML first",
-        "help names the alternative",
+        "id=\"project-import-mpp-menu-btn\"",
+        "the dedicated .mpp entry exists",
+    );
+    require_text(
+        &html,
+        "data-i18n=\"project-import-mpp-action\"",
+        "the .mpp entry is localized",
+    );
+    require_text(
+        &html,
+        "File > Save As > XML",
+        "help names the older-version XML alternative",
     );
     require_text(&html, "id=\"project-import-notice\"", "the inline notice exists");
 

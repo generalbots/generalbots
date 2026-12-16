@@ -495,10 +495,8 @@ pub fn apply_task_tracking(
                 format!("Actual work on {} must be a non-negative number of hours.", entry.date),
             ));
         }
-        if !calendar.is_working(entry.date) && entry.hours > 0.0 {
-            // Overtime/uneven shifts are allowed; record it as an informational
-            // source note, not a hard refusal.
-        }
+        // Overtime and uneven shifts are allowed; non-working days do not
+        // reject a recorded actual, they are simply kept in the history.
     }
     if next_percent_complete == 100 && next_remaining_work.unwrap_or(0.0) > 0.0 {
         issues.push(TrackingIssue::new(

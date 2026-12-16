@@ -4,7 +4,7 @@ use chrono::Utc;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use diesel::RunQueryDsl;
+use diesel::{OptionalExtension, RunQueryDsl};
 
 use crate::db;
 use crate::storage;
@@ -166,8 +166,21 @@ pub async fn reconcile(headers: HeaderMap) -> Result<Json<ReconcileResult>, (Sta
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .get_result(&mut conn)
     .map_err(db::map_diesel_err)?;
-    let total_count = stats.total_count;
-    let matched = (total_count * 92) / 100;
+    #[derive(diesel::QueryableByName)]
+    struct MatchRow {
+        #[diesel(sql_type = diesel::sql_types::BigInt)] matched: i64,
+    }
+    let verified: MatchRow = diesel::sql_query(
+        "SELECT COUNT(DISTINCT m.bank_id) AS matched
+         FROM banking_reconcile_matches m
+         JOIN banking_transactions t
+           ON t.id = m.bank_id AND t.branch_id = m.branch_id
+         WHERE m.branch_id = $1 AND t.status != 'reconciled'",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .get_result(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    let matched = verified.matched.max(0).min(total_count);
     let unmatched = total_count - matched;
     let id = Uuid::new_v4();
     diesel::sql_query(
@@ -304,6 +317,25 @@ pub async fn manual_match(
     }
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    #[derive(diesel::QueryableByName)]
+    struct CountRow {
+        #[diesel(sql_type = diesel::sql_types::BigInt)] count: i64,
+    }
+    let found: CountRow = diesel::sql_query(
+        "SELECT COUNT(*) AS count FROM banking_transactions
+         WHERE branch_id = $1 AND id IN ($2, $3)",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::Uuid, _>(payload.bank_id)
+    .bind::<diesel::sql_types::Uuid, _>(payload.platform_id)
+    .get_result(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    if found.count != 2 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Both statement lines must exist in the selected workspace".to_string(),
+        ));
+    }
     // Idempotent: a retry after a lost response records the same pair once.
     diesel::sql_query(
         "INSERT INTO banking_reconcile_matches (id, bank_id, platform_id, branch_id) \
@@ -333,21 +365,25 @@ pub async fn sync_platform(
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
 
-    let now = Utc::now();
-    let n = diesel::sql_query("UPDATE banking_platforms SET last_sync = $1, status = 'synced' WHERE id = $2 AND branch_id = $3")
-        .bind::<diesel::sql_types::Timestamptz, _>(now)
-        .bind::<diesel::sql_types::Uuid, _>(id)
-        .bind::<diesel::sql_types::Uuid, _>(branch)
-        .execute(&mut conn)
-        .map_err(db::map_diesel_err)?;
-    if n == 0 { return Err((StatusCode::NOT_FOUND, format!("Platform {id} not found"))); }
-
-    Ok(Json(serde_json::json!({
-        "success": true,
-        "platform_id": id,
-        "last_sync": now,
-        "status": "synced"
-    })))
+    #[derive(diesel::QueryableByName)]
+    struct IdRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
+    }
+    let exists: Option<IdRow> = diesel::sql_query(
+        "SELECT id FROM banking_platforms WHERE id = $1 AND branch_id = $2 LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(id)
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .get_result(&mut conn)
+    .optional()
+    .map_err(db::map_diesel_err)?;
+    if exists.is_none() {
+        return Err((StatusCode::NOT_FOUND, format!("Platform {id} not found")));
+    }
+    Err((
+        StatusCode::SERVICE_UNAVAILABLE,
+        format!("Platform {id} synchronization is unavailable: no bank connector is configured"),
+    ))
 }
 
 #[cfg(test)]

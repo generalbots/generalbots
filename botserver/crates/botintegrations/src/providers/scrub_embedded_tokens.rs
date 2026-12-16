@@ -266,12 +266,14 @@ pub async fn invoke_registered(
             .pool
             .get()
             .map_err(|_| ERR_STORAGE_UNAVAILABLE.to_string())?;
-        repository::find_active_by_provider(&mut conn, scope, provider)
+        let row = repository::find_active_by_provider(&mut conn, scope, provider)
             .map_err(|error| {
                 log::error!("action connection lookup failed for {provider}: {error:?}");
                 ERR_STORAGE_UNAVAILABLE.to_string()
             })?
-            .ok_or_else(|| ERR_NO_ACTIVE_CONNECTION.to_string())?
+            .ok_or_else(|| ERR_NO_ACTIVE_CONNECTION.to_string())?;
+        crate::banking::authorize_provider_action(&mut conn, scope, &row, action)?;
+        row
     };
 
     let credentials = state

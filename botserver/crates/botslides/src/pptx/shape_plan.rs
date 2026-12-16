@@ -7,8 +7,10 @@
 //! formatting patch, a shape only the model has is inserted as a clone of its
 //! neighbour, and a shape only the package has is dropped.
 //!
-//! Refused: a new shape on a slide with no ungrouped shape to clone (there is no
-//! XML to derive, and a group's offsets are group coordinates).
+//! Refused: a matched shape missing from the package, or an edit that would
+//! break an animation dependency. A new shape clones the nearest ungrouped
+//! shape; when a slide holds only grouped shapes it is written as a fresh
+//! top-level text box with its own nonvisual id (#4260).
 
 use crate::ooxml::format::diff;
 use crate::ooxml::paragraphs::plan_shape;
@@ -45,18 +47,10 @@ pub fn plan_shapes(
 
     for (model_index, model_shape) in model.shapes.iter().enumerate() {
         let Some(source_index) = mapping.get(model_index).copied().flatten() else {
-            let Some(anchor) = insert_anchor(&mapping, model_index, &source.shapes) else {
-                report.warn(PptxPatchWarning::ShapeInsertUnanchored {
-                    slide: index,
-                    shape: model_index,
-                });
-                return None;
-            };
-            // The clone carries the anchor's `a:xfrm/@rot`; an inserted shape
-            // can only be written when its rotation matches that anchor.
-            let anchor_rotation = source
-                .shapes
-                .get(anchor.index)
+            let anchor = insert_anchor(&mapping, model_index, &source.shapes);
+            let anchor_rotation = anchor
+                .as_ref()
+                .and_then(|anchor| source.shapes.get(anchor.index))
                 .map(|shape| shape.rotation)
                 .unwrap_or(0.0);
             if rotation_differs(anchor_rotation, model_shape.rotation) {
@@ -68,8 +62,8 @@ pub fn plan_shapes(
             }
             report.re_emitted = report.re_emitted.saturating_add(model_shape.paragraphs.len());
             inserted.push(ShapeInsert {
-                anchor: anchor.index,
-                after: anchor.after,
+                anchor: anchor.map(|anchor| anchor.index).unwrap_or(usize::MAX),
+                after: anchor.map(|anchor| anchor.after).unwrap_or(true),
                 paragraphs: model_shape.paragraphs.clone(),
                 geometry: Some(model_shape.rect),
                 format: Some(model_shape.format.clone()),

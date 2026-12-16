@@ -211,6 +211,8 @@ mod followup_read;
 mod followup_rules;
 mod followups;
 mod goal_schedule;
+// #4294-#4300 — growth-plan draft/review/publish/reconcile flow.
+mod growth_plan;
 mod grade_handlers;
 mod grade_status;
 mod grade_store;
@@ -296,6 +298,7 @@ pub use dashboard::*;
 pub use export::*;
 pub use export_types::*;
 pub use goal_schedule::*;
+pub use growth_plan::*;
 pub use grade_handlers::*;
 pub use grade_status::GradeSuggestion;
 pub use hierarchy::HierarchyQuery;

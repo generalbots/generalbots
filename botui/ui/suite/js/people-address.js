@@ -141,9 +141,16 @@
 
     function attach(input) {
         if (!input) return;
-        input.dataset = input.dataset || {};
-        if (input.dataset.peopleAddressBound === "1") return;
-        input.dataset.peopleAddressBound = "1";
+        var bound = typeof input.getAttribute === "function"
+            ? input.getAttribute("data-people-address-bound")
+            : "";
+        if (bound === "1") return;
+        // A native input's `dataset` property is read-only; never assign it.
+        if (typeof input.setAttribute === "function") {
+            input.setAttribute("data-people-address-bound", "1");
+        } else if (input.dataset) {
+            input.dataset.peopleAddressBound = "1";
+        }
         input.addEventListener("keydown", function (event) {
             if (event.key !== "Enter" || event.isComposing) return;
             complete(input);

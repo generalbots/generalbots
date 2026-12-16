@@ -396,7 +396,6 @@ fn apply_goal_item(
                 .values(&kr)
                 .on_conflict_do_nothing()
                 .execute(conn)?;
-        }
     }
     Ok((objective_id, false))
 }
@@ -827,11 +826,7 @@ pub fn publish_plan(
             }
         }
     }
-    if record.items.iter().any(|item| item.item_key.contains(&draft.draft_id.to_string())) {
-        record.items.retain(|item| !item.item_key.contains(&draft.draft_id.to_string()));
-    }
     let approver_id = record.approver_id;
-    let ids_snapshot = record.created_ids.clone();
     // Persist the initial publication intent before touching live apps so a
     // crash after this line resumes instead of creating a second copy.
     {
@@ -918,10 +913,8 @@ pub fn publish_plan(
             draft.draft_id, draft.revision
         ));
     }
-    if !record.notifications_sent > 0 {
-        // Notification preview is separate from consent; nothing is sent here.
-        record.notifications_sent = 0;
-    }
+    // Notification preview is separate from consent; nothing is sent here.
+    record.notifications_sent = 0;
     store::save_publication(conn, context, &record).map_err(GrowthPlanError::from)?;
     draft.publication = record.clone();
     draft.status = match record.status.as_str() {
@@ -931,11 +924,6 @@ pub fn publish_plan(
     };
     draft.updated_at = Utc::now();
     store::save_draft(conn, context, draft).map_err(GrowthPlanError::from)?;
-    let before_consent = if record.consent_kind.as_deref() == Some("publish") {
-        0
-    } else {
-        record.items.len()
-    };
     Ok(PublishResponse {
         publication: record.clone(),
         draft_id: draft.draft_id,
@@ -944,7 +932,7 @@ pub fn publish_plan(
         incomplete: record.incomplete,
         resumable_action: record.resumable_action,
         duplicate_notifications: 0,
-        live_records_before_consent: before_consent,
+        live_records_before_consent: 0,
     })
 }
 
@@ -955,6 +943,3 @@ pub fn recompute_after_subset(
 ) -> Vec<String> {
     apply_subset_selection(draft, subset_keys)
 }
-
-#[allow(dead_code)]
-fn keep_ids_snapshot(_: &std::collections::BTreeMap<String, Uuid>) {}

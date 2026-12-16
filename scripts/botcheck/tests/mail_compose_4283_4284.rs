@@ -37,29 +37,22 @@ fn compose_marks_toggle_instead_of_nesting() {
         "function insertNodeAtOffset(",
         "function updateFormatButtons(",
         "function formatText(command)",
-        "if (!insideBody(range.startContainer, body)",
+        "insideBody(range.startContainer,body)",
+        "insideBody(range.endContainer,body)",
         "if (!(event.ctrlKey || event.metaKey) || event.altKey) return;",
-        "if (key === \"b\" ?",
+        "key === \"b\" ? \"bold\" : key === \"i\" ? \"italic\" : key === \"u\" ? \"underline\"",
         "formatText(command);",
         "window.formatText = formatText;",
         "mailFormatHistory",
         "preventDefault(); event.stopPropagation();",
     ] {
-        if needle == "if (key === \"b\" ?" {
-            require(
-                &compose,
-                "key === \"b\" ? \"bold\" : key === \"i\" ? \"italic\" : key === \"u\" ? \"underline\"",
-                "keyboard shortcuts",
-            );
-        } else {
-            require(&compose, needle, "compose formatting");
-        }
+        require(&compose, needle, "compose formatting");
     }
     reject(&compose, "range.surroundContents(el)", "compose formatting");
     reject(&compose, "range.extractContents()", "compose formatting");
     require(
         &compose,
-        "button.setAttribute(\"aria-pressed\", active[name] ? \"true\" : \"false\");",
+        "button.setAttribute(\"aria-pressed\",active[name]?\"true\":\"false\");",
         "compose formatting",
     );
     let templates = read("botui/ui/suite/mail/mail-templates.js");

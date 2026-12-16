@@ -20,6 +20,12 @@ use axum::{
 };
 use std::sync::Arc;
 
+use deadline_handlers::{
+    handle_approve_eta, handle_task_deadline_detail, handle_task_policy, handle_task_response,
+};
+use redistribution_handlers::{
+    handle_deadline_due_soon, handle_deadline_overdue, handle_deadline_overview,
+};
 use task_api::dependencies::handle_replace_dependencies;
 use task_api::handlers::*;
 use task_api::redistribution_handlers::{
@@ -56,15 +62,10 @@ pub fn configure_tasks_routes() -> Router<Arc<TasksState>> {
         .route("/api/tasks/deadlines/overdue", get(handle_deadline_overdue))
         .route("/api/tasks/deadlines/due-soon", get(handle_deadline_due_soon))
         .route("/api/tasks/deadlines/overview", get(handle_deadline_overview))
-        .route("/api/tasks/:task_id/deadline", get(handle_task_deadline_detail))
-        .route("/api/tasks/:task_id/deadline/policy", post(handle_task_policy))
-        .route("/api/tasks/:task_id/deadline/respond", post(handle_task_response))
-        .route("/api/tasks/:task_id/deadline/eta/approve", post(handle_approve_eta))
-        .route(
-            "/api/tasks/:task_id/redistribution/preview",
-            post(handle_redistribution_preview),
-        )
-        .route("/api/tasks/:task_id/redistribute", post(handle_redistribute))
+        .route("/api/tasks/:id/deadline", get(handle_task_deadline_detail))
+        .route("/api/tasks/:id/deadline/policy", post(handle_task_policy))
+        .route("/api/tasks/:id/deadline/respond", post(handle_task_response))
+        .route("/api/tasks/:id/deadline/eta/approve", post(handle_approve_eta))
         .route(
             TASKS_BY_ID,
             get(handle_get_task)

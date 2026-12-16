@@ -6,6 +6,8 @@ use axum::{
 use std::sync::Arc;
 use uuid::Uuid;
 
+use crate::deadline::resolve_create_deadline;
+use crate::deadline_store::{reconcile_task_reminders, suppress_pending_jobs};
 use crate::scheduler_exec;
 use crate::state::TasksState;
 use crate::task_api::engine::{TaskEngine, TASK_CONFLICT, TASK_NOT_FOUND};
@@ -85,6 +87,36 @@ pub(crate) fn bad_request_response(message: String) -> Response {
     json_error_response(StatusCode::BAD_REQUEST, message)
 }
 
+fn field_error_response(field: &str, message: String) -> Response {
+    (
+        StatusCode::BAD_REQUEST,
+        Json(serde_json::json!({"error": message, "field": field})),
+    )
+        .into_response()
+}
+
+fn deadline_error(error: String) -> Option<Response> {
+    if matches!(
+        error.as_str(),
+        "Invalid due date" | "Unknown time zone" | "Invalid holiday date"
+    ) {
+        Some(field_error_response("due_date", error))
+    } else {
+        None
+    }
+}
+
+fn reconcile_after_change(state: &Arc<TasksState>, task: &crate::types::Task) {
+    match state.pool.get() {
+        Ok(mut conn) => {
+            if let Err(error) = reconcile_task_reminders(&mut conn, task) {
+                log::warn!("Failed to reconcile reminders for task {}: {error}", task.id);
+            }
+        }
+        Err(error) => log::warn!("Failed to get connection for reminder reconcile: {error}"),
+    }
+}
+
 pub async fn handle_create_task(
     State(state): State<Arc<TasksState>>,
     headers: HeaderMap,
@@ -109,6 +141,14 @@ pub async fn handle_create_task(
             Err(reason) => return bad_request_response(reason),
         },
     };
+    let deadline = match resolve_create_deadline(
+        payload.due_date.as_ref(),
+        payload.due_all_day,
+        payload.due_timezone.as_deref(),
+    ) {
+        Ok(deadline) => deadline,
+        Err(error) => return field_error_response("due_date", error),
+    };
 
     match engine.create_task(
         branch_id,
@@ -116,8 +156,11 @@ pub async fn handle_create_task(
         payload.description.as_deref(),
         assignee_id,
         payload.estimated_hours,
+        payload.project_id,
+        &deadline,
     ) {
         Ok(task) => {
+            reconcile_after_change(&state, &task);
             let manifest = TaskManifest::new(&payload.title);
             let persistence = EnginePersistence::new(state.clone());
             if let Err(e) = persistence.save_manifest(task.id, &manifest).await {
@@ -214,6 +257,9 @@ pub async fn handle_cancel_task(
     if let Err(e) = engine.update_task_status(id, branch_id, "cancelled") {
         return engine_error_response(e);
     }
+    if let Ok(mut conn) = state.pool.get() {
+        let _ = suppress_pending_jobs(&mut conn, branch_id, id, "task_cancelled", None);
+    }
 
     let persistence = EnginePersistence::new(state.clone());
     if let Ok(Some(mut manifest)) = persistence.load_manifest(id).await {
@@ -251,8 +297,14 @@ pub async fn handle_update_task(
     }
 
     match engine.update_task(id, branch_id, &payload) {
-        Ok(task) => Json(serde_json::json!({"task": task})).into_response(),
-        Err(e) => engine_error_response(e),
+        Ok(task) => {
+            reconcile_after_change(&state, &task);
+            Json(serde_json::json!({"task": task})).into_response()
+        }
+        Err(e) => match deadline_error(e.clone()) {
+            Some(response) => response,
+            None => engine_error_response(e),
+        },
     }
 }
 
@@ -270,7 +322,10 @@ pub async fn handle_complete_task(
     let engine = TaskEngine::new(state.clone());
 
     match engine.complete_task(id, branch_id) {
-        Ok(task) => Json(serde_json::json!({"task": task})).into_response(),
+        Ok(task) => {
+            reconcile_after_change(&state, &task);
+            Json(serde_json::json!({"task": task})).into_response()
+        }
         Err(e) => engine_error_response(e),
     }
 }
@@ -289,7 +344,10 @@ pub async fn handle_reopen_task(
     let engine = TaskEngine::new(state.clone());
 
     match engine.reopen_task(id, branch_id) {
-        Ok(task) => Json(serde_json::json!({"task": task})).into_response(),
+        Ok(task) => {
+            reconcile_after_change(&state, &task);
+            Json(serde_json::json!({"task": task})).into_response()
+        }
         Err(e) => engine_error_response(e),
     }
 }
@@ -307,6 +365,9 @@ pub async fn handle_delete_task(
     let branch_id = resolve_branch(&state, &headers);
     let engine = TaskEngine::new(state.clone());
 
+    if let Ok(mut conn) = state.pool.get() {
+        let _ = suppress_pending_jobs(&mut conn, branch_id, id, "task_deleted", None);
+    }
     match engine.delete_task(id, branch_id) {
         Ok(()) => Json(serde_json::json!({"status": "deleted"})).into_response(),
         Err(e) => engine_error_response(e),

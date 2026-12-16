@@ -1,3 +1,6 @@
+pub mod banking;
+pub mod banking_core;
+pub mod banking_handlers;
 pub mod http;
 pub mod db;
 pub mod error;
@@ -11,6 +14,7 @@ pub mod handlers_setup;
 pub mod metadata;
 pub mod models;
 pub mod automations;
+pub mod banking_feed;
 pub mod handlers_automations;
 pub mod oauth;
 pub mod providers;

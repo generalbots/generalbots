@@ -62,6 +62,7 @@
    * signatures inside the active composer, preserve the draft/selection and
    * ignore late responses from a composer that was closed or reopened. */
   var signatureRequestSerial = 0;
+  var lastSignatureSelection = null;
   function composeTr(key, fallback) { return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback; }
   function composeSelection() {
     if (typeof window.getSelection === "function") return window.getSelection();
@@ -139,6 +140,7 @@
     button.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
     var retry = function (event) {
       if (event && typeof event.preventDefault === "function") event.preventDefault();
+      if (lastSignatureSelection) restoreComposeSelection(composeSelection(), lastSignatureSelection);
       insertSignature();
     };
     if (typeof button.addEventListener === "function") button.addEventListener("click", retry);
@@ -152,7 +154,7 @@
       status.textContent = message || "";
       if (message) {
         status.setAttribute("data-signature-status", kind || "error");
-        status.appendChild(signatureRetryButton());
+        if (typeof status.appendChild === "function") status.appendChild(signatureRetryButton());
       } else if (typeof status.removeAttribute === "function") {
         status.removeAttribute("data-signature-status");
       }
@@ -197,6 +199,7 @@
     var session = composeSessionToken();
     var selection = composeSelection();
     var savedSelection = saveComposeSelection(body);
+    if (savedSelection) lastSignatureSelection = savedSelection;
     var hasFetch = typeof window.fetch === "function" || typeof fetch === "function";
     if (!hasFetch) {
       showSignatureStatus(composeTr("mail-signature-load-failed", "The signature could not be loaded."), "error");

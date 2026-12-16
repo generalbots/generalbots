@@ -49,6 +49,31 @@
       sessionStorage.getItem("gb_access_token") || localStorage.getItem("gb_access_token");
   }
 
+  function abortError() {
+    var error = new Error("Aborted");
+    error.name = "AbortError";
+    return error;
+  }
+
+  function isAbort(error, signal) {
+    return !!(signal && signal.aborted) || !!(error && error.name === "AbortError");
+  }
+
+  function waitForRetry(delay, signal) {
+    return new Promise(function (resolve, reject) {
+      if (signal && signal.aborted) { reject(abortError()); return; }
+      var timer = setTimeout(function () {
+        if (signal) signal.removeEventListener("abort", onAbort);
+        resolve();
+      }, delay);
+      function onAbort() {
+        clearTimeout(timer);
+        reject(abortError());
+      }
+      if (signal) signal.addEventListener("abort", onAbort, { once: true });
+    });
+  }
+
   async function apiFetch(url, options) {
     options = options || {};
     options.headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
@@ -60,15 +85,17 @@
     return body;
   }
 
-  async function audioBlob(path) {
+  async function audioBlob(path, options) {
+    var signal = options && options.signal;
     var headers = {};
     var token = getToken();
     if (token) headers.Authorization = "Bearer " + token;
     var url = "/api/jukebox/audio?path=" + encodeURIComponent(path);
     var lastError = null;
     for (var attempt = 0; attempt < 3; attempt += 1) {
+      if (signal && signal.aborted) throw abortError();
       try {
-        var response = await fetch(url, { headers: headers, cache: "no-store" });
+        var response = await fetch(url, { headers: headers, cache: "no-store", signal: signal });
         if (!response.ok) {
           var body = await response.json().catch(function () { return {}; });
           var responseError = new Error(body.detail || body.error || "Generated audio is unavailable");
@@ -78,10 +105,15 @@
           return await response.blob();
         }
       } catch (error) {
+        if (isAbort(error, signal)) throw error && error.name === "AbortError" ? error : abortError();
         lastError = error;
         if (attempt === 2) throw error;
       }
-      await new Promise(function (resolve) { setTimeout(resolve, 400 * (attempt + 1)); });
+      try {
+        await waitForRetry(400 * (attempt + 1), signal);
+      } catch (error) {
+        throw error;
+      }
     }
     throw lastError || new Error("Generated audio is unavailable");
   }

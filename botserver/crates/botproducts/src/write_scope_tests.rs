@@ -107,6 +107,8 @@ fn product_request() -> CreateProductRequest {
         stock_quantity: Some(999_999),
         low_stock_threshold: None,
         images: None,
+        status: None,
+        is_active: None,
     }
 }
 

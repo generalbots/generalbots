@@ -3,6 +3,7 @@ use super::*;
 pub async fn list_price_lists(
     State(state): State<Arc<ProductsState>>,
     headers: HeaderMap,
+    Query(query): Query<ListQuery>,
 ) -> Result<Json<Vec<PriceList>>, ApiError> {
     let locale = locale_from_headers(&headers);
     let mut conn = state
@@ -13,16 +14,47 @@ pub async fn list_price_lists(
     let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.pool)
         .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
 
-    let lists: Vec<PriceList> = price_lists::table
+    let mut q = price_lists::table
         .filter(price_lists::branch_id.eq(branch_id))
-        
         .filter(price_lists::is_active.eq(true))
+        .into_boxed();
+    if let Some(currency) = query.currency {
+        let normalized = currency.trim().to_ascii_uppercase();
+        if !normalized.is_empty() && normalized != "ALL" {
+            q = q.filter(price_lists::currency.eq(normalized));
+        }
+    }
+
+    let lists: Vec<PriceList> = q
         .order(price_lists::name.asc())
         .load(&mut conn)
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     Ok(Json(lists))
 }
+
+fn parse_price_list_validity(
+    valid_from: Option<&str>,
+    valid_until: Option<&str>,
+) -> Result<(Option<NaiveDate>, Option<NaiveDate>), ()> {
+    fn parse_date(value: Option<&str>) -> Result<Option<NaiveDate>, ()> {
+        match value.map(str::trim).filter(|text| !text.is_empty()) {
+            None => Ok(None),
+            Some(text) => NaiveDate::parse_from_str(text, "%Y-%m-%d")
+                .map(Some)
+                .map_err(|_| ()),
+        }
+    }
+    let from = parse_date(valid_from)?;
+    let until = parse_date(valid_until)?;
+    if let (Some(from_date), Some(until_date)) = (from, until) {
+        if until_date < from_date {
+            return Err(());
+        }
+    }
+    Ok((from, until))
+}
+
 pub async fn create_price_list(
     State(state): State<Arc<ProductsState>>,
     headers: HeaderMap,
@@ -38,14 +70,11 @@ pub async fn create_price_list(
 
     let id = Uuid::new_v4();
     let now = Utc::now();
-
-    let valid_from = req
-        .valid_from
-        .and_then(|d| chrono::NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
-
-    let valid_until = req
-        .valid_until
-        .and_then(|d| chrono::NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
+    let currency = normalize_currency(req.currency.as_deref(), "USD")
+        .map_err(|_| api_error(&locale, StatusCode::BAD_REQUEST, "error-invalid-value"))?;
+    let (valid_from, valid_until) =
+        parse_price_list_validity(req.valid_from.as_deref(), req.valid_until.as_deref())
+            .map_err(|_| api_error(&locale, StatusCode::BAD_REQUEST, "error-invalid-value"))?;
 
     let price_list = PriceList {
     id,
@@ -55,7 +84,7 @@ pub async fn create_price_list(
     bot_id: bot_for_branch(&state.pool, branch_id),
     branch_id,
     name: req.name,
-    currency: req.currency.unwrap_or_else(|| "USD".to_string()),
+    currency,
     is_active: true,
     valid_from,
     valid_until,
@@ -80,6 +109,7 @@ pub async fn list_inventory_movements(
     Path(product_id): Path<Uuid>,
 ) -> Result<Json<Vec<InventoryMovement>>, ApiError> {
     let locale = locale_from_headers(&headers);
+    let branch_id = verified_branch(&headers, &state.pool).ok_or_else(|| unauthorized(&locale))?;
     let mut conn = state
         .pool
         .get()
@@ -87,6 +117,7 @@ pub async fn list_inventory_movements(
 
     let movements: Vec<InventoryMovement> = inventory_movements::table
         .filter(inventory_movements::product_id.eq(product_id))
+        .filter(inventory_movements::branch_id.eq(branch_id))
         .order(inventory_movements::created_at.desc())
         .limit(100)
         .load(&mut conn)
@@ -139,8 +170,8 @@ pub async fn get_product_stats(
 
     let low_stock_count: i64 = products::table
         .filter(products::branch_id.eq(branch_id))
-        
         .filter(products::is_active.eq(true))
+        .filter(products::stock_quantity.ge(0))
         .filter(products::stock_quantity.le(products::low_stock_threshold))
         .count()
         .get_result(&mut conn)
@@ -164,8 +195,8 @@ pub async fn get_product_stats(
 
     let all_products: Vec<Product> = products::table
         .filter(products::branch_id.eq(branch_id))
-        
         .filter(products::is_active.eq(true))
+        .filter(products::stock_quantity.ge(0))
         .load(&mut conn)
         .unwrap_or_else(|err| {
             log::warn!("failed to load products for stats: {err}");
@@ -174,7 +205,7 @@ pub async fn get_product_stats(
 
     let total_stock_value: f64 = all_products
         .iter()
-        .map(|p| bd_to_f64(&p.price) * p.stock_quantity as f64)
+        .map(|p| finite_stock_value(&p.price, p.stock_quantity))
         .sum();
 
     let stats = ProductStats {
@@ -205,8 +236,8 @@ pub async fn list_low_stock(
 
     let prods: Vec<Product> = products::table
         .filter(products::branch_id.eq(branch_id))
-        
         .filter(products::is_active.eq(true))
+        .filter(products::stock_quantity.ge(0))
         .filter(products::stock_quantity.le(products::low_stock_threshold))
         .order(products::stock_quantity.asc())
         .load(&mut conn)

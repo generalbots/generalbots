@@ -11,6 +11,7 @@ use crate::business_plan::{get_business_plan, put_business_plan};
 
 pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
     Router::new()
+        .merge(super::growth_plan::routes())
         .route(
             "/api/goals/objectives",
             get(list_objectives).post(create_objective),

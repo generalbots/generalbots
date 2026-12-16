@@ -16,6 +16,11 @@ use crate::schema::xrm_contacts;
 use crate::scope::branch_from_jwt;
 use crate::CrateState;
 
+#[path = "contact_identity.rs"]
+mod contact_identity;
+use contact_identity::{find_person, ContactDedupe};
+pub use contact_identity::CreateContactQuery;
+
 fn get_bot_context(state: &CrateState) -> Uuid {
     state.get_bot_context()
 }
@@ -27,8 +32,9 @@ fn db_err<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
 pub async fn create_contact(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    Query(query): Query<CreateContactQuery>,
     Json(req): Json<CreateContactRequest>,
-) -> Result<Json<XrmContact>, (StatusCode, String)> {
+) -> Result<(StatusCode, Json<XrmContact>), (StatusCode, String)> {
     let mut conn = state
         .db_pool
         .get()
@@ -36,32 +42,38 @@ pub async fn create_contact(
 
     let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
 
-    // #1441 A2 — email is the dedupe key inside the branch: creating a second
-    // row for the same person silently split their pipeline in two.
     let email = req
         .email
         .as_deref()
         .map(str::trim)
         .filter(|e| !e.is_empty())
         .map(|e| e.to_lowercase());
-    if let Some(mail) = &email {
-        let existing = find_by_email(&mut conn, branch_id, mail).await;
-        if let Some(found) = existing {
-            audit::record(
-                &state,
-                audit::AuditRecord {
-                    headers: &headers,
-                    branch_id,
-                    entity: "contact",
-                    entity_id: Some(found.id),
-                    action: "create_deduplicated",
-                    before: None,
-                    after: Some(serde_json::json!({ "email": found.email })),
-                    detail: None,
-                },
-            );
-            return Ok(Json(found));
+    // #1441: retain the existing XRM email rule for callers that depend on it.
+    // #4082: People explicitly asks to distinguish people using one mailbox.
+    let existing = match query.dedupe {
+        ContactDedupe::Person => {
+            find_person(&mut conn, branch_id, &req, email.as_deref()).map_err(db_err)?
         }
+        ContactDedupe::Email => match email.as_deref() {
+            Some(mail) => find_by_email(&mut conn, branch_id, mail).await,
+            None => None,
+        },
+    };
+    if let Some(found) = existing {
+        audit::record(
+            &state,
+            audit::AuditRecord {
+                headers: &headers,
+                branch_id,
+                entity: "contact",
+                entity_id: Some(found.id),
+                action: "create_deduplicated",
+                before: None,
+                after: Some(serde_json::json!({ "email": found.email })),
+                detail: None,
+            },
+        );
+        return Ok((StatusCode::OK, Json(found)));
     }
 
     // #3328 — validate the category and inherit its default pipeline/stage.
@@ -135,7 +147,7 @@ pub async fn create_contact(
         },
     );
 
-    Ok(Json(contact))
+    Ok((StatusCode::CREATED, Json(contact)))
 }
 
 async fn find_by_email(

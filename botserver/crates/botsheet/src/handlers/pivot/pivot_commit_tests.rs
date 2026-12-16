@@ -243,12 +243,6 @@ async fn insert_refresh_and_xlsx_reopen_keep_exact_values_and_native_parts() {
         &state,
         json!({
             "sheet_id": "book",
-            "worksheet_index": 0,
-            "worksheet_name": "Sheet1",
-            "source_range": "A1:D4",
-            "rows": ["Region"],
-            "cols": [],
-            "values": [{ "field": "Sales", "agg": "SUM" }],
             "pivot_id": pivot_id,
             "name": "By Region",
             "mode": "refresh",

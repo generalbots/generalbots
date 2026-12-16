@@ -1,13 +1,11 @@
 //! HTTP handlers for the growth-plan flow (#4294, #4297).
 
-use super::assign::{apply_assignment_preview, assign_work};
-use super::cascade::{build_org_units, reconcile_contributions, UnitBuildInput};
-use super::compose::{compose_draft, deep_link_for, intent_key, ComposeInput};
-use super::initiatives::{decompose_work_items, propose_initiatives, InitiativeContext};
+use super::cascade::{reconcile_contributions};
+use super::compose::{compose_draft, deep_link_for, ComposeInput};
 use super::intent::classify_prompt;
 use super::money::resolve_revenue;
 use super::publish::publish_plan;
-use super::review::{bind_approval, build_notifications, build_review, consent_record, ReviewSources};
+use super::review::{bind_approval, build_review, consent_record, ReviewSources};
 use super::store;
 use super::types::*;
 use super::*;
@@ -263,7 +261,7 @@ pub async fn create_growth_plan_draft(
         let key = format!(
             "growth-plan:{}:{}:{}:{}:{}",
             branch_id,
-            parsed.kind_label(),
+            parsed.kind.as_str(),
             request.intent.trim().to_ascii_lowercase(),
             intended_period,
             currency
@@ -355,7 +353,7 @@ pub async fn update_growth_plan_draft(
             .map_err(|error| GoalsError::Database(error.to_string()))?;
         let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
             .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
-        if !review::can_edit_plan(&role) {
+        if !super::review::can_edit_plan(&role) {
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
         if let Some(expected) = edit.expected_revision {
@@ -409,7 +407,7 @@ pub async fn update_growth_plan_draft(
             draft.edits_preserved = true;
         }
         if let Some(keys) = edit.included_initiative_keys.as_ref() {
-            publish::apply_subset_selection(&mut draft, keys);
+            super::publish::apply_subset_selection(&mut draft, keys);
             draft.edits_preserved = true;
         }
         if let Some(work_items) = edit.work_items.as_ref() {
@@ -810,30 +808,4 @@ pub async fn cancel_growth_plan_draft(
     .await
     .map_err(GrowthPlanError::database)??;
     Ok(Json(draft))
-}
-
-// Keep helper imports referenced by the module when preview endpoints are built.
-#[allow(dead_code)]
-fn _preview_helpers(
-    _: &AssignmentRequest,
-    _: &InitiativeContext,
-    _: &InitiativePreviewRequest,
-) -> (AssignmentPreview, Vec<InitiativeProposal>, Vec<WorkItemProposal>, Vec<NotificationPreview>) {
-    (
-        assign_work(&AssignmentRequest {
-            department_id: None,
-            rerun_department_id: None,
-            preserve_department_ids: Vec::new(),
-            work_items: Vec::new(),
-            people: Vec::new(),
-            bookings: Vec::new(),
-            pinned: Vec::new(),
-            locked_task_ids: Vec::new(),
-            week_key: None,
-            due_date: None,
-        }),
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-    )
 }

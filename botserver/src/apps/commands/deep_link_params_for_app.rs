@@ -14,9 +14,38 @@ const SKILLS_FOCUS_PARAM: DeepLinkParam = DeepLinkParam {
     example: "close-monthly-books",
 };
 
+/// The growth-plan deep link opens the exact draft revision and period.
+const GROWTH_PLAN_ID_PARAM: DeepLinkParam = DeepLinkParam {
+    key: "plan_id",
+    description: "growth plan draft id returned by goals.plan.draft",
+    example: "plan-1",
+};
+
+const GROWTH_PLAN_REVISION_PARAM: DeepLinkParam = DeepLinkParam {
+    key: "revision",
+    description: "growth plan draft revision",
+    example: "1",
+};
+
+const GROWTH_PLAN_PERIOD_PARAM: DeepLinkParam = DeepLinkParam {
+    key: "period",
+    description: "growth plan period key",
+    example: "annual-2026",
+};
+
 /// Apps whose declared deep-link params are extended by this module, as
 /// `(app_id, extra params)`. One entry today; the loop keeps the shape.
-const EXTRA_DEEP_LINK_PARAMS: &[(&str, &[DeepLinkParam])] = &[("settings", &[SKILLS_FOCUS_PARAM])];
+const EXTRA_DEEP_LINK_PARAMS: &[(&str, &[DeepLinkParam])] = &[
+    ("settings", &[SKILLS_FOCUS_PARAM]),
+    (
+        "goals",
+        &[
+            GROWTH_PLAN_ID_PARAM,
+            GROWTH_PLAN_REVISION_PARAM,
+            GROWTH_PLAN_PERIOD_PARAM,
+        ],
+    ),
+];
 
 /// Deep-link params for an app id (empty when none are declared).
 ///

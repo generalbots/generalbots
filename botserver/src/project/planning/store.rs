@@ -62,12 +62,13 @@ pub fn remove_draft(id: Uuid) -> Option<PlanningDraft> {
 }
 
 pub fn list_drafts(organization_id: Uuid, owner_id: Uuid, is_admin: bool) -> Vec<PlanningDraftSummary> {
+    let _ = owner_id;
     let guard = lock_drafts()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut rows: Vec<PlanningDraftSummary> = guard
         .values()
-        .filter(|d| is_admin || (d.organization_id == organization_id && d.owner_id == owner_id))
+        .filter(|d| is_admin || d.organization_id == organization_id)
         .map(PlanningDraft::summary)
         .collect();
     rows.sort_by(|a, b| b.id.cmp(&a.id));

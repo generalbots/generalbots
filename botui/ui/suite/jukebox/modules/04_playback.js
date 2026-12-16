@@ -25,9 +25,41 @@
     var updateGenreDisplay = deps.updateGenreDisplay;
     var saveGenre = deps.saveGenre;
     var closeGenreMenu = deps.closeGenreMenu;
+    var disposed = false;
+    var inFlight = Object.create(null);
+    var controllers = [];
+    var controllerSeq = 0;
+
+    function makeController() {
+      if (typeof AbortController !== "function") return null;
+      var entry = { id: (controllerSeq += 1), controller: new AbortController() };
+      controllers.push(entry);
+      return entry;
+    }
+
+    function dropController(entry) {
+      if (!entry) return;
+      var index = controllers.indexOf(entry);
+      if (index !== -1) controllers.splice(index, 1);
+    }
+
+    function abortControllers() {
+      controllers.slice().forEach(function (entry) {
+        try { entry.controller.abort(); } catch (error) { /* already aborted */ }
+      });
+      controllers = [];
+    }
+
+    function isCancelled(error, token) {
+      return disposed || token !== state.token || !!(error && error.name === "AbortError");
+    }
+
+    function isAlive(token) {
+      return !disposed && token === state.token;
+    }
 
     async function generateNext() {
-      if (state.pending || state.queue.length >= BUFFER_TARGET) return;
+      if (disposed || state.pending || state.queue.length >= BUFFER_TARGET) return;
       state.sequence += 1;
       var payload = buildPayload(GENRES[state.genre], state.sequence);
       var requestedGenre = state.genre;
@@ -44,17 +76,19 @@
       setBuffer(t("jukebox-buffering", "BUFFERING") + "…");
       renderQueue();
       setControls();
+      var request = makeController();
       try {
         var created = await apiFetch("/api/jukebox/generate", {
           method: "POST",
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
+          signal: request ? request.controller.signal : undefined
         });
-        if (!state.pending || state.pending.genre !== requestedGenre || token !== state.token) return;
+        if (!isAlive(token) || !state.pending || state.pending.genre !== requestedGenre) return;
         state.pending.job_id = created.job_id;
         state.pending.status = created.status || "queued";
         renderQueue();
       } catch (error) {
-        if (token !== state.token) return;
+        if (isCancelled(error, token)) return;
         if (state.pending && state.pending.genre === requestedGenre) state.pending = null;
         state.retryGenre = requestedGenre;
         showMessage(error.message || "ACE-Step could not start this track.");
@@ -62,16 +96,25 @@
         setBuffer("");
         renderQueue();
         setControls();
+      } finally {
+        dropController(request);
       }
     }
 
     async function pollPending() {
+      if (disposed) return;
       var pending = state.pending;
       if (!pending || !pending.job_id) return;
+      var jobKey = String(pending.job_id);
+      if (inFlight[jobKey]) return;
       var token = state.token;
+      var request = makeController();
+      var flight = { pending: pending, token: token, jobId: jobKey };
+      inFlight[jobKey] = flight;
       try {
-        var result = await apiFetch("/api/jukebox/jobs/" + encodeURIComponent(pending.job_id));
-        if (state.pending !== pending || token !== state.token) return;
+        var options = request ? { signal: request.controller.signal } : {};
+        var result = await apiFetch("/api/jukebox/jobs/" + encodeURIComponent(pending.job_id), options);
+        if (disposed || inFlight[jobKey] !== flight || state.pending !== pending || token !== state.token) return;
         pending.status = result.status;
         if (result.status === "failed") throw new Error(result.error || "Music generation failed");
         if (result.status !== "succeeded") { renderQueue(); return; }
@@ -86,9 +129,9 @@
         renderQueue();
         if (state.stationActive && !state.current) await playNext();
         else if (state.stationActive) generateNext();
-        setControls();
+        if (!disposed) setControls();
       } catch (error) {
-        if (token !== state.token || state.pending !== pending) return;
+        if (disposed || (error && error.name === "AbortError") || inFlight[jobKey] !== flight || token !== state.token || state.pending !== pending) return;
         state.pending = null;
         state.retryGenre = pending.genre;
         showMessage(error.message || "ACE-Step could not finish this track.");
@@ -96,33 +139,45 @@
         setBuffer("");
         renderQueue();
         setControls();
+      } finally {
+        if (inFlight[jobKey] === flight) delete inFlight[jobKey];
+        dropController(request);
       }
     }
 
     async function loadTrack(track, token) {
+      if (!isAlive(token)) return false;
       state.current = track;
       setStatus(track.title.toUpperCase(), "LOADING GENERATED INSTRUMENTAL");
       setBuffer(t("jukebox-loading-track", "LOADING") + "…");
       renderQueue();
       setControls();
-      var blob = await audioBlob(track.path);
-      if (token !== state.token) return false;
-      if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
-      state.objectUrl = URL.createObjectURL(blob);
-      audio.src = state.objectUrl;
-      audio.load();
-      var detail = "ACE-STEP INSTRUMENTAL • " + GENRES[track.genre].label.toUpperCase();
-      var meta = trackDetail(track);
-      if (meta) detail += " • " + meta;
-      setStatus(track.title.toUpperCase(), detail);
-      setBuffer("");
-      state.retryGenre = null;
-      setControls();
-      return true;
+      var request = makeController();
+      try {
+        var blob = await audioBlob(track.path, request ? { signal: request.controller.signal } : undefined);
+        if (!isAlive(token)) return false;
+        if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+        state.objectUrl = URL.createObjectURL(blob);
+        audio.src = state.objectUrl;
+        audio.load();
+        var detail = "ACE-STEP INSTRUMENTAL • " + GENRES[track.genre].label.toUpperCase();
+        var meta = trackDetail(track);
+        if (meta) detail += " • " + meta;
+        setStatus(track.title.toUpperCase(), detail);
+        setBuffer("");
+        state.retryGenre = null;
+        setControls();
+        return true;
+      } catch (error) {
+        if (isCancelled(error, token)) return false;
+        throw error;
+      } finally {
+        dropController(request);
+      }
     }
 
     async function playNextInternal(forceReady) {
-      if (!state.stationActive) return;
+      if (disposed || !state.stationActive) return;
       if (!forceReady && !state.primed && state.queue.length < BUFFER_TARGET) {
         setStatus("BUILDING PLAYLIST RESERVE",
           state.queue.length + " OF " + BUFFER_TARGET + " INSTRUMENTALS READY");

@@ -11,6 +11,7 @@ pub fn configure() -> Router<Arc<AppState>> {
         .route("/api/banking/platforms", get(handlers::list_platforms))
         .route("/api/banking/reconcile", post(handlers::reconcile))
         .route("/api/banking/reports", get(handlers::get_report))
+        .route("/api/banking/reports/:id", get(accounts_pix::download_report))
         .route("/api/banking/reconcile/pairs", get(handlers::list_reconcile_pairs))
         .route("/api/banking/reconcile/match", post(handlers::manual_match))
         .route("/api/banking/reconcile/matches", get(handlers::list_manual_matches))

@@ -105,7 +105,9 @@ pub async fn list_products(
     }
 
     if let Some(true) = query.low_stock {
-        q = q.filter(products::stock_quantity.le(products::low_stock_threshold));
+        q = q
+            .filter(products::stock_quantity.ge(0))
+            .filter(products::stock_quantity.le(products::low_stock_threshold));
     }
 
     if let Some(search) = query.search {

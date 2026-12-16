@@ -23,8 +23,10 @@ use super::plan::{
     GeometryPx, ShapeInsert, SlideStructure, TableCellPlan, TableColumnPlan, TableGridPatch,
     TableGridPlan, TableRowPlan,
 };
-use super::scan::{attribute_text, attribute_value_range, escape_xml, find_open, paragraphs};
+use super::scan::{attribute_text, escape_xml, find_open, paragraphs};
 use super::table::TableFrame;
+use super::timing::scan_timing;
+use super::xml::{attr_unprefixed, Document};
 
 /// Every structural splice of one slide part.
 pub(crate) fn slide_structure_edits(
@@ -35,6 +37,7 @@ pub(crate) fn slide_structure_edits(
     let mut seq = 0usize;
     let shapes = super::scan::scan_shapes(xml);
     let tables = super::table::scan_tables(xml);
+    let timing = scan_timing(xml);
 
     for removed in &structure.shapes.removed {
         let shape = shapes.get(*removed).ok_or_else(|| {
@@ -43,29 +46,43 @@ pub(crate) fn slide_structure_edits(
                 structure.part
             )
         })?;
+        if shape.id.is_some_and(|id| timing.is_animated(id)) {
+            return Err(format!(
+                "{}: shape {removed} is an animation target and cannot be removed",
+                structure.part
+            ));
+        }
         edits.push(Edit::new(shape.start, shape.end, String::new(), seq));
         seq = seq.saturating_add(1);
     }
-    let base_id = next_shape_id(xml);
+    let base_id = next_shape_id(xml, &timing);
     for (index, insert) in structure.shapes.inserted.iter().enumerate() {
-        let anchor = shapes.get(insert.anchor).ok_or_else(|| {
-            format!(
-                "{}: no shape {} to clone for a new shape",
-                structure.part, insert.anchor
-            )
-        })?;
-        let template = xml.get(anchor.start..anchor.end).ok_or_else(|| {
-            format!(
-                "{}: shape {} is outside the slide XML",
-                structure.part, insert.anchor
-            )
-        })?;
         let id = base_id.saturating_add(index as u32).saturating_add(1);
-        let rendered = render_shape(template, insert, id)?;
-        let position = if insert.after {
-            anchor.end
+        let (rendered, position) = if insert.anchor == usize::MAX {
+            let template = fresh_text_template();
+            let rendered = render_shape(&template, insert, id)?;
+            let position = sp_tree_insert_position(xml)?;
+            (rendered, position)
         } else {
-            anchor.start
+            let anchor = shapes.get(insert.anchor).ok_or_else(|| {
+                format!(
+                    "{}: no shape {} to clone for a new shape",
+                    structure.part, insert.anchor
+                )
+            })?;
+            let template = xml.get(anchor.start..anchor.end).ok_or_else(|| {
+                format!(
+                    "{}: shape {} is outside the slide XML",
+                    structure.part, insert.anchor
+                )
+            })?;
+            let rendered = render_shape(template, insert, id)?;
+            let position = if insert.after {
+                anchor.end
+            } else {
+                anchor.start
+            };
+            (rendered, position)
         };
         edits.push(Edit::insert(position, rendered, seq));
         seq = seq.saturating_add(1);
@@ -83,8 +100,29 @@ pub(crate) fn slide_structure_edits(
     Ok(edits)
 }
 
-/// The highest `p:cNvPr/@id` of the part: a cloned shape must not repeat it.
-fn next_shape_id(xml: &str) -> u32 {
+/// The highest nonvisual shape id (including group ids and timing targets) of
+/// the part: a cloned shape must not repeat it or steal an effect (#4260).
+fn next_shape_id(xml: &str, timing: &super::timing::TimingInfo) -> u32 {
+    let mut highest = 1u32;
+    if let Ok(document) = Document::parse(xml) {
+        for element in &document.elements {
+            if element.local != "cNvPr" {
+                continue;
+            }
+            if let Some(id) = attr_unprefixed(element, "id")
+                .and_then(|id| id.trim().parse::<u32>().ok())
+            {
+                highest = highest.max(id);
+            }
+        }
+    }
+    for id in timing.targets.iter().chain(timing.builds.iter()) {
+        highest = highest.max(*id);
+    }
+    highest.max(next_shape_id_legacy(xml))
+}
+
+fn next_shape_id_legacy(xml: &str) -> u32 {
     let mut highest = 1u32;
     let mut cursor = 0;
     while let Some(at) = find_open(xml, cursor, "<p:cNvPr") {
@@ -98,6 +136,29 @@ fn next_shape_id(xml: &str) -> u32 {
         cursor = at + tag_end + 1;
     }
     highest
+}
+
+fn fresh_text_template() -> String {
+    "<p:sp><p:nvSpPr><p:cNvPr id=\"1\" name=\"Shape\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>\
+     <p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"12700\" cy=\"12700\"/></a:xfrm>\
+     <a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>\
+     <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t></a:t></a:r></a:p></p:txBody></p:sp>"
+        .to_string()
+}
+
+fn sp_tree_insert_position(xml: &str) -> Result<usize, String> {
+    if let Ok(document) = Document::parse(xml) {
+        for element in &document.elements {
+            if element.local == "spTree" {
+                if let Some(close) = element.close_start {
+                    return Ok(close);
+                }
+                return Ok(element.end);
+            }
+        }
+    }
+    xml.rfind("</p:spTree>")
+        .ok_or_else(|| "the slide has no p:spTree to insert a shape into".to_string())
 }
 
 /// A clone of `template` carrying the model's paragraphs and rectangle.
@@ -228,13 +289,55 @@ fn write_geometry(clone: &str, geometry: GeometryPx) -> Result<String, String> {
 
 /// Gives the clone the next free shape id so the slide holds no duplicates.
 fn assign_id(clone: &str, id: u32) -> String {
+    if let Ok(document) = Document::parse(clone) {
+        for element in &document.elements {
+            if element.local != "cNvPr" {
+                continue;
+            }
+            if let Some(attr) = element
+                .attrs
+                .iter()
+                .find(|attr| attr.prefix.is_empty() && attr.local == "id")
+            {
+                if attr.value_start <= attr.value_end && attr.value_end <= clone.len() {
+                    return format!(
+                        "{}{}{}",
+                        &clone[..attr.value_start],
+                        id,
+                        &clone[attr.value_end..]
+                    );
+                }
+            }
+        }
+    }
     let Some(at) = find_open(clone, 0, "<p:cNvPr") else {
         return clone.to_string();
     };
-    let Some((from, to)) = attribute_value_range(clone, at, "id") else {
+    let Some((from, to)) = attribute_value_range_quoted(clone, at, "id") else {
         return clone.to_string();
     };
     format!("{}{}{}", &clone[..from], id, &clone[to..])
+}
+
+fn attribute_value_range_quoted(
+    xml: &str,
+    tag_start: usize,
+    name: &str,
+) -> Option<(usize, usize)> {
+    let tag_end = xml[tag_start..].find('>')? + tag_start;
+    let tag = &xml[tag_start..tag_end];
+    let start = tag.find(name)?;
+    let rest = &tag[start + name.len()..];
+    let equal = rest.find('=')?;
+    let after_equal = rest[equal + 1..].trim_start();
+    let quote = after_equal.chars().next()?;
+    if quote != '"' && quote != '\'' {
+        return None;
+    }
+    let offset = rest[equal + 1..].len() - after_equal.len();
+    let value_start = tag_start + start + name.len() + equal + 1 + offset + quote.len_utf8();
+    let value_end = xml[value_start..tag_end].find(quote)? + value_start;
+    Some((value_start, value_end))
 }
 
 /// Rebuilds `<a:tblGrid>` and the row list of one frame from cloned slots.

@@ -141,11 +141,15 @@ pub async fn list(
     let bot_uuid = parse_bot_id(&bot_id)?;
     let scope = resolve_scope(&state.pool, &user, bot_uuid)?;
     let mut conn = state.pool.get()?;
-    let records: Result<Vec<Value>, IntegrationError> = repository::list(&mut conn, &scope, false)?
-        .into_iter()
-        .map(|row| record_to_value(row.into_record()))
-        .collect();
-    Ok(Json(serde_json::json!({ "items": records? })))
+    let rows = repository::list(&mut conn, &scope, false)?;
+    let mut items = Vec::with_capacity(rows.len());
+    for row in rows {
+        let connection_id = row.id;
+        let mut value = record_to_value(row.into_record())?;
+        banking_handlers::attach_consent(&mut conn, &scope, connection_id, &mut value);
+        items.push(value);
+    }
+    Ok(Json(serde_json::json!({ "items": items })))
 }
 
 /// GET /api/bots/:bot_id/integration-connections/:connection_id
@@ -160,7 +164,9 @@ pub async fn get_one(
     let mut conn = state.pool.get()?;
     let stored =
         repository::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?;
-    Ok(Json(record_to_value(stored.into_record())?))
+    let mut value = record_to_value(stored.into_record())?;
+    banking_handlers::attach_consent(&mut conn, &scope, connection_uuid, &mut value);
+    Ok(Json(value))
 }
 
 /// DELETE /api/bots/:bot_id/integration-connections/:connection_id

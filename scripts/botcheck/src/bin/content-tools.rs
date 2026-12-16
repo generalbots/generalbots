@@ -817,7 +817,7 @@ mod catalog {
     fn category_order() -> Vec<&'static str> {
         vec![
             "featured", "llm", "productivity", "developer", "startups",
-            "small_business", "finance", "social_messaging", "lifestyle",
+            "small_business", "finance", "banking", "social_messaging", "lifestyle",
         ]
     }
 
@@ -830,6 +830,7 @@ mod catalog {
             "startups" => "Startups",
             "small_business" => "Small Business",
             "finance" => "Finance",
+            "banking" => "Banking",
             "social_messaging" => "Social & Messaging",
             "lifestyle" => "Lifestyle",
             other => other,

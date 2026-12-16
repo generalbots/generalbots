@@ -1,6 +1,8 @@
 pub(crate) use super::{
-    DependencyType, Project, ProjectSettings, ProjectStatus, ProjectTask, Resource,
-    ResourceAssignment, ResourceType, TaskDependency, TaskPriority, TaskStatus, TaskType, Weekday,
+    AssignmentMeta, DependencyType, Project, ProjectSettings, ProjectStatus, ProjectTask,
+    Resource, ResourceAssignment, ResourceMeta, ResourceType, ScheduleDirection, SourceIdentity,
+    TaskConstraintType, TaskDependency, TaskMeta, TaskMode, TaskPriority, TaskStatus, TaskType,
+    Weekday, WorkingWindow, RESOURCE_UNITS_PERCENT_VERSION,
 };
 pub(crate) use chrono::Utc;
 pub(crate) use serde::{Deserialize, Serialize};
@@ -86,6 +88,8 @@ pub struct ImportError {
 
 #[derive(Debug, Clone, Deserialize)]
 struct MsProjectXml {
+    #[serde(rename = "UID", default)]
+    uid: Option<i64>,
     #[serde(rename = "Name", default)]
     name: Option<String>,
     #[serde(rename = "Title", default)]
@@ -313,6 +317,16 @@ struct MsProjectTask {
     summary: Option<bool>,
     #[serde(rename = "Critical", default)]
     critical: Option<bool>,
+    #[serde(rename = "Manual", default)]
+    manual: Option<bool>,
+    #[serde(rename = "ConstraintType", default)]
+    constraint_type: Option<i32>,
+    #[serde(rename = "ConstraintDate", default)]
+    constraint_date: Option<String>,
+    #[serde(rename = "Deadline", default)]
+    deadline: Option<String>,
+    #[serde(rename = "ElapsedDuration", default)]
+    elapsed_duration: Option<bool>,
     #[serde(rename = "Notes", default)]
     notes: Option<String>,
     #[serde(rename = "PredecessorLink", default)]

@@ -468,14 +468,9 @@ pub fn evaluate_redistribution(
             .max_capacity_ratio
             .map(|ratio| weekly * ratio.clamp(0.0, 1.0))
             .unwrap_or(weekly);
-        if free_before + 0.001 < required_hours || free_before > limit + 0.001 && free_before < required_hours {
-            excluded.push(ExcludedCandidate {
-                user_id: candidate.user_id,
-                reason: ExclusionReason::Overloaded,
-            });
-            continue;
-        }
-        if free_before + 0.001 < required_hours {
+        if free_before + 0.001 < required_hours
+            || (committed + required_hours) > limit + 0.001
+        {
             excluded.push(ExcludedCandidate {
                 user_id: candidate.user_id,
                 reason: ExclusionReason::Overloaded,

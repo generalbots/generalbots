@@ -438,3 +438,6 @@ mod mcp_client_config;
 mod tool_authorization;
 mod with_config;
 mod validate_stdio_command;
+mod protocol;
+
+pub use protocol::{discover_tools, invoke_tool_remote};

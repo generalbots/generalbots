@@ -68,13 +68,13 @@ fn is_milestone(task: &Task) -> bool {
 }
 
 pub fn task_duration_days(task: &Task) -> Option<i64> {
-    if is_milestone(task) {
-        return Some(1);
-    }
     if let Some(value) = task.duration_days {
         if value > 0 {
             return Some(value.max(1));
         }
+    }
+    if is_milestone(task) {
+        return Some(0);
     }
     let start = task.start_date.as_deref().and_then(day_number);
     let end = task.end_date.as_deref().and_then(day_number);
@@ -85,20 +85,20 @@ pub fn task_duration_days(task: &Task) -> Option<i64> {
 }
 
 pub fn duration_of(task: &Task) -> i64 {
-    let mut value = task.duration_days.map(|value| value as f64);
-    if !value.map(|value| value > 0.0).unwrap_or(false) {
-        let start = task.start_date.as_deref().and_then(day_number);
-        let end = task.end_date.as_deref().and_then(day_number);
-        value = Some(match (start, end) {
-            (Some(start), Some(end)) if end >= start => (end - start + 1) as f64,
-            _ => 1.0,
-        });
+    if let Some(value) = task.duration_days {
+        if value > 0 {
+            return value.max(1);
+        }
     }
     if is_milestone(task) {
-        value = Some(1.0);
+        return 0;
     }
-    let value = value.unwrap_or(1.0).round() as i64;
-    value.max(1)
+    let start = task.start_date.as_deref().and_then(day_number);
+    let end = task.end_date.as_deref().and_then(day_number);
+    match (start, end) {
+        (Some(start), Some(end)) if end >= start => end - start + 1,
+        _ => 1,
+    }
 }
 
 pub fn days_label(days: f64) -> String {

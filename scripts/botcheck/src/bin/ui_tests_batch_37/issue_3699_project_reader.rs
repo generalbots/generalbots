@@ -229,8 +229,17 @@ fn mpp_reader_mapping_warnings_limits_and_panic_free_contracts() {
         .find_iter(&support_matrix)
         .count();
     assert_eq!(
-        status_count, 7,
-        "all known MPP generations remain explicitly unsupported"
+        status_count, 6,
+        "older and unverified MPP generations remain explicitly unsupported"
+    );
+    assert!(
+        matches(&support_matrix, r#"id: "MPP14""#)
+            && matches(&support_matrix, r#"status: "supported""#),
+        "MPP14 is the tested readable generation"
+    );
+    assert!(
+        !matches(&support_matrix, r#"write: true"#),
+        "the reader does not advertise native write support"
     );
     require_text(
         &support_matrix,

@@ -267,16 +267,17 @@ pub fn apply_turn(
     roster_update: Option<RosterSnapshot>,
 ) -> Result<Option<QuestionAnswer>, String> {
     let analysis = parse_brief(message);
+    if analysis.operation == BriefOperation::ReadOnlyQuestion {
+        let answer = answer_question(draft, message);
+        return Ok(Some(answer));
+    }
     if let Some(roster) = roster_update {
         draft.inputs.roster_supplied = true;
         draft.roster = Some(roster);
         draft.revision = draft.revision.saturating_add(1);
     }
     match &analysis.operation {
-        BriefOperation::ReadOnlyQuestion => {
-            let answer = answer_question(draft, message);
-            return Ok(Some(answer));
-        }
+        BriefOperation::ReadOnlyQuestion => Ok(None),
         BriefOperation::CreateOrUpdateDraft => {
             if analysis.inputs.start_date.is_some() {
                 draft.inputs.start_date = analysis.inputs.start_date;

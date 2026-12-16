@@ -36,6 +36,15 @@ fn map_error(error: String) -> ResponseError {
     if let Some(detail) = error.strip_prefix("invalid_request:") {
         return invalid(detail.trim().to_string());
     }
+    if error == providers::ERR_NO_ACTIVE_CONNECTION || error == providers::ERR_CONSENT_INACTIVE {
+        return static_error(StatusCode::FORBIDDEN, "Connection or banking consent is not active");
+    }
+    if error == providers::ERR_ACTION_NOT_READ_ONLY {
+        return static_error(
+            StatusCode::FORBIDDEN,
+            "Banking feed connections are read-only",
+        );
+    }
     if error == providers::ERR_VAULT_UNAVAILABLE {
         return static_error(
             StatusCode::SERVICE_UNAVAILABLE,

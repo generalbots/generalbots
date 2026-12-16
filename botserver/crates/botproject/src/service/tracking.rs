@@ -44,7 +44,7 @@ impl ProjectService {
             let mut updated_project = project;
             updated_project.status_date = Some(status);
             updated_project.updated_at = Utc::now();
-            self.update_project(updated_project).await;
+            let _ = self.update_project(updated_project).await;
         }
         let updated = self
             .update_task(task)
@@ -68,7 +68,7 @@ impl ProjectService {
         let changed_set: std::collections::HashSet<Uuid> = changed.iter().copied().collect();
         for task in tasks {
             if changed_set.contains(&task.id) {
-                self.update_task(task).await;
+                let _ = self.update_task(task).await;
             }
         }
         project.status_date = Some(status_date);

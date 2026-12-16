@@ -318,32 +318,6 @@ pub fn calculate_schedule(
         .max()
         .unwrap_or(origin);
 
-    let mut late: HashMap<Uuid, NaiveDate> = HashMap::new();
-    for id in processed.iter().chain(cycles.iter()) {
-        let Some((start, finish)) = early.get(id).copied() else {
-            continue;
-        };
-        let elapsed = elapsed_map.get(id).copied().unwrap_or(0);
-        let late_finish = if cycles.contains(id) {
-            finish
-        } else {
-            project_finish
-        };
-        let late_start = start_from_finish(&calendar, late_finish, elapsed);
-        let _ = start;
-        late.insert(*id, late_finish);
-        late.insert(
-            *id,
-            if late_start > late_finish {
-                late_finish
-            } else {
-                late_start
-            },
-        );
-        // Store late_start under a composite key via late_start_map.
-    }
-
-    // Separate map keeps late_start explicit.
     let mut late_starts: HashMap<Uuid, NaiveDate> = HashMap::new();
     let mut late_finishes: HashMap<Uuid, NaiveDate> = HashMap::new();
     for id in processed.iter().chain(cycles.iter()) {
@@ -388,15 +362,16 @@ pub fn calculate_schedule(
             late_starts.insert(edge.pred, new_start);
         }
     }
-    let _ = late;
-
     let mut critical: Vec<Uuid> = Vec::new();
     let mut near_critical: Vec<Uuid> = Vec::new();
     let mut entries: Vec<TaskScheduleEntry> = Vec::new();
     let mut work_hours_by_task: HashMap<Uuid, f32> = HashMap::new();
     let mut total_work_hours = 0.0_f32;
 
-    for id in order.iter().chain(cycles.iter().filter(|id| !order.contains(id))) {
+    for id in order
+        .iter()
+        .chain(cycles.iter().filter(|id| !order.contains(*id)))
+    {
         let Some(task) = by_id.get(id).copied() else {
             continue;
         };
@@ -542,6 +517,7 @@ pub fn calculate_schedule(
     });
     let near_critical_path: Vec<Uuid> = near_critical;
     let _ = critical;
+
 
     let mut discipline_hours: HashMap<String, f32> = HashMap::new();
     let mut unstaffed_by_discipline: HashMap<String, f32> = HashMap::new();

@@ -239,7 +239,7 @@ fn committed_json(outcome: commit::CommitOutcome, result: Value) -> Value {
 pub async fn handle_pivot(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
-    Json(req): Json<PivotRequest>,
+    Json(mut req): Json<PivotRequest>,
 ) -> Result<Json<Value>, PivotFailure> {
     let user_id = resolve_user_id(user.as_deref())?;
     if req.sheet_id.trim().is_empty() {
@@ -280,6 +280,9 @@ pub async fn handle_pivot(
         return Ok(Json(committed_json(outcome, json!({}))));
     }
 
+    if matches!(mode.as_str(), "update" | "refresh") {
+        commit_support::hydrate_saved_pivot_request(&sheet, &mut req);
+    }
     let (worksheet_index, worksheet) =
         resolve_worksheet(&sheet, req.worksheet_index, req.worksheet_name.as_deref())?;
     let plan = resolve_plan(&req, worksheet_index, &worksheet.name, worksheet)?;

@@ -89,7 +89,20 @@ fn aircraft_template() -> Vec<TemplateEntry> {
 
 fn generic_template(domain: &str) -> Vec<TemplateEntry> {
     use PlanningTaskKind::{Milestone, Summary, Work};
-    let label = if domain == "construction" { "Construction" } else if domain == "software" { "Software" } else { "Delivery" };
+    let label = if domain == "construction" {
+        "Construction"
+    } else if domain == "software" {
+        "Software"
+    } else {
+        "Delivery"
+    };
+    let completion_name = if domain == "construction" {
+        "Construction completion gate"
+    } else if domain == "software" {
+        "Software completion gate"
+    } else {
+        "Delivery completion gate"
+    };
     let disciplines: &'static [&'static str] = if domain == "construction" {
         &["civil", "site"]
     } else if domain == "software" {
@@ -97,6 +110,7 @@ fn generic_template(domain: &str) -> Vec<TemplateEntry> {
     } else {
         &["delivery"]
     };
+    let _ = label;
     vec![
         TemplateEntry { wbs: "1", name: "Initiation", kind: Summary, duration_days: 0, lead_time_days: 0, disciplines: &[], deliverable: "Approved scope", predecessors: &[], gate: false },
         TemplateEntry { wbs: "1.1", name: "Scope and requirements", kind: Work, duration_days: 10, lead_time_days: 0, disciplines, deliverable: "Scope baseline", predecessors: &[], gate: false },
@@ -106,8 +120,8 @@ fn generic_template(domain: &str) -> Vec<TemplateEntry> {
         TemplateEntry { wbs: "2.2", name: "Workstream B", kind: Work, duration_days: 15, lead_time_days: 0, disciplines, deliverable: "Workstream B output", predecessors: &["1.2"], gate: false },
         TemplateEntry { wbs: "2.3", name: "Delivery review gate", kind: Milestone, duration_days: 0, lead_time_days: 0, disciplines, deliverable: "Review record", predecessors: &["2.1", "2.2"], gate: true },
         TemplateEntry { wbs: "3", name: "Handover", kind: Summary, duration_days: 0, lead_time_days: 0, disciplines: &[], deliverable: "Handover package", predecessors: &[], gate: false },
-        TemplateEntry { wbs: "3.1", name: "Acceptance and handover", kind: Work, duration_days: 5, lead_time_days: 0, disciplines, deliverable: "Acceptance record", predecessors: &["2.3"], gate: false },
-        TemplateEntry { wbs: "3.2", name: format!("{label} completion gate").leak(), kind: Milestone, duration_days: 0, lead_time_days: 0, disciplines, deliverable: "Completion record", predecessors: &["3.1"], gate: true },
+        TemplateEntry { wbs: "3.1", name: if domain == "construction" { "Construction acceptance and handover" } else if domain == "software" { "Software acceptance and handover" } else { "Acceptance and handover" }, kind: Work, duration_days: 5, lead_time_days: 0, disciplines, deliverable: "Acceptance record", predecessors: &["2.3"], gate: false },
+        TemplateEntry { wbs: "3.2", name: completion_name, kind: Milestone, duration_days: 0, lead_time_days: 0, disciplines, deliverable: "Completion record", predecessors: &["3.1"], gate: true },
     ]
 }
 
@@ -138,17 +152,9 @@ pub fn generate_template(seed: &str, inputs: &PlanningInputs) -> Vec<PlanningTas
     } else {
         generic_template(&inputs.domain)
     };
-    let calendar_days = if inputs.domain == "aircraft" {
-        aircraft_template().len() as u32
-    } else {
-        entries.len() as u32
-    };
-    let _ = calendar_days;
     let template_span = phase_duration_hint(&entries).max(1);
     let target_days = if let Some(months) = inputs.horizon_months {
-        let hours_per_day = 8.0_f32;
         let months_days = ((f64::from(months) * 30.4375) as f32 * 5.0 / 7.0).max(1.0);
-        let _ = hours_per_day;
         months_days.round() as u32
     } else {
         template_span

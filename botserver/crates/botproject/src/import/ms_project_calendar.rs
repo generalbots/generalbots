@@ -85,6 +85,9 @@ pub(super) struct CalendarSummary {
     pub other_calendars: Vec<String>,
     /// Resources pointing at a calendar other than the project calendar.
     pub resource_calendars: usize,
+    /// #4277 — explicit split-shift/overnight working windows for the selected
+    /// calendar (inherited from its base calendar when not declared).
+    pub working_windows: Vec<WorkingWindow>,
     /// The calendar's working times did not match `HoursPerDay`.
     pub hours_mismatch: Option<(f32, f32)>,
     /// A working weekday is shorter than the project's hours per day.
@@ -158,11 +161,15 @@ impl CalendarSummary {
             .iter()
             .filter(|uid| Some(**uid) != selected_uid)
             .count();
+        let working_windows = selected
+            .map(|calendar| resolve_working_windows(list, calendar))
+            .unwrap_or_default();
         Self {
             uid: selected_uid,
             name: selected.and_then(|calendar| calendar.name.clone()),
             hours_per_day,
             working_days,
+            working_windows,
             exception_count,
             other_calendars,
             resource_calendars,
@@ -170,6 +177,53 @@ impl CalendarSummary {
             partial_week,
         }
     }
+}
+
+fn resolve_working_windows(
+    list: &[MsProjectCalendar],
+    calendar: &MsProjectCalendar,
+) -> Vec<WorkingWindow> {
+    let own = calendar
+        .week_days
+        .as_ref()
+        .map(|week| &week.week_day[..])
+        .unwrap_or(&[]);
+    if own.is_empty() {
+        return resolve_base(list, calendar)
+            .map(|base| resolve_working_windows(list, base))
+            .unwrap_or_default();
+    }
+    let mut windows = Vec::new();
+    for day in own {
+        let Some(weekday) = day.day_type.and_then(weekday_from_ms) else {
+            continue;
+        };
+        let explicitly_working = match day.day_working {
+            Some(value) => value != 0,
+            None => day.working_times.is_some(),
+        };
+        if !explicitly_working {
+            continue;
+        }
+        if let Some(times) = &day.working_times {
+            for span in &times.working_time {
+                let from = span.from_time.as_deref().and_then(clock_minutes);
+                let to = span.to_time.as_deref().and_then(clock_minutes);
+                if let (Some(start), Some(raw_end)) = (from, to) {
+                    if start < 0 || start >= 1440 || raw_end <= start && raw_end != 0 {
+                        continue;
+                    }
+                    let end = if raw_end == 0 { 1440 } else { raw_end };
+                    windows.push(WorkingWindow {
+                        weekday,
+                        start_minute: start as u32,
+                        end_minute: end as u32,
+                    });
+                }
+            }
+        }
+    }
+    windows
 }
 
 fn select_calendar<'a>(

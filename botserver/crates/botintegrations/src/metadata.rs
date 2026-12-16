@@ -28,6 +28,12 @@ const ALLOWED_METADATA_KEYS: &[&str] = &[
     "error_code",
     "credential_version",
     "expires_at",
+    "method",
+    "action",
+    "environment",
+    "institution",
+    "account_count",
+    "consent_revision",
 ];
 
 fn key_is_sensitive(key: &str) -> bool {

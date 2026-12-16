@@ -71,17 +71,32 @@ pub fn patch_rich_paragraph(
         }
     }
 
+    let insertion_side = if changed_start == changed_end {
+        marker_insertion_side(source, changed_start)
+    } else {
+        InsertionSide::Default
+    };
+    if insertion_side == InsertionSide::Ambiguous {
+        return RichPatchResult::Refuse;
+    }
     let target_index = if changed_start < changed_end {
         run_ranges
             .iter()
             .position(|(start, end)| changed_start < *end && changed_end > *start)
     } else {
-        choose_insertion_run(source, xml, &run_ranges, changed_start)
+        choose_insertion_run(
+            source,
+            xml,
+            &run_ranges,
+            changed_start,
+            insertion_side,
+        )
     };
-    let Some(target_index) = target_index else {
-        return RichPatchResult::Refuse;
-    };
-    if source.runs[target_index].protected {
+    if let Some(index) = target_index {
+        if source.runs[index].protected {
+            return RichPatchResult::Refuse;
+        }
+    } else if insertion_side == InsertionSide::Default {
         return RichPatchResult::Refuse;
     }
 
@@ -119,12 +134,46 @@ pub fn patch_rich_paragraph(
             );
         }
         let mut out = prefix_chars;
-        if run_index == target_index {
+        if target_index == Some(run_index) {
             out.extend(desired_middle.iter().cloned());
         }
         out.extend(suffix_chars);
         let _ = run;
         outputs.push(out);
+    }
+
+    let mut extra_splice: Option<FidelitySplice> = None;
+    if target_index.is_none() && !desired_middle.is_empty() {
+        let marker_position = match insertion_side {
+            InsertionSide::BeforeMarker => source
+                .markers
+                .iter()
+                .filter(|marker| marker.offset == changed_start && is_start_marker(&marker.name))
+                .map(|marker| marker.xml_start)
+                .min(),
+            InsertionSide::AfterMarker => source
+                .markers
+                .iter()
+                .filter(|marker| marker.offset == changed_start && is_end_marker(&marker.name))
+                .map(|marker| marker.xml_end)
+                .max(),
+            _ => None,
+        };
+        let Some(position) = marker_position else {
+            return RichPatchResult::Refuse;
+        };
+        let template = source
+            .runs
+            .iter()
+            .find(|run| !run.protected)
+            .map(|run| (run.open_tag.as_str(), run.rpr.as_deref(), run.style));
+        let (open_tag, rpr, style) = template.unwrap_or(("<w:r>", None, CharStyle::default()));
+        let replacement = build_runs_xml(open_tag, rpr, style, &desired_middle);
+        extra_splice = Some(FidelitySplice {
+            start: position,
+            end: position,
+            replacement,
+        });
     }
 
     for (run, out) in source.runs.iter().zip(outputs.iter()) {
@@ -164,8 +213,58 @@ pub fn patch_rich_paragraph(
             });
         }
     }
+    if let Some(splice) = extra_splice {
+        splices.push(splice);
+    }
     splices.sort_by_key(|splice| splice.start);
     RichPatchResult::Splices(splices)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum InsertionSide {
+    Default,
+    BeforeMarker,
+    AfterMarker,
+    Ambiguous,
+}
+
+fn marker_local(name: &str) -> &str {
+    name.rsplit_once(':').map(|(_, local)| local).unwrap_or(name)
+}
+
+fn is_start_marker(name: &str) -> bool {
+    matches!(
+        marker_local(name),
+        "bookmarkStart"
+            | "commentRangeStart"
+            | "footnoteReference"
+            | "endnoteReference"
+            | "fldChar"
+            | "moveFromRangeStart"
+            | "moveToRangeStart"
+            | "customXmlInsRangeStart"
+    )
+}
+
+fn is_end_marker(name: &str) -> bool {
+    matches!(marker_local(name), "bookmarkEnd" | "commentRangeEnd")
+}
+
+fn marker_insertion_side(source: &SourceParagraph, position: usize) -> InsertionSide {
+    let before = source
+        .markers
+        .iter()
+        .any(|marker| marker.offset == position && is_start_marker(&marker.name));
+    let after = source
+        .markers
+        .iter()
+        .any(|marker| marker.offset == position && is_end_marker(&marker.name));
+    match (before, after) {
+        (true, true) => InsertionSide::Ambiguous,
+        (true, false) => InsertionSide::BeforeMarker,
+        (false, true) => InsertionSide::AfterMarker,
+        (false, false) => InsertionSide::Default,
+    }
 }
 
 fn choose_insertion_run(
@@ -173,7 +272,25 @@ fn choose_insertion_run(
     xml: &str,
     ranges: &[(usize, usize)],
     position: usize,
+    side: InsertionSide,
 ) -> Option<usize> {
+    if side == InsertionSide::BeforeMarker {
+        return ranges
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(_, (_, end))| *end == position)
+            .map(|(index, _)| index)
+            .filter(|index| !source.runs[*index].protected);
+    }
+    if side == InsertionSide::AfterMarker {
+        return ranges
+            .iter()
+            .enumerate()
+            .find(|(_, (start, _))| *start == position)
+            .map(|(index, _)| index)
+            .filter(|index| !source.runs[*index].protected);
+    }
     for (index, (start, end)) in ranges.iter().enumerate() {
         if *start < position && position < *end {
             return Some(index);
@@ -356,6 +473,20 @@ fn escape_xml(text: &str) -> String {
 }
 
 fn rebuild_run_xml(run: &SourceRun, out: &[(char, CharStyle)]) -> String {
+    build_runs_xml(
+        &run.open_tag,
+        run.rpr.as_deref(),
+        run.style,
+        out,
+    )
+}
+
+fn build_runs_xml(
+    open_tag: &str,
+    original_rpr: Option<&str>,
+    source_style: CharStyle,
+    out: &[(char, CharStyle)],
+) -> String {
     let mut groups: Vec<(String, CharStyle)> = Vec::new();
     for (ch, style) in out {
         if let Some(last) = groups.last_mut() {
@@ -371,8 +502,8 @@ fn rebuild_run_xml(run: &SourceRun, out: &[(char, CharStyle)]) -> String {
         if text.is_empty() {
             continue;
         }
-        let rpr = modified_rpr(run, style);
-        xml.push_str(&run.open_tag);
+        let rpr = modified_rpr(original_rpr, source_style, style);
+        xml.push_str(open_tag);
         xml.push_str(&rpr);
         if needs_preserve(&text) {
             xml.push_str("<w:t xml:space=\"preserve\">");
@@ -385,12 +516,11 @@ fn rebuild_run_xml(run: &SourceRun, out: &[(char, CharStyle)]) -> String {
     xml
 }
 
-fn modified_rpr(run: &SourceRun, target: CharStyle) -> String {
-    let source = run.style;
+fn modified_rpr(original_rpr: Option<&str>, source: CharStyle, target: CharStyle) -> String {
     if source == target {
-        return run.rpr.clone().unwrap_or_default();
+        return original_rpr.unwrap_or("").to_string();
     }
-    let mut rpr = run.rpr.clone().unwrap_or_default();
+    let mut rpr = original_rpr.unwrap_or("").to_string();
     let had_rpr = !rpr.is_empty();
     let mut additions = String::new();
     if source.bold != target.bold {

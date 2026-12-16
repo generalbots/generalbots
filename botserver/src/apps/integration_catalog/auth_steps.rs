@@ -53,6 +53,20 @@ pub(crate) const TOKEN_STEPS: &[&str] = &[
     "Rotate the token before it expires and revoke it immediately if it leaks.",
 ];
 
+pub(crate) const BANKING_READ_STEPS: &[&str] = &[
+    "Open the vendor credential page and create a token restricted to read-only account, balance and statement access.",
+    "Confirm the token profile or region can read statements; balance-only access reports missing permission instead of inventing history.",
+    "Select the profile and balance IDs to import, then paste the token here; it is stored in the secrets vault and never shown again.",
+    "Never enable transfer, payment or profile-write permissions on a bank-feed credential; rotate or revoke the token from the provider when access changes.",
+];
+
+pub(crate) const BANKING_CONSENT_STEPS: &[&str] = &[
+    "Open the provider console and create or select an application with the banking data product enabled for your workspace and environment.",
+    "Add this workspace's callback URL to the provider's allowed redirect URIs and keep the environment (sandbox or live) explicit.",
+    "Start hosted consent from the provider detail; the bank approves sign-in and the selected accounts on its own screen.",
+    "Select only the business accounts to share, grant read-only account, balance and transaction access, and never request payment initiation or transfers.",
+];
+
 pub(crate) const BASIC_STEPS: &[&str] = &[
     "Open the credential page with the Get credentials button above, then create a dedicated integration or API user.",
     "Grant that user only the permissions required by the enabled actions.",

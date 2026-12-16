@@ -29,10 +29,10 @@ pub async fn delete_task(
     Path(task_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     require_task(&service, &user, task_id).await?;
-    if service.delete_task(task_id).await {
-        Ok(Json(serde_json::json!({ "success": true })))
-    } else {
-        Err(not_found("Task not found"))
+    match service.delete_task_durable(task_id).await {
+        Ok(true) => Ok(Json(serde_json::json!({ "success": true }))),
+        Ok(false) => Err(not_found("Task not found")),
+        Err(error) => Err(store_error(error)),
     }
 }
 /// Applies a partial update to a task (issue #872). Recomputes `end_date` when
@@ -238,11 +238,14 @@ pub async fn remove_dependency(
     Json(req): Json<RemoveDependencyRequest>,
 ) -> Result<Json<ProjectTask>, ApiError> {
     require_task(&service, &user, task_id).await?;
-    service
-        .remove_dependency(task_id, req.predecessor_id)
+    match service
+        .remove_dependency_durable(task_id, req.predecessor_id)
         .await
-        .map(Json)
-        .ok_or_else(|| not_found("Task not found"))
+    {
+        Ok(Some(task)) => Ok(Json(task)),
+        Ok(None) => Err(not_found("Task not found")),
+        Err(error) => Err(store_error(error)),
+    }
 }
 pub async fn create_resource(
     State(service): State<Arc<ProjectService>>,
@@ -252,6 +255,8 @@ pub async fn create_resource(
 ) -> Result<Json<Resource>, ApiError> {
     require_project(&service, &user, project_id).await?;
 
+    let mut meta = ResourceMeta::default();
+    meta.units_version = Some(RESOURCE_UNITS_PERCENT_VERSION);
     let resource = Resource {
         id: Uuid::new_v4(),
         project_id,
@@ -265,9 +270,12 @@ pub async fn create_resource(
         cost_per_use: req.cost_per_use,
         calendar_id: None,
         created_at: Utc::now(),
-        meta: Default::default(),
+        meta,
     };
-    Ok(Json(service.create_resource(resource).await))
+    match service.create_resource_durable(resource).await {
+        Ok(resource) => Ok(Json(resource)),
+        Err(error) => Err(store_error(error)),
+    }
 }
 pub async fn list_resources(
     State(service): State<Arc<ProjectService>>,
@@ -283,10 +291,10 @@ pub async fn delete_resource(
     Path(resource_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     require_resource(&service, &user, resource_id).await?;
-    if service.delete_resource(resource_id).await {
-        Ok(Json(serde_json::json!({ "success": true })))
-    } else {
-        Err(not_found("Resource not found"))
+    match service.delete_resource_durable(resource_id).await {
+        Ok(true) => Ok(Json(serde_json::json!({ "success": true }))),
+        Ok(false) => Err(not_found("Resource not found")),
+        Err(error) => Err(store_error(error)),
     }
 }
 pub async fn assign_resource(
@@ -296,11 +304,14 @@ pub async fn assign_resource(
     Json(req): Json<AssignResourceRequest>,
 ) -> Result<Json<ResourceAssignment>, ApiError> {
     require_task(&service, &user, task_id).await?;
-    service
-        .assign_resource(task_id, req.resource_id, req.units, req.work_hours)
+    match service
+        .assign_resource_durable(task_id, req.resource_id, req.units, req.work_hours)
         .await
-        .map(Json)
-        .ok_or_else(|| not_found("Task or resource not found"))
+    {
+        Ok(Some(assignment)) => Ok(Json(assignment)),
+        Ok(None) => Err(not_found("Task or resource not found")),
+        Err(error) => Err(store_error(error)),
+    }
 }
 pub async fn list_assignments(
     State(service): State<Arc<ProjectService>>,
@@ -431,10 +442,17 @@ pub async fn import_project(
         _ => format_from_filename(&filename),
     };
 
+    let idempotency_key = headers
+        .get("Idempotency-Key")
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
     let options = ImportOptions {
         format,
         organization_id: user_org(&user),
         owner_id: user.user_id,
+        idempotency_key,
         ..ImportOptions::default()
     };
 
@@ -456,6 +474,8 @@ pub async fn import_project(
         bad_request(&error.message())
     })?;
 
-    let result = service.import_data(result).await;
-    Ok(Json(result))
+    match service.import_data_durable(result).await {
+        Ok(result) => Ok(Json(result)),
+        Err(error) => Err(store_error(error)),
+    }
 }

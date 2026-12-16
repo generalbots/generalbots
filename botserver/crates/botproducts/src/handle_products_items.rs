@@ -189,6 +189,12 @@ pub(super) async fn handle_products_services(
             db_query = db_query.filter(services::is_active.eq(is_active));
         }
 
+        if let Some(ref service_type) = query.service_type {
+            if !service_type.is_empty() && service_type != "all" {
+                db_query = db_query.filter(services::service_type.eq(service_type));
+            }
+        }
+
         db_query = db_query.order(services::created_at.desc());
 
         let limit = query.limit.unwrap_or(50);
@@ -206,8 +212,9 @@ pub(super) async fn handle_products_services(
                 services::currency,
                 services::duration_minutes,
                 services::is_active,
+                services::attributes,
             ))
-            .load::<(Uuid, String, Option<String>, Option<String>, String, Option<BigDecimal>, Option<BigDecimal>, String, Option<i32>, bool)>(&mut conn)
+            .load::<(Uuid, String, Option<String>, Option<String>, String, Option<BigDecimal>, Option<BigDecimal>, String, Option<i32>, bool, serde_json::Value)>(&mut conn)
             .ok()?;
 
         if items.is_empty() {
@@ -215,44 +222,67 @@ pub(super) async fn handle_products_services(
         }
 
         let mut html = String::new();
-        for (id, name, _desc, category, svc_type, hourly, fixed, currency, duration, is_active) in items {
+        for (id, name, desc, category, svc_type, hourly, fixed, currency, duration, is_active, attributes) in items {
             let cat_id = category.unwrap_or_else(String::new);
             let cat_str = cat_map.get(&cat_id).cloned().unwrap_or_else(|| {
                 if cat_id.is_empty() { "General".to_string() } else { cat_id }
             });
-            let type_str = svc_type;
+            let desc_str = desc.unwrap_or_default();
+            let type_str = svc_type.clone();
             let cur = currency.as_str();
-            let price_str = if let Some(ref h) = hourly {
-                format!("{}/hr", format_currency(bd_to_f64(h), cur))
-            } else if let Some(ref f) = fixed {
-                format_currency(bd_to_f64(f), cur)
+            let rate = if svc_type == "hourly" {
+                hourly.as_ref().or(fixed.as_ref())
             } else {
-                "-".to_string()
+                fixed.as_ref().or(hourly.as_ref())
             };
+            let price_str = rate
+                .map(|value| {
+                    if svc_type == "hourly" {
+                        format!("{}/hr", format_currency(bd_to_f64(value), cur))
+                    } else {
+                        format_currency(bd_to_f64(value), cur)
+                    }
+                })
+                .unwrap_or_else(|| "-".to_string());
+            let unit_str = attributes
+                .get("unit")
+                .and_then(|value| value.as_str())
+                .filter(|value| !value.trim().is_empty())
+                .map(str::to_string)
+                .unwrap_or_else(|| {
+                    match svc_type.as_str() {
+                        "hourly" => "hour",
+                        "fixed" => "project",
+                        "recurring" => "month",
+                        _ => "-",
+                    }
+                    .to_string()
+                });
             let duration_str = duration.map(|d| format!("{} min", d)).unwrap_or_else(|| "-".to_string());
             let active = is_active;
             let status_class = if active { "status-active" } else { "status-inactive" };
             let status_text = if active { "Active" } else { "Inactive" };
 
             html.push_str(&format!(
-                "<tr class=\"service-row\" data-id=\"{id}\">\
+                "<tr class=\"service-row\" data-id=\"{id}\" data-type=\"{type_attr}\">\
                 <td class=\"service-name\">{}</td>\
-                <td class=\"service-category\">{}</td>\
+                <td class=\"service-description\">{}</td>\
                 <td class=\"service-type\">{}</td>\
                 <td class=\"service-price\">{}</td>\
-                <td class=\"service-duration\">{}</td>\
+                <td class=\"service-unit\">{}</td>\
                 <td class=\"service-status\"><span class=\"{}\">{}</span></td>\
                 <td class=\"service-actions\">\
-                <button class=\"btn-sm\" hx-get=\"/api/products/services/{id}\" hx-target=\"#service-detail\">View</button>\
+                <button class=\"btn-sm\" hx-get=\"/api/articles\" disabled>View</button>\
                 </td>\
                 </tr>",
                 html_escape(&name),
-                html_escape(&cat_str),
+                html_escape(&desc_str),
                 html_escape(&type_str),
                 price_str,
-                duration_str,
+                html_escape(&unit_str),
                 status_class,
-                status_text
+                status_text,
+                type_attr = html_escape(&svc_type)
             ));
         }
         Some(html)

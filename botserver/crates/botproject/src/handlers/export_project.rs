@@ -50,6 +50,37 @@ pub async fn export_project(
         .unwrap_or_else(|| "xml".to_string())
         .to_lowercase();
     let base = sanitize_filename(&project.name);
+    let slot = query.slot.or(query.baseline).unwrap_or(0).min(10);
+
+    // #4278 — a chosen output that cannot carry baseline/actual fields must
+    // name every affected row and require an explicit decision.
+    if format == "csv"
+        && (!project.baselines.is_empty()
+            || tasks.iter().any(|task| {
+                task.actual_start.is_some()
+                    || !task.actual_work.is_empty()
+                    || task.actual_hours.is_some()
+            }))
+        && query.acknowledge_loss != Some(true)
+    {
+        let affected_rows: Vec<String> = tasks
+            .iter()
+            .filter(|task| {
+                task.actual_start.is_some()
+                    || !task.actual_work.is_empty()
+                    || task.actual_hours.is_some()
+            })
+            .map(|task| format!("{} — {}", task.wbs, task.name))
+            .collect();
+        let payload = serde_json::json!({
+            "error": "CSV export does not carry approved baseline slots or status-date actuals.",
+            "unsupported_fields": ["baselines", "status_date", "actual_start", "actual_finish", "actual_work", "remaining_work", "physical_percent_complete"],
+            "affected_rows": affected_rows,
+            "baseline_slots": project.baselines.iter().map(|value| value.slot).collect::<Vec<_>>(),
+            "required_decision": "Repeat the export with acknowledge_loss=true to export the reduced CSV, or choose XML/JSON to preserve these fields.",
+        });
+        return Ok((StatusCode::CONFLICT, Json(payload)).into_response());
+    }
 
     match format.as_str() {
         "capabilities" => {
@@ -124,8 +155,25 @@ pub async fn export_project(
                 None,
             ));
         }
+        "handover" => {
+            let variance = crate::tracking::calculate_variance(
+                &project,
+                &tasks,
+                &resources,
+                &assignments,
+                slot,
+            )
+            .map_err(|message| bad_request(&message))?;
+            let body = export::export_handover_report(&project, &tasks, &assignments, &variance);
+            return Ok(download_response(
+                "text/markdown; charset=utf-8",
+                &format!("{base}-handover.md"),
+                body,
+                Some(("x-gb-export-format", "project-handover-report")),
+            ));
+        }
         _ => Err(bad_request(
-            "Unsupported export format (use xml, csv, json, or capabilities; native mpp requires a verified writer)",
+            "Unsupported export format (use xml, csv, json, handover, or capabilities; native mpp requires a verified writer)",
         )),
     }
 }

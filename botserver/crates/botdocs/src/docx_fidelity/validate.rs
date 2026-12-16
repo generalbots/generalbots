@@ -85,20 +85,28 @@ pub(crate) fn outer_elements(xml: &str, targets: &[&str]) -> Vec<String> {
 fn mask_t_text(fragment: &str) -> String {
     let mut out = String::with_capacity(fragment.len());
     let mut pos = 0usize;
-    let mut in_t = false;
     while let Some(tag) = next_tag(fragment, pos) {
         out.push_str(&fragment[pos..tag.start]);
-        if tag.local == "t" && !tag.self_closing {
-            if tag.closing {
-                out.push_str(&fragment[tag.start..tag.end]);
-                in_t = false;
-            } else {
-                out.push_str(&fragment[tag.start..tag.end]);
-                in_t = true;
-            }
-        } else if !in_t {
+        if tag.local == "t" && !tag.closing && !tag.self_closing {
             out.push_str(&fragment[tag.start..tag.end]);
+            let mut scan = tag.end;
+            let mut closed = None;
+            while let Some(inner) = next_tag(fragment, scan) {
+                scan = inner.end;
+                if inner.local == "t" && inner.closing {
+                    closed = Some(inner);
+                    break;
+                }
+            }
+            if let Some(close) = closed {
+                out.push_str(&fragment[close.start..close.end]);
+                pos = close.end;
+            } else {
+                pos = tag.end;
+            }
+            continue;
         }
+        out.push_str(&fragment[tag.start..tag.end]);
         pos = tag.end;
     }
     out.push_str(&fragment[pos..]);

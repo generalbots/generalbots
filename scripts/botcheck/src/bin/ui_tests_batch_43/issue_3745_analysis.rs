@@ -221,7 +221,7 @@ fn server_cpm_sources_cover_links_calendar_backward_pass_and_span() {
     }
     assert!(schedule.contains("dependency_type"));
     assert!(schedule.contains("lag_days"));
-    assert!(schedule.contains("1 + edge.lag"));
+    assert!(schedule.contains("fs_start_offset"));
     assert!(analysis.contains("build_schedule"));
 
     assert!(calendar.contains("struct WorkCalendar"));

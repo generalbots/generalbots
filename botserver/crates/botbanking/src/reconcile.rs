@@ -100,6 +100,26 @@ pub fn match_transactions(
             if p.platform != b.platform {
                 continue;
             }
+            if p.tenant_id != b.tenant_id {
+                continue;
+            }
+            if b.currency.trim().is_empty() || !b.currency.eq_ignore_ascii_case(p.currency.trim()) {
+                continue;
+            }
+            if b.amount.is_zero()
+                || p.amount.is_zero()
+                || b.amount.is_sign_positive() != p.amount.is_sign_positive()
+            {
+                continue;
+            }
+            if let (Some(bank_party), Some(platform_party)) = (&b.counterparty, &p.counterparty) {
+                if !bank_party.trim().is_empty()
+                    && !platform_party.trim().is_empty()
+                    && !bank_party.eq_ignore_ascii_case(platform_party)
+                {
+                    continue;
+                }
+            }
             let gap = (b.booked_at - p.booked_at).abs();
             if gap > window {
                 continue;

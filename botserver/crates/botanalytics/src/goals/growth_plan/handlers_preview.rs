@@ -2,7 +2,6 @@
 
 use super::assign::{apply_assignment_preview, assign_work};
 use super::initiatives::{decompose_work_items, propose_initiatives, InitiativeContext};
-use super::publish::apply_subset_selection;
 use super::reconcile::{build_reconcile_report, read_only_revenue_answer};
 use super::review::build_review;
 use super::store;
@@ -362,10 +361,4 @@ pub async fn read_growth_plan_revenue(
     Query(query): Query<RevenueQuery>,
 ) -> Result<Json<RevenueReadResponse>, GrowthPlanError> {
     Ok(Json(read_only_revenue_answer(&query, Utc::now())))
-}
-
-// Keep subset helper link visible to handlers that reject branches.
-#[allow(dead_code)]
-fn _subset(draft: &mut GrowthPlanDraft, keys: &[String]) {
-    let _ = apply_subset_selection(draft, keys);
 }
