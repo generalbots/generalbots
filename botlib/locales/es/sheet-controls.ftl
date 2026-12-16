@@ -174,3 +174,7 @@ sheet-ctrl-snap-unsaved = Guarda el libro antes de crear una instantánea en el 
 sheet-ctrl-snap-offline = El servidor no respondió; se requiere una firma del servidor.
 sheet-ctrl-snap-create-error = No se pudo crear la instantánea: {code}
 sheet-ctrl-snap-verify-error = No se pudo verificar la instantánea: {code}
+
+# CI i18n remediation
+sheet-format-applied = Applied
+sheet-font-size-error = Enter a size from 1 to 200.

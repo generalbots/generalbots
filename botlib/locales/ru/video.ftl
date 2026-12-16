@@ -58,3 +58,6 @@ video-image-to-video-failed = Не удалось создать клип.
 video-image-to-video-error = Запрос клипа отклонён.
 video-image-to-video-download = Скачать клип
 video-image-to-video-still-running = Клип ещё рендерится. Отправьте запрос снова чуть позже, чтобы проверить.
+
+# CI i18n remediation
+video-image-to-video-history = Recent clips

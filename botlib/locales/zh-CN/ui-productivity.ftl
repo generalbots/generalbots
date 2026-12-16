@@ -1022,3 +1022,8 @@ tasks-dependency-loading = 正在加载依赖关系…
 tasks-dependency-load-failed = 无法加载依赖关系。
 tasks-dependency-retry = 重试
 tasks-dependency-return = 返回 {task} 的未保存草稿
+
+# CI i18n remediation
+tasks-save-failed = Failed to save task
+tasks-save-failed-reason = Failed to save task: {error}
+tasks-save-saved = Task saved

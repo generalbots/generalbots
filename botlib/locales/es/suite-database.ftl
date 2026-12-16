@@ -23,3 +23,15 @@ db-invalid-number = {column} debe ser un número.
 db-invalid-integer = {column} debe ser un número entero.
 db-invalid-json = {column} debe ser un JSON válido.
 db-row-missing = Esta fila ya no existe. Actualiza la tabla e inténtalo de nuevo.
+
+# CI i18n remediation
+database-import-preparing = Preparing {file} for {table}…
+database-import-canceled = Import canceled: {accepted} accepted, {pending} pending in {table}.
+database-import-retry = Retry remaining
+database-import-validation-stopped = Import validation stopped before writing: {error}
+database-import-csv-read-failed = Could not read the CSV file.
+database-import-start = Import
+database-import-done = Imported
+database-import-summary = Import {file} into {table}: {accepted} accepted, {failed} failed, {pending} pending
+database-import-failed = Import failed
+database-import-done-rows = Imported {count} rows into {table}.

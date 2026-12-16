@@ -677,3 +677,6 @@ migration-rollback-impact-review-in-progress = In Prüfung
 migration-rollback-impact-review-resolved = Geprüft
 migration-rollback-impact-no-reversal = Zieländerungen werden nie automatisch rückgängig gemacht. Ein Rollback stellt nur Routing und SSO wieder her; die Datenprüfung bleibt beim Verantwortlichen.
 migration-rollback-impact-refresh-required = Die Wirkungsbewertung ist veraltet. Vor dem Rollback aktualisieren.
+
+# CI i18n remediation
+migration-dryrun-obsolete = The dry run finished for an older map or snapshot.

@@ -677,3 +677,6 @@ migration-rollback-impact-review-in-progress = In revisione
 migration-rollback-impact-review-resolved = Revisionata
 migration-rollback-impact-no-reversal = Le modifiche alla destinazione non vengono mai annullate automaticamente. Un rollback ripristina solo routing e SSO; la revisione dei dati resta al responsabile.
 migration-rollback-impact-refresh-required = La valutazione d’impatto è obsoleta. Aggiornala prima del rollback.
+
+# CI i18n remediation
+migration-dryrun-obsolete = The dry run finished for an older map or snapshot.

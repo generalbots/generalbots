@@ -1032,3 +1032,8 @@ tasks-dependency-loading = Загрузка зависимостей…
 tasks-dependency-load-failed = Не удалось загрузить зависимости.
 tasks-dependency-retry = Повторить
 tasks-dependency-return = Вернуться к несохранённому черновику для {task}
+
+# CI i18n remediation
+tasks-save-failed = Failed to save task
+tasks-save-failed-reason = Failed to save task: {error}
+tasks-save-saved = Task saved

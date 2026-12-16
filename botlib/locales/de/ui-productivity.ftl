@@ -1022,3 +1022,8 @@ tasks-dependency-loading = Abhängigkeiten werden geladen…
 tasks-dependency-load-failed = Abhängigkeiten konnten nicht geladen werden.
 tasks-dependency-retry = Erneut versuchen
 tasks-dependency-return = Zum nicht gespeicherten Entwurf für {task} zurückkehren
+
+# CI i18n remediation
+tasks-save-failed = Failed to save task
+tasks-save-failed-reason = Failed to save task: {error}
+tasks-save-saved = Task saved

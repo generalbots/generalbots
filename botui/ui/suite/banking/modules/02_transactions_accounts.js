@@ -110,7 +110,7 @@ Object.assign(app, {
         }).catch(e => {
             this.state.accountsError = e;
             const b = document.getElementById('accounts-body');
-            if (b) b.innerHTML = '<tr><td colspan="8" class="loading-row">Failed to load accounts. Retry.</td></tr>';
+            if (b) b.innerHTML = '<tr><td colspan="8" class="loading-row">' + window.gbT("banking-accounts-load-failed", "Failed to load accounts. Retry.") + '</td></tr>';
             throw e;
         }).finally(() => { this.state.accountsLoading = null; });
         return this.state.accountsLoading;
@@ -124,7 +124,7 @@ Object.assign(app, {
     renderAccounts() {
         const b = document.getElementById('accounts-body');
         if (!b) return;
-        if (!this.state.accounts.length) { b.innerHTML = '<tr><td colspan="8" class="loading-row">No accounts. Click "+ Add account".</td></tr>'; return; }
+        if (!this.state.accounts.length) { b.innerHTML = '<tr><td colspan="8" class="loading-row">' + window.gbT("banking-accounts-empty", "No accounts. Click \"+ Add account\".") + '</td></tr>'; return; }
         b.innerHTML = this.state.accounts.map(a => `
             <tr>
                 <td>${this.esc(a.bank)}</td>

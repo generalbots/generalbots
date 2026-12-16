@@ -56,3 +56,6 @@ vision-scan-file-size = ファイルが大きすぎます（最大 32 MB）。
 vision-scan-file-read-failed = ファイルを読み取れませんでした。
 vision-scan-reading = ファイルを読み込み中…
 vision-scan-invalid-id = 無効なジョブ ID
+
+# CI i18n remediation
+vision-tab-barcodes = Read codes

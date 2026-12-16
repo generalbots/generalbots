@@ -59,3 +59,6 @@ notepad-export-done = Exportiert { $filename }
 notepad-export-empty-selection = Wählen Sie Text aus, bevor Sie eine Auswahl exportieren.
 notepad-export-unsupported = Direkter Download ist nicht verfügbar. Kopieren Sie den exportierten Text unten.
 notepad-export-manual = Text zum Kopieren
+
+# CI i18n remediation
+notepad-recovery-failed = Recovery could not be completed.

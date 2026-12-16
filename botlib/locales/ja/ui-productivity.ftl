@@ -1022,3 +1022,8 @@ tasks-dependency-loading = 依存関係を読み込み中…
 tasks-dependency-load-failed = 依存関係を読み込めませんでした。
 tasks-dependency-retry = 再試行
 tasks-dependency-return = {task} の未保存の下書きに戻る
+
+# CI i18n remediation
+tasks-save-failed = Failed to save task
+tasks-save-failed-reason = Failed to save task: {error}
+tasks-save-saved = Task saved

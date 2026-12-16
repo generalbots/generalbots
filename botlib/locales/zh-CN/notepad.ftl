@@ -59,3 +59,6 @@ notepad-export-done = 已导出 { $filename }
 notepad-export-empty-selection = 导出选区前请先选择文本。
 notepad-export-unsupported = 无法直接下载。请复制下方导出的文本。
 notepad-export-manual = 要复制的文本
+
+# CI i18n remediation
+notepad-recovery-failed = Recovery could not be completed.

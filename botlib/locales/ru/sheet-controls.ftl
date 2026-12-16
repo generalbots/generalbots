@@ -174,3 +174,7 @@ sheet-ctrl-snap-unsaved = Сохраните книгу перед создан�
 sheet-ctrl-snap-offline = Сервер не ответил; требуется подпись сервера.
 sheet-ctrl-snap-create-error = Не удалось создать снимок: {code}
 sheet-ctrl-snap-verify-error = Не удалось проверить снимок: {code}
+
+# CI i18n remediation
+sheet-format-applied = Applied
+sheet-font-size-error = Enter a size from 1 to 200.

@@ -56,3 +56,6 @@ vision-scan-file-size = Archivo demasiado grande (máx. 32 MB).
 vision-scan-file-read-failed = No se pudo leer el archivo.
 vision-scan-reading = Leyendo el archivo…
 vision-scan-invalid-id = ID de trabajo no válido
+
+# CI i18n remediation
+vision-tab-barcodes = Read codes

@@ -174,3 +174,7 @@ sheet-ctrl-snap-unsaved = サーバーのスナップショットを作成する
 sheet-ctrl-snap-offline = サーバーが応答しません。サーバー署名が必要です。
 sheet-ctrl-snap-create-error = スナップショットを作成できませんでした: {code}
 sheet-ctrl-snap-verify-error = スナップショットを検証できませんでした: {code}
+
+# CI i18n remediation
+sheet-format-applied = Applied
+sheet-font-size-error = Enter a size from 1 to 200.

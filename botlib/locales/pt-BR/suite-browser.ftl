@@ -100,3 +100,6 @@ browser-copy-address-failed = Não foi possível copiar o endereço
 browser-bookmark-not-saved = O favorito não foi salvo. Tente novamente ou copie o endereço.
 browser-help-find = Localizar texto sem sair desta página
 browser-help-collections = Salvar e reabrir abas selecionadas
+
+# CI i18n remediation
+browser-find-label = Find in page
