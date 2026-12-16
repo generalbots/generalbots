@@ -1086,3 +1086,6 @@ botui/ui/suite/tests/issue_4190_slides_canvas_scene_offline.js
 botui/ui/suite/tests/issue_4174_settings_model_providers_offline.js
 botui/ui/suite/tests/issue_4176_login_proxy_offline.js
 botui/ui/suite/tests/issue_4185_lists_detail_offline.js
+botui/ui/suite/tests/issue_4197_4200_slides_local_deck_offline.js
+botui/ui/suite/tests/issue_4199_slides_filmstrip_navigation_offline.js
+botui/ui/suite/tests/webtest-slides-insert/13_issue4196.js

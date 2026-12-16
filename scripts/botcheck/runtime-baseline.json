@@ -3733,5 +3733,15 @@
   "node-javascript 2a1c78e318532032 botui/ui/suite/tests/issue_4185_lists_detail_offline.js": 1,
   "node-javascript c30444b640d4cbc6 botui/ui/suite/tests/issue_4185_lists_detail_offline.js": 1,
   "node-javascript b61459889080c693 botui/ui/suite/tests/issue_4185_lists_detail_offline.js": 1,
-  "node-javascript 5ca6b823acc1486a botui/ui/suite/tests/issue_4185_lists_detail_offline.js": 1
+  "node-javascript 5ca6b823acc1486a botui/ui/suite/tests/issue_4185_lists_detail_offline.js": 1,
+  "node-shebang 213c06de6bdcb6d6 botui/ui/suite/tests/issue_4197_4200_slides_local_deck_offline.js": 1,
+  "node-javascript a29d9bdcd61b2b94 botui/ui/suite/tests/issue_4197_4200_slides_local_deck_offline.js": 1,
+  "node-javascript 9d520eeae78b37b0 botui/ui/suite/tests/issue_4197_4200_slides_local_deck_offline.js": 1,
+  "node-javascript 25e8e9193818cd44 botui/ui/suite/tests/issue_4197_4200_slides_local_deck_offline.js": 1,
+  "node-javascript e7675515a7b796a3 botui/ui/suite/tests/issue_4197_4200_slides_local_deck_offline.js": 1,
+  "node-shebang 213c06de6bdcb6d6 botui/ui/suite/tests/issue_4199_slides_filmstrip_navigation_offline.js": 1,
+  "node-javascript 2a1c78e318532032 botui/ui/suite/tests/issue_4199_slides_filmstrip_navigation_offline.js": 1,
+  "node-javascript c30444b640d4cbc6 botui/ui/suite/tests/issue_4199_slides_filmstrip_navigation_offline.js": 1,
+  "node-javascript 522fc3ea88e71532 botui/ui/suite/tests/issue_4199_slides_filmstrip_navigation_offline.js": 1,
+  "node-javascript 151f5c82f85eb5b8 botui/ui/suite/tests/issue_4199_slides_filmstrip_navigation_offline.js": 1
 }
