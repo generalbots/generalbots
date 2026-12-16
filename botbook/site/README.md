@@ -19,14 +19,15 @@ npm run build    # content + static build + Pagefind index
 npm run preview  # serve the built site
 ```
 
-`npm run build` produces `dist/` and a Pagefind index over every chapter.
+`npm run build` uses Cargo for content generation and route fixes. The command produces
+`dist/` and a Pagefind index over every chapter.
 
 ## How content is generated
 
 The source of truth stays `botbook/editions/<book>/toc.json` for the four books,
 and `botbook/src/SUMMARY.md` for the recovered reference:
 
-- `scripts/prepare-content.py` writes one Markdown file per page into
+- The Rust `prepare-content` tool writes one Markdown file per page into
   `src/content/<book>/en/`, a shared nav tree into `src/data/nav.json`, and
   mirrors `botbook/src/assets` into `public/assets`.
 - `src/pages/[book]/en/[...slug].astro` renders the four editions.
@@ -50,8 +51,9 @@ Book names, headlines and landing copy live in `src/lib/books.ts`.
 /01-getting-started/overview.html      # an old address, unchanged
 ```
 
-`astro.config.mjs` sets `build.format: "file"`. `scripts/fix-routes.mjs` moves
-landing routes to `/<path>/index.html` and creates the `/<book>/` redirects.
+`astro.config.mjs` sets `build.format: "file"`. The Rust `fix-routes` command
+moves the generated landing pages and redirects to `/<path>/index.html`
+before Pagefind indexes them.
 
 ## Search
 
@@ -64,9 +66,19 @@ button.
 
 ```bash
 npm run build
-python3 scripts/verify-site.py
+npm run verify
 ```
 
-`verify-site.py` checks 60/60/60/56 edition chapters, the recovered reference
-(≥700 pages), one `h1` per page, `lang=en`, every relative link (resolved
-against the page's own directory) and the Pagefind index.
+The Rust verifier checks 60/60/60/56 edition chapters, at least 700 recovered
+reference pages, chapter body length, owner pointers against the edition ledger,
+one `h1` per page, `lang=en`, the viewport declaration, internal links and the
+Pagefind index.
+
+### Offline fixtures
+
+The Rust fixtures check content generation, route moves, and successful and
+failed verification on a temporary site. From the repository root run
+
+```bash
+cargo test --locked --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features site --test site --test content
+```

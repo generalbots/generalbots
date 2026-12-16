@@ -108,7 +108,7 @@ jobs:
           else
             echo "migrations=false" >> "$GITHUB_OUTPUT"
           fi
-          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|\.github/workflows/ci\.yml$|scripts/(gen_(api_reference|api_ws|basic_reference|botbook_dev_toc|botbook_edition_toc|botbook_redirects|catalogs|connector_catalog|schema_reference|screen_atlas_i18n|skills_catalog)|build_botbook_(dev_i18n|editions_i18n)|botbook_(guards|reindex|redirect_import)|deploy_botbook(_stage)?|catalog_common|basic_parse|check_basic_surface|schema_parse)\.(py|sh)$|.*\.md$)'; then
+          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|scripts/botcheck/|\.github/workflows/ci\.yml$|scripts/(gen_(api_reference|api_ws|basic_reference|botbook_dev_toc|botbook_edition_toc|botbook_redirects|catalogs|connector_catalog|schema_reference|screen_atlas_i18n|skills_catalog)|build_botbook_(dev_i18n|editions_i18n)|botbook_(guards|reindex|redirect_import)|deploy_botbook(_stage)?|catalog_common|basic_parse|check_basic_surface|schema_parse)\.(py|sh)$|.*\.md$)'; then
             echo "botbook=true" >> "$GITHUB_OUTPUT"
           else
             echo "botbook=false" >> "$GITHUB_OUTPUT"
@@ -731,7 +731,7 @@ jobs:
       - name: App manifest consistency (#2545)
         run: |
           set -euo pipefail
-          node scripts/check-app-manifest.mjs
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-app-manifest
 
       # #3735 — the project CSV importer must use the csv crate (quoted
       # commas/newlines/`""` escapes) and read the progress column the
@@ -739,7 +739,7 @@ jobs:
       - name: Project CSV contract (#3735)
         run: |
           set -euo pipefail
-          node scripts/check-project-csv-contract.mjs
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-project-csv-contract
 
       # #2103 — Cargo.toml is the single source of truth for the product
       # version. Every other version-bearing file must agree with it, and the
@@ -1401,7 +1401,7 @@ jobs:
           node botui/ui/suite/tests/webtest-mail-queue-status.js
           # #3236 — Settings → Model: the model/provider/url fields are editable
           # and the API key only ever reaches the Vault-backed /api/llm/config.
-          node botui/ui/suite/tests/webtest-settings-model-key.js
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features runner -- test settings.model-key
           # #3260 — Settings › AI accounts: per-agent model toggles render the
           # reported list, a flip PUTs the documented {"enabled":[...]} body and
           # a refused save restores the previous switches.
@@ -1584,7 +1584,7 @@ jobs:
       - name: "Guard: Offline payload manifest (#2441)"
         run: |
           set -euo pipefail
-          node botui/ui/suite/tests/webtest-offline-payload.js
+          cargo test --locked --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin offline-payload
 
       # #3555 — reconcile both catalogs: the client registry, the server
       # registry and the product profiles must name the same surviving ids,
@@ -1872,7 +1872,7 @@ jobs:
           }
       - name: Audit the static desktop markup
         run: |
-          node .github/scripts/a11y_perf_gate.mjs \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features audit --bin a11y-perf-gate -- \
             http://127.0.0.1:3000/suite/desktop.html --require-desktop
       # #2935 — with the suite already served at port 3000, assert all ten
       # Settings partial URLs return 200 text/html (not 404) through the real
@@ -1985,11 +1985,11 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/suite/desktop.html)" = "200"
       - name: Audit the botserver-served desktop page
         run: |
-          node .github/scripts/a11y_perf_gate.mjs \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features audit --bin a11y-perf-gate -- \
             http://127.0.0.1:8080/suite/desktop.html --require-desktop
       - name: Audit the login page (the redirect target)
         run: |
-          node .github/scripts/a11y_perf_gate.mjs \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features audit --bin a11y-perf-gate -- \
             http://127.0.0.1:8080/suite/login.html --require-desktop
       - name: Upload botserver log
         if: always()

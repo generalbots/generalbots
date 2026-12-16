@@ -4,10 +4,13 @@
   "type": "module",
   "version": "0.1.0",
   "scripts": {
-    "content": "python3 scripts/prepare-content.py",
+    "content": "cargo run --quiet --locked --manifest-path ../../scripts/botcheck/Cargo.toml --no-default-features --features site --bin prepare-content --",
     "dev": "npm run content && astro dev",
-    "build": "npm run content && astro build && node scripts/fix-routes.mjs && pagefind --site dist",
-    "preview": "astro preview"
+    "build:astro": "npm run content && astro build",
+    "fix-routes": "cargo run --quiet --locked --manifest-path ../../scripts/botcheck/Cargo.toml --no-default-features --features site --bin fix-routes --",
+    "build": "npm run build:astro && npm run fix-routes && pagefind --site dist",
+    "preview": "astro preview",
+    "verify": "cargo run --quiet --locked --manifest-path ../../scripts/botcheck/Cargo.toml --no-default-features --features site --bin verify-site --"
   },
   "dependencies": {
     "astro": "7.4.14"

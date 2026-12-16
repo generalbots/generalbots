@@ -1,0 +1,67 @@
+# Standalone so checking a checkout never resolves the server or Tauri graph.
+[workspace]
+resolver = "2"
+
+[package]
+name = "botcheck"
+version = "0.1.0"
+edition = "2021"
+publish = false
+default-run = "botcheck"
+autobins = false
+
+[features]
+default = ["runner", "site", "audit", "tools"]
+runner = ["dep:rquickjs", "dep:serde", "dep:serde_json", "dep:regex"]
+site = ["dep:serde", "dep:html5ever", "dep:regex", "dep:serde_json"]
+tools = ["dep:toml", "dep:regex", "dep:serde_json"]
+audit = ["dep:serde", "dep:url", "dep:serde_json", "dep:regex"]
+
+[dependencies]
+toml = { version = "0.8", optional = true }
+rquickjs = { version = "=0.9.0", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+regex = { version = "1", optional = true }
+html5ever = { version = "0.36.1", optional = true }
+url = { version = "2", optional = true }
+
+[[bin]]
+name = "botcheck"
+path = "src/main.rs"
+required-features = ["runner"]
+
+[[bin]]
+name = "fix-routes"
+path = "src/bin/fix-routes.rs"
+required-features = ["site"]
+
+[[bin]]
+name = "verify-site"
+path = "src/bin/verify-site.rs"
+required-features = ["site"]
+
+[[bin]]
+name = "a11y-perf-gate"
+path = "src/bin/a11y-perf-gate.rs"
+required-features = ["audit"]
+
+[[bin]]
+name = "check-app-manifest"
+path = "src/bin/check-app-manifest.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-project-csv-contract"
+path = "src/bin/check-project-csv-contract.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "prepare-content"
+path = "src/bin/prepare-content.rs"
+required-features = ["site"]
+
+[[bin]]
+name = "offline-payload"
+path = "src/bin/offline-payload.rs"
+required-features = ["tools"]

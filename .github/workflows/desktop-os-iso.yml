@@ -258,6 +258,13 @@ jobs:
           if [ "${INCLUDE_MODEL:-0}" = "1" ]; then
             args+=(--include-model)
           fi
+          # Older release tags still have the original self-contained staging script.
+          if [ -f scripts/botcheck/src/bin/offline-payload.rs ]; then
+            cargo build --locked --manifest-path scripts/botcheck/Cargo.toml \
+              --no-default-features --features tools --bin offline-payload \
+              --target-dir "$RUNNER_TEMP/botcheck-target"
+            export GB_OFFLINE_PAYLOAD_PLANNER="$RUNNER_TEMP/botcheck-target/debug/offline-payload"
+          fi
           bash desktop/os/provision/stage-offline-payload.sh "${args[@]}"
           du -sh desktop/os/mkosi.extra/opt/general-bots/installers
           if [ "${INCLUDE_MODEL:-0}" != "1" ]; then

@@ -10,6 +10,8 @@
 #
 # Usage:
 #   stage-offline-payload.sh --cache-dir DIR [options]
+#   GB_OFFLINE_PAYLOAD_PLANNER may point to a prebuilt offline-payload binary.
+#   With no override, Cargo builds the planner using its local cache only.
 #     --manifest FILE    payload manifest (default: alongside this script)
 #     --thirdparty FILE  checksum source (default: <repo>/botserver/3rdparty.toml)
 #     --repo DIR         repository root (default: three levels above this script)
@@ -24,6 +26,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
+TOOLS_MANIFEST="$REPO_ROOT/scripts/botcheck/Cargo.toml"
 MANIFEST="$SCRIPT_DIR/offline-payload.toml"
 THIRDPARTY="$REPO_ROOT/botserver/3rdparty.toml"
 DEST=""
@@ -34,7 +37,7 @@ MAX_MIB=4096
 THIRDPARTY_SET=0
 
 usage() {
-  sed -n '2,22p' "${BASH_SOURCE[0]}"
+  sed -n '2,24p' "${BASH_SOURCE[0]}"
 }
 
 skip() {
@@ -87,7 +90,6 @@ if [ -z "$(find "$CACHE" -maxdepth 1 -type f -print -quit)" ]; then
   skip "payload cache directory is empty: $CACHE"
 fi
 [ -f "$MANIFEST" ] || die "payload manifest not found: $MANIFEST"
-command -v python3 >/dev/null 2>&1 || die "python3 is required to parse the manifest"
 command -v sha256sum >/dev/null 2>&1 || die "sha256sum is required to verify payloads"
 
 PLAN="$(mktemp)"
@@ -95,83 +97,25 @@ NEW_LIST="$(mktemp)"
 NEW_SUMS="$(mktemp)"
 trap 'rm -f "$PLAN" "$NEW_LIST" "$NEW_SUMS"' EXIT
 
-# Emit one pipe-separated record per payload: id, filename, sha256, required,
-# group, sha256_sidecar. A non-whitespace IFS is required: empty fields (no
-# upstream digest) must not be collapsed by `read`. Python's tomllib is in
-# the stdlib of the runners and of the Debian tools tree; the Bash side only
-# handles files and checksums.
-MANIFEST_PATH="$MANIFEST" THIRDPARTY_PATH="$THIRDPARTY" INCLUDE_MODEL="$INCLUDE_MODEL" \
-  python3 - <<'PY' > "$PLAN"
-import os
-import re
-import sys
-import tomllib
+# The planner writes the default destination, followed by pipe-delimited
+# payload records. Non-whitespace IFS preserves intentionally empty digests.
+args=("$MANIFEST" "$THIRDPARTY")
+if [ "$INCLUDE_MODEL" -eq 1 ]; then
+  args+=(--include-model)
+fi
+if [ -n "${GB_OFFLINE_PAYLOAD_PLANNER:-}" ]; then
+  [ -x "$GB_OFFLINE_PAYLOAD_PLANNER" ] || die "offline payload planner is not executable: $GB_OFFLINE_PAYLOAD_PLANNER"
+  "$GB_OFFLINE_PAYLOAD_PLANNER" "${args[@]}" > "$PLAN"
+else
+  command -v cargo >/dev/null 2>&1 || die "set GB_OFFLINE_PAYLOAD_PLANNER to the prebuilt offline-payload binary"
+  cargo run --quiet --offline --locked --manifest-path "$TOOLS_MANIFEST" \
+    --no-default-features --features tools --bin offline-payload -- "${args[@]}" > "$PLAN"
+fi
 
-manifest_path = os.environ["MANIFEST_PATH"]
-thirdparty_path = os.environ["THIRDPARTY_PATH"]
-include_model = os.environ["INCLUDE_MODEL"] == "1"
-
-with open(manifest_path, "rb") as handle:
-    manifest = tomllib.load(handle)
-
-if manifest.get("version") != 1:
-    sys.exit("error: unsupported payload manifest version")
-if manifest.get("arch") != "x86_64" or manifest.get("os") != "linux":
-    sys.exit("error: payload manifest does not describe the x86_64 Linux image")
-
-thirdparty = {}
-if os.path.isfile(thirdparty_path):
-    with open(thirdparty_path, "rb") as handle:
-        thirdparty = tomllib.load(handle)
-else:
-    print(f"#2441 NOTE: {thirdparty_path} not found; manifest pins are not cross-checked",
-          file=sys.stderr)
-
-safe_name = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-sha_pattern = re.compile(r"^[0-9a-fA-F]{64}$")
-seen = set()
-records = []
-
-for item in manifest.get("payload", []):
-    ident = str(item.get("id", ""))
-    key = str(item.get("key", ""))
-    section = str(item.get("section", ""))
-    filename = str(item.get("filename", ""))
-    sha = str(item.get("sha256", "")).strip().lower()
-    sidecar = str(item.get("sha256_sidecar", ""))
-    group = str(item.get("group", ""))
-    if not ident or ident in seen:
-        sys.exit(f"error: missing or duplicate payload id {ident!r}")
-    seen.add(ident)
-    if section not in ("components", "models") or group not in ("core", "local_model", "optional"):
-        sys.exit(f"error: {ident}: unknown section/group")
-    for label, name in (("filename", filename), ("sidecar", sidecar)):
-        if name and (not safe_name.fullmatch(name) or name in (".", "..")):
-            sys.exit(f"error: {ident}: unsafe {label} {name!r}")
-    if sha and not sha_pattern.fullmatch(sha):
-        sys.exit(f"error: {ident}: malformed sha256 {sha!r}")
-
-    if thirdparty:
-        entry = thirdparty.get(section, {}).get(key)
-        if entry is None:
-            sys.exit(f"error: {ident}: {section}.{key} missing from {thirdparty_path}")
-        pinned = str(entry.get("sha256", "")).strip().lower()
-        if pinned != sha:
-            sys.exit(f"error: {ident}: manifest sha256 {sha or '<empty>'} != 3rdparty.toml {pinned or '<empty>'}")
-
-    if group == "local_model" and not include_model:
-        print(f"#2441 SKIP {ident}: local-model artifact ({filename}); use --include-model",
-              file=sys.stderr)
-        continue
-    required = "0" if group == "optional" else "1"
-    records.append("|".join((ident, filename, sha, required, group, sidecar)))
-
-for record in records:
-    print(record)
-PY
-
-if [ -z "$DEST" ]; then
-  DEST="$REPO_ROOT/$(awk -F= '/^payload_dir[[:space:]]*=/ {gsub(/["[:space:]]/, "", $2); print $2; exit}' "$MANIFEST")"
+exec 3< "$PLAN"
+IFS= read -r payload_dir <&3 || die "offline payload planner emitted no plan"
+if [ -z "$DEST" ] && [ -n "$payload_dir" ]; then
+  DEST="$REPO_ROOT/$payload_dir"
 fi
 [ -n "$DEST" ] || die "no payload destination could be resolved"
 mkdir -p -- "$DEST"
@@ -225,7 +169,8 @@ while IFS='|' read -r id filename sha required group sidecar; do
   count=$((count + 1))
   total=$((total + bytes))
   printf 'STAGED %-14s %-58s %12s bytes %s\n' "$id" "$filename" "$bytes" "$provenance"
-done < "$PLAN"
+done <&3
+exec 3<&-
 
 sort -u -- "$NEW_LIST" > "$LIST_FILE"
 sort -u -- "$NEW_SUMS" > "$DEST/SHA256SUMS.offline"
