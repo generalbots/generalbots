@@ -1295,3 +1295,19 @@ hr-review-stale = Diese Beurteilung wurde anderswo geändert. Ihr Text bleibt er
 hr-review-interrupted = Speichern unterbrochen — Ihr Text ist noch da.
 hr-review-resume = Speichern fortsetzen
 hr-review-actions-error = Die Beurteilungsaktion konnte nicht gespeichert werden.
+
+# CI i18n remediation
+editor-background-conflict = This file has a pending version conflict
+editor-recovery-title = RECOVERY
+editor-compare-more = Show more
+editor-compare-no-changes = No changes
+editor-compare-page = Page
+editor-conflict-postponed = Conflict postponed
+editor-conflict-recheck = Recheck conflict
+editor-draft-available = Draft available
+editor-draft-base-revision = Base revision
+editor-draft-discard = Discard draft
+editor-draft-restore = Restore draft
+editor-draft-restored = Draft restored
+editor-draft-server-changed = The server file changed
+editor-draft-unavailable = Draft unavailable

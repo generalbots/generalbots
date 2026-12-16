@@ -15,7 +15,9 @@ use super::reading_order;
 use super::special;
 use super::tables::{self, Detection, TableDraft};
 use super::text_tables;
-use super::types::{BboxSource, Block, BlockKind, BoundingBox, PageLayout, PageStatus};
+use super::types::{
+    BboxSource, Block, BlockKind, BoundingBox, PageLayout, PageStatus, ReviewWord,
+};
 
 /// Nominal type size for engine regions, which carry no font metrics.
 const ENGINE_FONT_RATIO: f32 = 0.03;
@@ -126,6 +128,7 @@ pub fn build_page(
             PageStatus::Completed
         },
         blocks,
+        words: review_words(page, &regions),
         error: None,
     }
 }
@@ -139,8 +142,34 @@ fn failed_page(page: &NormalizedPage, reason: &str) -> PageLayout {
         rotation_deg: page.rotation_deg,
         status: PageStatus::Failed,
         blocks: Vec::new(),
+        words: Vec::new(),
         error: Some(reason.to_string()),
     }
+}
+
+/// Word-level review units for one page (#4000).
+///
+/// Only entries from the engine's word list become candidates; layout regions
+/// and table cells are not words for review. The id is derived from the page
+/// and the engine's order, so it is stable across a re-render of the same
+/// recorded run and never shared by two positions.
+fn review_words(page: &NormalizedPage, regions: &[&EngineRegion]) -> Vec<ReviewWord> {
+    regions
+        .iter()
+        .enumerate()
+        .filter_map(|(index, region)| {
+            if !region.word || region.text.trim().is_empty() {
+                return None;
+            }
+            Some(ReviewWord {
+                id: format!("p{}-w{}", page.page, index),
+                text: region.text.clone(),
+                bbox: region.bbox.and_then(|engine_box| engine_bbox(engine_box, page)),
+                confidence: region.confidence,
+                page: page.page,
+            })
+        })
+        .collect()
 }
 
 /// The page's words: its own text layer plus every engine region that carries
@@ -157,7 +186,7 @@ fn combined_words(page: &NormalizedPage, regions: &[&EngineRegion]) -> Vec<Norma
         .join(" ");
     let layer_tokens = tokens(&layer_text);
     for region in regions {
-        if !region.cells.is_empty() {
+        if region.word || !region.cells.is_empty() {
             continue;
         }
         let Some(engine_box) = region.bbox else {

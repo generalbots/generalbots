@@ -1295,3 +1295,19 @@ hr-review-stale = この評価は別の場所で変更されました。入力�
 hr-review-interrupted = 保存が中断されました。入力内容は残っています。
 hr-review-resume = 保存を再開
 hr-review-actions-error = 評価の操作を保存できませんでした。
+
+# CI i18n remediation
+editor-background-conflict = This file has a pending version conflict
+editor-recovery-title = RECOVERY
+editor-compare-more = Show more
+editor-compare-no-changes = No changes
+editor-compare-page = Page
+editor-conflict-postponed = Conflict postponed
+editor-conflict-recheck = Recheck conflict
+editor-draft-available = Draft available
+editor-draft-base-revision = Base revision
+editor-draft-discard = Discard draft
+editor-draft-restore = Restore draft
+editor-draft-restored = Draft restored
+editor-draft-server-changed = The server file changed
+editor-draft-unavailable = Draft unavailable

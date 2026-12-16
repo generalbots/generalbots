@@ -1295,3 +1295,19 @@ hr-review-stale = 此评估已在别处更改。您的文本已保留。
 hr-review-interrupted = 保存中断——您的文本仍在。
 hr-review-resume = 继续保存
 hr-review-actions-error = 无法保存评估操作。
+
+# CI i18n remediation
+editor-background-conflict = This file has a pending version conflict
+editor-recovery-title = RECOVERY
+editor-compare-more = Show more
+editor-compare-no-changes = No changes
+editor-compare-page = Page
+editor-conflict-postponed = Conflict postponed
+editor-conflict-recheck = Recheck conflict
+editor-draft-available = Draft available
+editor-draft-base-revision = Base revision
+editor-draft-discard = Discard draft
+editor-draft-restore = Restore draft
+editor-draft-restored = Draft restored
+editor-draft-server-changed = The server file changed
+editor-draft-unavailable = Draft unavailable
