@@ -36,6 +36,11 @@
     });
 
     document.addEventListener("click", (e) => {
+      const tile = e.target.closest && e.target.closest("[data-goal-drill-status]");
+      if (tile) {
+        drillToObjectives(tile.getAttribute("data-goal-drill-status"));
+        return;
+      }
       const card = e.target.closest(".objective-card");
       if (card) {
         const objectiveId = card.dataset.id;
@@ -43,6 +48,14 @@
           selectObjective(objectiveId);
         }
       }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const tile = e.target.closest && e.target.closest("[data-goal-drill-status]");
+      if (!tile) return;
+      e.preventDefault();
+      drillToObjectives(tile.getAttribute("data-goal-drill-status"));
     });
 
     // #3254 — the grid is swapped by HTMX; keep the active search and the
@@ -106,6 +119,15 @@
       const text = card.textContent.toLowerCase();
       card.hidden = !!query && text.indexOf(query.toLowerCase()) === -1;
     });
+  }
+
+  // #4219 — clicking a dashboard tile narrows the objective query to exactly
+  // the records that tile counted, keeping period/level/owner in state.
+  function drillToObjectives(status) {
+    const wanted = String(status == null ? "" : status).trim() || "all";
+    state.filters.status = wanted;
+    if (typeof app.loadObjectives === "function") app.loadObjectives();
+    if (typeof app.switchGoalsView === "function") app.switchGoalsView("list");
   }
 
   function currentPeriod() {
@@ -206,6 +228,7 @@
     bindSearch,
     applySearch,
     matches,
+    drillToObjectives,
     currentPeriod,
     switchGoalsView,
     toggleGoalsPanel,

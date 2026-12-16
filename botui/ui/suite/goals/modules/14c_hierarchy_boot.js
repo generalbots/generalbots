@@ -222,6 +222,7 @@
       const level = app.normalizeLevel(select.value);
       state.filters.level = level || "all";
       if (typeof app.loadObjectives === "function") app.loadObjectives();
+      if (typeof window.loadGoalsStats === "function") window.loadGoalsStats();
       if (typeof app.announce === "function") {
         app.announce(level
           ? t("goals-level-filter-applied", "Objectives filtered by { $level }.", {
@@ -253,6 +254,7 @@
       const value = String(select.value || "all");
       state.filters.period = value === "all" ? "" : value;
       if (typeof app.loadObjectives === "function") app.loadObjectives();
+      if (typeof window.loadGoalsStats === "function") window.loadGoalsStats();
     });
   }
 

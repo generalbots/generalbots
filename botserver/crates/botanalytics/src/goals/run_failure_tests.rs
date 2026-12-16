@@ -11,6 +11,7 @@ use super::run_policy::{
     ProgramRef, RunMode, REASON_CHECKPOINT_BUDGET, REASON_FAILURE_LIMIT, REASON_PROGRAM_FAILED,
 };
 use super::run_state::{RunSlot, SlotOutcome};
+use super::scoring::ScoringType;
 use chrono::Utc;
 use uuid::Uuid;
 
@@ -28,7 +29,9 @@ fn run() -> RunSlot {
         step_value: 0.0,
         last_value: None,
         current_value: Some(0.0),
+        start_value: Some(0.0),
         target_value: Some(100.0),
+        scoring_type: ScoringType::Linear,
         key_result_id: Some(Uuid::from_u128(0x11111111_2222_4333_8444_555555555555)),
         objective_id: Some(Uuid::from_u128(0xaaaaaaaa_bbbb_4ccc_8ddd_eeeeeeeeeeee)),
         user_id: Uuid::from_u128(0x12345678_1234_4234_8234_123456789012),

@@ -243,3 +243,67 @@ fn the_objective_list_uses_the_batched_grade_read() {
     assert!(source.contains("users::id.eq_any(ids)"));
     assert!(source.contains("MAX_LISTED_OBJECTIVES"));
 }
+
+
+fn hundred_day_objective(status: &str) -> ObjectiveRecord {
+    let mut record = objective(status);
+    record.period_start = Some(day(2026, 1, 1));
+    record.period_end = Some(day(2026, 4, 11)); // 100 days
+    record
+}
+
+#[test]
+fn frozen_days_40_50_and_60_move_the_effective_grade_without_edits() {
+    let objective = hundred_day_objective("active");
+    let key_results = vec![key_result(21, "linear", 0, 100, 40, 1)];
+
+    let day40 = grade_view(&objective, &key_results, None, day(2026, 2, 10));
+    assert_eq!(day40.score, 0.4);
+    assert_eq!(day40.status, ObjectiveStatus::OnTrack);
+
+    let day50 = grade_view(&objective, &key_results, None, day(2026, 2, 20));
+    assert_eq!(day50.score, 0.4);
+    assert_eq!(day50.status, ObjectiveStatus::AtRisk);
+
+    let day60 = grade_view(&objective, &key_results, None, day(2026, 3, 2));
+    assert_eq!(day60.score, 0.4);
+    assert_eq!(day60.status, ObjectiveStatus::OffTrack);
+
+    // The same effective statuses are what the status filter matches.
+    assert!(status_filter_matches(day40.status, "on_track"));
+    assert!(status_filter_matches(day50.status, "at_risk"));
+    assert!(status_filter_matches(day60.status, "off_track"));
+    assert!(!status_filter_matches(day50.status, "on_track"));
+}
+
+#[test]
+fn overrides_and_terminal_states_survive_the_effective_projection() {
+    let objective = hundred_day_objective("active");
+    let key_results = vec![key_result(22, "linear", 0, 100, 40, 1)];
+    let mut grade = GradeRecord::blank(&objective);
+    grade.status_override = Some("on_track".to_string());
+    grade.override_reason = Some("manual board decision".to_string());
+
+    let overridden = grade_view(
+        &objective,
+        &key_results,
+        Some(&grade),
+        day(2026, 3, 2),
+    );
+    assert_eq!(overridden.status, ObjectiveStatus::OnTrack);
+    assert_eq!(overridden.status_source, StatusSource::Manual);
+    assert!(status_filter_matches(overridden.status, "on_track"));
+    assert!(!status_filter_matches(overridden.status, "off_track"));
+
+    // Stored terminal states remain terminal and filterable.
+    for status in ["completed", "cancelled", "draft"] {
+        let terminal = grade_view(
+            &hundred_day_objective(status),
+            &key_results,
+            None,
+            day(2026, 3, 2),
+        );
+        assert_eq!(terminal.status.to_str(), status);
+        assert!(status_filter_matches(terminal.status, status));
+    }
+}

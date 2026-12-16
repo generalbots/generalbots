@@ -61,7 +61,7 @@ pub async fn create_check_in(
                 new_value.to_f64().unwrap_or(0.0),
                 weight.to_f64().unwrap_or(1.0),
             );
-            key_result_status_from_score(key_result_score(&input))
+            key_result_status_for_input(&input)
                 .to_str()
                 .to_string()
         });

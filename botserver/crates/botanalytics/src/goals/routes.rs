@@ -99,6 +99,21 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         // #3374 — one owner-focused weekly review of overdue check-ins,
         // off-track results, failed automations and outcomes to review.
         .route("/api/goals/review", get(get_weekly_review))
+        // #4221 — the VP weekly briefing: changes since the previous review,
+        // stale evidence, decisions due and an idempotent delivery marker.
+        .route("/api/goals/briefing", get(get_weekly_briefing))
+        .route("/api/goals/briefing/record", post(record_weekly_briefing))
+        // #4222 — exception detail, preview-confirmed recovery assignment and
+        // audited reassignment with impact verification.
+        .route(
+            "/api/goals/key-results/:id/review-context",
+            get(get_review_context),
+        )
+        .route(
+            "/api/goals/key-results/:id/followups",
+            post(assign_followup),
+        )
+        .route("/api/goals/followups/:task_id/reassign", post(reassign_followup))
         // #3217 — thresholds, reminders and the weekly digest. Rule changes are
         // admin-only inside the handlers; every query is branch-scoped.
         .route(

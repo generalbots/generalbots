@@ -134,7 +134,8 @@ function scenario(status) {
     assert(html.indexOf("Overdue check-in") !== -1, "an overdue check-in is a category");
     assert(html.indexOf("Outcome to review") !== -1, "a pending approval is a category");
     assert(html.indexOf("Review outcome") !== -1, "the next action is explicit");
-    assert(html.indexOf("Task approval") !== -1, "a pending task is a category");
+    assert(html.indexOf("Work in progress") !== -1,
+        "an open task is work in progress, not an approval");
     assert(html.indexOf("Open task") !== -1, "the task action is reachable");
     assert(html.indexOf("Ada") !== -1, "the owner is visible");
     assert(html.indexOf("No data") !== -1, "missing data has its own label");

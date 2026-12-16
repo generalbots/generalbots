@@ -1,31 +1,18 @@
-// #3374 — the weekly review: overdue check-ins, off-track results, pending
-// task approvals and failed automations in one owner-focused list.
-//
-// The list is read from `GET /api/goals/review` (one statement, already scoped
-// to the caller's units). Filters are applied in memory and kept across a
-// reload, so opening a check-in and saving it returns to the same place and the
-// same scroll position. A key result with no evidence is rendered as "No data",
-// never as zero progress.
+// #3374/#4220/#4221/#4222 — weekly review, pagination, briefing and follow-up hooks.
 (function (app) {
   "use strict";
-
   const { state, t, escapeHtml } = app;
-
   function reviewState() {
     if (!state.review) {
       state.review = {
-        items: [],
-        counts: {},
-        loaded: false,
-        loading: false,
-        failed: false,
-        filters: { period: "", owner: "", team: "" },
-        scroll: 0,
+        items: [], counts: {}, loaded: false, loading: false, failed: false,
+        filters: { period: "", owner: "", team: "" }, scroll: 0,
+        total: 0, authorizedTotal: 0, cursor: null, hasMore: false,
+        truncated: false, complete: true, filterOptions: null, briefing: null,
       };
     }
     return state.review;
   }
-
   function reviewT(key, fallback, params) {
     let value = "";
     try {
@@ -36,7 +23,6 @@
     const text = value == null ? "" : String(value).trim();
     return text && text !== key ? text : (fallback == null ? "" : String(fallback));
   }
-
   function status(message, kind, retry) {
     const region = document.getElementById("goals-review-status");
     if (!region) return;
@@ -51,7 +37,6 @@
     region.appendChild(document.createTextNode(" "));
     region.appendChild(button);
   }
-
   function when(value) {
     if (!value) return "";
     if (typeof app.formatDate === "function") {
@@ -60,7 +45,6 @@
     }
     return String(value);
   }
-
   function number(value, hasData) {
     if (!hasData) return "—";
     if (value === null || value === undefined || value === "") return "—";
@@ -68,18 +52,18 @@
     if (!Number.isFinite(numeric)) return String(value);
     return String(Math.round(numeric * 100) / 100);
   }
-
   function categoryLabel(category) {
     return {
       failed_automation: ["goals-review-category-failed", "Failed automation"],
       pending_approval: ["goals-review-category-approval", "Outcome to review"],
-      pending_task: ["goals-review-category-task", "Task approval"],
+      pending_task: ["goals-review-category-task", "Work in progress"],
       overdue_check_in: ["goals-review-category-overdue", "Overdue check-in"],
       off_track: ["goals-review-category-off", "Off track"],
       missing_data: ["goals-review-category-missing", "No data"],
+      missed_deadline: ["goals-review-category-deadline", "Missed deadline"],
+      behind_pace: ["goals-review-category-pace", "Behind pace"],
     }[category] || [category, category];
   }
-
   function nextActionLabel(action) {
     return {
       review_outcome: ["goals-review-action-review", "Review outcome"],
@@ -89,48 +73,33 @@
       review: ["goals-review-action-open", "Open result"],
     }[action] || ["goals-review-action-open", "Open"];
   }
-
   function optionHtml(value, label, selected) {
     return '<option value="' + escapeHtml(value) + '"' + (selected ? " selected" : "") +
       ">" + escapeHtml(label) + "</option>";
   }
-
-  function fillFilters(items) {
+  function fillFilters(items, options) {
     const filters = reviewState().filters;
-    const periods = {};
-    const owners = {};
-    const teams = {};
+    const periods = {}, owners = {}, teams = {}, opt = options || {};
+    (opt.periods || []).forEach((p) => { if (p) periods[p] = true; });
+    (opt.owners || []).forEach((o) => { if (o && o.id) owners[o.id] = o.name || o.id.slice(0, 8); });
+    (opt.teams || []).forEach((t) => { if (t && t.id) teams[t.id] = t.name || t.id.slice(0, 8); });
     items.forEach((item) => {
       if (item.period) periods[item.period] = true;
       if (item.owner_id) owners[item.owner_id] = item.owner_name || item.owner_id.slice(0, 8);
       if (item.team_id) teams[item.team_id] = item.team_name || item.team_id.slice(0, 8);
-      if (item.department_id) {
-        teams[item.department_id] = item.department_name || item.department_id.slice(0, 8);
-      }
+      if (item.department_id) teams[item.department_id] = item.department_name || item.department_id.slice(0, 8);
     });
-    const periodSelect = document.getElementById("goals-review-period");
-    if (periodSelect) {
-      periodSelect.innerHTML = optionHtml("", reviewT("goals-review-all-periods", "All periods"), !filters.period) +
-        Object.keys(periods).sort().map((period) =>
-          optionHtml(period, period, filters.period === period)).join("");
-      filters.period = periodSelect.value;
-    }
-    const ownerSelect = document.getElementById("goals-review-owner");
-    if (ownerSelect) {
-      ownerSelect.innerHTML = optionHtml("", reviewT("goals-review-all-owners", "All owners"), !filters.owner) +
-        Object.keys(owners).sort().map((id) =>
-          optionHtml(id, owners[id], filters.owner === id)).join("");
-      filters.owner = ownerSelect.value;
-    }
-    const teamSelect = document.getElementById("goals-review-team");
-    if (teamSelect) {
-      teamSelect.innerHTML = optionHtml("", reviewT("goals-review-all-teams", "All teams"), !filters.team) +
-        Object.keys(teams).sort().map((id) =>
-          optionHtml(id, teams[id], filters.team === id)).join("");
-      filters.team = teamSelect.value;
-    }
+    const fill = (id, values, allKey, allLabel, field) => {
+      const select = document.getElementById(id);
+      if (!select) return;
+      select.innerHTML = optionHtml("", reviewT(allKey, allLabel), !filters[field]) +
+        Object.keys(values).sort().map((key) => optionHtml(key, values[key], filters[field] === key)).join("");
+      filters[field] = select.value;
+    };
+    fill("goals-review-period", periods, "goals-review-all-periods", "All periods", "period");
+    fill("goals-review-owner", owners, "goals-review-all-owners", "All owners", "owner");
+    fill("goals-review-team", teams, "goals-review-all-teams", "All teams", "team");
   }
-
   function visibleItems() {
     const filters = reviewState().filters;
     return reviewState().items.filter((item) => {
@@ -142,17 +111,19 @@
       return true;
     });
   }
-
   function primaryAction(item) {
-    // The server names the next action (`review_outcome`, `fix_run`,
-    // `open_task`, `check_in`, `review`); the row must run that action, not
-    // collapse every unknown one into a check-in.
     const action = item && item.next_action;
     if (action === "review_outcome" || action === "fix_run" || action === "open_task" ||
         action === "check_in" || action === "review") return action;
     return "check_in";
   }
-
+  function reviewIsIncomplete(review) {
+    if (!review || !review.loaded || review.failed) return true;
+    if (review.truncated || review.hasMore || review.complete === false) return true;
+    if (review.cursor || review.nextCursor) return true;
+    if (Number(review.total || 0) > review.items.length) return true;
+    return false;
+  }
   function itemHtml(item, index) {
     const hasData = item.has_data !== false;
     const unit = item.unit ? " " + escapeHtml(item.unit) : "";
@@ -168,9 +139,8 @@
     const evidence = item.last_evidence_at
       ? escapeHtml(when(item.last_evidence_at))
       : '<span class="review-missing">' + escapeHtml(reviewT("goals-review-no-data", "No data")) + "</span>";
-    const action = primaryAction(item);
-    const label = nextActionLabel(action);
-    const key = escapeHtml(item.key_result_id);
+    const action = primaryAction(item), label = nextActionLabel(action), key = escapeHtml(item.key_result_id);
+    const fact = (title, value) => "<div><dt>" + escapeHtml(title) + "</dt><dd>" + value + "</dd></div>";
     return '<article class="review-item" role="listitem" tabindex="' + (index === 0 ? "0" : "-1") +
       '" data-review-item="' + key + '" data-review-action="' + action + '">' +
       '<header class="review-item-head"><div class="review-item-titles">' +
@@ -179,28 +149,48 @@
       (item.period ? " · " + escapeHtml(item.period) : "") + "</p></div>" +
       '<div class="review-chips">' + categories + "</div></header>" +
       '<dl class="review-facts">' +
-      "<div><dt>" + escapeHtml(reviewT("goals-review-baseline", "Baseline")) + "</dt><dd>" +
-      escapeHtml(number(item.baseline, true)) + unit + "</dd></div>" +
-      "<div><dt>" + escapeHtml(reviewT("goals-review-current", "Current")) + "</dt><dd>" +
-      escapeHtml(number(item.current, hasData)) + unit + "</dd></div>" +
-      "<div><dt>" + escapeHtml(reviewT("goals-review-target", "Target")) + "</dt><dd>" +
-      escapeHtml(number(item.target, true)) + unit + "</dd></div>" +
-      "<div><dt>" + escapeHtml(reviewT("goals-review-trend", "Trend")) + "</dt><dd>" + trend + "</dd></div>" +
-      "<div><dt>" + escapeHtml(reviewT("goals-review-evidence", "Last evidence")) + "</dt><dd>" +
-      evidence + "</dd></div>" +
-      "<div><dt>" + escapeHtml(reviewT("goals-review-owner", "Owner")) + "</dt><dd>" +
-      escapeHtml(item.owner_name || reviewT("goals-unassigned", "Unassigned")) + "</dd></div>" +
+      fact(reviewT("goals-review-baseline", "Baseline"), escapeHtml(number(item.baseline, true)) + unit) +
+      fact(reviewT("goals-review-current", "Current"), escapeHtml(number(item.current, hasData)) + unit) +
+      fact(reviewT("goals-review-target", "Target"), escapeHtml(number(item.target, true)) + unit) +
+      fact(reviewT("goals-review-trend", "Trend"), trend) +
+      fact(reviewT("goals-review-evidence", "Last evidence"), evidence) +
+      fact(reviewT("goals-review-owner", "Owner"), escapeHtml(item.owner_name || reviewT("goals-unassigned", "Unassigned"))) +
       "</dl>" +
       '<div class="review-item-actions">' +
       '<button class="btn-runs review-primary" type="button" data-review-open="' + key + '" ' +
       'data-review-do="' + action + '">' + escapeHtml(reviewT(label[0], label[1])) + "</button>" +
+      (action !== "check_in" ? '<button class="btn-run review-check-in" type="button" data-review-open="' +
+        key + '" data-review-do="check_in">' + escapeHtml(reviewT("goals-review-action-check-in", "Check in")) + "</button>" : "") +
+      (action !== "review" ? '<button class="btn-run review-open-result" type="button" data-review-open="' +
+        key + '" data-review-do="review">' + escapeHtml(reviewT("goals-review-action-open-result", "Open result")) + "</button>" : "") +
       (item.run_id ? '<button class="btn-run review-run" type="button" data-review-run="' +
         escapeHtml(item.run_id) + '">' + escapeHtml(reviewT("goals-review-open-run", "Open run")) + "</button>" : "") +
       (item.task_id && action !== "open_task" ? '<button class="btn-run review-task" type="button" data-review-task="' +
         escapeHtml(item.task_id) + '">' + escapeHtml(reviewT("goals-review-action-task", "Open task")) + "</button>" : "") +
       "</div></article>";
   }
-
+  function incompleteHtml(review) {
+    const message = review.truncated
+      ? reviewT("goals-review-truncated", "The review is partial: it reached the scan limit. Results may be missing.")
+      : reviewT("goals-review-partial", "The review is partial: more results exist. Load more or retry.");
+    const more = review.hasMore && review.cursor
+      ? ' <button class="btn-runs" type="button" data-review-more="' + escapeHtml(review.cursor) + '">' +
+        escapeHtml(reviewT("goals-review-load-more", "Load more")) + "</button>"
+      : "";
+    const retry = ' <button class="btn-run" type="button" data-review-retry="1">' +
+      escapeHtml(reviewT("action-retry", "Retry")) + "</button>";
+    return '<p class="review-incomplete-message" role="status">' + escapeHtml(message) + more + retry + "</p>";
+  }
+  function renderIncomplete(review, incomplete) {
+    const box = document.getElementById("goals-review-incomplete");
+    if (!box) return false;
+    box.hidden = !incomplete;
+    box.innerHTML = incomplete ? incompleteHtml(review) : "";
+    return true;
+  }
+  function renderBriefing(review) {
+    if (typeof app.renderReviewBriefing === "function") app.renderReviewBriefing(review);
+  }
   function renderWeeklyReview() {
     const list = document.getElementById("goals-review-list");
     if (!list) return;
@@ -209,51 +199,86 @@
       list.innerHTML = '<p class="empty-message">' + escapeHtml(reviewT("goals-review-loading", "Loading the weekly review…")) + "</p>";
       return;
     }
+    const incomplete = reviewIsIncomplete(review), externalIncomplete = renderIncomplete(review, incomplete);
+    renderBriefing(review);
     const items = visibleItems();
     if (!items.length) {
-      list.innerHTML = '<p class="empty-message">' + escapeHtml(
-        review.items.length
-          ? reviewT("goals-review-filtered-empty", "No item matches these filters.")
-          : reviewT("goals-review-empty", "Nothing needs review this week."),
-      ) + "</p>";
+      if (incomplete) {
+        list.innerHTML = (externalIncomplete ? "" : incompleteHtml(review)) +
+          '<p class="empty-message">' + escapeHtml(reviewT("goals-review-partial-empty", "No loaded result matches yet, but the review is incomplete.")) + "</p>";
+        return;
+      }
+      list.innerHTML = '<p class="empty-message">' + escapeHtml(review.items.length
+        ? reviewT("goals-review-filtered-empty", "No item matches these filters.")
+        : reviewT("goals-review-empty", "Nothing needs review this week.")) + "</p>";
       return;
     }
-    list.innerHTML = items.map(itemHtml).join("");
+    list.innerHTML = items.map(itemHtml).join("") +
+      (incomplete && !externalIncomplete ? '<div class="goals-review-incomplete">' + incompleteHtml(review) + "</div>" : "");
     restoreScroll();
   }
-
   function scrollHost() {
     return document.querySelector(".goals-app .goals-main") ||
       document.getElementById("goals-review-list");
   }
-
   function saveScroll() {
     const host = scrollHost();
     reviewState().scroll = host ? (host.scrollTop || 0) : 0;
   }
-
   function restoreScroll() {
     const review = reviewState();
     if (!review.scroll) return;
     const host = scrollHost();
     if (host) host.scrollTop = review.scroll;
   }
-
+  function reviewFetchUrl(cursor, filters) {
+    const params = [];
+    const active = filters || reviewState().filters;
+    if (active.period) params.push("period=" + encodeURIComponent(active.period));
+    if (active.owner) params.push("owner=" + encodeURIComponent(active.owner));
+    if (active.team) params.push("team=" + encodeURIComponent(active.team));
+    if (cursor) params.push("cursor=" + encodeURIComponent(cursor));
+    return "/api/goals/review" + (params.length ? "?" + params.join("&") : "");
+  }
   async function loadWeeklyReview(options) {
     const review = reviewState();
     if (review.loading) return;
+    const append = !!(options && options.append && !options.force);
     review.loading = true;
     status(reviewT("goals-review-loading", "Loading the weekly review…"), "loading", false);
     try {
-      const response = await fetch("/api/goals/review", { credentials: "include" });
+      const response = await fetch(
+        reviewFetchUrl(append ? review.cursor : null, review.filters),
+        { credentials: "include" },
+      );
       if (!response.ok) throw new Error("HTTP " + response.status);
       const payload = await response.json();
       if (!payload || !Array.isArray(payload.items)) throw new Error("invalid payload");
-      review.items = payload.items;
+      if (append) {
+        const seen = {};
+        review.items.forEach((entry) => { if (entry && entry.key_result_id) seen[entry.key_result_id] = true; });
+        payload.items.forEach((entry) => {
+          const id = entry && entry.key_result_id;
+          if (id && seen[id]) return;
+          if (id) seen[id] = true;
+          review.items.push(entry);
+        });
+      } else {
+        review.items = payload.items;
+      }
       review.counts = payload.counts || {};
+      review.total = typeof payload.total === "number" ? payload.total : review.items.length;
+      review.authorizedTotal = typeof payload.authorized_total === "number"
+        ? payload.authorized_total : review.total;
+      review.cursor = payload.cursor || payload.next_cursor || null;
+      review.hasMore = payload.has_more === true || !!review.cursor;
+      review.truncated = payload.truncated === true;
+      review.complete = payload.complete === undefined ? !review.truncated : payload.complete !== false;
+      if (payload.filter_options) review.filterOptions = payload.filter_options;
+      if (payload.briefing) review.briefing = payload.briefing;
       review.loaded = true;
       review.failed = false;
-      fillFilters(review.items);
+      fillFilters(review.items, review.filterOptions);
       renderWeeklyReview();
       status("", "", false);
       if (options && options.announce) {
@@ -268,22 +293,27 @@
           list.innerHTML = '<p class="empty-message">' +
             escapeHtml(reviewT("goals-review-error", "The review could not be loaded.")) + "</p>";
         }
+      } else {
+        renderWeeklyReview();
       }
       status(reviewT("goals-review-error", "The review could not be loaded."), "error", true);
     } finally {
       review.loading = false;
     }
   }
-
+  function loadMoreWeeklyReview() {
+    const review = reviewState();
+    if (!review.hasMore || !review.cursor) return Promise.resolve();
+    return loadWeeklyReview({ append: true });
+  }
   function openCheckIn(keyResultId) {
     saveScroll();
     if (typeof window.checkIn === "function") window.checkIn(keyResultId);
   }
-
-  function openReviewItem(item) {
+  function openReviewItem(item, explicitAction) {
     if (!item) return;
     saveScroll();
-    const action = primaryAction(item);
+    const action = explicitAction || primaryAction(item);
     if (action === "review_outcome" && typeof window.openAutotaskOutcome === "function") {
       window.openAutotaskOutcome(item.key_result_id);
       return;
@@ -296,17 +326,35 @@
       window.openDeepLink("tasks", { task_id: item.task_id });
       return;
     }
+    if (action === "review") {
+      if (typeof app.openReviewResult === "function") {
+        app.openReviewResult(item.key_result_id, item);
+        return;
+      }
+      openCheckIn(item.key_result_id);
+      return;
+    }
     openCheckIn(item.key_result_id);
   }
-
   function onOpen(event) {
     const trigger = event.target.closest && event.target.closest("[data-review-open]");
     if (!trigger) return;
     const id = trigger.getAttribute("data-review-open");
     const item = reviewState().items.find((entry) => entry.key_result_id === id);
-    openReviewItem(item);
+    const explicit = trigger.getAttribute("data-review-do");
+    openReviewItem(item, explicit || null);
   }
-
+  function onReviewControl(event) {
+    const trigger = event.target.closest && event.target.closest(
+      "[data-review-more], [data-review-retry]",
+    );
+    if (!trigger || !trigger.closest) return;
+    if (trigger.closest("[data-review-more]")) {
+      loadMoreWeeklyReview();
+      return;
+    }
+    if (trigger.closest("[data-review-retry]")) loadWeeklyReview({ force: true });
+  }
   function onRun(event) {
     const trigger = event.target.closest && event.target.closest("[data-review-run]");
     if (!trigger) return;
@@ -316,7 +364,6 @@
       app.openRunsForKeyResult(item.key_result_id, item.key_result_title);
     }
   }
-
   function onTask(event) {
     const trigger = event.target.closest && event.target.closest("[data-review-task]");
     if (!trigger) return;
@@ -324,9 +371,6 @@
       window.openDeepLink("tasks", { task_id: trigger.getAttribute("data-review-task") });
     }
   }
-
-  // Keyboard: arrows move between rows, Enter opens the row's primary action.
-  // A focused button inside the row keeps its native Enter/Space activation.
   function onKeydown(event) {
     const item = event.target.closest && event.target.closest("[data-review-item]");
     if (!item) return;
@@ -357,11 +401,9 @@
       openReviewItem(data);
     }
   }
-
   function ensureReviewView() {
     if (typeof app.ensureWeeklyReviewView === "function") app.ensureWeeklyReviewView();
   }
-
   function bindFilters() {
     ["goals-review-period", "goals-review-owner", "goals-review-team"].forEach((id) => {
       const select = document.getElementById(id);
@@ -373,33 +415,36 @@
         filters.owner = (document.getElementById("goals-review-owner") || {}).value || "";
         filters.team = (document.getElementById("goals-review-team") || {}).value || "";
         renderWeeklyReview();
+        const review = reviewState();
+        if (review.hasMore || review.truncated || Number(review.total || 0) > review.items.length) {
+          loadWeeklyReview({ force: true });
+        }
       });
     });
   }
-
-  // A saved check-in fires `objectiveCreated`; reload the numbers in place and
-  // keep the filters/scroll position.
   function onSaved() {
     if (state.currentView !== "review") return;
     saveScroll();
     loadWeeklyReview({ announce: true });
   }
-
   document.addEventListener("click", onOpen);
+  document.addEventListener("click", onReviewControl);
   document.addEventListener("click", onRun);
   document.addEventListener("click", onTask);
   document.addEventListener("keydown", onKeydown);
   document.body.addEventListener("objectiveCreated", onSaved);
   document.body.addEventListener("objectiveUpdated", onSaved);
   document.addEventListener("goals:autotask-updated", onSaved);
-
   Object.assign(app, {
     loadWeeklyReview,
+    loadMoreWeeklyReview,
     renderWeeklyReview,
     visibleReviewItems: visibleItems,
     reviewState,
+    reviewIsIncomplete,
+    reviewFetchUrl,
+    openCheckIn,
   });
-
   ensureReviewView();
   document.addEventListener("DOMContentLoaded", bindFilters);
 })(window.__gbGoals = window.__gbGoals || {});

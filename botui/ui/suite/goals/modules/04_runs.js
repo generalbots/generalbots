@@ -306,8 +306,14 @@
               : t("goals-runs-next-resume", "Review the run, then retry it."),
           ) + "</p>"
           : "";
+        const suspectCompletion = !!(run.suspect_completion || run.review_required);
+        const reviewNotice = suspectCompletion
+          ? '<p class="run-review" role="status" data-run-review="true">' +
+            escapeHtml(t("goals-runs-next-resume", "Review the run, then retry it.")) +
+            "</p>"
+          : "";
         return `
-        <article class="run-card${run.stale ? " is-stale" : ""}" role="listitem" data-run-id="${run.id}" data-run-status="${escapeHtml(run.status)}" data-run-stale="${run.stale ? "true" : "false"}">
+        <article class="run-card${run.stale ? " is-stale" : ""}" role="listitem" data-run-id="${run.id}" data-run-status="${escapeHtml(run.status)}" data-run-stale="${run.stale ? "true" : "false"}" data-run-review="${suspectCompletion ? "true" : "false"}">
           <header class="run-head">
             <span class="run-objective">${escapeHtml(run.objective_title || t("goals-runs-objective", "Objective"))}</span>
             ${autopilot}${stale}
@@ -325,7 +331,7 @@
             ${program}${owner}${nextRun}
             <span class="run-id" title="${run.id}">${String(run.id).slice(0, 8)}</span>
           </div>
-          ${nextAction}
+          ${nextAction}${reviewNotice}
           <div class="run-actions">
             ${canPause ? `<button class="btn-run btn-run-pause" type="button" onclick="pauseGoalRun('${run.id}')">${escapeHtml(t("goals-runs-pause", "Pause"))}</button>` : ""}
             ${canResume ? `<button class="btn-run btn-run-resume" type="button" onclick="resumeGoalRun('${run.id}')">${escapeHtml(t("goals-runs-retry", "Retry"))}</button>` : ""}

@@ -153,7 +153,9 @@ pub(super) async fn create(
                    interval_seconds, timeout_seconds, \
                    step_value::double precision AS step_value, \
                    last_value::double precision AS last_value, \
+                   NULL::double precision AS start_value, \
                    NULL::double precision AS target_value, \
+                   NULL::text AS scoring_type, \
                    reason, last_output, last_slot, last_run_at, next_checkpoint_at, \
                    NULL::text AS owner_name, \
                    schedule_mode, cron, cron_tz, failure_count, max_failures",

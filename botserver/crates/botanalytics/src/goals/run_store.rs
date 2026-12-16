@@ -50,6 +50,10 @@ struct RunDbRow {
     current_value: Option<f64>,
     #[diesel(sql_type = Nullable<Double>)]
     target_value: Option<f64>,
+    #[diesel(sql_type = Nullable<Double>)]
+    start_value: Option<f64>,
+    #[diesel(sql_type = Nullable<Text>)]
+    scoring_type: Option<String>,
     #[diesel(sql_type = Nullable<SqlUuid>)]
     key_result_id: Option<Uuid>,
     #[diesel(sql_type = Nullable<SqlUuid>)]
@@ -97,7 +101,9 @@ pub fn load_run_slot(conn: &mut PgConnection, id: &str) -> Result<Option<RunSlot
                 r.step_value::double precision AS step_value, \
                 r.last_value::double precision AS last_value, \
                 k.current_value::double precision AS current_value, \
+                k.start_value::double precision AS start_value, \
                 k.target_value::double precision AS target_value, \
+                k.scoring_type, \
                 r.key_result_id, r.objective_id, r.user_id, k.org_id, k.branch_id, k.bot_id, \
                 r.checkpoints, r.last_slot, r.created_at, r.schedule_mode, r.cron, \
                 r.cron_tz, r.failure_count, r.max_failures \
@@ -152,7 +158,13 @@ pub fn load_run_slot(conn: &mut PgConnection, id: &str) -> Result<Option<RunSlot
         step_value: row.step_value,
         last_value: row.last_value,
         current_value: row.current_value,
+        start_value: row.start_value,
         target_value: row.target_value,
+        scoring_type: row
+            .scoring_type
+            .as_deref()
+            .map(super::scoring::ScoringType::from_label)
+            .unwrap_or(super::scoring::ScoringType::Linear),
         key_result_id: row.key_result_id,
         objective_id: row.objective_id,
         user_id: row.user_id,
@@ -221,12 +233,16 @@ pub fn record_run_slot(
     outcome: &SlotOutcome,
 ) -> Result<(), String> {
     let mut status = outcome.status;
+    let mut reason = outcome.reason.clone();
     let next_checkpoints = run.checkpoints.saturating_add(1);
     if status == "running"
         && !outcome.failed
         && next_checkpoints >= super::run_policy::MAX_CHECKPOINTS
     {
-        status = "completed";
+        // The hard attempt budget pauses tracking; it must never mark a goal
+        // with an unreached target as completed.
+        status = "paused";
+        reason = Some(super::run_policy::REASON_CHECKPOINT_BUDGET.to_string());
     }
     let output = truncate_output(&outcome.output, DEFAULT_OUTPUT_CAP);
     let run_id = run.id.clone();
@@ -263,6 +279,18 @@ pub fn record_run_slot(
                 log::warn!("goal run {run_id}: objective archived, check-in skipped");
             } else {
                 write_check_in(conn, run, (org, branch, bot), key_result, value, source, slot)?;
+                if let Some(objective_id) = run.objective_id {
+                    let _ = super::recompute_objective(
+                        conn,
+                        &super::GradeContext {
+                            org_id: org,
+                            branch_id: branch,
+                            user_id: run.user_id,
+                            today: Utc::now().date_naive(),
+                        },
+                        objective_id,
+                    )?;
+                }
             }
         }
         let now = Utc::now();
@@ -288,7 +316,7 @@ pub fn record_run_slot(
         .bind::<Nullable<Text>, _>(if archived {
             Some(REASON_OBJECTIVE_ARCHIVED.to_string())
         } else {
-            outcome.reason.clone()
+            reason
         })
         .bind::<Nullable<Text>, _>(output)
         .bind::<Nullable<Integer>, _>(

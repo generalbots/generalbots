@@ -49,10 +49,14 @@
         '<select id="goals-review-team"></select></label></div>' +
         '<p id="goals-review-status" class="goals-review-status" role="status" ' +
         'aria-live="polite" aria-atomic="true"></p>' +
+        '<section id="goals-review-briefing" class="goals-review-briefing" ' +
+        'aria-labelledby="goals-review-briefing-title"></section>' +
+        '<div id="goals-review-incomplete" class="goals-review-incomplete" hidden></div>' +
         '<div id="goals-review-list" class="goals-review-list" role="list" ' +
         'aria-label="' + escapeHtml(tr("goals-review-title", "Weekly review")) + '">' +
         '<p class="empty-message" data-i18n="goals-review-loading">' +
-        escapeHtml(tr("goals-review-loading", "Loading the weekly review…")) + "</p></div></section>";
+        escapeHtml(tr("goals-review-loading", "Loading the weekly review…")) + "</p></div>" +
+        '<div id="goals-review-pagination" class="goals-review-pagination"></div></section>';
       const templates = document.getElementById("templates-view");
       main.insertBefore(view, templates || null);
     }

@@ -43,6 +43,7 @@
   window.stopGoalRun = stopGoalRun;
   window.clearGoalRunFilter = clearGoalRunFilter;
   window.loadGoalsStats = loadGoalsStats;
+  if (app && typeof app === "object") app.loadGoalsStats = loadGoalsStats;
 
   function goalsT(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -73,15 +74,24 @@
     return typeof value === "number" && isFinite(value);
   }
 
+  // #4219 — one sequence owns dashboard reads, so a slow response from an
+  // older filter selection can never overwrite the newest tiles.
+  var statsLoads = 0;
+
   function loadGoalsStats() {
+    var sequence = ++statsLoads;
     resetGoalsStats();
     statsStatus("", false);
-    fetch("/api/goals/dashboard")
+    var url = typeof app.dashboardQuery === "function"
+      ? app.dashboardQuery()
+      : "/api/goals/dashboard";
+    fetch(url)
       .then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
       })
       .then(function (data) {
+        if (sequence !== statsLoads) return;
         // #3362 — an error body is not a metric. Only render a complete,
         // numeric dashboard; anything else goes to the status region.
         if (!data || typeof data !== "object" || data.error ||
@@ -103,6 +113,7 @@
         statsStatus("", false);
       })
       .catch(function (err) {
+        if (sequence !== statsLoads) return;
         console.error("goals stats load failed", err);
         resetGoalsStats();
         statsStatus(goalsT("goals-stats-error", "Could not load the goal metrics."), true);

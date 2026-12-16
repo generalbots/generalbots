@@ -171,3 +171,56 @@ fn scoring_type_labels_round_trip_and_default_to_linear() {
     }
     assert_eq!(ScoringType::from_label("fibonacci"), ScoringType::Linear);
 }
+
+
+#[test]
+fn a_reduction_goal_scores_progress_toward_its_lower_target() {
+    // Retail stock cover: 60 days down to 30.
+    let scoring = ScoringType::Inverse;
+    let values = [75.0, 45.0, 30.0, 25.0];
+    let expected_scores = [0.0, 0.5, 1.0, 1.0];
+    let expected_reached = [false, false, true, true];
+    let expected_progress = [0u8, 50, 100, 100];
+    for (index, value) in values.into_iter().enumerate() {
+        let input = KeyResultScoreInput::new(scoring, 60.0, 30.0, value, 1.0);
+        assert_eq!(key_result_score(&input), expected_scores[index], "score at {value}");
+        assert_eq!(
+            key_result_reached(scoring, 60.0, 30.0, value),
+            expected_reached[index],
+            "reached at {value}"
+        );
+        assert_eq!(
+            key_result_progress_percent(scoring, 60.0, 30.0, value),
+            expected_progress[index],
+            "progress at {value}"
+        );
+    }
+}
+
+#[test]
+fn growth_progress_uses_the_shared_scoring_rules() {
+    let input = KeyResultScoreInput::new(ScoringType::Linear, 40.0, 100.0, 70.0, 1.0);
+    assert_eq!(key_result_score(&input), 0.5);
+    assert!(!key_result_reached(ScoringType::Linear, 40.0, 100.0, 70.0));
+    assert_eq!(key_result_progress_percent(ScoringType::Linear, 40.0, 100.0, 70.0), 50);
+}
+
+#[test]
+fn binary_missing_and_near_threshold_values_do_not_complete_early() {
+    assert!(!key_result_reached(ScoringType::Binary, 0.0, 1.0, 0.0));
+    assert!(key_result_reached(ScoringType::Binary, 0.0, 1.0, 1.0));
+    // Missing evidence is not a measured value and never reaches the target.
+    assert!(!key_result_reached(ScoringType::Linear, 0.0, 100.0, f64::NAN));
+    assert!(!key_result_reached(ScoringType::Inverse, 60.0, 30.0, f64::NAN));
+
+    // 99.999 attains 0.99999 of a linear target, which rounds to 1.0 for
+    // display but has not reached the target for stopping.
+    let nearly_done = KeyResultScoreInput::new(ScoringType::Linear, 0.0, 100.0, 99.999, 1.0);
+    assert_eq!(key_result_score(&nearly_done), 1.0);
+    assert!(!key_result_reached(ScoringType::Linear, 0.0, 100.0, 99.999));
+
+    // 30.001 on a reduction goal is similarly not at 30 yet.
+    let nearly_there = KeyResultScoreInput::new(ScoringType::Inverse, 60.0, 30.0, 30.001, 1.0);
+    assert_eq!(key_result_score(&nearly_there), 1.0);
+    assert!(!key_result_reached(ScoringType::Inverse, 60.0, 30.0, 30.001));
+}

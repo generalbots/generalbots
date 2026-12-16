@@ -6,6 +6,7 @@ use super::alerts::{scope_ok, within_window, AlertRuleKind};
 use super::alerts_eval::{load_key_results, load_last_check_ins, load_objectives};
 use super::alerts_store::load_enabled_rules;
 use super::alerts_types::*;
+use super::cadence::{evaluate_cadence, is_closed_status, CadenceInput, DEFAULT_CADENCE_DAYS};
 use super::*;
 
 pub(crate) fn load_digest(
@@ -25,9 +26,10 @@ pub(crate) fn load_digest(
             rule.rule_kind == AlertRuleKind::CheckInOverdue.as_str() && rule.key_result_id.is_none()
         })
         .and_then(|rule| rule.threshold_days)
-        .unwrap_or(14)
+        .unwrap_or(DEFAULT_CADENCE_DAYS as i32)
         .max(1);
-    let today = now.date_naive();
+    let objectives_by_id: std::collections::HashMap<Uuid, &ObjectiveScope> =
+        objectives.iter().map(|objective| (objective.id, objective)).collect();
 
     let objectives_at_risk = objectives
         .iter()
@@ -51,19 +53,36 @@ pub(crate) fn load_digest(
 
     let overdue_check_ins = key_results
         .iter()
-        .filter(|key_result| key_result.status != "completed")
+        .filter(|key_result| !is_closed_status(&key_result.status))
         .filter_map(|key_result| {
-            let reference = last_check_ins
-                .get(&key_result.id)
-                .copied()
-                .unwrap_or_else(|| key_result.created_at.date_naive());
-            let days = today.signed_duration_since(reference).num_days();
-            (days >= i64::from(threshold)).then(|| DigestCheckIn {
+            let objective = objectives_by_id.get(&key_result.objective_id).copied();
+            let last_check_in = last_check_ins.get(&key_result.id).copied();
+            let evaluation = evaluate_cadence(&CadenceInput {
+                today: now.date_naive(),
+                status: &key_result.status,
+                objective_status: objective.map(|objective| objective.status.as_str()),
+                start_value: key_result.start_value.to_f64().unwrap_or(0.0),
+                target_value: key_result.target_value.to_f64().unwrap_or(0.0),
+                current_value: key_result.current_value.to_f64().unwrap_or(0.0),
+                due_date: key_result.due_date,
+                period_start: objective.and_then(|objective| objective.period_start),
+                period_end: objective.and_then(|objective| objective.period_end),
+                last_evidence_on: last_check_in,
+                last_evidence_at: None,
+                created_on: key_result.created_at.date_naive(),
+                threshold_days: i64::from(threshold),
+                run_status: None,
+                run_reason: None,
+                last_run_at: None,
+                auto_check_in: None,
+                has_open_task: false,
+            });
+            evaluation.evidence_stale.then(|| DigestCheckIn {
                 key_result_id: key_result.id,
                 key_result_title: key_result.title.clone(),
                 objective_id: key_result.objective_id,
                 owner_id: key_result.owner_id,
-                days_since_check_in: days,
+                days_since_check_in: evaluation.evidence_age_days,
                 href: format!(
                     "app://goals?okr_id={}&kr_id={}",
                     key_result.objective_id, key_result.id
@@ -77,12 +96,21 @@ pub(crate) fn load_digest(
         .filter(okr_alerts::org_id.eq(org_id))
         .filter(okr_alerts::branch_id.eq(branch_id))
         .filter(okr_alerts::created_at.ge(since))
+        .filter(okr_alerts::created_at.le(now))
         .order(okr_alerts::created_at.desc())
-        .limit(100)
+        .limit(500)
         .load::<AlertRecord>(conn)
         .map_err(|error| GoalsError::Database(error.to_string()))?;
+    let total_new_alerts = okr_alerts::table
+        .filter(okr_alerts::org_id.eq(org_id))
+        .filter(okr_alerts::branch_id.eq(branch_id))
+        .filter(okr_alerts::created_at.ge(since))
+        .filter(okr_alerts::created_at.le(now))
+        .count()
+        .get_result::<i64>(conn)
+        .map_err(|error| GoalsError::Database(error.to_string()))?;
     let mut alerts_by_severity: BTreeMap<String, i64> = BTreeMap::new();
-    let new_alerts: Vec<GoalAlert> = alert_rows
+    let mut new_alerts: Vec<GoalAlert> = alert_rows
         .into_iter()
         .filter(|row| {
             scope_ok(row.org_id, row.branch_id, org_id, branch_id)
@@ -90,6 +118,7 @@ pub(crate) fn load_digest(
         })
         .map(GoalAlert::from)
         .collect();
+    new_alerts.truncate(500);
     alerts_by_severity.extend(super::alerts::count_by_severity(
         new_alerts.iter().map(|alert| alert.severity.as_str()),
     ));
@@ -100,7 +129,7 @@ pub(crate) fn load_digest(
         objectives_total: objectives.len() as i64,
         objectives_at_risk,
         overdue_check_ins,
-        new_alert_count: new_alerts.len() as i64,
+        new_alert_count: total_new_alerts,
         new_alerts,
         alerts_by_severity,
     })

@@ -24,8 +24,9 @@ use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use super::goal_schedule::{Cadence, ScheduleMode};
+use super::scoring::ScoringType;
 use super::run_policy::{
-    clamp_timeout, next_value, parse_outcome_value, reached, truncate_output, FailureBudget,
+    clamp_timeout, next_value, parse_outcome_value, truncate_output, FailureBudget,
     ProgramRef, RunMode, CHECKIN_SOURCE_AUTO, CHECKIN_SOURCE_DEMO, DEFAULT_OUTPUT_CAP,
     MAX_CHECKPOINTS, REASON_CHECKPOINT_BUDGET, REASON_DEMO_DISABLED, REASON_DUPLICATE_SLOT,
     REASON_FAILURE_LIMIT, REASON_NOT_DUE, REASON_NOT_RUNNING, REASON_NO_PROGRAM, REASON_NO_TARGET,
@@ -45,7 +46,9 @@ pub struct RunSlot {
     pub step_value: f64,
     pub last_value: Option<f64>,
     pub current_value: Option<f64>,
+    pub start_value: Option<f64>,
     pub target_value: Option<f64>,
+    pub scoring_type: ScoringType,
     pub key_result_id: Option<Uuid>,
     /// Parent objective, carried so the ledger's activity entry can name it.
     pub objective_id: Option<Uuid>,
@@ -94,6 +97,21 @@ impl RunSlot {
         cadence
             .latest_due(now, self.created_at)
             .map(|next| next.timestamp())
+    }
+
+    /// Whether a measured value reached the target under this run's scoring
+    /// semantics (direction aware and using the unrounded attainment).
+    #[must_use]
+    pub fn reached_target(&self, value: f64) -> bool {
+        match self.target_value {
+            Some(target) => super::scoring::key_result_reached(
+                self.scoring_type,
+                self.start_value.unwrap_or(0.0),
+                target,
+                value,
+            ),
+            None => false,
+        }
     }
 
     /// When the next checkpoint should be attempted, for `next_checkpoint_at`.
@@ -329,8 +347,12 @@ fn demo_outcome(run: &RunSlot, demo_allowed: bool) -> SlotOutcome {
         return failed(REASON_NO_TARGET, "demo run has no target value".to_string());
     };
     let current = run.last_value.or(run.current_value).unwrap_or(0.0);
-    let value = next_value(current, target, run.step_value);
-    let status = if reached(value, target) {
+    let value = if matches!(run.scoring_type, ScoringType::Inverse) {
+        next_lower_value(current, target, run.step_value)
+    } else {
+        next_value(current, target, run.step_value)
+    };
+    let status = if run.reached_target(value) {
         "completed"
     } else {
         "running"
@@ -376,8 +398,11 @@ async fn real_outcome<W: RunWork>(run: &RunSlot, work: &W) -> SlotOutcome {
     } else {
         None
     };
-    let status = match (run.target_value, value) {
-        (Some(target), Some(value)) if reached(value, target) => "completed",
+    // Missing evidence never completes a run: with no measured value the run
+    // stays running and the next scheduled tick measures again. Direction and
+    // unrounded attainment come from the shared scoring rules.
+    let status = match value {
+        Some(value) if run.reached_target(value) => "completed",
         _ => "running",
     };
     SlotOutcome {
@@ -388,6 +413,22 @@ async fn real_outcome<W: RunWork>(run: &RunSlot, work: &W) -> SlotOutcome {
         checkin_source,
         output: truncate_output(&result.output, DEFAULT_OUTPUT_CAP),
         failure_count: None,
+    }
+}
+
+/// Demo-only mirror of `next_value` for lower-is-better goals.
+fn next_lower_value(current: f64, target: f64, step: f64) -> f64 {
+    if !current.is_finite() || !target.is_finite() || !step.is_finite() || step <= 0.0 {
+        return current;
+    }
+    if current <= target {
+        return target;
+    }
+    let next = current - step;
+    if next <= target {
+        target
+    } else {
+        next
     }
 }
 

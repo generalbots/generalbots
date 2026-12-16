@@ -15,6 +15,9 @@
 //! same condition never alerts twice. Resolution — the condition clearing —
 //! is what allows a later crossing to insert again.
 
+use super::cadence::{
+    evaluate_cadence, is_closed_status, CadenceInput, DEFAULT_CADENCE_DAYS,
+};
 use super::metric_pace::{derive_pace, PaceStatus};
 use super::*;
 use chrono::Duration;
@@ -224,7 +227,27 @@ pub(crate) fn key_result_signal(input: &KeyResultSignal<'_>) -> (bool, serde_jso
         input.today,
     );
     let status = input.status.to_ascii_lowercase();
-    let completed = status == "completed" || status == "done";
+    let completed = is_closed_status(&status);
+    let evaluation = evaluate_cadence(&CadenceInput {
+        today: input.today,
+        status: input.status,
+        objective_status: None,
+        start_value: input.start_value,
+        target_value: input.target_value,
+        current_value: input.current_value,
+        due_date: input.due_date,
+        period_start: input.period_start,
+        period_end: input.period_end,
+        last_evidence_on: input.last_check_in,
+        last_evidence_at: None,
+        created_on: input.created_on,
+        threshold_days: i64::from(input.threshold_days.unwrap_or(DEFAULT_CADENCE_DAYS as i32)),
+        run_status: None,
+        run_reason: None,
+        last_run_at: None,
+        auto_check_in: None,
+        has_open_task: false,
+    });
     let span = input.target_value - input.start_value;
     let target_hit = if span.abs() < f64::EPSILON {
         false
@@ -241,13 +264,8 @@ pub(crate) fn key_result_signal(input: &KeyResultSignal<'_>) -> (bool, serde_jso
         .unwrap_or(false)
         && !completed
         && !target_hit;
-    let reference = input.last_check_in.unwrap_or(input.created_on);
-    let days_since_check_in = input
-        .today
-        .signed_duration_since(reference)
-        .num_days()
-        .max(0);
-    let (actual_progress, expected_progress, pace_on_track, pace_off_track) = match &pace {
+    let days_since_check_in = evaluation.evidence_age_days;
+    let (actual_progress, expected_progress, _pace_on_track, pace_off_track) = match &pace {
         Some(pace) => (
             pace.actual_progress,
             pace.expected_progress,
@@ -256,20 +274,23 @@ pub(crate) fn key_result_signal(input: &KeyResultSignal<'_>) -> (bool, serde_jso
         ),
         None => (0.0, 0.0, false, false),
     };
-    let behind_pace = match &pace {
-        Some(_) => !pace_on_track,
-        None => matches!(status.as_str(), "at_risk" | "off_track" | "behind"),
-    };
+    let behind_pace = evaluation.behind_pace;
+    let check_in_due = input.last_check_in.map_or(true, |last| {
+        input
+            .today
+            .signed_duration_since(last)
+            .num_days()
+            >= input
+                .threshold_days
+                .unwrap_or(DEFAULT_CADENCE_DAYS as i32)
+                .max(1) as i64
+    });
 
     let active = match input.rule {
         AlertRuleKind::AtRisk => status == "at_risk",
         AlertRuleKind::OffTrack => status == "off_track" || status == "behind" || pace_off_track,
         AlertRuleKind::DueSoon => due_soon,
-        AlertRuleKind::CheckInOverdue => {
-            input.threshold_days.unwrap_or(14).max(1) as i64 <= days_since_check_in
-                && behind_pace
-                && !completed
-        }
+        AlertRuleKind::CheckInOverdue => check_in_due && behind_pace && !completed,
         AlertRuleKind::TargetHit => target_hit,
     };
 

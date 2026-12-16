@@ -53,6 +53,13 @@ pub(crate) enum OkrActivityType {
     ObjectiveArchived,
     /// The objective left the archive (#3249), with everything it kept.
     ObjectiveRestored,
+    /// A weekly briefing delivery was recorded (#4221). `metadata.week_key`
+    /// makes a retried job idempotent.
+    WeeklyBriefing,
+    /// A weekly exception was turned into an assigned recovery task (#4222).
+    FollowUpAssigned,
+    /// An open recovery commitment was reassigned (#4222).
+    FollowUpReassigned,
 }
 
 impl OkrActivityType {
@@ -77,6 +84,9 @@ impl OkrActivityType {
             Self::ProgressChanged => "progress_changed",
             Self::ObjectiveArchived => "objective_archived",
             Self::ObjectiveRestored => "objective_restored",
+            Self::WeeklyBriefing => "weekly_briefing",
+            Self::FollowUpAssigned => "goals_followup_assigned",
+            Self::FollowUpReassigned => "goals_followup_reassigned",
         }
     }
 }

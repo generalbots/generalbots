@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://generalbots.org/security/assurance/release-evidence.schema.json",
+  "title": "General Bots release evidence record",
+  "description": "Versioned per-release, per-asset verification evidence derived from actual workflow results. One record covers one product channel, release tag, source commit, build run and verifier run. Missing evidence is recorded as pending, unavailable or out_of_scope with a reason; it never defaults to verified. Records contain no secrets, tenant data or raw logs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "sample",
+    "channel",
+    "release_tag",
+    "source_commit",
+    "repository",
+    "ref",
+    "build_run",
+    "verifier_run",
+    "expected_assets",
+    "assets"
+  ],
+  "properties": {
+    "schema": {
+      "const": "generalbots.release-evidence/1.0"
+    },
+    "sample": {
+      "type": "boolean",
+      "description": "True for synthetic examples committed to this repository; false for operator records derived from actual job results."
+    },
+    "channel": {
+      "enum": ["product", "mobile", "other"],
+      "description": "Product release, separately published mobile pre-release, or another independently distributed edition."
+    },
+    "release_tag": {
+      "type": "string",
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9._-]+)?$"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "repository": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "build_run": {
+      "$ref": "#/$defs/run"
+    },
+    "verifier_run": {
+      "oneOf": [
+        {"$ref": "#/$defs/run"},
+        {"type": "null"}
+      ]
+    },
+    "expected_assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/expected_asset"
+      }
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    }
+  },
+  "$defs": {
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workflow", "run_id", "run_attempt", "conclusion"],
+      "properties": {
+        "workflow": {
+          "type": "string",
+          "minLength": 1
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "run_attempt": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "job": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conclusion": {
+          "enum": ["success", "failure", "cancelled", "skipped", "in_progress", "unknown"]
+        }
+      }
+    },
+    "expected_asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "platform", "architecture", "required"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1
+        },
+        "architecture": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "reason", "reference"],
+      "properties": {
+        "state": {
+          "enum": ["verified", "failed", "pending", "unavailable", "out_of_scope"]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reference": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "platform", "architecture", "produced", "sha256", "checks"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1
+        },
+        "architecture": {
+          "type": "string",
+          "minLength": 1
+        },
+        "produced": {
+          "type": "boolean"
+        },
+        "sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "checks": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "checksum",
+            "tested_build",
+            "artifact_signature",
+            "provenance",
+            "sbom",
+            "native_platform_signing"
+          ],
+          "properties": {
+            "checksum": {"$ref": "#/$defs/check"},
+            "tested_build": {"$ref": "#/$defs/check"},
+            "artifact_signature": {"$ref": "#/$defs/check"},
+            "provenance": {"$ref": "#/$defs/check"},
+            "sbom": {"$ref": "#/$defs/check"},
+            "native_platform_signing": {"$ref": "#/$defs/check"}
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"produced": {"const": true}},
+            "required": ["produced"]
+          },
+          "then": {
+            "properties": {"sha256": {"type": "string"}}
+          },
+          "else": {
+            "properties": {"sha256": {"type": "null"}}
+          }
+        }
+      ]
+    }
+  }
+}

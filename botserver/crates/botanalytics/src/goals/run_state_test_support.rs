@@ -17,6 +17,7 @@ use uuid::Uuid;
 use super::goal_schedule::ScheduleMode;
 use super::run_ledger::{ledger_outcome, CheckpointEntry, LEDGER_INTERRUPTED, LEDGER_RUNNING};
 use super::run_policy::{parse_program_ref, RunMode, REASON_INTERRUPTED};
+use super::scoring::ScoringType;
 use super::run_state::{
     execute_slot, RunSlot, RunStore, RunWork, SlotOutcome, SlotReport, WorkOutcome,
 };
@@ -228,7 +229,9 @@ pub(super) fn real_run() -> RunSlot {
         step_value: 1.0,
         last_value: Some(0.0),
         current_value: Some(0.0),
+        start_value: Some(0.0),
         target_value: Some(100.0),
+        scoring_type: ScoringType::Linear,
         key_result_id: Some(Uuid::new_v4()),
         objective_id: Some(Uuid::new_v4()),
         user_id: Uuid::new_v4(),

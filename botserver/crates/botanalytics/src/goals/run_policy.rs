@@ -11,6 +11,12 @@
 //! the output/value parsing are covered by executed tests
 //! (`run_policy_tests.rs`).
 
+use super::scoring::{key_result_reached, ScoringType};
+
+/// Review code emitted for a historical run marked `completed` whose last
+/// measurement never reached the target under its scoring semantics.
+pub const REVIEW_REASON_SUSPECT_COMPLETION: &str = "suspect_completion";
+
 /// Minimum/maximum automatic checkpoint interval (seconds).
 pub const MIN_INTERVAL_SECS: u64 = 5;
 pub const MAX_INTERVAL_SECS: u64 = 24 * 60 * 60;
@@ -309,6 +315,29 @@ pub fn next_value(current: f64, target: f64, step: f64) -> f64 {
 #[must_use]
 pub fn reached(current: f64, target: f64) -> bool {
     current >= target
+}
+
+/// Whether a stored `completed` run is suspect: its last measured value did
+/// not actually reach the target. Flagged for owner review on read; never
+/// restarted automatically.
+#[must_use]
+pub fn completion_is_suspect(
+    status: &str,
+    scoring_type: ScoringType,
+    start_value: f64,
+    target_value: Option<f64>,
+    last_value: Option<f64>,
+) -> bool {
+    if status != "completed" {
+        return false;
+    }
+    match (target_value, last_value) {
+        (Some(target), Some(value)) => {
+            !key_result_reached(scoring_type, start_value, target, value)
+        }
+        (Some(_), None) => true,
+        (None, _) => false,
+    }
 }
 
 /// Completion percentage of the key result, clamped to 0..=100.

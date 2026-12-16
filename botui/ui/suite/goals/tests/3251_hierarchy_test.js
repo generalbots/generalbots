@@ -135,6 +135,17 @@ function testLevelFilterBuildsTheQuery() {
         "/api/goals/objectives?level=team&status=at_risk",
         "'all' values are dropped from the query"
     );
+
+    assert.strictEqual(
+        app.dashboardQuery({ level: "team", period: "q4-2026", owner: "owner-1", status: "at_risk" }),
+        "/api/goals/dashboard?level=team&period=q4-2026&owner_id=owner-1",
+        "the dashboard carries period, level and owner but not the status tile dimension"
+    );
+    assert.strictEqual(
+        app.dashboardQuery({ level: "all", period: "", owner: "all", status: "at_risk" }),
+        "/api/goals/dashboard",
+        "empty dashboard filters keep the plain endpoint"
+    );
 }
 
 function testByLevelResponseRendersFourSections() {

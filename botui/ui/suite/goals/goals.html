@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/suite/goals/goals-autopilot.css?v=2" />
 <link rel="stylesheet" href="/suite/goals/goals-hierarchy.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-alerts.css?v=1" />
-<link rel="stylesheet" href="/suite/goals/goals-review.css?v=1" />
+<link rel="stylesheet" href="/suite/goals/goals-review.css?v=2" />
 <link rel="stylesheet" href="/suite/goals/goals-kr-panel.css?v=1" />
 <!-- =============================================================================
      GOALS APP - OKR (Objectives & Key Results) Management
@@ -15,7 +15,6 @@
      #3254 — keyboard shortcuts, focus order and the screen-reader contract.
      ============================================================================= -->
 <div class="gb-app goals-app" data-gb-app="goals">
-    <!-- Sidebar -->
     <aside class="goals-sidebar" aria-label="Goals" data-i18n-aria-label="goals-title">
         <div class="sidebar-header">
             <h1 data-i18n="goals-title">Goals (OKR)</h1>
@@ -82,9 +81,7 @@
             </button>
         </div>
     </aside>
-    <!-- Main Content -->
     <main class="goals-main" aria-label="OKR dashboard" data-i18n-aria-label="goals-dashboard">
-        <!-- Dashboard Header -->
         <header class="goals-header">
             <div class="header-left">
                 <h2 data-i18n="goals-dashboard">OKR Dashboard</h2>
@@ -251,23 +248,22 @@
                 <p class="empty-message" data-i18n="goals-alerts-empty">No open alerts.</p>
             </div>
         </section>
-        <!-- Stats Cards -->
         <div class="stats-grid">
-            <div class="stat-card">
+            <div class="stat-card" role="button" tabindex="0" data-goal-drill-status="all" aria-label="Show all objectives">
                 <div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></div>
                 <div class="stat-content">
                     <div class="stat-value" id="total-objectives">--</div>
                     <div class="stat-label" data-i18n="goals-objectives">Objectives</div>
                 </div>
             </div>
-            <div class="stat-card">
+            <div class="stat-card" role="button" tabindex="0" data-goal-drill-status="all" aria-label="Show objectives for these key results">
                 <div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.5 12.5L21 2"/><path d="M17 6l2.5 2.5"/><path d="M14 9l2.5 2.5"/></svg></div>
                 <div class="stat-content">
                     <div class="stat-value" id="total-krs">--</div>
                     <div class="stat-label" data-i18n="goals-key-results-label">Key Results</div>
                 </div>
             </div>
-            <div class="stat-card progress-card">
+            <div class="stat-card progress-card" role="button" tabindex="0" data-goal-drill-status="all" aria-label="Show objectives behind the average">
                 <div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg></div>
                 <div class="stat-content">
                     <div class="stat-value" id="avg-progress">--</div>
@@ -280,7 +276,7 @@
                     </svg>
                 </div>
             </div>
-            <div class="stat-card">
+            <div class="stat-card" role="button" tabindex="0" data-goal-drill-status="at_risk" aria-label="Show at risk objectives">
                 <div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
                 <div class="stat-content">
                     <div class="stat-value at-risk" id="at-risk-count">--</div>
@@ -289,7 +285,6 @@
             </div>
         </div>
         <p class="empty-message" id="goals-stats-status" role="status" aria-live="polite"></p>
-        <!-- View Containers -->
         <div id="main-content" class="goals-views">
             <!-- Dashboard View -->
             <div id="dashboard-view" class="view-container active" role="tabpanel" aria-labelledby="goals-tab-dashboard" tabindex="0">
@@ -382,7 +377,6 @@
                 </div>
             </div>
         </div>
-        <!-- Empty State -->
         <div id="goals-empty" class="empty-state">
             <div class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></div>
             <h2 data-i18n="goals-no-objectives">No Objectives Yet</h2>
@@ -400,7 +394,6 @@
             </button>
         </div>
     </main>
-    <!-- Details Panel -->
     <aside class="details-panel collapsed" id="details-panel" aria-label="Objective details" data-i18n-aria-label="goals-details-label">
         <button class="panel-toggle" type="button" aria-expanded="false" aria-controls="objective-details" aria-label="Objective details" data-i18n-aria-label="goals-details-label" onclick="toggleGoalsPanel()">
             <span data-icon="clipboard" aria-hidden="true"></span>
@@ -414,27 +407,29 @@
     <!-- Polite status region: async results (create, update, delete, search,
          export, check-in) are announced here. -->
     <p id="goals-status" class="goals-sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
-    <!-- Modal Container -->
     <div id="goals-modal" class="modal-container"></div>
 </div>
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/goals/goals-inline.js?v=3"></script>
 <script src="/suite/goals/modules/01_state_utils.js?v=2"></script>
-<script src="/suite/goals/modules/02_shell.js?v=2"></script>
+<script src="/suite/goals/modules/02_shell.js?v=3"></script>
 <script src="/suite/goals/modules/03_objectives.js?v=4"></script>
-<script src="/suite/goals/modules/04_runs.js?v=4"></script>
-<script src="/suite/goals/modules/17a_review_view.js?v=1"></script>
-<script src="/suite/goals/modules/17_weekly_review.js?v=1"></script>
+<script src="/suite/goals/modules/04_runs.js?v=5"></script>
+<script src="/suite/goals/modules/17a_review_view.js?v=2"></script>
+<script src="/suite/goals/modules/17_weekly_review.js?v=2"></script>
+<script src="/suite/goals/modules/17b_review_briefing.js?v=1"></script>
 <script src="/suite/goals/modules/18a_outcome_model.js?v=1"></script>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/goals/modules/18_autotask_outcome.js?v=1"></script>
+<script src="/suite/goals/modules/17d_followup_view.js?v=1"></script>
+<script src="/suite/goals/modules/17c_review_followup.js?v=1"></script>
 <script src="/suite/goals/modules/19_kr_history.js?v=1"></script>
 <script src="/suite/chat/chat-goals.js?v=2"></script>
 <script src="/suite/goals/modules/15a_autotask_consent.js?v=1"></script>
 <script src="/suite/goals/modules/15_autotask_wizard.js?v=3"></script>
 <script src="/suite/goals/modules/05_crud.js?v=3"></script>
-<script src="/suite/goals/modules/06_boot.js?v=2"></script>
+<script src="/suite/goals/modules/06_boot.js?v=3"></script>
 <script src="/suite/goals/modules/07_links.js?v=1"></script>
 <script src="/suite/goals/modules/08_templates.js?v=1"></script>
 <script src="/suite/goals/modules/09_a11y.js?v=1"></script>
@@ -442,9 +437,9 @@
 <script src="/suite/goals/modules/13_autopilot_state.js?v=2"></script>
 <script src="/suite/goals/modules/13b_autopilot_render.js?v=2"></script>
 <script src="/suite/goals/modules/13_autopilot.js?v=2"></script>
-<script src="/suite/goals/modules/14_hierarchy_model.js?v=1"></script>
+<script src="/suite/goals/modules/14_hierarchy_model.js?v=2"></script>
 <script src="/suite/goals/modules/14b_hierarchy_view.js?v=1"></script>
-<script src="/suite/goals/modules/14c_hierarchy_boot.js?v=1"></script>
+<script src="/suite/goals/modules/14c_hierarchy_boot.js?v=2"></script>
 <script src="/suite/goals/modules/14d_objective_form.js?v=1"></script>
 <script src="/suite/goals/modules/15_alerts.js?v=1"></script>
 <script src="/suite/goals/modules/16_business_plan.js?v=1"></script>

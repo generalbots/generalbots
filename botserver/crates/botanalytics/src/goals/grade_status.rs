@@ -262,6 +262,41 @@ pub(crate) fn key_result_status_from_score(score: f32) -> KRStatus {
     }
 }
 
+/// Key-result badge from the shared unrounded scoring semantics. A value can
+/// round to `1.0` for display without being complete; only exact attainment
+/// completes the key result.
+pub(crate) fn key_result_status_for_input(input: &KeyResultScoreInput) -> KRStatus {
+    let attainment = super::scoring::raw_attainment(input);
+    if !attainment.is_finite() || attainment <= 0.0 {
+        KRStatus::NotStarted
+    } else if attainment >= 1.0 {
+        KRStatus::Completed
+    } else {
+        KRStatus::InProgress
+    }
+}
+
+/// Whether an objective's effective status matches a `?status=` filter.
+/// `behind` is the legacy spelling of `off_track`; an unknown label matches
+/// nothing instead of silently falling back to `draft`.
+pub(crate) fn status_filter_matches(status: ObjectiveStatus, filter: &str) -> bool {
+    let wanted = filter.trim().to_ascii_lowercase();
+    if wanted.is_empty() || wanted == "all" {
+        return true;
+    }
+    let wanted = match wanted.as_str() {
+        "draft" => ObjectiveStatus::Draft,
+        "active" => ObjectiveStatus::Active,
+        "on_track" => ObjectiveStatus::OnTrack,
+        "at_risk" => ObjectiveStatus::AtRisk,
+        "behind" | "off_track" => ObjectiveStatus::OffTrack,
+        "completed" => ObjectiveStatus::Completed,
+        "cancelled" => ObjectiveStatus::Cancelled,
+        _ => return false,
+    };
+    canonical(status) == canonical(wanted)
+}
+
 /// Validate a manual 0–1 score. Refuses out-of-range and non-finite values.
 pub(crate) fn manual_score(value: f32) -> Result<f32, ScoreError> {
     if !value.is_finite() {

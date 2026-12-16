@@ -271,6 +271,9 @@ pub struct GoalsDashboard {
     pub average_score: f32,
     pub upcoming_check_ins: Vec<UpcomingCheckIn>,
     pub recent_activity: Vec<GoalActivity>,
+    /// #4221 — cadence counts from the same evaluator as alerts/review.
+    pub stale_key_results: i64,
+    pub missed_deadline_key_results: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
