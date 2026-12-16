@@ -150,7 +150,7 @@
       '" aria-label="' + escapeHtml(described) + '" title="' + escapeHtml(described) + '">';
     if (r.type === "app") {
       html += '<span class="gb-palette-icon" style="color:' + escapeHtml(r.app.color) + '">' +
-        window.GBIcons.app(r.app.id) + "</span>";
+        (r.app.icon ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' + r.app.icon + "</svg>" : "") + "</span>";
       html += '<span class="gb-palette-label">' + escapeHtml(r.title) + "</span>";
       html += '<span class="gb-palette-kind">' + tr("palette-kind-app", "App") + "</span>";
     } else if (r.type === "tour") {
