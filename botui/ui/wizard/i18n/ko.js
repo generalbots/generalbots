@@ -309,4 +309,10 @@ window.GBWizardLocales["ko"] = {
   "agent.state-paused": "the installation was paused",
   "agent.state-stalled": "the installation stopped making progress",
   "install.comp.unknown": "Component",
+  "finish.desktop-group": "앱 그룹",
+  "finish.desktop-group-default": "General Bots",
+  "finish.desktop-shortcut": "바탕 화면 바로 가기",
+  "finish.desktop-status": "바로 가기 등록",
+  "finish.desktop-registered": "등록됨",
+  "finish.desktop-pending": "아직 등록되지 않음",
 };

@@ -112,6 +112,13 @@ pub fn validate_inventory(
                     &where_,
                     &mut errors,
                 );
+                if let Some(owner) = owner {
+                    if owner == "unassigned" || owner == "unowned" {
+                        errors.push(format!(
+                            "{where_}.owner: `{owner}` is not an assigned owner; record the responsible team"
+                        ));
+                    }
+                }
                 let required_evidence_class = req_enum(
                     map,
                     "required_evidence_class",

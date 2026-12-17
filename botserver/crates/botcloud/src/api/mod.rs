@@ -133,6 +133,7 @@ mod checkout;
 mod checkout_order_binding;
 pub(crate) mod checkout_binding;
 mod checkout_success;
+mod commercial_records;
 mod helpers;
 #[cfg(test)]
 mod helpers_tests;
@@ -155,6 +156,7 @@ mod saas_provider_db;
 mod saas_provider_offer_policy;
 mod saas_provider_offers;
 mod saas_provider_updates;
+mod saas_reconciliation_api;
 mod saas_providers;
 mod signup;
 mod signup_resume;
@@ -316,6 +318,24 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         .route("/api/cloud/admin/saas-providers/:provider_id/domains", post(upsert_saas_provider_domain))
         .route("/api/cloud/admin/saas-providers/:provider_id/grants", post(grant_saas_provider_operator))
         .route("/api/cloud/admin/saas-providers/:provider_id/grants/:grant_id", delete(revoke_saas_provider_operator))
+        // Commercial ownership scope surface (#4225)
+        .route("/api/cloud/commercial/records/:record_type", get(commercial_records::list_commercial_records))
+        .route("/api/cloud/commercial/records/:record_type/count", get(commercial_records::count_commercial_records))
+        .route("/api/cloud/commercial/records/:record_type/search", get(commercial_records::search_commercial_records))
+        .route("/api/cloud/commercial/records/:record_type/export", get(commercial_records::export_commercial_records))
+        .route("/api/cloud/commercial/records/:record_type/bulk-archive", post(commercial_records::bulk_archive_commercial_records))
+        .route("/api/cloud/commercial/records/:record_type/jobs", post(commercial_records::enqueue_commercial_job))
+        .route("/api/cloud/commercial/records/:record_type/events", post(commercial_records::publish_commercial_event))
+        .route("/api/cloud/commercial/records/:record_type/notifications", post(commercial_records::notify_commercial_record))
+        .route("/api/cloud/commercial/records/:record_type/detail/:record_id", get(commercial_records::get_commercial_record))
+        .route("/api/cloud/commercial/records/:record_type/mutate/:record_id", post(commercial_records::mutate_commercial_record))
+        // Legacy ownership reconciliation, review queue and feature switch (#4225)
+        .route("/api/cloud/admin/installations/:installation_id/ownership-summary", get(saas_reconciliation_api::get_ownership_summary))
+        .route("/api/cloud/admin/installations/:installation_id/reconciliation/dry-run", post(saas_reconciliation_api::reconciliation_dry_run))
+        .route("/api/cloud/admin/installations/:installation_id/reconciliation/apply", post(saas_reconciliation_api::reconciliation_apply))
+        .route("/api/cloud/admin/installations/:installation_id/review-queue", get(saas_reconciliation_api::get_review_queue))
+        .route("/api/cloud/admin/installations/:installation_id/reconciliation/quarantine/:quarantine_id/resolve", post(saas_reconciliation_api::resolve_quarantine_item))
+        .route("/api/cloud/admin/installations/:installation_id/feature-switch", get(saas_reconciliation_api::get_feature_switch).put(saas_reconciliation_api::put_feature_switch))
         // Provider operator offers (delegated grants, own provider only)
         .route("/api/cloud/provider/offers", get(list_provider_offers).post(create_provider_offer))
         .route("/api/cloud/provider/offers/:offer_id", put(update_provider_offer))

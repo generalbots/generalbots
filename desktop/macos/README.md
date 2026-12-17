@@ -68,6 +68,32 @@ Signing and notarization are **not implemented** and are deliberately left as
 follow-up work. The current artifact is unsigned; the CI log prints the
 `codesign`/`spctl` result to make that explicit.
 
+## Desktop Edition app group, shortcuts and removal (#4179)
+
+After installing the `.app`, run `desktop/macos/install-desktop.sh
+"/Applications/General Bots.app"` (or the copy of that script bundled in the
+app resources). It creates `/Applications/General Bots/` with the launcher and
+one lightweight signed helper `.app` per catalog app (distinct bundle IDs,
+icons and `CFBundleDocumentTypes`/UTIs), one **General Bots** Finder alias on
+the Desktop, registers Launch Services metadata and records every owned path in
+`~/Library/Application Support/GeneralBots/desktop-artifacts.tsv`. The helper
+launchers forward Finder open-document events (`--open <path>`) and app
+requests (`--app <id>`) to the installed shared host. When `GB_CODESIGN_IDENTITY`
+is set the helpers are signed with that Developer ID identity; otherwise they
+use an ad-hoc signature. The host bundle and its notarization are not modified.
+
+Document types are registered as Open With choices only; macOS keeps the user's
+default handler until the user confirms in Finder Get Info → Open With →
+Change All. Dragging the app bundle to Trash cannot run cleanup. Remove the
+suite with `desktop/macos/uninstall-desktop.sh "/Applications/General Bots.app"`,
+which restores a still-valid prior default only when General Bots is still the
+default, removes owned helper bundles/alias/Launch Services registrations,
+deletes the group only when empty and keeps user documents in
+`~/Library/Application Support/general-bots`. Manual checks on a Mac: verify
+the Applications/General Bots folder, the single desktop alias, Spotlight/Finder
+launch of Docs and Sheets as separate native windows, open each format via Open
+With, and check cleanup with a separate user profile and unrelated files.
+
 The future path needs a paid Apple Developer account and these repository
 secrets:
 

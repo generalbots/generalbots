@@ -107,9 +107,30 @@
     }
     bindFinishAccount();
     loadMediaCapabilities();
+    if (App.state && App.state.context && App.state.context.desktop_registration) {
+      renderDesktopRegistration(App.state.context.desktop_registration);
+    }
+  }
+
+  function renderDesktopRegistration(reg) {
+    if (!reg) { return; }
+    var rows = document.querySelectorAll("[data-desktop-registration-row]");
+    for (var i = 0; i < rows.length; i += 1) {
+      var key = rows[i].getAttribute("data-desktop-registration-row");
+      if (key === "group") {
+        rows[i].textContent = (reg.group_name || t("finish.desktop-group-default")) + " — " + (reg.group_path || "");
+      } else if (key === "shortcut") {
+        rows[i].textContent = reg.desktop_shortcut || t("finish.none");
+      } else if (key === "status") {
+        rows[i].textContent = reg.registered
+          ? t("finish.desktop-registered")
+          : (reg.manual_step || t("finish.desktop-pending"));
+      }
+    }
   }
 
   App.bindFinish = bindFinish;
+  App.renderDesktopRegistration = renderDesktopRegistration;
   App.renderMediaCapabilities = renderMediaCapabilities;
   App.loadMediaCapabilities = loadMediaCapabilities;
 })();

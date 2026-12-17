@@ -7,15 +7,11 @@
 
 use std::collections::HashMap;
 
-pub(crate) const SPREADSHEET_MAIN_NS: &str =
-    "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+pub(crate) const SPREADSHEET_MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 pub(crate) const SPREADSHEET_STRICT_NS: &str = "http://purl.oclc.org/ooxml/spreadsheetml/main";
-pub(crate) const RELATIONSHIP_NS: &str =
-    "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-pub(crate) const RELATIONSHIP_STRICT_NS: &str =
-    "http://purl.oclc.org/ooxml/officeDocument/relationships";
-pub(crate) const PACKAGE_REL_NS: &str =
-    "http://schemas.openxmlformats.org/package/2006/relationships";
+pub(crate) const RELATIONSHIP_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+pub(crate) const RELATIONSHIP_STRICT_NS: &str = "http://purl.oclc.org/ooxml/officeDocument/relationships";
+pub(crate) const PACKAGE_REL_NS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
 
 #[derive(Debug, Clone)]
 pub(crate) struct XmlAttr {
@@ -45,11 +41,7 @@ pub(crate) struct XmlTag {
 
 impl XmlTag {
     pub(crate) fn prefix_sep(&self) -> &'static str {
-        if self.prefix.is_empty() {
-            ""
-        } else {
-            ":"
-        }
+        if self.prefix.is_empty() { "" } else { ":" }
     }
 }
 
@@ -326,10 +318,7 @@ fn resolve_element_ns(prefix: &str, scope: &HashMap<String, String>) -> Option<S
 }
 
 pub(crate) fn is_spreadsheet_ns(ns: Option<&str>) -> bool {
-    matches!(
-        ns,
-        None | Some(SPREADSHEET_MAIN_NS) | Some(SPREADSHEET_STRICT_NS)
-    )
+    matches!(ns, None | Some(SPREADSHEET_MAIN_NS) | Some(SPREADSHEET_STRICT_NS))
 }
 
 pub(crate) fn is_spreadsheet_tag(tag: &XmlTag, local: &str) -> bool {
@@ -347,10 +336,7 @@ pub(crate) fn is_package_relationship_tag(tag: &XmlTag, local: &str) -> bool {
 }
 
 pub(crate) fn is_relationship_ns(ns: Option<&str>) -> bool {
-    matches!(
-        ns,
-        Some(RELATIONSHIP_NS) | Some(RELATIONSHIP_STRICT_NS)
-    )
+    matches!(ns, Some(RELATIONSHIP_NS) | Some(RELATIONSHIP_STRICT_NS))
 }
 
 pub(crate) fn plain_attr<'a>(tag: &'a XmlTag, local: &str) -> Option<&'a str> {
@@ -437,17 +423,14 @@ pub(crate) fn resolve_package_target(base_dir: &str, target: &str) -> Option<Str
     if trimmed.is_empty() {
         return None;
     }
-    let mut parts: Vec<&str> = if let Some(rest) = trimmed.strip_prefix('/') {
-        rest.split('/').filter(|part| !part.is_empty()).collect()
+    let mut parts: Vec<&str> = if trimmed.starts_with('/') {
+        Vec::new()
     } else {
         base_dir
             .split('/')
             .filter(|part| !part.is_empty())
             .collect()
     };
-    if trimmed.starts_with('/') && parts.is_empty() {
-        return None;
-    }
     for component in trimmed.split('/') {
         match component {
             "" | "." => {}

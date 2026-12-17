@@ -1,0 +1,60 @@
+# ALM/Forgejo half of the read-only security pages validation (#4171).
+#
+# Mirrors `.github/workflows/security-pages.yml` on the `gbo` host executor:
+# same path filters, same two offline validators and self-tests. It only reads
+# tracked files, never approves or publishes advisories, and never prints
+# unpublished records or reporter data.
+
+name: Security pages and advisories
+
+on:
+  push:
+    branches: ["main", "dev2"]
+    paths:
+      - "security/pages/**"
+      - "security/incidents/**"
+      - "botlib/src/security/advisory/data/advisories.json"
+      - "scripts/botcheck/src/bin/check-security-pages.rs"
+      - "scripts/botcheck/src/bin/check-security-status-pages.rs"
+      - "scripts/botcheck/Cargo.toml"
+      - "scripts/botcheck/Cargo.lock"
+      - ".forgejo/workflows/security-pages.yml"
+  pull_request:
+    branches: ["main", "dev2"]
+    paths:
+      - "security/pages/**"
+      - "security/incidents/**"
+      - "botlib/src/security/advisory/data/advisories.json"
+      - "scripts/botcheck/src/bin/check-security-pages.rs"
+      - "scripts/botcheck/src/bin/check-security-status-pages.rs"
+      - "scripts/botcheck/Cargo.toml"
+      - "scripts/botcheck/Cargo.lock"
+      - ".forgejo/workflows/security-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-pages-alm-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate security pages and advisories (ALM)
+    runs-on: gbo
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Validate bulletin catalogue, fallback and markup (#4171)
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-pages --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-pages
+      - name: Validate status, incident metadata and hall of fame (#2721, #4171)
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-status-pages --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-status-pages

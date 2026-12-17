@@ -1,0 +1,67 @@
+{
+  "epic": 2121,
+  "ok": true,
+  "offline_checks_passing": true,
+  "execution_evidence_complete": true,
+  "context": {
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "run_id": "1234567890"
+  },
+  "summary": {
+    "total": 1,
+    "PASS": 0,
+    "FAIL": 0,
+    "GAP": 0,
+    "PRESENT": 1,
+    "offline_checks_passing": true,
+    "offline_checks_passed": true,
+    "offline_checks": {
+      "total": 0,
+      "passed": 0,
+      "failed": 0,
+      "gap": 0
+    },
+    "execution_evidence_complete": true,
+    "execution": {
+      "required": 0,
+      "verified": 0,
+      "failed": 0,
+      "gap": 0
+    }
+  },
+  "checks": [
+    {
+      "id": "security-auth",
+      "title": "JWT claims are signature-verified before they pick a tenant",
+      "owner": 2112,
+      "proves": "A forged/`alg=none` token cannot select another tenant's branch",
+      "status": "PRESENT",
+      "detail": "regression test present (unit-tests job execution is not verified here) [source=PRESENT]",
+      "source": {
+        "status": "PRESENT",
+        "detail": "source present: redacted-source-evidence"
+      },
+      "self_test": {
+        "status": "NOT_REQUIRED",
+        "detail": "not required"
+      },
+      "offline_check": {
+        "status": "NOT_REQUIRED",
+        "detail": "not required"
+      },
+      "execution": {
+        "status": "NOT_REQUIRED",
+        "detail": "not required",
+        "required": false,
+        "evidence_class": "none"
+      },
+      "operator_exercise": {
+        "status": "NOT_REQUIRED",
+        "detail": "not required",
+        "evidence_class": "operator-exercise"
+      },
+      "offline_checks_passing": true,
+      "execution_evidence_complete": true
+    }
+  ]
+}

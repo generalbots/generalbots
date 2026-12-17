@@ -191,6 +191,9 @@ pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> 
             text: text("chart_title").or_else(|| text("text")),
             html: None,
             src: text("src"),
+            crop: payload
+                .get("crop")
+                .and_then(|value| serde_json::from_value::<crate::types::ImageCrop>(value.clone()).ok()),
             shape_type: text("shape_type"),
             chart_data,
             table_data,

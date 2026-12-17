@@ -131,6 +131,42 @@ derived from actual workflow job results and references only sanitized,
 redacted metadata or opaque restricted references; it never embeds raw logs,
 tokens or tenant data.
 
+### Offline fixture validation
+
+The existing offline verifier exposes a release evidence fixture gate:
+
+```sh
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- release_evidence --self-test
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- release_evidence --fixtures-dir security/assurance/fixtures
+```
+
+It validates each record against the schema vocabulary, rejects claims whose
+reference is the wrong stage or another asset (for example a sibling `.bundle`,
+build-stage `provenance.json` instead of `provenance.slsa.json`, or build-stage
+`sbom.cyclonedx.json` instead of `sbom-source.cdx.json`), checks
+optional mobile absence against required missing output, and checks that the
+asset names and stages in the example, fixtures, schema and operator guide
+match the declarations in `release.yml`, `release-provenance.yml` and
+`mobile-artifacts.yml`. It also verifies that evidence for another channel,
+release tag, commit, build run or asset digest cannot be selected for this
+record. Link availability checks and cosign signature verification stay
+separate: this gate neither fetches release links nor invokes cosign.
+
+| Fixture | Case | Expected summary |
+|---------|------|------------------|
+| `security/assurance/release-evidence.example.json` | Partial product record with pending sibling | `partial` |
+| `security/assurance/fixtures/release-evidence.checksums-only.json` | Checksums only | `partial`, verified claims `checksum` only |
+| `security/assurance/fixtures/release-evidence.partial-pending-sibling.json` | Verified sibling and pending MSI | `partial`, MSI pending |
+| `security/assurance/fixtures/release-evidence.unsigned-native.json` | Unsigned `.deb` with verified artifact bundle | `complete`, signature `verified` and native signing `unavailable` |
+| `security/assurance/fixtures/release-evidence.mobile-absent-by-policy.json` | Optional mobile output absent by product policy | `complete`, mobile checks `out_of_scope` |
+| `security/assurance/fixtures/release-evidence.mobile-expected-missing.json` | Mobile channel expected IPA never produced | `partial`, checksum `unavailable` |
+| `security/assurance/fixtures/release-evidence.failed-signature.json` | Failed signature verification | `failed` |
+| `security/assurance/fixtures/release-evidence.rollback-earlier.json` | Complete earlier rollback candidate | `complete`, same schema and vocabulary |
+
+The sanitized fixture output is committed at
+`security/assurance/release-evidence.fixture-output.txt`; it is synthetic and
+records no production release, signing operation or CI permission change.
+
 ## Sample release summary
 
 These rows are synthetic examples that use the same states and fields as the

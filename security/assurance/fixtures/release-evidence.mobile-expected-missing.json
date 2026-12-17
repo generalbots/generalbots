@@ -1,0 +1,155 @@
+{
+  "schema": "generalbots.release-evidence/1.0",
+  "sample": true,
+  "channel": "mobile",
+  "release_tag": "v7.1.2-mobile",
+  "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "repository": "generalbots/generalbots",
+  "ref": "refs/tags/v7.1.2-mobile",
+  "build_run": {
+    "workflow": ".github/workflows/mobile-artifacts.yml",
+    "run_id": "555555555",
+    "run_attempt": "1",
+    "conclusion": "success"
+  },
+  "verifier_run": null,
+  "expected_assets": [
+    {
+      "name": "generalbots-7.1.2-android.apk",
+      "platform": "android",
+      "architecture": "arm64",
+      "required": true
+    },
+    {
+      "name": "generalbots-7.1.2-android.aab",
+      "platform": "android",
+      "architecture": "arm64",
+      "required": true
+    },
+    {
+      "name": "generalbots-7.1.2-ios.ipa",
+      "platform": "ios",
+      "architecture": "arm64",
+      "required": true
+    }
+  ],
+  "assets": [
+    {
+      "name": "generalbots-7.1.2-android.apk",
+      "platform": "android",
+      "architecture": "arm64",
+      "produced": true,
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "checks": {
+        "checksum": {
+          "state": "verified",
+          "reason": "SHA-256 matches the mobile pre-release SHA256SUMS-mobile file.",
+          "reference": "SHA256SUMS-mobile"
+        },
+        "tested_build": {
+          "state": "out_of_scope",
+          "reason": "Mobile artifacts are not product release TESTED.json subjects.",
+          "reference": null
+        },
+        "artifact_signature": {
+          "state": "out_of_scope",
+          "reason": "Mobile pre-release has no cosign bundle or product release signature.",
+          "reference": null
+        },
+        "provenance": {
+          "state": "out_of_scope",
+          "reason": "Mobile pre-release has no SLSA provenance statement and does not inherit product provenance.",
+          "reference": null
+        },
+        "sbom": {
+          "state": "out_of_scope",
+          "reason": "Mobile pre-release has no source SBOM verification and does not inherit product SBOM claims.",
+          "reference": null
+        },
+        "native_platform_signing": {
+          "state": "unavailable",
+          "reason": "Android build uses the Gradle debug keystore; no release platform signing is published.",
+          "reference": null
+        }
+      }
+    },
+    {
+      "name": "generalbots-7.1.2-android.aab",
+      "platform": "android",
+      "architecture": "arm64",
+      "produced": true,
+      "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "checks": {
+        "checksum": {
+          "state": "verified",
+          "reason": "SHA-256 matches the mobile pre-release SHA256SUMS-mobile file.",
+          "reference": "SHA256SUMS-mobile"
+        },
+        "tested_build": {
+          "state": "out_of_scope",
+          "reason": "Mobile artifacts are not product release TESTED.json subjects.",
+          "reference": null
+        },
+        "artifact_signature": {
+          "state": "out_of_scope",
+          "reason": "Mobile pre-release has no cosign bundle or product release signature.",
+          "reference": null
+        },
+        "provenance": {
+          "state": "out_of_scope",
+          "reason": "Mobile pre-release has no SLSA provenance statement and does not inherit product provenance.",
+          "reference": null
+        },
+        "sbom": {
+          "state": "out_of_scope",
+          "reason": "Mobile pre-release has no source SBOM verification and does not inherit product SBOM claims.",
+          "reference": null
+        },
+        "native_platform_signing": {
+          "state": "unavailable",
+          "reason": "Android build uses the Gradle debug keystore; no release platform signing is published.",
+          "reference": null
+        }
+      }
+    },
+    {
+      "name": "generalbots-7.1.2-ios.ipa",
+      "platform": "ios",
+      "architecture": "arm64",
+      "produced": false,
+      "sha256": null,
+      "checks": {
+        "checksum": {
+          "state": "unavailable",
+          "reason": "The iOS job expected to produce this IPA did not produce expected output.",
+          "reference": null
+        },
+        "tested_build": {
+          "state": "unavailable",
+          "reason": "The iOS job expected to produce this IPA did not produce expected output.",
+          "reference": null
+        },
+        "artifact_signature": {
+          "state": "unavailable",
+          "reason": "The iOS job expected to produce this IPA did not produce expected output.",
+          "reference": null
+        },
+        "provenance": {
+          "state": "unavailable",
+          "reason": "The iOS job expected to produce this IPA did not produce expected output.",
+          "reference": null
+        },
+        "sbom": {
+          "state": "unavailable",
+          "reason": "The iOS job expected to produce this IPA did not produce expected output.",
+          "reference": null
+        },
+        "native_platform_signing": {
+          "state": "unavailable",
+          "reason": "The iOS job expected to produce this IPA did not produce expected output.",
+          "reference": null
+        }
+      }
+    }
+  ]
+}

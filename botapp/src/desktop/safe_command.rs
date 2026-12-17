@@ -13,6 +13,9 @@ static ALLOWED_COMMANDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
         "xdg-mime",
         "gnome-control-center",
         "systemsettings5",
+        "update-desktop-database",
+        "gtk-update-icon-cache",
+        "xdg-desktop-menu",
     ])
 });
 

@@ -14,7 +14,7 @@ synthetic example proves no release and contains no execution result.
 |---|---|
 | `security/assurance/release-evidence-inventory.schema.json` | Versioned `generalbots.release-evidence-inventory/1.0` schema |
 | `security/assurance/release-evidence-inventory.example.json` | Synthetic partial example that deliberately fails closed |
-| `scripts/botcheck/src/bin/check-release-evidence-inventory.rs` | Offline Rust gate and fail-closed self-test |
+| `scripts/botcheck/src/bin/check-release-evidence-inventory.rs` | Offline Rust gate, candidate scaffold emitter and fail-closed self-test |
 | `security/assurance/release-evidence.schema.json` | Per-asset release verification record (`generalbots.release-evidence/1.0`) |
 | `security/assurance/evidence-index.schema.json` | Restricted ISO 27001 assurance evidence index |
 
@@ -41,7 +41,34 @@ carried forward on name alone.
 
 `inventory_changes` explicitly accounts for `new`, `renamed`, `merged` and
 `retired` components. Retired package or app identifiers must no longer be
-present in the candidate revision.
+present in the candidate revision. A renamed target must be present while its
+source is absent; a merged target must be present, cannot also be a source and
+its sources must be unique and absent. An owner of `unassigned` or `unowned`
+fails closed so missing ownership is never recorded as an assigned owner.
+
+## Candidate scaffold
+
+The gate emits a complete fail-closed inventory skeleton for an exact
+candidate revision:
+
+```sh
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools \
+  --bin check-release-evidence-inventory -- --emit-candidate \
+  --revision "$(git rev-parse HEAD)" > /tmp/release-evidence-inventory.candidate.json
+```
+
+The emitted record contains one `package` entry per derived Rust package, one
+`app` entry per derived suite app with the registry owner and support status,
+and the three global `availability`, `recovery` and `deployment` entries. Every
+entry starts with `state: missing`, `result: incomplete` and a null reference;
+the build run uses `conclusion: unknown`; package owners start as `unassigned`.
+The scaffold is therefore never a passing record or release approval. An
+operator records real outcomes only after a check for the same candidate
+revision succeeds, supplies the assigned owner for each package, and replaces
+the build run conclusion only from the actual successful build. The scaffold is
+regenerated for each candidate revision instead of copying earlier results by
+name.
 
 ## Evidence categories and states
 
@@ -93,4 +120,8 @@ The second command checks the committed synthetic partial example against the
 candidate inventory. It must fail closed: the example is marked `sample: true`,
 records missing/stale entries, and does not cover all packages and apps.
 Operator records live in restricted storage or CI evidence storage and are
-derived from actual job results only.
+derived from actual job results only. An independent reviewer recomputes the
+decision for the same revision by re-running the gate with that revision
+(`--revision`), the candidate record (`--inventory`) and the review date
+(`--today`); the derived package/app counts, missing coverage, revision and
+freshness checks are deterministic and require no private access.

@@ -62,13 +62,28 @@ fn is_page_break(br: &docx_rs::Break) -> bool {
         .unwrap_or(false)
 }
 
+/// Whether a docx-rs toggle property is actually enabled. `RunProperty::bold`,
+/// `italic` and `underline` keep the element even when authored off
+/// (`<w:b w:val="0"/>`, `<w:u w:val="none"/>`), so presence alone would turn a
+/// formatting-only no-op into an edit that bolds or underlines the run (#4248).
+fn toggle_enabled<T: serde::Serialize>(toggle: Option<&T>) -> bool {
+    match toggle.and_then(|value| serde_json::to_value(value).ok()) {
+        Some(serde_json::Value::Bool(enabled)) => enabled,
+        Some(serde_json::Value::String(val)) => !matches!(
+            val.trim().to_ascii_lowercase().as_str(),
+            "none" | "0" | "false" | "off"
+        ),
+        _ => false,
+    }
+}
+
 /// Renders one run's text with its emphasis and line-break children. Used by
 /// both paragraphs and hyperlinks because docx-rs nests runs inside links.
 fn run_html(run: &Run, images: &HashMap<String, String>) -> String {
     let mut run_text = String::new();
-    let is_bold = run.run_property.bold.is_some();
-    let is_italic = run.run_property.italic.is_some();
-    let is_underline = run.run_property.underline.is_some();
+    let is_bold = toggle_enabled(run.run_property.bold.as_ref());
+    let is_italic = toggle_enabled(run.run_property.italic.as_ref());
+    let is_underline = toggle_enabled(run.run_property.underline.as_ref());
     for child in &run.children {
         match child {
             RunChild::Text(text) => run_text.push_str(&escape_html(&text.text)),

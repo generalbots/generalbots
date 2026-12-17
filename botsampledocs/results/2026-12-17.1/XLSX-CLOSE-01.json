@@ -1,0 +1,227 @@
+{
+  "schema_version": 1,
+  "tool": "office-fidelity-corpus-results",
+  "corpus": "botsampledocs",
+  "revision": "2026-12-17.1",
+  "issue": 4245,
+  "case_id": "XLSX-CLOSE-01",
+  "format": "xlsx",
+  "role": "combined-complex-case",
+  "issues": [
+    4245,
+    4246,
+    4247,
+    4249,
+    4251,
+    4252,
+    4253,
+    4254,
+    4262,
+    4264
+  ],
+  "required_checks": [
+    {
+      "issue": 4246,
+      "check": "combined fixture is pinned by SHA-256 with required parts, relationships and structural counts"
+    },
+    {
+      "issue": 4247,
+      "check": "negative controls reject damaged formula caches and semantic deltas"
+    },
+    {
+      "issue": 4249,
+      "check": "prefixed cells and sheets bind to their original parts"
+    },
+    {
+      "issue": 4251,
+      "check": "chart dependencies rewrite on sheet rename"
+    },
+    {
+      "issue": 4252,
+      "check": "one-unit B7 correction reconciles recalculated totals and chart series"
+    },
+    {
+      "issue": 4253,
+      "check": "shared formula group remains live when one member changes"
+    },
+    {
+      "issue": 4254,
+      "check": "two native PivotTables share one cache and the chart sheet survives save"
+    },
+    {
+      "issue": 4262,
+      "check": "named validation list and formula conditional formatting stay resolved"
+    },
+    {
+      "issue": 4264,
+      "check": "print ranges/titles, panes and quoted worksheet names survive save"
+    }
+  ],
+  "source": {
+    "path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
+    "sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+    "bytes": 35110
+  },
+  "edit": {
+    "applied": true,
+    "description": "Increase the uniquely keyed first January posting (Transactions!B7) by 1, then perform full recalculation and explicit pivot refresh.",
+    "allowed_deltas": [
+      {
+        "kind": "xlsx_value_change",
+        "sheet": "Transactions",
+        "cell": "B7",
+        "delta": 1
+      }
+    ],
+    "native_checks": [
+      "Record exact cells, affected chart series and PivotTable group totals before and after.",
+      "Verify hidden lookup data and print preview."
+    ]
+  },
+  "unmodified": {
+    "input_path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
+    "input_sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+    "output_path": "botsampledocs/results/2026-12-17.1/unmodified/XLSX-CLOSE-01.xlsx",
+    "output_sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+    "output_bytes": 35110,
+    "semantic_compare": {
+      "status": "pass",
+      "comparison": "bittest-fidelity semantic package compare original vs no-edit copy",
+      "expected_delta_count": 0,
+      "deltas_count": 0,
+      "deltas": [],
+      "minimal_diff": {
+        "observed": [],
+        "description": "no-edit control must produce zero semantic deltas"
+      }
+    },
+    "render_evidence": {
+      "status": "pass",
+      "tool": "LibreOffice 26.8.2.2 680(Build:2)",
+      "os": "Linux 6.12.113+deb13-amd64 x86_64",
+      "mode": "headless PDF export and pdftotext extraction",
+      "limitations": "Environment-specific LibreOffice render evidence only; not Microsoft Office and not a reviewed pixel baseline.",
+      "unmodified": {
+        "pdf_pages": 5,
+        "pdf_sha256": "917662a11194178b8fd2da72d1bbf1d3fed257180ee862f1b2134500068d20f8",
+        "text_sha256": "368548c4d4b36fd0b3c32e5d0c96412df10888318867cb26890c60f6dd72e28c",
+        "expected_token_visible": true,
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/XLSX-CLOSE-01/unmodified /home/rodriguez/.cache/vibe/vibe1-wave2/botsampledocs/cases/XLSX-CLOSE-01.xlsx"
+      },
+      "edited": {
+        "pdf_pages": 5,
+        "pdf_sha256": "63c0bd40cf814765a653539ec23b6ffd8cae514f54bdc940dadc3f438d472093",
+        "text_sha256": "aab11a522c0e50433ff609b639d04f4356631dcd74d46c6b5527d604b0da422e",
+        "expected_token_visible": true,
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/XLSX-CLOSE-01/edited /home/rodriguez/.cache/vibe/vibe1-wave2/botsampledocs/results/2026-12-17.1/edited/XLSX-CLOSE-01.xlsx"
+      },
+      "checks": {
+        "pdf_export_succeeded": true,
+        "page_count_positive_and_stable": true,
+        "original_token_visible": true,
+        "edited_token_visible": true
+      }
+    },
+    "native_reopen": {
+      "status": "not run",
+      "application": "Microsoft Excel desktop",
+      "reason": "Microsoft Office desktop is not installed in the offline Linux harness; no native reopen outcome is claimed."
+    },
+    "product_path": {
+      "status": "not run",
+      "reason": "No built botserver/editor route is available in this offline fixture harness; product open -> edit -> save results remain pending."
+    },
+    "stage_status": {
+      "open_verified": "not run",
+      "round_trip_verified": "not run",
+      "protected_read_only": "not run",
+      "failed": false
+    }
+  },
+  "edited": {
+    "input_path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
+    "input_sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+    "output_path": "botsampledocs/results/2026-12-17.1/edited/XLSX-CLOSE-01.xlsx",
+    "output_sha256": "2f279871aa1e798d56482d5087883aff8376095978381c410f5f8afff299fe56",
+    "output_bytes": 35110,
+    "semantic_compare": {
+      "status": "pass",
+      "comparison": "allowed_delta applied to pristine clone before semantic compare",
+      "allowed_deltas": [
+        {
+          "kind": "xlsx_value_change",
+          "sheet": "Transactions",
+          "cell": "B7",
+          "delta": 1
+        }
+      ],
+      "expected_delta_count": 1,
+      "deltas_count": 0,
+      "result_deltas_count": 0,
+      "deltas": [],
+      "minimal_diff": {
+        "description": "only manifest-declared deterministic edit is permitted",
+        "expected_allowed_deltas": [
+          {
+            "kind": "xlsx_value_change",
+            "sheet": "Transactions",
+            "cell": "B7",
+            "delta": 1
+          }
+        ],
+        "observed_unexpected_deltas": []
+      }
+    },
+    "render_evidence": {
+      "status": "pass",
+      "tool": "LibreOffice 26.8.2.2 680(Build:2)",
+      "os": "Linux 6.12.113+deb13-amd64 x86_64",
+      "mode": "headless PDF export and pdftotext extraction",
+      "limitations": "Environment-specific LibreOffice render evidence only; not Microsoft Office and not a reviewed pixel baseline.",
+      "unmodified": {
+        "pdf_pages": 5,
+        "pdf_sha256": "917662a11194178b8fd2da72d1bbf1d3fed257180ee862f1b2134500068d20f8",
+        "text_sha256": "368548c4d4b36fd0b3c32e5d0c96412df10888318867cb26890c60f6dd72e28c",
+        "expected_token_visible": true,
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/XLSX-CLOSE-01/unmodified /home/rodriguez/.cache/vibe/vibe1-wave2/botsampledocs/cases/XLSX-CLOSE-01.xlsx"
+      },
+      "edited": {
+        "pdf_pages": 5,
+        "pdf_sha256": "63c0bd40cf814765a653539ec23b6ffd8cae514f54bdc940dadc3f438d472093",
+        "text_sha256": "aab11a522c0e50433ff609b639d04f4356631dcd74d46c6b5527d604b0da422e",
+        "expected_token_visible": true,
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/XLSX-CLOSE-01/edited /home/rodriguez/.cache/vibe/vibe1-wave2/botsampledocs/results/2026-12-17.1/edited/XLSX-CLOSE-01.xlsx"
+      },
+      "checks": {
+        "pdf_export_succeeded": true,
+        "page_count_positive_and_stable": true,
+        "original_token_visible": true,
+        "edited_token_visible": true
+      }
+    },
+    "native_reopen": {
+      "status": "not run",
+      "application": "Microsoft Excel desktop",
+      "reason": "Microsoft Office desktop is not installed in the offline Linux harness; no native reopen outcome is claimed."
+    },
+    "product_path": {
+      "status": "not run",
+      "reason": "No built botserver/editor route is available in this offline fixture harness; product open -> edit -> save results remain pending."
+    },
+    "stage_status": {
+      "open_verified": "not run",
+      "round_trip_verified": "not run",
+      "protected_read_only": "not run",
+      "failed": false
+    }
+  },
+  "offline_checks": {
+    "structure_verification": "pass",
+    "unmodified_semantic_compare": "pass",
+    "edited_semantic_compare": "pass",
+    "libreoffice_render": "pass",
+    "native_desktop_reopen": "not run",
+    "product_open_edit_save": "not run"
+  },
+  "known_failures": []
+}

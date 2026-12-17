@@ -1161,6 +1161,7 @@ jobs:
           fi
           diesel --version
       - name: Apply every migration to an empty database
+        id: migrations
         working-directory: botserver
         run: diesel migration run
       - name: Generate the production-like dataset (deterministic, seed 2117)
@@ -1225,7 +1226,7 @@ jobs:
             migrations="$(sed -n 's/^- migrations applied: \([0-9][0-9]*\).*/\1/p' "$report" | head -1)"
             tables="$(sed -n 's/^- tables compared: \([0-9][0-9]*\).*/\1/p' "$report" | head -1)"
             rows="$(sed -n 's/^- tables compared: [0-9][0-9]* (\([0-9][0-9]*\) rows).*/\1/p' "$report" | head -1)"
-            probes="$(sed -n 's/^- tenant probes: [0-9][0-9]*, \([0-9][0-9]*\).*/\1/p' "$report" | head -1)"
+            probes="$(sed -n 's/^- tenant probes: \([0-9][0-9]*\),.*/\1/p' "$report" | head -1)"
           fi
           migrations="${migrations:-0}"
           tables="${tables:-0}"
@@ -2476,13 +2477,22 @@ jobs:
           set -euo pipefail
           log=/tmp/botcore-admission-tests.log
           cargo test -p botcore --lib --no-default-features --features chat shared::memory_admission::gate::tests:: 2>&1 | tee "$log"
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workspace-tests -- verify-run --fixture admission --log "$log" --revision "$GITHUB_SHA" --out /tmp/workspace-test-admission.json
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workspace-tests -- verify-run --fixture admission --log "$log" --revision "$GITHUB_SHA" --out /tmp/workspace-test-admission.json --summary /tmp/workspace-test-admission.md
+      - name: Publish admission run result
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -f /tmp/workspace-test-admission.md ]; then
+            cat /tmp/workspace-test-admission.md >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload admission run report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: workspace-test-admission
-          path: /tmp/workspace-test-admission.json
+          path: |
+            /tmp/workspace-test-admission.json
+            /tmp/workspace-test-admission.md
           if-no-files-found: warn
 
   botevents-fixture-tests:
@@ -2502,14 +2512,63 @@ jobs:
           set -euo pipefail
           log=/tmp/botevents-fixture-tests.log
           cargo test -p botevents --lib office::runtime_tenant_tests:: 2>&1 | tee "$log"
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workspace-tests -- verify-run --fixture events --log "$log" --revision "$GITHUB_SHA" --out /tmp/workspace-test-events.json
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workspace-tests -- verify-run --fixture events --log "$log" --revision "$GITHUB_SHA" --out /tmp/workspace-test-events.json --summary /tmp/workspace-test-events.md
+      - name: Publish events run result
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -f /tmp/workspace-test-events.md ]; then
+            cat /tmp/workspace-test-events.md >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload events run report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: workspace-test-events
-          path: /tmp/workspace-test-events.json
+          path: |
+            /tmp/workspace-test-events.json
+            /tmp/workspace-test-events.md
           if-no-files-found: warn
+
+  # Attach both named fixture results to the workflow run for the tested
+  # revision. The issue stays open until this job confirms both examples with
+  # a nonzero executed count and the exact selector/feature set.
+  workspace-test-results:
+    name: Tested-revision fixture results (#4162)
+    if: ${{ always() && github.server_url == 'https://github.com' }}
+    needs: [botcore-admission-tests, botevents-fixture-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: workspace-test-admission
+          path: /tmp/workspace-test-results/admission
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: workspace-test-events
+          path: /tmp/workspace-test-results/events
+      - name: Publish tested-revision result
+        run: |
+          set -euo pipefail
+          for report in /tmp/workspace-test-results/admission/workspace-test-admission.json /tmp/workspace-test-results/events/workspace-test-events.json; do
+            if [ ! -f "$report" ]; then
+              echo "missing fixture run report: $report" >&2
+              exit 1
+            fi
+          done
+          {
+            echo "## Offline Rust fixture results (#4162)"
+            echo ""
+            echo "Tested revision: \`${GITHUB_SHA}\`"
+            echo ""
+            echo "| Fixture | Package | Target | Feature set | Selector | Status | Executed | Skipped | Failed | Revision |"
+            echo "|---|---|---|---|---|---|---:|---:|---:|---|"
+            for report in /tmp/workspace-test-results/admission/workspace-test-admission.json /tmp/workspace-test-results/events/workspace-test-events.json; do
+              jq -r '"| `" + .fixture + "` | `" + .package + "` | `" + .target + "` | `" + (if .no_default_features then "--no-default-features " else "" end) + (if (.features | length) > 0 then "--features " + (.features | join(",")) else (if .no_default_features then "" else "default features" end) end) + "` | `" + .selector + "` | `" + .status + "` | " + (.executed | tostring) + " | " + (.skipped | tostring) + " | " + (.failed | tostring) + " | `" + .revision + "` |"' "$report"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e '.status == "executed" and .executed > 0 and .failed == 0 and .revision == env.GITHUB_SHA' /tmp/workspace-test-results/admission/workspace-test-admission.json /tmp/workspace-test-results/events/workspace-test-events.json > /dev/null
 
   # #2602 — a real ClamAV scan on a hostile-file upload. Deliberately has NO
   # `github.server_url` guard: this gate must run on every host that executes

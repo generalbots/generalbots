@@ -1,0 +1,391 @@
+{
+  "schema_version": 1,
+  "corpus": "botsampledocs",
+  "revision": "2026-12-17.1",
+  "issue": 4169,
+  "source_issue": 4246,
+  "note": "Per-combined-fixture green control and failing mutation log. Each case is reported separately; native Microsoft Office desktop evidence remains pending and is tracked in botsampledocs/results/2026-12-17.1/.",
+  "cases": [
+    {
+      "issue": 4169,
+      "case_id": "DOCX-AGREEMENT-01",
+      "format": "docx",
+      "status": "pass",
+      "green_control": {
+        "no_edit_control": {
+          "path": "botsampledocs/cases/controls/DOCX-AGREEMENT-01.no-edit.docx",
+          "sha256": "a0d12d7f4cca997726c382decd05ae6a5ae8c1b2ea0aec2e18c41c161a73ff1e",
+          "expected_deltas": 0,
+          "status": "pass"
+        },
+        "edited_control": {
+          "path": "botsampledocs/cases/controls/DOCX-AGREEMENT-01.edited.docx",
+          "sha256": "36dddd709f27ac855987f50d5391e6e25c147abdcdde74a14a0f1e1b45abb451",
+          "allowed_deltas": [
+            {
+              "kind": "text_token_replacement",
+              "part": "word/document.xml",
+              "from": "TERM-12",
+              "to": "TERM-18",
+              "count": 1
+            }
+          ],
+          "expected_deltas": 0,
+          "status": "pass"
+        }
+      },
+      "failing_mutation": {
+        "id": "DOCX-AGREEMENT-01-FAIL-HEADER",
+        "kind": "xml_text_replace",
+        "part": "word/header1.xml",
+        "from": "Service Agreement — default/first header",
+        "to": "Tampered header",
+        "expected_category": "header",
+        "expected_objects": [
+          "word/header1.xml"
+        ],
+        "must_include": [
+          "word/header1.xml",
+          "Service Agreement — default/first header",
+          "Tampered header",
+          "section"
+        ],
+        "rejected": true,
+        "status": "pass"
+      },
+      "renders": {
+        "no-edit": [
+          {
+            "page": 1,
+            "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/no-edit-page-1.png",
+            "sha256": "5f06a14d54d36d433c6f335ff1a5afcdbc600730e5829bf3b631293dd3410872"
+          },
+          {
+            "page": 2,
+            "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/no-edit-page-2.png",
+            "sha256": "40485d1b239aa911d391159248eb6d43079fbc717665aa980393cfa334f99e33"
+          },
+          {
+            "page": 3,
+            "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/no-edit-page-3.png",
+            "sha256": "a0f6e832b18e38f35fb7fc685bfc6967fd7dbc9c5071e49c0dc3fa5d99509f3a"
+          }
+        ],
+        "edited": [
+          {
+            "page": 1,
+            "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/edited-page-1.png",
+            "sha256": "774d871f0e57919d6060375c04aa47b4a377d04eb414f1f46e5d4c712dbe2042"
+          },
+          {
+            "page": 2,
+            "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/edited-page-2.png",
+            "sha256": "40485d1b239aa911d391159248eb6d43079fbc717665aa980393cfa334f99e33"
+          },
+          {
+            "page": 3,
+            "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/edited-page-3.png",
+            "sha256": "a0f6e832b18e38f35fb7fc685bfc6967fd7dbc9c5071e49c0dc3fa5d99509f3a"
+          }
+        ],
+        "accept-all": [
+          {
+            "page": 1,
+            "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/accept-all-page-1.png",
+            "sha256": "5cd0853b96af423f4fd8cce82a742899cdec86b80601005f11fab4a8bebfb69b"
+          },
+          {
+            "page": 2,
+            "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/accept-all-page-2.png",
+            "sha256": "40485d1b239aa911d391159248eb6d43079fbc717665aa980393cfa334f99e33"
+          },
+          {
+            "page": 3,
+            "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/accept-all-page-3.png",
+            "sha256": "a0f6e832b18e38f35fb7fc685bfc6967fd7dbc9c5071e49c0dc3fa5d99509f3a"
+          }
+        ],
+        "reject-all": [
+          {
+            "page": 1,
+            "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/reject-all-page-1.png",
+            "sha256": "b792c608286d1c10cca548187b78a3eae213971d70670fa45577cef702522a7e"
+          },
+          {
+            "page": 2,
+            "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/reject-all-page-2.png",
+            "sha256": "40485d1b239aa911d391159248eb6d43079fbc717665aa980393cfa334f99e33"
+          },
+          {
+            "page": 3,
+            "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/reject-all-page-3.png",
+            "sha256": "a0f6e832b18e38f35fb7fc685bfc6967fd7dbc9c5071e49c0dc3fa5d99509f3a"
+          }
+        ]
+      },
+      "verification_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+      "test": "scripts/botcheck/tests/office_fidelity_4246.rs::combined_controls_report_green_and_failing_mutation_per_combined_case"
+    },
+    {
+      "issue": 4169,
+      "case_id": "XLSX-CLOSE-01",
+      "format": "xlsx",
+      "status": "pass",
+      "green_control": {
+        "no_edit_control": {
+          "path": "botsampledocs/cases/controls/XLSX-CLOSE-01.no-edit.xlsx",
+          "sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+          "expected_deltas": 0,
+          "status": "pass"
+        },
+        "edited_control": {
+          "path": "botsampledocs/cases/controls/XLSX-CLOSE-01.edited.xlsx",
+          "sha256": "4818af8800631601fd8d4224351958d2ce3836bff3a84318d2dea94a8c6c7896",
+          "allowed_deltas": [
+            {
+              "kind": "xlsx_value_change",
+              "sheet": "Transactions",
+              "cell": "B7",
+              "delta": 1
+            }
+          ],
+          "expected_deltas": 0,
+          "status": "pass"
+        }
+      },
+      "failing_mutation": {
+        "id": "XLSX-CLOSE-01-FAIL-FORMULA",
+        "kind": "xml_text_replace",
+        "part": "xl/worksheets/sheet1.xml",
+        "from": "ROUND(B2*4,0)",
+        "to": "ROUND(B2+4,0)",
+        "expected_category": "formula",
+        "expected_objects": [
+          "xl/worksheets/sheet1.xml"
+        ],
+        "must_include": [
+          "C2",
+          "ROUND(B2*4,0)",
+          "ROUND(B2+4,0)",
+          "stale cache"
+        ],
+        "rejected": true,
+        "status": "pass"
+      },
+      "renders": {
+        "no-edit": [
+          {
+            "page": 1,
+            "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-1.png",
+            "sha256": "84e81f3355a25f33a4ccd450b08ac971dae508e5f5f790d1993111c499aa2c77"
+          },
+          {
+            "page": 2,
+            "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-2.png",
+            "sha256": "34b1c25a7b0df2b4cc6b063fc569b4630ed518a297119603f020edce5437d304"
+          },
+          {
+            "page": 3,
+            "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-3.png",
+            "sha256": "c77cd5ef69c65475db2de3e9f4c22443aa0f01be381049a3bbf0c344272acfc0"
+          },
+          {
+            "page": 4,
+            "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-4.png",
+            "sha256": "a671b875e25a7a27b022004a338e2df82152fbc0339d30ba34026105603185e7"
+          },
+          {
+            "page": 5,
+            "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-5.png",
+            "sha256": "1cdf2882a1d4663149b5fe82877af2d272f5881a0ce97d6f466f732999cbe47c"
+          }
+        ],
+        "edited": [
+          {
+            "page": 1,
+            "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-1.png",
+            "sha256": "60952694f66df93722bf05b842e10c52d7de5be691d9b9e4cdc0b373c159a51f"
+          },
+          {
+            "page": 2,
+            "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-2.png",
+            "sha256": "3e5e5a5537bea377974685e4489432eac593b282bf908ee857e7604232f5e6db"
+          },
+          {
+            "page": 3,
+            "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-3.png",
+            "sha256": "c77cd5ef69c65475db2de3e9f4c22443aa0f01be381049a3bbf0c344272acfc0"
+          },
+          {
+            "page": 4,
+            "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-4.png",
+            "sha256": "a671b875e25a7a27b022004a338e2df82152fbc0339d30ba34026105603185e7"
+          },
+          {
+            "page": 5,
+            "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-5.png",
+            "sha256": "ea0eba64ee136811359bc7e5ded4f9f679df85102b5814696130148af90b167c"
+          }
+        ]
+      },
+      "verification_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+      "test": "scripts/botcheck/tests/office_fidelity_4246.rs::combined_controls_report_green_and_failing_mutation_per_combined_case"
+    },
+    {
+      "issue": 4169,
+      "case_id": "PPTX-BOARD-01",
+      "format": "pptx",
+      "status": "pass",
+      "green_control": {
+        "no_edit_control": {
+          "path": "botsampledocs/cases/controls/PPTX-BOARD-01.no-edit.pptx",
+          "sha256": "2b68d35182d3aff298a71695b85b87d8ded16a66dea5359a9efc25768d6507b8",
+          "expected_deltas": 0,
+          "status": "pass"
+        },
+        "edited_control": {
+          "path": "botsampledocs/cases/controls/PPTX-BOARD-01.edited.pptx",
+          "sha256": "6a1a975fdde8bdbbd04a4d9952ac6d6bf171e010215d76291e70bb4b4e8d1ad9",
+          "allowed_deltas": [
+            {
+              "kind": "text_token_replacement",
+              "part": "ppt/slides/slide2.xml",
+              "from": "Q3 review",
+              "to": "Q4 review",
+              "count": 1
+            }
+          ],
+          "expected_deltas": 0,
+          "status": "pass"
+        }
+      },
+      "failing_mutation": {
+        "id": "PPTX-BOARD-01-FAIL-PICTURE",
+        "kind": "xml_text_replace",
+        "part": "ppt/slides/slide2.xml",
+        "from": "name=\"Cropped photo\"",
+        "to": "name=\"Deleted cropped photo\"",
+        "expected_category": "picture",
+        "expected_objects": [
+          "ppt/slides/slide2.xml"
+        ],
+        "must_include": [
+          "ppt/slides/slide2.xml",
+          "shape id=4",
+          "relationship",
+          "sha256"
+        ],
+        "rejected": true,
+        "status": "pass"
+      },
+      "renders": {
+        "no-edit": [
+          {
+            "page": 1,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/no-edit-page-1.png",
+            "sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad"
+          },
+          {
+            "page": 2,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/no-edit-page-2.png",
+            "sha256": "e203836b99563dda133fb2b6ab52b6aabe8b904d745b41e3ea5efcdf708c75fc"
+          },
+          {
+            "page": 3,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/no-edit-page-3.png",
+            "sha256": "dd9289fc2bda76eadfe44887c565c1e56c67cf0fb2ba76f35e5770f8f31e48ff"
+          }
+        ],
+        "edited": [
+          {
+            "page": 1,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/edited-page-1.png",
+            "sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad"
+          },
+          {
+            "page": 2,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/edited-page-2.png",
+            "sha256": "5dbb556d9508d2a62958f00c370cc7d9e3983c663d7c1146c2a0633a70fa6d08"
+          },
+          {
+            "page": 3,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/edited-page-3.png",
+            "sha256": "dd9289fc2bda76eadfe44887c565c1e56c67cf0fb2ba76f35e5770f8f31e48ff"
+          }
+        ],
+        "notes-no-edit": [
+          {
+            "page": 1,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-1.png",
+            "sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad"
+          },
+          {
+            "page": 2,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-2.png",
+            "sha256": "1a98555895f25abfe4e2a1f4d3e278a1c36ef5b6888ef4888169a8f4c9f8aea4"
+          },
+          {
+            "page": 3,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-3.png",
+            "sha256": "dd9289fc2bda76eadfe44887c565c1e56c67cf0fb2ba76f35e5770f8f31e48ff"
+          },
+          {
+            "page": 4,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-4.png",
+            "sha256": "e482e5d38663c2f87aa5fcf727facc93e4b1bb1c1b73b99171ff00fbe3264742"
+          },
+          {
+            "page": 5,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-5.png",
+            "sha256": "a1e7f77edacd81487265064f066380f46f6c33f8b1a335603b72a50c8a702bff"
+          },
+          {
+            "page": 6,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-6.png",
+            "sha256": "7722fb636b50b8cf2d0b7dfdafeb39145078ff0ee221a7388759deace055e963"
+          }
+        ],
+        "notes-edited": [
+          {
+            "page": 1,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-1.png",
+            "sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad"
+          },
+          {
+            "page": 2,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-2.png",
+            "sha256": "edc374ab20bc0628fa10c2b718f4cba348a76e257e96b8b4bea8135f2c386ab4"
+          },
+          {
+            "page": 3,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-3.png",
+            "sha256": "dd9289fc2bda76eadfe44887c565c1e56c67cf0fb2ba76f35e5770f8f31e48ff"
+          },
+          {
+            "page": 4,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-4.png",
+            "sha256": "e482e5d38663c2f87aa5fcf727facc93e4b1bb1c1b73b99171ff00fbe3264742"
+          },
+          {
+            "page": 5,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-5.png",
+            "sha256": "a1e7f77edacd81487265064f066380f46f6c33f8b1a335603b72a50c8a702bff"
+          },
+          {
+            "page": 6,
+            "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-6.png",
+            "sha256": "7722fb636b50b8cf2d0b7dfdafeb39145078ff0ee221a7388759deace055e963"
+          }
+        ]
+      },
+      "verification_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+      "test": "scripts/botcheck/tests/office_fidelity_4246.rs::combined_controls_report_green_and_failing_mutation_per_combined_case"
+    }
+  ],
+  "summary": {
+    "cases_total": 3,
+    "green_controls": 3,
+    "failing_mutations": 3,
+    "status": "pass"
+  }
+}

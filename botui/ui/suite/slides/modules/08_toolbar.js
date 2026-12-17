@@ -607,9 +607,147 @@ function gbBuildSlidesPrintDocument(html) {
   return doc;
 }
 
+var GB_SLIDES_PRINT_ASSET_TIMEOUT_MS = 15000;
+
+// #4193 — flatten the print document's pictures into slide/image ordinals so
+// a failed asset can be reported with its exact page and position.
+function gbSlidesPrintAssetEntries(holder) {
+  var entries = [];
+  if (!holder || typeof holder.querySelectorAll !== "function") return entries;
+  var slides = holder.querySelectorAll(".slide") || [];
+  for (var s = 0; s < slides.length; s += 1) {
+    var slide = slides[s];
+    var images = slide && typeof slide.querySelectorAll === "function"
+      ? slide.querySelectorAll("img") : [];
+    for (var i = 0; i < images.length; i += 1) {
+      entries.push({ el: images[i], slide: s + 1, index: i + 1 });
+    }
+  }
+  if (!entries.length) {
+    var all = holder.querySelectorAll("img") || [];
+    for (var a = 0; a < all.length; a += 1) {
+      entries.push({ el: all[a], slide: 1, index: a + 1 });
+    }
+  }
+  return entries;
+}
+
+// #4193 — wait for every image to load and decode and for document fonts to
+// be ready before printing. A slow/broken asset resolves with slide-scoped
+// failures instead of printing an empty box, and the timeout keeps a missing
+// font or unavailable image from blocking print forever.
+function gbWaitForSlidesPrintAssets(html, options) {
+  var opts = options || {};
+  return new Promise(function (resolve) {
+    var done = false;
+    var failures = [];
+    var timer = null;
+    var entries = [];
+    var timeoutMs = typeof opts.timeoutMs === "number" && opts.timeoutMs >= 0
+      ? opts.timeoutMs : GB_SLIDES_PRINT_ASSET_TIMEOUT_MS;
+
+    function record(entry) {
+      for (var i = 0; i < failures.length; i += 1) {
+        if (failures[i].slide === entry.slide && failures[i].index === entry.index) return;
+      }
+      failures.push({ slide: entry.slide, index: entry.index });
+    }
+    function finish(timedOut, fontsFailed) {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      resolve({
+        failures: failures.slice(),
+        timedOut: !!timedOut,
+        fontsFailed: !!fontsFailed
+      });
+    }
+
+    timer = setTimeout(function () {
+      for (var i = 0; i < entries.length; i += 1) {
+        if (!entries[i].done) record(entries[i]);
+      }
+      finish(true, false);
+    }, timeoutMs);
+
+    if (typeof document === "undefined" || typeof document.createElement !== "function") {
+      finish(false, false);
+      return;
+    }
+    var holder = document.createElement("div");
+    holder.innerHTML = String(html == null ? "" : html);
+    entries = gbSlidesPrintAssetEntries(holder);
+    if (!entries.length) {
+      waitForFonts();
+      return;
+    }
+    var remaining = entries.length;
+
+    function waitForFonts() {
+      var fonts = document.fonts;
+      if (!fonts || !fonts.ready) {
+        finish(false, false);
+        return;
+      }
+      Promise.resolve(fonts.ready).then(function () {
+        finish(false, false);
+      }, function () {
+        finish(false, true);
+      });
+    }
+
+    entries.forEach(function (entry) {
+      var img = entry.el;
+      var src = img && typeof img.getAttribute === "function"
+        ? (img.getAttribute("src") || "") : ((img && img.src) || "");
+      function settle(failed) {
+        if (entry.done) return;
+        entry.done = true;
+        if (failed) record(entry);
+        remaining -= 1;
+        if (remaining <= 0) waitForFonts();
+      }
+      function afterLoaded() {
+        if (img && typeof img.decode === "function") {
+          var decoded;
+          try {
+            decoded = img.decode();
+          } catch (_) {
+            settle(false);
+            return;
+          }
+          Promise.resolve(decoded).then(function () {
+            settle(false);
+          }, function () {
+            settle(true);
+          });
+          return;
+        }
+        settle(false);
+      }
+      if (img && img.complete) {
+        if (src && typeof img.naturalWidth === "number" && img.naturalWidth === 0) {
+          settle(true);
+        } else {
+          afterLoaded();
+        }
+        return;
+      }
+      if (!img || typeof img.addEventListener !== "function") {
+        settle(true);
+        return;
+      }
+      img.addEventListener("load", afterLoaded, { once: true });
+      img.addEventListener("error", function () { settle(true); }, { once: true });
+    });
+  });
+}
+
 window.GBSlidesPrint = {
   pageNameFor: gbSlidePageName,
-  buildDocument: gbBuildSlidesPrintDocument
+  buildDocument: gbBuildSlidesPrintDocument,
+  waitForAssets: gbWaitForSlidesPrintAssets,
+  assetTimeoutMs: GB_SLIDES_PRINT_ASSET_TIMEOUT_MS
 };
 
 var __gbSlidesExportInFlight = window.__gbSlidesExportInFlight || (window.__gbSlidesExportInFlight = {});
@@ -867,65 +1005,52 @@ window.GBSlidesExport = function (event) {
     }
   }
 
-  function waitForPrintAssets(html) {
-    return new Promise(function (resolve) {
-      var done = false;
-      var warned = false;
-      var failed = 0;
-      function finish() {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        resolve();
+  function formatPrintAssetFailures(failures) {
+    return failures.map(function (failure) {
+      return gbSlidesExportT("slides-export-asset-slide", "Slide {slide}, image {index}", {
+        slide: failure.slide,
+        index: failure.index
+      });
+    }).join("; ");
+  }
+
+  function printAssetFailureMessage(failures) {
+    return gbSlidesExportT("slides-export-images-warn",
+      "Some images could not be loaded for print: {assets}. Choose Retry print to try again.",
+      { assets: formatPrintAssetFailures(failures) });
+  }
+
+  function reportPrintAssetFailure(targetForm, message, retry) {
+    gbSlidesSetExportBusy(targetForm, false);
+    gbSlidesSetExportProgress(targetForm, message, null, "error");
+    if (window.GBToasts && typeof window.GBToasts.show === "function") {
+      window.GBToasts.show(gbSlidesExportT("action-export", "Export"), message, "warn", {
+        retry: retry,
+        retryLabel: gbSlidesExportT("slides-export-retry-print", "Retry print"),
+        persistent: true
+      });
+    }
+  }
+
+  async function retryPrint(documentHtml, targetForm) {
+    gbSlidesSetExportBusy(targetForm, true);
+    gbSlidesSetExportProgress(targetForm,
+      gbSlidesExportT("slides-export-preparing-print", "Preparing the print document…"), 75, "busy");
+    try {
+      var assets = await gbWaitForSlidesPrintAssets(documentHtml);
+      if (assets.failures && assets.failures.length) {
+        reportPrintAssetFailure(targetForm, printAssetFailureMessage(assets.failures),
+          function () { return retryPrint(documentHtml, targetForm); });
+        return false;
       }
-      function warnFailedImages() {
-        if (warned || done || !failed || !window.GBToasts) return;
-        warned = true;
-        window.GBToasts.show(gbSlidesExportT("action-export", "Export"),
-          gbSlidesExportT("slides-export-images-warn", "Some images could not be loaded for print."), "warn");
-      }
-      // Never block print forever on a missing font or broken image.
-      var timer = setTimeout(finish, 3500);
-      if (typeof document.createElement !== "function") {
-        finish();
-        return;
-      }
-      var holder = document.createElement("div");
-      holder.innerHTML = html;
-      var images = holder.querySelectorAll ? holder.querySelectorAll("img") : [];
-      var pending = 0;
-      function waitForFonts() {
-        var fontsReady = document.fonts && document.fonts.ready;
-        Promise.resolve(fontsReady).then(function () {
-          warnFailedImages();
-          finish();
-        }, function () {
-          warnFailedImages();
-          finish();
-        });
-      }
-      function settle() {
-        pending -= 1;
-        if (pending <= 0) waitForFonts();
-      }
-      for (var i = 0; i < images.length; i += 1) {
-        var img = images[i];
-        if (img.complete) {
-          if (typeof img.naturalWidth === "number" && img.naturalWidth === 0 &&
-              (img.getAttribute ? img.getAttribute("src") : img.src)) {
-            failed += 1;
-          }
-          continue;
-        }
-        pending += 1;
-        img.addEventListener("load", settle, { once: true });
-        img.addEventListener("error", function () {
-          failed += 1;
-          settle();
-        }, { once: true });
-      }
-      if (pending === 0) waitForFonts();
-    });
+      gbPrintHtml(documentHtml);
+      gbSlidesSetExportBusy(targetForm, false);
+      gbSlidesCloseExportForm(targetForm);
+      return true;
+    } catch (error) {
+      gbSlidesReportExportFailure(targetForm, gbSlidesExportFailureMessage(error, format));
+      return false;
+    }
   }
 
   function readResponseFailure(response) {
@@ -971,7 +1096,12 @@ window.GBSlidesExport = function (event) {
           gbSlidesSetExportProgress(targetForm,
             gbSlidesExportT("slides-export-preparing-print", "Preparing the print document…"), 75, "busy");
           var documentHtml = window.GBSlidesPrint.buildDocument(html);
-          await waitForPrintAssets(documentHtml);
+          var assets = await gbWaitForSlidesPrintAssets(documentHtml);
+          if (assets.failures && assets.failures.length) {
+            reportPrintAssetFailure(targetForm, printAssetFailureMessage(assets.failures),
+              function () { return retryPrint(documentHtml, targetForm); });
+            return false;
+          }
           gbPrintHtml(documentHtml);
           gbSlidesSetExportBusy(targetForm, false);
           gbSlidesCloseExportForm(targetForm);

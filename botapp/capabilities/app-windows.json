@@ -1,0 +1,37 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "app-windows",
+  "description": "Per-window capability for the native General Bots app, launcher and Settings windows (#4179). Only window chrome and the desktop window/file-open/quit commands are granted; wizard, Drive, sync and destructive commands stay unavailable to these windows.",
+  "local": true,
+  "windows": ["gb-app-*", "gb-launcher", "gb-settings"],
+  "remote": {
+    "urls": [
+      "http://localhost:8080",
+      "http://127.0.0.1:8080",
+      "tauri://localhost",
+      "http://tauri.localhost",
+      "https://tauri.localhost"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-maximize",
+    "core:window:allow-unmaximize",
+    "core:window:allow-start-dragging",
+    "core:window:allow-is-maximized",
+    "allow-desktop-take-window-requests",
+    "allow-desktop-open-app-window",
+    "allow-desktop-open-launcher-window",
+    "allow-desktop-open-settings-window",
+    "allow-desktop-focus-main-window",
+    "allow-desktop-broadcast-session-cleared",
+    "allow-desktop-is-native-window-host",
+    "allow-desktop-request-quit",
+    "allow-desktop-quit-response",
+    "allow-desktop-read-local-file",
+    "allow-desktop-pick-local-file"
+  ]
+}

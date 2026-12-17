@@ -1,6 +1,8 @@
 use super::{base_fixture, candidate, row, TempRoot};
 use crate::offline::{parse_execution, sources, validate};
+use std::collections::BTreeMap;
 use std::fs;
+use std::path::Path;
 
 #[test]
 fn manifest_parser_handles_shards_comments_and_rejects_malformed_rows() {
@@ -282,4 +284,131 @@ fn pending_review_counts_pending_disposition_and_classification() {
     assert_eq!(report.scheduled, 4);
     assert_eq!(report.pending_review, 2);
     assert_eq!(report.by_classification.get("standalone-offline"), Some(&5));
+}
+
+#[test]
+fn named_retired_cases_map_to_ci_rust_ports() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let replacements = sources::replacement_entries(&root).expect("replacement manifest");
+    let by_path: BTreeMap<_, _> = replacements
+        .iter()
+        .map(|item| (item.former_path.as_str(), item))
+        .collect();
+    for (former, file, test) in [
+        (
+            "botui/ui/suite/tests/issue_3723_offline_draft_retention_offline.js",
+            "scripts/botcheck/src/bin/ui_tests_batch_41/issue_3723.rs",
+            "original_editor_recovers_draft_and_metadata_after_restart",
+        ),
+        (
+            "botui/ui/suite/tests/issue_3866_docs_startup_recovery_offline.js",
+            "scripts/botcheck/src/bin/ui_tests_batch_83/issue_3866.rs",
+            "edge_3866_docs_startup_recovery_keeps_article_and_guides_user",
+        ),
+        (
+            "botui/ui/suite/tests/issue_4137_office_save_receipt_scope_offline.js",
+            "scripts/botcheck/src/bin/ui-tests-batch-80.rs",
+            "office_save_receipt_scope_4137",
+        ),
+    ] {
+        let item = by_path
+            .get(former)
+            .unwrap_or_else(|| panic!("missing retired replacement for {former}"));
+        assert_eq!(item.replacement_file, file);
+        assert_eq!(item.replacement_test, test);
+    }
+    let empty = BTreeMap::new();
+    let errors = sources::validate_replacement_entries(&root, &empty, &replacements);
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+}
+
+#[test]
+fn replacement_manifest_fails_closed_on_stale_or_missing_ports() {
+    let fixture = TempRoot::new("replacement");
+    let retired = candidate("issue_42_retired_offline.js");
+    fixture.write(&retired, "// retired fixture\n");
+    fixture.write("botui/package.json", r#"{"scripts":{}}"#);
+    fixture.write(
+        ".github/workflows/ci.yml",
+        "steps:\n  - run: cargo test --bin ui-tests-batch-42 # ui-tests-batch-*.rs\n",
+    );
+    let port = "scripts/botcheck/src/bin/ui-tests-batch-42.rs";
+    fixture.write(port, "#[test]\nfn retired_case_42() {}\n");
+    let header = "former_path\treplacement_file\treplacement_test\towner\tdisposition";
+    let manifest = format!(
+        "{header}\n{retired}\t{port}\tretired_case_42\tsuite-vibe\tmigrated-rust-port\n"
+    );
+    fixture.write("scripts/botcheck/offline-replacements.tsv", &manifest);
+    let inventory_header = "path\tclassification\towner\texecution\tparent\tdisposition";
+    fixture.write(
+        "scripts/botcheck/offline-inventory/00.tsv",
+        &format!(
+            "{inventory_header}\n{}\n",
+            row(
+                &retired,
+                "retired-with-replacement",
+                "suite-vibe",
+                "none",
+                "-",
+                "replaced-by-rust-port"
+            )
+        ),
+    );
+    let report = validate(fixture.root(), std::slice::from_ref(&retired)).expect("replacement valid");
+    assert_eq!(report.retired_replacements, 1);
+    assert_eq!(report.retired_replacement_paths, vec![retired.clone()]);
+    assert_eq!(report.scheduled, 0);
+    assert_eq!(report.pending_review, 0);
+
+    fixture.write(port, "#[test]\nfn renamed_case() {}\n");
+    let error = validate(fixture.root(), std::slice::from_ref(&retired))
+        .expect_err("missing replacement test must fail");
+    assert!(error.contains("missing replacement test retired_case_42"));
+
+    fixture.write(port, "#[test]\nfn retired_case_42() {}\n");
+    fixture.write(
+        "scripts/botcheck/offline-replacements.tsv",
+        &format!("{header}\n{retired}\t{port}\tretired_case_42\tsuite-vibe\tmigrated-rust-port\n{retired}\t{port}\tretired_case_42\tsuite-vibe\tmigrated-rust-port\n"),
+    );
+    let error = validate(fixture.root(), std::slice::from_ref(&retired))
+        .expect_err("duplicate replacement must fail");
+    assert!(error.contains(&format!("duplicate retired replacement path: {retired}")));
+
+    fixture.write("scripts/botcheck/offline-replacements.tsv", &manifest);
+    fixture.write(
+        "scripts/botcheck/offline-inventory/00.tsv",
+        &format!(
+            "{inventory_header}\n{}\n",
+            row(&retired, "standalone-offline", "suite-vibe", "none", "-", "pending-review")
+        ),
+    );
+    let error = validate(fixture.root(), std::slice::from_ref(&retired))
+        .expect_err("active classification must not keep a retired replacement");
+    assert!(error.contains("not retired-with-replacement"));
+
+    fixture.write(
+        "scripts/botcheck/offline-inventory/00.tsv",
+        &format!(
+            "{inventory_header}\n{}\n",
+            row(
+                &retired,
+                "retired-with-replacement",
+                "suite-vibe",
+                "none",
+                "-",
+                "replaced-by-rust-port"
+            )
+        ),
+    );
+    fixture.write("scripts/botcheck/offline-replacements.tsv", header);
+    let error = validate(fixture.root(), std::slice::from_ref(&retired))
+        .expect_err("retired entry without replacement must fail");
+    assert!(error.contains("has no reviewed replacement"));
+
+    fixture.write("scripts/botcheck/offline-replacements.tsv", &manifest);
+    fixture.write(port, "#[test]\nfn retired_case_42() {}\n");
+    fixture.write(".github/workflows/ci.yml", "steps:\n  - run: node botui/x.js\n");
+    let error = validate(fixture.root(), &[retired])
+        .expect_err("CI without batch runner must fail");
+    assert!(error.contains("does not run ui-tests-batch"));
 }

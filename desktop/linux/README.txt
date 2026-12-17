@@ -138,11 +138,28 @@ Uninstalling
 Run `install.sh` with a normal install and then `~/.local/opt/general-bots/uninstall.sh`
 (or `./uninstall.sh --prefix <prefix>`). It removes only the entries listed in
 `~/.local/state/general-bots/desktop-artifacts.tsv`: the General Bots launcher,
-one entry per app, icons, menu metadata, the desktop shortcut, the `general-bots`
-symlink and the install folder. User data in `~/.local/share/generalbots` is
+one entry per app, icons (all generated hicolor PNG sizes and scalable per-app
+SVGs), menu metadata, the desktop shortcut, the `general-bots` symlink and the
+install folder. User data in `~/.local/share/generalbots` is
 kept. File associations are restored only when General Bots is still the
 default and the previous handler is installed; later choices are preserved and
-the remaining cleanup points to the system default-apps chooser.
+the remaining cleanup points to the system default-apps chooser. The menu group
+metadata is deleted only when no other General Bots entry remains.
+
+A failed registration pass rolls back its newly written owned artifacts and
+prints how many items still need manual cleanup; upgrades/repairs remove the
+previous manifest-owned artifacts before rewriting and refresh generated icon
+sizes. Package removal hooks (`desktop/linux/prerm.sh`, `postrm.sh`) coordinate
+quitting the shared host and removing package-scope entries; user-scope entries
+are removed by `uninstall.sh`. When dragging a bundle to Trash or deleting a
+folder manually cannot run cleanup, run `uninstall.sh` first.
+
+Manual checks on Linux (tray-capable desktop and a no-tray shell): verify the
+General Bots application group, launcher and one desktop shortcut, launch Docs
+and Sheets as independent native windows, open each file family through Open
+With/default, check Settings → File associations, Quit with unsaved changes,
+and run install → upgrade → repair → uninstall → reinstall with a separate
+profile and unrelated files.
 
 The running version is reported by the local API:
 

@@ -3,6 +3,9 @@
 use super::date::parse_date;
 use super::derive::derive_inventory;
 use super::entries::validate_inventory;
+
+#[path = "selftest_extra.rs"]
+mod extra;
 use super::selftest_fixture::{
     fixture_inventory, mutate_entry, remove_entry, write_fixture_root,
 };
@@ -304,34 +307,6 @@ pub fn self_test() -> i32 {
     );
 
     let mut copy = base.clone();
-    if let Some(changes) = copy
-        .get_mut("inventory_changes")
-        .and_then(Value::as_object_mut)
-    {
-        changes.insert(
-            "new".to_string(),
-            json!([{"id": "new-component", "kind": "component", "reason": "Synthetic fixture."}]),
-        );
-        changes.insert(
-            "renamed".to_string(),
-            json!([{"from": "old-name", "to": "new-name", "kind": "component", "reason": "Synthetic fixture."}]),
-        );
-        changes.insert(
-            "merged".to_string(),
-            json!([{"from": ["old-a", "old-b"], "into": "new-merged", "kind": "component", "reason": "Synthetic fixture."}]),
-        );
-        changes.insert(
-            "retired".to_string(),
-            json!([{"id": "old-component", "kind": "component", "reason": "Synthetic fixture."}]),
-        );
-    }
-    expect(
-        "component inventory changes are accounted for",
-        &validate_inventory(&copy, &derived, revision, today),
-        None,
-    );
-
-    let mut copy = base.clone();
     if let Some(entries) = copy.get_mut("entries").and_then(Value::as_array_mut) {
         if let Some(mut duplicate) = entries.first().cloned() {
             if let Some(map) = duplicate.as_object_mut() {
@@ -361,6 +336,10 @@ pub fn self_test() -> i32 {
         &validate_inventory(&copy, &derived, revision, today),
         Some("workflow or runbook"),
     );
+
+    for (name, errors, expected) in extra::extra_checks(&base, &derived, revision, today) {
+        expect(&name, &errors, expected);
+    }
 
     drop(expect);
     let _ = fs::remove_dir_all(&tmp);

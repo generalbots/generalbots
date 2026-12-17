@@ -122,7 +122,12 @@ fn resolve_offer_context(
         target_service_scope: None,
         operation: CommercialOperation::ManageOffers,
     };
-    resolve_commercial_context(conn, &request).map_err(api_error)
+    let ctx = resolve_commercial_context(conn, &request).map_err(api_error)?;
+    if request.operation.is_seller_write() {
+        crate::saas_reconciliation_store::ensure_multi_seller_gate(conn, installation_id)
+            .map_err(api_error)?;
+    }
+    Ok(ctx)
 }
 
 

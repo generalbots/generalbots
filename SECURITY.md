@@ -228,8 +228,10 @@ Current credential classes and their rotation action:
   with `SHA256SUMS-mobile` and are not covered by the product release
   signatures; missing evidence leaves the corresponding claim unverified. The
   per-asset evidence record, state vocabulary and verification commands are in
-  `botbook/src/09-security/signed-releases-provenance.md`; remaining gaps are
-  tracked in residual risk below.
+  `botbook/src/09-security/signed-releases-provenance.md`; its synthetic
+  fixtures under `security/assurance/fixtures/` are checked offline by
+  `ops-tools release_evidence` without a release download or cosign operation.
+  Remaining gaps are tracked in residual risk below.
 
 
 ### Accepted residual risk

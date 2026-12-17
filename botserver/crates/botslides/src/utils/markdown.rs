@@ -76,6 +76,7 @@ pub fn slides_from_markdown(md: &str) -> Vec<Slide> {
                                 text: None,
                                 html: None,
                                 src: Some(src.to_string()),
+                                crop: None,
                                 shape_type: None,
                                 chart_data: None,
                                 table_data: None,

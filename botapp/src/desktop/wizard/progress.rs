@@ -70,6 +70,7 @@ pub(crate) fn context() -> WizardContext {
         resume_step,
         completed_components: progress.completed,
         components: components(),
+        desktop_registration: crate::desktop::desktop_registration::current(),
     }
 }
 

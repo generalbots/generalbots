@@ -667,26 +667,48 @@ fn check_hall(gate: &mut Gate, hall: &Map<String, Value>, patterns: &Patterns) {
     }
 }
 
+fn key_diff_message(
+    locale: &str,
+    keys: &BTreeSet<String>,
+    reference: &BTreeSet<String>,
+) -> Option<String> {
+    if keys == reference {
+        return None;
+    }
+    let missing: Vec<String> = reference.difference(keys).cloned().collect();
+    let extra: Vec<String> = keys.difference(reference).cloned().collect();
+    Some(format!(
+        "{locale}.json key set differs from pt-BR: missing={} extra={} (count {} vs {})",
+        py_list(&missing),
+        py_list(&extra),
+        keys.len(),
+        reference.len()
+    ))
+}
+
 fn check_catalogs(gate: &mut Gate, root: &Path) -> Vec<(String, Catalog)> {
     let lang_dir = root.join("security").join("pages").join("lang");
     let mut catalogs: Vec<(String, Catalog)> = Vec::new();
     for locale in LOCALES {
         let path = lang_dir.join(format!("{locale}.json"));
-        let data = {
-            let parsed: Result<Value, String> = fs::read_to_string(&path)
-                .map_err(|error| error.to_string())
-                .and_then(|text| {
-                    serde_json::from_str::<Value>(&text).map_err(|error| error.to_string())
-                });
-            match parsed {
-                Ok(value) => value,
-                Err(error) => {
-                    gate.check(
-                        false,
-                        format!("{}.json: cannot parse ({error})", locale),
-                    );
-                    continue;
-                }
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) => {
+                gate.check(
+                    false,
+                    format!("{locale}.json: missing or unreadable ({error})"),
+                );
+                continue;
+            }
+        };
+        let data = match serde_json::from_str::<Value>(&text) {
+            Ok(value) => value,
+            Err(error) => {
+                gate.check(
+                    false,
+                    format!("{locale}.json: cannot parse ({error})"),
+                );
+                continue;
             }
         };
         let flat = match &data {
@@ -705,17 +727,19 @@ fn check_catalogs(gate: &mut Gate, root: &Path) -> Vec<(String, Catalog)> {
             catalogs.push((locale.to_string(), catalog));
         }
     }
-    if catalogs.len() == LOCALES.len() {
-        let reference: BTreeSet<String> = match catalogs.first() {
-            Some((_, catalog)) => catalog.keys().cloned().collect(),
-            None => BTreeSet::new(),
-        };
+    if !catalogs.is_empty() {
+        let reference: BTreeSet<String> = catalogs
+            .iter()
+            .find(|(locale, _)| locale.as_str() == "pt-BR")
+            .or_else(|| catalogs.first())
+            .map(|(_, catalog)| catalog.keys().cloned().collect())
+            .unwrap_or_default();
         for (locale, catalog) in &catalogs {
             let keys: BTreeSet<String> = catalog.keys().cloned().collect();
-            gate.check(
-                keys == reference,
-                format!("{locale}.json: key set differs from pt-BR"),
-            );
+            match key_diff_message(locale, &keys, &reference) {
+                Some(message) => gate.check(false, message),
+                None => gate.check(true, format!("{locale}.json key set matches pt-BR")),
+            }
         }
     }
     catalogs
@@ -1079,6 +1103,23 @@ fn self_test() -> Result<ExitCode, Box<dyn std::error::Error>> {
     {
         ok = false;
     }
+    let mut reference_keys = BTreeSet::new();
+    reference_keys.insert("alpha".to_string());
+    reference_keys.insert("beta".to_string());
+    let mut drifted_keys = BTreeSet::new();
+    drifted_keys.insert("alpha".to_string());
+    drifted_keys.insert("gamma".to_string());
+    match key_diff_message("it", &drifted_keys, &reference_keys) {
+        Some(message)
+            if message.contains("it.json key set differs from pt-BR")
+                && message.contains("missing=['beta']")
+                && message.contains("extra=['gamma']")
+                && message.contains("count 2 vs 2") => {}
+        _ => ok = false,
+    }
+    if key_diff_message("it", &reference_keys, &reference_keys).is_some() {
+        ok = false;
+    }
     if ok {
         println!("self-test: OK");
         Ok(ExitCode::SUCCESS)
@@ -1158,10 +1199,82 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
         Ok(ExitCode::from(1))
     } else {
         println!(
-            "PASS: {} checks green (incident history, status page, hall of fame, bulletin links)",
-            gate.checks
+            "PASS: {} checks green ({} catalogues, incident history, status page, hall of fame, bulletin links)",
+            gate.checks,
+            catalogs.len()
         );
         Ok(ExitCode::SUCCESS)
+    }
+}
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::*;
+    use std::env;
+    use std::fs;
+    use std::path::Path;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_root(tag: &str) -> std::path::PathBuf {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        env::temp_dir().join(format!(
+            "check-security-status-pages-{tag}-{}-{stamp}",
+            std::process::id()
+        ))
+    }
+
+    fn write_catalog(root: &Path, locale: &str, body: &str) -> std::io::Result<()> {
+        let dir = root.join("security").join("pages").join("lang");
+        fs::create_dir_all(&dir)?;
+        fs::write(dir.join(format!("{locale}.json")), body)
+    }
+
+    #[test]
+    fn reports_missing_catalogues_with_locale_names() {
+        let root = temp_root("missing");
+        let _ = fs::remove_dir_all(&root);
+        let mut gate = Gate::new();
+        let catalogs = check_catalogs(&mut gate, &root);
+        assert!(catalogs.is_empty());
+        assert!(gate
+            .errors
+            .iter()
+            .any(|error| error.contains("pt-BR.json: missing or unreadable")));
+        assert!(gate
+            .errors
+            .iter()
+            .any(|error| error.contains("it.json: missing or unreadable")));
+        assert!(gate
+            .errors
+            .iter()
+            .any(|error| error.contains("ru.json: missing or unreadable")));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn reports_missing_and_extra_keys_by_name() {
+        let root = temp_root("diff");
+        let _ = fs::remove_dir_all(&root);
+        let mut gate = Gate::new();
+        for locale in LOCALES {
+            let body = if locale == "it" {
+                "{\"alpha\":\"uno\",\"gamma\":\"tre\"}"
+            } else {
+                "{\"alpha\":\"um\",\"beta\":\"dois\"}"
+            };
+            let _ = write_catalog(&root, locale, body);
+        }
+        let catalogs = check_catalogs(&mut gate, &root);
+        assert_eq!(catalogs.len(), LOCALES.len());
+        assert!(gate.errors.iter().any(|error| {
+            error.contains("it.json key set differs from pt-BR")
+                && error.contains("missing=['beta']")
+                && error.contains("extra=['gamma']")
+        }));
+        let _ = fs::remove_dir_all(&root);
     }
 }
 

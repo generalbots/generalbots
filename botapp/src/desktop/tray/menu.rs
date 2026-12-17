@@ -73,7 +73,9 @@ pub(super) fn handle_menu_event(app: &AppHandle, id: &str) -> bool {
         SYNC_ID => open_drive_sync(app),
         SETTINGS_ID => open_app(app, "settings", false),
         ABOUT_ID => open_app(app, "about", false),
-        QUIT_ID => quit(app),
+        QUIT_ID => {
+            let _ = crate::desktop::quit::request_quit(app);
+        }
         _ => return false,
     }
     true
@@ -82,6 +84,10 @@ pub(super) fn handle_menu_event(app: &AppHandle, id: &str) -> bool {
 /// Shows the launcher window/overlay and focuses its search field. Repeated
 /// activation brings the same launcher forward instead of stacking copies.
 pub(super) fn open_launcher(app: &AppHandle) {
+    #[cfg(feature = "desktop-local")]
+    if crate::desktop::windows::open_launcher_window(app).is_ok() {
+        return;
+    }
     show_main_window(app);
     let script = r#"(function(){
         var attempts = 0;
@@ -189,6 +195,18 @@ pub(super) fn open_drive_sync(app: &AppHandle) {
 
 /// Opens (or focuses) one of the suite apps.
 pub(super) fn open_app(app: &AppHandle, app_id: &str, fresh_window: bool) {
+    #[cfg(feature = "desktop-local")]
+    if !fresh_window {
+        if app_id == "settings" && crate::desktop::windows::open_settings_window(app).is_ok() {
+            return;
+        }
+        if app_id != "about"
+            && crate::desktop::requests::is_known_desktop_app_id(app_id)
+            && crate::desktop::windows::open_app_window(app, app_id, None).is_ok()
+        {
+            return;
+        }
+    }
     show_main_window(app);
     let opts = if fresh_window { "{new:true}" } else { "{}" };
     let script = format!(

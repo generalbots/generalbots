@@ -42,6 +42,12 @@ pub mod xlsx_normalize;
 pub mod xlsx_passthrough;
 #[cfg(test)]
 mod xlsx_passthrough_tests;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_prefixed_fixture;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_prefixed_tests;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_prefixed_patch_tests;
 pub(crate) mod xlsx_print_names;
 #[cfg(feature = "xlsx")]
 pub mod xlsx_pivots;

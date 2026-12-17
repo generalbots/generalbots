@@ -92,3 +92,6 @@ slides-export-animations-omitted = La temporización de las animaciones y las tr
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 slides-anim-save-failed = Could not save to the deck
+slides-export-images-warn = No se pudieron cargar algunas imágenes para imprimir: { $assets }. Elija Reintentar impresión para intentarlo de nuevo.
+slides-export-asset-slide = Diapositiva { $slide }, imagen { $index }
+slides-export-retry-print = Reintentar impresión

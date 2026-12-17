@@ -1,0 +1,89 @@
+{
+  "issue": 4161,
+  "redacted": true,
+  "evidence_source": "slo-hotpath-report (offline synthetic snapshot from slo_budget_test self-test shape)",
+  "summary": "SLO hotpath summary: selected=4 evaluated=4 skipped=0 breached=0 completeness=complete ids=hotpath_i18n_message_us,hotpath_locale_negotiate_us,hotpath_locale_parse_us,hotpath_regex_cache_us units=us",
+  "ok": true,
+  "profile": "hotpath",
+  "class": null,
+  "comparison": "threshold-validation",
+  "selected": 4,
+  "evaluated": 4,
+  "skipped": 0,
+  "breached": 0,
+  "complete": true,
+  "completeness": "complete",
+  "selected_ids": [
+    "hotpath_locale_parse_us",
+    "hotpath_locale_negotiate_us",
+    "hotpath_i18n_message_us",
+    "hotpath_regex_cache_us"
+  ],
+  "evaluated_ids": [
+    "hotpath_locale_parse_us",
+    "hotpath_locale_negotiate_us",
+    "hotpath_i18n_message_us",
+    "hotpath_regex_cache_us"
+  ],
+  "skipped_ids": [],
+  "breached_ids": [],
+  "snapshot": {
+    "profile": "hotpath",
+    "source": "bottest/tests/slo_budget_test.rs",
+    "measured_at_epoch_s": 1700000000,
+    "status": "provisional",
+    "window_days": 0,
+    "provisional": true
+  },
+  "warnings": [],
+  "slos": [
+    {
+      "id": "hotpath_locale_parse_us",
+      "source": "hotpath.locale_parse_us",
+      "stat": "p95",
+      "op": "lte",
+      "target": 20.0,
+      "unit": "us",
+      "window": "30d",
+      "profile": "hotpath",
+      "class": "hotpath",
+      "met": true
+    },
+    {
+      "id": "hotpath_locale_negotiate_us",
+      "source": "hotpath.locale_negotiate_us",
+      "stat": "p95",
+      "op": "lte",
+      "target": 10.0,
+      "unit": "us",
+      "window": "30d",
+      "profile": "hotpath",
+      "class": "hotpath",
+      "met": true
+    },
+    {
+      "id": "hotpath_i18n_message_us",
+      "source": "hotpath.i18n_message_us",
+      "stat": "p95",
+      "op": "lte",
+      "target": 60.0,
+      "unit": "us",
+      "window": "30d",
+      "profile": "hotpath",
+      "class": "hotpath",
+      "met": true
+    },
+    {
+      "id": "hotpath_regex_cache_us",
+      "source": "hotpath.regex_cache_us",
+      "stat": "p95",
+      "op": "lte",
+      "target": 30.0,
+      "unit": "us",
+      "window": "30d",
+      "profile": "hotpath",
+      "class": "hotpath",
+      "met": true
+    }
+  ]
+}

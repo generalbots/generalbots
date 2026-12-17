@@ -31,6 +31,11 @@ pub fn configure_cloud_ui_routes() -> Router<Arc<SaasService>> {
             "/cloud/partials/bots/status/:creation_id",
             get(crate::bot_create::fragment::bot_status_partial),
         )
+        // #4225 — redacted ownership summary / reconciliation report fragment.
+        .route(
+            "/cloud/partials/admin/ownership-summary",
+            get(crate::ownership_summary::ownership_summary_partial),
+        )
 }
 
 async fn sidebar_partial() -> Response {

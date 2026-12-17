@@ -1682,7 +1682,7 @@ fn parse_args(args: &[String]) -> Result<Opts, i32> {
             continue;
         }
         if arg == "-h" || arg == "--help" {
-            println!("usage: bottest-fidelity --original DIR --roundtrip DIR [--threshold F] [--text-weight F] [--json PATH] [--md PATH]\n       bottest-fidelity --self-test\n       bottest-fidelity verify-manifest --manifest PATH [--root DIR]\n       bottest-fidelity certify --manifest PATH --original DIR --roundtrip DIR [--json PATH] [--md PATH]\n       bottest-fidelity negative-controls --manifest PATH [--root DIR]");
+            println!("usage: bottest-fidelity --original DIR --roundtrip DIR [--threshold F] [--text-weight F] [--json PATH] [--md PATH]\n       bottest-fidelity --self-test\n       bottest-fidelity verify-manifest --manifest PATH [--root DIR]\n       bottest-fidelity certify --manifest PATH --original DIR --roundtrip DIR [--json PATH] [--md PATH]\n       bottest-fidelity negative-controls --manifest PATH [--root DIR] [--case ID]\n       bottest-fidelity prepare-cache --manifest PATH --root DIR --cache DIR [--json PATH]\n       bottest-fidelity combined-controls --manifest PATH [--root DIR] [--cache DIR] [--case ID] [--json PATH]");
             return Err(-1);
         }
         let (flag, inline) = match arg.split_once('=') {
@@ -1757,7 +1757,12 @@ fn run() -> i32 {
     if let Some(first) = args.first().cloned() {
         if matches!(
             first.as_str(),
-            "verify-manifest" | "certify" | "check-corpus" | "negative-controls"
+            "verify-manifest"
+                | "certify"
+                | "check-corpus"
+                | "negative-controls"
+                | "prepare-cache"
+                | "combined-controls"
         ) {
             args.remove(0);
             return office_fidelity::run_cli(&first, &args);

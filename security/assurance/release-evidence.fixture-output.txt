@@ -1,0 +1,50 @@
+record security/assurance/release-evidence.example.json: outcome=partial errors=0
+  identity: channel=product release=v7.1.2 commit=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa build_run=.github/workflows/release.yml@123456789:success verifier_run=.github/workflows/release-provenance.yml@987654321#supply-chain:in_progress
+  expected=generalbots-7.1.2-linux-x86_64.deb,generalbots-7.1.2-linux-x86_64.tar.gz,generalbots-linux-x86_64.tar.gz,generalbots-x64.msi
+  verified_claims=checksum,tested_build,artifact_signature,provenance,sbom
+  asset generalbots-7.1.2-linux-x86_64.deb produced=true sha256=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb checksum=verified tested_build=out_of_scope artifact_signature=verified provenance=verified sbom=verified native_platform_signing=unavailable
+  asset generalbots-7.1.2-linux-x86_64.tar.gz produced=true sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa checksum=verified tested_build=verified artifact_signature=verified provenance=verified sbom=verified native_platform_signing=out_of_scope
+  asset generalbots-linux-x86_64.tar.gz produced=true sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa checksum=verified tested_build=verified artifact_signature=verified provenance=verified sbom=verified native_platform_signing=out_of_scope
+  asset generalbots-x64.msi produced=true sha256=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc checksum=verified tested_build=out_of_scope artifact_signature=pending provenance=pending sbom=pending native_platform_signing=unavailable
+record security/assurance/fixtures/release-evidence.checksums-only.json: outcome=partial errors=0
+  identity: channel=product release=v7.1.2 commit=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa build_run=.github/workflows/release.yml@123456789:success verifier_run=null
+  expected=generalbots-7.1.2-linux-x86_64.tar.gz
+  verified_claims=checksum
+  asset generalbots-7.1.2-linux-x86_64.tar.gz produced=true sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa checksum=verified tested_build=pending artifact_signature=pending provenance=pending sbom=pending native_platform_signing=unavailable
+record security/assurance/fixtures/release-evidence.failed-signature.json: outcome=failed errors=0
+  identity: channel=product release=v7.1.2 commit=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa build_run=.github/workflows/release.yml@123456789:success verifier_run=.github/workflows/release-provenance.yml@987654321#supply-chain:failure
+  expected=generalbots-7.1.2-linux-x86_64.tar.gz
+  verified_claims=checksum,tested_build,provenance,sbom
+  asset generalbots-7.1.2-linux-x86_64.tar.gz produced=true sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa checksum=verified tested_build=verified artifact_signature=failed provenance=verified sbom=verified native_platform_signing=out_of_scope
+record security/assurance/fixtures/release-evidence.mobile-absent-by-policy.json: outcome=complete errors=0
+  identity: channel=product release=v7.1.2 commit=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa build_run=.github/workflows/release.yml@123456789:success verifier_run=.github/workflows/release-provenance.yml@987654321#supply-chain:success
+  expected=generalbots-7.1.2-android.apk,generalbots-7.1.2-linux-x86_64.tar.gz
+  verified_claims=checksum,tested_build,artifact_signature,provenance,sbom
+  asset generalbots-7.1.2-android.apk produced=false sha256=null checksum=out_of_scope tested_build=out_of_scope artifact_signature=out_of_scope provenance=out_of_scope sbom=out_of_scope native_platform_signing=out_of_scope
+  asset generalbots-7.1.2-linux-x86_64.tar.gz produced=true sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa checksum=verified tested_build=verified artifact_signature=verified provenance=verified sbom=verified native_platform_signing=out_of_scope
+record security/assurance/fixtures/release-evidence.mobile-expected-missing.json: outcome=partial errors=0
+  identity: channel=mobile release=v7.1.2-mobile commit=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa build_run=.github/workflows/mobile-artifacts.yml@555555555:success verifier_run=null
+  expected=generalbots-7.1.2-android.aab,generalbots-7.1.2-android.apk,generalbots-7.1.2-ios.ipa
+  verified_claims=checksum
+  asset generalbots-7.1.2-android.aab produced=true sha256=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff checksum=verified tested_build=out_of_scope artifact_signature=out_of_scope provenance=out_of_scope sbom=out_of_scope native_platform_signing=unavailable
+  asset generalbots-7.1.2-android.apk produced=true sha256=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee checksum=verified tested_build=out_of_scope artifact_signature=out_of_scope provenance=out_of_scope sbom=out_of_scope native_platform_signing=unavailable
+  asset generalbots-7.1.2-ios.ipa produced=false sha256=null checksum=unavailable tested_build=unavailable artifact_signature=unavailable provenance=unavailable sbom=unavailable native_platform_signing=unavailable
+record security/assurance/fixtures/release-evidence.partial-pending-sibling.json: outcome=partial errors=0
+  identity: channel=product release=v7.1.2 commit=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa build_run=.github/workflows/release.yml@123456789:success verifier_run=.github/workflows/release-provenance.yml@987654321#supply-chain:in_progress
+  expected=generalbots-7.1.2-linux-x86_64.deb,generalbots-7.1.2-linux-x86_64.tar.gz,generalbots-x64.msi
+  verified_claims=checksum,tested_build,artifact_signature,provenance,sbom
+  asset generalbots-7.1.2-linux-x86_64.deb produced=true sha256=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb checksum=verified tested_build=out_of_scope artifact_signature=verified provenance=verified sbom=verified native_platform_signing=unavailable
+  asset generalbots-7.1.2-linux-x86_64.tar.gz produced=true sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa checksum=verified tested_build=verified artifact_signature=verified provenance=verified sbom=verified native_platform_signing=out_of_scope
+  asset generalbots-x64.msi produced=true sha256=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc checksum=verified tested_build=out_of_scope artifact_signature=pending provenance=pending sbom=pending native_platform_signing=unavailable
+record security/assurance/fixtures/release-evidence.rollback-earlier.json: outcome=complete errors=0
+  identity: channel=product release=v7.1.1 commit=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb build_run=.github/workflows/release.yml@222222222:success verifier_run=.github/workflows/release-provenance.yml@333333333#supply-chain:success
+  expected=generalbots-7.1.1-linux-x86_64.tar.gz,generalbots-linux-x86_64.tar.gz
+  verified_claims=checksum,tested_build,artifact_signature,provenance,sbom
+  asset generalbots-7.1.1-linux-x86_64.tar.gz produced=true sha256=dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd checksum=verified tested_build=verified artifact_signature=verified provenance=verified sbom=verified native_platform_signing=out_of_scope
+  asset generalbots-linux-x86_64.tar.gz produced=true sha256=dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd checksum=verified tested_build=verified artifact_signature=verified provenance=verified sbom=verified native_platform_signing=out_of_scope
+record security/assurance/fixtures/release-evidence.unsigned-native.json: outcome=complete errors=0
+  identity: channel=product release=v7.1.2 commit=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa build_run=.github/workflows/release.yml@123456789:success verifier_run=.github/workflows/release-provenance.yml@987654321#supply-chain:success
+  expected=generalbots-7.1.2-linux-x86_64.deb
+  verified_claims=checksum,artifact_signature,provenance,sbom
+  asset generalbots-7.1.2-linux-x86_64.deb produced=true sha256=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb checksum=verified tested_build=out_of_scope artifact_signature=verified provenance=verified sbom=verified native_platform_signing=unavailable
+packaging-declarations: PASS

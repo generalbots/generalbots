@@ -1,6 +1,7 @@
 
 
 pub mod cloud_offers;
+pub mod commercial_scope;
 mod cloud_offers_api;
 pub use cloud_offers_api::*;
 pub mod inventory;
@@ -315,6 +316,12 @@ pub struct ListQuery {
     #[serde(rename = "type", alias = "service_type")]
     pub service_type: Option<String>,
     pub currency: Option<String>,
+    /// Explicit commercial scope selectors (#4225). Never inferred from email.
+    pub installation_id: Option<Uuid>,
+    pub provider_id: Option<Uuid>,
+    pub customer_account_id: Option<Uuid>,
+    pub customer_branch_id: Option<Uuid>,
+    pub service_scope: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

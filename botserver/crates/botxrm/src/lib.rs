@@ -118,6 +118,7 @@ pub mod contacts_api;
 pub(crate) mod contacts_api_helpers;
 pub mod categories;
 pub mod commercial_isolation;
+pub mod commercial_scope;
 /// #3327 — legacy XRM parity table and the pre-#3329 `/api/crm/*` tombstones.
 pub mod compat;
 pub mod content;

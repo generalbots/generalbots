@@ -66,4 +66,4 @@ CI runs it as the `prod-readiness` job in `.github/workflows/ci.yml`: any **FAIL
 
 A **GAP** row is the to-do list for the program: commit the source evidence, make the checker run, or supply the allowlisted execution receipt. Source presence is **PRESENT**, never **PASS**.
 
-The execution receipt schema and a redacted sample live in `ops/production-readiness-receipt.schema.json` and `ops/production-readiness-receipt.example.json`.
+The execution receipt schema and redacted samples live in `ops/production-readiness-receipt.schema.json`, `ops/production-readiness-receipt.example.json`, `ops/production-readiness-report-{pass,present,gap,fail}.example.json` and `ops/production-readiness-ci-run.example.md`.

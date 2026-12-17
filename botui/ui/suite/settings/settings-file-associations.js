@@ -455,6 +455,17 @@
         setStatus(t("file-assoc-manage-system-failed", "Could not open system settings: {error}", { error: (error && error.message) || "unavailable" }));
       });
     });
+    var openLauncher = byId("file-assoc-open-launcher");
+    if (openLauncher) openLauncher.addEventListener("click", function () {
+      var api = window.GBTAURI;
+      if (api && api.available && typeof api.invoke === "function") {
+        api.invoke("desktop_open_launcher_window", {}).catch(function () {
+          if (window.GBLauncher && typeof window.GBLauncher.open === "function") window.GBLauncher.open();
+        });
+        return;
+      }
+      if (window.GBLauncher && typeof window.GBLauncher.open === "function") window.GBLauncher.open();
+    });
   }
 
   function activate() {
@@ -471,6 +482,10 @@
     var c = catalog();
     if (c) state.groups = c.formatGroups();
     renderAll();
+  });
+  window.addEventListener("gb-settings-open-section", function (event) {
+    var section = event && event.detail;
+    if (section === "file-associations") activate();
   });
 
   function shouldAutoActivate() {

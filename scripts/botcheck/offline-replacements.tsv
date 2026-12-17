@@ -1,0 +1,14 @@
+former_path	replacement_file	replacement_test	owner	disposition
+botui/ui/suite/tests/issue_3472_offline.js	scripts/botcheck/src/bin/ui_tests_batch_26/issue_3472.rs	issue_3472_vibe_run_review_and_guarded_deploy	suite-vibe	migrated-rust-port
+botui/ui/suite/tests/issue_3912_3913_3914_vibe_db_offline.js	scripts/botcheck/src/bin/ui_tests_batch_65/issue_3912.rs	vibe_db_source_contracts	suite-vibe	migrated-rust-port
+botui/ui/suite/tests/issue_3915_vibe_deploy_snapshot_offline.js	scripts/botcheck/src/bin/ui_tests_batch_65/issue_3915.rs	deploy_confirmation_source_contract	suite-vibe	migrated-rust-port
+botui/ui/suite/tests/issue_3916_vibe_deploy_run_destination_offline.js	scripts/botcheck/src/bin/ui_tests_batch_65/issue_3916.rs	deploy_completion_source_contract	suite-vibe	migrated-rust-port
+botui/ui/suite/tests/issue_3918_vibe_new_project_framework_offline.js	scripts/botcheck/src/bin/ui_tests_batch_65/issue_3918.rs	vibe_new_project_source_contract	suite-vibe	migrated-rust-port
+botui/ui/suite/tests/issue_3922_vibe_source_control_mobile_offline.js	scripts/botcheck/src/bin/ui_tests_batch_65/issue_3922.rs	source_control_mobile_css_stacks_at_900px	suite-vibe	migrated-rust-port
+botui/ui/suite/tests/issue_3925_vibe_review_ask_context_offline.js	scripts/botcheck/src/bin/ui_tests_batch_65/issue_3925.rs	review_ask_source_contract	suite-vibe	migrated-rust-port
+botui/ui/suite/tests/issue_3927_import_starter_offline.js	scripts/botcheck/src/bin/ui_tests_batch_65/issue_3927.rs	new_project_creation_writes_no_workspace_file	suite-vibe	migrated-rust-port
+botui/ui/suite/tests/issue_3933_vibe_single_editor_offline.js	scripts/botcheck/src/bin/ui_tests_batch_66/issue_3933.rs	vibe_single_editor_contract	suite-vibe	migrated-rust-port
+botui/ui/suite/tests/issue_4150_vibe_credentials_offline.js	scripts/botcheck/src/bin/ui_tests_batch_85/issue_4150.rs	edge_4150_vibe_has_no_credential_resolver	suite-vibe	migrated-rust-port
+botui/ui/suite/tests/issue_3723_offline_draft_retention_offline.js	scripts/botcheck/src/bin/ui_tests_batch_41/issue_3723.rs	original_editor_recovers_draft_and_metadata_after_restart	suite-offline	migrated-rust-port-4175
+botui/ui/suite/tests/issue_3866_docs_startup_recovery_offline.js	scripts/botcheck/src/bin/ui_tests_batch_83/issue_3866.rs	edge_3866_docs_startup_recovery_keeps_article_and_guides_user	suite-docs	migrated-rust-port-4175
+botui/ui/suite/tests/issue_4137_office_save_receipt_scope_offline.js	scripts/botcheck/src/bin/ui-tests-batch-80.rs	office_save_receipt_scope_4137	suite-office	migrated-rust-port-4175

@@ -1,0 +1,1999 @@
+{
+  "schema_version": 1,
+  "issue": 4247,
+  "phase": "before",
+  "tool": "legacy-fidelity-replay",
+  "description": "Before semantic gate: 203 positive controls pass at 1.0, three negative controls falsely pass at 1.0, and legitimate edited cases have no allowed-delta path.",
+  "positive_controls": {
+    "category": "positive controls (203 byte-identical controls)",
+    "total": 203,
+    "files": [
+      {
+        "path": "agribusiness/de/AGR-416 Lieferung von Betriebsmitteln.docx",
+        "kind": "docx",
+        "sha256": "13afd93546fedc318873feee2339bafb63f078a4f5e35c738c887492f177a9ad",
+        "bytes": 39088,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/de/AGR-416 Tagesprüfung.xlsx",
+        "kind": "xlsx",
+        "sha256": "5926b579b10e28e3eda468678ddbbdb7dfe4254244ee8dc32c577397426a67be",
+        "bytes": 5096,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/en/AGR-416 Daily review.xlsx",
+        "kind": "xlsx",
+        "sha256": "d8b0b0b2543497ee4e6a0423d033ec5491810f19b416e86aaa00c07e0b4f59c7",
+        "bytes": 5048,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/en/AGR-416 Supply delivery.docx",
+        "kind": "docx",
+        "sha256": "8a3e1eb4e03ed6a7c94fe3bad4a215cc9e67e40fd3c5da477f09847285b11f96",
+        "bytes": 39011,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/es/AGR-416 Entrega de suministros.docx",
+        "kind": "docx",
+        "sha256": "275414a824192d81c7028a9e8d071094a5297ea2f77829761f6dd8e030eca21c",
+        "bytes": 39068,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/es/AGR-416 Revisión diaria.xlsx",
+        "kind": "xlsx",
+        "sha256": "7273864ae79e28bbf07241dfd858cc4529525a6451bbb2eb7cc835e4c8f24e6d",
+        "bytes": 5089,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/fr/AGR-416 Livraison des fournitures.docx",
+        "kind": "docx",
+        "sha256": "5e917e2dc7313bdcb7e348d7f679ecfa14b3c073847212074b0d9daad8b7e41b",
+        "bytes": 39128,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/fr/AGR-416 Suivi du jour.xlsx",
+        "kind": "xlsx",
+        "sha256": "56b889128cff614cffcb8a7405d2b5a62ffefd2bfee8fbf07d0ce4ba8a470727",
+        "bytes": 5112,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/it/AGR-416 Consegna delle forniture.docx",
+        "kind": "docx",
+        "sha256": "07d4b20a46d35b51da54a8ed44bd5a8c12c7b64b57f07e1b494ba07cd72ccedd",
+        "bytes": 39054,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/it/AGR-416 Verifica giornaliera.xlsx",
+        "kind": "xlsx",
+        "sha256": "7e5239c1b265b334d7412a9f0b0c620071bd27a05f3c512c1301a300b80e449f",
+        "bytes": 5065,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/ja/AGR-416 本日の確認状況.xlsx",
+        "kind": "xlsx",
+        "sha256": "353806cf11aa85484eb658ec4193c3bb5b2ebfeec2e577ea134ad56b60c5b172",
+        "bytes": 5264,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/ja/AGR-416 農業資材の配送.docx",
+        "kind": "docx",
+        "sha256": "3dfd73d6b6712a935a4c83b5e0f21ce77e15444fea32ba09178e5d6eb006dfe5",
+        "bytes": 39372,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/ko/AGR-416 농자재 배송.docx",
+        "kind": "docx",
+        "sha256": "dd10bc7eb92be7bdc013371cd498433732d5407a10deb9449f23cb7f829e72fc",
+        "bytes": 39292,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/ko/AGR-416 오늘의 점검 현황.xlsx",
+        "kind": "xlsx",
+        "sha256": "f1100c993d8d4a18cfd06bb9e806ba40a0424b1c88f6ae0d12a7c9981f5557d9",
+        "bytes": 5223,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/pt-BR/AGR-416 Conferência do dia.xlsx",
+        "kind": "xlsx",
+        "sha256": "a754dd40576db962c7805fabbbf25232128a684e795884a114e527fa4a7b63ee",
+        "bytes": 5107,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/pt-BR/AGR-416 Entrega de insumos.docx",
+        "kind": "docx",
+        "sha256": "1438ca28cfbadaab722b21a6ab2f569d7bef28b7564febe94c50f5c7a15d69dd",
+        "bytes": 39089,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/ru/AGR-416 Поставка материалов.docx",
+        "kind": "docx",
+        "sha256": "67beb10fecd117a1a414c2173551337621627c4a0ce62a6a5c0fb9e74d08b6fd",
+        "bytes": 39380,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/ru/AGR-416 Проверка за день.xlsx",
+        "kind": "xlsx",
+        "sha256": "1f54a48e4b1bfe212514cd0e3119502f7528aff74e43d22ada4f58858c289721",
+        "bytes": 5275,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/zh-CN/AGR-416 今日核对情况.xlsx",
+        "kind": "xlsx",
+        "sha256": "50d24e4887088d1725ad9969270063d5f6920594d010214a0002605e50de9776",
+        "bytes": 5205,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "agribusiness/zh-CN/AGR-416 农资配送.docx",
+        "kind": "docx",
+        "sha256": "0fdd5dfd0171c43cbaa8c56f2000fdd2f00b1e32f370066bc01f4adb17c15b28",
+        "bytes": 39278,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/de/EDU-126 Besprechung des Klassenprojekts.docx",
+        "kind": "docx",
+        "sha256": "06698873e5e43ab5d21f24b0db0d9df946cdc77d44a1c9a22e9b9f00537799bb",
+        "bytes": 39108,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/de/EDU-126 Tagesprüfung.xlsx",
+        "kind": "xlsx",
+        "sha256": "46fc28bca556204c53de4db6587d3f195d30346c8b9bcd93e4d0c1c1071fae2e",
+        "bytes": 5117,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/en/EDU-126 Class review.docx",
+        "kind": "docx",
+        "sha256": "4ed34f2ca88388e3ce3b456fb79b8446fa7e8b448d6d83c8555bd705b5393e1b",
+        "bytes": 39027,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/en/EDU-126 Daily review.xlsx",
+        "kind": "xlsx",
+        "sha256": "e733732d083f3a5febbe290dc2ffeb78aa061c3f15f77d249996645ec51eb127",
+        "bytes": 5059,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/es/EDU-126 Revisión de la clase.docx",
+        "kind": "docx",
+        "sha256": "96cf948344c3df2d1d3ef7d46de6b1288024b86011a4c25ca7e6ef93f98f0587",
+        "bytes": 39070,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/es/EDU-126 Revisión diaria.xlsx",
+        "kind": "xlsx",
+        "sha256": "12bdbae2da9738acf89a7ebbefa19f668cf148c9f6a229d17f540af0cb2dc371",
+        "bytes": 5095,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/fr/EDU-126 Bilan de la classe.docx",
+        "kind": "docx",
+        "sha256": "841f593c58358949cd8ca4f8474128d68962bf41fcd95ae4c8f0a5009b41b406",
+        "bytes": 39135,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/fr/EDU-126 Suivi du jour.xlsx",
+        "kind": "xlsx",
+        "sha256": "94027c5800723d5c5b3741fc44b8ba649f59cc34cb21bc01315baac8c0811156",
+        "bytes": 5102,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/it/EDU-126 Verifica della classe.docx",
+        "kind": "docx",
+        "sha256": "dac04598f616afcdef96592035ca92d22cbfc095d72fef5cf747623221f690b5",
+        "bytes": 39065,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/it/EDU-126 Verifica giornaliera.xlsx",
+        "kind": "xlsx",
+        "sha256": "e7a91088501328add2c3dcbd34f681c8d4a22d0069b9203fd3df2c8b5f59d20a",
+        "bytes": 5072,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/ja/EDU-126 クラスの振り返り.docx",
+        "kind": "docx",
+        "sha256": "19915890b033243a1eea06d53b67dc9cf7ed40cbb629ba7551cf4da5841b3bde",
+        "bytes": 39371,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/ja/EDU-126 本日の確認状況.xlsx",
+        "kind": "xlsx",
+        "sha256": "9e8650dcebfefb8c302f5fa1e58a836d53990f165ce50ebd5811e55821e4dddb",
+        "bytes": 5274,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/ko/EDU-126 오늘의 점검 현황.xlsx",
+        "kind": "xlsx",
+        "sha256": "b24198340468c83bf5d20c46a92b59f6fff622afc079cb08429602916a5e804a",
+        "bytes": 5255,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/ko/EDU-126 학급 프로젝트 검토.docx",
+        "kind": "docx",
+        "sha256": "6f327ab227f639c7b6b3bf0f16b566f5e16efbf58dd2d29198df66d3c2764dcf",
+        "bytes": 39309,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/pt-BR/EDU-126 Conferência do dia.xlsx",
+        "kind": "xlsx",
+        "sha256": "1e58066200eb34fe9fe536476266c4bb247c89d790562cc720fab2b51783875b",
+        "bytes": 5118,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/pt-BR/EDU-126 Revisão da turma.docx",
+        "kind": "docx",
+        "sha256": "54b1e6fd790aef22894b8560064437f66d2dc456bcb9a7977cf33c975330b559",
+        "bytes": 39131,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/ru/EDU-126 Обсуждение проекта класса.docx",
+        "kind": "docx",
+        "sha256": "82303eac501d4b5ff8c5d20fbdd56d7016e3f15d025cf89f9ec22ee4f0c0af31",
+        "bytes": 39418,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/ru/EDU-126 Проверка за день.xlsx",
+        "kind": "xlsx",
+        "sha256": "39629c3ff5679798fa1c252bb9e4b65a2adc913abbb3a96591e7bd58fdb71989",
+        "bytes": 5306,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/zh-CN/EDU-126 今日核对情况.xlsx",
+        "kind": "xlsx",
+        "sha256": "402dd7b3fcbda0df060b875e89af9350d96e7cdd39a2d2dbda0a886cba27ab13",
+        "bytes": 5237,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "education/zh-CN/EDU-126 班级项目复盘.docx",
+        "kind": "docx",
+        "sha256": "9f3caadbef5ec5b3cad228e35c447739557cf2e7f060b7e24d12dcee75bb2f4d",
+        "bytes": 39312,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/de/ENG-752 Tagesprüfung.xlsx",
+        "kind": "xlsx",
+        "sha256": "50b680f0a7bc14e27bb9fc9ecc22e63492edf4c4be61b02ad6823ba6dcf7765a",
+        "bytes": 5081,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/de/ENG-752 Wartung der Montagelinie.docx",
+        "kind": "docx",
+        "sha256": "e627150a78bc00c4b9c6379c176dfe02c7c4f071ba0008d6904cf8af0ffecc78",
+        "bytes": 39077,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/en/ENG-752 Assembly line maintenance.docx",
+        "kind": "docx",
+        "sha256": "0f8c1148e68bf250808a429465824e02da845b2764af17298b8cb511e8576297",
+        "bytes": 39025,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/en/ENG-752 Daily review.xlsx",
+        "kind": "xlsx",
+        "sha256": "68b28dc7fb9c8f5ffb4a4f4ca434b215d2f9a3f335d46dd738e03371e1160ed4",
+        "bytes": 5058,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/es/ENG-752 Mantenimiento de la línea de montaje.docx",
+        "kind": "docx",
+        "sha256": "36b570fe84c7f668c8745c762e2c0c419d1136430e3596ab4251108809f61eef",
+        "bytes": 39101,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/es/ENG-752 Revisión diaria.xlsx",
+        "kind": "xlsx",
+        "sha256": "b04cb9bbf0c1fe7364b5b32b9f5d9cc0d338488103abd759dfebd3dc024cda24",
+        "bytes": 5112,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/fr/ENG-752 Maintenance de la ligne de montage.docx",
+        "kind": "docx",
+        "sha256": "adad46c355480953e972a98ba8d987227177d11757e23701cbbff2e040a72930",
+        "bytes": 39142,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/fr/ENG-752 Suivi du jour.xlsx",
+        "kind": "xlsx",
+        "sha256": "6d5ffed36feb7064a66291ea6a8d68aa93f0c9ccbd1936378ec29134f3131c42",
+        "bytes": 5118,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/it/ENG-752 Manutenzione della linea di montaggio.docx",
+        "kind": "docx",
+        "sha256": "39b52e56adaf3c14f5eb14e3f66372e17699cd7986828d9881a6c1b5f540ea17",
+        "bytes": 39095,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/it/ENG-752 Verifica giornaliera.xlsx",
+        "kind": "xlsx",
+        "sha256": "fd3eb69ed8777b638cd60f57ef07b9621b84a14d8f80544470d1ab378054039f",
+        "bytes": 5089,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/ja/ENG-752 本日の確認状況.xlsx",
+        "kind": "xlsx",
+        "sha256": "b5aa53f662b1ccfe4d438241df2841aa6569444f34bda5c88ce4fc1f7b4994c5",
+        "bytes": 5265,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/ja/ENG-752 組立ラインの保守.docx",
+        "kind": "docx",
+        "sha256": "d6bc9fc2030c24cf1a17d9f6bd6a1b0994ae661031ca0708ca9c8b47d934c816",
+        "bytes": 39357,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/ko/ENG-752 오늘의 점검 현황.xlsx",
+        "kind": "xlsx",
+        "sha256": "6d789730a0ecc00e072c40e70ad65b4ea8fcdc94aced181bb41b6598a342157a",
+        "bytes": 5219,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/ko/ENG-752 조립 라인 정비.docx",
+        "kind": "docx",
+        "sha256": "fbc84ef7b24c3129e368e2e3a7338ef0dc3f38bd0c877bf9464f5519b1cc3445",
+        "bytes": 39286,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/pt-BR/ENG-752 Conferência do dia.xlsx",
+        "kind": "xlsx",
+        "sha256": "610270327bfd5679631ed07e8fa4f3ecc5788b4040a446d4105cd9b6b02648ed",
+        "bytes": 5140,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/pt-BR/ENG-752 Manutenção da linha de montagem.docx",
+        "kind": "docx",
+        "sha256": "ac304004f9a57dd3ccfe78c0717586faccf913bc9353c257ef68aefe6102bb23",
+        "bytes": 39137,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/ru/ENG-752 Обслуживание сборочной линии.docx",
+        "kind": "docx",
+        "sha256": "a49e2e97a357fb04a2a30b493e123d4f667056872fe7a3c9a0d82751b3549181",
+        "bytes": 39385,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/ru/ENG-752 Проверка за день.xlsx",
+        "kind": "xlsx",
+        "sha256": "acf9e157d29cab67f624cd02f4ebc6a22edc2d4f90425d1a2e5cd7a23148a7ea",
+        "bytes": 5290,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/zh-CN/ENG-752 今日核对情况.xlsx",
+        "kind": "xlsx",
+        "sha256": "ab4563bfefd4960f2080b36e78d9b11e88fa4337559441bacd94aa594f93324c",
+        "bytes": 5221,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "engineering-manufacturing/zh-CN/ENG-752 装配线维护.docx",
+        "kind": "docx",
+        "sha256": "11d70909cbf6a058c8db81b3b0b7753e8d0b05d95b040053589d2b8ed8332e1f",
+        "bytes": 39278,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/de/FIN-204 Gebührenprüfung.docx",
+        "kind": "docx",
+        "sha256": "a368a0b91a929434b40f378b65c54533be6e4bc9185c8e24f4b838aca6e995cd",
+        "bytes": 39079,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/de/FIN-204 Tagesprüfung.xlsx",
+        "kind": "xlsx",
+        "sha256": "6f14361f1eafa82b252fc95d23f9d60eaab7994541c168a904afc9c089cbb042",
+        "bytes": 5081,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/en/FIN-204 Daily review.xlsx",
+        "kind": "xlsx",
+        "sha256": "ae68d63653ee2b02f5f37281b97446e4f5641f55715b957429e5cfc61e84a9d7",
+        "bytes": 5031,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/en/FIN-204 Fee review.docx",
+        "kind": "docx",
+        "sha256": "9c3fe74a88f3e699e087ff08958c0099f7eee7b232e41a972d9f9052694190fa",
+        "bytes": 38996,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/es/FIN-204 Revisión de comisiones.docx",
+        "kind": "docx",
+        "sha256": "2550248e4f83463a8870fabbb24a951f75942221ca18c72c6bff5bea0228c202",
+        "bytes": 39071,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/es/FIN-204 Revisión diaria.xlsx",
+        "kind": "xlsx",
+        "sha256": "087e7363784ca5eb611d34cfa560181ad7017ff1435e347ea043fdc609695b00",
+        "bytes": 5085,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/fr/FIN-204 Suivi du jour.xlsx",
+        "kind": "xlsx",
+        "sha256": "3d04b6513665922320e354c2bf0b6350db0567573a3bd51ea85c2d57380f0bd9",
+        "bytes": 5099,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/fr/FIN-204 Vérification des frais.docx",
+        "kind": "docx",
+        "sha256": "3cd614b6af043f39f9c1440d4c829df148db4654781c63fb721135730c1449b8",
+        "bytes": 39119,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/it/FIN-204 Verifica delle commissioni.docx",
+        "kind": "docx",
+        "sha256": "9788860ee4f63d88df447d623e76d73bb9e9ba3e8fc4b231ddfed29cc2fbb1dc",
+        "bytes": 39077,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/it/FIN-204 Verifica giornaliera.xlsx",
+        "kind": "xlsx",
+        "sha256": "4c6dcac62dda9d690e4da9681a4837aafc9e851d975d906f1bf21bb1c63ee739",
+        "bytes": 5081,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/ja/FIN-204 手数料の確認.docx",
+        "kind": "docx",
+        "sha256": "db062d1b47020345fd6bd83d38fd3b432f6a7d36087d750f36f9b78ce40097f5",
+        "bytes": 39371,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/ja/FIN-204 本日の確認状況.xlsx",
+        "kind": "xlsx",
+        "sha256": "8d002e585ac0ffb2dd981bcb4b1e9c00fdce29cde2a35cf4c096a6cc54aa54a9",
+        "bytes": 5254,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/ko/FIN-204 수수료 검토.docx",
+        "kind": "docx",
+        "sha256": "1817e6eb843e1b0d01eabc41e471ddb19b1db4f352fc91abfa9658da38a355c9",
+        "bytes": 39313,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/ko/FIN-204 오늘의 점검 현황.xlsx",
+        "kind": "xlsx",
+        "sha256": "9794719357900c0d58e4d76772bb44f6e44f406cd07f6afe1b5e2399f2ec8ee7",
+        "bytes": 5246,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/pt-BR/FIN-204 Conferência do dia.xlsx",
+        "kind": "xlsx",
+        "sha256": "7a71e9beb22662cca9cfa0a05a4234d8ec7a72a4fe147564abf8e7f6262681ba",
+        "bytes": 5105,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/pt-BR/FIN-204 Revisão de tarifas.docx",
+        "kind": "docx",
+        "sha256": "d0cfe56e57a7fbc17bf2b713f078dd01b245ff73fbb7ddd77a2dce966813024f",
+        "bytes": 39098,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/ru/FIN-204 Проверка за день.xlsx",
+        "kind": "xlsx",
+        "sha256": "66ec2e816f78d5fc532c3cdf21cf4dbdeca6b9e5dd24d1dcd1083ccaf118b5bb",
+        "bytes": 5265,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/ru/FIN-204 Проверка комиссий.docx",
+        "kind": "docx",
+        "sha256": "e48917578f37ade581c3d719286091f2f01d8b9bdd62e7938bc7f1997c62c229",
+        "bytes": 39373,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/zh-CN/FIN-204 今日核对情况.xlsx",
+        "kind": "xlsx",
+        "sha256": "0971d03c4d8f57032820942e3ad3c8880495e18a68c83590197186eed4238cd3",
+        "bytes": 5227,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "finance/zh-CN/FIN-204 手续费复核.docx",
+        "kind": "docx",
+        "sha256": "130de435bb9a9124b064abc42ea8953c954da71a157a96ae1115efa0c26a8ef7",
+        "bytes": 39293,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/de/SAU-915 Tagesprüfung.xlsx",
+        "kind": "xlsx",
+        "sha256": "0f6991d71980176af3ed32fb907472d7325671672120058d95f4cbdcddc48f28",
+        "bytes": 5083,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/de/SAU-915 Terminplan der Klinik.docx",
+        "kind": "docx",
+        "sha256": "f72ce66bc171854363e3b8d0ae91a19f110dc5a45aae5ffa9c95b9858b1b7c57",
+        "bytes": 39079,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/en/SAU-915 Clinic schedule.docx",
+        "kind": "docx",
+        "sha256": "62bed7138aec3dca2e8001337f291ef458df6ec2e3151c5ce817f62f735812ec",
+        "bytes": 39011,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/en/SAU-915 Daily review.xlsx",
+        "kind": "xlsx",
+        "sha256": "adbeb592a9dae0f176ae617a5e4cc83f749e1894e40e0eaf98f89d13dc36aee8",
+        "bytes": 5044,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/es/SAU-915 Agenda de la clínica.docx",
+        "kind": "docx",
+        "sha256": "e055532a0c7587cba102a041418a6b215928d6d1020d560237499ce15b4f89db",
+        "bytes": 39077,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/es/SAU-915 Revisión diaria.xlsx",
+        "kind": "xlsx",
+        "sha256": "358975f9abcab44d0edecc32da60421715a4f29bce82e47d99affa9ad4fd88fe",
+        "bytes": 5092,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/fr/SAU-915 Planning de la clinique.docx",
+        "kind": "docx",
+        "sha256": "bbca9298a0671b62b57984755fa685b27c6676240ee131f57fe7abeb84a7bdc6",
+        "bytes": 39147,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/fr/SAU-915 Suivi du jour.xlsx",
+        "kind": "xlsx",
+        "sha256": "6c1fbd2ff1ba38ad0aaf2155c541f8d383657e3a84713f92c79c3b9587202d42",
+        "bytes": 5118,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/it/SAU-915 Agenda della clinica.docx",
+        "kind": "docx",
+        "sha256": "1b209076bd752f62bbe2661a1721440ef0c22ac916a807af9094c77a8346e50b",
+        "bytes": 39077,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/it/SAU-915 Verifica giornaliera.xlsx",
+        "kind": "xlsx",
+        "sha256": "fee9ac53fcdf2f3ca88cbd0b322612b43aae7c5d167e21d82a4d96cbd9ea6b19",
+        "bytes": 5080,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/ja/SAU-915 クリニックの予約調整.docx",
+        "kind": "docx",
+        "sha256": "d2f630585f213e8f24af8a7a724a99c31fc11c6a12b0b5c653663156876a4583",
+        "bytes": 39395,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/ja/SAU-915 本日の確認状況.xlsx",
+        "kind": "xlsx",
+        "sha256": "e57bdfbc268ccd5c55d0945fe47e013017ce914aa03971994328d3dd1a931eae",
+        "bytes": 5281,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/ko/SAU-915 오늘의 점검 현황.xlsx",
+        "kind": "xlsx",
+        "sha256": "75e063b7ad399fad1ac0fd25311f8c14671a0ab7d42b1f6d634b157eb0c07213",
+        "bytes": 5223,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/ko/SAU-915 진료 일정 조정.docx",
+        "kind": "docx",
+        "sha256": "2c80980e67e24106665e76f0c1d922864f054ad702f10c09f1476f23e23b77ac",
+        "bytes": 39317,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/pt-BR/SAU-915 Agenda de atendimento.docx",
+        "kind": "docx",
+        "sha256": "80fd91e33e1e1182c25138dccbeb220207db99f806bdc99e89d8f01b0bd1d9d9",
+        "bytes": 39125,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/pt-BR/SAU-915 Conferência do dia.xlsx",
+        "kind": "xlsx",
+        "sha256": "8c3593e6179b15465da1b244a03788ac3da4e46d09b0971a457e5d2a1682fb6d",
+        "bytes": 5121,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/ru/SAU-915 Проверка за день.xlsx",
+        "kind": "xlsx",
+        "sha256": "211c96c661fd1f11aa57165793836eac489c6433da24daa1e9712512d8f239c7",
+        "bytes": 5251,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/ru/SAU-915 Расписание клиники.docx",
+        "kind": "docx",
+        "sha256": "6664366bf2bfe2654e3c20b52039cc31171bc70e4b9610cd7fa27c644b998f5e",
+        "bytes": 39387,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/zh-CN/SAU-915 今日核对情况.xlsx",
+        "kind": "xlsx",
+        "sha256": "afcdcb2a78e57353bd7397a9d45be5a4fe7f616864c89c79f722868b15a3b08f",
+        "bytes": 5230,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "healthcare/zh-CN/SAU-915 门诊排班.docx",
+        "kind": "docx",
+        "sha256": "3e60ee88c974f40aa23ba778aafdc329d3771bdca0e62b65ad8fb0d49ac0860b",
+        "bytes": 39302,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/de/JUR-318 Tagesprüfung.xlsx",
+        "kind": "xlsx",
+        "sha256": "62a2f22139b2800e494d866fe200c00f4e8177e50363984a2e40b4d8efee8a93",
+        "bytes": 5081,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/de/JUR-318 Vertragsprüfung.docx",
+        "kind": "docx",
+        "sha256": "b6ac500097627680f7f91b7c835d639b5130f0bf8a3560b7625ac255b10f71b3",
+        "bytes": 39064,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/en/JUR-318 Contract review.docx",
+        "kind": "docx",
+        "sha256": "f03770eaa7838adef00d961ea652c6f657f59dfe6340fe48d1f8c31d587690e9",
+        "bytes": 38996,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/en/JUR-318 Daily review.xlsx",
+        "kind": "xlsx",
+        "sha256": "d42068a952a0cfb7e513915dc4943019c8dfe8396b08fe0857a6ac320c161e31",
+        "bytes": 5040,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/es/JUR-318 Revisión de contratos.docx",
+        "kind": "docx",
+        "sha256": "390ea9b4b2c7d3f99d9465300e19149cecea4cde6cc37b8dac9ba67566d7f7b7",
+        "bytes": 39067,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/es/JUR-318 Revisión diaria.xlsx",
+        "kind": "xlsx",
+        "sha256": "b275ca30f50ded62421716961e47f91f3e42fbffd90d9b4960b6ddf1ddd271b2",
+        "bytes": 5088,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/fr/JUR-318 Révision des contrats.docx",
+        "kind": "docx",
+        "sha256": "8cf8c1a1ef568ae6be90a47dd397a69996eadf9a778a791949b9c41de99552da",
+        "bytes": 39117,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/fr/JUR-318 Suivi du jour.xlsx",
+        "kind": "xlsx",
+        "sha256": "70e4a7900c6dbcb229303bb4582fddc5bf7df9f2f04156f84c67f5586a167230",
+        "bytes": 5096,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/it/JUR-318 Revisione dei contratti.docx",
+        "kind": "docx",
+        "sha256": "5af1b417897dffead6ee6bdb4db127842e9e6dea38a4b363f92f79bc5140a132",
+        "bytes": 39053,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/it/JUR-318 Verifica giornaliera.xlsx",
+        "kind": "xlsx",
+        "sha256": "b549de9fee09acaa2753d15b33b81a604037804efb4474b3157f305de6092175",
+        "bytes": 5063,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/ja/JUR-318 契約書の確認.docx",
+        "kind": "docx",
+        "sha256": "f86ae62cb4f2c9aa5ecb0aa88ab4a35ec5ee5dd28a34893814b704a320c59746",
+        "bytes": 39373,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/ja/JUR-318 本日の確認状況.xlsx",
+        "kind": "xlsx",
+        "sha256": "8164b5ea07c1de5e234bfa9eeb010f8c770f8c5012ad1b014018aa5d07937cda",
+        "bytes": 5267,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/ko/JUR-318 계약서 검토.docx",
+        "kind": "docx",
+        "sha256": "124477be10b98a0ac867b3b98b98b4fe18be07e518604d1765f1237a912d93d3",
+        "bytes": 39296,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/ko/JUR-318 오늘의 점검 현황.xlsx",
+        "kind": "xlsx",
+        "sha256": "85024ad4be94b990518ea15dad80a0a03c3e808a4b7dc4ffef77457d825d0b65",
+        "bytes": 5241,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/pt-BR/JUR-318 Conferência do dia.xlsx",
+        "kind": "xlsx",
+        "sha256": "09f753ca23b90bacd9fddd1d48be073f2ec55b13879fe34d49e368a638078a8b",
+        "bytes": 5112,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/pt-BR/JUR-318 Revisão de contratos.docx",
+        "kind": "docx",
+        "sha256": "6d12376a9d9178e5e596130c3b5c5e1596bfbfe15372fc5bf550046f2d089d18",
+        "bytes": 39109,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/ru/JUR-318 Проверка договоров.docx",
+        "kind": "docx",
+        "sha256": "b16e055aa6211db3f4b9033a19ff93887c60db0443c97859d9d83b1813ea659a",
+        "bytes": 39341,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/ru/JUR-318 Проверка за день.xlsx",
+        "kind": "xlsx",
+        "sha256": "b4dfb65cffc2912385e7132e84b2185085e213928afc778fa6b383dea557a960",
+        "bytes": 5238,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/zh-CN/JUR-318 今日核对情况.xlsx",
+        "kind": "xlsx",
+        "sha256": "8e06a85f194548081c03ddf8e4cf788486197bb0474406a9310be0cc82b7aa85",
+        "bytes": 5227,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "legal-services/zh-CN/JUR-318 合同审阅.docx",
+        "kind": "docx",
+        "sha256": "6e7a93aa3ed3777135ad5eadf1d995067e66c24d4526ddf9f5d02a50930045f6",
+        "bytes": 39286,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/de/LOG-807 Abholungen auf der Nordroute.docx",
+        "kind": "docx",
+        "sha256": "9cb9e94342e2bd02e96a889c643ab90bd4d8f4a16b3b70301e990108034ec19e",
+        "bytes": 39081,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/de/LOG-807 Tagesprüfung.xlsx",
+        "kind": "xlsx",
+        "sha256": "ca21830fcb72517f1d15373208a6f4ca94ce4d783a6ab985626691bb91ddf0cd",
+        "bytes": 5111,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/en/LOG-807 Daily review.xlsx",
+        "kind": "xlsx",
+        "sha256": "b40d26a93fb1a94fc94e5f95cc1f01d74a696318d55e09b32e8465e3908665fb",
+        "bytes": 5078,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/en/LOG-807 North route pickups.docx",
+        "kind": "docx",
+        "sha256": "25eba58babc72c17688e0c59e7bfd601049648b9380dfa3280cf744944700b14",
+        "bytes": 39025,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/es/LOG-807 Recogidas de la ruta norte.docx",
+        "kind": "docx",
+        "sha256": "7ec77ccd38d5d6c14d1af28ebcd8fd97c312bceffa78396f728c7a5d582514b7",
+        "bytes": 39078,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/es/LOG-807 Revisión diaria.xlsx",
+        "kind": "xlsx",
+        "sha256": "cb8fc733df4d7a327df4d990ffe0a0df9fee24ebcb42aec3925d1953a6158ba8",
+        "bytes": 5113,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/fr/LOG-807 Collectes de la tournée nord.docx",
+        "kind": "docx",
+        "sha256": "ca5dde8fbf0a6dc4ebd5fe31bb9b5b8f5f6b7049cac9c821e18a09c11dcb8931",
+        "bytes": 39152,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/fr/LOG-807 Suivi du jour.xlsx",
+        "kind": "xlsx",
+        "sha256": "0482ee6ded686fb3ab0442bd61f13b4653769836fddde61d9e5661eb3e0de179",
+        "bytes": 5134,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/it/LOG-807 Ritiri del percorso nord.docx",
+        "kind": "docx",
+        "sha256": "45c4558966be101bc67c0a0c332d1d4769fa9dc2fbb0b8329b88eefbcdfdce31",
+        "bytes": 39069,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/it/LOG-807 Verifica giornaliera.xlsx",
+        "kind": "xlsx",
+        "sha256": "276d437ffb9c1fc8afca166a3ef7f2c3a80e21c10fa22d1d5a32afe98d7f0c4c",
+        "bytes": 5109,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/ja/LOG-807 北ルートの集荷.docx",
+        "kind": "docx",
+        "sha256": "86b40c4dc2d4845a8fecd2ea3907939542b5daf0b9c8ae444a9003c88c5d686a",
+        "bytes": 39375,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/ja/LOG-807 本日の確認状況.xlsx",
+        "kind": "xlsx",
+        "sha256": "ebc470ad5a1b52e1445b35db7af648cbacd8729a5fa0962ff0bd0d846dc89f0a",
+        "bytes": 5277,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/ko/LOG-807 북부 노선 수거.docx",
+        "kind": "docx",
+        "sha256": "8e99c271d1c5a922d8250d0c8b06158551cb2003d496a219f07ec0098060c028",
+        "bytes": 39329,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/ko/LOG-807 오늘의 점검 현황.xlsx",
+        "kind": "xlsx",
+        "sha256": "d9f4f825252a523edb954a82a97bceddcfe88a6e1d1c3834d45f6b8590cb4fb9",
+        "bytes": 5273,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/pt-BR/LOG-807 Coletas da rota norte.docx",
+        "kind": "docx",
+        "sha256": "12b3ec7fc22aba30ceb547e9070b4f03cad97b6760e828e580b92c4c003ba1f1",
+        "bytes": 39111,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/pt-BR/LOG-807 Conferência do dia.xlsx",
+        "kind": "xlsx",
+        "sha256": "4ee88e82d4d81be4d2797b35971fb8e0fa1c9d8a922ae55ea2c74401ff75eed0",
+        "bytes": 5129,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/ru/LOG-807 Вывоз посылок на северном маршруте.docx",
+        "kind": "docx",
+        "sha256": "1657d3253199e08f820502209fd0f8ecf0c2673f24d9bd215fc890d02a2d9df6",
+        "bytes": 39411,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/ru/LOG-807 Проверка за день.xlsx",
+        "kind": "xlsx",
+        "sha256": "5f88c7958dff5b9be2cee5471185c6286fcc8b0467da741dbc33b9a90e96fc6b",
+        "bytes": 5333,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/zh-CN/LOG-807 今日核对情况.xlsx",
+        "kind": "xlsx",
+        "sha256": "e8ab394818e1206c8425de4e0e3a62d00319ef6b5e9ab2dd181b028be4b31e03",
+        "bytes": 5254,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "logistics/zh-CN/LOG-807 北线揽收.docx",
+        "kind": "docx",
+        "sha256": "a0457fd3029dc7d121cc776e3cc8186bec77b2400930c314f4e5c4b477db232d",
+        "bytes": 39297,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/de/MID-523 Kampagnenstart.docx",
+        "kind": "docx",
+        "sha256": "4f37bf6631ccc975f6643f951e999cfa57b2fbc56200fa8e68c1717cf210fa34",
+        "bytes": 39065,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/de/MID-523 Tagesprüfung.xlsx",
+        "kind": "xlsx",
+        "sha256": "28d532d08c6ffb4f5ec2f41597fc19ff34671baf92982da063a01158c840bac5",
+        "bytes": 5077,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/en/MID-523 Campaign launch.docx",
+        "kind": "docx",
+        "sha256": "a5cf049f4feed5572505e00772995d01d747b10e69faaa8773fc03ed2b06efca",
+        "bytes": 39014,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/en/MID-523 Daily review.xlsx",
+        "kind": "xlsx",
+        "sha256": "449c08d6e50ad10190f4bf2b1fa35299bd00e64cec8fcf06e184e9795b111ade",
+        "bytes": 5055,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/es/MID-523 Lanzamiento de la campaña.docx",
+        "kind": "docx",
+        "sha256": "1c3979005920f6d69b4f0500c6789fd88a7712182849f421f930efc4aceebe16",
+        "bytes": 39080,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/es/MID-523 Revisión diaria.xlsx",
+        "kind": "xlsx",
+        "sha256": "f21a9049920cbb4d28193453441d2d067156873f18930ce3420fea9844065380",
+        "bytes": 5109,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/fr/MID-523 Lancement de la campagne.docx",
+        "kind": "docx",
+        "sha256": "f1ca116f4ad2e6bece5a160861ab3e2642d2aadba7bb403fd76e55c50a6678b1",
+        "bytes": 39128,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/fr/MID-523 Suivi du jour.xlsx",
+        "kind": "xlsx",
+        "sha256": "054c3201e3e5ac484bc518034d0ff93e35317be34e772cd06517216f0f81ae3f",
+        "bytes": 5112,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/it/MID-523 Lancio della campagna.docx",
+        "kind": "docx",
+        "sha256": "47f450f8699f00f59a305148788b222592b05078a3bb5b21380677fea292992c",
+        "bytes": 39078,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/it/MID-523 Verifica giornaliera.xlsx",
+        "kind": "xlsx",
+        "sha256": "b61598d8637ec87e9faab090d3a58fbc5ed573a0adf3118079a8ae1080d6f12b",
+        "bytes": 5089,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/ja/MID-523 広告キャンペーンの開始.docx",
+        "kind": "docx",
+        "sha256": "52f7e4b89a195e4b74bc8898e393d2e032f43ce678d41d40ac769d3c2b380fdf",
+        "bytes": 39379,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/ja/MID-523 本日の確認状況.xlsx",
+        "kind": "xlsx",
+        "sha256": "44dfea1d0556e388af82c6887cb7c5c2aea9917dc5322cd4937e02e26dae4918",
+        "bytes": 5266,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/ko/MID-523 광고 캠페인 시작.docx",
+        "kind": "docx",
+        "sha256": "10caef085c94d1fdbaa133dd1b43525c174d0776bed5ab6a6f2702c5f868cf58",
+        "bytes": 39304,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/ko/MID-523 오늘의 점검 현황.xlsx",
+        "kind": "xlsx",
+        "sha256": "84221ca340eb2a4139ca9bbbf6e1f0dea2f04ce1386d83d769eef6aa6d5d2bc2",
+        "bytes": 5238,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/pt-BR/MID-523 Conferência do dia.xlsx",
+        "kind": "xlsx",
+        "sha256": "3140c3026c5106bebb7ad3d6d5b2a371c4e2e5b4c21704b8d1a7ac4945f5a412",
+        "bytes": 5128,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/pt-BR/MID-523 Fechamento da campanha.docx",
+        "kind": "docx",
+        "sha256": "04012d1d714da1de9a2f4ac8f015adc6ca53282b0cf2818de2fbe9806d574dd1",
+        "bytes": 39105,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/ru/MID-523 Запуск кампании.docx",
+        "kind": "docx",
+        "sha256": "739938ea65807b2736831a8c74434982c0f42e49c394aec951ac1408ad50430d",
+        "bytes": 39361,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/ru/MID-523 Проверка за день.xlsx",
+        "kind": "xlsx",
+        "sha256": "9b66ee8dc727dafa9e6d47d60781d177114023c0b5302042089cb4d550dfb5c9",
+        "bytes": 5284,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/zh-CN/MID-523 今日核对情况.xlsx",
+        "kind": "xlsx",
+        "sha256": "fa599a9668a254d9fe26280f9b95a4a3d81f6e7bf979cc3b52b126d4e6498062",
+        "bytes": 5225,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "media-marketing/zh-CN/MID-523 广告活动上线.docx",
+        "kind": "docx",
+        "sha256": "c21ae5da2424563fd3deac591bdd1f3e837ece488afb43fc71d66a7ab80a72cf",
+        "bytes": 39283,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/de/LOJ-237 Abholbestellungen.docx",
+        "kind": "docx",
+        "sha256": "7e743e6130a8237b0e0af6bfd7a8499297c781348fc3d71dc9e094042d309bfc",
+        "bytes": 39076,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/de/LOJ-237 Tagesprüfung.xlsx",
+        "kind": "xlsx",
+        "sha256": "34408e2d62baf4afa39dcaf3e711d18cf804c1c61f3c5b5ebca0d0b5bac29bd0",
+        "bytes": 5092,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/en/LOJ-237 Daily review.xlsx",
+        "kind": "xlsx",
+        "sha256": "2e74911a958af302954815e298928dbcfba9909885749dca2d7abcb018bcdde1",
+        "bytes": 5050,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/en/LOJ-237 Orders for pickup.docx",
+        "kind": "docx",
+        "sha256": "24c19c1d53af0d7a1ab15e5ed9b9dda406b8e8ba3c2e2a7216c244d940e83d43",
+        "bytes": 39011,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/es/LOJ-237 Pedidos para recoger.docx",
+        "kind": "docx",
+        "sha256": "7a6255de3d18edb58009a4dff6cd92dfc66d14df321e4b1dad6091e6c07938fd",
+        "bytes": 39076,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/es/LOJ-237 Revisión diaria.xlsx",
+        "kind": "xlsx",
+        "sha256": "e37bb1ffbf285b95542a12161407cd1eddab581c844f8374f2a904da96a12834",
+        "bytes": 5092,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/fr/LOJ-237 Commandes à retirer.docx",
+        "kind": "docx",
+        "sha256": "a33a5cecaf2292f220efe36ededad5fd5563877ec15941645beda316c3d66d87",
+        "bytes": 39111,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/fr/LOJ-237 Suivi du jour.xlsx",
+        "kind": "xlsx",
+        "sha256": "a43c10dbb7ac0bbc8462a6a78e4a8b3f9d9146c2ae90a0f3048db26ace5ca7b8",
+        "bytes": 5096,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/it/LOJ-237 Ordini da ritirare.docx",
+        "kind": "docx",
+        "sha256": "be02802c6c1a473c1cdd559e9808f01efd228bd5dc513eab8d9718a90b793ac4",
+        "bytes": 39056,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/it/LOJ-237 Verifica giornaliera.xlsx",
+        "kind": "xlsx",
+        "sha256": "34e939d6929ab68549ca2548502672334126f58c07f36d6cf6f0807048105e16",
+        "bytes": 5064,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/ja/LOJ-237 店舗受け取りの注文.docx",
+        "kind": "docx",
+        "sha256": "fc09b383d0ce114a258611e3887758181f56c97d486597f4d56ab0dc1b2818df",
+        "bytes": 39376,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/ja/LOJ-237 本日の確認状況.xlsx",
+        "kind": "xlsx",
+        "sha256": "e2be2d88dcb4305d6f3da8a94fd8f512d0cf496f6fa45c6cc56d0e68964f874f",
+        "bytes": 5257,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/ko/LOJ-237 매장 수령 주문.docx",
+        "kind": "docx",
+        "sha256": "3d72578d9771daeb54b1a17b65c1cd2d41456983c855aca18debe33b98ddc2e8",
+        "bytes": 39313,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/ko/LOJ-237 오늘의 점검 현황.xlsx",
+        "kind": "xlsx",
+        "sha256": "1e23903df7595506237965db67cf78876c2ada375ca250814d6f2fdb20e6104d",
+        "bytes": 5228,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/pt-BR/LOJ-237 Conferência do dia.xlsx",
+        "kind": "xlsx",
+        "sha256": "ab0991d002e609ae82af71da7dbf5951c7fdeb85034ce137f3958532769f3141",
+        "bytes": 5112,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/pt-BR/LOJ-237 Pedidos para retirada.docx",
+        "kind": "docx",
+        "sha256": "fe6e0403abe37627c1b9a439cfd7e0ba880eddffc03612576d2176cf859fa8bc",
+        "bytes": 39105,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/ru/LOJ-237 Заказы на самовывоз.docx",
+        "kind": "docx",
+        "sha256": "9de62813de0120883b220a36c7cbbaeb9ca7a88a23ad9945a884f5ab3fecdbd4",
+        "bytes": 39384,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/ru/LOJ-237 Проверка за день.xlsx",
+        "kind": "xlsx",
+        "sha256": "f155cd3557a1fa0623699599c963d6a78a23df736f95f601fd15ebc5a54df2c5",
+        "bytes": 5268,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/zh-CN/LOJ-237 今日核对情况.xlsx",
+        "kind": "xlsx",
+        "sha256": "400ce416c6eaf3a75086565b1ed7f093a4bcedf3734418a5b623d79272c17ac0",
+        "bytes": 5227,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "retail/zh-CN/LOJ-237 到店自提订单.docx",
+        "kind": "docx",
+        "sha256": "1f09fad5ea41535b29f28c2f797feddd38de055604c9c5305be57dc6cfa81ae8",
+        "bytes": 39296,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/de/TEL-640 Geräteaustausch.docx",
+        "kind": "docx",
+        "sha256": "2d61e021456c561a6764056bbc0f8bd41884a3cd45b73b7ea7852b28674bb138",
+        "bytes": 39066,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/de/TEL-640 Tagesprüfung.xlsx",
+        "kind": "xlsx",
+        "sha256": "0a6af98c3c345d0bb6107b37b9a4e053e3d82d9fefed22224574f1b862be9cc3",
+        "bytes": 5091,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/en/TEL-640 Daily review.xlsx",
+        "kind": "xlsx",
+        "sha256": "dfcbe85069ee57cb1839f233a2ee82b83f198e242924864f92ec485cf6265461",
+        "bytes": 5054,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/en/TEL-640 Equipment replacement.docx",
+        "kind": "docx",
+        "sha256": "7eabd65cad079e33f4d2bace3675fcd25612f7462ea64b8f9fec49762993aa0c",
+        "bytes": 38999,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/es/TEL-640 Cambio de equipos.docx",
+        "kind": "docx",
+        "sha256": "50db4c15ca57387d8a99b9bd741b9a27bab09ad9862556d25548c8e883be7435",
+        "bytes": 39063,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/es/TEL-640 Revisión diaria.xlsx",
+        "kind": "xlsx",
+        "sha256": "b1406c79447bc4157ed38e17222c99d0344bb920e453262c2794f3d77b696bee",
+        "bytes": 5107,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/fr/TEL-640 Remplacement du matériel.docx",
+        "kind": "docx",
+        "sha256": "6e10783515ae8710f7c506e02933d2ea63a9920da6e120826df011e39cde3614",
+        "bytes": 39117,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/fr/TEL-640 Suivi du jour.xlsx",
+        "kind": "xlsx",
+        "sha256": "0104c150a294846f72ecb286b3d8340de7492855452422929d9d53bf3b266e9d",
+        "bytes": 5098,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/it/TEL-640 Sostituzione degli apparati.docx",
+        "kind": "docx",
+        "sha256": "74c4aafb7cd0485f2dc643b0ad1f6ef249b65c840eecbdb8d66a627e74c91139",
+        "bytes": 39062,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/it/TEL-640 Verifica giornaliera.xlsx",
+        "kind": "xlsx",
+        "sha256": "fffb35acb6eda10934d6656e5fec5ad3e2e592eb9ecde6fabfccfff0b9518550",
+        "bytes": 5076,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/ja/TEL-640 本日の確認状況.xlsx",
+        "kind": "xlsx",
+        "sha256": "b4b312782c1c33a18eafc3b7e9ea8222122276dd78bf39f3552ebbdf19c3e3d7",
+        "bytes": 5286,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/ja/TEL-640 機器の交換.docx",
+        "kind": "docx",
+        "sha256": "f7c8ce53c5c62390dd9c849caeefbb741ef391ee1a950e530d1efe1413e8246b",
+        "bytes": 39364,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/ko/TEL-640 오늘의 점검 현황.xlsx",
+        "kind": "xlsx",
+        "sha256": "19b818981d9298ba274f408889358b2ae0782a571e54dde296ac1e40e394c0dc",
+        "bytes": 5247,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/ko/TEL-640 장비 교체.docx",
+        "kind": "docx",
+        "sha256": "679956ffcc21c2925828d8d3cc60311b60dd02523089401d6cec1f10f0103d02",
+        "bytes": 39284,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/pt-BR/TEL-640 Conferência do dia.xlsx",
+        "kind": "xlsx",
+        "sha256": "543ecd39d4b328f9c99cb4d032900405ede36221d54b7909d44e7b3a48668af8",
+        "bytes": 5110,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/pt-BR/TEL-640 Troca de equipamentos.docx",
+        "kind": "docx",
+        "sha256": "0123c5cf59b7f6bd459bae2de63e3e51c6b915f35302192429ab38682da7a604",
+        "bytes": 39092,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/ru/TEL-640 Замена оборудования.docx",
+        "kind": "docx",
+        "sha256": "d9032ea86c50c5fb39c557ac92e1dc315cc3a890b8923671ada8d0a6702c8fa6",
+        "bytes": 39384,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/ru/TEL-640 Проверка за день.xlsx",
+        "kind": "xlsx",
+        "sha256": "2a91536dd528d30978f8e716b537521f2a34466ecc6241eaa804182aa1a605c8",
+        "bytes": 5290,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/zh-CN/TEL-640 今日核对情况.xlsx",
+        "kind": "xlsx",
+        "sha256": "5fd03c62fe89837804a6d6d4ff3f8247fd07cb36022eca17a4117df644ffe1f4",
+        "bytes": 5247,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "telecom/zh-CN/TEL-640 设备更换.docx",
+        "kind": "docx",
+        "sha256": "ed81243b29970b263433662f4fc0c5ef8475afa4635599a651325b3435bcdb42",
+        "bytes": 39282,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "pinned/DOCX-RESUME-01.docx",
+        "kind": "docx",
+        "sha256": "6c4bd777d19cad248c570ecbcca3e18159ba7665aff13379ea3297657c43310d",
+        "bytes": 39302,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "pinned/XLSX-PAINEL-01.xlsx",
+        "kind": "xlsx",
+        "sha256": "39e3e650a0fd430cb76424c947acb028344a2d0d402df499d548923b6192a33b",
+        "bytes": 54128,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      },
+      {
+        "path": "pinned/PPTX-NUTRITION-01.pptx",
+        "kind": "pptx",
+        "sha256": "c93cbd2f6e7d9bb98350ba26c9af23a1674f33908316f33d0cff1c25ae4eeeb0",
+        "bytes": 3149431,
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true
+      }
+    ],
+    "summary": {
+      "files_total": 203,
+      "files_passed": 203,
+      "files_failed": 0,
+      "semantic_failures": 0,
+      "overall_score": 1.0,
+      "passed": true
+    }
+  },
+  "negative_controls": {
+    "category": "negative controls (changed Word header, wrong Excel formula, swapped PowerPoint pictures)",
+    "total": 3,
+    "files": [
+      {
+        "id": "NEG-DOCX-CHANGED-HEADER",
+        "format": "docx",
+        "path": "finance/en/FIN-204 Fee review.docx",
+        "original_sha256": "9c3fe74a88f3e699e087ff08958c0099f7eee7b232e41a972d9f9052694190fa",
+        "mutation": "word/header1.xml replace FIN-204 with FIN-999; body text intact",
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true,
+        "diagnostic": "legacy comparator false pass: similarity score 1.000000; exit code 0 at threshold 1"
+      },
+      {
+        "id": "NEG-XLSX-WRONG-FORMULA",
+        "format": "xlsx",
+        "path": "finance/en/FIN-204 Daily review.xlsx",
+        "original_sha256": "ae68d63653ee2b02f5f37281b97446e4f5641f55715b957429e5cfc61e84a9d7",
+        "mutation": "xl/worksheets/sheet1.xml cell F7 replace D7-E7 with D7+E7 leaving cached 0",
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true,
+        "diagnostic": "legacy comparator false pass: similarity score 1.000000; exit code 0 at threshold 1"
+      },
+      {
+        "id": "NEG-PPTX-SWAPPED-PICTURES",
+        "format": "pptx",
+        "path": "pinned/PPTX-NUTRITION-01.pptx",
+        "original_sha256": "c93cbd2f6e7d9bb98350ba26c9af23a1674f33908316f33d0cff1c25ae4eeeb0",
+        "mutation": "ppt/slides/_rels/slide6.xml.rels swap ../media/image5.jpg and ../media/image2.jpg",
+        "semantic_ok": true,
+        "score": 1.0,
+        "passed": true,
+        "diagnostic": "legacy comparator false pass: similarity score 1.000000; exit code 0 at threshold 1"
+      }
+    ],
+    "summary": {
+      "files_total": 3,
+      "files_passed": 3,
+      "files_failed": 0,
+      "semantic_failures": 0,
+      "overall_score": 1.0,
+      "passed": true,
+      "rejected": 0
+    }
+  },
+  "legitimate_edited": {
+    "category": "legitimate edited case per format",
+    "total": 3,
+    "files": [
+      {
+        "id": "LEGIT-DOCX-01",
+        "format": "docx",
+        "label": "legitimate edited case per format: DOCX",
+        "path": "DOCX-RESUME/finance",
+        "original_sha256": "9c3fe74a88f3e699e087ff08958c0099f7eee7b232e41a972d9f9052694190fa",
+        "allowed_deltas": [
+          {
+            "kind": "text_token_replacement",
+            "part": "word/document.xml",
+            "from": "Fee review",
+            "to": "Fee assessment",
+            "count": 1
+          }
+        ],
+        "semantic_ok": false,
+        "score": 0.9375,
+        "passed": false,
+        "diagnostic": "before fix: no allowed-delta application; unexpected semantic delta in word/document.xml rejects legitimate edit"
+      },
+      {
+        "id": "LEGIT-XLSX-01",
+        "format": "xlsx",
+        "label": "legitimate edited case per format: XLSX",
+        "path": "XLSX-CLOSE/finance",
+        "original_sha256": "ae68d63653ee2b02f5f37281b97446e4f5641f55715b957429e5cfc61e84a9d7",
+        "allowed_deltas": [
+          {
+            "kind": "xlsx_value_change",
+            "sheet": "Daily review",
+            "cell": "D7",
+            "delta": 1
+          },
+          {
+            "kind": "xlsx_formula_cache_update",
+            "sheet": "Daily review",
+            "cell": "F7",
+            "to": "1"
+          },
+          {
+            "kind": "xlsx_formula_cache_update",
+            "sheet": "Daily review",
+            "cell": "G7",
+            "to": "0.96"
+          },
+          {
+            "kind": "xlsx_formula_cache_update",
+            "sheet": "Daily review",
+            "cell": "D11",
+            "to": "50"
+          },
+          {
+            "kind": "xlsx_formula_cache_update",
+            "sheet": "Daily review",
+            "cell": "F11",
+            "to": "6"
+          },
+          {
+            "kind": "xlsx_formula_cache_update",
+            "sheet": "Daily review",
+            "cell": "G11",
+            "to": "0.88"
+          }
+        ],
+        "semantic_ok": false,
+        "score": 0.928571,
+        "passed": false,
+        "diagnostic": "before fix: no allowed-delta application; unexpected semantic delta in xl/worksheets/sheet1.xml rejects legitimate edit"
+      },
+      {
+        "id": "LEGIT-PPTX-01",
+        "format": "pptx",
+        "label": "legitimate edited case per format: PPTX",
+        "path": "PPTX-BOARD/deck",
+        "original_sha256": "c93cbd2f6e7d9bb98350ba26c9af23a1674f33908316f33d0cff1c25ae4eeeb0",
+        "allowed_deltas": [
+          {
+            "kind": "text_token_replacement",
+            "part": "ppt/slides/slide1.xml",
+            "from": "NUTRITION & HEALTH",
+            "to": "NUTRITION AND HEALTH",
+            "count": 1
+          }
+        ],
+        "semantic_ok": false,
+        "score": 0.923077,
+        "passed": false,
+        "diagnostic": "before fix: no allowed-delta application; unexpected semantic delta in ppt/slides/slide1.xml rejects legitimate edit"
+      }
+    ],
+    "summary": {
+      "files_total": 3,
+      "files_passed": 0,
+      "files_failed": 3,
+      "semantic_failures": 3,
+      "overall_score": 0.929716,
+      "passed": false
+    }
+  }
+}

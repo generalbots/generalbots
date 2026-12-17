@@ -309,30 +309,55 @@ fn manifest_pins_complex_reference_fixtures_and_planned_cases() {
     );
     let report = read_json(&out_json);
     assert_eq!(report["ok"], Value::Bool(true));
-    assert_eq!(report["revision"], "2026-12-16.1");
+    assert_eq!(report["revision"], "2026-12-17.1");
     let cases = report["cases"].as_array().expect("cases array");
-    assert_eq!(cases.len(), 3, "three complex DOCX/XLSX/PPTX starters");
+    assert_eq!(cases.len(), 6, "three pinned starters plus three combined complex cases");
     let ids: Vec<String> = cases
         .iter()
         .map(|c| c["id"].as_str().unwrap_or("").to_string())
         .collect();
-    assert!(ids.contains(&"DOCX-RESUME-01".to_string()));
-    assert!(ids.contains(&"XLSX-PAINEL-01".to_string()));
-    assert!(ids.contains(&"PPTX-NUTRITION-01".to_string()));
+    for id in [
+        "DOCX-RESUME-01",
+        "XLSX-PAINEL-01",
+        "PPTX-NUTRITION-01",
+        "DOCX-AGREEMENT-01",
+        "XLSX-CLOSE-01",
+        "PPTX-BOARD-01",
+    ] {
+        assert!(ids.contains(&id.to_string()), "missing case {id}");
+    }
     for case in cases {
         assert_eq!(case["status"], "pinned-ok", "case {:?}", case["id"]);
         assert_eq!(case["errors"].as_array().map(|a| a.len()), Some(0));
     }
     let manifest = read_json(&manifest_path);
-    let planned: Vec<String> = manifest["planned_combined_cases"]
-        .as_array()
-        .expect("planned combined cases")
-        .iter()
-        .map(|c| c["id"].as_str().unwrap_or("").to_string())
-        .collect();
+    let manifest_cases = manifest["cases"].as_array().expect("manifest cases");
+    assert_eq!(manifest_cases.len(), 6);
     for id in ["DOCX-AGREEMENT-01", "XLSX-CLOSE-01", "PPTX-BOARD-01"] {
-        assert!(planned.contains(&id.to_string()), "missing planned {id}");
+        let case = manifest_cases
+            .iter()
+            .find(|c| c["id"] == id)
+            .unwrap_or_else(|| panic!("missing combined case {id}"));
+        assert!(
+            case["source"]["sha256"].as_str().map(|s| s.len()).unwrap_or(0) == 64,
+            "combined case {id} must pin a SHA-256"
+        );
+        assert!(
+            !case["issues"].as_array().map(|a| a.is_empty()).unwrap_or(true),
+            "combined case {id} must map issues"
+        );
+        assert!(
+            !case["required_checks"].as_array().map(|a| a.is_empty()).unwrap_or(true),
+            "combined case {id} must map required checks"
+        );
+        assert_eq!(case["results_artifacts"]["matrix"], "botsampledocs/matrix.json");
+        assert_eq!(
+            case["results_artifacts"]["report"],
+            format!("botsampledocs/results/2026-12-17.1/{id}.json")
+        );
     }
+    assert!(manifest.get("planned_combined_cases").is_none());
+    assert_eq!(manifest["matrix_path"], "botsampledocs/matrix.json");
     assert_eq!(
         manifest["fallback_language_corpus"]["archive_sha256"],
         "6346bc44f0427e5e46ac377ffafd79f1e20552a5bd896fd4d9793acc93790084"

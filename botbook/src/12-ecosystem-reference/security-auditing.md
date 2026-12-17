@@ -29,6 +29,9 @@ release to draft when the chain disagrees. Native OS package signatures and the
 separate mobile pre-release are not covered by those cosign bundles; see
 [`signed-releases-provenance.md`](../09-security/signed-releases-provenance.md)
 for the per-asset evidence record, limitations and verification commands.
+`ops-tools release_evidence --fixtures-dir security/assurance/fixtures`
+validates the committed synthetic records and packaging declarations offline;
+it does not perform link availability checks or invoke cosign.
 
 ## What the platform does not do
 

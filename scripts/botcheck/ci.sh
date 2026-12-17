@@ -14,5 +14,6 @@ tools="$CARGO_TARGET_DIR/debug"
 "$tools/check-project-csv-contract"
 "$tools/check-rust-only-tooling" --self-test
 "$tools/check-rust-only-tooling"
+"$tools/pre-tool-use" --self-test
 "$tools/botcheck" guard
 "$tools/botcheck" test --all --json

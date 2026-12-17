@@ -415,3 +415,102 @@ fn pictures_keep_their_authored_paint_order() {
     let z: Vec<i32> = slides.elements.iter().map(|e| e.z_index).collect();
     assert_eq!(z, vec![0, 1, 2]);
 }
+
+#[test]
+fn fixture_a_keeps_every_picture_and_slide_six_independent_crops() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../bottest/tests/fixtures/office-fidelity/Rice_and_Beans_Nutrition.pptx");
+    let bytes = std::fs::read(&root).expect("fixture A must exist");
+    let imported = load_pptx(&bytes).expect("fixture A must parse");
+    assert_eq!(imported.slides.len(), 11, "fixture A has 11 slides");
+
+    let pictures: Vec<_> = imported
+        .slides
+        .iter()
+        .flat_map(|slide| slide.elements.iter())
+        .filter(|element| element.element_type == "image")
+        .collect();
+    assert_eq!(pictures.len(), 12, "all 12 imported pictures stay elements");
+    assert!(
+        pictures.iter().all(|picture| picture
+            .content
+            .src
+            .as_deref()
+            .is_some_and(|src| src.starts_with("data:image/"))),
+        "every imported picture carries its decoded image source"
+    );
+
+    let crops: Vec<_> = imported.slides[5]
+        .elements
+        .iter()
+        .filter(|element| element.element_type == "image")
+        .map(|element| {
+            element
+                .content
+                .crop
+                .expect("both slide-6 pictures carry an authored crop")
+        })
+        .collect();
+    assert_eq!(crops.len(), 2, "slide 6 has two cropped pictures");
+    assert!(
+        (crops[0].top - 0.25758).abs() < 1e-9
+            && (crops[0].bottom - 0.25758).abs() < 1e-9
+            && crops[0].left == 0.0
+            && crops[0].right == 0.0,
+        "first slide-6 crop is the 25.758% vertical band: {:?}",
+        crops[0]
+    );
+    assert!(
+        (crops[1].top - 0.37090).abs() < 1e-9
+            && (crops[1].bottom - 0.37090).abs() < 1e-9
+            && crops[1].left == 0.0
+            && crops[1].right == 0.0,
+        "second slide-6 crop stays independent at 37.09%: {:?}",
+        crops[1]
+    );
+    assert_ne!(crops[0], crops[1], "the two crops are not shared");
+
+    // The actual user-facing print HTML and the server PDF must both paint
+    // every fixture picture and shape instead of empty boxes (#4193).
+    let html = crate::ui::export_to_html(&imported);
+    assert_eq!(
+        html.matches("<img").count(),
+        12,
+        "all 12 fixture pictures must become real image tags"
+    );
+    assert_eq!(
+        html.matches("class=\"picture-crop\"").count(),
+        11,
+        "every non-empty srcRect becomes an independent crop wrapper"
+    );
+    assert!(
+        !html.contains("element-image\"></div>"),
+        "no fixture picture may collapse to an empty image div"
+    );
+    let slide_six_svg = crate::ui::export_to_svg(&imported.slides[5], 960, 540);
+    assert_eq!(
+        slide_six_svg.matches("<clipPath id=\"picture-crop-").count(),
+        2,
+        "slide 6 keeps two independent SVG crops"
+    );
+
+    let pdf = crate::ui::export_to_pdf(&imported).expect("fixture A must export as PDF");
+    let pdf_text = String::from_utf8_lossy(&pdf);
+    assert_eq!(
+        pdf_text.matches("/MediaBox [0 0 ").count(),
+        11,
+        "fixture A prints as 11 correctly sized pages"
+    );
+    assert!(
+        pdf_text.matches("/Subtype /Image").count() >= 12,
+        "the server PDF embeds all 12 fixture pictures plus PNG soft masks"
+    );
+    assert!(
+        pdf_text.matches(" re W n ").count() >= 11,
+        "the server PDF clips every authored picture crop"
+    );
+    assert!(
+        pdf_text.matches(" rg ").count() > 0 && pdf_text.contains(" cm "),
+        "the server PDF paints fixture shape fills and transforms"
+    );
+}
