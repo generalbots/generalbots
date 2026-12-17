@@ -318,8 +318,12 @@ impl BankingConsent {
         {
             return Err(BankingError::AccountExpansionDenied);
         }
-        self.institution_id = grant.institution_id.or(self.institution_id.take());
-        self.institution_name = grant.institution_name.or(self.institution_name.take());
+        if let Some(institution_id) = grant.institution_id {
+            self.institution_id = Some(institution_id);
+        }
+        if let Some(institution_name) = grant.institution_name {
+            self.institution_name = Some(institution_name);
+        }
         self.allowed_accounts = requested;
         self.granted_scopes = grant.scopes;
         self.expires_at = grant.expires_at;

@@ -515,3 +515,20 @@ integrations-jobs-reconcile-action-conflict = 충돌 해결
 integrations-jobs-reconcile-action-planned = 대기 중
 integrations-jobs-reconcile-empty = 이 범위에 대한 항목별 결과가 기록되지 않았습니다.
 integrations-jobs-reconcile-action-previous = 대체됨
+
+# Banking category (#4385/#4386)
+integrations-category-banking = 은행
+integrations-banking-profile-title = 은행 액세스
+integrations-banking-read-only = 읽기 전용
+integrations-banking-location = 지원 지역
+integrations-banking-account-types = 계좌 유형
+integrations-banking-permissions = 읽기 권한
+integrations-banking-not-specified = 지정되지 않음
+integrations-banking-no-permissions = 선언된 읽기 권한 없음
+integrations-banking-safety-note = 세부 정보를 열거나 필터를 변경해도 동의, 가져오기, 결제 또는 이체가 시작되지 않습니다.
+integrations-banking-unavailable = 이 공급자에는 아직 읽기 어댑터가 없습니다. 아무것도 요청되지 않습니다.
+integrations-banking-masked-accounts = 마스킹된 계좌
+integrations-banking-consent-status = 동의: { $status }
+integrations-banking-last-verified = 최근 검증된 동기화: { $when }
+integrations-banking-never-verified = 아직 검증되지 않음
+integrations-banking-no-account = 승인된 계좌 없음

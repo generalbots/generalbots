@@ -515,3 +515,20 @@ integrations-jobs-reconcile-action-conflict = Решить конфликт
 integrations-jobs-reconcile-action-planned = Ожидание
 integrations-jobs-reconcile-empty = Для этой области не записан результат по элементам.
 integrations-jobs-reconcile-action-previous = Заменено
+
+# Banking category (#4385/#4386)
+integrations-category-banking = Банки
+integrations-banking-profile-title = Банковский доступ
+integrations-banking-read-only = Только чтение
+integrations-banking-location = Поддерживаемый регион
+integrations-banking-account-types = Типы счетов
+integrations-banking-permissions = Разрешения на чтение
+integrations-banking-not-specified = Не указано
+integrations-banking-no-permissions = Разрешения на чтение не заявлены
+integrations-banking-safety-note = Открытие сведений или изменение фильтров никогда не запускает согласие, импорт, платёж или перевод.
+integrations-banking-unavailable = Для этого провайдера пока нет адаптера чтения. Ничего запрашиваться не будет.
+integrations-banking-masked-accounts = Маскированные счета
+integrations-banking-consent-status = Согласие: { $status }
+integrations-banking-last-verified = Последняя проверенная синхронизация: { $when }
+integrations-banking-never-verified = Ещё не проверено
+integrations-banking-no-account = Нет авторизованных счетов

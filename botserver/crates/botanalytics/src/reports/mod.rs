@@ -44,6 +44,7 @@ pub struct ReportQuery {
 
 mod count_rows;
 mod billing_payments;
+pub mod receipt_core;
 
 pub use count_rows::*;
 pub use billing_payments::*;

@@ -515,3 +515,20 @@ integrations-jobs-reconcile-action-conflict = 解决冲突
 integrations-jobs-reconcile-action-planned = 等待中
 integrations-jobs-reconcile-empty = 此范围没有记录逐项结果。
 integrations-jobs-reconcile-action-previous = 已取代
+
+# Banking category (#4385/#4386)
+integrations-category-banking = 银行
+integrations-banking-profile-title = 银行访问
+integrations-banking-read-only = 只读
+integrations-banking-location = 支持地区
+integrations-banking-account-types = 账户类型
+integrations-banking-permissions = 读取权限
+integrations-banking-not-specified = 未指定
+integrations-banking-no-permissions = 未声明读取权限
+integrations-banking-safety-note = 打开详情或更改筛选不会启动同意、导入、付款或转账。
+integrations-banking-unavailable = 此提供方尚无读取适配器。不会请求任何权限。
+integrations-banking-masked-accounts = 已屏蔽账户
+integrations-banking-consent-status = 同意：{ $status }
+integrations-banking-last-verified = 上次已验证同步：{ $when }
+integrations-banking-never-verified = 尚未验证
+integrations-banking-no-account = 没有已授权账户

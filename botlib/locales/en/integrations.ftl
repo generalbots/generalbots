@@ -515,3 +515,20 @@ integrations-jobs-reconcile-action-conflict = Resolve conflict
 integrations-jobs-reconcile-action-planned = Waiting
 integrations-jobs-reconcile-empty = No per-item outcome was recorded for this scope.
 integrations-jobs-reconcile-action-previous = Superseded
+
+# Banking category (#4385/#4386)
+integrations-category-banking = Banking
+integrations-banking-profile-title = Banking access
+integrations-banking-read-only = Read-only
+integrations-banking-location = Supported location
+integrations-banking-account-types = Account types
+integrations-banking-permissions = Read permissions
+integrations-banking-not-specified = Not specified
+integrations-banking-no-permissions = No read permissions declared
+integrations-banking-safety-note = Opening details or changing filters never starts consent, import, payment or transfer.
+integrations-banking-unavailable = No read adapter is available for this provider yet. Nothing will be requested.
+integrations-banking-masked-accounts = Masked accounts
+integrations-banking-consent-status = Consent: { $status }
+integrations-banking-last-verified = Last verified sync: { $when }
+integrations-banking-never-verified = Not verified yet
+integrations-banking-no-account = No authorized account

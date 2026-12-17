@@ -515,3 +515,20 @@ integrations-jobs-reconcile-action-conflict = Resolver conflicto
 integrations-jobs-reconcile-action-planned = En espera
 integrations-jobs-reconcile-empty = No se registró ningún resultado por elemento para este ámbito.
 integrations-jobs-reconcile-action-previous = Reemplazado
+
+# Banking category (#4385/#4386)
+integrations-category-banking = Banca
+integrations-banking-profile-title = Acceso bancario
+integrations-banking-read-only = Solo lectura
+integrations-banking-location = Ubicación compatible
+integrations-banking-account-types = Tipos de cuenta
+integrations-banking-permissions = Permisos de lectura
+integrations-banking-not-specified = No especificado
+integrations-banking-no-permissions = No hay permisos de lectura declarados
+integrations-banking-safety-note = Abrir los detalles o cambiar los filtros nunca inicia consentimiento, importación, pago ni transferencia.
+integrations-banking-unavailable = Aún no hay un adaptador de lectura disponible para este proveedor. No se solicitará nada.
+integrations-banking-masked-accounts = Cuentas enmascaradas
+integrations-banking-consent-status = Consentimiento: { $status }
+integrations-banking-last-verified = Última sincronización verificada: { $when }
+integrations-banking-never-verified = Aún no verificado
+integrations-banking-no-account = Ninguna cuenta autorizada

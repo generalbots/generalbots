@@ -515,3 +515,20 @@ integrations-jobs-reconcile-action-conflict = 競合を解決
 integrations-jobs-reconcile-action-planned = 待機中
 integrations-jobs-reconcile-empty = この範囲には項目ごとの結果が記録されていません。
 integrations-jobs-reconcile-action-previous = 置き換え済み
+
+# Banking category (#4385/#4386)
+integrations-category-banking = 銀行
+integrations-banking-profile-title = 銀行アクセス
+integrations-banking-read-only = 読み取り専用
+integrations-banking-location = 対応地域
+integrations-banking-account-types = 口座タイプ
+integrations-banking-permissions = 読み取り権限
+integrations-banking-not-specified = 指定なし
+integrations-banking-no-permissions = 読み取り権限は宣言されていません
+integrations-banking-safety-note = 詳細を開いたりフィルターを変更しても、同意、インポート、支払い、送金は開始されません。
+integrations-banking-unavailable = このプロバイダーにはまだ読み取りアダプターがありません。何も要求されません。
+integrations-banking-masked-accounts = マスクされた口座
+integrations-banking-consent-status = 同意: { $status }
+integrations-banking-last-verified = 最終検証済み同期: { $when }
+integrations-banking-never-verified = まだ検証されていません
+integrations-banking-no-account = 承認された口座はありません

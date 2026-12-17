@@ -2,7 +2,6 @@
 //! (#4386). Consent rows are tenant- and owner-scoped; provider credentials
 //! remain exclusively in ConnectionVault.
 
-use axum::http::StatusCode;
 use diesel::prelude::*;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -50,7 +49,7 @@ struct ConsentRow {
     revoked_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-pub fn ensure_schema(conn: &mut PgConnection) -> Result<(), (StatusCode, String)> {
+pub fn ensure_schema(conn: &mut PgConnection) -> Result<(), IntegrationError> {
     diesel::sql_query(
         "CREATE TABLE IF NOT EXISTS banking_consents (
             id UUID PRIMARY KEY,
@@ -73,8 +72,7 @@ pub fn ensure_schema(conn: &mut PgConnection) -> Result<(), (StatusCode, String)
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )",
     )
-    .execute(conn)
-    .map_err(crate::db::map_diesel_err)?;
+    .execute(conn)?;
     Ok(())
 }
 

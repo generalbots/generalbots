@@ -3,6 +3,7 @@ pub mod transaction;
 pub mod reconcile;
 pub mod reconcile_evidence;
 pub mod bank_feed;
+pub mod feed_core;
 pub mod billing;
 pub mod dashboard;
 pub mod cashflow;
