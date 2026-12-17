@@ -221,6 +221,9 @@ fn login_proxy_error_contract_and_cloud_url_resolution_stay_safe() {
     }
 }
 
+#[path = "ui_issue_regressions/banking_4445.rs"]
+mod banking_4445;
+
 #[test]
 fn vibe_commit_failure_never_pushes_and_selected_commit_is_isolated() {
     let data = read("botui/ui/suite/vibe/dialog-git/04_data.js");
