@@ -10,7 +10,7 @@ pub struct ComposeFields {
 }
 
 #[derive(Clone, Debug)]
-struct View {
+pub(super) struct View {
     id: String,
     subject: String,
     pub(super) body: String,
