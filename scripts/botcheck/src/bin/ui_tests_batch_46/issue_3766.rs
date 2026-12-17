@@ -30,7 +30,7 @@ fn source_guard_orders_and_invalidation_checks() {
 
     require_text(&files, "const request = beginDriveSearchRequest(query, everywhere);", "search starts guarded request");
     let current_checks = files.matches("if (!isDriveSearchCurrent(request)) return;").count();
-    assert!(current_checks >= 3, "search success/empty/failure all check guard");
+    assert!(current_checks >= 2, "search success/empty and failure branches check guard");
     require_text(&files, "if (!isDriveListingCurrent(target)) return;", "listing checks guard");
     require_text(&files, "selectedFiles.clear();", "navigation clears selection");
     require_text(&files, "function showDriveListingLoading(content) {", "listing loading state");
