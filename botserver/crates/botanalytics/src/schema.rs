@@ -41,6 +41,15 @@ pub use botschema::business_plans;
 pub use botschema::okr_org_unit_members;
 pub use botschema::okr_org_units;
 
+// Canonical definition lives in `botschema` (#1497). #4270 — key result to
+// engineering milestone links and append-only sign-off events.
+pub use botschema::goal_milestone_events;
+pub use botschema::goal_milestone_links;
+
+// Canonical definition lives in `botschema` (#1497). #4280 — append-only
+// approved commitment revisions for key results.
+pub use botschema::okr_commitment_revisions;
+
 // Canonical definition lives in `botschema` (#1497).
 pub use botschema::dashboards::dashboards;
 

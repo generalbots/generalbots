@@ -402,6 +402,7 @@
           <button class="kr-suggest" type="button" onclick="window.GBGoalsKeyResultPanel && window.GBGoalsKeyResultPanel.chat('${escapeHtml(kr.id)}')" aria-label="${escapeHtml(t("goals-kr-suggest", "Suggest one next action"))}">
             ${escapeHtml(t("goals-kr-suggest", "Suggest one next action"))}
           </button>
+          <button class="kr-milestones" type="button" data-kr-milestone-link="${escapeHtml(kr.id)}">${escapeHtml(t("goals-milestone-link-action", "Link milestone"))}</button>
         </div>
       </div>
     `,

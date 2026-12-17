@@ -73,6 +73,7 @@ pub(crate) fn record_to_checkin(record: CheckInRecord) -> CheckIn {
         blockers: record.blockers,
         source: record.source,
         created_at: record.created_at,
+        commitment_revision: record.commitment_revision,
     }
 }
 
@@ -200,6 +201,7 @@ mod projection_tests {
             source: "manual".to_string(),
             created_at: now(),
             branch_id: Uuid::nil(),
+            commitment_revision: 0,
         };
 
         let checkin = record_to_checkin(record);

@@ -41,9 +41,54 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
             "/api/goals/key-results/:id/check-in",
             get(check_in_form).post(create_check_in),
         )
+        // #4280 — approved commitment freeze, reasoned revision proposals,
+        // preview and accept/reject decisions. Pending/rejected revisions never
+        // move the active score; an archived goal stays read-only.
+        .route(
+            "/api/goals/key-results/:id/commitment",
+            get(get_commitment),
+        )
+        .route(
+            "/api/goals/key-results/:id/commitment/approve",
+            post(approve_commitment),
+        )
+        .route(
+            "/api/goals/key-results/:id/commitment/revisions",
+            post(propose_commitment_change),
+        )
+        .route(
+            "/api/goals/key-results/:id/commitment/revisions/:revision/approve",
+            post(approve_commitment_revision),
+        )
+        .route(
+            "/api/goals/key-results/:id/commitment/revisions/:revision/reject",
+            post(reject_commitment_revision),
+        )
         .route(
             "/api/goals/key-results/:id/history",
             get(get_check_in_history),
+        )
+        // #4270 — link a key result to accepted engineering milestones,
+        // preview the measurement effect and record append-only gate events.
+        .route(
+            "/api/goals/key-results/:id/milestones",
+            get(get_milestone_links).post(link_milestones),
+        )
+        .route(
+            "/api/goals/key-results/:id/milestones/preview",
+            post(preview_milestone_links),
+        )
+        .route(
+            "/api/goals/key-results/:id/milestones/:link_id",
+            delete(unlink_milestone),
+        )
+        .route(
+            "/api/goals/key-results/:id/milestones/:link_id/events",
+            post(record_milestone_gate_event),
+        )
+        .route(
+            "/api/goals/milestones",
+            get(list_project_milestones),
         )
         // #3375 — the AutoTask outcome of a key result: bound run, evidence,
         // the proposal waiting for review, and the audited apply/reverse

@@ -190,6 +190,7 @@ fn exported_check_in(record: CheckInRecord) -> ExportedCheckIn {
         blockers: record.blockers,
         source: record.source,
         created_at: record.created_at,
+        commitment_revision: record.commitment_revision,
     }
 }
 

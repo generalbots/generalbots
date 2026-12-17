@@ -102,6 +102,63 @@ pub(crate) fn period_refusal(
     Some((status, body))
 }
 
+/// The machine-readable refusals of approved commitment revisions (#4280).
+///
+/// A locked definition names the key result that needs a revision; a conflict
+/// carries both revision numbers; a non-pending decision names the current
+/// status; a permission refusal names the rule that refused.
+pub(crate) fn commitment_refusal(
+    error: &GoalsError,
+) -> Option<(axum::http::StatusCode, serde_json::Value)> {
+    use axum::http::StatusCode;
+    let (status, code, extra) = match error {
+        GoalsError::CommitmentLocked { key_result_id } => (
+            StatusCode::CONFLICT,
+            "commitment_change_requires_revision",
+            serde_json::json!({ "key_result_id": key_result_id }),
+        ),
+        GoalsError::CommitmentConflict {
+            key_result_id,
+            expected_revision,
+            current_revision,
+        } => (
+            StatusCode::CONFLICT,
+            "commitment_revision_conflict",
+            serde_json::json!({
+                "key_result_id": key_result_id,
+                "expected_revision": expected_revision,
+                "current_revision": current_revision,
+            }),
+        ),
+        GoalsError::CommitmentForbidden { reason } => (
+            StatusCode::FORBIDDEN,
+            "commitment_forbidden",
+            serde_json::json!({ "reason": reason }),
+        ),
+        GoalsError::CommitmentNotPending {
+            key_result_id,
+            revision,
+            status: current_status,
+        } => (
+            StatusCode::CONFLICT,
+            "commitment_revision_not_pending",
+            serde_json::json!({
+                "key_result_id": key_result_id,
+                "revision": revision,
+                "status": current_status,
+            }),
+        ),
+        _ => return None,
+    };
+    let mut body = serde_json::json!({ "error": code, "code": code });
+    if let (Some(target), Some(source)) = (body.as_object_mut(), extra.as_object()) {
+        for (key, value) in source {
+            target.insert(key.clone(), value.clone());
+        }
+    }
+    Some((status, body))
+}
+
 /// The machine-readable refusals of the organization-unit registry (#3251).
 ///
 /// A field-level refusal names the field and a reason; a conflict names the
@@ -167,6 +224,11 @@ impl axum::response::IntoResponse for GoalsError {
         // #3251 — organization-unit refusals carry a reason, the field or the
         // blocking ids, and answer 422/409/403 respectively.
         if let Some((status, body)) = org_unit_refusal(&self) {
+            return (status, axum::Json(body)).into_response();
+        }
+        // #4280 — commitment lock/conflict/state/permission refusals are typed
+        // so the revision panel can explain them without server prose.
+        if let Some((status, body)) = commitment_refusal(&self) {
             return (status, axum::Json(body)).into_response();
         }
         // #3251 — a refused level or alignment edge is a machine code plus the
@@ -254,6 +316,23 @@ impl axum::response::IntoResponse for GoalsError {
             Self::OrgUnitForbidden { .. } => (
                 axum::http::StatusCode::FORBIDDEN,
                 "org_unit_forbidden".to_string(),
+            ),
+            // Handled by `commitment_refusal` above; kept exhaustive.
+            Self::CommitmentLocked { .. } => (
+                axum::http::StatusCode::CONFLICT,
+                "commitment_change_requires_revision".to_string(),
+            ),
+            Self::CommitmentConflict { .. } => (
+                axum::http::StatusCode::CONFLICT,
+                "commitment_revision_conflict".to_string(),
+            ),
+            Self::CommitmentForbidden { .. } => (
+                axum::http::StatusCode::FORBIDDEN,
+                "commitment_forbidden".to_string(),
+            ),
+            Self::CommitmentNotPending { .. } => (
+                axum::http::StatusCode::CONFLICT,
+                "commitment_revision_not_pending".to_string(),
             ),
         };
         (status, axum::Json(serde_json::json!({ "error": message }))).into_response()

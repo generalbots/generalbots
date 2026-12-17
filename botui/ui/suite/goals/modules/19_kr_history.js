@@ -75,6 +75,10 @@
         '<span class="kr-history-value">' + esc(num(row.previous_value)) + ' → ' +
         esc(num(row.new_value)) + '</span>' +
         '<span class="kr-history-source">' + esc(row.source || "manual") + '</span>' +
+        (row.commitment_revision > 0 ? '<span class="kr-history-revision">' +
+          esc(t("goals-commitment-revision-badge", "Definition v{ $revision }", {
+            revision: row.commitment_revision,
+          })) + '</span>' : "") +
         (row.note ? '<span class="kr-history-note">' + esc(row.note) + '</span>' : "") +
         '</li>';
     }).join("") + '</ul>';
@@ -119,12 +123,44 @@
     return panel;
   }
 
-  function renderPanel(kr, history, proposal, run) {
+
+  function targetChangesHtml(commitment) {
+    if (!commitment || !commitment.revisions || !commitment.revisions.length) return "";
+    return '<ul class="kr-history-list" role="list">' + commitment.revisions.slice().reverse().map(function (rev) {
+      var def = rev.definition || {};
+      var changed = rev.changed_fields && rev.changed_fields.length
+        ? rev.changed_fields.join(", ")
+        : "";
+      var reason = rev.reason
+        ? '<span class="kr-history-note">' + esc(rev.reason) + '</span>'
+        : (rev.sensitive_restricted
+          ? '<span class="kr-history-note">' + esc(t("goals-commitment-sensitive-restricted",
+              "Reason and evidence are restricted to permitted viewers.")) + '</span>'
+          : "");
+      return '<li class="kr-history-item" data-commitment-revision="' + esc(rev.revision) + '">' +
+        '<span class="kr-history-when">' + esc(t("goals-commitment-revision-title",
+          "Revision { $revision }", { revision: rev.revision })) + '</span>' +
+        '<span class="kr-history-value">' + esc(t("goals-commitment-field-target", "Target")) +
+        ': ' + esc(num(def.target_value, def.unit)) + '</span>' +
+        '<span class="kr-history-source">' + esc(rev.status) + '</span>' +
+        (changed ? '<span class="kr-history-note">' + esc(t("goals-commitment-changed-fields",
+          "Changed: { $fields }", { fields: changed })) + '</span>' : "") +
+        reason + '</li>';
+    }).join("") + '</ul>' +
+      '<button class="btn-secondary" type="button" data-commitment-open="' +
+      esc(commitment.key_result_id) + '">' +
+      esc(t("goals-commitment-open-revisions", "Commitment and revisions")) + '</button>';
+  }
+
+  function renderPanel(kr, history, proposal, run, commitment) {
     var panel = panelFor(kr);
     if (!panel) return;
     panel.innerHTML =
       '<div class="kr-side-head"><strong>' + esc(kr.title || "") + '</strong></div>' +
       factsHtml(kr) +
+      (targetChangesHtml(commitment)
+        ? '<div class="kr-side-block"><h4>' + esc(t("goals-commitment-history-title", "Target changes")) +
+          '</h4>' + targetChangesHtml(commitment) + '</div>' : "") +
       '<div class="kr-side-block"><h4>' + esc(t("goals-kr-history", "Check-in history")) + '</h4>' +
       historyRows(history) + '</div>' +
       '<div class="kr-side-block"><h4>' + esc(t("goals-kr-proposal", "AutoTask proposal")) + '</h4>' +
@@ -178,14 +214,18 @@
       fetch("/api/goals/key-results/" + encodeURIComponent(id) + "/autotask", { credentials: "include" })
         .then(function (response) { return response.ok ? response.json() : null; })
         .catch(function () { return null; }),
+      fetch("/api/goals/key-results/" + encodeURIComponent(id) + "/commitment", { credentials: "include" })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .catch(function () { return null; }),
     ]).then(function (results) {
       if (seq !== state.request || state.selected !== String(id)) return;
       var history = results[0];
       var outcome = results[1];
+      var commitment = results[2];
       var proposal = outcome && outcome.proposal ? outcome.proposal : null;
       state.proposal = proposal;
       if (panel) panel.setAttribute("data-kr", state.selected);
-      renderPanel(kr, history, proposal, outcome && outcome.run);
+      renderPanel(kr, history, proposal, outcome && outcome.run, commitment);
       if (history === null) {
         var status = panel && panel.querySelector(".kr-side-status");
         if (status) status.textContent = t("goals-kr-history-error", "The check-in history could not be read.");

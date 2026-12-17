@@ -91,6 +91,12 @@ pub async fn create_check_in(
             if let Some(objective_id) = objective_id {
                 writable_objective(conn, org_id, branch_id, objective_id)?;
             }
+            let commitment_revision = super::commitment::active_commitment_revision(
+                conn,
+                org_id,
+                branch_id,
+                key_result_id,
+            )?;
             let new_checkin = CheckInRecord {
                 id: checkin_id,
                 org_id,
@@ -105,6 +111,7 @@ pub async fn create_check_in(
                 source: "manual".to_string(),
                 created_at: now.clone(),
                 branch_id,
+                commitment_revision,
             };
             let activity_value = new_value.to_string();
             let write_time = now;

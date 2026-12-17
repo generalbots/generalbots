@@ -84,7 +84,16 @@ pub async fn get_weekly_review(
             &filters,
             now,
         )?;
-        let briefing = briefing_for_snapshot(
+        let milestone_gates = super::milestone_review::load_milestone_gates_for_review(
+            &mut conn,
+            org_id,
+            branch_id,
+            &actor,
+            &viewer_ids,
+            &filters,
+            now,
+        )?;
+        let mut briefing = briefing_for_snapshot(
             &mut conn,
             org_id,
             branch_id,
@@ -93,6 +102,23 @@ pub async fn get_weekly_review(
             &filters,
             &snapshot,
             now,
+        )?;
+        if let Some(object) = briefing.as_object_mut() {
+            object.insert(
+                "milestone_gates".to_string(),
+                serde_json::to_value(&milestone_gates)
+                    .unwrap_or(serde_json::Value::Null),
+            );
+        }
+        // #4280 — target/acceptance revisions are separate events in the
+        // Weekly Review, never folded into a check-in or silent score change.
+        let target_change_events = super::commitment::load_target_change_events(
+            &mut conn,
+            org_id,
+            branch_id,
+            &actor,
+            &viewer_ids,
+            &filters,
         )?;
         let total = snapshot.items.len() as i64;
         let page = page_bounds(snapshot.items.len(), offset, limit);
@@ -124,7 +150,9 @@ pub async fn get_weekly_review(
                 "owner": filters.owner,
                 "team": filters.team,
             },
+            "milestone_gates": milestone_gates,
             "briefing": briefing,
+            "target_change_events": target_change_events,
         }))
     })
     .await

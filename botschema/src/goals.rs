@@ -89,6 +89,58 @@ diesel::table! {
     source -> Varchar,
     created_at -> Timestamptz,
     branch_id -> Uuid,
+    // #4280 — the approved commitment revision that produced this check-in's
+    // measurement definition. 0 marks a legacy check-in before commitments.
+    commitment_revision -> Int4,
+    }
+}
+
+
+// #4280 — append-only approved commitment revisions. The active key result
+// carries the latest approved definition; pending/rejected rows are proposals
+// and never relax the commitment. `previous_grade` and `impact_snapshot` keep
+// the historical report/override and the approval preview as JSON snapshots.
+diesel::table! {
+    okr_commitment_revisions (id) {
+
+    id -> Uuid,
+    org_id -> Uuid,
+    bot_id -> Uuid,
+    branch_id -> Uuid,
+    objective_id -> Uuid,
+    key_result_id -> Uuid,
+    revision -> Int4,
+    #[max_length = 20]
+    status -> Varchar,
+    baseline -> Numeric,
+    target_value -> Numeric,
+    #[max_length = 50]
+    unit -> Nullable<Varchar>,
+    #[max_length = 100]
+    measurement_method -> Varchar,
+    #[max_length = 20]
+    direction -> Varchar,
+    tolerance -> Numeric,
+    weight -> Numeric,
+    deadline -> Nullable<Date>,
+    owner_id -> Uuid,
+    #[max_length = 500]
+    evidence_source -> Nullable<Varchar>,
+    #[max_length = 200]
+    project_revision -> Nullable<Varchar>,
+    reason -> Nullable<Text>,
+    evidence -> Nullable<Text>,
+    proposed_by -> Uuid,
+    proposed_at -> Timestamptz,
+    approved_by -> Nullable<Uuid>,
+    approved_at -> Nullable<Timestamptz>,
+    rejected_by -> Nullable<Uuid>,
+    rejected_at -> Nullable<Timestamptz>,
+    effective_at -> Nullable<Timestamptz>,
+    base_revision -> Int4,
+    previous_grade -> Jsonb,
+    impact_snapshot -> Jsonb,
+    created_at -> Timestamptz,
     }
 }
 
@@ -318,6 +370,57 @@ diesel::table! {
 }
 
 
+// #4270 — durable links from a key result to engineering milestones, plus the
+// append-only sign-off history. The tables are modelled here (#1497) even
+// though the Goals handlers use scoped raw SQL for the joined reads.
+diesel::table! {
+    goal_milestone_links (id) {
+
+    id -> Uuid,
+    org_id -> Uuid,
+    branch_id -> Uuid,
+    bot_id -> Uuid,
+    key_result_id -> Uuid,
+    project_id -> Uuid,
+    milestone_id -> Uuid,
+    milestone_source_uid -> Nullable<BigInt>,
+    #[max_length = 20]
+    measurement_mode -> Varchar,
+    acceptance_criteria -> Nullable<Text>,
+    approver_id -> Nullable<Uuid>,
+    active -> Bool,
+    created_by -> Uuid,
+    created_at -> Timestamptz,
+    updated_at -> Timestamptz,
+    }
+}
+
+diesel::table! {
+    goal_milestone_events (id) {
+
+    id -> Uuid,
+    org_id -> Uuid,
+    branch_id -> Uuid,
+    bot_id -> Uuid,
+    link_id -> Uuid,
+    key_result_id -> Uuid,
+    project_id -> Uuid,
+    milestone_id -> Uuid,
+    #[max_length = 20]
+    event_type -> Varchar,
+    project_revision -> BigInt,
+    evidence_ref -> Nullable<Text>,
+    note -> Nullable<Text>,
+    actor_id -> Uuid,
+    #[max_length = 128]
+    idempotency_key -> Nullable<Varchar>,
+    created_at -> Timestamptz,
+    }
+}
+
+diesel::joinable!(goal_milestone_links -> okr_key_results (key_result_id));
+diesel::joinable!(goal_milestone_events -> goal_milestone_links (link_id));
+diesel::joinable!(goal_milestone_events -> okr_key_results (key_result_id));
 diesel::joinable!(okr_alert_rules -> branches (branch_id));
 diesel::joinable!(okr_alerts -> branches (branch_id));
 diesel::joinable!(goal_runs -> okr_objectives (objective_id));
@@ -327,6 +430,9 @@ diesel::joinable!(okr_key_results -> branches (branch_id));
 diesel::joinable!(okr_key_results -> okr_objectives (objective_id));
 diesel::joinable!(okr_checkins -> branches (branch_id));
 diesel::joinable!(okr_checkins -> okr_key_results (key_result_id));
+diesel::joinable!(okr_commitment_revisions -> branches (branch_id));
+diesel::joinable!(okr_commitment_revisions -> okr_objectives (objective_id));
+diesel::joinable!(okr_commitment_revisions -> okr_key_results (key_result_id));
 diesel::joinable!(okr_templates -> branches (branch_id));
 diesel::joinable!(okr_comments -> branches (branch_id));
 diesel::joinable!(okr_activity_log -> branches (branch_id));

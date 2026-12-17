@@ -10,6 +10,7 @@
         filters: { period: "", owner: "", team: "" }, scroll: 0,
         total: 0, authorizedTotal: 0, cursor: null, hasMore: false,
         truncated: false, complete: true, filterOptions: null, briefing: null,
+        targetChanges: [],
       };
     }
     return state.review;
@@ -192,6 +193,54 @@
   function renderBriefing(review) {
     if (typeof app.renderReviewBriefing === "function") app.renderReviewBriefing(review);
   }
+
+  function renderTargetChanges(review) {
+    const box = document.getElementById("goals-review-target-changes");
+    if (!box) return;
+    const events = review.targetChanges || [];
+    if (!events.length) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = '<h3 id="goals-review-target-changes-title">' +
+      escapeHtml(reviewT("goals-commitment-history-title", "Target changes")) + "</h3>" +
+      '<ul class="kr-history-list" role="list">' + events.map((event) => {
+        const reason = event.reason
+          ? '<span class="kr-history-note">' + escapeHtml(event.reason) + "</span>"
+          : (event.sensitive_restricted
+            ? '<span class="kr-history-note">' + escapeHtml(reviewT(
+                "goals-commitment-sensitive-restricted",
+                "Reason and evidence are restricted to permitted viewers.")) + "</span>"
+            : "");
+        const target = event.previous_target !== null && event.previous_target !== undefined
+          ? reviewT("goals-commitment-target-change", "Target { $before } → { $after }", {
+              before: number(event.previous_target, true),
+              after: number(event.new_target, true),
+            })
+          : reviewT("goals-commitment-target-initial", "Initial target { $target }", {
+              target: number(event.new_target, true),
+            });
+        return '<li class="kr-history-item" data-target-change="' + escapeHtml(event.key_result_id) +
+          '" data-revision="' + escapeHtml(event.revision) + '">' +
+          '<span class="kr-history-when">' + escapeHtml(event.key_result_title) + " · " +
+          escapeHtml(event.objective_title) + "</span>" +
+          '<span class="kr-history-value">' + escapeHtml(target) + "</span>" +
+          '<span class="kr-history-source">' + escapeHtml(reviewT(
+            "goals-commitment-revision-title", "Revision { $revision }",
+            { revision: event.revision })) + " · " + escapeHtml(event.status) + "</span>" +
+          (event.changed_fields && event.changed_fields.length
+            ? '<span class="kr-history-note">' + escapeHtml(reviewT(
+                "goals-commitment-changed-fields", "Changed: { $fields }",
+                { fields: event.changed_fields.join(", ") })) + "</span>"
+            : "") + reason +
+          '<button class="btn-run" type="button" data-commitment-open="' +
+          escapeHtml(event.key_result_id) + '">' + escapeHtml(reviewT(
+            "goals-commitment-open-revisions", "Commitment and revisions")) + "</button></li>";
+      }).join("") + "</ul>";
+  }
+
   function renderWeeklyReview() {
     const list = document.getElementById("goals-review-list");
     if (!list) return;
@@ -202,6 +251,7 @@
     }
     const incomplete = reviewIsIncomplete(review), externalIncomplete = renderIncomplete(review, incomplete);
     renderBriefing(review);
+    renderTargetChanges(review);
     const items = visibleItems();
     if (!items.length) {
       if (incomplete) {
@@ -278,6 +328,8 @@
       review.complete = payload.complete === undefined ? !review.truncated : payload.complete !== false;
       if (payload.filter_options) review.filterOptions = payload.filter_options;
       if (payload.briefing) review.briefing = payload.briefing;
+      review.targetChanges = Array.isArray(payload.target_change_events)
+        ? payload.target_change_events : [];
       review.loaded = true;
       review.failed = false;
       fillFilters(review.items, review.filterOptions);

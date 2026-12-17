@@ -51,6 +51,8 @@
         'aria-live="polite" aria-atomic="true"></p>' +
         '<section id="goals-review-briefing" class="goals-review-briefing" ' +
         'aria-labelledby="goals-review-briefing-title"></section>' +
+        '<section id="goals-review-target-changes" class="goals-review-target-changes" ' +
+        'aria-labelledby="goals-review-target-changes-title" hidden></section>' +
         '<div id="goals-review-incomplete" class="goals-review-incomplete" hidden></div>' +
         '<div id="goals-review-list" class="goals-review-list" role="list" ' +
         'aria-label="' + escapeHtml(tr("goals-review-title", "Weekly review")) + '">' +

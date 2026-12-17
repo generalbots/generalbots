@@ -232,6 +232,7 @@ fn insert_check_in(
         source: check_in.source.clone(),
         created_at: check_in.created_at,
         branch_id: context.branch_id,
+        commitment_revision: 0,
     };
     diesel::insert_into(okr_checkins::table)
         .values(&record)

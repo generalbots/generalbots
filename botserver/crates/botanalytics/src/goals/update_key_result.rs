@@ -40,6 +40,26 @@ pub async fn update_key_result(
             // #3249 — a key result of an archived objective is read-only.
             writable_objective(conn, org_id, branch_id, kr.objective_id)?;
 
+            // #4280 — once a commitment is approved, its definition fields move
+            // only through a reasoned revision. A project forecast or ordinary
+            // edit can never silently relax the approved target/weight/deadline.
+            if super::commitment::active_commitment_revision(
+                conn, org_id, branch_id, key_result_id,
+            )? > 0
+            {
+                let target_changed = req.target_value.map(|target| {
+                    (target - kr.target_value.to_f64().unwrap_or(0.0)).abs() > 1e-9
+                }).unwrap_or(false);
+                let weight_changed = req.weight.map(|weight| {
+                    (f64::from(weight) - kr.weight.to_f64().unwrap_or(1.0)).abs() > 1e-6
+                }).unwrap_or(false);
+                let deadline_changed = req.due_date.is_some()
+                    && req.due_date != kr.due_date;
+                if target_changed || weight_changed || deadline_changed {
+                    return Err(GoalsError::CommitmentLocked { key_result_id });
+                }
+            }
+
             let before = key_result_activity_value(&kr);
 
             if let Some(title) = req.title {

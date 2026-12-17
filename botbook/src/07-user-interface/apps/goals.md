@@ -50,6 +50,21 @@ names the remaining UI limits honestly.
 | Scoring lifecycle | Available | Objective and key-result statuses are derived from pace and values, not only stored strings. |
 | Link key result to objective | Available | Key results are created under the objective route and stay branch-scoped. |
 
+### Approved commitments
+
+A key result's **Commitment** panel freezes the baseline, target, unit,
+measurement method, direction, tolerance, weight, deadline, owner, evidence
+source and linked project revision when approved, storing the approver and
+effective time. It shows a compact **Original / Approved / Current** comparison.
+For an approved result, changing any definition field requires a proposed
+revision with reason and evidence; the preview shows the grade under both
+definitions, affected parent rollup, due dates, milestone links and reporting
+impact. A pending or rejected revision never moves the score. Approved edits
+update the revision history and Weekly Review as separate target-change events,
+keep check-ins attached to the measurement revision that scored them, and
+preserve historical reports, pinned grades and manual overrides. Reason and
+evidence are shown only to permitted viewers, and archived goals stay read-only.
+
 ### Alignment
 
 | Capability | Status | Notes |
@@ -138,6 +153,8 @@ revenue questions. Simple objective creation stays on `goals.objective.create`.
 | `/api/goals/key-results/:id` | GET / PUT / DELETE | Read, update and delete a key result |
 | `/api/goals/key-results/:id/check-in` | GET / POST | Check-in form and write |
 | `/api/goals/key-results/:id/history` | GET | Check-in history |
+| `/api/goals/key-results/:id/commitment` · `/approve` | GET / POST | Approved commitment comparison and initial freeze |
+| `/api/goals/key-results/:id/commitment/revisions` · `/:revision/approve` · `/:revision/reject` | POST | Propose, preview, accept or reject a definition revision |
 | `/api/goals/key-results/:id/source` · `/refresh` | PUT / DELETE / POST | Metric source lifecycle |
 | `/api/goals/objectives/:id/grade` · `/api/goals/key-results/:id/grade` | GET / PUT | Grading |
 | `/api/goals/dashboard` | GET | Dashboard payload |

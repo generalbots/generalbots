@@ -76,6 +76,7 @@ fn a_checkin_without_confidence_is_recorded_as_medium() {
         source: "manual".to_string(),
         created_at: Utc::now(),
         branch_id: Uuid::nil(),
+        commitment_revision: 0,
     };
 
     let checkin = record_to_checkin(record);

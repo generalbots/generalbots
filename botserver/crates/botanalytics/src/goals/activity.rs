@@ -60,6 +60,22 @@ pub(crate) enum OkrActivityType {
     FollowUpAssigned,
     /// An open recovery commitment was reassigned (#4222).
     FollowUpReassigned,
+    /// A key result's definition was frozen or revised by an approved
+    /// commitment (#4280). `old_value`/`new_value` carry the standard fields,
+    /// so a target change is a separate event in history and weekly review.
+    CommitmentApproved,
+    /// A proposed change to an approved commitment is waiting for a decision.
+    CommitmentProposed,
+    /// A proposed commitment revision was rejected; the approved target did
+    /// not move.
+    CommitmentRejected,
+    /// #4270 — a key result linked (or unlinked) an engineering milestone.
+    MilestoneLinked,
+    MilestoneUnlinked,
+    MilestoneGateSubmitted,
+    MilestoneGateAccepted,
+    MilestoneGateRejected,
+    MilestoneGateReopened,
 }
 
 impl OkrActivityType {
@@ -87,6 +103,15 @@ impl OkrActivityType {
             Self::WeeklyBriefing => "weekly_briefing",
             Self::FollowUpAssigned => "goals_followup_assigned",
             Self::FollowUpReassigned => "goals_followup_reassigned",
+            Self::CommitmentApproved => "commitment_approved",
+            Self::CommitmentProposed => "commitment_proposed",
+            Self::CommitmentRejected => "commitment_rejected",
+            Self::MilestoneLinked => "milestone_linked",
+            Self::MilestoneUnlinked => "milestone_unlinked",
+            Self::MilestoneGateSubmitted => "milestone_gate_submitted",
+            Self::MilestoneGateAccepted => "milestone_gate_accepted",
+            Self::MilestoneGateRejected => "milestone_gate_rejected",
+            Self::MilestoneGateReopened => "milestone_gate_reopened",
         }
     }
 }
