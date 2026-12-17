@@ -52,14 +52,7 @@
     function runBelongsToActiveProject(run, projectId) {
         if (!run) return false;
         var active = String(projectId != null ? projectId : activeProjectId() || "");
-        if (!active) return true;
-        if (run.project_id && String(run.project_id) !== active) return false;
-        return true;
-    }
-
-    function activeProjectRunActive() {
-        return !!(state.runId && state.run && runBelongsToActiveProject(state.run) &&
-            isActiveRunState(state.run.state));
+        return !active || !run.project_id || String(run.project_id) === active;
     }
 
     function activeProjectRunGenerating() {
@@ -198,6 +191,11 @@
         var detail = (event && event.detail) || {};
         var previous = detail.previousId != null ? String(detail.previousId) : "";
         var next = detail.id != null ? String(detail.id) : activeProjectId();
+        if (!next && state.run) {
+            state.viewRevision += 1;
+            resetView();
+            return;
+        }
         var sameSelection = !previous || previous === next;
         if (!sameSelection) {
             state.viewRevision += 1;

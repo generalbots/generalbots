@@ -192,17 +192,20 @@
 
 /* ---- #1190 animated execution overlay ---- */
 .vibe-exec-overlay {
-    position: absolute;
-    inset: 0;
-    z-index: var(--z-header);
+    position: relative;
+    inset: auto;
+    z-index: auto;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 14px;
-    background: color-mix(in srgb, var(--id-ink) 55%, transparent);
-    backdrop-filter: blur(2px);
+    gap: 8px;
+    padding: 3px 10px;
+    background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 6%, transparent));
+    border-top: 1px solid var(--border, var(--id-line));
+    backdrop-filter: none;
     pointer-events: none;
+    cursor: default;
     transition: opacity 0.25s;
 }
 
@@ -211,20 +214,20 @@
 }
 
 .vibe-exec-ring {
-    width: 64px;
-    height: 64px;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
     border-radius: 50%;
-    border: 4px solid rgba(132, 214, 105, 0.2);
+    border: 2px solid color-mix(in srgb, var(--id-accent) 24%, transparent);
     border-top-color: var(--id-accent);
     animation: vibeExecSpin 0.9s linear infinite;
-    box-shadow: 0 0 24px rgba(132, 214, 105, 0.35);
 }
 
 .vibe-exec-label {
     font-family: var(--id-font-mono);
     font-size: var(--text-2xs);
     font-weight: 700;
-    letter-spacing: 1.5px;
+    letter-spacing: 1px;
     color: var(--id-accent-text);
     animation: vibeExecPulse 1.6s ease-in-out infinite;
 }

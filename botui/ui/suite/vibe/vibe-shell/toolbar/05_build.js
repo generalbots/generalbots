@@ -127,6 +127,7 @@
             var generating = typeof activeProjectRunGenerating === "function" && activeProjectRunGenerating();
             bar.classList.toggle("vibe-shell-generating", generating);
             Array.prototype.forEach.call(bar.querySelectorAll(".vibe-shell-tb-btn"), function (b) {
+                if (b.classList.contains("vibe-shell-tb-stop")) return;
                 if (b.classList.contains("vibe-shell-tb-new") || b.classList.contains("vibe-shell-tb-closeall") || b.classList.contains("vibe-shell-tb-mcp")) {
                     b.disabled = busy || branchLoading;
                     if (b.disabled) b.classList.add("vibe-shell-tb-disabled");
@@ -141,6 +142,7 @@
                     b.setAttribute("aria-disabled", b.disabled ? "true" : "false");
                 }
             });
+            if (typeof syncRunStopControls === "function") syncRunStopControls();
             Array.prototype.forEach.call(bar.querySelectorAll(".vibe-shell-tb-btn"), function (b) {
                 var labelEl = b.querySelector(".vibe-shell-tb-label");
                 if (!labelEl) return;

@@ -55,9 +55,10 @@
 
     function showRunFailure(projectName, error, projectId) {
         var text = runFailureText(projectName, error);
-        if (typeof setRunVisual === "function") setRunVisual(false);
+        var active = !projectId || String(S.projectId() || "") === String(projectId);
+        if (active && typeof setRunVisual === "function") setRunVisual(false);
         if (typeof toolbarSetVibeStatus === "function") toolbarSetVibeStatus(text, "failed", projectId);
-        if (typeof flashHint === "function") flashHint(text);
+        if (active && typeof flashHint === "function") flashHint(text);
     }
 
     function openSharedApp(appId, params) {
@@ -137,7 +138,6 @@
                 flashHint(vibeShellT("vibe-run-running-dev-vm", "RUNNING ON THE DEV VM — OPENING BROWSER"));
             })
             .catch(function (error) {
-                if (String(S.projectId() || "") !== String(projectId)) return;
                 showRunFailure(S.projectName(), error, projectId);
             });
     }
