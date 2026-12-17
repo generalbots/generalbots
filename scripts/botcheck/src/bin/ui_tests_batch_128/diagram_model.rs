@@ -316,7 +316,7 @@ pub fn create(kind: &str, count: Option<usize>, uid: &mut Uid) -> Diagram {
         Some(value) => value,
     };
     let total = wanted.clamp(1, 30);
-    let mut nodes = Vec::new();
+    let mut nodes: Vec<Node> = Vec::new();
     for i in 0..total {
         let parent_id = if (kind == "hierarchy" || kind == "org") && i > 0 {
             Some(nodes[(i - 1) / 2].id.clone())

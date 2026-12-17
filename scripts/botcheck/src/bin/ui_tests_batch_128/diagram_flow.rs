@@ -1,4 +1,4 @@
-use super::diagram_model::{layout, Diagram, Node, Uid};
+use super::diagram_model::{layout, Connector, Diagram, Node, Uid};
 
 pub fn port_point(node: &Node, port: &str) -> (f64, f64) {
     let x = if node.x.is_finite() { node.x } else { 0.0 };

@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use super::diagram_flow::reflow;
 use super::diagram_model::{create, new_node, Diagram, Node, Uid};
 
+#[derive(Clone, Debug)]
 pub struct ParseRow {
     pub name: String,
     pub title: String,

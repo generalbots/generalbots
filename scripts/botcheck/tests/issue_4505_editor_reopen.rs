@@ -96,7 +96,7 @@ fn vibe_boot_is_repeatable_root_scoped_and_does_not_wrap_save() {
         contains(&boot, needle, "repeatable Vibe boot");
     }
     assert!(
-        boot.contains("projectId()) !==" || boot.contains("treeRequestSeq")),
+        boot.contains("seq !== treeRequestSeq") || boot.contains("treeRequestSeq"),
         "tree requests are sequenced per mounted root"
     );
     for line in boot.lines() {

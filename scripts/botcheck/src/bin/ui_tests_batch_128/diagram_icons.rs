@@ -1,3 +1,4 @@
+#[derive(Clone, Copy)]
 pub struct Icon {
     pub id: &'static str,
     pub key: &'static str,
