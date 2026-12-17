@@ -1,20 +1,22 @@
 //! Draft lifecycle operations (#4287–#4293). Every mutation stays inside the
 //! draft registry; committed Project rows are only written by `publish`.
 
+use std::collections::HashSet;
+
 use chrono::{NaiveDate, Utc};
 use uuid::Uuid;
 
-use super::brief::{default_relative_start, missing_questions, parse_brief, BriefOperation};
+use super::brief::{default_relative_start, level_request_from_text, missing_questions, parse_brief, BriefOperation};
 use super::calendar::{add_calendar_months, WorkCalendar};
 use super::leveling::{apply_leveling_moves, level_resources};
-use super::review::{availability_snapshot_id, answer_question, QuestionAnswer};
-use super::roster::allocate_roster;
+use super::review::{availability_snapshot_id, answer_question_for, QuestionAnswer};
+use super::roster::allocate_roster_with_ceiling;
 use super::scheduler::calculate_schedule;
 use super::simulation::simulate_earlier;
 use super::types::*;
 use super::wbs::{
-    refine_scope, rollup_summaries, stable_uuid, validate_wbs, DeterministicPlanProvider,
-    WorkPlanProvider,
+    rollup_summaries, stable_uuid, try_refine_scope, validate_wbs,
+    validation_summary, DeterministicPlanProvider, WorkPlanProvider,
 };
 
 pub fn create_draft(
@@ -52,7 +54,14 @@ pub fn create_draft(
     if inputs.currency.is_empty() {
         inputs.currency = "USD".to_string();
     }
-    let calendar = request.calendar.unwrap_or_default();
+    let calendar_input = request.calendar;
+    let has_explicit_calendar = calendar_input.is_some();
+    let mut calendar = calendar_input.unwrap_or_default();
+    if calendar.currency.trim().is_empty()
+        || (!has_explicit_calendar && !inputs.currency.trim().is_empty())
+    {
+        calendar.currency = inputs.currency.clone();
+    }
     let mut assumptions = draft_assumptions(&inputs, &analysis.operation);
     if let Some(site) = &inputs.site_calendar {
         assumptions.push(format!(
@@ -150,6 +159,10 @@ pub fn effective_target_finish(draft: &PlanningDraft) -> Option<NaiveDate> {
 
 pub fn recalculate_draft(draft: &mut PlanningDraft) {
     rollup_summaries(&mut draft.tasks);
+    if draft.calendar.currency.trim().is_empty() && !draft.inputs.currency.trim().is_empty() {
+        draft.calendar.currency = draft.inputs.currency.clone();
+    }
+    draft.missing_questions = missing_questions(&draft.inputs);
     draft.validation = validate_wbs(&draft.tasks);
     draft.validation.unresolved_questions = draft
         .missing_questions
@@ -157,6 +170,14 @@ pub fn recalculate_draft(draft: &mut PlanningDraft) {
         .filter(|q| q.changes_outcome)
         .map(|q| q.question.clone())
         .collect();
+    if !draft.validation.valid {
+        // #4289 — never schedule an invalid WBS; the draft keeps its last
+        // valid validation report and no schedule is produced.
+        draft.schedule = None;
+        draft.allocations = AllocationPlan::default();
+        draft.availability_snapshot_id = Some(availability_snapshot_id(draft));
+        return;
+    }
     let start = effective_project_start(draft);
     let target = effective_target_finish(draft);
     let base_schedule = calculate_schedule(
@@ -176,7 +197,7 @@ pub fn recalculate_draft(draft: &mut PlanningDraft) {
         .cloned()
         .collect();
     let calendar = WorkCalendar::from_settings(&draft.calendar);
-    let mut plan = allocate_roster(
+    let mut plan = allocate_roster_with_ceiling(
         &draft.tasks,
         &base_schedule.tasks,
         &calendar,
@@ -186,6 +207,7 @@ pub fn recalculate_draft(draft: &mut PlanningDraft) {
         &pinned,
         &[],
         draft.revision,
+        draft.inputs.headcount_ceiling,
     );
     if !pinned.is_empty() {
         for pin in &pinned {
@@ -244,8 +266,18 @@ pub fn update_draft_fields(
     }
     if let Some(currency) = request.currency {
         if !currency.trim().is_empty() {
-            draft.inputs.currency = currency;
+            let trimmed = currency.trim().to_string();
+            draft.inputs.currency = trimmed.clone();
+            draft.calendar.currency = trimmed;
         }
+    }
+    if let Some(site) = request.site_calendar {
+        let trimmed = site.trim().to_lowercase();
+        draft.inputs.site_calendar = if trimmed.is_empty() || trimmed == "standard" || trimmed == "none" {
+            None
+        } else {
+            Some(trimmed)
+        };
     }
     if let Some(calendar) = request.calendar {
         draft.calendar = calendar;
@@ -266,9 +298,32 @@ pub fn apply_turn(
     message: &str,
     roster_update: Option<RosterSnapshot>,
 ) -> Result<Option<QuestionAnswer>, String> {
+    apply_turn_typed(draft, message, roster_update, None)
+}
+
+pub fn apply_turn_typed(
+    draft: &mut PlanningDraft,
+    message: &str,
+    roster_update: Option<RosterSnapshot>,
+    operation_override: Option<&str>,
+) -> Result<Option<QuestionAnswer>, String> {
+    apply_turn_typed_with_cost(draft, message, roster_update, operation_override, true)
+}
+
+pub fn apply_turn_typed_with_cost(
+    draft: &mut PlanningDraft,
+    message: &str,
+    roster_update: Option<RosterSnapshot>,
+    operation_override: Option<&str>,
+    include_cost: bool,
+) -> Result<Option<QuestionAnswer>, String> {
     let analysis = parse_brief(message);
-    if analysis.operation == BriefOperation::ReadOnlyQuestion {
-        let answer = answer_question(draft, message);
+    let operation = match operation_override {
+        Some(value) if !value.trim().is_empty() => super::brief::parse_operation_name(value)?,
+        _ => analysis.operation.clone(),
+    };
+    if operation == BriefOperation::ReadOnlyQuestion {
+        let answer = answer_question_for(draft, message, include_cost);
         return Ok(Some(answer));
     }
     if let Some(roster) = roster_update {
@@ -276,7 +331,7 @@ pub fn apply_turn(
         draft.roster = Some(roster);
         draft.revision = draft.revision.saturating_add(1);
     }
-    match &analysis.operation {
+    match &operation {
         BriefOperation::ReadOnlyQuestion => Ok(None),
         BriefOperation::CreateOrUpdateDraft => {
             if analysis.inputs.start_date.is_some() {
@@ -316,10 +371,8 @@ pub fn apply_turn(
             Ok(None)
         }
         BriefOperation::LevelResources => {
-            let request = LevelRequest {
-                scope: Some("project".to_string()),
-                ..LevelRequest::default()
-            };
+            let mut request = level_request_from_text(message);
+            request.apply = Some(true);
             level_draft(draft, request)?;
             Ok(None)
         }
@@ -333,12 +386,16 @@ pub fn apply_turn(
         }
         BriefOperation::RefineScope { scope } => {
             let seed = draft.id.to_string();
-            let preview = refine_scope(&mut draft.tasks, scope, &seed, &[]);
-            draft.change_preview = Some(preview);
-            draft.revision = draft.revision.saturating_add(1);
-            recalculate_draft(draft);
-            draft.updated_at = Utc::now();
-            Ok(None)
+            match try_refine_scope(&mut draft.tasks, scope, &seed, &[]) {
+                Ok(preview) => {
+                    draft.change_preview = Some(preview);
+                    draft.revision = draft.revision.saturating_add(1);
+                    recalculate_draft(draft);
+                    draft.updated_at = Utc::now();
+                    Ok(None)
+                }
+                Err(validation) => Err(validation_summary(&validation)),
+            }
         }
     }
 }
@@ -452,6 +509,7 @@ pub fn allocate_draft(
     draft: &mut PlanningDraft,
     request: AllocateRosterRequest,
 ) -> Result<(), String> {
+    let roster_changed = request.roster.is_some();
     if let Some(roster) = request.roster {
         draft.inputs.roster_supplied = true;
         draft.roster = Some(roster);
@@ -470,11 +528,18 @@ pub fn allocate_draft(
         draft.revision,
     );
     let calendar = WorkCalendar::from_settings(&draft.calendar);
+    let had_request_pins = !request.pinned_assignments.is_empty();
+    let pinned_task_ids: HashSet<Uuid> = draft
+        .tasks
+        .iter()
+        .filter(|task| task.pinned)
+        .map(|task| task.id)
+        .collect();
     let mut pinned: Vec<ProposedAssignment> = draft
         .allocations
         .assignments
         .iter()
-        .filter(|a| a.locked)
+        .filter(|a| a.locked || pinned_task_ids.contains(&a.task_id))
         .cloned()
         .collect();
     for pin in request.pinned_assignments {
@@ -484,19 +549,45 @@ pub fn allocate_draft(
             pinned.push(pin);
         }
     }
-    let mut plan = allocate_roster(
+    let rerun_task_ids: Vec<Uuid> = request
+        .rerun_task_ids
+        .iter()
+        .copied()
+        .filter(|task_id| {
+            !pinned_task_ids.contains(task_id)
+                && !draft
+                    .tasks
+                    .iter()
+                    .any(|task| task.id == *task_id && task.locked)
+        })
+        .collect();
+    let incremental = !request.rerun_task_ids.is_empty()
+        || !request.excluded_resource_ids.is_empty()
+        || had_request_pins
+        || !pinned.is_empty();
+    let previous_plan = if roster_changed || !incremental {
+        None
+    } else {
+        Some(draft.allocations.clone())
+    };
+    let mut plan = allocate_roster_with_ceiling(
         &draft.tasks,
         &schedule.tasks,
         &calendar,
         draft.roster.as_ref(),
-        Some(&draft.allocations),
+        previous_plan.as_ref(),
         &request.excluded_resource_ids,
         &pinned,
-        &request.rerun_task_ids,
+        &rerun_task_ids,
         draft.revision,
+        draft.inputs.headcount_ceiling,
     );
     for pin in &pinned {
-        if !plan.assignments.iter().any(|a| a.id == pin.id || (a.task_id == pin.task_id && a.resource_id == pin.resource_id)) {
+        if !plan
+            .assignments
+            .iter()
+            .any(|a| a.id == pin.id || (a.task_id == pin.task_id && a.resource_id == pin.resource_id))
+        {
             plan.assignments.push(pin.clone());
         }
     }
@@ -520,19 +611,50 @@ pub fn level_draft(
     draft: &mut PlanningDraft,
     mut request: LevelRequest,
 ) -> Result<LevelingResult, String> {
-    if let Some(previous) = &draft.leveling {
+    let previous = draft.leveling.clone();
+    let mut pinned_moves: Vec<LevelingMove> = Vec::new();
+    if let Some(previous) = previous.as_ref() {
         for rejected in &request.rejected_move_ids {
-            if let Some(found) = previous.moves.iter().find(|m| m.id == *rejected) {
+            if let Some(found) = previous.moves.iter().find(|item| item.id == *rejected) {
                 if !request.locked_task_ids.contains(&found.task_id) {
                     request.locked_task_ids.push(found.task_id);
                 }
+                if found.proposed_start != found.original_start {
+                    if let Some(task) = draft.tasks.iter_mut().find(|task| task.id == found.task_id) {
+                        if task.start_constraint == Some(found.proposed_start) {
+                            task.start_constraint = Some(found.original_start);
+                        }
+                    }
+                }
+            }
+        }
+        for pinned in &request.pinned_move_ids {
+            if let Some(found) = previous
+                .moves
+                .iter()
+                .find(|item| item.id == *pinned && !item.rejected)
+            {
+                if let Some(task) = draft.tasks.iter_mut().find(|task| task.id == found.task_id) {
+                    task.start_constraint = Some(found.proposed_start);
+                    if found.reason.starts_with("Reassigned") {
+                        task.owner_id = Some(found.resource_id);
+                    }
+                }
+                if !request.locked_task_ids.contains(&found.task_id) {
+                    request.locked_task_ids.push(found.task_id);
+                }
+                let mut kept = found.clone();
+                kept.accepted = true;
+                kept.pinned = true;
+                kept.rejected = false;
+                pinned_moves.push(kept);
             }
         }
     }
     draft.revision = draft.revision.saturating_add(1);
     let start = effective_project_start(draft);
     let target = effective_target_finish(draft);
-    let result = level_resources(
+    let mut result = level_resources(
         &draft.tasks,
         &draft.calendar,
         start,
@@ -542,6 +664,11 @@ pub fn level_draft(
         &request,
         draft.revision,
     );
+    if !pinned_moves.is_empty() {
+        let mut merged = pinned_moves;
+        merged.extend(result.moves.drain(..));
+        result.moves = merged;
+    }
     if request.apply.unwrap_or(false) {
         draft.tasks = apply_leveling_moves(&draft.tasks, &result.moves);
         recalculate_draft(draft);

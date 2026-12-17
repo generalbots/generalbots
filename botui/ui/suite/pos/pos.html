@@ -34,6 +34,16 @@
             <h2 data-i18n="pos-cart">Cart</h2>
             <span class="pos-cart-count" id="cart-count" role="status" aria-live="polite" aria-atomic="true" data-i18n="pos-count">0 items</span>
         </div>
+        <div class="pos-cart-identity">
+            <label for="pos-customer" data-i18n="pos-customer">Customer</label>
+            <select id="pos-customer" onchange="PosApp.setCustomer(this.value)" data-i18n-aria-label="pos-customer">
+                <option value="" data-i18n="pos-walk-in">Walk-in (no customer)</option>
+            </select>
+            <label for="pos-account" data-i18n="pos-account">Account</label>
+            <select id="pos-account" onchange="PosApp.setAccount(this.value)" data-i18n-aria-label="pos-account">
+                <option value="" data-i18n="pos-no-account">No account</option>
+            </select>
+        </div>
         <div class="pos-cart-items" id="cart-items" role="status" aria-live="polite" aria-atomic="false">
             <div class="pos-cart-empty">
                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
@@ -86,7 +96,9 @@
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/pos/pos.js"></script>
+<script src="/suite/pos/pos-checkout.js?v=1"></script>
 <script src="/suite/pos/pos-quantity.js"></script>
 <script src="/suite/pos/pos-recovery.js"></script>
+<script src="/suite/pos/pos-customer.js?v=1"></script>
 <script src="/suite/pos/pos-layout.js?v=1"></script>
 <div id="pos-chat-host" class="pos-chat-host" aria-live="polite"></div>

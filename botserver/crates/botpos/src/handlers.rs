@@ -12,7 +12,9 @@ use crate::branch_scope::resolve_branch;
 use crate::db;
 use crate::storage::ensure_schema_sync;
 
-const ORDER_COLUMNS: &str = "id, items, tax, total, status, payment_method, created_at, client_reference";
+const ORDER_COLUMNS: &str = "id, items, tax, total, status, payment_method, created_at, \
+    client_reference, currency, contact_id, account_id, settlement_status, handoff_status, \
+    handoff_pending_step, xrm_order_id, invoice_id, payment_id, payment_reference";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Product {
@@ -24,6 +26,15 @@ pub struct Product {
     pub category: String,
     pub active: bool,
     pub created_at: chrono::DateTime<Utc>,
+    /// Stable link to the sellable Products item when this register row is
+    /// mapped to managed inventory (#4439).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product_id: Option<Uuid>,
+    /// Distinguishes unavailable, out of stock, unlimited and available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub availability: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub available: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -31,6 +42,18 @@ pub struct OrderItem {
     pub product_id: Uuid,
     pub quantity: i64,
     pub unit_price: String,
+}
+
+fn default_currency() -> String {
+    "USD".to_string()
+}
+
+fn default_settlement_status() -> String {
+    "method_recorded".to_string()
+}
+
+fn default_handoff_status() -> String {
+    "walk_in".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,6 +69,28 @@ pub struct Order {
     /// rows decode to `None` and keep the pre-recovery response shape.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub client_reference: Option<String>,
+    #[serde(default = "default_currency")]
+    pub currency: String,
+    #[serde(default)]
+    pub contact_id: Option<Uuid>,
+    #[serde(default)]
+    pub account_id: Option<Uuid>,
+    #[serde(default = "default_settlement_status")]
+    pub settlement_status: String,
+    #[serde(default = "default_handoff_status")]
+    pub handoff_status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handoff_pending_step: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub xrm_order_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invoice_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub payment_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub payment_reference: Option<String>,
+    #[serde(default)]
+    pub lifecycle_limitations: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -55,6 +100,10 @@ pub struct NewProduct {
     pub price: String,
     pub stock: i64,
     pub category: String,
+    /// Optional explicit mapping to a sellable Products item in the same
+    /// branch. Without it, an exact SKU match inside the branch is stored.
+    #[serde(default, alias = "products_item_id", alias = "linked_product_id")]
+    pub product_id: Option<Uuid>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -70,6 +119,19 @@ pub struct NewOrder {
     /// returns the order already recorded instead of inserting a duplicate.
     #[serde(default)]
     pub client_reference: Option<String>,
+    /// Total the register displayed. When present it is checked against the
+    /// authoritative computation so a stale cart cannot charge a revised amount.
+    #[serde(default)]
+    pub total: Option<f64>,
+    /// Existing branch-scoped customer/account selection (#4440). Absent means
+    /// an anonymous walk-in: no customer is guessed or created.
+    #[serde(default, alias = "customer_id")]
+    pub contact_id: Option<Uuid>,
+    #[serde(default)]
+    pub account_id: Option<Uuid>,
+    /// Register currency; normalized and validated before the sale is stored.
+    #[serde(default)]
+    pub currency: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -78,7 +140,7 @@ pub struct OrderQuery {
     pub client_reference: Option<String>,
 }
 
-fn parse_decimal(s: &str) -> Result<Decimal, (StatusCode, String)> {
+pub(crate) fn parse_decimal(s: &str) -> Result<Decimal, (StatusCode, String)> {
     s.parse::<Decimal>().map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid decimal '{s}': {e}")))
 }
 
@@ -86,7 +148,7 @@ fn parse_decimal(s: &str) -> Result<Decimal, (StatusCode, String)> {
 /// decimal parser used by the product routes, so a malformed price fails the
 /// whole order with a 400 instead of being skipped (a silently smaller total
 /// is a money bug, not a tolerance).
-fn order_total(items: &[OrderItem]) -> Result<Decimal, (StatusCode, String)> {
+pub(crate) fn order_total(items: &[OrderItem]) -> Result<Decimal, (StatusCode, String)> {
     let mut total = Decimal::ZERO;
     for item in items {
         let unit = parse_decimal(&item.unit_price)?;
@@ -98,7 +160,7 @@ fn order_total(items: &[OrderItem]) -> Result<Decimal, (StatusCode, String)> {
 /// Validates the register's tax amount and turns it into the exact decimal the
 /// `total` column stores. A missing tax keeps the older pre-tax behaviour; a
 /// negative or non-finite value is a client bug, not a discount.
-fn order_tax(tax: Option<f64>) -> Result<Decimal, (StatusCode, String)> {
+pub(crate) fn order_tax(tax: Option<f64>) -> Result<Decimal, (StatusCode, String)> {
     match tax {
         None => Ok(Decimal::ZERO),
         Some(value) if !value.is_finite() || value < 0.0 => Err((
@@ -116,7 +178,7 @@ fn order_tax(tax: Option<f64>) -> Result<Decimal, (StatusCode, String)> {
 
 /// Trims the register's recovery key. An empty key is treated as absent so an
 /// older client keeps posting orders without creating a unique row for `''`.
-fn normalize_reference(reference: Option<String>) -> Result<Option<String>, (StatusCode, String)> {
+pub(crate) fn normalize_reference(reference: Option<String>) -> Result<Option<String>, (StatusCode, String)> {
     let raw = match reference {
         Some(raw) => raw,
         None => return Ok(None),
@@ -153,6 +215,26 @@ struct OrderRow {
     created_at: chrono::DateTime<Utc>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     client_reference: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    currency: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    contact_id: Option<Uuid>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    account_id: Option<Uuid>,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    settlement_status: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    handoff_status: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    handoff_pending_step: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    xrm_order_id: Option<Uuid>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    invoice_id: Option<Uuid>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    payment_id: Option<Uuid>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    payment_reference: Option<String>,
 }
 
 fn order_from_row(row: OrderRow) -> Order {
@@ -165,6 +247,20 @@ fn order_from_row(row: OrderRow) -> Order {
         payment_method: row.payment_method,
         created_at: row.created_at,
         client_reference: row.client_reference,
+        currency: row.currency,
+        contact_id: row.contact_id,
+        account_id: row.account_id,
+        settlement_status: row.settlement_status,
+        handoff_status: row.handoff_status,
+        handoff_pending_step: row.handoff_pending_step,
+        xrm_order_id: row.xrm_order_id,
+        invoice_id: row.invoice_id,
+        payment_id: row.payment_id,
+        payment_reference: row.payment_reference,
+        lifecycle_limitations: crate::handoff::LIFECYCLE_LIMITATIONS
+            .iter()
+            .map(|value| (*value).to_string())
+            .collect(),
     }
 }
 
@@ -186,21 +282,34 @@ fn find_order_by_reference(
     Ok(row.map(order_from_row))
 }
 
-fn normalized_items(
+pub(crate) fn normalized_items(
     items: &[OrderItem],
 ) -> Result<Vec<(Uuid, i64, Decimal)>, (StatusCode, String)> {
-    let mut normalized = Vec::with_capacity(items.len());
+    let mut aggregated: std::collections::BTreeMap<Uuid, (i64, Decimal)> =
+        std::collections::BTreeMap::new();
     for item in items {
         let price = parse_decimal(&item.unit_price)?;
-        normalized.push((item.product_id, item.quantity, price));
+        match aggregated.get_mut(&item.product_id) {
+            Some((quantity, existing_price)) => {
+                if *existing_price != price {
+                    return Err((
+                        StatusCode::CONFLICT,
+                        "Conflicting prices for the same item".to_string(),
+                    ));
+                }
+                *quantity = quantity.checked_add(item.quantity).ok_or_else(|| {
+                    (StatusCode::BAD_REQUEST, "Quantity overflow".to_string())
+                })?;
+            }
+            None => {
+                aggregated.insert(item.product_id, (item.quantity, price));
+            }
+        }
     }
-    normalized.sort_by(|left, right| {
-        left.0
-            .cmp(&right.0)
-            .then(left.1.cmp(&right.1))
-            .then(left.2.cmp(&right.2))
-    });
-    Ok(normalized)
+    Ok(aggregated
+        .into_iter()
+        .map(|(product_id, (quantity, price))| (product_id, quantity, price))
+        .collect())
 }
 
 fn stored_decimal(value: &str, label: &str) -> Result<Decimal, (StatusCode, String)> {
@@ -216,7 +325,7 @@ fn stored_decimal(value: &str, label: &str) -> Result<Decimal, (StatusCode, Stri
 /// matches the recorded sale. A reused key with different lines, quantities,
 /// prices, payment method, tax or total is refused instead of replaying the
 /// wrong receipt.
-fn existing_order_with_snapshot(
+pub(crate) fn existing_order_with_snapshot(
     conn: &mut diesel::PgConnection,
     branch: Uuid,
     reference: &str,
@@ -250,7 +359,7 @@ fn existing_order_with_snapshot(
 /// schema may miss a field: a line without a usable `product_id` is dropped
 /// (it cannot be joined back to a product) while a missing quantity or price
 /// falls back to the zero value the column itself uses.
-fn items_from_json(value: &serde_json::Value) -> Vec<OrderItem> {
+pub(crate) fn items_from_json(value: &serde_json::Value) -> Vec<OrderItem> {
     value
         .as_array()
         .map(|rows| {
@@ -275,60 +384,14 @@ fn items_from_json(value: &serde_json::Value) -> Vec<OrderItem> {
 }
 
 pub async fn list_products(headers: HeaderMap) -> Result<Json<Vec<Product>>, (StatusCode, String)> {
-    ensure_schema_sync()?;
-    let branch = resolve_branch(&headers)?;
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] sku: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] name: String,
-        #[diesel(sql_type = diesel::sql_types::Numeric)] price: Decimal,
-        #[diesel(sql_type = diesel::sql_types::BigInt)] stock: i64,
-        #[diesel(sql_type = diesel::sql_types::Text)] category: String,
-        #[diesel(sql_type = diesel::sql_types::Bool)] active: bool,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] created_at: chrono::DateTime<Utc>,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, sku, name, price, stock, category, active, created_at
-         FROM pos_products WHERE branch_id = $1 ORDER BY name ASC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    Ok(Json(rows.into_iter().map(|r| Product {
-        id: r.id, sku: r.sku, name: r.name, price: r.price.to_string(),
-        stock: r.stock, category: r.category, active: r.active, created_at: r.created_at,
-    }).collect()))
+    crate::catalog::list_products(headers).await
 }
 
-pub async fn create_product(headers: HeaderMap, Json(req): Json<NewProduct>) -> Result<Json<Product>, (StatusCode, String)> {
-    ensure_schema_sync()?;
-    let branch = resolve_branch(&headers)?;
-    let price = parse_decimal(&req.price)?;
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let id = Uuid::new_v4();
-    let now = Utc::now();
-    diesel::sql_query(
-        "INSERT INTO pos_products (id, sku, name, price, stock, category, active, created_at, branch_id)
-         VALUES ($1, $2, $3, $4, $5, $6, true, $7, $8)",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Text, _>(&req.sku)
-    .bind::<diesel::sql_types::Text, _>(&req.name)
-    .bind::<diesel::sql_types::Numeric, _>(price)
-    .bind::<diesel::sql_types::BigInt, _>(req.stock)
-    .bind::<diesel::sql_types::Text, _>(&req.category)
-    .bind::<diesel::sql_types::Timestamptz, _>(now)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    Ok(Json(Product {
-        id, sku: req.sku, name: req.name, price: price.to_string(),
-        stock: req.stock, category: req.category, active: true, created_at: now,
-    }))
+pub async fn create_product(
+    headers: HeaderMap,
+    Json(req): Json<NewProduct>,
+) -> Result<Json<Product>, (StatusCode, String)> {
+    crate::catalog::create_product(headers, Json(req)).await
 }
 
 pub async fn list_orders(headers: HeaderMap, Query(query): Query<OrderQuery>) -> Result<Json<Vec<Order>>, (StatusCode, String)> {
@@ -358,69 +421,11 @@ pub async fn list_orders(headers: HeaderMap, Query(query): Query<OrderQuery>) ->
     Ok(Json(rows.into_iter().map(order_from_row).collect()))
 }
 
-pub async fn create_order(headers: HeaderMap, Json(req): Json<NewOrder>) -> Result<Json<Order>, (StatusCode, String)> {
-    ensure_schema_sync()?;
-    let branch = resolve_branch(&headers)?;
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let subtotal = order_total(&req.items)?;
-    let tax = order_tax(req.tax)?;
-    let total = subtotal + tax;
-    let reference = normalize_reference(req.client_reference)?;
-    // #3528 — a retry after a lost response must return the sale already
-    // recorded, not insert a second one. The unique index covers the race
-    // between this lookup and the insert.
-    if let Some(reference) = reference.as_deref() {
-        if let Some(existing) = existing_order_with_snapshot(
-            &mut conn,
-            branch,
-            reference,
-            &req.items,
-            tax,
-            total,
-            &req.payment_method,
-        )? {
-            return Ok(Json(existing));
-        }
-    }
-    let id = Uuid::new_v4();
-    let now = Utc::now();
-    let items_json = serde_json::to_value(&req.items).map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("Serialize: {e}"))
-    })?;
-    let inserted = diesel::sql_query(
-        "INSERT INTO pos_orders (id, items, tax, total, status, payment_method, created_at, branch_id, client_reference)
-         VALUES ($1, $2, $3, $4, 'created', $5, $6, $7, $8)",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Jsonb, _>(&items_json)
-    .bind::<diesel::sql_types::Numeric, _>(tax)
-    .bind::<diesel::sql_types::Numeric, _>(total)
-    .bind::<diesel::sql_types::Text, _>(&req.payment_method)
-    .bind::<diesel::sql_types::Timestamptz, _>(now)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(reference.as_deref())
-    .execute(&mut conn);
-    if let Err(error) = inserted {
-        if let Some(reference) = reference.as_deref() {
-            if let Some(existing) = existing_order_with_snapshot(
-                &mut conn,
-                branch,
-                reference,
-                &req.items,
-                tax,
-                total,
-                &req.payment_method,
-            )? {
-                return Ok(Json(existing));
-            }
-        }
-        return Err(db::map_diesel_err(error));
-    }
-    Ok(Json(Order {
-        id, items: req.items, tax: tax.to_string(), total: total.to_string(), status: "created".to_string(),
-        payment_method: req.payment_method, created_at: now, client_reference: reference,
-    }))
+pub async fn create_order(
+    headers: HeaderMap,
+    Json(req): Json<NewOrder>,
+) -> Result<Json<Order>, axum::response::Response> {
+    crate::handoff::create_order(headers, req).await
 }
 
 pub async fn get_order(headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Order>, (StatusCode, String)> {

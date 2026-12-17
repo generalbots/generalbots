@@ -192,8 +192,9 @@
             this.announce(t('pos-scan-no-match', 'No product matches {query}.', { query: raw }), 'alert');
             return;
         }
-        if ((exact.stock || 0) <= 0) {
-            this.announce(t('pos-out-of-stock', 'Out of stock') + ' — ' + exact.name, 'alert');
+        if (typeof this.hasStock === 'function' ? !this.hasStock(exact) : (exact.stock || 0) <= 0) {
+            var unavailable = exact.active === false || exact.availability === 'unavailable';
+            this.announce((unavailable ? t('pos-unavailable', 'Unavailable') : t('pos-out-of-stock', 'Out of stock')) + ' — ' + exact.name, 'alert');
             return;
         }
         this.addToCart(exact.id);
@@ -210,7 +211,7 @@
             return;
         }
         var product = this.state.products.find(function (item) { return item.id === id; });
-        if (!product || (product.stock || 0) <= 0) return baseAdd.call(this, id);
+        if (!product || (typeof this.hasStock === 'function' ? !this.hasStock(product) : (product.stock || 0) <= 0)) return baseAdd.call(this, id);
         mutate(this, function () {
             var result = baseAdd.call(this, id);
             if (this.state.sampleMode) {
@@ -366,12 +367,12 @@
     };
 
     var baseMarkSold = app.markSold;
-    app.markSold = function (orderId) {
+    app.markSold = function (orderId, order) {
         statusSequence += 1;
         if (this.state.sampleMode || (this.state.cart || []).some(isSampleLine)) return;
         undo.length = 0;
         this.state.checkoutReference = null;
-        baseMarkSold.call(this, orderId);
+        baseMarkSold.call(this, orderId, order);
     };
 
     app.checkSaleStatus = async function () {
@@ -397,7 +398,11 @@
                 return String(order.client_reference || '') === String(reference);
             })[0] : null;
             if (match) {
-                this.markSold(match.id);
+                if (match.status === 'created' || match.status === 'draft') {
+                    this.announce(t('pos-draft-pending', 'The sale is still pending and has not been finalized.'), 'alert');
+                    return;
+                }
+                this.markSold(match.id, match);
                 return;
             }
             this.state.pendingOrder = null;

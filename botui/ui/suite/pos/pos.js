@@ -91,18 +91,7 @@ const PosApp = {
         if (token) headers.Authorization = 'Bearer ' + token;
         options.headers = headers;
         const res = await fetch(path, options);
-        if (!res.ok) {
-            let payload = null;
-            try { payload = await res.json(); } catch (parseError) { payload = null; }
-            const text = payload && (payload.message || payload.error)
-                ? String(payload.message || payload.error)
-                : 'API error: ' + res.status;
-            const error = new Error(text);
-            error.status = res.status;
-            error.code = payload && payload.code ? String(payload.code) : '';
-            error.payload = payload || {};
-            throw error;
-        }
+        if (!res.ok) throw await this.httpError(res);
         return res.json();
     },
 
@@ -118,34 +107,6 @@ const PosApp = {
         const q = Number(qty);
         const safeQty = Number.isSafeInteger(q) && q > 0 ? q : 0;
         return this.toCents(price) * safeQty;
-    },
-
-    isUnlimited(product) {
-        return Number(product && product.stock) < 0;
-    },
-
-    hasStock(product) {
-        if (!product || product.active === false || product.availability === 'unavailable') return false;
-        if (this.isUnlimited(product)) return true;
-        return Number(product.stock) > 0;
-    },
-
-    conflictMessage(error) {
-        const payload = error && error.payload ? error.payload : {};
-        const code = (error && error.code) || payload.code || '';
-        const params = {
-            name: payload.item_name || payload.name || '',
-            price: payload.current_price != null ? this.fmt(Number(payload.current_price)) : '',
-            count: payload.available != null ? payload.available : 0
-        };
-        if (code === 'pos-stale-price') return this.t('pos-conflict-price', 'The price of {name} changed to {price}. Review the cart before confirming again.', params);
-        if (code === 'pos-insufficient-stock') return this.t('pos-conflict-stock', 'Only {count} units of {name} are available.', params);
-        if (code === 'pos-item-inactive') return this.t('pos-conflict-inactive', '{name} is no longer active.', params);
-        if (code === 'pos-item-unavailable' || code === 'pos-item-ambiguous') return this.t('pos-conflict-unavailable', '{name} is unavailable. Refresh the register and try again.', params);
-        if (code === 'pos-invalid-quantity' || code === 'pos-invalid-price') return this.t('pos-conflict-quantity', 'Enter a whole positive quantity for each item.', params);
-        if (code === 'pos-stale-tax') return this.t('pos-conflict-tax', 'The tax for this sale changed. Review the cart before confirming again.', params);
-        if (code === 'pos-stale-total') return this.t('pos-conflict-total', 'The sale total changed. Review the cart before confirming again.', params);
-        return (payload.message || (error && error.message)) || this.t('pos-conflict-generic', 'The sale could not be confirmed. The cart was preserved for review.');
     },
 
     cartSubtotalCents() {
@@ -242,7 +203,6 @@ const PosApp = {
             `;
         }).join('');
     },
-
     linkGoal(id) {
         const panel = document.getElementById('pos-goal-panel');
         if (!panel || !id) return;
@@ -255,7 +215,6 @@ const PosApp = {
     filterProducts() {
         this.renderProducts();
     },
-
     addToCart(id) {
         const product = this.state.products.find(p => p.id === id);
         if (!this.hasStock(product)) return;
@@ -284,7 +243,6 @@ const PosApp = {
         this.state.cart = this.state.cart.filter(i => i.id !== id);
         this.renderCart();
     },
-
     renderCart() {
         const items = this.state.cart;
         // Re-rendering shows committed quantities, so any inline edit that is
@@ -381,29 +339,14 @@ const PosApp = {
         const order = this.buildOrder();
         try {
             const saved = await this.api('/api/pos/orders', { method: 'POST', body: JSON.stringify(order) });
-            if (saved && (saved.status === 'created' || saved.status === 'draft') && saved.stock_committed !== true) {
+            if (this.isDraftOrder(saved)) {
                 this.state.pendingOrder = { order, at: Date.now() };
                 this.announce(this.t('pos-draft-pending', 'The sale is still pending and has not been finalized.'), 'alert');
                 return;
             }
-            this.markSold(saved && saved.id ? saved.id : '');
+            this.markSold(saved && saved.id ? saved.id : '', saved);
         } catch (e) {
-            const status = e && Number(e.status);
-            if (status >= 400 && status < 500) {
-                // A recoverable conflict or validation refusal committed nothing:
-                // keep the cart editable and let the cashier review the reason.
-                this.state.pendingOrder = null;
-                if (e.code === 'pos-reference-conflict') this.state.checkoutReference = null;
-                this.announce(this.conflictMessage(e), 'alert');
-                this.renderCart();
-                if (typeof this.loadProducts === 'function') this.loadProducts();
-                return;
-            }
-            // A lost response is not proof of failure. Keep the cart and ask the
-            // server whether the sale exists before allowing another charge.
-            this.state.pendingOrder = { order, at: Date.now() };
-            this.announce(this.t('pos-unconfirmed', 'The last confirmation has no response. The cart was preserved.'), 'alert');
-            await this.checkSaleStatus();
+            await this.handleCheckoutError(e, order);
         } finally {
             this.state.submitting = false;
             if (confirmBtn) {
@@ -432,11 +375,11 @@ const PosApp = {
             const orders = Array.isArray(data) ? data : (data.items || []);
             const match = reference ? orders.find((o) => String(o.client_reference || '') === String(reference)) : null;
             if (match) {
-                if (match.status === 'created' || match.status === 'draft') {
+                if (this.isDraftOrder(match)) {
                     this.announce(this.t('pos-draft-pending', 'The sale is still pending and has not been finalized.'), 'alert');
                     return;
                 }
-                this.markSold(match.id);
+                this.markSold(match.id, match);
                 return;
             }
             this.state.pendingOrder = null;
@@ -447,7 +390,7 @@ const PosApp = {
         }
     },
 
-    markSold(orderId) {
+    markSold(orderId, order) {
         const key = String(orderId || 'pending');
         if (this.state.receiptFor === key) return;
         this.state.receiptFor = key;
@@ -477,7 +420,6 @@ const PosApp = {
         this.state.cart = [];
         this.renderCart();
     },
-
     announce(text, kind) {
         const el = document.getElementById('pos-live-status');
         if (!el) return;
