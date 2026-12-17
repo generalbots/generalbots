@@ -106,6 +106,7 @@
     if (ctx.projectName) out.projectName = ctx.projectName;
     if (ctx.branch) out.branch = ctx.branch;
     if (ctx.file) out.file = ctx.file;
+    if (typeof ctx.recheck === "function") out.recheck = ctx.recheck;
     if (ctx.notes) {
       out.notes = ctx.notes;
       out.notesKey = ctx.notesKey || out.source;

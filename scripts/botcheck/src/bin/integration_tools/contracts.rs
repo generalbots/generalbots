@@ -198,15 +198,42 @@ pub fn any_of(root: &Path, rel: &str, needles: &[&str]) -> Result<bool, String> 
     Ok(needles.iter().any(|needle| text.contains(needle)))
 }
 
-pub fn evaluate_all(root: &Path) -> Result<BTreeMap<u32, Vec<(&'static str, bool)>>, String> {
+pub fn evaluate_check(root: &Path, check: &ContractCheck) -> Result<bool, String> {
+    let text = read_rel(root, check.rel)?;
+    Ok(check.needles.iter().all(|needle| text.contains(needle)))
+}
+
+/// Evaluate only the selected issues, reading their files and nothing else.
+/// An unreadable required fixture stays attached to its own check as `Err`.
+pub fn evaluate_selected(
+    root: &Path,
+    registry: &BTreeMap<u32, Vec<ContractCheck>>,
+    issues: &[u32],
+) -> BTreeMap<u32, Vec<(&'static str, Result<bool, String>)>> {
     let mut evaluated = BTreeMap::new();
-    for (issue, issue_checks) in checks() {
+    for issue in issues {
+        let Some(issue_checks) = registry.get(issue) else {
+            continue;
+        };
         let mut rows = Vec::new();
         for check in issue_checks {
-            let ok = all_of(root, check.rel, check.needles)?;
-            rows.push((check.label, ok));
+            rows.push((check.label, evaluate_check(root, check)));
         }
-        evaluated.insert(issue, rows);
+        evaluated.insert(*issue, rows);
+    }
+    evaluated
+}
+
+pub fn evaluate_all(root: &Path) -> Result<BTreeMap<u32, Vec<(&'static str, bool)>>, String> {
+    let registry = checks();
+    let issues: Vec<u32> = registry.keys().copied().collect();
+    let mut evaluated = BTreeMap::new();
+    for (issue, rows) in evaluate_selected(root, &registry, &issues) {
+        let mapped = rows
+            .into_iter()
+            .map(|(label, outcome)| (label, outcome.unwrap_or(false)))
+            .collect();
+        evaluated.insert(issue, mapped);
     }
     Ok(evaluated)
 }
@@ -231,19 +258,24 @@ fn parse_issue_arg(args: &[String]) -> Result<Option<u32>, ()> {
 }
 
 pub fn run_contracts(root: &Path, args: &[String]) -> Result<ExitCode, String> {
-    let _ = any_of;
     let issue = match parse_issue_arg(args) {
         Ok(value) => value,
         Err(()) => return Ok(ExitCode::from(2)),
     };
-    let evaluated = evaluate_all(root)?;
+    let registry = checks();
     let issues: Vec<u32> = match issue {
         Some(value) => vec![value],
-        None => evaluated.keys().copied().collect(),
+        None => registry.keys().copied().collect(),
     };
+    let selected: Vec<u32> = issues
+        .iter()
+        .copied()
+        .filter(|current| registry.contains_key(current))
+        .collect();
+    let evaluated = evaluate_selected(root, &registry, &selected);
     let mut failed = 0usize;
     for current in &issues {
-        let checks = match evaluated.get(current) {
+        let checks = match registry.get(current) {
             Some(value) => value,
             None => {
                 println!("FAIL #{current}: no contract registered");
@@ -251,17 +283,52 @@ pub fn run_contracts(root: &Path, args: &[String]) -> Result<ExitCode, String> {
                 continue;
             }
         };
-        let bad: Vec<&str> = checks
-            .iter()
-            .filter(|(_, ok)| !*ok)
-            .map(|(label, _)| *label)
-            .collect();
+        let rows = match evaluated.get(current) {
+            Some(value) => value,
+            None => {
+                println!("FAIL #{current}: contract was not evaluated");
+                failed += 1;
+                continue;
+            }
+        };
+        let mut labels = Vec::new();
+        let mut bad: Vec<String> = Vec::new();
+        for (check, row) in checks.iter().zip(rows.iter()) {
+            let label = row.0;
+            labels.push(label);
+            match &row.1 {
+                Ok(true) => println!("PASS #{current} [{}] {}: {label}", check.rel, check.label),
+                Ok(false) => {
+                    println!("FAIL #{current} [{}] {}: {label}", check.rel, check.label);
+                    bad.push(format!("{label} ({} missing required text)", check.rel));
+                }
+                Err(error) => {
+                    println!(
+                        "FAIL #{current} [{}] {}: {label}: {error}",
+                        check.rel, check.label
+                    );
+                    bad.push(format!(
+                        "{label} ({} unreadable fixture: {error})",
+                        check.rel
+                    ));
+                }
+            }
+        }
+        println!(
+            "RAN #{current}: {} check(s): {}",
+            labels.len(),
+            labels.join("; ")
+        );
         if bad.is_empty() {
             println!("PASS #{current}: {} source-contract checks", checks.len());
         } else {
             failed += 1;
             println!("FAIL #{current}: {}", bad.join("; "));
         }
+    }
+    if issues.is_empty() {
+        println!("FAIL: no contract issues selected");
+        failed += 1;
     }
     let result = if failed == 0 { "PASS" } else { "FAIL" };
     println!("RESULT: {result} issues={} failed={failed}", issues.len());
@@ -297,6 +364,55 @@ mod tests {
         assert!(any_of(&root, "sample.txt", &["missing", "beta"])?);
         assert!(!any_of(&root, "sample.txt", &["missing", "absent"])?);
         assert_eq!(read_rel(&root, "missing.txt"), Err("cannot read missing.txt".to_string()));
+        let _ = fs::remove_dir_all(&root);
+        Ok(())
+    }
+
+    #[test]
+    fn selection_reads_only_the_requested_issue_and_reports_missing_fixtures() -> Result<(), String> {
+        let root = temp_dir("contracts_selected")?;
+        fs::write(root.join("selected.txt"), "alpha beta").map_err(|e| e.to_string())?;
+        let mut registry = BTreeMap::new();
+        registry.insert(
+            1,
+            vec![ContractCheck {
+                label: "selected check",
+                rel: "selected.txt",
+                needles: &["alpha"],
+            }],
+        );
+        registry.insert(
+            2,
+            vec![ContractCheck {
+                label: "unrelated missing check",
+                rel: "missing.txt",
+                needles: &["alpha"],
+            }],
+        );
+        let selected = evaluate_selected(&root, &registry, &[1]);
+        assert_eq!(
+            selected.get(&1).map(|rows| rows.len()),
+            Some(1),
+            "selected issue is evaluated"
+        );
+        let selected_ok = selected
+            .get(&1)
+            .and_then(|rows| rows.first())
+            .map(|(_, outcome)| matches!(outcome, Ok(true)))
+            == Some(true);
+        assert!(selected_ok, "selected check passes");
+        assert!(
+            !selected.contains_key(&2),
+            "unrelated issue is not read"
+        );
+        let missing = evaluate_selected(&root, &registry, &[2]);
+        assert!(
+            matches!(
+                missing.get(&2).and_then(|rows| rows.first()),
+                Some((_, Err(_)))
+            ),
+            "missing fixture in a selected check is reported as a failure"
+        );
         let _ = fs::remove_dir_all(&root);
         Ok(())
     }

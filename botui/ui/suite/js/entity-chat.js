@@ -308,6 +308,7 @@
                 file: meta.file || ""
             };
         }
+        if (typeof opts.recheck === "function") payload.recheck = opts.recheck;
         const notes = notesLine(opts.notes);
         if (notes.text) {
             payload.notes = notes.text;

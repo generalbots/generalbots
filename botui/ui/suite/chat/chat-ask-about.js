@@ -304,6 +304,7 @@
       projectName: String(payload.projectName || entity.projectName || ""),
       branch: String(payload.branch || entity.branch || ""),
       file: String(payload.file || entity.file || ""),
+      recheck: typeof payload.recheck === "function" ? payload.recheck : null,
       notes: bound.notes || "",
       notesKey: bound.notesKey || "",
       return: readReturn(),
@@ -412,8 +413,13 @@
   function review() {
     if (!STATE.ctx) return null;
     if (window.GBChatAskNotes) return window.GBChatAskNotes.review(STATE.ctx);
-    return { source: STATE.ctx.source || "", context: STATE.ctx.excerpt || "",
+    var snapshot = { source: STATE.ctx.source || "", context: STATE.ctx.excerpt || "",
       question: STATE.ctx.question || "", crossApp: STATE.ctx.crossApp === true };
+    ["projectId", "projectName", "branch", "file"].forEach(function (key) {
+      if (STATE.ctx[key]) snapshot[key] = STATE.ctx[key];
+    });
+    if (typeof STATE.ctx.recheck === "function") snapshot.recheck = STATE.ctx.recheck;
+    return snapshot;
   }
 
   window.GBChatAskAbout = {
