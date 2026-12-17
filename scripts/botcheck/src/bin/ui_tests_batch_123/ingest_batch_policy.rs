@@ -1,4 +1,4 @@
-use super::ingest_model::FIXED_ISO;
+use super::ingest_model::{FIXED_ISO, TYPES};
 use super::ingest_state::{empty_state, status_label, summary_text, BatchSummary};
 use super::support::{read, require_text};
 

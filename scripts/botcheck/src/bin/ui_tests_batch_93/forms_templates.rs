@@ -135,25 +135,25 @@ static TEMPLATES: [Template; 5] = [
         id: "letter",
         name_key: "docs-forms-template-letter",
         name_fallback: "Formal letter",
-        blocks: &LETTER_BLOCKS[..],
+        blocks: &LETTER_BLOCKS,
     },
     Template {
         id: "meeting",
         name_key: "docs-forms-template-meeting",
         name_fallback: "Meeting notes",
-        blocks: &MEETING_BLOCKS[..],
+        blocks: &MEETING_BLOCKS,
     },
     Template {
         id: "report",
         name_key: "docs-forms-template-report",
         name_fallback: "Project report",
-        blocks: &REPORT_BLOCKS[..],
+        blocks: &REPORT_BLOCKS,
     },
     Template {
         id: "invoice",
         name_key: "docs-forms-template-invoice",
         name_fallback: "Invoice",
-        blocks: &INVOICE_BLOCKS[..],
+        blocks: &INVOICE_BLOCKS,
     },
 ];
 

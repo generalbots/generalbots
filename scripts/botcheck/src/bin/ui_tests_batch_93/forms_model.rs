@@ -1,7 +1,7 @@
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-use super::forms_controls::{self, Control, OptionsInput, PatchValue};
+use super::forms_forms_controls::{self, Control, OptionsInput, PatchValue};
 use super::forms_state::{
     default_state, load_state_value, state_to_json, Banner, FormsState, StatusRegion,
 };
@@ -138,14 +138,14 @@ impl FormsModel {
         if !has_host {
             return None;
         }
-        let descriptor = controls::create(
+        let descriptor = forms_controls::create(
             Some(type_id),
-            controls::ControlOptions {
-                label: Some(controls::type_name(type_id)),
-                ..controls::ControlOptions::default()
+            forms_controls::ControlOptions {
+                label: Some(forms_controls::type_name(type_id)),
+                ..forms_controls::ControlOptions::default()
             },
         );
-        let html = format!("<p>{}</p>", controls::render(&descriptor));
+        let html = format!("<p>{}</p>", forms_controls::render(&descriptor));
         self.insertions.push(("beforeend".to_string(), html));
         self.state.controls = vec![descriptor.clone()];
         self.persist();
@@ -167,7 +167,7 @@ impl FormsModel {
             Some(index) => index,
             None => return false,
         };
-        let mut merged = match controls::parse_from_attributes(&host[index]) {
+        let mut merged = match forms_controls::parse_from_attributes(&host[index]) {
             Some(control) => control,
             None => return false,
         };
@@ -189,8 +189,8 @@ impl FormsModel {
                 _ => {}
             }
         }
-        host[index] = controls::to_attr_map(&merged);
-        self.state.controls = controls::sync_from_dom(host);
+        host[index] = forms_controls::to_attr_map(&merged);
+        self.state.controls = forms_controls::sync_from_dom(host);
         self.persist();
         true
     }

@@ -1,6 +1,6 @@
 //! Minimal editor toolbar fixture mirroring the command palette offline harness.
 
-use super::palette_model::{rank, App, Command, LocalCommand, RankOptions, RankRow, RowKind};
+use super::palette_model::{rank, row_html, App, Command, LocalCommand, RankOptions, RankRow, RowKind};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct OfficeControl {

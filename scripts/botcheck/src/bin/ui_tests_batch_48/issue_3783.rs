@@ -54,7 +54,7 @@ fn shipped_contracts() {
     );
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Focus {
     Composer,
     Preview,
@@ -198,7 +198,7 @@ fn issue_3783_existing_draft_opens_preview_and_keep_writing_preserves_it() {
     assert!(ui.focus != Focus::Composer, "focus moves to the preview, not the draft");
     let preview = match ui.preview.as_ref() {
         Some(value) => value,
-        None => panic!("expected preview"),
+        None => { assert!(false, "expected preview"); loop {} },
     };
     assert_eq!(preview.prompt, ACTION_TEXT, "the preview names the exact prompt");
     assert!(

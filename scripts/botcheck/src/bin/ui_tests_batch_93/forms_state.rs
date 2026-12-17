@@ -61,7 +61,7 @@ pub fn substitute(text: &str, params: Option<&BTreeMap<String, String>>) -> Stri
             Err(_) => continue,
         };
         out = rx
-            .replace_all(&out, |_| value.to_string())
+            .replace_all(&out, |_: &regex::Captures<'_>| value.to_string())
             .to_string();
     }
     out

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+#[derive(Clone, Debug)]
 struct Worksheet {
     name: String,
     amounts: Vec<f64>,
@@ -273,12 +274,12 @@ impl PivotApp {
         let total: f64 = {
             let book = self
                 .sheet(&body.sheet_id)
-                .unwrap_or_else(|| panic!("mock server has sheet {}", body.sheet_id));
+                .unwrap_or_else(|| { assert!(false, "mock server has sheet {}", body.sheet_id); loop {} });
             assert_eq!(book.id, body.sheet_id, "mock book matches the request");
             let worksheet = book
                 .worksheets
                 .get(body.worksheet_index)
-                .unwrap_or_else(|| panic!("mock server has worksheet {}", body.worksheet_index));
+                .unwrap_or_else(|| { assert!(false, "mock server has worksheet {}", body.worksheet_index); loop {} });
             if !body.worksheet_name.is_empty() {
                 assert_eq!(
                     body.worksheet_name, worksheet.name,

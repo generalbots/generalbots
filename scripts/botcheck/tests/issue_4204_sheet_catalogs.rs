@@ -79,7 +79,7 @@ fn placeholders(value: &str) -> Vec<String> {
             None => break,
         };
         let name = &after[..close];
-        if !name.is_empty() && !names.iter().any(|existing| existing.as_str() == name) {
+        if !name.is_empty() && !names.iter().any(|existing: &String| existing.as_str() == name) {
             names.push(name.to_string());
         }
         rest = &after[close + 1..];

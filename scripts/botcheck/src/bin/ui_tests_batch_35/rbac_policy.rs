@@ -2,6 +2,7 @@ use regex::Regex;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
+pub(crate) const ALIASES: &[(&str, &str)] = &[];
 pub(crate) const VERSION: i64 = 1;
 pub(crate) const OPERATIONS: &[&str] = &["read", "add", "edit", "delete", "share", "bulk", "export", "ai"];
 pub(crate) const DISPOSITIONS: &[&str] = &["public", "authenticated", "role", "inherited", "context_required", "inapplicable"];
@@ -125,11 +126,14 @@ pub(crate) struct Policy {
 fn regex(pattern: &str) -> Regex {
     match Regex::new(pattern) {
         Ok(regex) => regex,
-        Err(error) => panic!("regex {pattern}: {error}"),
+        Err(error) => {
+            assert!(false, "regex {pattern}: {error}");
+            loop {}
+        }
     }
 }
 
-fn between(source: &str, start: &str, end: &str) -> &str {
+fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
     let Some(at) = source.find(start) else { return ""; };
     let from = at + start.len();
     match source[from..].find(end) {
