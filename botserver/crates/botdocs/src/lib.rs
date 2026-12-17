@@ -10,6 +10,7 @@ pub mod collaboration;
 pub mod doc_format_gate;
 pub mod docx_fidelity;
 pub mod docx_patch;
+pub mod docx_render_compare;
 pub mod docx_table;
 pub mod export_isolation;
 pub mod handlers_api;

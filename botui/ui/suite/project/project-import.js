@@ -338,9 +338,19 @@ function showUnsupportedMppImportNotice(detail) {
 }
 
 function projectImportIsNativeMpp(file) {
+    if (window.GBProjectMpp && typeof window.GBProjectMpp.isMppFile === "function") {
+        return window.GBProjectMpp.isMppFile(file);
+    }
     const name = String((file && file.name) || '').toLowerCase();
     const type = String((file && file.type) || '').toLowerCase();
     return /\.mpp$/.test(name) || type === 'application/vnd.ms-project';
+}
+
+function projectImportCanReadMpp(file) {
+    if (window.GBProjectMpp && typeof window.GBProjectMpp.canOpen === "function") {
+        return window.GBProjectMpp.canOpen(file);
+    }
+    return projectImportIsNativeMpp(file);
 }
 
 function projectImportLooksUnsupportedMpp(detail) {
@@ -361,16 +371,17 @@ async function handleImportFile(input) {
     const file = input.files && input.files[0];
     if (!file) return;
 
-    if (projectImportIsNativeMpp(file) && input.getAttribute('data-allow-mpp') !== '1') {
+    if (projectImportCanReadMpp(file) && input.getAttribute('data-allow-mpp') !== '1') {
         input.value = '';
         showUnsupportedMppImportNotice();
         return;
     }
 
+    // #4267 — every import, including a new project without a current
+    // selection, is previewed before it is committed. Cancel in the preview
+    // closes without uploading or changing the current selection.
     if (window.ProjectImportRevision &&
-        typeof window.ProjectImportRevision.offerMode === 'function' &&
-        typeof currentProjectId !== 'undefined' && currentProjectId &&
-        typeof projectIsLoaded === 'function' && projectIsLoaded()) {
+        typeof window.ProjectImportRevision.offerMode === 'function') {
         window.ProjectImportRevision.offerMode(file, input, function () {
             performImportFile(file, input);
         });
@@ -382,7 +393,7 @@ async function handleImportFile(input) {
 async function performImportFile(file, input) {
     if (!file) return;
 
-    if (projectImportIsNativeMpp(file) && input.getAttribute('data-allow-mpp') !== '1') {
+    if (projectImportCanReadMpp(file) && input.getAttribute('data-allow-mpp') !== '1') {
         input.value = '';
         showUnsupportedMppImportNotice();
         return;
@@ -433,7 +444,7 @@ async function performImportFile(file, input) {
                 });
             }
             return resp.json().catch(function () { return {}; }).then(function (err) {
-                if (projectImportLooksUnsupportedMpp(err.error)) {
+                if (projectImportIsNativeMpp(file) || projectImportLooksUnsupportedMpp(err.error)) {
                     input.value = '';
                     showUnsupportedMppImportNotice(err.error);
                 } else {

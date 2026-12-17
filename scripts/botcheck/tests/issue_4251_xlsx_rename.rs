@@ -142,6 +142,89 @@ fn finance_workbook_rename_rewrites_all_nine_chart_formulas() {
 }
 
 #[test]
+fn rename_back_restores_every_chart_part_byte_for_byte() {
+    let fixture = root().join("bottest/tests/fixtures/office-fidelity/Painel_Financeiro_Completo.xlsx");
+    let bytes = fs::read(&fixture).expect("finance workbook fixture");
+    let mut entries = fixture_entries(&bytes);
+    let chart1_before = entry_bytes(&entries, "xl/charts/chart1.xml");
+    let chart2_before = entry_bytes(&entries, "xl/charts/chart2.xml");
+    let chart3_before = entry_bytes(&entries, "xl/charts/chart3.xml");
+    let chart4_before = entry_bytes(&entries, "xl/charts/chart4.xml");
+    let workbook_before = entry_bytes(&entries, "xl/workbook.xml");
+
+    xlsx_rename::rename_sheet_references(
+        &mut entries,
+        &[("Pivot Mensal".to_string(), "Monthly Totals".to_string())],
+    )
+    .expect("rename to Monthly Totals");
+    xlsx_rename::rename_sheet_references(
+        &mut entries,
+        &[("Monthly Totals".to_string(), "Pivot Mensal".to_string())],
+    )
+    .expect("rename back to Pivot Mensal");
+
+    assert_eq!(
+        entry_bytes(&entries, "xl/charts/chart1.xml"),
+        chart1_before,
+        "chart1 must return to its original nine-checked formulas and styling"
+    );
+    assert_eq!(entry_bytes(&entries, "xl/charts/chart2.xml"), chart2_before);
+    assert_eq!(entry_bytes(&entries, "xl/charts/chart3.xml"), chart3_before);
+    assert_eq!(entry_bytes(&entries, "xl/charts/chart4.xml"), chart4_before);
+    assert_eq!(entry_bytes(&entries, "xl/workbook.xml"), workbook_before);
+    assert_eq!(
+        formula_bodies(&entry_text(&entries, "xl/charts/chart1.xml")),
+        vec![
+            "'Pivot Mensal'!B4",
+            "'Pivot Mensal'!$A$5:$A$28",
+            "'Pivot Mensal'!$B$5:$B$28",
+            "'Pivot Mensal'!C4",
+            "'Pivot Mensal'!$A$5:$A$28",
+            "'Pivot Mensal'!$C$5:$C$28",
+        ],
+        "chart1 round-trip formulas"
+    );
+}
+
+#[test]
+fn stale_chart_reference_fails_even_with_plausible_cached_points() {
+    let stale = concat!(
+        r#"<chartSpace xmlns="http://schemas.openxmlformats.org/drawingml/2006/chart"><chart><plotArea><barChart>"#,
+        r#"<ser><cat><numRef><f>'Monthly Totals'!$A$5:$A$28</f><numCache><ptCount val="2"/>"#,
+        r#"<pt idx="0"><v>1</v></pt><pt idx="1"><v>2</v></pt></numCache></numRef></cat>"#,
+        r#"<val><numRef><f>'Pivot Mensal'!$B$5:$B$28</f><numCache><ptCount val="2"/>"#,
+        r#"<pt idx="0"><v>10</v></pt><pt idx="1"><v>20</v></pt></numCache></numRef></val></ser>"#,
+        r#"</barChart></plotArea></chart></chartSpace>"#
+    );
+    let entries = vec![("xl/charts/chart1.xml".to_string(), stale.as_bytes().to_vec())];
+    let error = xlsx_rename::validate_chart_sheet_references(
+        &entries,
+        &["Monthly Totals".to_string()],
+    )
+    .expect_err("a stale local chart sheet reference must be rejected");
+    assert!(error.contains("xl/charts/chart1.xml"), "{error}");
+    assert!(error.contains("Pivot Mensal"), "{error}");
+    assert!(error.contains("does not exist"), "{error}");
+
+    let safe = concat!(
+        r#"<chartSpace xmlns="http://schemas.openxmlformats.org/drawingml/2006/chart"><chart><plotArea><barChart>"#,
+        r#"<ser><cat><numRef><f>'Monthly Totals'!$A$5:$A$28</f></numRef></cat>"#,
+        r#"<val><numRef><f>'Monthly Totals'!$B$5:$B$28</f></numRef></val></ser>"#,
+        r#"<ser><cat><strRef><f>'[Other.xlsx]Pivot Mensal'!$A$5:$A$28</f></strRef></cat>"#,
+        r#"<val><numRef><f>'Monthly Totals'!$C$5:$C$28</f><numCache><ptCount val="0"/></numCache></numRef></val></ser>"#,
+        r#"</barChart></plotArea></chart></chartSpace>"#
+    );
+    let safe_entries = vec![("xl/charts/chart2.xml".to_string(), safe.as_bytes().to_vec())];
+    xlsx_rename::validate_chart_sheet_references(&safe_entries, &["Monthly Totals".to_string()])
+        .expect("external workbook references are not local sheet references");
+
+    let literal = r#"<chartSpace><chart><plotArea><barChart><ser><val><numRef><f>"Pivot Mensal!"</f></numRef></val></ser></barChart></plotArea></chart></chartSpace>"#;
+    let literal_entries = vec![("xl/charts/chart3.xml".to_string(), literal.as_bytes().to_vec())];
+    xlsx_rename::validate_chart_sheet_references(&literal_entries, &["Monthly Totals".to_string()])
+        .expect("a string literal is not a sheet reference");
+}
+
+#[test]
 fn apostrophe_rename_preserves_strings_foreign_refs_and_similar_tabs() {
     let worksheet = concat!(
         r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
@@ -306,8 +389,17 @@ fn complete_save_path_forwards_renames_into_chart_patch_and_model_refs() {
         "rename reference rewrite stays in the save path"
     );
     assert!(
-        passthrough.contains("patch_chart_entries(&mut entries, sheet, &resolution.renames())?;"),
+        passthrough.contains("patch_chart_entries(&mut entries, sheet, &renames)?;"),
         "chart patch must receive the rename map"
+    );
+    assert!(
+        passthrough.contains("validate_chart_sheet_references(&entries, &sheet_names)?;"),
+        "rename saves must reject stale local chart references"
+    );
+    let worksheets = read_repo("botserver/crates/botsheet/src/handlers/worksheets.rs");
+    assert!(
+        worksheets.contains("rename_worksheet_model(&mut sheet, idx, name)"),
+        "the rename endpoint must propagate the rename into the live model"
     );
     let chart_patch = read_repo("botserver/crates/botsheet/src/storage/xlsx_chart_patch.rs");
     assert!(

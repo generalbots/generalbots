@@ -124,15 +124,38 @@
     return columns;
   }
 
-  function structuredValues(node, ctx) {
-    var ws = resolveSheet(node.sheet);
-    if (!ws || !Array.isArray(ws.tables)) return null;
+  function tableEntry(node) {
     var wantedTable = String(node.table || "").toLowerCase();
-    var table = null;
-    for (var i = 0; i < ws.tables.length; i++) {
-      if (String(ws.tables[i].name || "").toLowerCase() === wantedTable) { table = ws.tables[i]; break; }
+    var preferred = [];
+    if (node.sheet) {
+      var named = resolveSheet(node.sheet);
+      if (named) preferred.push(named);
+    } else {
+      var current = worksheet();
+      if (current) preferred.push(current);
     }
-    if (!table) return null;
+    var doc = sheetDoc();
+    var list = doc && Array.isArray(doc.worksheets) ? doc.worksheets : [];
+    for (var i = 0; i < list.length; i++) {
+      if (preferred.indexOf(list[i]) < 0) preferred.push(list[i]);
+    }
+    for (var s = 0; s < preferred.length; s++) {
+      var ws = preferred[s];
+      if (!ws || !Array.isArray(ws.tables)) continue;
+      for (var t = 0; t < ws.tables.length; t++) {
+        if (String(ws.tables[t].name || "").toLowerCase() === wantedTable) {
+          return { table: ws.tables[t], ws: ws };
+        }
+      }
+    }
+    return null;
+  }
+
+  function structuredValues(node, ctx) {
+    var entry = tableEntry(node);
+    if (!entry) return null;
+    var table = entry.table;
+    var ws = entry.ws;
     var columns = tableColumns(table, ws);
     var wantedColumn = String(node.column || "").toLowerCase();
     var colIndex = -1;
@@ -302,10 +325,12 @@
     if (!rule || rule.validation_type !== "list") return null;
     var ws = wsOverride || worksheet();
     var raw = rule.value1;
-    if (raw === null || raw === undefined || String(raw).trim() === "") {
+    var source = rule.list_expression !== null && rule.list_expression !== undefined &&
+      String(rule.list_expression).trim() !== "" ? rule.list_expression : raw;
+    if (source === null || source === undefined || String(source).trim() === "") {
       return Array.isArray(rule.allowed_values) ? rule.allowed_values.slice() : null;
     }
-    var expression = String(raw).trim();
+    var expression = String(source).trim();
     var literal = literalValues(expression);
     if (literal) return literal;
     var trimmed = expression.charAt(0) === "=" ? expression.slice(1).trim() : expression;

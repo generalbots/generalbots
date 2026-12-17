@@ -71,7 +71,12 @@ tasks by unique ID (including renamed tasks, changed duration, signed lag,
 hierarchy, shifts, resource assignments, actuals, baselines and custom field
 values), recalculates with matching options to the same driving path and
 finish, reopens in General Bots, and an independent reader confirms a native
-OLE/CFB container rather than XML or a byte-for-byte copy of the source.
+OLE/CFB container rather than XML or a byte-for-byte copy of the source. The
+capability response publishes `version_results` per MPP generation (MPP12
+through MPP19 are currently `unavailable` with `write: false`). The executable
+verification contract lives in `export/mpp_roundtrip.rs`: an independent
+container reader, the unique-ID comparison, and the save-copy delivery seam
+that rejects renamed XML, non-project containers and unchanged source bytes.
 
 ---
 

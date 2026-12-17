@@ -1,10 +1,12 @@
 //! Slide add/delete/reorder through the preserve path (#3268): the package is
 //! patched by part surgery and every other part keeps its bytes.
 
+use super::issue_4259_fixture::duplicate_title_deck;
 use super::preserve::{preserve_pptx, PreservedPptx};
 use super::test_support::{
     full_deck, has_part, model, model_with, part, raw_entry, shape, source_of, text_box,
 };
+use super::{load_pptx, model_slides};
 
 const SLIDE1: &str = "ppt/slides/slide1.xml";
 const SLIDE2: &str = "ppt/slides/slide2.xml";
@@ -162,4 +164,25 @@ fn a_new_slide_with_embedded_media_is_refused() {
         }
         other => panic!("a new slide cannot carry media parts here: {other:?}"),
     }
+}
+
+#[test]
+fn duplicate_review_slides_keep_comment_custom_show_shared_media_and_hyperlink_on_survivor() {
+    let original = duplicate_title_deck();
+    let source = source_of(&original);
+    let mut model = model_slides(&load_pptx(&original).expect("import"));
+    model.remove(0);
+    let patched = preserved(&original, &model);
+
+    assert_eq!(source.slides[0].texts, vec!["Review".to_string()]);
+    assert!(part(&patched, "ppt/slides/slide2.xml").contains("Review"));
+    assert!(part(&patched, "ppt/comments/comment2.xml").contains("B comment"));
+    let slide_rels = part(&patched, "ppt/slides/_rels/slide2.xml.rels");
+    assert!(slide_rels.contains("https://example.invalid/slide-b"));
+    assert!(slide_rels.contains("imageShared.png"));
+    assert!(has_part(&patched, "ppt/media/imageShared.png"));
+    assert!(!has_part(&patched, "ppt/media/imageA.png"));
+    let presentation = part(&patched, "ppt/presentation.xml");
+    assert!(presentation.contains("custShow") && presentation.contains("Review Show"));
+    assert!(!presentation.contains("r:id=\"rId2\""));
 }

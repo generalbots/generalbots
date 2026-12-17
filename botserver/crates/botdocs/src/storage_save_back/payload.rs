@@ -247,9 +247,13 @@ pub async fn save_with_write_back(
                 .write(&policy, &plan)
                 .await
                 .map_err(SaveBackError::into_response)?;
-            if plan.content_type == DOCX_CONTENT_TYPE {
+            if plan.content_type == DOCX_CONTENT_TYPE
+                && plan.fidelity != SaveFidelity::Regenerated
+            {
                 // Keep the durable sibling in step with what the source now
-                // holds, so exports no longer fall back to a rebuild.
+                // holds, so exports no longer fall back to a rebuild. An
+                // explicit lower-fidelity rebuild writes a distinct Drive copy
+                // (#4255); the recoverable sibling package stays untouched.
                 if let Err(error) = crate::storage_docx_source::persist_original_docx(
                     state,
                     user_id,

@@ -207,6 +207,18 @@ pub async fn export_project(
                         serde_json::to_value(&error).unwrap_or(serde_json::Value::Null);
                     return Ok((StatusCode::BAD_GATEWAY, Json(payload)).into_response());
                 }
+                if let Err(reason) =
+                    export::read_native_mpp_independently(&generated)
+                {
+                    let payload = serde_json::json!({
+                        "error": "not_native_mpp",
+                        "format": "mpp",
+                        "message": export::mpp::MPP_NATIVE_WRITE_REASON,
+                        "reason": reason,
+                        "source_bytes_preserved": true,
+                    });
+                    return Ok((StatusCode::BAD_GATEWAY, Json(payload)).into_response());
+                }
                 return Ok(download_bytes_response(
                     "application/vnd.ms-project",
                     &format!("{base}.mpp"),

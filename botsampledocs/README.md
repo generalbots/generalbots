@@ -6,7 +6,7 @@ claim compatibility for a format as a whole. Each file is reported separately
 with its own pinned hash, structure, deterministic edit, allowed delta and
 native reference status.
 
-Revision: `2026-12-16.1` (schema version `1`).
+Revision: `2026-12-17.1` (schema version `1`).
 
 ## Pinned complex starters
 
@@ -62,8 +62,10 @@ cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- 
   --original /path/to/originals --roundtrip /path/to/roundtrips \
   --json /tmp/office-fidelity-certification.json
 
-# Run the three permanent negative controls (changed header, wrong formula
-# with stale cache, swapped picture targets) plus harmless packaging controls.
+# Run the permanent negative controls (changed header, wrong formula
+# with stale cache, follower-only shared formula, swapped picture targets,
+# wrong-owner notes/comments, same-named cross-master layout redirect) plus
+# harmless packaging controls.
 cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- \
   negative-controls --manifest botsampledocs/manifest.json --root .
 
@@ -79,8 +81,20 @@ The permanent negative controls are also exercised by
 - `NEG-DOCX-CHANGED-HEADER`: `word/header1.xml` `FIN-204` → `FIN-999`.
 - `NEG-XLSX-WRONG-FORMULA`: `sheet1.xml` `F7` `D7-E7` → `D7+E7`, cached `0`
   unchanged (stale cache; 24 − 24 = 0 versus 24 + 24 = 48).
+- `NEG-XLSX-FOLLOWER-ONLY`: `sheet1.xml` removes D5's shared master
+  expression, leaving E5 as an expressionless `t="shared" si="0"` follower.
 - `NEG-PPTX-SWAPPED-PICTURES`: swap `../media/image5.jpg` and
   `../media/image2.jpg` only in `ppt/slides/_rels/slide6.xml.rels`.
+- `NEG-PPTX-WRONG-OWNER-NOTES` / `NEG-PPTX-WRONG-OWNER-COMMENTS`: swap the
+  notes or comment relationship targets between two slides with identical
+  visible `Review` text.
+- `NEG-PPTX-LAYOUT-REDIRECT`: redirect slide 1 from its master's `Title Only`
+  layout (`slideLayout1.xml`) to the same-named layout on the other master
+  (`slideLayout4.xml`). Slide XML, text and object counts stay identical, so
+  only the relationship graph diagnostic rejects it at threshold `1`.
+  Paired native PowerPoint renders and live #4247 comparison evidence remain
+  blocked until desktop PowerPoint is available; the offline control records
+  the relationship diff instead.
 
 ## Directory layout
 

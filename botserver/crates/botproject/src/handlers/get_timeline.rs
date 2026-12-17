@@ -477,6 +477,10 @@ pub async fn list_project_assignments(
         next_cursor,
     }))
 }
+#[cfg(test)]
+#[path = "get_timeline_mpp_tests.rs"]
+mod mpp_upload_tests;
+
 /// Import a project from an uploaded file (MS Project XML/MPP, CSV, JSON).
 /// Multipart fields: `file` (required) and optional `format` override.
 pub async fn import_project(
@@ -525,19 +529,62 @@ pub async fn import_project(
 
     let bytes = file_bytes.ok_or_else(|| bad_request("No file uploaded"))?;
 
-    // #2132 — the extension, the declared type and the magic bytes must agree.
-    let upload = match upload_policy::validate_upload(
-        UploadClass::ProjectImport,
+    let idempotency_key = headers
+        .get("Idempotency-Key")
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+    let result = import_project_upload_durable(
+        &service,
+        &user,
+        &headers,
         &filename,
         &content_type,
         &bytes,
+        explicit_format.as_deref(),
+        idempotency_key,
+    )
+    .await?;
+    let revision = result.project.revision;
+    let mut body = serde_json::to_value(&result).map_err(|error| {
+        log::warn!("project import response serialization failed: {error}");
+        bad_request("Import stored, but the response could not be encoded; reload the project list.")
+    })?;
+    if let Some(object) = body.as_object_mut() {
+        object.insert("durable".to_string(), serde_json::json!(true));
+        object.insert("revision".to_string(), serde_json::json!(revision));
+    }
+    Ok(Json(body))
+}
+
+/// #4267 — the single real upload pipeline shared by the HTTP handler and the
+/// compiled MPP fixture tests: upload-policy validation (extension, declared
+/// type, magic bytes and byte cap), format dispatch, decoder normalization,
+/// import limits and only then durable storage.
+pub(crate) async fn import_project_upload_durable(
+    service: &ProjectService,
+    user: &AuthenticatedUser,
+    headers: &axum::http::HeaderMap,
+    filename: &str,
+    content_type: &str,
+    bytes: &[u8],
+    explicit_format: Option<&str>,
+    idempotency_key: Option<String>,
+) -> Result<ImportResult, ApiError> {
+    // #2132 — the extension, the declared type and the magic bytes must agree.
+    let upload = match upload_policy::validate_upload(
+        UploadClass::ProjectImport,
+        filename,
+        content_type,
+        bytes,
     ) {
         Ok(upload) => upload,
-        Err(error) => return Err(upload_policy::rejection_json(&error, &headers)),
+        Err(error) => return Err(upload_policy::rejection_json(&error, headers)),
     };
     let filename = upload.filename;
 
-    let format = match explicit_format.as_deref().map(str::to_lowercase).as_deref() {
+    let format = match explicit_format.map(str::to_lowercase).as_deref() {
         Some("xml") | Some("ms_project_xml") => ImportFormat::MsProjectXml,
         Some("mpp") | Some("ms_project_mpp") => ImportFormat::MsProjectMpp,
         Some("csv") => ImportFormat::Csv,
@@ -545,15 +592,9 @@ pub async fn import_project(
         _ => format_from_filename(&filename),
     };
 
-    let idempotency_key = headers
-        .get("Idempotency-Key")
-        .and_then(|value| value.to_str().ok())
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string);
     let options = ImportOptions {
         format,
-        organization_id: user_org(&user),
+        organization_id: user_org(user),
         owner_id: user.user_id,
         idempotency_key,
         ..ImportOptions::default()
@@ -577,19 +618,5 @@ pub async fn import_project(
         bad_request(&error.message())
     })?;
 
-    match service.import_data_durable(result).await {
-        Ok(result) => {
-            let revision = result.project.revision;
-            let mut body = serde_json::to_value(&result).map_err(|error| {
-                log::warn!("project import response serialization failed: {error}");
-                bad_request("Import stored, but the response could not be encoded; reload the project list.")
-            })?;
-            if let Some(object) = body.as_object_mut() {
-                object.insert("durable".to_string(), serde_json::json!(true));
-                object.insert("revision".to_string(), serde_json::json!(revision));
-            }
-            Ok(Json(body))
-        }
-        Err(error) => Err(store_error(error)),
-    }
+    service.import_data_durable(result).await.map_err(store_error)
 }

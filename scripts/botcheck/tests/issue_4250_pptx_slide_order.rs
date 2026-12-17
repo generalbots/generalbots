@@ -131,6 +131,14 @@ fn slide_order_reads_the_manifest_with_namespace_aware_xml() {
     has(&xml, "let quote = xml[cursor..].chars().next().filter(|c| *c == '\"' || *c == '\\'');", "single and double quotes are accepted");
     has(&xml, "pub(crate) fn attr_in_ns", "r:id is resolved in the relationships namespace");
     has(&xml, "pub(crate) fn resolve_part_target", "relationship targets resolve relative to their source part");
+
+    let fixture = root()
+        .join("bottest")
+        .join("tests")
+        .join("fixtures")
+        .join("office-fidelity")
+        .join("Rice_and_Beans_Nutrition.pptx");
+    assert!(fixture.is_file(), "the 11-slide reference fixture must exist at {}", fixture.display());
 }
 
 #[test]
@@ -172,6 +180,58 @@ fn open_edit_save_tracks_persistent_slide_identity() {
         "fn relationship_id_attr(&self) -> Option<&str>",
         "master-chain presentation order also handles namespace aliases for r:id",
     );
+
+    // The old test only checked strings. The committed runtime regressions now
+    // open the real fixture and a 28-slide deck through import, preserve_pptx,
+    // cold reopen and second save under every legal manifest variant.
+    let support = read("botserver/crates/botslides/tests/pptx_slide_order_support/mod.rs");
+    let variants = read("botserver/crates/botslides/tests/pptx_slide_order.rs");
+    let identity = read("botserver/crates/botslides/tests/pptx_slide_order_identity.rs");
+    has(
+        &variants,
+        "bottest/tests/fixtures/office-fidelity/Rice_and_Beans_Nutrition.pptx",
+        "runtime regression opens the 11-slide fixture",
+    );
+    has(&variants, "FIXTURE_SHA256", "runtime regression pins the fixture identity");
+    has(
+        &variants,
+        "fn every_manifest_variant_keeps_eleven_slides_and_only_the_edit_changes()",
+        "runtime fixture test exercises every legal manifest variant",
+    );
+    has(
+        &variants,
+        "fn twenty_eight_slides_survive_every_variant_and_edit()",
+        "runtime 28-slide variant coverage is committed",
+    );
+    has(&variants, "\"WHY THIS PLATE\"", "the fixture edit changes a known text token");
+    has(&support, "load_pptx_preserving(variant)", "runtime test opens the variant package");
+    has(&support, "load_pptx(variant)", "runtime test imports the variant package");
+    has(&support, "PreservedPptx::Unchanged(bytes, report)", "no-edit save is exercised");
+    has(&support, "PreservedPptx::Patched(bytes, report)", "open/edit/save is exercised");
+    has(
+        &support,
+        "changed_parts(variant, &patched)",
+        "the runtime test asserts only the intended slide part changes",
+    );
+    has(
+        &support,
+        "PreservedPptx::Unchanged(second, report)",
+        "cold reopen and second save are exercised",
+    );
+    has(
+        &support,
+        "\"multiline_relationships\"",
+        "multiline Relationship elements are a variant",
+    );
+    has(
+        &identity,
+        "fn hidden_notes_hyperlinks_sections_and_custom_shows_survive_persistent_edits()",
+        "runtime identity scenario covers hidden flags, notes, hyperlinks, sections and custom shows",
+    );
+    has(&identity, "a:hlinkClick", "the runtime scenario retains a hyperlink");
+    has(&identity, "show=\\\"0\\\"", "the runtime scenario retains a hidden slide");
+    has(&identity, "<p14:sectionLst", "the runtime scenario retains sections");
+    has(&identity, "<p:custShowLst>", "the runtime scenario retains custom-show membership");
 }
 
 #[test]
@@ -212,5 +272,46 @@ fn regression_checks_cover_partial_missing_and_negative_manifests() {
         &preserve_export,
         "in_place: false,",
         "a regenerated recovery preview is never written in place over the source package",
+    );
+
+    let variants = read("botserver/crates/botslides/tests/pptx_slide_order.rs");
+    let identity = read("botserver/crates/botslides/tests/pptx_slide_order_identity.rs");
+    has(
+        &variants,
+        "fn partial_resolution_fails_while_a_missing_manifest_falls_back_to_file_names()",
+        "runtime partial resolution is covered separately from a fully missing manifest",
+    );
+    has(
+        &variants,
+        "missing presentation relationship",
+        "partial resolution names the bad relationship instead of shortening the deck",
+    );
+    has(
+        &variants,
+        "remove_part(&original, \"ppt/presentation.xml\")",
+        "fully missing presentation manifest fallback is covered at runtime",
+    );
+    has(
+        &identity,
+        "fn negative_copies_name_the_bad_reference_and_refuse_authoritative_writeback()",
+        "negative copies are exercised at runtime",
+    );
+    has(&identity, "missing_part", "a removed referenced slide part is a negative copy");
+    has(
+        &identity,
+        "duplicate_relationship_id",
+        "a duplicate relationship id is a negative copy",
+    );
+    has(&identity, "non_slide_target", "a non-slide target is a negative copy");
+    has(&identity, "assert!(exported.refused", "a corrupt source sets refused");
+    has(
+        &identity,
+        "Some(\"source_unreadable\")",
+        "a corrupt source reports source_unreadable",
+    );
+    has(
+        &identity,
+        "!exported.in_place",
+        "a recovery preview is never written in place",
     );
 }

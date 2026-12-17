@@ -108,6 +108,72 @@ fn protected_runs_keep_field_and_hidden_boundaries() {
 }
 
 #[test]
+fn field_display_recording_is_separate_from_save_refusal() {
+    let display = read("botserver/crates/botdocs/src/docx_fidelity/display.rs");
+    for marker in [
+        "pub struct UnsupportedDisplayRecord",
+        "pub fn record_unsupported_display",
+        "pub fn is_local_reference",
+        "pub fn attach_unsupported_display",
+        "local_reference",
+        "never executed",
+        "synthetic local references",
+    ] {
+        assert!(display.contains(marker), "display recording contract missing: {marker}");
+    }
+    let patch = read("botserver/crates/botdocs/src/docx_patch/mod.rs");
+    for marker in ["pub unsupported_display: Vec<crate::docx_fidelity::UnsupportedDisplayRecord>", "attach_unsupported_display"] {
+        assert!(patch.contains(marker), "patch display report missing: {marker}");
+    }
+}
+
+#[test]
+fn field_fixtures_cover_large_seed_companion_and_negative_cases() {
+    let dir = root().join("botserver/crates/botdocs/tests/fixtures/docx_fidelity");
+    let large = fs::read_to_string(dir.join("form_footnotes_equivalent.document.xml"))
+        .expect("form_footnotes equivalent seed");
+    assert_eq!(large.matches("<w:fldChar").count(), 178);
+    assert_eq!(large.matches("<w:bookmarkStart").count(), 36);
+    assert_eq!(large.matches("<w:tbl>").count(), 6);
+    assert_eq!(large.matches("<w:numPr>").count(), 10);
+    assert_eq!(large.matches("<w:footnoteReference").count(), 1);
+    let footnotes = fs::read_to_string(dir.join("form_footnotes_equivalent.footnotes.xml"))
+        .expect("seed footnotes part");
+    assert!(footnotes.contains("w:type=\"separator\""));
+    assert!(footnotes.contains("w:id=\"42\""));
+    let companion = fs::read_to_string(dir.join("field_codes_companion.document.xml"))
+        .expect("FieldCodes companion");
+    for marker in [
+        "w:fldSimple",
+        "w:fldLock=\"true\"",
+        "TERM-STALE-00",
+        "w:anchor=\"Term\"",
+        "w:footnoteReference",
+        "w:endnoteReference",
+        "w:vanish",
+        "w:txbxContent",
+        "BoxTerm",
+    ] {
+        assert!(companion.contains(marker), "companion fixture missing: {marker}");
+    }
+    let tests = format!(
+        "{}\n{}",
+        read("botserver/crates/botdocs/src/docx_fidelity_4257_tests.rs"),
+        read("botserver/crates/botdocs/src/docx_fidelity_4257_patch_tests.rs")
+    );
+    for marker in [
+        "form_footnotes_equivalent",
+        "field_codes_companion",
+        "table_footnotes",
+        "negative_copies_fail_for_separator_retarget_and_spanning_edits",
+        "companion_body_edit_preserves_fields_bookmarks_notes_and_parts",
+        "large_seed_retains_178_markers_36_bookmarks_and_footnote_target",
+    ] {
+        assert!(tests.contains(marker), "behavioural test contract missing: {marker}");
+    }
+}
+
+#[test]
 fn note_links_resolve_owning_parts_and_distinguish_separators() {
     let notes = read("botserver/crates/botdocs/src/docx_fidelity/notes.rs");
     let package = read("botserver/crates/botdocs/src/docx_fidelity/package.rs");

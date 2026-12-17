@@ -18,6 +18,15 @@ pub struct HeaderFooterRef {
     pub rel_id: String,
 }
 
+#[path = "section_bindings.rs"]
+mod bindings;
+
+pub use bindings::{
+    effective_header_footer_bindings, section_page_ranges, HeaderFooterBinding, SectionPageRange,
+};
+pub(crate) use bindings::compare_header_footer_bindings;
+use bindings::section_scope;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SectionSummary {
     pub index: usize,
@@ -260,6 +269,9 @@ fn resolve_target(target: &str) -> String {
     parts.join("/")
 }
 
+/// Validates every explicit header/footer reference against relationships and
+/// package parts. Diagnostics name the affected section and physical pages
+/// ("affects every page in section N (pages A-B)").
 pub(crate) fn validate_section_relationships(
     document_xml: &str,
     rels_xml: Option<&str>,
@@ -267,7 +279,10 @@ pub(crate) fn validate_section_relationships(
 ) -> Result<(), Vec<String>> {
     let mut errors = Vec::new();
     let rels = rels_xml.map(parse_relationships).unwrap_or_default();
-    for section in section_summaries_from_document(document_xml) {
+    let sections = section_summaries_from_document(document_xml);
+    let ranges = section_page_ranges(document_xml);
+    for section in &sections {
+        let scope = section_scope(&sections, &ranges, section.index);
         for (label, references) in [
             ("header", &section.headers),
             ("footer", &section.footers),
@@ -275,22 +290,31 @@ pub(crate) fn validate_section_relationships(
             for reference in references {
                 let Some((kind, target)) = rels.get(&reference.rel_id) else {
                     errors.push(format!(
-                        "section {} {} {} reference {} has no relationship (affects every page in section {})",
-                        section.index, reference.reference_type, label, reference.rel_id, section.index
+                        "section {} {} {} reference {} has no relationship ({scope})",
+                        section.index + 1,
+                        reference.reference_type,
+                        label,
+                        reference.rel_id
                     ));
                     continue;
                 };
                 if !kind.to_ascii_lowercase().contains(label) {
                     errors.push(format!(
-                        "section {} {} {} reference {} points at relationship type {kind} (affects every page in section {})",
-                        section.index, reference.reference_type, label, reference.rel_id, section.index
+                        "section {} {} {} reference {} points at relationship type {kind} ({scope})",
+                        section.index + 1,
+                        reference.reference_type,
+                        label,
+                        reference.rel_id
                     ));
                 }
                 let resolved = resolve_target(target);
                 match parts.get(&resolved) {
                     None => errors.push(format!(
-                        "section {} {} {} reference {} targets missing part {resolved} (affects every page in section {})",
-                        section.index, reference.reference_type, label, reference.rel_id, section.index
+                        "section {} {} {} reference {} targets missing part {resolved} ({scope})",
+                        section.index + 1,
+                        reference.reference_type,
+                        label,
+                        reference.rel_id
                     )),
                     Some(bytes) => {
                         let text = String::from_utf8_lossy(bytes);
@@ -298,8 +322,12 @@ pub(crate) fn validate_section_relationships(
                         let expected = if label == "header" { "hdr" } else { "ftr" };
                         if root.as_deref() != Some(expected) {
                             errors.push(format!(
-                                "section {} {} {} reference {} targets part {resolved} with root {:?} instead of {expected} (affects every page in section {})",
-                                section.index, reference.reference_type, label, reference.rel_id, root, section.index
+                                "section {} {} {} reference {} targets part {resolved} with root {:?} instead of {expected} ({scope})",
+                                section.index + 1,
+                                reference.reference_type,
+                                label,
+                                reference.rel_id,
+                                root
                             ));
                         }
                     }
@@ -383,3 +411,7 @@ pub(crate) fn compare_section_summaries(
     }
     errors
 }
+
+#[cfg(test)]
+#[path = "sections_tests.rs"]
+mod tests;

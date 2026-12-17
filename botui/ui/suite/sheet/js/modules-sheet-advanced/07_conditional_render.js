@@ -53,6 +53,7 @@
 
   function validateCellValue(value, rule, row, col) {
     const v = value == null ? "" : String(value);
+    if (v === "" && rule.allow_blank === true) return true;
     switch (rule.validation_type) {
       case "number":
         return isNum(v);

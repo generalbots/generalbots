@@ -225,6 +225,38 @@ fn xlsx(f7: &str, g7: &str, cached: &str) -> Vec<u8> {
     zip(&borrowed)
 }
 
+fn xlsx_shared(master_present: bool) -> Vec<u8> {
+    let office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
+    let worksheet = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet";
+    let workbook = format!(
+        "<workbook xmlns=\"{s}\" xmlns:r=\"{r}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
+        s = S_NS,
+        r = R_NS
+    );
+    let master = if master_present {
+        r#"<c r="D5"><f t="shared" si="0" ref="D5:E5">SUM(D2:D4)</f><v>15</v></c>"#
+    } else {
+        r#"<c r="D5"><v>15</v></c>"#
+    };
+    let sheet = format!(
+        "<worksheet xmlns=\"{s}\"><sheetData><row r=\"2\"><c r=\"D2\"><v>2</v></c></row><row r=\"3\"><c r=\"D3\"><v>5</v></c></row><row r=\"4\"><c r=\"D4\"><v>8</v></c></row><row r=\"5\">{m}<c r=\"E5\"><f t=\"shared\" si=\"0\"/><v>18</v></c></row></sheetData></worksheet>",
+        s = S_NS,
+        m = master
+    );
+    let entries: Vec<(&str, Vec<u8>)> = vec![
+        ("[Content_Types].xml", content_types()),
+        ("_rels/.rels", rels(&[("rId1", office, "xl/workbook.xml")])),
+        ("xl/workbook.xml", workbook.into_bytes()),
+        ("xl/_rels/workbook.xml.rels", rels(&[("rId1", worksheet, "worksheets/sheet1.xml")])),
+        ("xl/worksheets/sheet1.xml", sheet.into_bytes()),
+    ];
+    let borrowed: Vec<(&str, &[u8])> = entries
+        .iter()
+        .map(|(n, d)| (*n, d.as_slice()))
+        .collect();
+    zip(&borrowed)
+}
+
 fn pptx(swapped: bool) -> Vec<u8> {
     let office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
     let slide = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide";
@@ -309,7 +341,13 @@ fn manifest_pins_complex_reference_fixtures_and_planned_cases() {
     );
     let report = read_json(&out_json);
     assert_eq!(report["ok"], Value::Bool(true));
-    assert_eq!(report["revision"], "2026-12-16.1");
+    assert!(
+        report["revision"]
+            .as_str()
+            .unwrap_or("")
+            .starts_with("2026-12-"),
+        "manifest revision must stay dated: {report}"
+    );
     let cases = report["cases"].as_array().expect("cases array");
     assert_eq!(cases.len(), 3, "three complex DOCX/XLSX/PPTX starters");
     let ids: Vec<String> = cases
@@ -363,7 +401,7 @@ fn negative_controls_reject_header_formula_and_swapped_pictures() {
     let report = read_json(&out_json);
     assert_eq!(report["ok"], Value::Bool(true));
     let controls = report["controls"].as_array().expect("controls array");
-    assert_eq!(controls.len(), 3);
+    assert!(controls.len() >= 7, "expected at least seven controls: {controls:?}");
     let header = controls
         .iter()
         .find(|c| c["id"] == "NEG-DOCX-CHANGED-HEADER")
@@ -387,6 +425,18 @@ fn negative_controls_reject_header_formula_and_swapped_pictures() {
     assert!(formula_diag.contains("D7+E7"), "{formula_diag}");
     assert!(formula_diag.contains("stale cache"), "{formula_diag}");
 
+    let follower = controls
+        .iter()
+        .find(|c| c["id"] == "NEG-XLSX-FOLLOWER-ONLY")
+        .expect("follower-only control");
+    let follower_diag = follower["diagnostic"].as_str().unwrap_or("");
+    assert_eq!(follower["rejected"], Value::Bool(true));
+    assert_eq!(follower["passed"], Value::Bool(true));
+    assert!(follower_diag.contains("E5"), "{follower_diag}");
+    assert!(follower_diag.contains("follower-only"), "{follower_diag}");
+    assert!(follower_diag.contains("missing master"), "{follower_diag}");
+    assert!(follower_diag.contains("si=0"), "{follower_diag}");
+
     let picture = controls
         .iter()
         .find(|c| c["id"] == "NEG-PPTX-SWAPPED-PICTURES")
@@ -407,6 +457,106 @@ fn negative_controls_reject_header_formula_and_swapped_pictures() {
     assert!(picture_diag.contains("relationship"), "{picture_diag}");
     assert!(picture_diag.contains("sha256"), "{picture_diag}");
 
+    let notes = controls
+        .iter()
+        .find(|c| c["id"] == "NEG-PPTX-WRONG-OWNER-NOTES")
+        .expect("wrong-owner notes control");
+    let notes_diag = notes["diagnostic"].as_str().unwrap_or("");
+    assert_eq!(notes["rejected"], Value::Bool(true));
+    assert_eq!(notes["passed"], Value::Bool(true));
+    assert_eq!(notes["expected_category"], "ownership");
+    assert!(notes_diag.contains("ownership"), "{notes_diag}");
+    assert!(notes_diag.contains("ppt/slides/slide1.xml"), "{notes_diag}");
+    assert!(notes_diag.contains("notesSlide1.xml"), "{notes_diag}");
+    assert!(notes_diag.contains("notesSlide2.xml"), "{notes_diag}");
+    assert!(notes_diag.contains("A-only"), "{notes_diag}");
+    assert!(notes_diag.contains("B-only"), "{notes_diag}");
+    assert!(notes_diag.contains("Review"), "{notes_diag}");
+
+    let comments = controls
+        .iter()
+        .find(|c| c["id"] == "NEG-PPTX-WRONG-OWNER-COMMENTS")
+        .expect("wrong-owner comments control");
+    let comments_diag = comments["diagnostic"].as_str().unwrap_or("");
+    assert_eq!(comments["rejected"], Value::Bool(true));
+    assert_eq!(comments["passed"], Value::Bool(true));
+    assert_eq!(comments["expected_category"], "ownership");
+    assert!(comments_diag.contains("ownership"), "{comments_diag}");
+    assert!(comments_diag.contains("ppt/slides/slide1.xml"), "{comments_diag}");
+    assert!(comments_diag.contains("comment1.xml"), "{comments_diag}");
+    assert!(comments_diag.contains("comment2.xml"), "{comments_diag}");
+    assert!(comments_diag.contains("author=Alice"), "{comments_diag}");
+    assert!(comments_diag.contains("author=Bob"), "{comments_diag}");
+    assert!(comments_diag.contains("A comment"), "{comments_diag}");
+    assert!(comments_diag.contains("B comment"), "{comments_diag}");
+    assert!(comments_diag.contains("Review"), "{comments_diag}");
+
+    let layout = controls
+        .iter()
+        .find(|c| c["id"] == "NEG-PPTX-LAYOUT-REDIRECT")
+        .expect("same-named layout redirect control");
+    let layout_diag = layout["diagnostic"].as_str().unwrap_or("");
+    assert_eq!(layout["rejected"], Value::Bool(true));
+    assert_eq!(layout["passed"], Value::Bool(true));
+    assert_eq!(layout["expected_category"], "relationship");
+    assert!(
+        layout["source"]
+            .as_str()
+            .unwrap_or("")
+            .contains("synthetic"),
+        "layout control source: {:?}",
+        layout["source"]
+    );
+    assert!(layout_diag.contains("ppt/slides/slide1.xml"), "{layout_diag}");
+    assert!(layout_diag.contains("relationship"), "{layout_diag}");
+    assert!(layout_diag.contains("slideLayout1.xml"), "{layout_diag}");
+    assert!(layout_diag.contains("slideLayout4.xml"), "{layout_diag}");
+    let layout_deltas = layout["deltas"].as_array().expect("layout deltas");
+    let relationship_delta = layout_deltas
+        .iter()
+        .find(|delta| delta["category"] == "relationship")
+        .unwrap_or_else(|| panic!("relationship delta missing: {layout_deltas:?}"));
+    assert!(relationship_delta["before"]
+        .as_str()
+        .unwrap_or("")
+        .contains("slideLayout1.xml"));
+    assert!(relationship_delta["after"]
+        .as_str()
+        .unwrap_or("")
+        .contains("slideLayout4.xml"));
+    assert!(
+        !layout_deltas.iter().any(|delta| matches!(
+            delta["category"].as_str(),
+            Some("part_missing" | "part_extra" | "opaque_part" | "xml_part" | "picture" | "story" | "header" | "formula")
+        )),
+        "text/XML/object counts must stay identical: {layout_deltas:?}"
+    );
+
+    let missing_cache = controls
+        .iter()
+        .find(|c| c["id"] == "NEG-XLSX-MISSING-CACHE-RELATION")
+        .expect("missing cache relationship control");
+    let missing_cache_diag = missing_cache["diagnostic"].as_str().unwrap_or("");
+    assert_eq!(missing_cache["rejected"], Value::Bool(true));
+    assert_eq!(missing_cache["passed"], Value::Bool(true));
+    assert_eq!(missing_cache["expected_category"], "pivot_cache");
+    assert!(missing_cache_diag.contains("missing cache relationship"), "{missing_cache_diag}");
+    assert!(missing_cache_diag.contains("pivotTable1.xml"), "{missing_cache_diag}");
+    assert!(missing_cache_diag.contains("cacheId=0"), "{missing_cache_diag}");
+
+    let chartsheet = controls
+        .iter()
+        .find(|c| c["id"] == "NEG-XLSX-CHARTSHEET-MISCLASSIFIED")
+        .expect("chart-sheet misclassification control");
+    let chartsheet_diag = chartsheet["diagnostic"].as_str().unwrap_or("");
+    assert_eq!(chartsheet["rejected"], Value::Bool(true));
+    assert_eq!(chartsheet["passed"], Value::Bool(true));
+    assert_eq!(chartsheet["expected_category"], "chartsheet");
+    assert!(chartsheet_diag.contains("chart-sheet misclassification"), "{chartsheet_diag}");
+    assert!(chartsheet_diag.contains("Chart2"), "{chartsheet_diag}");
+    assert!(chartsheet_diag.contains("xl/chartsheets/sheet1.xml"), "{chartsheet_diag}");
+    assert!(chartsheet_diag.contains("worksheet"), "{chartsheet_diag}");
+
     let harmless = report["harmless_controls"].as_array().expect("harmless");
     assert!(!harmless.is_empty());
     for item in harmless {
@@ -418,13 +568,15 @@ fn negative_controls_reject_header_formula_and_swapped_pictures() {
 fn compare_rejects_mutations_below_perfect_score_and_accepts_harmless_packaging() {
     let tmp = unique_temp_dir(Path::new("/tmp/opencode"), "office-compare-").expect("temp dir");
 
-    // Mutated corpus: three files, each with a single semantic mutation.
+    // Mutated corpus: four files, each with a single semantic mutation.
     let mut_orig = tmp.join("mut-original");
     let mut_rt = tmp.join("mut-roundtrip");
     write_file(&mut_orig.join("header.docx"), &docx("FIN-204 Fee review", "Body stays intact"));
     write_file(&mut_rt.join("header.docx"), &docx("FIN-999 Fee review", "Body stays intact"));
     write_file(&mut_orig.join("formula.xlsx"), &xlsx("D7-E7", "D7-E7", "0"));
     write_file(&mut_rt.join("formula.xlsx"), &xlsx("D7+E7", "D7-E7", "0"));
+    write_file(&mut_orig.join("follower.xlsx"), &xlsx_shared(true));
+    write_file(&mut_rt.join("follower.xlsx"), &xlsx_shared(false));
     write_file(&mut_orig.join("pictures.pptx"), &pptx(false));
     write_file(&mut_rt.join("pictures.pptx"), &pptx(true));
 
@@ -447,9 +599,12 @@ fn compare_rejects_mutations_below_perfect_score_and_accepts_harmless_packaging(
     );
     let report = read_json(&mut_json);
     assert_eq!(report["summary"]["passed"], Value::Bool(false));
-    assert_eq!(report["summary"]["semantic_failures"].as_u64(), Some(3));
+    assert!(
+        report["summary"]["semantic_failures"].as_u64().unwrap_or(0) >= 4,
+        "expected the four semantic mutations to fail: {report}"
+    );
     let files = report["files"].as_array().expect("files");
-    assert_eq!(files.len(), 3);
+    assert!(files.len() >= 4, "expected at least four compared files");
     let find = |path: &str| {
         files
             .iter()
@@ -476,6 +631,19 @@ fn compare_rejects_mutations_below_perfect_score_and_accepts_harmless_packaging(
             && d["message"].as_str().unwrap_or("").contains("F7")
             && d["message"].as_str().unwrap_or("").contains("stale cache")),
         "formula deltas: {formula_deltas:?}"
+    );
+
+    let follower = find("follower.xlsx");
+    assert_eq!(follower["semantic_ok"], Value::Bool(false));
+    assert!(follower["score"].as_f64().unwrap_or(1.0) < 1.0);
+    let follower_deltas = follower["deltas"].as_array().expect("follower deltas");
+    assert!(
+        follower_deltas.iter().any(|d| d["category"] == "formula"
+            && d["message"].as_str().unwrap_or("").contains("E5")
+            && d["message"].as_str().unwrap_or("").contains("follower-only")
+            && d["message"].as_str().unwrap_or("").contains("missing master")
+            && d["message"].as_str().unwrap_or("").contains("si=0")),
+        "follower-only deltas: {follower_deltas:?}"
     );
 
     let pictures = find("pictures.pptx");

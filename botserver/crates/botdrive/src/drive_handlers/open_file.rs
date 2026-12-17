@@ -68,6 +68,14 @@ pub async fn open_file(
             "canvas".to_string(),
             format!("/suite/canvas/canvas.html?bucket={bucket}&path={path}"),
         ),
+        // #4267 — a native Microsoft Project plan opens Project's shared
+        // preview-before-commit flow through the same MPP14 capability check.
+        "mpp" => (
+            "project".to_string(),
+            format!(
+                "/suite/project/project.html?drive_bucket={bucket}&drive_path={path}"
+            ),
+        ),
         // #1306 — images open the Photo Editor APP WINDOW (never a raw tab).
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "avif" => (
             "photo-editor".to_string(),

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "corpus": "botsampledocs",
-  "revision": "2026-12-16.1",
+  "revision": "2026-12-17.1",
   "issue": 4246,
   "epic": 4245,
   "status": "scaffolding",
@@ -472,6 +472,30 @@
       }
     },
     {
+      "id": "NEG-XLSX-FOLLOWER-ONLY",
+      "format": "xlsx",
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "76bca09b38",
+        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4253); no third-party workbook bytes vendored.",
+        "local_path": null
+      },
+      "mutation": {
+        "kind": "xlsx_shared_follower_only",
+        "part": "xl/worksheets/sheet1.xml",
+        "cell": "E5",
+        "master": "D5",
+        "si": "0"
+      },
+      "expected_diagnostic": {
+        "category": "formula",
+        "parts": ["xl/worksheets/sheet1.xml"],
+        "must_include": ["E5", "follower-only", "missing master", "si=0"],
+        "require_nonzero_exit": true,
+        "reject_even_at_threshold_1": true
+      }
+    },
+    {
       "id": "NEG-PPTX-SWAPPED-PICTURES",
       "format": "pptx",
       "source": {
@@ -490,6 +514,146 @@
         "category": "picture",
         "parts": ["ppt/slides/slide6.xml"],
         "must_include": ["ppt/slides/slide6.xml", "shape", "relationship", "sha256"],
+        "require_nonzero_exit": true,
+        "reject_even_at_threshold_1": true
+      }
+    },
+    {
+      "id": "NEG-PPTX-WRONG-OWNER-NOTES",
+      "format": "pptx",
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "76bca09b38",
+        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4259): two slides with identical visible title Review, distinct notes/comments/authors/media and persistent presentation ids; no third-party bytes vendored.",
+        "local_path": null
+      },
+      "mutation": {
+        "kind": "swap_slide_owner_targets",
+        "relation": "notesSlide",
+        "slides": ["ppt/slides/slide1.xml", "ppt/slides/slide2.xml"],
+        "targets": ["../notesSlides/notesSlide1.xml", "../notesSlides/notesSlide2.xml"]
+      },
+      "expected_diagnostic": {
+        "category": "ownership",
+        "parts": ["ppt/slides/slide1.xml", "ppt/slides/slide2.xml"],
+        "must_include": ["ppt/slides/slide1.xml", "notesSlide1.xml", "notesSlide2.xml", "A-only", "B-only", "Review"],
+        "require_nonzero_exit": true,
+        "reject_even_at_threshold_1": true
+      }
+    },
+    {
+      "id": "NEG-PPTX-WRONG-OWNER-COMMENTS",
+      "format": "pptx",
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "76bca09b38",
+        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4259): two slides with identical visible title Review, distinct notes/comments/authors/media and persistent presentation ids; no third-party bytes vendored.",
+        "local_path": null
+      },
+      "mutation": {
+        "kind": "swap_slide_owner_targets",
+        "relation": "comments",
+        "slides": ["ppt/slides/slide1.xml", "ppt/slides/slide2.xml"],
+        "targets": ["../comments/comment1.xml", "../comments/comment2.xml"]
+      },
+      "expected_diagnostic": {
+        "category": "ownership",
+        "parts": ["ppt/slides/slide1.xml", "ppt/slides/slide2.xml"],
+        "must_include": ["ppt/slides/slide1.xml", "comment1.xml", "comment2.xml", "author=Alice", "author=Bob", "A comment", "B comment", "Review"],
+        "require_nonzero_exit": true,
+        "reject_even_at_threshold_1": true
+      }
+    },
+    {
+      "id": "NEG-PPTX-LAYOUT-REDIRECT",
+      "format": "pptx",
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "76bca09b38",
+        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4263): two masters with same-named Title Only layouts, identical slide XML/text/object counts, and separate theme1/theme2 targets; no third-party bytes vendored.",
+        "local_path": null
+      },
+      "mutation": {
+        "kind": "redirect_slide_layout",
+        "part": "ppt/slides/_rels/slide1.xml.rels",
+        "from": "../slideLayouts/slideLayout1.xml",
+        "to": "../slideLayouts/slideLayout4.xml",
+        "same_display_name": "Title Only",
+        "preserve_slide_text_and_object_counts": true
+      },
+      "expected_diagnostic": {
+        "category": "relationship",
+        "parts": ["ppt/slides/slide1.xml"],
+        "must_include": ["ppt/slides/slide1.xml", "relationship", "slideLayout1.xml", "slideLayout4.xml"],
+        "require_nonzero_exit": true,
+        "reject_even_at_threshold_1": true
+      }
+    },
+    {
+      "id": "NEG-XLSX-MISSING-CACHE-RELATION",
+      "format": "xlsx",
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "76bca09b38",
+        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4254): pivot table cacheId 0 and cache definition without a workbook pivotCacheDefinition relationship; no third-party workbook bytes vendored.",
+        "local_path": null
+      },
+      "mutation": {
+        "kind": "remove_pivot_cache_relationship",
+        "part": "xl/_rels/workbook.xml.rels",
+        "from": "../pivotCache/pivotCacheDefinition1.xml",
+        "to": ""
+      },
+      "expected_diagnostic": {
+        "category": "pivot_cache",
+        "parts": ["xl/workbook.xml", "xl/pivotTables/pivotTable1.xml"],
+        "must_include": ["missing cache relationship", "pivotTable1.xml", "cacheId=0"],
+        "require_nonzero_exit": true,
+        "reject_even_at_threshold_1": true
+      }
+    },
+    {
+      "id": "NEG-XLSX-CHARTSHEET-MISCLASSIFIED",
+      "format": "xlsx",
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "76bca09b38",
+        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4254): Chart2 chartsheet part linked through a /chartsheet relationship; no third-party workbook bytes vendored.",
+        "local_path": null
+      },
+      "mutation": {
+        "kind": "retype_chartsheet_relationship",
+        "part": "xl/_rels/workbook.xml.rels",
+        "from": "/chartsheet",
+        "to": "/worksheet"
+      },
+      "expected_diagnostic": {
+        "category": "chartsheet",
+        "parts": ["xl/workbook.xml", "xl/chartsheets/sheet1.xml"],
+        "must_include": ["chart-sheet misclassification", "Chart2", "xl/chartsheets/sheet1.xml", "worksheet"],
+        "require_nonzero_exit": true,
+        "reject_even_at_threshold_1": true
+      }
+    },
+    {
+      "id": "NEG-DOCX-SWAPPED-FOOTER",
+      "format": "docx",
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "76bca09b38",
+        "license": "Synthetic fixture authored deterministically for #4258 (three sections, inherited footer, distinct odd/even footers); no third-party bytes vendored.",
+        "local_path": "botserver/crates/botdocs/tests/fixtures/4258/sections_three_sections.docx",
+        "sha256": "623961b055ca87762d936ec58ed89f5515fdba4de7b5536a61351e3b69403086"
+      },
+      "mutation": {
+        "kind": "swap_relationship_targets",
+        "part": "word/_rels/document.xml.rels",
+        "swap": ["footer2.xml", "footer3.xml"]
+      },
+      "expected_diagnostic": {
+        "category": "footer",
+        "parts": ["word/footer2.xml", "word/footer3.xml"],
+        "must_include": ["section 2", "pages 3-4", "footer", "footer2.xml", "footer3.xml"],
         "require_nonzero_exit": true,
         "reject_even_at_threshold_1": true
       }

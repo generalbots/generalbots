@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:p>
+    <w:bookmarkStart w:id="10" w:name="HeaderTerm"/>
+    <w:r><w:t>HDR-12</w:t></w:r>
+    <w:bookmarkEnd w:id="10"/>
+    <w:r><w:t xml:space="preserve"> </w:t></w:r>
+    <w:r><w:fldChar w:fldCharType="begin" w:rsidR="00HDRBEGIN"/></w:r>
+    <w:r><w:instrText> REF HeaderTerm </w:instrText></w:r>
+    <w:r><w:fldChar w:fldCharType="separate" w:rsidR="00HDRSEP"/></w:r>
+    <w:r><w:t>HDR-12</w:t></w:r>
+    <w:r><w:fldChar w:fldCharType="end" w:rsidR="00HDREND"/></w:r>
+  </w:p>
+</w:hdr>

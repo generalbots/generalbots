@@ -6,13 +6,16 @@ use std::io::{Cursor, Read};
 
 use crate::docx_fidelity::notes::validate_note_parts;
 use crate::docx_fidelity::sections::{
-    attr_body, compare_section_summaries, validate_section_relationships,
+    attr_body, compare_header_footer_bindings, compare_section_summaries,
+    validate_section_relationships,
 };
 use crate::docx_fidelity::validate::validate_document_preservation;
 use crate::math_omml_scan::next_tag;
 
 pub use crate::docx_fidelity::sections::{
-    even_and_odd_headers_enabled, section_summaries_from_document, HeaderFooterRef, SectionSummary,
+    effective_header_footer_bindings, even_and_odd_headers_enabled, section_page_ranges,
+    section_summaries_from_document, HeaderFooterBinding, HeaderFooterRef, SectionPageRange,
+    SectionSummary,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -187,6 +190,12 @@ pub fn validate_package_fidelity(before: &[u8], after: &[u8]) -> Result<(), Vec<
         errors.extend(compare_section_summaries(&old_sections, &new_sections));
         let before_rels = part_string(&before_parts, "word/_rels/document.xml.rels");
         let after_rels = part_string(&after_parts, "word/_rels/document.xml.rels");
+        errors.extend(compare_header_footer_bindings(
+            old_doc,
+            before_rels.as_deref(),
+            new_doc,
+            after_rels.as_deref(),
+        ));
         for (label, document, rels, parts) in [
             ("before", old_doc, before_rels.as_deref(), &before_parts),
             ("after", new_doc, after_rels.as_deref(), &after_parts),
@@ -259,3 +268,7 @@ pub fn validate_sections_in_package(bytes: &[u8]) -> Result<Vec<SectionSummary>,
     validate_section_relationships(&document, rels.as_deref(), &parts)?;
     Ok(section_summaries_from_document(&document))
 }
+
+#[cfg(test)]
+#[path = "package_tests.rs"]
+mod tests;

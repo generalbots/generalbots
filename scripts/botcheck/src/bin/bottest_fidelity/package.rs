@@ -42,7 +42,7 @@ pub struct Delta {
 }
 
 impl Delta {
-    fn new(category: &str, path: &str, message: String) -> Self {
+    pub(super) fn new(category: &str, path: &str, message: String) -> Self {
         Self {
             category: category.to_string(),
             path: path.to_string(),
@@ -68,10 +68,95 @@ impl Delta {
 }
 
 #[derive(Debug, Clone)]
+pub struct RelationshipEdge {
+    pub owner: String,
+    pub id: String,
+    pub rel_type: String,
+    pub external: bool,
+    pub before_target: Option<String>,
+    pub after_target: Option<String>,
+    pub changed: bool,
+}
+
+impl RelationshipEdge {
+    pub fn to_value(&self) -> Value {
+        let mut map = Map::new();
+        map.insert("owner".to_string(), Value::String(self.owner.clone()));
+        map.insert("relationship_id".to_string(), Value::String(self.id.clone()));
+        map.insert("type".to_string(), Value::String(self.rel_type.clone()));
+        map.insert("external".to_string(), Value::Bool(self.external));
+        map.insert(
+            "before_target".to_string(),
+            self.before_target
+                .clone()
+                .map(Value::String)
+                .unwrap_or(Value::Null),
+        );
+        map.insert(
+            "after_target".to_string(),
+            self.after_target
+                .clone()
+                .map(Value::String)
+                .unwrap_or(Value::Null),
+        );
+        map.insert("changed".to_string(), Value::Bool(self.changed));
+        Value::Object(map)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ObjectDigest {
+    pub path: String,
+    pub before_sha256: Option<String>,
+    pub after_sha256: Option<String>,
+    pub before_bytes: Option<usize>,
+    pub after_bytes: Option<usize>,
+    pub identical: bool,
+}
+
+impl ObjectDigest {
+    pub fn to_value(&self) -> Value {
+        let mut map = Map::new();
+        map.insert("path".to_string(), Value::String(self.path.clone()));
+        map.insert(
+            "before_sha256".to_string(),
+            self.before_sha256
+                .clone()
+                .map(Value::String)
+                .unwrap_or(Value::Null),
+        );
+        map.insert(
+            "after_sha256".to_string(),
+            self.after_sha256
+                .clone()
+                .map(Value::String)
+                .unwrap_or(Value::Null),
+        );
+        map.insert(
+            "before_bytes".to_string(),
+            self.before_bytes
+                .map(|n| Value::Number(serde_json::Number::from(n as u64)))
+                .unwrap_or(Value::Null),
+        );
+        map.insert(
+            "after_bytes".to_string(),
+            self.after_bytes
+                .map(|n| Value::Number(serde_json::Number::from(n as u64)))
+                .unwrap_or(Value::Null),
+        );
+        map.insert("identical".to_string(), Value::Bool(self.identical));
+        Value::Object(map)
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct SemanticComparison {
     pub deltas: Vec<Delta>,
     pub part_count: usize,
     pub relationship_count: usize,
+    pub object_digests: Vec<ObjectDigest>,
+    pub relationship_edges: Vec<RelationshipEdge>,
+    pub relationship_diff: Vec<RelationshipEdge>,
 }
 
 impl SemanticComparison {
@@ -81,6 +166,28 @@ impl SemanticComparison {
 
     pub fn deltas_json(&self) -> Value {
         Value::Array(self.deltas.iter().map(|d| d.to_value()).collect())
+    }
+
+    pub fn object_digests_json(&self) -> Value {
+        Value::Array(self.object_digests.iter().map(|d| d.to_value()).collect())
+    }
+
+    pub fn relationship_edges_json(&self) -> Value {
+        Value::Array(
+            self.relationship_edges
+                .iter()
+                .map(|edge| edge.to_value())
+                .collect(),
+        )
+    }
+
+    pub fn relationship_diff_json(&self) -> Value {
+        Value::Array(
+            self.relationship_diff
+                .iter()
+                .map(|edge| edge.to_value())
+                .collect(),
+        )
     }
 }
 
@@ -398,6 +505,86 @@ fn rel_graph(pkg: &Package) -> BTreeMap<String, Vec<String>> {
     out
 }
 
+fn relationship_edges(pkg: &Package) -> BTreeMap<(String, String), (String, bool, String)> {
+    let mut out = BTreeMap::new();
+    for (owner, map) in &pkg.rels {
+        for rel in map.values() {
+            let target = if rel.external {
+                format!("external:{}", rel.raw_target)
+            } else {
+                rel.resolved.clone().unwrap_or_default()
+            };
+            out.insert(
+                (owner.clone(), rel.id.clone()),
+                (rel.rel_type.clone(), rel.external, target),
+            );
+        }
+    }
+    out
+}
+
+fn ownership_edges(
+    before: &Package,
+    after: &Package,
+) -> (Vec<RelationshipEdge>, Vec<RelationshipEdge>) {
+    let before_map = relationship_edges(before);
+    let after_map = relationship_edges(after);
+    let mut keys: BTreeSet<(String, String)> = before_map.keys().cloned().collect();
+    keys.extend(after_map.keys().cloned());
+    let mut edges = Vec::new();
+    let mut changed = Vec::new();
+    for key in keys {
+        let b = before_map.get(&key);
+        let a = after_map.get(&key);
+        let (rel_type, external) = match (b, a) {
+            (Some((rel_type, external, _)), _) => (rel_type.clone(), *external),
+            (None, Some((rel_type, external, _))) => (rel_type.clone(), *external),
+            (None, None) => continue,
+        };
+        let edge = RelationshipEdge {
+            owner: if key.0.is_empty() {
+                "<package>".to_string()
+            } else {
+                key.0.clone()
+            },
+            id: key.1.clone(),
+            rel_type,
+            external,
+            before_target: b.map(|(_, _, target)| target.clone()),
+            after_target: a.map(|(_, _, target)| target.clone()),
+            changed: b != a,
+        };
+        if edge.changed {
+            changed.push(edge.clone());
+        }
+        edges.push(edge);
+    }
+    (edges, changed)
+}
+
+fn object_digests(before: &Package, after: &Package) -> Vec<ObjectDigest> {
+    let mut names: BTreeSet<String> = before.hashes.keys().cloned().collect();
+    names.extend(after.hashes.keys().cloned());
+    names
+        .into_iter()
+        .map(|path| {
+            let before_sha256 = before.hashes.get(&path).cloned();
+            let after_sha256 = after.hashes.get(&path).cloned();
+            let before_bytes = before.entries.get(&path).map(Vec::len);
+            let after_bytes = after.entries.get(&path).map(Vec::len);
+            let identical = before_sha256.is_some() && before_sha256 == after_sha256;
+            ObjectDigest {
+                path,
+                before_sha256,
+                after_sha256,
+                before_bytes,
+                after_bytes,
+                identical,
+            }
+        })
+        .collect()
+}
+
 fn story_part(name: &str) -> bool {
     name == "word/document.xml"
         || (name.starts_with("word/header") && name.ends_with(".xml"))
@@ -631,6 +818,81 @@ fn xlsx_formula_map(pkg: &Package) -> Result<BTreeMap<String, FormulaInfo>, Stri
         }
     }
     Ok(out)
+}
+
+/// Shared-formula followers whose `si` has no master expression in the same
+/// worksheet are an invalid/follower-only structure (#4253). They must not
+/// compare as semantically clean against a valid master+follower sheet even
+/// when the cached values are unchanged.
+fn shared_follower_only_issues(pkg: &Package) -> Vec<(String, String)> {
+    let mut sheet_names: BTreeMap<String, String> = BTreeMap::new();
+    if let Some(workbook) = pkg.xml.get("xl/workbook.xml") {
+        for sheet in workbook.descendants() {
+            if sheet.local() != "sheet" {
+                continue;
+            }
+            let name = sheet.attr("name").unwrap_or("").to_string();
+            let rel_id = sheet.attr_any_ns("id").unwrap_or("");
+            if let Some(rel) = pkg.relationship("xl/workbook.xml", rel_id) {
+                if let Some(target) = &rel.resolved {
+                    sheet_names.insert(target.clone(), name);
+                }
+            }
+        }
+    }
+    let mut worksheet_paths: BTreeSet<String> = sheet_names.keys().cloned().collect();
+    for name in pkg.entries.keys() {
+        if name.starts_with("xl/worksheets/") && name.ends_with(".xml") {
+            worksheet_paths.insert(name.clone());
+        }
+    }
+    let mut issues: Vec<(String, String)> = Vec::new();
+    for path in worksheet_paths {
+        let Some(root) = pkg.xml.get(&path) else {
+            continue;
+        };
+        let sheet_name = sheet_names
+            .get(&path)
+            .cloned()
+            .unwrap_or_else(|| path.clone());
+        let mut masters: BTreeSet<String> = BTreeSet::new();
+        let mut followers: Vec<(String, String)> = Vec::new();
+        for node in root.descendants() {
+            if node.local() != "c" {
+                continue;
+            }
+            let address = node.attr("r").unwrap_or("").to_string();
+            if address.is_empty() {
+                continue;
+            }
+            for child in &node.children {
+                if child.local() != "f" || child.attr("t").unwrap_or("") != "shared" {
+                    continue;
+                }
+                let si = child.attr("si").unwrap_or("").to_string();
+                if si.is_empty() {
+                    continue;
+                }
+                if child.text.trim().is_empty() {
+                    followers.push((address.clone(), si));
+                } else {
+                    masters.insert(si);
+                }
+            }
+        }
+        for (address, si) in followers {
+            if !masters.contains(&si) {
+                let key = format!("{}!{}", sheet_name, address);
+                let message = format!(
+                    "cell {} shared formula follower-only si={} has missing master expression in {}",
+                    key, si, path
+                );
+                issues.push((key, message));
+            }
+        }
+    }
+    issues.sort();
+    issues
 }
 
 fn formula_display(info: &FormulaInfo) -> String {
@@ -885,6 +1147,13 @@ fn compare_formulas(
             (None, None) => {}
         }
     }
+    let before_issues = shared_follower_only_issues(before);
+    for (key, message) in shared_follower_only_issues(after) {
+        if before_issues.iter().any(|(existing, _)| existing == &key) {
+            continue;
+        }
+        deltas.push(Delta::new("formula", &key, message));
+    }
     Ok(())
 }
 
@@ -940,6 +1209,182 @@ fn compare_pictures(
         }
     }
     Ok(())
+}
+
+const OFFICE_REL_NS: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+fn plain_attr<'a>(node: &'a XNode, local: &str) -> Option<&'a str> {
+    node.attrs
+        .iter()
+        .find(|(name, _)| name.as_str() == local)
+        .map(|(_, value)| value.as_str())
+}
+
+fn xml_part_text(pkg: &Package, part: &str) -> String {
+    let Some(root) = pkg.xml.get(part) else {
+        return String::new();
+    };
+    root.descendants()
+        .into_iter()
+        .filter(|node| node.local() == "t" && !node.text.is_empty())
+        .map(|node| node.text.trim())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn pptx_comment_authors(pkg: &Package) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let Some(root) = pkg.xml.get("ppt/commentAuthors.xml") else {
+        return out;
+    };
+    for node in root.descendants() {
+        if node.local() != "cmAuthor" {
+            continue;
+        }
+        let id = plain_attr(node, "id").unwrap_or("");
+        let name = plain_attr(node, "name").unwrap_or("");
+        if !id.is_empty() {
+            out.insert(id.to_string(), name.to_string());
+        }
+    }
+    out
+}
+
+fn pptx_comment_owner(pkg: &Package, part: &str, authors: &BTreeMap<String, String>) -> String {
+    let Some(root) = pkg.xml.get(part) else {
+        return String::new();
+    };
+    let mut comments = Vec::new();
+    for node in root.descendants() {
+        if node.local() != "cm" {
+            continue;
+        }
+        let author_id = plain_attr(node, "authorId").unwrap_or("");
+        let author = authors
+            .get(author_id)
+            .cloned()
+            .unwrap_or_else(|| format!("id={author_id}"));
+        let mut text = String::new();
+        for child in node.descendants() {
+            if child.local() == "text" && !child.text.is_empty() {
+                text.push_str(child.text.trim());
+            }
+        }
+        comments.push(format!("author={author} text={text}"));
+    }
+    comments.join("; ")
+}
+
+/// Ownership bindings that must follow each slide across a round trip: visible
+/// text, notes/comments (with authors), media, hyperlinks, persistent
+/// presentation ids and custom-show references. Layout/master/theme bindings
+/// are compared by the relationship graph instead.
+fn pptx_ownership_bindings(pkg: &Package) -> BTreeMap<String, Vec<String>> {
+    let authors = pptx_comment_authors(pkg);
+    let mut out = BTreeMap::new();
+    for name in pkg.xml.keys() {
+        if !(name.starts_with("ppt/slides/slide") && name.ends_with(".xml")) {
+            continue;
+        }
+        let mut bindings = vec![format!("visible={}", xml_part_text(pkg, name))];
+        if let Some(rels) = pkg.rels.get(name) {
+            for rel in rels.values() {
+                let kind = rel
+                    .rel_type
+                    .trim_end_matches('/')
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or("");
+                let target = if rel.external {
+                    format!("external={}", rel.raw_target)
+                } else {
+                    rel.resolved.clone().unwrap_or_default()
+                };
+                match kind {
+                    "notesSlide" => bindings.push(format!(
+                        "notes {target} text={}",
+                        xml_part_text(pkg, &target)
+                    )),
+                    "comments" => bindings.push(format!(
+                        "comments {target} {}",
+                        pptx_comment_owner(pkg, &target, &authors)
+                    )),
+                    "slideLayout" | "slideMaster" | "theme" | "notesMaster" => {}
+                    _ => bindings.push(format!("{kind} {target}")),
+                }
+            }
+        }
+        bindings.sort();
+        out.insert(name.clone(), bindings);
+    }
+    if let Some(presentation) = pkg.xml.get("ppt/presentation.xml") {
+        let mut bindings = Vec::new();
+        for node in presentation.descendants() {
+            if node.local() == "sldId" {
+                let id = plain_attr(node, "id").unwrap_or("");
+                let rid = node.attr_expanded(OFFICE_REL_NS, "id").unwrap_or("");
+                let target = pkg
+                    .relationship("ppt/presentation.xml", rid)
+                    .and_then(|rel| rel.resolved.clone())
+                    .unwrap_or_else(|| format!("unresolved:{rid}"));
+                bindings.push(format!("slide-id {id} -> {target}"));
+            }
+            if node.local() == "custShow" {
+                let id = plain_attr(node, "id").unwrap_or("");
+                let name = plain_attr(node, "name").unwrap_or("");
+                let mut targets = Vec::new();
+                for child in node.descendants() {
+                    if child.local() != "sld" {
+                        continue;
+                    }
+                    let rid = child.attr_expanded(OFFICE_REL_NS, "id").unwrap_or("");
+                    let target = pkg
+                        .relationship("ppt/presentation.xml", rid)
+                        .and_then(|rel| rel.resolved.clone())
+                        .unwrap_or_else(|| format!("unresolved:{rid}"));
+                    targets.push(target);
+                }
+                targets.sort();
+                bindings.push(format!(
+                    "cust-show {id} {name} -> [{}]",
+                    targets.join(", ")
+                ));
+            }
+        }
+        bindings.sort();
+        out.insert("ppt/presentation.xml".to_string(), bindings);
+    }
+    out
+}
+
+fn compare_pptx_ownership(
+    before: &Package,
+    after: &Package,
+    deltas: &mut Vec<Delta>,
+) {
+    if before.kind != "pptx" {
+        return;
+    }
+    let before_map = pptx_ownership_bindings(before);
+    let after_map = pptx_ownership_bindings(after);
+    let mut keys: BTreeSet<String> = before_map.keys().cloned().collect();
+    keys.extend(after_map.keys().cloned());
+    for key in keys {
+        let b = before_map.get(&key).cloned().unwrap_or_default();
+        let a = after_map.get(&key).cloned().unwrap_or_default();
+        if b != a {
+            let message = format!(
+                "slide ownership changed for {key}: before=[{}] after=[{}]",
+                b.join("; "),
+                a.join("; ")
+            );
+            let mut delta = Delta::new("ownership", &key, message);
+            delta.before = b.join("; ");
+            delta.after = a.join("; ");
+            deltas.push(delta);
+        }
+    }
 }
 
 pub fn compare_packages(
@@ -1040,13 +1485,22 @@ pub fn compare_packages(
     }
 
     compare_text_maps(before, after, &mut deltas)?;
+    super::docx_sections::compare_header_footer_bindings(before, after, &mut deltas)?;
     compare_formulas(before, after, &mut deltas)?;
     compare_pictures(before, after, &mut deltas)?;
+    deltas.extend(super::pivots::relationship_deltas(after));
+    compare_pptx_ownership(before, after, &mut deltas);
+
+    let (relationship_edges, relationship_diff) = ownership_edges(before, after);
+    let object_digests = object_digests(before, after);
 
     Ok(SemanticComparison {
         deltas,
         part_count: names.len(),
         relationship_count: before.relationship_count().max(after.relationship_count()),
+        object_digests,
+        relationship_edges,
+        relationship_diff,
     })
 }
 

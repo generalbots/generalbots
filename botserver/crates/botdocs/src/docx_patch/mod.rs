@@ -52,6 +52,10 @@ pub struct DocxPatchReport {
     /// Typed reasons a paragraph (or the whole patch) could not be applied.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<DocxPatchWarning>,
+    /// #4257 — cached field displays kept opaquely by the editor. Informational
+    /// only: this never marks a save as refused (`warnings` carries refusals).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsupported_display: Vec<crate::docx_fidelity::UnsupportedDisplayRecord>,
 }
 
 impl DocxPatchReport {
@@ -61,6 +65,7 @@ impl DocxPatchReport {
             preserved: 0,
             re_emitted: 0,
             warnings: vec![warning],
+            unsupported_display: Vec::new(),
         }
     }
 
@@ -209,9 +214,13 @@ pub fn patch_docx_with_content(
         // #4258 — a stored package may have per-section, first/even and linked
         // header/footer parts; a single global editor zone cannot replace them.
         return Ok(DocxPatchOutcome {
-            report: DocxPatchReport::refused(DocxPatchWarning::PreservationConflict {
-                detail: "header/footer zones cannot be applied to a stored package; original section headers/footers are preserved".to_string(),
-            }),
+            report: crate::docx_fidelity::attach_unsupported_display(
+                DocxPatchReport::refused(DocxPatchWarning::PreservationConflict {
+                    detail: "header/footer zones cannot be applied to a stored package; original section headers/footers are preserved".to_string(),
+                }),
+                &xml,
+                DOCUMENT_PART,
+            ),
             bytes: None,
         });
     }
@@ -225,12 +234,13 @@ pub fn patch_docx_with_content(
     } else {
         None
     };
-    let (patched, report) = patch_document_xml_with_baseline(
+    let (patched, report) = patch_document_xml_core(
         &xml,
         model_paragraphs,
         Some(content_html),
         baseline_html.as_deref(),
     );
+    let report = crate::docx_fidelity::attach_unsupported_display(report, &xml, DOCUMENT_PART);
     finish_patch(original, xml, patched, report)
 }
 
@@ -252,10 +262,11 @@ pub(crate) fn patch_document_xml_with_content(
     model_paragraphs: &[String],
     content_html: Option<&str>,
 ) -> (Option<String>, DocxPatchReport) {
-    patch_document_xml_with_baseline(xml, model_paragraphs, content_html, None)
+    let (patched, report) = patch_document_xml_core(xml, model_paragraphs, content_html, None);
+    (patched, crate::docx_fidelity::attach_unsupported_display(report, xml, DOCUMENT_PART))
 }
 
-fn patch_document_xml_with_baseline(
+fn patch_document_xml_core(
     xml: &str,
     model_paragraphs: &[String],
     content_html: Option<&str>,

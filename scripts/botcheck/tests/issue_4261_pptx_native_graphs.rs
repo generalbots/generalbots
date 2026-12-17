@@ -8,210 +8,19 @@
 //! diagram data relationship; the semantic comparator must reject both even
 //! though the cached chart text and slide XML still render.
 
-use serde_json::Value;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
-use support::{unique_temp_dir, zip_stored, ZipBuildEntry};
-
+#[path = "issue_4261_support/mod.rs"]
+mod issue_4261_support;
 #[path = "../src/bin/bottest_support/mod.rs"]
 mod support;
 
-const BIN: &str = env!("CARGO_BIN_EXE_bottest-fidelity");
-
-fn repo_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn source(relative: &str) -> String {
-    let root = repo_root();
-    fs::read_to_string(root.join(relative))
-        .unwrap_or_else(|error| panic!("cannot read {relative}: {error}"))
-}
-
-fn has(text: &str, needle: &str, label: &str) {
-    assert!(text.contains(needle), "{label}: expected `{needle}`");
-}
-
-fn lacks(text: &str, needle: &str, label: &str) {
-    assert!(!text.contains(needle), "{label}: unexpected `{needle}`");
-}
-
-fn run(args: &[&str]) -> Output {
-    Command::new(BIN)
-        .args(args)
-        .output()
-        .unwrap_or_else(|error| panic!("cannot run {BIN}: {error}"))
-}
-
-fn write_file(path: &Path, bytes: &[u8]) {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).unwrap_or_else(|error| {
-            panic!("mkdir {}: {error}", parent.display())
-        });
-    }
-    fs::write(path, bytes).unwrap_or_else(|error| {
-        panic!("write {}: {error}", path.display())
-    });
-}
-
-fn read_json(path: &Path) -> Value {
-    let text = fs::read_to_string(path)
-        .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
-    serde_json::from_str(&text)
-        .unwrap_or_else(|error| panic!("invalid JSON in {}: {error}", path.display()))
-}
-
-fn zip(entries: Vec<(String, Vec<u8>)>) -> Vec<u8> {
-    let built: Vec<ZipBuildEntry> = entries
-        .into_iter()
-        .map(|(name, data)| ZipBuildEntry { name, data })
-        .collect();
-    zip_stored(&built, 0o644u32 << 16)
-}
-
-/// Minimal package carrying a cached chart with an embedded workbook, chart
-/// style/colours parts and a five-part drawing SmartArt diagram.
-fn native_graph_pptx(mutate: impl FnOnce(&mut Vec<(String, Vec<u8>)>)) -> Vec<u8> {
-    let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
-    let mut add = |name: &str, body: &str| {
-        entries.push((name.to_string(), body.as_bytes().to_vec()));
-    };
-
-    add(
-        "[Content_Types].xml",
-        concat!(
-            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">",
-            "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>",
-            "<Default Extension=\"xml\" ContentType=\"application/xml\"/>",
-            "<Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/>",
-            "<Override PartName=\"/ppt/slides/slide1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>",
-            "</Types>"
-        ),
-    );
-    add(
-        "_rels/.rels",
-        concat!(
-            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">",
-            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"ppt/presentation.xml\"/>",
-            "</Relationships>"
-        ),
-    );
-    add(
-        "ppt/presentation.xml",
-        concat!(
-            "<p:presentation xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" ",
-            "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">",
-            "<p:sldIdLst><p:sldId id=\"256\" r:id=\"rId1\"/></p:sldIdLst></p:presentation>"
-        ),
-    );
-    add(
-        "ppt/_rels/presentation.xml.rels",
-        concat!(
-            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">",
-            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide1.xml\"/>",
-            "</Relationships>"
-        ),
-    );
-    add(
-        "ppt/slides/slide1.xml",
-        concat!(
-            "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" ",
-            "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" ",
-            "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" ",
-            "xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" ",
-            "xmlns:dgm=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\">",
-            "<p:cSld><p:spTree>",
-            "<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Title 1\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>",
-            "<p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"5080000\" cy=\"635000\"/></a:xfrm>",
-            "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>",
-            "<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Board review 03</a:t></a:r></a:p></p:txBody></p:sp>",
-            "<p:graphicFrame><p:xfrm><a:off x=\"635000\" y=\"1270000\"/><a:ext cx=\"3810000\" cy=\"2286000\"/></p:xfrm>",
-            "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">",
-            "<c:chart r:id=\"rIdChart\"/></a:graphicData></a:graphic></p:graphicFrame>",
-            "<p:graphicFrame><p:xfrm><a:off x=\"4572000\" y=\"1270000\"/><a:ext cx=\"3810000\" cy=\"2286000\"/></p:xfrm>",
-            "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\">",
-            "<dgm:relIds r:dm=\"rIdData\" r:lo=\"rIdLayout\" r:qs=\"rIdQuick\" r:cs=\"rIdColors\"/>",
-            "</a:graphicData></a:graphic></p:graphicFrame>",
-            "</p:spTree></p:cSld></p:sld>"
-        ),
-    );
-    add(
-        "ppt/slides/_rels/slide1.xml.rels",
-        concat!(
-            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">",
-            "<Relationship Id=\"rIdChart\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"../charts/chart1.xml\"/>",
-            "<Relationship Id=\"rIdData\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramData\" Target=\"../diagrams/data1.xml\"/>",
-            "<Relationship Id=\"rIdLayout\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramLayout\" Target=\"../diagrams/layout1.xml\"/>",
-            "<Relationship Id=\"rIdQuick\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramQuickStyle\" Target=\"../diagrams/quickStyle1.xml\"/>",
-            "<Relationship Id=\"rIdColors\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/diagramColors\" Target=\"../diagrams/colors1.xml\"/>",
-            "<Relationship Id=\"rIdDrawing\" Type=\"http://schemas.microsoft.com/office/2007/relationships/diagramDrawing\" Target=\"../diagrams/drawing1.xml\"/>",
-            "</Relationships>"
-        ),
-    );
-    add(
-        "ppt/charts/chart1.xml",
-        concat!(
-            "<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" ",
-            "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" ",
-            "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">",
-            "<c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/>",
-            "<a:p xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">",
-            "<a:r><a:t>Cached chart</a:t></a:r></a:p></c:rich></c:tx></c:title>",
-            "<c:plotArea><c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>",
-            "<c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:tx><c:v>Revenue</c:v></c:tx>",
-            "<c:cat><c:strRef><c:strCache><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>Q1</c:v></c:pt></c:strCache></c:strRef></c:cat>",
-            "<c:val><c:numRef><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val=\"1\"/>",
-            "<c:pt idx=\"0\"><c:v>42</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser>",
-            "</c:barChart></c:plotArea><c:externalData r:id=\"rIdWorkbook\"><c:autoUpdate val=\"0\"/></c:externalData></c:chart>",
-            "</c:chartSpace>"
-        ),
-    );
-    add(
-        "ppt/charts/_rels/chart1.xml.rels",
-        concat!(
-            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">",
-            "<Relationship Id=\"rIdStyle\" Type=\"http://schemas.microsoft.com/office/2011/relationships/chartStyle\" Target=\"style1.xml\"/>",
-            "<Relationship Id=\"rIdChartColors\" Type=\"http://schemas.microsoft.com/office/2011/relationships/chartColorStyle\" Target=\"colors1.xml\"/>",
-            "<Relationship Id=\"rIdWorkbook\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/package\" Target=\"../embeddings/Microsoft_Excel_Worksheet1.xlsx\"/>",
-            "</Relationships>"
-        ),
-    );
-    add(
-        "ppt/charts/style1.xml",
-        "<c:styleSheet xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" name=\"style\"/>",
-    );
-    add(
-        "ppt/charts/colors1.xml",
-        "<c:colorStyle xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" name=\"colors\"/>",
-    );
-    add(
-        "ppt/diagrams/data1.xml",
-        "<dgm:dataModel xmlns:dgm=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\"><dgm:ptLst/></dgm:dataModel>",
-    );
-    add(
-        "ppt/diagrams/layout1.xml",
-        "<dgm:layoutDef xmlns:dgm=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\" uniqueId=\"layout\"/>",
-    );
-    add(
-        "ppt/diagrams/quickStyle1.xml",
-        "<dgm:styleDef xmlns:dgm=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\" uniqueId=\"quick\"/>",
-    );
-    add(
-        "ppt/diagrams/colors1.xml",
-        "<dgm:colorsDef xmlns:dgm=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\" uniqueId=\"colors\"/>",
-    );
-    add(
-        "ppt/diagrams/drawing1.xml",
-        "<dsp:drawing xmlns:dsp=\"http://schemas.microsoft.com/office/drawing/2008/diagram\"/>",
-    );
-    entries.push((
-        "ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx".to_string(),
-        b"inert synthetic workbook bytes".to_vec(),
-    ));
-    mutate(&mut entries);
-    zip(entries)
-}
+use issue_4261_support::{
+    expected_evidence, has, lacks, native_graph_pptx, part_sha256, read_json, run, source,
+    write_file,
+};
+use serde_json::Value;
+use std::fs;
+use std::path::Path;
+use support::unique_temp_dir;
 
 #[test]
 fn preserve_path_snapshots_and_verifies_native_graphs() {
@@ -281,12 +90,50 @@ fn preserve_path_snapshots_and_verifies_native_graphs() {
         "(model.charts > source.charts, \"chart\")",
         "a chart added by the editor is refused rather than regenerated over a source graph",
     );
+    let graph_tests = source("botserver/crates/botslides/src/pptx/graph_tests.rs");
+    has(
+        &graph_tests,
+        "preserve_path_keeps_chart_workbook_smartart_and_shared_media_byte_identical",
+        "preserve_pptx is exercised on a chart, workbook, SmartArt and shared-media fixture",
+    );
+    has(
+        &graph_tests,
+        "preserve_path_refuses_a_missing_embedded_workbook",
+        "the preserve path refuses a chart whose embedded workbook is missing",
+    );
+    has(
+        &graph_tests,
+        "preserve_path_refuses_a_missing_diagram_data_relationship",
+        "the preserve path refuses a diagram whose data relationship is missing",
+    );
+    has(
+        &graph_tests,
+        "verify_rejects_changed_graph_part_frame_and_owner_edge",
+        "the graph verifier rejects changed parts, frames and owner edges",
+    );
+    has(&graph, "#[test]", "graph.rs carries inline unit tests");
+    let package_module = source("scripts/botcheck/src/bin/bottest_fidelity/package.rs");
+    has(
+        &package_module,
+        "object_digests",
+        "semantic comparison emits per-object before/after SHA-256 digests",
+    );
+    has(
+        &package_module,
+        "relationship_diff",
+        "semantic comparison emits owner -> relationship -> target diffs",
+    );
+    let certify = source("scripts/botcheck/src/bin/bottest_fidelity/certify.rs");
+    has(
+        &certify,
+        "owner_relationship_target_diff",
+        "certification reports attach the owner -> relationship -> target diff",
+    );
 }
 
 #[test]
 fn removed_workbook_and_diagram_data_relationship_fail_semantic_comparison() {
-    let tmp = unique_temp_dir(Path::new("/tmp/opencode"), "office-4261-")
-        .expect("temp dir");
+    let tmp = unique_temp_dir(Path::new("/tmp/opencode"), "office-4261-").expect("temp dir");
     let baseline = native_graph_pptx(|_| {});
 
     let clean_orig = tmp.join("clean-orig");
@@ -315,6 +162,13 @@ fn removed_workbook_and_diagram_data_relationship_fail_semantic_comparison() {
     assert_eq!(clean["summary"]["passed"], Value::Bool(true));
     let clean_files = clean["files"].as_array().expect("clean files");
     assert_eq!(clean_files[0]["semantic_ok"], Value::Bool(true));
+    assert_eq!(
+        clean_files[0]["relationship_diff"]
+            .as_array()
+            .expect("relationship_diff array")
+            .len(),
+        0
+    );
 
     // Negative 1: remove only the embedded workbook part. Cached chart text is
     // still present, but the chart relationship is now dangling.
@@ -398,10 +252,199 @@ fn removed_workbook_and_diagram_data_relationship_fail_semantic_comparison() {
     );
     let diagram_json_value = read_json(&diagram_json);
     assert_eq!(diagram_json_value["summary"]["passed"], Value::Bool(false));
+    let diagram_file = &diagram_json_value["files"][0];
+    let relationship_diff = diagram_file["relationship_diff"]
+        .as_array()
+        .expect("relationship_diff array");
+    let expected_artifact = expected_evidence();
+    assert_eq!(
+        diagram_file["relationship_diff"],
+        expected_artifact["negative_control_diagram_data_relationship_removed"]
+            ["relationship_diff"],
+        "the diagram negative control must attach the committed owner -> relationship -> target diff"
+    );
+    let removed_edge = relationship_diff
+        .iter()
+        .find(|edge| {
+            edge["owner"] == Value::String("ppt/slides/slide1.xml".to_string())
+                && edge["relationship_id"] == Value::String("rIdData".to_string())
+        })
+        .unwrap_or_else(|| {
+            panic!("rIdData owner -> relationship -> target diff missing: {relationship_diff:?}")
+        });
+    assert_eq!(removed_edge["changed"], Value::Bool(true));
+    assert_eq!(
+        removed_edge["before_target"],
+        Value::String("ppt/diagrams/data1.xml".to_string())
+    );
+    assert_eq!(removed_edge["after_target"], Value::Null);
+    let diagram_objects = diagram_file["object_digests"]
+        .as_array()
+        .expect("object_digests array");
+    let data_digest = diagram_objects
+        .iter()
+        .find(|digest| digest["path"] == Value::String("ppt/diagrams/data1.xml".to_string()))
+        .expect("diagram data digest");
+    assert_eq!(
+        data_digest["identical"],
+        Value::Bool(true),
+        "the diagram part is still present and unchanged; only its owner edge vanished"
+    );
+    let chart_digest = diagram_objects
+        .iter()
+        .find(|digest| digest["path"] == Value::String("ppt/charts/chart1.xml".to_string()))
+        .expect("chart digest");
+    assert_eq!(chart_digest["identical"], Value::Bool(true));
     let roundtrip_text = String::from_utf8_lossy(&no_diagram_data);
     assert!(
         roundtrip_text.contains("ppt/diagrams/data1.xml")
             && roundtrip_text.contains("Board review 03"),
         "the negative control keeps the diagram part and unchanged slide title"
     );
+}
+
+#[test]
+fn secondary_title_edit_emits_owner_relationship_target_diff_and_object_digests() {
+    let tmp = unique_temp_dir(Path::new("/tmp/opencode"), "office-4261-evidence-")
+        .expect("temp dir");
+    let baseline = native_graph_pptx(|_| {});
+    let edited = native_graph_pptx(|entries| {
+        for (name, bytes) in entries.iter_mut() {
+            if name.as_str() == "ppt/slides/slide1.xml" {
+                let xml = String::from_utf8_lossy(bytes).into_owned();
+                *bytes = xml
+                    .replace("Board review 03", "Board review 04")
+                    .into_bytes();
+            }
+        }
+    });
+    let original_dir = tmp.join("original");
+    let roundtrip_dir = tmp.join("roundtrip");
+    write_file(&original_dir.join("graphs.pptx"), &baseline);
+    write_file(&roundtrip_dir.join("graphs.pptx"), &edited);
+    let report_path = tmp.join("evidence.json");
+    let output = run(&[
+        "compare",
+        "--original",
+        original_dir.to_str().unwrap_or(""),
+        "--roundtrip",
+        roundtrip_dir.to_str().unwrap_or(""),
+        "--threshold",
+        "1",
+        "--json",
+        report_path.to_str().unwrap_or(""),
+    ]);
+    assert!(
+        !output.status.success(),
+        "the title edit is an XML delta for the direct comparator and must not silently pass"
+    );
+    let report = read_json(&report_path);
+    let file = &report["files"][0];
+    let expected_artifact = expected_evidence();
+    assert_eq!(file["semantic_ok"], Value::Bool(false));
+    assert_eq!(
+        file["relationship_edges"],
+        expected_artifact["relationship_edges"],
+        "owner -> relationship -> target edges must match the committed artifact"
+    );
+    assert_eq!(file["relationship_diff"], expected_artifact["relationship_diff"]);
+    assert_eq!(
+        file["object_digests"],
+        expected_artifact["object_digests"],
+        "object digests must match the committed artifact"
+    );
+    assert_eq!(
+        expected_artifact["native_evidence"]["status"],
+        Value::String("not-run".to_string()),
+        "native PowerPoint evidence is still explicitly not run offline"
+    );
+    let deltas = file["deltas"].as_array().expect("deltas array");
+    assert_eq!(deltas.len(), 1, "only the slide XML changes: {deltas:?}");
+    assert_eq!(deltas[0]["category"], Value::String("xml_part".to_string()));
+    assert_eq!(
+        deltas[0]["path"],
+        Value::String("ppt/slides/slide1.xml".to_string())
+    );
+    assert_eq!(
+        file["relationship_diff"]
+            .as_array()
+            .expect("relationship_diff array")
+            .len(),
+        0,
+        "an unrelated title edit must not change any owner -> relationship -> target edge"
+    );
+    let edges = file["relationship_edges"]
+        .as_array()
+        .expect("relationship_edges array");
+    let workbook_edge = edges
+        .iter()
+        .find(|edge| {
+            edge["owner"] == Value::String("ppt/charts/chart1.xml".to_string())
+                && edge["relationship_id"] == Value::String("rIdWorkbook".to_string())
+        })
+        .expect("chart workbook edge");
+    assert_eq!(
+        workbook_edge["before_target"],
+        Value::String("ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx".to_string())
+    );
+    assert_eq!(
+        workbook_edge["after_target"],
+        Value::String("ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx".to_string())
+    );
+    assert_eq!(workbook_edge["changed"], Value::Bool(false));
+    let diagram_edge = edges
+        .iter()
+        .find(|edge| {
+            edge["owner"] == Value::String("ppt/slides/slide1.xml".to_string())
+                && edge["relationship_id"] == Value::String("rIdData".to_string())
+        })
+        .expect("diagram data edge");
+    assert_eq!(
+        diagram_edge["before_target"],
+        Value::String("ppt/diagrams/data1.xml".to_string())
+    );
+    assert_eq!(diagram_edge["changed"], Value::Bool(false));
+
+    let digests = file["object_digests"].as_array().expect("object_digests array");
+    let slide_digest = digests
+        .iter()
+        .find(|digest| digest["path"] == Value::String("ppt/slides/slide1.xml".to_string()))
+        .expect("slide digest");
+    assert_eq!(slide_digest["identical"], Value::Bool(false));
+    assert_eq!(
+        slide_digest["before_sha256"],
+        Value::String(part_sha256(&baseline, "ppt/slides/slide1.xml"))
+    );
+    assert_eq!(
+        slide_digest["after_sha256"],
+        Value::String(part_sha256(&edited, "ppt/slides/slide1.xml"))
+    );
+    for part in [
+        "ppt/charts/chart1.xml",
+        "ppt/charts/style1.xml",
+        "ppt/charts/colors1.xml",
+        "ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx",
+        "ppt/diagrams/data1.xml",
+        "ppt/diagrams/layout1.xml",
+        "ppt/diagrams/quickStyle1.xml",
+        "ppt/diagrams/colors1.xml",
+        "ppt/diagrams/drawing1.xml",
+    ] {
+        let digest = digests
+            .iter()
+            .find(|digest| digest["path"] == Value::String(part.to_string()))
+            .unwrap_or_else(|| panic!("digest for {part} missing"));
+        assert_eq!(digest["identical"], Value::Bool(true), "{part} changed");
+        assert_eq!(
+            digest["before_sha256"],
+            Value::String(part_sha256(&baseline, part)),
+            "{part} before digest"
+        );
+        assert_eq!(
+            digest["after_sha256"],
+            Value::String(part_sha256(&edited, part)),
+            "{part} after digest"
+        );
+        assert_eq!(digest["before_bytes"], digest["after_bytes"], "{part} size");
+    }
 }

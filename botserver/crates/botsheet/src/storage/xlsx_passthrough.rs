@@ -60,7 +60,20 @@ pub fn merge_into_original_report(
     // Renames are forwarded so the model's retained chart references are
     // compared/emitted under the new sheet names instead of reverting them.
     #[cfg(feature = "xlsx")]
-    super::xlsx_chart_patch::patch_chart_entries(&mut entries, sheet, &resolution.renames())?;
+    let renames = resolution.renames();
+    #[cfg(feature = "xlsx")]
+    super::xlsx_chart_patch::patch_chart_entries(&mut entries, sheet, &renames)?;
+    // A rename save may not ship a chart that still names a missing local tab,
+    // even when its cached series points would render a plausible picture.
+    #[cfg(feature = "xlsx")]
+    if !renames.is_empty() {
+        let sheet_names: Vec<String> = sheet
+            .worksheets
+            .iter()
+            .map(|worksheet| worksheet.name.clone())
+            .collect();
+        super::xlsx_rename::validate_chart_sheet_references(&entries, &sheet_names)?;
+    }
 
     // 6. Write the new package: every untouched part is copied as raw
     //    compressed data, so its bytes and metadata survive the save (#3266).

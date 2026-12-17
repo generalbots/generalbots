@@ -1,0 +1,6 @@
+{
+  "text_bounds_pt": 0.75,
+  "object_bounds_pt": 0.5,
+  "paper_metrics_pt": 0.25,
+  "allowed_antialias_delta": 2
+}

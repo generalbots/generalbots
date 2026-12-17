@@ -445,5 +445,5 @@ pub async fn load_document_from_drive(
 }
 
 #[cfg(test)]
-#[path = "storage_drive_revision_tests.rs"]
-mod revision_tests;
+#[path = "storage_drive_revision_tests.rs"] mod revision_tests;
+#[cfg(test)] #[path = "storage_drive_cold_save_tests.rs"] mod cold_save_tests;

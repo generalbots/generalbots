@@ -1,8 +1,8 @@
 "use strict";
-/* #4275 — contractor schedule revision compare/apply flow.
- * File upload stays on the existing "import as new" path unless the user
- * explicitly chooses Compare with the loaded project. Nothing is written by
- * the preview; Cancel closes the dialog without a server change. */
+/* #4275 / #4267 — schedule preview-before-commit flow.
+ * A new project import and a revision compare both open a preview first; a
+ * preview never writes, Cancel leaves the current selection and storage
+ * untouched, and a new MPP import cannot bypass the preview. */
 (function () {
     var state = null;
 
@@ -42,6 +42,11 @@
         return t("project-import-decision-" + String(choice).replace(/_/g, "-"), fallback);
     }
 
+    function hasLoadedProject() {
+        return typeof currentProjectId !== "undefined" && !!currentProjectId &&
+            typeof projectIsLoaded === "function" && projectIsLoaded();
+    }
+
     function offerMode(file, input, runNewImport) {
         var host = modalHost();
         if (!host) { runNewImport(); return; }
@@ -50,8 +55,13 @@
             input: input,
             runNewImport: runNewImport,
             preview: null,
-            busy: false
+            busy: false,
+            mode: "new"
         };
+        if (!hasLoadedProject()) {
+            loadPreview(file, input, "new");
+            return;
+        }
         host.innerHTML =
             '<div class="modal" style="display:flex"><div class="modal-backdrop" data-revision-close></div>' +
             '<div class="modal-content project-import-revision-dialog" role="dialog" aria-modal="true" aria-labelledby="project-import-revision-title">' +
@@ -68,13 +78,11 @@
         if (cancelButton) cancelButton.addEventListener("click", cancel);
         var newButton = host.querySelector("#project-import-mode-new");
         if (newButton) newButton.addEventListener("click", function () {
-            var run = state && state.runNewImport;
-            closeModal();
-            if (typeof run === "function") run();
+            if (state && state.file) loadPreview(state.file, state.input, "new");
         });
         var compareButton = host.querySelector("#project-import-mode-compare");
         if (compareButton) compareButton.addEventListener("click", function () {
-            if (state && state.file) loadPreview(state.file, state.input);
+            if (state && state.file) loadPreview(state.file, state.input, "compare");
         });
         if (compareButton && typeof compareButton.focus === "function") compareButton.focus();
     }
@@ -84,8 +92,13 @@
         closeModal();
     }
 
-    async function loadPreview(file, input) {
-        if (!state) state = { file: file, input: input };
+    async function loadPreview(file, input, mode) {
+        var run = state && state.runNewImport;
+        if (!state) state = { file: file, input: input, runNewImport: run, preview: null, busy: false };
+        state.mode = mode === "compare" ? "compare" : "new";
+        state.file = file;
+        state.input = input;
+        state.preview = null;
         var host = modalHost();
         if (host) {
             host.innerHTML =
@@ -96,17 +109,17 @@
         }
         var form = new FormData();
         form.append("file", file);
-        if (typeof currentProjectId !== "undefined" && currentProjectId) form.append("project_id", currentProjectId);
-        if (typeof currentProjectData !== "undefined" && currentProjectData && currentProjectData.revision != null) {
-            form.append("base_revision", String(currentProjectData.revision));
+        if (state.mode === "compare" && typeof currentProjectId !== "undefined" && currentProjectId) {
+            form.append("project_id", currentProjectId);
+            if (typeof currentProjectData !== "undefined" && currentProjectData && currentProjectData.revision != null) {
+                form.append("base_revision", String(currentProjectData.revision));
+            }
         }
         try {
             var resp = await fetch("/api/projects/import/preview", { method: "POST", body: form });
             var detail = await resp.json().catch(function () { return {}; });
             if (!resp.ok) throw new Error(detail.error || ("HTTP " + resp.status));
-            state.preview = detail;
-            state.file = file;
-            state.input = input;
+            if (state) state.preview = detail;
             renderPreview();
         } catch (error) {
             renderMessage(t("project-import-preview-failed", "Could not compare the schedule: {error}", {
@@ -130,10 +143,50 @@
         if (dismiss) dismiss.addEventListener("click", cancel);
     }
 
+    function projectDatesText(preview) {
+        var start = preview.project_start_date || (preview.project_start_datetime || "").slice(0, 10);
+        var finish = preview.project_finish_date || (preview.project_finish_datetime || "").slice(0, 10);
+        if (!start && !finish) return "";
+        return t("project-import-preview-dates", "Project dates: {start} – {finish}", {
+            start: start || "—",
+            finish: finish || "—"
+        });
+    }
+
+    function countsText(preview) {
+        return t("project-import-preview-counts",
+            "{tasks} tasks · {resources} resources · {assignments} assignments · {calendars} calendars", {
+                tasks: preview.task_count || 0,
+                resources: preview.resource_count || 0,
+                assignments: preview.assignment_count || 0,
+                calendars: preview.calendar_count || 0
+            });
+    }
+
+    function rowDetails(row) {
+        var details = [];
+        if (row.parent_source_uid != null || row.outline_level != null) {
+            details.push(t("project-import-preview-hierarchy-detail",
+                "Parent UID {parent} · outline {level}", {
+                    parent: row.parent_source_uid == null ? "—" : String(row.parent_source_uid),
+                    level: row.outline_level == null ? "—" : String(row.outline_level)
+                }));
+        }
+        if (row.start_date || row.finish_date) {
+            details.push((row.start_date || "—") + " → " + (row.finish_date || "—"));
+        }
+        if (row.is_milestone) details.push(t("project-import-preview-milestone-detail", "Milestone"));
+        if (row.changed_fields && row.changed_fields.length) details.push(row.changed_fields.join(", "));
+        if (row.dependency_effects && row.dependency_effects.length) details.push(row.dependency_effects.join("; "));
+        if (row.milestone_effect) details.push(row.milestone_effect);
+        return details;
+    }
+
     function renderPreview() {
         var preview = state && state.preview;
         var host = modalHost();
         if (!preview || !host) return;
+        var isNew = state.mode === "new";
         var lineageKey = preview.lineage_status === "verified"
             ? "project-import-lineage-verified"
             : preview.lineage_status === "mismatch"
@@ -151,12 +204,23 @@
                 added: changes.added || 0, moved: changes.moved || 0, changed: changes.changed || 0,
                 deleted: changes.deleted || 0, conflicting: changes.conflicting || 0
             });
+        var title = isNew
+            ? t("project-import-preview-new-title", "Preview new project")
+            : t("project-import-compare", "Compare with current project");
         var html = '<div class="modal" style="display:flex"><div class="modal-backdrop" data-revision-close></div>' +
             '<div class="modal-content project-import-revision-dialog" role="dialog" aria-modal="true" aria-labelledby="project-import-revision-title">' +
-            '<h3 id="project-import-revision-title">' + esc(t("project-import-compare", "Compare with current project")) + '</h3>' +
-            '<p class="project-import-lineage project-import-lineage-' + esc(preview.lineage_status || "uncertain") + '">' +
-            esc(t(lineageKey, lineageFallback)) + '</p>' +
-            '<p class="project-import-summary">' + esc(summary) + '</p>';
+            '<h3 id="project-import-revision-title">' + esc(title) + '</h3>';
+        if (preview.project_name) {
+            html += '<p class="project-import-preview-name">' + esc(preview.project_name) + '</p>';
+        }
+        var dates = projectDatesText(preview);
+        if (dates) html += '<p class="project-import-preview-dates">' + esc(dates) + '</p>';
+        html += '<p class="project-import-preview-counts">' + esc(countsText(preview)) + '</p>';
+        if (!isNew) {
+            html += '<p class="project-import-lineage project-import-lineage-' + esc(preview.lineage_status || "uncertain") + '">' +
+                esc(t(lineageKey, lineageFallback)) + '</p>' +
+                '<p class="project-import-summary">' + esc(summary) + '</p>';
+        }
         if (preview.already_applied) {
             html += '<p role="status">' + esc(t("project-import-already-applied", "This revision is already applied; applying again will not create another revision.")) + '</p>';
         }
@@ -168,6 +232,10 @@
             html += '<p class="project-import-warning">' + esc(t("project-import-unresolved-references", "Unresolved references")) + ': ' +
                 esc(preview.unresolved_references.map(function (item) { return item.message; }).join(" ")) + '</p>';
         }
+        if (preview.warnings && preview.warnings.length) {
+            html += '<p class="project-import-warning">' + esc(t("project-import-preview-unsupported", "Unsupported fields")) + ': ' +
+                esc(preview.warnings.map(function (item) { return item && item.message ? item.message : String(item); }).join(" ")) + '</p>';
+        }
         html += '<div class="project-import-revision-table-wrap"><table class="project-import-revision-table"><thead><tr>' +
             '<th>' + esc(t("project-import-entity", "Entity")) + '</th>' +
             '<th>' + esc(t("project-import-source-uid", "Source UID")) + '</th>' +
@@ -176,10 +244,7 @@
             '</tr></thead><tbody>';
         (preview.rows || []).forEach(function (row) {
             var kindKey = "project-import-change-" + (row.kind || "unchanged");
-            var details = [];
-            if (row.changed_fields && row.changed_fields.length) details.push(row.changed_fields.join(", "));
-            if (row.dependency_effects && row.dependency_effects.length) details.push(row.dependency_effects.join("; "));
-            if (row.milestone_effect) details.push(row.milestone_effect);
+            var details = rowDetails(row);
             html += '<tr data-change-kind="' + esc(row.kind) + '">' +
                 '<td>' + esc(row.entity) + '</td>' +
                 '<td>' + esc(row.source_uid == null ? "—" : row.source_uid) + '</td>' +
@@ -188,7 +253,7 @@
         });
         html += '</tbody></table></div>';
         var decisions = preview.pending_decisions || [];
-        if (decisions.length) {
+        if (!isNew && decisions.length) {
             html += '<section class="project-import-decisions"><h4>' +
                 esc(t("project-import-pending-decisions", "Decisions required")) + '</h4>';
             decisions.forEach(function (decision, index) {
@@ -206,7 +271,12 @@
             html += '</section>';
         }
         html += '<p class="project-import-revision-error" id="project-import-revision-error" role="alert"></p>';
-        if (preview.lineage_status === "mismatch") {
+        if (isNew) {
+            html += '<div class="form-actions"><button type="button" class="btn-primary" id="project-import-revision-create">' +
+                esc(t("project-import-preview-create", "Create project")) + '</button>' +
+                '<button type="button" class="btn-cancel" id="project-import-revision-cancel">' +
+                esc(t("action-cancel", "Cancel")) + '</button></div>';
+        } else if (preview.lineage_status === "mismatch") {
             html += '<div class="form-actions"><button type="button" class="btn-secondary" id="project-import-revision-new">' +
                 esc(t("project-import-as-new", "Import as new")) + '</button>' +
                 '<button type="button" class="btn-cancel" id="project-import-revision-cancel">' +
@@ -223,6 +293,8 @@
         if (close) close.addEventListener("click", cancel);
         var cancelButton = host.querySelector("#project-import-revision-cancel");
         if (cancelButton) cancelButton.addEventListener("click", cancel);
+        var createButton = host.querySelector("#project-import-revision-create");
+        if (createButton) createButton.addEventListener("click", confirmNewImport);
         var newButton = host.querySelector("#project-import-revision-new");
         if (newButton) newButton.addEventListener("click", function () {
             var run = state && state.runNewImport;
@@ -231,6 +303,12 @@
         });
         var applyButton = host.querySelector("#project-import-revision-apply");
         if (applyButton) applyButton.addEventListener("click", applyRevision);
+    }
+
+    function confirmNewImport() {
+        var run = state && state.runNewImport;
+        closeModal();
+        if (typeof run === "function") run();
     }
 
     function collectedDecisions() {

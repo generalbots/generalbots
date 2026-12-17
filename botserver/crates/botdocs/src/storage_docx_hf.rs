@@ -184,7 +184,31 @@ pub fn apply_docx_header_footer(
 
 #[cfg(test)]
 mod tests {
-    use super::extract_page_start;
+    use super::{extract_header_footer_zones, extract_page_start};
+
+    #[test]
+    fn header_footer_zone_extraction_handles_nested_markup_without_global_rewrite() {
+        let html = concat!(
+            "<p>Lead</p>",
+            r#"<div class="docs-header-zone"><div class="inner"><span>Header <b>bold</b></span></div></div>"#,
+            r#"<div class="body-card"><div>Body card</div></div>"#,
+            r#"<div class="docs-footer-zone"><p>Footer <i>nested</i></p></div>"#,
+            "<p>Tail</p>"
+        );
+        let (body, header, footer) = extract_header_footer_zones(html);
+        assert_eq!(header.as_deref(), Some("Header bold"));
+        assert_eq!(footer.as_deref(), Some("Footer nested"));
+        assert!(body.contains("<p>Lead</p>"));
+        assert!(
+            body.contains(r#"<div class="body-card"><div>Body card</div></div>"#),
+            "body HTML without those zones must keep nested body markup: {body}"
+        );
+        assert!(body.contains("<p>Tail</p>"));
+        assert!(!body.contains("docs-header-zone"));
+        assert!(!body.contains("docs-footer-zone"));
+        assert!(!body.contains("Header bold"));
+        assert!(!body.contains("Footer nested"));
+    }
 
     #[test]
     fn page_start_is_read_from_the_footer_zone() {

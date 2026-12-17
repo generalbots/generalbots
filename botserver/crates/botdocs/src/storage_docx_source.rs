@@ -433,9 +433,7 @@ pub async fn mark_docx_source_history(
         .map_err(|e| format!("Failed to store the DOCX source marker: {e}"))
 }
 
-#[cfg(test)]
-#[path = "storage_docx_test_support.rs"]
-mod test_support;
+#[cfg(test)] #[path = "storage_docx_test_support.rs"] mod test_support;
 #[cfg(test)]
 #[path = "storage_docx_source_tests.rs"]
 mod tests;
@@ -446,5 +444,6 @@ mod table_tests;
 #[path = "storage_docx_source_table_atomicity_tests.rs"]
 mod table_atomicity_tests;
 #[cfg(test)]
-#[path = "storage_docx_refusal_tests.rs"]
-mod refusal_tests;
+#[path = "storage_docx_refusal_tests.rs"] mod refusal_tests;
+#[cfg(test)] #[path = "storage_docx_cold_failure_tests.rs"] mod cold_failure_tests;
+#[cfg(test)] #[path = "storage_docx_retry_tests.rs"] mod retry_tests;

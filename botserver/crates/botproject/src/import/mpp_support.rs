@@ -18,6 +18,41 @@ pub(super) struct MppVersionSupport {
     pub note: &'static str,
 }
 
+/// #4267 — authored-in-application builds covered by the checked-in MPP14
+/// fixture suite. The matrix is deliberately separate from the per-generation
+/// product list so an unverified generation can never claim read support.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct MppAuthoringBuild {
+    pub authoring_build: &'static str,
+    pub application_string: &'static str,
+    pub format_string: &'static str,
+    pub generation: &'static str,
+    pub fixture: &'static str,
+    pub status: &'static str,
+    pub proof: &'static str,
+}
+
+pub(super) const MPP_AUTHORING_BUILD_MATRIX: &[MppAuthoringBuild] = &[
+    MppAuthoringBuild {
+        authoring_build: "Microsoft Project 2016 (16.0)",
+        application_string: "Microsoft.Project 16.0",
+        format_string: "MSProject.MPP14",
+        generation: "MPP14",
+        fixture: "tests/fixtures/mpp/mpp14-nested.mpp",
+        status: "verified",
+        proof: "mpp_reader_integration::mpp14_fixture_reads_through_decoder_handler_persist_restart_and_reference_xml",
+    },
+    MppAuthoringBuild {
+        authoring_build: "Microsoft Project 2010-2024 (shared MPP14 table layout)",
+        application_string: "Microsoft.Project 14.0+|16.0+",
+        format_string: "MSProject.MPP14",
+        generation: "MPP14",
+        fixture: "tests/fixtures/mpp/mpp14-nested.reference.xml",
+        status: "verified_by_generation",
+        proof: "generation comes from the container format string and /   114 storage, never from the upload filename or product branding",
+    },
+];
+
 pub(super) const MPP_SUPPORT_MATRIX: &[MppVersionSupport] = &[
     MppVersionSupport {
         id: "MPP12",
@@ -79,7 +114,7 @@ pub(super) const MPP_SUPPORT_MATRIX: &[MppVersionSupport] = &[
 
 #[cfg(test)]
 mod tests {
-    use super::MPP_SUPPORT_MATRIX;
+    use super::{MPP_AUTHORING_BUILD_MATRIX, MPP_SUPPORT_MATRIX};
 
     #[test]
     fn mpp14_is_the_only_readable_generation_and_none_claim_native_write() {
@@ -97,5 +132,20 @@ mod tests {
             .iter()
             .filter(|entry| !entry.read)
             .all(|entry| entry.status == "unsupported" && entry.note == "Save as Project XML"));
+    }
+
+    #[test]
+    fn authoring_build_matrix_names_the_checked_in_fixture_and_verification() {
+        assert!(!MPP_AUTHORING_BUILD_MATRIX.is_empty());
+        assert!(MPP_AUTHORING_BUILD_MATRIX
+            .iter()
+            .all(|entry| entry.generation == "MPP14"
+                && entry.fixture.contains("tests/fixtures/mpp/")
+                && !entry.proof.is_empty()));
+        assert!(MPP_AUTHORING_BUILD_MATRIX
+            .iter()
+            .any(|entry| entry.status == "verified"
+                && entry.authoring_build.contains("Microsoft Project")
+                && entry.fixture.ends_with("mpp14-nested.mpp")));
     }
 }

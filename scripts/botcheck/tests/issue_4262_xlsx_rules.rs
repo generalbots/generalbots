@@ -45,9 +45,11 @@ fn validation_and_conditional_format_resolution_distinguish_sources() {
     assert_contains(&rules, "pub(crate) fn literal_list_values", "literal list helper");
     assert_contains(&rules, "literal_list_values(formula1)", "list_values only expands quoted literals");
     assert_contains(&rules, "value1: non_empty(formula1)", "validation keeps formula1/value1");
+    assert_contains(&rules, "allow_blank: dv.allow_blank()", "validation keeps allowBlank policy");
     assert_contains(&rules, "let allowed_values = list_values(&validation_type, formula1);", "literal allowed values at extraction");
     assert_contains(&rules, "stop_if_true: rule.stop_if_true()", "conditional stop-if-true retained");
     assert_contains(&rules, "priority,", "conditional priority retained");
+    assert_contains(&rules, "Some((sr.min(er), sc.min(ec), sr.max(er), sc.max(ec)))", "single-cell sqref ranges supported");
     assert_absent(&rules, "Some(vec![formula1.to_string()])", "formula token is never a singleton literal");
 
     let context = repo_file("botserver/crates/botsheet/src/storage/xlsx_rules_context.rs");
@@ -60,6 +62,8 @@ fn validation_and_conditional_format_resolution_distinguish_sources() {
     assert_contains(&context, "config.columns = Some(table.columns.clone())", "table columns exposed for dynamic lists");
     assert_contains(&context, "\"unresolved\"", "unresolvable list status explicit");
     assert_contains(&context, "rule.list_source = source.map(String::from)", "list source kind retained on rule");
+    assert_contains(&context, "rule.list_expression = expression", "browser expression retained on rule");
+    assert_contains(&context, "browser_list_expression(", "named source target exposed for live browser resolution");
     assert_absent(&context, "xl/queries", "resolver never follows query metadata");
     assert_absent(&context, "Command::new", "resolver never executes external content");
 
@@ -89,6 +93,8 @@ fn sheet_grid_uses_dynamic_lists_and_formula_conditional_formats() {
     let core = repo_file("botserver/crates/botsheet-core/src/types/core.rs");
     assert_contains(&core, "pub columns: Option<Vec<String>>", "table column metadata");
     assert_contains(&core, "pub stop_if_true: bool", "conditional stop-if-true model field");
+    assert_contains(&core, "pub list_expression: Option<String>", "dynamic list expression model field");
+    assert_contains(&core, "pub allow_blank: bool", "allow-blank validation policy model field");
 
     let html = repo_file("botui/ui/suite/sheet/sheet.html");
     let parse_pos = html
@@ -104,7 +110,9 @@ fn sheet_grid_uses_dynamic_lists_and_formula_conditional_formats() {
 
     let formula = repo_file("botui/ui/suite/sheet/js/modules-sheet-advanced/07b_rule_formula.js");
     assert_contains(&formula, "resolveValidationList", "dynamic validation list resolver");
+    assert_contains(&formula, "rule.list_expression", "named target expression used at click time");
     assert_contains(&formula, "structuredValues", "structured column values in browser");
+    assert_contains(&formula, "tableEntry", "cross-sheet structured table lookup");
     assert_contains(&formula, "tableColumns", "header fallback for table columns");
     assert_contains(&formula, "isFormulaCondition", "formula conditional condition detection");
     assert_contains(&formula, "evaluateCondition", "formula conditional evaluation");
@@ -145,7 +153,7 @@ fn fixture_xlsx(defined_target: &str, validation_formula: &str, cf_formula: &str
     let office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
     let worksheet = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet";
     let workbook = format!(
-        "<workbook xmlns=\"{S_NS}\" xmlns:r=\"{R_NS}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets><definedNames><definedName name=\"states\">{defined_target}</definedName><definedName name=\"states\" localSheetId=\"0\">Sheet1!$B$1:$B$3</definedName></definedNames></workbook>"
+        "<workbook xmlns=\"{S_NS}\" xmlns:r=\"{R_NS}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets><definedNames><definedName name=\"states\">{defined_target}</definedName><definedName name=\"states\" localSheetId=\"0\">Sheet1!$B$1:$B$3</definedName><definedName name=\"broken\">#REF!</definedName></definedNames></workbook>"
     );
     let validation = if validation_formula.is_empty() {
         "<dataValidation type=\"list\" sqref=\"B5\"/>".to_string()
@@ -162,7 +170,7 @@ fn fixture_xlsx(defined_target: &str, validation_formula: &str, cf_formula: &str
         )
     };
     let sheet = format!(
-        "<worksheet xmlns=\"{S_NS}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\" t=\"inlineStr\"><is><t>one</t></is></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c><c r=\"B2\" t=\"inlineStr\"><is><t>two</t></is></c></row><row r=\"3\"><c r=\"A3\"><v>3</v></c><c r=\"B3\" t=\"inlineStr\"><is><t>three</t></is></c></row><row r=\"9\"><c r=\"C9\"><v>10</v></c><c r=\"E9\"><v>1</v></c></row></sheetData>{validation}<conditionalFormatting sqref=\"H9 C9:C46 E9:E46 L8:L10\">{condition}</conditionalFormatting></worksheet>"
+        "<worksheet xmlns=\"{S_NS}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\" t=\"inlineStr\"><is><t>one</t></is></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c><c r=\"B2\" t=\"inlineStr\"><is><t>two</t></is></c></row><row r=\"3\"><c r=\"A3\"><v>3</v></c><c r=\"B3\" t=\"inlineStr\"><is><t>three</t></is></c></row><row r=\"9\"><c r=\"C9\"><v>10</v></c><c r=\"E9\"><v>1</v></c></row></sheetData><dataValidations count=\"3\">{validation}<dataValidation type=\"list\" sqref=\"C5\"><formula1>\"Yes,No\"</formula1></dataValidation><dataValidation type=\"list\" sqref=\"D5\"><formula1>broken</formula1></dataValidation></dataValidations><conditionalFormatting sqref=\"H9 C9:C46 E9:E46 L8:L10\">{condition}</conditionalFormatting></worksheet>"
     );
     let entries = vec![
         ZipBuildEntry { name: "[Content_Types].xml".to_string(), data: content_types() },

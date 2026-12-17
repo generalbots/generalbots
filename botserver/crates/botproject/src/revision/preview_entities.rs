@@ -96,6 +96,11 @@ pub(super) fn preview_other_entities(
             dependency_effects: Vec::new(),
             milestone_effect: None,
             requires_decision: false,
+            parent_source_uid: None,
+            outline_level: None,
+            is_milestone: false,
+            start_date: None,
+            finish_date: None,
         });
     }
     for current_resource in current_resources {
@@ -121,6 +126,11 @@ pub(super) fn preview_other_entities(
             dependency_effects: Vec::new(),
             milestone_effect: None,
             requires_decision: false,
+            parent_source_uid: None,
+            outline_level: None,
+            is_milestone: false,
+            start_date: None,
+            finish_date: None,
         });
     }
 
@@ -182,6 +192,11 @@ pub(super) fn preview_other_entities(
             dependency_effects: Vec::new(),
             milestone_effect: None,
             requires_decision: false,
+            parent_source_uid: None,
+            outline_level: None,
+            is_milestone: false,
+            start_date: None,
+            finish_date: None,
         });
     }
     // Unmatched current assignments are retained by apply when their task and
@@ -234,6 +249,11 @@ pub(super) fn preview_other_entities(
                 dependency_effects: Vec::new(),
                 milestone_effect: None,
                 requires_decision: false,
+                parent_source_uid: None,
+                outline_level: None,
+                is_milestone: false,
+                start_date: None,
+                finish_date: None,
             });
         } else {
             let kind = "added".to_string();
@@ -251,6 +271,11 @@ pub(super) fn preview_other_entities(
                 dependency_effects: Vec::new(),
                 milestone_effect: None,
                 requires_decision: false,
+                parent_source_uid: None,
+                outline_level: None,
+                is_milestone: false,
+                start_date: None,
+                finish_date: None,
             });
         }
     }
@@ -280,6 +305,11 @@ pub(super) fn preview_other_entities(
             dependency_effects: Vec::new(),
             milestone_effect: None,
             requires_decision: false,
+            parent_source_uid: None,
+            outline_level: None,
+            is_milestone: false,
+            start_date: None,
+            finish_date: None,
         });
     }
 }
