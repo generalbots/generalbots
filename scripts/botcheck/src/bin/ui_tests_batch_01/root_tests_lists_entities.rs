@@ -14,7 +14,7 @@ fn lists_membership_3479() {
 
     checks.matches_in(
         &shell,
-        r"window\.showMembersModal \|\| showMembersModal",
+        r"window\.showMembersModal\(id\)",
         "shell: card open delegates to the editable membership panel",
     );
     checks.contains_in(
