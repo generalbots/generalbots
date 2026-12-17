@@ -10,8 +10,8 @@
 use std::collections::HashSet;
 
 use super::xlsx_xml::{
-    is_package_relationship_tag, is_spreadsheet_tag, plain_attr, resolve_package_target,
-    relationship_attr, xml_escape, XmlScanner,
+    is_package_relationship_ns, is_package_relationship_tag, is_spreadsheet_ns,
+    is_spreadsheet_tag, plain_attr, resolve_package_target, xml_escape, XmlScanner,
 };
 use super::xlsx_workbook::{SheetBinding, WorkbookResolution};
 
@@ -21,6 +21,12 @@ const WORKSHEET_CONTENT_TYPE: &str =
     "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
 const RELATIONSHIP_NS: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const CONTENT_TYPES_NS: &str =
+    "http://schemas.openxmlformats.org/package/2006/content-types";
+
+fn is_content_types_ns(ns: Option<&str>) -> bool {
+    matches!(ns, None | Some(CONTENT_TYPES_NS))
+}
 
 /// Rewrites workbook.xml / rels / content-types to match, removes deleted parts.
 pub fn apply_workbook_changes(
@@ -32,12 +38,7 @@ pub fn apply_workbook_changes(
     }
 
     let snapshot = entries.clone();
-    let renames: Vec<(String, String)> = resolution
-        .bindings
-        .iter()
-        .filter(|b| !b.is_new && b.orig_name != b.name)
-        .map(|b| (b.orig_name.clone(), b.name.clone()))
-        .collect();
+    let renames = resolution.renames();
     if !renames.is_empty() {
         crate::storage::xlsx_rename::rename_sheet_references(entries, &renames)?;
     }
@@ -68,17 +69,42 @@ fn patch_sheets_block(
     let mut scanner = XmlScanner::new(&xml);
     let mut open = None;
     let mut close = None;
+    let mut original_sheets: Vec<String> = Vec::new();
     while let Some(tag) = scanner.next_tag()? {
         if is_spreadsheet_tag(&tag, "sheets") {
-            open = Some(tag);
-        } else if tag.closing && tag.local == "sheets" {
+            if open.is_none() {
+                open = Some(tag);
+            }
+        } else if tag.closing
+            && tag.local == "sheets"
+            && is_spreadsheet_ns(tag.ns.as_deref())
+        {
             close = Some(tag);
             break;
+        } else if open.is_some() && is_spreadsheet_tag(&tag, "sheet") {
+            original_sheets.push(xml[tag.start..tag.end].to_string());
         }
     }
     let Some(open) = open else {
         return Ok(());
     };
+    // A no-edit save (same sheets, order, names and visibility) keeps the
+    // original `<sheets>` block byte-identical, including its whitespace and
+    // namespace declarations (#4249).
+    let unchanged = bindings.len() == original_sheets.len()
+        && bindings
+            .iter()
+            .zip(original_sheets.iter())
+            .all(|(binding, raw)| {
+                !binding.is_new
+                    && binding.orig_raw.as_deref() == Some(raw.as_str())
+                    && patch_sheet_tag(raw, &binding.name, binding.sheet_state.as_deref())
+                        .as_str()
+                        == raw.as_str()
+            });
+    if unchanged {
+        return Ok(());
+    }
     let rel_prefix = relationship_prefix(&xml);
     let prefix = open.prefix.clone();
     let mut inner = String::new();
@@ -235,9 +261,15 @@ fn patch_rels(
     let mut close = None;
     let mut tags = Vec::new();
     while let Some(tag) = scanner.next_tag()? {
-        if tag.local == "Relationships" && !tag.closing {
+        if tag.local == "Relationships"
+            && is_package_relationship_ns(tag.ns.as_deref())
+            && !tag.closing
+        {
             open = Some(tag.clone());
-        } else if tag.local == "Relationships" && tag.closing {
+        } else if tag.local == "Relationships"
+            && is_package_relationship_ns(tag.ns.as_deref())
+            && tag.closing
+        {
             close = Some(tag.clone());
             break;
         } else if is_package_relationship_tag(&tag, "Relationship") {
@@ -263,15 +295,22 @@ fn patch_rels(
         .unwrap_or_else(|| qualified(&open.prefix, "Relationship"));
 
     let mut inner = String::new();
+    let mut dropped_any = false;
     for tag in &tags {
         let id = plain_attr(tag, "Id").unwrap_or_default();
         let target = plain_attr(tag, "Target").unwrap_or_default();
         let resolved = resolve_package_target("xl", target);
         let drop = !kept_rids.contains(id)
             && resolved.is_some_and(|part| deleted_parts.contains(&part));
-        if !drop {
+        if drop {
+            dropped_any = true;
+        } else {
             inner.push_str(&xml[tag.start..tag.end]);
         }
+    }
+    let adding = bindings.iter().any(|b| b.is_new);
+    if !dropped_any && !adding {
+        return Ok(());
     }
     for b in bindings.iter().filter(|b| b.is_new) {
         inner.push_str(&format!(
@@ -305,12 +344,15 @@ fn patch_content_types(
     let mut close = None;
     let mut overrides = Vec::new();
     while let Some(tag) = scanner.next_tag()? {
-        if tag.local == "Types" && !tag.closing {
+        if tag.local == "Types" && is_content_types_ns(tag.ns.as_deref()) && !tag.closing {
             open = Some(tag.clone());
-        } else if tag.local == "Types" && tag.closing {
+        } else if tag.local == "Types" && is_content_types_ns(tag.ns.as_deref()) && tag.closing {
             close = Some(tag.clone());
             break;
-        } else if tag.local == "Override" && !tag.closing {
+        } else if tag.local == "Override"
+            && is_content_types_ns(tag.ns.as_deref())
+            && !tag.closing
+        {
             overrides.push(tag);
         }
     }
@@ -324,12 +366,19 @@ fn patch_content_types(
         .map(|b| format!("/{}", b.target))
         .collect();
     let mut inner = String::new();
+    let mut dropped_any = false;
     for tag in &overrides {
         let part = plain_attr(tag, "PartName").unwrap_or_default();
         let drop = part.contains("/worksheets/sheet") && deleted.contains(part) && !kept.contains(part);
-        if !drop {
+        if drop {
+            dropped_any = true;
+        } else {
             inner.push_str(&xml[tag.start..tag.end]);
         }
+    }
+    let adding = bindings.iter().any(|b| b.is_new);
+    if !dropped_any && !adding {
+        return Ok(());
     }
     let override_qname = overrides
         .first()

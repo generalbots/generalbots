@@ -102,7 +102,11 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
             Ok(None) => break,
             Err(reason) => return Err(reason),
         };
-        if !saw_root && !tag.closing && tag.local == "worksheet" {
+        if !saw_root
+            && !tag.closing
+            && tag.local == "worksheet"
+            && is_spreadsheet_ns(tag.ns.as_deref())
+        {
             main_prefix = tag.prefix.clone();
             saw_root = true;
         }

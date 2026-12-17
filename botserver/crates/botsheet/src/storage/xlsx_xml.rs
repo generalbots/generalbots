@@ -316,7 +316,10 @@ fn split_qname(name: &str) -> (String, String) {
 
 fn resolve_element_ns(prefix: &str, scope: &HashMap<String, String>) -> Option<String> {
     if prefix.is_empty() {
-        scope.get("").filter(|uri| !uri.is_empty()).cloned()
+        // No declaration at all means the caller scanned a fragment without its
+        // ancestor namespaces; an explicit `xmlns=""` resolves to `Some("")` so
+        // it is not mistaken for the spreadsheet namespace.
+        scope.get("").cloned()
     } else {
         scope.get(prefix).cloned()
     }
@@ -325,7 +328,7 @@ fn resolve_element_ns(prefix: &str, scope: &HashMap<String, String>) -> Option<S
 pub(crate) fn is_spreadsheet_ns(ns: Option<&str>) -> bool {
     matches!(
         ns,
-        None | Some("") | Some(SPREADSHEET_MAIN_NS) | Some(SPREADSHEET_STRICT_NS)
+        None | Some(SPREADSHEET_MAIN_NS) | Some(SPREADSHEET_STRICT_NS)
     )
 }
 
@@ -334,7 +337,7 @@ pub(crate) fn is_spreadsheet_tag(tag: &XmlTag, local: &str) -> bool {
 }
 
 pub(crate) fn is_package_relationship_ns(ns: Option<&str>) -> bool {
-    matches!(ns, None | Some("") | Some(PACKAGE_REL_NS))
+    matches!(ns, None | Some(PACKAGE_REL_NS))
 }
 
 pub(crate) fn is_package_relationship_tag(tag: &XmlTag, local: &str) -> bool {

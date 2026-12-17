@@ -58,6 +58,17 @@ pub struct WorkbookResolution {
     pub(crate) preserve_structure: bool,
 }
 
+impl WorkbookResolution {
+    /// Pairs of `(original name, model name)` for sheets renamed in this save.
+    pub(crate) fn renames(&self) -> Vec<(String, String)> {
+        self.bindings
+            .iter()
+            .filter(|b| !b.is_new && b.orig_name != b.name)
+            .map(|b| (b.orig_name.clone(), b.name.clone()))
+            .collect()
+    }
+}
+
 /// Resolves the model's worksheets against the original workbook (pure read).
 pub fn resolve_bindings(
     entries: &[(String, Vec<u8>)],
@@ -106,7 +117,6 @@ pub fn resolve_bindings(
                 &rels,
                 &ws.name,
                 ws.sheet_state.as_deref(),
-                i,
             ));
         } else {
             bindings.push(SheetBinding::placeholder(ws));
@@ -123,7 +133,7 @@ pub fn resolve_bindings(
             unused.remove(0);
             let name = binding.name.clone();
             let sheet_state = binding.sheet_state.clone();
-            *binding = bind_reused(&orig[oi], &rels, &name, sheet_state.as_deref(), oi);
+            *binding = bind_reused(&orig[oi], &rels, &name, sheet_state.as_deref());
             used[oi] = true;
         }
     }
@@ -163,16 +173,15 @@ fn preserve_only_bindings(
 ) -> WorkbookResolution {
     let mut bindings = Vec::with_capacity(sheet.worksheets.len());
     for ws in &sheet.worksheets {
-        let hit = orig.iter().enumerate().find(|(_, o)| {
+        let hit = orig.iter().find(|o| {
             rels.worksheet_targets.contains_key(&o.rid) && o.name == ws.name
         });
         match hit {
-            Some((i, o)) => bindings.push(bind_reused(
+            Some(o) => bindings.push(bind_reused(
                 o,
                 rels,
                 &ws.name,
                 ws.sheet_state.as_deref(),
-                i,
             )),
             None => bindings.push(SheetBinding::skip(&ws.name)),
         }
@@ -258,13 +267,14 @@ fn bind_reused(
     rels: &WorkbookRels,
     name: &str,
     sheet_state: Option<&str>,
-    index: usize,
 ) -> SheetBinding {
+    // A missing or ambiguous target leaves the binding unpatched instead of
+    // inventing a replacement worksheet part (#4249).
     let target = rels
         .worksheet_targets
         .get(&orig.rid)
         .cloned()
-        .unwrap_or_else(|| format!("xl/worksheets/sheet{}.xml", index + 1));
+        .unwrap_or_default();
     SheetBinding {
         name: name.to_string(),
         target,
