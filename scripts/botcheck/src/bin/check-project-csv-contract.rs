@@ -95,6 +95,7 @@ fn check_engineering_contract(mut read: impl FnMut(&str) -> Option<String>) -> V
         "botserver/crates/botproject/src/tracking.rs",
         &[
             "capture_baseline_revision",
+            "BaselineCapture",
             "apply_task_tracking",
             "reschedule_remaining_work",
             "calculate_variance",
@@ -104,7 +105,21 @@ fn check_engineering_contract(mut read: impl FnMut(&str) -> Option<String>) -> V
             "original_task_count",
             "baseline_slot_name",
             "signed_working_delta",
+            "task_forecast_work_hours",
+            "remaining_work_hours",
+            "Actual finish requires an actual start date",
+            "A 100% complete task cannot carry remaining duration",
             "calculate indices from",
+        ],
+    );
+    require(
+        "botserver/crates/botproject/src/handlers/export_project.rs",
+        &[
+            "acknowledge_loss",
+            "affected_rows",
+            "remaining_work_hours",
+            "physical_percent_complete",
+            "required_decision",
         ],
     );
     require(
@@ -206,9 +221,35 @@ fn check_engineering_contract(mut read: impl FnMut(&str) -> Option<String>) -> V
             "project-tracking-toolbar",
             "variance-view",
             "earned-value-view",
+            "project-record-actuals-btn",
             "project-task-sheet.js",
             "project-tracking-ui.js",
+            "project-tracking-actuals.js",
             "project-engineering.css",
+        ],
+    );
+    require(
+        "botui/ui/suite/project/project-tracking-actuals.js",
+        &[
+            "open",
+            "revisionComparison",
+            "/tracking",
+            "remaining_duration_days",
+            "remaining_work_hours",
+            "physical_percent_complete",
+            "percent_work_complete",
+            "actual_work",
+            "actual_start",
+            "actual_finish",
+            "status_date",
+        ],
+    );
+    require(
+        "botui/ui/suite/project/project-import.js",
+        &[
+            "acknowledge_loss=true",
+            "project-export-csv-loss",
+            "project-export-csv-ack",
         ],
     );
     require(
@@ -232,6 +273,10 @@ fn check_engineering_contract(mut read: impl FnMut(&str) -> Option<String>) -> V
                 "project-evc-spi =",
                 "project-cmd-indent =",
                 "project-baseline-slot =",
+                "project-record-actuals =",
+                "project-baseline-compare-title =",
+                "project-export-csv-loss =",
+                "project-total-forecast-work =",
             ],
         );
     }

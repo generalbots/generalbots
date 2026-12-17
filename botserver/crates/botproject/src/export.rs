@@ -23,6 +23,27 @@ fn dependency_type_code(dep: DependencyType) -> i32 {
     }
 }
 
+/// #4276 — Microsoft Project `ConstraintType` codes. Reverse mapping lives in
+/// `import/import_ms_project_xml.rs`; 0=ASAP, 1=ALAP, 2=MSO, 3=MFO, 4=SNET,
+/// 5=SNLT, 6=FNET, 7=FNLT.
+fn constraint_type_code(constraint: TaskConstraintType) -> i32 {
+    match constraint {
+        TaskConstraintType::AsSoonAsPossible => 0,
+        TaskConstraintType::AsLateAsPossible => 1,
+        TaskConstraintType::MustStartOn => 2,
+        TaskConstraintType::MustFinishOn => 3,
+        TaskConstraintType::StartNoEarlierThan => 4,
+        TaskConstraintType::StartNoLaterThan => 5,
+        TaskConstraintType::FinishNoEarlierThan => 6,
+        TaskConstraintType::FinishNoLaterThan => 7,
+    }
+}
+
+fn task_is_manual(task: &ProjectTask) -> bool {
+    task.meta.task_mode == Some(TaskMode::Manual)
+        || (task.meta.task_mode.is_none() && task.is_manual == Some(true))
+}
+
 fn escape_xml(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -35,6 +56,31 @@ fn escape_xml(s: &str) -> String {
 /// (`YYYY-MM-DDT00:00:00`), which [`crate::import::parse_ms_date`] accepts.
 fn ms_date(d: NaiveDate) -> String {
     format!("{}T00:00:00", d.format("%Y-%m-%d"))
+}
+
+/// #4277 — exact local timestamp for task, project and assignment boundaries.
+fn ms_datetime(value: chrono::NaiveDateTime) -> String {
+    value.format("%Y-%m-%dT%H:%M:%S").to_string()
+}
+
+fn midnight(date: NaiveDate) -> chrono::NaiveDateTime {
+    date.and_hms_opt(0, 0, 0).unwrap_or_else(|| {
+        NaiveDate::from_ymd_opt(1970, 1, 1)
+            .unwrap_or(date)
+            .and_hms_opt(0, 0, 0)
+            .unwrap_or_default()
+    })
+}
+
+fn timestamp_or_midnight(
+    date: NaiveDate,
+    value: Option<chrono::NaiveDateTime>,
+) -> chrono::NaiveDateTime {
+    value.filter(|at| at.date() == date).unwrap_or_else(|| midnight(date))
+}
+
+fn clock_text(minute: u32) -> String {
+    format!("{:02}:{:02}:00", (minute / 60) % 24, minute % 60)
 }
 
 /// Exact working minutes as an MS Project duration. #3726 — a four-hour task
@@ -85,13 +131,35 @@ pub fn export_ms_project_xml(
     if let Some(desc) = &project.description {
         out.push_str(&format!("<Notes>{}</Notes>\n", escape_xml(desc)));
     }
-    out.push_str(&format!("<StartDate>{}</StartDate>\n", ms_date(project.start_date)));
+    let project_start = timestamp_or_midnight(
+        project.start_date,
+        project.settings.project_start_datetime,
+    );
+    out.push_str(&format!(
+        "<StartDate>{}</StartDate>\n",
+        ms_datetime(project_start)
+    ));
     if let Some(end) = project.end_date {
-        out.push_str(&format!("<FinishDate>{}</FinishDate>\n", ms_date(end)));
+        let project_finish = timestamp_or_midnight(
+            end,
+            project.settings.project_finish_datetime,
+        );
+        out.push_str(&format!(
+            "<FinishDate>{}</FinishDate>\n",
+            ms_datetime(project_finish)
+        ));
     }
     if let Some(status) = project.status_date {
         out.push_str(&format!("<StatusDate>{}</StatusDate>\n", ms_date(status)));
     }
+    out.push_str(&format!(
+        "<ScheduleFromStart>{}</ScheduleFromStart>\n",
+        if project.settings.schedule_direction == ScheduleDirection::Backward {
+            0
+        } else {
+            1
+        }
+    ));
     if !project.baselines.is_empty() {
         out.push_str("<BaselineSlots>\n");
         for slot in &project.baselines {
@@ -107,6 +175,9 @@ pub fn export_ms_project_xml(
                     "<ApprovedBy>{}</ApprovedBy>\n",
                     escape_xml(&revision.approval.approved_by)
                 ));
+                if let Some(approver_id) = revision.approval.approver_id {
+                    out.push_str(&format!("<ApproverId>{approver_id}</ApproverId>\n"));
+                }
                 out.push_str(&format!(
                     "<ApprovedAt>{}</ApprovedAt>\n",
                     revision.approval.approved_at.to_rfc3339()
@@ -234,47 +305,83 @@ pub fn export_ms_project_xml(
         out.push_str("</BaselineSlots>\n");
     }
 
-    // #3726 — working hours and the project calendar round-trip through the
-    // same fields the importer reads.
+    // #3726 / #4277 — working hours, split shifts, exceptions and every
+    // source calendar round-trip through the same fields the importer reads.
     let hours_per_day = project.settings.hours_per_day.max(0.1);
-    if let Some(uid) = project.settings.source_calendar_uid {
-        out.push_str(&format!("<CalendarUID>{uid}</CalendarUID>\n"));
+    let settings = &project.settings;
+    let has_custom_calendar = settings.source_calendar_uid.is_some()
+        || !settings.working_windows.is_empty()
+        || !settings.calendar_exceptions.is_empty()
+        || !settings.holidays.is_empty()
+        || !settings.calendars.is_empty();
+    let primary_uid = settings.source_calendar_uid.unwrap_or(1);
+    if settings.source_calendar_uid.is_some() || has_custom_calendar {
+        out.push_str(&format!("<CalendarUID>{primary_uid}</CalendarUID>\n"));
     }
     out.push_str(&format!(
         "<MinutesPerDay>{}</MinutesPerDay>\n",
         (f64::from(hours_per_day) * 60.0).round() as u32
     ));
-    if let Some(uid) = project.settings.source_calendar_uid {
-        out.push_str("<Calendars>\n<Calendar>\n");
-        out.push_str(&format!("<UID>{uid}</UID>\n"));
-        let name = project
-            .settings
-            .source_calendar_name
-            .as_deref()
-            .unwrap_or("Standard");
-        out.push_str(&format!("<Name>{}</Name>\n", escape_xml(name)));
-        out.push_str("<IsBaseCalendar>1</IsBaseCalendar>\n");
-        out.push_str("<BaseCalendarUID>-1</BaseCalendarUID>\n");
-        out.push_str("<WeekDays>\n");
-        for (day_type, weekday) in [
-            (1, Weekday::Sunday),
-            (2, Weekday::Monday),
-            (3, Weekday::Tuesday),
-            (4, Weekday::Wednesday),
-            (5, Weekday::Thursday),
-            (6, Weekday::Friday),
-            (7, Weekday::Saturday),
-        ] {
-            let working = if project.settings.working_days.contains(&weekday) {
-                1
+    if has_custom_calendar {
+        let mut written: Vec<i32> = Vec::new();
+        out.push_str("<Calendars>\n");
+        let mut primary_written = false;
+        for (index, calendar) in settings.calendars.iter().enumerate() {
+            let uid = calendar.uid.unwrap_or_else(|| (index as i32) + 1);
+            if written.contains(&uid) {
+                continue;
+            }
+            written.push(uid);
+            let is_primary = uid == primary_uid || calendar.uid == settings.source_calendar_uid;
+            if is_primary {
+                primary_written = true;
+            }
+            let (working_days, working_windows, exceptions) = if is_primary {
+                (
+                    settings.working_days.clone(),
+                    settings.working_windows.clone(),
+                    effective_primary_exceptions(settings),
+                )
             } else {
-                0
+                (
+                    calendar.working_days.clone(),
+                    calendar.working_windows.clone(),
+                    calendar.exceptions.clone(),
+                )
             };
-            out.push_str(&format!(
-                "<WeekDay><DayType>{day_type}</DayType><DayWorking>{working}</DayWorking></WeekDay>\n"
-            ));
+            write_calendar_xml(
+                &mut out,
+                uid,
+                calendar
+                    .name
+                    .as_deref()
+                    .or(if is_primary {
+                        settings.source_calendar_name.as_deref()
+                    } else {
+                        None
+                    })
+                    .unwrap_or("Standard"),
+                &working_days,
+                &working_windows,
+                &exceptions,
+                is_primary,
+            );
         }
-        out.push_str("</WeekDays>\n</Calendar>\n</Calendars>\n");
+        if !primary_written {
+            write_calendar_xml(
+                &mut out,
+                primary_uid,
+                settings
+                    .source_calendar_name
+                    .as_deref()
+                    .unwrap_or("Standard"),
+                &settings.working_days,
+                &settings.working_windows,
+                &effective_primary_exceptions(settings),
+                true,
+            );
+        }
+        out.push_str("</Calendars>\n");
     }
 
     // UID assignment mirrors the importer: 1-based index per collection.
@@ -301,8 +408,30 @@ pub fn export_ms_project_xml(
             out.push_str(&format!("<WBS>{}</WBS>\n", escape_xml(&task.wbs)));
         }
         out.push_str(&format!("<OutlineLevel>{}</OutlineLevel>\n", task.outline_level.max(1)));
-        out.push_str(&format!("<Start>{}</Start>\n", ms_date(task.start_date)));
-        out.push_str(&format!("<Finish>{}</Finish>\n", ms_date(task.end_date)));
+        let task_start = timestamp_or_midnight(task.start_date, task.meta.start_datetime);
+        let task_finish = timestamp_or_midnight(task.end_date, task.meta.end_datetime);
+        out.push_str(&format!("<Start>{}</Start>\n", ms_datetime(task_start)));
+        out.push_str(&format!("<Finish>{}</Finish>\n", ms_datetime(task_finish)));
+        if let Some(uid) = task.meta.calendar_uid {
+            out.push_str(&format!("<CalendarUID>{uid}</CalendarUID>\n"));
+        }
+        out.push_str(&format!(
+            "<Manual>{}</Manual>\n",
+            if task_is_manual(task) { 1 } else { 0 }
+        ));
+        out.push_str(&format!(
+            "<ConstraintType>{}</ConstraintType>\n",
+            constraint_type_code(task.meta.constraint_type.unwrap_or_default())
+        ));
+        if let Some(date) = task.meta.constraint_date {
+            out.push_str(&format!("<ConstraintDate>{}</ConstraintDate>\n", ms_date(date)));
+        }
+        if let Some(deadline) = task.meta.deadline {
+            out.push_str(&format!("<Deadline>{}</Deadline>\n", ms_date(deadline)));
+        }
+        if task.meta.elapsed_duration {
+            out.push_str("<ElapsedDuration>1</ElapsedDuration>\n");
+        }
         let duration = match task.duration_working_minutes {
             Some(minutes) => ms_duration_minutes(minutes),
             None => ms_duration_days(task.duration_days, hours_per_day),
@@ -419,6 +548,9 @@ pub fn export_ms_project_xml(
             ResourceType::Cost => 2,
         };
         out.push_str(&format!("<Type>{}</Type>\n", type_code));
+        if let Some(uid) = resource.meta.calendar_uid {
+            out.push_str(&format!("<CalendarUID>{uid}</CalendarUID>\n"));
+        }
         if let Some(email) = &resource.email {
             out.push_str(&format!("<EmailAddress>{}</EmailAddress>\n", escape_xml(email)));
         }
@@ -447,8 +579,20 @@ pub fn export_ms_project_xml(
         ));
         out.push_str(&format!("<Units>{}</Units>\n", assignment.units));
         out.push_str(&format!("<Work>{}</Work>\n", ms_hours(assignment.work_hours)));
-        out.push_str(&format!("<Start>{}</Start>\n", ms_date(assignment.start_date)));
-        out.push_str(&format!("<Finish>{}</Finish>\n", ms_date(assignment.end_date)));
+        out.push_str(&format!(
+            "<Start>{}</Start>\n",
+            ms_datetime(timestamp_or_midnight(
+                assignment.start_date,
+                assignment.meta.start_datetime
+            ))
+        ));
+        out.push_str(&format!(
+            "<Finish>{}</Finish>\n",
+            ms_datetime(timestamp_or_midnight(
+                assignment.end_date,
+                assignment.meta.end_datetime
+            ))
+        ));
         out.push_str(&format!("<Cost>{}</Cost>\n", assignment.cost));
         out.push_str("</Assignment>\n");
     }
@@ -456,6 +600,109 @@ pub fn export_ms_project_xml(
 
     out.push_str("</Project>\n");
     out
+}
+
+fn effective_primary_exceptions(settings: &ProjectSettings) -> Vec<CalendarException> {
+    let mut exceptions: Vec<CalendarException> = settings.calendar_exceptions.clone();
+    for date in &settings.holidays {
+        if !exceptions.iter().any(|exception| exception.date == *date) {
+            exceptions.push(CalendarException {
+                date: *date,
+                working: false,
+                windows: Vec::new(),
+                name: None,
+            });
+        }
+    }
+    exceptions
+}
+
+fn write_calendar_xml(
+    out: &mut String,
+    uid: i32,
+    name: &str,
+    working_days: &[Weekday],
+    working_windows: &[WorkingWindow],
+    exceptions: &[CalendarException],
+    is_base: bool,
+) {
+    out.push_str("<Calendar>\n");
+    out.push_str(&format!("<UID>{uid}</UID>\n"));
+    out.push_str(&format!("<Name>{}</Name>\n", escape_xml(name)));
+    out.push_str(&format!(
+        "<IsBaseCalendar>{}</IsBaseCalendar>\n",
+        if is_base { 1 } else { 0 }
+    ));
+    out.push_str(&format!(
+        "<BaseCalendarUID>{}</BaseCalendarUID>\n",
+        if is_base { -1 } else { 1 }
+    ));
+    out.push_str("<WeekDays>\n");
+    for (day_type, weekday) in [
+        (1, Weekday::Sunday),
+        (2, Weekday::Monday),
+        (3, Weekday::Tuesday),
+        (4, Weekday::Wednesday),
+        (5, Weekday::Thursday),
+        (6, Weekday::Friday),
+        (7, Weekday::Saturday),
+    ] {
+        let working = working_days.contains(&weekday);
+        out.push_str(&format!(
+            "<WeekDay><DayType>{day_type}</DayType><DayWorking>{}</DayWorking>",
+            if working { 1 } else { 0 }
+        ));
+        if working {
+            let windows: Vec<&WorkingWindow> = working_windows
+                .iter()
+                .filter(|window| window.weekday == weekday)
+                .collect();
+            if !windows.is_empty() {
+                out.push_str("<WorkingTimes>");
+                for window in windows {
+                    out.push_str(&format!(
+                        "<WorkingTime><FromTime>{}</FromTime><ToTime>{}</ToTime></WorkingTime>",
+                        clock_text(window.start_minute),
+                        clock_text(window.end_minute)
+                    ));
+                }
+                out.push_str("</WorkingTimes>");
+            }
+        }
+        out.push_str("</WeekDay>\n");
+    }
+    out.push_str("</WeekDays>\n");
+    if !exceptions.is_empty() {
+        out.push_str("<Exceptions>\n");
+        for exception in exceptions {
+            out.push_str("<Exception>");
+            if let Some(name) = &exception.name {
+                out.push_str(&format!("<Name>{}</Name>", escape_xml(name)));
+            }
+            out.push_str(&format!(
+                "<TimePeriod><FromDate>{}</FromDate><ToDate>{}</ToDate></TimePeriod>",
+                exception.date, exception.date
+            ));
+            out.push_str(&format!(
+                "<DayWorking>{}</DayWorking>",
+                if exception.working { 1 } else { 0 }
+            ));
+            if exception.working && !exception.windows.is_empty() {
+                out.push_str("<WorkingTimes>");
+                for window in &exception.windows {
+                    out.push_str(&format!(
+                        "<WorkingTime><FromTime>{}</FromTime><ToTime>{}</ToTime></WorkingTime>",
+                        clock_text(window.start_minute),
+                        clock_text(window.end_minute)
+                    ));
+                }
+                out.push_str("</WorkingTimes>");
+            }
+            out.push_str("</Exception>\n");
+        }
+        out.push_str("</Exceptions>\n");
+    }
+    out.push_str("</Calendar>\n");
 }
 
 /// CSV export matching [`crate::import`]'s CSV importer headers.
@@ -506,6 +753,25 @@ pub fn export_json(project: &Project, tasks: &[ProjectTask]) -> String {
         start_date: NaiveDate,
         end_date: NaiveDate,
         duration: u32,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        duration_working_minutes: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        start_datetime: Option<chrono::NaiveDateTime>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        end_datetime: Option<chrono::NaiveDateTime>,
+        elapsed_duration: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        calendar_uid: Option<i32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        task_mode: Option<TaskMode>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        constraint_type: Option<TaskConstraintType>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        constraint_date: Option<NaiveDate>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        deadline: Option<NaiveDate>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        is_manual: Option<bool>,
         progress: u8,
         actual_start: Option<NaiveDate>,
         actual_finish: Option<NaiveDate>,
@@ -538,6 +804,16 @@ pub fn export_json(project: &Project, tasks: &[ProjectTask]) -> String {
                 start_date: t.start_date,
                 end_date: t.end_date,
                 duration: t.duration_days,
+                duration_working_minutes: t.duration_working_minutes,
+                start_datetime: t.meta.start_datetime,
+                end_datetime: t.meta.end_datetime,
+                elapsed_duration: t.meta.elapsed_duration,
+                calendar_uid: t.meta.calendar_uid,
+                task_mode: t.meta.task_mode,
+                constraint_type: t.meta.constraint_type,
+                constraint_date: t.meta.constraint_date,
+                deadline: t.meta.deadline,
+                is_manual: t.is_manual.or_else(|| Some(task_is_manual(t))),
                 progress: t.percent_complete,
                 actual_start: t.actual_start,
                 actual_finish: t.actual_finish,
@@ -593,6 +869,14 @@ pub fn export_handover_report(
     out.push_str(&format!(
         "- Total finish variance: {} working day(s)\n",
         variance.total_finish_working_days_delta
+    ));
+    out.push_str(&format!(
+        "- Total baseline work: {:.2} h\n",
+        variance.total_baseline_work_hours
+    ));
+    out.push_str(&format!(
+        "- Total forecast work: {:.2} h\n",
+        variance.total_forecast_work_hours
     ));
     out.push_str(&format!(
         "- Total work variance: {:.2} h\n",

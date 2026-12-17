@@ -95,6 +95,26 @@ impl ProjectImportService {
             start_date: Option<String>,
             end_date: Option<String>,
             duration: Option<u32>,
+            #[serde(default)]
+            duration_working_minutes: Option<u32>,
+            #[serde(default)]
+            start_datetime: Option<String>,
+            #[serde(default)]
+            end_datetime: Option<String>,
+            #[serde(default)]
+            elapsed_duration: bool,
+            #[serde(default)]
+            calendar_uid: Option<i32>,
+            #[serde(default)]
+            task_mode: Option<TaskMode>,
+            #[serde(default)]
+            constraint_type: Option<TaskConstraintType>,
+            #[serde(default)]
+            constraint_date: Option<String>,
+            #[serde(default)]
+            deadline: Option<String>,
+            #[serde(default)]
+            is_manual: Option<bool>,
             progress: Option<u8>,
             #[serde(default)]
             wbs: Option<String>,
@@ -149,6 +169,7 @@ impl ProjectImportService {
                 .and_then(|s| parse_date_flexible(s)),
             revision: 0,
             baselines: json_project.baselines.unwrap_or_default(),
+            reporting_publications: Vec::new(),
             updated_at: Utc::now(),
             settings: json_project.settings.unwrap_or_default(),
         };
@@ -166,19 +187,51 @@ impl ProjectImportService {
 
         if let Some(json_tasks) = json_project.tasks {
             for (idx, json_task) in json_tasks.iter().enumerate() {
-                let start_date = json_task
-                    .start_date
+                let start_datetime = json_task
+                    .start_datetime
                     .as_ref()
-                    .and_then(|s| parse_date_flexible(s))
+                    .and_then(|s| parse_ms_date_time(s));
+                let end_datetime = json_task
+                    .end_datetime
+                    .as_ref()
+                    .and_then(|s| parse_ms_date_time(s));
+                let start_date = start_datetime
+                    .map(|value| value.date())
+                    .or_else(|| {
+                        json_task
+                            .start_date
+                            .as_ref()
+                            .and_then(|s| parse_date_flexible(s))
+                    })
                     .unwrap_or_else(|| Utc::now().date_naive());
 
-                let end_date = json_task
-                    .end_date
-                    .as_ref()
-                    .and_then(|s| parse_date_flexible(s))
+                let end_date = end_datetime
+                    .map(|value| value.date())
+                    .or_else(|| {
+                        json_task
+                            .end_date
+                            .as_ref()
+                            .and_then(|s| parse_date_flexible(s))
+                    })
                     .unwrap_or(start_date);
 
                 let percent_complete = json_task.progress.unwrap_or(0).min(100);
+                let task_mode = json_task.task_mode.unwrap_or_else(|| {
+                    if json_task.is_manual == Some(true) {
+                        TaskMode::Manual
+                    } else {
+                        TaskMode::Auto
+                    }
+                });
+                let constraint_type = json_task.constraint_type.unwrap_or_default();
+                let constraint_date = json_task
+                    .constraint_date
+                    .as_ref()
+                    .and_then(|s| parse_date_flexible(s));
+                let deadline = json_task
+                    .deadline
+                    .as_ref()
+                    .and_then(|s| parse_date_flexible(s));
                 let task = ProjectTask {
                     id: Uuid::new_v4(),
                     project_id: project.id,
@@ -195,7 +248,7 @@ impl ProjectImportService {
                     start_date,
                     end_date,
                     duration_days: json_task.duration.unwrap_or(1),
-                    duration_working_minutes: None,
+                    duration_working_minutes: json_task.duration_working_minutes,
                     percent_complete,
                     status: if percent_complete >= 100 {
                         TaskStatus::Completed
@@ -235,8 +288,18 @@ impl ProjectImportService {
                     percent_work_complete: json_task.percent_work_complete,
                     actual_work: json_task.actual_work.clone(),
                     fixed_cost: json_task.fixed_cost,
-                    is_manual: None,
-                    meta: Default::default(),
+                    is_manual: Some(task_mode == TaskMode::Manual),
+                    meta: TaskMeta {
+                        start_datetime,
+                        end_datetime,
+                        elapsed_duration: json_task.elapsed_duration,
+                        calendar_uid: json_task.calendar_uid,
+                        task_mode: Some(task_mode),
+                        constraint_type: Some(constraint_type),
+                        constraint_date,
+                        deadline,
+                        ..TaskMeta::default()
+                    },
                 };
 
                 tasks.push(task);

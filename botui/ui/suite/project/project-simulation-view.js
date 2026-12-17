@@ -173,9 +173,58 @@
       '</div>' +
       '<button type="button" class="btn-secondary" id="project-load-preview-btn"' + disabled + '>' +
         esc(t("project-load-preview-action", "Preview move")) + '</button>' +
+      '<button type="button" class="btn-secondary" id="project-load-level-btn">' +
+        esc(t("project-load-level-action", "Level resources")) + '</button>' +
       '<button type="button" class="btn-secondary" id="project-load-discard-btn">' +
         esc(t("project-load-discard", "Discard preview")) + '</button>' +
+      '<label class="project-load-check"><input type="checkbox" id="project-load-allow-reassign" /> ' +
+        esc(t("project-load-level-allow-reassign", "Allow reassignment")) + '</label>' +
+      '<label class="project-load-check"><input type="checkbox" id="project-load-allow-overtime" /> ' +
+        esc(t("project-load-level-allow-overtime", "Allow overtime")) + '</label>' +
+      '<label class="project-load-check"><input type="checkbox" id="project-load-allow-split" /> ' +
+        esc(t("project-load-level-allow-splitting", "Allow splitting")) + '</label>' +
+      '<label class="project-load-check"><input type="checkbox" id="project-load-preserve-deadlines" checked /> ' +
+        esc(t("project-load-level-preserve-deadlines", "Preserve deadlines")) + '</label>' +
       '</div>';
+  }
+
+  function levelSelection(section) {
+    var state = current.state;
+    var host = section.querySelector("#project-load-leveling");
+    if (!state || !host) return;
+    var controls = current.leveling || { pinned: [], rejected: [] };
+    current.leveling = controls;
+    var check = function (id, fallback) {
+      var input = section.querySelector(id);
+      return input ? !!input.checked : fallback;
+    };
+    var result = typeof core.levelResources === "function"
+      ? core.levelResources(state.tasks, state.resources, state.assignments, state.options, {
+          pinned: controls.pinned.slice(),
+          rejected_task_ids: controls.rejected.slice(),
+          allow_reassignment: check("#project-load-allow-reassign", false),
+          allow_overtime: check("#project-load-allow-overtime", false),
+          allow_splitting: check("#project-load-allow-split", false),
+          preserve_deadlines: check("#project-load-preserve-deadlines", true),
+        })
+      : null;
+    controls.result = result;
+    var leveling = root.GBProjectSimulationLeveling;
+    host.innerHTML = leveling && result ? leveling.renderLeveling(result) : renderPreview(null);
+    if (leveling && result && leveling.bindLeveling) {
+      leveling.bindLeveling(host, function (taskId) {
+        var move = (result.moves || []).find(function (item) { return String(item.task_id) === String(taskId); });
+        if (!move) return;
+        controls.pinned = controls.pinned.filter(function (item) { return String(item.task_id) !== String(taskId); });
+        controls.pinned.push(move);
+        controls.rejected = controls.rejected.filter(function (id) { return String(id) !== String(taskId); });
+        levelSelection(section);
+      }, function (taskId) {
+        controls.pinned = controls.pinned.filter(function (item) { return String(item.task_id) !== String(taskId); });
+        if (controls.rejected.indexOf(String(taskId)) === -1) controls.rejected.push(String(taskId));
+        levelSelection(section);
+      });
+    }
   }
 
   function describeDates(entry) {
@@ -271,6 +320,9 @@
   function discardPreview(section) {
     var host = section.querySelector("#project-load-preview");
     if (host) host.innerHTML = "";
+    var leveling = section.querySelector("#project-load-leveling");
+    if (leveling) leveling.innerHTML = "";
+    current.leveling = { pinned: [], rejected: [] };
   }
 
   function mount(container, state) {
@@ -286,6 +338,7 @@
     }
     current.state = state;
     current.section = section;
+    current.leveling = { pinned: [], rejected: [] };
     section.innerHTML =
       '<header class="project-load-header">' +
         '<h3 id="project-load-title">' + esc(t("project-load-title", "Resource load")) + '</h3>' +
@@ -295,10 +348,15 @@
       renderSummary(state.model) +
       renderLoadTable(state.model) +
       renderControls(state.model) +
-      '<div id="project-load-preview" class="project-load-preview" role="status" aria-live="polite"></div>';
+      '<div id="project-load-preview" class="project-load-preview" role="status" aria-live="polite"></div>' +
+      '<div id="project-load-leveling" class="project-load-preview" role="status" aria-live="polite"></div>';
     var previewBtn = section.querySelector("#project-load-preview-btn");
     if (previewBtn && previewBtn.addEventListener) {
       previewBtn.addEventListener("click", function () { previewSelection(section); });
+    }
+    var levelBtn = section.querySelector("#project-load-level-btn");
+    if (levelBtn && levelBtn.addEventListener) {
+      levelBtn.addEventListener("click", function () { levelSelection(section); });
     }
     var discardBtn = section.querySelector("#project-load-discard-btn");
     if (discardBtn && discardBtn.addEventListener) {
@@ -318,6 +376,8 @@
       revision: revision,
       working_days: settings.working_days || settings.workingDays,
       holidays: settings.holidays,
+      working_windows: settings.working_windows || settings.workingWindows,
+      calendar_exceptions: settings.calendar_exceptions || settings.calendarExceptions,
       hours_per_day: settings.hours_per_day != null ? settings.hours_per_day : settings.hoursPerDay,
       project_start: settings.project_start || project.start_date || project.startDate,
     };
@@ -396,7 +456,8 @@
       '<button type="button" class="btn-secondary" id="project-load-retry-btn">' +
       esc(t("action-retry", "Retry")) + '</button>' +
       (state.model ? renderSummary(state.model) + renderLoadTable(state.model) : '') +
-      '<div id="project-load-preview" class="project-load-preview"></div>';
+      '<div id="project-load-preview" class="project-load-preview"></div>' +
+      '<div id="project-load-leveling" class="project-load-preview"></div>';
     var retry = section.querySelector("#project-load-retry-btn");
     if (retry && retry.addEventListener) {
       retry.addEventListener("click", function () { refresh(); });

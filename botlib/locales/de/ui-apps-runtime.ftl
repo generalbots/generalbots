@@ -185,6 +185,41 @@ project-load-task = Aufgabe
 project-load-before = Vorher
 project-load-after = Nachher
 project-load-stale = Diese Vorschau wurde verworfen, weil sich das Projekt geändert hat.
+
+# #4292 — whole-schedule resource leveling
+project-load-level-action = Ressourcen ausgleichen
+project-load-level-allow-reassign = Neuzuweisung erlauben
+project-load-level-allow-overtime = Überstunden erlauben
+project-load-level-allow-splitting = Aufteilung erlauben
+project-load-level-preserve-deadlines = Fristen erhalten
+project-load-level-title = Vorgeschlagener Ausgleich
+project-load-level-before-total = Überlast vorher
+project-load-level-after-total = Überlast nachher
+project-load-level-moves = Vorgeschlagene Verschiebungen
+project-load-level-none = Keine Überlast zum Ausgleichen.
+project-load-level-pinned = Angeheftet
+project-load-level-pin = Anheften
+project-load-level-reject = Ablehnen
+project-load-level-task = Aufgabe
+project-load-level-owner = Verantwortlich
+project-load-level-original = Original
+project-load-level-proposed = Vorgeschlagen
+project-load-finish = Ende
+project-load-level-daily-hours = Tägliche Stunden
+project-load-level-float = Puffer
+project-load-level-reason = Grund
+project-load-level-unresolved = Ungelöste Engpässe
+project-load-level-scarce-role = Knappe Rolle: { $role }
+project-load-level-feasible = Überlast behoben
+project-load-level-infeasible = Nachweislich unmöglich
+project-load-level-limit = Suche am Zeitlimit gestoppt
+project-load-level-shift-reason = Innerhalb von { $float } Tagen Puffer auf { $date } verschoben, um { $hours } Überlast am { $day } zu beseitigen.
+project-load-level-reassign-reason = An qualifizierte { $resource } neu zugewiesen, um { $hours } Überlast am { $day } ohne Datumsänderung zu beseitigen.
+project-load-level-unresolved-reason = { $resource } bleibt um { $hours } über der Kapazität vom { $start } bis { $end }.
+project-load-level-alt-unlock = Gesperrte Aufgabe freigeben, Überstunden erlauben, qualifizierte Kapazität hinzufügen oder Frist verlängern.
+project-load-level-alt-role = Knappe Rolle: { $role }.
+project-load-level-explanation = Überlast { $before } → { $after }; { $count } Verschiebung(en).
+project-load-level-explanation-unresolved = Überlast { $before } → { $after }; { $count } ungelöster Engpass/Engpässe.
 project-import-mpp-version-unsupported = Diese Datei ist {version}. Nur Microsoft Project 2010 und neuer werden direkt gelesen. Wählen Sie in Microsoft Project Datei > Speichern unter > XML. Es wurde kein Projekt erstellt.
 project-import-mpp-password = Diese Microsoft Project-Datei (.mpp) ist passwortgeschützt, daher kann ihr Inhalt nicht gelesen werden. Entfernen Sie das Passwort in Microsoft Project und versuchen Sie es erneut oder speichern Sie die Datei als XML. Es wurde kein Projekt erstellt.
 
@@ -1508,3 +1543,36 @@ project-zoom-day = Tag
 project-gantt-week-label = KW { $date }
 project-gantt-quarter-label = Q{ $quarter } { $year }
 project-gantt-keyboard-hint = Alt+Links/Rechts verschiebt den Balken; Enter wählt die Aufgabe aus.
+
+# #4278 — actuals entry, baseline revision comparison and export loss decision
+project-record-actuals = Ist-Werte erfassen
+project-actuals-title = Ist-Werte erfassen: { $task }
+project-actuals-hint = Geben Sie tatsächlichen Fortschritt, Restarbeit und zeitphasige Ist-Stunden ein. Widersprüchliche Werte werden vor dem Speichern gemeldet.
+project-actuals-task = Aufgabe
+project-actuals-status-date = Statusdatum
+project-actuals-start = Tatsächlicher Beginn
+project-actuals-finish = Tatsächliches Ende
+project-actuals-remaining-duration = Restdauer (Tage)
+project-actuals-remaining-work = Restarbeit (Stunden)
+project-actuals-physical = Physischer Fertigstellungsgrad
+project-actuals-percent-work = Fertigstellungsgrad der Arbeit
+project-actuals-percent-complete = Fertigstellungsgrad
+project-actuals-work = Zeitphasige Ist-Arbeit (eine Zeile: JJJJ-MM-TT=Stunden)
+project-actuals-work-placeholder = 2026-03-02=8
+project-actuals-work-invalid = Ist-Arbeitszeile { $line } muss im Format JJJJ-MM-TT=Stunden sein.
+project-actuals-number-invalid = { $field } muss eine Zahl sein.
+project-actuals-select-task = Wählen Sie zuerst ein Projekt mit einer Aufgabe.
+project-actuals-saving = Ist-Werte werden gespeichert…
+project-actuals-saved = Ist-Werte für { $task } gespeichert.
+project-actuals-failed = Ist-Werte konnten nicht gespeichert werden.
+project-actuals-confirm = Ist-Werte speichern
+project-baseline-compare-title = Vergleich der Basisrevisionen
+project-baseline-compare-summary = Vorherige r{ $previous } ({ $previousApprover }) → neueste r{ $latest } ({ $latestApprover })
+project-baseline-compare-changed = { $count } Aufgabe(n) zwischen Revisionen geändert
+project-baseline-compare-none = Zwischen den beiden Revisionen haben sich keine Aufgabenwerte geändert.
+project-baseline-compare-work = Arbeit
+project-baseline-compare-cost = Kosten
+project-export-csv-loss = Dieses Format kann genehmigte Baselines oder Tracking-Felder nicht enthalten. Betroffene Zeilen: { $rows }
+project-export-csv-ack = Reduzierte CSV trotzdem exportieren
+project-total-baseline-work = Basisarbeit
+project-total-forecast-work = Prognostizierte Arbeit

@@ -54,32 +54,72 @@ pub async fn export_project(
 
     // #4278 — a chosen output that cannot carry baseline/actual fields must
     // name every affected row and require an explicit decision.
-    if format == "csv"
-        && (!project.baselines.is_empty()
-            || tasks.iter().any(|task| {
-                task.actual_start.is_some()
-                    || !task.actual_work.is_empty()
-                    || task.actual_hours.is_some()
-            }))
-        && query.acknowledge_loss != Some(true)
-    {
-        let affected_rows: Vec<String> = tasks
+    if format == "csv" && query.acknowledge_loss != Some(true) {
+        let task_has_tracking = |task: &ProjectTask| {
+            task.actual_start.is_some()
+                || task.actual_finish.is_some()
+                || task.actual_hours.is_some()
+                || !task.actual_work.is_empty()
+                || task.remaining_duration_days.is_some()
+                || task.remaining_work_hours.is_some()
+                || task.physical_percent_complete.is_some()
+                || task.percent_work_complete.is_some()
+                || task.fixed_cost.is_some()
+        };
+        let baseline_task_ids: std::collections::HashSet<Uuid> = project
+            .baselines
             .iter()
-            .filter(|task| {
-                task.actual_start.is_some()
-                    || !task.actual_work.is_empty()
-                    || task.actual_hours.is_some()
-            })
-            .map(|task| format!("{} — {}", task.wbs, task.name))
+            .flat_map(|slot| slot.revisions.iter())
+            .flat_map(|revision| revision.tasks.iter().map(|task| task.task_id))
             .collect();
-        let payload = serde_json::json!({
-            "error": "CSV export does not carry approved baseline slots or status-date actuals.",
-            "unsupported_fields": ["baselines", "status_date", "actual_start", "actual_finish", "actual_work", "remaining_work", "physical_percent_complete"],
-            "affected_rows": affected_rows,
-            "baseline_slots": project.baselines.iter().map(|value| value.slot).collect::<Vec<_>>(),
-            "required_decision": "Repeat the export with acknowledge_loss=true to export the reduced CSV, or choose XML/JSON to preserve these fields.",
-        });
-        return Ok((StatusCode::CONFLICT, Json(payload)).into_response());
+        let unsupported_fields = !project.baselines.is_empty()
+            || project.status_date.is_some()
+            || tasks.iter().any(|task| task_has_tracking(task));
+        if unsupported_fields {
+            let mut affected_rows: Vec<String> = tasks
+                .iter()
+                .filter(|task| task_has_tracking(*task) || baseline_task_ids.contains(&task.id))
+                .map(|task| format!("{} — {}", task.wbs, task.name))
+                .collect();
+            if affected_rows.is_empty() {
+                affected_rows.push(format!("project — {}", project.name));
+            }
+            let mut fields = vec![
+                "baselines".to_string(),
+                "status_date".to_string(),
+                "actual_start".to_string(),
+                "actual_finish".to_string(),
+                "actual_work".to_string(),
+                "actual_hours".to_string(),
+                "remaining_duration_days".to_string(),
+                "remaining_work_hours".to_string(),
+                "physical_percent_complete".to_string(),
+                "percent_work_complete".to_string(),
+                "fixed_cost".to_string(),
+            ];
+            fields.retain(|field| match field.as_str() {
+                "baselines" => !project.baselines.is_empty(),
+                "status_date" => project.status_date.is_some(),
+                "actual_start" => tasks.iter().any(|task| task.actual_start.is_some()),
+                "actual_finish" => tasks.iter().any(|task| task.actual_finish.is_some()),
+                "actual_work" => tasks.iter().any(|task| !task.actual_work.is_empty()),
+                "actual_hours" => tasks.iter().any(|task| task.actual_hours.is_some()),
+                "remaining_duration_days" => tasks.iter().any(|task| task.remaining_duration_days.is_some()),
+                "remaining_work_hours" => tasks.iter().any(|task| task.remaining_work_hours.is_some()),
+                "physical_percent_complete" => tasks.iter().any(|task| task.physical_percent_complete.is_some()),
+                "percent_work_complete" => tasks.iter().any(|task| task.percent_work_complete.is_some()),
+                "fixed_cost" => tasks.iter().any(|task| task.fixed_cost.is_some()),
+                _ => true,
+            });
+            let payload = serde_json::json!({
+                "error": "CSV export does not carry approved baseline slots or status-date actuals.",
+                "unsupported_fields": fields,
+                "affected_rows": affected_rows,
+                "baseline_slots": project.baselines.iter().map(|value| value.slot).collect::<Vec<_>>(),
+                "required_decision": "Repeat the export with acknowledge_loss=true to export the reduced CSV, or choose XML/JSON to preserve these fields.",
+            });
+            return Ok((StatusCode::CONFLICT, Json(payload)).into_response());
+        }
     }
 
     match format.as_str() {

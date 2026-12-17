@@ -1,37 +1,99 @@
 /* #4278 / #4281 — engineering views: split task sheet, tracking Gantt,
    variance and earned-value reports. Every value uses identity tokens. */
 
+.project-app {
+    --project-sheet-row-height: 36px;
+}
+
 .gantt-table {
-    width: 860px;
-    min-width: 860px;
+    width: min(920px, 58%);
+    min-width: 360px;
+    overflow: auto;
 }
 
 .gantt-table-header,
 .gantt-table-row {
     grid-template-columns: 42px 56px 74px 60px minmax(170px, 1fr) 58px 86px 86px 100px 108px 78px;
-    gap: 0.125rem;
+    gap: 0;
+    min-width: 918px;
+}
+
+.gantt-table-header {
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+.gantt-table-row {
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+.gantt-timeline-header {
+    height: 36px;
+    min-height: 36px;
+    box-sizing: border-box;
 }
 
 .gantt-table-header > div,
 .gantt-table-row > div {
     min-width: 0;
+    min-height: 0;
+    height: 100%;
+    box-sizing: border-box;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
+.gantt-table-header > div {
+    display: flex;
+    align-items: center;
+    padding: 0 0.25rem;
+}
+
+.gantt-table .col-id,
+.gantt-table .col-indicators,
+.gantt-table .col-mode,
+.gantt-table .col-wbs,
 .gantt-table .col-name {
     position: sticky;
-    left: 232px;
     z-index: 2;
     background: var(--id-surface-solid);
+}
+
+.gantt-table-header .col-id,
+.gantt-table-header .col-indicators,
+.gantt-table-header .col-mode,
+.gantt-table-header .col-wbs,
+.gantt-table-header .col-name {
+    z-index: 12;
+}
+
+.gantt-table .col-id { left: 0; }
+.gantt-table .col-indicators { left: 42px; }
+.gantt-table .col-mode { left: 98px; }
+.gantt-table .col-wbs { left: 172px; }
+.gantt-table .col-name {
+    left: 232px;
     box-shadow: 1px 0 0 var(--border-color);
 }
 
+.gantt-table-row:hover .col-id,
+.gantt-table-row:hover .col-indicators,
+.gantt-table-row:hover .col-mode,
+.gantt-table-row:hover .col-wbs,
 .gantt-table-row:hover .col-name {
     background: var(--bg-hover);
 }
 
+.gantt-table-row.selected .col-id,
+.gantt-table-row.selected .col-indicators,
+.gantt-table-row.selected .col-mode,
+.gantt-table-row.selected .col-wbs,
 .gantt-table-row.selected .col-name,
 .gantt-table-row.selected {
     background: var(--id-selected-bg);
@@ -42,15 +104,23 @@
     box-shadow: inset 3px 0 0 var(--id-accent);
 }
 
+.gantt-chart-body .gantt-row {
+    height: 36px;
+    min-height: 36px;
+    box-sizing: border-box;
+}
+
 .project-sheet-cell {
     position: relative;
-    min-height: 28px;
+    min-height: 0;
+    height: 100%;
     display: flex;
     align-items: center;
     border: 1px solid transparent;
     border-radius: var(--id-radius-sm);
     padding: 0 0.25rem;
     outline: none;
+    box-sizing: border-box;
 }
 
 .project-sheet-cell.selected-cell {
@@ -393,4 +463,9 @@
     justify-content: flex-end;
     gap: 0.5rem;
     margin-top: 0.5rem;
+}
+
+.project-actuals-dialog {
+    max-height: 85vh;
+    overflow-y: auto;
 }

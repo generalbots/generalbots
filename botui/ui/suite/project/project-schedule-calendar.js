@@ -87,6 +87,20 @@
     return out;
   }
 
+  function spanList(source) {
+    var out = [];
+    if (!Array.isArray(source)) return out;
+    source.forEach(function (entry) {
+      if (!entry) return;
+      var start = parseClock(entry.start_minute != null ? entry.start_minute : entry.start);
+      var end = parseClock(entry.end_minute != null ? entry.end_minute : entry.end);
+      if (!isFinite(start) || !isFinite(end) || end === start) return;
+      if (end < start) end += 1440;
+      out.push({ start: start, end: end });
+    });
+    return out.sort(function (a, b) { return a.start - b.start; });
+  }
+
   function createCalendar(options) {
     var opts = options || {};
     var declared = opts.working_days != null ? opts.working_days : opts.workingDays;
@@ -99,11 +113,27 @@
         if (!isNaN(day)) holidays[day] = true;
       });
     }
+    var exceptions = {};
+    var exceptionList = opts.calendar_exceptions || opts.calendarExceptions || [];
+    if (Array.isArray(exceptionList)) {
+      exceptionList.forEach(function (entry) {
+        if (!entry) return;
+        var day = dayNumber(entry.date != null ? entry.date : entry.day);
+        if (isNaN(day)) return;
+        exceptions[day] = {
+          working: !!entry.working,
+          windows: spanList(entry.windows || entry.working_windows || entry.workingWindows),
+        };
+      });
+    }
     var declaredWindows = windowList(opts);
     var declaredHours = Number(opts.hours_per_day != null ? opts.hours_per_day : opts.hoursPerDay);
     var hoursPerDay = isFinite(declaredHours) && declaredHours > 0 ? declaredHours : 8;
 
     function isWorking(day) {
+      if (Object.prototype.hasOwnProperty.call(exceptions, day)) {
+        return exceptions[day].working;
+      }
       return workingDays.indexOf(weekdayOf(day)) !== -1 && !holidays[day];
     }
     function nextWorking(day) {
@@ -152,20 +182,58 @@
       return count;
     }
     function windowsForDay(day) {
+      if (!isWorking(day)) return [];
       var weekday = weekdayOf(day);
+      if (Object.prototype.hasOwnProperty.call(exceptions, day)) {
+        var override = exceptions[day];
+        if (override.windows.length) return override.windows.slice();
+      }
       var explicit = declaredWindows.filter(function (win) { return win.day === weekday; });
-      if (explicit.length) return explicit.sort(function (a, b) { return a.start - b.start; });
+      if (explicit.length) return explicit.slice().sort(function (a, b) { return a.start - b.start; });
       var total = Math.round(hoursPerDay * 60);
       if (total <= 0) return [];
       if (total <= 240) return [{ day: weekday, start: 480, end: 480 + total }];
-      var half = Math.min(240, Math.round((total - 60) / 2));
-      var morning = Math.max(1, half);
-      var afternoon = Math.max(1, total - morning - 60);
-      if (total < morning + 60 + 1) return [{ day: weekday, start: 480, end: 480 + total }];
+      var morning = Math.max(1, Math.floor(total / 2));
+      var afternoon = Math.max(1, total - morning);
       return [
         { day: weekday, start: 480, end: 480 + morning },
         { day: weekday, start: 480 + morning + 60, end: 480 + morning + 60 + afternoon },
       ];
+    }
+    function isWorkingTime(day, minute) {
+      if (isNaN(day)) return false;
+      var minuteOfDay = Number(minute) || 0;
+      var wins = windowsForDay(day);
+      for (var i = 0; i < wins.length; i += 1) {
+        if (minuteOfDay >= wins[i].start && minuteOfDay <= wins[i].end) return true;
+      }
+      var previous = day - 1;
+      if (isWorking(previous)) {
+        var prevWins = windowsForDay(previous);
+        for (var j = 0; j < prevWins.length; j += 1) {
+          if (prevWins[j].end > 1440 && minuteOfDay + 1440 >= prevWins[j].start &&
+              minuteOfDay + 1440 <= prevWins[j].end) return true;
+        }
+      }
+      return false;
+    }
+    function workingMinutesBetween(startDay, startMinute, endDay, endMinute) {
+      var startTotal = startDay * 1440 + (Number(startMinute) || 0);
+      var endTotal = endDay * 1440 + (Number(endMinute) || 0);
+      if (!isFinite(startTotal) || !isFinite(endTotal) || endTotal <= startTotal) return 0;
+      var total = 0;
+      for (var day = startDay - 1; day <= endDay; day += 1) {
+        if (!isWorking(day)) continue;
+        var wins = windowsForDay(day);
+        for (var i = 0; i < wins.length; i += 1) {
+          var windowStart = day * 1440 + wins[i].start;
+          var windowEnd = day * 1440 + wins[i].end;
+          var low = Math.max(windowStart, startTotal);
+          var high = Math.min(windowEnd, endTotal);
+          if (high > low) total += high - low;
+        }
+      }
+      return total;
     }
     function addWorkingMinutes(day, minute, minutes, elapsed) {
       var remaining = Math.max(0, Math.round(Number(minutes) || 0));
@@ -226,9 +294,12 @@
     return {
       workingDays: workingDays,
       holidays: holidays,
+      exceptions: exceptions,
       windowList: declaredWindows,
       windowsForDay: windowsForDay,
       isWorking: isWorking,
+      isWorkingTime: isWorkingTime,
+      workingMinutesBetween: workingMinutesBetween,
       nextWorking: nextWorking,
       prevWorking: prevWorking,
       shift: shift,

@@ -123,48 +123,122 @@
     var wanted = String(taskId);
     var task = list.find(function (item) { return String(item.id) === wanted; });
     if (!task) return null;
+    var projectData = project() || {};
+    var projectSettings = projectData.settings || {};
     var links = linkAudit(list);
     var mine = links.filter(function (row) { return row.task === task; });
     var scheduleApi = window.GBProjectSchedule;
     var schedule = scheduleApi && typeof scheduleApi.schedule === "function"
       ? scheduleApi.schedule(list, Object.assign({
-          working_days: (project() && project().settings && project().settings.working_days) || undefined,
-          holidays: project() && project().settings && project().settings.holidays
+          working_days: projectSettings.working_days || projectSettings.workingDays || undefined,
+          holidays: projectSettings.holidays,
+          working_windows: projectSettings.working_windows || projectSettings.workingWindows,
+          calendar_exceptions: projectSettings.calendar_exceptions || projectSettings.calendarExceptions,
+          hours_per_day: projectSettings.hours_per_day,
+          project_start: (projectData && (projectData.start_date || projectData.startDate)) || undefined,
+          project_finish: (projectData && (projectData.end_date || projectData.endDate)) || undefined,
+          schedule_direction: projectSettings.schedule_direction || projectSettings.scheduleDirection,
         }, options || {})) : null;
     var row = schedule && schedule.tasks ? schedule.tasks[wanted] : null;
-    var driving = row && row.isCritical ? mine.find(function (item) { return item.state === "blocking"; }) : null;
+    var calendar = schedule && schedule.calendar ? schedule.calendar : null;
+    var drivingLink = null;
+    var drivingNeed = null;
+    if (row && schedule && calendar) {
+      mine.forEach(function (item) {
+        var predRow = schedule.tasks[String(item.blockedBy.id)];
+        if (!predRow) return;
+        var lag = Number(item.lag) || 0;
+        var span = Math.max(0, Math.round(Number(row.durationDays) || 0) - 1);
+        var need;
+        if (item.type === "start_to_start") {
+          need = calendar.shift(predRow.earlyStart, lag);
+        } else if (item.type === "finish_to_finish") {
+          need = calendar.shift(calendar.shift(predRow.earlyFinish, lag), -span);
+        } else if (item.type === "start_to_finish") {
+          need = calendar.shift(calendar.shift(predRow.earlyStart, lag), -span);
+        } else {
+          var fsOffset = (Number(row.durationDays) || 0) > 0 ? 1 : 0;
+          need = calendar.shift(predRow.earlyFinish, fsOffset + lag);
+        }
+        if (need === row.earlyStart && (drivingNeed == null || need > drivingNeed)) {
+          drivingNeed = need;
+          drivingLink = item;
+        }
+      });
+    }
+    if (!drivingLink) {
+      drivingLink = mine.find(function (item) { return item.state === "blocking"; }) ||
+        mine.find(function (item) { return row && row.isCritical; }) || null;
+    }
+    var descendants = {};
+    var queue = [wanted];
+    while (queue.length) {
+      var current = queue.shift();
+      list.forEach(function (item) {
+        var id = String(item.id);
+        if (descendants[id]) return;
+        dependencies(item).forEach(function (dep) {
+          if (String(dep.predecessor_id || dep.id) !== current) return;
+          descendants[id] = true;
+          queue.push(id);
+        });
+      });
+    }
     var downstream = list.filter(function (item) {
-      return isMilestone(item) && isOpen(item) && item.id !== task.id;
+      return isMilestone(item) && isOpen(item) && item.id !== task.id && descendants[String(item.id)];
     }).map(function (item) {
       var dates = schedule && schedule.tasks ? schedule.tasks[String(item.id)] : null;
       return {
         id: item.id,
         name: item.name || item.title || item.id,
         date: dates ? dates.earlyFinishDate : dateOf(item.end_date || item.endDate),
-        delayedByTask: !!(row && dates && dates.isCritical && row.isCritical)
+        delayedByTask: !!(row && dates && row.isCritical && dates.isCritical),
       };
     });
+    var calUid = task.meta && task.meta.calendar_uid != null ? task.meta.calendar_uid
+      : (task.meta && task.meta.calendarUid != null ? task.meta.calendarUid : null);
+    var projectUid = projectSettings.source_calendar_uid != null
+      ? projectSettings.source_calendar_uid : projectSettings.sourceCalendarUid;
+    var calendars = Array.isArray(projectSettings.calendars) ? projectSettings.calendars : [];
+    var chosenUid = calUid != null ? calUid : projectUid;
+    var calendarRow = calendars.find(function (entry) { return entry && entry.uid === chosenUid; }) || null;
+    var calendarName = calendarRow && calendarRow.name
+      ? calendarRow.name
+      : (calUid == null && projectSettings.source_calendar_name
+        ? projectSettings.source_calendar_name
+        : (calUid != null ? t("project-task-calendar-task", "Task calendar {uid}", { uid: calUid })
+          : t("project-task-calendar-project", "Project calendar")));
+    var taskMode = task.task_mode || task.taskMode ||
+      ((task.is_manual === true || task.isManual === true) ? "manual" : "auto");
     return {
       taskId: task.id,
       taskName: task.name || task.title || String(task.id),
-      drivingPredecessor: driving ? {
-        id: driving.blockedBy.id,
-        name: driving.blockedBy.name || driving.blockedBy.title || driving.blockedBy.id,
-        type: driving.type,
-        state: driving.state,
+      drivingPredecessor: drivingLink ? {
+        id: drivingLink.blockedBy.id,
+        name: drivingLink.blockedBy.name || drivingLink.blockedBy.title || drivingLink.blockedBy.id,
+        type: drivingLink.type,
+        lag: drivingLink.lag,
+        state: drivingLink.state,
+        reason: drivingLink.reason,
       } : null,
       restriction: {
-        taskMode: task.task_mode || (task.is_manual ? "manual" : "auto"),
+        taskMode: taskMode,
         constraintType: task.constraint_type || task.constraintType || task.constraint || "as_soon_as_possible",
         constraintDate: dateOf(task.constraint_date || task.constraintDate),
         deadline: dateOf(task.deadline),
+        fixed: !!(row && taskMode === "manual") || row && row.earlyStartDate === (row.lateStartDate) && row.isCritical,
       },
-      calendar: (project() && project().settings && (project().settings.source_calendar_name ||
-        project().settings.source_calendar_uid != null ? "project:" + project().settings.source_calendar_uid : "project")) || "project",
+      calendar: (calUid != null ? "task:" : "project:") + (chosenUid != null ? chosenUid : "default"),
+      calendarName: calendarName,
+      scheduledStart: row ? row.earlyStartDate : dateOf(task.start_date || task.startDate),
+      scheduledFinish: row ? row.earlyFinishDate : dateOf(task.end_date || task.endDate),
       remainingFloat: row ? row.totalFloatDays : null,
       negativeFloat: !!(row && row.negativeFloat),
       conflicts: sampleableConflicts(schedule, wanted),
       dependencies: mine,
+      blockers: schedule && Array.isArray(schedule.blockers)
+        ? schedule.blockers.filter(function (item) { return String(item.task_id) === wanted; })
+        : [],
       downstreamMilestones: downstream,
     };
   }

@@ -4,7 +4,9 @@
 
 use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime, NaiveTime, Timelike, Weekday as ChronoWeekday};
 
-use crate::types::{ProjectSettings, Weekday, WorkingWindow};
+use crate::types::{
+    CalendarDefinition, CalendarException, ProjectSettings, Weekday, WorkingWindow,
+};
 
 const MAX_STEPS: u64 = 7320;
 
@@ -20,7 +22,18 @@ fn weekday_of(date: NaiveDate) -> Weekday {
     }
 }
 
+fn exception_for(settings: &ProjectSettings, date: NaiveDate) -> Option<&CalendarException> {
+    settings
+        .calendar_exceptions
+        .iter()
+        .rev()
+        .find(|exception| exception.date == date)
+}
+
 fn is_working_day(settings: &ProjectSettings, date: NaiveDate) -> bool {
+    if let Some(exception) = exception_for(settings, date) {
+        return exception.working;
+    }
     let days = if settings.working_days.is_empty() {
         vec![
             Weekday::Monday,
@@ -63,7 +76,7 @@ fn prev_working(settings: &ProjectSettings, mut cursor: NaiveDate) -> NaiveDate 
     cursor
 }
 
-pub(crate) fn shift_working_days(settings: &ProjectSettings, date: NaiveDate, delta: i64) -> NaiveDate {
+fn shift_working_days(settings: &ProjectSettings, date: NaiveDate, delta: i64) -> NaiveDate {
     let forward = delta >= 0;
     let mut cursor = if is_working_day(settings, date) {
         date
@@ -113,31 +126,50 @@ pub(crate) fn working_duration_days(settings: &ProjectSettings, start: NaiveDate
 }
 
 fn default_windows(hours_per_day: f32) -> Vec<(u32, u32)> {
-    let total = (f64::from(hours_per_day.max(0.1)) * 60.0).round() as u32;
+    let total = (f64::from(hours_per_day.max(0.1)) * 60.0).round().max(1.0) as u32;
     if total <= 240 {
         return vec![(480, 480 + total)];
     }
-    let half = ((total.saturating_sub(60)) / 2).min(240).max(1);
-    let afternoon = total.saturating_sub(half + 60).max(1);
+    let morning = total / 2;
+    let afternoon = total.saturating_sub(morning).max(1);
     vec![
-        (480, 480 + half),
-        (480 + half + 60, 480 + half + 60 + afternoon),
+        (480, 480 + morning),
+        (480 + morning + 60, 480 + morning + 60 + afternoon),
     ]
+}
+
+fn minutes_of_windows(windows: &[WorkingWindow]) -> Vec<(u32, u32)> {
+    windows
+        .iter()
+        .map(WorkingWindow::minutes)
+        .filter(|(from, to)| to > from)
+        .collect()
 }
 
 /// Working windows for one civil day, in absolute minutes from that day's
 /// midnight. Overnight windows end above 1440.
-pub(crate) fn windows_for_day(settings: &ProjectSettings, date: NaiveDate) -> Vec<(u32, u32)> {
+fn windows_for_day(settings: &ProjectSettings, date: NaiveDate) -> Vec<(u32, u32)> {
+    if let Some(exception) = exception_for(settings, date) {
+        if !exception.working {
+            return Vec::new();
+        }
+        if !exception.windows.is_empty() {
+            let mut explicit = minutes_of_windows(&exception.windows);
+            explicit.sort_unstable();
+            return explicit;
+        }
+    }
+    if !is_working_day(settings, date) {
+        return Vec::new();
+    }
     let weekday = weekday_of(date);
     let mut windows: Vec<(u32, u32)> = settings
         .working_windows
         .iter()
         .filter(|window| window.weekday == weekday)
         .map(WorkingWindow::minutes)
+        .filter(|(from, to)| to > from)
         .collect();
-    if windows.is_empty() && !settings.working_windows.is_empty() {
-        return Vec::new();
-    }
     if windows.is_empty() {
         windows = default_windows(settings.hours_per_day);
     }
@@ -169,8 +201,24 @@ fn datetime_of(date: NaiveDate, minute: u32) -> NaiveDateTime {
         + Duration::minutes(i64::from(minute_of_day))
 }
 
-pub(crate) fn minute_of_day(datetime: NaiveDateTime) -> u32 {
+fn minute_of_day(datetime: NaiveDateTime) -> u32 {
     datetime.num_seconds_from_midnight() / 60
+}
+
+/// Exact timestamp of the first working minute on `date`, or `None` when the
+/// date is closed.
+pub(crate) fn working_day_start(settings: &ProjectSettings, date: NaiveDate) -> Option<NaiveDateTime> {
+    let windows = windows_for_day(settings, date);
+    let (from, _) = windows.first()?;
+    Some(datetime_of(date, *from))
+}
+
+/// Exact timestamp of the finish boundary of the last working window on
+/// `date` (overnight windows may land on the following civil day).
+pub(crate) fn working_day_end(settings: &ProjectSettings, date: NaiveDate) -> Option<NaiveDateTime> {
+    let windows = windows_for_day(settings, date);
+    let (_, to) = windows.last()?;
+    Some(datetime_of(date, *to))
 }
 
 /// Advance a civil timestamp by working minutes (or elapsed minutes when the
@@ -224,7 +272,9 @@ pub(crate) fn add_working_minutes(
     datetime_of(day, cursor)
 }
 
-/// Inverse helper: working minutes between two civil timestamps.
+/// Inverse helper: working minutes between two civil timestamps. Overnight
+/// windows are intersected as real timestamp spans so their post-midnight part
+/// is counted once.
 pub(crate) fn working_minutes_between(
     settings: &ProjectSettings,
     start: NaiveDateTime,
@@ -234,26 +284,31 @@ pub(crate) fn working_minutes_between(
         return 0;
     }
     let mut total = 0_i64;
-    let mut day = start.date();
-    let end_day = end.date();
-    let start_minute = minute_of_day(start);
-    let end_minute = minute_of_day(end);
+    let first_day = start
+        .date()
+        .pred_opt()
+        .unwrap_or_else(|| start.date());
+    let last_day = end.date();
+    let mut day = first_day;
     for _ in 0..MAX_STEPS {
-        if day > end_day {
+        if day > last_day {
             break;
         }
         if is_working_day(settings, day) {
-            let low = if day == start.date() { start_minute } else { 0 };
-            let high = if day == end_day { end_minute } else { 24 * 60 };
+            let base = day
+                .and_hms_opt(0, 0, 0)
+                .unwrap_or_else(|| start);
             for (from, to) in windows_for_day(settings, day) {
-                let lo = from.max(low);
-                let hi = to.min(high);
-                if hi > lo {
-                    total += i64::from(hi - lo);
+                let window_start = base + Duration::minutes(i64::from(from));
+                let window_end = base + Duration::minutes(i64::from(to));
+                let low = window_start.max(start);
+                let high = window_end.min(end);
+                if high > low {
+                    total += (high - low).num_minutes();
                 }
             }
         }
-        if day == end_day {
+        if day == last_day {
             break;
         }
         day = match day.succ_opt() {
@@ -262,6 +317,52 @@ pub(crate) fn working_minutes_between(
         };
     }
     total
+}
+
+/// Overlay a source calendar definition selected by UID onto a copy of the
+/// project settings. Falls back to the project calendar when no UID matches.
+pub(crate) fn settings_for_calendar(
+    settings: &ProjectSettings,
+    calendar_uid: Option<i32>,
+) -> ProjectSettings {
+    let Some(uid) = calendar_uid else {
+        return settings.clone();
+    };
+    let Some(calendar) = settings
+        .calendars
+        .iter()
+        .find(|calendar| calendar.uid == Some(uid))
+    else {
+        return settings.clone();
+    };
+    let mut effective = settings.clone();
+    apply_calendar(&mut effective, calendar);
+    effective
+}
+
+fn apply_calendar(effective: &mut ProjectSettings, calendar: &CalendarDefinition) {
+    if !calendar.working_days.is_empty() {
+        effective.working_days = calendar.working_days.clone();
+    }
+    effective.working_windows = calendar.working_windows.clone();
+    if let Some(first) = calendar.working_windows.first() {
+        let minutes: u32 = calendar
+            .working_windows
+            .iter()
+            .filter(|window| window.weekday == first.weekday)
+            .map(WorkingWindow::duration_minutes)
+            .sum();
+        if minutes > 0 {
+            effective.hours_per_day = minutes as f32 / 60.0;
+        }
+    }
+    effective.calendar_exceptions = calendar.exceptions.clone();
+    effective.holidays = calendar
+        .exceptions
+        .iter()
+        .filter(|exception| !exception.working)
+        .map(|exception| exception.date)
+        .collect();
 }
 
 pub(crate) fn datetime_from_date_and_minute(date: NaiveDate, minute: u32) -> NaiveDateTime {

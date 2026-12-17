@@ -71,18 +71,13 @@ impl ProjectImportService {
             .or(ms_project.name)
             .unwrap_or_else(|| "Imported Project".to_string());
 
-        let start_date = ms_project
+        let start_datetime = ms_project
             .start_date
             .as_ref()
-            .and_then(|s| parse_ms_date(s))
+            .and_then(|s| parse_ms_date_time(s));
+        let start_date = start_datetime
+            .map(|value| value.date())
             .unwrap_or_else(|| Utc::now().date_naive());
-        if let Some(minutes) = ms_project
-            .start_date
-            .as_ref()
-            .and_then(|s| minutes_since_midnight(s))
-        {
-            fidelity.note_project_start(minutes);
-        }
         if ms_project
             .start_date
             .as_deref()
@@ -92,19 +87,11 @@ impl ProjectImportService {
             fidelity.note_timezone();
         }
 
-        let end_date = ms_project
+        let finish_datetime = ms_project
             .finish_date
             .as_ref()
-            .and_then(|s| parse_ms_date(s));
-        if ms_project
-            .finish_date
-            .as_ref()
-            .and_then(|s| minutes_since_midnight(s))
-            .map(|minutes| minutes != 0)
-            .unwrap_or(false)
-        {
-            fidelity.note_task_time();
-        }
+            .and_then(|s| parse_ms_date_time(s));
+        let end_date = finish_datetime.map(|value| value.date());
 
         let mut project = Project {
             id: Uuid::new_v4(),
@@ -124,6 +111,22 @@ impl ProjectImportService {
                 hours_per_day,
                 source_calendar_uid: calendar.uid,
                 source_calendar_name: calendar.name.clone(),
+                working_windows: calendar.working_windows.clone(),
+                calendar_exceptions: calendar.exceptions.clone(),
+                calendars: calendar.calendars.clone(),
+                holidays: calendar
+                    .exceptions
+                    .iter()
+                    .filter(|exception| !exception.working)
+                    .map(|exception| exception.date)
+                    .collect(),
+                project_start_datetime: start_datetime,
+                project_finish_datetime: finish_datetime,
+                schedule_direction: if ms_project.schedule_from_start == Some(false) {
+                    ScheduleDirection::Backward
+                } else {
+                    ScheduleDirection::Forward
+                },
                 ..ProjectSettings::default()
             },
             status_date: ms_project
@@ -132,6 +135,7 @@ impl ProjectImportService {
                 .and_then(|s| parse_ms_date(s)),
             revision: 0,
             baselines: Vec::new(),
+            reporting_publications: Vec::new(),
         };
 
         let mut tasks = Vec::new();
@@ -153,20 +157,17 @@ impl ProjectImportService {
                 let task_id = Uuid::new_v4();
                 task_uid_map.insert(ms_task.uid, task_id);
 
-                let task_start = ms_task
+                let task_start_datetime = ms_task
                     .start
                     .as_ref()
-                    .and_then(|s| parse_ms_date(s))
-                    .unwrap_or(start_date);
-                if ms_task
-                    .start
-                    .as_ref()
-                    .and_then(|s| minutes_since_midnight(s))
-                    .map(|minutes| minutes != 0)
-                    .unwrap_or(false)
-                {
-                    fidelity.note_task_time();
-                }
+                    .and_then(|s| parse_ms_date_time(s))
+                    .or_else(|| {
+                        start_datetime.or_else(|| {
+                            start_date.and_hms_opt(0, 0, 0)
+                        })
+                    })
+                    .unwrap_or_default();
+                let task_start = task_start_datetime.date();
                 if ms_task
                     .start
                     .as_deref()
@@ -177,11 +178,12 @@ impl ProjectImportService {
                 }
 
                 let is_milestone = ms_task.milestone.unwrap_or(false);
+                let elapsed_duration = ms_task.elapsed_duration.unwrap_or(false);
                 let duration_minutes = parse_ms_duration_minutes(
                     ms_task.duration.as_deref(),
                     hours_per_day,
                 );
-                let (duration_days, duration_working_minutes) = match duration_minutes {
+                let (mut duration_days, mut duration_working_minutes) = match duration_minutes {
                     Some(minutes) => {
                         fidelity.note_duration(minutes, hours_per_day);
                         let days = if minutes <= 0.0 {
@@ -199,22 +201,44 @@ impl ProjectImportService {
                     }
                 };
 
-                let task_end = ms_task
+                let task_calendar = crate::work_time::settings_for_calendar(
+                    &project.settings,
+                    ms_task.calendar_uid,
+                );
+                let task_end_datetime = ms_task
                     .finish
                     .as_ref()
-                    .and_then(|s| parse_ms_date(s))
-                    .or_else(|| {
-                        Some(task_start + chrono::Duration::days(i64::from(duration_days)))
-                    })
-                    .unwrap_or(task_start);
-                if ms_task
-                    .finish
-                    .as_ref()
-                    .and_then(|s| minutes_since_midnight(s))
-                    .map(|minutes| minutes != 0)
-                    .unwrap_or(false)
-                {
-                    fidelity.note_task_time();
+                    .and_then(|s| parse_ms_date_time(s))
+                    .unwrap_or_else(|| {
+                        let minutes = duration_working_minutes
+                            .map(f64::from)
+                            .unwrap_or(f64::from(duration_days.max(1)) * day_minutes);
+                        crate::work_time::add_working_minutes(
+                            &task_calendar,
+                            task_start_datetime,
+                            minutes.round().clamp(0.0, f64::from(u32::MAX)) as u32,
+                            elapsed_duration,
+                        )
+                    });
+                let task_end = task_end_datetime.date();
+                if duration_working_minutes.is_none() && ms_task.finish.is_some() {
+                    let minutes = if elapsed_duration {
+                        (task_end_datetime - task_start_datetime).num_minutes().max(0)
+                    } else {
+                        crate::work_time::working_minutes_between(
+                            &task_calendar,
+                            task_start_datetime,
+                            task_end_datetime,
+                        )
+                        .max(0)
+                    }
+                    .clamp(0, i64::from(u32::MAX)) as u32;
+                    duration_working_minutes = Some(minutes);
+                    duration_days = if minutes == 0 {
+                        0
+                    } else {
+                        ((f64::from(minutes) / day_minutes).ceil() as u32).max(1)
+                    };
                 }
                 if ms_task
                     .finish
@@ -280,6 +304,27 @@ impl ProjectImportService {
                     .percent_work_complete
                     .map(|value| value.clamp(0, 100) as u8);
 
+                let task_mode = if ms_task.manual.unwrap_or(false) {
+                    TaskMode::Manual
+                } else {
+                    TaskMode::Auto
+                };
+                let constraint_type = match ms_task.constraint_type.unwrap_or(0) {
+                    1 => TaskConstraintType::AsLateAsPossible,
+                    2 => TaskConstraintType::MustStartOn,
+                    3 => TaskConstraintType::MustFinishOn,
+                    4 => TaskConstraintType::StartNoEarlierThan,
+                    5 => TaskConstraintType::StartNoLaterThan,
+                    6 => TaskConstraintType::FinishNoEarlierThan,
+                    7 => TaskConstraintType::FinishNoLaterThan,
+                    _ => TaskConstraintType::AsSoonAsPossible,
+                };
+                let constraint_date = ms_task
+                    .constraint_date
+                    .as_deref()
+                    .and_then(parse_ms_date);
+                let deadline = ms_task.deadline.as_deref().and_then(parse_ms_date);
+
                 let task = ProjectTask {
                     id: task_id,
                     project_id: project.id,
@@ -321,8 +366,18 @@ impl ProjectImportService {
                     percent_work_complete,
                     actual_work,
                     fixed_cost: ms_task.fixed_cost,
-                    is_manual: None,
-                    meta: Default::default(),
+                    is_manual: Some(task_mode == TaskMode::Manual),
+                    meta: TaskMeta {
+                        start_datetime: Some(task_start_datetime),
+                        end_datetime: Some(task_end_datetime),
+                        elapsed_duration,
+                        calendar_uid: ms_task.calendar_uid.filter(|uid| *uid > 0),
+                        task_mode: Some(task_mode),
+                        constraint_type: Some(constraint_type),
+                        constraint_date,
+                        deadline,
+                        ..TaskMeta::default()
+                    },
                 };
 
                 tasks.push(task);
@@ -340,6 +395,36 @@ impl ProjectImportService {
                     hours_per_day,
                     &mut warnings,
                 );
+            }
+        }
+
+        // #4276 — disclose combination rules before the plan is applied:
+        // manual tasks keep their dates and ignore links or automatic
+        // constraints, so name each affected task instead of silently dropping
+        // the incoming relationship/constraint.
+        for task in &tasks {
+            let manual = task.meta.task_mode == Some(TaskMode::Manual)
+                || (task.meta.task_mode.is_none() && task.is_manual == Some(true));
+            if !manual {
+                continue;
+            }
+            let has_constraint = matches!(
+                task.meta.constraint_type,
+                Some(value) if value != TaskConstraintType::AsSoonAsPossible
+            );
+            if has_constraint || !task.dependencies.is_empty() {
+                warnings.push(ImportWarning {
+                    code: "SCHEDULE_COMBINATION_UNSUPPORTED".to_string(),
+                    message: format!(
+                        "Task '{}' is manually scheduled; its stored dates are preserved and its constraint/link rules are not applied automatically.",
+                        task.name
+                    ),
+                    source_element: Some(format!("Task UID {}", task.wbs)),
+                    suggested_action: Some(
+                        "Switch the task to auto scheduled to let links and constraints move it."
+                            .to_string(),
+                    ),
+                });
             }
         }
 
@@ -393,7 +478,10 @@ impl ProjectImportService {
                         cost_per_use: Some(ms_resource.cost_per_use.unwrap_or(0.0)),
                         calendar_id: None,
                         created_at: Utc::now(),
-                        meta: Default::default(),
+                        meta: ResourceMeta {
+                            calendar_uid: ms_resource.calendar_uid.filter(|uid| *uid > 0),
+                            ..ResourceMeta::default()
+                        },
                     };
 
                     resources.push(resource);
@@ -412,25 +500,27 @@ impl ProjectImportService {
 
                     match (task_id, resource_id) {
                         (Some(tid), Some(rid)) => {
-                            let assignment_start = ms_assignment
+                            let assignment_start_datetime = ms_assignment
                                 .start
                                 .as_ref()
-                                .and_then(|s| parse_ms_date(s))
-                                .unwrap_or(start_date);
-
-                            let assignment_end = ms_assignment
+                                .and_then(|s| parse_ms_date_time(s));
+                            let assignment_end_datetime = ms_assignment
                                 .finish
                                 .as_ref()
-                                .and_then(|s| parse_ms_date(s))
+                                .and_then(|s| parse_ms_date_time(s));
+                            let assignment_start = assignment_start_datetime
+                                .map(|value| value.date())
+                                .unwrap_or(start_date);
+                            let assignment_end = assignment_end_datetime
+                                .map(|value| value.date())
                                 .unwrap_or(assignment_start);
                             for value in [&ms_assignment.start, &ms_assignment.finish] {
                                 if value
                                     .as_ref()
-                                    .and_then(|s| minutes_since_midnight(s))
-                                    .map(|minutes| minutes != 0)
+                                    .map(has_timezone_offset)
                                     .unwrap_or(false)
                                 {
-                                    fidelity.note_task_time();
+                                    fidelity.note_timezone();
                                 }
                             }
 
@@ -445,7 +535,11 @@ impl ProjectImportService {
                                 start_date: assignment_start,
                                 end_date: assignment_end,
                                 cost: ms_assignment.cost.unwrap_or(0.0),
-                                meta: Default::default(),
+                                meta: AssignmentMeta {
+                                    start_datetime: assignment_start_datetime,
+                                    end_datetime: assignment_end_datetime,
+                                    ..AssignmentMeta::default()
+                                },
                             };
 
                             if let Some(task) = tasks.iter_mut().find(|t| t.id == *tid) {
@@ -623,7 +717,10 @@ impl ProjectImportService {
                                 .approved_by
                                 .clone()
                                 .unwrap_or_else(|| "Imported".to_string()),
-                            approver_id: None,
+                            approver_id: revision
+                                .approver_id
+                                .as_deref()
+                                .and_then(|value| Uuid::parse_str(value).ok()),
                             approved_at,
                             effective_at,
                         },
@@ -698,7 +795,7 @@ impl ProjectImportService {
                             duration_working_minutes: duration_minutes
                                 .map(|minutes| minutes.round().clamp(0.0, u32::MAX as f64) as u32),
                             work_hours: parse_ms_work(&baseline.work).unwrap_or(0.0),
-                            actual_hours: 0.0,
+                            actual_hours: parse_ms_work(&baseline.actual_work).unwrap_or(0.0),
                             cost: baseline.cost.unwrap_or(0.0),
                             percent_complete: source_task.map(|task| task.percent_complete).unwrap_or(0),
                             is_summary: source_task.map(|task| task.is_summary).unwrap_or(false),

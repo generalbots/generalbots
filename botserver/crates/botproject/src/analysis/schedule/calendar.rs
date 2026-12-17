@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use chrono::{Datelike, NaiveDate};
 use chrono::Weekday as ChronoWeekday;
 
@@ -15,6 +15,8 @@ const MAX_CALENDAR_STEPS: u64 = 7320;
 pub(super) struct WorkCalendar {
     working_days: Vec<Weekday>,
     holidays: HashSet<NaiveDate>,
+    /// #4277 — date-specific shutdowns and exceptional working days.
+    exceptions: HashMap<NaiveDate, bool>,
 }
 
 impl WorkCalendar {
@@ -32,13 +34,21 @@ impl WorkCalendar {
         } else {
             settings.working_days.clone()
         };
+        let mut exceptions = HashMap::new();
+        for exception in &settings.calendar_exceptions {
+            exceptions.insert(exception.date, exception.working);
+        }
         Self {
             working_days,
             holidays: settings.holidays.iter().copied().collect(),
+            exceptions,
         }
     }
 
     fn is_working(&self, date: NaiveDate) -> bool {
+        if let Some(working) = self.exceptions.get(&date) {
+            return *working;
+        }
         let weekday = match date.weekday() {
             ChronoWeekday::Mon => Weekday::Monday,
             ChronoWeekday::Tue => Weekday::Tuesday,
@@ -84,6 +94,16 @@ impl WorkCalendar {
             date
         } else {
             self.next_working(date)
+        }
+    }
+
+    /// Snap backwards for latest dates: a non-working latest finish moves to the
+    /// previous working day instead of past the deadline.
+    pub(super) fn snap_back(&self, date: NaiveDate) -> NaiveDate {
+        if self.is_working(date) {
+            date
+        } else {
+            self.prev_working(date)
         }
     }
 

@@ -109,6 +109,9 @@ struct MsProjectXml {
     calendar_uid: Option<i32>,
     #[serde(rename = "StatusDate", default)]
     status_date: Option<String>,
+    /// #4276 — `1` (or absent) schedules from project start; `0` from finish.
+    #[serde(rename = "ScheduleFromStart", default)]
+    schedule_from_start: Option<bool>,
     #[serde(rename = "BaselineSlots", default)]
     baseline_slots: Option<MsProjectBaselineSlots>,
     #[serde(rename = "Calendars", default)]
@@ -153,6 +156,8 @@ struct MsProjectBaselineRevision {
     reason: Option<String>,
     #[serde(rename = "ApprovedBy", default)]
     approved_by: Option<String>,
+    #[serde(rename = "ApproverId", default)]
+    approver_id: Option<String>,
     #[serde(rename = "ApprovedAt", default)]
     approved_at: Option<String>,
     #[serde(rename = "EffectiveAt", default)]
@@ -263,6 +268,8 @@ struct MsTaskBaseline {
     finish: Option<String>,
     #[serde(rename = "Work", default)]
     work: Option<String>,
+    #[serde(rename = "ActualWork", default)]
+    actual_work: Option<String>,
     #[serde(rename = "Cost", default)]
     cost: Option<f64>,
     #[serde(rename = "Duration", default)]
@@ -327,6 +334,9 @@ struct MsProjectTask {
     deadline: Option<String>,
     #[serde(rename = "ElapsedDuration", default)]
     elapsed_duration: Option<bool>,
+    /// #4277 — source task calendar UID (inherits the project calendar when absent).
+    #[serde(rename = "CalendarUID", default)]
+    calendar_uid: Option<i32>,
     #[serde(rename = "Notes", default)]
     notes: Option<String>,
     #[serde(rename = "PredecessorLink", default)]

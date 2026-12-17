@@ -559,11 +559,37 @@ async function projectExportPreflight() {
     return resp.json();
 }
 
-async function downloadProjectExport(fmt) {
-    const resp = await fetch(`/api/projects/${currentProjectId}/export?format=${encodeURIComponent(fmt)}`);
+async function downloadProjectExport(fmt, acknowledgeLoss) {
+    const suffix = acknowledgeLoss ? '&acknowledge_loss=true' : '';
+    const resp = await fetch(`/api/projects/${currentProjectId}/export?format=${encodeURIComponent(fmt)}${suffix}`);
     if (!resp.ok) {
         let detail = null;
         try { detail = await resp.json(); } catch (e) { detail = null; }
+        if (resp.status === 409 && detail && detail.required_decision) {
+            const rows = Array.isArray(detail.affected_rows) ? detail.affected_rows : [];
+            const message = projectT(
+                'project-export-csv-loss',
+                'This format cannot carry approved baselines or tracking fields. Affected rows: {rows}',
+                { rows: rows.join(', ') }
+            );
+            showProjectExportNotice(
+                message,
+                [
+                    {
+                        label: projectT('project-export-csv-ack', 'Export reduced CSV anyway'),
+                        action: 'ack',
+                        onClick: function () {
+                            hideProjectExportNotice();
+                            downloadProjectExport(fmt, true);
+                        }
+                    },
+                    projectExportXmlAction(),
+                    projectExportCancelAction()
+                ],
+                'warning'
+            );
+            return;
+        }
         if (detail && detail.error === 'unsupported_format') {
             showProjectExportNotice(
                 detail.message || projectT(
@@ -752,7 +778,8 @@ async function createTask() {
             working_days: settings.working_days || settings.workingDays,
             holidays: settings.holidays,
             hours_per_day: settings.hours_per_day != null ? settings.hours_per_day : settings.hoursPerDay,
-            working_windows: settings.working_windows || settings.workingWindows
+            working_windows: settings.working_windows || settings.workingWindows,
+            calendar_exceptions: settings.calendar_exceptions || settings.calendarExceptions
         });
         if (!duration_days) duration_days = 1;
     } else if (scheduleApi && typeof scheduleApi.inclusiveDurationDays === 'function') {

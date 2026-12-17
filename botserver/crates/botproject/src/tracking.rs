@@ -5,7 +5,7 @@
 //! resources, assignments) so the HTTP handlers, export writers and offline
 //! contract checks all share exactly the same baseline and earned-value math.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
@@ -34,6 +34,7 @@ impl TrackingIssue {
 struct WorkCalendar {
     working_days: Vec<Weekday>,
     holidays: HashSet<NaiveDate>,
+    exceptions: HashMap<NaiveDate, bool>,
 }
 
 impl WorkCalendar {
@@ -51,13 +52,22 @@ impl WorkCalendar {
         } else {
             settings.working_days.clone()
         };
+        let exceptions = settings
+            .calendar_exceptions
+            .iter()
+            .map(|exception| (exception.date, exception.working))
+            .collect();
         Self {
             working_days,
             holidays: settings.holidays.iter().copied().collect(),
+            exceptions,
         }
     }
 
     fn is_working(&self, date: NaiveDate) -> bool {
+        if let Some(working) = self.exceptions.get(&date) {
+            return *working;
+        }
         let weekday = match date.weekday() {
             chrono::Weekday::Mon => Weekday::Monday,
             chrono::Weekday::Tue => Weekday::Tuesday,
@@ -180,7 +190,7 @@ impl WorkCalendar {
     }
 }
 
-fn task_work_hours(task: &ProjectTask, settings: &ProjectSettings) -> f32 {
+fn task_planned_work_hours(task: &ProjectTask, settings: &ProjectSettings) -> f32 {
     if let Some(hours) = task.estimated_hours {
         return hours.max(0.0);
     }
@@ -196,6 +206,30 @@ fn actual_hours_sum(task: &ProjectTask) -> Option<f32> {
     }
     let total: f32 = task.actual_work.iter().map(|entry| entry.hours.max(0.0)).sum();
     Some(total)
+}
+
+/// Forecast work at completion for a task: recorded actual hours plus the
+/// remaining work (or remaining duration converted with the project calendar).
+/// A task without actuals or remaining-work data keeps its planned work.
+fn task_forecast_work_hours(task: &ProjectTask, settings: &ProjectSettings) -> f32 {
+    let planned = task_planned_work_hours(task, settings);
+    let actual = actual_hours_sum(task).unwrap_or(0.0).max(0.0);
+    let hours_per_day = settings.hours_per_day.max(0.1);
+    if let Some(remaining) = task
+        .remaining_work_hours
+        .filter(|value| value.is_finite() && *value >= 0.0)
+    {
+        return (actual + remaining).max(0.0);
+    }
+    if let Some(days) = task.remaining_duration_days {
+        return (actual + f64::from(days) as f32 * hours_per_day).max(0.0);
+    }
+    if actual > 0.0 || !task.actual_work.is_empty() {
+        let remaining_percent = 100_u16.saturating_sub(u16::from(task.percent_complete.min(100)));
+        let remaining = planned * f32::from(remaining_percent) / 100.0;
+        return (actual + remaining).max(0.0);
+    }
+    planned
 }
 
 fn task_cost_total(task: &ProjectTask, assignments: &[ResourceAssignment]) -> f64 {
@@ -249,23 +283,41 @@ fn time_phased_for_task(
         .collect()
 }
 
+/// Input for creating one approved baseline revision. Keeping the inputs in a
+/// named struct prevents positional mistakes (slot/approver/reason).
+pub struct BaselineCapture<'a> {
+    pub project: &'a Project,
+    pub tasks: &'a [ProjectTask],
+    pub resources: &'a [Resource],
+    pub assignments: &'a [ResourceAssignment],
+    pub slot: u8,
+    pub name: Option<String>,
+    pub author: String,
+    pub reason: String,
+    pub approved_by: String,
+    pub approver_id: Option<Uuid>,
+    pub effective_at: Option<DateTime<Utc>>,
+}
+
 /// Create a new approved revision in a baseline slot. A replacement appends a
 /// revision (the previous revision stays readable for comparison); rescheduling
 /// never calls this function and cannot mutate an existing baseline.
-#[allow(clippy::too_many_arguments)]
 pub fn capture_baseline_revision(
-    project: &Project,
-    tasks: &[ProjectTask],
-    resources: &[Resource],
-    assignments: &[ResourceAssignment],
-    slot: u8,
-    name: Option<String>,
-    author: String,
-    reason: String,
-    approved_by: String,
-    approver_id: Option<Uuid>,
-    effective_at: Option<DateTime<Utc>>,
+    request: BaselineCapture<'_>,
 ) -> Result<(ProjectBaselineSlot, BaselineRevision), Vec<TrackingIssue>> {
+    let BaselineCapture {
+        project,
+        tasks,
+        resources,
+        assignments,
+        slot,
+        name,
+        author,
+        reason,
+        approved_by,
+        approver_id,
+        effective_at,
+    } = request;
     let mut issues = Vec::new();
     if slot > 10 {
         issues.push(TrackingIssue::new(
@@ -302,7 +354,7 @@ pub fn capture_baseline_revision(
 
     let mut baseline_tasks = Vec::with_capacity(tasks.len());
     for task in tasks {
-        let work_hours = task_work_hours(task, &project.settings);
+        let work_hours = task_forecast_work_hours(task, &project.settings);
         let cost = task_cost_total(task, assignments);
         let time_phased = time_phased_for_task(
             task,
@@ -396,7 +448,6 @@ pub fn apply_task_tracking(
     task: &mut ProjectTask,
     req: &UpdateTaskTrackingRequest,
 ) -> Result<Vec<TrackingIssue>, Vec<TrackingIssue>> {
-    let calendar = WorkCalendar::from_settings(&project.settings);
     let status_date = req.status_date.or(project.status_date);
     let mut issues = Vec::new();
 
@@ -510,6 +561,26 @@ pub fn apply_task_tracking(
             "An actual finish requires percent complete to be 100.",
         ));
     }
+    if next_actual_finish.is_some() && next_actual_start.is_none() {
+        issues.push(TrackingIssue::new(
+            "actual_start",
+            "An actual finish requires an actual start date.",
+        ));
+    }
+    if next_percent_complete == 100 && next_remaining_duration.unwrap_or(0) > 0 {
+        issues.push(TrackingIssue::new(
+            "remaining_duration_days",
+            "A 100% complete task cannot carry remaining duration.",
+        ));
+    }
+    if let (Some(duration), Some(work)) = (next_remaining_duration, next_remaining_work) {
+        if duration == 0 && work > 0.0 {
+            issues.push(TrackingIssue::new(
+                "remaining_duration_days",
+                "Remaining work cannot be positive when remaining duration is zero.",
+            ));
+        }
+    }
     if next_actual_work.iter().any(|entry| entry.hours > 0.0) && next_actual_start.is_none() {
         issues.push(TrackingIssue::new(
             "actual_start",
@@ -528,11 +599,12 @@ pub fn apply_task_tracking(
     task.percent_work_complete = next_percent_work;
     task.percent_complete = next_percent_complete.min(100);
     task.actual_work = next_actual_work;
-    task.fixed_cost = next_fixed_cost;
-    let summed = actual_hours_sum(task);
-    if summed.is_some() {
-        task.actual_hours = summed;
+    if req.actual_work.is_some() {
+        task.actual_hours = Some(task.actual_work.iter().map(|entry| entry.hours.max(0.0)).sum());
+    } else if let Some(summed) = actual_hours_sum(task) {
+        task.actual_hours = Some(summed);
     }
+    task.fixed_cost = next_fixed_cost;
     task.status = if task.percent_complete >= 100 {
         TaskStatus::Completed
     } else if task.percent_complete > 0 || task.actual_start.is_some() || task.actual_hours.unwrap_or(0.0) > 0.0 {
@@ -588,9 +660,17 @@ pub fn reschedule_remaining_work(
             });
         let start = calendar.snap(target);
         let finish = calendar.shift(start, i64::from(remaining_days.saturating_sub(1)));
+        let mut modified = false;
         if task.start_date != start || task.end_date != finish {
             task.start_date = start;
             task.end_date = finish;
+            modified = true;
+        }
+        if task.remaining_duration_days != Some(remaining_days) {
+            task.remaining_duration_days = Some(remaining_days);
+            modified = true;
+        }
+        if modified {
             task.updated_at = Utc::now();
             changed.push(task.id);
         }
@@ -634,6 +714,8 @@ pub struct VarianceRow {
     pub start_working_days_delta: i64,
     pub finish_working_days_delta: i64,
     pub duration_days_delta: i64,
+    pub baseline_work_hours: f32,
+    pub forecast_work_hours: f32,
     pub work_hours_delta: f32,
     pub cost_delta: f64,
     pub completion_delta: i32,
@@ -663,6 +745,8 @@ pub struct VarianceReport {
     pub overdue_milestones: Vec<VarianceRow>,
     pub total_start_working_days_delta: i64,
     pub total_finish_working_days_delta: i64,
+    pub total_baseline_work_hours: f32,
+    pub total_forecast_work_hours: f32,
     pub total_work_hours_delta: f32,
     pub total_cost_delta: f64,
 }
@@ -710,11 +794,6 @@ pub fn calculate_variance(
     let calendar = WorkCalendar::from_settings(&project.settings);
     let resources_by_id: HashMap<Uuid, &Resource> =
         resources.iter().map(|value| (value.id, value)).collect();
-    let baseline_by_task: HashMap<Uuid, &BaselineTask> = revision
-        .tasks
-        .iter()
-        .map(|task| (task.task_id, task))
-        .collect();
     let current_by_task: HashMap<Uuid, &ProjectTask> =
         tasks.iter().map(|task| (task.id, task)).collect();
 
@@ -722,6 +801,8 @@ pub fn calculate_variance(
     let mut seen = HashSet::new();
     let mut total_start_delta = 0_i64;
     let mut total_finish_delta = 0_i64;
+    let mut total_baseline_work = 0.0_f32;
+    let mut total_forecast_work = 0.0_f32;
     let mut total_work_delta = 0.0_f32;
     let mut total_cost_delta = 0.0_f64;
 
@@ -738,7 +819,7 @@ pub fn calculate_variance(
         let finish_delta = calendar.signed_working_delta(baseline_finish, current_finish);
         let start_delta = calendar.signed_working_delta(baseline_start, current_start);
         let current_work = current
-            .map(|task| task_work_hours(task, &project.settings))
+            .map(|task| task_forecast_work_hours(task, &project.settings))
             .unwrap_or_else(|| baseline.map(|task| task.work_hours).unwrap_or(0.0));
         let baseline_work = baseline.map(|task| task.work_hours).unwrap_or(current_work);
         let current_cost = current
@@ -774,6 +855,8 @@ pub fn calculate_variance(
         let cost_delta = current_cost - baseline_cost;
         total_start_delta += start_delta;
         total_finish_delta += finish_delta;
+        total_baseline_work += baseline_work;
+        total_forecast_work += current_work;
         total_work_delta += work_delta;
         total_cost_delta += cost_delta;
         rows.push(VarianceRow {
@@ -792,6 +875,8 @@ pub fn calculate_variance(
             start_working_days_delta: start_delta,
             finish_working_days_delta: finish_delta,
             duration_days_delta: duration_delta,
+            baseline_work_hours: baseline_work,
+            forecast_work_hours: current_work,
             work_hours_delta: work_delta,
             cost_delta,
             completion_delta,
@@ -841,6 +926,8 @@ pub fn calculate_variance(
         overdue_milestones,
         total_start_working_days_delta: total_start_delta,
         total_finish_working_days_delta: total_finish_delta,
+        total_baseline_work_hours: total_baseline_work,
+        total_forecast_work_hours: total_forecast_work,
         total_work_hours_delta: total_work_delta,
         total_cost_delta: total_cost_delta,
     })
@@ -891,6 +978,15 @@ pub struct EarnedValueCostDetail {
     pub cost: f64,
     pub start_date: NaiveDate,
     pub end_date: NaiveDate,
+    /// #4279 — actuals and rates attributed to this assignment for drill-down.
+    #[serde(default)]
+    pub actual_work_hours: f32,
+    #[serde(default)]
+    pub overtime_work_hours: f32,
+    #[serde(default)]
+    pub actual_cost: f64,
+    #[serde(default)]
+    pub cost_source: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -912,6 +1008,14 @@ pub struct EarnedValueRow {
     pub work_intervals: Vec<TimePhasedValue>,
     pub cost_details: Vec<EarnedValueCostDetail>,
     pub missing_rate: bool,
+    /// #4279 — distinct missing input states ("rate", "currency_mismatch",
+    /// "baseline"...) so a known subtotal is never mistaken for a complete one.
+    #[serde(default)]
+    pub missing_inputs: Vec<String>,
+    #[serde(default)]
+    pub overtime_hours: f32,
+    #[serde(default)]
+    pub currency_compatible: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -949,6 +1053,10 @@ pub struct EarnedValueReport {
     pub project_id: Uuid,
     pub project_name: String,
     pub status_date: Option<NaiveDate>,
+    /// #4279 — revision of the project snapshot the report was computed from.
+    pub project_revision: u64,
+    /// #4279 — date the report is as of (status date or resolved fallback).
+    pub reporting_date: NaiveDate,
     pub baseline_slot: u8,
     pub baseline_slot_name: String,
     pub baseline_name: String,
@@ -956,6 +1064,7 @@ pub struct EarnedValueReport {
     pub baseline_approved_by: Option<String>,
     pub baseline_approved_at: Option<DateTime<Utc>>,
     pub currency: String,
+    pub currency_compatible: bool,
     pub method: String,
     pub missing_baseline: bool,
     pub source_completeness: Vec<String>,
@@ -976,24 +1085,201 @@ fn progress_fraction(task: &ProjectTask) -> f32 {
     (f32::from(pct) / 100.0).clamp(0.0, 1.0)
 }
 
-fn weighted_rate(resources: &[Resource], assignments: &[ResourceAssignment], task_id: Uuid) -> Option<f64> {
-    let by_id: HashMap<Uuid, &Resource> = resources.iter().map(|r| (r.id, r)).collect();
-    let mut total = 0.0;
-    let mut weight = 0.0;
-    for assignment in assignments.iter().filter(|a| a.task_id == task_id) {
-        if let Some(resource) = by_id.get(&assignment.resource_id) {
-            if let Some(rate) = resource.standard_rate {
-                let w = assignment.work_hours.max(0.0) as f64;
-                total += rate * w.max(1.0);
-                weight += w.max(1.0);
+struct RateProfile {
+    standard: Option<f64>,
+    overtime: Option<f64>,
+    missing: bool,
+}
+
+fn rate_profile(
+    resource_by_id: &HashMap<Uuid, &Resource>,
+    assignments: &[ResourceAssignment],
+    task_id: Uuid,
+) -> RateProfile {
+    let mut standard_total = 0.0_f64;
+    let mut standard_weight = 0.0_f64;
+    let mut overtime_total = 0.0_f64;
+    let mut overtime_weight = 0.0_f64;
+    let mut missing = false;
+    let mut saw_assignment = false;
+    for assignment in assignments.iter().filter(|value| value.task_id == task_id) {
+        saw_assignment = true;
+        let hours = assignment.work_hours.max(0.0) as f64;
+        let weight = if hours > 0.0 { hours } else { 1.0 };
+        match resource_by_id.get(&assignment.resource_id) {
+            Some(resource) => {
+                match resource.standard_rate.filter(|rate| rate.is_finite() && *rate >= 0.0) {
+                    Some(rate) => {
+                        standard_total += rate * weight;
+                        standard_weight += weight;
+                    }
+                    None => missing = true,
+                }
+                if let Some(rate) = resource
+                    .overtime_rate
+                    .filter(|rate| rate.is_finite() && *rate >= 0.0)
+                {
+                    overtime_total += rate * weight;
+                    overtime_weight += weight;
+                }
             }
+            None => missing = true,
         }
     }
-    if weight > 0.0 {
-        Some(total / weight)
-    } else {
-        None
+    RateProfile {
+        standard: (standard_weight > 0.0).then(|| standard_total / standard_weight),
+        overtime: (overtime_weight > 0.0).then(|| overtime_total / overtime_weight),
+        missing: missing && saw_assignment,
     }
+}
+
+struct TaskActuals {
+    work_hours: f32,
+    overtime_hours: f32,
+    labor_cost: f64,
+    fixed_cost_accrual: f64,
+    cost: f64,
+    by_date: BTreeMap<NaiveDate, (f32, f64)>,
+    missing_rate: bool,
+}
+
+fn compute_task_actuals(
+    task: &ProjectTask,
+    resource_by_id: &HashMap<Uuid, &Resource>,
+    assignments: &[ResourceAssignment],
+    status: NaiveDate,
+    hours_per_day: f64,
+    physical_fraction: f64,
+) -> TaskActuals {
+    let profile = rate_profile(resource_by_id, assignments, task.id);
+    let mut work_hours = 0.0_f32;
+    let mut overtime_hours = 0.0_f32;
+    let mut labor_cost = 0.0_f64;
+    let mut by_date: BTreeMap<NaiveDate, (f32, f64)> = BTreeMap::new();
+    let mut rate_missing = false;
+    let has_actual_history = !task.actual_work.is_empty() || task.actual_hours.is_some();
+    let mut add_entry = |date: NaiveDate, raw_hours: f32| {
+        if !raw_hours.is_finite() || raw_hours <= 0.0 {
+            return;
+        }
+        let hours = raw_hours.max(0.0);
+        let standard_hours = hours.min(hours_per_day as f32);
+        let overtime = (hours - standard_hours).max(0.0);
+        let mut cost = 0.0_f64;
+        if standard_hours > 0.0 {
+            match profile.standard {
+                Some(rate) => cost += f64::from(standard_hours) * rate,
+                None => rate_missing = true,
+            }
+        }
+        if overtime > 0.0 {
+            match profile.overtime.or(profile.standard) {
+                Some(rate) => cost += f64::from(overtime) * rate,
+                None => rate_missing = true,
+            }
+        }
+        work_hours += hours;
+        overtime_hours += overtime;
+        labor_cost += cost;
+        let slot = by_date.entry(date).or_insert((0.0, 0.0));
+        slot.0 += hours;
+        slot.1 += cost;
+    };
+    if !task.actual_work.is_empty() {
+        for entry in &task.actual_work {
+            if entry.date > status {
+                continue;
+            }
+            add_entry(entry.date, entry.hours);
+        }
+    } else if let Some(hours) = task.actual_hours {
+        let date = task
+            .actual_finish
+            .or(task.actual_start)
+            .unwrap_or(status);
+        let date = if date <= status { date } else { status };
+        add_entry(date, hours);
+    }
+    if work_hours <= 0.0 && !has_actual_history {
+        let assignment_cost: f64 = assignments
+            .iter()
+            .filter(|assignment| assignment.task_id == task.id)
+            .map(|assignment| assignment.cost.max(0.0))
+            .sum();
+        let fallback = if assignment_cost > 0.0 {
+            assignment_cost * physical_fraction
+        } else if let Some(cost) = task.cost.filter(|cost| cost.is_finite() && *cost > 0.0) {
+            cost * physical_fraction
+        } else {
+            0.0
+        };
+        if fallback > 0.0 {
+            labor_cost += fallback;
+            let slot = by_date.entry(status).or_insert((0.0, 0.0));
+            slot.1 += fallback;
+        }
+    }
+    let fixed_cost = task
+        .fixed_cost
+        .filter(|cost| cost.is_finite() && *cost >= 0.0)
+        .unwrap_or(0.0);
+    let fixed_cost_accrual = fixed_cost * physical_fraction;
+    if fixed_cost_accrual > 0.0 {
+        let accrual_date = task
+            .actual_finish
+            .filter(|date| *date <= status)
+            .unwrap_or(status);
+        let slot = by_date.entry(accrual_date).or_insert((0.0, 0.0));
+        slot.1 += fixed_cost_accrual;
+    }
+    let missing_rate = profile.missing
+        || rate_missing
+        || (work_hours > 0.0 && profile.standard.is_none());
+    TaskActuals {
+        work_hours,
+        overtime_hours,
+        labor_cost,
+        fixed_cost_accrual,
+        cost: labor_cost + fixed_cost_accrual,
+        by_date,
+        missing_rate,
+    }
+}
+
+fn merge_work_intervals(
+    base: Vec<TimePhasedValue>,
+    actuals: &TaskActuals,
+    earned_value: f64,
+    status: NaiveDate,
+) -> Vec<TimePhasedValue> {
+    let mut merged: BTreeMap<NaiveDate, TimePhasedValue> = BTreeMap::new();
+    for entry in base {
+        merged.insert(entry.date, entry);
+    }
+    for (date, (hours, cost)) in &actuals.by_date {
+        let slot = merged.entry(*date).or_insert(TimePhasedValue {
+            date: *date,
+            planned_work_hours: 0.0,
+            actual_work_hours: 0.0,
+            planned_cost: 0.0,
+            earned_cost: 0.0,
+            actual_cost: 0.0,
+        });
+        slot.actual_work_hours += *hours;
+        slot.actual_cost += *cost;
+    }
+    if earned_value != 0.0 || !merged.contains_key(&status) {
+        let slot = merged.entry(status).or_insert(TimePhasedValue {
+            date: status,
+            planned_work_hours: 0.0,
+            actual_work_hours: 0.0,
+            planned_cost: 0.0,
+            earned_cost: 0.0,
+            actual_cost: 0.0,
+        });
+        slot.earned_cost += earned_value;
+    }
+    merged.into_values().collect()
 }
 
 fn prorate_baseline_task(task: &BaselineTask, status: NaiveDate, calendar: &WorkCalendar) -> f64 {
@@ -1060,6 +1346,9 @@ pub fn calculate_earned_value(
         None => "Status date: missing".to_string(),
     });
     let baseline_present = revision.is_some();
+    let currency_compatible = revision
+        .map(|value| value.currency == project.settings.currency)
+        .unwrap_or(true);
     source_completeness.push(match revision {
         Some(value) => format!(
             "Approved baseline: {} (slot {}, revision {}, approved by {})",
@@ -1074,13 +1363,20 @@ pub fn calculate_earned_value(
             baseline_slot_name(slot)
         ),
     });
+    source_completeness.push(format!("Currency: {}", project.settings.currency));
     if let Some(value) = revision {
-        if value.currency != project.settings.currency {
+        if !currency_compatible {
             warnings.push(format!(
-                "Baseline currency {} differs from project currency {}; amounts are shown in project currency without conversion.",
+                "Baseline currency {} differs from project currency {}; baseline amounts are flagged as missing inputs and are not combined with actuals.",
                 value.currency, project.settings.currency
             ));
         }
+    }
+    if !baseline_present {
+        warnings.push(
+            "No approved baseline is available; planned value and baseline-based figures are incomplete."
+                .to_string(),
+        );
     }
 
     let resource_by_id: HashMap<Uuid, &Resource> =
@@ -1096,86 +1392,101 @@ pub fn calculate_earned_value(
                          current: Option<&ProjectTask>| -> Option<EarnedValueRow> {
         let base_task = baseline;
         let current_task = current;
-        let budget = base_task
-            .map(|value| value.cost)
-            .or_else(|| current_task.map(|task| task_cost_total(task, assignments)))
-            .unwrap_or(0.0);
+        let (physical_pct, percent_complete, physical_fraction) = match current_task {
+            Some(task) => {
+                let fraction = f64::from(progress_fraction(task));
+                (progress_fraction(task) * 100.0, task.percent_complete, fraction)
+            }
+            None => {
+                let pct = base_task
+                    .map(|value| value.percent_complete)
+                    .unwrap_or(0);
+                (f32::from(pct), pct, (f64::from(pct) / 100.0).clamp(0.0, 1.0))
+            }
+        };
+        let mut missing_inputs = Vec::new();
+        if !currency_compatible && base_task.is_some() {
+            missing_inputs.push("currency_mismatch".to_string());
+        }
+        if base_task.is_none() && revision.is_some() {
+            missing_inputs.push("baseline".to_string());
+        }
+        let budget = if !currency_compatible && base_task.is_some() {
+            0.0
+        } else {
+            base_task
+                .map(|value| value.cost)
+                .or_else(|| current_task.map(|task| task_cost_total(task, assignments)))
+                .unwrap_or(0.0)
+        };
         let baseline_work = base_task
             .map(|value| value.work_hours)
-            .or_else(|| current_task.map(|task| task_work_hours(task, &project.settings)))
+            .or_else(|| current_task.map(|task| task_forecast_work_hours(task, &project.settings)))
             .unwrap_or(0.0);
-        let planned_value = base_task
-            .map(|value| prorate_baseline_task(value, effective_status, &calendar))
-            .unwrap_or(0.0);
-        let (physical_pct, percent_complete) = match current_task {
-            Some(task) => (
-                progress_fraction(task) * 100.0,
-                task.percent_complete,
-            ),
-            None => (
-                base_task.map(|value| f32::from(value.percent_complete)).unwrap_or(0.0),
-                base_task.map(|value| value.percent_complete).unwrap_or(0),
-            ),
+        let planned_value = if !currency_compatible && base_task.is_some() {
+            0.0
+        } else {
+            base_task
+                .map(|value| prorate_baseline_task(value, effective_status, &calendar))
+                .unwrap_or(0.0)
         };
-        let earned_value = budget * f64::from((physical_pct / 100.0).clamp(0.0, 1.0));
-        let fixed_cost = current_task
-            .and_then(|task| task.fixed_cost)
-            .unwrap_or(0.0);
-        let fixed_cost_accrual = fixed_cost * f64::from((physical_pct / 100.0).clamp(0.0, 1.0));
-        let mut actual_work_hours = 0.0_f32;
-        let mut actual_cost = 0.0_f64;
-        let mut missing_rate = false;
-        if let Some(task) = current_task {
-            let rate = weighted_rate(resources, assignments, task.id);
-            if !task.actual_work.is_empty() {
-                for entry in &task.actual_work {
-                    if entry.date > effective_status {
-                        continue;
-                    }
-                    actual_work_hours += entry.hours.max(0.0);
-                    let day_rate = if f64::from(entry.hours) > hours_per_day {
-                        assignments
-                            .iter()
-                            .filter(|a| a.task_id == task.id)
-                            .filter_map(|a| resource_by_id.get(&a.resource_id))
-                            .find_map(|resource| resource.overtime_rate)
-                            .or(rate)
-                    } else {
-                        rate
-                    };
-                    match day_rate {
-                        Some(value) => actual_cost += f64::from(entry.hours.max(0.0)) * value,
-                        None if entry.hours > 0.0 => missing_rate = true,
-                        None => {}
-                    }
-                }
-            } else if let Some(hours) = task.actual_hours {
-                actual_work_hours = hours.max(0.0);
-                match rate {
-                    Some(value) => actual_cost += f64::from(hours.max(0.0)) * value,
-                    None if hours > 0.0 => missing_rate = true,
-                    None => {}
-                }
-            }
-            if actual_cost == 0.0 && actual_work_hours == 0.0 {
-                let assignment_cost: f64 = assignments
-                    .iter()
-                    .filter(|a| a.task_id == task.id)
-                    .map(|a| a.cost)
-                    .sum();
-                if assignment_cost > 0.0 {
-                    actual_cost = assignment_cost * f64::from((physical_pct / 100.0).clamp(0.0, 1.0));
-                } else if let Some(cost) = task.cost {
-                    actual_cost = cost * f64::from((physical_pct / 100.0).clamp(0.0, 1.0));
-                }
-            }
+        let earned_value = budget * physical_fraction;
+        let actuals = match current_task {
+            Some(task) => compute_task_actuals(
+                task,
+                &resource_by_id,
+                assignments,
+                effective_status,
+                hours_per_day,
+                physical_fraction,
+            ),
+            None => TaskActuals {
+                work_hours: 0.0,
+                overtime_hours: 0.0,
+                labor_cost: 0.0,
+                fixed_cost_accrual: 0.0,
+                cost: 0.0,
+                by_date: BTreeMap::new(),
+                missing_rate: false,
+            },
+        };
+        let fixed_cost_accrual = actuals.fixed_cost_accrual;
+        let actual_work_hours = actuals.work_hours;
+        let actual_cost = actuals.cost;
+        let missing_rate = actuals.missing_rate;
+        if missing_rate {
+            missing_inputs.push("rate".to_string());
         }
-        actual_cost += fixed_cost_accrual;
-        let cost_details = assignments
+        let task_assignments = assignments
             .iter()
             .filter(|assignment| assignment.task_id == task_id)
+            .collect::<Vec<_>>();
+        let assignment_hours: f64 = task_assignments
+            .iter()
+            .map(|assignment| assignment.work_hours.max(0.0) as f64)
+            .sum();
+        let equal_share = if task_assignments.is_empty() {
+            0.0
+        } else {
+            1.0 / task_assignments.len() as f64
+        };
+        let cost_details = task_assignments
+            .iter()
             .map(|assignment| {
                 let resource = resource_by_id.get(&assignment.resource_id);
+                let share = if assignment_hours > 0.0 {
+                    assignment.work_hours.max(0.0) as f64 / assignment_hours
+                } else {
+                    equal_share
+                };
+                let standard_rate = resource.and_then(|value| value.standard_rate);
+                let cost_source = if assignment.cost > 0.0 {
+                    "assignment_cost"
+                } else if standard_rate.is_some() {
+                    "rate"
+                } else {
+                    "missing_rate"
+                };
                 EarnedValueCostDetail {
                     assignment_id: assignment.id,
                     resource_id: assignment.resource_id,
@@ -1184,15 +1495,19 @@ pub fn calculate_earned_value(
                         .unwrap_or_else(|| assignment.resource_id.to_string()),
                     work_hours: assignment.work_hours,
                     units: assignment.units,
-                    standard_rate: resource.and_then(|value| value.standard_rate),
+                    standard_rate,
                     overtime_rate: resource.and_then(|value| value.overtime_rate),
                     cost: assignment.cost,
                     start_date: assignment.start_date,
                     end_date: assignment.end_date,
+                    actual_work_hours: actual_work_hours * share as f32,
+                    overtime_work_hours: actuals.overtime_hours * share as f32,
+                    actual_cost: actuals.labor_cost * share,
+                    cost_source: cost_source.to_string(),
                 }
             })
             .collect::<Vec<_>>();
-        let work_intervals = base_task
+        let base_intervals = base_task
             .map(|value| value.time_phased.clone())
             .or_else(|| {
                 current_task.map(|task| {
@@ -1206,6 +1521,12 @@ pub fn calculate_earned_value(
                 })
             })
             .unwrap_or_default();
+        let work_intervals = merge_work_intervals(
+            base_intervals,
+            &actuals,
+            earned_value,
+            effective_status,
+        );
         let name = current_task
             .map(|task| task.name.clone())
             .or_else(|| base_task.map(|value| value.name.clone()))
@@ -1232,6 +1553,9 @@ pub fn calculate_earned_value(
             work_intervals,
             cost_details,
             missing_rate,
+            missing_inputs,
+            overtime_hours: actuals.overtime_hours,
+            currency_compatible,
         })
     };
 
@@ -1268,7 +1592,7 @@ pub fn calculate_earned_value(
     rows.sort_by(|a, b| a.wbs.cmp(&b.wbs).then_with(|| a.name.cmp(&b.name)));
     for row in rows.iter().filter(|row| row.missing_rate) {
         warnings.push(format!(
-            "Task {} has actual hours but no assignment rate; actual cost is incomplete.",
+            "Task {} has hours with a missing assignment rate; actual cost is a known subtotal and is incomplete.",
             row.name
         ));
     }
@@ -1365,35 +1689,11 @@ pub fn calculate_earned_value(
                     actual_cost: 0.0,
                 });
             slot_entry.planned_work_hours += entry.planned_work_hours;
+            slot_entry.actual_work_hours += entry.actual_work_hours;
             slot_entry.planned_cost += entry.planned_cost;
+            slot_entry.earned_cost += entry.earned_cost;
+            slot_entry.actual_cost += entry.actual_cost;
         }
-        if let Some(task) = current_by_task.get(&row.task_id) {
-            for entry in &task.actual_work {
-                if entry.date > effective_status {
-                    continue;
-                }
-                let slot_entry = period_map
-                    .entry(entry.date)
-                    .or_insert(TimePhasedValue {
-                        date: entry.date,
-                        planned_work_hours: 0.0,
-                        actual_work_hours: 0.0,
-                        planned_cost: 0.0,
-                        earned_cost: 0.0,
-                        actual_cost: 0.0,
-                    });
-                slot_entry.actual_work_hours += entry.hours.max(0.0);
-            }
-        }
-        let earned_entry = period_map.entry(effective_status).or_insert(TimePhasedValue {
-            date: effective_status,
-            planned_work_hours: 0.0,
-            actual_work_hours: 0.0,
-            planned_cost: 0.0,
-            earned_cost: 0.0,
-            actual_cost: 0.0,
-        });
-        earned_entry.earned_cost += row.earned_value;
     }
     let mut cumulative_by_period = period_map.into_values().collect::<Vec<_>>();
     cumulative_by_period.sort_by_key(|value| value.date);
@@ -1433,6 +1733,8 @@ pub fn calculate_earned_value(
         project_id: project.id,
         project_name: project.name.clone(),
         status_date,
+        project_revision: project.revision,
+        reporting_date: effective_status,
         baseline_slot: slot,
         baseline_slot_name: baseline_slot_name(slot),
         baseline_name: slot_value
@@ -1442,6 +1744,7 @@ pub fn calculate_earned_value(
         baseline_approved_by: revision.map(|value| value.approval.approved_by.clone()),
         baseline_approved_at: revision.map(|value| value.approval.approved_at),
         currency: project.settings.currency.clone(),
+        currency_compatible,
         method: method_normalised,
         missing_baseline: !baseline_present,
         source_completeness,

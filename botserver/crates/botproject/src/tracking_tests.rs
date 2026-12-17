@@ -21,6 +21,7 @@ fn project() -> Project {
         status_date: None,
         revision: 0,
         baselines: Vec::new(),
+        reporting_publications: Vec::new(),
     }
 }
 
@@ -111,19 +112,19 @@ fn reference_earned_value_case() {
     baseline_task.start_date = date(2026, 1, 5);
     baseline_task.end_date = date(2026, 1, 9);
     let tasks = vec![baseline_task];
-    if let Ok((slot, _revision)) = capture_baseline_revision(
-        &project,
-        &tasks,
-        &[],
-        &[],
-        0,
-        None,
-        "planner".to_string(),
-        "contract".to_string(),
-        "approver".to_string(),
-        None,
-        None,
-    ) {
+    if let Ok((slot, _revision)) = capture_baseline_revision(BaselineCapture {
+        project: &project,
+        tasks: &tasks,
+        resources: &[],
+        assignments: &[],
+        slot: 0,
+        name: None,
+        author: "planner".to_string(),
+        reason: "contract".to_string(),
+        approved_by: "approver".to_string(),
+        approver_id: None,
+        effective_at: None,
+    }) {
         project.baselines.push(slot);
     }
     assert!(!project.baselines.is_empty());

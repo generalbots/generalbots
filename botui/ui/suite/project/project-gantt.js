@@ -21,6 +21,20 @@ function ganttT(key, fallback, params) {
   return fallback;
 }
 
+function ganttLocale() {
+  if (window.gbLocale) return window.gbLocale;
+  try {
+    if (window.i18n && typeof window.i18n.getLocale === "function") return window.i18n.getLocale();
+    if (window.localStorage) {
+      var stored = window.localStorage.getItem("gb-locale");
+      if (stored) return stored;
+    }
+    if (navigator && navigator.language) return navigator.language;
+  } catch (error) { /* fall back to the document language */ }
+  if (document.documentElement && document.documentElement.lang) return document.documentElement.lang;
+  return "en-US";
+}
+
 function ganttEscape(value) {
   return String(value == null ? "" : value)
     .replace(/&/g, "&amp;")
@@ -51,6 +65,8 @@ function ganttDependencies(task) {
       predecessor_id: dep.predecessor_id != null ? dep.predecessor_id : dep.predecessorId,
       dependency_type: dep.dependency_type || dep.dependencyType || "finish_to_start",
       lag_days: Number(dep.lag_days != null ? dep.lag_days : dep.lagDays) || 0,
+      lag_working_ticks: dep.lag_working_ticks != null ? Number(dep.lag_working_ticks)
+        : (dep.lagWorkingTicks != null ? Number(dep.lagWorkingTicks) : null),
     };
   }).filter(function (dep) { return dep && dep.predecessor_id != null; });
 }
@@ -69,7 +85,12 @@ function ganttSchedule(tasks) {
     return api.schedule(tasks, {
       working_days: settings.working_days || settings.workingDays,
       holidays: settings.holidays,
+      working_windows: settings.working_windows || settings.workingWindows,
+      calendar_exceptions: settings.calendar_exceptions || settings.calendarExceptions,
+      hours_per_day: settings.hours_per_day != null ? settings.hours_per_day : settings.hoursPerDay,
       project_start: settings.project_start || project.start_date || project.startDate,
+      project_finish: project.end_date || project.endDate || settings.project_finish || settings.projectFinish,
+      schedule_direction: settings.schedule_direction || settings.scheduleDirection,
     });
   } catch (error) {
     console.warn("Project schedule could not be computed:", error);
@@ -126,6 +147,9 @@ function ganttAnalysisText(analysis, spanDays) {
   }
   if (spanDays != null) {
     parts.push(ganttT("project-analysis-elapsed-span", "Elapsed span") + " " + days(spanDays));
+  }
+  if (analysis.negativeFloat) {
+    parts.push(ganttT("project-analysis-negative-float", "Negative float"));
   }
   return parts.length ? " · " + parts.join(" · ") : "";
 }
@@ -190,6 +214,7 @@ function ganttRenderHeader(range, pxPerDay, zoom) {
   var html = "";
   var cursor = range.start;
   var end = range.end;
+  var locale = ganttLocale();
 
   while (cursor <= end) {
     var d = new Date(cursor * 86400000);
@@ -199,17 +224,25 @@ function ganttRenderHeader(range, pxPerDay, zoom) {
       var qMonth = Math.floor(d.getUTCMonth() / 3) * 3;
       var qEnd = Date.UTC(d.getUTCFullYear(), qMonth + 3, 1) / 86400000;
       widthDays = qEnd - cursor;
-      label = "Q" + (Math.floor(d.getUTCMonth() / 3) + 1) + " " + d.getUTCFullYear();
+      label = ganttT("project-gantt-quarter-label", "Q{ $quarter } { $year }", {
+        quarter: Math.floor(d.getUTCMonth() / 3) + 1,
+        year: d.getUTCFullYear()
+      });
     } else if (zoom === "month") {
       var mEnd = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / 86400000;
       widthDays = mEnd - cursor;
-      label = gbFormatDate(d, { locale: "en-US", month: "short", year: "numeric", timeZone: "UTC" });
+      label = typeof gbFormatDate === "function"
+        ? gbFormatDate(d, { locale: locale, month: "short", year: "numeric", timeZone: "UTC" })
+        : d.toISOString().slice(0, 7);
     } else if (zoom === "week") {
       widthDays = 7;
-      label = "Wk " + ganttDateFromDay(cursor);
+      label = ganttT("project-gantt-week-label", "Wk { $date }", { date: ganttDateFromDay(cursor) });
     } else {
       widthDays = 1;
-      label = gbFormatDate(d, { locale: "en-US", weekday: "short", timeZone: "UTC" }) + " " + d.getUTCDate();
+      var weekday = typeof gbFormatDate === "function"
+        ? gbFormatDate(d, { locale: locale, weekday: "short", timeZone: "UTC" })
+        : d.toUTCString().slice(0, 3);
+      label = weekday + " " + d.getUTCDate();
     }
 
     var remaining = end - cursor + 1;
@@ -258,12 +291,14 @@ function ganttRenderRow(task, range, pxPerDay, totalWidth, criticalMap, analysis
   var pct = task.percent_complete || task.percentComplete || 0;
   var isMilestone = task.is_milestone || (task.task_type && String(task.task_type).toLowerCase() === "milestone");
   var isCritical = ganttIsCritical(task, criticalMap);
-  var isSummary = task.is_summary;
+  var isSummary = !!(task.is_summary ||
+    (window.ProjectTaskSheet && typeof window.ProjectTaskSheet.isSummary === "function" && window.ProjectTaskSheet.isSummary(task)));
   var durationText = ganttT("project-days-value", "{ $days }d", { days: durDays });
   var title = (task.name || "") +
     (isMilestone ? "" : " (" + pct + "% · " + durationText + ")") +
     (isCritical ? " — " + ganttT("project-critical-task", "Critical") : "") +
-    ganttAnalysisText(analysis, spanDays);
+    ganttAnalysisText(analysis, spanDays) +
+    " · " + ganttT("project-gantt-keyboard-hint", "Alt+Left/Right moves the bar; Enter selects the task.");
   var baseline = baselineMap && baselineMap[String(task.id)];
   var baselineHtml = "";
   if (baseline) {
@@ -297,7 +332,7 @@ function ganttRenderRow(task, range, pxPerDay, totalWidth, criticalMap, analysis
     return (
       '<div class="' + rowClass + '" data-task-id="' + ganttEscape(task.id) + '" style="height:' + GANTT_ROW_HEIGHT + 'px;position:relative;width:' + totalWidth + 'px">' +
       baselineHtml +
-      '<div class="gantt-milestone ' + (isCritical ? "critical" : "") + '" data-task-id="' + ganttEscape(task.id) + '" tabindex="0" role="button" aria-label="' + ganttEscape(aria) + '" style="left:' + left + 'px" title="' +
+      '<div class="gantt-milestone ' + (isCritical ? "critical" : "") + '" data-task-id="' + ganttEscape(task.id) + '" tabindex="0" role="button" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Enter" aria-label="' + ganttEscape(aria) + '" style="left:' + left + 'px" title="' +
       ganttEscape(title) + '"></div></div>'
     );
   }
@@ -309,7 +344,7 @@ function ganttRenderRow(task, range, pxPerDay, totalWidth, criticalMap, analysis
   return (
     '<div class="' + rowClass + '" data-task-id="' + ganttEscape(task.id) + '" style="height:' + GANTT_ROW_HEIGHT + 'px;position:relative;width:' + totalWidth + 'px">' +
     baselineHtml +
-    '<div class="' + cls + '" data-task-id="' + ganttEscape(task.id) + '" tabindex="0" role="button" aria-label="' + ganttEscape(aria) + '" style="left:' + left + 'px;width:' + width + 'px" title="' +
+    '<div class="' + cls + '" data-task-id="' + ganttEscape(task.id) + '" tabindex="0" role="button" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Enter" aria-label="' + ganttEscape(aria) + '" style="left:' + left + 'px;width:' + width + 'px" title="' +
     ganttEscape(title) + '">' +
     (isCritical ? '<span class="gantt-critical-mark" aria-hidden="true"></span>' : '') +
     '<span class="gantt-bar-label">' + ganttEscape(task.name || "Task") + "</span>" +
@@ -392,6 +427,8 @@ function renderGantt(tasks, zoom) {
   var headerEl = document.getElementById("gantt-timeline-header");
   var bodyEl = document.getElementById("gantt-chart-body");
   if (!headerEl || !bodyEl) return;
+  var chartScroll = bodyEl.parentElement ? bodyEl.parentElement.scrollTop : 0;
+  var tableScroll = document.querySelector(".gantt-table") ? document.querySelector(".gantt-table").scrollTop : 0;
 
   zoom = zoom || "week";
   var allTasks = tasks || [];
@@ -401,7 +438,7 @@ function renderGantt(tasks, zoom) {
   var pxPerDay = GANTT_PX_PER_DAY[zoom] || GANTT_PX_PER_DAY.week;
   var range = ganttDateRange(allTasks);
   var totalWidth = range.days * pxPerDay;
-  var schedule = ganttSchedule(tasks);
+  var schedule = ganttSchedule(allTasks);
   var criticalMap = ganttCriticalMap(schedule);
   var baselineMap = ganttBaselineMap();
 
@@ -419,7 +456,7 @@ function renderGantt(tasks, zoom) {
   });
 
   if (!tasks.length) {
-    bodyEl.innerHTML = '<div class="empty-state-inline"><p>No tasks to display</p></div>';
+    bodyEl.innerHTML = '<div class="empty-state-inline"><p>' + ganttEscape(ganttT("project-no-tasks-to-display", "No tasks to display")) + '</p></div>';
     bodyEl.style.width = "";
     return;
   }
@@ -445,6 +482,12 @@ function renderGantt(tasks, zoom) {
   if (typeof window.applyGanttFilters === "function") window.applyGanttFilters();
 
   syncGanttScroll();
+  if (bodyEl.parentElement) bodyEl.parentElement.scrollTop = chartScroll;
+  var table = document.querySelector(".gantt-table");
+  if (table) table.scrollTop = tableScroll;
+  if (window.ProjectTaskSheet && typeof window.ProjectTaskSheet.syncGanttSelection === "function") {
+    window.ProjectTaskSheet.syncGanttSelection();
+  }
 }
 
 function syncGanttScroll() {

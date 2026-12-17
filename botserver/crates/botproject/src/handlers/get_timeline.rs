@@ -86,52 +86,96 @@ pub(super) async fn update_task_inner(
     if let Some(task_type) = req.task_type {
         task.task_type = task_type;
     }
+    if let Some(calendar_uid) = req.calendar_uid {
+        task.meta.calendar_uid = calendar_uid;
+    }
+    let settings = crate::work_time::settings_for_calendar(&project.settings, task.meta.calendar_uid);
+    let day_minutes_for = |settings: &ProjectSettings| {
+        (f64::from(settings.hours_per_day.max(0.1)) * 60.0)
+            .round()
+            .max(1.0) as u32
+    };
+
     let mut recompute_finish = false;
-    let mut duration_days_changed = false;
+    let previous_start_date = task.start_date;
+    let previous_start_datetime = task.meta.start_datetime;
+    let previous_end_date = task.end_date;
+    let previous_end_datetime = task.meta.end_datetime;
+    let previous_duration_days = task.duration_days;
+    let previous_calendar = task.meta.calendar_uid;
+    let mut explicit_end_date = None;
+    let mut explicit_end_datetime = None;
+
     if let Some(start_date) = req.start_date {
-        task.start_date = start_date;
-        if let Some(start_at) = task.meta.start_datetime {
-            task.meta.start_datetime = Some(start_date.and_time(start_at.time()));
+        if start_date != previous_start_date {
+            task.start_date = start_date;
+            if let Some(start_at) = task.meta.start_datetime {
+                task.meta.start_datetime = Some(start_date.and_time(start_at.time()));
+            }
+            recompute_finish = true;
         }
-        // #4277 — a start-only move keeps the exact working duration (for
-        // example four hours) and recomputes the finish; it must not clear it.
-        recompute_finish = true;
     }
     if let Some(start_datetime) = req.start_datetime {
-        task.meta.start_datetime = start_datetime;
-        if let Some(start_at) = start_datetime {
-            task.start_date = start_at.date();
+        if start_datetime != previous_start_datetime {
+            task.meta.start_datetime = start_datetime;
+            if let Some(start_at) = start_datetime {
+                if task.start_date != start_at.date() {
+                    task.start_date = start_at.date();
+                }
+            }
             recompute_finish = true;
         }
     }
     if let Some(duration_working_minutes) = req.duration_working_minutes {
-        task.duration_working_minutes = duration_working_minutes;
-        recompute_finish = true;
+        if task.duration_working_minutes != duration_working_minutes {
+            task.duration_working_minutes = duration_working_minutes;
+            if let Some(minutes) = duration_working_minutes {
+                let day_minutes = day_minutes_for(&settings);
+                task.duration_days = if minutes == 0 {
+                    0
+                } else {
+                    minutes
+                        .saturating_add(day_minutes.saturating_sub(1))
+                        .checked_div(day_minutes)
+                        .unwrap_or(1)
+                        .max(1)
+                };
+            }
+            recompute_finish = true;
+        }
     }
     if let Some(duration_days) = req.duration_days {
-        task.duration_days = duration_days;
-        if req.duration_working_minutes.is_none() {
-            task.duration_working_minutes = None;
+        if duration_days != previous_duration_days {
+            task.duration_days = duration_days;
+            if req.duration_working_minutes.is_none() {
+                task.duration_working_minutes = None;
+            }
+            recompute_finish = true;
         }
-        duration_days_changed = true;
-        recompute_finish = true;
     }
     if let Some(end_date) = req.end_date {
-        task.end_date = end_date;
-        if let Some(end_at) = task.meta.end_datetime {
-            task.meta.end_datetime = Some(end_date.and_time(end_at.time()));
+        if end_date != previous_end_date {
+            task.end_date = end_date;
+            if let Some(end_at) = task.meta.end_datetime {
+                task.meta.end_datetime = Some(end_date.and_time(end_at.time()));
+            }
+            explicit_end_date = Some(end_date);
         }
-        recompute_finish = false;
     }
     if let Some(end_datetime) = req.end_datetime {
-        task.meta.end_datetime = end_datetime;
-        if let Some(end_at) = end_datetime {
-            task.end_date = end_at.date();
+        if end_datetime != previous_end_datetime {
+            task.meta.end_datetime = end_datetime;
+            if let Some(end_at) = end_datetime {
+                task.end_date = end_at.date();
+            }
+            explicit_end_datetime = Some(end_datetime);
         }
-        recompute_finish = false;
     }
     if let Some(elapsed) = req.elapsed_duration {
-        task.meta.elapsed_duration = elapsed;
+        if task.meta.elapsed_duration != elapsed {
+            task.meta.elapsed_duration = elapsed;
+            recompute_finish = true;
+        }
     }
     if let Some(mode) = req.task_mode {
         task.meta.task_mode = Some(mode);
@@ -146,11 +190,24 @@ pub(super) async fn update_task_inner(
     if let Some(deadline) = req.deadline {
         task.meta.deadline = deadline;
     }
+    if previous_calendar != task.meta.calendar_uid && task.meta.start_datetime.is_some() {
+        recompute_finish = true;
+    }
     if recompute_finish {
-        if let Some(minutes) = task.duration_working_minutes {
-            let start_at = task.meta.start_datetime.unwrap_or_else(|| {
-                crate::work_time::datetime_from_date_and_minute(task.start_date, 9 * 60)
-            });
+        if task.meta.start_datetime.is_none() {
+            task.meta.start_datetime =
+                crate::work_time::working_day_start(&settings, task.start_date);
+        }
+        if let Some(start_at) = task.meta.start_datetime {
+            let day_minutes = day_minutes_for(&settings);
+            let minutes = match task.duration_working_minutes {
+                Some(minutes) => minutes,
+                None if task.is_milestone && task.duration_days == 0 => 0,
+                None => task
+                    .duration_days
+                    .max(1)
+                    .saturating_mul(day_minutes),
+            };
             let finish = crate::work_time::add_working_minutes(
                 &settings,
                 start_at,
@@ -160,24 +217,7 @@ pub(super) async fn update_task_inner(
             task.meta.start_datetime = Some(start_at);
             task.meta.end_datetime = Some(finish);
             task.end_date = finish.date();
-        } else if task.meta.start_datetime.is_some() {
-            let start_at = task.meta.start_datetime.or_else(|| {
-                Some(crate::work_time::datetime_from_date_and_minute(task.start_date, 9 * 60))
-            });
-            if let Some(start_at) = start_at {
-                let minutes = (f64::from(task.duration_days.max(1))
-                    * f64::from(settings.hours_per_day.max(0.1)) * 60.0)
-                    .round() as u32;
-                let finish = crate::work_time::add_working_minutes(
-                    &settings,
-                    start_at,
-                    minutes,
-                    task.meta.elapsed_duration,
-                );
-                task.meta.end_datetime = Some(finish);
-                task.end_date = finish.date();
-            }
-        } else if duration_days_changed || task.duration_days > 0 {
+        } else {
             // #3745 — duration is inclusive; keep the stored end date inside it,
             // #4277 — using the project working calendar, not civil days.
             task.end_date = crate::work_time::working_end_date(
@@ -185,6 +225,41 @@ pub(super) async fn update_task_inner(
                 task.start_date,
                 task.duration_days.max(1).saturating_sub(1),
             );
+            task.meta.end_datetime =
+                crate::work_time::working_day_end(&settings, task.end_date);
+        }
+    } else if explicit_end_datetime.is_some() || explicit_end_date.is_some() {
+        if let (Some(end_at), Some(start_at)) =
+            (task.meta.end_datetime, task.meta.start_datetime)
+        {
+            let minutes = if task.meta.elapsed_duration {
+                (end_at - start_at).num_minutes().max(0)
+            } else {
+                crate::work_time::working_minutes_between(&settings, start_at, end_at).max(0)
+            }
+            .clamp(0, i64::from(u32::MAX)) as u32;
+            task.duration_working_minutes = Some(minutes);
+            let day_minutes = day_minutes_for(&settings);
+            task.duration_days = if minutes == 0 {
+                0
+            } else {
+                minutes
+                    .saturating_add(day_minutes.saturating_sub(1))
+                    .checked_div(day_minutes)
+                    .unwrap_or(1)
+                    .max(1)
+            };
+            task.end_date = end_at.date();
+        } else if let Some(end_date) = explicit_end_date {
+            let days = crate::work_time::working_duration_days(
+                &settings,
+                task.start_date,
+                end_date,
+            );
+            if days > 0 {
+                task.duration_days = days;
+            }
+            task.duration_working_minutes = None;
         }
     }
     if let Some(status) = req.status {
@@ -222,6 +297,16 @@ pub(super) async fn update_task_inner(
     }
     if let Some(is_summary) = req.is_summary {
         task.is_summary = is_summary;
+    }
+    if let Some(percent_complete) = req.percent_complete {
+        task.percent_complete = percent_complete.min(100);
+        task.status = if task.percent_complete == 0 {
+            TaskStatus::NotStarted
+        } else if task.percent_complete >= 100 {
+            TaskStatus::Completed
+        } else {
+            TaskStatus::InProgress
+        };
     }
     task.updated_at = Utc::now();
 

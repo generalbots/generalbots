@@ -150,6 +150,7 @@ pub async fn create_project(
         status_date: None,
         revision: 0,
         baselines: Vec::new(),
+        reporting_publications: Vec::new(),
     };
 
     let created = match service.create_project_durable(project).await {
@@ -215,6 +216,9 @@ pub async fn update_project(
     if let Some(status) = req.status {
         project.status = status;
     }
+    if let Some(direction) = req.schedule_direction {
+        project.settings.schedule_direction = direction;
+    }
     project.updated_at = Utc::now();
 
     match service.update_project_durable(project, req.base_revision).await {
@@ -251,46 +255,39 @@ pub async fn create_task(
 
     // #4277 — duration days are working days on the project calendar: Friday
     // through Monday is two working days, and a closed Monday moves the finish.
+    // Exact local start/finish, split shifts, shutdowns and elapsed duration
+    // are computed with the same working-time rules used by update/export.
+    let settings = crate::work_time::settings_for_calendar(&project.settings, req.calendar_uid);
     let duration_days = req.duration_days;
-    let span = duration_days.max(1).saturating_sub(1);
-    let mut end_date = crate::work_time::working_end_date(
-        &project.settings,
-        req.start_date,
-        span,
-    );
-    let start_datetime = req.start_datetime;
-    let duration_minutes = req.duration_working_minutes;
     let elapsed = req.elapsed_duration.unwrap_or(false);
-    let mut end_datetime = req.end_datetime;
-    if let Some(minutes) = duration_minutes {
-        let start_at = start_datetime.unwrap_or_else(|| {
+    let day_minutes = (f64::from(settings.hours_per_day.max(0.1)) * 60.0)
+        .round()
+        .max(1.0) as u32;
+    let start_at = req.start_datetime.unwrap_or_else(|| {
+        crate::work_time::working_day_start(&settings, req.start_date).unwrap_or_else(|| {
             crate::work_time::datetime_from_date_and_minute(req.start_date, 9 * 60)
-        });
-        let finish_at = crate::work_time::add_working_minutes(
-            &project.settings,
-            start_at,
-            minutes,
-            elapsed,
-        );
-        end_datetime = Some(finish_at);
-        end_date = finish_at.date();
-    } else if start_datetime.is_some() && end_datetime.is_none() {
-        let start_at = start_datetime.unwrap_or_else(|| {
-            crate::work_time::datetime_from_date_and_minute(req.start_date, 9 * 60)
-        });
-        let minutes = (f64::from(duration_days.max(1))
-            * f64::from(project.settings.hours_per_day.max(0.1)) * 60.0)
-            .round() as u32;
-        end_datetime = Some(crate::work_time::add_working_minutes(
-            &project.settings,
-            start_at,
-            minutes,
-            elapsed,
-        ));
-        if let Some(finish) = end_datetime {
-            end_date = finish.date();
+        })
+    });
+    let requested_minutes = req.duration_working_minutes;
+    let (end_at, duration_minutes) = if let Some(minutes) = requested_minutes {
+        let finish = crate::work_time::add_working_minutes(&settings, start_at, minutes, elapsed);
+        (finish, Some(minutes))
+    } else if let Some(explicit_end) = req.end_datetime {
+        let minutes = if elapsed {
+            (explicit_end - start_at).num_minutes().max(0)
+        } else {
+            crate::work_time::working_minutes_between(&settings, start_at, explicit_end).max(0)
         }
-    }
+        .clamp(0, i64::from(u32::MAX)) as u32;
+        (explicit_end, Some(minutes))
+    } else {
+        let minutes = duration_days
+            .max(1)
+            .saturating_mul(day_minutes);
+        let finish = crate::work_time::add_working_minutes(&settings, start_at, minutes, elapsed);
+        (finish, Some(minutes))
+    };
+    let end_date = end_at.date();
     let task_mode = req.task_mode.unwrap_or_else(|| {
         if req.constraint_type == Some(TaskConstraintType::AsLateAsPossible) {
             TaskMode::Auto
@@ -341,9 +338,10 @@ pub async fn create_task(
             constraint_type: Some(constraint_type),
             constraint_date: req.constraint_date,
             deadline: req.deadline,
-            start_datetime,
-            end_datetime,
+            start_datetime: Some(start_at),
+            end_datetime: Some(end_at),
             elapsed_duration: elapsed,
+            calendar_uid: req.calendar_uid,
             ..TaskMeta::default()
         },
     };
@@ -361,6 +359,17 @@ pub async fn get_tasks(
     require_project(&service, &user, project_id).await?;
     let tasks = service.get_tasks_for_project(project_id).await;
     Ok(Json(tasks))
+}
+
+/// `GET /api/project-tasks/:task_id` — authorized lookup used when an older
+/// single-ID link names a task or milestone without its project (#4269).
+pub async fn get_project_task(
+    State(service): State<Arc<ProjectService>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(task_id): Path<Uuid>,
+) -> Result<Json<ProjectTask>, ApiError> {
+    let task = require_task(&service, &user, task_id).await?;
+    Ok(Json(task))
 }
 pub async fn update_task_progress(
     State(service): State<Arc<ProjectService>>,

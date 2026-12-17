@@ -40,16 +40,16 @@ impl ProjectService {
         }
         let notes = apply_task_tracking(&project, &mut task, req)
             .map_err(TrackingServiceError::Issues)?;
+        let updated = self
+            .update_task(task)
+            .await
+            .ok_or(TrackingServiceError::NotFound)?;
         if let Some(status) = req.status_date {
             let mut updated_project = project;
             updated_project.status_date = Some(status);
             updated_project.updated_at = Utc::now();
             let _ = self.update_project(updated_project).await;
         }
-        let updated = self
-            .update_task(task)
-            .await
-            .ok_or(TrackingServiceError::NotFound)?;
         Ok((updated, notes))
     }
 
@@ -66,10 +66,13 @@ impl ProjectService {
         let mut tasks = self.get_tasks_for_project(project_id).await;
         let changed = reschedule_remaining_work(&project, &mut tasks, status_date, move_remaining_to);
         let changed_set: std::collections::HashSet<Uuid> = changed.iter().copied().collect();
-        for task in tasks {
+        for task in &tasks {
             if changed_set.contains(&task.id) {
-                let _ = self.update_task(task).await;
+                let _ = self.update_task(task.clone()).await;
             }
+        }
+        if let Some(finish) = tasks.iter().map(|task| task.end_date).max() {
+            project.end_date = Some(finish);
         }
         project.status_date = Some(status_date);
         project.updated_at = Utc::now();

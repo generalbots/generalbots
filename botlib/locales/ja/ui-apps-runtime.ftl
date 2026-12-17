@@ -185,6 +185,41 @@ project-load-task = タスク
 project-load-before = 変更前
 project-load-after = 変更後
 project-load-stale = プロジェクトが変更されたため、このプレビューは破棄されました。
+
+# #4292 — whole-schedule resource leveling
+project-load-level-action = リソースを平準化
+project-load-level-allow-reassign = 再割り当てを許可
+project-load-level-allow-overtime = 残業を許可
+project-load-level-allow-splitting = 分割を許可
+project-load-level-preserve-deadlines = 期限を維持
+project-load-level-title = 平準化の提案
+project-load-level-before-total = 前の超過
+project-load-level-after-total = 後の超過
+project-load-level-moves = 提案された移動
+project-load-level-none = 平準化する過負荷はありません。
+project-load-level-pinned = 固定済み
+project-load-level-pin = 固定
+project-load-level-reject = 却下
+project-load-level-task = タスク
+project-load-level-owner = 担当者
+project-load-level-original = 元
+project-load-level-proposed = 提案
+project-load-finish = 完了
+project-load-level-daily-hours = 1日の時間
+project-load-level-float = 余裕
+project-load-level-reason = 理由
+project-load-level-unresolved = 未解決のボトルネック
+project-load-level-scarce-role = 不足している役割: { $role }
+project-load-level-feasible = 過負荷を解消
+project-load-level-infeasible = 実行不可能と証明
+project-load-level-limit = 時間制限で探索を停止
+project-load-level-shift-reason = { $float }日の余裕内で { $date } に移動し、{ $day } の { $hours } の過負荷を解消しました。
+project-load-level-reassign-reason = 日付を変えずに、有資格の { $resource } に再割り当てして { $day } の { $hours } の過負荷を解消しました。
+project-load-level-unresolved-reason = { $resource } は { $start }..{ $end } に { $hours } の容量超過が残っています。
+project-load-level-alt-unlock = ロックされたタスクを解除するか、残業・有資格容量の追加・期限延長を検討してください。
+project-load-level-alt-role = 不足している役割: { $role }。
+project-load-level-explanation = 超過 { $before } → { $after }、{ $count } 件の移動。
+project-load-level-explanation-unresolved = 超過 { $before } → { $after }、{ $count } 件の未解決ボトルネック。
 project-import-mpp-version-unsupported = このファイルは {version} です。直接読み取れるのは Microsoft Project 2010 以降のみです。Microsoft Project で [ファイル] > [名前を付けて保存] > XML を選択してください。プロジェクトは作成されていません。
 project-import-mpp-password = この Microsoft Project (.mpp) ファイルはパスワードで保護されているため、内容を読み取れません。Microsoft Project でパスワードを解除して再試行するか、XML として保存してください。プロジェクトは作成されていません。
 
@@ -1508,3 +1543,36 @@ project-zoom-day = 日
 project-gantt-week-label = 週 { $date }
 project-gantt-quarter-label = 第{ $quarter }四半期 { $year }
 project-gantt-keyboard-hint = Alt+左/右でバーを移動、Enterでタスクを選択します。
+
+# #4278 — actuals entry, baseline revision comparison and export loss decision
+project-record-actuals = 実績を入力
+project-actuals-title = 実績を入力: { $task }
+project-actuals-hint = 実績進捗、残作業、期間別の実績時間を入力します。不整合な値は保存前に警告されます。
+project-actuals-task = タスク
+project-actuals-status-date = 基準日
+project-actuals-start = 実際の開始日
+project-actuals-finish = 実際の終了日
+project-actuals-remaining-duration = 残期間（日）
+project-actuals-remaining-work = 残作業（時間）
+project-actuals-physical = 物理的進捗率
+project-actuals-percent-work = 作業完了率
+project-actuals-percent-complete = 完了率
+project-actuals-work = 期間別実績作業（1行: YYYY-MM-DD=時間）
+project-actuals-work-placeholder = 2026-03-02=8
+project-actuals-work-invalid = 実績作業の { $line } 行目は YYYY-MM-DD=時間 の形式で入力してください。
+project-actuals-number-invalid = { $field } は数値で入力してください。
+project-actuals-select-task = まずタスクがあるプロジェクトを選択してください。
+project-actuals-saving = 実績を保存中…
+project-actuals-saved = { $task } の実績を保存しました。
+project-actuals-failed = 実績を保存できませんでした。
+project-actuals-confirm = 実績を保存
+project-baseline-compare-title = ベースライン改訂の比較
+project-baseline-compare-summary = 前回 r{ $previous } ({ $previousApprover }) → 最新 r{ $latest } ({ $latestApprover })
+project-baseline-compare-changed = 改訂間で { $count } 件のタスクが変更されました
+project-baseline-compare-none = 2つの改訂間でタスクの値は変更されていません。
+project-baseline-compare-work = 作業
+project-baseline-compare-cost = コスト
+project-export-csv-loss = この形式は承認済みベースラインや追跡項目を保持できません。影響行: { $rows }
+project-export-csv-ack = 縮小CSVをそのままエクスポート
+project-total-baseline-work = ベースライン作業
+project-total-forecast-work = 予測作業

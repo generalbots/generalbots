@@ -1,10 +1,12 @@
-//! #3726 — MS Project calendars carry the working week, the working hours per
-//! day and the exception list. The project model stores a weekday list and
-//! `hours_per_day`, so the *project* calendar can round-trip; other calendars
-//! and exception days cannot and are disclosed by the importer instead of
-//! being silently flattened into eight-hour days.
+//! #3726 / #4277 — MS Project calendars carry the working week, split or
+//! overnight working times, exceptions (shutdowns and exceptional working
+//! days) and base-calendar inheritance. The project keeps the selected
+//! calendar as its primary calendar and stores every source calendar so task
+//! and resource calendar identities round-trip through save and export.
 
 use super::*;
+use chrono::Datelike;
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Deserialize, Default)]
 pub(super) struct MsProjectCalendars {
@@ -67,9 +69,23 @@ pub(super) struct MsProjectExceptions {
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
+pub(super) struct MsProjectExceptionPeriod {
+    #[serde(rename = "FromDate", default)]
+    pub from_date: Option<String>,
+    #[serde(rename = "ToDate", default)]
+    pub to_date: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
 pub(super) struct MsProjectException {
     #[serde(rename = "Name", default)]
     pub name: Option<String>,
+    #[serde(rename = "TimePeriod", default)]
+    pub time_period: Option<MsProjectExceptionPeriod>,
+    #[serde(rename = "DayWorking", default)]
+    pub day_working: Option<i32>,
+    #[serde(rename = "WorkingTimes", default)]
+    pub working_times: Option<MsProjectWorkingTimes>,
 }
 
 /// What the importer can and cannot take from the source calendars.
@@ -79,19 +95,58 @@ pub(super) struct CalendarSummary {
     pub name: Option<String>,
     pub hours_per_day: f32,
     pub working_days: Vec<Weekday>,
-    /// The selected calendar had exceptions (holidays / half days).
+    /// Exceptions that carried no usable date range and had to be dropped.
     pub exception_count: u32,
-    /// Calendars other than the selected one (base or resource calendars).
+    /// Calendars other than the selected one that could not be stored.
     pub other_calendars: Vec<String>,
-    /// Resources pointing at a calendar other than the project calendar.
+    /// Resource calendars that could not be stored.
     pub resource_calendars: usize,
     /// #4277 — explicit split-shift/overnight working windows for the selected
     /// calendar (inherited from its base calendar when not declared).
     pub working_windows: Vec<WorkingWindow>,
+    /// #4277 — resolved shutdowns and exceptional working days.
+    pub exceptions: Vec<CalendarException>,
+    /// #4277 — every source calendar preserved with its identity and rules.
+    pub calendars: Vec<CalendarDefinition>,
     /// The calendar's working times did not match `HoursPerDay`.
     pub hours_mismatch: Option<(f32, f32)>,
     /// A working weekday is shorter than the project's hours per day.
     pub partial_week: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+struct WeekDaySpec {
+    working: bool,
+    hours: Option<f32>,
+    windows: Vec<WorkingWindow>,
+}
+
+fn weekday_index(day: Weekday) -> usize {
+    match day {
+        Weekday::Monday => 0,
+        Weekday::Tuesday => 1,
+        Weekday::Wednesday => 2,
+        Weekday::Thursday => 3,
+        Weekday::Friday => 4,
+        Weekday::Saturday => 5,
+        Weekday::Sunday => 6,
+    }
+}
+
+fn weekday_from_index(index: usize) -> Weekday {
+    match index {
+        0 => Weekday::Monday,
+        1 => Weekday::Tuesday,
+        2 => Weekday::Wednesday,
+        3 => Weekday::Thursday,
+        4 => Weekday::Friday,
+        5 => Weekday::Saturday,
+        _ => Weekday::Sunday,
+    }
+}
+
+fn date_weekday(date: chrono::NaiveDate) -> Weekday {
+    weekday_from_ms_i(date.weekday())
 }
 
 impl CalendarSummary {
@@ -103,12 +158,13 @@ impl CalendarSummary {
     ) -> Self {
         let list = calendars.map(|c| c.calendar.as_slice()).unwrap_or(&[]);
         let selected = select_calendar(list, calendar_uid);
-        let week = selected
-            .map(|calendar| resolve_week_days(list, calendar))
-            .unwrap_or_default();
-        let calendar_hours = week
+        let specs = selected
+            .map(|calendar| resolve_week_specs(list, calendar, 0))
+            .unwrap_or_else(default_week_specs);
+        let calendar_hours = specs
             .iter()
-            .filter_map(|(_, hours)| *hours)
+            .flatten()
+            .filter_map(|spec| spec.hours)
             .find(|hours| *hours > 0.0);
         let declared = declared_hours.filter(|hours| hours.is_finite() && *hours > 0.0);
         let hours_per_day = declared.or(calendar_hours).unwrap_or(8.0);
@@ -118,83 +174,130 @@ impl CalendarSummary {
             }
             _ => None,
         };
-        let working_days = week
-            .iter()
-            .filter(|(_, hours)| hours.map(|h| h > 0.0).unwrap_or(true))
-            .map(|(day, _)| *day)
-            .collect::<Vec<_>>();
-        let working_days = if working_days.is_empty() {
-            default_working_days()
-        } else {
-            working_days
-        };
-        let partial_week = week.iter().any(|(_, hours)| {
-            hours
-                .map(|h| h > 0.0 && h + 0.05 < hours_per_day)
-                .unwrap_or(false)
-        });
-        let exception_count = selected
-            .map(|calendar| {
-                let own = calendar
-                    .exceptions
-                    .as_ref()
-                    .map(|e| e.exception.len())
-                    .unwrap_or(0);
-                own + resolve_base(list, calendar)
-                    .and_then(|base| base.exceptions.as_ref())
-                    .map(|e| e.exception.len())
-                    .unwrap_or(0)
-            })
-            .unwrap_or(0) as u32;
+        let mut working_days = Vec::new();
+        let mut working_windows = Vec::new();
+        for (index, spec) in specs.iter().enumerate() {
+            let Some(spec) = spec else { continue };
+            if spec.working {
+                let weekday = weekday_from_index(index);
+                working_days.push(weekday);
+                working_windows.extend(spec.windows.iter().cloned());
+            }
+        }
+        let mut lost_exceptions = 0_u32;
+        let exceptions = selected
+            .map(|calendar| resolve_exceptions(list, calendar, 0, &mut lost_exceptions))
+            .unwrap_or_default();
         let selected_uid = selected.map(|calendar| calendar.uid);
-        let other_calendars = list
+        let stored_calendars = list
             .iter()
-            .filter(|calendar| Some(calendar.uid) != selected_uid)
-            .map(|calendar| {
-                calendar
-                    .name
-                    .clone()
-                    .unwrap_or_else(|| format!("UID {}", calendar.uid))
-            })
+            .map(|calendar| calendar_definition(list, calendar))
             .collect::<Vec<_>>();
+        let stored_uids: Vec<i32> = stored_calendars
+            .iter()
+            .filter_map(|calendar| calendar.uid)
+            .collect();
+        // Resource calendars are preserved when their UID is in the stored set.
         let resource_calendars = resource_calendar_uids
             .iter()
-            .filter(|uid| Some(**uid) != selected_uid)
+            .filter(|uid| !stored_uids.contains(uid))
             .count();
-        let working_windows = selected
-            .map(|calendar| resolve_working_windows(list, calendar))
-            .unwrap_or_default();
+        let other_calendars = if stored_calendars.len() >= list.len() {
+            Vec::new()
+        } else {
+            list.iter()
+                .filter(|calendar| Some(calendar.uid) != selected_uid)
+                .map(|calendar| {
+                    calendar
+                        .name
+                        .clone()
+                        .unwrap_or_else(|| format!("UID {}", calendar.uid))
+                })
+                .collect()
+        };
         Self {
             uid: selected_uid,
             name: selected.and_then(|calendar| calendar.name.clone()),
             hours_per_day,
             working_days,
             working_windows,
-            exception_count,
+            exceptions,
+            calendars: stored_calendars,
+            exception_count: lost_exceptions,
             other_calendars,
             resource_calendars,
             hours_mismatch: mismatch,
-            partial_week,
+            partial_week: false,
         }
     }
 }
 
-fn resolve_working_windows(
+fn default_week_specs() -> [Option<WeekDaySpec>; 7] {
+    std::array::from_fn(|index| {
+        if index < 5 {
+            Some(WeekDaySpec {
+                working: true,
+                hours: None,
+                windows: Vec::new(),
+            })
+        } else {
+            None
+        }
+    })
+}
+
+fn parse_working_windows(
+    times: Option<&MsProjectWorkingTimes>,
+    weekday: Weekday,
+) -> Vec<WorkingWindow> {
+    let Some(times) = times else {
+        return Vec::new();
+    };
+    let mut windows = Vec::new();
+    for span in &times.working_time {
+        let Some(start) = span.from_time.as_deref().and_then(clock_minutes) else {
+            continue;
+        };
+        let Some(raw_end) = span.to_time.as_deref().and_then(clock_minutes) else {
+            continue;
+        };
+        if !(0..1440).contains(&start) {
+            continue;
+        }
+        let end = if raw_end == 0 {
+            1440
+        } else if raw_end <= start {
+            raw_end + 1440
+        } else {
+            raw_end
+        };
+        if end <= start || end > 2880 {
+            continue;
+        }
+        windows.push(WorkingWindow {
+            weekday,
+            start_minute: start as u32,
+            end_minute: end as u32,
+        });
+    }
+    windows
+}
+
+fn resolve_week_specs(
     list: &[MsProjectCalendar],
     calendar: &MsProjectCalendar,
-) -> Vec<WorkingWindow> {
-    let own = calendar
-        .week_days
-        .as_ref()
-        .map(|week| &week.week_day[..])
-        .unwrap_or(&[]);
-    if own.is_empty() {
-        return resolve_base(list, calendar)
-            .map(|base| resolve_working_windows(list, base))
-            .unwrap_or_default();
+    depth: usize,
+) -> [Option<WeekDaySpec>; 7] {
+    let mut specs: [Option<WeekDaySpec>; 7] = std::array::from_fn(|_| None);
+    if depth < 8 {
+        if let Some(base) = resolve_base(list, calendar) {
+            specs = resolve_week_specs(list, base, depth + 1);
+        }
     }
-    let mut windows = Vec::new();
-    for day in own {
+    let Some(week) = &calendar.week_days else {
+        return specs;
+    };
+    for day in &week.week_day {
         let Some(weekday) = day.day_type.and_then(weekday_from_ms) else {
             continue;
         };
@@ -202,28 +305,123 @@ fn resolve_working_windows(
             Some(value) => value != 0,
             None => day.working_times.is_some(),
         };
-        if !explicitly_working {
-            continue;
-        }
-        if let Some(times) = &day.working_times {
-            for span in &times.working_time {
-                let from = span.from_time.as_deref().and_then(clock_minutes);
-                let to = span.to_time.as_deref().and_then(clock_minutes);
-                if let (Some(start), Some(raw_end)) = (from, to) {
-                    if start < 0 || start >= 1440 || raw_end <= start && raw_end != 0 {
-                        continue;
-                    }
-                    let end = if raw_end == 0 { 1440 } else { raw_end };
-                    windows.push(WorkingWindow {
-                        weekday,
-                        start_minute: start as u32,
-                        end_minute: end as u32,
-                    });
-                }
+        let windows = if explicitly_working {
+            parse_working_windows(day.working_times.as_ref(), weekday)
+        } else {
+            Vec::new()
+        };
+        let hours = if !explicitly_working {
+            Some(0.0)
+        } else if windows.is_empty() {
+            None
+        } else {
+            Some(
+                windows
+                    .iter()
+                    .map(|window| window.duration_minutes())
+                    .sum::<u32>() as f32
+                    / 60.0,
+            )
+        };
+        specs[weekday_index(weekday)] = Some(WeekDaySpec {
+            working: explicitly_working,
+            hours,
+            windows,
+        });
+    }
+    specs
+}
+
+fn resolve_exceptions(
+    list: &[MsProjectCalendar],
+    calendar: &MsProjectCalendar,
+    depth: usize,
+    lost: &mut u32,
+) -> Vec<CalendarException> {
+    let mut resolved: BTreeMap<chrono::NaiveDate, CalendarException> = BTreeMap::new();
+    if depth < 8 {
+        if let Some(base) = resolve_base(list, calendar) {
+            for exception in resolve_exceptions(list, base, depth + 1, lost) {
+                resolved.insert(exception.date, exception);
             }
         }
     }
-    windows
+    let Some(exceptions) = &calendar.exceptions else {
+        return resolved.into_values().collect();
+    };
+    for exception in &exceptions.exception {
+        let from = exception
+            .time_period
+            .as_ref()
+            .and_then(|period| period.from_date.as_deref())
+            .and_then(parse_ms_date);
+        let Some(from) = from else {
+            *lost = lost.saturating_add(1);
+            continue;
+        };
+        let to = exception
+            .time_period
+            .as_ref()
+            .and_then(|period| period.to_date.as_deref())
+            .and_then(parse_ms_date)
+            .filter(|to| *to >= from)
+            .unwrap_or(from);
+        let working = match exception.day_working {
+            Some(value) => value != 0,
+            None => exception.working_times.is_some(),
+        };
+        let mut date = from;
+        for _ in 0..7320 {
+            if date > to {
+                break;
+            }
+            let windows = if working {
+                parse_working_windows(exception.working_times.as_ref(), date_weekday(date))
+            } else {
+                Vec::new()
+            };
+            resolved.insert(
+                date,
+                CalendarException {
+                    date,
+                    working,
+                    windows,
+                    name: exception.name.clone(),
+                },
+            );
+            date = match date.succ_opt() {
+                Some(next) => next,
+                None => break,
+            };
+        }
+    }
+    resolved.into_values().collect()
+}
+
+fn calendar_definition(
+    list: &[MsProjectCalendar],
+    calendar: &MsProjectCalendar,
+) -> CalendarDefinition {
+    let specs = resolve_week_specs(list, calendar, 0);
+    let mut working_days = Vec::new();
+    let mut working_windows = Vec::new();
+    for (index, spec) in specs.iter().enumerate() {
+        let Some(spec) = spec else { continue };
+        if spec.working {
+            working_days.push(weekday_from_index(index));
+            working_windows.extend(spec.windows.iter().cloned());
+        }
+    }
+    let mut lost = 0_u32;
+    let exceptions = resolve_exceptions(list, calendar, 0, &mut lost);
+    let _ = lost;
+    CalendarDefinition {
+        uid: Some(calendar.uid),
+        name: calendar.name.clone(),
+        working_days,
+        working_windows,
+        exceptions,
+    }
 }
 
 fn select_calendar<'a>(
@@ -251,65 +449,6 @@ fn resolve_base<'a>(
     list.iter().find(|candidate| candidate.uid == base_uid)
 }
 
-/// Resolved `(weekday, working hours or None when not declared)` pairs. A
-/// calendar without its own week days inherits them from `BaseCalendarUID`.
-fn resolve_week_days(
-    list: &[MsProjectCalendar],
-    calendar: &MsProjectCalendar,
-) -> Vec<(Weekday, Option<f32>)> {
-    let own = calendar
-        .week_days
-        .as_ref()
-        .map(|week| &week.week_day[..])
-        .unwrap_or(&[]);
-    if own.is_empty() {
-        return resolve_base(list, calendar)
-            .map(|base| resolve_week_days(list, base))
-            .unwrap_or_default();
-    }
-    own.iter()
-        .filter_map(|day| {
-            day.day_type
-                .and_then(weekday_from_ms)
-                .map(|weekday| (weekday, day))
-        })
-        .map(|(weekday, day)| (weekday, working_hours(day)))
-        .collect()
-}
-
-fn working_hours(day: &MsProjectWeekDay) -> Option<f32> {
-    let explicitly_working = match day.day_working {
-        Some(value) => value != 0,
-        None => day.working_times.is_some(),
-    };
-    if !explicitly_working {
-        return Some(0.0);
-    }
-    let minutes: i64 = day
-        .working_times
-        .as_ref()
-        .map(|times| {
-            times
-                .working_time
-                .iter()
-                .map(|span| {
-                    let from = span.from_time.as_deref().and_then(clock_minutes);
-                    let to = span.to_time.as_deref().and_then(clock_minutes);
-                    match (from, to) {
-                        (Some(from), Some(to)) if to > from => to - from,
-                        _ => 0,
-                    }
-                })
-                .sum()
-        })
-        .unwrap_or(0);
-    if minutes > 0 {
-        Some(minutes as f32 / 60.0)
-    } else {
-        None
-    }
-}
-
 fn clock_minutes(text: &str) -> Option<i64> {
     let mut parts = text.split(':');
     let hours: i64 = parts.next()?.parse().ok()?;
@@ -330,12 +469,15 @@ fn weekday_from_ms(day_type: i32) -> Option<Weekday> {
     }
 }
 
-fn default_working_days() -> Vec<Weekday> {
-    vec![
-        Weekday::Monday,
-        Weekday::Tuesday,
-        Weekday::Wednesday,
-        Weekday::Thursday,
-        Weekday::Friday,
-    ]
+fn weekday_from_ms_i(weekday: chrono::Weekday) -> Weekday {
+    use chrono::Weekday as W;
+    match weekday {
+        W::Mon => Weekday::Monday,
+        W::Tue => Weekday::Tuesday,
+        W::Wed => Weekday::Wednesday,
+        W::Thu => Weekday::Thursday,
+        W::Fri => Weekday::Friday,
+        W::Sat => Weekday::Saturday,
+        W::Sun => Weekday::Sunday,
+    }
 }

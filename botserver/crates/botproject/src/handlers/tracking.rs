@@ -1,7 +1,12 @@
 use super::*;
 use crate::export;
+use crate::reporting::{
+    build_reporting_snapshot, parse_measure_selection, publish_performance_measures,
+    PublishedPerformanceMeasure, ReportingSnapshot,
+};
 use crate::tracking::{
     baseline_slots_summary, calculate_earned_value, calculate_variance, capture_baseline_revision,
+    BaselineCapture,
 };
 use botsecurity_auth::auth_api::types::Role;
 use serde_json::json;
@@ -16,6 +21,32 @@ pub struct BaselineQuery {
     pub method: Option<String>,
     #[serde(default)]
     pub status_date: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub measures: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct PublishMeasuresRequest {
+    #[serde(default)]
+    pub slot: Option<u8>,
+    #[serde(default)]
+    pub baseline: Option<u8>,
+    #[serde(default)]
+    pub method: Option<String>,
+    #[serde(default)]
+    pub status_date: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub measures: Vec<String>,
+    #[serde(default)]
+    pub goal_key_result_id: Option<Uuid>,
+    #[serde(default)]
+    pub base_revision: Option<u64>,
+}
+
+impl PublishMeasuresRequest {
+    fn slot(&self) -> u8 {
+        self.slot.or(self.baseline).unwrap_or(0).min(10)
+    }
 }
 
 impl BaselineQuery {
@@ -51,7 +82,7 @@ fn can_write_project(user: &AuthenticatedUser, project: &Project) -> bool {
         ])
 }
 
-fn can_view_cost(user: &AuthenticatedUser, project: &Project) -> bool {
+pub(super) fn can_view_cost(user: &AuthenticatedUser, project: &Project) -> bool {
     can_write_project(user, project)
 }
 
@@ -102,19 +133,19 @@ pub async fn create_baseline(
         .approved_by
         .filter(|value| !value.trim().is_empty())
         .ok_or_else(|| bad_request("approved_by is required to approve a baseline revision"))?;
-    let (slot_value, revision) = capture_baseline_revision(
-        &project,
-        &tasks,
-        &resources,
-        &assignments,
-        req.slot.min(10),
-        req.name,
+    let (slot_value, revision) = capture_baseline_revision(BaselineCapture {
+        project: &project,
+        tasks: &tasks,
+        resources: &resources,
+        assignments: &assignments,
+        slot: req.slot,
+        name: req.name,
         author,
-        req.reason,
+        reason: req.reason,
         approved_by,
-        Some(user.user_id),
-        req.effective_at,
-    )
+        approver_id: Some(user.user_id),
+        effective_at: req.effective_at,
+    })
     .map_err(tracking_issues)?;
 
     let mut updated = project;
@@ -259,6 +290,102 @@ pub async fn get_earned_value(
         query.status_date,
     );
     Ok(Json(report))
+}
+
+pub async fn get_earned_value_snapshot(
+    State(service): State<Arc<ProjectService>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(project_id): Path<Uuid>,
+    Query(query): Query<BaselineQuery>,
+) -> Result<Json<ReportingSnapshot>, ApiError> {
+    let project = require_project(&service, &user, project_id).await?;
+    if !can_view_cost(&user, &project) {
+        return Err(forbidden());
+    }
+    let tasks = service.get_tasks_for_project(project_id).await;
+    let resources = service.get_resources_for_project(project_id).await;
+    let assignments = service.get_assignments_for_project(project_id).await;
+    let method = query.method.as_deref().unwrap_or("constant_cpi");
+    let report = calculate_earned_value(
+        &project,
+        &tasks,
+        &resources,
+        &assignments,
+        query.slot(),
+        method,
+        query.status_date,
+    );
+    let selected = parse_measure_selection(query.measures.as_deref())
+        .map_err(|message| bad_request(&message))?;
+    let snapshot = build_reporting_snapshot(&project, &report, &selected)
+        .map_err(|message| bad_request(&message))?;
+    Ok(Json(snapshot))
+}
+
+pub async fn publish_earned_value_measures(
+    State(service): State<Arc<ProjectService>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(project_id): Path<Uuid>,
+    Json(req): Json<PublishMeasuresRequest>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let project = require_project(&service, &user, project_id).await?;
+    if !can_write_project(&user, &project) || !can_view_cost(&user, &project) {
+        return Err(forbidden());
+    }
+    let tasks = service.get_tasks_for_project(project_id).await;
+    let resources = service.get_resources_for_project(project_id).await;
+    let assignments = service.get_assignments_for_project(project_id).await;
+    let method = req.method.as_deref().unwrap_or("constant_cpi");
+    let report = calculate_earned_value(
+        &project,
+        &tasks,
+        &resources,
+        &assignments,
+        req.slot(),
+        method,
+        req.status_date,
+    );
+    let mut updated = project.clone();
+    let published = publish_performance_measures(
+        &mut updated,
+        &report,
+        &req.measures,
+        req.goal_key_result_id,
+        Some(user.user_id),
+        Utc::now(),
+    )
+    .map_err(|message| {
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({ "error": message })),
+        )
+    })?;
+    updated.updated_at = Utc::now();
+    let updated = service
+        .update_project_durable(updated, req.base_revision)
+        .await
+        .map_err(store_error)?
+        .ok_or_else(|| not_found("Project not found"))?;
+    let snapshot_id = published
+        .first()
+        .map(|entry| entry.snapshot_id.clone());
+    Ok(Json(json!({
+        "project": updated,
+        "published": published,
+        "snapshot_id": snapshot_id,
+    })))
+}
+
+pub async fn list_reporting_publications(
+    State(service): State<Arc<ProjectService>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(project_id): Path<Uuid>,
+) -> Result<Json<Vec<PublishedPerformanceMeasure>>, ApiError> {
+    let project = require_project(&service, &user, project_id).await?;
+    if !can_view_cost(&user, &project) {
+        return Err(forbidden());
+    }
+    Ok(Json(project.reporting_publications))
 }
 
 pub async fn get_handover_report(

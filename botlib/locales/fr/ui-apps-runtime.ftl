@@ -185,6 +185,41 @@ project-load-task = Tâche
 project-load-before = Avant
 project-load-after = Après
 project-load-stale = Cet aperçu a été ignoré car le projet a changé.
+
+# #4292 — whole-schedule resource leveling
+project-load-level-action = Niveler les ressources
+project-load-level-allow-reassign = Autoriser la réaffectation
+project-load-level-allow-overtime = Autoriser les heures supplémentaires
+project-load-level-allow-splitting = Autoriser le fractionnement
+project-load-level-preserve-deadlines = Conserver les échéances
+project-load-level-title = Nivellement proposé
+project-load-level-before-total = Excédent avant
+project-load-level-after-total = Excédent après
+project-load-level-moves = Déplacements proposés
+project-load-level-none = Aucune surcharge à niveler.
+project-load-level-pinned = Épinglé
+project-load-level-pin = Épingler
+project-load-level-reject = Rejeter
+project-load-level-task = Tâche
+project-load-level-owner = Responsable
+project-load-level-original = Initial
+project-load-level-proposed = Proposé
+project-load-finish = Fin
+project-load-level-daily-hours = Heures quotidiennes
+project-load-level-float = Marge
+project-load-level-reason = Raison
+project-load-level-unresolved = Goulots non résolus
+project-load-level-scarce-role = Rôle rare : { $role }
+project-load-level-feasible = Surcharges résolues
+project-load-level-infeasible = Irréalisable prouvé
+project-load-level-limit = Recherche arrêtée à la limite de temps
+project-load-level-shift-reason = Déplacée dans la marge de { $float }j vers { $date } pour supprimer { $hours } de surcharge le { $day }.
+project-load-level-reassign-reason = Réaffectée à { $resource } qualifié pour supprimer { $hours } de surcharge le { $day } sans changer les dates.
+project-load-level-unresolved-reason = { $resource } dépasse encore la capacité de { $hours } du { $start } au { $end }.
+project-load-level-alt-unlock = Débloquez une tâche, autorisez les heures supplémentaires, ajoutez de la capacité qualifiée ou prolongez l'échéance.
+project-load-level-alt-role = Rôle rare : { $role }.
+project-load-level-explanation = Excédent { $before } → { $after } ; { $count } déplacement(s).
+project-load-level-explanation-unresolved = Excédent { $before } → { $after } ; { $count } goulot(s) non résolu(s).
 project-import-mpp-version-unsupported = Ce fichier est {version}. Seuls Microsoft Project 2010 et versions ultérieures sont lus directement. Dans Microsoft Project, choisissez Fichier > Enregistrer sous > XML. Aucun projet n'a été créé.
 project-import-mpp-password = Ce fichier Microsoft Project (.mpp) est protégé par un mot de passe ; son contenu ne peut pas être lu. Retirez le mot de passe dans Microsoft Project, puis réessayez ou enregistrez-le au format XML. Aucun projet n'a été créé.
 
@@ -1508,3 +1543,36 @@ project-zoom-day = Jour
 project-gantt-week-label = Sem. { $date }
 project-gantt-quarter-label = T{ $quarter } { $year }
 project-gantt-keyboard-hint = Alt+Gauche/Droite déplace la barre ; Entrée sélectionne la tâche.
+
+# #4278 — actuals entry, baseline revision comparison and export loss decision
+project-record-actuals = Saisir les réalisés
+project-actuals-title = Saisir les réalisés : { $task }
+project-actuals-hint = Saisissez l’avancement réel, le travail restant et les heures réelles par période. Les valeurs incohérentes sont signalées avant l’enregistrement.
+project-actuals-task = Tâche
+project-actuals-status-date = Date d’état
+project-actuals-start = Début réel
+project-actuals-finish = Fin réelle
+project-actuals-remaining-duration = Durée restante (jours)
+project-actuals-remaining-work = Travail restant (heures)
+project-actuals-physical = Pourcentage physique terminé
+project-actuals-percent-work = Pourcentage de travail terminé
+project-actuals-percent-complete = Pourcentage terminé
+project-actuals-work = Travail réel par période (une ligne : AAAA-MM-JJ=heures)
+project-actuals-work-placeholder = 2026-03-02=8
+project-actuals-work-invalid = La ligne { $line } du travail réel doit être au format AAAA-MM-JJ=heures.
+project-actuals-number-invalid = { $field } doit être un nombre.
+project-actuals-select-task = Sélectionnez d’abord un projet avec une tâche.
+project-actuals-saving = Enregistrement des réalisés…
+project-actuals-saved = Réalisés enregistrés pour { $task }.
+project-actuals-failed = Impossible d’enregistrer les réalisés.
+project-actuals-confirm = Enregistrer les réalisés
+project-baseline-compare-title = Comparaison des révisions de référence
+project-baseline-compare-summary = Précédente r{ $previous } ({ $previousApprover }) → dernière r{ $latest } ({ $latestApprover })
+project-baseline-compare-changed = { $count } tâche(s) modifiée(s) entre les révisions
+project-baseline-compare-none = Aucune valeur de tâche n’a changé entre les deux révisions.
+project-baseline-compare-work = Travail
+project-baseline-compare-cost = Coût
+project-export-csv-loss = Ce format ne peut pas conserver les références approuvées ni les champs de suivi. Lignes concernées : { $rows }
+project-export-csv-ack = Exporter quand même le CSV réduit
+project-total-baseline-work = Travail de référence
+project-total-forecast-work = Travail prévu

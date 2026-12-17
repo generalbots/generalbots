@@ -1,13 +1,11 @@
 "use strict";
 
 /*
- * #3745 — project scheduling arithmetic shared by the Gantt renderer and its
- * offline tests. Every date is an integer civil day (UTC midnight / 86400000)
- * so a working calendar can skip weekends and holidays without DST drift.
- *
- * Link types follow MS Project: FS, SS, FF, SF. Lag is signed and measured in
- * working days. Durations are inclusive working days (a 3-day task starting
- * Monday finishes Wednesday).
+ * #3745/#4276 — project scheduling arithmetic shared by the Gantt renderer,
+ * status panel, task sheet and offline tests. Dates are integer civil days so
+ * a working calendar can skip weekends, holidays and exceptions without DST
+ * drift. Link types follow MS Project: FS, SS, FF, SF; lag is signed working
+ * days. Durations are inclusive working days.
  */
 (function (root) {
   var TYPE_CODES = {
@@ -16,7 +14,6 @@
     finish_to_finish: "FF",
     start_to_finish: "SF",
   };
-
   var ENDPOINTS = {
     FS: { from: "finish", to: "start" },
     SS: { from: "start", to: "start" },
@@ -32,7 +29,20 @@
   var dayNumber = calendarApi.dayNumber;
   var dateFromDay = calendarApi.dateFromDay;
   var createCalendar = calendarApi.createCalendar;
+  var taskMeta = calendarApi.taskMeta;
+  var taskMode = calendarApi.taskMode;
+  var constraintType = calendarApi.constraintType;
+  var constraintDate = calendarApi.constraintDate;
+  var deadlineOf = calendarApi.deadlineOf;
 
+  function tr(key, fallback, params) {
+    if (root && typeof root.gbT === "function") {
+      return root.gbT(key, fallback, params);
+    }
+    return String(fallback).replace(/\{(\w+)\}/g, function (match, name) {
+      return params && params[name] != null ? params[name] : match;
+    });
+  }
 
   function normalizeType(value) {
     var key = String(value == null ? "" : value).trim().toLowerCase().replace(/[\s-]+/g, "_");
@@ -78,26 +88,77 @@
   function taskId(task) {
     return String(task && task.id != null ? task.id : "");
   }
-  var taskMeta = calendarApi.taskMeta;
-  var taskMode = calendarApi.taskMode;
-  var constraintType = calendarApi.constraintType;
-  var constraintDate = calendarApi.constraintDate;
-  var deadlineOf = calendarApi.deadlineOf;
   function isManualMode(task) { return taskMode(task) === "manual"; }
-  function taskStart(task) {
-    return task && (task.start_date || task.startDate);
+  function taskStart(task) { return task && (task.start_date || task.startDate); }
+  function taskEnd(task) { return task && (task.end_date || task.endDate); }
+  function parseLocalDateTime(value) {
+    if (value == null || value === "") return null;
+    var text = String(value);
+    var match = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+    if (!match) return null;
+    var day = dayNumber(match[1] + "-" + match[2] + "-" + match[3]);
+    if (isNaN(day)) return null;
+    var minute = match[4] != null ? Number(match[4]) * 60 + Number(match[5] || 0) : 0;
+    return { day: day, minute: minute };
   }
-  function taskEnd(task) {
-    return task && (task.end_date || task.endDate);
+  function taskStartAt(task) {
+    var value = taskMeta(task, "start_datetime", "startDatetime");
+    var parsed = parseLocalDateTime(value);
+    if (!parsed) {
+      var startDay = dayNumber(taskStart(task));
+      if (isNaN(startDay)) return null;
+      parsed = { day: startDay, minute: 0 };
+    }
+    return parsed;
+  }
+  function taskFinishAt(task) {
+    return parseLocalDateTime(taskMeta(task, "end_datetime", "endDatetime"));
+  }
+  function taskElapsed(task) {
+    var value = taskMeta(task, "elapsed_duration", "elapsedDuration");
+    return value === true || value === 1 || value === "true";
+  }
+  function taskWorkingMinutes(task, hoursPerDay) {
+    var value = taskMeta(task, "duration_working_minutes", "durationWorkingMinutes");
+    if (value != null && isFinite(Number(value)) && Number(value) >= 0) return Math.round(Number(value));
+    var days = Number(task && (task.duration_days != null ? task.duration_days : task.durationDays));
+    if (!isFinite(days) || days <= 0) return isMilestone(task) ? 0 : null;
+    return Math.round(days * (Number(hoursPerDay) || 8) * 60);
+  }
+  function clockTime(minute) {
+    var value = ((Math.round(Number(minute) || 0) % 1440) + 1440) % 1440;
+    var h = Math.floor(value / 60);
+    var m = value % 60;
+    return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m + ":00";
   }
   function isMilestone(task) {
     if (!task) return false;
     if (task.is_milestone || task.isMilestone) return true;
     return String(task.task_type || task.taskType || "").toLowerCase() === "milestone";
   }
+  function taskPercent(task) {
+    return Math.max(0, Math.min(100, Number(task && (task.percent_complete != null ? task.percent_complete : task.percentComplete)) || 0));
+  }
+  function isCompleted(task) {
+    if (!task) return false;
+    var status = String(task.status || "").toLowerCase();
+    return taskPercent(task) >= 100 || status === "completed" || status === "done" || task.actual_finish != null || task.actualFinish != null;
+  }
+  function hasStarted(task) {
+    var status = String(task && task.status || "").toLowerCase();
+    return taskPercent(task) > 0 || status === "in_progress" || status === "in progress" ||
+      (task && (task.actual_start != null || task.actualStart != null));
+  }
+  function isManualOrCompleted(task) {
+    return isManualMode(task) || isCompleted(task);
+  }
+  function dayOfTaskStart(task) {
+    return dayNumber(taskStart(task));
+  }
+  function dayOfTaskEnd(task) { return dayNumber(taskEnd(task)); }
+
   /* #4268 — inclusive work-day span: a zero-duration milestone occupies no
-   * working day, while a milestone with an explicit positive duration keeps
-   * it. Rendering keeps its own minimum diamond width. */
+   * working day, while a milestone with an explicit positive duration keeps it. */
   function finishOffset(duration) {
     return Math.max(0, Math.round(Number(duration) || 0) - 1);
   }
@@ -108,35 +169,27 @@
     var value = Number(task && (task.duration_days != null ? task.duration_days : task.durationDays));
     if (isFinite(value) && value > 0) return Math.max(1, Math.round(value));
     if (isMilestone(task)) return 0;
-    var start = dayNumber(taskStart(task));
-    var end = dayNumber(taskEnd(task));
+    var start = dayOfTaskStart(task);
+    var end = dayOfTaskEnd(task);
     if (!isNaN(start) && !isNaN(end) && end >= start) return end - start + 1;
     return 1;
   }
-
-  /* #3745 — a task from Jan 5 through Jan 7 is three days, not two. Task
-   * entry, the table and the Gantt all use this inclusive count. */
   function inclusiveDurationDays(startValue, endValue) {
     var start = dayNumber(startValue);
     var end = dayNumber(endValue);
     if (isNaN(start) || isNaN(end) || end < start) return 1;
     return end - start + 1;
   }
-
-  /* Read-only inclusive duration for display: the stored duration is already
-   * inclusive, otherwise fall back to the stored date span. `null` means the
-   * task carries neither. */
   function taskDurationDays(task) {
     if (!task) return null;
     var value = Number(task.duration_days != null ? task.duration_days : task.durationDays);
     if (isFinite(value) && value > 0) return Math.max(1, Math.round(value));
     if (isMilestone(task)) return 0;
-    var start = dayNumber(taskStart(task));
-    var end = dayNumber(taskEnd(task));
+    var start = dayOfTaskStart(task);
+    var end = dayOfTaskEnd(task);
     if (!isNaN(start) && !isNaN(end) && end >= start) return end - start + 1;
     return null;
   }
-
   function signedGap(calendar, from, to) {
     if (from === to) return 0;
     return to > from ? calendar.countWorkingDays(from, to) : -calendar.countWorkingDays(to, from);
@@ -144,19 +197,33 @@
   function snapUnlessFixed(calendar, day, fixed) {
     return fixed ? day : calendar.snap(day);
   }
+  function directionOf(options) {
+    var value = options && (options.schedule_direction != null ? options.schedule_direction : options.scheduleDirection);
+    if (!value && options && options.settings) {
+      value = options.settings.schedule_direction != null
+        ? options.settings.schedule_direction : options.settings.scheduleDirection;
+    }
+    var key = String(value == null ? "forward" : value).trim().toLowerCase().replace(/[\s-]+/g, "_");
+    return key === "backward" || key === "backwards" || key === "finish" || key === "finish_to_start"
+      ? "backward" : "forward";
+  }
+  function needStartFor(calendar, edge, pred, succDuration) {
+    if (edge.type === "start_to_start") return calendar.shift(pred.earlyStart, edge.lag);
+    if (edge.type === "finish_to_finish") {
+      return calendar.shift(calendar.shift(pred.earlyFinish, edge.lag), -finishOffset(succDuration));
+    }
+    if (edge.type === "start_to_finish") {
+      return calendar.shift(calendar.shift(pred.earlyStart, edge.lag), -finishOffset(succDuration));
+    }
+    return calendar.shift(pred.earlyFinish, fsStartOffset(succDuration) + edge.lag);
+  }
 
-  /*
-   * Forward pass (early dates), backward pass (late dates), signed total/free
-   * float, constraints, deadlines and the critical set. Auto ASAP tasks are
-   * driven by the project start, calendars and links; only an explicit
-   * constraint (SNET/SNLT/FNET/FNLT/MSO/MFO) or manual mode pins a date.
-   */
   function schedule(tasks, options) {
     var list = Array.isArray(tasks) ? tasks : [];
     var opts = options || {};
     var calendar = opts.calendar && typeof opts.calendar.isWorking === "function"
-      ? opts.calendar
-      : createCalendar(opts);
+      ? opts.calendar : createCalendar(opts);
+    var direction = directionOf(opts);
 
     var order = [];
     var byId = {};
@@ -168,9 +235,12 @@
     });
 
     var minStored = Infinity;
+    var maxStored = -Infinity;
     order.forEach(function (id) {
       var stored = dayNumber(taskStart(byId[id]));
       if (!isNaN(stored) && stored < minStored) minStored = stored;
+      var storedEnd = dayNumber(taskEnd(byId[id]));
+      if (!isNaN(storedEnd) && storedEnd > maxStored) maxStored = storedEnd;
     });
     var explicitStart = dayNumber(opts.project_start != null ? opts.project_start : opts.projectStart);
     var originSource = !isNaN(explicitStart) ? explicitStart : minStored;
@@ -190,18 +260,21 @@
         var predId = dep.predecessor_id;
         if (!byId[predId]) return;
         inDegree[succId] += 1;
-        incoming[succId].push({ predId: predId, type: dep.dependency_type, lag: dep.lag_days });
-        outgoing[predId].push({ succId: succId, type: dep.dependency_type, lag: dep.lag_days });
+        incoming[succId].push({ predId: predId, succId: succId, type: dep.dependency_type, lag: dep.lag_days });
+        outgoing[predId].push({ predId: predId, succId: succId, type: dep.dependency_type, lag: dep.lag_days });
       });
     });
 
     var conflicts = [];
-    function addConflict(task, code, detail, required, limit) {
+    function addConflict(task, code, messageKey, fallback, required, limit) {
+      var id = taskId(task);
+      if (conflicts.some(function (row) { return row.task_id === id && row.code === code; })) return null;
       var row = {
-        task_id: taskId(task),
-        task_name: task && (task.name || task.title) || taskId(task),
+        task_id: id,
+        task_name: task && (task.name || task.title) || id,
         code: code,
-        detail: detail,
+        message: tr(messageKey, fallback),
+        detail: tr(messageKey, fallback),
         required_date: required != null ? dateFromDay(required) : null,
         limit_date: limit != null ? dateFromDay(limit) : null,
       };
@@ -211,67 +284,119 @@
 
     function initialEarly(task) {
       var duration = durationOf(task);
+      var span = finishOffset(duration);
       var stored = dayNumber(taskStart(task));
+      var storedEnd = dayNumber(taskEnd(task));
       var mode = taskMode(task);
       var kind = constraintType(task);
-      var cDate = constraintDate(task);
-      var fixed = mode === "manual" || kind === "must_start_on" || kind === "must_finish_on";
-      var start;
-      if (mode === "manual") {
-        start = !isNaN(stored) ? stored : origin;
-      } else if (kind === "must_start_on" && !isNaN(cDate)) {
-        start = cDate;
-      } else if (kind === "must_finish_on" && !isNaN(cDate)) {
-        start = calendar.shift(cDate, -finishOffset(duration));
-      } else if (kind === "start_no_earlier_than" && !isNaN(cDate)) {
+      var rawDate = constraintDate(task);
+      var cDate = isNaN(rawDate) ? NaN : calendar.snap(rawDate);
+      var deadline = deadlineOf(task);
+      var needsDate = kind === "start_no_earlier_than" || kind === "start_no_later_than" ||
+        kind === "finish_no_earlier_than" || kind === "finish_no_later_than" ||
+        kind === "must_start_on" || kind === "must_finish_on";
+      if (needsDate && isNaN(cDate)) {
+        addConflict(task, "CONSTRAINT_DATE_MISSING", "project-conflict-constraint-date-missing",
+          "Constraint {constraint} needs a date; links and project start are used instead",
+          null, null);
+      }
+      if (isCompleted(task) || mode === "manual") {
+        var fixedStart = isCompleted(task)
+          ? (function () {
+              var actualStart = dayNumber(taskMeta(task, "actual_start", "actualStart"));
+              return !isNaN(actualStart) ? actualStart : (!isNaN(stored) ? stored : origin);
+            })()
+          : (!isNaN(stored) ? stored : origin);
+        var fixedFinish = isCompleted(task)
+          ? (function () {
+              var actualFinish = dayNumber(taskMeta(task, "actual_finish", "actualFinish"));
+              if (!isNaN(actualFinish)) return actualFinish;
+              return !isNaN(storedEnd) && storedEnd >= fixedStart
+                ? storedEnd : calendar.shift(fixedStart, span);
+            })()
+          : (!isNaN(storedEnd) && storedEnd >= fixedStart ? storedEnd : calendar.shift(fixedStart, span));
+        if (mode === "manual" && kind !== "as_soon_as_possible") {
+          addConflict(task, "MANUAL_WITH_CONSTRAINT", "project-conflict-manual-constraint",
+            "A manual task preserves its stored dates; its constraint type is not applied",
+            isNaN(cDate) ? null : cDate, null);
+        }
+        if (mode === "manual" && dependencyList(task).length) {
+          addConflict(task, "MANUAL_WITH_LINK", "project-conflict-manual-link",
+            "A manual task preserves its stored dates; dependency links do not move it",
+            null, null);
+        }
+        return {
+          earlyStart: fixedStart, earlyFinish: fixedFinish, duration: duration,
+          fixed: true, constraint: kind, constraintDate: cDate, deadline: deadline,
+          isMilestone: isMilestone(task),
+        };
+      }
+      var start = origin;
+      var fixed = false;
+      if (kind === "start_no_earlier_than" && !isNaN(cDate)) {
         start = Math.max(origin, cDate);
       } else if (kind === "finish_no_earlier_than" && !isNaN(cDate)) {
-        start = Math.max(origin, calendar.shift(cDate, -finishOffset(duration)));
-      } else {
-        start = origin;
+        start = Math.max(origin, calendar.shift(cDate, -span));
+      } else if (kind === "must_start_on" && !isNaN(cDate)) {
+        start = cDate;
+        fixed = true;
+      } else if (kind === "must_finish_on" && !isNaN(cDate)) {
+        start = calendar.shift(cDate, -span);
+        fixed = true;
+      }
+      if (hasStarted(task)) {
+        var actualStart = dayNumber(taskMeta(task, "actual_start", "actualStart"));
+        var startedAt = !isNaN(actualStart) ? actualStart : stored;
+        if (!isNaN(startedAt) && start < startedAt) start = startedAt;
       }
       start = snapUnlessFixed(calendar, start, fixed);
-      var finish = calendar.shift(start, finishOffset(duration));
-      if (!fixed && taskMode(task) !== "manual") {
-        if ((kind === "start_no_later_than" || kind === "must_start_on") && !isNaN(cDate) &&
-            start > cDate) {
-          addConflict(task, "START_NO_LATER_CONFLICT", "Start exceeds latest start constraint", start, cDate);
-        }
-        if ((kind === "finish_no_later_than" || kind === "must_finish_on") && !isNaN(cDate) &&
-            finish > cDate) {
-          addConflict(task, "FINISH_NO_LATER_CONFLICT", "Finish exceeds latest finish constraint", finish, cDate);
-        }
-      }
-      var deadline = deadlineOf(task);
-      if (!isNaN(deadline) && finish > deadline) {
-        addConflict(task, "DEADLINE_MISSED", "Task finishes after its deadline", finish, deadline);
+      var finish = calendar.shift(start, span);
+      var startMinute = 0;
+      var finishMinute = 0;
+      var hasExact = false;
+      var workingMinutes = taskWorkingMinutes(task, opts.hours_per_day != null ? opts.hours_per_day : opts.hoursPerDay);
+      var startAt = taskStartAt(task);
+      var finishAt = taskFinishAt(task);
+      if (startAt && startAt.day === start) startMinute = startAt.minute;
+      if (workingMinutes != null && (taskMeta(task, "duration_working_minutes", "durationWorkingMinutes") != null ||
+          taskMeta(task, "start_datetime", "startDatetime") != null || taskMeta(task, "end_datetime", "endDatetime") != null)) {
+        var exact = calendar.addWorkingMinutes(start, startMinute, workingMinutes, taskElapsed(task));
+        finish = exact.day;
+        finishMinute = exact.minute;
+        hasExact = true;
+      } else if (finishAt && finishAt.day === finish) {
+        finishMinute = finishAt.minute;
+        hasExact = true;
       }
       return {
         earlyStart: start, earlyFinish: finish, duration: duration,
         isMilestone: isMilestone(task), fixed: fixed,
+        constraint: kind, constraintDate: cDate, deadline: deadline,
+        startMinute: hasExact ? startMinute : 0,
+        finishMinute: hasExact ? finishMinute : 0,
+        hasExact: hasExact,
       };
     }
 
-    function applyEdge(succTask, base, needStart) {
-      if (isManualMode(succTask)) return base;
-      var kind = constraintType(succTask);
-      var fixed = kind === "must_start_on" || kind === "must_finish_on";
-      if (fixed) {
-        if (needStart > base.earlyStart) {
-          addConflict(succTask, "CONSTRAINT_CONFLICT",
-            "Dependency requires a later date than the fixed task constraint",
-            needStart, base.earlyStart);
+    function checkConstraints(task, dates) {
+      if (!dates.fixed) {
+        if ((dates.constraint === "start_no_later_than") && !isNaN(dates.constraintDate) &&
+            dates.earlyStart > dates.constraintDate) {
+          addConflict(task, "START_NO_LATER_CONFLICT", "project-conflict-start-no-later",
+            "Start {start} exceeds the latest start constraint {limit}",
+            dates.earlyStart, dates.constraintDate);
         }
-        return base;
+        if ((dates.constraint === "finish_no_later_than") && !isNaN(dates.constraintDate) &&
+            dates.earlyFinish > dates.constraintDate) {
+          addConflict(task, "FINISH_NO_LATER_CONFLICT", "project-conflict-finish-no-later",
+            "Finish {finish} exceeds the latest finish constraint {limit}",
+            dates.earlyFinish, dates.constraintDate);
+        }
       }
-      var start = snapUnlessFixed(calendar, Math.max(base.earlyStart, needStart), false);
-      return {
-        earlyStart: start,
-        earlyFinish: calendar.shift(start, finishOffset(base.duration)),
-        duration: base.duration,
-        isMilestone: base.isMilestone,
-        fixed: false,
-      };
+      if (!isNaN(dates.deadline) && dates.earlyFinish > dates.deadline) {
+        addConflict(task, "DEADLINE_MISSED", "project-conflict-deadline",
+          "Task finishes {finish} after its deadline {limit}", dates.earlyFinish, dates.deadline);
+      }
     }
 
     var early = {};
@@ -279,30 +404,32 @@
     var processed = [];
     while (queue.length) {
       var id = queue.shift();
-      if (!early[id]) early[id] = initialEarly(byId[id]);
+      var task = byId[id];
+      var dates = initialEarly(task);
+      if (!dates.fixed) {
+        incoming[id].forEach(function (edge) {
+          var pred = early[edge.predId];
+          if (!pred) return;
+          var needStart = needStartFor(calendar, edge, pred, dates.duration);
+          if (needStart > dates.earlyStart) dates.earlyStart = calendar.snap(needStart);
+        });
+        dates.earlyFinish = calendar.shift(dates.earlyStart, finishOffset(dates.duration));
+      } else if (!isManualOrCompleted(task)) {
+        incoming[id].forEach(function (edge) {
+          var pred = early[edge.predId];
+          if (!pred) return;
+          var needStart = needStartFor(calendar, edge, pred, dates.duration);
+          if (needStart > dates.earlyStart) {
+            addConflict(task, "CONSTRAINT_CONFLICT", "project-conflict-constraint",
+              "Dependency from {predecessor} requires a later date than the fixed task constraint",
+              needStart, dates.earlyStart);
+          }
+        });
+      }
+      checkConstraints(task, dates);
+      early[id] = dates;
       processed.push(id);
       outgoing[id].forEach(function (edge) {
-        var pred = early[id];
-        var succTask = byId[edge.succId];
-        var succDuration = durationOf(succTask);
-        var needStart;
-        if (edge.type === "start_to_start") {
-          needStart = calendar.shift(pred.earlyStart, edge.lag);
-        } else if (edge.type === "finish_to_finish") {
-          needStart = calendar.shift(calendar.shift(pred.earlyFinish, edge.lag), -finishOffset(succDuration));
-        } else if (edge.type === "start_to_finish") {
-          needStart = calendar.shift(calendar.shift(pred.earlyStart, edge.lag), -finishOffset(succDuration));
-        } else {
-          needStart = calendar.shift(pred.earlyFinish, fsStartOffset(succDuration) + edge.lag);
-        }
-        var candidate = early[edge.succId]
-          ? applyEdge(succTask, early[edge.succId], needStart)
-          : applyEdge(succTask, initialEarly(succTask), needStart);
-        if (!early[edge.succId] || candidate.earlyStart > early[edge.succId].earlyStart ||
-            (candidate.earlyStart === early[edge.succId].earlyStart &&
-             candidate.earlyFinish > early[edge.succId].earlyFinish)) {
-          early[edge.succId] = candidate;
-        }
         inDegree[edge.succId] -= 1;
         if (inDegree[edge.succId] === 0) queue.push(edge.succId);
       });
@@ -310,10 +437,19 @@
 
     var hasCycle = processed.length !== order.length;
     var cycleIds = order.filter(function (id) { return processed.indexOf(id) === -1; });
+    var cycleNames = cycleIds.map(function (id) { return byId[id].name || id; }).join(" → ");
     cycleIds.forEach(function (id) {
       var task = byId[id];
-      addConflict(task, "DEPENDENCY_CYCLE", "Task is part of a dependency cycle", null, null);
-      early[id] = initialEarly(task);
+      addConflict(task, "DEPENDENCY_CYCLE", "project-conflict-cycle",
+        "Task is part of a dependency cycle: {cycle}", null, null);
+      var last = conflicts[conflicts.length - 1];
+      if (last && last.code === "DEPENDENCY_CYCLE") {
+        last.message = tr("project-conflict-cycle", "Task is part of a dependency cycle: {cycle}", { cycle: cycleNames });
+        last.detail = last.message;
+      }
+      var cycleDates = initialEarly(task);
+      checkConstraints(task, cycleDates);
+      early[id] = cycleDates;
     });
 
     var projectStart = Infinity;
@@ -326,24 +462,34 @@
     if (!isFinite(projectStart)) projectStart = origin;
     if (!isFinite(projectEnd)) projectEnd = projectStart;
 
+    var explicitFinish = dayNumber(opts.project_finish != null ? opts.project_finish : opts.projectFinish);
+    var targetFinish = projectEnd;
+    if (direction === "backward") {
+      if (!isNaN(explicitFinish)) targetFinish = calendar.prevWorking ? calendar.prevWorking(explicitFinish) : explicitFinish;
+      else if (isFinite(maxStored)) targetFinish = calendar.prevWorking ? calendar.prevWorking(maxStored) : maxStored;
+    }
+
     var late = {};
     order.forEach(function (id) {
       var task = byId[id];
-      var duration = durationOf(task);
-      var bound = projectEnd;
-      var kind = constraintType(task);
-      if (!isManualMode(task)) {
-        var cDate = constraintDate(task);
-        if (!isNaN(cDate)) {
-          if (kind === "finish_no_later_than" || kind === "must_finish_on") {
-            bound = Math.min(bound, cDate);
-          } else if (kind === "start_no_later_than" || kind === "must_start_on") {
-            bound = Math.min(bound, calendar.shift(cDate, finishOffset(duration)));
-          }
-        }
-        var deadline = deadlineOf(task);
-        if (!isNaN(deadline)) bound = Math.min(bound, deadline);
+      var e = early[id];
+      var duration = e ? e.duration : durationOf(task);
+      if (e && e.fixed) {
+        late[id] = { lateFinish: e.earlyFinish, lateStart: e.earlyStart };
+        return;
       }
+      var kind = constraintType(task);
+      var rawDate = constraintDate(task);
+      var cDate = isNaN(rawDate) ? NaN : calendar.snap(rawDate);
+      var bound = targetFinish;
+      if (kind === "finish_no_later_than" || kind === "must_finish_on") {
+        if (!isNaN(cDate)) bound = Math.min(bound, cDate);
+      } else if (kind === "start_no_later_than" || kind === "must_start_on") {
+        if (!isNaN(cDate)) bound = Math.min(bound, calendar.shift(cDate, finishOffset(duration)));
+      }
+      var deadline = deadlineOf(task);
+      if (!isNaN(deadline)) bound = Math.min(bound, deadline);
+      if (calendar.prevWorking && !calendar.isWorking(bound)) bound = calendar.prevWorking(bound);
       late[id] = {
         lateFinish: bound,
         lateStart: calendar.shift(bound, -finishOffset(duration)),
@@ -356,7 +502,9 @@
       var succDuration = durationOf(byId[succId]);
       incoming[succId].forEach(function (edge) {
         var predLate = late[edge.predId];
-        if (!predLate) return;
+        var predEarly = early[edge.predId];
+        if (!predLate || !predEarly) return;
+        if (predEarly.fixed) return;
         var predDuration = durationOf(byId[edge.predId]);
         var predSpan = finishOffset(predDuration);
         var boundFinish;
@@ -382,34 +530,44 @@
       });
     });
 
-    /* ALAP work is placed at its late start when that does not move successors. */
+    var scheduled = {};
     order.forEach(function (id) {
-      if (isManualMode(byId[id]) || constraintType(byId[id]) !== "as_late_as_possible") return;
       var e = early[id];
       var l = late[id];
-      if (!e || !l || isNaN(l.lateStart)) return;
-      if (l.lateStart > e.earlyStart) {
-        early[id] = {
-          earlyStart: l.lateStart,
-          earlyFinish: l.lateFinish,
-          duration: e.duration,
-          isMilestone: e.isMilestone,
-          fixed: false,
-        };
+      var chosen = {
+        earlyStart: e.earlyStart, earlyFinish: e.earlyFinish, duration: e.duration,
+        isMilestone: e.isMilestone, fixed: e.fixed,
+        startMinute: e.startMinute, finishMinute: e.finishMinute, hasExact: e.hasExact,
+      };
+      var useLate = !e.fixed && (direction === "backward" || constraintType(byId[id]) === "as_late_as_possible");
+      if (useLate && l.lateStart >= e.earlyStart) {
+        chosen.earlyStart = l.lateStart;
+        chosen.earlyFinish = l.lateFinish;
+        chosen.startMinute = 0;
+        chosen.finishMinute = 0;
+        chosen.hasExact = false;
+      } else if (useLate) {
+        addConflict(byId[id], direction === "backward" ? "PROJECT_FINISH_CONFLICT" : "CONSTRAINT_CONFLICT",
+          "project-conflict-constraint",
+          "Scheduling wants start {limit}, but links or constraints require {start}",
+          e.earlyStart, l.lateStart);
       }
+      scheduled[id] = chosen;
     });
 
     var result = {};
     order.forEach(function (id) {
-      var e = early[id];
+      var task = byId[id];
+      var orig = early[id];
+      var e = scheduled[id];
       var l = late[id];
-      var totalFloat = signedGap(calendar, e.earlyStart, l.lateStart);
+      var totalFloat = signedGap(calendar, orig.earlyStart, l.lateStart);
       var freeFloat = totalFloat;
       var edges = outgoing[id] || [];
       if (edges.length) {
         freeFloat = Infinity;
         edges.forEach(function (edge) {
-          var succ = early[edge.succId];
+          var succ = scheduled[edge.succId];
           if (!succ) return;
           var allowedFinish;
           var predSpan = finishOffset(e.duration);
@@ -430,9 +588,14 @@
         });
         if (!isFinite(freeFloat)) freeFloat = totalFloat;
       }
+      if (totalFloat < 0) {
+        addConflict(task, "NEGATIVE_FLOAT", "project-conflict-negative-float",
+          "Total float is negative ({days} working day(s)): earliest start {start} is after latest allowed start {limit}",
+          orig.earlyStart, l.lateStart);
+      }
       var mine = conflicts.filter(function (row) { return row.task_id === id; });
       result[id] = {
-        id: byId[id].id != null ? byId[id].id : id,
+        id: task.id != null ? task.id : id,
         durationDays: e.duration,
         isMilestone: e.isMilestone,
         earlyStart: e.earlyStart,
@@ -441,17 +604,60 @@
         lateFinish: l.lateFinish,
         earlyStartDate: dateFromDay(e.earlyStart),
         earlyFinishDate: dateFromDay(e.earlyFinish),
+        earlyStartMinute: e.hasExact ? e.startMinute : 0,
+        earlyFinishMinute: e.hasExact ? e.finishMinute : 0,
+        earlyStartDateTime: dateFromDay(e.earlyStart) + "T" + clockTime(e.hasExact ? e.startMinute : 0),
+        earlyFinishDateTime: dateFromDay(e.earlyFinish) + "T" + clockTime(e.hasExact ? e.finishMinute : 0),
+        elapsedDuration: taskElapsed(task),
         lateStartDate: dateFromDay(l.lateStart),
         lateFinishDate: dateFromDay(l.lateFinish),
         totalFloatDays: totalFloat,
         freeFloatDays: freeFloat,
         isCritical: cycleIds.indexOf(id) === -1 && totalFloat <= 0,
         negativeFloat: totalFloat < 0,
-        taskMode: taskMode(byId[id]),
-        constraintType: constraintType(byId[id]),
+        taskMode: taskMode(task),
+        constraintType: constraintType(task),
         conflict: mine.length > 0,
         conflicts: mine,
       };
+    });
+
+    var blockers = [];
+    order.forEach(function (succId) {
+      var task = byId[succId];
+      dependencyList(task).forEach(function (dep) {
+        var pred = byId[dep.predecessor_id];
+        if (!pred) return;
+        var state = "upcoming";
+        var reason = "predecessor-not-started";
+        if (!isCompleted(task) && String(task.status || "").toLowerCase() !== "cancelled") {
+          if (isCompleted(pred)) {
+            state = "satisfied";
+            reason = "predecessor-complete";
+          } else if (dep.dependency_type === "start_to_start" || dep.dependency_type === "start_to_finish") {
+            if (hasStarted(pred)) {
+              state = "satisfied";
+              reason = "predecessor-started";
+            } else if (hasStarted(task)) {
+              state = "blocking";
+              reason = "successor-started-before-predecessor";
+            }
+          } else if (hasStarted(task) || hasStarted(pred)) {
+            state = "blocking";
+            reason = "predecessor-not-finished";
+          }
+        } else {
+          state = "satisfied";
+          reason = "task-complete";
+        }
+        blockers.push({
+          task_id: task.id != null ? task.id : succId,
+          predecessor_id: pred.id != null ? pred.id : dep.predecessor_id,
+          dependency_type: dep.dependency_type,
+          state: state,
+          reason: reason,
+        });
+      });
     });
 
     return {
@@ -464,6 +670,12 @@
       hasCycle: hasCycle,
       cycleIds: cycleIds,
       conflicts: conflicts,
+      notices: conflicts.filter(function (row) {
+        return row.code === "MANUAL_WITH_CONSTRAINT" || row.code === "MANUAL_WITH_LINK" ||
+          row.code === "SCHEDULE_COMBINATION_UNSUPPORTED";
+      }),
+      blockers: blockers,
+      direction: direction,
       calendar: calendar,
     };
   }
@@ -479,6 +691,22 @@
     var start = dayNumber(startValue);
     if (isNaN(start)) return startValue;
     return dateFromDay(cal.shift(cal.snap(start), Math.max(1, Math.round(durationDays)) - 1));
+  }
+  function endDateTimeForWorkingMinutes(startValue, minutes, options, elapsed) {
+    var cal = options && options.calendar && typeof options.calendar.isWorking === "function"
+      ? options.calendar : createCalendar(options || {});
+    var parsed = parseLocalDateTime(startValue);
+    if (!parsed) return startValue;
+    var end = cal.addWorkingMinutes(parsed.day, parsed.minute, Math.max(0, Math.round(Number(minutes) || 0)), !!elapsed);
+    return dateFromDay(end.day) + "T" + clockTime(end.minute);
+  }
+  function workingMinutesBetween(startValue, endValue, options) {
+    var cal = options && options.calendar && typeof options.calendar.isWorking === "function"
+      ? options.calendar : createCalendar(options || {});
+    var start = parseLocalDateTime(startValue);
+    var end = parseLocalDateTime(endValue);
+    if (!start || !end) return 0;
+    return cal.workingMinutesBetween(start.day, start.minute, end.day, end.minute);
   }
 
   var api = {
@@ -496,6 +724,9 @@
     taskDurationDays: taskDurationDays,
     workingDurationDays: workingDurationDays,
     endDateForWorkingDays: endDateForWorkingDays,
+    endDateTimeForWorkingMinutes: endDateTimeForWorkingMinutes,
+    workingMinutesBetween: workingMinutesBetween,
+    parseLocalDateTime: parseLocalDateTime,
     schedule: schedule,
     linkGeometry: calendarApi.linkGeometry,
   };

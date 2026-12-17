@@ -120,6 +120,9 @@
       var overdue = (report.overdue_milestones || []).map(function (row) {
         return "<li>" + esc(row.name) + " — " + esc(row.current_finish) + " — " + esc(row.accountable_owner) + "</li>";
       }).join("");
+      var comparison = window.ProjectTrackingActuals && typeof window.ProjectTrackingActuals.revisionComparison === "function"
+        ? window.ProjectTrackingActuals.revisionComparison(result.data.latest, result.data.previous)
+        : "";
       container.innerHTML =
         '<section class="project-report" role="region" aria-label="' + esc(t("project-view-variance", "Variance")) + '">' +
         '<header class="project-report-head"><h2>' + esc(t("project-tracking-variance-title", "Tracking variance")) + "</h2>" +
@@ -133,6 +136,8 @@
         '<div class="project-report-cards">' +
         '<div class="project-report-card"><span>' + esc(t("project-total-finish-variance", "Finish variance")) + "</span><strong>" + (report.total_finish_working_days_delta > 0 ? "+" : "") + report.total_finish_working_days_delta + " " + esc(t("project-working-days", "working days")) + "</strong></div>" +
         '<div class="project-report-card"><span>' + esc(t("project-total-work-variance", "Work variance")) + "</span><strong>" + (report.total_work_hours_delta > 0 ? "+" : "") + Number(report.total_work_hours_delta).toFixed(2) + " h</strong></div>" +
+        '<div class="project-report-card"><span>' + esc(t("project-total-baseline-work", "Baseline work")) + "</span><strong>" + Number(report.total_baseline_work_hours || 0).toFixed(2) + " h</strong></div>" +
+        '<div class="project-report-card"><span>' + esc(t("project-total-forecast-work", "Forecast work")) + "</span><strong>" + Number(report.total_forecast_work_hours || 0).toFixed(2) + " h</strong></div>" +
         '<div class="project-report-card"><span>' + esc(t("project-total-cost-variance", "Cost variance")) + "</span><strong>" + (report.total_cost_delta > 0 ? "+" : "") + Number(report.total_cost_delta).toFixed(2) + "</strong></div>" +
         "</div>" +
         (overdue ? '<section class="project-overdue-milestones"><h3>' + esc(t("project-overdue-milestones", "Overdue milestones")) + "</h3><ul>" + overdue + "</ul></section>" : "") +
@@ -144,6 +149,7 @@
         "<th>" + esc(t("project-cost-delta", "Cost delta")) + "</th><th>" + esc(t("project-accountable-owner", "Accountable owner")) + "</th>" +
         "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div>" +
         '<p class="project-report-reason">' + esc(t("project-variance-reason", "Approval reason: {reason}", { reason: report.baseline_reason })) + "</p>" +
+        comparison +
         "</section>";
     });
   }
@@ -367,30 +373,59 @@
   }
 
   function applyPreset(preset) {
+    var value = preset || "entry";
+    if (["entry", "tracking", "variance", "resource-usage"].indexOf(value) < 0) value = "entry";
     var select = document.getElementById("project-preset-select");
-    if (select) select.value = preset;
-    if (preset === "variance") { if (typeof window.switchView === "function") window.switchView("variance"); renderVariance(); return; }
-    if (preset === "resource-usage") { if (typeof window.switchView === "function") window.switchView("resource"); return; }
-    if (typeof window.switchView === "function") window.switchView("gantt");
-    if (preset === "tracking") {
-      var critical = document.getElementById("show-critical");
-      if (critical) critical.checked = true;
-      if (typeof window.toggleCriticalPath === "function") window.toggleCriticalPath();
+    if (select) select.value = value;
+    if (value === "variance") {
+      if (typeof window.switchView === "function") window.switchView("variance");
+      renderVariance();
+      return;
     }
+    if (value === "resource-usage") {
+      if (typeof window.switchView === "function") window.switchView("resource");
+      return;
+    }
+    if (typeof window.switchView === "function") window.switchView("gantt");
+    var critical = document.getElementById("show-critical");
+    var milestones = document.getElementById("show-milestones");
+    if (critical) critical.checked = value === "tracking" || value === "entry" ? true : critical.checked;
+    if (milestones && value === "entry") milestones.checked = true;
+    if (typeof window.toggleCriticalPath === "function") window.toggleCriticalPath();
+    if (typeof window.applyGanttFilters === "function") window.applyGanttFilters();
     if (typeof window.renderGantt === "function") window.renderGantt(window.currentTasks || [], window.currentZoom || "week");
   }
 
   function resetToDefault() {
     if (window.ProjectTaskSheet && window.ProjectTaskSheet.state) {
-      window.ProjectTaskSheet.state.collapsed = {};
-      window.ProjectTaskSheet.state.selected = { row: 0, col: 4 };
-      window.ProjectTaskSheet.state.selectedIds = {};
+      if (window.ProjectTaskSheetEdit && typeof window.ProjectTaskSheetEdit.cancelEdit === "function") {
+        window.ProjectTaskSheetEdit.cancelEdit();
+      }
+      var sheetState = window.ProjectTaskSheet.state;
+      sheetState.collapsed = {};
+      sheetState.selected = { row: 0, col: 4 };
+      sheetState.selectedTaskId = null;
+      sheetState.selectedIds = {};
+      sheetState.cellErrors = {};
+      sheetState.editing = null;
       if (typeof window.ProjectTaskSheet.render === "function") window.ProjectTaskSheet.render(window.currentTasks || []);
     }
+    var critical = document.getElementById("show-critical");
+    if (critical) critical.checked = true;
+    var milestones = document.getElementById("show-milestones");
+    if (milestones) milestones.checked = true;
+    if (typeof window.toggleCriticalPath === "function") window.toggleCriticalPath();
+    if (typeof window.applyGanttFilters === "function") window.applyGanttFilters();
+    if (typeof window.switchView === "function") window.switchView("gantt");
     if (typeof window.zoomGantt === "function") window.zoomGantt("week");
     applyPreset("entry");
-    if (document.getElementById("show-critical")) document.getElementById("show-critical").checked = true;
-    if (typeof window.toggleCriticalPath === "function") window.toggleCriticalPath();
+    var table = document.querySelector(".gantt-table");
+    if (table) table.scrollTop = 0;
+    var chart = document.querySelector(".gantt-chart");
+    if (chart) {
+      chart.scrollTop = 0;
+      chart.scrollLeft = 0;
+    }
     statusMessage(t("project-reset-default-done", "Default Entry split view restored."), "success");
   }
 

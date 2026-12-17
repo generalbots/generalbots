@@ -185,6 +185,41 @@ project-load-task = 任务
 project-load-before = 之前
 project-load-after = 之后
 project-load-stale = 由于项目已更改，此预览已被放弃。
+
+# #4292 — whole-schedule resource leveling
+project-load-level-action = 资源平衡
+project-load-level-allow-reassign = 允许重新分配
+project-load-level-allow-overtime = 允许加班
+project-load-level-allow-splitting = 允许拆分
+project-load-level-preserve-deadlines = 保持截止日期
+project-load-level-title = 建议的平衡方案
+project-load-level-before-total = 之前超额
+project-load-level-after-total = 之后超额
+project-load-level-moves = 建议的调整
+project-load-level-none = 没有需要平衡的超负荷。
+project-load-level-pinned = 已固定
+project-load-level-pin = 固定
+project-load-level-reject = 拒绝
+project-load-level-task = 任务
+project-load-level-owner = 负责人
+project-load-level-original = 原计划
+project-load-level-proposed = 建议
+project-load-finish = 完成
+project-load-level-daily-hours = 每日工时
+project-load-level-float = 浮动时间
+project-load-level-reason = 原因
+project-load-level-unresolved = 未解决的瓶颈
+project-load-level-scarce-role = 稀缺角色：{ $role }
+project-load-level-feasible = 超负荷已解决
+project-load-level-infeasible = 已证明不可行
+project-load-level-limit = 因时间限制停止搜索
+project-load-level-shift-reason = 在 { $float } 天浮动时间内移至 { $date }，消除 { $day } 的 { $hours } 超负荷。
+project-load-level-reassign-reason = 在不更改日期的情况下重新分配给合格的 { $resource }，消除 { $day } 的 { $hours } 超负荷。
+project-load-level-unresolved-reason = { $resource } 在 { $start }..{ $end } 仍超出容量 { $hours }。
+project-load-level-alt-unlock = 解除锁定任务、允许加班、增加合格人力或延长截止日期。
+project-load-level-alt-role = 稀缺角色：{ $role }。
+project-load-level-explanation = 超额 { $before } → { $after }；{ $count } 项调整。
+project-load-level-explanation-unresolved = 超额 { $before } → { $after }；{ $count } 个未解决瓶颈。
 project-import-mpp-version-unsupported = 此文件为 {version}。仅 Microsoft Project 2010 及更高版本可直接读取。请在 Microsoft Project 中选择“文件”>“另存为”>“XML”。未创建任何项目。
 project-import-mpp-password = 此 Microsoft Project (.mpp) 文件受密码保护，无法读取其内容。请在 Microsoft Project 中移除密码后重试，或将其另存为 XML。未创建任何项目。
 
@@ -1508,3 +1543,36 @@ project-zoom-day = 日
 project-gantt-week-label = 第 { $date } 周
 project-gantt-quarter-label = 第 { $quarter } 季度 { $year }
 project-gantt-keyboard-hint = Alt+左/右移动条形；Enter 选择任务。
+
+# #4278 — actuals entry, baseline revision comparison and export loss decision
+project-record-actuals = 录入实际值
+project-actuals-title = 录入实际值：{ $task }
+project-actuals-hint = 输入实际进度、剩余工作和分期实际工时。保存前会标记不一致的值。
+project-actuals-task = 任务
+project-actuals-status-date = 状态日期
+project-actuals-start = 实际开始
+project-actuals-finish = 实际完成
+project-actuals-remaining-duration = 剩余工期（天）
+project-actuals-remaining-work = 剩余工作（小时）
+project-actuals-physical = 实际完成百分比
+project-actuals-percent-work = 工作完成百分比
+project-actuals-percent-complete = 完成百分比
+project-actuals-work = 分期实际工作（每行：YYYY-MM-DD=小时）
+project-actuals-work-placeholder = 2026-03-02=8
+project-actuals-work-invalid = 实际工作第 { $line } 行必须为 YYYY-MM-DD=小时 格式。
+project-actuals-number-invalid = { $field } 必须是数字。
+project-actuals-select-task = 请先选择包含任务的项目。
+project-actuals-saving = 正在保存实际值…
+project-actuals-saved = 已为 { $task } 保存实际值。
+project-actuals-failed = 无法保存实际值。
+project-actuals-confirm = 保存实际值
+project-baseline-compare-title = 基准修订对比
+project-baseline-compare-summary = 之前 r{ $previous }（{ $previousApprover }）→ 最新 r{ $latest }（{ $latestApprover }）
+project-baseline-compare-changed = 修订间有 { $count } 个任务发生变化
+project-baseline-compare-none = 两个修订之间没有任务值发生变化。
+project-baseline-compare-work = 工作
+project-baseline-compare-cost = 成本
+project-export-csv-loss = 此格式无法保留已批准的基准或跟踪字段。受影响行：{ $rows }
+project-export-csv-ack = 仍然导出精简 CSV
+project-total-baseline-work = 基准工作
+project-total-forecast-work = 预测工作

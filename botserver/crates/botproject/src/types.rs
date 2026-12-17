@@ -26,6 +26,11 @@ pub struct Project {
     /// #4278 — approved baseline slots (Baseline and Baseline1–Baseline10).
     #[serde(default)]
     pub baselines: Vec<ProjectBaselineSlot>,
+    /// #4279 — published earned-value performance measures. Each entry keeps
+    /// the project revision, reporting date and value it was computed from, so
+    /// a later baseline change never rewrites a published figure.
+    #[serde(default)]
+    pub reporting_publications: Vec<crate::reporting::PublishedPerformanceMeasure>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -62,6 +67,20 @@ pub struct ProjectSettings {
     /// derived hours-per-day day window.
     #[serde(default)]
     pub working_windows: Vec<WorkingWindow>,
+    /// #4277 — date-specific shutdowns and exceptional working days
+    /// (including inherited calendar exceptions).
+    #[serde(default)]
+    pub calendar_exceptions: Vec<CalendarException>,
+    /// #4277 — all calendars carried by the source plan so task and resource
+    /// calendar identities round-trip through save/export.
+    #[serde(default)]
+    pub calendars: Vec<CalendarDefinition>,
+    /// #4277 — exact local project start/finish timestamps when the source
+    /// carries times of day; dates alone stay the display span.
+    #[serde(default)]
+    pub project_start_datetime: Option<chrono::NaiveDateTime>,
+    #[serde(default)]
+    pub project_finish_datetime: Option<chrono::NaiveDateTime>,
     /// #4276 — forward (project start) or backward (project finish) scheduling.
     #[serde(default)]
     pub schedule_direction: ScheduleDirection,
@@ -102,6 +121,10 @@ impl Default for ProjectSettings {
             source_calendar_uid: None,
             source_calendar_name: None,
             working_windows: Vec::new(),
+            calendar_exceptions: Vec::new(),
+            calendars: Vec::new(),
+            project_start_datetime: None,
+            project_finish_datetime: None,
             schedule_direction: ScheduleDirection::Forward,
             source_plan_id: None,
             source_plan_uid: None,
@@ -129,6 +152,35 @@ pub struct WorkingWindow {
     pub weekday: Weekday,
     pub start_minute: u32,
     pub end_minute: u32,
+}
+
+/// #4277 — a date-specific calendar rule. `working = false` is a shutdown
+/// (holiday); `working = true` opens a normally closed weekday or overrides
+/// that date's working windows (for example an exceptional working Saturday).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CalendarException {
+    pub date: NaiveDate,
+    pub working: bool,
+    #[serde(default)]
+    pub windows: Vec<WorkingWindow>,
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+/// #4277 — one source calendar with its resolved working week, split/overnight
+/// windows and exceptions. Stored beside the project calendar so task and
+/// resource calendar references keep their rules and identity.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CalendarDefinition {
+    pub uid: Option<i32>,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub working_days: Vec<Weekday>,
+    #[serde(default)]
+    pub working_windows: Vec<WorkingWindow>,
+    #[serde(default)]
+    pub exceptions: Vec<CalendarException>,
 }
 
 impl WorkingWindow {
@@ -197,6 +249,8 @@ pub struct TaskMeta {
     pub start_datetime: Option<chrono::NaiveDateTime>,
     pub end_datetime: Option<chrono::NaiveDateTime>,
     pub elapsed_duration: bool,
+    /// #4277 — source task calendar UID when it differs from the project one.
+    pub calendar_uid: Option<i32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -205,6 +259,8 @@ pub struct ResourceMeta {
     #[serde(flatten)]
     pub source: SourceIdentity,
     pub units_version: Option<u8>,
+    /// #4277 — source resource calendar UID.
+    pub calendar_uid: Option<i32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -213,6 +269,8 @@ pub struct AssignmentMeta {
     #[serde(flatten)]
     pub source: SourceIdentity,
     pub units_version: Option<u8>,
+    pub start_datetime: Option<chrono::NaiveDateTime>,
+    pub end_datetime: Option<chrono::NaiveDateTime>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -621,6 +679,10 @@ pub struct UpdateProjectRequest {
     pub end_date: Option<Option<NaiveDate>>,
     #[serde(default)]
     pub status: Option<ProjectStatus>,
+    /// #4276 — switch the project between start-driven and finish-driven
+    /// scheduling without replacing the rest of the settings.
+    #[serde(default)]
+    pub schedule_direction: Option<ScheduleDirection>,
     #[serde(default)]
     pub base_revision: Option<u64>,
 }
@@ -657,6 +719,9 @@ pub struct CreateTaskRequest {
     pub end_datetime: Option<chrono::NaiveDateTime>,
     #[serde(default)]
     pub elapsed_duration: Option<bool>,
+    /// #4277 — optional source/task calendar UID; defaults to the project one.
+    #[serde(default)]
+    pub calendar_uid: Option<i32>,
     #[serde(default)]
     pub wbs: Option<String>,
     #[serde(default)]
@@ -719,6 +784,10 @@ pub struct UpdateTaskRequest {
     pub outline_level: Option<u32>,
     #[serde(default)]
     pub is_summary: Option<bool>,
+    /// #4281 — task-sheet progress edits use the same project-scoped durable
+    /// update as the rest of the sheet so base_revision conflicts are kept.
+    #[serde(default)]
+    pub percent_complete: Option<u8>,
     #[serde(default)]
     pub task_mode: Option<TaskMode>,
     #[serde(default)]
@@ -735,6 +804,8 @@ pub struct UpdateTaskRequest {
     pub end_datetime: Option<Option<chrono::NaiveDateTime>>,
     #[serde(default)]
     pub elapsed_duration: Option<bool>,
+    #[serde(default)]
+    pub calendar_uid: Option<Option<i32>>,
     /// #4273 — optional base revision; stale edits are rejected with 409.
     #[serde(default)]
     pub base_revision: Option<u64>,
