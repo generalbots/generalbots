@@ -2,9 +2,9 @@
 //!
 //! When a save changes cells inside a chart series range, cached points in
 //! `xl/charts/chart*.xml` would otherwise keep rendering stale values. The
-//! series formula and chart styling stay untouched; only the corresponding
-//! `numCache`/`strCache` is rebuilt from the recalculated model (or removed
-//! when the reference cannot be resolved safely).
+//! series formula and chart styling stay untouched; the corresponding
+//! `numCache`/`strCache` is rebuilt from the recalculated model, or inserted
+//! when the source chart carried no cache for that affected reference.
 
 use std::collections::HashSet;
 
@@ -89,6 +89,7 @@ fn reconcile_chart_xml(
         }
         let mut formula = None;
         let mut formula_open: Option<usize> = None;
+        let mut formula_end: Option<usize> = None;
         let mut cache_span: Option<(usize, usize, String, String)> = None;
         let mut cache_open: Option<(usize, String, String)> = None;
         for child in &tags[index + 1..end_index] {
@@ -96,8 +97,12 @@ fn reconcile_chart_xml(
                 if child.closing {
                     if let Some(start) = formula_open.take() {
                         formula = Some(xml_unescape(&xml[start..child.start]));
+                        formula_end = Some(child.end);
                     }
-                } else if !child.self_closing {
+                } else if child.self_closing {
+                    formula = Some(String::new());
+                    formula_end = Some(child.end);
+                } else {
                     formula_open = Some(child.end);
                 }
             }
@@ -150,6 +155,30 @@ fn reconcile_chart_xml(
                 &xml[start..end],
             );
             edits.push((start, end, replacement));
+        } else if let Some(insert) = formula_end {
+            // A chart with no cache for an affected reference needs the current
+            // points written so readers that do not recalculate never render a
+            // blank series. Non-numeric category refs are left alone.
+            if areas_have_value(&kind, &areas, sheet) {
+                let qname = match kind {
+                    RefKind::Num => "numCache",
+                    RefKind::Str => "strCache",
+                };
+                let qualified = if ref_prefix.is_empty() {
+                    qname.to_string()
+                } else {
+                    format!("{ref_prefix}:{qname}")
+                };
+                let replacement = build_cache(
+                    &kind,
+                    &qualified,
+                    &ref_prefix,
+                    &areas,
+                    sheet,
+                    "",
+                );
+                edits.push((insert, insert, replacement));
+            }
         }
         index = end_index + 1;
     }
@@ -182,82 +211,85 @@ fn build_cache(
         }
     };
     let old_format = cache_format_code(old_cache);
-    match kind {
-        RefKind::Num => {
-            let mut values = Vec::new();
-            for (ws_index, r0, c0, r1, c1) in areas {
-                let Some(worksheet) = sheet.worksheets.get(*ws_index) else {
-                    continue;
-                };
-                for row in *r0..=*r1 {
-                    for col in *c0..=*c1 {
-                        if let Some(number) = worksheet
-                            .data
-                            .get(&format!("{row},{col}"))
-                            .and_then(cell_number)
-                        {
-                            values.push(number);
+    let mut count = 0usize;
+    let mut points: Vec<(usize, String)> = Vec::new();
+    for (ws_index, r0, c0, r1, c1) in areas {
+        let Some(worksheet) = sheet.worksheets.get(*ws_index) else {
+            continue;
+        };
+        for row in *r0..=*r1 {
+            for col in *c0..=*c1 {
+                let cell = worksheet.data.get(&format!("{row},{col}"));
+                match kind {
+                    RefKind::Num => {
+                        if let Some(number) = cell.and_then(cell_number) {
+                            points.push((count, format_number(number)));
+                        }
+                    }
+                    RefKind::Str => {
+                        if let Some(cell) = cell {
+                            points.push((count, cell.value.clone().unwrap_or_default()));
                         }
                     }
                 }
+                count += 1;
             }
-            let mut out = format!("<{qname}>");
-            if let Some(code) = old_format.as_deref() {
-                out.push_str(&format!(
-                    "<{}>{}</{}>",
-                    pt("formatCode"),
-                    xml_escape(code, false),
-                    pt("formatCode")
-                ));
-            } else {
-                out.push_str(&format!("<{}>General</{}>", pt("formatCode"), pt("formatCode")));
-            }
-            out.push_str(&format!(r#"<{} val="{}"/>"#, pt("ptCount"), values.len()));
-            for (index, value) in values.iter().enumerate() {
-                out.push_str(&format!(
-                    r#"<{} idx="{}"><{}>{}</{}></{}>"#,
-                    pt("pt"),
-                    index,
-                    pt("v"),
-                    format_number(*value),
-                    pt("v"),
-                    pt("pt")
-                ));
-            }
-            out.push_str(&format!("</{qname}>"));
-            out
-        }
-        RefKind::Str => {
-            let mut values = Vec::new();
-            for (ws_index, r0, c0, r1, c1) in areas {
-                let Some(worksheet) = sheet.worksheets.get(*ws_index) else {
-                    continue;
-                };
-                for row in *r0..=*r1 {
-                    for col in *c0..=*c1 {
-                        if let Some(cell) = worksheet.data.get(&format!("{row},{col}")) {
-                            values.push(cell.value.clone().unwrap_or_default());
-                        }
-                    }
-                }
-            }
-            let mut out = format!("<{qname}>");
-            out.push_str(&format!(r#"<{} val="{}"/>"#, pt("ptCount"), values.len()));
-            for (index, value) in values.iter().enumerate() {
-                out.push_str(&format!(
-                    r#"<{} idx="{}"><{}>{}</{}></{}>"#,
-                    pt("pt"),
-                    index,
-                    pt("v"),
-                    xml_escape(value, false),
-                    pt("v"),
-                    pt("pt")
-                ));
-            }
-            out.push_str(&format!("</{qname}>"));
-            out
         }
     }
+    let mut out = format!("<{qname}>");
+    if *kind == RefKind::Num {
+        if let Some(code) = old_format.as_deref() {
+            out.push_str(&format!(
+                "<{}>{}</{}>",
+                pt("formatCode"),
+                xml_escape(code, false),
+                pt("formatCode")
+            ));
+        } else {
+            out.push_str(&format!("<{}>General</{}>", pt("formatCode"), pt("formatCode")));
+        }
+    }
+    out.push_str(&format!(r#"<{} val="{}"/>"#, pt("ptCount"), count));
+    for (index, value) in points {
+        out.push_str(&format!(
+            r#"<{} idx="{}"><{}>{}</{}></{}>"#,
+            pt("pt"),
+            index,
+            pt("v"),
+            if *kind == RefKind::Num {
+                value
+            } else {
+                xml_escape(&value, false)
+            },
+            pt("v"),
+            pt("pt")
+        ));
+    }
+    out.push_str(&format!("</{qname}>"));
+    out
+}
+
+/// True when at least one cell inside the affected ranges has a cache point
+/// for the reference kind (numeric for `numCache`, present text for `strCache`).
+fn areas_have_value(
+    kind: &RefKind,
+    areas: &[(usize, u32, u32, u32, u32)],
+    sheet: &Spreadsheet,
+) -> bool {
+    areas.iter().any(|(ws_index, r0, c0, r1, c1)| {
+        let Some(worksheet) = sheet.worksheets.get(*ws_index) else {
+            return false;
+        };
+        (*r0..=*r1).any(|row| {
+            (*c0..=*c1).any(|col| {
+                let cell = worksheet.data.get(&format!("{row},{col}"));
+                match kind {
+                    RefKind::Num => cell.and_then(cell_number).is_some(),
+                    RefKind::Str => cell.is_some(),
+                }
+            })
+        })
+    })
 }
 
 fn cell_number(cell: &crate::types::CellData) -> Option<f64> {

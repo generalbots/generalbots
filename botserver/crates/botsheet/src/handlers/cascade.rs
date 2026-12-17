@@ -185,21 +185,38 @@ pub(crate) fn recalc_after_edit(
     match workbook {
         Some(graph) => {
             graph.on_edit(worksheets, index, edited);
-            CascadeOutcome::Workbook(graph.recalc_cascade_typed(
+            let outcome = CascadeOutcome::Workbook(graph.recalc_cascade_typed(
                 worksheets,
                 index,
                 edited,
                 max_iterations,
-            ))
+            ));
+            refresh_charts(worksheets);
+            outcome
         }
-        None => match (graphs.get_mut(index), worksheets.get_mut(index)) {
-            (Some(graph), Some(worksheet)) => CascadeOutcome::Sheet(
-                graph.recalc_cascade_typed_many(worksheet, edited, max_iterations),
-            ),
-            // Callers validate the worksheet index before editing; an
-            // unexpected miss must not panic and reports an empty pass.
-            _ => CascadeOutcome::Sheet(RecalcOutcome::default()),
-        },
+        None => {
+            let outcome = match (graphs.get_mut(index), worksheets.get_mut(index)) {
+                (Some(graph), Some(worksheet)) => CascadeOutcome::Sheet(
+                    graph.recalc_cascade_typed_many(worksheet, edited, max_iterations),
+                ),
+                // Callers validate the worksheet index before editing; an
+                // unexpected miss must not panic and reports an empty pass.
+                _ => CascadeOutcome::Sheet(RecalcOutcome::default()),
+            };
+            refresh_charts(worksheets);
+            outcome
+        }
+    }
+}
+
+/// Re-resolves chart series against the recalculated worksheet model (#4252).
+/// Cached series in the model would otherwise keep the pre-edit totals even
+/// though every formula cell already shows the new value; a chart may also
+/// point directly at the edited literal cell with no formula in between.
+fn refresh_charts(worksheets: &mut [Worksheet]) {
+    let refreshed = botsheet_core::chart_data::refresh_chart_data(worksheets);
+    if refreshed > 0 {
+        log::debug!("sheet edit refreshed {refreshed} chart series from recalculated cells");
     }
 }
 

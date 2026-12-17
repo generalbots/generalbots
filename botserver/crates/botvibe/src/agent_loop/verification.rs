@@ -17,3 +17,11 @@ pub(crate) enum ToolStep {
     Executed,
     Skipped,
 }
+
+/// Failure of one self-verification attempt. A budget stop is not a negative
+/// review verdict and must terminate the run instead of feeding a correction
+/// back to another paid model turn.
+pub(crate) enum VerifyFailure {
+    BudgetReached,
+    Reason(&'static str),
+}

@@ -36,6 +36,7 @@ use crate::ooxml::update_pptx_parts_and_structure;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
 use super::alignment::{align_slides, SlideAlignment};
+use super::graph::{GraphFailure, GraphicGraphs};
 use super::model::ModelSlide;
 use super::notes_create::{apply_notes_creations, notes_master, NewNotes};
 use super::planning::plan_slide;
@@ -191,6 +192,25 @@ pub fn preserve_pptx(
         return Ok(PreservedPptx::Unchanged(original.to_vec(), report));
     }
 
+    // #4261 — a text patch must never replace or detach a native chart,
+    // embedded workbook or SmartArt graph. Snapshot every surviving slide's
+    // graphic-frame graph first: an incomplete graph refuses the save, and the
+    // same snapshot verifies the patched package kept every graph part and
+    // frame XML byte-identical.
+    let protected_parts: Vec<String> = source
+        .slides
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| !alignment.removed.contains(index))
+        .map(|(_, slide)| slide.part.clone())
+        .collect();
+    let graphs = match GraphicGraphs::capture(original, &protected_parts) {
+        Ok(graphs) => graphs,
+        Err(failure) => {
+            return Ok(refuse_graph(source, failure, false, &mut report));
+        }
+    };
+
     let mut parts_written = 0usize;
     let mut bytes = original.to_vec();
     if !patches.is_empty() || !structures.is_empty() {
@@ -238,8 +258,37 @@ pub fn preserve_pptx(
         // report a patch that did not happen.
         return Err("the patch plan wrote nothing into the source package".to_string());
     }
+    if let Err(failure) = graphs.verify(&bytes) {
+        return Ok(refuse_graph(source, failure, true, &mut report));
+    }
     report.slides_patched = parts_written;
     Ok(PreservedPptx::Patched(bytes, report))
+}
+
+/// Names the native graph that refused the save and writes nothing.
+fn refuse_graph(
+    source: &SourceTexts,
+    failure: GraphFailure,
+    changed: bool,
+    report: &mut PptxPatchReport,
+) -> PreservedPptx {
+    let kind = failure.kind().to_string();
+    let slide = source
+        .slides
+        .iter()
+        .position(|slide| slide.part == failure.slide_part())
+        .unwrap_or_default();
+    log::warn!(
+        "slides export: native {} graph on {} refused: {failure:?}",
+        kind,
+        failure.slide_part()
+    );
+    if changed {
+        report.warn(PptxPatchWarning::NativeGraphChanged { slide, kind });
+    } else {
+        report.warn(PptxPatchWarning::NativeGraphIncomplete { slide, kind });
+    }
+    refused_from(report)
 }
 
 /// A refused patch writes nothing, so its counts are zero: only the warnings
@@ -275,10 +324,13 @@ fn build_changes<'a>(
         .filter_map(|index| source.slides.get(*index))
         .map(|slide| slide.part.as_str())
         .collect();
-    let layout = source
-        .slides
-        .iter()
-        .find_map(|slide| inherited_layout(original, &slide.part));
+    let layout_from_slot = |model_index: usize| -> Option<String> {
+        order
+            .get(model_index)
+            .and_then(|slot| *slot)
+            .and_then(|source_index| source.slides.get(source_index))
+            .and_then(|slide| inherited_layout(original, &slide.part))
+    };
     let new_slides: Vec<NewSlide<'a>> = alignment
         .added
         .iter()
@@ -286,7 +338,21 @@ fn build_changes<'a>(
             model.get(*index).map(|slide| NewSlide {
                 model_index: *index,
                 xml: slide.part_xml.as_str(),
-                layout_target: layout.clone(),
+                // #4263 — follow the nearest surviving neighbour's layout, so
+                // a slide added next to a B-master slide inherits B's layout
+                // instead of the deck's first (A-master) layout.
+                layout_target: (0..*index)
+                    .rev()
+                    .find_map(|slot| layout_from_slot(slot))
+                    .or_else(|| {
+                        ((*index + 1)..order.len()).find_map(|slot| layout_from_slot(slot))
+                    })
+                    .or_else(|| {
+                        source
+                            .slides
+                            .iter()
+                            .find_map(|slide| inherited_layout(original, &slide.part))
+                    }),
             })
         })
         .collect();

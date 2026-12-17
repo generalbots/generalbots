@@ -1,5 +1,6 @@
 //! `agent_loop::run_loop` — split per #1443 (AGENTS.md 450-line rule).
 
+use super::metering;
 use super::*;
 
 pub(crate) const DEFAULT_MAX_STEPS: u32 = 50;
@@ -173,25 +174,52 @@ impl AgentLoop {
 
     pub(crate) async fn budget_exceeded(&self, run: &VibeRun) -> bool {
         let budget_cents = run.config.budget_cents;
-        if budget_cents == 0 {
-            return false;
-        }
         let spent = self
             .telemetry
             .get_run_metrics(run.run_id)
             .await
             .map(|m| m.total_cost)
             .unwrap_or(0.0);
-        let spent_cents = (spent * 100.0).round() as u64;
-        if spent_cents >= budget_cents {
+        let decision = metering::budget_decision(spent, budget_cents);
+        if decision.reached {
             warn!(
-                "Vibe run {} exceeded budget: {spent_cents} cents >= {budget_cents} cents",
-                run.run_id
+                "Vibe run {} exceeded budget: {} cents >= {} cents",
+                run.run_id, decision.spent_cents, decision.budget_cents
             );
             true
         } else {
             false
         }
+    }
+
+    /// Stops the run when the configured budget is reached, keeping produced
+    /// artifacts and naming the checks that were not performed (#4515).
+    pub(crate) async fn finish_budget_reached(
+        &self,
+        run: &mut VibeRun,
+        unperformed_checks: &str,
+        review_detail: Option<&str>,
+    ) {
+        let mut message = format!(
+            "Budget cap exceeded ({} cents). Unperformed check(s): {unperformed_checks}. Produced files remain in the workspace; no further model requests were sent.",
+            run.config.budget_cents
+        );
+        if let Some(detail) = review_detail.filter(|detail| !detail.trim().is_empty()) {
+            message.push_str(" Latest workspace review: ");
+            message.push_str(detail);
+        }
+        warn!(
+            "Vibe run {} budget cap reached; unperformed: {}",
+            run.run_id, unperformed_checks
+        );
+        run.transition(VibeRunState::Failed);
+        run.error = Some(message.clone());
+        run.final_response = None;
+        self.sync_active_run(run).await;
+        self.telemetry
+            .record_run_completion(run, 0, None, 0.0)
+            .await;
+        self.broadcast_event(run, "failed", &message, 100);
     }
 }
 

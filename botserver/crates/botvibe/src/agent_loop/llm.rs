@@ -19,6 +19,21 @@ pub(crate) const LLM_REQUEST_TIMEOUT_SECS: u64 = 45;
 pub(crate) const LLM_USER_AGENT: &str =
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36";
 
+/// One provider completion. `model` is `None` for deterministic local actions
+/// that never contacted an LLM, so they are not metered as model calls.
+pub(crate) struct LlmCompletion {
+    pub(crate) content: String,
+    pub(crate) usage: Option<LlmUsage>,
+    pub(crate) model: Option<String>,
+}
+
+/// Why a model request did not produce a completion. Budget rejection is
+/// distinct from provider failure so the loop can stop without retrying.
+pub(crate) enum LlmCallError {
+    BudgetReached,
+    Failed(String),
+}
+
 pub struct AgentLoop {
     pub(crate) prompt_manager: Arc<VibePromptManager>,
     pub(crate) tool_executor: Arc<VibeToolExecutor>,

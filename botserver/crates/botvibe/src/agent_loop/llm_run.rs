@@ -171,18 +171,24 @@ impl AgentLoop {
                 .await;
             }
             let llm_response = completion.content;
+            let tool_calls = self.parse_tool_calls(&llm_response);
 
             if self.budget_exceeded(run).await {
-                self.finish_budget_reached(
-                    run,
-                    "workspace tool calls for this step and workspace review (self-verification)",
-                    None,
-                )
-                .await;
+                let unperformed = if tool_calls.is_empty() {
+                    "workspace review (self-verification)".to_string()
+                } else {
+                    let names = tool_calls
+                        .iter()
+                        .map(|call| call.tool_name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    format!(
+                        "requested workspace tool call(s) [{names}] and workspace review (self-verification)"
+                    )
+                };
+                self.finish_budget_reached(run, &unperformed, None).await;
                 return;
             }
-
-            let tool_calls = self.parse_tool_calls(&llm_response);
 
             if tool_calls.is_empty() {
                 read_progress.stalled(&[]);

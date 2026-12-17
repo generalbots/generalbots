@@ -115,7 +115,7 @@ pub(crate) fn apply_event_summary(response: &mut GetRunResponse, events: &[VibeT
     let skipped_events = unique_events(&ordered, |event| is_skipped_tool_event(event));
 
     response.model_call_count = model_events.len();
-    response.token_usage = ordered
+    response.token_usage = model_events
         .iter()
         .filter_map(|event| event.tokens_used.map(u64::from))
         .sum();

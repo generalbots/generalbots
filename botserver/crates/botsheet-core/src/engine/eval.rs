@@ -33,7 +33,23 @@ pub fn eval_expr_in(expr: &Expr, worksheets: &[Worksheet], current: usize) -> Ce
             let r = eval_expr_in(right, worksheets, current);
             apply_binary(op, l, r)
         }
-        Expr::Call { name, raw, .. } => {
+        Expr::Call { name, args, raw } => {
+            // IFERROR/TEXT must evaluate nested arguments through the whole
+            // workbook. Passing their raw text to the single-worksheet legacy
+            // dispatcher eagerly flattened cross-sheet SUMIFS ranges and turned
+            // every IFERROR KPI into the fallback 0 (#4252).
+            if name.eq_ignore_ascii_case("IFERROR") && args.len() == 2 {
+                let value = eval_expr_in(&args[0], worksheets, current);
+                return match value {
+                    CellValue::Error(_) => eval_expr_in(&args[1], worksheets, current),
+                    other => other,
+                };
+            }
+            if name.eq_ignore_ascii_case("TEXT") && args.len() == 2 {
+                let value = eval_expr_in(&args[0], worksheets, current);
+                let code = eval_expr_in(&args[1], worksheets, current).display();
+                return CellValue::Text(super::formats::apply_format(&value, &code));
+            }
             // Criteria functions take ranges, not single values: resolve each
             // range against the worksheet it names before the legacy
             // single-worksheet dispatcher can flatten them (#2152).

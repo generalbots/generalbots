@@ -2,6 +2,13 @@
 
 use super::*;
 
+/// One plain completion attempt: provider failures stay in `content` or the
+/// outer error, while usage survives even when the payload is malformed.
+pub(crate) struct PlainLlmCall {
+    pub(crate) content: Result<String, String>,
+    pub(crate) usage: Option<LlmUsage>,
+}
+
 impl AgentLoop {
     pub(crate) async fn read_body_inner(
         resp: &mut reqwest::Response,
@@ -29,20 +36,26 @@ impl AgentLoop {
     }
 
     /// Plain (non-stream, no `tools`) fallback for providers that reject the
-    /// `tools` field (Issue #794).
+    /// `tools` field (Issue #794). The outer error is only a budget stop; HTTP
+    /// and payload failures stay in `content` so a billable malformed response
+    /// can still be metered with its provider usage (#4515).
     pub(crate) async fn call_llm_plain(
         &self,
+        run: &VibeRun,
         api_url: &str,
         api_key: &str,
         model: &str,
         system: &str,
         prompt: &str,
-    ) -> Result<(String, Option<LlmUsage>), String> {
+    ) -> Result<PlainLlmCall, LlmCallError> {
+        if self.budget_exceeded(run).await {
+            return Err(LlmCallError::BudgetReached);
+        }
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(LLM_REQUEST_TIMEOUT_SECS))
             .user_agent(LLM_USER_AGENT)
             .build()
-            .map_err(|e| format!("http client: {e}"))?;
+            .map_err(|e| LlmCallError::Failed(format!("http client: {e}")))?;
         let body = serde_json::json!({
             "model": model,
             "messages": [
@@ -59,18 +72,24 @@ impl AgentLoop {
             .json(&body)
             .send()
             .await
-            .map_err(|e| format!("HTTP request failed: {e}"))?;
+            .map_err(|e| LlmCallError::Failed(format!("HTTP request failed: {e}")))?;
         if !resp.status().is_success() {
             let status = resp.status();
             let text = resp.text().await.unwrap_or_else(|e| {
                 log::warn!("LLM response body unreadable: {e}");
                 String::new()
             });
-            return Err(format!("LLM returned status {status}: {text}"));
+            return Err(LlmCallError::Failed(format!(
+                "LLM returned status {status}: {text}"
+            )));
         }
-        let payload = self.read_body(resp).await?;
+        let payload = self
+            .read_body(resp)
+            .await
+            .map_err(LlmCallError::Failed)?;
         let usage = usage_from_payload(&payload);
-        Self::content_from_payload(&payload).map(|content| (content, usage))
+        let content = Self::content_from_payload(&payload);
+        Ok(PlainLlmCall { content, usage })
     }
 
     pub(crate) fn is_local_windows_llm(api_url: &str) -> bool {
@@ -249,41 +268,88 @@ impl AgentLoop {
         context: &mut crate::types::VibeContext,
         run: &VibeRun,
         cost_fallback_per_1m: f64,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), VerifyFailure> {
         let question = "Review the latest tool results for the requested change. Reply exactly VERIFIED or FAILED. A review of tool results is not a test execution.";
         let (model, api_key, api_url) = self.resolve_llm(run);
         let system = self.prompt_manager.system_prompt_for(run.use_case, &run.config.lang);
         let prompt = self.prompt_manager.compose_prompt(context, question);
         let started = std::time::Instant::now();
-        let (response, usage) = match self.call_llm_plain(&api_url, &api_key, &model, &system, &prompt).await {
-            Ok(result) => result,
-            Err(error) => {
+        let plain = match self
+            .call_llm_plain(run, &api_url, &api_key, &model, &system, &prompt)
+            .await
+        {
+            Ok(plain) => plain,
+            Err(LlmCallError::BudgetReached) => return Err(VerifyFailure::BudgetReached),
+            Err(LlmCallError::Failed(error)) => {
+                let latency = started.elapsed().as_millis() as u64;
                 warn!("Vibe run {} could not complete model review: {error}", run.run_id);
-                return Err("The model could not review the latest workspace change.");
+                self.record_llm_usage(
+                    run,
+                    &model,
+                    "workspace_review",
+                    None,
+                    cost_fallback_per_1m,
+                    latency,
+                    false,
+                    Some(error),
+                    &[("outcome", "provider_failure")],
+                )
+                .await;
+                return Err(VerifyFailure::Reason(
+                    "The model could not review the latest workspace change.",
+                ));
             }
         };
-        let verdict = Self::last_verdict(&response);
-        if let Some(usage) = usage {
-            self.telemetry.record_tool_call(ToolCallRecord {
-                run_id: run.run_id,
-                use_case: run.use_case,
-                tool_name: "llm/chat".to_string(),
-                latency_ms: started.elapsed().as_millis() as u64,
-                tokens: Some(usage.prompt_tokens.saturating_add(usage.completion_tokens)),
-                cost: estimate_llm_cost(&model, usage.prompt_tokens, usage.completion_tokens, cost_fallback_per_1m),
-                success: true,
-                error: None,
-                metadata: std::collections::HashMap::from([
-                    ("purpose".to_string(), "workspace_review".to_string()),
-                    ("input_tokens".to_string(), usage.prompt_tokens.to_string()),
-                    ("output_tokens".to_string(), usage.completion_tokens.to_string()),
-                ]),
-            }).await;
-        }
-        match verdict {
-            Some(true) => Ok(()),
-            Some(false) => Err("Model review rejected the latest workspace change. Inspect the last tool result in the run history."),
-            None => Err("Model review did not return an explicit verdict for the latest change."),
+        let latency = started.elapsed().as_millis() as u64;
+        let usage = plain.usage;
+        match plain.content {
+            Ok(response) => {
+                let verdict = Self::last_verdict(&response);
+                let verdict_label = match verdict {
+                    Some(true) => "verified",
+                    Some(false) => "rejected",
+                    None => "inconclusive",
+                };
+                self.record_llm_usage(
+                    run,
+                    &model,
+                    "workspace_review",
+                    usage,
+                    cost_fallback_per_1m,
+                    latency,
+                    true,
+                    None,
+                    &[("verdict", verdict_label)],
+                )
+                .await;
+                match verdict {
+                    Some(true) => Ok(()),
+                    Some(false) => Err(VerifyFailure::Reason(
+                        "Model review rejected the latest workspace change. Inspect the last tool result in the run history.",
+                    )),
+                    None => Err(VerifyFailure::Reason(
+                        "Model review did not return an explicit verdict for the latest change.",
+                    )),
+                }
+            }
+            Err(error) => {
+                warn!("Vibe run {} could not complete model review: {error}", run.run_id);
+                self.record_llm_usage(
+                    run,
+                    &model,
+                    "workspace_review",
+                    usage,
+                    cost_fallback_per_1m,
+                    latency,
+                    false,
+                    Some(error),
+                    &[("outcome", "malformed_response")],
+                )
+                .await;
+                Err(VerifyFailure::Reason(
+                    "The model could not review the latest workspace change.",
+                ))
+            }
         }
     }
 }
