@@ -95,9 +95,9 @@ impl super::Env {
     }
 
     pub fn select_card_group(&mut self, note_key: &str, value: &str) -> bool {
-        if self.card_for(note_key).is_none() {
-            return false;
-        }
+        // Group membership is independent of the current filter: the shipped
+        // store moves a note by key even when its card is hidden by the
+        // selected group, then re-renders the visible cards.
         let group = if value.is_empty() { None } else { Some(value) };
         self.group_move(note_key, group)
     }

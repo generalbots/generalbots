@@ -372,7 +372,7 @@ fn rollback_impact_catalogues_and_layout_contracts() -> Result<(), String> {
     );
     let html = suite("migration/migration.html")?;
     let impact_at = html.find("08f2_cutover_impact.js");
-    let safety_at = html.find("08_cutover_render_safety.js");
+    let safety_at = html.find("08f_cutover_render_safety.js");
     checks.ok(
         impact_at.is_some() && safety_at.is_some() && impact_at < safety_at,
         "assessment module loads before safety renderer",

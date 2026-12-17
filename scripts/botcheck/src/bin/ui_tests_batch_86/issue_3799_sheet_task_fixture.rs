@@ -50,8 +50,8 @@ fn issue_3799_sheet_task_fixture_contract_and_dialog_state() {
     require_text(&style, ".office-task__field-error", "field error style");
     require_text(&style, "min-block-size:44px", "44px touch targets");
     require_text(&fields, "window.GBOfficeTaskDialogFields", "fields module");
-    require_text(&fields, ".office-task__field", "field wrapper class");
-    require_text(&fields, ".office-task__field-error", "field error class");
+    require_text(&fields, "\"office-task__field\"", "field wrapper class");
+    require_text(&fields, "\"office-task__field-error\"", "field error class");
     require_text(&fields, "aria-invalid", "field invalid marker");
     require_text(&core, "root.className = \"office-task\";", "shared dialog shell class");
     require_text(&core, "root.setAttribute(\"role\", \"dialog\");", "dialog role");

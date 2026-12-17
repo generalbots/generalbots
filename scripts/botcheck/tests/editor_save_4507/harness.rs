@@ -285,6 +285,9 @@ globalThis.fetch = function (url, options) {
         path: pathMatch ? decodeURIComponent(pathMatch[1]) : "",
         body: options && options.body ? JSON.parse(options.body) : null
     };
+    if (!request.path && request.body && typeof request.body.path === "string") {
+        request.path = request.body.path;
+    }
     requests.push(request);
     if (!fetchHandler) throw new Error("no fetch handler for " + method + " " + url);
     return fetchHandler(request);

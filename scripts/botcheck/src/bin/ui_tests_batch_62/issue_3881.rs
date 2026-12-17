@@ -114,7 +114,7 @@ fn slides_insert_category_disarm_3881() {
         "a hidden Heading reached the network after the switch"
     );
     assert_ne!(
-        hub.status, "<slides-insert-status-inserting>",
+        hub.status, "<slides-insert-inserting>",
         "the hub claimed an insertion"
     );
     hub.close();

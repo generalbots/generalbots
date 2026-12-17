@@ -15,7 +15,7 @@ pub fn normalize_url(raw: &str, kind: &str) -> Option<String> {
     if value.starts_with("//") {
         value = format!("https:{value}");
     }
-    let scheme_re = regex(r"^([a-z][a-z0-9+.-]*):");
+    let scheme_re = regex(r"(?i)^([a-z][a-z0-9+.-]*):");
     let capture = scheme_re.captures(&value)?;
     let whole = capture.get(0)?.as_str().to_string();
     let scheme = capture.get(1)?.as_str().to_ascii_lowercase();

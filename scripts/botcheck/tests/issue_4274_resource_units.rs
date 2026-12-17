@@ -112,7 +112,7 @@ fn internal_unit_and_versioned_conversion_contract_is_documented() {
 
     assert_contains(&units, "percentage points", "internal unit documented");
     assert_contains(&units, "100.0` is one", "full-time percent documented");
-    assert_contains(&units, "MS Project XML stores ratios", "XML ratio boundary documented");
+    assert_contains(&units, "Microsoft Project XML stores ratios", "XML ratio boundary documented");
     assert_contains(&units, "never guessed from magnitude", "no magnitude heuristic");
     assert_contains(&units, "percent_from_xml_ratio", "XML ratio to percent");
     assert_contains(&units, "ratio_from_percent", "percent to XML ratio");

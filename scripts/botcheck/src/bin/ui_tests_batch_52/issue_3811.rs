@@ -91,7 +91,7 @@ fn docs_table_cell_paragraphs_survive_render_virtualize_sanitize_and_edit() {
     require_match(&imported, r"storage_docx_tables::.*push_table_html", "table renderer wired into docx storage");
     require_match(&read(open_rel), r"scan_paragraphs\(xml\)", "open path enumerates w:p");
     assert!(
-        read(scan_rel).contains("Piece::Text(\"<br>\".to_string())"),
+        read(scan_rel).contains("Piece::Text(wrap(\"<br>\".to_string(), format))"),
         "w:br inside cell paragraph becomes explicit line break"
     );
 

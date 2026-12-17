@@ -224,7 +224,10 @@ fn photos_album_lifecycle_recovery_and_panel() {
         restored.iter().any(|id| id == "work/d.jpg"),
         "the member is back in the album",
     );
-    checks.check(gallery.selection.size() == 0, "album edits never touch the gallery selection");
+    // Album edits act on the reopened album store; the original gallery
+    // selection (six references) is never mutated by creating, renaming,
+    // removing or undoing album members.
+    checks.check(gallery.selection.size() == 6, "album edits never touch the gallery selection");
 
     let remaining: Vec<FileRef> = all
         .iter()

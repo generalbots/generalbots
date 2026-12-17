@@ -1,8 +1,8 @@
-# General Bots Chrome Extension
+# General Bots Browser Extension
 
 <p align="center"><img src="../logo.svg" alt="General Bots" width="200"></p>
 
-A professional-grade Chrome extension developed by [generalbots.org](https://generalbots.org) that enhances WhatsApp Web with server-side message processing capabilities and UI improvements.
+A professional-grade browser extension for **Firefox** and **Brave**, developed by [generalbots.org](https://generalbots.org), that enhances WhatsApp Web with server-side message processing capabilities and UI improvements.
 
 ## Features
 
@@ -15,22 +15,39 @@ A professional-grade Chrome extension developed by [generalbots.org](https://gen
   (Kiro Free, NVIDIA NIM, LLM7.io, FreeAI, Free.ai, Pollinations, OpenRouter free models,
   Groq, Cerebras, Google Gemini and Mistral free tiers, plus any custom OpenAI-compatible API)
 
-## Installation
+## Download
 
-### Developer Mode Installation
+The CI workflow (`.github/workflows/botplugin.yml`) builds and publishes both packages on
+pushes to `main` (and on manual dispatch):
 
-1. Clone or download this repository
-2. Open Chrome and navigate to `chrome://extensions/`
-3. Enable "Developer mode" in the top-right corner
-4. Click "Load unpacked" and select the extension directory
+| Browser | Package | Download |
+|---------|---------|----------|
+| Firefox | Firefox add-on package `.xpi` (unsigned CI build) | [general-bots-botplugin-firefox.xpi](https://github.com/generalbots/generalbots/releases/download/botplugin-latest/general-bots-botplugin-firefox.xpi) |
+| Brave | Extension bundle `.zip` | [general-bots-botplugin-brave.zip](https://github.com/generalbots/generalbots/releases/download/botplugin-latest/general-bots-botplugin-brave.zip) |
+| Checksums | `SHA256SUMS` | [SHA256SUMS](https://github.com/generalbots/generalbots/releases/download/botplugin-latest/SHA256SUMS) |
 
-### Chrome Web Store Installation
+All builds are also attached to each CI run as the `general-bots-botplugin-firefox-brave`
+artifact. Build history: [Browser extension CI](https://github.com/generalbots/generalbots/actions/workflows/botplugin.yml).
 
-Publish the packed extension (`chrome://extensions` → "Pack extension") to the Chrome Web Store and link the listing here.
+### Firefox installation
+
+1. Download and save `general-bots-botplugin-firefox.xpi`.
+2. Open `about:debugging#/runtime/this-firefox`.
+3. Click **Load Temporary Add-on…** and select the downloaded `.xpi` file.
+
+The CI package is unsigned, so Firefox release builds load it as a temporary add-on.
+For a permanent install, sign the package through Mozilla Add-ons (AMO) or use Firefox
+Developer Edition/Nightly with signature enforcement disabled.
+
+### Brave installation
+
+1. Download `general-bots-botplugin-brave.zip` and extract it to a folder.
+2. Open `brave://extensions/` and enable **Developer mode**.
+3. Click **Load unpacked** and select the extracted folder.
 
 ## Configuration
 
-1. Click the General Bots icon in your Chrome toolbar
+1. Click the General Bots icon in your browser toolbar
 2. Enter your processing server URL
 3. Toggle message processing on/off
 4. Toggle contact list visibility
@@ -61,7 +78,7 @@ credentials, and announces the available models to the server.
    The extension connects to `/ws/free-router` on the General Bots server and executes
    requests from this browser, so each person spends only their own free quota/keys.
 
-Credentials stay in `chrome.storage.local` in the browser; the server stores only the linked
+Credentials stay in local extension storage in the browser; the server stores only the linked
 account status and the model catalog announced by the extension.
 
 ## Server API Requirements

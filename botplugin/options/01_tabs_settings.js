@@ -20,7 +20,6 @@ async function loadSettings() {
         gbServerUrl: "https://api.pragmatismo.com.br",
         instanceId: "",
         apiTimeout: 10000,
-        whatsappNumber: "",
         grammarCorrection: true,
         showPreview: true,
         correctionLanguage: "auto",
@@ -46,8 +45,6 @@ async function loadSettings() {
             items.instanceId;
         document.getElementById("api-timeout").value =
             items.apiTimeout;
-        document.getElementById("whatsapp-number").value =
-            items.whatsappNumber;
         document.getElementById("grammar-correction").checked =
             items.grammarCorrection;
         document.getElementById("show-preview").checked =

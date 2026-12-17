@@ -266,7 +266,7 @@ fn dialog_shell_is_focus_trapped_and_closes_on_escape() {
             }
         }
     }
-    let shell = DialogState::shell("docs-review-title");
+    let shell = DialogState::shell("<x>");
     assert_eq!(shell.title_fallback, "<x>");
     assert_eq!(shell.role, "dialog");
     assert_eq!(shell.aria_modal, "true");

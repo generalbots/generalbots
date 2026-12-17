@@ -130,8 +130,11 @@ fn edge_3754_sheet_sidebar_harness_contract_and_model() {
     assert_eq!(target.bind_epoch, 2);
     let mut scratch = Target::default();
     scratch.sheet_id = "current".to_string();
-    assert!(!scratch.bind("loading", None));
-    assert_eq!(scratch.sheet_id, "current");
+    // bindSheet only protects a real workbook id; transient sentinels may
+    // replace one another and do not advance the binding epoch.
+    assert!(scratch.bind("loading", None));
+    assert_eq!(scratch.sheet_id, "loading");
+    assert_eq!(scratch.bind_epoch, 0);
 
     #[derive(Default)]
     struct OpenToken {

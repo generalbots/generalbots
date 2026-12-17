@@ -232,9 +232,9 @@ impl NotepadExport {
     }
     fn scope_label(scope: &str) -> &'static str {
         if scope == "selection" {
-            "Texto selecionado"
+            "Selected text"
         } else {
-            "Nota inteira"
+            "Entire note"
         }
     }
     fn update_summary(&mut self) {
@@ -255,7 +255,7 @@ impl NotepadExport {
             trimmed.to_string()
         };
         self.summary = format!(
-            "Será exportado {} como {filename}",
+            "Will export {} as {filename}",
             Self::scope_label(scope)
         );
     }
@@ -319,7 +319,7 @@ impl NotepadExport {
         };
         if scope == "selection" && !snapshot.has_selection {
             self.export_status =
-                "Selecione um texto antes de exportar uma seleção.".to_string();
+                "Select text before exporting a selection.".to_string();
             self.entire_checked = true;
             self.selection_checked = false;
             self.update_summary();
@@ -339,7 +339,7 @@ impl NotepadExport {
         self.manual_hidden = false;
         self.manual_focused = true;
         self.export_status =
-            "O download direto não está disponível. Copie o texto exportado abaixo.".to_string();
+            "Direct download is unavailable. Copy the exported text below.".to_string();
     }
     pub fn download(&mut self) {
         let snapshot = match &self.snapshot {
@@ -353,7 +353,7 @@ impl NotepadExport {
         };
         if scope == "selection" && !snapshot.has_selection {
             self.export_status =
-                "Selecione um texto antes de exportar uma seleção.".to_string();
+                "Select text before exporting a selection.".to_string();
             return;
         }
         let text = if scope == "selection" {
@@ -383,7 +383,7 @@ impl NotepadExport {
             rel: "noopener".to_string(),
         });
         self.timers.push(url);
-        self.export_status = format!("Exportado {filename}");
+        self.export_status = format!("Exported {filename}");
         self.update_summary();
     }
     pub fn run_last_timer(&mut self) {

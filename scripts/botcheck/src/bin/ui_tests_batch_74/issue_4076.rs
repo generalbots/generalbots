@@ -33,17 +33,17 @@ fn calendar_slot_race_and_draft_recheck() {
     require_text(&free_slots, "function isCurrent(search)", "stale responses are ignored");
     require_text(&free_slots, "function criteriaChanged()", "editing criteria asks for a new search");
     require_text(&free_slots, "function checkDraft(", "draft recheck uses free-slots endpoint");
-    require_text(
-        &free_slots,
-        "calendar-free-slot-no-longer-free",
-        "draft recheck explains a lost window",
-    );
     let prompt = suite("calendar/modules/calendar-invite-prompt.js");
     require_text(&prompt, "CalendarFreeSlots.checkDraft", "quick create rechecks before saving");
     require_text(&prompt, "notify: \"never\"", "quick create never e-mails guests");
     require_text(&prompt, "attendees: []", "quick create has no attendees");
     require_text(&prompt, "function closeQuickCreate()", "successful save closes quick create");
     require_text(&prompt, "selectedAvailability", "availability rides with the draft");
+    require_text(
+        &prompt,
+        "calendar-free-slot-no-longer-free",
+        "draft recheck explains a lost window",
+    );
 
     let mut race = CalendarRace::new();
     race.open();

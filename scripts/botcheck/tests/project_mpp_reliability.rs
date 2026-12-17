@@ -198,7 +198,9 @@ fn native_import_builds_wbs_parents_in_preorder_and_uses_inclusive_fallback_fini
     assert!(import.contains(
         "while matches!(stack.last(), Some((stack_level, _)) if *stack_level >= level)"
     ));
-    assert!(import.contains("task.parent_id = stack.last().map(|(_, id)| *id);"));
+    assert!(import.contains(
+        "let parent = match task.parent_id {\n                Some(explicit) => Some(explicit),\n                None => stack.last().map(|(_, id)| *id),\n            };\n            task.parent_id = parent;"
+    ));
     assert!(!import.contains("parent_map.insert(task.outline_level, task.id)"));
 
     assert!(plan.contains("duration_days.saturating_sub(1)"));

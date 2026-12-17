@@ -46,7 +46,9 @@ fn notes_groups_stub_dom_harness_contract() {
             return;
         }
     };
-    assert_eq!(last.left, "712px", "free slot respects saved card bounds");
+    // The 220px card at x=496 reaches x=716, so the grid column at x=712 is
+    // blocked; the first free slot is the next column at x=944.
+    assert_eq!(last.left, "944px", "free slot respects saved card bounds");
     assert_eq!(last.top, "16px", "free slot starts on the first row");
 
     let coords = env.coords();

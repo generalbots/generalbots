@@ -78,7 +78,7 @@ fn effort_and_cost_report_partial_totals_and_currency() {
     assert!(!scheduler.contains("currency: \"USD\""));
     assert!(scheduler.contains("cost::calculate_cost"));
     assert!(ops.contains("draft.calendar.currency = trimmed"));
-    assert!(ops.contains("draft.calendar.currency = inputs.currency.clone()"));
+    assert!(ops.contains("draft.calendar.currency = draft.inputs.currency.clone()"));
 }
 
 #[test]
@@ -90,7 +90,7 @@ fn resource_constrained_dates_are_separate_from_dependency_dates() {
     assert!(resource.contains("member_base_capacity"));
     assert!(resource.contains("task_dates"));
     assert!(resource.contains("overload_hours"));
-    assert!(resource.contains("resource_constrained_finish"));
+    assert!(resource.contains("calculate_resource_schedule"));
     assert!(scheduler.contains("ResourceSchedule"));
     assert!(scheduler.contains("resource_schedule.finish"));
     assert!(scheduler.contains("resource_overload_hours: overload"));

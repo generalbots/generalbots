@@ -215,6 +215,7 @@ mod csrf_exemption_tests {
             "/webhook/telegram/acme",
             "/forms/contact",
             "/caldav/principal",
+            "/api/ai-accounts/free/pair",
         ] {
             assert!(manager.is_exempt_path(path), "{path} must stay exempt");
         }

@@ -45,14 +45,14 @@ fn page_delete_runs_one_transaction_and_checks_the_parent_delete() {
     let handlers = read("botserver/crates/botworkspaces/src/handlers_pages.rs");
     let delete = delete_page_source(&handlers);
 
-    contains(delete, "conn.transaction::<Uuid, WorkspacesError, _>", "single Diesel transaction");
+    contains(delete, ".transaction::<Uuid, WorkspacesError, _>", "single Diesel transaction");
     contains(delete, "map_err(|e| WorkspacesError::DbError(e.to_string()))?", "propagated DB error");
     excludes(delete, "log::warn!(\"failed to delete page", "ignored dependent cleanup failure");
     excludes(delete, "if let Err(e) = diesel::delete", "swallowed delete failure");
     contains(delete, "if deleted != 1 {", "parent delete must affect exactly one row");
     contains(delete, "return Err(WorkspacesError::PageNotFound);", "stale target rolls back");
     contains(delete, "Ok(workspace.id)", "commit returns the affected workspace");
-    let transaction = delete.find("conn.transaction::<Uuid").unwrap_or_default();
+    let transaction = delete.find(".transaction::<Uuid").unwrap_or_default();
     let delete_comment = delete.find("aiworkspace_comments::table").unwrap_or_default();
     let delete_parent = delete.find("aiworkspace_pages::id.eq(page_id)").unwrap_or_default();
     assert!(transaction < delete_comment, "transaction opens before dependent cleanup");
@@ -87,7 +87,7 @@ fn page_delete_acknowledges_completion_only_after_commit() {
     let commit = delete.find("})?;").unwrap_or_default();
     let trigger = delete.find("\"pageDeleted\"").unwrap_or_default();
     assert!(commit < trigger, "pageDeleted trigger is emitted only after commit");
-    contains(delete, "workspaceId: workspace_id", "trigger names the affected workspace");
+    contains(delete, "\"workspaceId\": workspace_id", "trigger names the affected workspace");
     contains(delete, "StatusCode::NO_CONTENT", "success remains 204 No Content");
 
     let html = read("botui/ui/suite/workspace/workspace.html");

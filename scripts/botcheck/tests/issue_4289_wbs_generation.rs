@@ -47,7 +47,7 @@ fn wbs_templates_carry_the_required_breakdown_and_gate_labels() {
     ] {
         assert!(types.contains(field), "PlanningTask is missing {field}");
     }
-    assert!(types.contains("pub struct TaskDependency"));
+    assert!(types.contains("pub struct PlanningDependency"));
     assert!(types.contains("pub predecessor_id: Uuid"));
     assert!(types.contains("pub dependency_type: DependencyType"));
 

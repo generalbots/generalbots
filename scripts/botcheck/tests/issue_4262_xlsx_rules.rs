@@ -45,7 +45,7 @@ fn validation_and_conditional_format_resolution_distinguish_sources() {
     assert_contains(&rules, "pub(crate) fn literal_list_values", "literal list helper");
     assert_contains(&rules, "literal_list_values(formula1)", "list_values only expands quoted literals");
     assert_contains(&rules, "value1: non_empty(formula1)", "validation keeps formula1/value1");
-    assert_contains(&rules, "allowed_values: list_values(&validation_type, formula1)", "literal allowed values at extraction");
+    assert_contains(&rules, "let allowed_values = list_values(&validation_type, formula1);", "literal allowed values at extraction");
     assert_contains(&rules, "stop_if_true: rule.stop_if_true()", "conditional stop-if-true retained");
     assert_contains(&rules, "priority,", "conditional priority retained");
     assert_absent(&rules, "Some(vec![formula1.to_string()])", "formula token is never a singleton literal");

@@ -200,7 +200,7 @@ fn plaid_sync_keeps_item_cursor_grants_atomic_restart_and_replay() {
     contains(&provider_sync, "sync_plaid_transactions", "provider sync wrapper");
     // Shared importer identity/checkpoint/correction evidence.
     contains(&model, "pub struct SourceKey", "stable source key");
-    contains(&feed, "staged.committed_runs.iter().any(|run| *run == self.run_id)", "replay deduplicated");
+    contains(&feed, "ledger.committed_runs.iter().any(|run| *run == self.run_id)", "replay deduplicated");
     contains(&feed, "if !self.complete", "incomplete page sequence rejected");
     contains(&feed, "if !consent_active", "revoked consent blocks checkpoint");
     contains(&feed, "let verified = summary.failed == 0;", "checkpoint advances only on verified commit");

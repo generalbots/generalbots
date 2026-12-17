@@ -32,7 +32,8 @@ fn scenarios_save_validation_round_trip_and_storage_failure() {
     require_text(&scenarios, "\"Cell “{ref}” is already in the list.\"", "duplicate ref message");
     require_text(&core, "localStorage.setItem(storageKey(), JSON.stringify(next));", "stored JSON");
     require_text(&core, "String(data.value) !== \"\"", "falsy values preserved");
-    require_text(&core, "Error(\"invalid reference: \" + ref)", "capture rejects invalid refs");
+    // Shipped capture() lives in the scenarios module (#3808) and rejects bad refs there.
+    require_text(&scenarios, "Error(\"invalid reference: \" + ref)", "capture rejects invalid refs");
 
     // 1. Save asks for name/description and starts from the selection.
     let mut env = Env::new();

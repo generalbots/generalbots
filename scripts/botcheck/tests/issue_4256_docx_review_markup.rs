@@ -69,7 +69,17 @@ fn final_view_import_keeps_insertions_and_excludes_deleted_ghost_text() {
     contains(&runs, "let mut deleted_depth = 0usize;", "runs deleted depth");
     contains(
         &runs,
-        "if name == \"w:del\" || name == \"w:moveFrom\" {",
+        "if name == \"w:ins\" || name == \"w:del\" || name == \"w:moveFrom\" || name == \"w:moveTo\" {",
+        "runs track revision wrappers",
+    );
+    contains(
+        &runs,
+        "let deleted = name == \"w:del\" || name == \"w:moveFrom\";",
+        "runs classify deleted revisions",
+    );
+    contains(
+        &runs,
+        "if deleted_depth > 0 {",
         "runs skip deleted revisions",
     );
 }

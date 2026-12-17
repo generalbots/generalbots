@@ -112,7 +112,15 @@ fn command_catalog_routes_planning_to_a_typed_draft_and_deep_link() {
     assert!(catalog.contains("PROJECT_DRAFT_ID_PARAM"));
     assert!(catalog.contains("key: \"draft_id\""));
     assert!(catalog.contains("(\"project\", &[PROJECT_DRAFT_ID_PARAM])"));
-    assert!(ops.contains("never emit a click per task"));
+    let ops_comment = ops
+        .replace("///", " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(
+        ops_comment.contains("never emit a click per task"),
+        "planning ops comment must forbid per-task click plans"
+    );
     assert!(catalog.contains("project.planning.draft (one structured operation"));
 
     let endpoints = read(

@@ -69,6 +69,21 @@ pub const SCENARIO_JS: &str = r####"
                 }));
             }, "did not confirm"]
         ];
+        function passThroughGet(handler) {
+            return function (url, method, body) {
+                if (method === "GET") {
+                    var match = /path=([^&]+)/.exec(url);
+                    var p = match ? decodeURIComponent(match[1]) : "";
+                    if (!Object.prototype.hasOwnProperty.call(__serverFiles, p)) {
+                        return Promise.resolve(jsonResponse(404, { success: false, error: "not found" }));
+                    }
+                    return Promise.resolve(jsonResponse(200, {
+                        success: true, path: p, project_id: "proj-1", content: __serverFiles[p]
+                    }));
+                }
+                return handler(url, method, body);
+            };
+        }
         for (var i = 0; i < cases.length; i++) {
             var entry = cases[i];
             var name = entry[0];
@@ -82,7 +97,7 @@ pub const SCENARIO_JS: &str = r####"
             __assert(__draft(path) && __draft(path).c === edited, name + ": draft saved before write");
             __notifications.length = 0;
             __states.length = 0;
-            __handler = entry[1];
+            __handler = passThroughGet(entry[1]);
             await E.saveBuffer(buffer, false);
             __assert(__serverFiles[path] === original, name + ": rejected write did not persist bytes");
             __assert(buffer.saved === original, name + ": old baseline kept");
@@ -117,7 +132,12 @@ pub const SCENARIO_JS: &str = r####"
         __edit(buffer, "clean\nmarker\n");
         __advanceTimers(500);
         __assert(__draft(path), "revert: draft exists before save");
-        __handler = function () {
+        __handler = function (url, method) {
+            if (method === "GET") {
+                return Promise.resolve(jsonResponse(200, {
+                    success: true, path: path, project_id: "proj-1", content: __serverFiles[path]
+                }));
+            }
             return Promise.resolve(jsonResponse(500, {
                 success: false, error: "HTTP 500", code: "workspace_io_failed", request_id: "req-revert"
             }));
@@ -142,6 +162,7 @@ pub const SCENARIO_JS: &str = r####"
             "revert: error state cleared");
         E.closeBuffer(buffer.path);
         __assert(!E.buffers[path], "revert: clean tab closes");
+        __handler = null;
     }
 
     async function editsDuringSaveStayUnsaved() {
@@ -190,6 +211,7 @@ pub const SCENARIO_JS: &str = r####"
         __assert(buffer.saved === "A-submitted+B", "inflight: baseline matches complete file");
         __assert(!__draft(path), "inflight: draft cleared after final save");
         E.closeBuffer(buffer.path);
+        __handler = null;
     }
 
     async function tabCloseAndIndependentDraft() {
@@ -216,6 +238,7 @@ pub const SCENARIO_JS: &str = r####"
         __revert(b);
         E.closeBuffer("b.md");
         __assert(!E.buffers["b.md"] && !__draft("b.md"), "tabs: clean b closes without draft");
+        __handler = null;
     }
 
     async function timeoutKeepsDraftAndRetrySucceeds() {
@@ -247,6 +270,7 @@ pub const SCENARIO_JS: &str = r####"
         __assert(__serverFiles[path] === "T1", "timeout: retry persisted bytes");
         __assert(buffer.saved === "T1" && !__draft(path), "timeout: retry cleared draft");
         E.closeBuffer(buffer.path);
+        __handler = null;
     }
 
     async function conflictKeepsDraftAndRetries() {
@@ -277,6 +301,7 @@ pub const SCENARIO_JS: &str = r####"
         __assert(!buffer.conflict && !__draft(path), "conflict: draft cleared with disk version");
         E.closeBuffer(buffer.path);
         __assert(!E.buffers[path], "conflict: clean tab closes");
+        __handler = null;
     }
 
     globalThis.__RUN_4508 = async function () {

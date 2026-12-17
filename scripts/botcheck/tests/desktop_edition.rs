@@ -118,6 +118,7 @@ fn desktop_catalog_is_derived_from_registry_and_packaging_manifest_matches() {
     assert_eq!(unique.len(), ids.len(), "duplicate registry app ids");
 
     let mut expected = BTreeMap::new();
+    let mut registry_by_id = BTreeMap::new();
     for app in &apps {
         assert!(!app.route.is_empty(), "registry app {} has no route", app.id);
         assert!(!app.icon.is_empty(), "registry app {} has no icon markup", app.id);
@@ -127,6 +128,7 @@ fn desktop_catalog_is_derived_from_registry_and_packaging_manifest_matches() {
             "registry app {} route target is missing: {target}",
             app.id
         );
+        registry_by_id.insert(app.id.clone(), app);
         if registry_eligible(app) {
             expected.insert(app.id.clone(), app);
         }
@@ -164,11 +166,24 @@ fn desktop_catalog_is_derived_from_registry_and_packaging_manifest_matches() {
         .map(|row| row.first().cloned().unwrap_or_default())
         .collect();
     assert_eq!(manifest.len(), manifest_ids.len(), "duplicate ids in desktop/linux/apps.tsv");
-    let expected_ids: BTreeSet<String> = expected.keys().cloned().collect();
+    let mut expected_ids: BTreeSet<String> = expected.keys().cloned().collect();
+    // #4385 — Banking is marked internal in the registry (general entry points
+    // open Integrations → Banking) but stays packaged and accepted by the
+    // single-instance host so legacy record deep links still resolve.
+    for deep_link in ["banking"] {
+        let app = registry_by_id
+            .get(deep_link)
+            .unwrap_or_else(|| panic!("expected deep-linkable app {deep_link} in registry"));
+        assert!(
+            app.internal || app.admin,
+            "{deep_link} is packaged outside launcher eligibility only while internal or admin"
+        );
+        expected_ids.insert(deep_link.to_string());
+    }
     assert_eq!(manifest_ids, expected_ids, "desktop/linux/apps.tsv drifted from registry policy");
     for row in &manifest {
         assert_eq!(row.len(), 4, "bad desktop/linux/apps.tsv row: {row:?}");
-        let app = expected.get(&row[0]).expect("manifest id exists in registry");
+        let app = registry_by_id.get(&row[0]).expect("manifest id exists in registry");
         assert_eq!(row[1], app.title, "title drift for {}", row[0]);
         assert_eq!(row[2], app.route, "route drift for {}", row[0]);
         assert_eq!(row[3], app.category, "category drift for {}", row[0]);

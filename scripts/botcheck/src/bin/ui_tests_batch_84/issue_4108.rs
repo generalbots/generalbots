@@ -57,7 +57,7 @@ fn edge_4108_hr_timeline_is_shared_and_date_aware() {
     require_text(&model, "function applyHandover", "handover model exported");
     require_text(&model, "function nextCheckin", "next check-in model exported");
     require_text(&model, "function filterEntries", "timeline filters exist");
-    require_text(&view, "loadTab", "timeline view loads tabs");
+    require_text(&view, "function openEvidence", "timeline view opens linked evidence tabs");
     require_text(&view, "timelineState", "timeline view exposes state");
     require_text(&view, "data-milestone", "timeline rows carry milestone ids");
     require_text(&view, "data-evidence-tab", "evidence exposes linked tab");

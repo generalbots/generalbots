@@ -80,7 +80,7 @@ fn selected_excerpt_and_whole_note_export_exactly() {
         "the selection gets a portable suggested filename"
     );
     assert!(
-        env.summary.contains("Texto selecionado")
+        env.summary.contains("Selected text")
             && env.summary.contains("turno-manha-selection.txt"),
         "the summary states the scope and filename"
     );
@@ -162,7 +162,7 @@ fn selected_excerpt_and_whole_note_export_exactly() {
         "an empty selection creates no object URL"
     );
     assert!(
-        env.export_status.contains("Selecione"),
+        env.export_status.contains("Select text"),
         "the refusal explains that text must be selected"
     );
 }
@@ -258,7 +258,7 @@ fn cancel_snapshot_failure_and_manual_fallback_contracts() {
         "the captured text is offered for manual copy"
     );
     assert!(
-        manual.export_status.contains("download direto"),
+        manual.export_status.contains("Direct download is unavailable"),
         "the manual fallback explains why direct download is unavailable"
     );
     assert_eq!(

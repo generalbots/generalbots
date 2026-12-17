@@ -17,8 +17,10 @@ fn chat_notes_source_exposes_bind_review_seed_and_remove() {
     let about = suite("chat/chat-ask-about.js");
     require_text(&about, "GBChatAskNotes", "review panel uses notes module");
     require_text(&about, "gb:entity-chat-handoff", "handoff event is consumed");
+    let present_chat = suite("slides/modules/91b_present_chat.js");
+    require_text(&present_chat, "notesKey", "presenter keeps notes bound to source");
     let present = suite("slides/modules/91c_present_notes_review.js");
-    require_text(&present, "notesKey", "presenter keeps notes bound to source");
+    require_text(&present, "stableId", "notes panel binds its snapshot to the slide identity");
 }
 
 #[test]

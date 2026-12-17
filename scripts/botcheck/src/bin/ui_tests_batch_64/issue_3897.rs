@@ -17,8 +17,10 @@ fn docs_modules_keep_page_setup_and_validation_contracts() {
     require_text(&layout, "docsTakePageSetup(article)", "marker consumption");
     require_text(&layout, "docs-layout-invalid-margin", "margin validation message");
     require_text(&layout, "docs-layout-margin-too-wide", "page aware message");
+    // #3897 moved applyPageSettings()/the style apply into the page-settings
+    // module, so the width assignment is part of that model's contract.
     require_match(
-        &layout,
+        &settings,
         r#"article\.style\.width = frame\.width \+ "px""#,
         "width apply",
     );

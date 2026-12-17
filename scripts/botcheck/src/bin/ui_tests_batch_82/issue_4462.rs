@@ -39,7 +39,16 @@ fn run_failure_reports_phase_and_keeps_retry_state() {
     require_text(&lifecycle, "ErrorSanitizer::production()", "VM failures are stored sanitized");
     let reap = read("botserver/crates/botvibe/src/vm_lifecycle/reap.rs");
     require_text(&reap, "existed_before", "first-provision failure distinguishes new instances");
-    require_text(&reap, "remove partial VM", "newly created partial instances are released on failure");
+    require_text(
+        &reap,
+        "if !existed_before {",
+        "newly created partial instances are released on failure",
+    );
+    require_text(
+        &reap,
+        "self.linux_delete(&inst.container_name)",
+        "newly created partial instances are deleted on failure",
+    );
 }
 
 #[test]
@@ -52,7 +61,7 @@ fn run_failure_ui_stays_on_project_and_offers_retry() {
     require_text(&shared, "vibe-run-failed-status", "failure text is localized");
     require_text(&shared, "Press Run to retry", "failure text offers the existing Run retry path");
     require_text(&status, "error.phase = (data && data.phase) || \"provision\"", "Run error carries backend phase");
-    require_text(&chat_info, "showRunFailure(projectName, error)", "Run failure displays the phase");
+    require_text(&chat_info, "showRunFailure(projectName, error, projectId)", "Run failure displays the phase");
     assert!(
         !chat_info.contains("workspaceServeUrl"),
         "Run failure must not fall back to a static workspace preview"

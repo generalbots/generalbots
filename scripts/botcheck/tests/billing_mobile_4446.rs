@@ -290,7 +290,7 @@ fn compact_css_labels_rows_and_keyboard_reachability_keep_desktop_grid(
     assert_contains(&css, ".line-field-label {\n    display: none;", "desktop hides compact labels");
     assert_contains(&css, ".line-item-remove-label {\n    display: none;", "desktop hides remove text");
     assert_contains(&css, ".line-field-label {\n        display: block;", "compact shows field labels");
-    assert_contains(&css, ".line-items-header {\n        display: none;", "compact hides shared header");
+    assert_contains(&css, ".line-items-header { display: none; }", "compact hides shared header");
     assert_contains(&css, "grid-template-columns: minmax(0, 1fr);", "compact rows stay one column");
     assert_contains(&css, "border-radius: var(--id-radius-sm);", "compact row card radius");
     assert_contains(&css, "gap: 12px;", "compact row separation");

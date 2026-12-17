@@ -191,7 +191,8 @@ fn photos_mounts_after_load_ready_state_complete() {
     }
     require_text(&html, "id=\"photosGrid\"", "photos grid marker present");
     require_text(&src, "function bootPhotos()", "boot function");
-    require_text(&src, "window.GBPhotos = {", "photos api export");
+    require_text(&src, "root.gbPhotos = {", "photos api surface");
+    require_text(&src, "window.GBPhotos = root.gbPhotos;", "photos api export");
 }
 
 #[test]
@@ -219,7 +220,7 @@ fn photos_hostile_input_as_text_no_unescaped_filenames() {
         "photos should escape hostile filenames/input"
     );
     require_text(&src, "function escapeHtml(value)", "escape helper present");
-    require_text(&src, ".replace(/&/g, \"&amp&\")", "escapes ampersand");
+    require_text(&src, ".replace(/&/g, \"&amp;\")", "escapes ampersand");
     require_text(&src, ".replace(/</g, \"&lt;\")", "escapes less-than");
     require_text(&src, ".replace(/>/g, \"&gt;\")", "escapes greater-than");
     assert_eq!(

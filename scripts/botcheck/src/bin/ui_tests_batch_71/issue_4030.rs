@@ -17,7 +17,7 @@ fn notes_groups_acceptance_journey() {
     require_text(&source, "function dissolve(id)", "group dissolve exists");
     require_text(
         &source,
-        "Filtering never rewrites coordinates or text",
+        "filtering never rewrites coordinates or text.",
         "filtering contract is documented in the module",
     );
     let editor_source = super::support::suite("notes/modules/18b_group_editor.js");

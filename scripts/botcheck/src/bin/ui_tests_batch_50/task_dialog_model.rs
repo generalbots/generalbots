@@ -254,7 +254,9 @@ impl TaskDialog {
     }
 
     pub(crate) fn escape(&mut self) -> Option<()> {
-        self.cancel()
+        // Escape dismisses like Cancel and resolves without a result (null in JS).
+        let _ = self.cancel();
+        None
     }
 
     pub(crate) fn click_cancel(&mut self) -> Option<TaskResult> {

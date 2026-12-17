@@ -165,19 +165,19 @@ fn unreadable_inputs_stay_named_refusals_and_mapping_is_disclosed() {
     let plan = read("botserver/crates/botproject/src/import/mpp_plan.rs");
     let production = plan.split("#[cfg(test)]").next().unwrap_or("");
 
-    for message in [
-        "MPP_UNSUPPORTED_MESSAGE",
-        "MPP_PASSWORD_MESSAGE",
-        "MPP_NOT_COMPOUND_MESSAGE",
-        "MPP_TRUNCATED_MESSAGE",
-        "MPP_PARSE_FAILED_MESSAGE",
+    for (message, recovery) in [
+        ("MPP_UNSUPPORTED_MESSAGE", "File > Save As > XML"),
+        ("MPP_PASSWORD_MESSAGE", "save it as XML"),
+        ("MPP_NOT_COMPOUND_MESSAGE", "File > Save As > XML"),
+        ("MPP_TRUNCATED_MESSAGE", "File > Save As > XML"),
+        ("MPP_PARSE_FAILED_MESSAGE", "File > Save As > XML"),
     ] {
         let line = importer
             .lines()
             .find(|line| line.contains(message))
             .unwrap_or_else(|| panic!("missing {message}"));
         assert!(line.contains("No project was created"), "{message}");
-        assert!(line.contains("File > Save As > XML"), "{message}");
+        assert!(line.contains(recovery), "{message}");
     }
     assert!(importer.contains("Err(MppError::Malformed(_)) | Err(MppError::MissingStream(_))"));
 

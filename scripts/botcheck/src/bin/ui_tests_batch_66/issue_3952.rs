@@ -56,7 +56,7 @@ fn compact_mail_toolbar_layout_contract() -> Result<(), String> {
     let wide = View {
         width: 1363.0,
         height: 936.0,
-        container_width: 641.0,
+        container_width: 721.0,
     };
     let mut failures = Vec::new();
 
@@ -266,9 +266,11 @@ fn compact_mail_toolbar_layout_contract() -> Result<(), String> {
             ".mail-mobile-actions",
         ],
     )?;
+    // #3680/#4502: the Mail shell container is at most 720px in a compact
+    // window, so the drawer toggle stays in the visible toolbar there.
     note(
-        value(&mobile_actions, "display") == "none",
-        "550px desk surface does not duplicate the phone drawer toggle",
+        value(&mobile_actions, "display") == "flex",
+        "550px compact shell keeps the mailbox drawer toggle visible",
         &mut failures,
     );
 
@@ -345,6 +347,19 @@ fn compact_mail_toolbar_layout_contract() -> Result<(), String> {
         "the wrap is container-scoped, not a permanent tall toolbar",
         &mut failures,
     );
+    let wide_mobile = resolve(
+        &rules,
+        &wide,
+        &[
+            ".mail-toolbar .mail-mobile-actions",
+            ".mail-mobile-actions",
+        ],
+    )?;
+    note(
+        value(&wide_mobile, "display") == "none",
+        "above the compact shell threshold the phone drawer toggle is hidden",
+        &mut failures,
+    );
     let wide_button = resolve(
         &rules,
         &wide,
@@ -356,7 +371,7 @@ fn compact_mail_toolbar_layout_contract() -> Result<(), String> {
     note_eq(
         px(value(&wide_button, "width")),
         Some(30.0),
-        "above 640px the dense 30px desk target returns",
+        "above 720px the dense 30px desk target returns",
         &mut failures,
     );
 

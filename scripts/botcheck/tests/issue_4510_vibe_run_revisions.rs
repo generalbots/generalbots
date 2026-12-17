@@ -233,8 +233,15 @@ fn typed_project_lockfile_removal_changes_dependency_cache_key() {
     ];
     let nested_plan = node_dependency_at(&nested, "web/package.json")
         .unwrap_or_else(|| panic!("missing nested plan"));
+    let nested_without_lock = vec![source(
+        "web/package.json",
+        r#"{"dependencies":{"typescript":"5.4.0"}}"#,
+    )];
+    let nested_no_lock = node_dependency_at(&nested_without_lock, "web/package.json")
+        .unwrap_or_else(|| panic!("missing nested plan without lockfile"));
     assert!(nested_plan.has_lockfile);
-    assert_ne!(nested_plan.key, first.key);
+    assert!(!nested_no_lock.has_lockfile);
+    assert_ne!(nested_plan.key, nested_no_lock.key);
 }
 
 #[test]

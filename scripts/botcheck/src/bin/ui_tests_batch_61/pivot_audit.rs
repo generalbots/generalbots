@@ -167,7 +167,7 @@ fn sparse_engine_keys_subtotals_and_progress_are_bounded() {
     require_text(&engine, "function nullMap() { return Object.create(null); }", "engine maps avoid prototype keys");
     require_text(&engine, "function idKey(parts) { return JSON.stringify(parts); }", "internal keys are structured");
     require_text(&engine, "idKey([\"c\", rk, ck, m])", "cell accumulator key is collision-free");
-    require_text(&engine, "var subtotalCells = nullMap()", "per-column subtotal accumulator is exposed");
+    require_text(&engine, "var subtotals = nullMap(), subtotalCells = nullMap();", "per-column subtotal accumulator is exposed");
     require_text(&engine, "subCellAcc", "subtotal cells aggregate per column");
     require_text(&engine, "prefixSeen[prefix] === prefixTotals[prefix]", "subtotal entries are emitted once per group");
     require_absent(&engine, "entries.sort(function", "definition sort order is preserved for subtotal rows");
@@ -192,9 +192,10 @@ fn preview_renders_subtotals_pages_and_clamps_bounds() {
     require_absent(&preview, "entry.subtotal ? null : measureValueAt", "subtotal cells are not forced blank");
     require_text(&preview, "state.pageRow = Math.max(0, Math.min(state.pageRow || 0, rowPages - 1))", "row page clamps");
     require_text(&preview, "state.pageCol = Math.max(0, Math.min(state.pageCol || 0, colPages - 1))", "column page clamps");
-    require_text(&preview, "Math.min(100, pct)", "progress percentage is clamped");
     require_text(&preview, "var colValues = result.colTotalValues[colKey] || [];", "column totals are guarded");
     require_text(&preview, "(state.definition.showRowTotals ? measures.length : 0)", "empty row spans totals");
+    let dialog = pivot_dialog();
+    require_text(&dialog, "pct = Math.max(0, Math.min(100, pct));", "progress percentage is clamped");
     let shell = pivot_shell();
     require_text(&shell, "preview.rows.slice(1)", "source preview does not repeat its header row");
     require_before(&shell, "renderSourcePreview(modal);", "if (state.fieldsCollapsed)", "source preview updates while collapsed");

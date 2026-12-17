@@ -9,7 +9,7 @@ pub const SOURCE_IDS: [&str; 3] = ["internal", "github", "import"];
 fn frameworks_for(kind: &str) -> Vec<&'static str> {
     match kind {
         "website" => vec!["htmx"],
-        "apps" => vec!["node", "python"],
+        "apps" => vec!["node", "python", "rust"],
         _ => Vec::new(),
     }
 }

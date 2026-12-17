@@ -764,7 +764,12 @@
     if (!server) throw new Error("Set the General Bots server URL first.");
     var response = await fetch(toHttpBase(server) + "/api/ai-accounts/free/pair", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        // Stateless pairing request: the one-time code is the credential.
+        Authorization: "Bearer free-router-pairing"
+      },
       body: JSON.stringify({ code: String(code || "").trim() })
     });
     var text = await response.text();
@@ -774,7 +779,11 @@
       throw new Error(extractError(text) || ("Pairing failed (" + response.status + ")"));
     }
     if (!data.access_token) throw new Error("The server did not return a pairing token.");
-    var patch = { authToken: data.access_token };
+    var patch = {
+      authToken: data.access_token,
+      authenticated: true,
+      authPending: false
+    };
     if (serverOverride) patch.llmRouterServerUrl = server;
     await new Promise(function (resolve) { chrome.storage.sync.set(patch, resolve); });
     updateStatus({ pairedEmail: data.email || "", lastError: "" });

@@ -20,7 +20,7 @@ fn issue_4134_notes_add_after_share_offline() -> Result<(), String> {
     for needle in [
         "function merge(notes)",
         "function flush(post, onCreated, onError)",
-        "pending: pending, merge: merge, forget: forget, flush: flush",
+        "pending: pending,\n    merge: merge,\n    forget: forget,\n    flush: flush,",
     ] {
         require_text(&pending, needle, "notes pending queue source contract")?;
     }

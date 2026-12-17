@@ -158,7 +158,8 @@ fn connection_metadata_never_labels_legacy_timestamps_as_verified() {
         contains(&handlers, needle, "connection exposes persisted banking sync state");
     }
     let state = read("botui/ui/suite/integrations/modules/01_state.js");
-    absent(&state, "record.last_sync_at", "legacy last_sync_at is not promoted to verified");
+    let state_without_attempt = state.replace("record.last_sync_attempt_at", "");
+    absent(&state_without_attempt, "record.last_sync_at", "legacy last_sync_at is not promoted to verified");
     absent(&state, "record.last_verified_at", "ambiguous timestamp is not promoted to verified");
     contains(&state, "record.last_verified_sync_at", "explicit verified timestamp is read");
     contains(&state, "record.last_sync_outcome", "connection sync outcome is parsed");

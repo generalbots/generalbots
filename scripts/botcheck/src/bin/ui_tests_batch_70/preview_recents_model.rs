@@ -44,11 +44,21 @@ impl Default for PreviewState {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct PreparedOptions {
     pub zoom: f64,
     pub fit: bool,
     pub scroll_top: i32,
+}
+
+impl Default for PreparedOptions {
+    fn default() -> Self {
+        Self {
+            zoom: 1.0,
+            fit: true,
+            scroll_top: 0,
+        }
+    }
 }
 
 fn djb2_base36(value: &str) -> String {

@@ -85,6 +85,7 @@ mod tests {
             self.puts.push(requested);
             match self.mode {
                 ProgressMode::Ok => {
+                    self.server_pct = requested;
                     self.current_pct = requested;
                     self.set_slider(requested);
                     self.set_feedback(format!("Progress saved: {requested}%."), "success", None);
@@ -185,9 +186,11 @@ mod tests {
             "async function updateTaskProgress(taskId, pct)",
             "fetch(`/api/tasks/${taskId}/progress`",
             "method: 'PUT'",
-            "body: JSON.stringify({ percent_complete: requested })",
+            "projectMutationBody({ percent_complete: requested })",
+            "body: JSON.stringify(body)",
             "if (taskProgressEditSeq[String(taskId)] !== seq) return;",
-            "if (!resp.ok) throw new Error('HTTP ' + resp.status);",
+            "throw new Error('HTTP ' + resp.status);",
+            "throw new Error(projectConflictMessage(data));",
             "commitTaskProgress(taskId, requested);",
             "loadProjectData(currentProjectId);",
             "'Progress saved: ' + requested + '%.'",

@@ -71,7 +71,7 @@ fn transfer_uses_one_branch_scoped_transaction_and_ordered_locks() {
     contains(&transfer, "if !target.is_available()", "availability re-checked under lock");
     contains(&transfer, "if locked.agent_id != expected.agent_id", "current owner re-checked under lock");
     let owner_check = index_of(&transfer, "if locked.agent_id != expected.agent_id", "owner re-check");
-    let load_update = index_of(&transfer, "set_agent_load(&mut conn", "load update");
+    let load_update = index_of(&transfer, "set_agent_load(tx", "load update");
     assert!(owner_check < load_update, "stale owner conflicts before any load changes");
     let availability_check = index_of(&transfer, "target.is_available()", "availability check");
     assert!(availability_check < load_update, "availability is checked before the owner or load changes");
@@ -91,8 +91,8 @@ fn transfer_writes_both_loads_queue_and_event_before_commit_or_rolls_back() {
         "if previous_owner != Some(target.id)",
         "let event_id = assign(",
     );
-    contains(&move_block, "set_agent_load(&mut conn, actor.branch_id, previous_owner, -1)?", "source load decrement");
-    contains(&move_block, "set_agent_load(&mut conn, actor.branch_id, Some(target.id), 1)?", "target load increment");
+    contains(&move_block, "set_agent_load(tx, actor.branch_id, previous_owner, -1)?", "source load decrement");
+    contains(&move_block, "set_agent_load(tx, actor.branch_id, Some(target.id), 1)?", "target load increment");
 
     contains(&transfer, "UPDATE handoff_queue SET status = 'assigned'", "queue update remains in place");
     contains(&transfer, "AND agent_id IS NOT DISTINCT FROM $4", "queue update matches the locked original owner");
@@ -103,7 +103,7 @@ fn transfer_writes_both_loads_queue_and_event_before_commit_or_rolls_back() {
     let event_append = index_of(&transfer, "append_event(conn, id, \"transferred\"", "event append");
     assert!(update_check < event_append, "the event is appended only after the intended queue update");
     let assign_call = index_of(&transfer, "let event_id = assign(", "assign call");
-    let committed_read = index_of(&transfer, "let updated = load_queue(&mut conn, actor.branch_id, id)", "committed entry read");
+    let committed_read = index_of(&transfer, "let updated = load_queue(tx, actor.branch_id, id)", "committed entry read");
     assert!(assign_call < committed_read, "the response entry is read after the queue and event writes");
     contains(&transfer, "impl From<diesel::result::Error> for TransferError", "diesel errors roll back through the transaction");
 
@@ -140,10 +140,14 @@ fn same_owner_retry_is_noop_and_conflict_refresh_keeps_drafts() {
     );
     contains(&success, "if (transferDrafts.get(id) === sent) transferDrafts.delete(id);", "success clears only the submitted conversation draft");
 
-    let conflict = between(&ownership, "} catch (error) {", "} finally {");
+    let conflict = between(
+        &ownership,
+        "} catch (error) {\n            if (dialog.scope",
+        "} finally {",
+    );
     contains(&conflict, "if (error && error.status === 409) await refreshOwner(id);", "conflict refreshes the current owner");
     excludes(&conflict, "transferDrafts.delete", "conflict never clears a draft");
     excludes(&conflict, "transferDrafts.clear", "conflict never clears other conversations' drafts");
     contains(&ownership, "const transferDrafts = new Map();", "drafts are kept per conversation");
-    contains(&ownership, "transferPending.has(id)", "a pending transfer blocks duplicate retries");
+    contains(&ownership, "transferPending.has(dialog.id)", "a pending transfer blocks duplicate retries");
 }

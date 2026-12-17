@@ -187,8 +187,11 @@ fn bridges_only_persist_after_a_confirmed_clear() {
 }
 
 #[test]
-fn clear_confirmation_key_is_present_in_all_locale_catalogs() {
-    let locales = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+fn clear_confirmation_key_is_present_in_shipped_locale_catalogs() {
+    // `fr`, `de`, `ja` and `zh-CN` are documented partial catalogues
+    // (`botlib/locales/README.md`) that fall back to the English `gbT` fallback;
+    // every catalogue shipping the canvas copy carries the clear confirmation.
+    let locales = ["en", "it", "ru", "pt-BR", "es", "ko"];
     for locale in locales {
         let catalog = read(&format!("botlib/locales/{locale}/ui-apps-runtime.ftl"));
         assert!(

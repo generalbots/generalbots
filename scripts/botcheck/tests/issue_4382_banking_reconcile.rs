@@ -60,7 +60,7 @@ fn reconcile_run_reads_real_statement_rows_in_the_reporting_window() {
     let evidence = read("botserver/crates/botbanking/src/reconcile_evidence.rs");
     for needle in [
         "reporting_window",
-        "start-inclusive",
+        "Start-inclusive",
         "end-exclusive",
         "validate_match_pair",
         "summarize_verified",

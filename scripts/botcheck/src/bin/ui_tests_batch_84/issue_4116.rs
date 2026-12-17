@@ -259,7 +259,7 @@ fn edge_4116_resume_review_revisions_scope_and_catalogs() {
         r"(?s)\[data-resume-review\] \.gb-mig-cutover-list-item \{\s*\n\s*overflow-wrap: anywhere;",
         "localized counts wrap inside panel",
     );
-    for name in ["07e2_resume_review.js", "07_exec_controls.js", "07g2_exec_template.js"] {
+    for name in ["07e2_resume_review.js", "07e_exec_controls.js", "07g2_exec_template.js"] {
         let source = read(&format!("botui/ui/suite/migration/modules/{name}"));
         assert!(source.lines().count() < 450, "{name} exceeds 450 lines");
     }

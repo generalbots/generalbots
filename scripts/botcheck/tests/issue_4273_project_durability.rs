@@ -121,7 +121,7 @@ fn imports_and_edits_are_idempotent_revision_checked_and_acknowledged_only_after
     contains(&tracking_handler, "set_project_status_date_durable(project_id, req.status_date, req.base_revision)", "status date checked");
     contains(&tracking_handler, "update_task_tracking_durable(task.project_id, task_id, &req, req.base_revision)", "actuals checked");
     contains(&tracking_handler, "reschedule_remaining_work_durable(", "reschedule checked");
-    contains(&tracking_handler, "TrackingServiceError::Storage(error) => Err(store_error(error))", "tracking storage errors surfaced");
+    contains(&tracking_handler, "Err(crate::service::TrackingServiceError::Storage(error)) => Err(store_error(error))", "tracking storage errors surfaced");
 
     contains(&forbidden, "create_task_durable(task, req.base_revision)", "task insert checked");
     contains(&forbidden, "update_project_durable(project, req.base_revision)", "project status/update checked");

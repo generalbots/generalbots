@@ -106,7 +106,7 @@ fn edge_4158_sheet_export_menu_contract_and_placement() {
     assert_eq!(format!("{workbook_name}.{}", "xlsx"), "GB-QA-Eric-mobile-XLSX.xlsx");
     assert_eq!(format!("{workbook_name}.{}", "pdf"), "GB-QA-Eric-mobile-XLSX.pdf");
     require_match(&export, r"isExportableId\(String\(bound", "valid workbook binding");
-    require_text(&export, "if (jobStillBound(job))", "stale response guard");
+    require_text(&export, "if (!jobStillBound(job)) {", "stale response guard");
 
     // Ten locale catalogs define both keys with translated values.
     for locale in LOCALES {

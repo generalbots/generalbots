@@ -70,7 +70,7 @@ fn photos_4367_selection_albums_and_originals_contract() {
         .unwrap_or("");
     absent(hide_review, "createAlbum", "closing review must not create an album");
     contains(&panel, "var album = panel.createAlbum(", "save is the only album creation path");
-    contains(&panel, "window.GBPhotosLightbox.open({ path: member.path, name: member.name, trigger: row });",
+    contains(&panel, "root.gbPhotosLightbox.open({ path: member.path, name: member.name, trigger: row });",
         "album preview opens the member's original path");
 
     // Remove + Undo restore membership without touching Drive files.
@@ -94,7 +94,7 @@ fn photos_4367_selection_albums_and_originals_contract() {
     ] {
         absent(&source, forbidden, "photos must not mutate Drive files");
     }
-    contains(&photos, "window.GBPhotosGallery.resetChecks();", "refresh rebuilds tile checkboxes");
+    contains(&photos, "root.gbPhotosGallery.resetChecks();", "refresh rebuilds tile checkboxes");
     contains(&markup, "id=\"photosReviewPanel\"", "review panel markup");
     contains(&markup, "id=\"photosAlbumSave\"", "album save control");
 }
@@ -232,7 +232,7 @@ fn integrations_4370_discovery_and_connection_status_contract() {
     contains(&render, "var actionText = provider.actions.map(function (action) {", "search indexes actions");
     contains(&render, "[action.name, action.label, action.verb, action.summary].join(\" \");",
         "search action fields");
-    contains(&render, "var haystack = [provider.name, provider.id, provider.category, provider.module, provider.strategy, actionText]",
+    contains(&render, "var haystack = [provider.name, provider.id, provider.category,\n            namespace.categoryLabel(provider.category, provider.category),\n            provider.module, provider.strategy, actionText]",
         "search provider and action text");
     contains(&render, "\"The provider service answered but returned no providers. Refresh to try again;",
         "empty catalog distinguished from failure");
@@ -261,7 +261,7 @@ fn integrations_4370_discovery_and_connection_status_contract() {
     // Connection test results belong only to the initiating connection id.
     contains(&events_a, "namespace.testConnection = async function (root, connectionId, button)",
         "test connection action");
-    contains(&events_a, "if (row.id !== connectionId) return;", "test updates only initiating connection");
+    contains(&events_a, "if (row.id !== connectionId) return row;", "test updates only initiating connection");
     contains(&diagnostics, "namespace.saveTestDiagnostic = function (connectionId, detail)",
         "diagnostics stored per connection");
     contains(&diagnostics, "store[connectionId] = Object.assign({}, detail, { at: Date.now() });",

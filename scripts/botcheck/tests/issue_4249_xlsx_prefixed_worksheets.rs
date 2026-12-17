@@ -145,7 +145,7 @@ fn passthrough_shared_strings_and_workbook_parts_stay_namespace_aware() {
     for contract in [
         "if binding.is_new",
         "fresh_worksheet_xml()",
-        "xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"",
+        "xmlns=\\\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\\\"",
     ] {
         assert_contains(&passthrough, contract, "passthrough");
     }
@@ -187,8 +187,23 @@ fn passthrough_shared_strings_and_workbook_parts_stay_namespace_aware() {
     assert_contains(&rename, "XmlScanner::new(xml)", "rename scanner");
     assert_contains(
         &rename,
-        "is_spreadsheet_tag(&tag, \"f\") || is_spreadsheet_tag(&tag, \"formula\")",
-        "rename formula scan",
+        "fn is_worksheet_formula_tag(tag: &XmlTag) -> bool",
+        "rename formula classifier",
+    );
+    assert_contains(
+        &rename,
+        "PartKind::Worksheet => is_worksheet_formula_tag(&tag)",
+        "rename worksheet formula dispatch",
+    );
+    assert_contains(
+        &rename,
+        "\"formula\" => is_spreadsheet_tag(tag, \"formula\")",
+        "rename formula element scan",
+    );
+    assert_contains(
+        &rename,
+        "is_spreadsheet_tag(tag, \"f\")",
+        "rename f element scan",
     );
 }
 

@@ -166,6 +166,11 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     },
     ApiEndpoint {
         method: "GET",
+        path: "/api/reports/billing/receipts",
+        summary: "registered in crates/botanalytics/src/reports/billing_payments.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
         path: "/api/reports/billing/revenue",
         summary: "registered in crates/botanalytics/src/reports.rs",
     },

@@ -145,7 +145,7 @@ fn redact(text: &str) -> (String, usize) {
     let mut value = text.to_string();
     let mut count = 0usize;
     let rules: [(&str, &str); 6] = [
-        (r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[EMAIL]"),
+        (r"(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[EMAIL]"),
         (r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b", "[CPF]"),
         (r"\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b", "[CNPJ]"),
         (r"\b(?:\d[ -]*?){13,19}\b", "[CARD]"),
@@ -209,7 +209,7 @@ fn edge_4159_bus_catalog_semantics_and_exclusions() {
     require_text(&tools, "parseSlash: parseSlash", "slash parser exported");
     require_text(&wizard, "window.GB.fieldWizard = API;", "wizard adapter loaded");
     require_text(&bus, "window.GB.ai.transform = transform;", "transform bus exported");
-    require_text(&catalog, "if (/password|one-time-code|otp|secret|token/.test(meta)) return \"secret\";", "secret metadata");
+    require_text(&catalog, "if (/password|one-time-code|otp|2fa|secret|token/.test(meta)) return \"secret\";", "secret metadata");
     require_text(&catalog, "if (/cpf|cnpj|tax|ssn|passport", "identifier metadata");
     require_text(&catalog, "if (type === \"search\" || tag === \"textarea\"", "textarea prose default");
     require_text(&catalog, "Semantics come from declarative metadata", "metadata only comment");
@@ -318,7 +318,7 @@ fn edge_4159_scope_slash_redaction_and_policy_models() {
     require_text(&provenance, "if (data.accepted !== true) return null;", "pending never recorded");
     require_text(&provenance, "beforeHash: hash(before),", "before hash");
     require_text(&provenance, "content: data.contentLogging === true ? { before: before, after: after } : null,", "content opt-in");
-    require_text(&provenance, "revertedAt: now();", "revert stamped");
+    require_text(&provenance, "rows[i].revertedAt = now();", "revert stamped");
     require_text(&provenance, "function exportAudit()", "audit export");
     let hash = |text: &str| {
         let mut h: u32 = 0x811c9dc5;
@@ -349,7 +349,7 @@ fn edge_4159_scope_slash_redaction_and_policy_models() {
     require_text(&adapters, "return [\"summarize\", \"explain\", \"task\", \"email\", \"issue\", \"copy-markdown\"];", "brush actions");
     require_text(&ghost_module, "if (field.getAttribute && field.getAttribute(\"data-gb-ghost\") === \"on\") return true;", "ghost per-field opt-in");
     require_text(&ghost_module, "node.className = \"gb-field-wizard-ghost gb-field-ghost\";", "ghost class");
-    require_text(&wizard, "anchor.setAttribute(\"aria-haspopup\", \"menu\");", "anchor menu trigger");
+    require_text(&wizard, "setAttr(anchor, \"aria-haspopup\", \"menu\");", "anchor menu trigger");
     require_text(&wizard, "setAttr(anchor, \"aria-label\", t(\"field-wizard-a11y-open\", \"Open field actions\"));", "anchor fallback label");
     require_text(&wizard, "if (state.menu && state.field === field) {", "anchor toggles menu");
     require_text(&wizard, "var row = make(\"div\", \"gb-field-wizard-scope\");", "scope row");

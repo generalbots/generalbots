@@ -37,7 +37,7 @@ fn vacancy_cards_and_pipeline_fit_the_hr_frame() {
     require_before(
         &html,
         "04a_recruitment_modal.js?v=1",
-        "04_recruitment.js?v=3",
+        "04_recruitment.js?v=4",
         "dialog helper loads before recruitment",
     );
 

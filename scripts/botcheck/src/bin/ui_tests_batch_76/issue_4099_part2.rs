@@ -16,6 +16,7 @@ fn frequency_preview_policy_counts_and_lifecycle() {
 
     let mut model = CampaignPreviewModel::boot();
     model.selected = "list-1".to_string();
+    model.refresh();
     model.set_enabled(true);
     let mut body = model.previews[model.previews.len() - 1]["body"].clone();
     assert_eq!(body["frequency"]["limit"], json!(2), "request: the cap is sent");
@@ -141,6 +142,7 @@ fn frequency_preview_policy_counts_and_lifecycle() {
 
     let mut saved = CampaignPreviewModel::boot();
     saved.selected = "list-1".to_string();
+    saved.refresh();
     saved.set_enabled(true);
     let payload = saved.save_payload();
     assert_eq!(payload["metrics"]["frequency"]["limit"], json!(2), "save: cap travels with plan");

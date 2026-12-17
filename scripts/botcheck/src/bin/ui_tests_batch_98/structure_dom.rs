@@ -192,6 +192,7 @@ impl Dom {
             } else {
                 String::new()
             },
+            page: self.attr(node, "data-gb-page"),
         });
     }
 

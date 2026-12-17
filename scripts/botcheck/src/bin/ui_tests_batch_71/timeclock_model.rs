@@ -106,6 +106,7 @@ impl TimeclockModel {
         );
     }
     pub fn set_field(&mut self, name: &str, value: &str) {
+        self.overtime_revision += 1;
         for field in &mut self.form_elements {
             if field.name == name {
                 field.value = value.to_string();

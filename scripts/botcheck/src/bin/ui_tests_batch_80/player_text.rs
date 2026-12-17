@@ -57,7 +57,7 @@ pub fn run(checks: &mut Checks) {
     );
     checks.contains_in(
         &playback,
-        "plShowTextDocument(value)",
+        "plShowTextDocument(value, entry.name)",
         "valid text is shown through the text viewer",
     );
     checks.contains_in(

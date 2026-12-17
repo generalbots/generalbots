@@ -44,6 +44,10 @@ pub(super) fn build_csrf_config(no_security: bool) -> CsrfConfig {
             "/api/auth/cloud-sso".into(),
             "/api/auth/suite-sso".into(),
             "/api/auth/unified-login".into(),
+            // Browser extension pairing: the extension posts a short-lived
+            // one-time code (verified and consumed by the handler) and has no
+            // session cookie or CSRF token to present.
+            "/api/ai-accounts/free/pair".into(),
             // Anonymous client-side error telemetry; mutates no session state.
             "/api/client-errors".into(),
             // Peer machine-to-machine routes (#2141): a peer presents the shared

@@ -116,7 +116,7 @@ fn pos_quantity_totals_undo_and_recovery_are_preserved() {
     contains(&recovery, "function storageUndo(entries)", "undo history sanitized for storage");
     contains(&recovery, "undo: storageUndo(undo)", "undo persisted with recovery record");
     contains(&recovery, "if (Array.isArray(data.undo))", "undo restored after reopen");
-    contains(&recovery, "Number.isSafeInteger(qty) && qty > 0", "restored quantities never silently round");
+    contains(&recovery, "if (!Number.isSafeInteger(qty) || qty <= 0) return null;", "restored quantities never silently round");
     contains(&quantity, "if (max !== null && next > max)", "stock changes reject instead of capping");
     contains(&recovery, "baseUpdate.call(this, id, delta);", "refused quantity step adds no undo snapshot");
     contains(&pos, "lineCents(i.price, i.qty)", "cart totals use committed whole quantities");
@@ -141,7 +141,8 @@ fn banking_filter_totals_and_statement_format_are_honest() {
     contains(&statements, "fileName = fileName.replace(/\\.pdf$/i, '.txt');", "text never gets a PDF extension");
     contains(&statements, "if (seq !== this._statementDownloadSeq) return;", "late download cannot fire after switch");
     contains(&statements, "if (seq !== this._statementSubmitSeq) return;", "late response cannot close newer modal");
-    contains(&statements, "JSON.stringify({ account_id: accountId, period: period, format: 'txt' })", "statement asks for supported txt");
+    contains(&statements, "const format = formatField && formatField.value === 'text' ? 'text' : 'txt';", "statement format normalized to supported txt/text");
+    contains(&statements, "JSON.stringify({ account_id: accountId, period: period, format: format })", "statement asks for supported txt");
     contains(&server, "text/plain; charset=utf-8", "server returns readable text");
 }
 

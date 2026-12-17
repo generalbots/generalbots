@@ -134,7 +134,7 @@ fn social_publish_race_source_contracts() {
     for needle in [
         "var DRAFT_PREFIX = \"gb-social-draft:\";",
         "var ownsDraft = function () {",
-        "if (readDraft(destination).revision !== sent.revision) return;",
+        "if (readDraft(destination).revision !== sent.revision) {\n          recordReceipt(destination, destinationName, true);\n          return;\n        }",
         "if (!ownsDraft()) {",
         "var stillOnFeed = function () {",
         "window.showFeed(stillOnFeed);",

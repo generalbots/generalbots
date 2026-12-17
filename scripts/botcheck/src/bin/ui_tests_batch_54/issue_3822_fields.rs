@@ -284,7 +284,7 @@ fn fields_module_lane_and_locales_are_ordered() {
         "slides/modules/12_insert_actions.js",
         "slides/modules/13_insert_place.js",
     ];
-    let loaded: Vec<String> = regex(r#"<script[^>]+src="/suite/(slides/modules/[^"?#]+)"#)
+    let loaded: Vec<String> = regex(r#"<script[^>]+src="/suite/(slides/modules/[^"?#]+)(?:[?#][^"]*)?"#)
         .captures_iter(&html)
         .filter_map(|caps| caps.get(1).map(|m| m.as_str().to_string()))
         .collect();

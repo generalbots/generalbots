@@ -9,8 +9,6 @@ document
             apiTimeout: parseInt(
                 document.getElementById("api-timeout").value,
             ),
-            whatsappNumber:
-                document.getElementById("whatsapp-number").value,
             grammarCorrection:
                 document.getElementById("grammar-correction")
                     .checked,

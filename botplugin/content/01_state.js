@@ -9,7 +9,6 @@
     hideContacts: false,
     autoMode: false,
     grammarCorrection: true,
-    whatsappNumber: "",
     authenticated: false,
   };
 

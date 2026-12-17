@@ -101,7 +101,7 @@ fn reconcile_source_catalogs_and_wiring() -> Result<(), String> {
         "verification catches failure as unavailable",
     );
     checks.contains(&actions, "jobs.reconcileVerification = { status: \"unavailable\", scope: recon.scope, at: {} };", "unavailable state stored");
-    checks.contains(&model, "namespace.jobsReconcileInstalled", "install guard exists");
+    checks.contains(&view, "namespace.jobsReconcileInstalled", "install guard exists");
 
     let combined = format!("{model}\n{actions}");
     checks.rejects(&combined, r"fetch\s*\(|XMLHttpRequest", "reconciliation performs no network read on its own");

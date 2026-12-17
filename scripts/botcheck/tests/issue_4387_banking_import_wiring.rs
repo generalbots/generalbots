@@ -67,9 +67,12 @@ fn durable_source_wiring_keeps_one_read_model_and_protects_existing_rows() {
 
     let persist = read("botserver/crates/botintegrations/src/banking_ingest_persist.rs");
     contains(&persist, "persist_staged_import", "durable transactional ingestion");
+    contains(&persist, "upsert_transaction", "provider transaction persistence wired");
     contains(&persist, "banking_feed_checkpoints", "checkpoint committed with verified run");
     contains(&persist, "insert_quarantine", "quarantine rows persisted");
-    contains(&persist, "insert_history", "correction history persisted");
+    let transactions = read("botserver/crates/botintegrations/src/banking_ingest_transactions.rs");
+    contains(&transactions, "insert_history", "correction history persisted");
+    contains(&transactions, "banking_feed_transaction_history", "history table populated");
     let corrections = read("botserver/crates/botintegrations/src/banking_ingest_corrections.rs");
     contains(&corrections, "billing_credit_discrepancies", "confirmed credit correction opens review exception");
     contains(&corrections, "ON CONFLICT (branch_id, allocation_id)", "correction review is idempotent");

@@ -2,7 +2,7 @@
 //! Explorer (Drive) — My Files upload, rejected-upload recovery and download.
 //!
 //! Run with the Rust botcheck package:
-//!   cargo test --manifest-path scripts/botcheck/Cargo.toml --test issue_4374_drive_my_files_transfer
+//!   cargo test --manifest-path scripts/botcheck/Cargo.toml --test issue_4374_drive_my_files_upload
 
 use std::fs;
 use std::io::{Error, ErrorKind};

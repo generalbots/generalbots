@@ -126,8 +126,13 @@ fn edge_4096_review_cycle_uses_local_calendar_and_declared_fiscal_year() {
         }
         require_match(
             &catalog,
-            r"(?m)^hr-review-suggestion\s*=.*\{quarter\}.*\{year\}",
-            &format!("{locale} suggestion placeholders"),
+            r"(?m)^hr-review-suggestion\s*=.*\{quarter\}",
+            &format!("{locale} suggestion quarter placeholder"),
+        );
+        require_match(
+            &catalog,
+            r"(?m)^hr-review-suggestion\s*=.*\{year\}",
+            &format!("{locale} suggestion year placeholder"),
         );
         require_match(
             &catalog,
@@ -135,7 +140,11 @@ fn edge_4096_review_cycle_uses_local_calendar_and_declared_fiscal_year() {
             &format!("{locale} quarter placeholder"),
         );
         assert!(!catalog.contains("auto-"));
-        require_match(&catalog, r"^hr-review-quarter-label", "quarter label key present");
+        require_match(
+            &catalog,
+            r"(?m)^hr-review-quarter-label",
+            "quarter label key present",
+        );
         assert!(!regex::Regex::new(r"\{\s*\$").map(|r| r.is_match(&catalog)).unwrap_or(true));
     }
     let pt = locale_catalog("pt-BR", "hr-cycle.ftl");

@@ -192,7 +192,7 @@ fn shipped_sheet_markup_css_and_registry_contract() {
     require_text(&shared, "TC.isStorageField(el)", "hidden storage fields filtered");
     require_text(
         &shared,
-        "entry.setAttribute(\"data-source-id\", meta.el.id || attr(meta.el, \"data-gb-color-for\") || \"\");",
+        "entry.setAttribute(\"data-source-id\", TC.sourceIdOf ? TC.sourceIdOf(meta.el) : (meta.el.id || attr(meta.el, \"data-gb-color-for\") || \"\"));",
         "visible trigger carries source id",
     );
     require_text(&shared, "entry.setAttribute(\"data-command-label\", meta.label);", "entry label recorded");

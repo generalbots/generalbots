@@ -108,7 +108,7 @@ fn deploy_confirmation_source_contract() {
         "function deployConfirmation(button)",
         "function sameDeployTarget(a, b)",
         "var snapshot = deployTarget();",
-        "if (!sameDeployTarget(snapshot, deployTarget())) {",
+        "if (!ready || !sameDeployTarget(snapshot, deployTarget())) {",
         "delete button.dataset.vibeDeployConfirmed;",
         "button.dataset.vibeDeployConfirmed = \"1\";",
         "deployTargetRevision += 1;",

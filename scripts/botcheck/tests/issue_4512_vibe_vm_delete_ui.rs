@@ -170,7 +170,12 @@ fn prior_vm_provisioning_cleanup_contracts_remain_present() {
     contains(&reap, "existed_before", "first-provision failure keeps provenance");
     contains(
         &reap,
-        "remove partial VM",
+        "if !existed_before {",
+        "first-provision failure only cleans up newly created instances",
+    );
+    contains(
+        &reap,
+        "self.linux_delete(&inst.container_name)",
         "newly created partial instances are still released on failure",
     );
     contains(

@@ -160,7 +160,7 @@ fn apply_is_atomic_decision_gated_idempotent_and_keeps_rollback_history() {
 
     for needle in [
         "validate_decisions",
-        "Decision is required",
+        "A decision is required for",
         "LineageMismatch",
         "actuals_conflict",
         "REMOVED_APPROVED_WORK",

@@ -35,8 +35,12 @@ fn edge_4088_project_load_simulation_and_preview() {
     require_text(&css, "repeat(auto-fit, minmax(min(100%, 18rem), 1fr))", "responsive grid");
     require_text(&css, "min-height: 44px", "44px control floor");
     require_text(&css, "overflow-x: auto", "table horizontal overflow");
+    let css_sans_comments = match regex::Regex::new(r"(?s)/\*.*?\*/") {
+        Ok(comment_re) => comment_re.replace_all(&css, "").into_owned(),
+        Err(_) => css.clone(),
+    };
     assert!(!regex::Regex::new(r"#[0-9a-fA-F]{3,6}\b")
-        .map(|r| r.is_match(&css))
+        .map(|r| r.is_match(&css_sans_comments))
         .unwrap_or(true));
     require_text(&css, "var(--id-focus)", "focus token used");
     require_text(&view_src, "project-load-row", "load table row class");

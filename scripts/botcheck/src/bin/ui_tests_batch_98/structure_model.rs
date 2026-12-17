@@ -170,6 +170,7 @@ pub(super) struct Target {
     pub(super) number: String,
     pub(super) text: String,
     pub(super) prefix: String,
+    pub(super) page: String,
 }
 
 pub(super) fn kind_label(kind: &str) -> &'static str {
@@ -202,7 +203,7 @@ pub(super) fn caption_html(kind: &str, title: &str, number: &str, id: &str) -> S
 
 pub(super) fn label(target: &Target, format: &str) -> String {
     if format == "page" {
-        return String::new();
+        return target.page.clone();
     }
     let prefix = target.prefix.as_str();
     let number = target.number.as_str();
@@ -237,7 +238,7 @@ pub(super) fn label(target: &Target, format: &str) -> String {
 }
 
 pub(super) fn field_html(target: &Target, format: &str) -> String {
-    let known = ["number", "text", "full"];
+    let known = ["number", "text", "full", "page"];
     let fmt = if known.contains(&format) { format } else { "full" };
     let text = label(target, fmt);
     format!(

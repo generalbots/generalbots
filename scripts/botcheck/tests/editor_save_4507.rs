@@ -142,8 +142,8 @@ fn in_flight_edit_stays_unsaved_and_in_draft() {
         await pending;
         await flush();
         check(a.saved === "first edit", "only submitted value is recorded as saved");
-        check(a.value === "second edit", "newer edit remains in the buffer");
-        check(draftOf("A", "README.md") && draftOf("A", "README.md").c === "second edit",
+        check(a.value === "second edit during save", "newer edit remains in the buffer");
+        check(draftOf("A", "README.md") && draftOf("A", "README.md").c === "second edit during save",
             "newer edit remains in A draft");
         check(document.getElementById("editor-change-state").textContent.indexOf(
             "Newer edits remain unsaved") !== -1, "save-ahead state shown");

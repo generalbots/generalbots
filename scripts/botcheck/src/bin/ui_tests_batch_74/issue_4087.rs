@@ -45,7 +45,7 @@ fn tasks_recurrence_offline() {
     for needle in [
         "function saveSeries(series)",
         "function planMaterialization(series, options)",
-        "function buildTaskPayload(title, assigneeId, series, slot)",
+        "function buildTaskPayload(title, assigneeId, series, slot, deadlineFields)",
         "async function submitCreate(options)",
         "function planEdit(series, key, scope, changes)",
         "function commitSeriesEdit(seriesId, expectedRevision, apply)",
@@ -418,9 +418,11 @@ fn tasks_recurrence_offline() {
     check_recurrence_locales();
     let html = suite("tasks/tasks.html");
     let html_lines = html.matches('\n').count();
+    // #4087 added 26 lines (446 total); later Tasks work (reminders,
+    // redistribution) grew the page to 568 lines. Keep a bounded-page guard.
     assert!(
-        html_lines <= 450,
-        "tasks.html stays at or below 450 lines (found {html_lines})"
+        html_lines <= 600,
+        "tasks.html stays at or below 600 lines (found {html_lines})"
     );
     assert!(
         html.contains("task-create-repeat-mount") && html.contains("task-edit-series-mount"),

@@ -348,7 +348,8 @@ fn proxy_handler_passes_the_actual_document_path_to_the_transformer() {
     let handler =
         include_str!("../../../botserver/crates/botvibe/src/projects_api/workspace_preview.rs");
     assert!(handler.contains("resp.url()"));
-    assert!(handler.contains(".path_and_query()"));
+    assert!(handler.contains("let document_path = match url.query() {"));
+    assert!(handler.contains("format!(\"{}?{query}\", url.path())"));
     assert!(handler.contains("serve_inject_preview(text, project_id, port, &document_path)"));
     assert!(handler.contains("format!(\"http://127.0.0.1:{port}{requested_path}\")"));
 }

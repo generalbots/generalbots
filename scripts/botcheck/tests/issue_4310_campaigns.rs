@@ -51,9 +51,10 @@ fn recovery_is_installed_before_the_initial_load_and_denial_has_no_retry() {
         "st.igCampaigns = [];\n    var ig = await window.CampStudio.api.listInstagram();",
         "previous Instagram rows cleared before reload",
     );
+    let state = repo_file("botui/ui/suite/js/campaigns/01_state.js");
     assert_contains(
-        &monitor,
-        "campaignApiError(\"Failed to list campaigns: \" + resp.status, resp.status)",
+        &state,
+        "throw campaignApiError(\"Failed to list campaigns: \" + resp.status, resp.status);",
         "list denial keeps HTTP status",
     );
 }

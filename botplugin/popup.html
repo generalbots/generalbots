@@ -22,27 +22,27 @@
                 <span class="status-text">Checking connection...</span>
             </div>
 
-            <!-- Authentication Section -->
+            <!-- Pairing by code -->
             <div class="section auth-section" id="auth-section">
-                <h3>🔐 Connect to General Bots</h3>
+                <h3>🔗 Pair with General Bots</h3>
                 <p class="description">
-                    Authenticate using your WhatsApp number to enable AI
-                    features.
+                    In General Bots web → Settings → AI accounts → Free AI,
+                    click Connect and enter the pairing code here.
                 </p>
 
                 <div class="input-group">
-                    <label for="whatsapp-number">WhatsApp Number</label>
+                    <label for="pairing-code">Pairing code</label>
                     <input
-                        type="tel"
-                        id="whatsapp-number"
-                        placeholder="+55 11 99999-9999"
+                        type="text"
+                        id="pairing-code"
+                        placeholder="ABCD-EFGH-1234"
                     />
-                    <small>Include country code</small>
+                    <small>Code expires in 10 minutes</small>
                 </div>
 
-                <button class="btn btn-primary" id="auth-btn">
-                    <span class="btn-icon">🤖</span>
-                    Authenticate via WhatsApp
+                <button class="btn btn-primary" id="pair-btn">
+                    <span class="btn-icon">🔗</span>
+                    Pair by code
                 </button>
             </div>
 

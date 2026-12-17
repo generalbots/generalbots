@@ -137,18 +137,12 @@ impl PosModel {
                 max,
             };
         }
+        if !text.bytes().all(|byte| byte.is_ascii_digit()) {
+            return QtyEdit { ok: false, qty: 0, remove: false, reason: "integer", min, max };
+        }
         let value = match text.parse::<i64>() {
             Ok(number) => number,
-            Err(_) => {
-                return QtyEdit {
-                    ok: false,
-                    qty: 0,
-                    remove: false,
-                    reason: "integer",
-                    min,
-                    max,
-                }
-            }
+            Err(_) => { return QtyEdit { ok: false, qty: 0, remove: false, reason: "integer", min, max }; }
         };
         if value == 0 {
             return QtyEdit {
@@ -362,18 +356,17 @@ impl PosModel {
             }
         }
         let next = current + delta;
+        if let Some(limit) = max {
+            if next > limit { self.announce(&format!("Only {limit} in stock for {name}.")); return; }
+        }
         if next <= 0 {
             self.cart.retain(|item| item.id != id);
             self.render_cart();
             self.announce(&format!("{name} was removed from the cart."));
             return;
         }
-        let clamped = match max {
-            Some(limit) if next > limit => limit,
-            _ => next,
-        };
         if let Some(item) = self.cart.iter_mut().find(|item| item.id == id) {
-            item.qty = clamped;
+            item.qty = next;
         }
         self.render_cart();
     }

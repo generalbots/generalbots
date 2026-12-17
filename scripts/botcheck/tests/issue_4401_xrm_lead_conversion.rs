@@ -67,7 +67,11 @@ fn conversion_route_uses_one_scoped_locked_transaction() {
         "self row is not a linked opportunity",
     );
     contains(convert, "ConvertLeadError::Conflict", "typed conflict");
-    contains(convert, "StatusCode::CONFLICT", "conflict status mapping");
+    contains(
+        &lifecycle,
+        "Self::Conflict(message) => (StatusCode::CONFLICT, message)",
+        "conflict status mapping",
+    );
     contains(convert, "is_lead_stage(lead.stage.as_deref())", "source eligibility");
     contains(convert, "lead.lead_id.is_some()", "converted row cannot convert again");
 

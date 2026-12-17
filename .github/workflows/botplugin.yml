@@ -1,0 +1,189 @@
+name: Browser extension (Firefox + Brave)
+
+# Builds the `botplugin` browser extension for Firefox and Brave, verifies the
+# packaged manifests, and publishes a rolling pre-release with stable download
+# URLs:
+#   https://github.com/generalbots/generalbots/releases/download/botplugin-latest/general-bots-botplugin-firefox.xpi
+#   https://github.com/generalbots/generalbots/releases/download/botplugin-latest/general-bots-botplugin-brave.zip
+#
+# Pull requests build and upload the workflow artifact without publishing.
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "botplugin/**"
+      - ".github/workflows/botplugin.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "botplugin/**"
+      - ".github/workflows/botplugin.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: botplugin-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Package Firefox and Brave extensions
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Validate extension sources
+        run: |
+          set -euo pipefail
+          jq empty botplugin/manifest.json
+          for required in \
+            background.js \
+            free-providers.js \
+            llm-router.js \
+            options.html \
+            popup.html; do
+            test -f "botplugin/$required" || {
+              echo "::error::missing required extension file: botplugin/$required"
+              exit 1
+            }
+          done
+          jq -r '
+            [
+              .background.service_worker,
+              .action.default_popup,
+              .options_page,
+              (.icons[]?),
+              (.action.default_icon[]?),
+              (.content_scripts[]?.js[]?),
+              (.content_scripts[]?.css[]?)
+            ] | .[] | select(. != null)
+          ' botplugin/manifest.json | while IFS= read -r file; do
+            test -f "botplugin/$file" || {
+              echo "::error::manifest references missing file: botplugin/$file"
+              exit 1
+            }
+          done
+
+      - name: Build Firefox (.xpi) and Brave (.zip)
+        run: |
+          set -euo pipefail
+          rm -rf build dist
+          mkdir -p build/firefox build/brave dist
+          cp -R botplugin/. build/brave/
+          cp -R botplugin/. build/firefox/
+          rm -f build/brave/README.md build/firefox/README.md
+
+          # Firefox MV3 uses a background event page with classic scripts rather
+          # than a service worker. The scripts are listed in load order, and
+          # background.js only calls importScripts when that function exists.
+          jq '
+            .background = {
+              "scripts": ["free-providers.js", "llm-router.js", "background.js"]
+            }
+            | .browser_specific_settings = {
+                "gecko": {
+                  "id": "general-bots-botplugin@generalbots.org",
+                  "strict_min_version": "115.0"
+                }
+              }
+          ' botplugin/manifest.json > build/firefox/manifest.json
+
+          jq empty build/firefox/manifest.json
+          jq -e '
+            .manifest_version == 3
+            and .background.service_worker == null
+            and (.background.scripts | index("background.js")) != null
+            and .browser_specific_settings.gecko.id == "general-bots-botplugin@generalbots.org"
+          ' build/firefox/manifest.json >/dev/null
+          jq -e '
+            .manifest_version == 3
+            and .background.service_worker == "background.js"
+            and .browser_specific_settings == null
+          ' build/brave/manifest.json >/dev/null
+
+          (cd build/firefox && zip -9 -q -r -X ../../dist/general-bots-botplugin-firefox.xpi .)
+          (cd build/brave && zip -9 -q -r -X ../../dist/general-bots-botplugin-brave.zip .)
+
+          # Manifests must live at the archive root for both browsers.
+          unzip -Z1 dist/general-bots-botplugin-firefox.xpi | grep -qx 'manifest.json'
+          unzip -Z1 dist/general-bots-botplugin-brave.zip | grep -qx 'manifest.json'
+          unzip -p dist/general-bots-botplugin-firefox.xpi manifest.json | jq -e '
+            .background.service_worker == null
+            and (.background.scripts | index("background.js")) != null
+          ' >/dev/null
+          unzip -p dist/general-bots-botplugin-brave.zip manifest.json | jq -e '
+            .background.service_worker == "background.js"
+          ' >/dev/null
+          unzip -p dist/general-bots-botplugin-firefox.xpi background.js |
+            grep -q 'typeof importScripts === "function"'
+
+          (cd dist && sha256sum \
+            general-bots-botplugin-firefox.xpi \
+            general-bots-botplugin-brave.zip > SHA256SUMS)
+          (cd dist && sha256sum -c SHA256SUMS)
+          ls -lh dist
+
+      - name: Upload extension artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: general-bots-botplugin-firefox-brave
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish Firefox and Brave downloads
+    needs: build
+    if: ${{ github.server_url == 'https://github.com' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download built packages
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: general-bots-botplugin-firefox-brave
+          path: dist
+
+      - name: Publish rolling pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: botplugin-latest
+        run: |
+          set -euo pipefail
+          ls -lh dist
+          test -s dist/general-bots-botplugin-firefox.xpi
+          test -s dist/general-bots-botplugin-brave.zip
+          (cd dist && sha256sum -c SHA256SUMS)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --target "$GITHUB_SHA" \
+              --prerelease \
+              --latest=false \
+              --title "General Bots browser extension (latest build)" \
+              --notes 'Latest CI build of the General Bots browser extension for Firefox and Brave. Verify downloads with `sha256sum -c SHA256SUMS`.'
+          fi
+
+      - name: Add download links to the run summary
+        env:
+          GH_REPO: ${{ github.repository }}
+          TAG: botplugin-latest
+        run: |
+          set -euo pipefail
+          base="https://github.com/${GH_REPO}/releases/download/${TAG}"
+          {
+            echo "### Browser extension downloads"
+            echo
+            echo "- Firefox: ${base}/general-bots-botplugin-firefox.xpi"
+            echo "- Brave: ${base}/general-bots-botplugin-brave.zip"
+            echo "- Checksums: ${base}/SHA256SUMS"
+          } >> "$GITHUB_STEP_SUMMARY"

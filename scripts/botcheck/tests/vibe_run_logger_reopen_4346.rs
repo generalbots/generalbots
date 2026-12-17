@@ -109,7 +109,7 @@ fn run_dom_lookups_are_scoped_to_the_active_dock_root() {
     contains(&review, "function newestRunDock()", "review selects the newest non-closing root");
     contains(&review, "function activeRoot()", "review tracks its active root");
     contains(&review, "function byId(id)", "review scopes element lookups");
-    contains(&review, "return root ? root.querySelector(\"#\" + id) : null;", "review never writes into a closed root");
+    contains(&review, "if (root && typeof root.querySelector === \"function\") return root.querySelector(\"#\" + id);", "review scopes element lookups to the active root");
     contains(&review, "var scope = button.closest(\"#vibeRunDock\") || document;", "review collapse toggles its own section");
     contains(&review, "toggleCollapse(toggle, \"vibeReviewWrap\");", "review header toggles on click and keyboard");
     contains(&review, "listenReview(toggle, \"keydown\", act);", "review header supports keyboard activation");
@@ -157,7 +157,7 @@ fn history_states_are_honest_and_delayed_responses_stay_project_scoped() {
     contains(&state, "snapshotOutput(previous);", "switching projects archives the old run under its project");
     contains(&state, "if (!restoreOutput(next)) resetView();", "switching projects restores only the selected project's output");
     let polling = read_repo("botui/ui/suite/vibe/run/03_polling.js");
-    contains(&polling, "if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) {", "late poll responses cannot overwrite a switched view");
+    contains(&polling, "if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) return;", "late poll responses cannot overwrite a switched view");
     contains(&polling, "if (responseProject && activeProject && responseProject !== activeProject) return;", "late poll responses are project-scoped");
 }
 

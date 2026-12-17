@@ -41,7 +41,7 @@ fn edge_3866_docs_startup_recovery_keeps_article_and_guides_user() {
     require_text(&boot, "if (run !== docsLoadRun) return null;", "late list response ignored");
     require_text(&boot, "docsShowLoadFailure(sidebarHost(), error, {", "failure renders in file area");
     require_text(&boot, "signInUrl: docsSignInReturnUrl(wanted),", "sign-in URL returns to document");
-    require_text(&boot, "onRetry: function () { loadDocs(wanted); },", "retry reloads same document");
+    require_text(&boot, "onRetry: function () { loadDocs(wanted); }", "retry reloads same document");
     require_text(&boot, "if (kind !== DOCS_LOAD_FAILURE.notFound) return;", "auth/offline failures leave save status alone");
     require_text(&boot, "console.warn(\"[docs] Sidebar refresh failed: \" + docsFailureOf(error));", "log carries category only");
     require_text(&boot, "if (items.length) {", "successful non-empty list skips creation");

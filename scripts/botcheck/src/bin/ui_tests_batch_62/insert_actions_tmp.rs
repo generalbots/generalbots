@@ -170,7 +170,7 @@ impl InsertHub {
             return;
         }
         self.insert_disabled = true;
-        self.status = key_token("slides-insert-status-inserting");
+        self.status = key_token("slides-insert-inserting");
         let dialog_at_start = self.dialog.is_some();
         self.place(&item, &options, None);
         if dialog_at_start && self.dialog.is_some() {

@@ -18,9 +18,18 @@ fn shipped_contracts() {
     require_text(&panels, "return index === 0 ? value : null;", "measureAt keeps null distinct from zero");
     require_text(&panels, "label(\"pivot-total\", \"Total\")", "total column label");
     let handler = read("botserver/crates/botsheet/src/handlers/pivot/mod.rs");
-    require_text(&handler, "aggregator.observe(row_key, col_key, &observed);", "handler observes each source row");
-    require_text(&handler, "aggregator.finish(&aggregations);", "handler finalizes per level");
     require_absent(&handler, r"grand_total \+=", "handler no longer adds finalized totals");
+    let compute_source = read("botserver/crates/botsheet/src/handlers/pivot/compute.rs");
+    require_text(
+        &compute_source,
+        "aggregator.observe(row_key, col_key, &observed);",
+        "handler observes each source row",
+    );
+    require_text(
+        &compute_source,
+        "aggregator.finish(&plan.aggregations);",
+        "handler finalizes per level",
+    );
     let aggregate_source = read("botserver/crates/botsheet/src/handlers/pivot/aggregate.rs");
     require_text(
         &aggregate_source,

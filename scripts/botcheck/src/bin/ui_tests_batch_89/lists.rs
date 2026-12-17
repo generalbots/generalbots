@@ -39,8 +39,26 @@ fn lists_mounts_after_load_ready_state_complete() {
         "members-modal",
     ] {
         require_text(&html, &format!("id=\"{id}\""), "lists html id");
+    }
+    // Some ids live in the split modules or are wired inline in the markup.
+    for id in [
+        "listsList", "list-modal", "list-form", "list-form-id", "list-form-name",
+        "list-form-type", "list-form-query", "list-form-submit",
+    ] {
         assert!(src.contains(id), "lists source references {id}");
     }
+    require_text(&src, "function searchLists(q)", "lists search handler");
+    assert!(src.contains("window.searchLists = searchLists;"), "lists search exported");
+    require_text(
+        &html,
+        "oninput=\"searchLists(this.value)\"",
+        "lists search input wired to searchLists",
+    );
+    require_text(
+        &suite("lists/modules/07_membership.js"),
+        "members-modal",
+        "lists membership module references members-modal",
+    );
     require_text(&src, "loadLists();", "lists boots immediately when ready");
     require_text(&html, "id=\"listsList\"", "lists grid marker present");
 }

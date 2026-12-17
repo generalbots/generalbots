@@ -257,7 +257,7 @@ fn deploy_source_streams_git_archive_and_keeps_publish_root_and_git_backed_modes
     );
     contains(
         &deploy,
-        "\"--output=\"",
+        "\"--output={}\"",
         "git archive writes to a private temp file",
     );
     absent(

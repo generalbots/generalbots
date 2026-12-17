@@ -70,7 +70,7 @@ fn workspace_save_contract_is_unambiguous_and_independent_of_runtime() {
     assert!(WORKSPACE_FILES_RS.contains("pub(crate) fn ws_error("));
     assert!(WORKSPACE_FILES_RS.contains("StatusCode::BAD_REQUEST"));
     assert!(WORKSPACE_FILES_RS.contains("StatusCode::INTERNAL_SERVER_ERROR"));
-    assert!(WORKSPACE_FILES_RS.contains("request_id = ?request_id"));
+    assert!(WORKSPACE_FILES_RS.contains("request_id={request_id:?} code={code}: {msg}"));
     assert!(WORKSPACE_FILES_RS.contains("sanitize_message(&msg)"));
     assert!(!WORKSPACE_FILES_RS.contains("StatusCode::OK,\n        Json(WorkspaceFilesResponse"));
 

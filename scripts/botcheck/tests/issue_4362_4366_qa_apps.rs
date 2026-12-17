@@ -75,7 +75,7 @@ fn terminal_find_escape_and_tab_scoped_status() {
         "find query is per tab",
     );
     assert_contains(&find, "var tab = app.activeTab();", "find reads active tab");
-    assert_contains(&session, "if (generation !== tab.generation || tab.intentional) return;", "deliberate disconnect stays closed");
+    assert_contains(&session, "if (tab.intentional || tab.failureShown || tab.state === \"error\" || tab.state === \"unavailable\" || tab.state === \"disconnected\") return;", "deliberate disconnect stays closed");
     assert_contains(&terminal, "tab.intentional = false;", "reconnect is explicit");
     assert_contains(&terminal, "Starting a new shell", "reconnect starts a fresh shell");
 }

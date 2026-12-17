@@ -174,7 +174,7 @@ fn source_resets_model_before_close_and_clears_attachments() {
     let drafts = suite("mail/modules/02b_drafts.js");
     require_text(
         &drafts,
-        r#"modal.addEventListener("close", function () {#"#,
+        r#"modal.addEventListener("close", function () {"#,
         "close handler exists",
     );
     require_text(

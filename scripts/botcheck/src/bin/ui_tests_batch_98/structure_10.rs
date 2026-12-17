@@ -193,6 +193,7 @@ fn structure_runtime_labels_fields_find_and_captions() {
         number: "4.2".to_string(),
         text: "Scope".to_string(),
         prefix: String::new(),
+        page: String::new(),
     };
     let figure = Target {
         id: "fig-3".to_string(),
@@ -200,6 +201,7 @@ fn structure_runtime_labels_fields_find_and_captions() {
         number: "3".to_string(),
         text: "Architecture".to_string(),
         prefix: "Figure".to_string(),
+        page: String::new(),
     };
     assert_eq!(label(&scope, "full"), "4.2 Scope");
     assert_eq!(label(&scope, "number"), "4.2");
@@ -207,12 +209,14 @@ fn structure_runtime_labels_fields_find_and_captions() {
     assert_eq!(label(&figure, "full"), "Figure 3: Architecture");
     assert_eq!(label(&figure, "number"), "Figure 3");
     assert_eq!(label(&scope, "page"), "");
+    let paged = Target { page: "7".to_string(), ..scope.clone() };
+    assert_eq!(label(&paged, "page"), "7");
     let renumbered = Target { number: "5.1".to_string(), ..scope.clone() };
     assert_eq!(label(&renumbered, "full"), "5.1 Scope");
     assert_eq!(label(&renumbered, "number"), "5.1");
-    let formats = ["number", "text", "full"];
-    assert_eq!(formats.join("|"), "number|text|full");
-    assert!(!formats.contains(&"page"));
+    let formats = ["number", "text", "full", "page"];
+    assert_eq!(formats.join("|"), "number|text|full|page");
+    assert!(formats.contains(&"page"));
     let html = field_html(
         &Target {
             id: "a&<b".to_string(),
@@ -220,6 +224,7 @@ fn structure_runtime_labels_fields_find_and_captions() {
             number: "1".to_string(),
             text: "T".to_string(),
             prefix: String::new(),
+            page: String::new(),
         },
         "number",
     );
@@ -227,6 +232,9 @@ fn structure_runtime_labels_fields_find_and_captions() {
     assert!(html.contains("data-gb-field-target=\"a&amp;&lt;b\""));
     assert!(html.contains("data-gb-field-format=\"number\""));
     assert!(html.contains("<span class=\"gb-field-label\">1</span>"));
+    let page_html = field_html(&paged, "page");
+    assert!(page_html.contains("data-gb-field-format=\"page\""));
+    assert!(page_html.contains("<span class=\"gb-field-label\">7</span>"));
     let list = [
         scope.clone(),
         figure.clone(),
@@ -236,6 +244,7 @@ fn structure_runtime_labels_fields_find_and_captions() {
             number: "9".to_string(),
             text: "F".to_string(),
             prefix: "Figure".to_string(),
+            page: String::new(),
         },
     ];
     assert_eq!(find_target(&list, "sec-scope", Some("heading")).map(|t| t.kind.clone()), Some("heading".to_string()));
@@ -419,24 +428,24 @@ fn structure_runtime_modules_export_api() {
 }
 
 #[test]
-fn structure_static_no_fabricated_page_fields_or_indexes() {
+fn structure_static_page_fields_use_the_pagination_model() {
     let fields = suite("docs/modules/44_structure_fields.js");
     require_text(
         &fields,
-        "if (!target || format === \"page\") return \"\";",
-        "page format must be an explicit empty branch",
+        "if (format === \"page\") return target.page ? String(target.page) : \"\";",
+        "page format must resolve through the assigned data-gb-page value",
     );
     require_text(
         &fields,
-        "var FORMATS = [\"number\", \"text\", \"full\"];",
-        "FORMATS must not contain a page entry",
+        "var FORMATS = [\"number\", \"text\", \"full\", \"page\"];",
+        "FORMATS must include the page reference format",
     );
-    forbid_text(&fields, "data-gb-field=\"page\"", "no page field may be generated");
-    require_text(
-        &fields,
-        "there is no page model",
-        "the no-page-model rationale must remain documented",
-    );
+    require_text(&fields, "page: attr(node, \"data-gb-page\")", "targets carry the pagination page");
+    forbid_text(&fields, "data-gb-field=\"page\"", "page references must use the shared xref field");
+    let pagination = suite("docs/modules/44b_page_numbers.js");
+    require_text(&pagination, "data-gb-page", "pagination assigns real page numbers to targets");
+    require_text(&pagination, "NS.pageOf = function", "page lookup reads the layout map");
+    require_text(&pagination, "function assignPages(article, result)", "page numbers come from the DocsLayout flow");
     for rel in STRUCTURE_MODULES {
         let src = suite(rel);
         forbid_text(&src, ".sort(", "structure module must not claim index sorting");

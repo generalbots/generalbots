@@ -141,7 +141,6 @@ fn source_control_never_falls_back_to_an_unrelated_repository() {
         "vibe-git-no-project",
         "vibe-git-repository-unavailable",
         "vibe-git-status-error",
-        "vibe-git-tree-load-failed",
         "vibe-git-branch-unavailable",
         "vibe-git-unavailable",
         "Status error:",

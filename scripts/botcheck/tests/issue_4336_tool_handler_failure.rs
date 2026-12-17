@@ -118,7 +118,7 @@ fn direct_rest_never_turns_dispatch_or_error_flag_into_success() {
     assert_contains(direct, "\"handler_failed\"", "handler failure is distinct");
     assert_contains(direct, "\"missing_result\"", "missing result is distinct");
     assert_contains(direct, "\"refused\"", "refusal is distinct");
-    assert_contains(direct, "call.recorded_failure()", "failure keeps safe diagnostic");
+    assert_contains(direct, "call\n                    .recorded_failure()", "failure keeps safe diagnostic");
     assert_contains(direct, "\"tool\": tool_name", "failure preserves original tool identity");
     assert_contains(
         direct,

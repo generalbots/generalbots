@@ -219,7 +219,7 @@ fn pos_sample_mode_source_contracts() {
         "this.state.sampleBackup = {",
         "if (this.state.sampleMode) return;",
         "Sample lines cannot be confirmed. Exit sample mode first.",
-        "var isSampleLine = function (item) {",
+        "function isSampleLine(item) {",
         "app.restoreCart = function () {",
     ] {
         checks.contains(&source, needle, "POS sample isolation contract");

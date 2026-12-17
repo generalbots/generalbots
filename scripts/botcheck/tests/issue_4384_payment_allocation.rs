@@ -123,7 +123,7 @@ fn linked_reversal_restores_balance_without_erasing_audit() {
     contains(&reversal, "FOR UPDATE", "payment and invoice rows are locked");
     contains(&reversal, "partial reversals are not supported", "partial reversal fails closed");
     contains(&routes, "\"/api/billing/payments/:id/reverse\"", "reversal route is mounted");
-    contains(&routes, "post(reverse_payment)", "reversal uses POST");
+    contains(&routes, "post(reverse_payment_with_trace)", "reversal uses POST");
     contains(&handler, "reverse_payment", "reversal handler is exported");
     contains(&handler, "resolve_posting_context", "reversal uses posting scope");
 }

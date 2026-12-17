@@ -59,7 +59,7 @@ fn slide_timing_scan_indexes_ids_groups_builds_connectors_triggers_and_transitio
         has(&model, contract, "timing dependency model");
     }
     for contract in [
-        "build_shape_index(&document, xml)",
+        "pub(crate) fn build_shape_index(",
         "owning_shape(document, index)",
         "first_cnvpr_id(document, parent_index)",
         "\"cNvPr\"",
@@ -150,7 +150,7 @@ fn ordinary_edits_splice_only_and_destructive_dependency_edits_refuse() {
     );
     has(
         &shape_plan,
-        "anchor: anchor.map(|anchor| anchor.index).unwrap_or(usize::MAX)",
+        "anchor: anchor.as_ref().map(|anchor| anchor.index).unwrap_or(usize::MAX)",
         "ungrouped-only anchor falls back to a fresh top-level text box",
     );
     has(

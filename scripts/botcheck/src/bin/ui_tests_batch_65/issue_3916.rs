@@ -62,6 +62,7 @@ fn deploy_completion_source_contract() {
         "has no stored destination",
         "Retry promotion",
         "Resume monitoring",
+        "\"/bot/deploy-prod\"",
     ] {
         require_text(&completion, needle, "deploy completion contract");
     }
@@ -70,7 +71,6 @@ fn deploy_completion_source_contract() {
         "function deployPipeline()",
         "M.waitDeployFinished(destination.runId, 0, destination);",
         "\"/api/vibe/projects/\"",
-        "\"/bot/deploy-prod\"",
         "\"/preview?env=\"",
     ] {
         require_text(&actions, needle, "deploy actions contract");
