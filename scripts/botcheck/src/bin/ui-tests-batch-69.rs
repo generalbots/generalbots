@@ -83,6 +83,18 @@ mod issue_4000;
 #[path = "ui_tests_batch_69/issue_4001.rs"]
 mod issue_4001;
 
+#[cfg(test)]
+#[path = "ui_tests_batch_69/plan_sync_model.rs"]
+mod plan_sync_model;
+
+#[cfg(test)]
+#[path = "ui_tests_batch_69/plan_sync_client.rs"]
+mod plan_sync_client;
+
+#[cfg(test)]
+#[path = "ui_tests_batch_69/issue_4486.rs"]
+mod issue_4486;
+
 fn main() {
     println!(
         "ui-tests-batch-69 is compiled as #[cfg(test)] tests; \

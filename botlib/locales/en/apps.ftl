@@ -280,6 +280,7 @@ vibe-mcp-servers = 🔌 MCP Servers
 # semantic i18n key (#2542)
 vibe-loading-servers = Loading servers...
 
+vibe-mcp-toolbar = MCP
 vibe-mcp-check-all = Check all
 vibe-mcp-check = Check
 vibe-mcp-select-project = Select a project to manage MCP servers.
@@ -305,6 +306,7 @@ vibe-mcp-disabled-no-probe = MCP server is disabled; no probe was sent
 vibe-mcp-invalid-response = Server returned an invalid response
 vibe-mcp-request-failed = Request failed
 vibe-mcp-http-error = Request failed (HTTP {status})
+vibe-mcp-bot = Bot: {bot}
 
 # semantic i18n key (#2542)
 pos-title = Point of Sale
@@ -892,6 +894,7 @@ banking-tab-statements = Statements
 
 # semantic i18n key (#2542)
 banking-tab-reports = Reports
+banking-report-generation-unavailable = Report generation is unavailable in this build
 
 # semantic i18n key (#2542)
 banking-transfer-title = New PIX transfer
@@ -1706,7 +1709,7 @@ timeclock-employees-failed = Could not load employees. Enter an employee id inst
 timeclock-request-failed = Could not send the request: {error}
 
 # #3362 — audit fixes
-plan-status-sync-failed = Sync failed — kept on this device only
+plan-status-sync-failed = Not saved — changes are kept here. Check your connection and try again.
 o365-connect = Connect
 o365-connecting = Connecting to o365...
 o365-redirecting = Redirecting to Microsoft to authorize…

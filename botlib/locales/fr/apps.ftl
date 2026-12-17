@@ -280,31 +280,33 @@ vibe-mcp-servers = 🔌 Serveurs MCP
 # semantic i18n key (#2542)
 vibe-loading-servers = Chargement des serveurs...
 
-vibe-mcp-check-all = Check all
-vibe-mcp-check = Check
-vibe-mcp-select-project = Select a project to manage MCP servers.
-vibe-mcp-no-bot-mapping = No bot is linked to this project.
-vibe-mcp-project-map-failed = Could not resolve the bot linked to this project.
-vibe-mcp-load-failed = MCP servers unavailable
-vibe-mcp-toggle-failed = MCP server update failed
-vibe-mcp-check-failed = MCP check failed
-vibe-mcp-status-disabled = Disabled
-vibe-mcp-status-connected = Connected
-vibe-mcp-status-unavailable = Unavailable
-vibe-mcp-status-stale = Stale
-vibe-mcp-status-unchecked = Not checked
-vibe-mcp-tools-unknown = Tools unknown — not checked
-vibe-mcp-tools-unavailable = Tools unavailable
-vibe-mcp-tools-stale = Previous discovery is stale; re-check to validate
-vibe-mcp-tools-zero = 0 tools
-vibe-mcp-tools-count = {count} tools
-vibe-mcp-empty = No MCP servers configured for the selected bot.
-vibe-mcp-last-checked = Last checked {time}
+vibe-mcp-toolbar = MCP
+vibe-mcp-check-all = Tout vérifier
+vibe-mcp-check = Vérifier
+vibe-mcp-select-project = Sélectionnez un projet pour gérer les serveurs MCP.
+vibe-mcp-no-bot-mapping = Aucun bot n’est associé à ce projet.
+vibe-mcp-project-map-failed = Impossible de résoudre le bot associé à ce projet.
+vibe-mcp-load-failed = Serveurs MCP indisponibles
+vibe-mcp-toggle-failed = Échec de la mise à jour du serveur MCP
+vibe-mcp-check-failed = Échec de la vérification MCP
+vibe-mcp-status-disabled = Désactivé
+vibe-mcp-status-connected = Connecté
+vibe-mcp-status-unavailable = Indisponible
+vibe-mcp-status-stale = Obsolète
+vibe-mcp-status-unchecked = Non vérifié
+vibe-mcp-tools-unknown = Outils inconnus — non vérifiés
+vibe-mcp-tools-unavailable = Outils indisponibles
+vibe-mcp-tools-stale = La découverte précédente est obsolète ; vérifiez à nouveau
+vibe-mcp-tools-zero = 0 outil
+vibe-mcp-tools-count = {count} outils
+vibe-mcp-empty = Aucun serveur MCP configuré pour le bot sélectionné.
+vibe-mcp-last-checked = Dernière vérification {time}
 vibe-mcp-response-time = {ms} ms
-vibe-mcp-disabled-no-probe = MCP server is disabled; no probe was sent
-vibe-mcp-invalid-response = Server returned an invalid response
-vibe-mcp-request-failed = Request failed
-vibe-mcp-http-error = Request failed (HTTP {status})
+vibe-mcp-disabled-no-probe = Le serveur MCP est désactivé ; aucune sonde n’a été envoyée
+vibe-mcp-invalid-response = Le serveur a renvoyé une réponse invalide
+vibe-mcp-request-failed = Échec de la requête
+vibe-mcp-http-error = Échec de la requête (HTTP {status})
+vibe-mcp-bot = Bot : {bot}
 
 # semantic i18n key (#2542)
 pos-title = Point de vente
@@ -892,6 +894,7 @@ banking-tab-statements = Relevés
 
 # semantic i18n key (#2542)
 banking-tab-reports = Rapports
+banking-report-generation-unavailable = La génération de rapports n'est pas disponible dans cette version
 
 # semantic i18n key (#2542)
 banking-transfer-title = Nouveau virement PIX
@@ -1703,7 +1706,7 @@ timeclock-employees-failed = Impossible de charger les employés. Saisissez l'id
 timeclock-request-failed = Impossible d'envoyer la demande : {error}
 
 # #3362 — audit fixes
-plan-status-sync-failed = Échec de la synchronisation — conservé sur cet appareil uniquement
+plan-status-sync-failed = Non enregistré — les modifications sont conservées ici. Vérifiez votre connexion et réessayez.
 o365-connect = Connecter
 o365-connecting = Connexion à o365…
 o365-redirecting = Redirection vers Microsoft pour autoriser…

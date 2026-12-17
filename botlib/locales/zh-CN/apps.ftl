@@ -280,31 +280,33 @@ vibe-mcp-servers = 🔌 MCP 服务器
 # semantic i18n key (#2542)
 vibe-loading-servers = 正在加载服务器...
 
-vibe-mcp-check-all = Check all
-vibe-mcp-check = Check
-vibe-mcp-select-project = Select a project to manage MCP servers.
-vibe-mcp-no-bot-mapping = No bot is linked to this project.
-vibe-mcp-project-map-failed = Could not resolve the bot linked to this project.
-vibe-mcp-load-failed = MCP servers unavailable
-vibe-mcp-toggle-failed = MCP server update failed
-vibe-mcp-check-failed = MCP check failed
-vibe-mcp-status-disabled = Disabled
-vibe-mcp-status-connected = Connected
-vibe-mcp-status-unavailable = Unavailable
-vibe-mcp-status-stale = Stale
-vibe-mcp-status-unchecked = Not checked
-vibe-mcp-tools-unknown = Tools unknown — not checked
-vibe-mcp-tools-unavailable = Tools unavailable
-vibe-mcp-tools-stale = Previous discovery is stale; re-check to validate
-vibe-mcp-tools-zero = 0 tools
-vibe-mcp-tools-count = {count} tools
-vibe-mcp-empty = No MCP servers configured for the selected bot.
-vibe-mcp-last-checked = Last checked {time}
+vibe-mcp-toolbar = MCP
+vibe-mcp-check-all = 全部检查
+vibe-mcp-check = 检查
+vibe-mcp-select-project = 选择一个项目来管理 MCP 服务器。
+vibe-mcp-no-bot-mapping = 此项目未关联任何机器人。
+vibe-mcp-project-map-failed = 无法解析此项目关联的机器人。
+vibe-mcp-load-failed = MCP 服务器不可用
+vibe-mcp-toggle-failed = MCP 服务器更新失败
+vibe-mcp-check-failed = MCP 检查失败
+vibe-mcp-status-disabled = 已禁用
+vibe-mcp-status-connected = 已连接
+vibe-mcp-status-unavailable = 不可用
+vibe-mcp-status-stale = 已过期
+vibe-mcp-status-unchecked = 未检查
+vibe-mcp-tools-unknown = 工具未知 — 未检查
+vibe-mcp-tools-unavailable = 工具不可用
+vibe-mcp-tools-stale = 之前的发现已过期，请重新检查以验证
+vibe-mcp-tools-zero = 0 个工具
+vibe-mcp-tools-count = {count} 个工具
+vibe-mcp-empty = 所选机器人未配置 MCP 服务器。
+vibe-mcp-last-checked = 上次检查 {time}
 vibe-mcp-response-time = {ms} ms
-vibe-mcp-disabled-no-probe = MCP server is disabled; no probe was sent
-vibe-mcp-invalid-response = Server returned an invalid response
-vibe-mcp-request-failed = Request failed
-vibe-mcp-http-error = Request failed (HTTP {status})
+vibe-mcp-disabled-no-probe = MCP 服务器已禁用，未发送探测
+vibe-mcp-invalid-response = 服务器返回了无效响应
+vibe-mcp-request-failed = 请求失败
+vibe-mcp-http-error = 请求失败 (HTTP {status})
+vibe-mcp-bot = 机器人: {bot}
 
 # semantic i18n key (#2542)
 pos-title = 销售点
@@ -892,6 +894,7 @@ banking-tab-statements = 对账单
 
 # semantic i18n key (#2542)
 banking-tab-reports = 报告
+banking-report-generation-unavailable = 此版本暂不支持生成报告
 
 # semantic i18n key (#2542)
 banking-transfer-title = 新建 PIX 转账
@@ -1703,7 +1706,7 @@ timeclock-employees-failed = 无法加载员工。请输入员工 ID。
 timeclock-request-failed = 无法发送请求：{error}
 
 # #3362 — audit fixes
-plan-status-sync-failed = 同步失败 — 仅保存在此设备
+plan-status-sync-failed = 未保存 — 更改已保留在此处。请检查连接并重试。
 o365-connect = 连接
 o365-connecting = 正在连接 o365…
 o365-redirecting = 正在重定向到 Microsoft 进行授权…

@@ -118,7 +118,11 @@ pub async fn handle_create_task(
 ) -> Result<Json<Value>, PlanError> {
     let caller = Caller::from_headers(&headers)?;
     let now = Utc::now();
-    let task = Task {
+    let client_task_id = req
+        .client_task_id
+        .map(|id| id.trim().to_string())
+        .filter(|id| !id.is_empty());
+    let created = Task {
         id: Uuid::new_v4().to_string(),
         title: req.title,
         description: None,
@@ -127,19 +131,29 @@ pub async fn handle_create_task(
         assignee: req.assignee,
         start: req.start,
         end: req.end,
-        progress: 0,
+        progress: req.progress.unwrap_or(0).min(100),
         tags: req.tags.unwrap_or_else(Vec::new),
         depends_on: Vec::new(),
+        client_task_id,
         created_at: now,
         updated_at: now,
         created_by: Some(caller.user_id.clone()),
     };
-    let created = task.clone();
-    mutate_plan(&req.plan_id, &caller, Access::Write, move |plan| {
-        plan.tasks.insert(created.id.clone(), created);
+    let stored = mutate_plan(&req.plan_id, &caller, Access::Write, move |plan| {
+        if let Some(client_id) = created.client_task_id.as_deref() {
+            if let Some(existing) = plan
+                .tasks
+                .values()
+                .find(|task| task.client_task_id.as_deref() == Some(client_id))
+            {
+                return existing.clone();
+            }
+        }
+        plan.tasks.insert(created.id.clone(), created.clone());
+        created
     })
     .await?;
-    Ok(Json(serde_json::json!({ "ok": true, "task": task })))
+    Ok(Json(serde_json::json!({ "ok": true, "task": stored })))
 }
 
 /// `POST /api/plan/task/update` — patches a task of a writable plan.

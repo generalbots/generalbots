@@ -8,10 +8,16 @@
  */
 (function (app) {
   "use strict";
+  if (app._modules && app._modules.newTask) return;
   const { STATUSES, PRIORITIES, $, uid, today, clamp, Store } = app;
 
   const DRAFT_DAYS = 7;
   const state = { open: false, pending: false, committed: false, opener: null, keyHandler: null, draft: null };
+
+  function eventTarget() {
+    if (app.root && typeof app.root.addEventListener === "function") return app.root;
+    return document;
+  }
 
   function translated(key, fallback) { return window.gbT ? window.gbT(key, fallback) : fallback; }
 
@@ -133,7 +139,7 @@
       if (event.stopPropagation) event.stopPropagation();
       cancel();
     };
-    document.addEventListener("keydown", state.keyHandler);
+    eventTarget().addEventListener("keydown", state.keyHandler);
     const title = $("#f-title");
     if (title && title.focus) title.focus();
     return draft;
@@ -175,26 +181,35 @@
     state.pending = true;
     setBusy(true);
     hideError();
-    createTask(task).then(function () {
+    createTask(task).then(function (serverTask) {
       if (!state.open) return;
+      const reconciled = typeof app.reconcileTaskIdentity === "function"
+        ? app.reconcileTaskIdentity(task.id, serverTask)
+        : serverTask;
+      if (!reconciled || !reconciled.id) {
+        throw Object.assign(new Error("malformed-response"), { status: 0 });
+      }
       state.committed = true;
       state.pending = false;
-      Store.addTask(task);
-      markAllSaved();
-      finish(task.id);
-    }).catch(function () {
+      if (typeof app.markAllSaved === "function") app.markAllSaved();
+      finish(reconciled.id);
+    }).catch(function (error) {
       if (!state.open) return;
       state.pending = false;
       setBusy(false);
-      // A rejected create is recoverable: the editor keeps the entered values.
-      showError(translated("tasks-new-task-failed", "Could not create the task"));
+      const status = error && typeof error.status === "number" ? error.status : 0;
+      if (typeof app.markSyncFailed === "function") app.markSyncFailed(status);
+      // A rejected or unconfirmed create is recoverable: the draft keeps the
+      // entered values and the provisional id, so a retry is idempotent.
+      showError(translated("tasks-new-task-unsaved",
+        "Could not create the task. Your draft is kept — check your connection and try Create task again."));
     });
   }
 
   function createTask(task) {
     const ready = typeof app.ensureServerPlan === "function" ? app.ensureServerPlan() : Promise.resolve(Store.data.id);
     return Promise.resolve(ready).then(function (planId) {
-      if (!planId) throw new Error("plan-unavailable");
+      if (!planId) return Promise.reject(Object.assign(new Error("plan-unavailable"), { status: 0 }));
       const headers = typeof app.authHeaders === "function" ? app.authHeaders() : { "Content-Type": "application/json" };
       const payload = {
         plan_id: planId,
@@ -205,11 +220,17 @@
         assignee: task.assignee || null,
         start: task.start || null,
         end: task.end || null,
+        progress: clamp(parseInt(task.progress, 10) || 0, 0, 100),
         tags: task.tags || []
       };
-      return fetch("/api/plan/task", { method: "POST", headers: headers, body: JSON.stringify(payload) }).then(function (response) {
-        if (!response || !response.ok) throw new Error("create-rejected");
-        return response;
+      return app.postPlanTask("/api/plan/task", payload, headers).then(function (result) {
+        const serverTask = app.serverTaskFromResponse(result && result.data, "create", task);
+        if (!serverTask) {
+          return Promise.reject(Object.assign(new Error("application-refused"), {
+            status: result && result.response ? result.response.status : 0
+          }));
+        }
+        return serverTask;
       });
     });
   }
@@ -230,7 +251,7 @@
     const modal = $("#plan-modal-container");
     if (modal) modal.innerHTML = "";
     if (state.keyHandler) {
-      document.removeEventListener("keydown", state.keyHandler);
+      eventTarget().removeEventListener("keydown", state.keyHandler);
       state.keyHandler = null;
     }
     state.open = false;
@@ -243,7 +264,7 @@
   function finish(taskId) {
     close();
     const selector = '[data-id="' + String(taskId).replace(/"/g, '\\"') + '"]';
-    const added = document.querySelector(selector);
+    const added = $(selector);
     if (added) {
       if (!added.hasAttribute("tabindex")) added.setAttribute("tabindex", "-1");
       if (added.focus) added.focus();
@@ -280,14 +301,6 @@
     if (closeButton) closeButton.disabled = busy;
   }
 
-  function markAllSaved() {
-    const node = document.getElementById("saveStatus");
-    if (!node) return;
-    node.setAttribute("data-i18n", "plan-status-all-saved");
-    node.textContent = translated("plan-status-all-saved", "All saved");
-    node.removeAttribute("data-state");
-  }
-
   function promptNewTask(status, opener) {
     if (Store && Store.loadState && Store.loadState !== "ready") return null;
     return openNewTaskDraft(status, opener);
@@ -295,7 +308,7 @@
 
   // The toolbar button was wired to the old create-immediately handler at boot.
   // Replacing the node drops that listener and keeps a single New Task path.
-  function wireToolbar() {
+  function wireNewTaskDraftToolbar() {
     const button = $("#newTaskBtn");
     if (!button || button.getAttribute("data-plan-newtask") === "1") return;
     const fresh = button.cloneNode(true);
@@ -307,7 +320,7 @@
     });
   }
 
-  Object.assign(app, { makeTaskDraft, openNewTaskDraft, promptNewTask });
-
-  window.addEventListener("DOMContentLoaded", function () { wireToolbar(); });
+  app._cleanup.push(function () { if (state.open) close(); });
+  app._modules.newTask = true;
+  Object.assign(app, { makeTaskDraft, openNewTaskDraft, promptNewTask, wireNewTaskDraftToolbar });
 })(window.__gbPlan);

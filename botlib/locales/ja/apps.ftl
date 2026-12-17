@@ -280,31 +280,33 @@ vibe-mcp-servers = 🔌 MCP サーバー
 # semantic i18n key (#2542)
 vibe-loading-servers = サーバーを読み込み中...
 
-vibe-mcp-check-all = Check all
-vibe-mcp-check = Check
-vibe-mcp-select-project = Select a project to manage MCP servers.
-vibe-mcp-no-bot-mapping = No bot is linked to this project.
-vibe-mcp-project-map-failed = Could not resolve the bot linked to this project.
-vibe-mcp-load-failed = MCP servers unavailable
-vibe-mcp-toggle-failed = MCP server update failed
-vibe-mcp-check-failed = MCP check failed
-vibe-mcp-status-disabled = Disabled
-vibe-mcp-status-connected = Connected
-vibe-mcp-status-unavailable = Unavailable
-vibe-mcp-status-stale = Stale
-vibe-mcp-status-unchecked = Not checked
-vibe-mcp-tools-unknown = Tools unknown — not checked
-vibe-mcp-tools-unavailable = Tools unavailable
-vibe-mcp-tools-stale = Previous discovery is stale; re-check to validate
-vibe-mcp-tools-zero = 0 tools
-vibe-mcp-tools-count = {count} tools
-vibe-mcp-empty = No MCP servers configured for the selected bot.
-vibe-mcp-last-checked = Last checked {time}
+vibe-mcp-toolbar = MCP
+vibe-mcp-check-all = すべて確認
+vibe-mcp-check = 確認
+vibe-mcp-select-project = MCP サーバーを管理するプロジェクトを選択してください。
+vibe-mcp-no-bot-mapping = このプロジェクトにリンクされたボットはありません。
+vibe-mcp-project-map-failed = このプロジェクトにリンクされたボットを解決できませんでした。
+vibe-mcp-load-failed = MCP サーバーを利用できません
+vibe-mcp-toggle-failed = MCP サーバーの更新に失敗しました
+vibe-mcp-check-failed = MCP の確認に失敗しました
+vibe-mcp-status-disabled = 無効
+vibe-mcp-status-connected = 接続済み
+vibe-mcp-status-unavailable = 利用不可
+vibe-mcp-status-stale = 古い情報
+vibe-mcp-status-unchecked = 未確認
+vibe-mcp-tools-unknown = ツール不明 — 未確認
+vibe-mcp-tools-unavailable = ツールを利用できません
+vibe-mcp-tools-stale = 以前の検出結果は古くなっています。再確認してください
+vibe-mcp-tools-zero = 0 個のツール
+vibe-mcp-tools-count = {count} 個のツール
+vibe-mcp-empty = 選択したボットに MCP サーバーは設定されていません。
+vibe-mcp-last-checked = 最終確認 {time}
 vibe-mcp-response-time = {ms} ms
-vibe-mcp-disabled-no-probe = MCP server is disabled; no probe was sent
-vibe-mcp-invalid-response = Server returned an invalid response
-vibe-mcp-request-failed = Request failed
-vibe-mcp-http-error = Request failed (HTTP {status})
+vibe-mcp-disabled-no-probe = MCP サーバーは無効です。確認は送信されませんでした
+vibe-mcp-invalid-response = サーバーが無効な応答を返しました
+vibe-mcp-request-failed = リクエストに失敗しました
+vibe-mcp-http-error = リクエストに失敗しました (HTTP {status})
+vibe-mcp-bot = ボット: {bot}
 
 # semantic i18n key (#2542)
 pos-title = POS
@@ -892,6 +894,7 @@ banking-tab-statements = 明細
 
 # semantic i18n key (#2542)
 banking-tab-reports = レポート
+banking-report-generation-unavailable = このビルドではレポート生成を利用できません
 
 # semantic i18n key (#2542)
 banking-transfer-title = 新しいPIX送金
@@ -1703,7 +1706,7 @@ timeclock-employees-failed = 従業員を読み込めませんでした。従業
 timeclock-request-failed = リクエストを送信できませんでした: {error}
 
 # #3362 — audit fixes
-plan-status-sync-failed = 同期に失敗しました — このデバイスにのみ保存されています
+plan-status-sync-failed = 保存されていません — 変更はここに保持されています。接続を確認して再試行してください。
 o365-connect = 接続
 o365-connecting = o365 に接続しています…
 o365-redirecting = 承認のために Microsoft へリダイレクトしています…

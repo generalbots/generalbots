@@ -28,6 +28,9 @@ pub struct Task {
     pub progress: u8,
     pub tags: Vec<String>,
     pub depends_on: Vec<String>,
+    /// Client-side provisional id used to make create retries idempotent (#4486).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_task_id: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub created_by: Option<String>,
@@ -77,7 +80,14 @@ pub struct CreateTaskRequest {
     #[serde(default)]
     pub end: Option<i64>,
     #[serde(default)]
+    pub progress: Option<u8>,
+    #[serde(default)]
     pub tags: Option<Vec<String>>,
+    /// Provisional client id sent as `task_id` by the Plan editor (#4486).
+    /// Reuses the already-created task on a retried request instead of adding
+    /// a duplicate when the first response was lost.
+    #[serde(default, alias = "task_id")]
+    pub client_task_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

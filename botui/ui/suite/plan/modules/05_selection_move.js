@@ -108,6 +108,20 @@
     paint();
   }
 
+  function renameTaskIdentity(oldId, newId) {
+    if (!oldId || !newId || oldId === newId) return;
+    var changed = false;
+    if (state.selectedId === oldId) {
+      state.selectedId = newId;
+      changed = true;
+    }
+    if (state.preview && state.preview.id === oldId) {
+      state.preview.id = newId;
+      changed = true;
+    }
+    if (changed) paint();
+  }
+
   function hideBar() {
     var bar = document.getElementById(BAR_ID);
     if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
@@ -418,6 +432,7 @@
   Object.assign(app, {
     selectTask: select,
     selectedTask: function () { return state.selectedId; },
+    renameTaskIdentity: renameTaskIdentity,
     previewMove: preview,
     openMoveChat: openMoveChat,
   });

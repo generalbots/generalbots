@@ -280,31 +280,33 @@ vibe-mcp-servers = 🔌 MCP 서버
 # semantic i18n key (#2542)
 vibe-loading-servers = 서버 불러오는 중...
 
-vibe-mcp-check-all = Check all
-vibe-mcp-check = Check
-vibe-mcp-select-project = Select a project to manage MCP servers.
-vibe-mcp-no-bot-mapping = No bot is linked to this project.
-vibe-mcp-project-map-failed = Could not resolve the bot linked to this project.
-vibe-mcp-load-failed = MCP servers unavailable
-vibe-mcp-toggle-failed = MCP server update failed
-vibe-mcp-check-failed = MCP check failed
-vibe-mcp-status-disabled = Disabled
-vibe-mcp-status-connected = Connected
-vibe-mcp-status-unavailable = Unavailable
-vibe-mcp-status-stale = Stale
-vibe-mcp-status-unchecked = Not checked
-vibe-mcp-tools-unknown = Tools unknown — not checked
-vibe-mcp-tools-unavailable = Tools unavailable
-vibe-mcp-tools-stale = Previous discovery is stale; re-check to validate
-vibe-mcp-tools-zero = 0 tools
-vibe-mcp-tools-count = {count} tools
-vibe-mcp-empty = No MCP servers configured for the selected bot.
-vibe-mcp-last-checked = Last checked {time}
+vibe-mcp-toolbar = MCP
+vibe-mcp-check-all = 모두 확인
+vibe-mcp-check = 확인
+vibe-mcp-select-project = MCP 서버를 관리할 프로젝트를 선택하세요.
+vibe-mcp-no-bot-mapping = 이 프로젝트에 연결된 봇이 없습니다.
+vibe-mcp-project-map-failed = 이 프로젝트에 연결된 봇을 확인할 수 없습니다.
+vibe-mcp-load-failed = MCP 서버를 사용할 수 없습니다
+vibe-mcp-toggle-failed = MCP 서버 업데이트에 실패했습니다
+vibe-mcp-check-failed = MCP 확인에 실패했습니다
+vibe-mcp-status-disabled = 비활성화됨
+vibe-mcp-status-connected = 연결됨
+vibe-mcp-status-unavailable = 사용 불가
+vibe-mcp-status-stale = 오래됨
+vibe-mcp-status-unchecked = 확인 안 됨
+vibe-mcp-tools-unknown = 도구 알 수 없음 — 확인 안 됨
+vibe-mcp-tools-unavailable = 도구를 사용할 수 없음
+vibe-mcp-tools-stale = 이전 검색 결과가 오래되었습니다. 다시 확인하세요
+vibe-mcp-tools-zero = 0개 도구
+vibe-mcp-tools-count = 도구 {count}개
+vibe-mcp-empty = 선택한 봇에 구성된 MCP 서버가 없습니다.
+vibe-mcp-last-checked = 마지막 확인 {time}
 vibe-mcp-response-time = {ms} ms
-vibe-mcp-disabled-no-probe = MCP server is disabled; no probe was sent
-vibe-mcp-invalid-response = Server returned an invalid response
-vibe-mcp-request-failed = Request failed
-vibe-mcp-http-error = Request failed (HTTP {status})
+vibe-mcp-disabled-no-probe = MCP 서버가 비활성화되어 확인을 보내지 않았습니다
+vibe-mcp-invalid-response = 서버가 잘못된 응답을 반환했습니다
+vibe-mcp-request-failed = 요청에 실패했습니다
+vibe-mcp-http-error = 요청에 실패했습니다 (HTTP {status})
+vibe-mcp-bot = 봇: {bot}
 
 # semantic i18n key (#2542)
 pos-title = 판매 시점 관리
@@ -892,6 +894,7 @@ banking-tab-statements = 명세서
 
 # semantic i18n key (#2542)
 banking-tab-reports = 보고서
+banking-report-generation-unavailable = 이 빌드에서는 보고서 생성을 사용할 수 없습니다
 
 # semantic i18n key (#2542)
 banking-transfer-title = 새 PIX 이체
@@ -1706,7 +1709,7 @@ timeclock-employees-failed = 직원을 불러오지 못했습니다. 직원 ID�
 timeclock-request-failed = 요청을 보내지 못했습니다: {error}
 
 # #3362 — audit fixes
-plan-status-sync-failed = 동기화 실패 — 이 기기에만 저장됨
+plan-status-sync-failed = 저장되지 않음 — 변경 사항이 여기에 유지됩니다. 연결을 확인하고 다시 시도하세요.
 o365-connect = 연결
 o365-connecting = o365에 연결하는 중…
 o365-redirecting = 승인을 위해 Microsoft로 리디렉션하는 중…
