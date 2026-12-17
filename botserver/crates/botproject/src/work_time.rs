@@ -30,7 +30,7 @@ fn exception_for(settings: &ProjectSettings, date: NaiveDate) -> Option<&Calenda
         .find(|exception| exception.date == date)
 }
 
-fn is_working_day(settings: &ProjectSettings, date: NaiveDate) -> bool {
+pub(crate) fn is_working_day(settings: &ProjectSettings, date: NaiveDate) -> bool {
     if let Some(exception) = exception_for(settings, date) {
         return exception.working;
     }
@@ -76,7 +76,7 @@ fn prev_working(settings: &ProjectSettings, mut cursor: NaiveDate) -> NaiveDate 
     cursor
 }
 
-fn shift_working_days(settings: &ProjectSettings, date: NaiveDate, delta: i64) -> NaiveDate {
+pub(crate) fn shift_working_days(settings: &ProjectSettings, date: NaiveDate, delta: i64) -> NaiveDate {
     let forward = delta >= 0;
     let mut cursor = if is_working_day(settings, date) {
         date

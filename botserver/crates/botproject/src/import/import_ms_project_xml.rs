@@ -627,7 +627,7 @@ impl ProjectImportService {
                                 .unwrap_or(assignment_start);
                             for value in [&ms_assignment.start, &ms_assignment.finish] {
                                 if value
-                                    .as_ref()
+                                    .as_deref()
                                     .map(has_timezone_offset)
                                     .unwrap_or(false)
                                 {
@@ -848,7 +848,7 @@ impl ProjectImportService {
                     let captured_at = parse_timestamp(revision.captured_at.as_deref());
                     revisions.push(BaselineRevision {
                         id: Uuid::new_v4(),
-                        revision: revision.number.max(1),
+                        revision: revision.number.max(1) as u32,
                         author: revision.author.clone().unwrap_or_else(|| "Imported".to_string()),
                         reason: revision.reason.clone().unwrap_or_else(|| "Imported baseline".to_string()),
                         approval: BaselineApproval {

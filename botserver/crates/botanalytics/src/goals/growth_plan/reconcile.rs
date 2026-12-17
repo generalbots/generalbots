@@ -16,6 +16,7 @@ use super::types::*;
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, Utc};
 use std::str::FromStr;
+use uuid::Uuid;
 
 /// Applies credit notes/refunds to the supplied actual when no full invoice
 /// ledger is present, or totals the ledger when invoices are present. Repeated

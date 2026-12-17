@@ -13,7 +13,7 @@ use super::super::capacity::{
 };
 use super::support::{is_runnable, required_hours, unique_members, EPSILON};
 
-pub(super) fn resource_profile_finish_impl(
+pub(in super::super) fn resource_profile_finish_impl(
     tasks: &[PlanningTask],
     entries: &[TaskScheduleEntry],
     roster: Option<&RosterSnapshot>,

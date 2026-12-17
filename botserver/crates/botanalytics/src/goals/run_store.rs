@@ -259,7 +259,7 @@ pub fn record_run_slot(
         }
         _ => None,
     };
-    conn.transaction::<(), diesel::result::Error, _>(|conn| {
+    conn.transaction::<(), super::GoalsError, _>(|conn| {
         let Some(duration_ms) = finish_checkpoint(conn, &run_id, slot, outcome)? else {
             // Another writer finished this slot first: nothing to apply.
             log::warn!("goal run {run_id} slot {slot} was already recorded");

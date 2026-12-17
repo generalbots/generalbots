@@ -1,6 +1,7 @@
 //! #4270 — request, query and response types of the milestone gate API.
 
 use super::*;
+pub use super::milestone_types::MilestoneLinkBody;
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize, Default)]

@@ -323,12 +323,13 @@ fn load_org_context(
             .load(conn)?;
         names.extend(rows);
     }
+    let viewer_ids = viewer_ids(conn, user);
     let scope = org_unit_store::load_scope(
         conn,
         org_id,
         branch_id,
         user.user_id,
-        &viewer_ids(conn, user),
+        &viewer_ids,
         is_admin,
     )?;
     let restricted = if is_admin {
@@ -413,21 +414,21 @@ fn apply_detail_filter(draft: &mut GrowthPlanDraft, detail: &str) {
     if matched.is_empty() {
         return;
     }
+    let parents: HashMap<Uuid, Uuid> = draft
+        .org_units
+        .iter()
+        .filter_map(|unit| unit.parent_id.map(|parent| (unit.id, parent)))
+        .collect();
     for unit in draft.org_units.iter_mut() {
         let self_match = matched.contains(&unit.id);
         let child = unit
             .parent_id
             .map(|parent| matched.contains(&parent))
             .unwrap_or(false);
-        let ancestor = draft.org_units.iter().any(|candidate| {
-            matched.contains(&candidate.id)
-                && draft
-                    .org_units
-                    .iter()
-                    .find(|parent| parent.id == unit.parent_id)
-                    .map(|parent| parent.parent_id == Some(candidate.id))
-                    .unwrap_or(false)
-        });
+        let ancestor = unit
+            .parent_id
+            .and_then(|parent| parents.get(&parent))
+            .is_some_and(|grandparent| matched.contains(grandparent));
         unit.included = unit.included && (self_match || child || ancestor);
     }
     draft.intent.detail_unit = Some(detail.trim().to_string());

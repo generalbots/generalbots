@@ -237,6 +237,7 @@ pub fn export_ms_project_xml(
     resources: &[Resource],
     assignments: &[ResourceAssignment],
 ) -> String {
+    let hours_per_day = project.settings.hours_per_day.max(0.1);
     let mut out = String::with_capacity(4096);
     out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
     out.push_str("<Project xmlns=\"http://schemas.microsoft.com/project\">\n");
@@ -461,7 +462,6 @@ pub fn export_ms_project_xml(
 
     // #3726 / #4277 — working hours, split shifts, exceptions and every
     // source calendar round-trip through the same fields the importer reads.
-    let hours_per_day = project.settings.hours_per_day.max(0.1);
     let settings = &project.settings;
     let has_custom_calendar = settings.source_calendar_uid.is_some()
         || !settings.working_windows.is_empty()

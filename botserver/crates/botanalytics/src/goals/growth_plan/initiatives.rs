@@ -5,6 +5,7 @@ use super::cascade::stable_item_id;
 use super::types::*;
 use chrono::{Datelike, Duration, NaiveDate};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use uuid::Uuid;
 
 fn name_has(name: &str, words: &[&str]) -> bool {
     let lowered = name.to_lowercase();

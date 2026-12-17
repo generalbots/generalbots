@@ -2,7 +2,9 @@
 
 use super::cascade::stable_item_id;
 use super::types::*;
+use chrono::Utc;
 use std::collections::BTreeMap;
+use uuid::Uuid;
 
 fn fnv1a_hex(value: &str) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
@@ -524,7 +526,7 @@ pub fn build_review(sources: ReviewSources<'_>) -> PlanReview {
             });
         }
     }
-    let estimated_costs = sources
+    let estimated_costs: Vec<CostEstimate> = sources
         .initiatives
         .iter()
         .filter(|initiative| initiative.included)

@@ -143,8 +143,8 @@ pub(super) fn publish_error(err: PublishError) -> ApiError {
         PublishError::Forbidden => forbidden(),
         PublishError::NotFound(message) => not_found(&message),
         PublishError::Conflict(conflicts) => conflict(conflicts),
-        PublishError::Storage(error) => {
-            log::warn!("planning publication durable storage failure: {error}");
+        PublishError::Storage(source) => {
+            log::warn!("planning publication durable storage failure: {source}");
             error(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "storage_error",
@@ -352,12 +352,13 @@ pub async fn turn_planning_draft(
             }
         }
         let previous_revision = draft.revision;
+        let can_view_cost = can_view_planning_cost(&user, &draft);
         let answer = ops::apply_turn_typed_with_cost(
             &mut draft,
             &message,
             request.roster,
             request.operation.as_deref(),
-            can_view_planning_cost(&user, &draft),
+            can_view_cost,
         )
         .map_err(|e| conflict(vec![e]))?;
         if answer.as_ref().is_some_and(|value| value.read_only) {

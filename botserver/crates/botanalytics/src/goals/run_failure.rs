@@ -115,10 +115,10 @@ pub fn alert_payload(notice: &RunFailureNotice) -> serde_json::Value {
 /// persisted. Kept separate so the wording below is a pure function.
 #[derive(Debug, Clone)]
 pub(crate) struct NoticeScope {
-    owner_id: Uuid,
-    objective_id: Uuid,
-    objective_title: String,
-    key_result_title: String,
+    pub(super) owner_id: Uuid,
+    pub(super) objective_id: Uuid,
+    pub(super) objective_title: String,
+    pub(super) key_result_title: String,
 }
 
 /// Human-readable task body: the failure context plus the two identifiers that

@@ -1077,7 +1077,12 @@ pub async fn handle_approve_eta(
         }
         _ => return bad_request_response("decision must be accept or reject".to_string()),
     }
-    match deadline_detail(&mut conn, &load_task(&mut conn, task.id, branch_id).ok().flatten().unwrap_or(task)) {
+    let refreshed = match load_task(&mut conn, task.id, branch_id) {
+        Ok(Some(updated)) => updated,
+        Ok(None) => task,
+        Err(error) => return internal_error_response(error),
+    };
+    match deadline_detail(&mut conn, &refreshed) {
         Ok(detail) => Json(json!({"decision": decision, "deadline": detail})).into_response(),
         Err(error) => internal_error_response(error),
     }

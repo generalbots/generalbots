@@ -811,9 +811,6 @@ fn apply_item(
     if item.pre_existing {
         item.status = "reused".to_string();
         item.created_id = Some(item.created_id.unwrap_or(item.stable_id));
-        created_ids
-            .entry(item.item_key.clone())
-            .or_insert(item.stable_id);
         return Ok(());
     }
     item.attempts = item.attempts.saturating_add(1);

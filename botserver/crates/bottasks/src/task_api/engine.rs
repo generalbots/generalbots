@@ -344,11 +344,8 @@ impl TaskEngine {
             Some(inner) => *inner,
         };
 
-        let mut target = tasks.filter(id.eq(task_id).and(branch_id.eq(task_branch_id))).into_boxed();
-        if let Some(expected) = update.expected_updated_at {
-            target = target.filter(updated_at.eq(Some(expected)));
-        }
-        let rows_affected = diesel::update(target)
+        let scoped = tasks.filter(id.eq(task_id).and(branch_id.eq(task_branch_id)));
+        let mut target = diesel::update(scoped)
             .set((
                 title.eq(new_title),
                 description.eq(new_description),
@@ -364,6 +361,11 @@ impl TaskEngine {
                 estimated_hours.eq(new_estimated_hours),
                 updated_at.eq(Utc::now()),
             ))
+            .into_boxed::<diesel::pg::Pg>();
+        if let Some(expected) = update.expected_updated_at {
+            target = target.filter(updated_at.eq(Some(expected)));
+        }
+        let rows_affected = target
             .execute(&mut conn)
             .map_err(|e| format!("Update error: {}", e))?;
         if rows_affected == 0 {
@@ -468,8 +470,10 @@ mod tests {
             "Ship the inbox",
             None,
             Some(assignee),
+            Some(2.5),
         );
         assert_eq!(row.assignee_id, Some(assignee));
+        assert_eq!(row.estimated_hours, Some(2.5));
         assert_eq!(row.branch_id, branch);
         assert_eq!(row.status, "todo");
     }
@@ -482,8 +486,10 @@ mod tests {
             "Triage",
             Some("later"),
             None,
+            None,
         );
         assert_eq!(row.assignee_id, None);
+        assert_eq!(row.estimated_hours, None);
         assert_eq!(row.description.as_deref(), Some("later"));
     }
 

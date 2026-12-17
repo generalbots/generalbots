@@ -322,7 +322,7 @@ pub fn last_day_of_month(year: i32, month: u32) -> u32 {
 /// Subtract whole calendar months, clamping the day to the target month end.
 /// May 31 - 3 months = Feb 28 (or Feb 29 in a leap year).
 pub fn subtract_months(date: NaiveDate, months: i32) -> NaiveDate {
-    let total = date.year() * 12 + i64::from(date.month0() as i32) - i64::from(months);
+    let total = i64::from(date.year()) * 12 + i64::from(date.month0()) - i64::from(months);
     let year = total.div_euclid(12) as i32;
     let month = total.rem_euclid(12) as u32 + 1;
     let day = date.day().min(last_day_of_month(year, month));

@@ -5,7 +5,7 @@ use super::money::{money_value, normalize_currency, parse_money_minor};
 use super::types::*;
 use chrono::{DateTime, Utc};
 
-pub(super) fn read_only_revenue_answer(
+pub(crate) fn read_only_revenue_answer(
     query: &RevenueQuery,
     _now: DateTime<Utc>,
 ) -> RevenueReadResponse {

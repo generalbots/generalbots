@@ -109,7 +109,7 @@ fn run_capacity_schedule(
             if required <= 0.0 {
                 continue;
             }
-            let member_pool = |day: NaiveDate| -> Vec<Uuid> {
+            let member_pool = |day: NaiveDate, workload: &HashMap<(Uuid, NaiveDate), f32>| -> Vec<Uuid> {
                 let mut pool: Vec<Uuid> = roster
                     .map(|s| s.members.clone())
                     .unwrap_or_default()
@@ -156,7 +156,7 @@ fn run_capacity_schedule(
                 if indivisible {
                     let mut chosen: Option<Uuid> = None;
                     for day in &days {
-                        for id in member_pool(*day) {
+                        for id in member_pool(*day, workload) {
                             let Some(member) = member_by_id.get(&id) else { continue };
                             let available = (member_base_capacity(member, &calendar, *day)
                                 - workload.get(&(id, *day)).copied().unwrap_or(0.0))
@@ -191,7 +191,7 @@ fn run_capacity_schedule(
                     if left <= 0.0001 {
                         break;
                     }
-                    for id in member_pool(*day) {
+                    for id in member_pool(*day, workload) {
                         if left <= 0.0001 {
                             break;
                         }

@@ -1025,8 +1025,13 @@ fn process_sync_at(state: &Arc<TasksState>, now: DateTime<Utc>) -> Result<usize,
         let job = row.into_job();
         if let Err(error) = dispatch_job(&mut conn, &job, now) {
             log::error!("Reminder job {} failed: {}", job.id, error);
-            if let Ok(policy) = load_policy_by_id(&mut conn, job.policy_id) {
-                let _ = retry_or_fail(&mut conn, &job, &policy, &error, false, now);
+            let recovery = match load_policy_by_id(&mut conn, job.policy_id) {
+                Ok(Some(policy)) => retry_or_fail(&mut conn, &job, &policy, &error, false, now),
+                Ok(None) => suppress_job(&mut conn, &job, "policy_missing", now),
+                Err(policy_error) => Err(policy_error),
+            };
+            if let Err(recovery_error) = recovery {
+                log::error!("Reminder job {} recovery failed: {recovery_error}", job.id);
             }
         }
         processed += 1;

@@ -348,9 +348,6 @@ pub fn capture_baseline_revision(
     let resource_by_id: HashMap<Uuid, &Resource> =
         resources.iter().map(|resource| (resource.id, resource)).collect();
     let now = Utc::now();
-    let slot_name = name
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| baseline_slot_name(slot));
 
     let mut baseline_tasks = Vec::with_capacity(tasks.len());
     for task in tasks {
@@ -427,16 +424,14 @@ pub fn capture_baseline_revision(
         assignments: baseline_assignments,
     };
 
-    let mut slot_value = existing_slot.cloned().unwrap_or(ProjectBaselineSlot {
+    let mut slot_value = ProjectBaselineSlot {
         slot,
-        name: slot_name,
-        revisions: Vec::new(),
-    });
-    if name.is_some() {
-        slot_value.name = slot_name;
-    } else if slot_value.name.trim().is_empty() {
-        slot_value.name = baseline_slot_name(slot);
-    }
+        name: name
+            .or_else(|| existing_slot.map(|value| value.name.clone()))
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| baseline_slot_name(slot)),
+        revisions: existing_slot.map(|value| value.revisions.clone()).unwrap_or_default(),
+    };
     slot_value.revisions.push(revision.clone());
     Ok((slot_value, revision))
 }

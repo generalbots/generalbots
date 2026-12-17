@@ -78,7 +78,7 @@ pub fn rollup_summaries(tasks: &mut [PlanningTask]) {
             let (low, high) = match &t.effort {
                 Some(range) => (range.low_hours, range.high_hours),
                 None => {
-                    let hours = f32::from(t.duration_days.unwrap_or(1)) * 8.0;
+                    let hours = t.duration_days.unwrap_or(1) as f32 * 8.0;
                     (hours, hours)
                 }
             };

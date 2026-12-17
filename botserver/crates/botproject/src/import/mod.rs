@@ -1,5 +1,7 @@
 pub(crate) use super::{
-    AssignmentMeta, DependencyType, Project, ProjectSettings, ProjectStatus, ProjectTask,
+    baseline_slot_name, AssignmentMeta, BaselineApproval, BaselineAssignment, BaselineRevision,
+    BaselineTask, CalendarDefinition, CalendarException, DailyActualWork, DependencyType, Project,
+    ProjectBaselineSlot, ProjectSettings, ProjectStatus, ProjectTask, TimePhasedValue,
     Resource, ResourceAssignment, ResourceMeta, ResourceType, ScheduleDirection, SourceIdentity,
     TaskConstraintType, TaskDependency, TaskMeta, TaskMode, TaskPriority, TaskStatus, TaskType,
     Weekday, WorkingWindow, RESOURCE_UNITS_PERCENT_VERSION,

@@ -29,6 +29,12 @@ pub(crate) enum ExecuteError {
     Database(String),
 }
 
+impl From<diesel::result::Error> for ExecuteError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Database(error.to_string())
+    }
+}
+
 pub(crate) fn error_response(status: StatusCode, code: &str, message: &str) -> Response {
     (status, Json(json!({"error": code, "message": message}))).into_response()
 }

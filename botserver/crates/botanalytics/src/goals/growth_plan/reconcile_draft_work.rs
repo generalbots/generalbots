@@ -3,6 +3,7 @@
 use super::cascade::stable_item_id;
 use super::types::*;
 use chrono::{Duration, Utc};
+use uuid::Uuid;
 
 pub(super) fn is_restricted_role(role: &str) -> bool {
     matches!(

@@ -17,7 +17,7 @@ use super::handlers::{
     can_write, conflict, forbidden, not_found, publish_authority, publish_error,
     receipt_for_request, require_draft, ApiError, RetryDownstreamRequest,
 };
-use super::publish::{commit_with_authority, goal_selection_for};
+use super::publish::commit_with_authority;
 use super::publish_preview::preview_publish;
 use super::store;
 use super::types::*;
@@ -90,7 +90,11 @@ pub async fn preview_planning_publish_default(
         selected_goal_milestones: draft
             .tasks
             .iter()
-            .filter_map(|task| goal_selection_for(task.id, task))
+            .filter(|task| task.kind == PlanningTaskKind::Milestone || task.is_approval_gate)
+            .filter_map(|task| task.goal_id.map(|goal_id| GoalLinkSelection {
+                milestone_id: task.id,
+                goal_id,
+            }))
             .collect(),
         notify_recipients: Vec::new(),
         confirm_external_communication: false,
@@ -114,14 +118,8 @@ pub async fn retry_publish_downstream(
     let revision_key = format!("{}:{}", draft.id, revision);
     let key = request.idempotency_key.unwrap_or_else(|| revision_key.clone());
     let _guard = store::publish_guard().await;
-    let source_key = if store::get_receipt(&key).is_some() {
-        key.clone()
-    } else if store::get_receipt(&revision_key).is_some() {
-        revision_key
-    } else {
-        return Err(not_found("Publication receipt not found"));
-    };
-    let existing = store::get_receipt(&source_key)
+    let existing = store::get_receipt(&key)
+        .or_else(|| store::get_receipt(&revision_key))
         .ok_or_else(|| not_found("Publication receipt not found"))?;
     if existing.draft_id != draft.id {
         return Err(forbidden());

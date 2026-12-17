@@ -8,8 +8,9 @@ use std::collections::HashMap;
 use chrono::Utc;
 use uuid::Uuid;
 
+use crate::project::import::{ImportResult, ImportStats};
 use crate::project::{
-    ImportResult, ImportStats, Project, ProjectService, ProjectStatus, ProjectTask, Resource,
+    Project, ProjectService, ProjectStatus, ProjectTask, Resource,
     ResourceAssignment, ResourceMeta, ResourceType, SourceIdentity, TaskDependency, TaskMeta,
     TaskPriority, TaskStatus, TaskType, RESOURCE_UNITS_PERCENT_VERSION,
 };
@@ -25,6 +26,9 @@ pub(super) async fn persist_publish(
     authority: PublishAuthority,
     existing_project: Option<Project>,
 ) -> Result<PublishReceipt, PublishError> {
+    let schedule = draft.schedule.as_ref().ok_or_else(|| {
+        PublishError::Conflict(vec!["missing_schedule: recalculate before approval".to_string()])
+    })?;
     let now = Utc::now();
     let seed = draft.id.to_string();
     let operation_key = format!("{}:{}", draft.id, draft.revision);
@@ -306,6 +310,7 @@ pub(super) async fn persist_publish(
         });
     }
     let dependencies_imported = tasks.iter().map(|task| task.dependencies.len() as u32).sum();
+    let resource_ids: Vec<_> = resources.iter().map(|resource| resource.id).collect();
     let result = ImportResult {
         project,
         tasks,
@@ -317,7 +322,7 @@ pub(super) async fn persist_publish(
             tasks_imported: task_ids.len() as u32,
             tasks_skipped: 0,
             dependencies_imported,
-            resources_imported: resource_id_map.len() as u32,
+            resources_imported: resource_ids.len() as u32,
             assignments_imported: assignment_ids.len() as u32,
             custom_fields_imported: 0,
             import_duration_ms: 0,
@@ -386,7 +391,7 @@ pub(super) async fn persist_publish(
         project_id: stored.project.id,
         task_ids,
         assignment_ids,
-        resource_ids: resources_ids(&resource_id_map),
+        resource_ids,
         revision_id: format!("{}:{}", draft.id, draft.revision),
         committed_at: now,
         reconciliation_state: "committed".to_string(),

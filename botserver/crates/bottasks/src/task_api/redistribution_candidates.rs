@@ -249,7 +249,7 @@ pub(crate) fn load_authoritative_candidates(
                 parse_weekly_hours(person.custom_fields_text.as_deref()).unwrap_or(40.0),
             );
             candidate.team_id = person_primary_team(conn, person.person_id)?;
-            candidate.on_leave = person_on_leave(conn, branch_id, person.person_id, today)
+            candidate.on_leave = person_on_leave(conn, branch_id, person.person_id, today)?
                 || (deadline_day != today
                     && person_on_leave(conn, branch_id, person.person_id, deadline_day)?);
         } else if let Some(input) = input.as_ref() {

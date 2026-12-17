@@ -4,7 +4,7 @@
 
 use uuid::Uuid;
 
-use super::types::*;
+use super::types::{self, *};
 
 mod errors;
 pub mod generation;

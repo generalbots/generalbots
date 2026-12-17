@@ -299,15 +299,15 @@ fn reference_earned_value_case_matches_the_review_numbers() {
 
 #[test]
 fn missing_baseline_and_zero_denominators_explain_themselves() {
-    let mut project = project();
-    project.status_date = Some(date(2026, 3, 4));
+    let mut unbaselined_project = project();
+    unbaselined_project.status_date = Some(date(2026, 3, 4));
     let mut no_baseline_task = task(3, "No baseline");
     no_baseline_task.percent_complete = 50;
     no_baseline_task.physical_percent_complete = Some(50);
     no_baseline_task.cost = Some(1_000.0);
     no_baseline_task.actual_hours = Some(0.0);
     let no_baseline = calculate_earned_value(
-        &project,
+        &unbaselined_project,
         &[no_baseline_task],
         &[],
         &[],
@@ -457,7 +457,7 @@ fn overtime_splits_standard_and_overtime_hours_and_accrues_fixed_cost_once() {
         None,
     );
     let row = row_for(&report, 3);
-    assert_close(row.actual_work_hours, 10.0, 4);
+    assert_close(f64::from(row.actual_work_hours), 10.0, 4);
     assert_close(f64::from(row.overtime_hours), 2.0, 4);
     assert_close(row.fixed_cost_accrual, 250.0, 6);
     assert_close(row.actual_cost, 660.0 + 250.0, 6);

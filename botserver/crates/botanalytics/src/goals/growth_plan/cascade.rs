@@ -7,7 +7,9 @@ use super::money::{
     format_minor, normalize_currency, parse_money_minor,
 };
 use super::types::*;
+use super::{OrgUnitMemberRecord, OrgUnitRecord};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use uuid::Uuid;
 
 pub fn stable_item_id(plan_id: Uuid, key: &str) -> Uuid {
     Uuid::new_v5(&plan_id, key.as_bytes())
