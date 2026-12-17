@@ -14,7 +14,8 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::audit;
-use crate::models::{XrmContact, XrmDeal};
+use crate::handlers::stage_transition::{apply_stage_transition, StageTransition};
+use crate::models::{stage_probability, XrmContact, XrmDeal};
 use crate::requests::{LeadBulkActionRequest, LeadBulkActionResult};
 use crate::schema::{xrm_contacts, xrm_deals};
 use crate::scope::branch_from_jwt;
@@ -75,31 +76,39 @@ pub async fn bulk_leads(
     let result = match action {
         "stage" => {
             let stage = crate::value_or_default(req.stage.clone());
-            let updated = diesel::update(
-                xrm_deals::table
-                    .filter(xrm_deals::branch_id.eq(branch_id))
-                    .filter(xrm_deals::id.eq_any(&req.ids)),
-            )
-            .set((
-                xrm_deals::stage.eq(stage.clone()),
-                xrm_deals::updated_at.eq(chrono::Utc::now()),
-            ))
-            .execute(&mut conn)
-            .map_err(db_err)? as u64;
+            let now = chrono::Utc::now();
+            let probability = stage_probability(&stage);
+            let mut updated = 0u64;
             for row in &before_rows {
-                audit::record(
-                    &state,
-                    audit::AuditRecord {
-                        headers: &headers,
+                let outcome = apply_stage_transition(
+                    &mut conn,
+                    StageTransition {
                         branch_id,
-                        entity: "lead",
-                        entity_id: Some(row.id),
-                        action: "bulk_stage",
-                        before: Some(serde_json::json!({ "stage": row.stage })),
-                        after: Some(serde_json::json!({ "stage": stage })),
-                        detail: None,
+                        deal_id: row.id,
+                        stage: &stage,
+                        probability,
+                        close_date: None,
+                        lost_reason: None,
+                        now,
                     },
-                );
+                )
+                .map_err(db_err)?;
+                if outcome.changed {
+                    updated += 1;
+                    audit::record(
+                        &state,
+                        audit::AuditRecord {
+                            headers: &headers,
+                            branch_id,
+                            entity: "lead",
+                            entity_id: Some(row.id),
+                            action: "bulk_stage",
+                            before: Some(serde_json::json!({ "stage": outcome.before.stage })),
+                            after: Some(serde_json::json!({ "stage": stage })),
+                            detail: None,
+                        },
+                    );
+                }
             }
             LeadBulkActionResult { updated, deleted: 0, failed, skipped: Vec::new() }
         }

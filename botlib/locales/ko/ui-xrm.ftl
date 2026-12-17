@@ -83,6 +83,7 @@ xrm-conversion-rate = 전환율
 xrm-pipeline-value = 파이프라인 가치
 xrm-avg-deal = 평균 거래 규모
 xrm-won-month = 이번 달 승리
+xrm-stats-unavailable = 사용할 수 없음
 
 # -----------------------------------------------------------------------------
 # XRM Empty States
@@ -412,3 +413,6 @@ xrm-move-chat = 최근 활동을 요약하고 다음 후속 조치를 제안하�
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 xrm-add-stage = Add stage
 xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.
+xrm-close-select-first = 먼저 행을 선택하세요
+xrm-close-failed = 종료하지 못했습니다 — 변경된 행이 없습니다
+xrm-close-lost-unavailable = 실패 사유 대화상자를 사용할 수 없습니다 — 스위트에서 XRM을 여세요

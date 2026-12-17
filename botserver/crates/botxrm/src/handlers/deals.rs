@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use crate::audit;
 use crate::custom_fields::merge_custom_fields;
+use crate::handlers::stage_transition::{apply_stage_transition, StageTransition};
 use crate::models::*;
 use crate::requests::*;
 use crate::schema::{xrm_accounts, xrm_contacts, xrm_deals};
@@ -463,15 +464,6 @@ pub async fn update_lead_stage(
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| get_bot_context(&state));
 
-    let old_stage: Option<Option<String>> = xrm_deals::table
-        .filter(xrm_deals::id.eq(id))
-        .filter(xrm_deals::branch_id.eq(branch_id))
-        .select(xrm_deals::stage)
-        .first(&mut conn)
-        .ok();
-
-    let old_stage_str = old_stage.flatten();
-
     // #3328/#3473 — resolve the category pipeline once. The preview endpoint
     // and this write path must agree on the stage probability and on the
     // required-field set, otherwise the panel promises a move the write
@@ -524,58 +516,48 @@ pub async fn update_lead_stage(
         }
     }
 
-    diesel::update(
-        xrm_deals::table
-            .filter(xrm_deals::id.eq(id))
-            .filter(xrm_deals::branch_id.eq(branch_id)),
+    let outcome = apply_stage_transition(
+        &mut conn,
+        StageTransition {
+            branch_id,
+            deal_id: id,
+            stage: &stage,
+            probability,
+            close_date: None,
+            lost_reason: None,
+            now,
+        },
     )
-    .set((
-        xrm_deals::stage.eq(&stage),
-        xrm_deals::probability.eq(probability),
-        xrm_deals::updated_at.eq(now),
-    ))
-    .execute(&mut conn)
-    .map_err(|e| {
-        (
+    .map_err(|error| match error {
+        diesel::result::Error::NotFound => {
+            (StatusCode::NOT_FOUND, "Lead not found".to_string())
+        }
+        other => (
             StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Update error: {e}"),
-        )
+            format!("Update error: {other}"),
+        ),
     })?;
 
-    if stage == "won" || stage == "lost" || stage == "converted" {
-        diesel::update(
-            xrm_deals::table
-                .filter(xrm_deals::id.eq(id))
-                .filter(xrm_deals::branch_id.eq(branch_id)),
-        )
-        .set(xrm_deals::closed_at.eq(Some(now)))
-        .execute(&mut conn)
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Update error: {e}"),
-            )
-        })?;
-    }
-
-    if let Some(old) = old_stage_str {
-        if old != stage {
-            (state.trigger_deal_stage_change)(&mut conn, id, &old, &stage, branch_id);
-            audit::record(
-                &state,
-                audit::AuditRecord {
-                    headers: &headers,
-                    branch_id,
-                    entity: "lead",
-                    entity_id: Some(id),
-                    action: "stage_change",
-                    before: Some(serde_json::json!({ "stage": old })),
-                    after: Some(serde_json::json!({ "stage": stage })),
-                    detail: None,
-                },
-            );
+    if outcome.changed {
+        if let Some(old) = outcome.before.stage.clone() {
+            if old != stage {
+                (state.trigger_deal_stage_change)(&mut conn, id, &old, &stage, branch_id);
+                audit::record(
+                    &state,
+                    audit::AuditRecord {
+                        headers: &headers,
+                        branch_id,
+                        entity: "lead",
+                        entity_id: Some(id),
+                        action: "stage_change",
+                        before: Some(serde_json::json!({ "stage": old })),
+                        after: Some(serde_json::json!({ "stage": stage })),
+                        detail: None,
+                    },
+                );
+            }
         }
     }
 
-    get_lead(State(state), headers, Path(id)).await
+    Ok(Json(outcome.after))
 }

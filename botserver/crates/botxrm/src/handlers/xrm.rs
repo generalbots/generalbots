@@ -15,9 +15,12 @@ use uuid::Uuid;
 
 use crate::audit;
 use crate::custom_fields::merge_custom_fields;
+use crate::handlers::stage_transition::initial_close_state;
 use crate::models::*;
 use crate::requests::*;
 use crate::schema::{xrm_accounts, xrm_contacts, xrm_deals};
+use crate::stats_money;
+use crate::ui::fragments::stats::{load_open_deal_money, load_won_month_deal_money};
 use crate::CrateState;
 
 fn default_bot_id(state: &CrateState) -> Uuid {
@@ -147,7 +150,21 @@ pub async fn create_deal(
         .and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
 
     let stage = req.stage.unwrap_or_else(|| "new".to_string());
-    let probability = stage_probability(&stage);
+    let pipeline_id = crate::handlers::stage_preview::pipeline_id_for_branch(
+        &mut conn,
+        branch_id,
+        Some(&custom_fields),
+        None,
+    );
+    let probability = req.probability.unwrap_or_else(|| {
+        crate::handlers::stage_preview::stage_probability_for(
+            &mut conn,
+            branch_id,
+            &stage,
+            pipeline_id,
+        )
+    });
+    let close = initial_close_state(&stage, now);
 
     let deal = XrmDeal {
         id,
@@ -171,27 +188,17 @@ pub async fn create_deal(
         segment_id: None,
         department_id: req.department_id,
         expected_close_date: expected_close,
-        actual_close_date: None,
+        actual_close_date: close.actual_close_date,
         period: None,
         deal_date: None,
         lost_reason: None,
-        won: if stage == "won" {
-            Some(true)
-        } else if stage == "lost" {
-            Some(false)
-        } else {
-            None
-        },
+        won: close.won,
         tags: req.tags.map(|v| v.into_iter().map(Some).collect()),
         custom_fields: Some(custom_fields),
         category_slug: None,
         created_at: Some(now),
         updated_at: Some(now),
-        closed_at: if stage == "won" || stage == "lost" {
-            Some(now)
-        } else {
-            None
-        },
+        closed_at: close.closed_at,
         notes: req.notes,
     };
 
@@ -320,25 +327,36 @@ pub async fn get_xrm_stats(
     // aggregate now carries both the count and the value of the same rows.
     // #4407 — the window is the current calendar month in the reporting zone,
     // not the last 31 days, and excludes future-dated closes.
+    // #4405 — value is grouped by the won rows' own normalized currencies.
     let now = Utc::now();
     let (month_start, month_upper) =
         crate::reporting_period::month_to_date_bounds(&mut conn, branch_id, &headers, now);
-    let won_this_month: i64 = won_deals(Some(month_start), Some(month_upper))
-        .count()
-        .get_result(&mut conn)
-        .unwrap_or(0);
-    let won_this_month_value: Option<f64> = won_deals(Some(month_start), Some(month_upper))
-        .select(diesel::dsl::sum(xrm_deals::value))
-        .get_result(&mut conn)
-        .unwrap_or(None);
+    let won_rows = match load_won_month_deal_money(&mut conn, branch_id, month_start, month_upper) {
+        Ok(rows) => Some(rows),
+        Err(error) => {
+            log::warn!("XRM won-month stats query failed: {error}");
+            None
+        }
+    };
+    let (won_this_month, won_this_month_money) = match &won_rows {
+        Some(rows) => (rows.len() as i64, stats_money::summarize_won(rows)),
+        None => (0, stats_money::MoneySum::Unavailable),
+    };
 
     // #1441 C7 — the summary card reported 0.0 regardless of the real pipeline.
     // #3081 — pipeline is exactly the open set the card and the forecast show.
-    let pipeline_value: Option<f64> = open_deals()
-        .select(diesel::dsl::sum(xrm_deals::value))
-        .get_result(&mut conn)
-        .unwrap_or(None);
-    let open_count: i64 = open_deals().count().get_result(&mut conn).unwrap_or(0);
+    // #4405 — filter to open rows only, then group each metric by currency.
+    let open_rows = match load_open_deal_money(&mut conn, branch_id) {
+        Ok(rows) => Some(rows),
+        Err(error) => {
+            log::warn!("XRM open deal stats query failed: {error}");
+            None
+        }
+    };
+    let open_metrics = match &open_rows {
+        Some(rows) => stats_money::summarize_open(rows),
+        None => stats_money::OpenMetrics::unavailable(),
+    };
 
     let total_deals: i64 = xrm_deals::table
         .filter(xrm_deals::branch_id.eq(branch_id))
@@ -353,12 +371,11 @@ pub async fn get_xrm_stats(
         .get_result(&mut conn)
         .unwrap_or(0);
 
-    let pipeline_value = pipeline_value.unwrap_or(0.0);
-    let avg_deal_value = if open_count > 0 {
-        pipeline_value / open_count as f64
-    } else {
-        0.0
-    };
+    let currency = stats_money::common_currency(&[
+        &open_metrics.pipeline,
+        &open_metrics.average,
+        &won_this_month_money,
+    ]);
 
     let stats = XrmStats {
         total_contacts,
@@ -366,10 +383,13 @@ pub async fn get_xrm_stats(
         total_leads,
         total_opportunities,
         total_campaigns,
-        pipeline_value,
+        pipeline_value: open_metrics.pipeline.scalar(),
+        pipeline_value_groups: open_metrics.pipeline.groups(),
         won_this_month,
-        won_this_month_value: won_this_month_value.unwrap_or(0.0),
-        avg_deal_value,
+        won_this_month_value: won_this_month_money.scalar(),
+        won_this_month_value_groups: won_this_month_money.groups(),
+        avg_deal_value: open_metrics.average.scalar(),
+        avg_deal_value_groups: open_metrics.average.groups(),
         // #3081 — won deals over all deals, the ratio the conversion card
         // renders. The old month-only ratio divided by open leads, so it
         // disagreed with the card by construction.
@@ -378,7 +398,7 @@ pub async fn get_xrm_stats(
         } else {
             0.0
         },
-        currency: crate::ui::fragments::stats::dominant_currency(&mut conn, branch_id),
+        currency,
     };
 
     Ok(Json(stats))

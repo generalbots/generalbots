@@ -83,6 +83,7 @@ xrm-conversion-rate = 转化率
 xrm-pipeline-value = 管道价值
 xrm-avg-deal = 平均交易规模
 xrm-won-month = 本月获奖
+xrm-stats-unavailable = 不可用
 
 # -----------------------------------------------------------------------------
 # XRM Empty States
@@ -412,3 +413,6 @@ xrm-move-chat = 总结最近的活动并建议下一步跟进。
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 xrm-add-stage = Add stage
 xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.
+xrm-close-select-first = 请先选择行
+xrm-close-failed = 关闭失败——未更改任何行
+xrm-close-lost-unavailable = 无法打开输单原因对话框——请在套件中打开 XRM

@@ -14,6 +14,9 @@ use uuid::Uuid;
 
 use crate::audit;
 use crate::custom_fields::merge_custom_fields;
+use crate::handlers::stage_transition::{
+    apply_stage_transition, StageTransition, STAGE_CONVERTED, STAGE_LOST,
+};
 use crate::models::*;
 use crate::requests::*;
 use crate::schema::xrm_deals;
@@ -173,21 +176,26 @@ pub async fn convert_lead_to_opportunity(
             )
         })?;
 
-    diesel::update(
-        xrm_deals::table
-            .filter(xrm_deals::id.eq(id))
-            .filter(xrm_deals::branch_id.eq(branch_id)),
+    apply_stage_transition(
+        &mut conn,
+        StageTransition {
+            branch_id,
+            deal_id: id,
+            stage: STAGE_CONVERTED,
+            probability: stage_probability(STAGE_CONVERTED),
+            close_date: None,
+            lost_reason: None,
+            now,
+        },
     )
-    .set((
-        xrm_deals::stage.eq("converted"),
-        xrm_deals::closed_at.eq(Some(now)),
-    ))
-    .execute(&mut conn)
-    .map_err(|e| {
-        (
+    .map_err(|error| match error {
+        diesel::result::Error::NotFound => {
+            (StatusCode::NOT_FOUND, "Lead not found".to_string())
+        }
+        other => (
             StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Update error: {e}"),
-        )
+            format!("Update error: {other}"),
+        ),
     })?;
 
     audit::record(
@@ -242,6 +250,9 @@ pub async fn update_lead(
     .map(|(_, field)| *field)
     .collect();
 
+    let stage_target = req.stage.clone();
+    let lost_reason_input = req.lost_reason.clone();
+
     // #3317 — typed custom fields merge into the stored object so unknown
     // legacy keys survive a partial edit.
     let custom_fields = merge_custom_fields(
@@ -250,6 +261,12 @@ pub async fn update_lead(
         req.custom_fields.as_ref(),
     )
     .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
+    let pipeline_id = crate::handlers::stage_preview::pipeline_id_for_branch(
+        &mut conn,
+        branch_id,
+        Some(&custom_fields),
+        before.category_slug.as_deref(),
+    );
 
     diesel::update(
         xrm_deals::table
@@ -284,56 +301,62 @@ pub async fn update_lead(
         })?;
     }
 
-    if let Some(stage) = req.stage {
-        let probability = stage_probability(&stage);
-        diesel::update(
-            xrm_deals::table
-                .filter(xrm_deals::id.eq(id))
-                .filter(xrm_deals::branch_id.eq(branch_id)),
+    if let Some(stage) = stage_target.as_deref() {
+        let probability = crate::handlers::stage_preview::stage_probability_for(
+            &mut conn,
+            branch_id,
+            stage,
+            pipeline_id,
+        );
+        apply_stage_transition(
+            &mut conn,
+            StageTransition {
+                branch_id,
+                deal_id: id,
+                stage,
+                probability,
+                close_date: None,
+                lost_reason: lost_reason_input.as_deref(),
+                now,
+            },
         )
-        .set((
-            xrm_deals::stage.eq(&stage),
-            xrm_deals::probability.eq(probability),
-        ))
-        .execute(&mut conn)
-        .map_err(|e| {
-            (
+        .map_err(|error| match error {
+            diesel::result::Error::NotFound => {
+                (StatusCode::NOT_FOUND, "Lead not found".to_string())
+            }
+            other => (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Update error: {e}"),
-            )
+                format!("Update error: {other}"),
+            ),
         })?;
-
-        if stage == "won" || stage == "lost" {
-            diesel::update(
-                xrm_deals::table
-                    .filter(xrm_deals::id.eq(id))
-                    .filter(xrm_deals::branch_id.eq(branch_id)),
+    } else if let Some(reason) = lost_reason_input
+        .as_deref()
+        .map(str::trim)
+        .filter(|reason| !reason.is_empty())
+    {
+        if before.stage.as_deref() == Some(STAGE_LOST) {
+            apply_stage_transition(
+                &mut conn,
+                StageTransition {
+                    branch_id,
+                    deal_id: id,
+                    stage: STAGE_LOST,
+                    probability: 0,
+                    close_date: None,
+                    lost_reason: Some(reason),
+                    now,
+                },
             )
-            .set(xrm_deals::closed_at.eq(Some(now)))
-            .execute(&mut conn)
-            .map_err(|e| {
-                (
+            .map_err(|error| match error {
+                diesel::result::Error::NotFound => {
+                    (StatusCode::NOT_FOUND, "Lead not found".to_string())
+                }
+                other => (
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    format!("Update error: {e}"),
-                )
+                    format!("Update error: {other}"),
+                ),
             })?;
         }
-    }
-
-    if let Some(lost_reason) = req.lost_reason {
-        diesel::update(
-            xrm_deals::table
-                .filter(xrm_deals::id.eq(id))
-                .filter(xrm_deals::branch_id.eq(branch_id)),
-        )
-        .set(xrm_deals::lost_reason.eq(lost_reason))
-        .execute(&mut conn)
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Update error: {e}"),
-            )
-        })?;
     }
 
     // Field-wise patches do not carry a meaningful before/after snapshot; the

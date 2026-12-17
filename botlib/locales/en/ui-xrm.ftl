@@ -83,6 +83,7 @@ xrm-conversion-rate = Conversion Rate
 xrm-pipeline-value = Pipeline Value
 xrm-avg-deal = Avg Deal Size
 xrm-won-month = Won This Month
+xrm-stats-unavailable = Unavailable
 
 # -----------------------------------------------------------------------------
 # XRM Empty States
@@ -416,3 +417,6 @@ xrm-move-chat = Summarize recent activity and suggest the next follow-up.
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 xrm-add-stage = Add stage
 xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.
+xrm-close-select-first = Select rows first
+xrm-close-failed = Close failed — no rows changed
+xrm-close-lost-unavailable = Lost-reason dialog unavailable — open XRM in the suite

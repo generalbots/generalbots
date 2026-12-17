@@ -83,6 +83,7 @@ xrm-conversion-rate = コンバージョン率
 xrm-pipeline-value = パイプラインの価値
 xrm-avg-deal = 平均取引サイズ
 xrm-won-month = 今月の勝ち
+xrm-stats-unavailable = 利用できません
 
 # -----------------------------------------------------------------------------
 # XRM Empty States
@@ -412,3 +413,6 @@ xrm-move-chat = 最近のアクティビティを要約し、次のフォロー�
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 xrm-add-stage = Add stage
 xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.
+xrm-close-select-first = 先に行を選択してください
+xrm-close-failed = クローズに失敗しました — 行は変更されていません
+xrm-close-lost-unavailable = 失注理由ダイアログを利用できません — スイートで XRM を開いてください

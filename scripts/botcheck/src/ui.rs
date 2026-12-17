@@ -3,6 +3,12 @@
 mod fixtures;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod vibe_stop_dev_vm;
+#[cfg(test)]
+mod vibe_stop_dev_vm_cases;
+#[cfg(test)]
+mod vibe_stop_dev_vm_setup;
 
 use self::fixtures::Fixtures;
 use rquickjs::{CatchResultExt, Context, Ctx, Exception, Function, Persistent, Runtime};

@@ -14,6 +14,28 @@
 
     function config(grid) { return GRIDS[grid]; }
 
+    function t(key, fallback, params) {
+        return typeof window.gbT === 'function'
+            ? (window.gbT(key, fallback, params) || fallback)
+            : fallback;
+    }
+
+    function refreshXrmAfterChange(grid) {
+        if (typeof window.reloadXrmGrid === 'function') window.reloadXrmGrid(grid);
+        if (grid === 'opportunities' || grid === 'deals') {
+            document.body.dispatchEvent(new CustomEvent('xrm:stage-changed'));
+        }
+    }
+
+    function summaryText(result, sel) {
+        if (sel && typeof sel.summary === 'function') return sel.summary(result);
+        return t('bulk-result-summary', 'Succeeded {$succeeded}, skipped {$skipped}, failed {$failed}.', {
+            succeeded: result.succeeded || 0,
+            skipped: result.skipped || 0,
+            failed: result.failed || 0
+        });
+    }
+
     function selection(grid) {
         return selections[grid] || (window.GBBulkSelection ? window.GBBulkSelection.get(grid) : null);
     }
@@ -46,20 +68,22 @@
                 selectAll: cfg.all,
                 notice: function(text) { notice(grid, text); },
                 onResult: function(result) {
-                    notice(grid, selections[grid].summary(result));
-                    if (result.succeeded || result.skipped) window.reloadXrmGrid(grid);
+                    notice(grid, selections[grid].summary(result), (result.failed || 0) > 0);
+                    if (result.succeeded || result.skipped) refreshXrmAfterChange(grid);
                 }
             });
         });
     }
 
-    function notice(grid, text) {
+    function notice(grid, text, forceAlert) {
         var cfg = config(grid);
         var elId = cfg && cfg.result ? cfg.result : (grid === 'campaigns' ? 'campaign-result' : null);
         var el = elId ? document.getElementById(elId) : null;
         if (el) {
             var lower = String(text || '').toLower();
-            var isAlert = /fail|error|unavailable|blocked|required|first|denied/.test(lower);
+            var isAlert = typeof forceAlert === 'boolean'
+                ? forceAlert
+                : /fail|error|unavailable|blocked|required|first|denied/.test(lower);
             el.setAttribute('role', isAlert ? 'alert' : 'status');
             el.setAttribute('aria-live', isAlert ? 'assertive' : 'polite');
             el.setAttribute('aria-atomic', 'true');
@@ -111,7 +135,8 @@
         var modal = document.getElementById('xrm-modal');
         var content = document.getElementById('xrm-modal-content');
         if (!modal || !content) {
-            notice('opportunities', 'Lost-reason dialog unavailable — open XRM in the suite');
+            notice('opportunities', t('xrm-close-lost-unavailable',
+                'Lost-reason dialog unavailable — open XRM in the suite'), true);
             return;
         }
         var options = LOST_REASONS.map(function(r) {
@@ -154,28 +179,55 @@
 
     function closeOpportunities(won, lostReason) {
         var ids = selectedIds('opportunities');
-        if (!ids.length) { notice('opportunities', 'Select rows first'); return; }
+        if (!ids.length) {
+            notice('opportunities', t('xrm-close-select-first', 'Select rows first'));
+            return;
+        }
         if (won === false && !lostReason) {
             askLostReason(function (reason) {
-                if (!reason) return;  
+                if (!reason) return;
                 closeOpportunities(false, reason);
             });
             return;
         }
         var sel = selection('opportunities');
         function submit(chunk) {
-            return fetch('/api/xrm/opportunities/' + chunk[0] + '/close', {
+            var id = chunk[0];
+            return fetch('/api/xrm/opportunities/' + id + '/close', {
                 method: 'POST',
                 headers: headers(true),
                 body: JSON.stringify({ won: won, lost_reason: won ? null : lostReason })
             }).then(function(resp) {
                 if (!resp.ok) throw new Error('Close failed (' + resp.status + ')');
-                return { updated: 1, failed: [] };
+                return resp.json().then(function() {
+                    return { updated: 1, deleted: 0, failed: [], skipped: [] };
+                });
             });
         }
-        var run = sel ? sel.runBatched(ids, submit, 1) : Promise.resolve(null);
-        run.catch(function (fetchError) {
-            notice('opportunities', 'Close failed — no rows changed');
+        function runWithoutSelection() {
+            var queue = ids.slice();
+            var result = { succeeded: 0, skipped: 0, failed: 0, failedIds: [], skippedIds: [] };
+            function next() {
+                if (!queue.length) return Promise.resolve(result);
+                var id = queue.shift();
+                return submit([id]).then(function(res) {
+                    result.succeeded += Number(res.updated) || 0;
+                    return next();
+                }, function() {
+                    result.failed += 1;
+                    result.failedIds.push(id);
+                    return next();
+                });
+            }
+            return next();
+        }
+        var run = sel ? sel.runBatched(ids, submit, 1) : runWithoutSelection();
+        run.then(function(result) {
+            if (sel) return;
+            notice('opportunities', summaryText(result, null), result.failed > 0);
+            if (result.succeeded || result.skipped) refreshXrmAfterChange('opportunities');
+        }).catch(function (fetchError) {
+            notice('opportunities', t('xrm-close-failed', 'Close failed — no rows changed'), true);
             window.gbLogError ? gbLogError(fetchError, "closeOpportunities")
                                 : console.error("closeOpportunities", fetchError);
         });

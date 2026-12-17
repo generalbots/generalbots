@@ -14,7 +14,10 @@ use uuid::Uuid;
 
 use crate::audit;
 use crate::custom_fields::merge_custom_fields;
-use crate::models::{stage_probability, XrmDeal};
+use crate::handlers::stage_transition::{
+    apply_stage_transition, StageTransition, STAGE_LOST, STAGE_WON,
+};
+use crate::models::XrmDeal;
 use crate::requests::UpdateDealRequest;
 use crate::schema::xrm_deals;
 use crate::CrateState;
@@ -43,6 +46,16 @@ pub async fn update_deal(
         .map_err(|_| (StatusCode::NOT_FOUND, "Deal not found".to_string()))?;
 
     let now = Utc::now();
+    let stage_target = req.stage.clone().or_else(|| {
+        req.won.map(|won| {
+            if won {
+                STAGE_WON.to_string()
+            } else {
+                STAGE_LOST.to_string()
+            }
+        })
+    });
+    let lost_reason_input = req.lost_reason.clone();
 
     // #3317 — typed custom fields merge into the stored object so unknown
     // legacy keys survive a partial edit.
@@ -52,6 +65,23 @@ pub async fn update_deal(
         req.custom_fields.as_ref(),
     )
     .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
+
+    // #4404 — resolve the target stage weight from the deal's own pipeline so
+    // an edit persists the same probability preview and forecast calculate.
+    let pipeline_id = crate::handlers::stage_preview::pipeline_id_for_branch(
+        &mut conn,
+        branch_id,
+        Some(&custom_fields),
+        before.category_slug.as_deref(),
+    );
+    let stage_probability_value = stage_target.as_deref().map(|stage| {
+        crate::handlers::stage_preview::stage_probability_for(
+            &mut conn,
+            branch_id,
+            stage,
+            pipeline_id,
+        )
+    });
 
     diesel::update(
         xrm_deals::table
@@ -134,46 +164,62 @@ pub async fn update_deal(
         })?;
     }
 
-    if let Some(stage) = req.stage {
-        let probability = stage_probability(&stage);
-
-        diesel::update(
-            xrm_deals::table
-                .filter(xrm_deals::id.eq(id))
-                .filter(xrm_deals::branch_id.eq(branch_id)),
+    if let Some(stage) = stage_target.as_deref() {
+        let probability = stage_probability_value.unwrap_or_else(|| {
+            crate::handlers::stage_preview::stage_probability_for(
+                &mut conn,
+                branch_id,
+                stage,
+                pipeline_id,
+            )
+        });
+        apply_stage_transition(
+            &mut conn,
+            StageTransition {
+                branch_id,
+                deal_id: id,
+                stage,
+                probability,
+                close_date: None,
+                lost_reason: lost_reason_input.as_deref(),
+                now,
+            },
         )
-        .set((
-            xrm_deals::stage.eq(&stage),
-            xrm_deals::probability.eq(probability),
-        ))
-        .execute(&mut conn)
-        .map_err(|e| {
-            (
+        .map_err(|error| match error {
+            diesel::result::Error::NotFound => {
+                (StatusCode::NOT_FOUND, "Deal not found".to_string())
+            }
+            other => (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Update error: {e}"),
-            )
+                format!("Update error: {other}"),
+            ),
         })?;
-
-        if stage == "won" || stage == "lost" {
-            // #3068 — the dashboard and conversion filters read `won`, not
-            // the stage string. Without this, a won deal stayed worth $0 in
-            // "Won this month" and never counted as a conversion.
-            diesel::update(
-                xrm_deals::table
-                    .filter(xrm_deals::id.eq(id))
-                    .filter(xrm_deals::branch_id.eq(branch_id)),
+    } else if let Some(reason) = lost_reason_input
+        .as_deref()
+        .map(str::trim)
+        .filter(|reason| !reason.is_empty())
+    {
+        if before.stage.as_deref() == Some(STAGE_LOST) {
+            apply_stage_transition(
+                &mut conn,
+                StageTransition {
+                    branch_id,
+                    deal_id: id,
+                    stage: STAGE_LOST,
+                    probability: 0,
+                    close_date: None,
+                    lost_reason: Some(reason),
+                    now,
+                },
             )
-            .set((
-                xrm_deals::closed_at.eq(Some(now)),
-                xrm_deals::actual_close_date.eq(Some(now.date_naive())),
-                xrm_deals::won.eq(Some(stage == "won")),
-            ))
-            .execute(&mut conn)
-            .map_err(|e| {
-                (
+            .map_err(|error| match error {
+                diesel::result::Error::NotFound => {
+                    (StatusCode::NOT_FOUND, "Deal not found".to_string())
+                }
+                other => (
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    format!("Update error: {e}"),
-                )
+                    format!("Update error: {other}"),
+                ),
             })?;
         }
     }
@@ -236,38 +282,6 @@ pub async fn update_deal(
                 .filter(xrm_deals::branch_id.eq(branch_id)),
         )
         .set(xrm_deals::account_id.eq(Some(account_id)))
-        .execute(&mut conn)
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Update error: {e}"),
-            )
-        })?;
-    }
-
-    if let Some(lost_reason) = req.lost_reason {
-        diesel::update(
-            xrm_deals::table
-                .filter(xrm_deals::id.eq(id))
-                .filter(xrm_deals::branch_id.eq(branch_id)),
-        )
-        .set(xrm_deals::lost_reason.eq(lost_reason))
-        .execute(&mut conn)
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Update error: {e}"),
-            )
-        })?;
-    }
-
-    if let Some(won) = req.won {
-        diesel::update(
-            xrm_deals::table
-                .filter(xrm_deals::id.eq(id))
-                .filter(xrm_deals::branch_id.eq(branch_id)),
-        )
-        .set((xrm_deals::won.eq(won), xrm_deals::closed_at.eq(Some(now))))
         .execute(&mut conn)
         .map_err(|e| {
             (

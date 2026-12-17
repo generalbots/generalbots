@@ -83,6 +83,7 @@ xrm-conversion-rate = Taxa de Conversão
 xrm-pipeline-value = Valor do Pipeline
 xrm-avg-deal = Valor Médio
 xrm-won-month = Ganhos Este Mês
+xrm-stats-unavailable = Indisponível
 
 # -----------------------------------------------------------------------------
 # XRM Estados Vazios
@@ -414,3 +415,6 @@ xrm-move-chat = Resuma a atividade recente e sugira o próximo acompanhamento.
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 xrm-add-stage = Add stage
 xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.
+xrm-close-select-first = Selecione linhas primeiro
+xrm-close-failed = Falha ao encerrar — nenhuma linha alterada
+xrm-close-lost-unavailable = Diálogo de motivo da perda indisponível — abra o XRM no suite
