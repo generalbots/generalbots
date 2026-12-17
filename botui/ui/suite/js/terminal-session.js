@@ -314,9 +314,14 @@
             }
             if (message.type === "connected") {
                 if (tab.failureShown) return;
-                tab.state = "connected";
-                tab.term.options.disableStdin = false;
-                tab.term.write("\x1b[33m" + t("terminal-container-line", "Container: {vm}", { vm: message.container || container }) + "\x1b[0m\r\n");
+                // A WebSocket/transport acknowledgement is not proof that the
+                // shell process is alive.  Keep the tab in `connecting` until
+                // the runtime emits the structured `state: ready` event.  In
+                // particular, a missing VM can send `connected` and then
+                // immediately fail with Instance not found; enabling stdin
+                // here made the UI claim Connected while no shell existed.
+                tab.term.options.disableStdin = true;
+                tab.term.write("\x1b[33m" + t("terminal-transport-connected", "Transport connected; waiting for the VM shell…") + "\x1b[0m\r\n");
                 app.renderTabs();
                 app.updateToolbar();
                 return;

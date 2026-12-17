@@ -82,6 +82,16 @@ fn run_failure_ui_stays_on_project_and_offers_retry() {
         !build.contains("workspaceServeUrl"),
         "Browser command must not fall back to a static preview on failure"
     );
+    assert!(
+        shared.contains("if (!url || !String(url).trim())") &&
+            shared.contains("return false;") &&
+            !shared.contains("openSharedApp(\"browser\", {});"),
+        "Browser helper must refuse an empty URL instead of opening about:blank"
+    );
+    assert!(
+        build.contains("vibe-run-select-project") && !build.contains("openBrowser(null)"),
+        "Browser toolbar must keep the user on project selection without opening a blank tab"
+    );
     for phase in [
         "provision",
         "start",

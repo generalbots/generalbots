@@ -64,7 +64,12 @@
                     openBotChat(name, "test");
                     return;
                 }
-                if (!pid) { openBrowser(null); return; }
+                if (!pid) {
+                    if (typeof flashHint === "function") {
+                        flashHint(vibeShellT("vibe-run-select-project", "SELECT A PROJECT FIRST"));
+                    }
+                    return;
+                }
                 startDevVm(pid)
                     .then(function (vm) {
                         if (String(S.projectId() || "") !== String(pid)) return;

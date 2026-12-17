@@ -109,12 +109,21 @@
     }
 
     function openBrowser(url) {
-        if (url) {
-            url = withPreviewToken(url);
-            openSharedApp("browser", { url: url });
-            return;
+        /* A Browser window without a development URL is always a misleading
+         * about:blank tab.  Run must prove readiness before handing control to
+         * this helper; keep this guard here too because the toolbar Browser
+         * command and future callers can bypass the Run path. */
+        if (!url || !String(url).trim()) {
+            if (typeof flashHint === "function") {
+                flashHint(vibeShellT(
+                    "vibe-run-failed-generic",
+                    "The development run failed"
+                ));
+            }
+            return false;
         }
-        openSharedApp("browser", {});
+        openSharedApp("browser", { url: withPreviewToken(url) });
+        return true;
     }
 
     function withPreviewToken(url) {
