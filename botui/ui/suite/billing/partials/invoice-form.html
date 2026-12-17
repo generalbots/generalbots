@@ -16,7 +16,7 @@
         <div class="form-row">
             <div class="form-group">
                 <label class="form-label" for="invoice-account-id" data-i18n="billing-account">Account *</label>
-                <select id="invoice-account-id" name="account_id" class="form-select" required hx-get="/api/xrm/accounts/search" hx-trigger="load">
+                <select id="invoice-account-id" name="account_id" class="form-select" required hx-get="/api/xrm/accounts/search" hx-trigger="load" hx-swap="beforeend">
                     <option value="" data-i18n="billing-select-account">Select account...</option>
                 </select>
             </div>
@@ -229,6 +229,7 @@
         if (!row) return;
         container.appendChild(row);
         lineItemIndex++;
+        updateInvoiceTotals();
         if (window.__gbI18nShared && typeof window.__gbI18nShared.translatePage === 'function') {
             window.__gbI18nShared.translatePage(row);
         }
@@ -312,10 +313,31 @@
 
     const invoiceForm = document.getElementById('invoice-form');
     if (invoiceForm) {
+        let submitting = false;
+        const submitButtons = invoiceForm.querySelectorAll('button[type="submit"]');
+        function setSubmitting(value) {
+            submitting = value;
+            if (submitButtons && typeof submitButtons.forEach === 'function') {
+                submitButtons.forEach(function (button) {
+                    button.disabled = value;
+                });
+            }
+            if (typeof invoiceForm.setAttribute === 'function') {
+                invoiceForm.setAttribute('aria-busy', value ? 'true' : 'false');
+            }
+        }
+        invoiceForm.addEventListener('input', function (event) {
+            const target = event && event.target;
+            if (!target || typeof target.matches !== 'function') return;
+            if (target.matches('input[name*="quantity"], input[name*="unit_price"]')) {
+                updateLineTotal(target);
+            }
+        });
         // The REST endpoint expects JSON (not the form-encoded body HTMX sends)
         // and answers with the created invoice, so the list reloads explicitly.
         invoiceForm.addEventListener('submit', function (event) {
             event.preventDefault();
+            if (submitting) return;
             const account = document.getElementById('invoice-account-id');
             const selected = account && account.value ? account.options[account.selectedIndex] : null;
             const items = collectLineItems(invoiceForm);
@@ -334,6 +356,7 @@
                 items: items
             };
             const action = event.submitter && event.submitter.value === 'send' ? 'send' : 'draft';
+            setSubmitting(true);
             setFormStatus(t('billing-invoice-saving', 'Saving invoice...'), false);
             fetch('/api/billing/invoices', {
                 method: 'POST',
@@ -361,6 +384,7 @@
                     }
                 })
                 .catch(function (error) {
+                    setSubmitting(false);
                     setFormStatus(t('billing-invoice-save-failed', 'Could not save the invoice') + ': ' + error.message, true);
                 });
         });

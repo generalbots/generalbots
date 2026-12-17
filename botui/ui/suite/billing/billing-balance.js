@@ -186,41 +186,8 @@
 
     function renderLines() {
         const host = document.getElementById("billing-balance-lines");
-        if (!host || !state.invoice) return;
-        const invoice = state.invoice;
-        host.replaceChildren();
-
-        const heading = el("h3", "", t("billing-line-items", "Line Items"));
-        const dates = el("div", "billing-balance-dates");
-        const issueLabel = t("billing-invoice-date", "Invoice Date *").replace(/\s*\*$/, "");
-        dates.append(factsRow(issueLabel, invoice.issue_date || "—"));
-        dates.append(factsRow(t("billing-due-date", "Due Date"), invoice.due_date || "—"));
-        host.append(heading, dates);
-
-        if (!Array.isArray(state.items) || !state.items.length) return;
-        const list = el("div", "billing-balance-line-list");
-        list.setAttribute("role", "list");
-        const head = el("div", "billing-balance-line billing-balance-line-head");
-        head.append(
-            el("span", "billing-balance-line-desc", t("billing-item-description", "Description")),
-            el("span", "billing-balance-line-qty", t("billing-item-qty", "Qty")),
-            el("span", "billing-balance-line-price", t("billing-item-price", "Price")),
-            el("span", "billing-balance-line-amount", t("billing-item-total", "Total"))
-        );
-        list.append(head);
-        state.items.forEach(function (item) {
-            const qty = item.quantity === undefined || item.quantity === null ? "—" : String(item.quantity);
-            const row = el("div", "billing-balance-line");
-            row.setAttribute("role", "listitem");
-            row.append(
-                el("span", "billing-balance-line-desc", item.description || "—"),
-                el("span", "billing-balance-line-qty", qty),
-                el("span", "billing-balance-line-price", money(item.unit_price, invoice.currency)),
-                el("span", "billing-balance-line-amount", money(item.amount, invoice.currency))
-            );
-            list.append(row);
-        });
-        host.append(list);
+        if (!host || !window.GBBillingInvoiceLines) return;
+        window.GBBillingInvoiceLines.render(host, state.invoice, state.items);
     }
 
     function renderHistory() {

@@ -24,6 +24,72 @@ pub async fn create_invoice(
     let org_id = branch_id;
     let id = Uuid::new_v4();
     let now = Utc::now();
+
+    let customer_name = req
+        .customer_name
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or("")
+        .to_string();
+    if req.customer_id.is_none() && customer_name.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Select an account before saving the invoice".to_string(),
+        ));
+    }
+    if customer_name.chars().count() > 255 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "customer_name must be at most 255 characters".to_string(),
+        ));
+    }
+
+    let currency = req
+        .currency
+        .as_deref()
+        .unwrap_or("USD")
+        .trim()
+        .to_uppercase();
+    if currency.is_empty() || currency.chars().count() > 3 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "currency must be a 3-letter code".to_string(),
+        ));
+    }
+
+    let items = req.items.unwrap_or_default();
+    if items.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Add at least one described line item".to_string(),
+        ));
+    }
+    for item in &items {
+        let description = item.description.trim();
+        if description.is_empty() {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "Each line item needs a description".to_string(),
+            ));
+        }
+        if description.chars().count() > 500 {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "Line item descriptions must be at most 500 characters".to_string(),
+            ));
+        }
+        if !item.quantity.is_finite()
+            || item.quantity <= 0.0
+            || !item.unit_price.is_finite()
+            || item.unit_price < 0.0
+        {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "Line item quantity and price must be valid numbers".to_string(),
+            ));
+        }
+    }
+
     let invoice_number = generate_invoice_number(&mut conn, branch_id);
 
     let issue_date = req
@@ -40,7 +106,6 @@ pub async fn create_invoice(
     let discount_percent = bd(req.discount_percent.unwrap_or(0.0));
 
     let mut subtotal = bd(0.0);
-    let items = req.items.unwrap_or_else(Vec::new);
     for item in &items {
         let item_amount = item.quantity * item.unit_price;
         let item_discount = item_amount * item.discount_percent.unwrap_or(0.0) / 100.0;
@@ -58,11 +123,11 @@ pub async fn create_invoice(
         bot_id,
         branch_id,
         invoice_number,
-        customer_name: req.customer_name.clone().unwrap_or_else(String::new),
+        customer_name,
         customer_email: req.customer_email.clone(),
         status: "draft".to_string(),
         total: total.clone(),
-        currency: req.currency.clone().unwrap_or_else(|| "USD".to_string()),
+        currency,
         due_date,
         paid_at: None,
         notes: req.notes.clone(),
@@ -84,21 +149,17 @@ pub async fn create_invoice(
         voided_at: None,
     };
 
-    diesel::insert_into(billing_invoices::table)
-        .values(&invoice)
-        .execute(&mut conn)
-        .map_err(|e| internal_error(e, "botbilling::create_invoice::insert"))?;
-
+    let mut prepared_items = Vec::with_capacity(items.len());
     for (idx, item) in items.iter().enumerate() {
         let item_amount = item.quantity * item.unit_price;
         let item_discount = item_amount * item.discount_percent.unwrap_or(0.0) / 100.0;
         let final_amount = item_amount - item_discount;
 
-        let inv_item = BillingInvoiceItem {
+        prepared_items.push(BillingInvoiceItem {
             id: Uuid::new_v4(),
             invoice_id: id,
             product_id: item.product_id,
-            description: item.description.clone(),
+            description: item.description.trim().to_string(),
             quantity: bd(item.quantity),
             unit_price: bd(item.unit_price),
             discount_percent: bd(item.discount_percent.unwrap_or(0.0)),
@@ -106,15 +167,24 @@ pub async fn create_invoice(
             amount: bd(final_amount),
             sort_order: idx as i32,
             created_at: now,
-        };
-
-        diesel::insert_into(billing_invoice_items::table)
-            .values(&inv_item)
-            .execute(&mut conn)
-            .map_err(|e| internal_error(e, "botbilling::create_invoice::item"))?;
+        });
     }
 
-    Ok(Json(invoice))
+    let created = conn
+        .transaction::<BillingInvoice, diesel::result::Error, _>(|conn| {
+            diesel::insert_into(billing_invoices::table)
+                .values(&invoice)
+                .execute(conn)?;
+            for inv_item in &prepared_items {
+                diesel::insert_into(billing_invoice_items::table)
+                    .values(inv_item)
+                    .execute(conn)?;
+            }
+            Ok(invoice.clone())
+        })
+        .map_err(|e| internal_error(e, "botbilling::create_invoice::insert"))?;
+
+    Ok(Json(created))
 }
 pub async fn list_invoices(
     State(state): State<Arc<BillingApiState>>,
