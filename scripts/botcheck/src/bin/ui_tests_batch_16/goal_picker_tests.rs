@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value};
 
-use super::goal_picker_component::{Picker, ScenarioOptions};
+use super::goal_picker_component::{Picker, RecordedCall, ScenarioOptions};
 use super::goal_picker_model::{attach_request, detach_request, filter_objectives, parse_subject};
 
 fn goal_a() -> Value {

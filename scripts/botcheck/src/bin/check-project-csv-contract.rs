@@ -75,8 +75,8 @@ fn check_contract(mut read: impl FnMut(&str) -> Option<String>) -> Vec<String> {
     problems
 }
 
-//! #4278 / #4279 / #4281 — static contract for approved baselines, status-date
-//! actuals, earned value, handover report and the keyboard-editable task sheet.
+// #4278 / #4279 / #4281 — static contract for approved baselines, status-date
+// actuals, earned value, handover report and the keyboard-editable task sheet.
 fn check_engineering_contract(mut read: impl FnMut(&str) -> Option<String>) -> Vec<String> {
     let mut problems = Vec::new();
     let mut require = |file: &str, needles: &[&str]| {
