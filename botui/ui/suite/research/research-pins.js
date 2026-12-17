@@ -155,7 +155,11 @@
         });
         host.hidden = pinned.size === 0;
         const compare = document.getElementById("research-compare-pinned");
-        if (compare) compare.disabled = pinned.size < 2;
+        if (compare) {
+            // Keep Compare operable so activating it explains the two-pin
+            // requirement instead of silently doing nothing on a disabled control.
+            compare.setAttribute("aria-disabled", pinned.size < 2 ? "true" : "false");
+        }
     }
 
     function togglePin(id, title, number) {

@@ -191,7 +191,7 @@ pub(crate) fn append_event(
 ) -> Result<Uuid, ApiError> {
     let body = serde_json::to_string(payload).unwrap_or_else(|_| "{}".to_string());
     let id = Uuid::new_v4();
-    diesel::sql_query(
+    let inserted = diesel::sql_query(
         "INSERT INTO handoff_events (id, handoff_id, kind, payload, actor_id) \
          VALUES ($1, $2, $3, $4::jsonb, $5)",
     )
@@ -202,6 +202,9 @@ pub(crate) fn append_event(
     .bind::<Nullable<SqlUuid>, _>(actor_id)
     .execute(conn)
     .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("record event: {e}")))?;
+    if inserted != 1 {
+        return Err(api_error(StatusCode::INTERNAL_SERVER_ERROR, "record event: no row inserted"));
+    }
     Ok(id)
 }
 
@@ -279,20 +282,27 @@ pub(crate) fn self_agent_id(
     Ok(row.map(|row| row.id))
 }
 
-/// Adjusts the agent load without ever going negative.
+/// Adjusts the agent load within the workspace without ever going negative.
+/// Every transfer/claim/resolve must target an existing seat in the same branch.
 pub(crate) fn set_agent_load(
     conn: &mut diesel::PgConnection,
+    branch: Uuid,
     agent_id: Option<Uuid>,
     delta: i64,
 ) -> Result<(), ApiError> {
     let Some(agent_id) = agent_id else { return Ok(()) };
-    diesel::sql_query(
-        "UPDATE handoff_agents SET active_chats = GREATEST(0, active_chats + $1) WHERE id = $2",
+    let updated = diesel::sql_query(
+        "UPDATE handoff_agents SET active_chats = GREATEST(0, active_chats + $1) \
+         WHERE id = $2 AND branch_id = $3",
     )
     .bind::<BigInt, _>(delta)
     .bind::<SqlUuid, _>(agent_id)
+    .bind::<SqlUuid, _>(branch)
     .execute(conn)
     .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("update agent load: {e}")))?;
+    if updated != 1 {
+        return Err(api_error(StatusCode::CONFLICT, format!("agent {agent_id} does not exist in this workspace")));
+    }
     Ok(())
 }
 

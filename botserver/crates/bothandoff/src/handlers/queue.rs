@@ -92,8 +92,8 @@ pub async fn claim_item(
     }
 
     if row.agent_id != Some(agent.id) {
-        set_agent_load(&mut conn, row.agent_id, -1)?;
-        set_agent_load(&mut conn, Some(agent.id), 1)?;
+        set_agent_load(&mut conn, actor.branch_id, row.agent_id, -1)?;
+        set_agent_load(&mut conn, actor.branch_id, Some(agent.id), 1)?;
     }
     append_event(
         &mut conn,
@@ -212,7 +212,7 @@ pub async fn resolve_item(
     .execute(&mut conn)
     .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("close handoff: {e}")))?;
 
-    set_agent_load(&mut conn, row.agent_id, -1)?;
+    set_agent_load(&mut conn, actor.branch_id, row.agent_id, -1)?;
     if let Some(agent_id) = row.agent_id {
         diesel::sql_query(
             "UPDATE handoff_agents SET handled_today = handled_today + 1 WHERE id = $1",
