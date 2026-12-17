@@ -159,10 +159,14 @@
     }
     C.selectTool = function selectTool(tool) {
         C.currentTool = tool;
-        document.querySelectorAll(".tool-btn").forEach((btn) => {
-            btn.classList.toggle("active", btn.dataset.tool === tool);
+        const root = canvasBoardRoot();
+        if (!root) return;
+        root.querySelectorAll(".tool-btn[data-tool]").forEach((btn) => {
+            const selected = btn.dataset.tool === tool;
+            btn.classList.toggle("active", selected);
+            btn.setAttribute("aria-pressed", String(selected));
         });
-        const container = document.getElementById("canvas-container");
+        const container = root.querySelector("#canvas-container");
         if (container) {
             if (tool === "select") container.style.cursor = "default";
             else if (tool === "pan") container.style.cursor = "grab";
@@ -454,6 +458,18 @@
         var key = String(e.key || "");
         if (key === "Escape" && C.dragSnapshot) { e.preventDefault(); C.cancelSelectionMove(); return; }
         var mod = e.ctrlKey || e.metaKey, lower = key.toLowerCase();
+        if (!mod && !e.altKey && !e.shiftKey && /^[a-z]$/.test(lower)) {
+            const root = canvasBoardRoot();
+            if (!root || !root.contains(target) || !root.contains(focused)) return;
+            // Export can keep focus on its opener while the modal is visible.
+            if (isOpenModal(root.querySelector("#export-modal"))) return;
+            const button = root.querySelector('.tool-btn[data-tool][aria-keyshortcuts="' + lower.toUpperCase() + '"]');
+            if (button && !button.disabled && button.getAttribute("aria-disabled") !== "true") {
+                e.preventDefault();
+                C.selectTool(button.dataset.tool);
+            }
+            return;
+        }
         if (!mod && !e.altKey && (key === "ArrowLeft" || key === "ArrowRight" || key === "ArrowUp" || key === "ArrowDown") &&
             C.nudgeSelection && C.selectedElements && C.selectedElements.size) {
             e.preventDefault();

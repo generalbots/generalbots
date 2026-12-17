@@ -6,10 +6,19 @@ fn advertised_canvas_tools_have_focus_scoped_shortcuts() {
         "select", "pan", "pencil", "brush", "eraser", "rectangle", "ellipse",
         "line", "arrow", "text", "sticky", "image", "connector", "frame",
     ]) {
-        assert!(toolbar.contains(&format!("data-tool=\"{tool}\"")));
-        assert!(source.contains(&format!("{key}: \"{tool}\"")));
+        let marker = format!("data-tool=\"{tool}\"");
+        let button = toolbar.split_once(&marker).expect(tool).1.split_once('>').unwrap().0;
+        let key = key.to_ascii_uppercase();
+        let shortcut = format!("aria-keyshortcuts=\"{key}\"");
+        assert_eq!(toolbar.matches(&shortcut).count(), 1);
+        assert!(button.contains(&shortcut) && button.contains(&format!("({key})")));
+        assert!(button.contains(&format!("canvasSelectTool('{tool}')")));
     }
-    for guard in ["!e.isComposing", "!typing", "!inModal", "root.contains(target)", "C.selectTool(tool)"] {
-        assert!(source.contains(guard));
+    let handler = source.split_once("C.handleKeyDown = function").unwrap().1;
+    let (guards, _) = handler.split_once("C.selectTool(button.dataset.tool)").unwrap();
+    for guard in ["e.isComposing", "isTextControl(target)", "isOpenModal(target)",
+        "!boardIsActive(target)", "!mod && !e.altKey && !e.shiftKey",
+        "!root.contains(target)", "!root.contains(focused)", "isOpenModal(root.querySelector(\"#export-modal\"))", "aria-keyshortcuts", "lower.toUpperCase()"] {
+        assert!(guards.contains(guard), "missing {guard}");
     }
 }
