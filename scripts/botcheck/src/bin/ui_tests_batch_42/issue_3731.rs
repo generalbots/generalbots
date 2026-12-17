@@ -189,7 +189,7 @@ fn sheet_open_source_guards_keep_previous_binding_and_refuse_save() {
     );
     require_text(
         &sidebar_a,
-        "D.bindSheet(ctx.inst, previousId, previousSheet)",
+        "De.bindSheet(ctx.inst, previousId, previousSheet)",
         "failure restores previous workbook",
     );
     require_text(

@@ -310,7 +310,7 @@ fn failed_deck_read_keeps_edited_deck_and_shows_retry_message() {
     let mut app = OpenDeckApp::new();
     app.load_deck(
         "failed-deck",
-        Err("Could not read the presentation.".to_string()),
+        Err("Could not read the presentation. Your current deck was not changed — try again.".to_string()),
     );
     assert_eq!(app.calls.len(), 1);
     assert_eq!(app.calls[0], "/api/slides/failed-deck");
@@ -348,14 +348,14 @@ fn failed_deck_read_retry_rereads_and_retargets_on_success() {
 #[test]
 fn failed_drive_reopen_keeps_edited_deck_and_retry_redownloads() {
     let mut app = OpenDeckApp::new();
-    app.load_drive(Err("Could not read the file.".to_string()));
+    app.load_drive(Err("Could not open the file from Drive. Your current deck was not changed — try again.".to_string()));
     assert_eq!(app.calls.len(), 1);
     assert_eq!(app.calls[0], "/api/files/download-inline");
     assert_eq!(app.presentation_id, "edited-deck");
     assert!(app.status.contains("current deck was not changed"));
     assert!(app.swaps.is_empty());
     assert_eq!(app.retry_label.as_deref(), Some("Try again"));
-    app.click_retry(Err("Could not read the file.".to_string()));
+    app.click_retry(Err("Could not open the file from Drive. Your current deck was not changed — try again.".to_string()));
     assert_eq!(app.calls.len(), 2, "Drive retry re-downloads source");
     assert_eq!(app.presentation_id, "edited-deck");
 }
