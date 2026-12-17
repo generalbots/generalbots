@@ -1097,6 +1097,11 @@ path = "src/bin/ui-tests-issue-4455.rs"
 required-features = ["tools", "runner"]
 
 [[bin]]
+name = "ui-tests-issue-4468"
+path = "src/bin/ui-tests-issue-4468.rs"
+required-features = ["tools", "runner"]
+
+[[bin]]
 name = "ui-tests-issue-4340"
 path = "src/bin/ui-tests-issue-4340.rs"
 required-features = ["tools"]

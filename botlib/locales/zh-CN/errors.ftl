@@ -372,3 +372,11 @@ error-attendance-save-failed = 无法保存回复。请重试。
 error-attendance-delivery-failed = 回复已保存，但无法发送给客户。请重试发送。
 error-attendance-delivery-unavailable = 此会话目前无法接收回复。请重试。
 error-attendance-message-id-invalid = 回复引用无效。
+
+error-service-name-required = 服务名称为必填项。
+error-service-invalid-type = 请选择小时费率、固定价格或定期服务。
+error-service-conflicting-rates = 仅发送所选服务类型的费率。
+error-service-invalid-rate = 请输入大于或等于零的有效费率。
+error-service-invalid-hours = 请输入大于或等于零的有效小时数，且最大值不得小于最小值。
+error-service-invalid-billing-cycle = 请选择每月、每季度或每年。
+error-service-invalid-trial-days = 请输入大于或等于零的整数试用天数。

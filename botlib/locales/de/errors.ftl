@@ -372,3 +372,11 @@ error-attendance-save-failed = Die Antwort konnte nicht gespeichert werden. Vers
 error-attendance-delivery-failed = Die Antwort wurde gespeichert, konnte aber nicht an den Kunden zugestellt werden. Versuchen Sie erneut, sie zuzustellen.
 error-attendance-delivery-unavailable = Dieses Gespräch kann die Antwort derzeit nicht empfangen. Versuchen Sie es erneut.
 error-attendance-message-id-invalid = Die Antwortreferenz ist ungültig.
+
+error-service-name-required = Ein Dienstname ist erforderlich.
+error-service-invalid-type = Wählen Sie Stundensatz, Festpreis oder Wiederkehrend.
+error-service-conflicting-rates = Senden Sie nur den Satz für den ausgewählten Diensttyp.
+error-service-invalid-rate = Geben Sie einen gültigen Satz von null oder mehr ein.
+error-service-invalid-hours = Geben Sie gültige Stunden von null oder mehr ein; das Maximum darf nicht unter dem Minimum liegen.
+error-service-invalid-billing-cycle = Wählen Sie Monatlich, Vierteljährlich oder Jährlich.
+error-service-invalid-trial-days = Geben Sie eine ganze Testphase von null oder mehr Tagen ein.

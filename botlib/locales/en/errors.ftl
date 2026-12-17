@@ -433,3 +433,11 @@ error-attendance-save-failed = The reply could not be saved. Try again.
 error-attendance-delivery-failed = The reply was saved but could not be delivered to the customer. Retry to deliver it.
 error-attendance-delivery-unavailable = This conversation cannot receive the reply right now. Try again.
 error-attendance-message-id-invalid = The reply reference is invalid.
+
+error-service-name-required = Service name is required.
+error-service-invalid-type = Choose Hourly Rate, Fixed Price, or Recurring.
+error-service-conflicting-rates = Send only the rate for the selected service type.
+error-service-invalid-rate = Enter a valid rate of zero or more.
+error-service-invalid-hours = Enter valid hours of zero or more, with the maximum not below the minimum.
+error-service-invalid-billing-cycle = Choose Monthly, Quarterly, or Annually.
+error-service-invalid-trial-days = Enter a whole trial period of zero or more days.

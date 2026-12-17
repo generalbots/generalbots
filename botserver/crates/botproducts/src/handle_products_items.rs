@@ -233,27 +233,36 @@ pub(super) async fn handle_products_services(
                 if cat_id.is_empty() { "General".to_string() } else { cat_id }
             });
             let desc_str = desc.unwrap_or_default();
-            let type_str = svc_type.clone();
+            let type_str = match svc_type.as_str() {
+                "hourly" => botlib::i18n::get(&locale, "products-type-hourly"),
+                "fixed" => botlib::i18n::get(&locale, "products-type-fixed"),
+                "recurring" => botlib::i18n::get(&locale, "products-type-recurring"),
+                _ => svc_type.clone(),
+            };
             let cur = currency.as_str();
-            let rate = if svc_type == "hourly" {
-                hourly.as_ref().or(fixed.as_ref())
-            } else {
-                fixed.as_ref().or(hourly.as_ref())
+            let rate = match svc_type.as_str() {
+                "hourly" => hourly.as_ref(),
+                "fixed" | "recurring" => fixed.as_ref(),
+                _ => fixed.as_ref().or(hourly.as_ref()),
             };
             let price_str = rate
                 .map(|value| {
+                    let formatted = format_currency(bd_to_f64(value), cur);
                     if svc_type == "hourly" {
-                        format!("{}/hr", format_currency(bd_to_f64(value), cur))
+                        format!(
+                            "{formatted}{}",
+                            botlib::i18n::get(&locale, "products-rate-hourly-suffix")
+                        )
                     } else {
-                        format_currency(bd_to_f64(value), cur)
+                        formatted
                     }
                 })
                 .unwrap_or_else(|| "-".to_string());
-            let unit_str = attributes
+            let raw_unit = attributes
                 .get("unit")
                 .and_then(|value| value.as_str())
                 .filter(|value| !value.trim().is_empty())
-                .map(str::to_string)
+                .map(|value| value.trim().to_ascii_lowercase())
                 .unwrap_or_else(|| {
                     match svc_type.as_str() {
                         "hourly" => "hour",
@@ -263,10 +272,25 @@ pub(super) async fn handle_products_services(
                     }
                     .to_string()
                 });
+            let unit_str = match raw_unit.as_str() {
+                "hour" => botlib::i18n::get(&locale, "products-unit-hour"),
+                "day" => botlib::i18n::get(&locale, "products-unit-day"),
+                "project" => botlib::i18n::get(&locale, "products-unit-project"),
+                "month" => botlib::i18n::get(&locale, "products-unit-month"),
+                "year" => botlib::i18n::get(&locale, "products-unit-year"),
+                "license" => botlib::i18n::get(&locale, "products-unit-license"),
+                "seat" => botlib::i18n::get(&locale, "products-unit-seat"),
+                "unit" => botlib::i18n::get(&locale, "products-unit-unit"),
+                _ => raw_unit,
+            };
             let duration_str = duration.map(|d| format!("{} min", d)).unwrap_or_else(|| "-".to_string());
             let active = is_active;
             let status_class = if active { "status-active" } else { "status-inactive" };
-            let status_text = if active { "Active" } else { "Inactive" };
+            let status_text = if active {
+                botlib::i18n::get(&locale, "products-status-active")
+            } else {
+                botlib::i18n::get(&locale, "products-status-inactive")
+            };
 
             html.push_str(&format!(
                 "<tr class=\"service-row\" data-id=\"{id}\" data-type=\"{type_attr}\">\
@@ -286,7 +310,7 @@ pub(super) async fn handle_products_services(
                 price_str,
                 html_escape(&unit_str),
                 status_class,
-                status_text,
+                html_escape(&status_text),
                 type_attr = html_escape(&svc_type)
             ));
         }

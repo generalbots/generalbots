@@ -433,3 +433,11 @@ error-attendance-save-failed = Не удалось сохранить ответ
 error-attendance-delivery-failed = Ответ сохранён, но не удалось доставить его клиенту. Повторите попытку, чтобы доставить его.
 error-attendance-delivery-unavailable = Этот разговор сейчас не может получить ответ. Попробуйте снова.
 error-attendance-message-id-invalid = Некорректная ссылка на ответ.
+
+error-service-name-required = Укажите название услуги.
+error-service-invalid-type = Выберите почасовую ставку, фиксированную цену или повторяющуюся услугу.
+error-service-conflicting-rates = Отправьте только ставку для выбранного типа услуги.
+error-service-invalid-rate = Введите допустимую ставку от нуля.
+error-service-invalid-hours = Введите допустимое количество часов от нуля; максимум не должен быть меньше минимума.
+error-service-invalid-billing-cycle = Выберите ежемесячно, ежеквартально или ежегодно.
+error-service-invalid-trial-days = Введите целый пробный период от нуля дней.

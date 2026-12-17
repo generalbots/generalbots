@@ -1,4 +1,8 @@
 use super::*;
+use crate::service_rules::{
+    create_attributes, default_unit, resolve_create_rates, resolve_service_type,
+    resolve_update_rates, service_error_field, update_attributes, ServiceOptions,
+};
 use diesel::OptionalExtension;
 
 /// Next stock quantity for an adjustment, shared by the locked transaction and
@@ -109,6 +113,53 @@ pub async fn create_service(
     // from the verified caller, never from the default-branch fallback
     // (issue #2128).
     let branch_id = verified_branch(&headers, &state.pool).ok_or_else(|| unauthorized(&locale))?;
+
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return Err(service_error_field(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-service-name-required",
+            "name",
+        ));
+    }
+    let service_type = resolve_service_type(&locale, req.service_type.as_deref())?;
+    let (hourly_rate, fixed_price) = resolve_create_rates(
+        &locale,
+        &service_type,
+        req.hourly_rate,
+        req.fixed_price,
+        req.price,
+    )?;
+    if let Some(minutes) = req.duration_minutes {
+        if minutes < 0 {
+            return Err(service_error_field(
+                &locale,
+                StatusCode::BAD_REQUEST,
+                "error-service-invalid-value",
+                "duration_minutes",
+            ));
+        }
+    }
+    let is_active = status_is_active(req.is_active, req.status.as_deref(), true);
+    let currency = normalize_currency(req.currency.as_deref(), "USD").map_err(|_| {
+        service_error_field(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-invalid-value",
+            "currency",
+        )
+    })?;
+    let options = ServiceOptions {
+        unit: req.unit.as_deref(),
+        billing_cycle: req.billing_cycle.as_deref(),
+        trial_days: req.trial_days,
+        min_hours: req.min_hours,
+        max_hours: req.max_hours,
+        taxable: req.taxable.as_deref(),
+    };
+    let attributes = create_attributes(&locale, &service_type, &options)?;
+
     let mut conn = state
         .pool
         .get()
@@ -116,23 +167,6 @@ pub async fn create_service(
 
     let id = Uuid::new_v4();
     let now = Utc::now();
-    let is_active = status_is_active(req.is_active, req.status.as_deref(), true);
-    let currency = normalize_currency(req.currency.as_deref(), "USD")
-        .map_err(|_| api_error(&locale, StatusCode::BAD_REQUEST, "error-invalid-value"))?;
-    let service_type = req.service_type.unwrap_or_else(|| "hourly".to_string());
-    let hourly_rate = req
-        .hourly_rate
-        .or_else(|| if service_type == "hourly" { req.price } else { None })
-        .map(bd);
-    let fixed_price = req
-        .fixed_price
-        .or_else(|| if service_type == "hourly" { None } else { req.price })
-        .map(bd);
-    let mut attributes = serde_json::Map::new();
-    if let Some(unit) = req.unit.filter(|value| !value.trim().is_empty()) {
-        attributes.insert("unit".to_string(), serde_json::json!(unit));
-    }
-
     let service = Service {
         id,
         // `services.org_id`/`bot_id` are NOT NULL since `6.0.10-01-products`;
@@ -140,7 +174,7 @@ pub async fn create_service(
         org_id: org_for_branch(&state.pool, branch_id),
         bot_id: bot_for_branch(&state.pool, branch_id),
         branch_id,
-        name: req.name,
+        name,
         description: req.description,
         category: req.category,
         service_type,
@@ -149,7 +183,7 @@ pub async fn create_service(
         currency,
         duration_minutes: req.duration_minutes,
         is_active,
-        attributes: serde_json::Value::Object(attributes),
+        attributes,
         created_at: now,
         updated_at: now,
         tax_rate: bd(0.0),
@@ -159,78 +193,6 @@ pub async fn create_service(
         .values(&service)
         .execute(&mut conn)
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    Ok(Json(service))
-}
-
-pub async fn list_services(
-    State(state): State<Arc<ProductsState>>,
-    headers: HeaderMap,
-    Query(query): Query<ListQuery>,
-) -> Result<Json<Vec<Service>>, ApiError> {
-    let locale = locale_from_headers(&headers);
-    let mut conn = state
-        .pool
-        .get()
-        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.pool)
-        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
-    let limit = query.limit.unwrap_or(50);
-    let offset = query.offset.unwrap_or(0);
-
-    let mut q = services::table
-        .filter(services::branch_id.eq(branch_id))
-        .into_boxed();
-
-    if let Some(is_active) = query.is_active {
-        q = q.filter(services::is_active.eq(is_active));
-    }
-
-    if let Some(category) = query.category {
-        q = q.filter(services::category.eq(category));
-    }
-
-    if let Some(service_type) = query.service_type {
-        if !service_type.is_empty() && service_type != "all" {
-            q = q.filter(services::service_type.eq(service_type));
-        }
-    }
-
-    if let Some(search) = query.search {
-        let pattern = format!("%{search}%");
-        q = q.filter(
-            services::name
-                .ilike(pattern.clone())
-                .or(services::description.ilike(pattern)),
-        );
-    }
-
-    let svcs: Vec<Service> = q
-        .order(services::name.asc())
-        .limit(limit)
-        .offset(offset)
-        .load(&mut conn)
-        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    Ok(Json(svcs))
-}
-
-pub async fn get_service(
-    State(state): State<Arc<ProductsState>>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-) -> Result<Json<Service>, ApiError> {
-    let locale = locale_from_headers(&headers);
-    let mut conn = state
-        .pool
-        .get()
-        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    let service: Service = services::table
-        .filter(services::id.eq(id))
-        .first(&mut conn)
-        .map_err(|_| api_error(&locale, StatusCode::NOT_FOUND, "error-service-not-found"))?;
 
     Ok(Json(service))
 }
@@ -267,10 +229,35 @@ pub async fn update_service(
         unit,
         is_active,
         status,
+        billing_cycle,
+        trial_days,
+        min_hours,
+        max_hours,
+        taxable,
     } = req;
 
+    let (target_type, next_hourly, next_fixed) = resolve_update_rates(
+        &locale,
+        &service.service_type,
+        service.hourly_rate.clone(),
+        service.fixed_price.clone(),
+        service_type.as_deref(),
+        hourly_rate,
+        fixed_price,
+        price,
+    )?;
+
     if let Some(name) = name {
-        service.name = name;
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(service_error_field(
+                &locale,
+                StatusCode::BAD_REQUEST,
+                "error-service-name-required",
+                "name",
+            ));
+        }
+        service.name = trimmed.to_string();
     }
     if let Some(description) = description {
         service.description = Some(description);
@@ -279,59 +266,59 @@ pub async fn update_service(
         service.category = Some(category);
     }
 
-    let target_type = service_type.clone().unwrap_or_else(|| service.service_type.clone());
-    let hourly_given = hourly_rate.is_some() || (price.is_some() && target_type == "hourly");
-    let fixed_given = fixed_price.is_some() || (price.is_some() && target_type != "hourly");
-    if let Some(rate) = hourly_rate {
-        service.hourly_rate = Some(bd(rate));
-    }
-    if let Some(rate) = fixed_price {
-        service.fixed_price = Some(bd(rate));
-    }
-    if let Some(rate) = price {
-        if target_type == "hourly" {
-            service.hourly_rate = Some(bd(rate));
-        } else {
-            service.fixed_price = Some(bd(rate));
-        }
-    }
-    if let Some(kind) = service_type {
-        if kind == "hourly" {
-            if hourly_given {
-                service.fixed_price = None;
-            } else if service.hourly_rate.is_none() && service.fixed_price.is_some() {
-                service.hourly_rate = service.fixed_price.take();
-            }
-        } else if fixed_given {
-            service.hourly_rate = None;
-        } else if service.fixed_price.is_none() && service.hourly_rate.is_some() {
-            service.fixed_price = service.hourly_rate.take();
-        }
-        service.service_type = kind;
-    }
-
     if let Some(raw) = currency {
-        let normalized = normalize_currency(Some(&raw), "USD")
-            .map_err(|_| api_error(&locale, StatusCode::BAD_REQUEST, "error-invalid-value"))?;
+        let normalized = normalize_currency(Some(&raw), "USD").map_err(|_| {
+            service_error_field(
+                &locale,
+                StatusCode::BAD_REQUEST,
+                "error-invalid-value",
+                "currency",
+            )
+        })?;
         service.currency = normalized;
     }
     if let Some(minutes) = duration_minutes {
+        if minutes < 0 {
+            return Err(service_error_field(
+                &locale,
+                StatusCode::BAD_REQUEST,
+                "error-service-invalid-value",
+                "duration_minutes",
+            ));
+        }
         service.duration_minutes = Some(minutes);
     }
-    if let Some(unit) = unit {
-        let mut attributes = service.attributes.clone();
-        if !attributes.is_object() {
-            attributes = serde_json::json!({});
-        }
-        if let Some(map) = attributes.as_object_mut() {
-            if unit.trim().is_empty() {
-                map.remove("unit");
-            } else {
-                map.insert("unit".to_string(), serde_json::json!(unit));
-            }
-        }
+
+    let default_unit_value = if unit.is_none() && target_type != service.service_type {
+        Some(default_unit(&target_type).to_string())
+    } else {
+        None
+    };
+    let unit_option = unit.as_deref().or(default_unit_value.as_deref());
+    let options = ServiceOptions {
+        unit: unit_option,
+        billing_cycle: billing_cycle.as_deref(),
+        trial_days,
+        min_hours,
+        max_hours,
+        taxable: taxable.as_deref(),
+    };
+    let has_attribute_input = unit_option.is_some()
+        || options.billing_cycle.is_some()
+        || options.trial_days.is_some()
+        || options.min_hours.is_some()
+        || options.max_hours.is_some()
+        || options.taxable.is_some();
+    if has_attribute_input {
+        let attributes =
+            update_attributes(&locale, &target_type, &service.attributes, &options)?;
         service.attributes = attributes;
     }
+
+    service.service_type = target_type;
+    service.hourly_rate = next_hourly;
+    service.fixed_price = next_fixed;
+
     if is_active.is_some() || status.is_some() {
         service.is_active = status_is_active(is_active, status.as_deref(), service.is_active);
     }
@@ -347,33 +334,6 @@ pub async fn update_service(
     .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     Ok(Json(service))
-}
-
-pub async fn delete_service(
-    State(state): State<Arc<ProductsState>>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-) -> Result<StatusCode, ApiError> {
-    let locale = locale_from_headers(&headers);
-    let branch_id = verified_branch(&headers, &state.pool).ok_or_else(|| unauthorized(&locale))?;
-    let mut conn = state
-        .pool
-        .get()
-        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    let deleted = diesel::delete(
-        services::table
-            .filter(services::id.eq(id))
-            .filter(services::branch_id.eq(branch_id)),
-    )
-    .execute(&mut conn)
-    .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    if deleted == 0 {
-        return Err(api_error(&locale, StatusCode::NOT_FOUND, "error-service-not-found"));
-    }
-
-    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn list_categories(

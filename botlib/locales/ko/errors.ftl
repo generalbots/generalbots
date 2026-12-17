@@ -404,3 +404,11 @@ error-attendance-save-failed = 답장을 저장하지 못했습니다. 다시 �
 error-attendance-delivery-failed = 답장은 저장되었지만 고객에게 전달하지 못했습니다. 다시 시도하여 전달하세요.
 error-attendance-delivery-unavailable = 이 대화는 지금 답장을 받을 수 없습니다. 다시 시도하세요.
 error-attendance-message-id-invalid = 답장 참조가 올바르지 않습니다.
+
+error-service-name-required = 서비스 이름은 필수입니다.
+error-service-invalid-type = 시간당 요금, 고정 가격 또는 반복 중에서 선택하세요.
+error-service-conflicting-rates = 선택한 서비스 유형의 요금만 보내세요.
+error-service-invalid-rate = 0 이상의 유효한 요금을 입력하세요.
+error-service-invalid-hours = 0 이상의 유효한 시간을 입력하고 최대값은 최소값 이상이어야 합니다.
+error-service-invalid-billing-cycle = 월간, 분기별 또는 연간을 선택하세요.
+error-service-invalid-trial-days = 0일 이상의 정수로 체험 기간을 입력하세요.

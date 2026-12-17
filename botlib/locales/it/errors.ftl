@@ -433,3 +433,11 @@ error-attendance-save-failed = Impossibile salvare la risposta. Riprova.
 error-attendance-delivery-failed = La risposta è stata salvata, ma non è stato possibile consegnarla al cliente. Riprova per consegnarla.
 error-attendance-delivery-unavailable = Questa conversazione non può ricevere la risposta in questo momento. Riprova.
 error-attendance-message-id-invalid = Il riferimento della risposta non è valido.
+
+error-service-name-required = Il nome del servizio è obbligatorio.
+error-service-invalid-type = Scegli Tariffa oraria, Prezzo fisso o Ricorrente.
+error-service-conflicting-rates = Invia solo la tariffa per il tipo di servizio selezionato.
+error-service-invalid-rate = Inserisci una tariffa valida pari o superiore a zero.
+error-service-invalid-hours = Inserisci ore valide pari o superiori a zero, con il massimo non inferiore al minimo.
+error-service-invalid-billing-cycle = Scegli Mensile, Trimestrale o Annuale.
+error-service-invalid-trial-days = Inserisci un periodo di prova intero pari o superiore a zero giorni.

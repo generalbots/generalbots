@@ -372,3 +372,11 @@ error-attendance-save-failed = 返信を保存できませんでした。もう�
 error-attendance-delivery-failed = 返信は保存されましたが、顧客に配信できませんでした。再試行して配信してください。
 error-attendance-delivery-unavailable = この会話は現在返信を受け取れません。もう一度お試しください。
 error-attendance-message-id-invalid = 返信の参照が無効です。
+
+error-service-name-required = サービス名は必須です。
+error-service-invalid-type = 時間単価、固定価格、または定期から選択してください。
+error-service-conflicting-rates = 選択したサービス種別の料金のみを送信してください。
+error-service-invalid-rate = 0 以上の有効な料金を入力してください。
+error-service-invalid-hours = 0 以上の有効な時間を入力し、最大値は最小値以上にしてください。
+error-service-invalid-billing-cycle = 毎月、四半期ごと、または毎年を選択してください。
+error-service-invalid-trial-days = 0 日以上の整数で試用期間を入力してください。
