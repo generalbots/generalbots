@@ -212,16 +212,36 @@ function updateSelectionBar() {
     if (countEl) countEl.textContent = selectedFiles.size;
 }
 
+function driveBreadcrumbRootTarget() {
+    if (parseLocalBucket(currentBucket)) {
+        return {
+            label: typeof gbT === "function" ? gbT("nav-home", "Home") : "Home",
+            path: "",
+        };
+    }
+    if (typeof currentTab !== "undefined" && currentTab === "myfiles") {
+        var myFilesPath = typeof buildPathMyFiles === "function" ? buildPathMyFiles() : "";
+        return {
+            label: typeof gbT === "function" ? gbT("drive-my-files", "My Files") : "My Files",
+            path: myFilesPath || "",
+        };
+    }
+    if (currentGborgBucket && currentGborgBranch) {
+        return { label: currentGborgBranch, path: "" };
+    }
+    return {
+        label: typeof gbT === "function" ? gbT("drive-my-drive", "My Drive") : "My Drive",
+        path: "",
+    };
+}
+
 function updateBreadcrumb() {
     const breadcrumb = document.querySelector(".breadcrumb, .drive-breadcrumb");
     if (!breadcrumb) return;
     const parts = currentPath ? currentPath.split("/").filter(Boolean) : [];
+    const root = driveBreadcrumbRootTarget();
 
-    var rootLabel = "My Drive";
-    if (parseLocalBucket(currentBucket)) rootLabel = "Home";
-    else if (currentGborgBucket && currentGborgBranch) rootLabel = currentGborgBranch;
-
-    var html = '<button class="breadcrumb-item" onclick="DriveModule.loadFiles(\'\', \'' + currentBucket + '\')">' + escapeHtml(rootLabel) + '</button>';
+    var html = '<button class="breadcrumb-item" onclick="DriveModule.loadFiles(\'' + escapeJs(root.path) + '\', \'' + escapeJs(currentBucket) + '\')">' + escapeHtml(root.label) + '</button>';
     var cumulativePath = "";
     parts.forEach(function(part, idx) {
         cumulativePath += (cumulativePath ? "/" : "") + part;
@@ -229,7 +249,7 @@ function updateBreadcrumb() {
         html += '<span class="breadcrumb-sep">/</span>';
         html += isLast
             ? '<span class="breadcrumb-current">' + escapeHtml(part) + '</span>'
-            : '<button class="breadcrumb-item" onclick="DriveModule.loadFiles(\'' + escapeJs(cumulativePath) + '\', \'' + currentBucket + '\')">' + escapeHtml(part) + '</button>';
+            : '<button class="breadcrumb-item" onclick="DriveModule.loadFiles(\'' + escapeJs(cumulativePath) + '\', \'' + escapeJs(currentBucket) + '\')">' + escapeHtml(part) + '</button>';
     });
     breadcrumb.innerHTML = html;
 }
