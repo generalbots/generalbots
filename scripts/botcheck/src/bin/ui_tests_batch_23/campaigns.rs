@@ -198,7 +198,7 @@ fn campaigns_recovery_contracts_and_load_paths() {
     contains(&recovery, "button.setAttribute(\"aria-busy\", pending ? \"true\" : \"false\")", "publish busy state");
     contains(&recovery, "campaigns-publishing", "publishing label key");
     contains(&recovery, "campaigns-publish-failed", "publish failure key");
-    contains(&monitor, "Loading campaigns", "loading row render");
+    contains(&recovery, "Loading campaigns", "loading row render");
     contains(&monitor, "No campaigns yet", "empty monitor copy");
     contains(&actions, "publishIdempotencyKey", "publish state carries an idempotency key");
     contains(&actions, "if (!st.publishIdempotencyKey) st.publishIdempotencyKey = campaignsPublishKey()", "key generated per publish intent");
