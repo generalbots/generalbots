@@ -224,29 +224,29 @@ Store credentials in Vault:
         match self.mode {
             InstallMode::Local => {
                 let bin_path = self.base_path.join("bin").join(component_name);
-                if let Some(component) = self.components.get(component_name) {
-                    if let Some(binary_name) = component.effective_binary_name() {
-                        let direct = bin_path.join(&binary_name);
-                        let sub = bin_path.join("bin").join(&binary_name);
-                        if direct.exists() || sub.exists() {
-                            return true;
-                        }
-                    }
-                    // #2562 — The cache ships as `valkey-server` on Linux but
-                    // `redis-server.exe` on Windows (Microsoft port). When the
-                    // primary `binary_name` misses, check the name the Windows
-                    // exec command actually references.
-                    if cfg!(target_os = "windows") {
-                        if let Some(alt) = component.windows_binary_name_from_exec() {
-                            let direct = bin_path.join(&alt);
-                            let sub = bin_path.join("bin").join(&alt);
-                            if direct.exists() || sub.exists() {
-                                return true;
-                            }
-                        }
-                    }
+                let Some(component) = self.components.get(component_name) else {
+                    return false;
+                };
+                if self
+                    .executable_path(component_name)
+                    .is_some_and(|path| path.is_file())
+                {
+                    return true;
                 }
-                bin_path.exists()
+                let has_binary = |name: String| {
+                    bin_path.join(&name).is_file() || bin_path.join("bin").join(name).is_file()
+                };
+                if let Some(name) = component.effective_binary_name() {
+                    return has_binary(name)
+                        || (cfg!(windows)
+                            && component.windows_binary_name_from_exec().is_some_and(has_binary));
+                }
+                if component_name == "botmodels" {
+                    let launcher = if cfg!(windows) { "run.ps1" } else { "run.sh" };
+                    return bin_path.join(launcher).is_file();
+                }
+                // System-package and configuration-only components have no bundled executable.
+                bin_path.is_dir()
             }
             InstallMode::Container => {
                 let container_name = format!("{}-{}", self.tenant, component_name);
@@ -272,6 +272,25 @@ Store credentials in Vault:
             std::fs::create_dir_all(&path)
                 .context(format!("Failed to create directory: {}", path.display()))?;
         }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_install_directories_are_retried_and_nested_binaries_are_recognized() -> Result<()> {
+        let stack = tempfile::tempdir()?;
+        let pm = PackageManager::with_base_path(InstallMode::Local, None, stack.path().into())?;
+        pm.create_directories("tables")?;
+        assert!(!pm.is_installed("tables"));
+        let nested = stack.path().join("bin/tables/bin");
+        std::fs::create_dir_all(&nested)?;
+        let postgres = nested.join(format!("postgres{}", std::env::consts::EXE_SUFFIX));
+        std::fs::write(postgres, b"test executable")?;
+        assert!(pm.is_installed("tables"));
         Ok(())
     }
 }

@@ -141,25 +141,21 @@ impl SecretsManager {
     }
 
     pub fn get() -> Result<&'static SecretsManager> {
-        static INIT: OnceLock<Result<SecretsManager>> = OnceLock::new();
-        INIT.get_or_init(|| match Self::from_env() {
-            Ok(manager) => {
-                info!(
-                    "SecretsManager singleton initialized (Vault: {})",
-                    env::var("VAULT_ADDR").unwrap_or_else(|e| {
-                        warn!("VAULT_ADDR unavailable ({e}) during init");
-                        String::new()
-                    })
-                );
-                Ok(manager)
+        static ACTIVE: OnceLock<SecretsManager> = OnceLock::new();
+        static UNCONFIGURED: OnceLock<SecretsManager> = OnceLock::new();
+        if let Some(manager) = ACTIVE.get() {
+            return Ok(manager);
+        }
+        if let Some(manager) = UNCONFIGURED.get() {
+            if crate::token_source::vault_token().is_none() {
+                return Ok(manager);
             }
-            Err(e) => {
-                warn!("Failed to initialize SecretsManager: {}", e);
-                Err(e)
-            }
-        })
-        .as_ref()
-        .map_err(|e| anyhow!("SecretsManager initialization failed: {}", e))
+        }
+        // A first-boot lookup can precede issuance of the service token.
+        // Let subsequent lookups promote to the authenticated client.
+        let manager = Self::from_env()?;
+        let slot = if manager.is_enabled() { &ACTIVE } else { &UNCONFIGURED };
+        Ok(slot.get_or_init(|| manager))
     }
 
     pub fn get_clone() -> Result<SecretsManager> {
