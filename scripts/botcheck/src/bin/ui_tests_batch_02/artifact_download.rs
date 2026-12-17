@@ -151,7 +151,7 @@ fn chat_artifact_download_matches_the_browser_regression() {
     );
     assert!(
         regex_match(
-            r#"<rect x="0" y="0" width="100%" height="100%" fill="#ffffff"/>"#,
+            r##"<rect x="0" y="0" width="100%" height="100%" fill="#ffffff"/>"##,
             &with_bg
         ),
         "prepare() paints the preview background by default"

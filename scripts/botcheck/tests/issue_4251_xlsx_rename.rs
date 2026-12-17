@@ -168,9 +168,9 @@ fn apostrophe_rename_preserves_strings_foreign_refs_and_similar_tabs() {
     );
     let rels = concat!(
         r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#,
-        r#"<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="#'Pivot Mensal'!A1"/>"#,
+        r##"<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="#'Pivot Mensal'!A1"/>"##,
         r#"<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.test/#Pivot%20Mensal!A1" TargetMode="External"/>"#,
-        r#"<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="#%27Pivot%20Mensal%27!A1"/>"#,
+        r##"<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="#%27Pivot%20Mensal%27!A1"/>"##,
         r#"<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="sheet1.xml"/>"#,
         r#"</Relationships>"#
     );

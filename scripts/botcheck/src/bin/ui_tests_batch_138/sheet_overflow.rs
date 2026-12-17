@@ -18,7 +18,7 @@ fn sheet_overflow_source_contracts() {
     );
     require_text(
         &adapter,
-        r#"var formatRow = document.querySelector("#sheet-app .sheet-toolbar-row-format");"#,
+        r##"var formatRow = document.querySelector("#sheet-app .sheet-toolbar-row-format");"##,
         "format row borrowed on phone",
     );
     require_text(&adapter, "return formatRow ? [formatRow] : [];", "format row optional");

@@ -123,7 +123,7 @@ fn minutes_header_markup_catalogs_css_and_label_widths() {
         assert!(matches_marker, "header task {} keeps {marker}", index + 1);
     }
     assert!(
-        matches(header, r#"hx-target="#min-content""#)
+        matches(header, r##"hx-target="#min-content""##)
             && matches(header, r#"hx-swap="innerHTML""#),
         "Refresh keeps its target and swap"
     );

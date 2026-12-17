@@ -24,7 +24,7 @@ fn doc_list_renders_open_by_id_cards_and_registers_fragment_routes() {
         "card opens document by id",
     );
     assert!(
-        src[card_at..].contains(r#"hx-target="#docs-content""#),
+        src[card_at..].contains(r##"hx-target="#docs-content""##),
         "card targets the docs content host"
     );
     assert!(
