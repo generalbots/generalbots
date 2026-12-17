@@ -197,7 +197,7 @@ impl Dom {
         false
     }
 
-    pub fn clone_subtree(&self, id: usize, map: &mut HashMap<usize, usize>) -> usize {
+    pub fn clone_subtree(&mut self, id: usize, map: &mut HashMap<usize, usize>) -> usize {
         let source = self.nodes[id].clone();
         self.nodes.push(DomNode {
             tag: source.tag.clone(),

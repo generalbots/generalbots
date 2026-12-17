@@ -96,10 +96,10 @@ pub struct Dom {
 impl Dom {
     pub fn new() -> Self {
         let mut nodes = Vec::new();
-        let html = Node::new("html");
-        nodes.push(html);
-        let body = Node::new("body");
-        nodes.push(body);
+        let html: NodeId = 0;
+        nodes.push(Node::new("html"));
+        let body: NodeId = 1;
+        nodes.push(Node::new("body"));
         nodes[html].children.push(body);
         nodes[body].parent = Some(html);
         Self {

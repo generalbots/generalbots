@@ -89,8 +89,18 @@ fn apply_and_sort(cells: &Cells, ws: &Worksheet, selection: Range, sort_col: i32
         total_cols: 26,
         selection: Some(selection),
     };
-    let (request, _) = sort_range(&grid, ws, sort_col, ascending)
-        .unwrap_or_else(|| SortRequest { url: "/api/sheet/sort", start_row: 0, start_col: 0, end_row: 0, end_col: 0, sort_col: 0, ascending });
+    let request = match sort_range(&grid, ws, sort_col, ascending) {
+        Some((request, _)) => request,
+        None => SortRequest {
+            url: "/api/sheet/sort",
+            start_row: 0,
+            start_col: 0,
+            end_row: 0,
+            end_col: 0,
+            sort_col: 0,
+            ascending,
+        },
+    };
     let out = apply_sort_to_cells(cells, &request);
     (request, out)
 }

@@ -18,7 +18,7 @@ struct DraftHelper {
 }
 
 impl DraftHelper {
-    fn load(map: BTreeMap<String, String>) -> Self {
+    fn from_map(map: BTreeMap<String, String>) -> Self {
         let scope = map
             .get("gb-local-identity")
             .cloned()
@@ -370,7 +370,7 @@ fn retry_recovers_same_pending_revision() {
 #[test]
 fn offline_draft_helper_stores_and_reads_body() {
     let storage = storage_with_scope();
-    let mut helper = DraftHelper::load(storage);
+    let mut helper = DraftHelper::from_map(storage);
     assert!(helper.save("docs:doc-3732", "<p>one</p>"));
     let raw = helper
         .storage
@@ -380,14 +380,14 @@ fn offline_draft_helper_stores_and_reads_body() {
         .or_assert("draft stored");
     let record: Value = serde_json::from_str(&raw).or_assert("json record");
     assert_eq!(record["c"], "<p>one</p>");
-    let reloaded = DraftHelper::load(helper.storage.map.clone());
+    let reloaded = DraftHelper::from_map(helper.storage.map.clone());
     assert_eq!(reloaded.load("docs:doc-3732").or_assert("draft")["c"], "<p>one</p>");
 }
 
 #[test]
 fn offline_draft_quota_keeps_older_draft() {
     let map = storage_with_scope();
-    let mut helper = DraftHelper::load(map);
+    let mut helper = DraftHelper::from_map(map);
     assert!(helper.save("docs:doc-3732", "<p>older</p>"));
     helper.storage.fail_prefix = Some("gb-offline-draft:".to_string());
     assert!(!helper.save("docs:doc-3732", "<p>newer</p>"));
@@ -405,7 +405,7 @@ fn offline_draft_quota_keeps_older_draft() {
 #[test]
 fn offline_draft_size_boundary_is_utf16_code_units() {
     let map = storage_with_scope();
-    let mut helper = DraftHelper::load(map);
+    let mut helper = DraftHelper::from_map(map);
     let boundary = "a".repeat(MAX_BYTES);
     assert!(helper.save("docs:doc-3732", &boundary));
     assert!(!helper.save("docs:doc-3732", &format!("{boundary}a")));

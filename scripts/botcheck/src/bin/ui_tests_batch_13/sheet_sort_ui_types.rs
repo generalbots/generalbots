@@ -126,7 +126,7 @@ fn parse_a1_range(text: &str) -> Option<Range> {
     let re = Regex::new(r"^([A-Za-z]+)(\d+)(?::([A-Za-z]+)(\d+))?$").ok()?;
     let caps = re.captures(text.trim())?;
     let start_col = col_idx(&caps[1]);
-    let start_row: i32 = caps[2].parse().ok()? - 1;
+    let start_row: i32 = caps[2].parse::<i32>().ok()? - 1;
     let end_col = caps.get(3).map(|m| col_idx(m.as_str())).unwrap_or(start_col);
     let end_row = caps
         .get(4)
