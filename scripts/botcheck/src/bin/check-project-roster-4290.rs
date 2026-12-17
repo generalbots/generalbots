@@ -153,7 +153,7 @@ fn check() -> Vec<String> {
     require(
         &profile,
         &[
-            "pub(super) fn resource_profile_finish_impl",
+            "pub(in super::super) fn resource_profile_finish_impl",
             "add_assignment_workload",
             "member_base_capacity",
         ],
@@ -199,7 +199,9 @@ fn check() -> Vec<String> {
         PROFILE,
         &mut problems,
     );
-    if !engine.contains("task_work_hours") || !engine.contains("required_hours") {
+    if !engine.contains("let required = required_hours(task, entry, calendar);")
+        || !engine.contains("required_hours(")
+    {
         problems.push(format!("{ENGINE}: effort must be conserved from task/entry hours"));
     }
 
