@@ -2,7 +2,7 @@
 
 use super::aggregate::{AggregatedPivot, ObservedValue, PivotAggregator};
 use super::filter::matches;
-use super::helpers::{cell_to_observation, cell_to_string};
+use super::helpers::{cell_to_observation, cell_to_key};
 use super::resolve::{FieldRef, PivotOptions, PivotPlan};
 use crate::types::Worksheet;
 
@@ -56,7 +56,7 @@ fn field_key(worksheet: &Worksheet, row: u32, fields: &[FieldRef]) -> Option<Str
     let parts: Vec<String> = fields
         .iter()
         .map(|field| {
-            let value = cell_to_string(worksheet.data.get(&format!("{row},{}", field.column)));
+            let value = cell_to_key(worksheet.data.get(&format!("{row},{}", field.column)));
             grouped_date(&value, &field.date_group)
         })
         .collect();

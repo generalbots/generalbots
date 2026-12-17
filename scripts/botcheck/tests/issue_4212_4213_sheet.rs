@@ -24,7 +24,8 @@ fn assert_absent(source: &str, needle: &str, label: &str) {
 fn pivot_count_normalizes_and_ignores_blank_or_invalid_values() {
     let aggregate = repo_file("botserver/crates/botsheet/src/handlers/pivot/aggregate.rs");
     let helpers = repo_file("botserver/crates/botsheet/src/handlers/pivot/helpers.rs");
-    let handler = repo_file("botserver/crates/botsheet/src/handlers/pivot/mod.rs");
+    let resolver = repo_file("botserver/crates/botsheet/src/handlers/pivot/resolve.rs");
+    let compute = repo_file("botserver/crates/botsheet/src/handlers/pivot/compute.rs");
     assert_contains(&aggregate, "pub(super) const fn token(self) -> &'static str", "canonical token");
     assert_contains(&aggregate, "Aggregation::Count => Some(self.populated as f64)", "COUNT uses populated");
     assert_contains(&aggregate, "Aggregation::CountNumbers => Some(self.count as f64)", "COUNT_NUMBERS uses numeric count");
@@ -43,8 +44,8 @@ fn pivot_count_normalizes_and_ignores_blank_or_invalid_values() {
     assert_contains(&helpers, "Some(CellValue::Text(text)) => !text.trim().is_empty(),", "typed blank text ignored");
     assert_contains(&helpers, "canonical_error_literal(trimmed).is_none()", "untyped errors ignored");
     assert_contains(&helpers, "pub(super) fn cell_to_key", "blank grouping keys");
-    assert_contains(&handler, "spec.aggregation = aggregation.token().to_string();", "handler stores canonical token");
-    assert_contains(&handler, "cell_to_key(worksheet.data.get", "handler groups blank keys consistently");
+    assert_contains(&resolver, "aggregation: aggregation.token().to_string(),", "handler stores canonical token");
+    assert_contains(&compute, "cell_to_key(worksheet.data.get", "handler groups blank keys consistently");
 
     let panels = repo_file("botui/ui/suite/sheet/js/modules-sheet-advanced/22_panels.js");
     assert_contains(&panels, "var allBlank = parts.every(function (part) { return part === \"\"; });", "blank composite key label");

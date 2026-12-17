@@ -238,17 +238,6 @@ fn value_definition<'a>(req: &'a PivotRequest, index: usize) -> Option<&'a Value
 fn map_aggregation(raw: &str) -> Option<Aggregation> {
     Aggregation::parse(raw)
 }
-pub(super) fn aggregation_token(aggregation: Aggregation) -> &'static str {
-    match aggregation {
-        Aggregation::Sum => "SUM",
-        Aggregation::Count => "COUNT",
-        Aggregation::CountNumbers => "COUNT_NUMBERS",
-        Aggregation::Average => "AVG",
-        Aggregation::Min => "MIN",
-        Aggregation::Max => "MAX",
-    }
-}
-
 pub(super) fn resolve_plan(
     req: &PivotRequest,
     worksheet_index: usize,
@@ -368,7 +357,7 @@ pub(super) fn resolve_plan(
         value_specs.push(ValueSpec {
             column,
             field,
-            aggregation: aggregation_token(aggregation).to_string(),
+            aggregation: aggregation.token().to_string(),
         });
         aggregations.push(aggregation);
         value_formats.push(format);
