@@ -31,6 +31,12 @@ mod issue_3530;
 #[cfg(test)]
 #[path = "ui_tests_batch_30/issue_3531.rs"]
 mod issue_3531;
+#[cfg(test)]
+#[path = "ui_tests_batch_30/issue_4440.rs"]
+mod issue_4440;
+#[cfg(test)]
+#[path = "ui_tests_batch_30/pos_handoff_model.rs"]
+mod pos_handoff_model;
 
 fn main() {
     println!("ui-tests-batch-30: run with `cargo test`");

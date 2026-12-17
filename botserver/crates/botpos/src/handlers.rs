@@ -12,9 +12,7 @@ use crate::branch_scope::resolve_branch;
 use crate::db;
 use crate::storage::ensure_schema_sync;
 
-const ORDER_COLUMNS: &str = "id, items, tax, total, status, payment_method, created_at, \
-    client_reference, currency, contact_id, account_id, settlement_status, handoff_status, \
-    handoff_pending_step, xrm_order_id, invoice_id, payment_id, payment_reference";
+const ORDER_COLUMNS: &str = "id, items, tax, total, status, payment_method, created_at, client_reference, currency, contact_id, account_id, settlement_status, handoff_status, handoff_pending_step, xrm_order_id, invoice_id, payment_id, payment_reference";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Product {
@@ -44,17 +42,9 @@ pub struct OrderItem {
     pub unit_price: String,
 }
 
-fn default_currency() -> String {
-    "USD".to_string()
-}
-
-fn default_settlement_status() -> String {
-    "method_recorded".to_string()
-}
-
-fn default_handoff_status() -> String {
-    "walk_in".to_string()
-}
+fn default_currency() -> String { "USD".to_string() }
+fn default_settlement_status() -> String { "method_recorded".to_string() }
+fn default_handoff_status() -> String { "walk_in".to_string() }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Order {

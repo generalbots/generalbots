@@ -92,6 +92,12 @@
 .pos-guidance[role="alert"]{color:var(--id-danger-text)}
 .pos-receipt{margin-top:8px;padding:8px 10px;border:1px solid var(--id-success-line);border-radius:var(--id-radius-sm);background:var(--id-success-soft);color:var(--id-success-text);font-size:var(--text-2xs)}
 .pos-receipt code{font-family:var(--id-font-mono)}
+.pos-cart-identity{display:grid;gap:6px;padding:12px 20px;border-bottom:1px solid var(--id-line);flex-shrink:0}
+.pos-cart-identity label{font-size:var(--text-2xs);color:var(--id-muted)}
+.pos-cart-identity select{width:100%;min-height:44px;padding:6px 8px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-ink);font-size:var(--id-text-xs);outline:none}
+.pos-cart-identity select:focus{border-color:var(--id-accent);box-shadow:var(--id-focus)}
+.pos-receipt div{margin-top:4px;line-height:1.4}
+.pos-receipt .pos-clear-btn{width:auto;margin-top:6px;padding:6px 10px}
 .pos-cart-item--flash{animation:pos-flash .9s var(--id-ease)}
 @keyframes pos-flash{0%{background:var(--id-accent-soft)}100%{background:transparent}}
 .pos-chat-host{margin:0 20px 12px}
