@@ -423,3 +423,4 @@ impl VibeToolExecutor {
         &self.registry
     }
 }
+

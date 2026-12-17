@@ -20,6 +20,18 @@ Object.assign((window.VibeGraph = window.VibeGraph || {}), {
         this.view = { x: 0, y: 0, k: 1 };
         this.setupEvents();
         this.wireToggle();
+        ["gb:vibe-project", "gb:vibe-project-created", "gb:mcp-config-changed"].forEach((name) => {
+            document.addEventListener(name, () => this.reloadCapabilities());
+        });
+        document.addEventListener("gb:vibe-mcp-status", () => this.reloadCapabilities());
+    },
+
+    reloadCapabilities: function () {
+        const panel = document.getElementById('vibeGraphPanel');
+        if (!panel || panel.style.display === 'none') return;
+        const useCase = window.VibeGraphUseCase || this.useCase;
+        this.useCase = useCase;
+        this.loadCapabilities(useCase);
     },
 
     wireToggle: function () {

@@ -3,6 +3,7 @@
 mod executor;
 mod project_admin;
 mod registry;
+mod scoped;
 
 use crate::types::{VibeState, VibeToolCall, VibeToolResult, VibeUseCase};
 use serde::{Deserialize, Serialize};
@@ -14,5 +15,5 @@ pub(crate) use executor::RegisteredTool;
 pub use executor::{ToolHandler, VibeToolExecutor};
 pub(crate) use project_admin::stamp_acting_user;
 pub use registry::{
-    ToolCategory, ToolDescriptor, ToolFuture, ToolRegistry, ToolSchema, ToolSchemaExt,
+    ToolCategory, ToolDescriptor, ToolFuture, ToolRegistry, ToolSchema, ToolSchemaExt, ToolSource,
 };

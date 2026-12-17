@@ -38,6 +38,8 @@ pub mod issues;
 pub mod kiro_bridge;
 pub mod knowledge_graph;
 pub mod llm_client;
+pub mod mcp_bridge;
+mod mcp_bridge_support;
 pub mod members_api;
 pub mod metering;
 pub mod metering_api;

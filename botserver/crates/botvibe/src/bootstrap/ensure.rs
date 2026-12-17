@@ -60,6 +60,15 @@ pub(crate) fn ensure_bot_rows_conn(
                 branch_id: bot.branch_id,
                 database_name: &database_name,
             })?;
+            let payload_patch = serde_json::json!({ "bot_id": id.to_string() });
+            diesel::sql_query(
+                "UPDATE vibe_projects SET payload = payload || $2::jsonb, updated_at = NOW() \
+                 WHERE id = $1",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(bot.id)
+            .bind::<diesel::sql_types::Jsonb, _>(&payload_patch)
+            .execute(conn)
+            .map_err(|e| format!("link project {} to bot: {e}", bot.id))?;
             log::info!(
                 "vibe bootstrap: created PROD bot {prod_slug} (branch {})",
                 bot.branch_id

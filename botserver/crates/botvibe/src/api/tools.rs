@@ -103,10 +103,22 @@ pub struct GetRunResponse {
     pub use_case: String,
     pub intent: String,
     pub tool_call_count: usize,
-    /// #1394 — name of the most recent tool call, so chat/Runner Log can say
-    /// WHAT the agent is doing instead of only counting calls.
+    /// #1394 — name of the most recent executed tool call, so chat/Runner Log
+    /// can say WHAT the agent is doing instead of only counting calls.
     pub last_tool_name: Option<String>,
+    pub last_tool_success: Option<bool>,
+    pub last_tool_error: Option<String>,
+    pub last_result_summary: Option<String>,
+    pub failed_tool_call_count: usize,
+    pub skipped_tool_call_count: usize,
+    pub retried_tool_call_count: usize,
+    /// Model turns (`llm/chat`) are accounted separately from tool calls.
+    pub model_call_count: usize,
+    pub token_usage: u64,
+    pub current_operation: Option<String>,
+    pub waiting_condition: Option<String>,
     pub created_at: String,
+    pub updated_at: String,
     pub completed_at: Option<String>,
     pub error: Option<String>,
     /// Tool requests skipped when the configured tool-call limit was reached.
@@ -449,6 +461,49 @@ pub(crate) async fn execute_tool_direct(
 }
 
 pub(crate) fn run_to_response(run: &VibeRun) -> GetRunResponse {
+    let executed: Vec<&crate::types::VibeToolCall> = run.executed_tool_calls().collect();
+    let last_call = executed.last().copied();
+    let failed_tool_call_count = executed
+        .iter()
+        .filter(|call| call.executed_failure())
+        .count();
+    let skipped_tool_call_count =
+        run.skipped_tool_calls.len() + run.tool_calls.iter().filter(|call| call.skipped).count();
+    let retried_tool_call_count = executed
+        .iter()
+        .filter(|call| call.retry_count() > 0)
+        .count();
+    let last_tool_success = last_call.and_then(|call| call.result.as_ref().map(|r| r.success));
+    let last_tool_error = last_call.and_then(|call| call.recorded_failure());
+    let last_result_summary = last_call.and_then(|call| {
+        let result = call.result.as_ref()?;
+        if result.success {
+            let text = if result.data.is_null() {
+                "no data returned".to_string()
+            } else {
+                result.data.to_string()
+            };
+            Some(truncate_chars(&text, 240).to_string())
+        } else {
+            None
+        }
+    });
+    let terminal = run.state.is_terminal();
+    let current_operation = if terminal {
+        None
+    } else {
+        run.current_operation.clone()
+    };
+    let waiting_condition = if terminal {
+        None
+    } else {
+        run.waiting_condition.clone().or_else(|| {
+            (run.state == VibeRunState::Running
+                && !executed.is_empty()
+                && current_operation.is_none())
+            .then(|| "Waiting for model response".to_string())
+        })
+    };
     GetRunResponse {
         run_id: run.run_id,
         bot_id: run.bot_id,
@@ -456,9 +511,20 @@ pub(crate) fn run_to_response(run: &VibeRun) -> GetRunResponse {
         state: run.state.to_string(),
         use_case: run.use_case.to_string(),
         intent: run.intent.clone(),
-        tool_call_count: run.tool_calls.len(),
-        last_tool_name: run.tool_calls.last().map(|c| c.tool_name.clone()),
+        tool_call_count: executed.len(),
+        last_tool_name: last_call.map(|call| call.tool_name.clone()),
+        last_tool_success,
+        last_tool_error,
+        last_result_summary,
+        failed_tool_call_count,
+        skipped_tool_call_count,
+        retried_tool_call_count,
+        model_call_count: 0,
+        token_usage: 0,
+        current_operation,
+        waiting_condition,
         created_at: run.created_at.to_rfc3339(),
+        updated_at: run.updated_at.to_rfc3339(),
         completed_at: run.completed_at.map(|t| t.to_rfc3339()),
         error: run.error.clone(),
         skipped_tool_calls: run.skipped_tool_calls.clone(),
@@ -530,15 +596,25 @@ pub(crate) async fn export_project_conversation(
     )
 }
 
-pub(crate) async fn list_tools(Extension(api): Extension<Arc<VibeApiInner>>) -> impl IntoResponse {
-    let tools = api.tool_executor.registry().list_tools().await;
+pub(crate) async fn list_tools(
+    Extension(api): Extension<Arc<VibeApiInner>>,
+    Query(query): Query<ScopedToolsQuery>,
+) -> impl IntoResponse {
+    let tools = api
+        .tool_executor
+        .list_tools_scoped(api.state.db_pool(), query.project_id.as_deref())
+        .await;
     Json(ListToolsResponse { tools })
 }
 
 pub(crate) async fn list_capabilities(
     Extension(api): Extension<Arc<VibeApiInner>>,
+    Query(query): Query<ScopedToolsQuery>,
 ) -> impl IntoResponse {
-    let tools = api.tool_executor.registry().list_tools().await;
+    let tools = api
+        .tool_executor
+        .list_tools_scoped(api.state.db_pool(), query.project_id.as_deref())
+        .await;
     let capabilities = crate::capability_registry::build_capabilities(&tools);
     Json(CapabilitiesResponse {
         success: true,

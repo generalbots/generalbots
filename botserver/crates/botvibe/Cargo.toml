@@ -11,6 +11,7 @@ default = []
 
 [dependencies]
 botbasic_ai = { workspace = true }
+botsources = { workspace = true }
 botlog = { workspace = true }
 botllm = { workspace = true }
 botcore = { workspace = true }

@@ -3,12 +3,21 @@
 use super::*;
 use crate::telemetry::ToolCallRecord;
 
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct ScopedToolsQuery {
+    pub(crate) project_id: Option<String>,
+}
+
 pub(crate) async fn list_capabilities_for_use_case(
     Extension(api): Extension<Arc<VibeApiInner>>,
     Path(use_case): Path<String>,
+    Query(query): Query<ScopedToolsQuery>,
 ) -> impl IntoResponse {
     let uc = parse_use_case(&use_case).unwrap_or(VibeUseCase::SoftwareDevelopment);
-    let tools = api.tool_executor.registry().list_tools().await;
+    let tools = api
+        .tool_executor
+        .list_tools_scoped(api.state.db_pool(), query.project_id.as_deref())
+        .await;
     let capabilities = crate::capability_registry::build_capabilities(&tools);
     let filtered = crate::capability_registry::capabilities_for(&capabilities, uc);
     Json(CapabilitiesResponse {
@@ -21,12 +30,16 @@ pub(crate) async fn list_capabilities_for_use_case(
 pub(crate) async fn list_tools_for_use_case(
     Extension(api): Extension<Arc<VibeApiInner>>,
     Path(use_case): Path<String>,
+    Query(query): Query<ScopedToolsQuery>,
 ) -> impl IntoResponse {
     let uc = parse_use_case(&use_case).unwrap_or(VibeUseCase::SoftwareDevelopment);
     let tools = api
         .tool_executor
-        .registry()
-        .list_tools_for_use_case(uc)
+        .list_tools_for_use_case_scoped(
+            api.state.db_pool(),
+            query.project_id.as_deref(),
+            uc,
+        )
         .await;
     Json(ListToolsResponse { tools })
 }
@@ -54,10 +67,21 @@ pub(crate) async fn execute_run(
     // project-admin tool before execution so a stored client payload can never
     // supply its own acting user.
     let acting_user = run.user_id;
+    let project_id = run.config.project_id.clone();
     let tool_calls = run.tool_calls.clone();
     let state_clone = api.state.clone();
     let mut current_run = run;
     current_run.transition(VibeRunState::Running);
+    current_run.current_operation = None;
+    current_run.waiting_condition = Some("Waiting for model response".to_string());
+    current_run.touch();
+    {
+        let mut state_runs = api.state.active_runs().write().await;
+        state_runs.insert(run_id, current_run.clone());
+    }
+    if let Err(e) = api.runs_store.save_run(&current_run) {
+        error!("Vibe: persist running run {run_id} failed: {e}");
+    }
 
     for (index, tool_call) in tool_calls.iter().enumerate() {
         if !tool_call.approved && tool_call.requires_approval {
@@ -74,10 +98,22 @@ pub(crate) async fn execute_run(
             &mut owned.arguments,
             acting_user,
         );
+        current_run.current_operation = Some(owned.tool_name.clone());
+        current_run.waiting_condition = None;
+        current_run.touch();
+        {
+            let mut state_runs = api.state.active_runs().write().await;
+            state_runs.insert(run_id, current_run.clone());
+        }
         let started = std::time::Instant::now();
         let dispatch = api
             .tool_executor
-            .execute(&mut owned, use_case, state_clone.as_ref())
+            .execute_scoped(
+                &mut owned,
+                use_case,
+                state_clone.as_ref(),
+                project_id.as_deref(),
+            )
             .await;
         let latency_ms = owned
             .result
@@ -92,6 +128,7 @@ pub(crate) async fn execute_run(
         let recorded_error = failure.clone();
         if let Some(call) = current_run.tool_calls.get_mut(index) {
             *call = owned;
+            call.attempts = call.attempts.max(1);
         }
         api.telemetry
             .record_tool_call(ToolCallRecord {
@@ -106,6 +143,16 @@ pub(crate) async fn execute_run(
                 metadata: std::collections::HashMap::new(),
             })
             .await;
+        current_run.current_operation = None;
+        current_run.waiting_condition = Some("Waiting for model response".to_string());
+        current_run.touch();
+        {
+            let mut state_runs = api.state.active_runs().write().await;
+            state_runs.insert(run_id, current_run.clone());
+        }
+        if let Err(e) = api.runs_store.save_run(&current_run) {
+            error!("Vibe: persist run {run_id} after tool result failed: {e}");
+        }
 
         if !success {
             let message = failure.unwrap_or_else(|| {
@@ -117,6 +164,8 @@ pub(crate) async fn execute_run(
                 "Tool '{}' failed: {message}",
                 tool_call.tool_name
             ));
+            current_run.current_operation = None;
+            current_run.waiting_condition = None;
             if let Err(e) = api.runs_store.save_run(&current_run) {
                 error!("Vibe: persist failed run {run_id} failed: {e}");
             }
@@ -142,6 +191,8 @@ pub(crate) async fn execute_run(
 
     current_run.transition(VibeRunState::Completed);
     current_run.error = None;
+    current_run.current_operation = None;
+    current_run.waiting_condition = None;
     if let Err(e) = api.runs_store.save_run(&current_run) {
         error!("Vibe: persist completed run {run_id} failed: {e}");
     }

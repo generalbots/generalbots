@@ -46,9 +46,15 @@ Object.assign(window.VibeGraph, {
     },
 
     loadCapabilities: async function (useCase) {
+        const seq = (this._capabilitiesSeq || 0) + 1;
+        this._capabilitiesSeq = seq;
         try {
-            const resp = await vibeAuthFetch(`/api/vibe/capabilities/${useCase}`);
+            let url = `/api/vibe/capabilities/${useCase}`;
+            const pid = (typeof currentProjectId !== 'undefined' && currentProjectId) ? currentProjectId : null;
+            if (pid) url += '?project_id=' + encodeURIComponent(pid);
+            const resp = await vibeAuthFetch(url);
             const data = await resp.json();
+            if (seq !== this._capabilitiesSeq) return;
             if (data.success) {
                 this.capabilities = data.capabilities || [];
                 this.capabilities.forEach(c => { c.tools = c.tools || []; });
@@ -57,7 +63,7 @@ Object.assign(window.VibeGraph, {
                     target.innerHTML = this.capabilities.map((c) => {
                         const toolChips = c.tools.map(t => `<span class="vibe-cap-tool">${t}</span>`).join('');
                         const approval = c.requires_approval ? ' <span class="vibe-cap-warn">guarded</span>' : '';
-                        return `<div class="vibe-capability">
+                        return `<div class="vibe-capability" data-capability-category="${String(c.category || '')}">
                             <div class="vibe-cap-title">${c.title} <small>${c.id}</small>${approval}</div>
                             <div class="vibe-cap-desc">${c.description}</div>
                             <div class="vibe-cap-tools">${toolChips}</div>

@@ -6,6 +6,7 @@ mod metrics;
 mod run;
 mod run_metrics;
 mod run_ownership;
+mod run_snapshot;
 #[cfg(test)]
 mod tests;
 mod tool_capabilities;
@@ -52,7 +53,7 @@ pub(crate) use run_metrics::{
 };
 pub(crate) use run_ownership::{caller_run_scope, load_owned_run, run_not_found};
 pub(crate) use tool_capabilities::{
-    execute_run, list_capabilities_for_use_case, list_tools_for_use_case,
+    execute_run, list_capabilities_for_use_case, list_tools_for_use_case, ScopedToolsQuery,
 };
 #[cfg(test)]
 pub(crate) use tools::rebuild_run_map;
