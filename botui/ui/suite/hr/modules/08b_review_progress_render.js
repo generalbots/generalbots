@@ -6,6 +6,7 @@ const rp = app.reviewProgress;
 const state = rp.state;
 const t = rp.t;
 const itemKey = rp.itemKey;
+const draftKey = rp.draftKey;
 const canonicalStage = rp.canonicalStage;
 const nextActor = rp.nextActor;
 const stageLabel = rp.stageLabel;
@@ -117,8 +118,7 @@ function renderEvidence(detail) {
 function renderInputBlock(detail, section) {
   const viewer = detail.viewer || {};
   const role = viewer.role || 'hr';
-  const key = itemKey(detail);
-  const draftKey = key + '/' + section;
+  const fieldDraftKey = draftKey(detail, section);
   const canEdit = section === 'self' ? viewer.can_edit_self : viewer.can_edit_feedback;
   const visibility = sectionVisibility(role, section);
   const shared = detail.shared || {};
@@ -131,8 +131,8 @@ function renderInputBlock(detail, section) {
     ? t('hr-review-employee-input-hint', 'This draft stays private until you share it.')
     : t('hr-review-manager-feedback-hint', 'Share feedback to let the employee read it.');
   const textareaId = 'hrReview' + section + 'Text';
-  const value = Object.prototype.hasOwnProperty.call(state.drafts, draftKey)
-    ? state.drafts[draftKey] : visibleText(detail, role, section);
+  const value = Object.prototype.hasOwnProperty.call(state.drafts, fieldDraftKey)
+    ? state.drafts[fieldDraftKey] : visibleText(detail, role, section);
   let body = '<section class="hr-review-block" data-review-block="' + section + '"><h4>' + esc(heading) + '</h4>';
   body += '<p class="hr-review-visibility">' + esc(visibility === 'private'
     ? t('hr-review-private-draft', 'Private draft') : t('hr-review-shared', 'Shared')) + '</p>';
@@ -248,14 +248,13 @@ function renderNotice(detail) {
 }
 
 function syncDraftFields(root, detail) {
-  const key = itemKey(detail);
   const role = (detail.viewer || {}).role || 'hr';
   ['self', 'feedback'].forEach((section) => {
     const field = root.querySelector('[data-review-section="' + section + '"]');
     if (!field) return;
-    const draftKey = key + '/' + section;
-    field.value = Object.prototype.hasOwnProperty.call(state.drafts, draftKey)
-      ? state.drafts[draftKey] : visibleText(detail, role, section);
+    const fieldDraftKey = draftKey(detail, section);
+    field.value = Object.prototype.hasOwnProperty.call(state.drafts, fieldDraftKey)
+      ? state.drafts[fieldDraftKey] : visibleText(detail, role, section);
   });
 }
 
@@ -297,9 +296,9 @@ function renderDetail() {
 function captureDrafts() {
   const detail = state.detail;
   if (!detail) return;
-  const key = itemKey(detail);
   document.querySelectorAll('[data-review-section]').forEach((field) => {
-    state.drafts[key + '/' + field.getAttribute('data-review-section')] = field.value;
+    const section = field.getAttribute('data-review-section');
+    state.drafts[draftKey(detail, section)] = field.value;
   });
 }
 

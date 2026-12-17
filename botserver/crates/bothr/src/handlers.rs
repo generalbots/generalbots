@@ -348,7 +348,7 @@ pub async fn start_review_cycle(headers: HeaderMap, Json(item): Json<serde_json:
     let start = item.get("start_date").and_then(|v| v.as_str()).and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
     let end = item.get("end_date").and_then(|v| v.as_str()).and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
     let total: i64 = diesel::sql_query(
-        "SELECT COUNT(*) AS c FROM hr_employees WHERE branch_id = $1 AND status = 'active'",
+        "SELECT COUNT(*) AS c FROM hr_employees WHERE branch_id = $1 AND status IN ('active', 'on_leave')",
     ).bind::<diesel::sql_types::Uuid, _>(branch)
     .get_result::<CountRow>(&mut conn).map_err(db::map_diesel_err)?.c;
     diesel::sql_query(

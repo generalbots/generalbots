@@ -60,6 +60,15 @@ function itemKey(item) {
   return reviewKey(cycleId(item), item && item.employee_id, (item && item.id) || 'pending');
 }
 
+function draftPrefix(detail) {
+  const role = ((detail && detail.viewer) || {}).role || 'hr';
+  return itemKey(detail) + '/' + role + '/';
+}
+
+function draftKey(detail, section) {
+  return draftPrefix(detail) + section;
+}
+
 function canonicalStage(item) {
   const raw = String((item && item.stage) || '').trim().toLowerCase().replace(/-/g, '_');
   return STAGES.indexOf(raw) === -1 ? 'self_assessment' : raw;
@@ -187,6 +196,8 @@ Object.assign(review, {
   cycleId: cycleId,
   reviewKey: reviewKey,
   itemKey: itemKey,
+  draftPrefix: draftPrefix,
+  draftKey: draftKey,
   canonicalStage: canonicalStage,
   nextActor: nextActor,
   stageLabel: stageLabel,

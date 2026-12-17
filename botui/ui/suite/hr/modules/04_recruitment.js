@@ -400,6 +400,7 @@ function startReview() {
     try {
       await fetchApi('/review-cycles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       await loadPerformance();
+      if (typeof app.loadReviewRoster === 'function') await app.loadReviewRoster(true);
       loadStats();
       showFeedback(reviewCycleStartedMessage(), 'success');
     } catch (e) { console.error('Start review failed', e); showFeedback(reviewCycleStartFailedMessage(), 'error'); }
