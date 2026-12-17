@@ -28,12 +28,18 @@
         dock.className = "vibe-chip " + (pendingCancel() ? "state-pending" : chipState(state.run.state));
     }
 
+    function isPollStale(run) {
+        if (!state.pollStale) return false;
+        if (!state.pollStaleFor) return true;
+        return String(state.pollStaleFor) === String((run && run.run_id) || state.runId || "");
+    }
+
     function toolCallCountLabel(run) {
         var hasCount = run && typeof run.tool_call_count === "number" &&
             !isNaN(run.tool_call_count) && run.tool_call_count >= 0;
         var runState = String((run && run.state) || "").toLowerCase();
         var terminal = ["completed", "failed", "cancelled"].indexOf(runState) !== -1;
-        if (hasCount && state.pollStale && !terminal) {
+        if (hasCount && isPollStale(run) && !terminal) {
             return vibeT("vibe-run-tool-calls-stale", "tool calls stale");
         }
         if (!hasCount) return vibeT("vibe-run-tool-calls-unknown", "tool calls —");
@@ -228,15 +234,15 @@
             setText("vibeRunOutcome", vibeT("vibe-run-stopping", "Stopping…"));
         } else if (info && !info.closed && info.phase === "error" && info.error && isActiveRunState(state.run.state)) {
             setText("vibeRunOutcome", "\u26A0 " + info.error);
-        } else if (state.pollStale && !isTerminal) {
+        } else if (isPollStale(state.run) && !isTerminal) {
             setText("vibeRunOutcome", "\u26A0 " + vibeT("vibe-run-count-stale", "Status stale — retrying"));
         } else if (state.run.error) {
             setText("vibeRunOutcome", "❌ " + state.run.error);
         } else if (state.run.state === "failed") {
             var stageReason = failedStageReason();
-            setText("vibeRunOutcome", stageReason ? "❌ " + stageReason : "❌ failed");
+            setText("vibeRunOutcome", "❌ " + (stageReason || stageStatusLabel("failed")));
         } else if (state.run.state === "completed") {
-            setText("vibeRunOutcome", "✅ completed");
+            setText("vibeRunOutcome", "✅ " + stageStatusLabel("completed"));
         }
         var last = lastExecutedEvent();
         var started = lastStartedEvent();
@@ -297,6 +303,7 @@
     }
 
     function eventTodoState(event) {
+        if (eventWasSkipped(event)) return "skipped";
         var type = String((event && event.event_type) || "");
         if (type === "tool_call_failed" || type === "approval_denied") return "failed";
         if (type === "tool_call_completed") return event.success === false ? "failed" : "done";
@@ -356,7 +363,7 @@
     }
 
     function loadPipeline(runId, viewRevision) {
-        if (!runId) return;
+        if (!runId || !state.run) return;
         var mode = pipelineModeForRun();
         var projectId = String((state.run && state.run.project_id) || activeProjectId() || "");
         var useCase = String((state.run && state.run.use_case) || state.useCase || "software_development");

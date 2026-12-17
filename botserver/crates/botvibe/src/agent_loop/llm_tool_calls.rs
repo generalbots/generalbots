@@ -11,6 +11,9 @@ impl AgentLoop {
         step: u32,
         max_steps: u32,
     ) -> ToolStep {
+        if self.refresh_cancellation(run).await {
+            return ToolStep::Skipped;
+        }
         // Approval concept removed (#1400): every tool executes directly.
         // The permission mode is no longer consulted for gating; when a tool
         // fails or a real decision is needed, the agent narrates it through
@@ -31,10 +34,16 @@ impl AgentLoop {
         // model step can repair the call instead of waiting on useless input.
         if let Err(validation_error) = self
             .tool_executor
-            .registry()
-            .validate_arguments(&tool_call.tool_name, &tool_call.arguments)
+            .validate_arguments_scoped(
+                &tool_call.tool_name,
+                &tool_call.arguments,
+                self.state.db_pool(),
+                run.config.project_id.as_deref(),
+            )
             .await
         {
+            tool_call.skipped = true;
+            tool_call.attempts = 0;
             tool_call.result = Some(crate::types::VibeToolResult {
                 success: false,
                 data: serde_json::Value::Null,
@@ -45,20 +54,23 @@ impl AgentLoop {
                 "Tool {} arguments were invalid: {validation_error}. Correct every required argument and retry.",
                 tool_call.tool_name
             ));
+            let mut metadata = std::collections::HashMap::new();
+            metadata.insert("call_id".to_string(), tool_call.call_id.to_string());
+            metadata.insert("outcome".to_string(), "skipped".to_string());
+            metadata.insert("skipped".to_string(), "true".to_string());
+            metadata.insert("reason".to_string(), "invalid_arguments".to_string());
             self.telemetry
-                .record_tool_call(ToolCallRecord {
-                    run_id: run.run_id,
-                    use_case: run.use_case,
-                    tool_name: tool_call.tool_name.clone(),
-                    latency_ms: 0,
-                    tokens: None,
-                    cost: 0.0,
-                    success: false,
-                    error: Some(validation_error.clone()),
-                    metadata: std::collections::HashMap::new(),
-                })
+                .record_tool_skipped(
+                    run.run_id,
+                    run.use_case,
+                    tool_call.tool_name.clone(),
+                    Some(validation_error.clone()),
+                    metadata,
+                )
                 .await;
-            run.tool_calls.push(tool_call);
+            run.current_operation = None;
+            run.waiting_condition = Some("Waiting for model response".to_string());
+            run.record_tool_call(tool_call);
             self.sync_active_run(run).await;
             self.broadcast_event(
                 run,
@@ -68,6 +80,21 @@ impl AgentLoop {
             );
             return ToolStep::Skipped;
         }
+
+        run.current_operation = Some(tool_call.tool_name.clone());
+        run.waiting_condition = None;
+        run.touch();
+        self.sync_active_run(run).await;
+        let mut started_metadata = std::collections::HashMap::new();
+        started_metadata.insert("call_id".to_string(), tool_call.call_id.to_string());
+        self.telemetry
+            .record_tool_started(
+                run.run_id,
+                run.use_case,
+                tool_call.tool_name.clone(),
+                started_metadata,
+            )
+            .await;
 
         // NOTE: no placeholder ToolCallFailed record here — the real outcome
         // is recorded after execution. A pre-execution record with
@@ -109,60 +136,66 @@ impl AgentLoop {
                 &mut tool_call.arguments,
                 run.user_id,
             );
+            if self.active_run_cancelled(run_id).await {
+                return false;
+            }
+            let project_id = run.config.project_id.clone();
             match self
                 .tool_executor
-                .execute(&mut tool_call, use_case, self.state.as_ref())
+                .execute_scoped(
+                    &mut tool_call,
+                    use_case,
+                    self.state.as_ref(),
+                    project_id.as_deref(),
+                )
                 .await
             {
                 Ok(()) => {
+                    let mut retries: u32 = 0;
+                    let mut attempts: u32 = 1;
+                    let retry_allowed =
+                        !crate::mcp_bridge::is_remote_tool_name(&tool_call.tool_name);
+                    while retry_allowed
+                        && attempts < MAX_TOOL_RETRIES
+                        && tool_call
+                            .result
+                            .as_ref()
+                            .map(|r| !r.success)
+                            .unwrap_or(false)
                     {
-                        let mut attempts: u32 = 1;
-                        while attempts < MAX_TOOL_RETRIES
-                            && tool_call
-                                .result
-                                .as_ref()
-                                .map(|r| !r.success)
-                                .unwrap_or(false)
+                        if self.active_run_cancelled(run_id).await {
+                            break;
+                        }
+                        attempts += 1;
+                        retries += 1;
+                        context.add_assistant_message(format!(
+                            "Tool {} reported failure; retry attempt {attempts}.",
+                            tool_call.tool_name
+                        ));
+                        // vibe33 #815 — capture the retry outcome instead of
+                        // dropping it: the result/telemetry must reflect the
+                        // actual last attempt.
+                        if let Err(e) = self
+                            .tool_executor
+                            .execute_scoped(
+                                &mut tool_call,
+                                use_case,
+                                self.state.as_ref(),
+                                project_id.as_deref(),
+                            )
+                            .await
                         {
-                            attempts += 1;
-                            context.add_assistant_message(format!(
-                                "Tool {} reported failure; retry attempt {attempts}.",
-                                tool_call.tool_name
-                            ));
-                            // vibe33 #815 — capture the retry outcome instead of
-                            // dropping it: the result/telemetry must reflect the
-                            // actual last attempt.
-                            if let Err(e) = self
-                                .tool_executor
-                                .execute(&mut tool_call, use_case, self.state.as_ref())
-                                .await
-                            {
-                                warn!(
-                                    "Vibe run {} tool {} retry {attempts} failed: {e}",
-                                    run_id, tool_call.tool_name
-                                );
-                            }
+                            warn!(
+                                "Vibe run {} tool {} retry {attempts} failed: {e}",
+                                run_id, tool_call.tool_name
+                            );
                         }
                     }
+                    tool_call.attempts = attempts;
 
                     let latency = start.elapsed().as_millis() as u64;
                     let success = tool_call.handler_succeeded();
                     let failure_diagnostic = tool_call.recorded_failure();
-
-                    self.telemetry
-                        .record_tool_call(ToolCallRecord {
-                            run_id,
-                            use_case,
-                            tool_name: tool_call.tool_name.clone(),
-                            latency_ms: latency,
-                            tokens: None,
-                            cost: 0.0,
-                            success,
-                            error: failure_diagnostic.clone(),
-                            metadata: std::collections::HashMap::new(),
-                        })
-                        .await;
-
                     let result_summary = match (tool_call.result.as_ref(), success) {
                         (Some(r), true) => {
                             let data = if r.data.is_null()
@@ -182,7 +215,32 @@ impl AgentLoop {
                         ),
                         (None, true) => "Success: no data returned".to_string(),
                     };
+                    let mut metadata = std::collections::HashMap::new();
+                    metadata.insert("call_id".to_string(), tool_call.call_id.to_string());
+                    metadata.insert("attempts".to_string(), attempts.to_string());
+                    metadata.insert("retries".to_string(), retries.to_string());
+                    metadata.insert(
+                        "outcome".to_string(),
+                        if success { "completed" } else { "failed" }.to_string(),
+                    );
+                    metadata.insert(
+                        "result_summary".to_string(),
+                        truncate(&result_summary, 240),
+                    );
 
+                    self.telemetry
+                        .record_tool_call(ToolCallRecord {
+                            run_id,
+                            use_case,
+                            tool_name: tool_call.tool_name.clone(),
+                            latency_ms: latency,
+                            tokens: None,
+                            cost: 0.0,
+                            success,
+                            error: failure_diagnostic.clone(),
+                            metadata,
+                        })
+                        .await;
                     context.add_assistant_message(format!(
                         "Tool {} result: {}",
                         tool_call.tool_name,
@@ -199,6 +257,12 @@ impl AgentLoop {
                 }
                 Err(e) => {
                     let latency = start.elapsed().as_millis() as u64;
+                    tool_call.attempts = 1;
+                    let mut metadata = std::collections::HashMap::new();
+                    metadata.insert("call_id".to_string(), tool_call.call_id.to_string());
+                    metadata.insert("attempts".to_string(), "1".to_string());
+                    metadata.insert("retries".to_string(), "0".to_string());
+                    metadata.insert("outcome".to_string(), "failed".to_string());
                     self.telemetry
                         .record_tool_call(ToolCallRecord {
                             run_id: run.run_id,
@@ -209,7 +273,7 @@ impl AgentLoop {
                             cost: 0.0,
                             success: false,
                             error: Some(e.clone()),
-                            metadata: std::collections::HashMap::new(),
+                            metadata,
                         })
                         .await;
 
@@ -247,6 +311,13 @@ impl AgentLoop {
                     tool_call.tool_name
                 );
                 warn!("Vibe run {run_id} {message}");
+                tool_call.attempts = 1;
+                let mut metadata = std::collections::HashMap::new();
+                metadata.insert("call_id".to_string(), tool_call.call_id.to_string());
+                metadata.insert("attempts".to_string(), "1".to_string());
+                metadata.insert("retries".to_string(), "0".to_string());
+                metadata.insert("outcome".to_string(), "failed".to_string());
+                metadata.insert("timeout".to_string(), "true".to_string());
                 self.telemetry
                     .record_tool_call(ToolCallRecord {
                         run_id,
@@ -257,7 +328,7 @@ impl AgentLoop {
                         cost: 0.0,
                         success: false,
                         error: Some(message.clone()),
-                        metadata: std::collections::HashMap::new(),
+                        metadata,
                     })
                     .await;
                 tool_call.result = Some(crate::types::VibeToolResult {
@@ -273,7 +344,17 @@ impl AgentLoop {
             }
         };
 
-        run.tool_calls.push(tool_call);
+        if self.refresh_cancellation(run).await && tool_call.result.is_none() {
+            return ToolStep::Skipped;
+        }
+        run.current_operation = None;
+        run.waiting_condition = if run.state == VibeRunState::Running {
+            Some("Waiting for model response".to_string())
+        } else {
+            None
+        };
+        run.record_tool_call(tool_call);
+        self.sync_active_run(run).await;
         if executed_ok {
             ToolStep::Executed
         } else {
@@ -291,6 +372,11 @@ impl AgentLoop {
             total_steps: run.config.max_tool_calls as u8,
             current_step: run.tool_calls.len() as u8,
             timestamp: chrono::Utc::now().to_rfc3339(),
+            stage_id: None,
+            stage_name: None,
+            stage_status: None,
+            stage_sequence: None,
+            stage_error: None,
         };
         self.state.broadcast_progress(event);
     }

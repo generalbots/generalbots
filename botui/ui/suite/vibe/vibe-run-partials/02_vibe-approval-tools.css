@@ -74,6 +74,10 @@
     white-space: nowrap;
 }
 
+.vibe-run-item .meta.vibe-run-error {
+    color: var(--id-danger-text);
+}
+
 .vibe-session-item button,
 .vibe-run-item button,
 .vibe-team-new button {

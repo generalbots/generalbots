@@ -209,12 +209,39 @@
         var evRunId = eventData.run_id != null ? String(eventData.run_id) : "";
         var activeProject = String(activeProjectId() || "");
         var evProject = eventData.project_id != null ? String(eventData.project_id) : "";
+        var terminalStep = (step === "completed" || step === "failed" || step === "cancelled") ? step : "";
+        var belongsToSelectedRun = !!evRunId && !!state.runId && evRunId === String(state.runId);
+        var belongsToSelectedProject = !evProject || !activeProject || evProject === activeProject;
+        if (evRunId && terminalStep && !(belongsToSelectedRun && belongsToSelectedProject)) {
+            var ownerKey = evProject && evProject !== activeProject ? evProject : "";
+            if (ownerKey && projectOutputs[ownerKey] &&
+                String(projectOutputs[ownerKey].runId || "") === evRunId) {
+                var archived = projectOutputs[ownerKey];
+                var archivedRun = archived.run || { run_id: evRunId, project_id: ownerKey };
+                archived.run = Object.assign({}, archivedRun, { state: terminalStep });
+                if (terminalStep === "failed" && eventData.message && !archived.run.error) {
+                    archived.run.error = String(eventData.message);
+                }
+            } else {
+                Object.keys(projectOutputs).forEach(function (key) {
+                    if (key === activeProject) return;
+                    var entry = projectOutputs[key];
+                    if (!entry || String(entry.runId || "") !== evRunId) return;
+                    var baseRun = entry.run || { run_id: evRunId, project_id: key };
+                    entry.run = Object.assign({}, baseRun, { state: terminalStep });
+                    if (terminalStep === "failed" && eventData.message && !entry.run.error) {
+                        entry.run.error = String(eventData.message);
+                    }
+                });
+            }
+        }
         if (evProject && activeProject && evProject !== activeProject) return;
         if (state.run && state.run.project_id && activeProject &&
             String(state.run.project_id) !== activeProject) return;
         if (evRunId && (!state.runId || evRunId !== String(state.runId))) return;
 
-        if ((step === "completed" || step === "failed" || step === "cancelled") && evRunId) {
+        if (terminalStep && evRunId) {
+            step = terminalStep;
             var terminalKey = String(evRunId) + "|" + String(step);
             if (!onProgress.terminalSeen) onProgress.terminalSeen = {};
             if (onProgress.terminalSeen[terminalKey]) return;

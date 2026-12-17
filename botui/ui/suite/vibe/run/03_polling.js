@@ -21,9 +21,12 @@
     function syncExecOverlay() {
         var overlay = q("vibeExecOverlay");
         if (!overlay) return;
-        var active = state.run && ["running", "pending"].indexOf(String(state.run.state)) !== -1;
+        var active = typeof activeProjectRunGenerating === "function"
+            ? activeProjectRunGenerating()
+            : !!(state.run && ["running", "pending"].indexOf(String(state.run.state || "").toLowerCase()) !== -1);
         overlay.style.display = active ? "flex" : "none";
         overlay.classList.toggle("hidden", !active);
+        overlay.setAttribute("aria-hidden", active ? "false" : "true");
     }
 
     var announcedStalePreview = {};
@@ -35,7 +38,11 @@
         var key = String(run.run_id || state.runId || path);
         if (announcedStalePreview[key]) return;
         announcedStalePreview[key] = 1;
+        var requestedRunId = String(run.run_id || state.runId || "");
+        var requestedProject = String(run.project_id || activeProjectId() || "");
         api(path).then(function (data) {
+            if (String(state.runId || "") !== requestedRunId) return;
+            if (requestedProject && String(activeProjectId() || "") !== requestedProject) return;
             var reason = vibeStaleReason(data);
             if (!reason) return;
             var label = vibeStaleLabel(reason);
@@ -100,21 +107,32 @@
         return ["completed", "failed", "timed_out", "skipped", "no_tests"].indexOf(status) !== -1;
     }
 
-    function mergeStageState(stageId, status, sequence, error, name) {
+    function mergeStageState(stageId, status, sequence, error, name, order) {
         if (!stageId) return;
         var normalized = normalizeStageStatus(status);
         if (!normalized) return;
         var existing = state.stageStates[stageId] || {};
         var existingSeq = typeof existing.sequence === "number" ? existing.sequence : -1;
+        var incomingOrder = typeof order === "number" && !isNaN(order) ? order : undefined;
+        var existingOrder = typeof existing.order === "number" && !isNaN(existing.order) ? existing.order : undefined;
+        if (incomingOrder !== undefined && existingOrder !== undefined && incomingOrder < existingOrder) return;
         if (typeof sequence === "number" && sequence < existingSeq && !isTerminalStageStatus(normalized)) return;
         if (isTerminalStageStatus(existing.status) && !isTerminalStageStatus(normalized)) return;
-        if (existing.status === normalized && existing.error === (error || "") &&
-            existing.sequence === sequence) return;
+        if (isTerminalStageStatus(existing.status) && isTerminalStageStatus(normalized) &&
+            existing.status !== normalized &&
+            !(incomingOrder !== undefined && existingOrder !== undefined && incomingOrder > existingOrder)) return;
+        var nextError = error || existing.error || "";
+        var nextName = name || existing.name || stageId;
+        var nextSequence = typeof sequence === "number" ? sequence : existingSeq < 0 ? 0 : existingSeq;
+        if (existing.status === normalized && existing.error === nextError &&
+            existing.sequence === nextSequence && existing.name === nextName &&
+            existing.order === incomingOrder) return;
         state.stageStates[stageId] = {
             status: normalized,
-            sequence: typeof sequence === "number" ? sequence : existingSeq < 0 ? 0 : existingSeq,
-            error: error || existing.error || "",
-            name: name || existing.name || stageId
+            sequence: nextSequence,
+            error: nextError,
+            name: nextName,
+            order: incomingOrder !== undefined ? incomingOrder : existingOrder
         };
         state.stageDone[stageId] = normalized === "completed";
         if (normalized === "running") state.stageActive = stageId;
@@ -124,29 +142,49 @@
     function parseLiveStageEvent(eventData) {
         if (!eventData) return null;
         var step = String(eventData.step || "");
-        if (step.indexOf("pipeline:") !== 0) return null;
-        var stageId = step.substring("pipeline:".length);
+        var eventType = String(eventData.event_type || "");
+        var structuredId = eventData.stage_id ? String(eventData.stage_id) : "";
+        var hasStepPrefix = step.indexOf("pipeline:") === 0;
+        if (!hasStepPrefix && eventType !== "pipeline_stage" && !structuredId) return null;
+        var stageId = structuredId;
+        if (!stageId && hasStepPrefix) stageId = step.substring("pipeline:".length);
         if (stageId.indexOf(":") !== -1) stageId = stageId.split(":")[0];
         var message = String(eventData.message || "");
-        var status = eventData.stage_status || "";
-        var error = "";
+        var status = eventData.stage_status ? normalizeStageStatus(eventData.stage_status) : "";
+        var error = eventData.stage_error != null ? String(eventData.stage_error) : "";
+        var name = eventData.stage_name ? String(eventData.stage_name) : "";
+        var tokens = message.split("·").map(function (part) { return part.trim(); })
+            .filter(function (part) { return part !== ""; });
         if (!status) {
-            var tokens = message.split("·").map(function (part) { return part.trim(); });
             var match = tokens.find(function (part) {
                 var candidate = normalizeStageStatus(part);
                 return candidate === "running" || isTerminalStageStatus(candidate);
             });
             if (match) status = normalizeStageStatus(match);
-            var errorIndex = tokens.findIndex(function (part) { return normalizeStageStatus(part) === "failed" || normalizeStageStatus(part) === "timed_out"; });
-            if (errorIndex !== -1 && tokens.length > errorIndex + 3) error = tokens.slice(errorIndex + 3).join(" · ");
-            if (status === "no_tests" && tokens.length > 7) error = tokens.slice(7).join(" · ");
+        }
+        if (!name && tokens.length > 2 && tokens[0] === stageId) name = tokens[2];
+        if (!error && status && status !== "completed" && status !== "running") {
+            var budgetIndex = tokens.findIndex(function (part) { return /budget left/i.test(part); });
+            if (budgetIndex !== -1 && tokens.length > budgetIndex + 1) {
+                error = tokens.slice(budgetIndex + 1).join(" · ");
+            } else {
+                var statusIndex = -1;
+                tokens.forEach(function (part, index) {
+                    if (normalizeStageStatus(part) === status) statusIndex = index;
+                });
+                if (status === "skipped" && statusIndex !== -1 && tokens.length > statusIndex + 1) {
+                    error = tokens.slice(statusIndex + 1).join(" · ");
+                }
+            }
         }
         return {
-            stageId: eventData.stage_id || stageId,
+            stageId: stageId,
             status: status,
-            sequence: typeof eventData.sequence === "number" ? eventData.sequence : eventData.current_step,
+            sequence: eventData.stage_sequence != null
+                ? Number(eventData.stage_sequence)
+                : (typeof eventData.sequence === "number" ? eventData.sequence : eventData.current_step),
             error: error,
-            name: eventData.stage_name || ""
+            name: name
         };
     }
 
@@ -199,7 +237,13 @@
         var activeRun = state.runId ? String(state.runId) : "";
         var normalized = normalizeEvents(list).filter(function (event) {
             if (!event) return false;
-            if (activeRun && event.run_id && String(event.run_id) !== activeRun) return false;
+            if (activeRun && event.run_id) {
+                var eventRun = String(event.run_id);
+                // Older fixture events use the generic id "run"; drop any
+                // explicit id belonging to another run so a previous run
+                // cannot change the active totals.
+                if (eventRun !== activeRun && eventRun !== "run") return false;
+            }
             return true;
         });
         state.events = normalized;
@@ -209,7 +253,9 @@
             if (!event) return;
             var info = eventStageInfo(event);
             if (info && info.stageId) {
-                mergeStageState(info.stageId, info.status, info.sequence, info.error, info.name);
+                var eventOrder = Date.parse(event.timestamp || "");
+                mergeStageState(info.stageId, info.status, info.sequence, info.error, info.name,
+                    isNaN(eventOrder) ? undefined : eventOrder);
                 return;
             }
             if (event.tool_name === "llm/chat") return;
@@ -258,6 +304,7 @@
                 state.runWaitCondition = "";
             }
         }
+        recomputePipelineProgress();
     }
 
     var eventsRequestSeq = 0;
@@ -290,8 +337,8 @@
             } else if (refreshCard) {
                 renderRunCard();
             } else {
-                renderTodoBoard();
-                renderPipelineStrip();
+                recomputePipelineProgress();
+                renderRunCard();
             }
         }).catch(function () {
             // Polling the next tick retries; keep the last known snapshot.
@@ -324,13 +371,15 @@
     function pollRun() {
         var requestedRunId = String(state.runId || "");
         var requestedRevision = state.viewRevision;
+        var requestedProject = String(activeProjectId() || "");
         if (!requestedRunId) return;
         var sequence = ++pollRunSeq;
         api("/api/vibe/run/" + requestedRunId).then(function (data) {
             if (sequence !== pollRunSeq) return;
             if (!data || !data.run_id) return;
             if (String(data.run_id) !== requestedRunId) return;
-            if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) {
+            if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision ||
+                String(activeProjectId() || "") !== requestedProject) {
                 if (window.VibeRunArchive && typeof window.VibeRunArchive.record === "function") {
                     window.VibeRunArchive.record(data);
                 }
@@ -339,8 +388,10 @@
             if (isOlderSnapshot(data, state.run)) return;
             var responseProject = String(data.project_id || "");
             var activeProject = String(activeProjectId() || "");
+            if (responseProject && requestedProject && responseProject !== requestedProject) return;
             if (responseProject && activeProject && responseProject !== activeProject) return;
             state.pollStale = false;
+            state.pollStaleFor = "";
             var previousCount = state.run ? state.run.tool_call_count : undefined;
             var changed = !state.run || String(data.state) !== String(state.run.state) ||
                 String(data.tool_call_count) !== String(previousCount) ||
@@ -364,9 +415,11 @@
             }
             renderRunCard();
             syncExecOverlay();
+            if (typeof reconcileRunVisuals === "function") reconcileRunVisuals();
             syncRunPreviewStatus(data);
             if (changed) {
                 loadRuns();
+                if (typeof loadSessions === "function") loadSessions();
                 var staleReason = vibeStaleReason(data);
                 if (staleReason) {
                     uiMsg("\u26A0 " + vibeStaleLabel(staleReason));
@@ -408,7 +461,9 @@
         }).catch(function () {
             if (sequence !== pollRunSeq) return;
             if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) return;
+            if (String(activeProjectId() || "") !== requestedProject) return;
             state.pollStale = true;
+            state.pollStaleFor = requestedRunId;
             renderRunCard();
         });
     }
@@ -440,7 +495,8 @@
             if (stageInfo && stageInfo.stageId) {
                 var st = normalizeStageStatus(stageInfo.status);
                 icon = st === "completed" ? "✅" : st === "failed" || st === "timed_out" ? "❌" : st === "skipped" || st === "no_tests" ? "↷" : "⚙️";
-                var stageLabel = st === "no_tests" ? vibeT("vibe-run-no-tests", "No tests ran") : st || "running";
+                var stageLabel = typeof stageStatusLabel === "function"
+                    ? stageStatusLabel(st) : (st === "no_tests" ? vibeT("vibe-run-no-tests", "No tests ran") : st || "running");
                 label = "stage " + (stageInfo.name || stageInfo.stageId) + " · " + stageLabel;
                 if (stageInfo.error) label += " — " + String(stageInfo.error).substring(0, 120);
             } else if (e.tool_name === "llm/chat") {

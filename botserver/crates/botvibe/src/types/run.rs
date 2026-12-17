@@ -16,6 +16,20 @@ pub struct VibeProgressEvent {
     pub total_steps: u8,
     pub current_step: u8,
     pub timestamp: String,
+    /// Structured illustration of the pipeline stage event when this frame is
+    /// a stage lifecycle update (kept alongside the message for older
+    /// clients). The live dock reads these fields directly so it reconstructs
+    /// the same state as the persisted telemetry replay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage_status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage_sequence: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage_error: Option<String>,
 }
 
 impl VibeProgressEvent {
@@ -29,6 +43,11 @@ impl VibeProgressEvent {
             total_steps,
             current_step: 0,
             timestamp: chrono::Utc::now().to_rfc3339(),
+            stage_id: None,
+            stage_name: None,
+            stage_status: None,
+            stage_sequence: None,
+            stage_error: None,
         }
     }
 }
@@ -143,6 +162,13 @@ pub struct VibeRun {
     /// remains visible to the terminal API, MCP result and durable record.
     #[serde(default)]
     pub skipped_tool_calls: Vec<String>,
+    /// Operation currently executing, published in the live run snapshot so
+    /// a poll or reconnect can show it without relying on WebSocket replay.
+    #[serde(default)]
+    pub current_operation: Option<String>,
+    /// What the run is waiting for (for example the next model response).
+    #[serde(default)]
+    pub waiting_condition: Option<String>,
 }
 
 impl VibeRun {
@@ -170,7 +196,31 @@ impl VibeRun {
             error: None,
             final_response: None,
             skipped_tool_calls: Vec::new(),
+            current_operation: None,
+            waiting_condition: None,
         }
+    }
+
+    /// Marks the snapshot as changed so clients can reject out-of-order reads.
+    pub fn touch(&mut self) {
+        self.updated_at = chrono::Utc::now();
+    }
+
+    /// Records one completed logical tool call and publishes its timestamp.
+    pub fn record_tool_call(&mut self, call: VibeToolCall) {
+        self.tool_calls.push(call);
+        self.touch();
+    }
+
+    /// Records tool requests skipped because the tool-call limit was reached.
+    pub fn record_skipped_tool_calls(&mut self, skipped: impl IntoIterator<Item = String>) {
+        self.skipped_tool_calls.extend(skipped);
+        self.touch();
+    }
+
+    /// Executed commands only: validation/cap skips never contribute.
+    pub fn executed_tool_calls(&self) -> impl Iterator<Item = &VibeToolCall> {
+        self.tool_calls.iter().filter(|call| !call.skipped)
     }
 
     pub fn transition(&mut self, new_state: VibeRunState) {
@@ -244,6 +294,8 @@ impl VibeToolCall {
             requires_approval,
             approved: false,
             internal: false,
+            skipped: false,
+            attempts: 1,
             created_at: chrono::Utc::now(),
         }
     }
@@ -252,7 +304,22 @@ impl VibeToolCall {
     /// reported success. Dispatch completion (`execute -> Ok(())`) alone is
     /// not success, and a missing result is never treated as success.
     pub fn handler_succeeded(&self) -> bool {
-        self.result.as_ref().is_some_and(|result| result.success)
+        !self.skipped && self.result.as_ref().is_some_and(|result| result.success)
+    }
+
+    /// True when this call actually ran (not a pre-execution skip).
+    pub fn executed(&self) -> bool {
+        !self.skipped
+    }
+
+    /// Number of retries after the first dispatch attempt.
+    pub fn retry_count(&self) -> u32 {
+        self.attempts.saturating_sub(1)
+    }
+
+    /// True when the executor was invoked and the handler did not succeed.
+    pub fn executed_failure(&self) -> bool {
+        self.executed() && !self.handler_succeeded()
     }
 
     /// Actionable, caller-safe reason the recorded handler result is not a

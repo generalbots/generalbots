@@ -348,6 +348,11 @@ impl TraceRecorder {
             total_steps: total.min(u8::MAX as usize) as u8,
             current_step: finished.min(u8::MAX as usize) as u8,
             timestamp: chrono::Utc::now().to_rfc3339(),
+            stage_id: None,
+            stage_name: None,
+            stage_status: None,
+            stage_sequence: None,
+            stage_error: None,
         }
     }
 }
