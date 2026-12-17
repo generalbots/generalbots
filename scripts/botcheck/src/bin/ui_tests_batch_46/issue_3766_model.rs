@@ -165,7 +165,7 @@ impl DriveApp {
     }
 
     fn is_listing_current(&self, request: &ListRequest) -> bool {
-        request.generation == self.listing_generation && self.current_key() == request.key()
+        request.generation == self.listing_generation && self.current_key() == request.key
     }
 
     fn update_selection_bar(&mut self) {

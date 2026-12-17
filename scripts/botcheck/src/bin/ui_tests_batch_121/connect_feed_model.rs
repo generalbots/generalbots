@@ -383,7 +383,7 @@ pub fn format_z(dt: DateTime) -> String {
 
 pub fn next_refresh(iso: &str, schedule: &Value) -> Option<String> {
     let from = parse_iso(iso)?;
-    let from_seconds = to_seconds(from);
+    let from_ts = to_seconds(from);
     let hour_value = match schedule.get("hour") {
         Some(value) => js_number(value),
         None => f64::NAN,
@@ -394,7 +394,7 @@ pub fn next_refresh(iso: &str, schedule: &Value) -> Option<String> {
     let base_seconds = base_day_seconds + hour * 3600;
     let result_seconds = match frequency.as_str() {
         "daily" => {
-            if base_seconds <= from_seconds {
+            if base_seconds <= from_ts {
                 base_seconds + 86400
             } else {
                 base_seconds

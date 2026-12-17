@@ -84,7 +84,7 @@ pub struct ProjectWorld {
     list: Option<ListEl>,
     next_container_id: usize,
     pending: BTreeMap<usize, Request>,
-    request_log: Vec<String>,
+    pub request_log: Vec<String>,
     active_request: Option<usize>,
     next_request_id: usize,
     responses: VecDeque<Response>,

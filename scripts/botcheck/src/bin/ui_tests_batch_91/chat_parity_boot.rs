@@ -92,7 +92,7 @@ fn group1<'a>(caps: &regex::Captures<'a>, label: &str) -> &'a str {
 }
 
 fn has_dead_class(css: &str, cls: &str) -> bool {
-    let pattern = format!(r"\.{}(?:[^\w-]|$)", Regex::escape(cls));
+    let pattern = format!(r"\.{}(?:[^\w-]|$)", regex::escape(cls));
     match Regex::new(&pattern) {
         Ok(rx) => rx.is_match(css),
         Err(error) => {
@@ -127,7 +127,7 @@ fn parity_exports_and_merged_vm_file() {
         assert!(exists(&path), "missing parity module {file}");
         let source = read(&path);
         for name in *names {
-            let pattern = format!(r"P\.{}\s*=", Regex::escape(name));
+            let pattern = format!(r"P\.{}\s*=", regex::escape(name));
             require_match(&source, &pattern, &format!("{file} exports P.{name}"));
         }
     }
