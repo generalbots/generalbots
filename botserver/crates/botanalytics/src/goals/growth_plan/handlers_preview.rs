@@ -2,7 +2,9 @@
 
 use super::assign::{apply_assignment_preview, assign_work};
 use super::initiatives::{decompose_work_items, propose_initiatives, InitiativeContext};
-use super::reconcile::{build_reconcile_report, read_only_revenue_answer};
+use super::reconcile::build_reconcile_report;
+use super::reconcile_draft::{apply_report_to_draft, enrich_request_from_draft};
+use super::reconcile_read::read_only_revenue_answer;
 use super::review::build_review;
 use super::store;
 use super::types::*;
@@ -260,19 +262,24 @@ pub async fn preview_growth_plan_initiatives(
             revenue_changed: false,
             restricted_finance: draft.revenue.finance_detail_restricted,
         });
+        let goals_return_link = super::compose::deep_link_for(
+            draft_id,
+            draft.revision,
+            &draft.period,
+            draft.branch_id,
+            draft.intent.detail_unit.as_deref(),
+        );
+        draft.deep_link = goals_return_link.clone();
+        draft.updated_at = Utc::now();
         store::save_draft(
             &mut conn,
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
             &draft,
         )?;
-        let goals_return_link = draft.deep_link.clone();
         let project_preview_link = format!(
             "app://project?growth_plan_id={draft_id}&revision={}&preview=wbs",
             draft.revision
         );
-        if request.pinned_item_keys.is_empty() && request.excluded_item_keys.is_empty() {
-            initiatives.retain(|item| item.included);
-        }
         Ok(InitiativePreviewResponse {
             draft_id,
             revision: draft.revision,
@@ -290,60 +297,31 @@ pub async fn preview_growth_plan_initiatives(
 
 pub async fn reconcile_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
     Path(draft_id): Path<Uuid>,
     Json(mut request): Json<ReconcileRequest>,
 ) -> Result<Json<ReconcileReport>, GrowthPlanError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
+    let bot_id = bot_for_branch(&pool, branch_id);
+    let role = super::handlers::server_actor_role(&user);
+    let user_id = user.user_id;
     let report = tokio::task::spawn_blocking(move || -> Result<ReconcileReport, GrowthPlanError> {
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
-        let draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
+        let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
             .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
-        if request.baseline.is_none() {
-            request.baseline = draft
-                .revenue
-                .baseline
-                .as_ref()
-                .map(|value| value.amount.clone());
-        }
-        if request.target.is_none() {
-            request.target = draft
-                .revenue
-                .absolute_target
-                .as_ref()
-                .map(|value| value.amount.clone());
-        }
-        if request.currency.is_none() {
-            request.currency = Some(draft.currency.clone());
-        }
-        if request.period.is_none() {
-            request.period = Some(draft.period.clone());
-        }
-        if request.scenario.is_none() {
-            request.scenario = draft.intent.scenario.clone();
-        }
-        if request.restricted_finance.is_none() {
-            request.restricted_finance = Some(draft.revenue.finance_detail_restricted);
-        }
-        if request.actual_components.is_empty() {
-            request.actual_components = draft
-                .contributions
-                .iter()
-                .filter(|component| component.kind.counts_toward_revenue())
-                .map(|component| ComponentActual {
-                    component_key: component.item_key.clone(),
-                    unit_id: Some(component.unit_id),
-                    unit_name: Some(component.unit_name.clone()),
-                    amount: component.amount.clone().unwrap_or_else(|| "0.00".to_string()),
-                    kind: component.kind,
-                    evidence_ids: component.evidence.clone().into_iter().collect(),
-                    mutually_exclusive: true,
-                })
-                .collect();
-        }
-        build_reconcile_report(&request, Some(draft_id), Utc::now())
+        let now = Utc::now();
+        enrich_request_from_draft(&mut request, &draft, Some(&role), now);
+        let report = build_reconcile_report(&request, Some(draft_id), now)?;
+        apply_report_to_draft(&mut draft, &report);
+        store::save_draft(
+            &mut conn,
+            super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
+            &draft,
+        )?;
+        Ok(report)
     })
     .await
     .map_err(GrowthPlanError::database)??;

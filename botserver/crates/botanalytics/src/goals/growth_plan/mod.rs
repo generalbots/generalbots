@@ -17,6 +17,11 @@ mod intent;
 mod money;
 mod publish;
 mod reconcile;
+mod reconcile_components;
+mod reconcile_draft;
+mod reconcile_draft_work;
+mod reconcile_read;
+mod reconcile_rules;
 mod review;
 mod store;
 mod types;
@@ -95,5 +100,6 @@ pub(crate) use money::{
     reconcile_revenue_events, resolve_revenue, round_decimal_places,
 };
 pub(crate) use publish::{apply_subset_selection, prepare_publication_items, publish_plan};
-pub(crate) use reconcile::{build_reconcile_report, read_only_revenue_answer};
+pub(crate) use reconcile::{build_reconcile_report, corrected_actual};
+pub(crate) use reconcile_read::read_only_revenue_answer;
 pub(crate) use review::{bind_approval, build_review, can_approve_plan, revalidate_approval};

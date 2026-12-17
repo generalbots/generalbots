@@ -4,8 +4,10 @@ use super::cascade::{reconcile_contributions};
 use super::compose::{compose_draft, deep_link_for, ComposeInput};
 use super::intent::classify_prompt;
 use super::money::resolve_revenue;
-use super::publish::publish_plan;
-use super::review::{bind_approval, build_review, consent_record, ReviewSources};
+use super::publish::{publish_plan, reject_branch};
+use super::review::{
+    bind_approval_scoped, build_review, consent_record, is_observer_role, ReviewSources,
+};
 use super::store;
 use super::types::*;
 use super::*;
@@ -21,13 +23,268 @@ pub fn server_actor_role(user: &AuthenticatedUser) -> String {
             let lowered = value.trim().to_ascii_lowercase();
             if matches!(
                 lowered.as_str(),
-                "vp" | "department_head" | "manager" | "lead" | "read_only_observer" | "observer" | "viewer" | "restricted_viewer"
+                "vp" | "department_head" | "manager" | "lead" | "read_only_observer" | "observer" | "viewer" | "restricted_viewer" | "restricted_manager"
             ) {
                 return lowered;
             }
         }
     }
     "manager".to_string()
+}
+
+fn finance_restricted_for_role(role: &str) -> bool {
+    matches!(
+        role.trim().to_ascii_lowercase().as_str(),
+        "read_only_observer" | "observer" | "viewer" | "restricted_viewer" | "restricted_manager"
+    )
+}
+
+/// Replaces stale contribution gaps in `unresolved_inputs` with the current
+/// reconciliation questions so an edited split (e.g. Sales lowered to 1.5M)
+/// immediately shows the uncovered delta and over-allocation to the caller.
+fn contribution_unresolved(
+    base: &[UnresolvedInput],
+    reconciliation: &ContributionReconciliation,
+) -> Vec<UnresolvedInput> {
+    let mut unresolved: Vec<UnresolvedInput> = base
+        .iter()
+        .filter(|input| input.field != "contribution")
+        .cloned()
+        .collect();
+    for gap in reconciliation
+        .gaps
+        .iter()
+        .chain(reconciliation.over_allocations.iter())
+        .chain(reconciliation.duplicate_coverage.iter())
+    {
+        unresolved.push(UnresolvedInput {
+            field: "contribution".to_string(),
+            reason: gap.reason.clone(),
+            material: true,
+            question: gap.question.clone().unwrap_or_else(|| {
+                "How should the contribution split be reconciled between departments?".to_string()
+            }),
+            provisional_allowed: true,
+        });
+    }
+    unresolved
+}
+
+/// Keeps cascaded department key-result targets in sync when a manager edits a
+/// contribution amount, without changing manual objective ownership or state.
+fn sync_objective_targets(
+    objectives: &mut [ProposedObjective],
+    contributions: &[ContributionComponent],
+) {
+    for objective in objectives.iter_mut() {
+        for key_result in objective.key_results.iter_mut() {
+            let Some(contribution_key) = key_result.contribution_key.as_deref() else {
+                continue;
+            };
+            let Some(component) = contributions
+                .iter()
+                .find(|component| component.item_key == contribution_key)
+            else {
+                continue;
+            };
+            if component.kind == ContributionKind::IncrementalRevenue {
+                key_result.title = match component.amount.as_deref() {
+                    Some(amount) => format!("{}: {}", component.scope, amount),
+                    None => component.scope.clone(),
+                };
+                key_result.target = component.amount.clone();
+                key_result.unit = Some(component.currency.clone());
+            }
+            key_result.owner_id = component.owner_id;
+            key_result.attribution_rule = Some(component.attribution_rule.clone());
+        }
+    }
+}
+
+/// Removes monetary detail from a draft view for a restricted viewer while
+/// keeping the tree, owners, gaps and attribution rules visible.
+fn redact_financial_detail(draft: &mut GrowthPlanDraft) {
+    draft.revenue.finance_detail_restricted = true;
+    if let Some(value) = draft.revenue.baseline.as_mut() {
+        value.amount = "restricted".to_string();
+        value.minor_units = 0;
+    }
+    if let Some(value) = draft.revenue.absolute_target.as_mut() {
+        value.amount = "restricted".to_string();
+        value.minor_units = 0;
+    }
+    if let Some(value) = draft.revenue.incremental_delta.as_mut() {
+        value.amount = "restricted".to_string();
+        value.minor_units = 0;
+    }
+    draft.revenue.calculation = "finance detail hidden for this caller".to_string();
+    draft.revenue.source_warnings = vec!["financial_detail_restricted".to_string()];
+    for component in draft.contributions.iter_mut() {
+        if component.amount.is_some() {
+            component.amount = Some("restricted".to_string());
+        }
+        component.evidence = None;
+    }
+    let redact_reconciliation = |reconciliation: &mut ContributionReconciliation| {
+        reconciliation.target_delta = "restricted".to_string();
+        reconciliation.approved_delta = "restricted".to_string();
+        reconciliation.allocated_incremental = "restricted".to_string();
+        reconciliation.uncovered = "restricted".to_string();
+        reconciliation.over_allocated = "restricted".to_string();
+        reconciliation.supporting_total = "restricted".to_string();
+        for gap in reconciliation
+            .gaps
+            .iter_mut()
+            .chain(reconciliation.over_allocations.iter_mut())
+            .chain(reconciliation.duplicate_coverage.iter_mut())
+        {
+            if gap.amount.is_some() {
+                gap.amount = Some("restricted".to_string());
+            }
+            if gap
+                .question
+                .as_deref()
+                .map(|question| question.chars().any(|character| character.is_ascii_digit()))
+                .unwrap_or(false)
+            {
+                gap.question = Some(
+                    "How should the contribution split be reconciled between departments?"
+                        .to_string(),
+                );
+            }
+        }
+    };
+    redact_reconciliation(&mut draft.contribution_reconciliation);
+    redact_reconciliation(&mut draft.review.contribution_reconciliation);
+    draft.review.revenue = draft.revenue.clone();
+    draft.review.financial_calculation = draft.revenue.calculation.clone();
+    for input in draft.unresolved_inputs.iter_mut() {
+        if input.field == "contribution"
+            && input
+                .question
+                .chars()
+                .any(|character| character.is_ascii_digit())
+        {
+            input.question =
+                "How should the contribution split be reconciled between departments?".to_string();
+        }
+    }
+    for objective in draft.objectives.iter_mut() {
+        for key_result in objective.key_results.iter_mut() {
+            if let Some(old_target) = key_result.target.clone() {
+                key_result.target = Some("restricted".to_string());
+                if !old_target.is_empty() {
+                    key_result.title = key_result.title.replace(&old_target, "restricted");
+                }
+            }
+            if key_result.baseline.is_some() {
+                key_result.baseline = Some("restricted".to_string());
+            }
+        }
+    }
+    for initiative in draft.initiatives.iter_mut() {
+        if initiative.expected_impact_low.is_some() {
+            initiative.expected_impact_low = Some("restricted".to_string());
+        }
+        if initiative.expected_impact_high.is_some() {
+            initiative.expected_impact_high = Some("restricted".to_string());
+        }
+    }
+}
+
+fn is_global_role(role: &str) -> bool {
+    matches!(
+        role.trim().to_ascii_lowercase().as_str(),
+        "vp" | "admin" | "executive" | ""
+    )
+}
+
+fn led_unit_ids(draft: &GrowthPlanDraft, user_id: Uuid) -> Vec<Uuid> {
+    draft
+        .org_units
+        .iter()
+        .filter(|unit| unit.lead_user_id == Some(user_id))
+        .map(|unit| unit.id)
+        .collect()
+}
+
+fn unit_within_roots(draft: &GrowthPlanDraft, roots: &[Uuid], unit_id: Uuid) -> bool {
+    let mut current = Some(unit_id);
+    let mut visited = Vec::new();
+    while let Some(id) = current {
+        if roots.contains(&id) {
+            return true;
+        }
+        if visited.contains(&id) {
+            return false;
+        }
+        visited.push(id);
+        current = draft
+            .org_units
+            .iter()
+            .find(|unit| unit.id == id)
+            .and_then(|unit| unit.parent_id);
+    }
+    false
+}
+
+fn scope_covers_draft(draft: &GrowthPlanDraft, roots: &[Uuid]) -> bool {
+    if roots.is_empty() {
+        return false;
+    }
+    let initiatives_ok = draft
+        .initiatives
+        .iter()
+        .filter(|initiative| initiative.included && initiative.excluded_reason.is_none())
+        .all(|initiative| {
+            initiative.team_ids.is_empty()
+                || initiative
+                    .team_ids
+                    .iter()
+                    .all(|unit_id| unit_within_roots(draft, roots, *unit_id))
+        });
+    let work_ok = draft.work_items.iter().all(|item| {
+        item.unit_id
+            .map(|unit_id| unit_within_roots(draft, roots, unit_id))
+            .unwrap_or(true)
+    });
+    initiatives_ok && work_ok
+}
+
+fn scoped_edit_allowed(
+    draft: &GrowthPlanDraft,
+    roots: &[Uuid],
+    edit: &PlanEditRequest,
+) -> bool {
+    if let Some(contributions) = edit.contributions.as_ref() {
+        if contributions
+            .iter()
+            .any(|component| !unit_within_roots(draft, roots, component.unit_id))
+        {
+            return false;
+        }
+    }
+    if let Some(work_items) = edit.work_items.as_ref() {
+        if work_items.iter().any(|item| {
+            item.unit_id
+                .map(|unit_id| !unit_within_roots(draft, roots, unit_id))
+                .unwrap_or(false)
+        }) {
+            return false;
+        }
+    }
+    if let Some(keys) = edit.included_initiative_keys.as_ref() {
+        if draft.initiatives.iter().any(|initiative| {
+            keys.contains(&initiative.item_key)
+                && initiative
+                    .team_ids
+                    .iter()
+                    .any(|unit_id| !unit_within_roots(draft, roots, *unit_id))
+        }) {
+            return false;
+        }
+    }
+    true
 }
 
 fn load_org_context(
@@ -189,8 +446,13 @@ pub async fn create_growth_plan_draft(
             .map_err(|error| GoalsError::Database(error.to_string()))?;
         let now = Utc::now();
         if let Some(plan_id) = existing_plan_id {
-            let existing = store::load_draft(&mut conn, org_id, branch_id, plan_id)?
+            let mut existing = store::load_draft(&mut conn, org_id, branch_id, plan_id)?
                 .ok_or_else(|| GrowthPlanError::not_found(plan_id))?;
+            let finance_restricted = existing.revenue.finance_detail_restricted
+                || finance_restricted_for_role(&actor_role);
+            if finance_restricted {
+                redact_financial_detail(&mut existing);
+            }
             if matches!(parsed.kind, RequestKind::DetailOnly) {
                 if let Some(detail) = parsed.detail_unit.clone().or(request.detail_unit.clone()) {
                     let mut updated = existing;
@@ -200,6 +462,9 @@ pub async fn create_growth_plan_draft(
                 }
             }
             if matches!(parsed.kind, RequestKind::Cancel) {
+                if finance_restricted_for_role(&actor_role) {
+                    return Err(GrowthPlanError::forbidden("read_only_observer"));
+                }
                 let mut cancelled = existing;
                 cancelled.status = "cancelled".to_string();
                 cancelled.updated_at = now;
@@ -241,11 +506,59 @@ pub async fn create_growth_plan_draft(
                 restricted_finance: existing.revenue.finance_detail_restricted,
                 now,
             });
+            let preserve_edits = existing.edits_preserved && !finance_restricted_for_role(&actor_role);
+            if preserve_edits {
+                updated.contributions = existing.contributions.clone();
+                updated.objectives = existing.objectives.clone();
+                updated.initiatives = existing.initiatives.clone();
+                updated.work_items = existing.work_items.clone();
+                updated.assignment_preview = existing.assignment_preview.clone();
+                updated.notifications = existing.notifications.clone();
+                updated.contribution_reconciliation = reconcile_contributions(
+                    updated
+                        .revenue
+                        .incremental_delta
+                        .as_ref()
+                        .map(|delta| delta.amount.as_str()),
+                    &updated.contributions,
+                    &updated.currency,
+                );
+                updated.unresolved_inputs = contribution_unresolved(
+                    &updated.unresolved_inputs,
+                    &updated.contribution_reconciliation,
+                );
+            }
             updated.edits_preserved = existing.edits_preserved;
             updated.consent_history = existing.consent_history;
             updated.approval = existing.approval;
             updated.publication = existing.publication;
+            updated.reconcile = existing.reconcile;
             updated.status = existing.status;
+            if preserve_edits {
+                let notifications = updated.notifications.clone();
+                let review = build_review(ReviewSources {
+                    draft_id: updated.draft_id,
+                    revision: updated.revision,
+                    revenue: &updated.revenue,
+                    org_units: &updated.org_units,
+                    objectives: &updated.objectives,
+                    contributions: &updated.contributions,
+                    reconciliation: &updated.contribution_reconciliation,
+                    initiatives: &updated.initiatives,
+                    work_items: &updated.work_items,
+                    assignment: &updated.assignment_preview,
+                    notifications: &notifications,
+                    approval: updated.approval.as_ref(),
+                    consent_history: &updated.consent_history,
+                    actor_role: &actor_role,
+                    revenue_changed: updated.revenue.baseline_changed_from_approved,
+                    restricted_finance: updated.revenue.finance_detail_restricted,
+                });
+                updated.review = review;
+            }
+            if finance_restricted {
+                redact_financial_detail(&mut updated);
+            }
             return Ok(updated);
         }
         let intended_period = request
@@ -267,20 +580,25 @@ pub async fn create_growth_plan_draft(
             currency
         );
         let draft_id = stable_item_id(Uuid::nil(), &key);
-        if let Some(existing) = store::load_draft(&mut conn, org_id, branch_id, draft_id)? {
+        if let Some(mut existing) = store::load_draft(&mut conn, org_id, branch_id, draft_id)? {
             if matches!(parsed.kind, RequestKind::DetailOnly) {
                 if let Some(detail) = parsed.detail_unit.clone().or(request.detail_unit.clone()) {
-                    let mut updated = existing;
-                    apply_detail_filter(&mut updated, &detail);
-                    return Ok(updated);
+                    apply_detail_filter(&mut existing, &detail);
+                    if finance_restricted_for_role(&actor_role) {
+                        redact_financial_detail(&mut existing);
+                    }
+                    return Ok(existing);
                 }
+            }
+            if finance_restricted_for_role(&actor_role) {
+                redact_financial_detail(&mut existing);
             }
             return Ok(existing);
         }
         let (units, members, names, restricted) =
             load_org_context(&mut conn, org_id, branch_id, &user, user.is_admin())?;
         let existing_objectives = store::load_existing_objectives(&mut conn, org_id, branch_id)?;
-        let draft = compose_draft(ComposeInput {
+        let mut draft = compose_draft(ComposeInput {
             draft_id,
             revision: 1,
             org_id,
@@ -300,6 +618,9 @@ pub async fn create_growth_plan_draft(
             || draft.status == "read_only"
             || draft.status == "cancelled"
         {
+            if finance_restricted_for_role(&actor_role) {
+                redact_financial_detail(&mut draft);
+            }
             return Ok(draft);
         }
         store::save_draft(
@@ -307,6 +628,9 @@ pub async fn create_growth_plan_draft(
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
             &draft,
         )?;
+        if finance_restricted_for_role(&actor_role) {
+            redact_financial_detail(&mut draft);
+        }
         Ok(draft)
     })
     .await
@@ -316,11 +640,13 @@ pub async fn create_growth_plan_draft(
 
 pub async fn get_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
     Path(draft_id): Path<Uuid>,
     Query(query): Query<DraftQuery>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
+    let role = server_actor_role(&user);
     let mut draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
             .get()
@@ -332,6 +658,9 @@ pub async fn get_growth_plan_draft(
     .map_err(GrowthPlanError::database)??;
     if let Some(detail) = query.detail_unit.as_deref() {
         apply_detail_filter(&mut draft, detail);
+    }
+    if finance_restricted_for_role(&role) {
+        redact_financial_detail(&mut draft);
     }
     Ok(Json(draft))
 }
@@ -361,6 +690,27 @@ pub async fn update_growth_plan_draft(
                 return Err(GrowthPlanError::conflict("stale_revision", draft_id));
             }
         }
+        let has_edits = edit.revenue.is_some()
+            || edit.contributions.is_some()
+            || edit.included_initiative_keys.is_some()
+            || edit.work_items.is_some();
+        if !has_edits {
+            let mut view = draft;
+            if let Some(detail) = edit.detail_unit.as_deref() {
+                apply_detail_filter(&mut view, detail);
+            }
+            redact_draft_for_role(&mut view, &role);
+            return Ok(view);
+        }
+        if !is_global_role(&role) {
+            let roots = led_unit_ids(&draft, user_id);
+            if !roots.is_empty() && !scoped_edit_allowed(&draft, &roots, &edit) {
+                return Err(GrowthPlanError::forbidden("outside_department_scope"));
+            }
+            if edit.revenue.is_some() {
+                return Err(GrowthPlanError::forbidden("company_revenue_out_of_scope"));
+            }
+        }
         let previous_revision = draft.revision;
         let old_revenue = draft.revenue.clone();
         if let Some(revenue_input) = edit.revenue.as_ref() {
@@ -385,16 +735,6 @@ pub async fn update_growth_plan_draft(
                         .to_string(),
                 );
             }
-            if let Some(delta) = draft.revenue.incremental_delta.as_ref() {
-                draft.contribution_reconciliation = reconcile_contributions(
-                    Some(delta.amount.as_str()),
-                    &draft.contributions,
-                    &draft.currency,
-                );
-            }
-        }
-        if let Some(contributions) = edit.contributions.as_ref() {
-            draft.contributions = contributions.clone();
             draft.contribution_reconciliation = reconcile_contributions(
                 draft
                     .revenue
@@ -404,18 +744,40 @@ pub async fn update_growth_plan_draft(
                 &draft.contributions,
                 &draft.currency,
             );
+            draft.unresolved_inputs = contribution_unresolved(
+                &draft.unresolved_inputs,
+                &draft.contribution_reconciliation,
+            );
+        }
+        if let Some(contributions) = edit.contributions.as_ref() {
+            draft.contributions = contributions.clone();
+            sync_objective_targets(&mut draft.objectives, &draft.contributions);
+            draft.contribution_reconciliation = reconcile_contributions(
+                draft
+                    .revenue
+                    .incremental_delta
+                    .as_ref()
+                    .map(|delta| delta.amount.as_str()),
+                &draft.contributions,
+                &draft.currency,
+            );
+            draft.unresolved_inputs = contribution_unresolved(
+                &draft.unresolved_inputs,
+                &draft.contribution_reconciliation,
+            );
             draft.edits_preserved = true;
         }
         if let Some(keys) = edit.included_initiative_keys.as_ref() {
             super::publish::apply_subset_selection(&mut draft, keys);
+            draft.unresolved_inputs = contribution_unresolved(
+                &draft.unresolved_inputs,
+                &draft.contribution_reconciliation,
+            );
             draft.edits_preserved = true;
         }
         if let Some(work_items) = edit.work_items.as_ref() {
             draft.work_items = work_items.clone();
             draft.edits_preserved = true;
-        }
-        if let Some(detail) = edit.detail_unit.as_deref() {
-            apply_detail_filter(&mut draft, detail);
         }
         if draft.revision == previous_revision {
             draft.revision = draft.revision.saturating_add(1);
@@ -470,7 +832,12 @@ pub async fn update_growth_plan_draft(
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
             &draft,
         )?;
-        Ok(draft)
+        let mut view = draft;
+        if let Some(detail) = edit.detail_unit.as_deref() {
+            apply_detail_filter(&mut view, detail);
+        }
+        redact_draft_for_role(&mut view, &role);
+        Ok(view)
     })
     .await
     .map_err(GrowthPlanError::database)??;
@@ -512,6 +879,13 @@ pub async fn review_growth_plan_draft(
         revenue_changed: draft.revenue.baseline_changed_from_approved,
         restricted_finance: draft.revenue.finance_detail_restricted,
     });
+    let mut review = review;
+    if finance_restricted_for_role(&role) {
+        let mut carrier = draft.clone();
+        carrier.review = review;
+        redact_financial_detail(&mut carrier);
+        review = carrier.review;
+    }
     Ok(Json(ReviewResponse {
         draft_id,
         revision: draft.revision,
@@ -540,16 +914,59 @@ pub async fn approve_growth_plan_draft(
         if request.expected_revision != draft.revision {
             return Err(GrowthPlanError::conflict("stale_revision", draft_id));
         }
-        let approver_id = request.approver_id.unwrap_or(user_id);
-        let approval = bind_approval(
+        if draft.status == "cancelled" || draft.status == "rejected" {
+            return Err(GrowthPlanError::conflict("plan_not_publishable", draft_id));
+        }
+        if is_observer_role(&role) {
+            return Err(GrowthPlanError::forbidden("observer_cannot_approve"));
+        }
+        if let Some(claimed) = request.approver_id {
+            if claimed != user_id {
+                return Err(GrowthPlanError::forbidden("approver_must_be_current_user"));
+            }
+        }
+        let led = led_unit_ids(&draft, user_id);
+        let (unit_scope, approver_unit) = if is_global_role(&role) {
+            (None, None)
+        } else {
+            if led.is_empty() {
+                return Err(GrowthPlanError::forbidden("approver_without_department_scope"));
+            }
+            if !scope_covers_draft(&draft, &led) {
+                return Err(GrowthPlanError::forbidden("out_of_department_scope"));
+            }
+            (Some(led[0]), Some(led[0]))
+        };
+        let fresh_review = build_review(ReviewSources {
+            draft_id,
+            revision: draft.revision,
+            revenue: &draft.revenue,
+            org_units: &draft.org_units,
+            objectives: &draft.objectives,
+            contributions: &draft.contributions,
+            reconciliation: &draft.contribution_reconciliation,
+            initiatives: &draft.initiatives,
+            work_items: &draft.work_items,
+            assignment: &draft.assignment_preview,
+            notifications: &draft.notifications,
+            approval: draft.approval.as_ref(),
+            consent_history: &draft.consent_history,
+            actor_role: &role,
+            revenue_changed: draft.revenue.baseline_changed_from_approved,
+            restricted_finance: draft.revenue.finance_detail_restricted,
+        });
+        let approval = bind_approval_scoped(
             draft_id,
             draft.revision,
-            approver_id,
+            user_id,
             &role,
             request.note.as_deref(),
             request.expected_revision,
-            &draft.review.plan_hash,
-            &draft.review.diff,
+            &fresh_review.plan_hash,
+            &fresh_review.diff,
+            unit_scope,
+            approver_unit,
+            draft.revenue.source_revision.clone(),
         )?;
         draft.approval = Some(approval.clone());
         let consent = consent_record(
@@ -619,29 +1036,14 @@ pub async fn publish_growth_plan_draft(
             .map_err(|error| GoalsError::Database(error.to_string()))?;
         let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
             .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
-        if request.consent == Some(true) && !request.resume.unwrap_or(false) {
-            let consent = consent_record(
-                draft_id,
-                draft.revision,
-                user_id,
-                &role,
-                "publish",
-                request.notification_preview.as_deref(),
-                true,
-                Some(&draft.review.plan_hash),
-            );
-            draft.consent_history.push(consent.clone());
-            store::save_consent(
-                &mut conn,
-                super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
-                draft_id,
-                &consent,
-            )?;
-            store::save_draft(
-                &mut conn,
-                super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
-                &draft,
-            )?;
+        if is_observer_role(&role) {
+            return Err(GrowthPlanError::forbidden("observer_cannot_publish"));
+        }
+        if !is_global_role(&role) {
+            let led = led_unit_ids(&draft, user_id);
+            if !led.is_empty() && !scope_covers_draft(&draft, &led) {
+                return Err(GrowthPlanError::forbidden("outside_department_scope"));
+            }
         }
         let response = publish_plan(
             &mut conn,

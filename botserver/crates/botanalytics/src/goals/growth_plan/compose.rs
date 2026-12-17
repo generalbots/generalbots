@@ -136,6 +136,19 @@ pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
         .currency
         .clone()
         .or_else(|| input.request.currency.clone())
+        .or_else(|| {
+            revenue_input
+                .baseline
+                .as_ref()
+                .and_then(|baseline| baseline.target_currency.clone())
+        })
+        .or_else(|| {
+            input
+                .request
+                .baseline
+                .as_ref()
+                .and_then(|baseline| baseline.target_currency.clone())
+        })
         .unwrap_or_else(|| "BRL".to_string());
     let (target_start, target_end) = parse_period_window(Some(&period));
     let revenue = resolve_revenue(
@@ -315,6 +328,7 @@ pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
         },
         consent_history,
         review,
+        reconcile: None,
         unresolved_inputs: unresolved,
         degraded,
         deep_link,

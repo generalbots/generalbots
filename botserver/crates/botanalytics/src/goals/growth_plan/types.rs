@@ -822,6 +822,8 @@ pub struct PlanApproval {
     pub approved_at: DateTime<Utc>,
     pub plan_hash: String,
     pub diff_hash: String,
+    #[serde(default)]
+    pub financial_source_revision: Option<String>,
     pub valid: bool,
     pub invalidated_reason: Option<String>,
     pub visible_diff: Vec<ReviewDiffRow>,
@@ -1090,6 +1092,8 @@ pub struct ComponentReconciliation {
     pub reversals: String,
     pub duplicate_events_ignored: Vec<String>,
     pub duplicate_events_count: usize,
+    #[serde(default)]
+    pub event_explanations: Vec<String>,
     pub supporting_indicators: Vec<SupportingIndicator>,
     pub mutually_exclusive: bool,
 }
@@ -1144,6 +1148,8 @@ pub struct ReconcileReport {
     pub component_reconciliation: ComponentReconciliation,
     pub blockers: Vec<BlockerHypothesis>,
     pub corrective_proposals: Vec<CorrectiveProposal>,
+    #[serde(default)]
+    pub accepted_changes: Vec<CorrectiveProposal>,
     pub scenario_comparison: Option<ScenarioComparison>,
     pub actuals_distinct_from_forecast: bool,
     pub tasks_completed_do_not_credit_revenue: bool,
@@ -1244,6 +1250,8 @@ pub struct GrowthPlanDraft {
     pub publication: PublicationRecord,
     pub consent_history: Vec<ConsentRecord>,
     pub review: PlanReview,
+    #[serde(default)]
+    pub reconcile: Option<ReconcileReport>,
     pub unresolved_inputs: Vec<UnresolvedInput>,
     pub degraded: Option<DegradedNotice>,
     pub deep_link: String,
