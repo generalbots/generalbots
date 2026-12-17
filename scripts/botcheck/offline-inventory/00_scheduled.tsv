@@ -74,7 +74,8 @@ botui/ui/suite/tests/issue_3688_learn_narrow_offline.js	standalone-offline	suite
 botui/ui/suite/tests/issue_3690_fraud_narrow_offline.js	standalone-offline	suite-xrm	botcheck:fraud.narrow	-	scheduled
 botui/ui/suite/tests/issue_3693_analytics_htmx_offline.js	standalone-offline	suite-offline	ci	-	scheduled
 botui/ui/suite/tests/issue_3694_browser_narrow_offline.js	standalone-offline	suite-offline	botcheck:browser.narrow	-	scheduled
-botui/ui/suite/tests/issue_3698_project_mpp_guard_offline.js	standalone-offline	suite-offline	npm	-	scheduled
+botui/ui/suite/tests/issue_3698_project_mpp_guard_offline.js	standalone-offline	suite-offline	npm,ci	-	scheduled
+botui/ui/suite/tests/issue_3699_project_mpp_reader_offline.js	standalone-offline	suite-offline	npm,ci	-	scheduled
 botui/ui/suite/tests/issue_3701_sheet_xlsx_first_viewport_offline.js	standalone-offline	suite-sheet	npm	-	scheduled
 botui/ui/suite/tests/issue_3702_sheet_virtual_grid_cache_offline.js	standalone-offline	suite-sheet	ci	-	scheduled
 botui/ui/suite/tests/issue_3704_sheet_incremental_recalc_offline.js	standalone-offline	suite-sheet	ci	-	scheduled

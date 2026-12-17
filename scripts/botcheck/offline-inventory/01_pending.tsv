@@ -50,7 +50,6 @@ botui/ui/suite/tests/issue_3684_notes_pin_offline.js	pending-review	suite-offlin
 botui/ui/suite/tests/issue_3686_lists_import_offline.js	pending-review	suite-offline	none	-	pending-review
 botui/ui/suite/tests/issue_3686_social_receipt_offline.js	pending-review	suite-offline	none	-	pending-review
 botui/ui/suite/tests/issue_3694_vdi_surface_offline.js	pending-review	suite-offline	none	-	pending-review
-botui/ui/suite/tests/issue_3699_project_mpp_reader_offline.js	pending-review	suite-offline	none	-	pending-review
 botui/ui/suite/tests/issue_3707_chat_options_offline.js	pending-review	suite-chat	none	-	pending-review
 botui/ui/suite/tests/issue_3708_chat_media_inputs_offline.js	pending-review	suite-chat	none	-	pending-review
 botui/ui/suite/tests/issue_3719_collab_audience_offline.js	pending-review	suite-drive	none	-	pending-review

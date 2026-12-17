@@ -1557,6 +1557,14 @@ jobs:
           node botui/ui/suite/tests/issue_3866_docs_startup_recovery_offline.js
           node botui/ui/suite/tests/issue_4137_office_save_receipt_scope_offline.js
 
+      # #4267 — native Microsoft Project (.mpp) support is a release blocker:
+      # the refusal guard and the shipped MPP14 reader contract run in CI.
+      - name: "Guard: native Project MPP reader and refusal (#4267)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3698_project_mpp_guard_offline.js
+          node botui/ui/suite/tests/issue_3699_project_mpp_reader_offline.js
+
       # #2457 — Office fidelity gate. The harness scores the docx/pptx/xlsx
       # corpus and prints a per-app fidelity matrix on every PR. It exits
       # non-zero on any FAIL (a regression in a previously passing corpus file)
