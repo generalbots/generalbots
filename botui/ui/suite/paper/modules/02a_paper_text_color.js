@@ -122,14 +122,17 @@
 
         function setPickerState(color, mixed) {
             if (mixed) {
+                const description = labelText("paper-text-color-mixed", "Mixed colors");
                 textColor.setAttribute("data-color-state", "mixed");
-                textColor.setAttribute("aria-valuetext", labelText("paper-text-color-mixed", "Mixed colors"));
+                textColor.setAttribute("aria-valuetext", description);
+                textColor.setAttribute("aria-description", description);
                 return;
             }
             if (!color) return;
             textColor.value = color;
             textColor.setAttribute("data-color-state", color);
             textColor.setAttribute("aria-valuetext", color);
+            textColor.removeAttribute("aria-description");
         }
 
         function syncColorState() {
