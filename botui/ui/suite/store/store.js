@@ -11,6 +11,8 @@
   let selectedId = null;
   let detailOpener = null;
   let catalogStatus = "idle";
+  let installedSnapshot = null;
+  const pendingActions = {};
 
   function t(key, fallback, params) {
     if (typeof window.gbT !== "function") return fallback;
@@ -39,18 +41,107 @@
     return t("store-action-unavailable", "Unavailable");
   }
 
-  function readInstalled() {
-    try {
-      return gbStoreGet(STORAGE_KEY, []);
-    } catch (e) {
-      return [];
+  function logStoreError(error, context) {
+    if (window.gbLogError) {
+      window.gbLogError(error, context);
+      return;
+    }
+    if (window.console && typeof window.console.error === "function") {
+      window.console.error("[gb-store] " + context, error);
     }
   }
 
-  function writeInstalled(list) {
+  function sameList(a, b) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  }
+
+  function readInstalledState() {
+    const lastKnown = installedSnapshot ? installedSnapshot.slice() : [];
+    let storage;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    } catch (e) { window.gbLogError ? gbLogError(e, "writeInstalled") : console.error("writeInstalled", e); }
+      storage = window.localStorage;
+    } catch (e) {
+      logStoreError(e, "readInstalled");
+      return { ok: false, list: lastKnown };
+    }
+    if (!storage || typeof storage.getItem !== "function") {
+      return { ok: false, list: lastKnown };
+    }
+    let raw;
+    try {
+      raw = storage.getItem(STORAGE_KEY);
+    } catch (e) {
+      logStoreError(e, "readInstalled");
+      return { ok: false, list: lastKnown };
+    }
+    if (raw === null || raw === "") {
+      installedSnapshot = [];
+      return { ok: true, list: [] };
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) throw new Error("Invalid installed apps list");
+      const list = [];
+      parsed.forEach(function (value) {
+        if (typeof value === "string" && value && list.indexOf(value) === -1) list.push(value);
+      });
+      installedSnapshot = list.slice();
+      return { ok: true, list: list };
+    } catch (e) {
+      logStoreError(e, "readInstalled");
+      return { ok: false, list: lastKnown };
+    }
+  }
+
+  function readInstalled() {
+    return readInstalledState().list;
+  }
+
+  function writeInstalledState(list) {
+    let storage;
+    try {
+      storage = window.localStorage;
+    } catch (e) {
+      logStoreError(e, "writeInstalled");
+      return { ok: false, list: readInstalledState().list };
+    }
+    if (!storage || typeof storage.setItem !== "function") {
+      return { ok: false, list: readInstalledState().list };
+    }
+    try {
+      storage.setItem(STORAGE_KEY, JSON.stringify(list));
+    } catch (e) {
+      logStoreError(e, "writeInstalled");
+      return { ok: false, list: readInstalledState().list };
+    }
+    const verified = readInstalledState();
+    if (!verified.ok || !sameList(verified.list, list)) {
+      return { ok: false, list: verified.list };
+    }
+    return { ok: true, list: verified.list };
+  }
+
+  function writeInstalled(list) {
+    return writeInstalledState(list);
+  }
+
+  function mutateInstalled(id, shouldExist) {
+    const before = readInstalledState();
+    if (!before.ok) return { ok: false, changed: false };
+    const exists = before.list.indexOf(id) !== -1;
+    if (exists === shouldExist) return { ok: true, changed: false };
+    const next = shouldExist
+      ? before.list.concat(id)
+      : before.list.filter(function (item) { return item !== id; });
+    const written = writeInstalledState(next);
+    if (!written.ok) return { ok: false, changed: false };
+    const nowExists = written.list.indexOf(id) !== -1;
+    if (nowExists !== shouldExist) return { ok: false, changed: false };
+    return { ok: true, changed: true };
   }
 
   function isInstalled(id) {
@@ -62,63 +153,175 @@
     return fallback;
   }
 
-  function ack(response) {
-    return response.json().catch(function () { return {}; }).then(function (body) {
-      if (body && body.ok === false) throw new Error(body.error || 'HTTP ' + response.status);
-      return body || {};
+  function ack(response, expectedId) {
+    return response.json().then(function (body) {
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        throw new Error("Malformed store response");
+      }
+      if (body.ok === false) throw new Error(body.error || "HTTP " + response.status);
+      if (body.ok !== true) throw new Error("Store response was not confirmed");
+      if (body.app_id !== expectedId) throw new Error("Store response did not match app " + expectedId);
+      return body;
+    });
+  }
+
+  function findCatalogApp(id) {
+    return catalog.find(function (app) { return app.id === id; }) || null;
+  }
+
+  function actionControls(id) {
+    const controls = [];
+    const grid = document.getElementById("storeGrid");
+    if (grid && typeof grid.querySelectorAll === "function") {
+      Array.from(grid.querySelectorAll("[data-action-for]")).forEach(function (btn) {
+        if (btn && btn.dataset && btn.dataset.actionFor === id) controls.push(btn);
+      });
+    }
+    if (selectedId === id) {
+      const run = document.getElementById("storeDetailRun");
+      if (run) controls.push(run);
+    }
+    return controls;
+  }
+
+  function markActionPending(id, mode) {
+    const label = mode === "install"
+      ? t("store-action-enabling", "Enabling…")
+      : t("store-action-removing", "Removing…");
+    actionControls(id).forEach(function (btn) {
+      btn.disabled = true;
+      if (typeof btn.setAttribute === "function") btn.setAttribute("aria-busy", "true");
+      btn.textContent = label;
+    });
+  }
+
+  function focusAction(id) {
+    if (selectedId === id) {
+      const panel = detailNode();
+      const run = document.getElementById("storeDetailRun");
+      if (panel && !panel.hidden && run && typeof run.focus === "function") {
+        run.focus();
+        return true;
+      }
+    }
+    const grid = document.getElementById("storeGrid");
+    if (grid && typeof grid.querySelector === "function") {
+      const button = grid.querySelector('[data-action-for="' + id + '"]');
+      if (button && typeof button.focus === "function") {
+        button.focus();
+        return true;
+      }
+    }
+    const status = document.getElementById(selectedId === id ? "storeDetailStatus" : "storeActionStatus");
+    if (status && typeof status.focus === "function") {
+      status.focus();
+      return true;
+    }
+    return false;
+  }
+
+  function setActionStatus(message) {
+    const node = document.getElementById("storeActionStatus");
+    if (node) node.textContent = message || "";
+    if (selectedId) setDetailStatus(message);
+  }
+
+  function reportActionFailure(id, mode, error) {
+    const installFailed = mode === "install";
+    const message = storeMessage(
+      installFailed ? "store-enable-failed" : "store-remove-failed",
+      installFailed
+        ? "The store could not enable this app. Try again."
+        : "The store could not remove this app. Try again.",
+      error && error.message
+    );
+    if (installFailed) console.error("[gb-store] App install request failed:", error);
+    else console.error("[gb-store] App uninstall request failed:", error);
+    render();
+    setActionStatus(message);
+    if (window.GBToasts && window.GBToasts.show) {
+      window.GBToasts.show("Store", message, "error");
+    }
+    focusAction(id);
+  }
+
+  function runEntryAction(id, title, mode, request) {
+    if (!id) return Promise.resolve(false);
+    if (pendingActions[id]) return pendingActions[id];
+    const shouldExist = mode === "install";
+    const initial = readInstalledState();
+    if (!initial.ok) {
+      reportActionFailure(id, mode, new Error("Local storage is unavailable"));
+      return Promise.resolve(false);
+    }
+    const exists = initial.list.indexOf(id) !== -1;
+    if (exists === shouldExist) {
+      render();
+      return Promise.resolve(false);
+    }
+    markActionPending(id, mode);
+    const task = Promise.resolve()
+      .then(function () { return request(); })
+      .then(function () {
+        const mutation = mutateInstalled(id, shouldExist);
+        if (!mutation.ok) throw new Error("Installed apps could not be saved");
+        if (!mutation.changed) {
+          render();
+          return false;
+        }
+        setActionStatus("");
+        render();
+        if (mode === "install") {
+          window.dispatchEvent(new CustomEvent("gb-app-installed", { detail: { id: id, title: title } }));
+          window.dispatchEvent(new CustomEvent("gb-launcher-pin-request", { detail: { kind: "app", appId: id } }));
+        } else {
+          window.dispatchEvent(new CustomEvent("gb-app-uninstalled", { detail: { id: id, title: title } }));
+          focusAction(id);
+        }
+        return true;
+      })
+      .catch(function (error) {
+        reportActionFailure(id, mode, error);
+        return false;
+      });
+    pendingActions[id] = task;
+    return task.then(function (result) {
+      delete pendingActions[id];
+      return result;
+    }, function (error) {
+      delete pendingActions[id];
+      throw error;
     });
   }
 
   function install(id, title) {
-    fetch("/api/apps/install", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ app_id: id }),
-    }).then(function(r){
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return ack(r);
-    }).then(function () {
-      const list = readInstalled();
-      if (list.indexOf(id) === -1) {
-        list.push(id);
-        writeInstalled(list);
-      }
-      render();
-      window.dispatchEvent(new CustomEvent("gb-app-installed", { detail: { id, title } }));
-      window.dispatchEvent(new CustomEvent("gb-launcher-pin-request", { detail: { kind: "app", appId: id } }));
-    }).catch(function (err) {
-      console.error("[gb-store] App install request failed:", err);
-      render();
-      if (window.GBToasts && window.GBToasts.show) {
-        window.GBToasts.show('Store', storeMessage('store-action-failed', 'The store could not update this app. Try again.', err && err.message), 'error');
-      }
+    return runEntryAction(id, title, "install", function () {
+      return fetch("/api/apps/install", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ app_id: id }),
+      }).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return ack(r, id);
+      });
     });
   }
 
   function uninstall(id, title) {
-    fetch("/api/apps/uninstall", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ app_id: id }),
-    }).then(function(r){
-      if (r.status === 404 || r.status === 405) {
-        // Install state is owned by this browser; an older server has no
-        // uninstall route, so the local list is the acknowledgment.
-        return { ok: true, localOnly: true };
-      }
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return ack(r);
-    }).then(function () {
-      const list = readInstalled().filter(function (x) { return x !== id; });
-      writeInstalled(list);
-      render();
-      window.dispatchEvent(new CustomEvent("gb-app-uninstalled", { detail: { id, title } }));
-    }).catch(function (err) {
-      console.error("[gb-store] App uninstall request failed:", err);
-      render();
-      if (window.GBToasts && window.GBToasts.show) {
-        window.GBToasts.show('Store', storeMessage('store-action-failed', 'The store could not update this app. Try again.', err && err.message), 'error');
-      }
+    return runEntryAction(id, title, "uninstall", function () {
+      return fetch("/api/apps/uninstall", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ app_id: id }),
+      }).then(function (r) {
+        if (r.status === 404 || r.status === 405) {
+          // Install state is owned by this browser; an older server has no
+          // uninstall route, so the local list is the acknowledgment.
+          return { ok: true, localOnly: true };
+        }
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return ack(r, id);
+      });
     });
   }
 

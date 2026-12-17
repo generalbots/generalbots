@@ -44,26 +44,29 @@
         <div class="timer-sessions" id="timerSessions"></div>
         <section class="timer-custom" aria-labelledby="timerCustomTitle">
             <h2 id="timerCustomTitle" data-i18n="timer-custom-title">Custom countdown</h2>
-            <div class="timer-custom-fields">
-                <label>
-                    <span data-i18n="timer-custom-minutes">Minutes</span>
-                    <input type="number" id="timerCustomMinutes" min="0" max="1439" value="25" inputmode="numeric" />
+            <form id="timerCustomForm" novalidate>
+                <div class="timer-custom-fields">
+                    <label>
+                        <span data-i18n="timer-custom-minutes">Minutes</span>
+                        <input type="number" id="timerCustomMinutes" min="0" max="1439" value="25" inputmode="numeric" step="1" aria-describedby="timerCustomError" />
+                    </label>
+                    <label>
+                        <span data-i18n="timer-custom-seconds">Seconds</span>
+                        <input type="number" id="timerCustomSeconds" min="0" max="59" value="0" inputmode="numeric" step="1" aria-describedby="timerCustomError" />
+                    </label>
+                </div>
+                <label class="timer-routine-name">
+                    <span data-i18n="timer-custom-name">Routine name (optional)</span>
+                    <input type="text" id="timerRoutineName" maxlength="60"
+                           data-i18n-placeholder="timer-routine-name-placeholder"
+                           placeholder="e.g. Deep work" autocomplete="off" />
                 </label>
-                <label>
-                    <span data-i18n="timer-custom-seconds">Seconds</span>
-                    <input type="number" id="timerCustomSeconds" min="0" max="59" value="0" inputmode="numeric" />
-                </label>
-            </div>
-            <label class="timer-routine-name">
-                <span data-i18n="timer-custom-name">Routine name (optional)</span>
-                <input type="text" id="timerRoutineName" maxlength="60"
-                       data-i18n-placeholder="timer-routine-name-placeholder"
-                       placeholder="e.g. Deep work" autocomplete="off" />
-            </label>
-            <div class="timer-custom-actions">
-                <button type="button" class="timer-btn timer-reset" id="timerCustomApply" data-i18n="timer-custom-apply">Use countdown</button>
-                <button type="button" class="timer-btn" id="timerRoutineSave" data-i18n="timer-routine-save">Save routine</button>
-            </div>
+                <div class="timer-custom-actions">
+                    <button type="button" class="timer-btn timer-reset" id="timerCustomApply" data-i18n="timer-custom-apply">Use countdown</button>
+                    <button type="button" class="timer-btn" id="timerRoutineSave" data-i18n="timer-routine-save">Save routine</button>
+                </div>
+            </form>
+            <p class="timer-custom-error" id="timerCustomError" role="alert" aria-live="assertive"></p>
             <p class="timer-local-hint" data-i18n="timer-local-hint">Saved on this device for offline reuse.</p>
             <p class="timer-routine-status" id="timerRoutineStatus" role="status" aria-live="polite"></p>
         </section>
@@ -74,6 +77,6 @@
         </section>
     </div>
     <script src="/suite/timer/modules/20_plan.js?v=1"></script>
-    <script src="/suite/timer/timer.js?v=5"></script>
+    <script src="/suite/timer/timer.js?v=6"></script>
 </body>
 </html>

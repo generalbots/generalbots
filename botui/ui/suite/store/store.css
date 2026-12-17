@@ -297,6 +297,17 @@
   color: var(--id-muted);
 }
 
+.store-action-status {
+  min-height: 1.2em;
+  margin: 0 0 var(--id-space-2);
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+}
+
+.store-action-status:empty {
+  display: none;
+}
+
 .store-install-btn.is-disabled {
   opacity: 0.55;
   cursor: not-allowed;
