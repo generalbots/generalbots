@@ -392,6 +392,8 @@ pub struct WorkspaceFileQuery {
 pub struct WriteWorkspaceFileRequest {
     pub path: String,
     pub content: String,
+    #[serde(default, alias = "expectedRevision")]
+    pub expected_revision: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -403,7 +405,17 @@ pub struct WorkspaceFilesResponse {
     pub path: Option<String>,
     pub content: Option<String>,
     pub bytes: Option<usize>,
+    pub revision: Option<String>,
     pub error: Option<String>,
+    /// Machine-readable error class (`invalid_path`, `project_not_found`,
+    /// `workspace_io_failed`, ...). A failed workspace request never returns
+    /// HTTP 200 with `success: false`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// Server correlation id from the request-id middleware so a failed save
+    /// can be matched to its sanitized server log line.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
 }
 
 pub(crate) fn workspace_key(project: &Project) -> String {
@@ -419,6 +431,9 @@ pub(crate) fn ws_ok(project_id: Uuid, key: String) -> WorkspaceFilesResponse {
         path: None,
         content: None,
         bytes: None,
+        revision: None,
         error: None,
+        code: None,
+        request_id: None,
     }
 }

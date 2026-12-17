@@ -136,6 +136,15 @@ function vibeRenderProjectList(projects) {
         var id = p.project_id || p.id;
         var name = p.name || p.project_type || vibeProjectsT("vibe-projects-unnamed", "Unnamed project");
         var status = p.status || "";
+        var payload = (p.payload && typeof p.payload === "object") ? p.payload : {};
+        var checkoutFailed = String(status).toLowerCase() === "checkout_failed" ||
+            String(payload.checkout_state || "").toLowerCase() === "checkout_failed";
+        var statusLabel = checkoutFailed
+            ? vibeProjectsT("vibe-projects-checkout-failed", "Checkout failed")
+            : status;
+        var checkoutError = payload.checkout_failure && payload.checkout_failure.message
+            ? String(payload.checkout_failure.message)
+            : "";
         var active = vibeKnownProjectId() && id && String(id) === String(vibeKnownProjectId());
         var item = document.createElement("div");
         item.className = "as-workspace-item";
@@ -147,15 +156,18 @@ function vibeRenderProjectList(projects) {
             '<span style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
             esc(name) +
             "</span>" +
-            (status
+            (statusLabel
                 ? '<span class="vibe-chip ' +
                   (status === "active" ? "state-completed" : "state-pending") +
-                  '">' +
-                  esc(status) +
+                  '"' + (checkoutError ? ' title="' + esc(checkoutError) + '"' : "") + '>' +
+                  esc(statusLabel) +
                   "</span>"
                 : "") +
             "</button>" +
             '<span class="as-workspace-actions">' +
+            (checkoutFailed
+                ? '<button type="button" class="as-ws-retry" title="' + esc(vibeProjectsT("vibe-projects-retry-checkout", "Retry checkout")) + '" aria-label="' + esc(vibeProjectsT("vibe-projects-retry-checkout", "Retry checkout")) + '" data-retry="' + esc(id) + '">↻</button>'
+                : "") +
             '<button type="button" class="as-ws-info" title="' + esc(vibeProjectsT("vibe-projects-info", "Project info")) + '" data-info="' + esc(id) + '">ⓘ</button>' +
             '<button type="button" class="as-ws-delete" title="' + esc(vibeProjectsT("vibe-projects-delete", "Delete project")) + '" data-delete="' + esc(id) + '">' + (window.GBIcons ? window.GBIcons.html("trash", 14) : "") + '</button>' +
             "</span>";
@@ -175,8 +187,52 @@ function vibeRenderProjectList(projects) {
                 deleteProject(p);
             });
         }
+        var retryBtn = item.querySelector(".as-ws-retry");
+        if (retryBtn) {
+            retryBtn.addEventListener("click", function (ev) {
+                ev.stopPropagation();
+                retryProjectCheckout(id, retryBtn);
+            });
+        }
         list.appendChild(item);
     });
+}
+
+function retryProjectCheckout(projectId, button) {
+    if (!projectId) return Promise.resolve(null);
+    if (button) {
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+    }
+    return vibeApi("/api/vibe/projects/" + encodeURIComponent(projectId) + "/checkout/retry", { method: "POST" })
+        .then(function (data) {
+            if (button) {
+                button.disabled = false;
+                button.removeAttribute("aria-busy");
+            }
+            if (!data || !data.success) {
+                var reason = (data && data.error) || vibeProjectsT("vibe-projects-checkout-failed", "Checkout failed");
+                vibeProjectNotice("error", reason, [{
+                    label: vibeProjectsT("action-retry", "Retry"),
+                    run: function () { loadVibeProjects(); },
+                }]);
+                return data;
+            }
+            if (data.project && typeof applyProjectSelection === "function") {
+                applyProjectSelection(data.project, false, { source: "list" });
+            }
+            return loadVibeProjects().then(function () { return data; });
+        }, function (e) {
+            if (button) {
+                button.disabled = false;
+                button.removeAttribute("aria-busy");
+            }
+            vibeProjectNotice("error", (e && e.message) || vibeProjectsT("vibe-projects-checkout-failed", "Checkout failed"), [{
+                label: vibeProjectsT("action-retry", "Retry"),
+                run: function () { loadVibeProjects(); },
+            }]);
+            return null;
+        });
 }
 
 function loadVibeProjects() {
@@ -241,6 +297,9 @@ function loadVibeProjects() {
         if (!vibeKnownProjectId()) {
             var storedId = "";
             try { storedId = sessionStorage.getItem("gb-vibe-project-id") || ""; } catch (e) { storedId = ""; }
+            if (!storedId) {
+                try { storedId = localStorage.getItem("gb-vibe-project-id") || ""; } catch (e) { storedId = ""; }
+            }
             var preferred = projects.find(function (p) {
                 var id = p.project_id || p.id;
                 return storedId && String(id) === String(storedId);
@@ -250,7 +309,7 @@ function loadVibeProjects() {
                     return String(p.status || "").toLowerCase() === "active";
                 });
             }
-            applyProjectSelection(preferred || projects[0], false, { source: "list" });
+            applyProjectSelection(preferred || projects[0], true, { source: "list" });
         } else {
             var selectedId = String(vibeKnownProjectId());
             var selected = projects.find(function (p) {
@@ -263,9 +322,9 @@ function loadVibeProjects() {
             // or refreshed project type/name/environment/framework agree.
             if (!selected) {
                 vibeClearKnownProject();
-                applyProjectSelection(projects[0], false, { source: "list" });
+                applyProjectSelection(projects[0], true, { source: "list" });
             } else {
-                applyProjectSelection(selected, false, { source: "list" });
+                applyProjectSelection(selected, true, { source: "list" });
             }
         }
         vibeRenderProjectList(projects);

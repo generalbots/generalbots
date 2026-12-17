@@ -20,7 +20,7 @@ use crate::harness::cmd::{run, run_with_env};
 use crate::harness::ensure_workspace;
 use crate::projects::Project;
 use crate::vm_lifecycle::VmLifecycle;
-use botlib::security::git_auth::{git_auth_env, plain_clone_url};
+use botlib::security::git_auth::git_auth_env;
 use botlib::security::redact::{redact_alm_secret, redact_url_userinfo};
 use log::{info, warn};
 use std::path::Path;
@@ -31,6 +31,9 @@ mod clone_helpers;
 mod checkout_policy;
 #[path = "git_mode_import.rs"]
 mod import_helpers;
+#[path = "git_mode_deploy.rs"]
+mod deploy_helpers;
+pub use deploy_helpers::snapshot_deploy_branch;
 
 const GIT_USER_NAME: &str = "Vibe Agent";
 const GIT_USER_EMAIL: &str = "vibe@gbo.local";
@@ -340,83 +343,22 @@ pub async fn ensure_github_clone(project: &Project) -> Result<(), String> {
     // replaces whatever is there, never a mixed tree.
     clone_helpers::adopt_clone(&tmp, &cwd)?;
     // Reset origin to the canonical (token-free) URL the caller supplied.
-    match run(
-        "git",
-        &[
-            "remote".to_string(),
-            "set-url".to_string(),
-            "origin".to_string(),
-            clone_url.clone(),
-        ],
-        &cwd,
-        15,
-    ) {
-        Ok(out) if out.exit_code == Some(0) => {}
-        Ok(out) => warn!(
-            "Vibe github-mode {}: reset origin failed: {}",
-            project.name,
-            redact_url_userinfo(out.stderr.trim())
-        ),
-        Err(e) => warn!(
-            "Vibe github-mode {}: reset origin: {}",
-            project.name,
-            redact_url_userinfo(&e.to_string())
-        ),
-    }
+    checkout_policy::reset_origin_url(&cwd, &clone_url, &project.name);
     info!(
         "Vibe github-mode {}: cloned {} into workspace",
         project.name,
         redact_url_userinfo(&clone_url)
     );
     if project.source_control == "import" {
-        import_helpers::import_into_internal(project, &cwd).await?;
+        import_into_internal(project, &cwd).await?;
     }
     Ok(())
 }
 
-/// Create a per-deploy snapshot branch `release/deploy-<ts>` pointing at the
-/// current HEAD (the deployed version being replaced), without checking it
-/// out — the working tree and running app stay put. Returns the branch name
-/// or `None` when there is nothing committed yet.
-pub fn snapshot_deploy_branch(project: &Project) -> Result<Option<String>, String> {
-    if !crate::deploy_source::is_git_backed(&project.source_control) {
-        return Ok(None);
-    }
-    // Path-injection guard (same canonical workspace slug as
-    // ensure_git_repo/ensure_github_clone).
-    let cwd = ensure_workspace(&VmLifecycle::project_slug(&project.name))?;
-    if !cwd.join(".git").exists() {
-        return Ok(None);
-    }
-    let head = match run(
-        "git",
-        &["rev-parse".to_string(), "HEAD".to_string()],
-        &cwd,
-        15,
-    ) {
-        Ok(out) if out.exit_code == Some(0) => out.stdout.trim().to_string(),
-        _ => String::new(),
-    };
-    if head.is_empty() {
-        return Ok(None);
-    }
-    let ts = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
-    let branch = format!("release/deploy-{ts}");
-    let created = run(
-        "git",
-        &["branch".to_string(), branch.clone(), head.clone()],
-        &cwd,
-        15,
-    )
-    .map(|out| out.exit_code == Some(0))
-    .unwrap_or(false);
-    if created {
-        info!("Vibe git-mode {}: snapshot branch {branch}", project.name);
-        Ok(Some(branch))
-    } else {
-        // Branch with that exact timestamp already exists; it is fine.
-        Ok(None)
-    }
+/// Keeps the import helper adjacent to the clone flow while the implementation
+/// lives in its own module (AGENTS.md 450-line rule).
+async fn import_into_internal(project: &Project, cwd: &Path) -> Result<(), String> {
+    import_helpers::import_into_internal(project, cwd).await
 }
 
 #[cfg(test)]
