@@ -201,7 +201,7 @@ fn campaigns_recovery_contracts_and_load_paths() {
     contains(&recovery, "Loading campaigns", "loading row render");
     contains(&monitor, "No campaigns yet", "empty monitor copy");
     contains(&actions, "publishIdempotencyKey", "publish state carries an idempotency key");
-    contains(&actions, "if (!st.publishIdempotencyKey) st.publishIdempotencyKey = campaignsPublishKey()", "key generated per publish intent");
+    contains(&actions, "if (!st.publishIdempotencyKey || st.publishIntentFingerprint !== intentFingerprint) {", "key generated per publish intent");
     contains(&actions, "idempotency_key: idempotencyKey", "publish body sends key");
     contains(&actions, "if (st.publishIdempotencyKey === idempotencyKey)", "accepted publish rotates key");
     contains(&actions, "campaigns-published-totals", "publish totals summary key");
