@@ -1,4 +1,4 @@
-//! Session tests against a fake peer: a small Python program spawned
+//! Session tests against a fake peer: a Rust helper spawned
 //! through `SafeCommand` instead of `incus`, so no workspace is needed.
 
 use std::io::{BufReader, Cursor};
@@ -10,20 +10,14 @@ use botlib::security::command_guard::SafeCommand;
 use super::supervise::{read_line_capped, LineRead, StderrTail};
 use super::{DuplexError, DuplexEvent, DuplexOptions, DuplexSession, EndReason, SessionEnd};
 
-const PEER: &str = include_str!("test_peer.py");
 const WAIT: Duration = Duration::from_secs(20);
 
 pub(super) fn peer_command(mode: &str, arg: Option<&str>) -> SafeCommand {
-    let program = if cfg!(windows) { "python" } else { "python3" };
-    let command = SafeCommand::new(program)
-        .and_then(|command| command.arg("-c"))
-        .and_then(|command| command.trusted_arg(PEER))
-        .and_then(|command| command.arg(mode));
+    let command = crate::test_peer::command("duplex-peer", mode);
     match arg {
-        Some(arg) => command.and_then(|command| command.trusted_arg(arg)),
+        Some(arg) => command.trusted_arg(arg).expect("accepted test peer argument"),
         None => command,
     }
-    .expect("the test peer command is accepted by the guard")
 }
 
 pub(super) fn spawn_peer(mode: &str, arg: Option<&str>, options: DuplexOptions) -> DuplexSession {
@@ -256,13 +250,18 @@ async fn kill_takes_the_whole_process_tree() {
 #[tokio::test]
 async fn cleanup_runs_before_the_end_is_published() {
     let marker = heartbeat_path();
-    let program = if cfg!(windows) { "python" } else { "python3" };
-    let cleanup = SafeCommand::new(program)
-        .and_then(|command| command.arg("-c"))
-        .and_then(|command| {
-            command.trusted_arg("import sys; open(sys.argv[1], 'w').write('reaped')")
-        })
-        .and_then(|command| command.trusted_arg(marker.to_str().unwrap_or_else(Default::default)))
+    #[cfg(not(windows))]
+    let cleanup = SafeCommand::new("sh")
+        .and_then(|c| c.arg("-c"))
+        .and_then(|c| c.trusted_shell_script_arg(r#"printf reaped > "$1""#))
+        .and_then(|c| c.arg("cleanup"))
+        .and_then(|c| c.path_arg(&marker))
+        .expect("cleanup command");
+    #[cfg(windows)]
+    let cleanup = SafeCommand::new("cmd")
+        .and_then(|c| c.args(&["/D", "/C"]))
+        .and_then(|c| c.raw_shell_script_arg(r#"<nul set /p "=reaped" > "%GB_MARKER%""#))
+        .and_then(|c| c.trusted_env("GB_MARKER", marker.to_str().expect("valid marker path")))
         .expect("cleanup command");
     let mut session = DuplexSession::spawn_with_cleanup(
         &peer_command("exit3", None),

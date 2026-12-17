@@ -1,36 +1,19 @@
 //! Bridge tests against a scripted Codex app server
-//! (`test_app_server.py`), spawned through `SafeCommand`: no workspace.
+//! (`codex-app-server`), spawned through `SafeCommand`: no workspace.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use botlib::security::command_guard::SafeCommand;
-
 use super::app_server::{ActionOutcome, HANDLED_REQUESTS};
 use super::bridge::{check_account, handshake, open_thread, run_turn, Approvals, BridgeError, Verdict};
 use crate::duplex::{DuplexOptions, DuplexSession, RpcClient, RpcInbox, RpcOptions};
 
-const PEER: &str = include_str!("test_app_server.py");
 const WAIT: Duration = Duration::from_secs(30);
 
-/// The script is longer than one guarded argument, so it runs from a file.
-fn peer_path() -> &'static std::path::Path {
-    static PATH: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
-    PATH.get_or_init(|| {
-        let path = std::env::temp_dir().join(format!("gb-codex-peer-{}.py", std::process::id()));
-        std::fs::write(&path, PEER).expect("the fake app server is written");
-        path
-    })
-}
-
 pub(super) fn start(mode: &str) -> (RpcClient, RpcInbox) {
-    let program = if cfg!(windows) { "python" } else { "python3" };
-    let command = SafeCommand::new(program)
-        .and_then(|command| command.path_arg(peer_path()))
-        .and_then(|command| command.arg(mode))
-        .expect("the fake app server command is accepted by the guard");
+    let command = crate::test_peer::command("codex-app-server", mode);
     let session = DuplexSession::spawn(&command, DuplexOptions::default()).expect("the fake app server starts");
     RpcClient::start(session, RpcOptions::accepting(HANDLED_REQUESTS))
 }

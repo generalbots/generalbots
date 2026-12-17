@@ -1,20 +1,16 @@
 //! A warm stream-json session across turns, against a scripted Claude Code
-//! that takes several user messages (`test_warm_peer.py`): each turn's
+//! that takes several user messages (`claude-warm-peer`): each turn's
 //! `can_use_tool` reaches that turn's gate, one written between turns is
 //! denied, and a dead process never starts a turn.
 
 use std::sync::Mutex;
 use std::time::Duration;
 
-use botlib::security::command_guard::SafeCommand;
-
 use super::drive::{drive_on, OpenSession};
 use super::warm::{refuse_idle, ClaudeWarm};
 use super::{BridgeGate, ClaudeAction, DriveReport, GateAnswer, ToolOutcome, ToolRequest};
 use crate::duplex::{DuplexOptions, DuplexSession};
 use crate::warm::{WarmProcess, IDLE_REFUSAL};
-
-const PEER: &str = include_str!("test_warm_peer.py");
 
 struct Gate {
     allow: bool,
@@ -57,12 +53,7 @@ impl BridgeGate for Gate {
 }
 
 fn spawn(mode: &str) -> ClaudeWarm {
-    let program = if cfg!(windows) { "python" } else { "python3" };
-    let command = SafeCommand::new(program)
-        .and_then(|c| c.arg("-c"))
-        .and_then(|c| c.trusted_arg(PEER))
-        .and_then(|c| c.arg(mode))
-        .expect("the peer command is accepted");
+    let command = crate::test_peer::command("claude-warm-peer", mode);
     let session = DuplexSession::spawn(&command, DuplexOptions::default()).expect("the peer starts");
     let (sender, events) = session.into_parts();
     ClaudeWarm { sender, events, session_id: String::new(), with_folder: false }

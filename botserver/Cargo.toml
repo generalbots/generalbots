@@ -1,9 +1,16 @@
 [package]
 name = "botserver"
+default-run = "botserver"
 version.workspace = true
 edition = "2021"
 license = "MIT"
 resolver = "2"
+
+# Build the Rust VM approval probes next to the server for local Linux runs.
+[[bin]]
+name = "botserver-tools"
+path = "../scripts/botcheck/src/bin/botserver-tools.rs"
+required-features = ["agent-vm"]
 
 [dependencies.botlib]
 workspace = true

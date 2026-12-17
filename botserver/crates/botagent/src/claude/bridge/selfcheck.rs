@@ -2,7 +2,7 @@
 //! asks before it runs a harmless command.
 //!
 //! The check runs the real session command against a loopback stand-in for
-//! the model (`selfcheck_model.py`, started inside the VM as `claude`), which
+//! the model (`botserver-tools`, started inside the VM as `claude`), which
 //! asks for `Bash` `true` once. Safe means that request reached the bridge
 //! as `can_use_tool` (answered "deny", so nothing runs) and no tool result
 //! came back without one. No account, quota or network is used. A workspace
@@ -15,11 +15,12 @@ use std::time::{Duration, Instant};
 
 use botsecurity_core::error_sanitizer::SafeErrorResponse;
 
+use crate::bridge_tools::{self, MODEL_PATH};
 use crate::duplex::DuplexOptions;
 use crate::AgentService;
 
 use super::actions::ClaudeAction;
-use super::command::{claude_invocation, session_script, write_root_file};
+use super::command::{claude_invocation, session_script};
 use super::drive::{drive, BridgeGate, GateAnswer, ToolOutcome};
 use super::protocol::ToolRequest;
 
@@ -27,8 +28,6 @@ use super::protocol::ToolRequest;
 /// without asking. `llm::subscription` turns it into `agent_unsafe_version`.
 pub const UNSAFE_VERSION_MARKER: &str = "[agent-unsafe-version]";
 
-const MODEL_SCRIPT: &str = include_str!("selfcheck_model.py");
-const MODEL_PATH: &str = "/usr/local/lib/gb/claude-selfcheck.py";
 const CHECK_DEADLINE: Duration = Duration::from_secs(150);
 /// A failed workspace is checked again after this long.
 const RETRY_AFTER: Duration = Duration::from_secs(300);
@@ -97,11 +96,12 @@ pub(super) fn check_script(port: u16) -> String {
         " ANTHROPIC_BASE_URL=http://127.0.0.1:{port} ANTHROPIC_API_KEY=gb-self-check \
          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_TELEMETRY=1"
     );
-    let before = format!("{{ python3 {MODEL_PATH} {port} & }} && sleep 1 && ");
-    session_script(&write_root_file(MODEL_PATH, MODEL_SCRIPT), &env, &before, &claude_invocation("", None))
+    let before = format!("{{ {MODEL_PATH} claude-selfcheck-model {port} & }} && sleep 1 && ");
+    session_script("", &env, &before, &claude_invocation("", None))
 }
 
 async fn run_check(state: &AgentService, vm_name: &str) -> Result<bool, SafeErrorResponse> {
+    bridge_tools::stage(state, vm_name).await?;
     let port = 20_000 + u16::try_from(uuid::Uuid::new_v4().as_u128() % 30_000).unwrap_or(0);
     let args = ["sh".to_string(), "-c".to_string(), check_script(port)];
     let options = DuplexOptions { deadline: CHECK_DEADLINE, ..DuplexOptions::default() };
@@ -189,7 +189,7 @@ mod tests {
     fn check_script_points_the_cli_at_the_loopback_model_only() {
         let script = check_script(23_456);
         assert!(script.contains("ANTHROPIC_BASE_URL=http://127.0.0.1:23456"));
-        assert!(script.contains("{ python3 /usr/local/lib/gb/claude-selfcheck.py 23456 & } && sleep 1 && exec claude -p"));
+        assert!(script.contains("{ /usr/local/lib/gb/botserver-tools claude-selfcheck-model 23456 & } && sleep 1 && exec claude -p"));
         assert!(script.len() < 16_384, "the command guard takes trusted scripts up to 16 KiB");
         assert!(unsafe_error().message.starts_with(UNSAFE_VERSION_MARKER));
     }
