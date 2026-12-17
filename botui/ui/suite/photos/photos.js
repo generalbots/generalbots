@@ -1,68 +1,71 @@
 "use strict";
-
 (function () {
   if (window.GBPhotos) return;
-
   const IMG_EXT = /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i;
   const CONCURRENCY = 4;
   const PAGE_SIZE = 100;
-
   let allImages = [];
   let renderedCount = 0;
   let observer = null;
   let activeLoads = 0;
   let loadQueue = [];
   const inFlight = new Set();
-  const media = window.GBPhotosMedia ? window.GBPhotosMedia.createStore() : {
-    authHeaders: function () {
-      const headers = { "Content-Type": "application/json" };
-      const security = window.GBSecurity;
-      return security && typeof security.buildAuthHeaders === "function" ? security.buildAuthHeaders(headers) : headers;
-    },
-    makeController: function () { return typeof AbortController === "function" ? new AbortController() : null; },
-    releaseController: function () {},
-    abortAll: function () {},
-    getUrl: function () { return ""; },
-    setUrl: function (key, url) { return url; },
-    revokeUrlFor: function () {},
-    clearUrls: function () {},
-    addTempUrl: function () {},
-    releaseTempUrl: function () {},
-    clearTempUrls: function () {},
-    fetchImageBlob: function (path, name, signal) {
-      const headers = this.authHeaders();
-      return fetch("/api/files/download", {
-        method: "POST", headers: headers, credentials: "same-origin",
-        body: JSON.stringify({ path: path, scope: "user" }), signal: signal || undefined,
-      }).then(function (resp) {
-        if (!resp.ok) throw new Error("HTTP " + resp.status);
-        return resp.blob();
-      });
-    },
-    urlFor: function (path, name) {
-      return media.fetchImageBlob(path, name).then(function (blob) { return URL.createObjectURL(blob); });
-    },
-  };
+  const media = window.GBPhotosMedia && typeof window.GBPhotosMedia.createStore === "function"
+    ? window.GBPhotosMedia.createStore()
+    : {
+        authHeaders: function () {
+          const security = window.GBSecurity;
+          const headers = { "Content-Type": "application/json" };
+          return security && typeof security.buildAuthHeaders === "function"
+            ? security.buildAuthHeaders(headers) : headers;
+        },
+        makeController: function () { return typeof AbortController === "function" ? new AbortController() : null; },
+        releaseController: function () {}, abortAll: function () {},
+        trackUrl: function () {}, getUrl: function () { return ""; },
+        setUrl: function (key, url) { return url; }, revokeUrl: function () {},
+        revokeUrlFor: function () {}, clearUrls: function () {},
+        addTempUrl: function () {}, releaseTempUrl: function () {}, clearTempUrls: function () {},
+        fetchImageBlob: function (path, name, signal) {
+          return fetch("/api/files/download", {
+            method: "POST", headers: this.authHeaders(), credentials: "same-origin",
+            body: JSON.stringify({ path: path, scope: "user" }), signal: signal || undefined,
+          }).then(function (resp) {
+            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            return resp.blob();
+          });
+        },
+        urlFor: function (path, name, root, isCurrent) {
+          return media.fetchImageBlob(path, name).then(function (blob) {
+            if (typeof isCurrent === "function" && !isCurrent(root)) {
+              const error = new Error("Aborted");
+              error.name = "AbortError";
+              throw error;
+            }
+            return URL.createObjectURL(blob);
+          });
+        },
+      };
   let listingGeneration = 0;
   let disposed = false;
-
   function bindGalleryDispose() {
     const grid = document.getElementById("photosGrid");
     if (grid && window.GBPhotosMedia && typeof window.GBPhotosMedia.bindDispose === "function") {
       window.GBPhotosMedia.bindDispose(grid, disposeGallery);
     }
   }
-
   function releaseTempPreview() {
     const img = document.getElementById("photosLbImg");
     if (!img) return;
     const tempUrl = img.dataset.tempUrl;
     if (!tempUrl) return;
-    media.releaseTempUrl(tempUrl);
     delete img.dataset.tempUrl;
     img.removeAttribute("src");
+    media.releaseTempUrl(tempUrl);
   }
-
+  function ownsTile(tile, generation) {
+    return !!tile && tile.isConnected !== false &&
+      tile.dataset.gbPhotosGeneration === String(generation);
+  }
   function disposeGallery() {
     if (disposed) return;
     disposed = true;
@@ -73,17 +76,18 @@
     activeLoads = 0;
     allImages = [];
     renderedCount = 0;
-    media.abortAll();
-    media.clearUrls();
+    media.abortAll("gallery");
     if (window.GBPhotosLightbox && typeof window.GBPhotosLightbox.close === "function") {
       window.GBPhotosLightbox.close();
     }
     releaseTempPreview();
     media.clearTempUrls();
+    const grid = document.getElementById("photosGrid");
+    if (grid) grid.textContent = "";
     const img = document.getElementById("photosLbImg");
     if (img) img.removeAttribute("src");
+    media.clearUrls();
   }
-
   function t(key, fallback, params) {
     const raw = window.gbT ? window.gbT(key, fallback, params) : fallback;
     if (!params) return raw;
@@ -91,16 +95,14 @@
       return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : "";
     });
   }
-
   function load() {
     const grid = document.getElementById("photosGrid");
     if (!grid) return;
     bindGalleryDispose();
     disposed = false;
     const generation = ++listingGeneration;
-    media.abortAll();
+    media.abortAll("gallery");
     teardownObserver();
-    media.clearUrls();
     allImages = [];
     renderedCount = 0;
     loadQueue = [];
@@ -108,6 +110,7 @@
     inFlight.clear();
     grid.innerHTML = '<div class="photos-empty" role="status" aria-live="polite">' +
       escapeHtml(t("photos-loading", "Loading your images from Drive…")) + "</div>";
+    media.clearUrls();
     if (window.GBPhotosGallery) {
       // #4010 — a refresh replaces the tiles, never the selection.
       window.GBPhotosGallery.resetChecks();
@@ -115,8 +118,7 @@
     }
     const count = document.getElementById("photosCount");
     if (count) count.textContent = "";
-
-    const controller = media.makeController();
+    const controller = media.makeController("gallery");
     fetch("/api/files/list?scope=user&_=" + Date.now(), {
       headers: media.authHeaders(),
       credentials: "same-origin",
@@ -152,9 +154,8 @@
       })
       .finally(function () { media.releaseController(controller); });
   }
-
   function renderNextPage(generation) {
-    if (generation !== undefined && generation !== listingGeneration) return;
+    if (disposed || (generation !== undefined && generation !== listingGeneration)) return;
     generation = generation === undefined ? listingGeneration : generation;
     const grid = document.getElementById("photosGrid");
     if (!grid) return;
@@ -190,10 +191,10 @@
     maybeAddLoadMore(generation);
     if (window.GBPhotosGallery) window.GBPhotosGallery.sync();
   }
-
   function maybeAddLoadMore(generation) {
     const grid = document.getElementById("photosGrid");
     if (!grid) return;
+    if (disposed || generation !== listingGeneration) return;
     const existing = document.getElementById("photosLoadMore");
     if (existing) existing.remove();
     if (renderedCount >= allImages.length) return;
@@ -210,16 +211,14 @@
     wrap.appendChild(btn);
     grid.appendChild(wrap);
   }
-
   function teardownObserver() {
     if (observer) {
       try { observer.disconnect(); } catch (_) { window.gbLogError ? gbLogError(_, "teardownObserver") : console.error("teardownObserver", _); }
       observer = null;
     }
   }
-
   function bindLazyLoading(generation) {
-    if (generation !== undefined && generation !== listingGeneration) return;
+    if (disposed || (generation !== undefined && generation !== listingGeneration)) return;
     generation = generation === undefined ? listingGeneration : generation;
     const tiles = Array.from(document.querySelectorAll(".photo-tile:not([data-observed])"));
     if (!tiles.length) return;
@@ -230,11 +229,12 @@
     }
     if (!observer) {
       observer = new IntersectionObserver(function (entries) {
+        if (disposed) return;
         entries.forEach(function (entry) {
           if (!entry.isIntersecting) return;
           const tile = entry.target;
           const tileGeneration = Number(tile.dataset.gbPhotosGeneration);
-          if (tileGeneration !== listingGeneration) return;
+          if (!ownsTile(tile, tileGeneration) || tileGeneration !== listingGeneration) return;
           observer.unobserve(tile);
           if (tile.dataset.loaded || tile.dataset.loading) return;
           enqueueTile(tile, tileGeneration);
@@ -247,49 +247,53 @@
       observer.observe(tile);
     });
   }
-
   function enqueueTile(tile, generation) {
-    if (!tile || tile.isConnected === false || tile.dataset.loaded || tile.dataset.loading || tile.dataset.queued) return;
-    generation = generation === undefined ? Number(tile.dataset.gbPhotosGeneration) : generation;
-    if (disposed || generation !== listingGeneration) return;
+    generation = generation === undefined ? Number(tile && tile.dataset.gbPhotosGeneration) : generation;
+    if (disposed || generation !== listingGeneration || !ownsTile(tile, generation) ||
+        tile.dataset.loaded || tile.dataset.loading || tile.dataset.queued) return;
     tile.dataset.queued = "1";
     loadQueue.push({ tile: tile, generation: generation });
   }
-
   function pumpQueue() {
+    if (disposed) { loadQueue = []; return; }
     while (activeLoads < CONCURRENCY && loadQueue.length) {
       const queued = loadQueue.shift();
       const tile = queued && queued.tile;
       const generation = queued && queued.generation;
-      if (disposed || generation !== listingGeneration || !tile || tile.isConnected === false ||
-          tile.dataset.gbPhotosGeneration !== String(generation) || tile.dataset.loaded || tile.dataset.loading) continue;
+      if (disposed || generation !== listingGeneration || !ownsTile(tile, generation) ||
+          tile.dataset.loaded || tile.dataset.loading) continue;
       tile.dataset.queued = "";
       loadTile(tile, generation);
     }
   }
-
   async function loadTile(tile, generation) {
     const path = tile.getAttribute("data-path") || "";
     const requestKey = String(generation) + "\u0000" + path;
-    if (disposed || generation !== listingGeneration || !path || tile.isConnected === false ||
+    if (disposed || generation !== listingGeneration || !ownsTile(tile, generation) || !path ||
         tile.dataset.loaded || tile.dataset.loading || inFlight.has(requestKey)) {
-      pumpQueue();
+      if (!disposed && generation === listingGeneration) pumpQueue();
       return;
     }
     inFlight.add(requestKey);
     tile.dataset.loading = "1";
     activeLoads++;
-    const controller = media.makeController();
+    const controller = media.makeController("gallery");
     try {
       const name = tile.getAttribute("title") || path;
       const blob = await media.fetchImageBlob(path, name, controller ? controller.signal : undefined);
-      if (disposed || generation !== listingGeneration || tile.dataset.gbPhotosGeneration !== String(generation) || tile.isConnected === false) return;
+      if (disposed || generation !== listingGeneration || !ownsTile(tile, generation)) return;
       const url = URL.createObjectURL(blob);
-      if (disposed || generation !== listingGeneration || tile.isConnected === false) {
-        URL.revokeObjectURL(url);
+      if (typeof media.trackUrl === "function") media.trackUrl(url);
+      if (disposed || generation !== listingGeneration || !ownsTile(tile, generation)) {
+        if (typeof media.revokeUrl === "function") media.revokeUrl(url);
+        else URL.revokeObjectURL(url);
         return;
       }
-      media.setUrl(path, url);
+      media.setUrl(path, url, generation);
+      if (disposed || generation !== listingGeneration || !ownsTile(tile, generation)) {
+        media.revokeUrlFor(path, generation);
+        return;
+      }
       tile.innerHTML = "";
       const img = document.createElement("img");
       img.loading = "lazy";
@@ -299,7 +303,7 @@
       tile.appendChild(img);
       tile.dataset.loaded = "1";
     } catch (err) {
-      if (!disposed && generation === listingGeneration && tile.isConnected !== false &&
+      if (!disposed && generation === listingGeneration && ownsTile(tile, generation) &&
           !(err && err.name === "AbortError") && !tile.dataset.warned) {
         tile.dataset.warned = "1";
         const label = tile.getAttribute("title") || path;
@@ -310,6 +314,7 @@
       }
     } finally {
       delete tile.dataset.loading;
+      delete tile.dataset.queued;
       media.releaseController(controller);
       inFlight.delete(requestKey);
       if (!disposed && generation === listingGeneration) {
@@ -318,7 +323,6 @@
       }
     }
   }
-
   async function openLightbox(tile, file) {
     const path = (tile && tile.getAttribute("data-path")) || (file && file.path) || "";
     const name = (file && file.name) || path;
@@ -328,18 +332,23 @@
     }
     const lightbox = document.getElementById("photosLightbox");
     const img = document.getElementById("photosLbImg");
-    if (!lightbox || !img) return;
+    if (!lightbox || !img || disposed) return;
     const generation = listingGeneration;
-    const controller = media.makeController();
+    const controller = media.makeController("gallery");
     try {
-      const existing = path ? media.getUrl(path) : "";
+      const existing = path ? media.getUrl(path, generation) : "";
       if (existing) {
         img.src = existing;
       } else {
         const blob = await media.fetchImageBlob(path, name, controller ? controller.signal : undefined);
         if (disposed || generation !== listingGeneration || (tile && tile.isConnected === false)) return;
         const url = URL.createObjectURL(blob);
+        if (typeof media.trackUrl === "function") media.trackUrl(url);
         media.addTempUrl(url);
+        if (disposed || generation !== listingGeneration) {
+          media.releaseTempUrl(url);
+          return;
+        }
         img.dataset.tempUrl = url;
         img.src = url;
       }
@@ -352,14 +361,14 @@
       media.releaseController(controller);
     }
   }
-
-  async function blobUrlFor(path, name) {
-    const generation = listingGeneration;
-    return media.urlFor(path, name, generation, function (value) {
-      return !disposed && value === listingGeneration;
-    });
+  async function blobUrlFor(path, name, owner) {
+    const persistent = !!owner;
+    const root = persistent ? String(owner) : listingGeneration;
+    const scope = persistent ? String(owner) : "gallery";
+    return media.urlFor(path, name, root, function (value) {
+      return persistent ? true : (!disposed && value === listingGeneration);
+    }, scope);
   }
-
   function renderError(err) {
     teardownObserver();
     const grid = document.getElementById("photosGrid");
@@ -377,7 +386,6 @@
     const count = document.getElementById("photosCount");
     if (count) count.textContent = "";
   }
-
   function escapeHtml(value) {
     if (window.GBShared && window.GBShared.html) return window.GBShared.html.escape(value);
     return String(value == null ? "" : value)
@@ -387,7 +395,6 @@
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
   }
-
   function bootPhotos() {
     bindGalleryDispose();
     if (window.GBPhotosWallpapers && typeof window.GBPhotosWallpapers.init === "function") {
@@ -424,13 +431,11 @@
     }
     load();
   }
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", bootPhotos, { once: true });
   } else {
     bootPhotos();
   }
-
   window.GBPhotos = {
     load: load,
     blobUrlFor: blobUrlFor,

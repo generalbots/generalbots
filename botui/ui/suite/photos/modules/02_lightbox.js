@@ -16,6 +16,12 @@
 
   function el(id) { return document.getElementById(id); }
 
+  function pruneRetainedUrls() {
+    if (window.GBPhotosMedia && typeof window.GBPhotosMedia.pruneRetainedUrls === "function") {
+      window.GBPhotosMedia.pruneRetainedUrls();
+    }
+  }
+
   function setStatus(message, isError) {
     var node = el("photosLbStatus");
     if (!node) return;
@@ -44,6 +50,7 @@
     var request = ++previewRequest;
     state.url = "";
     img.removeAttribute("src");
+    pruneRetainedUrls();
     state.path = context.path || "";
     state.name = context.name || state.path;
     state.trigger = context.trigger || document.activeElement;
@@ -89,6 +96,7 @@
     if (window.GBPhotos && typeof window.GBPhotos.releaseTempUrl === "function") {
       window.GBPhotos.releaseTempUrl();
     }
+    pruneRetainedUrls();
     state.url = "";
     setStatus("");
     state.trigger = null;

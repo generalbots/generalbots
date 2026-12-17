@@ -69,11 +69,19 @@
         return { bytes: bytes, mime: mimeOf(path) };
       })
       .catch(function (err) {
-        if (err && /HTTP 404/.test(String(err.message || ""))) return null;
+        if (err && /HTTP 404/.test(String(err.message || ""))) {
+          return { missing: true, error: err };
+        }
         throw err;
       })
       .then(function (data) {
-        if (!data || generation !== state.generation || path !== state.path) return;
+        if (generation !== state.generation || path !== state.path) return;
+        if (data && data.missing) {
+          stop();
+          N.showFailure(data.error);
+          return;
+        }
+        if (!data) return;
         var signature = signatureOf(data.bytes);
         if (signature === state.signature) {
           state.stable += 1;
@@ -93,7 +101,6 @@
         status(t("preview-failed", "Preview failed: {error}", { error: err.message }), "error");
       });
   }
-
   function bytesToBase64(bytes) {
     var binary = "";
     var chunk = 0x8000;
@@ -144,7 +151,6 @@
         status(t("preview-save-failed", "Save failed: {error}", { error: err.message }), "error");
       });
   }
-
   function shareFile() {
     if (!state.conversation || !state.path) return;
     status(t("preview-creating-link", "Creating share link…"), "busy");
@@ -301,16 +307,7 @@
       })
       .catch(function (err) {
         if (generation !== state.generation) return;
-        var missingRecent = !!(N.recents && N.recents.markMissing(state, err));
-        var failKey = missingRecent ? "preview-recent-unavailable" : "preview-failed";
-        var failText = missingRecent
-          ? t("preview-recent-unavailable", "This recent file is no longer available. Remove it from Recent previews or choose another item.")
-          : t("preview-failed", "Preview failed: {error}", { error: err.message });
-        status(failText, "error");
-        if (body) body.innerHTML = '<div class="gb-preview-empty" role="alert">' +
-          t(missingRecent ? "preview-recent-unavailable" : "preview-load-failed",
-            missingRecent ? "This recent file is no longer available. Remove it from Recent previews or choose another item."
-              : "Could not load this file. Nothing from the previous file is shown.") + "</div>";
+        N.showFailure(err);
       });
     state.timer = setInterval(function () { poll(generation); }, POLL_MS);
   }

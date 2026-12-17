@@ -30,9 +30,15 @@
     var user = session.user || {};
     var id = session.user_id || session.id || session.sub || user.id || user.user_id || "";
     var workspace = session.workspace_id || session.workspace || session.org_id ||
-      session.organization_id || session.branch_id ||
-      window.__GB_ORGANIZATION_ID__ || user.workspace_id || user.org_id || "";
-    return STORAGE_PREFIX + hash(String(id) + "|" + String(workspace));
+      session.organization_id || session.organizationId || session.branch_id ||
+      window.__GB_ORGANIZATION_ID__ || user.workspace_id || user.org_id ||
+      user.organization_id || user.organizationId || "";
+    var branch = session.branch_id || user.branch_id || "";
+    var bot = session.bot_id || session.bot_name || user.bot_id || "";
+    var identity = String(id) + "|" + String(workspace);
+    if (branch && String(branch) !== String(workspace)) identity += "|" + String(branch);
+    if (bot) identity += "|" + String(bot);
+    return STORAGE_PREFIX + hash(identity);
   }
 
   function storage() {

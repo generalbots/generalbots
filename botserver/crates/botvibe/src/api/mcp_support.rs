@@ -1,7 +1,49 @@
 //! Project scoping and result helpers for the Vibe MCP surface (#4337).
 
-use super::*;
+use super::{LATEST_MCP_VERSION, SUPPORTED_MCP_VERSIONS, VibeMcpQuery};
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
+use crate::api::{parse_use_case, VibeApiInner};
+use crate::permissions::is_mutating_tool;
+use crate::types::VibeUseCase;
 use diesel::prelude::*;
+use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc as StdArc, Mutex, OnceLock};
+use uuid::Uuid;
+
+pub(super) fn rpc_error(
+    status: axum::http::StatusCode,
+    id: Value,
+    code: i64,
+    message: impl Into<String>,
+) -> Response {
+    let message: String = message.into();
+    (
+        status,
+        Json(serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "error": { "code": code, "message": message }
+        })),
+    )
+        .into_response()
+}
+
+pub(super) fn rpc_result(id: Value, result: Value) -> Value {
+    serde_json::json!({ "jsonrpc": "2.0", "id": id, "result": result })
+}
+
+pub(super) fn rpc_error_value(id: Value, code: i64, message: impl Into<String>) -> Value {
+    let message: String = message.into();
+    serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": { "code": code, "message": message }
+    })
+}
 
 pub(super) fn initialize_result(params: &Value) -> Value {
     let requested = params.get("protocolVersion").and_then(Value::as_str);
@@ -19,21 +61,80 @@ pub(super) fn initialize_result(params: &Value) -> Value {
     })
 }
 
-pub(super) fn parse_use_case_param(query: &VibeMcpQuery, params: &Value) -> VibeUseCase {
-    query
+pub(super) fn parse_use_case_param(
+    query: &VibeMcpQuery,
+    params: &Value,
+) -> Result<VibeUseCase, (i64, String)> {
+    if params
+        .get("useCase")
+        .is_some_and(|value| !value.is_null() && !value.is_string())
+    {
+        return Err((-32602, "useCase must be a string".to_string()));
+    }
+    let requested = query
         .use_case
         .as_deref()
         .or_else(|| params.get("useCase").and_then(Value::as_str))
-        .and_then(parse_use_case)
-        .unwrap_or(VibeUseCase::SoftwareDevelopment)
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    match requested {
+        None => Ok(VibeUseCase::SoftwareDevelopment),
+        Some(value) => parse_use_case(value)
+            .ok_or_else(|| (-32602, format!("unsupported use case: {value}"))),
+    }
 }
 
 pub(super) fn direct_call_available(tool_name: &str) -> bool {
     !matches!(tool_name, "shell/run" | "test/run")
 }
 
+pub(super) struct PendingRequest {
+    pub(super) cancelled: AtomicBool,
+    pub(super) notify: tokio::sync::Notify,
+}
+
+fn pending_requests() -> &'static Mutex<HashMap<String, StdArc<PendingRequest>>> {
+    static PENDING: OnceLock<Mutex<HashMap<String, StdArc<PendingRequest>>>> = OnceLock::new();
+    PENDING.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn request_cancel_key(user: &AuthenticatedUser, id: &Value) -> String {
+    format!("{}\u{0}{}", user.user_id, id)
+}
+
+pub(super) fn begin_pending_request(
+    user: &AuthenticatedUser,
+    id: &Value,
+) -> (String, StdArc<PendingRequest>) {
+    let key = request_cancel_key(user, id);
+    let pending = StdArc::new(PendingRequest {
+        cancelled: AtomicBool::new(false),
+        notify: tokio::sync::Notify::new(),
+    });
+    if let Ok(mut pending_map) = pending_requests().lock() {
+        pending_map.insert(key.clone(), pending.clone());
+    }
+    (key, pending)
+}
+
+pub(super) fn finish_pending_request(key: &str) {
+    if let Ok(mut pending_map) = pending_requests().lock() {
+        pending_map.remove(key);
+    }
+}
+
+pub(super) fn cancel_pending_request(user: &AuthenticatedUser, request_id: &Value) {
+    let key = request_cancel_key(user, request_id);
+    if let Ok(pending_map) = pending_requests().lock() {
+        if let Some(pending) = pending_map.get(&key) {
+            pending.cancelled.store(true, Ordering::SeqCst);
+            pending.notify.notify_one();
+        }
+    }
+}
+
 pub(super) fn resolve_project_for_mcp(
-    api: &Arc<VibeApiInner>,
+    api: &StdArc<VibeApiInner>,
     user: &AuthenticatedUser,
     project_ref: &str,
 ) -> Result<Option<crate::projects::Project>, String> {
@@ -79,8 +180,8 @@ pub(super) fn resolve_project_for_mcp(
     Ok(Some(project))
 }
 
-pub(super) async fn resolve_query_project(
-    api: &Arc<VibeApiInner>,
+pub(super) fn resolve_query_project(
+    api: &StdArc<VibeApiInner>,
     user: &AuthenticatedUser,
     query: &VibeMcpQuery,
 ) -> Result<Option<crate::projects::Project>, String> {
@@ -91,13 +192,13 @@ pub(super) async fn resolve_query_project(
         .map(str::trim)
         .filter(|value| !value.is_empty());
     match requested {
-        Some(project_ref) => resolve_project_for_mcp(api, user, project_ref).await,
+        Some(project_ref) => resolve_project_for_mcp(api, user, project_ref),
         None => Ok(None),
     }
 }
 
 pub(super) fn authorize_project_mutation(
-    api: &Arc<VibeApiInner>,
+    api: &StdArc<VibeApiInner>,
     user: &AuthenticatedUser,
     project: &crate::projects::Project,
     tool_name: &str,
@@ -125,7 +226,11 @@ pub(super) fn tool_success_result(tool_name: &str, data: &Value, latency_ms: u64
         "content": [{ "type": "text", "text": text }],
         "isError": false,
         "structuredContent": structured,
-        "_meta": { "tool": tool_name, "latency_ms": latency_ms }
+        "_meta": {
+            "tool": tool_name,
+            "vibe/toolName": tool_name,
+            "latency_ms": latency_ms
+        }
     })
 }
 
@@ -149,6 +254,7 @@ pub(super) fn tool_error_result(
         "structuredContent": structured,
         "_meta": {
             "tool": tool_name,
+            "vibe/toolName": tool_name,
             "latency_ms": latency_ms,
             "failure_kind": failure_kind,
         }

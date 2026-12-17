@@ -117,7 +117,10 @@ MCP Streamable HTTP endpoint at `POST /api/vibe/mcp` (`GET` returns the
 discovery document). It supports MCP protocol versions `2025-06-18`,
 `2025-03-26` and `2024-11-05` with `initialize`, `ping`, `tools/list` (paginated)
 and `tools/call`, plus JSON-RPC error responses for malformed requests, unknown
-methods and invalid calls. Tool names are wire-safe (`__` for `/`), retain
+methods and invalid calls. `notifications/initialized` and
+`notifications/cancelled` are accepted without a JSON-RPC reply; cancellation
+stops an in-flight handler without returning a false success. Tool names are
+wire-safe (`__` for `/`), retain
 their original name in discovery metadata, and dispatch through the existing
 handlers with project and use-case checks. Handlers that report failure or no
 recorded result return MCP tool errors (`isError: true`); direct-only VM tools
@@ -210,6 +213,18 @@ Projects live in the `vibe_projects` table (migration `6.5.49-vibe-projects`), r
 | `DELETE` | `/api/vibe/projects/:project_id` | Delete a project |
 
 Payload is a free-form JSONB pragma used by agents (deploy hints, hooks, manifest).
+
+Website projects may store a structured, allowlisted `site_config` object in the
+project payload (accepted directly on create/update as `site_config`, merged
+without replacing other payload fields). Supported fields are `redirects`
+(`from`, `to`, optional `status` 301/302/303/307/308 and `preserve_suffix`),
+`headers` (response header name → value), `cache` (path-scoped `Cache-Control`
+rules), `error_page` (relative 404 document such as `404.html`) and
+`spa_fallback` (`try_files` to `index.html`). Values are validated against
+strict character/path allowlists and rendered inside the managed Caddy block for
+both the public and test sites on publish, promote and rollback; unknown fields
+and unsafe Caddy syntax are rejected before the proxy is touched. Release swaps
+preserve the live `.well-known/` directory.
 
 Discovery failures are explicit (#3457): a 401 shows a sign-in action, any other
 403/503/malformed response shows Retry, and the last confirmed project selection

@@ -1,7 +1,6 @@
 "use strict";
 (function (window) {
   if (window.GBPhotosWallpapers) return;
-
   var WALLPAPERS = [
     { id: "default", key: "photos-wallpaper-default", fallback: "Default",
       css: "radial-gradient(ellipse at 12% 0%, var(--id-accent-soft) 0%, transparent 55%), radial-gradient(ellipse at 88% 8%, var(--id-accent-glow) 0%, transparent 50%), linear-gradient(165deg, var(--id-paper) 0%, color-mix(in srgb, var(--id-paper) 92%, var(--id-accent)) 55%, color-mix(in srgb, var(--id-paper) 85%, var(--id-ink)) 100%)" },
@@ -36,7 +35,6 @@
     { id: "coral", key: "photos-wallpaper-coral", fallback: "Coral",
       css: "radial-gradient(ellipse at 20% 80%, color-mix(in srgb, var(--palette-ff5f57) 40%, transparent) 0%, transparent 50%), radial-gradient(ellipse at 80% 20%, color-mix(in srgb, var(--palette-f5a882) 35%, transparent) 0%, transparent 50%), linear-gradient(160deg, var(--palette-fff4ec) 0%, var(--palette-ffd8c2) 45%, var(--palette-f5a882) 100%)" }
   ];
-
   var WALL_KEY = "gb-wallpaper";
   var OWNER_KEY = "gb-wallpaper-owner";
   var USER_PREFIX = "gb-photos-wallpaper:";
@@ -45,7 +43,6 @@
   var fit = false;
   var previewId = "default";
   var photoUrls = {};
-
   function t(key, fallback, params) {
     var raw = window.gbT ? window.gbT(key, fallback, params) : fallback;
     if (!params) return raw;
@@ -53,12 +50,15 @@
       return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : "";
     });
   }
-
   function logError(error, where) {
     if (window.gbLogError) window.gbLogError(error, where);
     else if (window.console && console.error) console.error(where, error);
   }
-
+  function pruneRetainedUrls() {
+    if (window.GBPhotosMedia && typeof window.GBPhotosMedia.pruneRetainedUrls === "function") {
+      window.GBPhotosMedia.pruneRetainedUrls();
+    }
+  }
   function userScope() {
     try {
       if (window.GBAuthGuard && typeof window.GBAuthGuard.getUser === "function") {
@@ -75,7 +75,6 @@
     } catch (e) {   }
     return "anonymous";
   }
-
   function authorized() {
     try {
       if (window.GBAuthGuard && typeof window.GBAuthGuard.isAuthenticated === "function" &&
@@ -86,20 +85,16 @@
     } catch (e) { logError(e, "photos-auth"); }
     return false;
   }
-
   function userKey() { return USER_PREFIX + userScope(); }
   function find(id) {
     return WALLPAPERS.filter(function (w) { return w.id === id; })[0] || WALLPAPERS[0];
   }
   function label(item) { return t(item.key, item.fallback); }
-
   function storedWallpaper() {
     try { return localStorage.getItem(WALL_KEY) || "default"; }
     catch (e) { logError(e, "photos-wallpaper-read"); return "default"; }
   }
-
   function photoKey() { return PHOTO_KEY + ":" + userScope(); }
-
   function readPhoto() {
     try {
       var raw = localStorage.getItem(photoKey());
@@ -113,7 +108,6 @@
     previous.owner = userScope();
     try { localStorage.setItem(PREV_KEY, JSON.stringify(previous)); } catch (e) { logError(e, "photos-wallpaper-previous"); }
   }
-
   function readPrevious() {
     var raw;
     try { raw = localStorage.getItem(PREV_KEY); } catch (e) { logError(e, "photos-wallpaper-previous"); return null; }
@@ -125,33 +119,27 @@
       return previous;
     } catch (e) { logError(e, "photos-wallpaper-previous"); return null; }
   }
-
   function clearPrevious() {
     try { localStorage.removeItem(PREV_KEY); } catch (e) { logError(e, "photos-wallpaper-previous"); }
   }
-
   function undoVisible(visible) {
     ["photosWallpaperUndo", "photosLbUndo"].forEach(function (id) {
       var button = document.getElementById(id); if (button) button.hidden = !visible;
     });
   }
-
   function cachePhotoUrl(path, url) { if (path) photoUrls[String(path)] = String(url || ""); }
-
   function photoUrl(photo) {
     if (photo && photo.url) return Promise.resolve(photo.url);
     if (photo && photoUrls[photo.path]) return Promise.resolve(photoUrls[photo.path]);
     if (photo && photo.path && window.GBPhotos && typeof window.GBPhotos.blobUrlFor === "function") {
-      return window.GBPhotos.blobUrlFor(photo.path, photo.name);
+      return window.GBPhotos.blobUrlFor(photo.path, photo.name, "wallpaper");
     }
     return Promise.reject(new Error("photo-unavailable"));
   }
-
   function currentPreference() {
     var photo = readPhoto();
     return photo ? { kind: "photo", photo: photo } : { kind: "builtin", id: storedWallpaper() === "photo" ? "default" : storedWallpaper() };
   }
-
   function paintPhoto(photo) {
     if (!document.body || !document.body.style) return;
     document.body.style.backgroundImage = "url(\"" + photo.url + "\")";
@@ -160,7 +148,6 @@
     document.body.style.backgroundRepeat = "no-repeat";
     document.body.setAttribute("data-wallpaper", "photo");
   }
-
   function clearPhotoPaint() {
     if (!document.body || !document.body.style) return;
     document.body.style.backgroundImage = "";
@@ -168,7 +155,6 @@
     document.body.style.backgroundPosition = "";
     document.body.style.backgroundRepeat = "";
   }
-
   function applyWallpaper(id, opts) {
     var item = find(id);
     if (!item || item.id !== id || !authorized()) return false;
@@ -187,6 +173,7 @@
     if (!opts || !opts.skipPrevious) rememberPrevious(previous);
     if (!opts || !(opts.quiet || opts.skipPrevious)) undoVisible(true);
     clearPhotoPaint();
+    pruneRetainedUrls();
     if (document.body && document.body.setAttribute) document.body.setAttribute("data-wallpaper", item.id);
     try {
       window.dispatchEvent(new CustomEvent("gb-wallpaper-changed", { detail: { name: item.id } }));
@@ -198,7 +185,6 @@
       : t("photos-wallpaper-applied", "Background set to { $name }.", { name: label(item) }));
     return true;
   }
-
   function writePhotoPreference(stored) {
     try {
       localStorage.setItem(photoKey(), JSON.stringify(stored));
@@ -211,7 +197,6 @@
       return false;
     }
   }
-
   function commitPhoto(photo, opts) {
     if (!photo || !photo.path || !authorized()) return false;
     var previous = currentPreference();
@@ -232,10 +217,12 @@
     if (url) {
       cachePhotoUrl(stored.path, url);
       paintPhoto({ url: url, fit: stored.fit, position: stored.position });
+      pruneRetainedUrls();
     } else {
       photoUrl(photo).then(function (resolved) {
         cachePhotoUrl(stored.path, resolved);
         paintPhoto({ url: resolved, fit: stored.fit, position: stored.position });
+        pruneRetainedUrls();
       }).catch(function (e) {
         logError(e, "photos-wallpaper-photo-restore");
         setStatus(t("photos-wallpaper-photo-missing",
@@ -251,12 +238,10 @@
     }
     return true;
   }
-
   function setPhoto(photo, opts) {
     if (!photo || !photo.url) return false;
     return commitPhoto(photo, opts);
   }
-
   function undoLast() {
     if (!authorized()) return false;
     var previous = readPrevious();
@@ -271,14 +256,12 @@
     }
     return ok;
   }
-
   function setStatus(message, isError) {
     var status = document.getElementById("photosWallpaperStatus");
     if (!status) return;
     status.textContent = message || "";
     status.classList.toggle("is-error", Boolean(isError));
   }
-
   function updatePreview() {
     var canvas = document.getElementById("photosWallpaperCanvas");
     var name = document.getElementById("photosWallpaperName");
@@ -297,7 +280,6 @@
     if (fitBtn) fitBtn.setAttribute("aria-pressed", fit ? "true" : "false");
     renderActive();
   }
-
   function renderActive() {
     var grid = document.getElementById("photosWallpaperGrid");
     if (!grid) return;
@@ -311,13 +293,11 @@
       btn.setAttribute("aria-current", applied ? "true" : "false");
     });
   }
-
   function preview(id) {
     previewId = find(id).id;
     updatePreview();
     setStatus(t("photos-wallpaper-selected", "Previewing { $name }.", { name: label(find(previewId)) }));
   }
-
   function renderGrid() {
     var grid = document.getElementById("photosWallpaperGrid");
     if (!grid) return;
@@ -342,7 +322,6 @@
       grid.appendChild(btn);
     });
   }
-
   function restoreForUser() {
     if (!authorized()) return;
     var scope = userScope();
@@ -367,7 +346,6 @@
         { name: label(find(mine)) }));
     }
   }
-
   function bindRestore() {
     if (bindRestore.bound || typeof window.addEventListener !== "function") return;
     bindRestore.bound = true;
@@ -385,21 +363,20 @@
       }
     });
   }
-
   function restorePhoto() {
     var photo = readPhoto();
     if (!photo || !authorized()) return;
     if (!window.GBPhotos || typeof window.GBPhotos.blobUrlFor !== "function") return;
-    window.GBPhotos.blobUrlFor(photo.path, photo.name).then(function (url) {
+    window.GBPhotos.blobUrlFor(photo.path, photo.name, "wallpaper").then(function (url) {
       cachePhotoUrl(photo.path, url);
       paintPhoto({ url: url, fit: photo.fit, position: photo.position });
+      pruneRetainedUrls();
     }).catch(function (e) {
       logError(e, "photos-wallpaper-photo-restore");
       setStatus(t("photos-wallpaper-photo-missing",
         "Your saved photo is unavailable. Choose another image."), true);
     });
   }
-
   function init() {
     var grid = document.getElementById("photosWallpaperGrid");
     if (!grid || grid.dataset.gbWallpaperInit === "1") return;
@@ -430,7 +407,6 @@
     restorePhoto();
     setStatus(t("photos-wallpaper-selected", "Previewing { $name }.", { name: label(find(previewId)) }));
   }
-
   function activePhotoUrl() {
     var photo = readPhoto();
     return photo && photo.path && photoUrls[photo.path] ? photoUrls[photo.path] : "";
