@@ -532,3 +532,20 @@ integrations-banking-consent-status = 동의: { $status }
 integrations-banking-last-verified = 최근 검증된 동기화: { $when }
 integrations-banking-never-verified = 아직 검증되지 않음
 integrations-banking-no-account = 승인된 계좌 없음
+
+# Category labels, availability and action states (#4385)
+integrations-category-featured = 추천
+integrations-category-llm = LLM 제공업체
+integrations-category-productivity = 생산성
+integrations-category-developer = 개발자
+integrations-category-startups = 스타트업
+integrations-category-small-business = 중소기업
+integrations-category-finance = 금융
+integrations-category-social-messaging = 소셜 및 메시징
+integrations-category-lifestyle = 라이프스타일
+integrations-availability-ready = 어시스턴트에서 사용 가능
+integrations-availability-partial = 부분 구현: { $total }개 중 { $implemented }개 작업 구현됨
+integrations-availability-unconfigured = 구성되지 않음
+integrations-availability-unsupported = 지원되지 않음
+integrations-availability-unavailable = 사용할 수 없음
+integrations-action-unavailable = 사용할 수 없음

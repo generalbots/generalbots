@@ -416,14 +416,8 @@
             }
         });
         namespace.renderConnectedLoading(root);
-        try {
-            var deepLink = new URLSearchParams(window.location.search || "");
-            if (deepLink.get("tab") === "files" || deepLink.get("provider")) {
-                namespace.setTab(root, "files", false);
-            } else if (deepLink.get("tab") === "jobs" || deepLink.get("job")) {
-                namespace.setTab(root, "jobs", false);
-            }
-        } catch (ignore) { /* no URL API */ }
+        namespace.applyExploreDeepLink(root, state);
+        namespace.installExploreDeepLink(root);
         namespace.loadCatalog(root);
         namespace.fetchContext(root).then(function () { namespace.loadConnected(root); });
     }

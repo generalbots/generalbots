@@ -158,6 +158,14 @@
 
                 const pathParts = window.location.pathname.split('/');
                 const pathName = pathParts[1] || '';
+                const routeParams = {};
+                try {
+                    const routeQuery = new URLSearchParams(window.location.search);
+                    ["category", "provider", "transaction_id", "account_id", "statement_id", "platform_id", "period", "file_key", "view", "tab", "job"].forEach(function (key) {
+                        var value = routeQuery.get(key);
+                        if (value !== null && value !== "") routeParams[key] = value;
+                    });
+                } catch (e) {   }
                 let routeName = pathName === 'sources' ? 'integrations' : pathName;
                 const SUITE_APP_ROUTES = new Set(['chat', 'browser', 'terminal', 'drive', 'docs', 'sheet', 'slides', 'paper', 'notepad', 'notes', 'minutes', 'tasks', 'mail', 'calendar', 'meet', 'research', 'learn', 'analytics', 'dashboards', 'monitoring', 'governance', 'people', 'xrm', 'tickets', 'billing', 'products', 'video', 'player', 'canvas', 'social', 'project', 'goals', 'workspace', 'designer', 'vibe', 'integrations', 'erp', 'fraud', 'attendant', 'banking', 'biometry', 'brazil', 'campaigns', 'database', 'desktop', 'email', 'handoff', 'hr', 'itsm', 'kyc', 'lists', 'o365', 'plan', 'plugins', 'pos', 'retail', 'tax', 'timeclock', 'tools', 'vision', 'sources', 'settings', 'about', 'assistant', 'audit', 'automations', 'calculator', 'clock', 'editor', 'jukebox', 'memory', 'photos', 'recycle', 'snapshot', 'store', 'timer', 'weather', 'widgets']);
                 var allApps = (window.__GBWindowManager && window.__GBWindowManager.APPS_REGISTRY) || [];
@@ -173,15 +181,25 @@
                       : null);
                 // #3533 — path routes resolve through the same resolver as deep
                 // links, so they focus or open the registered app instead of a
-                // blank shell.
+                // blank shell. #4385 — general /banking maps to Integrations ->
+                // Banking while record-specific /banking?transaction_id=... keeps
+                // the legacy reconciliation app and parameters.
                 const compat = window.__GBWindowManager;
                 if (compat && typeof compat.resolveAppId === "function" && routeName) {
-                    const resolvedRoute = compat.resolveAppId(routeName, {}, "route");
+                    const resolvedRoute = compat.resolveAppId(routeName, routeParams, "route");
                     if (resolvedRoute && resolvedRoute.status !== "unknown") {
                         routeName = resolvedRoute.id;
+                        Object.keys(resolvedRoute.params || {}).forEach(function (key) { routeParams[key] = resolvedRoute.params[key]; });
                         routeApp = (window.APPS_REGISTRY || []).find(
                             (app) => app.id === resolvedRoute.id,
-                        ) || allApps.find((app) => app.id === resolvedRoute.id) || routeApp;
+                        ) || allApps.find((app) => app.id === resolvedRoute.id) ||
+                          (SUITE_APP_ROUTES.has(resolvedRoute.id)
+                              ? {
+                                  id: resolvedRoute.id,
+                                  title: resolvedRoute.id.charAt(0).toUpperCase() + resolvedRoute.id.slice(1),
+                                  hxGet: resolvedRoute.url || ("/suite/" + resolvedRoute.id + "/" + resolvedRoute.id + ".html"),
+                                }
+                              : routeApp);
                     }
                 }
                 const staticShell = pathName === 'suite' || pathName === 'auth';
@@ -282,6 +300,7 @@
                             };
                         }
                         const initialApp = routeApp || defaultEntry;
+                        window.__gbAppParams__ = Object.assign({}, window.__gbAppParams__ || {}, routeParams || {});
                         var bootAttempts = 0;
                         var bootApp = async function () {
                             bootAttempts += 1;

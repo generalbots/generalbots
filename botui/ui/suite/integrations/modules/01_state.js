@@ -16,6 +16,7 @@
         "startups",
         "small_business",
         "finance",
+        "banking",
         "social_messaging",
         "lifestyle"
     ];
@@ -173,7 +174,10 @@
             auth: auth,
             actions: actions,
             action_count: Number.isFinite(count) ? count : actions.length,
-            llm_available: source.llm_available === true
+            llm_available: source.llm_available === true,
+            adapter_present: source.adapter_present === true,
+            adapter_action_count: Number(source.adapter_action_count) || 0,
+            banking: source.banking && typeof source.banking === "object" ? source.banking : null
         };
     };
 
@@ -205,7 +209,7 @@
                 categories.push({
                     value: value,
                     label: typeof category === "string" ? namespace.titleCase(category) : namespace.text(category.label || category.name, namespace.titleCase(value)),
-                    count: typeof category === "object" && Number.isFinite(Number(category.count)) ? Number(category.count) : providerCount
+                    count: providerCount
                 });
             }
             return categories;
@@ -233,7 +237,11 @@
         if (!Array.isArray(payload.providers)) {
             throw new Error("Catalog providers are unavailable");
         }
-        var providers = payload.providers.map(namespace.normalizeProvider);
+        var byId = {};
+        payload.providers.map(namespace.normalizeProvider).forEach(function (provider) {
+            byId[provider.id.toLowerCase()] = provider;
+        });
+        var providers = Object.keys(byId).map(function (key) { return byId[key]; });
         return {
             providers: providers,
             categories: normalizeCategories(payload.categories, providers),
@@ -271,7 +279,10 @@
                     granted_scopes: Array.isArray(record.granted_scopes)
                         ? record.granted_scopes.filter(function (scope) { return typeof scope === "string"; })
                         : [],
-                    visibility: namespace.text(record.visibility, "")
+                    visibility: namespace.text(record.visibility, ""),
+                    banking_consent: record.banking_consent && typeof record.banking_consent === "object"
+                        ? record.banking_consent : null,
+                    last_verified_sync: namespace.text(record.last_verified_sync || record.last_verified_at || record.last_sync_at || record.last_verified_sync_at || (record.banking_consent && (record.banking_consent.last_verified_sync || record.banking_consent.last_verified_at)), "")
                 };
             })
             .filter(function (row) { return row.id; });
@@ -362,7 +373,17 @@
         }
         var id = provider.id || provider;
         return state.connectors.find(function (row) {
-            return row.provider_slug === id && row.status !== "revoked";
+            if (row.provider_slug !== id) return false;
+            var status = String(row.status || "").trim().toLowerCase();
+            if (["active", "connected", "healthy", "ok", "ready"].indexOf(status) === -1) return false;
+            var consent = row.banking_consent;
+            if (consent) {
+                var consentState = String(consent.status || "").trim().toLowerCase();
+                if (consentState && ["active", "connected", "granted", "authorized", "ok", "ready"].indexOf(consentState) === -1) {
+                    return false;
+                }
+            }
+            return true;
         }) || null;
     };
 

@@ -214,6 +214,82 @@
         namespace.loadConnected(root);
     };
 
+    function providerByDeepLink(state, providerId) {
+        var needle = String(providerId || "").trim().toLowerCase();
+        if (!needle || !state || !state.providerMap) return "";
+        var found = "";
+        state.providerMap.forEach(function (provider, id) {
+            if (!found && (String(id).toLowerCase() === needle || String(provider && provider.id || "").toLowerCase() === needle)) {
+                found = provider && provider.id ? provider.id : id;
+            }
+        });
+        return found;
+    }
+
+    namespace.applyExploreDeepLink = function (root, state) {
+        var app = window.__gbAppParams__ || {};
+        var category = "", provider = "", tab = "", job = "";
+        try {
+            var url = new URLSearchParams(window.location.search || "");
+            category = url.get("category") || "";
+            provider = url.get("provider") || "";
+            tab = url.get("tab") || "";
+            job = url.get("job") || "";
+        } catch (ignore) { /* no URL API */ }
+        category = String(category || app.category || "").trim();
+        if (category) {
+            state.category = category;
+            state.exploreTouched = true;
+        }
+        provider = String(provider || app.provider || "").trim();
+        if (provider) {
+            state.deepLinkProvider = provider;
+        }
+        tab = tab || app.tab || "";
+        job = job || app.job || "";
+        if (tab === "files" || provider === "gdrive" || provider === "onedrive" || provider === "sharepoint") {
+            setTab(root, "files", false);
+        } else if (tab === "jobs" || job) {
+            setTab(root, "jobs", false);
+        }
+    };
+
+    namespace.openDeepLinkProvider = function (root, state) {
+        var provider = state.deepLinkProvider;
+        if (!provider) return;
+        var resolved = providerByDeepLink(state, provider);
+        if (!resolved) return;
+        state.deepLinkProvider = "";
+        if (typeof namespace.openDetails === "function") {
+            namespace.openDetails(root, resolved);
+        }
+    };
+
+    namespace.installExploreDeepLink = function (root) {
+        function onDeepLink(event) {
+            var detail = event && event.detail ? event.detail : {};
+            var appId = String(detail.appId || "");
+            if (appId && appId !== "integrations" && appId.indexOf("integrations-") !== 0) return;
+            var params = detail.params && typeof detail.params === "object" ? detail.params : {};
+            var state = namespace.getState(root);
+            if (!state) return;
+            if (params.category) {
+                state.category = String(params.category).trim();
+                state.exploreTouched = true;
+                namespace.renderExplore(root);
+            }
+            if (params.provider) {
+                state.deepLinkProvider = String(params.provider).trim();
+                namespace.openDeepLinkProvider(root, state);
+            }
+        }
+        if (typeof namespace.listenRoot === "function") {
+            namespace.listenRoot(root, document, "gb:deep-link", onDeepLink);
+        } else {
+            document.addEventListener("gb:deep-link", onDeepLink);
+        }
+    };
+
     namespace.loadCatalog = async function (root) {
         var state = namespace.getState(root);
         state.catalogRequest += 1;
@@ -242,6 +318,7 @@
             }
             namespace.renderExplore(root);
             announce(root, "Integration catalog loaded");
+            namespace.openDeepLinkProvider(root, state);
             openAfterOauth(root, state);
         } catch (error) {
             if (requestId === state.catalogRequest) {

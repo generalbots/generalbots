@@ -13,8 +13,8 @@ pub use types::{CatalogResponse, LlmAction, LlmProviderSummary, ProviderItem};
 use axum::Router;
 
 use types::{
-    ActionTemplate, CatalogTotals, Category, CategorySummary, ProviderAction, ProviderSeed,
-    ProviderSource, Status,
+    ActionTemplate, BankingProfile, CatalogTotals, Category, CategorySummary, ProviderAction,
+    ProviderSeed, ProviderSource, Status,
 };
 
 pub fn register<S: Clone + Send + Sync + 'static>(router: Router<S>) -> Router<S> {
@@ -98,6 +98,28 @@ fn derived_status_of(seed: &ProviderSeed) -> Status {
     derived_status(seed, implemented, adapter_present)
 }
 
+const WISE_ACCOUNT_TYPES: &[&str] = &["balance"];
+const BUSINESS_BANK_ACCOUNT_TYPES: &[&str] = &["business_checking", "business_savings"];
+
+/// #4385 — expose the same banking policy vocabulary the consent and feed
+/// layers enforce, without copying provider metadata into the frontend.
+fn banking_profile(provider_id: &str) -> Option<BankingProfile> {
+    let info = botintegrations::banking_core::provider_info(provider_id)?;
+    let account_types = if info.slug == "wise" {
+        WISE_ACCOUNT_TYPES
+    } else {
+        BUSINESS_BANK_ACCOUNT_TYPES
+    };
+    Some(BankingProfile {
+        read_only: true,
+        environments: info.environments,
+        regions: info.regions,
+        currencies: info.currencies,
+        account_types,
+        read_actions: info.read_actions,
+    })
+}
+
 fn expand(seed: &ProviderSeed) -> ProviderItem {
     let actions: Vec<ProviderAction> = seed
         .actions
@@ -125,6 +147,7 @@ fn expand(seed: &ProviderSeed) -> ProviderItem {
         status: derived_status(seed, implemented, adapter_present),
         priority: seed.priority,
         source: ProviderSource::SeededHardcoded,
+        banking: banking_profile(seed.id),
         module: seed.module,
         official_docs: seed.official_docs,
         credentials_url: credentials::credential_page(seed.id),
@@ -148,10 +171,11 @@ fn query_matches(seed: &ProviderSeed, query: &str) -> bool {
         return true;
     }
     let provider_haystack = format!(
-        "{} {} {}",
+        "{} {} {} {}",
         seed.id,
         seed.name.to_lowercase(),
-        seed.category.as_str()
+        seed.category.as_str(),
+        seed.category.label().to_lowercase()
     );
     provider_haystack.contains(&normalized)
         || seed.actions.iter().any(|action| {
@@ -185,12 +209,24 @@ fn matching_seeds(
         .collect()
 }
 
+/// Unique providers in the visible catalog, in declaration order. Operator
+/// overrides add rows with a stable id; every count and category strip iterates
+/// this list so one provider can never be counted or rendered twice.
+fn unique_seeds(seeds: Vec<&'static ProviderSeed>) -> Vec<&'static ProviderSeed> {
+    let mut seen = std::collections::HashSet::new();
+    seeds
+        .into_iter()
+        .filter(|seed| seen.insert(seed.id.to_ascii_lowercase()))
+        .collect()
+}
+
 pub fn search(
     query: Option<&str>,
     category: Option<&str>,
     status: Option<&str>,
 ) -> CatalogResponse {
-    let providers: Vec<ProviderItem> = matching_seeds(query, category, status)
+    let visible = unique_seeds(providers::all());
+    let providers: Vec<ProviderItem> = unique_seeds(matching_seeds(query, category, status))
         .into_iter()
         .map(expand)
         .collect();
@@ -204,9 +240,9 @@ pub fn search(
     let categories = Category::ALL
         .into_iter()
         .filter_map(|catalog_category| {
-            let count = providers
+            let count = visible
                 .iter()
-                .filter(|provider| provider.category == catalog_category)
+                .filter(|seed| seed.category == catalog_category)
                 .count();
             (count > 0).then_some(CategorySummary {
                 id: catalog_category.as_str(),

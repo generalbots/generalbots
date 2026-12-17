@@ -3,6 +3,86 @@
 (function (namespace) {
     namespace.providersUrl = "/api/apps/integrations/providers";
 
+    function tr(key, fallback, params) {
+        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    }
+
+    namespace.categoryKey = function (value) {
+        return "integrations-category-" + String(value || "").trim().toLowerCase().replace(/_/g, "-");
+    };
+
+    namespace.categoryLabel = function (value, fallback) {
+        var id = String(value || "").trim();
+        var label = namespace.text(fallback, namespace.titleCase(id, "Other"));
+        return typeof window.gbT === "function"
+            ? window.gbT(namespace.categoryKey(id), label)
+            : label;
+    };
+
+    namespace.providerIsAvailable = function (provider) {
+        var status = String(provider && provider.status || "").toLowerCase();
+        if (status === "unsupported" || status === "planned") return false;
+        var implemented = (provider && Array.isArray(provider.actions) ? provider.actions : [])
+            .filter(function (action) { return action && action.implemented === true; }).length;
+        return implemented > 0 || provider.llm_available === true;
+    };
+
+    namespace.availability = function (provider) {
+        var actions = provider && Array.isArray(provider.actions) ? provider.actions : [];
+        var implemented = actions.filter(function (action) { return action && action.implemented === true; }).length;
+        var total = actions.length || (provider && provider.action_count) || 0;
+        var status = String(provider && provider.status || "").toLowerCase();
+        var method = String(provider && provider.auth && provider.auth.method || "").toLowerCase();
+        if (status === "unsupported" || method === "unsupported") {
+            return { label: tr("integrations-availability-unsupported", "Unsupported"), className: "is-unavailable" };
+        }
+        if (status === "planned" || (implemented === 0 && !provider.llm_available && provider.module === "Core")) {
+            return { label: tr("integrations-availability-unavailable", "Unavailable"), className: "is-planned" };
+        }
+        if (provider.llm_available || implemented > 0) {
+            if (total > 0 && implemented < total) {
+                return {
+                    label: tr("integrations-availability-partial", "Partial: { $implemented } of { $total } actions implemented", {
+                        implemented: implemented, total: total
+                    }),
+                    className: "is-partial"
+                };
+            }
+            return { label: tr("integrations-availability-ready", "Available to assistants"), className: "is-ready" };
+        }
+        return { label: tr("integrations-availability-unconfigured", "Not configured"), className: "is-planned" };
+    };
+
+    namespace.bankingConnectionMeta = function (row) {
+        var providerSlug = String(row && row.provider_slug || "").trim().toLowerCase();
+        var isBanking = ["wise", "pluggy", "plaid", "truelayer"].indexOf(providerSlug) !== -1;
+        var consent = row && row.banking_consent;
+        if (!consent || typeof consent !== "object") {
+            if (!isBanking) return "";
+            consent = {};
+        }
+        var rawAccounts = Array.isArray(consent.masked_accounts) ? consent.masked_accounts
+            : (Array.isArray(consent.accounts) ? consent.accounts : []);
+        var accounts = rawAccounts.filter(function (account) { return typeof account === "string" && account.trim(); });
+        var accountText = accounts.length
+            ? accounts.join(", ")
+            : tr("integrations-banking-no-account", "No authorized account");
+        var consentValue = consent.status || consent.consent_status || "";
+        var consentState = tr("integrations-banking-consent-status", "Consent: { $status }", {
+            status: consentValue
+                ? namespace.titleCase(consentValue, tr("integrations-availability-unavailable", "Unavailable"))
+                : tr("integrations-availability-unavailable", "Unavailable")
+        });
+        var verifiedAt = row.last_verified_sync || row.last_verified_at || row.last_sync_at ||
+            row.last_verified_sync_at || consent.last_verified_sync || consent.last_verified_at || "";
+        var lastVerified = verifiedAt
+            ? tr("integrations-banking-last-verified", "Last verified sync: { $when }", { when: verifiedAt })
+            : tr("integrations-banking-never-verified", "Not verified yet");
+        return '<span class="integrations-cell-subtext" data-banking-consent>' +
+            namespace.escapeHtml(tr("integrations-banking-masked-accounts", "Masked accounts") + ": " + accountText + " · " + consentState + " · " + lastVerified) +
+            '</span>';
+    };
+
     namespace.sourceKind = function (value) {
         var kind = String(value === null || value === undefined ? "" : value).trim().toLowerCase();
         if (kind === "seeded:hardcoded" || kind === "seeded" || kind === "hardcoded" || kind === "seed") {

@@ -183,6 +183,14 @@
     background: var(--integrations-success);
 }
 
+.integrations-app .integrations-availability.is-partial::before {
+    background: var(--integrations-warning);
+}
+
+.integrations-app .integrations-availability.is-unavailable::before {
+    background: var(--integrations-error);
+}
+
 .integrations-app .integrations-card-link {
     color: var(--integrations-accent);
     font-size: var(--text-2xs);

@@ -43,7 +43,6 @@ const PREVIEW_7_0: &[&str] = &[
     "approvals",
     "attendant",
     "automations",
-    "banking",
     "campaigns",
     "designer",
     "fraud",
@@ -87,8 +86,10 @@ const REGISTRY_ONLY: &[&str] = &[
 /// #3377 — Minutes lives inside Meet's meeting details; the id stays so an
 /// authorized deep link (and the Minutes tab) still opens it.
 /// #3378 — Preview is contextual (it opens a specific file), never a
-/// launcher entry.
-const INTERNAL_7_0: &[&str] = &["minutes", "preview"];
+/// launcher entry. #4385 — Banking's legacy reconciliation page is reached
+/// only by a record deep link; general Banking opens the Integrations
+/// category.
+const INTERNAL_7_0: &[&str] = &["minutes", "preview", "banking"];
 
 /// #3436 — the Office "Events" tile is really the admin event-stream
 /// console. Only an administrator launcher lists it.

@@ -300,6 +300,11 @@
     color: var(--integrations-error);
 }
 
+.integrations-app .integrations-run-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
 /* Action runner (#939 wave) */
 .integrations-run-button {
     margin-left: 0.35rem;

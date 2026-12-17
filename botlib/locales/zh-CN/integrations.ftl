@@ -532,3 +532,20 @@ integrations-banking-consent-status = 同意：{ $status }
 integrations-banking-last-verified = 上次已验证同步：{ $when }
 integrations-banking-never-verified = 尚未验证
 integrations-banking-no-account = 没有已授权账户
+
+# Category labels, availability and action states (#4385)
+integrations-category-featured = 精选
+integrations-category-llm = LLM 提供商
+integrations-category-productivity = 生产力
+integrations-category-developer = 开发者
+integrations-category-startups = 初创企业
+integrations-category-small-business = 小型企业
+integrations-category-finance = 金融
+integrations-category-social-messaging = 社交与消息
+integrations-category-lifestyle = 生活方式
+integrations-availability-ready = 助手可用
+integrations-availability-partial = 部分可用：已实现 { $total } 个操作中的 { $implemented } 个
+integrations-availability-unconfigured = 未配置
+integrations-availability-unsupported = 不支持
+integrations-availability-unavailable = 不可用
+integrations-action-unavailable = 不可用

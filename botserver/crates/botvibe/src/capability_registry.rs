@@ -6,7 +6,7 @@
 //! instead of a hardcoded prompt list. Capabilities are pure data built
 //! from [`ToolDescriptor`]s, keeping this module free of runtime state.
 
-use crate::tool_executor::{ToolCategory, ToolDescriptor};
+use crate::tool_executor::{ToolCategory, ToolDescriptor, ToolSource};
 use crate::types::VibeUseCase;
 use serde::{Deserialize, Serialize};
 
@@ -71,6 +71,44 @@ pub fn build_capabilities(tools: &[ToolDescriptor]) -> Vec<Capability> {
             });
         }
     }
+    let mut remote_servers: std::collections::BTreeMap<&str, Vec<&ToolDescriptor>> =
+        std::collections::BTreeMap::new();
+    for tool in tools {
+        if tool.category != ToolCategory::Mcp {
+            continue;
+        }
+        if let ToolSource::Mcp { server, .. } = &tool.schema.source {
+            remote_servers.entry(server.as_str()).or_default().push(tool);
+        }
+    }
+    for (server, server_tools) in remote_servers {
+        for use_case in ALL_USE_CASES {
+            let scoped: Vec<&ToolDescriptor> = server_tools
+                .iter()
+                .copied()
+                .filter(|tool| {
+                    tool.schema.allowed_use_cases.is_empty()
+                        || tool.schema.allowed_use_cases.contains(&use_case)
+                })
+                .collect();
+            if scoped.is_empty() {
+                continue;
+            }
+            let mut names: Vec<String> =
+                scoped.iter().map(|tool| tool.schema.name.clone()).collect();
+            names.sort();
+            let requires_approval = scoped.iter().any(|tool| tool.schema.requires_approval);
+            capabilities.push(Capability {
+                id: format!("mcp/{server}/{}", use_case_str(use_case)),
+                title: format!("MCP: {server}"),
+                description: format!("External MCP tools from server '{server}'"),
+                category: ToolCategory::Mcp,
+                use_cases: vec![use_case],
+                tools: names,
+                requires_approval,
+            });
+        }
+    }
     capabilities.sort_by(|a, b| a.id.cmp(&b.id));
     capabilities
 }
@@ -113,6 +151,7 @@ fn category_title(category: ToolCategory) -> &'static str {
         ToolCategory::File => "File operations",
         ToolCategory::Analysis => "Analysis",
         ToolCategory::Code => "Code intelligence",
+        ToolCategory::Mcp => "External MCP",
     }
 }
 
@@ -125,6 +164,7 @@ fn category_description(category: ToolCategory) -> &'static str {
         ToolCategory::File => "Reads, writes and organizes files",
         ToolCategory::Analysis => "Runs analysis and insight generation over data",
         ToolCategory::Code => "Answers questions about the code from a pre-built symbol graph",
+        ToolCategory::Mcp => "Tools provided by an enabled external MCP server",
     }
 }
 
@@ -139,6 +179,7 @@ impl ToolCategory {
             Self::File => "file",
             Self::Analysis => "analysis",
             Self::Code => "code",
+            Self::Mcp => "mcp",
         }
     }
 }
@@ -161,6 +202,7 @@ mod tests {
                 parameters: serde_json::json!({"type": "object", "properties": {}}),
                 requires_approval,
                 allowed_use_cases: use_cases,
+                source: ToolSource::Local,
             },
             category,
         }

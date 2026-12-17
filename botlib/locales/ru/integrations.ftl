@@ -532,3 +532,20 @@ integrations-banking-consent-status = Согласие: { $status }
 integrations-banking-last-verified = Последняя проверенная синхронизация: { $when }
 integrations-banking-never-verified = Ещё не проверено
 integrations-banking-no-account = Нет авторизованных счетов
+
+# Category labels, availability and action states (#4385)
+integrations-category-featured = Избранное
+integrations-category-llm = LLM-провайдеры
+integrations-category-productivity = Продуктивность
+integrations-category-developer = Разработка
+integrations-category-startups = Стартапы
+integrations-category-small-business = Малый бизнес
+integrations-category-finance = Финансы
+integrations-category-social-messaging = Социальные сети и мессенджеры
+integrations-category-lifestyle = Образ жизни
+integrations-availability-ready = Доступно ассистентам
+integrations-availability-partial = Частично: реализовано { $implemented } из { $total } действий
+integrations-availability-unconfigured = Не настроено
+integrations-availability-unsupported = Не поддерживается
+integrations-availability-unavailable = Недоступно
+integrations-action-unavailable = Недоступно

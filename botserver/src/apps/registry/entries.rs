@@ -382,7 +382,10 @@ pub(super) fn entries() -> Vec<AppDefinition> {
             keywords: "human resources employees",
             icon: "<path d=\"M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M23 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/>",
         }),
-        app(AppSpec {
+        // #4385 — the standalone reconciliation view stays compiled and
+        // deep-linkable for existing record links, but Banking discovery lives
+        // in Integrations -> Explore so no second launcher tile is advertised.
+        app_internal(AppSpec {
             id: "banking",
             title: "Banking",
             category: "business",

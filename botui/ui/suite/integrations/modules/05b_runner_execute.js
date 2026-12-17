@@ -133,6 +133,10 @@
             var action = actionFor(provider, actionKey);
             if (!action) return;
             event.preventDefault();
+            if (action.implemented !== true) {
+                namespace.announce(root, t("integrations-action-unavailable", "Unavailable"));
+                return;
+            }
             toggleRunner(article, actionKey, normalizeParams(action), providerSlug);
             return;
         }
@@ -212,6 +216,7 @@
         var runButton = article && article.querySelector("[data-run-action]");
         if (!article || !runButton) return;
         event.preventDefault();
+        if (runButton.disabled || runButton.dataset.planned === "true") return;
         execute(article, runButton.dataset.providerSlug || "", runButton.dataset.runAction || "", form)
             .catch(function (err) {
                 console.warn("[integrations-runner] unexpected execute failure", err);

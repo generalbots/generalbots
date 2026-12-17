@@ -22,6 +22,10 @@
     widgets: { app: "clock" },
   };
 
+  var BANKING_RECORD_PARAMS = ["transaction_id", "account_id", "statement_id", "platform_id", "view", "period"];
+  var BANKING_SAFE_PARAMS = ["category", "provider", "transaction_id", "account_id", "statement_id",
+    "platform_id", "view", "period", "tab", "job", "file_key"];
+
   var unmatchedAppIds = [];
 
   function registryEntry(id) {
@@ -61,6 +65,32 @@
     if (!raw) {
       reportUnmatchedAppId("", surface);
       return { id: "", params: next, status: "unknown", from: raw };
+    }
+    // #4385 — a general Banking shortcut opens the Banking category in
+    // Integrations; only a record-specific Banking link keeps the legacy
+    // reconciliation view. Only an allowlist of navigation parameters is kept
+    // so credentials, tokens or balances can never enter route state.
+    if (raw === "banking") {
+      var safeParams = {};
+      Object.keys(next).forEach(function (key) {
+        var value = next[key];
+        if (BANKING_SAFE_PARAMS.indexOf(key) !== -1 &&
+            value !== undefined && value !== null && String(value).trim() !== "") {
+          safeParams[key] = value;
+        }
+      });
+      var hasRecordTarget = Object.keys(safeParams).some(function (key) {
+        return BANKING_RECORD_PARAMS.indexOf(key) !== -1;
+      });
+      if (!hasRecordTarget) {
+        return {
+          id: "integrations",
+          params: Object.assign({}, safeParams, { category: "banking" }),
+          status: "host-only",
+          from: raw,
+        };
+      }
+      return { id: "banking", params: safeParams, status: "registered", from: raw };
     }
     var hostOnly = HOST_ONLY_ROUTES[raw];
     if (hostOnly) {

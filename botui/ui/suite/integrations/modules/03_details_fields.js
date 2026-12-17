@@ -203,9 +203,11 @@
                 actionPill(action.requires_approval === true ? "Approval required" : "No approval", "") +
                 actionPill(action.implemented === true ? "Implemented" : "Planned", action.implemented === true ? "is-must" : "") +
                 actionPill(namespace.providerSourceLabel(action.source), sourceClass(action.source));
+            var usable = action.implemented === true;
             var runButton = '<button class="integrations-button integrations-button-subtle integrations-run-button" type="button" data-run-action="' +
                 namespace.escapeHtml(action.name) + '" data-provider-slug="' + namespace.escapeHtml(provider.id) + '"' +
-                (action.implemented === true ? '' : ' data-planned="true"') + '>Run</button>';
+                (usable ? '' : ' disabled aria-disabled="true" data-planned="true" title="' + namespace.escapeHtml(t("integrations-action-unavailable", "Unavailable")) + '"') + '>' +
+                namespace.escapeHtml(usable ? "Run" : t("integrations-action-unavailable", "Unavailable")) + '</button>';
             var detailParts = params.map(function (param) {
                 var name = namespace.text(param.name || param.key, "parameter");
                 var type = namespace.text(param.type, "value");
@@ -221,6 +223,27 @@
                 (detailParts ? '<details class="integrations-action-details"><summary>Parameters and surfaces</summary><div class="integrations-param-list">' + detailParts + '</div></details>' : '') +
                 '</article>';
         }).join("") + '</div>';
+    }
+
+    function renderBankingSection(provider) {
+        var profile = provider && provider.banking && typeof provider.banking === "object" ? provider.banking : null;
+        if (!profile) return "";
+        var regions = Array.isArray(profile.regions) ? profile.regions.join(", ") : "";
+        var accountTypes = Array.isArray(profile.account_types)
+            ? profile.account_types.map(function (value) { return namespace.titleCase(value, String(value)); }).join(", ")
+            : "";
+        var readActions = Array.isArray(profile.read_actions) ? profile.read_actions : [];
+        var unspecified = t("integrations-banking-not-specified", "Not specified");
+        var permissions = readActions.length ? readActions.join(", ") : t("integrations-banking-no-permissions", "No read permissions declared");
+        return '<section class="integrations-detail-section" data-banking-profile>' +
+            '<div class="integrations-detail-section-head"><h4>' + namespace.escapeHtml(t("integrations-banking-profile-title", "Banking access")) + '</h4>' +
+            '<span>' + namespace.escapeHtml(t("integrations-banking-read-only", "Read-only")) + '</span></div>' +
+            '<dl class="integrations-detail-meta">' +
+            '<div><dt>' + namespace.escapeHtml(t("integrations-banking-location", "Supported location")) + '</dt><dd>' + namespace.escapeHtml(regions || unspecified) + '</dd></div>' +
+            '<div><dt>' + namespace.escapeHtml(t("integrations-banking-account-types", "Account types")) + '</dt><dd>' + namespace.escapeHtml(accountTypes || unspecified) + '</dd></div>' +
+            '<div><dt>' + namespace.escapeHtml(t("integrations-banking-permissions", "Read permissions")) + '</dt><dd>' + namespace.escapeHtml(permissions) + '</dd></div>' +
+            '</dl><p class="integrations-readonly-note">' +
+            namespace.escapeHtml(t("integrations-banking-safety-note", "Opening details or changing filters never starts consent, import, payment or transfer.")) + '</p></section>';
     }
 
     function providerMark(provider) {
@@ -381,6 +404,7 @@
         renderGuidance: renderGuidance,
         renderSetupSteps: renderSetupSteps,
         renderActions: renderActions,
+        renderBankingSection: renderBankingSection,
         fieldSource: fieldSource,
         normalizeField: normalizeField,
         canStoreCredentials: canStoreCredentials,

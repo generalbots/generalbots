@@ -9,6 +9,8 @@ pub struct ToolSchema {
     pub parameters: serde_json::Value,
     pub requires_approval: bool,
     pub allowed_use_cases: Vec<VibeUseCase>,
+    #[serde(default)]
+    pub source: ToolSource,
 }
 
 impl ToolSchema {
@@ -19,6 +21,7 @@ impl ToolSchema {
             parameters: serde_json::json!({"type": "object", "properties": {}}),
             requires_approval: false,
             allowed_use_cases: Vec::new(),
+            source: ToolSource::Local,
         }
     }
 
@@ -37,6 +40,12 @@ impl ToolSchema {
     #[must_use]
     pub fn with_use_cases(mut self, cases: Vec<VibeUseCase>) -> Self {
         self.allowed_use_cases = cases;
+        self
+    }
+
+    #[must_use]
+    pub fn with_source(mut self, source: ToolSource) -> Self {
+        self.source = source;
         self
     }
 }
@@ -59,6 +68,22 @@ pub enum ToolCategory {
     /// #1486 — code intelligence over the project's pre-built code graph
     /// (CodeGraph): symbol lookup, call paths and blast radius.
     Code,
+    /// #4345 — tools discovered from an enabled external MCP server.
+    Mcp,
+}
+
+/// Where a tool comes from. Local tools live in the built-in Vibe registry;
+/// external tools are scoped to the selected project's linked bot and are
+/// never allowed to overwrite a local command (#4345).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ToolSource {
+    #[default]
+    Local,
+    Mcp {
+        server: String,
+        tool: String,
+    },
 }
 
 pub type ToolFuture = std::pin::Pin<Box<dyn std::future::Future<Output = VibeToolResult> + Send>>;

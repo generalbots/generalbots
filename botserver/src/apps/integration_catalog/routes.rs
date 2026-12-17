@@ -38,11 +38,40 @@ async fn catalog(Query(filters): Query<CatalogQuery>) -> Json<Value> {
         filters.status.as_deref(),
     );
     let mut value = serde_json::to_value(base).unwrap_or_else(|_| json!({}));
-    // #2346 — operator providers are part of the catalog immediately after
-    // an editor save; no restart or recompile is required.
+    // #2346/#4385 — operator providers are part of the catalog immediately
+    // after an editor save; no restart or recompile is required. Merge by
+    // stable id so an override can never collide with the seeded card.
     if let Ok(extra) = provider_store::list() {
-        if let Some(Value::Array(providers)) = value.get_mut("providers") {
-            providers.extend(extra);
+        let merged_count = match value.get_mut("providers") {
+            Some(Value::Array(providers)) => {
+                let mut seen: std::collections::HashSet<String> = providers
+                    .iter()
+                    .filter_map(|provider| provider.get("id").and_then(Value::as_str))
+                    .map(str::to_ascii_lowercase)
+                    .collect();
+                for provider in extra {
+                    let id = provider
+                        .get("id")
+                        .or_else(|| provider.get("provider_id"))
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_ascii_lowercase();
+                    if id.is_empty() || !seen.insert(id) {
+                        continue;
+                    }
+                    providers.push(provider);
+                }
+                Some(providers.len())
+            }
+            _ => None,
+        };
+        if let Some(count) = merged_count {
+            if let Some(object) = value.as_object_mut() {
+                object.insert("provider_count".to_string(), json!(count));
+                if let Some(Value::Object(totals)) = object.get_mut("totals") {
+                    totals.insert("providers".to_string(), json!(count));
+                }
+            }
         }
     }
     Json(value)

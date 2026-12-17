@@ -532,3 +532,20 @@ integrations-banking-consent-status = Consentement : { $status }
 integrations-banking-last-verified = Dernière synchronisation vérifiée : { $when }
 integrations-banking-never-verified = Pas encore vérifié
 integrations-banking-no-account = Aucun compte autorisé
+
+# Category labels, availability and action states (#4385)
+integrations-category-featured = En vedette
+integrations-category-llm = Fournisseurs LLM
+integrations-category-productivity = Productivité
+integrations-category-developer = Développeur
+integrations-category-startups = Startups
+integrations-category-small-business = Petites entreprises
+integrations-category-finance = Finance
+integrations-category-social-messaging = Social et messagerie
+integrations-category-lifestyle = Style de vie
+integrations-availability-ready = Disponible pour les assistants
+integrations-availability-partial = Partiel : { $implemented } sur { $total } actions implémentées
+integrations-availability-unconfigured = Non configuré
+integrations-availability-unsupported = Non pris en charge
+integrations-availability-unavailable = Indisponible
+integrations-action-unavailable = Indisponible

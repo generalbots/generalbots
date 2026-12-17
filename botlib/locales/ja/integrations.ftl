@@ -532,3 +532,20 @@ integrations-banking-consent-status = 同意: { $status }
 integrations-banking-last-verified = 最終検証済み同期: { $when }
 integrations-banking-never-verified = まだ検証されていません
 integrations-banking-no-account = 承認された口座はありません
+
+# Category labels, availability and action states (#4385)
+integrations-category-featured = おすすめ
+integrations-category-llm = LLMプロバイダー
+integrations-category-productivity = 生産性
+integrations-category-developer = 開発者
+integrations-category-startups = スタートアップ
+integrations-category-small-business = 中小企業
+integrations-category-finance = 金融
+integrations-category-social-messaging = ソーシャル・メッセージング
+integrations-category-lifestyle = ライフスタイル
+integrations-availability-ready = アシスタントで利用可能
+integrations-availability-partial = 一部実装: { $total } 件中 { $implemented } 件のアクションを実装
+integrations-availability-unconfigured = 未設定
+integrations-availability-unsupported = 非対応
+integrations-availability-unavailable = 利用不可
+integrations-action-unavailable = 利用不可
