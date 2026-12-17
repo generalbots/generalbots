@@ -130,7 +130,7 @@ pub fn build_env(storage: ReminderStorage) -> RemindersEnv {
         editor_panel: None,
         panel_parent_none: false,
     };
-    env.reconcile(NOW);
+    env.reminder_reconcile(NOW);
     env
 }
 

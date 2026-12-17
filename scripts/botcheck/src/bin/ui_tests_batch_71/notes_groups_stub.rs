@@ -42,7 +42,7 @@ pub fn seed_store() -> Storage {
     Rc::new(RefCell::new(StorageData { map, fail: false }))
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Group {
     pub id: String,
     pub name: String,

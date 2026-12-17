@@ -1,5 +1,6 @@
 use super::pos_quantity_model::{PosModel, RECOVERY_KEY};
 use super::support::{require_absent, require_locale_key_line, require_text, suite};
+use serde_json::Value;
 
 #[test]
 fn invalid_quantities_keep_line_total_recovery_and_announce() {

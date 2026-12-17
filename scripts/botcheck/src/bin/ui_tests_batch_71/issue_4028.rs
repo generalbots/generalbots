@@ -1,6 +1,7 @@
 use super::notepad_export_model::{
     NotepadExport, NotepadOptions, EXPORT_KEYS, MIDDLE, NOTE_TEXT, OTHER_NOTE,
 };
+use super::notepad_export_types::ARTICLE;
 use super::support::{require_locale_key, require_text, suite};
 
 #[test]
