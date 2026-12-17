@@ -100,11 +100,7 @@ impl PeopleStore {
     }
 
     fn find_contact(&self, id: &str) -> Option<Person> {
-        for contact in self
-            .directory_all
-            .iter()
-            .chain(self.contacts.iter())
-        {
+        for contact in self.contacts.iter().chain(self.directory_all.iter()) {
             if contact.id == id {
                 return Some(contact.clone());
             }
