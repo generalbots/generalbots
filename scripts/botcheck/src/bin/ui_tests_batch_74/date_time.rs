@@ -206,7 +206,7 @@ pub fn wall_to_utc_ms(
         if let Some(found) = solve_wall(shifted, year, month, day, hour, minute, timezone) {
             return (found, true);
         }
-        let shifted_hour = hour + add;
+        let shifted_hour = hour + add as u32;
         let shifted_target = days_from_civil(year, month, day) * DAY_MS
             + shifted_hour as i64 * HOUR_MS
             + minute as i64 * MINUTE_MS;

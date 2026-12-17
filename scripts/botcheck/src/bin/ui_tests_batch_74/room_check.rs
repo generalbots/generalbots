@@ -23,9 +23,9 @@ pub fn split_calendars(calendars: &[Room]) -> (Vec<Room>, Vec<Room>) {
             continue;
         }
         if is_room(calendar) {
-            rooms.push(calendar.clone());
+            rooms.push((*calendar).clone());
         } else {
-            participants.push(calendar.clone());
+            participants.push((*calendar).clone());
         }
     }
     (rooms, participants)

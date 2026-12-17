@@ -162,7 +162,7 @@ fn calendar_slot_race_and_draft_recheck() {
 
     let retried = race.save();
     assert_eq!(retried, Some(5), "retrying rechecks the draft again");
-    let created = race.resolve_check(5, slots(iso(15, 0), iso(16, 0)), 1);
+    let created = race.resolve_check(5, &slots(iso(15, 0), iso(16, 0)), 1);
     assert_eq!(created, Some(6), "a free window proceeds to create the event");
     assert_eq!(
         race.request(6).map(|request| request.url.as_str()),

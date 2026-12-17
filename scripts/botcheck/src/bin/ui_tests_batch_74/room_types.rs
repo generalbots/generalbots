@@ -1,3 +1,4 @@
+#[derive(Clone, Debug)]
 pub struct Room {
     pub id: String,
     pub name: String,
@@ -142,7 +143,7 @@ pub struct Outcome {
 }
 
 impl Outcome {
-    fn simple(status: &str, reason: &str) -> Self {
+    pub(super) fn simple(status: &str, reason: &str) -> Self {
         Self {
             status: status.to_string(),
             reason: reason.to_string(),

@@ -128,7 +128,7 @@ fn subtotal_entry_count(rows: &[&str], row_depth: usize) -> usize {
             let prefix = parts[..depth].join("\0");
             let count = seen.entry(prefix.clone()).or_insert(0);
             *count += 1;
-            if Some(count) == totals.get(&prefix) {
+            if Some(*count) == totals.get(&prefix).copied() {
                 entries += 1;
             }
         }
