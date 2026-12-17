@@ -8219,9 +8219,10 @@ mod signoff {
                 return 2;
             }
         };
-        let result = evaluate(&bundle, Some(today));
+        let migration = migrate_record(&bundle);
+        let result = evaluate(&migration.record, Some(today));
         finish_run(
-            &bundle,
+            &migration.record,
             &result,
             today,
             parsed.json,
