@@ -8,12 +8,9 @@
 <link rel="stylesheet" href="/suite/goals/goals-hierarchy.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-alerts.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-review.css?v=2" />
+<link rel="stylesheet" href="/suite/goals/goals-commitments.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-kr-panel.css?v=1" />
-<!-- =============================================================================
-     GOALS APP - OKR (Objectives & Key Results) Management
-     Respects Theme Manager - No hardcoded theme
-     #3254 — keyboard shortcuts, focus order and the screen-reader contract.
-     ============================================================================= -->
+<link rel="stylesheet" href="/suite/goals/goals-growth-plan.css?v=1" />
 <div class="gb-app goals-app" data-gb-app="goals">
     <aside class="goals-sidebar" aria-label="Goals" data-i18n-aria-label="goals-title">
         <div class="sidebar-header">
@@ -69,14 +66,12 @@
                 <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
                 <span data-i18n="goals-alignment">Alignment</span>
             </button>
-            <button
-                class="sidebar-btn"
-                type="button"
-                hx-post="/api/goals/ai/suggest"
-                hx-target="#goals-modal"
-                hx-swap="innerHTML"
-            >
-                <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg></span>
+            <button class="sidebar-btn" id="goals-plan-from-goal-btn" type="button">
+                <span class="btn-icon" aria-hidden="true">✦</span>
+                <span data-i18n="goals-plan-from-goal">Plan from a goal</span>
+            </button>
+            <button class="sidebar-btn" id="goals-ai-suggest-btn" type="button">
+                <span class="btn-icon" aria-hidden="true">✦</span>
                 <span data-i18n="goals-ai-suggestions">AI Suggestions</span>
             </button>
         </div>
@@ -425,6 +420,7 @@
 <script src="/suite/goals/modules/17d_followup_view.js?v=1"></script>
 <script src="/suite/goals/modules/17c_review_followup.js?v=1"></script>
 <script src="/suite/goals/modules/19_kr_history.js?v=1"></script>
+<script src="/suite/goals/modules/20_commitments.js?v=1"></script>
 <script src="/suite/chat/chat-goals.js?v=2"></script>
 <script src="/suite/goals/modules/15a_autotask_consent.js?v=1"></script>
 <script src="/suite/goals/modules/15_autotask_wizard.js?v=3"></script>
@@ -443,5 +439,10 @@
 <script src="/suite/goals/modules/14d_objective_form.js?v=1"></script>
 <script src="/suite/goals/modules/15_alerts.js?v=1"></script>
 <script src="/suite/goals/modules/16_business_plan.js?v=1"></script>
+<script src="/suite/goals/modules/19b_ai_suggest.js?v=1"></script>
+<script src="/suite/goals/modules/20_growth_plan.js?v=1"></script>
+<script src="/suite/goals/modules/20b_growth_plan_view.js?v=1"></script>
+<script src="/suite/goals/modules/20c_growth_plan_draft.js?v=1"></script>
+<script src="/suite/goals/modules/20d_growth_plan_actions.js?v=1"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <script src="/suite/links/links.js?v=1"></script>

@@ -4,7 +4,7 @@
   "use strict";
 
   const G = window.__gbGoalsGrowthPlan = window.__gbGoalsGrowthPlan || {};
-  const { t } = app;
+  const { t, escapeHtml } = app;
   const STORAGE_KEY = "gb-goals-growth-plan";
 
   G.STORAGE_KEY = STORAGE_KEY;
@@ -160,6 +160,84 @@
   G.moneyText = function (value) {
     if (!value || !value.amount) return t("goals-plan-not-provided", "Not provided");
     return (value.currency ? String(value.currency) + " " : "") + String(value.amount);
+  };
+
+  G.initiativeCharterHtml = function (item, objectives) {
+    const title = escapeHtml(String(item.title || ""));
+    const why = item.why_needed ? '<p class="form-help">' +
+      escapeHtml(String(item.why_needed)) + "</p>" : "";
+    const keys = Array.isArray(item.key_result_keys) ? item.key_result_keys : [];
+    let titles = keys.slice();
+    if (Array.isArray(objectives)) {
+      objectives.forEach(function (objective) {
+        (objective.key_results || []).forEach(function (kr) {
+          if (keys.indexOf(kr.item_key) !== -1 && kr.title) {
+            titles[titles.indexOf(kr.item_key)] = kr.title;
+          }
+        });
+      });
+    }
+    const keyLine = '<p class="form-help"><strong>' +
+      escapeHtml(t("goals-plan-key-results", "Key results")) + ":</strong> " +
+      escapeHtml(titles.join(", ")) + "</p>";
+    const cost = '<p class="form-help"><strong>' +
+      escapeHtml(t("goals-plan-cost", "Cost to start")) + ":</strong> " +
+      escapeHtml(item.budget == null || item.budget === ""
+        ? t("goals-plan-not-provided", "Not provided")
+        : String(item.budget)) +
+      "</p>";
+    const whenParts = [item.start_date, item.finish_date].filter(Boolean).map(String);
+    const when = '<p class="form-help"><strong>' +
+      escapeHtml(t("goals-plan-when", "When it contributes")) + ":</strong> " +
+      escapeHtml(whenParts.join(" → ")) + "</p>";
+    const infeasible = item.infeasible_reason ? '<p class="form-help">' +
+      escapeHtml(t("goals-plan-infeasible", "Cannot be delivered as proposed")) + ": " +
+      escapeHtml(String(item.infeasible_reason)) + "</p>" : "";
+    const link = String(item.project_deep_link || "");
+    const project = /^(app:\/\/|\/)/.test(link)
+      ? '<p><a href="' + escapeHtml(link) + '">' +
+        escapeHtml(t("goals-plan-open-project", "Open in Project")) + "</a></p>"
+      : "";
+    return "<div>" + title + why + keyLine + cost + when + infeasible + project + "</div>";
+  };
+
+  G.proposeInitiativesButtonHtml = function () {
+    return '<button type="button" class="btn-secondary" data-growth-plan-propose-initiatives>' +
+      escapeHtml(t("goals-plan-propose-initiatives",
+        "Create the projects needed to reach these goals")) +
+      "</button>";
+  };
+
+  G.proposeInitiatives = async function () {
+    if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    G.status(t("goals-plan-loading", "Loading the plan…"));
+    try {
+      const response = await fetch(
+        "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/initiatives/preview",
+        {
+          method: "POST",
+          headers: G.headers(),
+          credentials: "same-origin",
+          body: JSON.stringify({ pinned_item_keys: [], excluded_item_keys: [], existing_projects: [] }),
+        }
+      );
+      if (!response.ok) {
+        G.status(G.errorMessage(await G.readError(response)));
+        return;
+      }
+      const preview = await response.json();
+      if (preview && Array.isArray(preview.initiatives)) {
+        G.currentDraft.initiatives = preview.initiatives;
+      }
+      if (preview && Array.isArray(preview.work_items) && preview.work_items.length) {
+        G.currentDraft.work_items = preview.work_items;
+      }
+      G.renderDraft(G.currentDraft);
+      G.status(t("goals-plan-initiatives-ready",
+        "Proposed initiatives are ready. Nothing has been created yet."));
+    } catch (error) {
+      G.status(G.errorMessage(null));
+    }
   };
 
   Object.assign(app, {

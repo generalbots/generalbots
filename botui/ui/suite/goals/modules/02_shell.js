@@ -160,7 +160,8 @@
     // fragment GET (`/api/ui/goals/business-plan` does not exist).
     // #3374 — the weekly review renders from `GET /api/goals/review` itself;
     // there is no `/api/ui/goals/review` fragment.
-    if (typeof htmx !== "undefined" && view !== "business-plan" && view !== "review") {
+    // #4294 — the growth plan reads its JSON draft and keeps plan/period/branch.
+    if (typeof htmx !== "undefined" && view !== "business-plan" && view !== "review" && view !== "growth-plan") {
       const viewContainer = document.getElementById("goals-content");
       if (viewContainer) {
         htmx.ajax("GET", `/api/ui/goals/${view}`, { target: viewContainer });
@@ -168,6 +169,9 @@
     }
     if (view === "business-plan" && typeof app.loadBusinessPlan === "function") {
       app.loadBusinessPlan();
+    }
+    if (view === "growth-plan" && typeof app.loadGrowthPlanDraft === "function") {
+      app.loadGrowthPlanDraft();
     }
 
     if (view === "runs") {

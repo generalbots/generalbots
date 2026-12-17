@@ -1,0 +1,243 @@
+// #4294 — editable growth-plan draft rendering and edit collection.
+(function (app) {
+  "use strict";
+
+  const { t, escapeHtml } = app;
+  const G = window.__gbGoalsGrowthPlan = window.__gbGoalsGrowthPlan || {};
+
+  function contributionsHtml(list) {
+    let html = '<section class="growth-plan-section"><h3>' +
+      escapeHtml(t("goals-plan-contributions", "Department contributions")) + "</h3>";
+    if (!list.length) {
+      return html + '<p class="form-help">' +
+        escapeHtml(t("goals-plan-empty-contributions",
+          "No departments were added because none were provided.")) + "</p></section>";
+    }
+    html += '<div class="growth-plan-list">';
+    list.forEach(function (item, index) {
+      html += '<div class="growth-plan-row" data-contribution-index="' + index + '">' +
+        '<strong>' + escapeHtml(String(item.unit_name || item.scope || "")) + "</strong>" +
+        '<label>' + escapeHtml(t("goals-plan-amount", "Amount")) +
+          '<input type="text" inputmode="decimal" data-contribution-field="amount" value="' +
+            escapeHtml(item.amount == null ? "" : String(item.amount)) + '" /></label>' +
+        '<label>' + escapeHtml(t("goals-plan-rationale", "Rationale")) +
+          '<input type="text" data-contribution-field="rationale" value="' +
+            escapeHtml(String(item.rationale || "")) + '" /></label>' +
+        "</div>";
+    });
+    return html + "</div></section>";
+  }
+
+  function initiativesHtml(list, objectives) {
+    let html = '<section class="growth-plan-section"><h3>' +
+      escapeHtml(t("goals-plan-initiatives", "Initiatives and projects")) + "</h3>" +
+      G.proposeInitiativesButtonHtml();
+    if (!list.length) {
+      return html + '<p class="form-help">' +
+        escapeHtml(t("goals-plan-empty-initiatives", "No initiatives yet.")) + "</p></section>";
+    }
+    html += '<div class="growth-plan-list">';
+    list.forEach(function (item) {
+      html += '<label class="growth-plan-check"><input type="checkbox" data-initiative-key="' +
+        escapeHtml(String(item.item_key || "")) + '"' + (item.included === false ? "" : " checked") + " />" +
+        G.initiativeCharterHtml(item, objectives) + "</label>";
+    });
+    return html + "</div></section>";
+  }
+
+  function workItemsHtml(list) {
+    let html = '<section class="growth-plan-section"><h3>' +
+      escapeHtml(t("goals-plan-work-items", "Work items and assignments")) + "</h3>";
+    if (!list.length) {
+      return html + '<p class="form-help">' +
+        escapeHtml(t("goals-plan-empty-work", "No work items yet.")) + "</p></section>";
+    }
+    html += '<div class="growth-plan-list">';
+    list.forEach(function (item, index) {
+      const assigned = item.assignment && item.assignment.user_id
+        ? String(item.assignment.user_id)
+        : t("goals-plan-unassigned", "Unassigned");
+      html += '<div class="growth-plan-row" data-work-index="' + index + '">' +
+        '<label>' + escapeHtml(t("goals-plan-work-title", "Work item")) +
+          '<input type="text" data-work-field="title" value="' +
+            escapeHtml(String(item.title || "")) + '" /></label>' +
+        '<span class="form-help">' + escapeHtml(assigned) + "</span>" +
+        "</div>";
+    });
+    return html + "</div></section>";
+  }
+
+  G.renderDraft = function (draft) {
+    const root = G.rootBody();
+    if (!root) return;
+    if (!draft || typeof draft !== "object") {
+      G.status(G.errorMessage(null));
+      return;
+    }
+    G.currentReadOnly = null;
+    G.currentDraft = draft;
+    G.saveSelection({
+      view: "growth-plan",
+      plan_id: draft.draft_id || "",
+      revision: draft.revision != null ? String(draft.revision) : "",
+      period: draft.period || "",
+      branch_id: draft.branch_id || "",
+      detail_unit: (draft.intent && draft.intent.detail_unit) || "",
+      currency: draft.currency || "",
+      mode: draft.status === "cancelled" ? "manual" : "",
+    });
+    if (draft.status === "read_only") {
+      G.renderReadOnly({
+        metric: (draft.intent && draft.intent.metric) || (draft.revenue && draft.revenue.metric),
+        period: draft.period,
+        currency: draft.currency,
+        baseline: draft.revenue && draft.revenue.baseline,
+        actual: draft.revenue && draft.revenue.absolute_target,
+        unresolved: draft.unresolved_inputs || [],
+      });
+      return;
+    }
+    if (draft.status === "cancelled") {
+      G.renderCancelled(draft);
+      return;
+    }
+    const intent = draft.intent || {};
+    const revenue = draft.revenue || {};
+    const provisional = revenue.provisional === true || !revenue.baseline ||
+      (Array.isArray(draft.unresolved_inputs) && draft.unresolved_inputs.some(function (item) {
+        return item && item.provisional_allowed && item.material;
+      }));
+    const degraded = draft.degraded;
+    let html = '<div class="growth-plan-draft">';
+    html += '<header class="growth-plan-head"><h3>' +
+      escapeHtml(String(intent.original_intent || "")) + "</h3>";
+    html += '<div class="growth-plan-badges">';
+    if (provisional) {
+      html += '<span class="growth-plan-badge growth-plan-badge-provisional">' +
+        escapeHtml(t("goals-plan-provisional",
+          "Provisional plan: baseline or scope is missing.")) + "</span>";
+    }
+    html += '<span class="growth-plan-badge">' +
+      escapeHtml(t("goals-plan-revision", "Revision")) + " " +
+      escapeHtml(String(draft.revision || 1)) + "</span></div></header>";
+    html += '<p class="growth-plan-notice">' + escapeHtml(t("goals-plan-no-live-records",
+      "Preview only: no objectives, projects, assignments, messages or AutoTasks are created before approval.")) + "</p>";
+    if (degraded && degraded.reason) {
+      html += '<div class="growth-plan-degraded" role="note"><p>' +
+        escapeHtml(G.degradedMessage(String(degraded.reason))) + "</p></div>";
+    }
+    html += '<dl class="growth-plan-summary">' +
+      G.summaryRow(t("goals-plan-metric", "Metric"),
+        G.humanValue(intent.metric || revenue.metric_label || revenue.metric)) +
+      G.summaryRow(t("goals-plan-change", "Relative change"),
+        G.humanValue(intent.relative_change_percent || revenue.requested_relative_change)) +
+      G.summaryRow(t("goals-plan-comparison-period", "Comparison period"),
+        G.humanValue(intent.comparison_period || revenue.comparison_period)) +
+      G.summaryRow(t("goals-plan-target-period", "Target period"),
+        G.humanValue(intent.target_period || draft.period)) +
+      G.summaryRow(t("goals-plan-scope", "Organizational scope"),
+        G.humanValue(intent.organizational_scope || revenue.entity_scope)) +
+      G.summaryRow(t("goals-plan-baseline", "Baseline"), G.moneyText(revenue.baseline)) +
+      G.summaryRow(t("goals-plan-target", "Target"), G.moneyText(revenue.absolute_target)) +
+      G.summaryRow(t("goals-plan-branch", "Branch"), G.humanValue(draft.branch_id)) +
+      G.summaryRow(t("goals-plan-period", "Period"), G.humanValue(draft.period)) +
+      "</dl>";
+    if (!revenue.baseline) {
+      html += '<p class="form-help">' + escapeHtml(t("goals-plan-baseline-missing",
+        "Baseline not provided; amounts stay provisional until you add an authorized source.")) + "</p>";
+    }
+    html += G.unresolvedHtml(draft.unresolved_inputs);
+    html += contributionsHtml(draft.contributions || []);
+    html += initiativesHtml(draft.initiatives || [], draft.objectives || []);
+    html += workItemsHtml(draft.work_items || []);
+    html += '<div class="growth-plan-refine">' +
+      '<label for="growth-plan-refine-input">' +
+        escapeHtml(t("goals-plan-refine-placeholder",
+          "Refine this plan, e.g. detail only Marketing or cancel")) +
+      "</label>" +
+      '<div class="form-row">' +
+        '<input id="growth-plan-refine-input" type="text" />' +
+        '<button type="button" class="btn-secondary" data-growth-plan-refine>' +
+          escapeHtml(t("goals-plan-refine", "Apply")) +
+        "</button>" +
+      "</div></div>";
+    html += '<div class="form-actions">' +
+      '<button type="button" class="btn-secondary" data-growth-plan-new>' +
+        escapeHtml(t("goals-plan-create", "Create editable plan")) + "</button>" +
+      '<button type="button" class="btn-secondary" data-growth-plan-cancel>' +
+        escapeHtml(t("goals-plan-cancel", "Cancel plan")) + "</button>" +
+      '<button type="button" class="btn-primary" id="growth-plan-save">' +
+        escapeHtml(t("goals-plan-save", "Save changes")) + "</button>" +
+      "</div>";
+    html += G.manualFallbackHtml();
+    html += "</div>";
+    root.innerHTML = html;
+    G.bindDraftEvents(root);
+  };
+
+  G.bindDraftEvents = function (root) {
+    const save = root.querySelector("#growth-plan-save");
+    if (save) save.addEventListener("click", function () { G.saveDraftEdits(); });
+    const refine = root.querySelector("[data-growth-plan-refine]");
+    if (refine) refine.addEventListener("click", function () { G.refineDraft(); });
+    const cancel = root.querySelector("[data-growth-plan-cancel]");
+    if (cancel) cancel.addEventListener("click", function () { G.cancelDraft(); });
+    const propose = root.querySelector("[data-growth-plan-propose-initiatives]");
+    if (propose) propose.addEventListener("click", function () { G.proposeInitiatives(); });
+    root.querySelectorAll("[data-growth-plan-new]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        G.clearSelection();
+        G.currentDraft = null;
+        G.renderForm();
+      });
+    });
+    root.querySelectorAll("[data-growth-plan-manual]").forEach(function (button) {
+      button.addEventListener("click", G.openManualFallback);
+    });
+  };
+
+  G.collectContributions = function () {
+    const root = G.rootBody();
+    if (!root || !G.currentDraft) {
+      return G.currentDraft ? G.currentDraft.contributions : [];
+    }
+    const base = Array.isArray(G.currentDraft.contributions) ? G.currentDraft.contributions : [];
+    return base.map(function (item, index) {
+      const row = root.querySelector('[data-contribution-index="' + index + '"]');
+      if (!row) return item;
+      const amount = row.querySelector('[data-contribution-field="amount"]');
+      const rationale = row.querySelector('[data-contribution-field="rationale"]');
+      const next = Object.assign({}, item);
+      if (amount) {
+        const value = String(amount.value || "").trim();
+        next.amount = value ? value : null;
+      }
+      if (rationale) next.rationale = String(rationale.value || "").trim();
+      return next;
+    });
+  };
+
+  G.collectWorkItems = function () {
+    const root = G.rootBody();
+    if (!root || !G.currentDraft) {
+      return G.currentDraft ? G.currentDraft.work_items : [];
+    }
+    const base = Array.isArray(G.currentDraft.work_items) ? G.currentDraft.work_items : [];
+    return base.map(function (item, index) {
+      const row = root.querySelector('[data-work-index="' + index + '"]');
+      const title = row ? row.querySelector('[data-work-field="title"]') : null;
+      if (!title) return item;
+      return Object.assign({}, item, { title: String(title.value || "").trim() });
+    });
+  };
+
+  G.collectIncludedInitiatives = function () {
+    const root = G.rootBody();
+    if (!root) return [];
+    const keys = [];
+    root.querySelectorAll("[data-initiative-key]").forEach(function (box) {
+      if (box.checked) keys.push(String(box.getAttribute("data-initiative-key") || ""));
+    });
+    return keys.filter(Boolean);
+  };
+})(window.__gbGoals = window.__gbGoals || {});

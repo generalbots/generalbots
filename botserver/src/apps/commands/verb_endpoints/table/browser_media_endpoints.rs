@@ -82,6 +82,23 @@ pub(super) static BROWSER_MEDIA_ENDPOINTS: &[VerbEndpoint] = &[
         &[("area", "context")],
         &[],
     ),
+    // #4294 — typed growth-plan draft and read-only revenue query bindings.
+    // goals.plan.draft posts the natural-language goal (or plan_id detail/cancel
+    // request) and gets the scoped draft_id/revision; the deep link opens Goals.
+    bind(
+        "goals.plan.draft",
+        "POST",
+        "/api/goals/growth-plan/draft",
+        &[],
+        &[],
+    ),
+    bind(
+        "goals.plan.revenue.query",
+        "GET",
+        "/api/goals/growth-plan/revenue/query",
+        &[("query", "question")],
+        &[],
+    ),
     // ——— #2039 — Jukebox (src/jukebox) ———
     bind(
         "jukebox.generate",

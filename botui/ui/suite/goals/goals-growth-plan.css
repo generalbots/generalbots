@@ -1,0 +1,195 @@
+/* #4294 — editable growth-plan preview inside Goals. */
+.growth-plan-body {
+  padding: 1rem 1.5rem 2rem;
+  overflow: auto;
+}
+
+.goals-plan-status {
+  margin: 0 1.5rem 0.5rem;
+  min-height: 1.2em;
+  color: var(--text-muted);
+  font-size: var(--id-text-sm);
+}
+
+.growth-plan-form,
+.growth-plan-draft {
+  max-width: 62rem;
+  padding: var(--id-space-5);
+  border: 1px solid var(--border-color);
+  border-radius: var(--id-radius-panel);
+  background: var(--id-surface-solid);
+}
+
+.growth-plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.growth-plan-head h3,
+.growth-plan-section h3,
+.growth-plan-unresolved h3,
+.growth-plan-degraded h3 {
+  margin: 0;
+  font-size: var(--id-text-md);
+}
+
+.growth-plan-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.growth-plan-badge {
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--id-radius-pill);
+  background: var(--id-fill);
+  color: var(--text-secondary);
+  font-size: var(--id-text-xs);
+  font-weight: 600;
+}
+
+.growth-plan-badge-provisional,
+.growth-plan-notice,
+.growth-plan-degraded {
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+}
+
+.growth-plan-notice,
+.growth-plan-degraded {
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--id-radius-sm);
+  font-size: var(--id-text-sm);
+}
+
+.growth-plan-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.growth-plan-meta {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--id-radius-sm);
+  background: var(--bg-primary);
+}
+
+.growth-plan-meta dt {
+  color: var(--text-muted);
+  font-size: var(--id-text-xs);
+  text-transform: uppercase;
+}
+
+.growth-plan-meta dd {
+  margin: 0.15rem 0 0;
+  color: var(--text-primary);
+  font-size: var(--id-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.growth-plan-unresolved,
+.growth-plan-section {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.growth-plan-unresolved ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--text-secondary);
+  font-size: var(--id-text-sm);
+}
+
+.growth-plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.growth-plan-row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(8rem, 1fr);
+  gap: 0.5rem 0.75rem;
+  align-items: end;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--id-radius-sm);
+}
+
+.growth-plan-row label,
+.growth-plan-refine label,
+.growth-plan-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: var(--text-secondary);
+  font-size: var(--id-text-xs);
+}
+
+.growth-plan-row input,
+.growth-plan-refine input,
+.growth-plan-form input,
+.growth-plan-form textarea {
+  width: 100%;
+  padding: var(--id-space-2) var(--id-space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--id-radius-sm);
+  background: var(--gb-field);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.growth-plan-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: var(--id-text-sm);
+}
+
+.growth-plan-refine {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.growth-plan-refine .form-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.growth-plan-degraded {
+  margin-top: 1rem;
+}
+
+.growth-plan-degraded p {
+  margin: 0 0 0.5rem;
+}
+
+.goals-ai-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.goals-ai-card {
+  padding: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--id-radius-sm);
+  background: var(--bg-primary);
+}
+
+.goals-ai-card h4,
+.goals-ai-card h5 {
+  margin: 0 0 0.35rem;
+}

@@ -68,7 +68,7 @@ names the remaining UI limits honestly.
 | Goal runs | Available | A real run executes a repository program or a metric source, writes `source=auto` check-ins, supports `interval` or `cron`, pause/resume/stop/tick and a database-backed checkpoint ledger. |
 | Autopilot badges | Available | ✋ manual, ⚡ running, ⏸ paused, ⚠ failing, ✓ completed across Goals surfaces. |
 | Conversational AutoTask authoring | Available | `goals.authorize_automation` drafts a BASIC program; the consent card shows the code and Approve binds the run. The Runs tab offers the same pipeline as a wizard. |
-| AI suggestions | Available | `POST /api/goals/ai/suggest` asks the configured model and returns a draft with provenance; a typed refusal is returned when no model is available. |
+| AI suggestions | Available | `POST /api/goals/ai/suggest` asks the configured model and returns a draft with provenance; the sidebar button renders the typed JSON draft and typed refusals, falling back to manual objective creation. |
 | Templates | Available | `GET/POST /api/goals/templates`, edit/delete on the row, `POST …/apply` copies the skeleton into a period. |
 | Comments and activity feed | Available | `okr_comments` and `okr_activity_log` back `GET/POST /api/goals/comments` and `GET /api/goals/activity`. |
 | Import and export | Available | `POST /api/goals/import` (dry-run default, idempotent, `undo_token`), `POST /api/goals/import/undo`, `GET /api/goals/export` (JSON round-trip or flat CSV). |
@@ -99,13 +99,31 @@ previous value with a new audited row. A run only updates the key result
 automatically when the consent card granted that measurement policy; otherwise
 the owner reviews every measured change.
 
+### Growth plan
+
+**Plan from a goal** turns a growth request such as “aumente o faturamento em 30%”
+or “increase revenue by 30%” into one editable cross-department draft in the
+**Growth plan** view. The preview shows the interpreted metric, relative change,
+comparison and target periods, organizational scope, provisional baseline when
+absent, unresolved inputs, department contributions, initiatives and work items.
+It is editable and preview-only: approval and publication are separate actions,
+so opening or saving the draft creates no objectives, projects, assignments,
+messages or active AutoTasks. The same draft accepts detail refinements such as
+“detalhe apenas Marketing” and cancellation by `plan_id`; read-only questions
+such as “quanto faturamos?” use the revenue query and write nothing. The
+selected draft, revision, period, branch and unit survive reloads and app
+switches through the Goals deep link (`tab=growth-plan&plan_id=…`).
+
 ## Goals via chat
 
 The command catalog exposes the module to the same agent used by Chat and
 WhatsApp: `goals.okrs.list`, `goals.objective.create`,
 `goals.key_result.check_in` and `goals.authorize_automation`. The last one is
 the conversational AutoTask door: the model drafts the program, the answer
-carries the consent card, and approval is the only write.
+carries the consent card, and approval is the only write. Growth planning uses
+typed commands: `goals.plan.draft` returns the scoped `draft_id`/revision and
+opens the Growth plan view, while `goals.plan.revenue.query` answers read-only
+revenue questions. Simple objective creation stays on `goals.objective.create`.
 
 ---
 
@@ -132,6 +150,9 @@ carries the consent card, and approval is the only write.
 | `/api/goals/links` | GET / POST / DELETE | Goal picker links on suite activities |
 | `/api/goals/alert-rules` · `/alerts` · `/alerts/evaluate` · `/digest` | GET / PUT / POST | Alerts and digest |
 | `/api/goals/ai/suggest` | POST | Model-backed objective suggestion |
+| `/api/goals/growth-plan/draft` | POST | Typed growth-plan draft, detail or cancel request |
+| `/api/goals/growth-plan/:draft_id` | GET / PUT | Read or edit the editable growth-plan preview |
+| `/api/goals/growth-plan/revenue/query` | GET | Read-only revenue query (writes nothing) |
 | `/api/goals/runs` | GET / POST | List and start a run |
 | `/api/goals/runs/:id` | GET | Run status |
 | `/api/goals/runs/:id/checkpoints` | GET | Run ledger |

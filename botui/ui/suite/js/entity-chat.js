@@ -678,6 +678,13 @@
             "Find the missing meeting details",
             "Suggest a safe next step"
         ],
+        goals: [
+            t("entity-chat-goals-breakdown", "Break down this goal into projects and tasks"),
+            t("entity-chat-goals-initiatives", "Create initiatives for this goal"),
+            t("entity-chat-goals-assign", "Assign the work for this goal"),
+            t("entity-chat-goals-objective", "Create a simple objective"),
+            t("entity-chat-goals-revenue", "How much did we bill?")
+        ],
         meet: [
             "Summarize this selected excerpt",
             "List the decisions with timestamps",
@@ -695,12 +702,12 @@
             "Summarize the selected task"
         ],
         project: [
-            "Explain the impact of this delay",
-            "List dependencies for this task",
-            "Summarize the selected milestone",
-            "Draft a status update",
-            "Suggest a test for this change",
-            "Show what is still unknown"
+            t("project-intake-suggest-schedule", "Build a schedule with AI"),
+            t("project-intake-suggest-allocate", "Allocate a team"),
+            t("project-intake-suggest-delay", "Explain a delay"),
+            t("project-intake-suggest-deadline", "Compare a revised deadline"),
+            t("project-intake-suggest-overloaded", "Who is overloaded?"),
+            t("project-intake-suggest-missing", "Show what is missing before publishing")
         ],
         analytics: [
             "Explain this selected variation",

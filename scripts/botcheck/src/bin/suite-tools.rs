@@ -36,6 +36,9 @@ mod vault_tests;
 #[path = "suite_tools/goals_4217_tests.rs"]
 mod goals_4217_tests;
 #[cfg(test)]
+#[path = "suite_tools/goals_4294_tests.rs"]
+mod goals_4294_tests;
+#[cfg(test)]
 #[path = "suite_tools/qa_4357_4361_tests.rs"]
 mod qa_4357_4361_tests;
 #[cfg(test)]
