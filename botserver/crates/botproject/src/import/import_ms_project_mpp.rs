@@ -175,6 +175,7 @@ impl ProjectImportService {
         };
 
         let mut tasks = Vec::new();
+        let mut warnings = Vec::new();
         let mut stats = ImportStats {
             tasks_imported: 0,
             tasks_skipped: 0,
@@ -307,6 +308,31 @@ impl ProjectImportService {
             }
         }
 
+        // #4276 — disclose unsupported combination rules before the imported
+        // plan is applied; the warnings travel with the import result.
+        for task in &tasks {
+            let manual = task.meta.task_mode == Some(TaskMode::Manual)
+                || (task.meta.task_mode.is_none() && task.is_manual == Some(true));
+            let has_constraint = matches!(
+                task.meta.constraint_type,
+                Some(value) if value != TaskConstraintType::AsSoonAsPossible
+            );
+            if manual && (has_constraint || !task.dependencies.is_empty()) {
+                warnings.push(ImportWarning {
+                    code: "SCHEDULE_COMBINATION_UNSUPPORTED".to_string(),
+                    message: format!(
+                        "Task '{}' is manually scheduled; its stored dates are preserved and its constraint/link rules are not applied automatically.",
+                        task.name
+                    ),
+                    source_element: Some(format!("Task {}", task.wbs)),
+                    suggested_action: Some(
+                        "Switch the task to auto scheduled to let links and constraints move it."
+                            .to_string(),
+                    ),
+                });
+            }
+        }
+
         let duration = start.elapsed().as_millis() as u64;
         stats.import_duration_ms = duration;
 
@@ -315,7 +341,7 @@ impl ProjectImportService {
             tasks,
             resources: Vec::new(),
             assignments: Vec::new(),
-            warnings: Vec::new(),
+            warnings,
             errors: Vec::new(),
             stats,
         })

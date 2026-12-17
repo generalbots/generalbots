@@ -253,13 +253,33 @@ pub fn mpp_save_preflight(
     );
     let cost_ids = collect(&|task| task.fixed_cost.is_some());
     push_field(&mut fields, "fixed_cost", "task", cost_ids.len(), cost_ids);
-    let manual_ids = collect(&|task| task.is_manual.is_some());
+    let manual_ids = collect(&|task| {
+        task.is_manual.is_some()
+            || task.meta.task_mode.is_some()
+            || task.meta.constraint_type.is_some()
+            || task.meta.constraint_date.is_some()
+            || task.meta.deadline.is_some()
+    });
     push_field(
         &mut fields,
         "task_mode",
         "task",
         manual_ids.len(),
         manual_ids,
+    );
+    let constraint_ids = collect(&|task| {
+        matches!(
+            task.meta.constraint_type,
+            Some(value) if value != TaskConstraintType::AsSoonAsPossible
+        ) || task.meta.constraint_date.is_some()
+            || task.meta.deadline.is_some()
+    });
+    push_field(
+        &mut fields,
+        "task_constraints",
+        "task",
+        constraint_ids.len(),
+        constraint_ids,
     );
 
     let resource_calendars = resources
@@ -343,6 +363,7 @@ mod tests {
             status_date: None,
             revision: 0,
             baselines: Vec::new(),
+            reporting_publications: Vec::new(),
         }
     }
 

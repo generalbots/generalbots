@@ -27,6 +27,7 @@ fn project() -> Project {
         status_date: None,
         revision: 0,
         baselines: Vec::new(),
+        reporting_publications: Vec::new(),
     }
 }
 
@@ -219,6 +220,62 @@ fn xml_export_links_dependencies_by_uid_and_scales_the_lag() {
     assert!(xml.contains("<PredecessorUID>1</PredecessorUID>"));
     assert!(xml.contains("<Type>3</Type>"));
     assert!(xml.contains("<LinkLag>9600</LinkLag>"));
+}
+
+#[test]
+fn xml_and_json_round_trip_task_mode_constraints_deadline_and_direction() {
+    let mut project = project();
+    project.settings.schedule_direction = ScheduleDirection::Backward;
+    let mut design = task(project.id, "Design", 2);
+    design.meta.task_mode = Some(TaskMode::Manual);
+    design.is_manual = Some(true);
+    design.meta.constraint_type = Some(TaskConstraintType::StartNoEarlierThan);
+    design.meta.constraint_date = Some(date(2026, 9, 2));
+    design.meta.deadline = Some(date(2026, 9, 10));
+
+    let xml = export_ms_project_xml(&project, &[design.clone()], &[], &[]);
+    assert!(xml.contains("<ScheduleFromStart>0</ScheduleFromStart>"));
+    assert!(xml.contains("<Manual>1</Manual>"));
+    assert!(xml.contains("<ConstraintType>4</ConstraintType>"));
+    assert!(xml.contains("<ConstraintDate>2026-09-02T00:00:00</ConstraintDate>"));
+    assert!(xml.contains("<Deadline>2026-09-10T00:00:00</Deadline>"));
+    let imported = ProjectImportService::new()
+        .import(xml.as_bytes(), ImportOptions::default())
+        .expect("XML with scheduling fields must import");
+    assert_eq!(
+        imported.project.settings.schedule_direction,
+        ScheduleDirection::Backward
+    );
+    let imported_task = imported.tasks.first().expect("imported task");
+    assert_eq!(imported_task.meta.task_mode, Some(TaskMode::Manual));
+    assert_eq!(
+        imported_task.meta.constraint_type,
+        Some(TaskConstraintType::StartNoEarlierThan)
+    );
+    assert_eq!(imported_task.meta.constraint_date, Some(date(2026, 9, 2)));
+    assert_eq!(imported_task.meta.deadline, Some(date(2026, 9, 10)));
+    assert_eq!(imported_task.is_manual, Some(true));
+
+    let json = export_json(&project, &[design]);
+    let parsed: serde_json::Value = serde_json::from_str(&json).expect("valid json");
+    assert_eq!(parsed["settings"]["schedule_direction"], "backward");
+    assert_eq!(parsed["tasks"][0]["task_mode"], "manual");
+    assert_eq!(parsed["tasks"][0]["constraint_type"], "start_no_earlier_than");
+    assert_eq!(parsed["tasks"][0]["constraint_date"], "2026-09-02");
+    assert_eq!(parsed["tasks"][0]["deadline"], "2026-09-10");
+    let imported_json = ProjectImportService::new()
+        .import(
+            json.as_bytes(),
+            ImportOptions {
+                format: ImportFormat::Json,
+                ..ImportOptions::default()
+            },
+        )
+        .expect("JSON with scheduling fields must import");
+    let json_task = imported_json.tasks.first().expect("json task");
+    assert_eq!(json_task.meta.task_mode, Some(TaskMode::Manual));
+    assert_eq!(json_task.meta.constraint_date, Some(date(2026, 9, 2)));
+    assert_eq!(json_task.meta.deadline, Some(date(2026, 9, 10)));
 }
 
 #[test]

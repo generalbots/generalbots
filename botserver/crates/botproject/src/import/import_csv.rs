@@ -79,6 +79,7 @@ impl ProjectImportService {
             status_date: None,
             revision: 0,
             baselines: Vec::new(),
+            reporting_publications: Vec::new(),
         };
 
         let mut stats = ImportStats {

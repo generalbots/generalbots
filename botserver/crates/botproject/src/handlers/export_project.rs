@@ -212,8 +212,40 @@ pub async fn export_project(
                 Some(("x-gb-export-format", "project-handover-report")),
             ));
         }
+        "earned-value-snapshot" | "evm-snapshot" => {
+            let may_view_cost = user.is_admin()
+                || project.owner_id == user.user_id
+                || user.has_any_role(&[
+                    botsecurity_auth::auth_api::types::Role::Moderator,
+                    botsecurity_auth::auth_api::types::Role::Admin,
+                    botsecurity_auth::auth_api::types::Role::SuperAdmin,
+                    botsecurity_auth::auth_api::types::Role::Service,
+                ]);
+            if !may_view_cost {
+                return Err(forbidden());
+            }
+            let report = crate::tracking::calculate_earned_value(
+                &project,
+                &tasks,
+                &resources,
+                &assignments,
+                slot,
+                "constant_cpi",
+                None,
+            );
+            let snapshot = crate::reporting::build_reporting_snapshot(&project, &report, &[])
+                .map_err(|message| bad_request(&message))?;
+            let body = crate::reporting::export_reporting_snapshot_json(&snapshot)
+                .map_err(|message| bad_request(&message))?;
+            return Ok(download_response(
+                "application/json; charset=utf-8",
+                &format!("{base}-earned-value-snapshot.json"),
+                body,
+                Some(("x-gb-export-format", "project-earned-value-snapshot")),
+            ));
+        }
         _ => Err(bad_request(
-            "Unsupported export format (use xml, csv, json, handover, or capabilities; native mpp requires a verified writer)",
+            "Unsupported export format (use xml, csv, json, handover, earned-value-snapshot, or capabilities; native mpp requires a verified writer)",
         )),
     }
 }

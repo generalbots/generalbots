@@ -1254,7 +1254,17 @@ fn merge_work_intervals(
 ) -> Vec<TimePhasedValue> {
     let mut merged: BTreeMap<NaiveDate, TimePhasedValue> = BTreeMap::new();
     for entry in base {
-        merged.insert(entry.date, entry);
+        merged.insert(
+            entry.date,
+            TimePhasedValue {
+                date: entry.date,
+                planned_work_hours: entry.planned_work_hours,
+                actual_work_hours: 0.0,
+                planned_cost: entry.planned_cost,
+                earned_cost: 0.0,
+                actual_cost: 0.0,
+            },
+        );
     }
     for (date, (hours, cost)) in &actuals.by_date {
         let slot = merged.entry(*date).or_insert(TimePhasedValue {

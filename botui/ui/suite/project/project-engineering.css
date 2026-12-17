@@ -469,3 +469,54 @@
     max-height: 85vh;
     overflow-y: auto;
 }
+
+/* #4279 — earned-value measure selection, snapshot export and Goals publishing */
+
+.project-evc-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.project-evc-measures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.25rem 0.75rem;
+    margin: 0;
+    padding: 0.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+}
+
+.project-evc-measure {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.75rem;
+    font-size: var(--id-text-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.project-evc-goal-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: var(--id-text-sm);
+    color: var(--text-secondary);
+}
+
+.project-evc-action-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.project-evc-action-buttons button {
+    min-height: 2.75rem;
+}
+
+.project-evc-actions .project-tracking-status:empty {
+    display: none;
+}

@@ -167,7 +167,7 @@
     var pad = 28;
     var max = 1;
     periods.forEach(function (point) {
-      max = Math.max(max, Number(point.planned_cost || 0), Number(point.actual_cost || 0));
+      max = Math.max(max, Number(point.planned_cost || 0), Number(point.earned_cost || 0), Number(point.actual_cost || 0));
     });
     var step = periods.length > 1 ? (width - pad * 2) / (periods.length - 1) : 0;
     function line(key) {
@@ -183,7 +183,106 @@
       '<path d="' + line("planned_cost") + '" class="evc-planned"></path>' +
       '<path d="' + line("earned_cost") + '" class="evc-earned"></path>' +
       '<path d="' + line("actual_cost") + '" class="evc-actual"></path>' +
-      "</svg><figcaption>" + esc(label) + " · " + esc(t("project-evc-legend", "Planned value / actual cost")) + "</figcaption></figure>";
+      "</svg><figcaption>" + esc(label) + " · " + esc(t("project-evc-legend", "Planned value / earned value / actual cost")) + "</figcaption></figure>";
+  }
+
+  function earnedValueStatus(message, tone) {
+    var node = document.getElementById("project-evc-status");
+    if (!node) return;
+    node.textContent = message || "";
+    node.setAttribute("data-tone", tone || "info");
+  }
+
+  function selectedPerformanceMeasures() {
+    var out = [];
+    var inputs = document.querySelectorAll('input[name="project-evc-measure"]:checked');
+    Array.prototype.forEach.call(inputs, function (input) {
+      if (input.value && out.indexOf(input.value) < 0) out.push(input.value);
+    });
+    return out;
+  }
+
+  function exportEarnedValueSnapshot() {
+    if (!projectId()) return;
+    var slot = selectedSlot();
+    earnedValueStatus(t("project-evc-exporting", "Exporting reporting snapshot…"), "info");
+    fetch("/api/projects/" + encodeURIComponent(projectId()) + "/earned-value/snapshot?slot=" + slot + "&method=constant_cpi", { credentials: "same-origin" })
+      .then(function (response) {
+        if (!response.ok) return response.text().then(function (text) { throw new Error(text || ("HTTP " + response.status)); });
+        return response.json();
+      })
+      .then(function (snapshot) {
+        var blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" });
+        var name = ((project() && project().name) || "project").replace(/[^a-z0-9-_]+/gi, "-");
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = name + "-earned-value-snapshot.json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        earnedValueStatus(t("project-evc-exported", "Reporting snapshot exported."), "success");
+      })
+      .catch(function (error) {
+        earnedValueStatus(t("project-evc-export-failed", "Could not export the reporting snapshot: {error}", { error: error.message || String(error) }), "error");
+      });
+  }
+
+  function publishSelectedMeasures(report) {
+    if (!projectId()) return;
+    var measures = selectedPerformanceMeasures();
+    if (!measures.length) {
+      earnedValueStatus(t("project-evc-select-measure", "Select at least one performance measure."), "error");
+      return;
+    }
+    var keyInput = document.getElementById("project-evc-goal-key-result");
+    var keyResult = keyInput && keyInput.value.trim() ? keyInput.value.trim() : null;
+    earnedValueStatus(t("project-evc-publishing", "Publishing selected measures…"), "info");
+    apiJson("/api/projects/" + encodeURIComponent(projectId()) + "/earned-value/publish", "POST", {
+      slot: selectedSlot(),
+      method: (report && report.method) || "constant_cpi",
+      measures: measures,
+      goal_key_result_id: keyResult
+    }).then(function (result) {
+      if (!result.ok || !result.data) {
+        earnedValueStatus(issueText(result.data, t("project-evc-publish-failed", "Could not publish measures.")), "error");
+        return;
+      }
+      if (window.currentProjectData && result.data.project) window.currentProjectData = result.data.project;
+      var published = result.data.published || [];
+      var first = published[0] || {};
+      earnedValueStatus(t("project-evc-published", "Published {count} measure(s) at project revision {revision}, reporting date {date}.", {
+        count: published.length,
+        revision: first.project_revision != null ? first.project_revision : "—",
+        date: first.reporting_date || t("project-no-date", "No date")
+      }), "success");
+      loadReportingPublications();
+    });
+  }
+
+  function loadReportingPublications() {
+    var node = document.getElementById("project-evc-publications");
+    if (!node || !projectId()) return;
+    apiJson("/api/projects/" + encodeURIComponent(projectId()) + "/earned-value/publications", "GET").then(function (result) {
+      if (!result.ok || !Array.isArray(result.data) || !result.data.length) {
+        node.innerHTML = "<p>" + esc(t("project-evc-no-publications", "No measures have been published to Goals yet.")) + "</p>";
+        return;
+      }
+      var rows = result.data.map(function (entry) {
+        return "<tr><td>" + esc(entry.measure) + "</td><td>" + esc(metricValue({ value: entry.value })) + "</td><td>" + esc(entry.unit || "") +
+          "</td><td>" + esc(entry.project_revision) + "</td><td>" + esc(entry.reporting_date) +
+          "</td><td>" + esc(entry.baseline_revision != null ? "r" + entry.baseline_revision : "—") + "</td></tr>";
+      }).join("");
+      node.innerHTML = '<div class="project-report-table-wrap"><table class="task-list-table"><thead><tr>' +
+        "<th>" + esc(t("project-evc-published-measure", "Measure")) + "</th>" +
+        "<th>" + esc(t("project-evc-published-value", "Value")) + "</th>" +
+        "<th>" + esc(t("project-evc-published-unit", "Unit")) + "</th>" +
+        "<th>" + esc(t("project-evc-published-revision", "Project revision")) + "</th>" +
+        "<th>" + esc(t("project-evc-published-date", "Reporting date")) + "</th>" +
+        "<th>" + esc(t("project-evc-published-baseline", "Baseline revision")) + "</th>" +
+        "</tr></thead><tbody>" + rows + "</tbody></table></div>";
+    });
   }
 
   function renderEarnedValue() {
@@ -223,14 +322,34 @@
           : (item[1] == null ? "—" : Number(item[1]).toFixed(2));
         return '<div class="project-report-card"><span>' + esc(item[0]) + " · " + esc(t(key, fallback)) + "</span><strong>" + esc(value) + "</strong></div>";
       }).join("");
+      var measureKeys = [
+        ["bac", "project-evc-bac", "Budget at completion"],
+        ["pv", "project-evc-pv", "Planned value"],
+        ["ev", "project-evc-ev", "Earned value"],
+        ["ac", "project-evc-ac", "Actual cost"],
+        ["sv", "project-evc-sv", "Schedule variance (cost units)"],
+        ["cv", "project-evc-cv", "Cost variance"],
+        ["spi", "project-evc-spi", "Schedule performance index"],
+        ["cpi", "project-evc-cpi", "Cost performance index"],
+        ["eac", "project-evc-eac", "Estimate at completion (constant CPI)"],
+        ["etc", "project-evc-etc", "Estimate to complete"],
+        ["vac", "project-evc-vac", "Variance at completion"]
+      ];
+      var measureBoxes = measureKeys.map(function (item) {
+        return '<label class="project-evc-measure"><input type="checkbox" name="project-evc-measure" value="' + item[0] + '"' + (item[0] === "cpi" ? " checked" : "") + " /><span>" + esc(item[0].toUpperCase()) + " · " + esc(t(item[1], item[2])) + "</span></label>";
+      }).join("");
       var packageRows = (report.packages || []).map(function (pkg) {
         return "<tr><td>" + esc(pkg.wbs_prefix) + "</td><td>" + esc(pkg.name) + "</td><td>" + pkg.leaf_count + "</td><td>" + Number(pkg.budget_at_completion).toFixed(2) + "</td><td>" + Number(pkg.planned_value).toFixed(2) + "</td><td>" + Number(pkg.earned_value).toFixed(2) + "</td><td>" + Number(pkg.actual_cost).toFixed(2) + "</td><td>" + esc(metricValue(pkg.spi)) + "</td><td>" + esc(metricValue(pkg.cpi)) + "</td></tr>";
       }).join("");
       var detailRows = (report.rows || []).map(function (row) {
         var resources = (row.cost_details || []).map(function (detail) {
-          return detail.resource_name + " (" + Number(detail.work_hours).toFixed(2) + "h @ " + (detail.standard_rate != null ? detail.standard_rate : "—") + ")";
+          return detail.resource_name + " (" + Number(detail.work_hours).toFixed(2) + "h planned, " + Number(detail.actual_work_hours || 0).toFixed(2) + "h actual @ " + (detail.standard_rate != null ? detail.standard_rate : "—") + " / OT " + (detail.overtime_rate != null ? detail.overtime_rate : "—") + ", " + (detail.cost_source || "") + ")";
         }).join("; ");
-        return "<tr><td>" + esc(row.wbs) + "</td><td>" + esc(row.name) + "</td><td>" + Number(row.physical_percent_complete).toFixed(1) + "%</td><td>" + Number(row.budget_at_completion).toFixed(2) + "</td><td>" + Number(row.planned_value).toFixed(2) + "</td><td>" + Number(row.earned_value).toFixed(2) + "</td><td>" + Number(row.actual_cost).toFixed(2) + "</td><td>" + Number(row.actual_work_hours).toFixed(2) + "h</td><td>" + Number(row.fixed_cost_accrual || 0).toFixed(2) + "</td><td>" + esc(resources || "—") + "</td></tr>";
+        var missing = (row.missing_inputs || []).join(", ");
+        var intervals = (row.work_intervals || []).map(function (entry) {
+          return entry.date + ": " + Number(entry.planned_work_hours || 0).toFixed(2) + "h planned / " + Number(entry.actual_work_hours || 0).toFixed(2) + "h actual / " + Number(entry.planned_cost || 0).toFixed(2) + " / " + Number(entry.earned_cost || 0).toFixed(2) + " / " + Number(entry.actual_cost || 0).toFixed(2);
+        }).join("; ");
+        return "<tr><td>" + esc(row.wbs) + "</td><td>" + esc(row.name) + "</td><td>" + Number(row.percent_complete || 0) + "% / " + Number(row.physical_percent_complete).toFixed(1) + "%</td><td>" + Number(row.budget_at_completion).toFixed(2) + "</td><td>" + Number(row.planned_value).toFixed(2) + "</td><td>" + Number(row.earned_value).toFixed(2) + "</td><td>" + Number(row.actual_cost).toFixed(2) + "</td><td>" + Number(row.actual_work_hours).toFixed(2) + "h (" + Number(row.overtime_hours || 0).toFixed(2) + "h OT)</td><td>" + Number(row.fixed_cost_accrual || 0).toFixed(2) + "</td><td>" + esc(resources || "—") + "</td><td><details><summary>" + esc(t("project-evc-work-intervals", "Work intervals")) + " (" + (row.work_intervals || []).length + ")</summary><span>" + esc(intervals || "—") + "</span></details></td><td>" + esc(missing || "—") + "</td></tr>";
       }).join("");
       container.innerHTML =
         '<section class="project-report" role="region" aria-label="' + esc(t("project-view-earned-value", "Earned Value")) + '">' +
@@ -241,6 +360,10 @@
           revision: report.baseline_revision != null ? report.baseline_revision : "—",
           currency: report.currency,
           method: report.method
+        })) + "</p>" +
+        '<p class="project-report-meta">' + esc(t("project-evc-revision", "Project revision {revision} · Reporting date {date}", {
+          revision: report.project_revision != null ? report.project_revision : "—",
+          date: report.reporting_date || report.status_date || t("project-no-date", "No date")
         })) + "</p></header>" +
         (report.missing_baseline ? '<p class="project-report-warning" role="alert">' + esc(t("project-evc-missing-baseline", "No approved baseline is available; planned value and baseline-based figures are incomplete.")) + "</p>" : "") +
         '<div class="project-report-cards">' + cards + "</div>" +
@@ -250,11 +373,24 @@
         cumulativeChart(report.cumulative_by_period, report.currency) +
         '<div class="project-report-two-col"><section><h3>' + esc(t("project-source-completeness", "Source completeness")) + "</h3><ul>" + completeness + "</ul></section>" +
         '<section><h3>' + esc(t("project-report-warnings", "Warnings")) + "</h3>" + (warnings ? "<ul>" + warnings + "</ul>" : "<p>" + esc(t("project-report-no-warnings", "No warnings.")) + "</p>") + "</section></div>" +
+        '<div class="project-report-two-col"><section class="project-evc-actions"><h3>' + esc(t("project-evc-measures-label", "Performance measures for Goals")) + "</h3>" +
+        '<fieldset class="project-evc-measures">' + measureBoxes + "</fieldset>" +
+        '<label class="project-evc-goal-field">' + esc(t("project-evc-goal-key-result", "Goal key result ID")) +
+        '<input id="project-evc-goal-key-result" class="form-input" type="text" autocomplete="off" /></label>' +
+        '<div class="project-evc-action-buttons"><button type="button" class="btn-secondary" id="project-evc-export-btn">' + esc(t("project-evc-export-snapshot", "Export snapshot")) + "</button>" +
+        '<button type="button" class="btn-primary" id="project-evc-publish-btn">' + esc(t("project-evc-publish-goals", "Publish selected to Goals")) + "</button></div>" +
+        '<div id="project-evc-status" class="project-tracking-status" role="status" aria-live="polite" aria-atomic="true"></div></section>' +
+        '<section><h3>' + esc(t("project-evc-published-title", "Published measures")) + '</h3><div id="project-evc-publications"><p>' + esc(t("project-loading-earned-value", "Loading earned value…")) + "</p></div></section></div>" +
         '<h3>' + esc(t("project-evc-packages-title", "WBS packages (aggregate amounts)")) + "</h3>" +
         '<div class="project-report-table-wrap"><table class="task-list-table"><thead><tr><th>WBS</th><th>' + esc(t("project-package", "Package")) + "</th><th>#</th><th>BAC</th><th>PV</th><th>EV</th><th>AC</th><th>SPI</th><th>CPI</th></tr></thead><tbody>' + packageRows + "</tbody></table></div>" +
         '<h3>' + esc(t("project-evc-detail-title", "Task, resource and accrual drill-down")) + "</h3>" +
-        '<div class="project-report-table-wrap"><table class="task-list-table"><thead><tr><th>WBS</th><th>' + esc(t("project-col-task-name", "Task Name")) + "</th><th>%</th><th>BAC</th><th>PV</th><th>EV</th><th>AC</th><th>" + esc(t("project-actual-work", "Actual work")) + "</th><th>" + esc(t("project-fixed-cost-accrual", "Fixed cost accrual")) + "</th><th>" + esc(t("project-resources-and-rates", "Resources / rates")) + "</th></tr></thead><tbody>" + detailRows + "</tbody></table></div>" +
+        '<div class="project-report-table-wrap"><table class="task-list-table"><thead><tr><th>WBS</th><th>' + esc(t("project-col-task-name", "Task Name")) + "</th><th>% / physical</th><th>BAC</th><th>PV</th><th>EV</th><th>AC</th><th>" + esc(t("project-actual-work", "Actual work")) + "</th><th>" + esc(t("project-fixed-cost-accrual", "Fixed cost accrual")) + "</th><th>" + esc(t("project-resources-and-rates", "Resources / rates")) + "</th><th>" + esc(t("project-evc-work-intervals", "Work intervals")) + "</th><th>" + esc(t("project-evc-missing-inputs", "Missing inputs")) + "</th></tr></thead><tbody>" + detailRows + "</tbody></table></div>" +
         "</section>";
+      var exportBtn = document.getElementById("project-evc-export-btn");
+      if (exportBtn) exportBtn.addEventListener("click", exportEarnedValueSnapshot);
+      var publishBtn = document.getElementById("project-evc-publish-btn");
+      if (publishBtn) publishBtn.addEventListener("click", function () { publishSelectedMeasures(report); });
+      loadReportingPublications();
     });
   }
 

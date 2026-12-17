@@ -82,7 +82,7 @@ fn can_write_project(user: &AuthenticatedUser, project: &Project) -> bool {
         ])
 }
 
-pub(super) fn can_view_cost(user: &AuthenticatedUser, project: &Project) -> bool {
+fn can_view_cost(user: &AuthenticatedUser, project: &Project) -> bool {
     can_write_project(user, project)
 }
 
@@ -99,6 +99,9 @@ pub async fn list_baselines(
     Path(project_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let project = require_project(&service, &user, project_id).await?;
+    if !can_view_cost(&user, &project) {
+        return Err(forbidden());
+    }
     Ok(Json(json!({
         "project_id": project.id,
         "status_date": project.status_date,
@@ -250,6 +253,9 @@ pub async fn get_variance(
     Query(query): Query<BaselineQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let project = require_project(&service, &user, project_id).await?;
+    if !can_view_cost(&user, &project) {
+        return Err(forbidden());
+    }
     let tasks = service.get_tasks_for_project(project_id).await;
     let resources = service.get_resources_for_project(project_id).await;
     let assignments = service.get_assignments_for_project(project_id).await;
