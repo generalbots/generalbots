@@ -17,7 +17,7 @@ fn repo_root() -> Result<PathBuf, String> {
     ))
 }
 
-fn read_source(root: &Path, relative: &str) -> Result<(&'static str, String), String> {
+fn read_source<'a>(root: &Path, relative: &'a str) -> Result<(&'a str, String), String> {
     let source = fs::read_to_string(root.join(relative))
         .map_err(|error| format!("cannot read {relative}: {error}"))?;
     Ok((relative, source))
