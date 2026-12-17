@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 
 const MODULE: &str = "docs/modules/04_ui_b_format.js";
 const FRAGMENT: &str = "botserver/crates/botdocs/src/ui_fragments/panels/ai.rs";
-const SHELL: &str = "docs/docs.html";
+const SHELL: &str = "botui/ui/suite/docs/docs.html";
 const REQUEST_PATH: &str = "/api/docs/ai/custom";
 
 fn panel_fragment() -> String {

@@ -170,7 +170,7 @@ fn sparse_engine_keys_subtotals_and_progress_are_bounded() {
     require_text(&engine, "var subtotals = nullMap(), subtotalCells = nullMap();", "per-column subtotal accumulator is exposed");
     require_text(&engine, "subCellAcc", "subtotal cells aggregate per column");
     require_text(&engine, "prefixSeen[prefix] === prefixTotals[prefix]", "subtotal entries are emitted once per group");
-    require_absent(&engine, "entries.sort(function", "definition sort order is preserved for subtotal rows");
+    require_absent(&engine, r"entries\.sort\(function", "definition sort order is preserved for subtotal rows");
     require_text(&engine, "if (est.scanned <= 500)", "async chunking uses scanned rows, not filtered survivors");
     require_text(&engine, "total: est.scanned", "progress total spans observed rows");
     assert_eq!(
