@@ -29,7 +29,7 @@ Open </button>
 <div class="toolbar-separator"></div> <button class="toolbar-btn" id="btn-run" hx-post="/api/ui/designer/validate" hx-include="closest .gb-app" title="Validate Dialog">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> <polygon points="5 3 19 12 5 21 5 3"/>
 </svg> Validate
-</button> <button class="toolbar-btn" id="btn-export" hx-get="/api/ui/designer/export" hx-include="closest .gb-app" title="Export as .bas">
+</button> <button class="toolbar-btn" id="btn-export" onclick="exportToBas()" title="Export as .bas">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
 <polyline points="7 10 12 15 17 10"/> <line x1="12" y1="15" x2="12" y2="3"/>
 </svg> Export
@@ -204,9 +204,10 @@ Edit Text </button>
 <div class="properties-header"> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 <circle cx="12" cy="12" r="3"/> <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
 </svg> Properties
-</div> <div class="properties-content" id="properties-content">
+</div>
 <div class="properties-empty" id="properties-empty"> Select a node to edit its properties
-</div> </div>
+</div>
+<div class="properties-content" id="properties-content" style="display:none"></div>
 <div class="designer-hierarchy-block">
   <h4 data-i18n="designer-hierarchy-title">Components on canvas</h4>
   <div class="designer-hierarchy" id="designer-hierarchy" role="list"></div>

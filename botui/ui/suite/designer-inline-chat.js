@@ -109,7 +109,8 @@
     var node = S.nodes.get(primary());
     handle.update({
       entity: { name: node ? ("Designer · " + node.type + " " + node.id) : "Designer" },
-      context: "selection"
+      // Keep the context getter live while toggling the selection chip.
+      context: Boolean(node)
     });
   }
 

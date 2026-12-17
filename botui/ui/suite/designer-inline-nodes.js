@@ -84,7 +84,12 @@
 
             nodeEl.querySelectorAll('.node-field-input, .node-field-select').forEach(input => {
                 input.addEventListener('change', (e) => {
-                    node.fields[e.target.dataset.field] = e.target.value;
+                    const field = e.target.dataset.field;
+                    node.fields[field] = e.target.value;
+                    if (GBDesignerState.selectedNode === node.id) {
+                        const propertyInput = document.querySelector(`#properties-content [data-field="${field}"]`);
+                        if (propertyInput) propertyInput.value = e.target.value;
+                    }
                     saveToHistory();
                 });
             });
