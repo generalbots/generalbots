@@ -43,7 +43,7 @@ fn alternative_durations_confirm_before_replacing_active_or_paused_sessions() {
     assert_eq!(result.expect("quickjs timer scenarios"), "ok");
     assert_eq!(
         read("botui/ui/suite/timer/timer.html")
-            .matches("timer.js?v=6")
+            .matches("timer.js?v=7")
             .count(),
         1,
         "timer shell loads the fixed script revision once"

@@ -199,7 +199,7 @@ function snapshot() {
   var st = state();
   return JSON.stringify({
     modeMin: st.modeMin, modeLabel: st.modeLabel, modeType: st.modeType,
-    totalSeconds: st.totalSeconds, remaining: st.remaining, running: st.running,
+    totalSeconds: st.totalSeconds, remaining: st.remaining, running: st.running, paused: st.paused,
     endsAt: st.endsAt, sessions: st.sessions, transition: st.transition
   });
 }
@@ -245,7 +245,7 @@ pub const SCENARIOS_JS: &str = r####"
   clockAdvance(3);
   tick();
   assert(__elements.timerDisplay.textContent === "24:54", "time passes during prompt");
-  assert(state().endsAt === before.endsAt, "deadline stays original while time passes");
+  assert(state().endsAt === JSON.parse(before).endsAt, "deadline stays original while time passes");
   assert(activeIntervals().length === 1, "still one interval during prompt");
   click("timerModeSwitch");
   assert(!promptOpen(), "Switch closes prompt");
@@ -317,6 +317,21 @@ pub const SCENARIOS_JS: &str = r####"
     "fixed Switch state persists idle");
   assert(__toasts.length === 0 && __notifications.length === 0 && __events.length === 0,
     "fixed Switch emits no notification");
+
+  // Pausing before the first tick still protects the entire session.
+  boot(null, null, base);
+  click("timerStart");
+  click("timerPause");
+  assert(!__elements.timerResume.hidden, "resume is available before the first tick");
+  boot(JSON.parse(JSON.stringify(state())), null, base);
+  setCustom(0, 20, "Quick");
+  click("timerCustomApply");
+  assert(promptOpen(), "immediate pause survives reload and asks before switching");
+  click("timerModeKeep");
+  assert(__elements.timerDisplay.textContent === "25:00", "keep the full paused duration");
+  click("timerReset");
+  click("timerCustomApply");
+  assert(!promptOpen(), "reset releases the paused session");
 
   // Saving a preset alone never replaces a paused or idle session.
   boot(null, null, base);

@@ -9,6 +9,7 @@
   var totalSeconds = 25 * 60;
   var remaining = totalSeconds;
   var running = false;
+  var paused = false;
   var interval = null;
   var sessions = 0;
   var endsAt = null;
@@ -28,9 +29,11 @@
     }
   }
   function t(key, fallback, params) {
-    if (!window.gbT) return fallback;
-    var value = window.gbT(key, fallback, params || {});
-    return value == null ? fallback : String(value);
+    var value = window.gbT && window.gbT(key, fallback, params || {});
+    if (value != null) return String(value);
+    return fallback.replace(/\{(\w+)\}/g, function (match, name) {
+      return params && Object.prototype.hasOwnProperty.call(params, name) ? params[name] : match;
+    });
   }
   function parseWholeNumber(value) {
     if (typeof value === "number") {
@@ -81,6 +84,7 @@
         totalSeconds: totalSeconds,
         remaining: running && endsAt ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : remaining,
         running: running,
+        paused: paused,
         endsAt: endsAt,
         sessions: sessions,
         modeMin: currentModeMin,
@@ -156,7 +160,6 @@
   }
   function updateChrome() {
     var labelEl = document.getElementById("timerLabel");
-    var paused = !running && remaining > 0 && remaining < totalSeconds;
     if (labelEl) labelEl.textContent = paused
       ? t("timer-mode-paused", "{mode} · Paused", { mode: getCurrentModeLabel() })
       : getCurrentModeLabel();
@@ -170,7 +173,7 @@
     if (ends) {
       if (transition) ends.textContent = t("timer-ready-hint", "Tap Start when you are ready.");
       else if (running && endsAt) ends.textContent = t("timer-expected-finish", "Expected to finish at {time}", { time: formatClock(endsAt) });
-      else if (remaining > 0 && remaining < totalSeconds) ends.textContent = t("timer-paused-at", "Paused with {time} left", { time: formatDuration(remaining) });
+      else if (paused) ends.textContent = t("timer-paused-at", "Paused with {time} left", { time: formatDuration(remaining) });
       else ends.textContent = "";
     }
     var next = document.getElementById("timerNext");
@@ -202,6 +205,7 @@
     totalSeconds = mins * 60;
     remaining = totalSeconds;
     running = false;
+    paused = false;
     endsAt = null;
     completedKey = null;
     transition = null;
@@ -221,6 +225,7 @@
     totalSeconds = value;
     remaining = totalSeconds;
     running = false;
+    paused = false;
     endsAt = null;
     completedKey = null;
     transition = null;
@@ -232,7 +237,7 @@
     return true;
   }
   function hasActiveSession() {
-    return running || (remaining > 0 && remaining < totalSeconds);
+    return running || paused;
   }
   function clearModePrompt() {
     pendingRequest = null;
@@ -280,6 +285,8 @@
     if (!hasActiveSession()) return applyRequest(request);
     pendingRequest = request;
     updateModePrompt();
+    var keep = document.getElementById("timerModeKeep");
+    if (keep && keep.focus) keep.focus();
     return false;
   }
   function keepSession() {
@@ -331,6 +338,7 @@
     totalSeconds = toMin * 60;
     remaining = totalSeconds;
     running = false;
+    paused = false;
     endsAt = null;
     clearModePrompt();
     if (interval) { clearInterval(interval); interval = null; }
@@ -584,6 +592,7 @@
     transition = null;
     if (remaining <= 0) remaining = totalSeconds;
     running = true;
+    paused = false;
     endsAt = Date.now() + remaining * 1000;
     if (interval) clearInterval(interval);
     interval = setInterval(tick, 1000);
@@ -593,8 +602,10 @@
     saveState();
   }
   function pause() {
+    if (!running) return;
     running = false;
     if (endsAt && remaining > 0) remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+    paused = remaining > 0;
     endsAt = null;
     if (interval) { clearInterval(interval); interval = null; }
     if (pendingRequest) updateModePrompt();
@@ -608,6 +619,7 @@
   function reset() {
     remaining = totalSeconds;
     running = false;
+    paused = false;
     endsAt = null;
     completedKey = null;
     transition = null;
@@ -621,6 +633,7 @@
     var wasRunning = running;
     var next = nextModeMin(currentModeMin);
     running = false;
+    paused = false;
     endsAt = null;
     completedKey = null;
     if (interval) { clearInterval(interval); interval = null; }
@@ -674,9 +687,12 @@
       return;
     }
     running = false;
+    paused = false;
     endsAt = null;
     remaining = parseInt(st.remaining, 10);
     if (isNaN(remaining) || remaining < 0) remaining = totalSeconds;
+    // Older snapshots only implied pause through elapsed whole seconds.
+    paused = remaining > 0 && (st.paused === true || remaining < totalSeconds);
     if (transition) {
       totalSeconds = currentModeMin * 60;
       remaining = totalSeconds;

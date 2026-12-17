@@ -101,7 +101,10 @@ fn timer_separates_invalid_input_from_active_session_confirmation() {
 
     let save_routine = between(TIMER_JS, "function saveRoutine()", "function deleteRoutine(id)");
     assert!(save_routine.contains("readCustomDurationInput()"), "routine save must validate whole values");
-    assert!(save_routine.contains("requestCustomDuration(seconds, name, existing.id, \"routine\")"), "saved routine applies its exact duration");
+    assert!(save_routine.contains("var seconds = duration.seconds;"));
+    assert!(save_routine.contains("totalSeconds: seconds") && save_routine.contains("existing.totalSeconds = seconds"));
+    assert!(save_routine.contains("saveRoutines();") && !save_routine.contains("requestCustomDuration("),
+        "saving persists the validated duration without switching the active timer (#4493)");
     let use_routine = between(TIMER_JS, "function useRoutine(id)", "function saveRoutine()");
     assert!(use_routine.contains("requestCustomDuration(routine.totalSeconds, routine.name, routine.id, \"routine\")"), "loaded routine reuses the validated duration");
 }
