@@ -16,7 +16,7 @@
 
 use crate::types::Worksheet;
 use botsheet_core::types::PassthroughWarning;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::xlsx_cell_cache::{
     formula_cache_from_cell, formula_cache_matches, refresh_formula_cache,
@@ -31,6 +31,7 @@ use super::xlsx_cell_scan::{
     parse_reference, scan_sheet, ScannedCell, ScannedRow, ScannedSheet,
 };
 use super::xlsx_cell_shared::{shared_derived_formulas, shared_rewrites, SharedRewrite};
+use super::xlsx_formula::formulas_equivalent;
 use super::xlsx_shared_strings::SharedStrings;
 
 /// Result of patching one worksheet part.
@@ -56,7 +57,7 @@ pub(crate) fn patch_cells(
 ) -> Result<CellPatch, String> {
     let text = String::from_utf8_lossy(xml);
     let scan = scan_sheet(&text)?;
-    let rewrites = shared_rewrites(&scan, worksheet);
+    let rewrites = shared_rewrites(&scan, worksheet, &text);
     let derived = shared_derived_formulas(&scan);
     let mut by_reference: HashMap<&str, &ScannedCell> = HashMap::with_capacity(scan.cells.len());
     for cell in &scan.cells {
@@ -69,6 +70,7 @@ pub(crate) fn patch_cells(
     let mut warnings: Vec<PassthroughWarning> = Vec::new();
     let mut edits: Vec<(usize, usize, String)> = Vec::new();
     let mut insertions: HashMap<u32, Vec<(u32, String)>> = HashMap::new();
+    let mut applied_rewrites: HashSet<String> = HashSet::new();
 
     for (key, cell) in &worksheet.data {
         let (row, col) = parse_cell_key(key)?;
@@ -84,6 +86,7 @@ pub(crate) fn patch_cells(
             Some(source) => {
                 let source_raw = &text[source.start..source.end];
                 if let Some(rewrite) = rewrites.get(&reference) {
+                    applied_rewrites.insert(reference.clone());
                     let replacement = match rewrite {
                         SharedRewrite::Formula {
                             body,
@@ -120,7 +123,7 @@ pub(crate) fn patch_cells(
                         .or_else(|| source.formula.as_ref().map(|f| f.text.clone()));
                     if expected
                         .as_deref()
-                        .is_some_and(|formula| formula.trim() == body.trim())
+                        .is_some_and(|formula| formulas_equivalent(formula, body))
                     {
                         let cache = formula_cache_from_cell(cell);
                         if formula_cache_matches(source_raw, cache.as_ref()) {
@@ -166,6 +169,39 @@ pub(crate) fn patch_cells(
                 changed_cells.push((row, col));
             }
         }
+    }
+
+    // A group rewrite also covers scanned members the model omitted (for
+    // example an expressionless follower without a modelled value). Apply them
+    // here so no orphaned `si`/`ref` survives beside the split group.
+    for cell in &scan.cells {
+        if applied_rewrites.contains(&cell.reference) {
+            continue;
+        }
+        let Some(rewrite) = rewrites.get(&cell.reference) else {
+            continue;
+        };
+        let SharedRewrite::Formula {
+            body,
+            cache,
+            changed,
+        } = rewrite
+        else {
+            continue;
+        };
+        let source_raw = &text[cell.start..cell.end];
+        let replacement = build_formula_cell(
+            Some(source_raw),
+            &cell.reference,
+            &cell.prefix,
+            body,
+            cache.as_ref(),
+            part,
+            &mut warnings,
+            *changed,
+        );
+        edits.push((cell.start, cell.end, replacement));
+        reemitted += 1;
     }
 
     if edits.is_empty() && insertions.is_empty() {

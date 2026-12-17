@@ -68,6 +68,55 @@ pub(crate) fn formula_cache_from_cell(cell: &CellData) -> Option<FormulaCache> {
     })
 }
 
+/// Reads the cached result and formula result type from a source cell fragment.
+/// Used when a shared-formula survivor has no model entry and is materialized
+/// without losing a usable cached value.
+pub(crate) fn formula_cache_from_source(raw: &str) -> Option<FormulaCache> {
+    let mut scanner = XmlScanner::new(raw);
+    let mut seen_cell = false;
+    let mut type_attr: Option<&'static str> = None;
+    let mut value: Option<String> = None;
+    let mut pending_v: Option<usize> = None;
+    while let Ok(Some(tag)) = scanner.next_tag() {
+        if !seen_cell {
+            if !tag.closing {
+                seen_cell = true;
+                let source_type = tag
+                    .attrs
+                    .iter()
+                    .find(|attr| attr.ns.is_none() && attr.local == "t")
+                    .map(|attr| attr.value.trim());
+                type_attr = match source_type {
+                    Some("b") => Some("b"),
+                    Some("e") => Some("e"),
+                    Some("str") | Some("s") | Some("inlineStr") => Some("str"),
+                    _ => None,
+                };
+            }
+            continue;
+        }
+        if tag.local != "v" || !is_spreadsheet_ns(tag.ns.as_deref()) {
+            continue;
+        }
+        if tag.closing {
+            if let Some(start) = pending_v.take() {
+                if start <= tag.start {
+                    value = Some(xml_unescape(&raw[start..tag.start]));
+                }
+            }
+        } else if tag.self_closing {
+            value = Some(String::new());
+        } else {
+            pending_v = Some(tag.end);
+        }
+    }
+    let text = value?;
+    if text.is_empty() && type_attr.is_none() {
+        return None;
+    }
+    Some(FormulaCache { type_attr, text })
+}
+
 fn format_number(number: f64) -> String {
     if number == 0.0 {
         return "0".to_string();
