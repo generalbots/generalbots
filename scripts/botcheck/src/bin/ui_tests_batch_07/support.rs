@@ -61,8 +61,10 @@ pub fn gbt(map: &[(&str, &str)], key: &str, fallback: &str, params: &[(&str, &st
         .find(|(name, _)| *name == key)
         .map_or(fallback.to_string(), |(_, value)| (*value).to_string());
     for (name, value) in params {
-        text = text.replace(&format!("{{ {name} }}"), value);
-        text = text.replace(&format!("{{{name}}}"), value);
+        let pattern = format!(r"\{{\s*\$?\s*{}\s*\}}", regex::escape(name));
+        if let Ok(re) = Regex::new(&pattern) {
+            text = re.replace_all(&text, *value).into_owned();
+        }
     }
     text
 }

@@ -41,12 +41,19 @@ fn date_consistency_source_pins_shared_civil_day_contract() {
         ],
     );
     require_source(
-        "botui/ui/suite/tasks/tasks-scoped-decisions.js",
+        "botui/ui/suite/tasks/tasks-deadline.js",
         &[
             ("tasks to date input", r#"function toDateInput\(value\)"#),
-            ("tasks shared date only", r#"window\.GBDateTime\.dateOnly\(value\)"#),
+            ("tasks shared date only", r#"dt\(\)\.dateOnly\(value\)"#),
             ("tasks serialize input", r#"function serializeDueInput\(value, kind\)"#),
-            ("tasks shared from input", r#"window\.GBDateTime\.fromInputValue\(value, kind\)"#),
+            ("tasks shared from input", r#"dt\(\)\.fromInputValue\(value, "date"\)"#),
+        ],
+    );
+    require_source(
+        "botui/ui/suite/tasks/tasks-scoped-decisions.js",
+        &[
+            ("tasks deadline form helper", r#"window\.GBTasksDeadline"#),
+            ("tasks apply deadline", r#"window\.GBTasksDeadline\.applyToForm\(task, "task-edit-due", "task-edit-all-day"\)"#),
         ],
     );
     require_source(
