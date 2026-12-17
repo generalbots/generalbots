@@ -1918,7 +1918,7 @@ fn self_test() -> i32 {
         &mut checks,
         &mut defects,
         &mut failures,
-        |r| remove_key_at(r, &[Seg::I(0), Seg::K("restored")], "classification"),
+        |r| remove_key_at(r, &[Seg::K("items"), Seg::I(0), Seg::K("restored")], "classification"),
         "classification is missing",
         "restored classification absent",
     );
@@ -1929,7 +1929,7 @@ fn self_test() -> i32 {
         |r| {
             set_at(
                 r,
-                &[Seg::I(0), Seg::K("restored"), Seg::K("classification")],
+                &[Seg::K("items"), Seg::I(0), Seg::K("restored"), Seg::K("classification")],
                 json!("public"),
             )
         },
@@ -1943,7 +1943,7 @@ fn self_test() -> i32 {
         |r| {
             set_at(
                 r,
-                &[Seg::I(2), Seg::K("export"), Seg::K("classification")],
+                &[Seg::K("items"), Seg::I(2), Seg::K("export"), Seg::K("classification")],
                 json!("internal"),
             )
         },
@@ -1958,7 +1958,7 @@ fn self_test() -> i32 {
             set_at(
                 r,
                 &[
-                    Seg::I(0),
+                    Seg::K("items"), Seg::I(0),
                     Seg::K("restored"),
                     Seg::K("integrity"),
                     Seg::K("sha256"),
@@ -1973,7 +1973,7 @@ fn self_test() -> i32 {
         &mut checks,
         &mut defects,
         &mut failures,
-        |r| set_at(r, &[Seg::I(0), Seg::K("restored"), Seg::K("revision")], json!(6)),
+        |r| set_at(r, &[Seg::K("items"), Seg::I(0), Seg::K("restored"), Seg::K("revision")], json!(6)),
         "stale content",
         "restored revision is older",
     );
@@ -1985,7 +1985,7 @@ fn self_test() -> i32 {
             set_at(
                 r,
                 &[
-                    Seg::I(0),
+                    Seg::K("items"), Seg::I(0),
                     Seg::K("restored"),
                     Seg::K("location"),
                     Seg::K("file_id"),
@@ -2004,7 +2004,7 @@ fn self_test() -> i32 {
             set_at(
                 r,
                 &[
-                    Seg::I(0),
+                    Seg::K("items"), Seg::I(0),
                     Seg::K("restored"),
                     Seg::K("metadata"),
                     Seg::K("rendered_status"),
@@ -2022,7 +2022,7 @@ fn self_test() -> i32 {
         |r| {
             remove_key_at(
                 r,
-                &[Seg::I(0), Seg::K("restored"), Seg::K("metadata")],
+                &[Seg::K("items"), Seg::I(0), Seg::K("restored"), Seg::K("metadata")],
                 "tables",
             )
         },
@@ -2037,7 +2037,7 @@ fn self_test() -> i32 {
             set_at(
                 r,
                 &[
-                    Seg::I(1),
+                    Seg::K("items"), Seg::I(1),
                     Seg::K("restored"),
                     Seg::K("metadata"),
                     Seg::K("tabs"),
@@ -2056,7 +2056,7 @@ fn self_test() -> i32 {
             set_at(
                 r,
                 &[
-                    Seg::I(1),
+                    Seg::K("items"), Seg::I(1),
                     Seg::K("restored"),
                     Seg::K("metadata"),
                     Seg::K("calculated_value"),
@@ -2075,7 +2075,7 @@ fn self_test() -> i32 {
             set_at(
                 r,
                 &[
-                    Seg::I(1),
+                    Seg::K("items"), Seg::I(1),
                     Seg::K("restored"),
                     Seg::K("metadata"),
                     Seg::K("import_identity"),
@@ -2095,7 +2095,7 @@ fn self_test() -> i32 {
             set_at(
                 r,
                 &[
-                    Seg::I(2),
+                    Seg::K("items"), Seg::I(2),
                     Seg::K("restored"),
                     Seg::K("metadata"),
                     Seg::K("package_association"),
@@ -2115,7 +2115,7 @@ fn self_test() -> i32 {
             set_at(
                 r,
                 &[
-                    Seg::I(3),
+                    Seg::K("items"), Seg::I(3),
                     Seg::K("restored"),
                     Seg::K("metadata"),
                     Seg::K("tasks"),
@@ -2136,7 +2136,7 @@ fn self_test() -> i32 {
             pop_at(
                 r,
                 &[
-                    Seg::I(3),
+                    Seg::K("items"), Seg::I(3),
                     Seg::K("restored"),
                     Seg::K("metadata"),
                     Seg::K("tasks"),
@@ -2156,7 +2156,7 @@ fn self_test() -> i32 {
             set_at(
                 r,
                 &[
-                    Seg::I(4),
+                    Seg::K("items"), Seg::I(4),
                     Seg::K("restored"),
                     Seg::K("metadata"),
                     Seg::K("attachments"),
@@ -2177,7 +2177,7 @@ fn self_test() -> i32 {
             set_at(
                 r,
                 &[
-                    Seg::I(4),
+                    Seg::K("items"), Seg::I(4),
                     Seg::K("restored"),
                     Seg::K("metadata"),
                     Seg::K("attachments"),
@@ -2198,7 +2198,7 @@ fn self_test() -> i32 {
             set_at(
                 r,
                 &[
-                    Seg::I(4),
+                    Seg::K("items"), Seg::I(4),
                     Seg::K("restored"),
                     Seg::K("metadata"),
                     Seg::K("sent"),
@@ -2217,7 +2217,7 @@ fn self_test() -> i32 {
             push_at(
                 r,
                 &[
-                    Seg::I(4),
+                    Seg::K("items"), Seg::I(4),
                     Seg::K("restored"),
                     Seg::K("metadata"),
                     Seg::K("attachments"),
@@ -2240,7 +2240,7 @@ fn self_test() -> i32 {
         &mut checks,
         &mut defects,
         &mut failures,
-        |r| remove_key_at(r, &[Seg::I(0), Seg::K("checkpoint")], "classification"),
+        |r| remove_key_at(r, &[Seg::K("items"), Seg::I(0), Seg::K("checkpoint")], "classification"),
         "checkpoint `",
         "checkpoint classification absent",
     );
@@ -2252,7 +2252,7 @@ fn self_test() -> i32 {
             remove_key_at(
                 r,
                 &[
-                    Seg::I(4),
+                    Seg::K("items"), Seg::I(4),
                     Seg::K("checkpoint"),
                     Seg::K("metadata"),
                     Seg::K("attachments"),
@@ -2271,7 +2271,7 @@ fn self_test() -> i32 {
         |r| {
             set_at(
                 r,
-                &[Seg::I(0), Seg::K("export"), Seg::K("fidelity")],
+                &[Seg::K("items"), Seg::I(0), Seg::K("export"), Seg::K("fidelity")],
                 json!("degraded"),
             )
         },
@@ -2282,7 +2282,7 @@ fn self_test() -> i32 {
         &mut checks,
         &mut defects,
         &mut failures,
-        |r| remove_key_at(r, &[Seg::I(0), Seg::K("export")], "fidelity"),
+        |r| remove_key_at(r, &[Seg::K("items"), Seg::I(0), Seg::K("export")], "fidelity"),
         "fidelity is missing",
         "export fidelity absent",
     );
@@ -2338,10 +2338,10 @@ fn self_test() -> i32 {
         &mut defects,
         &mut failures,
         |r| {
-            let id0 = get_path(r, &[Seg::I(0), Seg::K("id")]).cloned();
+            let id0 = get_path(r, &[Seg::K("items"), Seg::I(0), Seg::K("id")]).cloned();
             if let (Some(id), Some(slot)) = (
                 id0,
-                get_path_mut(r, &[Seg::I(1), Seg::K("id")]),
+                get_path_mut(r, &[Seg::K("items"), Seg::I(1), Seg::K("id")]),
             ) {
                 *slot = id;
             }

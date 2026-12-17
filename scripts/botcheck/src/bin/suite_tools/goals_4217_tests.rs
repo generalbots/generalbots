@@ -49,7 +49,8 @@ fn reduction_scoring_cases_and_canonical_run_modes_are_covered() {
 
     let policy_tests = read_repo("botserver/crates/botanalytics/src/goals/run_policy_tests.rs");
     assert!(policy_tests.contains("persisted_run_modes_require_canonical_labels"));
-    assert!(policy_tests.contains("assert_eq!(RunMode::parse_label(\" real \"), None)"));
+    assert!(policy_tests.contains("for label in [\"\", \"REAL\", \"DEMO\", \" real \", \" DeMo \", \"demo \", \"future\", \"real-mode\"]"));
+    assert!(policy_tests.contains("assert_eq!(RunMode::parse_label(label), None"));
     assert!(!policy_tests.contains('\0'));
 }
 

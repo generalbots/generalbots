@@ -70,7 +70,7 @@ pub(crate) fn strip_es_module(content: &str) -> String {
 }
 
 pub(crate) fn get_export_name(content: &str) -> Option<String> {
-    let rx = Regex::new(r"export\s+default\s+(\w+)").ok()?;
+    let rx = Regex::new(r"export\s+default\s+(?:(?:class|function)\s+)?(\w+)").ok()?;
     rx.captures(content)
         .and_then(|captures| captures.get(1))
         .map(|matched| matched.as_str().to_string())
