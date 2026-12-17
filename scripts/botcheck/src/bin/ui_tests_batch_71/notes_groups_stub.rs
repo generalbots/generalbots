@@ -153,7 +153,11 @@ pub fn build_env(store: Storage, list_view: bool) -> Env {
 }
 
 
+#[path = "notes_groups_stub/groups.rs"]
 mod groups;
+#[path = "notes_groups_stub/placement.rs"]
 mod placement;
+#[path = "notes_groups_stub/state.rs"]
 mod state;
+#[path = "notes_groups_stub/ui.rs"]
 mod ui;

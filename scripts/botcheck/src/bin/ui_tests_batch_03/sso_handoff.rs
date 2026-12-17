@@ -1,8 +1,8 @@
 //! Port of `botui/tests/cloud_auth_handoff.test.js` using `sso_core.rs`.
 
 use crate::sso_core::{
-    consume, cookie_domain, create, direct_destination, destination, trusted_origin, valid,
-    FakeDoc, Handoff, Identity, SelfTestResult, KEY,
+    consume, cookie_domain, create, direct_destination, destination, trusted_origin, under_domain,
+    valid, FakeDoc, Handoff, Identity, SelfTestResult, KEY,
 };
 use crate::util::{parse_query_pairs, read_or_record, Checks};
 use crate::util_url::Url;
