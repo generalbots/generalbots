@@ -77,7 +77,12 @@ impl VmLifecycle {
             .unwrap_or(false))
     }
 
-    pub(crate) fn linux_create(&self, name: &str, tier: &str) -> Result<(), String> {
+    pub(crate) fn linux_create(
+        &self,
+        name: &str,
+        tier: &str,
+        vm_id: uuid::Uuid,
+    ) -> Result<(), String> {
         self.skip_if_unavailable()?;
         let image = crate::settings::VM_IMAGE.to_string();
         let (cpu, mem) = match tier {
@@ -107,6 +112,8 @@ impl VmLifecycle {
             format!("limits.memory={mem}"),
             "--config".to_string(),
             "environment.VIBE_PROJECT=1".to_string(),
+            "--config".to_string(),
+            format!("user.vibe.vm_id={vm_id}"),
         ];
         self.incus_run(&args, 120)
             .map_err(|e| format!("incus launch {name} (tier {tier}): {e}"))?;

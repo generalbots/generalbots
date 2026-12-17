@@ -12,6 +12,9 @@
 //! (mirrors g.tmp #744: ALM org=branch, repo=project).
 
 mod activity;
+mod cleanup_jobs;
+mod deletion;
+mod deletion_types;
 mod lifecycle;
 mod reap;
 mod recovery;
@@ -19,6 +22,8 @@ mod recovery;
 mod tests;
 
 pub use activity::hold_vm_activity;
+pub use deletion_types::{VmCleanupFailure, VmCleanupPhase, VmDeleteReport};
+pub(crate) use cleanup_jobs::VM_CLEANUP_SCHEMA;
 
 use crate::schema::ensure_schema_sql;
 use crate::types::DbPool;
@@ -28,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 pub(crate) use lifecycle::VmRow;
-pub(crate) use recovery::RunFailure;
+pub(crate) use recovery::{DevRunSuccess, RunFailure};
 pub use lifecycle::{
     CreateVmRequest, VmInstance, VmLifecycle, VmResult, VALID_ENVS, VALID_TIERS,
     VM_INSTANCES_SCHEMA,

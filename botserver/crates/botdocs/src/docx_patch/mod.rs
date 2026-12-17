@@ -24,6 +24,7 @@
 
 use serde::{Deserialize, Serialize};
 
+mod finish;
 mod package;
 mod runs;
 mod scan;
@@ -31,9 +32,10 @@ mod table_attrs;
 mod table_scan;
 mod tables;
 
-pub(crate) use scan::{own_content, scan_paragraphs};
+pub(crate) use scan::{own_content, scan_paragraphs, ParagraphSpan};
 
-use package::{read_document_part, rewrite_package};
+use finish::finish_patch;
+use package::read_document_part;
 use runs::{paragraph_splices, paragraph_text};
 use scan::{normalise, paragraph_model_text};
 
@@ -201,6 +203,18 @@ pub fn patch_docx_with_content(
     content_html: &str,
 ) -> Result<DocxPatchOutcome, DocxPatchError> {
     let xml = read_document_part(original)?;
+    let (_, header_zone, footer_zone) =
+        crate::storage_docx_hf::extract_header_footer_zones(content_html);
+    if header_zone.is_some() || footer_zone.is_some() {
+        // #4258 — a stored package may have per-section, first/even and linked
+        // header/footer parts; a single global editor zone cannot replace them.
+        return Ok(DocxPatchOutcome {
+            report: DocxPatchReport::refused(DocxPatchWarning::PreservationConflict {
+                detail: "header/footer zones cannot be applied to a stored package; original section headers/footers are preserved".to_string(),
+            }),
+            bytes: None,
+        });
+    }
     // The editor HTML is generated from the package; compare its table
     // markup against the same package re-imported, so imported styles/empty
     // rows are accepted and real style/structure edits are refused.
@@ -218,41 +232,6 @@ pub fn patch_docx_with_content(
         baseline_html.as_deref(),
     );
     finish_patch(original, xml, patched, report)
-}
-
-fn finish_patch(
-    original: &[u8],
-    xml: String,
-    patched: Option<String>,
-    report: DocxPatchReport,
-) -> Result<DocxPatchOutcome, DocxPatchError> {
-    let Some(patched) = patched else {
-        return Ok(DocxPatchOutcome {
-            report,
-            bytes: None,
-        });
-    };
-    if patched == xml {
-        return Ok(DocxPatchOutcome {
-            report,
-            bytes: Some(original.to_vec()),
-        });
-    }
-    // #4256/#4257/#4258 — a body edit must never detach review/field/note
-    // anchors, section properties, list references or floating anchors. If the
-    // structural snapshot moved, refuse the whole package untouched.
-    if let Err(detail) = crate::docx_fidelity::validate_document_preservation(&xml, &patched) {
-        log::warn!("docs: refusing DOCX patch that would violate preservation: {detail}");
-        return Ok(DocxPatchOutcome {
-            report: DocxPatchReport::refused(DocxPatchWarning::PreservationConflict { detail }),
-            bytes: None,
-        });
-    }
-    let bytes = rewrite_package(original, &patched)?;
-    Ok(DocxPatchOutcome {
-        report,
-        bytes: Some(bytes),
-    })
 }
 
 /// Patch the model paragraphs into a single `word/document.xml` string.
@@ -322,48 +301,51 @@ fn patch_document_xml_with_baseline(
     let mut splices: Vec<runs::Splice> = Vec::new();
     for (slot, index) in targets.iter().enumerate() {
         let span = &spans[*index];
-        let mut new_text = model_paragraphs[slot].as_str();
-        if let Some(rich) = rich_paragraphs.and_then(|items| items.get(slot)) {
+        let new_text: &str = if let Some(rich) = rich_paragraphs
+            .and_then(|items| items.get(slot))
+            .filter(|rich| normalise(&rich.text) == normalise(model_paragraphs[slot].as_str()))
+        {
             let source = crate::docx_fidelity::parse_source_paragraph(xml, span.start, span.end);
-            if !source.runs.is_empty()
-                && !source.has_special_tokens
-            {
-                if source.display_text == rich.text && source.styles == rich.styles {
-                    report.preserved += 1;
-                    continue;
-                }
-                match crate::docx_fidelity::patch_rich_paragraph(xml, &source, rich) {
-                    crate::docx_fidelity::RichPatchResult::Splices(found) => {
-                        for item in found {
-                            splices.push(runs::Splice {
-                                start: item.start,
-                                end: item.end,
-                                replacement: item.replacement,
-                            });
-                        }
-                        report.re_emitted += 1;
-                        continue;
-                    }
-                    crate::docx_fidelity::RichPatchResult::Refuse => {
-                        report
-                            .warnings
-                            .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
-                        return (None, report);
-                    }
-                    crate::docx_fidelity::RichPatchResult::Fallback => {
-                        new_text = rich.text.as_str();
-                    }
-                }
-            } else if source.runs.is_empty()
-                && source.display_text == rich.text
-                && source.styles == rich.styles
-            {
+            // Exact semantic comparison: text (including runs of spaces and
+            // non-breaking spaces) plus the effective inline style. Normalised
+            // text is only for locating the edit in the legacy plain path.
+            if source.display_text == rich.text && source.styles == rich.styles {
                 report.preserved += 1;
                 continue;
-            } else if !source.runs.is_empty() {
-                new_text = rich.text.as_str();
             }
-        }
+            if source.runs.is_empty() || source.has_special_tokens {
+                // A formatting-only or spacing-only delta cannot be expressed
+                // through plain `w:t` splices without guessing; refuse instead
+                // of reporting the edit as preserved.
+                report
+                    .warnings
+                    .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
+                return (None, report);
+            }
+            match crate::docx_fidelity::patch_rich_paragraph(xml, &source, rich) {
+                crate::docx_fidelity::RichPatchResult::Splices(found) if !found.is_empty() => {
+                    for item in found {
+                        splices.push(runs::Splice {
+                            start: item.start,
+                            end: item.end,
+                            replacement: item.replacement,
+                        });
+                    }
+                    report.re_emitted += 1;
+                    continue;
+                }
+                crate::docx_fidelity::RichPatchResult::Splices(_)
+                | crate::docx_fidelity::RichPatchResult::Refuse
+                | crate::docx_fidelity::RichPatchResult::Fallback => {
+                    report
+                        .warnings
+                        .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
+                    return (None, report);
+                }
+            }
+        } else {
+            model_paragraphs[slot].as_str()
+        };
         let source_text = &source_texts[slot];
         if source_text.is_empty() {
             // No `w:t` run to write: only a no-op is safe here.
@@ -436,6 +418,14 @@ fn patch_document_xml_with_baseline(
     splices.sort_by(|a, b| b.start.cmp(&a.start));
     for splice in splices {
         result.replace_range(splice.start..splice.end, &splice.replacement);
+    }
+    if result != xml {
+        if let Err(detail) = crate::docx_fidelity::validate_document_preservation(xml, &result) {
+            report
+                .warnings
+                .push(DocxPatchWarning::PreservationConflict { detail });
+            return (None, report);
+        }
     }
     (Some(result), report)
 }

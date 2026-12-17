@@ -28,6 +28,8 @@ pub(crate) fn ok_project(p: Project) -> ApiResult {
             projects: None,
             error: None,
             code: None,
+            phase: None,
+            pending: None,
         }),
     )
 }
@@ -41,6 +43,8 @@ pub(crate) fn ok_projects(list: Vec<Project>) -> ApiResult {
             projects: Some(list),
             error: None,
             code: None,
+            phase: None,
+            pending: None,
         }),
     )
 }
@@ -55,6 +59,8 @@ pub(crate) fn err_response(msg: String) -> ApiResult {
             projects: None,
             error: Some(msg),
             code: None,
+            phase: None,
+            pending: None,
         }),
     )
 }
@@ -69,6 +75,8 @@ pub(crate) fn forbidden(msg: String) -> ApiResult {
             projects: None,
             error: Some(msg),
             code: None,
+            phase: None,
+            pending: None,
         }),
     )
 }
@@ -82,6 +90,26 @@ pub(crate) fn deleted() -> ApiResult {
             projects: None,
             error: None,
             code: None,
+            phase: None,
+            pending: None,
+        }),
+    )
+}
+
+/// #4512 — project deletion could not confirm VM cleanup. The project row
+/// remains so the same DELETE can be retried; expose the safe failed phase.
+pub(crate) fn vm_cleanup_pending(phase: &str, msg: String) -> ApiResult {
+    log::warn!("Vibe project delete pending at {phase}: {msg}");
+    (
+        StatusCode::OK,
+        Json(ProjectResponse {
+            success: false,
+            project: None,
+            projects: None,
+            error: Some(msg),
+            code: Some("vm_cleanup_pending".to_string()),
+            phase: Some(phase.to_string()),
+            pending: Some(true),
         }),
     )
 }

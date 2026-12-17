@@ -159,7 +159,21 @@ pub(crate) struct FoundMath<'a> {
 fn found_math(xml: &str) -> Vec<FoundMath<'_>> {
     let mut found = Vec::new();
     let mut pos = 0;
+    let mut deleted_depth = 0usize;
     while let Some(tag) = next_tag(xml, pos) {
+        if tag.local == "del" || tag.local == "moveFrom" {
+            if tag.closing {
+                deleted_depth = deleted_depth.saturating_sub(1);
+            } else if !tag.self_closing {
+                deleted_depth += 1;
+            }
+            pos = tag.end;
+            continue;
+        }
+        if deleted_depth > 0 {
+            pos = tag.end;
+            continue;
+        }
         let kind = match tag.local {
             "oMathPara" => MathKind::Display,
             "oMath" => MathKind::Inline,
@@ -252,17 +266,112 @@ fn is_word_line_break(tag: &Tag) -> bool {
 }
 
 /// Converts one `w:p` fragment into inline HTML: its `w:t` text plus a
-/// `span.docs-eq` at each equation's position. Nothing else is copied, which is
-/// what the old text-only importer did for every run, except a `w:br`, which
+/// `span.docs-eq` at each equation's position. Run emphasis is preserved with
+/// the same `<strong>`/`<em>`/`<u>` wrappers as the full importer so the
+/// fallback path can still express formatting-only edits (#4248). A `w:br`
 /// becomes `<br>` so the break survives the import.
 pub fn paragraph_inline_html(paragraph_xml: &str) -> String {
+    #[derive(Clone, Copy, Default)]
+    struct RunFormat {
+        bold: bool,
+        italic: bool,
+        underline: bool,
+    }
+
+    fn on_off(body: &str) -> bool {
+        match tag_attr(body, "w:val") {
+            Some(value) => !matches!(
+                value.to_ascii_lowercase().as_str(),
+                "0" | "false" | "off"
+            ),
+            None => true,
+        }
+    }
+
+    fn underline_on(body: &str) -> bool {
+        match tag_attr(body, "w:val") {
+            Some(value) => !matches!(
+                value.to_ascii_lowercase().as_str(),
+                "none" | "0" | "false" | "off"
+            ),
+            None => true,
+        }
+    }
+
+    fn qualified(body: &str) -> &str {
+        let content = body.strip_prefix('/').unwrap_or(body);
+        content
+            .split(|c: char| c.is_whitespace() || c == '/')
+            .find(|part| !part.is_empty())
+            .unwrap_or("")
+    }
+
+    fn wrap(text: String, format: RunFormat) -> String {
+        let mut out = text;
+        if format.bold {
+            out = format!("<strong>{out}</strong>");
+        }
+        if format.italic {
+            out = format!("<em>{out}</em>");
+        }
+        if format.underline {
+            out = format!("<u>{out}</u>");
+        }
+        out
+    }
+
     enum Piece {
         Text(String),
         Math(MathBlock),
     }
     let mut pieces: Vec<(usize, usize, Piece)> = Vec::new();
     let mut pos = 0;
+    let mut format = RunFormat::default();
+    let mut in_run = false;
+    let mut rpr_depth = 0usize;
+    let mut deleted_depth = 0usize;
     while let Some(tag) = next_tag(paragraph_xml, pos) {
+        let name = qualified(tag.body);
+        // #4256 — deletions and moved-from revisions are mutually exclusive
+        // with the Final view; their ghost text must never flatten into the
+        // visible paragraph model.
+        if name == "w:del" || name == "w:moveFrom" {
+            if tag.closing {
+                deleted_depth = deleted_depth.saturating_sub(1);
+            } else if !tag.self_closing {
+                deleted_depth += 1;
+            }
+            pos = tag.end;
+            continue;
+        }
+        if deleted_depth > 0 {
+            pos = tag.end;
+            continue;
+        }
+        if name == "w:r" {
+            if tag.closing {
+                in_run = false;
+                rpr_depth = 0;
+                format = RunFormat::default();
+            } else if !tag.self_closing {
+                in_run = true;
+                rpr_depth = 0;
+                format = RunFormat::default();
+            }
+        } else if name == "w:rPr" {
+            if tag.closing {
+                rpr_depth = rpr_depth.saturating_sub(1);
+            } else if !tag.self_closing {
+                rpr_depth += 1;
+            }
+        } else if in_run && rpr_depth > 0 && !tag.closing {
+            match name {
+                "w:b" => format.bold = on_off(tag.body),
+                "w:i" => format.italic = on_off(tag.body),
+                "w:u" => format.underline = underline_on(tag.body),
+                _ => {}
+            }
+        }
         if tag.local == "t" && tag.opening {
             if let Some(close) = matching_close(paragraph_xml, tag.end, "t") {
                 let raw = &paragraph_xml[tag.end..close.start];
@@ -271,14 +380,18 @@ pub fn paragraph_inline_html(paragraph_xml: &str) -> String {
                     Err(_) => Cow::Borrowed(raw).into_owned(),
                 };
                 if !text.is_empty() {
-                    pieces.push((tag.start, close.end, Piece::Text(escape_html(&text))));
+                    pieces.push((
+                        tag.start,
+                        close.end,
+                        Piece::Text(wrap(escape_html(&text), format)),
+                    ));
                 }
                 pos = close.end;
                 continue;
             }
         }
         if is_word_line_break(&tag) {
-            pieces.push((tag.start, tag.end, Piece::Text("<br>".to_string())));
+            pieces.push((tag.start, tag.end, Piece::Text(wrap("<br>".to_string(), format))));
             pos = tag.end;
             continue;
         }

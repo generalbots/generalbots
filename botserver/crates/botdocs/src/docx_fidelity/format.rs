@@ -149,13 +149,21 @@ pub fn patch_rich_paragraph(
                 .markers
                 .iter()
                 .filter(|marker| marker.offset == changed_start && is_start_marker(&marker.name))
-                .map(|marker| marker.xml_start)
+                .map(|marker| {
+                    enclosing_run_bounds(xml, marker.xml_start)
+                        .map(|(start, _)| start)
+                        .unwrap_or(marker.xml_start)
+                })
                 .min(),
             InsertionSide::AfterMarker => source
                 .markers
                 .iter()
                 .filter(|marker| marker.offset == changed_start && is_end_marker(&marker.name))
-                .map(|marker| marker.xml_end)
+                .map(|marker| {
+                    enclosing_run_bounds(xml, marker.xml_start)
+                        .map(|(_, end)| end)
+                        .unwrap_or(marker.xml_end)
+                })
                 .max(),
             _ => None,
         };
@@ -230,6 +238,57 @@ enum InsertionSide {
 
 fn marker_local(name: &str) -> &str {
     name.rsplit_once(':').map(|(_, local)| local).unwrap_or(name)
+}
+
+fn qualified_tag(body: &str) -> &str {
+    let content = body.strip_prefix('/').unwrap_or(body);
+    content
+        .split(|ch: char| ch.is_whitespace() || ch == '/')
+        .find(|part| !part.is_empty())
+        .unwrap_or("")
+}
+
+/// Bounds of the `<w:r>` containing `marker_start`, when the marker sits inside
+/// a run (a note reference or field character) rather than directly in `<w:p>`.
+fn enclosing_run_bounds(xml: &str, marker_start: usize) -> Option<(usize, usize)> {
+    let mut stack: Vec<usize> = Vec::new();
+    let mut pos = 0usize;
+    while let Some(tag) = next_tag(xml, pos) {
+        if tag.start > marker_start {
+            break;
+        }
+        pos = tag.end;
+        if qualified_tag(tag.body) != "w:r" {
+            continue;
+        }
+        if tag.closing {
+            if let Some(start) = stack.pop() {
+                if start <= marker_start && marker_start <= tag.end {
+                    return Some((start, tag.end));
+                }
+            }
+        } else if !tag.self_closing {
+            stack.push(tag.start);
+        }
+    }
+    let start = *stack.last()?;
+    let mut depth = 1usize;
+    let mut scan = marker_start;
+    while let Some(tag) = next_tag(xml, scan) {
+        scan = tag.end;
+        if qualified_tag(tag.body) != "w:r" {
+            continue;
+        }
+        if tag.closing {
+            depth = depth.saturating_sub(1);
+            if depth == 0 {
+                return Some((start, tag.end));
+            }
+        } else if tag.opening {
+            depth += 1;
+        }
+    }
+    None
 }
 
 fn is_start_marker(name: &str) -> bool {
@@ -521,25 +580,27 @@ fn modified_rpr(original_rpr: Option<&str>, source: CharStyle, target: CharStyle
         return original_rpr.unwrap_or("").to_string();
     }
     let mut rpr = original_rpr.unwrap_or("").to_string();
-    let had_rpr = !rpr.is_empty();
-    let mut additions = String::new();
+    let mut additions: Vec<(&'static str, &'static str)> = Vec::new();
     if source.bold != target.bold {
         if target.bold {
-            additions.push_str("<w:b/>");
+            rpr = remove_local_tag(&rpr, "w:b");
+            additions.push(("w:b", "<w:b/>"));
         } else {
             rpr = remove_local_tag(&rpr, "w:b");
         }
     }
     if source.italic != target.italic {
         if target.italic {
-            additions.push_str("<w:i/>");
+            rpr = remove_local_tag(&rpr, "w:i");
+            additions.push(("w:i", "<w:i/>"));
         } else {
             rpr = remove_local_tag(&rpr, "w:i");
         }
     }
     if source.underline != target.underline {
         if target.underline {
-            additions.push_str("<w:u w:val=\"single\"/>");
+            rpr = remove_local_tag(&rpr, "w:u");
+            additions.push(("w:u", "<w:u w:val=\"single\"/>"));
         } else {
             rpr = remove_local_tag(&rpr, "w:u");
         }
@@ -547,14 +608,107 @@ fn modified_rpr(original_rpr: Option<&str>, source: CharStyle, target: CharStyle
     if additions.is_empty() {
         return rpr;
     }
-    if had_rpr && rpr.contains("</w:rPr>") {
-        if let Some(at) = rpr.rfind("</w:rPr>") {
-            rpr.insert_str(at, &additions);
-        }
-        rpr
-    } else {
-        format!("<w:rPr>{additions}</w:rPr>")
+    if rpr.is_empty() {
+        rpr = "<w:rPr></w:rPr>".to_string();
     }
+    for (name, addition) in additions {
+        rpr = insert_rpr_property(&rpr, name, addition);
+    }
+    rpr
+}
+
+fn rpr_name(body: &str) -> &str {
+    let content = body.strip_prefix('/').unwrap_or(body);
+    content
+        .split(|ch: char| ch.is_whitespace() || ch == '/')
+        .find(|part| !part.is_empty())
+        .unwrap_or("")
+}
+
+/// Schema order of the `CT_RPr` children Word accepts without repair.
+fn rpr_rank(name: &str) -> u8 {
+    match name {
+        "w:rStyle" => 1,
+        "w:rFonts" => 2,
+        "w:b" => 3,
+        "w:bCs" => 4,
+        "w:i" => 5,
+        "w:iCs" => 6,
+        "w:caps" => 7,
+        "w:smallCaps" => 8,
+        "w:strike" => 9,
+        "w:dstrike" => 10,
+        "w:outline" => 11,
+        "w:shadow" => 12,
+        "w:emboss" => 13,
+        "w:imprint" => 14,
+        "w:noProof" => 15,
+        "w:snapToGrid" => 16,
+        "w:vanish" => 17,
+        "w:webHidden" => 18,
+        "w:color" => 19,
+        "w:spacing" => 20,
+        "w:w" => 21,
+        "w:kern" => 22,
+        "w:position" => 23,
+        "w:sz" => 24,
+        "w:szCs" => 25,
+        "w:highlight" => 26,
+        "w:u" => 27,
+        "w:effect" => 28,
+        "w:bdr" => 29,
+        "w:shd" => 30,
+        "w:fitText" => 31,
+        "w:vertAlign" => 32,
+        "w:rtl" => 33,
+        "w:cs" => 34,
+        "w:em" => 35,
+        "w:lang" => 36,
+        "w:eastAsianLayout" => 37,
+        "w:specVanish" => 38,
+        "w:oMath" => 39,
+        _ => 100,
+    }
+}
+
+/// Inserts one `w:rPr` child at its schema position, preserving every other
+/// run property (`rFonts`, `sz`, `lang`, …) and their original order.
+fn insert_rpr_property(rpr: &str, name: &str, addition: &str) -> String {
+    let Some(close_at) = rpr.rfind("</w:rPr>") else {
+        return format!("<w:rPr>{addition}</w:rPr>");
+    };
+    let target_rank = rpr_rank(name);
+    let mut insert_at = close_at;
+    let mut pos = 0usize;
+    let mut seen_outer = false;
+    let mut depth = 0usize;
+    while let Some(tag) = next_tag(rpr, pos) {
+        if tag.start >= close_at {
+            break;
+        }
+        pos = tag.end;
+        let qualified = rpr_name(tag.body);
+        if !seen_outer {
+            if qualified == "w:rPr" && !tag.closing {
+                seen_outer = true;
+            }
+            continue;
+        }
+        if tag.closing {
+            depth = depth.saturating_sub(1);
+            continue;
+        }
+        if depth == 0 {
+            if rpr_rank(qualified) > target_rank {
+                insert_at = tag.start;
+                break;
+            }
+        }
+        if !tag.self_closing {
+            depth += 1;
+        }
+    }
+    format!("{}{}{}", &rpr[..insert_at], addition, &rpr[insert_at..])
 }
 
 fn remove_local_tag(xml: &str, name: &str) -> String {

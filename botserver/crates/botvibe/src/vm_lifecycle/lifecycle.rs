@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS vm_instances (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE vm_instances ADD COLUMN IF NOT EXISTS usage_checkpoint_at TIMESTAMPTZ;
+ALTER TABLE vm_instances ADD COLUMN IF NOT EXISTS provision_attempted BOOLEAN NOT NULL DEFAULT TRUE;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_vm_instances_project_env ON vm_instances(project_id, env);
 CREATE INDEX IF NOT EXISTS idx_vm_instances_branch ON vm_instances(branch_id);
 CREATE INDEX IF NOT EXISTS idx_vm_instances_status ON vm_instances(status);
@@ -83,6 +84,7 @@ impl VmLifecycle {
     pub fn ensure_schema(&self) -> Result<(), String> {
         let mut conn = self.conn()?;
         ensure_schema_sql(&mut conn, VM_INSTANCES_SCHEMA, "vm_instances schema")?;
+        ensure_schema_sql(&mut conn, super::VM_CLEANUP_SCHEMA, "vm_cleanup_jobs schema")?;
         Ok(())
     }
 
@@ -229,9 +231,14 @@ impl VmLifecycle {
     }
 
     /// Creates and starts the container if it does not already exist/run.
-    pub(crate) fn provision_container(&self, container: &str, tier: &str) -> Result<(), String> {
+    pub(crate) fn provision_container(
+        &self,
+        container: &str,
+        tier: &str,
+        vm_id: Uuid,
+    ) -> Result<(), String> {
         if !self.linux_exists(container)? {
-            self.linux_create(container, tier)?;
+            self.linux_create(container, tier, vm_id)?;
         }
         if !self.linux_running(container)? {
             self.linux_start(container)?;

@@ -142,8 +142,8 @@ impl VmLifecycle {
         // check-then-act insert.
         let mut conn = self.conn()?;
         diesel::sql_query(
-            "INSERT INTO vm_instances (project_id, branch_id, project_name, env, tier, status, container_name, runner_enabled, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, 'created', $6, $7, NOW(), NOW())
+            "INSERT INTO vm_instances (project_id, branch_id, project_name, env, tier, status, container_name, runner_enabled, provision_attempted, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, 'created', $6, $7, FALSE, NOW(), NOW())
              ON CONFLICT (project_id, env) DO NOTHING",
         )
         .bind::<diesel::sql_types::Uuid, _>(project_id)
@@ -191,7 +191,8 @@ impl VmLifecycle {
                     self.reconcile_snapshot(inst.clone(), Ok(observed))?;
                 }
             }
-            self.provision_container(&inst.container_name, &inst.tier)?;
+            self.mark_provision_attempted(inst.id)?;
+            self.provision_container(&inst.container_name, &inst.tier, inst.id)?;
             match self.provider_state(&inst.container_name)? {
                 super::recovery::ProviderState::Running => Ok(()),
                 _ => Err("The VM provider did not confirm startup".to_string()),
@@ -220,39 +221,6 @@ impl VmLifecycle {
         }
         self.set_status(&inst.id, "running")?;
         self.lookup(&project_id, &env)
-    }
-
-    pub fn delete(&self, vm_id: Uuid) -> Result<(), String> {
-        let inst = self.lookup_by_id(&vm_id)?;
-        let _operation = vm_operation(inst.project_id, &inst.env)?;
-        let inst = self.lookup_by_id(&vm_id)?;
-        match self.provider_state(&inst.container_name)? {
-            super::recovery::ProviderState::Running => {
-                let stopped = self.stop_observed(inst)?;
-                self.linux_delete(&stopped.container_name)?;
-            }
-            super::recovery::ProviderState::Stopped => self.linux_delete(&inst.container_name)?,
-            super::recovery::ProviderState::Missing => {}
-        }
-        let mut conn = self.conn()?;
-        diesel::sql_query("DELETE FROM vm_instances WHERE id = $1")
-            .bind::<diesel::sql_types::Uuid, _>(vm_id)
-            .execute(&mut conn)
-            .map_err(|e| format!("delete vm: {e}"))?;
-        Ok(())
-    }
-
-    /// Deletes every VM (row + Incus container) belonging to a project.
-    /// Called when the project itself is removed so no orphaned containers
-    /// or `vm_instances` rows survive the project delete (#1266).
-    pub fn delete_all_for_project(&self, project_id: Uuid) -> Result<usize, String> {
-        let vms = self.list(project_id)?;
-        let mut deleted = 0usize;
-        for vm in &vms {
-            self.delete(vm.id)?;
-            deleted += 1;
-        }
-        Ok(deleted)
     }
 
     /// Prod-VM guard (#1271): production VMs stay running forever once

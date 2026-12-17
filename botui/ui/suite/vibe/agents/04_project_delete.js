@@ -83,6 +83,15 @@ function deleteProject(p, force) {
                         });
                         return;
                     }
+                    if (data && data.code === "vm_cleanup_pending") {
+                        var phase = (data && data.phase) || "confirm";
+                        var phaseLabel = t("vibe-project-delete-phase-" + phase, phase);
+                        vibeAlert(
+                            t("vibe-project-delete-vm-pending", "Project '{name}' was not deleted because its VM could not be confirmed removed at the {phase} step. Retry when the VM provider is available.", { name: name, phase: phaseLabel }),
+                            t("vibe-project-delete-title", "Delete project")
+                        );
+                        return;
+                    }
                     vibeAlert(t("vibe-project-delete-failed", "Could not delete project: {reason}", { reason: msg }), t("vibe-project-delete-title", "Delete project"));
                 }
             })

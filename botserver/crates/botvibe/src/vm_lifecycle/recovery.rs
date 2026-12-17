@@ -18,6 +18,8 @@ pub(super) fn vm_operation(project_id: Uuid, env: &str) -> Result<MutexGuard<'st
 pub(crate) struct RunFailure {
     pub(crate) phase: &'static str,
     pub(crate) reason: String,
+    pub(crate) serving_revision: Option<String>,
+    pub(crate) attempted_revision: Option<String>,
 }
 
 impl RunFailure {
@@ -25,8 +27,27 @@ impl RunFailure {
         Self {
             phase,
             reason: reason.into(),
+            serving_revision: None,
+            attempted_revision: None,
         }
     }
+
+    pub(crate) fn with_revisions(
+        mut self,
+        serving_revision: Option<String>,
+        attempted_revision: Option<String>,
+    ) -> Self {
+        self.serving_revision = serving_revision;
+        self.attempted_revision = attempted_revision;
+        self
+    }
+}
+
+/// Successful development Run result: URL plus the revision actually serving.
+#[derive(Debug, Clone)]
+pub(crate) struct DevRunSuccess {
+    pub(crate) url: String,
+    pub(crate) revision: String,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -36,7 +57,7 @@ pub(super) enum ProviderState {
     Missing,
 }
 
-fn instance_state(snapshot: &serde_json::Value, name: &str) -> Result<ProviderState, String> {
+pub(super) fn instance_state(snapshot: &serde_json::Value, name: &str) -> Result<ProviderState, String> {
     let rows = snapshot.as_array().ok_or_else(|| "Invalid VM inventory".to_string())?;
     let Some(instance) = rows.iter().find(|row| row["name"].as_str() == Some(name)) else {
         return Ok(ProviderState::Missing);
@@ -72,7 +93,8 @@ impl VmLifecycle {
         files: &[serde_json::Value],
         port: u16,
         database_url: Option<&str>,
-    ) -> Result<String, RunFailure> {
+        config: &crate::vm_incus::RunConfig,
+    ) -> Result<DevRunSuccess, RunFailure> {
         let _operation = vm_operation(prepared.project_id, &prepared.env)
             .map_err(|error| RunFailure::new("provision", error))?;
         let vm = self
@@ -97,7 +119,7 @@ impl VmLifecycle {
                     .unwrap_or_else(|| "The VM stopped during startup".to_string()),
             ));
         }
-        let result = self.run_dev_app_phased(&vm.container_name, files, port, database_url);
+        let result = self.run_dev_app_phased(&vm.container_name, files, port, database_url, config);
         if result.is_err() {
             let observation = self.provider_state(&vm.container_name);
             if let Err(error) = self.reconcile_snapshot(vm.clone(), observation) {

@@ -44,6 +44,86 @@ pub fn decode_rich_entities(text: &str) -> String {
     decode_html_entities(&protected)
 }
 
+fn tag_attribute(tag: &str, attr: &str) -> Option<String> {
+    let bytes = tag.as_bytes();
+    let needle = attr.as_bytes();
+    let mut index = 0usize;
+    while index + needle.len() <= bytes.len() {
+        if &bytes[index..index + needle.len()] == needle {
+            let boundary = index == 0
+                || bytes
+                    .get(index - 1)
+                    .map(|b| b.is_ascii_whitespace())
+                    .unwrap_or(false);
+            let mut cursor = index + needle.len();
+            while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+                cursor += 1;
+            }
+            if boundary && bytes.get(cursor) == Some(&b'=') {
+                cursor += 1;
+                while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+                    cursor += 1;
+                }
+                let quote = *bytes.get(cursor)?;
+                if quote == b'"' || quote == b'\'' {
+                    let start = cursor + 1;
+                    let end = bytes[start..]
+                        .iter()
+                        .position(|byte| *byte == quote)
+                        .map(|offset| start + offset)?;
+                    return Some(tag.get(start..end).map(str::to_string)?);
+                }
+            }
+        }
+        index += 1;
+    }
+    None
+}
+
+fn apply_inline_css(style: &mut CharStyle, tag: &str) {
+    let Some(css) = tag_attribute(tag, "style") else {
+        return;
+    };
+    for declaration in css.split(';') {
+        let Some((property, value)) = declaration.split_once(':') else {
+            continue;
+        };
+        let property = property.trim();
+        let value = value.trim();
+        match property {
+            "font-weight" => {
+                let numeric = value.parse::<u32>().ok();
+                if value == "bold"
+                    || value == "bolder"
+                    || numeric.map(|weight| weight >= 600).unwrap_or(false)
+                {
+                    style.bold = true;
+                } else if value == "normal"
+                    || value == "lighter"
+                    || numeric.map(|weight| weight < 600).unwrap_or(false)
+                {
+                    style.bold = false;
+                }
+            }
+            "font-style" => {
+                if value.starts_with("italic") || value.starts_with("oblique") {
+                    style.italic = true;
+                } else if value == "normal" {
+                    style.italic = false;
+                }
+            }
+            "text-decoration" | "text-decoration-line" => {
+                if value.contains("underline") {
+                    style.underline = true;
+                } else if value.contains("none") {
+                    style.underline = false;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Parses the editor HTML into styled paragraphs with the same block filter as
 /// [`crate::storage_core::html_to_paragraphs`].
 pub fn parse_editor_paragraphs(html: &str) -> Vec<RichParagraph> {
@@ -56,15 +136,10 @@ pub fn parse_editor_paragraphs(html: &str) -> Vec<RichParagraph> {
     let mut text_buffer = String::new();
     let mut skip_tag: Option<String> = None;
     let mut skip_depth = 0usize;
-    let mut bold_stack: i32 = 0;
-    let mut italic_stack: i32 = 0;
-    let mut underline_stack: i32 = 0;
-
-    let current_style = |bold: i32, italic: i32, underline: i32| CharStyle {
-        bold: bold > 0,
-        italic: italic > 0,
-        underline: underline > 0,
-    };
+    let mut current = CharStyle::default();
+    // Previous style for each open inline formatting element, so closing it
+    // restores the style of its parent (nested marks and CSS spans).
+    let mut open_styles: Vec<(String, CharStyle)> = Vec::new();
 
     fn flush_buffer(
         buffer: &mut String,
@@ -114,6 +189,13 @@ pub fn parse_editor_paragraphs(html: &str) -> Vec<RichParagraph> {
         chars.clear();
     }
 
+    fn restore_style(open_styles: &mut Vec<(String, CharStyle)>, key: &str, current: &mut CharStyle) {
+        if let Some(position) = open_styles.iter().rposition(|(name, _)| name == key) {
+            *current = open_styles[position].1;
+            open_styles.truncate(position);
+        }
+    }
+
     for ch in clean.chars() {
         match ch {
             '<' => {
@@ -129,6 +211,7 @@ pub fn parse_editor_paragraphs(html: &str) -> Vec<RichParagraph> {
                     .next()
                     .unwrap_or("")
                     .trim_end_matches('/');
+                let self_closing = tag.trim_end().ends_with('/');
 
                 if let Some(active) = skip_tag.clone() {
                     if is_closing {
@@ -158,86 +241,42 @@ pub fn parse_editor_paragraphs(html: &str) -> Vec<RichParagraph> {
                     match tag_trimmed {
                         "p" | "div" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "li"
                         | "blockquote" | "pre" => {
-                            flush_buffer(
-                                &mut text_buffer,
-                                current_style(bold_stack, italic_stack, underline_stack),
-                                &mut chars,
-                            );
+                            flush_buffer(&mut text_buffer, current, &mut chars);
                             finish_paragraph(&mut chars, &mut paragraphs);
+                            current = CharStyle::default();
+                            open_styles.clear();
                         }
-                        "b" | "strong" => {
-                            flush_buffer(
-                                &mut text_buffer,
-                                current_style(bold_stack, italic_stack, underline_stack),
-                                &mut chars,
-                            );
-                            bold_stack = bold_stack.saturating_sub(1);
-                        }
-                        "i" | "em" => {
-                            flush_buffer(
-                                &mut text_buffer,
-                                current_style(bold_stack, italic_stack, underline_stack),
-                                &mut chars,
-                            );
-                            italic_stack = italic_stack.saturating_sub(1);
-                        }
-                        "u" => {
-                            flush_buffer(
-                                &mut text_buffer,
-                                current_style(bold_stack, italic_stack, underline_stack),
-                                &mut chars,
-                            );
-                            underline_stack = underline_stack.saturating_sub(1);
+                        "b" | "strong" | "i" | "em" | "u" | "span" => {
+                            flush_buffer(&mut text_buffer, current, &mut chars);
+                            restore_style(&mut open_styles, tag_trimmed, &mut current);
                         }
                         _ => {}
                     }
                 } else {
                     match tag_trimmed {
                         "br" => {
-                            flush_buffer(
-                                &mut text_buffer,
-                                current_style(bold_stack, italic_stack, underline_stack),
-                                &mut chars,
-                            );
-                            chars.push((
-                                '\n',
-                                current_style(bold_stack, italic_stack, underline_stack),
-                            ));
+                            flush_buffer(&mut text_buffer, current, &mut chars);
+                            chars.push(('\n', current));
                         }
                         "p" | "div" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "li"
                         | "blockquote" | "pre" => {
-                            flush_buffer(
-                                &mut text_buffer,
-                                current_style(bold_stack, italic_stack, underline_stack),
-                                &mut chars,
-                            );
-                            bold_stack = 0;
-                            italic_stack = 0;
-                            underline_stack = 0;
+                            flush_buffer(&mut text_buffer, current, &mut chars);
+                            current = CharStyle::default();
+                            open_styles.clear();
+                            apply_inline_css(&mut current, &tag);
                         }
-                        "b" | "strong" => {
-                            flush_buffer(
-                                &mut text_buffer,
-                                current_style(bold_stack, italic_stack, underline_stack),
-                                &mut chars,
-                            );
-                            bold_stack += 1;
-                        }
-                        "i" | "em" => {
-                            flush_buffer(
-                                &mut text_buffer,
-                                current_style(bold_stack, italic_stack, underline_stack),
-                                &mut chars,
-                            );
-                            italic_stack += 1;
-                        }
-                        "u" => {
-                            flush_buffer(
-                                &mut text_buffer,
-                                current_style(bold_stack, italic_stack, underline_stack),
-                                &mut chars,
-                            );
-                            underline_stack += 1;
+                        "b" | "strong" | "i" | "em" | "u" | "span" => {
+                            flush_buffer(&mut text_buffer, current, &mut chars);
+                            if !self_closing {
+                                open_styles.push((tag_trimmed.to_string(), current));
+                                match tag_trimmed {
+                                    "b" | "strong" => current.bold = true,
+                                    "i" | "em" => current.italic = true,
+                                    "u" => current.underline = true,
+                                    _ => {}
+                                }
+                                apply_inline_css(&mut current, &tag);
+                            }
                         }
                         _ => {}
                     }
@@ -257,11 +296,7 @@ pub fn parse_editor_paragraphs(html: &str) -> Vec<RichParagraph> {
         }
     }
 
-    flush_buffer(
-        &mut text_buffer,
-        current_style(bold_stack, italic_stack, underline_stack),
-        &mut chars,
-    );
+    flush_buffer(&mut text_buffer, current, &mut chars);
     finish_paragraph(&mut chars, &mut paragraphs);
     paragraphs
 }
