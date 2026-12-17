@@ -152,6 +152,30 @@
     min-width: 44px;
 }
 
+.project-load-controls .btn-secondary:disabled,
+.project-load-controls .form-input:disabled {
+    color: var(--id-muted);
+    cursor: not-allowed;
+}
+
+.project-load-incomplete {
+    margin: 0;
+    padding: var(--id-space-3) var(--id-space-4);
+    border: 1px solid var(--id-danger-line);
+    border-left: 3px solid var(--id-danger);
+    border-radius: var(--id-radius-card);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+    font-size: var(--id-text-sm);
+}
+
+.project-load-dated {
+    display: block;
+    margin-top: var(--id-space-1);
+    color: var(--id-text);
+    font-size: var(--id-text-xs);
+}
+
 .project-load-controls select:focus-visible,
 .project-load-controls input:focus-visible,
 .project-load-controls button:focus-visible {

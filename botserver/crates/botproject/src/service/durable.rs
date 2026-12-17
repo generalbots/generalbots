@@ -56,9 +56,37 @@ impl ProjectService {
         Some(project.clone())
     }
 
+    async fn persist_staged_org(
+        &self,
+        staged: &Maps,
+        org_id: Uuid,
+    ) -> Result<(), ProjectStoreError> {
+        let next_revision = {
+            let revisions = self.org_revisions.read().await;
+            revisions.get(&org_id).copied().unwrap_or(0).saturating_add(1)
+        };
+        if let Some(pool) = self.pool.clone() {
+            let snap = Self::snapshot_org(staged, org_id, next_revision);
+            let mut grouped = HashMap::new();
+            grouped.insert(org_id, (next_revision, snap));
+            Self::write_org_rows(pool, grouped).await?;
+        }
+        let mut revisions = self.org_revisions.write().await;
+        revisions.insert(org_id, next_revision);
+        Ok(())
+    }
+
+    async fn publish_staged(&self, staged: Maps) {
+        *self.projects.write().await = staged.0;
+        *self.tasks.write().await = staged.1;
+        *self.resources.write().await = staged.2;
+        *self.assignments.write().await = staged.3;
+    }
+
     /// Stage a mutation on cloned maps, write only the affected organization's
     /// snapshot first, and publish the maps only after durable storage agrees.
-    /// A failed write/worker/serialization leaves the published store intact.
+    /// The closure returns `(value, changed)`; an idempotent replay with
+    /// `changed = false` performs no write and no revision bump.
     pub(super) async fn commit_staged<T, F>(
         &self,
         project_id: Uuid,
@@ -66,9 +94,22 @@ impl ProjectService {
         apply: F,
     ) -> Result<T, ProjectStoreError>
     where
-        F: FnOnce(&mut Maps) -> Result<T, ProjectStoreError>,
+        F: FnOnce(&mut Maps) -> Result<(T, bool), ProjectStoreError>,
     {
         let _gate = self.commit_gate.lock().await;
+        self.commit_staged_locked(project_id, expected_revision, apply)
+            .await
+    }
+
+    async fn commit_staged_locked<T, F>(
+        &self,
+        project_id: Uuid,
+        expected_revision: Option<u64>,
+        apply: F,
+    ) -> Result<T, ProjectStoreError>
+    where
+        F: FnOnce(&mut Maps) -> Result<(T, bool), ProjectStoreError>,
+    {
         let mut staged: Maps = {
             let projects = self.projects.read().await.clone();
             let tasks = self.tasks.read().await.clone();
@@ -77,7 +118,11 @@ impl ProjectService {
             (projects, tasks, resources, assignments)
         };
         let pre_org = staged.0.get(&project_id).map(|project| project.organization_id);
-        if let (Some(expected), Some(project)) = (expected_revision, staged.0.get(&project_id)) {
+        if let Some(expected) = expected_revision {
+            let project = staged
+                .0
+                .get(&project_id)
+                .ok_or(ProjectStoreError::NotFound)?;
             if project.revision != expected {
                 return Err(ProjectStoreError::Conflict {
                     project_id,
@@ -86,37 +131,19 @@ impl ProjectService {
                 });
             }
         }
-        let value = apply(&mut staged)?;
+        let (value, changed) = apply(&mut staged)?;
+        if !changed {
+            return Ok(value);
+        }
         let org_id = staged
             .0
             .get(&project_id)
             .map(|project| project.organization_id)
             .or(pre_org);
-        if let (Some(pool), Some(org_id)) = (self.pool.clone(), org_id) {
-            let next_revision = {
-                let revisions = self.org_revisions.read().await;
-                revisions.get(&org_id).copied().unwrap_or(0).saturating_add(1)
-            };
-            let snap = Self::snapshot_org(&staged, org_id, next_revision);
-            let mut grouped = HashMap::new();
-            grouped.insert(org_id, (next_revision, snap));
-            Self::write_org_rows(pool, grouped).await?;
-            let mut revisions = self.org_revisions.write().await;
-            revisions.insert(org_id, next_revision);
-        } else if let Some(org_id) = org_id {
-            let next_revision = {
-                let revisions = self.org_revisions.read().await;
-                revisions.get(&org_id).copied().unwrap_or(0).saturating_add(1)
-            };
-            let mut revisions = self.org_revisions.write().await;
-            revisions.insert(org_id, next_revision);
+        if let Some(org_id) = org_id {
+            self.persist_staged_org(&staged, org_id).await?;
         }
-        {
-            *self.projects.write().await = staged.0;
-            *self.tasks.write().await = staged.1;
-            *self.resources.write().await = staged.2;
-            *self.assignments.write().await = staged.3;
-        }
+        self.publish_staged(staged).await;
         Ok(value)
     }
 
@@ -129,7 +156,7 @@ impl ProjectService {
             let mut created = project;
             created.revision = 1;
             maps.0.insert(id, created.clone());
-            Ok(created)
+            Ok((created, true))
         })
         .await
     }
@@ -142,10 +169,10 @@ impl ProjectService {
         let id = project.id;
         self.commit_staged(id, expected_revision, move |maps| {
             if !maps.0.contains_key(&id) {
-                return Ok(None);
+                return Ok((None, false));
             }
             maps.0.insert(id, project);
-            Ok(Self::bump_project(maps, id))
+            Ok((Self::bump_project(maps, id), true))
         })
         .await
     }
@@ -155,6 +182,9 @@ impl ProjectService {
         project_id: Uuid,
     ) -> Result<bool, ProjectStoreError> {
         self.commit_staged(project_id, None, move |maps| {
+            if !maps.0.contains_key(&project_id) {
+                return Ok((false, false));
+            }
             let task_ids: HashSet<Uuid> = maps
                 .1
                 .values()
@@ -164,113 +194,148 @@ impl ProjectService {
             maps.1.retain(|_, task| task.project_id != project_id);
             maps.2.retain(|_, resource| resource.project_id != project_id);
             maps.3.retain(|_, assignment| !task_ids.contains(&assignment.task_id));
-            Ok(maps.0.remove(&project_id).is_some())
+            Ok((maps.0.remove(&project_id).is_some(), true))
         })
         .await
     }
 
     /// Store a whole imported/published snapshot (project + tasks + resources +
     /// assignments) in one staged, durable call. Re-publishing the same
-    /// idempotency key replays the stored rows; replacing an existing project
-    /// swaps all of its children atomically so a failed write leaves the last
-    /// saved project intact.
+    /// idempotency key replays the stored rows without writing again; replacing
+    /// an existing project swaps all of its children atomically so a failed
+    /// write leaves the last saved project intact.
     pub async fn import_data_durable(
         &self,
         result: ImportResult,
     ) -> Result<ImportResult, ProjectStoreError> {
+        self.import_data_durable_checked(result, None).await
+    }
+
+    /// Same durable import with an optional project revision check for
+    /// replacing an existing active project. Idempotent replay is checked
+    /// before the revision so a lost response can be retried with the same key.
+    pub async fn import_data_durable_checked(
+        &self,
+        result: ImportResult,
+        expected_revision: Option<u64>,
+    ) -> Result<ImportResult, ProjectStoreError> {
         let project_id = result.project.id;
         let org_id = result.project.organization_id;
         let import_key = result.project.settings.import_key.clone();
-        self.commit_staged(project_id, None, move |maps| {
-            if let Some(key) = import_key.as_deref() {
-                if let Some(existing) = maps
-                    .0
+        let _gate = self.commit_gate.lock().await;
+        let mut maps: Maps = {
+            let projects = self.projects.read().await.clone();
+            let tasks = self.tasks.read().await.clone();
+            let resources = self.resources.read().await.clone();
+            let assignments = self.assignments.read().await.clone();
+            (projects, tasks, resources, assignments)
+        };
+        if let Some(key) = import_key.as_deref() {
+            if let Some(existing) = maps
+                .0
+                .values()
+                .find(|project| {
+                    project.organization_id == org_id
+                        && project.settings.import_key.as_deref() == Some(key)
+                })
+                .cloned()
+            {
+                let task_ids: HashSet<Uuid> = maps
+                    .1
                     .values()
-                    .find(|project| {
-                        project.organization_id == org_id
-                            && project.settings.import_key.as_deref() == Some(key)
-                    })
+                    .filter(|task| task.project_id == existing.id)
+                    .map(|task| task.id)
+                    .collect();
+                let tasks = maps
+                    .1
+                    .values()
+                    .filter(|task| task.project_id == existing.id)
                     .cloned()
-                {
-                    let task_ids: HashSet<Uuid> = maps
-                        .1
-                        .values()
-                        .filter(|task| task.project_id == existing.id)
-                        .map(|task| task.id)
-                        .collect();
-                    let tasks = maps
-                        .1
-                        .values()
-                        .filter(|task| task.project_id == existing.id)
-                        .cloned()
-                        .collect();
-                    let resources = maps
-                        .2
-                        .values()
-                        .filter(|resource| resource.project_id == existing.id)
-                        .cloned()
-                        .collect();
-                    let assignments = maps
-                        .3
-                        .values()
-                        .filter(|assignment| task_ids.contains(&assignment.task_id))
-                        .cloned()
-                        .collect();
-                    let mut replay = result;
-                    replay.project = existing;
-                    replay.tasks = tasks;
-                    replay.resources = resources;
-                    replay.assignments = assignments;
-                    return Ok(replay);
-                }
+                    .collect();
+                let resources = maps
+                    .2
+                    .values()
+                    .filter(|resource| resource.project_id == existing.id)
+                    .cloned()
+                    .collect();
+                let assignments = maps
+                    .3
+                    .values()
+                    .filter(|assignment| task_ids.contains(&assignment.task_id))
+                    .cloned()
+                    .collect();
+                let mut replay = result;
+                replay.project = existing;
+                replay.tasks = tasks;
+                replay.resources = resources;
+                replay.assignments = assignments;
+                return Ok(replay);
             }
-            let previous_revision = maps
+        }
+        if let Some(expected) = expected_revision {
+            let project = maps
                 .0
                 .get(&project_id)
-                .map(|project| project.revision)
-                .unwrap_or(0);
-            let old_task_ids: HashSet<Uuid> = maps
-                .1
-                .values()
-                .filter(|task| task.project_id == project_id)
-                .map(|task| task.id)
-                .collect();
-            maps.1.retain(|_, task| task.project_id != project_id);
-            maps.2.retain(|_, resource| resource.project_id != project_id);
-            maps.3
-                .retain(|_, assignment| !old_task_ids.contains(&assignment.task_id));
-            let mut staged_result = result;
-            staged_result.project.revision = if previous_revision == 0 {
-                1
-            } else {
-                previous_revision.saturating_add(1)
-            };
-            staged_result.project.updated_at = Utc::now();
-            maps.0.insert(project_id, staged_result.project.clone());
-            for task in &staged_result.tasks {
-                maps.1.insert(task.id, task.clone());
+                .ok_or(ProjectStoreError::NotFound)?;
+            if project.revision != expected {
+                return Err(ProjectStoreError::Conflict {
+                    project_id,
+                    expected,
+                    actual: project.revision,
+                });
             }
-            for resource in &staged_result.resources {
-                maps.2.insert(resource.id, resource.clone());
-            }
-            for assignment in &staged_result.assignments {
-                maps.3.insert(assignment.id, assignment.clone());
-            }
-            Ok(staged_result)
-        })
-        .await
+        }
+        let previous_revision = maps
+            .0
+            .get(&project_id)
+            .map(|project| project.revision)
+            .unwrap_or(0);
+        let old_task_ids: HashSet<Uuid> = maps
+            .1
+            .values()
+            .filter(|task| task.project_id == project_id)
+            .map(|task| task.id)
+            .collect();
+        maps.1.retain(|_, task| task.project_id != project_id);
+        maps.2.retain(|_, resource| resource.project_id != project_id);
+        maps.3
+            .retain(|_, assignment| !old_task_ids.contains(&assignment.task_id));
+        let mut staged_result = result;
+        staged_result.project.revision = if previous_revision == 0 {
+            1
+        } else {
+            previous_revision.saturating_add(1)
+        };
+        staged_result.project.updated_at = Utc::now();
+        maps.0.insert(project_id, staged_result.project.clone());
+        for task in &staged_result.tasks {
+            maps.1.insert(task.id, task.clone());
+        }
+        for resource in &staged_result.resources {
+            maps.2.insert(resource.id, resource.clone());
+        }
+        for assignment in &staged_result.assignments {
+            maps.3.insert(assignment.id, assignment.clone());
+        }
+        self.persist_staged_org(&maps, org_id).await?;
+        self.publish_staged(maps).await;
+        Ok(staged_result)
     }
 
     pub async fn create_task_durable(
         &self,
         task: ProjectTask,
+        expected_revision: Option<u64>,
     ) -> Result<ProjectTask, ProjectStoreError> {
         let project_id = task.project_id;
         let task_id = task.id;
-        self.commit_staged(project_id, None, move |maps| {
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            if !maps.0.contains_key(&project_id) {
+                return Err(ProjectStoreError::NotFound);
+            }
             maps.1.insert(task_id, task.clone());
             Self::bump_project(maps, project_id);
-            Ok(task)
+            Ok((task, true))
         })
         .await
     }
@@ -284,11 +349,11 @@ impl ProjectService {
         let task_id = task.id;
         self.commit_staged(project_id, expected_revision, move |maps| {
             if !maps.1.contains_key(&task_id) {
-                return Ok(None);
+                return Ok((None, false));
             }
             maps.1.insert(task_id, task);
             Self::bump_project(maps, project_id);
-            Ok(maps.1.get(&task_id).cloned())
+            Ok((maps.1.get(&task_id).cloned(), true))
         })
         .await
     }
@@ -302,30 +367,31 @@ impl ProjectService {
             tasks.get(&task_id).map(|task| task.project_id)
         };
         let Some(project_id) = project_id else { return Ok(false); };
-        let mut removed = false;
-        let outcome = self
-            .commit_staged(project_id, None, move |maps| {
-                maps.3.retain(|_, assignment| assignment.task_id != task_id);
-                removed = maps.1.remove(&task_id).is_some();
-                Self::bump_project(maps, project_id);
-                Ok(removed)
-            })
-            .await?;
-        Ok(outcome)
+        self.commit_staged(project_id, None, move |maps| {
+            if !maps.1.contains_key(&task_id) {
+                return Ok((false, false));
+            }
+            maps.3.retain(|_, assignment| assignment.task_id != task_id);
+            let removed = maps.1.remove(&task_id).is_some();
+            Self::bump_project(maps, project_id);
+            Ok((removed, removed))
+        })
+        .await
     }
 
     pub async fn update_task_progress_durable(
         &self,
         task_id: Uuid,
         percent_complete: u8,
+        expected_revision: Option<u64>,
     ) -> Result<Option<ProjectTask>, ProjectStoreError> {
         let Some(task) = self.get_task(task_id).await else {
             return Ok(None);
         };
         let project_id = task.project_id;
-        self.commit_staged(project_id, None, move |maps| {
+        self.commit_staged(project_id, expected_revision, move |maps| {
             let Some(task) = maps.1.get_mut(&task_id) else {
-                return Ok(None);
+                return Ok((None, false));
             };
             task.percent_complete = percent_complete.min(100);
             task.status = if percent_complete == 0 {
@@ -338,7 +404,7 @@ impl ProjectService {
             task.updated_at = Utc::now();
             let updated = task.clone();
             Self::bump_project(maps, project_id);
-            Ok(Some(updated))
+            Ok((Some(updated), true))
         })
         .await
     }
@@ -350,14 +416,15 @@ impl ProjectService {
         dependency_type: DependencyType,
         lag_days: i32,
         lag_working_ticks: Option<i32>,
+        expected_revision: Option<u64>,
     ) -> Result<Option<ProjectTask>, ProjectStoreError> {
         let Some(task) = self.get_task(task_id).await else {
             return Ok(None);
         };
         let project_id = task.project_id;
-        self.commit_staged(project_id, None, move |maps| {
+        self.commit_staged(project_id, expected_revision, move |maps| {
             let Some(task) = maps.1.get_mut(&task_id) else {
-                return Ok(None);
+                return Ok((None, false));
             };
             let dependency = TaskDependency {
                 predecessor_id,
@@ -377,7 +444,7 @@ impl ProjectService {
             task.updated_at = Utc::now();
             let updated = task.clone();
             Self::bump_project(maps, project_id);
-            Ok(Some(updated))
+            Ok((Some(updated), true))
         })
         .await
     }
@@ -386,20 +453,21 @@ impl ProjectService {
         &self,
         task_id: Uuid,
         predecessor_id: Uuid,
+        expected_revision: Option<u64>,
     ) -> Result<Option<ProjectTask>, ProjectStoreError> {
         let Some(task) = self.get_task(task_id).await else {
             return Ok(None);
         };
         let project_id = task.project_id;
-        self.commit_staged(project_id, None, move |maps| {
+        self.commit_staged(project_id, expected_revision, move |maps| {
             let Some(task) = maps.1.get_mut(&task_id) else {
-                return Ok(None);
+                return Ok((None, false));
             };
             task.dependencies.retain(|dep| dep.predecessor_id != predecessor_id);
             task.updated_at = Utc::now();
             let updated = task.clone();
             Self::bump_project(maps, project_id);
-            Ok(Some(updated))
+            Ok((Some(updated), true))
         })
         .await
     }
@@ -407,13 +475,17 @@ impl ProjectService {
     pub async fn create_resource_durable(
         &self,
         resource: Resource,
+        expected_revision: Option<u64>,
     ) -> Result<Resource, ProjectStoreError> {
         let project_id = resource.project_id;
         let resource_id = resource.id;
-        self.commit_staged(project_id, None, move |maps| {
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            if !maps.0.contains_key(&project_id) {
+                return Err(ProjectStoreError::NotFound);
+            }
             maps.2.insert(resource_id, resource.clone());
             Self::bump_project(maps, project_id);
-            Ok(resource)
+            Ok((resource, true))
         })
         .await
     }
@@ -421,16 +493,20 @@ impl ProjectService {
     pub async fn delete_resource_durable(
         &self,
         resource_id: Uuid,
+        expected_revision: Option<u64>,
     ) -> Result<bool, ProjectStoreError> {
         let Some(resource) = self.get_resource(resource_id).await else {
             return Ok(false);
         };
         let project_id = resource.project_id;
-        self.commit_staged(project_id, None, move |maps| {
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            if !maps.2.contains_key(&resource_id) {
+                return Ok((false, false));
+            }
             maps.3.retain(|_, assignment| assignment.resource_id != resource_id);
             let removed = maps.2.remove(&resource_id).is_some();
             Self::bump_project(maps, project_id);
-            Ok(removed)
+            Ok((removed, removed))
         })
         .await
     }
@@ -441,18 +517,24 @@ impl ProjectService {
         resource_id: Uuid,
         units: f32,
         work_hours: f32,
+        expected_revision: Option<u64>,
     ) -> Result<Option<ResourceAssignment>, ProjectStoreError> {
         let Some(task_snapshot) = self.get_task(task_id).await else {
             return Ok(None);
         };
         let project_id = task_snapshot.project_id;
-        self.commit_staged(project_id, None, move |maps| {
+        self.commit_staged(project_id, expected_revision, move |maps| {
             let Some(task) = maps.1.get(&task_id).cloned() else {
-                return Ok(None);
+                return Ok((None, false));
             };
             let Some(resource) = maps.2.get(&resource_id).cloned() else {
-                return Ok(None);
+                return Ok((None, false));
             };
+            // #4272 — reject a cross-project resource so project-scoped load
+            // totals cannot include another project's work.
+            if resource.project_id != project_id {
+                return Ok((None, false));
+            }
             let cost = work_hours * resource.standard_rate.unwrap_or(0.0) as f32;
             let assignment = ResourceAssignment {
                 id: Uuid::new_v4(),
@@ -463,7 +545,14 @@ impl ProjectService {
                 start_date: task.start_date,
                 end_date: task.end_date,
                 cost: f64::from(cost),
-                meta: Default::default(),
+                meta: AssignmentMeta {
+                    units_version: Some(crate::resource_units::units_version_for_type(
+                        resource.resource_type,
+                    )),
+                    units_present: Some(true),
+                    work_present: Some(work_hours.is_finite() && work_hours > 0.0),
+                    ..AssignmentMeta::default()
+                },
             };
             maps.3.insert(assignment.id, assignment.clone());
             if let Some(task) = maps.1.get_mut(&task_id) {
@@ -472,7 +561,7 @@ impl ProjectService {
                 }
             }
             Self::bump_project(maps, project_id);
-            Ok(Some(assignment))
+            Ok((Some(assignment), true))
         })
         .await
     }
