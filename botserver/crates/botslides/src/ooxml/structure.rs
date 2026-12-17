@@ -26,7 +26,7 @@ use super::plan::{
 use super::scan::{attribute_text, escape_xml, find_open, paragraphs};
 use super::table::TableFrame;
 use super::timing::scan_timing;
-use super::xml::{attr_unprefixed, Document};
+use super::xml::Document;
 
 /// Every structural splice of one slide part.
 pub(crate) fn slide_structure_edits(
@@ -46,18 +46,34 @@ pub(crate) fn slide_structure_edits(
                 structure.part
             )
         })?;
-        if shape.id.is_some_and(|id| timing.is_animated(id)) {
+        let dependency = shape
+            .id
+            .map(|id| timing.dependency_summary(id))
+            .filter(|summary| summary.referenced);
+        if let Some(summary) = dependency {
+            let kind = summary.object_type.unwrap_or("shape");
+            let content: String = summary.content_signature.unwrap_or("").chars().take(64).collect();
             return Err(format!(
-                "{}: shape {removed} is an animation target and cannot be removed",
-                structure.part
+                "{}: shape {removed} ({kind}, stack {:?}, groups {:?}, build {:?}, transitions {}, triggers {}, timing links {}) with content {content:?} is referenced by slide timing or connector dependencies and cannot be removed",
+                structure.part,
+                summary.stacking_order,
+                summary.parent_groups,
+                summary.build_order,
+                summary.transition_count,
+                summary.trigger_count,
+                summary.timing_node_link_count
             ));
         }
         edits.push(Edit::new(shape.start, shape.end, String::new(), seq));
         seq = seq.saturating_add(1);
     }
-    let base_id = next_shape_id(xml, &timing);
+    let first_id = next_shape_id(xml, &timing)?;
     for (index, insert) in structure.shapes.inserted.iter().enumerate() {
-        let id = base_id.saturating_add(index as u32).saturating_add(1);
+        let offset = u32::try_from(index)
+            .map_err(|_| format!("{}: too many inserted shapes", structure.part))?;
+        let id = first_id.checked_add(offset).ok_or_else(|| {
+            format!("{}: no free nonvisual shape id remains", structure.part)
+        })?;
         let (rendered, position) = if insert.anchor == usize::MAX {
             let template = fresh_text_template();
             let rendered = render_shape(&template, insert, id)?;
@@ -100,26 +116,15 @@ pub(crate) fn slide_structure_edits(
     Ok(edits)
 }
 
-/// The highest nonvisual shape id (including group ids and timing targets) of
-/// the part: a cloned shape must not repeat it or steal an effect (#4260).
-fn next_shape_id(xml: &str, timing: &super::timing::TimingInfo) -> u32 {
-    let mut highest = 1u32;
-    if let Ok(document) = Document::parse(xml) {
-        for element in &document.elements {
-            if element.local != "cNvPr" {
-                continue;
-            }
-            if let Some(id) = attr_unprefixed(element, "id")
-                .and_then(|id| id.trim().parse::<u32>().ok())
-            {
-                highest = highest.max(id);
-            }
-        }
-    }
-    for id in timing.targets.iter().chain(timing.builds.iter()) {
-        highest = highest.max(*id);
-    }
-    highest.max(next_shape_id_legacy(xml))
+/// The first free nonvisual shape id of the part: above every shape/group id
+/// and every timing/build/connector/trigger reference, so a cloned shape can
+/// neither repeat an id nor inherit an effect (#4260). Ids are scoped per slide.
+fn next_shape_id(xml: &str, timing: &super::timing::TimingInfo) -> Result<u32, String> {
+    let mut highest = timing.highest_shape_id().unwrap_or(1).max(1);
+    highest = highest.max(next_shape_id_legacy(xml));
+    highest
+        .checked_add(1)
+        .ok_or_else(|| "no free nonvisual shape id remains on the slide".to_string())
 }
 
 fn next_shape_id_legacy(xml: &str) -> u32 {

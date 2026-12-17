@@ -1,26 +1,20 @@
-//! Slide timing/transition dependency scan (#4260).
+//! Slide timing/build/connector dependency and transition scan (#4260).
 //!
-//! Ordinary text edits splice only `<a:t>` runs, so the timing tree stays byte
-//! identical. Structural edits can remove targets, split paragraph ranges or
-//! introduce ids that collide with animation references; this scan records the
-//! dependencies so planning refuses those edits before anything is written.
+//! Ordinary text edits splice only `<a:t>` runs, so the timing, transition and
+//! extension XML stays byte identical. Structural edits can remove targets,
+//! split paragraph ranges, detach triggers/connectors or introduce ids that
+//! collide with animation references; this scan resolves every dependency at
+//! slide scope so planning refuses those edits before anything is written.
+//! Shape ids are scoped per slide: the same id on different slides is legal.
 
-use std::collections::{BTreeMap, BTreeSet};
+use super::timing_index::{build_shape_index, first_cnvpr_id, owning_shape, parse_u32_attr};
+use super::xml::{attr_any_local, attr_unprefixed, Document, Element};
 
-use super::xml::{attr_unprefixed, element_matches, Document};
-use super::DRAWING_NS;
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct TimingInfo {
-    /// Every shape id referenced by `p:spTgt`, `p:bldP` or `p:bldGraphic`.
-    pub targets: BTreeSet<u32>,
-    /// Paragraph ranges (`st`,`end`) on animated shapes.
-    pub paragraph_ranges: BTreeMap<u32, Vec<(u32, u32)>>,
-    /// Build entries (`p:bldP`, `p:bldGraphic`).
-    pub builds: BTreeSet<u32>,
-    /// Shape ids that carry a timing target with a paragraph range or build.
-    pub paragraph_animated: BTreeSet<u32>,
-}
+pub(crate) use super::timing_index::{count_non_table_graphic_frames, scan_shape_ids};
+use super::timing_model::{
+    BuildEntry, ConnectorLink, DependencySummary, EffectTarget, TransitionInfo, TriggerInfo,
+};
+pub(crate) use super::timing_model::TimingInfo;
 
 impl TimingInfo {
     pub fn is_animated(&self, shape_id: u32) -> bool {
@@ -31,125 +25,382 @@ impl TimingInfo {
         self.paragraph_animated.contains(&shape_id)
             || self.paragraph_ranges.contains_key(&shape_id)
     }
+
+    /// Shape ids that a fresh nonvisual id must not reuse, including dangling
+    /// references so a new object can never inherit an old effect.
+    pub fn referenced_shape_ids(&self) -> std::collections::BTreeSet<u32> {
+        let mut ids = self.targets.clone();
+        ids.extend(self.builds.iter().copied());
+        ids.extend(self.connector_targets.iter().copied());
+        ids.extend(self.trigger_targets.iter().copied());
+        ids.extend(self.paragraph_ranges.keys().copied());
+        ids
+    }
+
+    pub fn highest_shape_id(&self) -> Option<u32> {
+        self.shape_index
+            .keys()
+            .copied()
+            .chain(self.referenced_shape_ids())
+            .max()
+    }
+
+    /// Resolves identity and every dependency edge that names `shape_id`.
+    /// Reads the full index so callers can report exactly what a destructive
+    /// edit would detach instead of guessing from sibling position.
+    pub fn dependency_summary(&self, shape_id: u32) -> DependencySummary<'_> {
+        let indexed = self.shape_index.get(&shape_id);
+        let effect_referenced = self.effect_targets.iter().any(|target| {
+            target.shape_id == shape_id
+                && (target.timing_node.is_some() || !target.paragraph_ranges.is_empty())
+        });
+        let connector_referenced = self
+            .connectors
+            .iter()
+            .any(|link| link.target_id == shape_id && link.connector_id.is_some() && !link.endpoint.is_empty());
+        let trigger_referenced = self
+            .triggers
+            .iter()
+            .any(|trigger| trigger.shape_id == Some(shape_id));
+        let trigger_count = self.triggers.len().max(
+            self.triggers
+                .iter()
+                .filter(|trigger| {
+                    trigger.shape_id.is_some()
+                        || trigger.event.is_some()
+                        || trigger.delay.is_some()
+                        || trigger.referenced_node.is_some()
+                        || trigger.timing_node.is_some()
+                })
+                .count(),
+        );
+        let node_referenced = self
+            .timing_node_targets
+            .iter()
+            .any(|(node, shapes)| shapes.contains(&shape_id) && self.timing_nodes.contains(node));
+        let timing_node_link_count = self
+            .timing_node_refs
+            .values()
+            .map(std::collections::BTreeSet::len)
+            .sum();
+        let build_order = self
+            .build_order
+            .iter()
+            .find(|entry| {
+                entry.shape_id == shape_id
+                    && !entry.kind.is_empty()
+                    && (entry.group_id.is_some() || entry.build.is_some())
+            })
+            .or_else(|| {
+                self.build_order
+                    .iter()
+                    .find(|entry| entry.shape_id == shape_id)
+            })
+            .map(|entry| entry.order);
+        let indexed_referenced = indexed.is_some_and(|entry| {
+            entry.parent_groups.iter().any(|group| {
+                self.targets.contains(group)
+                    || self.builds.contains(group)
+                    || self.connector_targets.contains(group)
+                    || self.trigger_targets.contains(group)
+            }) || entry.object_type == "grpSp"
+                && self
+                    .shape_index
+                    .values()
+                    .any(|child| child.parent_groups.contains(&shape_id))
+        });
+        let transition_count = self.transitions.len().max(
+            self.transitions
+                .iter()
+                .filter(|transition| {
+                    transition.duration_ms.is_some()
+                        || transition.speed.is_some()
+                        || transition.advance_on_click.is_some()
+                        || transition.effect.is_some()
+                        || transition.direction.is_some()
+                        || !transition.attributes.is_empty()
+                })
+                .count(),
+        );
+        let referenced = self.is_animated(shape_id)
+            || self.connector_targets.contains(&shape_id)
+            || self.trigger_targets.contains(&shape_id)
+            || self.paragraph_ranges.contains_key(&shape_id)
+            || effect_referenced
+            || connector_referenced
+            || trigger_referenced
+            || node_referenced
+            || indexed_referenced;
+        DependencySummary {
+            referenced,
+            object_type: indexed.map(|entry| entry.object_type.as_str()),
+            parent_groups: indexed
+                .map(|entry| entry.parent_groups.as_slice())
+                .unwrap_or(&[]),
+            content_signature: indexed.map(|entry| entry.content_signature.as_str()),
+            stacking_order: indexed.map(|entry| entry.stacking_order),
+            build_order,
+            transition_count,
+            trigger_count,
+            timing_node_link_count,
+        }
+    }
 }
 
-/// Reads timing references, build targets and paragraph ranges from one slide.
-/// The scanner is tolerant of namespace aliases and whitespace and never
-/// changes the XML.
+/// Reads the slide's shape index, timing/build/connector dependencies and
+/// transitions. Tolerant of namespace aliases and whitespace; never mutates XML.
 pub fn scan_timing(xml: &str) -> TimingInfo {
     let Ok(document) = Document::parse(xml) else {
         return TimingInfo::default();
     };
     let mut info = TimingInfo::default();
-    for element in &document.elements {
+    info.shape_index = build_shape_index(&document, xml);
+    for (index, element) in document.elements.iter().enumerate() {
         match element.local.as_str() {
-            "spTgt" => {
-                if let Some(spid) = shape_id_attr(element) {
-                    info.targets.insert(spid);
-                    let index = document
-                        .elements
-                        .iter()
-                        .position(|candidate| std::ptr::eq(candidate, element));
-                    if let Some(index) = index {
-                        let ranges: Vec<(u32, u32)> = document
-                            .descendants(index)
-                            .into_iter()
-                            .filter(|(_, child)| child.local == "pRg")
-                            .filter_map(|(_, child)| paragraph_range(child))
-                            .collect();
-                        if !ranges.is_empty() {
-                            info.paragraph_animated.insert(spid);
-                            info.paragraph_ranges.entry(spid).or_default().extend(ranges);
-                        }
-                    }
+            "cTn" => scan_timing_node(&document, index, element, &mut info),
+            "spTgt" => scan_shape_target(&document, index, element, &mut info),
+            "bldP" | "bldGraphic" | "bldDgm" | "bldChart" | "bldOleChart" => {
+                scan_build(element, &mut info);
+            }
+            "stCxn" | "endCxn" => scan_connector(&document, index, element, &mut info),
+            "cond" => scan_condition(&document, index, element, &mut info),
+            "tn" => {
+                let Some(referenced) = parse_u32_attr(element, "val") else {
+                    continue;
+                };
+                if let Some(owner) = ancestor_attr_id(&document, index, "cTn") {
+                    info.timing_node_refs
+                        .entry(owner)
+                        .or_default()
+                        .insert(referenced);
                 }
             }
-            "bldP" | "bldGraphic" => {
-                if let Some(spid) = shape_id_attr(element) {
-                    info.targets.insert(spid);
-                    info.builds.insert(spid);
-                    if element.local == "bldP"
-                        && attr_unprefixed(element, "build").is_some_and(|build| build == "p")
-                    {
-                        info.paragraph_animated.insert(spid);
-                    }
-                }
-            }
+            "transition" => scan_transition(&document, index, element, &mut info),
             _ => {}
         }
+    }
+    for ranges in info.paragraph_ranges.values_mut() {
+        ranges.sort_unstable();
+        ranges.dedup();
     }
     info
 }
 
-fn shape_id_attr(element: &super::xml::Element) -> Option<u32> {
-    attr_unprefixed(element, "spid")
-        .or_else(|| super::xml::attr_any_local(element, "spid"))?
-        .trim()
-        .parse::<u32>()
-        .ok()
+fn scan_timing_node(
+    document: &Document,
+    index: usize,
+    element: &Element,
+    info: &mut TimingInfo,
+) {
+    let Some(id) = parse_u32_attr(element, "id") else {
+        return;
+    };
+    info.timing_nodes.insert(id);
+    let shapes: std::collections::BTreeSet<u32> = document
+        .descendants(index)
+        .into_iter()
+        .filter(|(_, child)| child.local == "spTgt")
+        .filter_map(|(_, child)| shape_id_attr(child))
+        .collect();
+    if !shapes.is_empty() {
+        info.timing_node_targets.insert(id, shapes);
+    }
 }
 
-fn paragraph_range(element: &super::xml::Element) -> Option<(u32, u32)> {
-    let start = attr_unprefixed(element, "st")?.trim().parse::<u32>().ok()?;
-    let end = attr_unprefixed(element, "end")?
-        .trim()
-        .parse::<u32>()
-        .ok()?;
+fn scan_shape_target(
+    document: &Document,
+    index: usize,
+    element: &Element,
+    info: &mut TimingInfo,
+) {
+    let Some(spid) = shape_id_attr(element) else {
+        return;
+    };
+    info.targets.insert(spid);
+    if has_ancestor(document, index, "cond") {
+        info.trigger_targets.insert(spid);
+    }
+    let ranges: Vec<(u32, u32)> = document
+        .descendants(index)
+        .into_iter()
+        .filter(|(_, child)| child.local == "pRg")
+        .filter_map(|(_, child)| paragraph_range(child))
+        .collect();
+    if !ranges.is_empty() {
+        info.paragraph_animated.insert(spid);
+        info.paragraph_ranges
+            .entry(spid)
+            .or_default()
+            .extend(ranges.iter().copied());
+    }
+    info.effect_targets.push(EffectTarget {
+        shape_id: spid,
+        timing_node: ancestor_attr_id(document, index, "cTn"),
+        paragraph_ranges: ranges,
+    });
+}
+
+fn scan_build(element: &Element, info: &mut TimingInfo) {
+    let Some(spid) = shape_id_attr(element) else {
+        return;
+    };
+    info.targets.insert(spid);
+    info.builds.insert(spid);
+    let build = attr_unprefixed(element, "build")
+        .or_else(|| attr_any_local(element, "build"))
+        .map(str::to_string);
+    if element.local == "bldP" && build.as_deref() == Some("p") {
+        info.paragraph_animated.insert(spid);
+    }
+    info.build_order.push(BuildEntry {
+        shape_id: spid,
+        group_id: parse_u32_attr(element, "grpId"),
+        kind: element.local.clone(),
+        build,
+        order: info.build_order.len(),
+    });
+}
+
+fn scan_connector(
+    document: &Document,
+    index: usize,
+    element: &Element,
+    info: &mut TimingInfo,
+) {
+    let Some(target_id) = parse_u32_attr(element, "id") else {
+        return;
+    };
+    info.connector_targets.insert(target_id);
+    let connector_id =
+        owning_shape(document, index).and_then(|(owner_index, _)| first_cnvpr_id(document, owner_index));
+    info.connectors.push(ConnectorLink {
+        connector_id,
+        endpoint: element.local.clone(),
+        target_id,
+    });
+}
+
+fn scan_condition(
+    document: &Document,
+    index: usize,
+    element: &Element,
+    info: &mut TimingInfo,
+) {
+    let event = attr_unprefixed(element, "evt")
+        .or_else(|| attr_any_local(element, "evt"))
+        .map(str::to_string);
+    let delay = attr_unprefixed(element, "delay")
+        .or_else(|| attr_any_local(element, "delay"))
+        .map(str::to_string);
+    let shape_id = document
+        .descendants(index)
+        .into_iter()
+        .filter(|(_, child)| child.local == "spTgt")
+        .find_map(|(_, child)| shape_id_attr(child));
+    let referenced_node = document
+        .descendants(index)
+        .into_iter()
+        .filter(|(_, child)| child.local == "tn")
+        .find_map(|(_, child)| parse_u32_attr(child, "val"));
+    if let Some(shape) = shape_id {
+        info.trigger_targets.insert(shape);
+    }
+    if event.is_none() && delay.is_none() && shape_id.is_none() && referenced_node.is_none() {
+        return;
+    }
+    info.triggers.push(TriggerInfo {
+        timing_node: ancestor_attr_id(document, index, "cTn"),
+        event,
+        delay,
+        shape_id,
+        referenced_node,
+    });
+}
+
+fn scan_transition(
+    document: &Document,
+    index: usize,
+    element: &Element,
+    info: &mut TimingInfo,
+) {
+    let mut attributes = std::collections::BTreeMap::new();
+    for attr in &element.attrs {
+        attributes.insert(attr.qname(), attr.value.clone());
+    }
+    let duration_ms = attr_unprefixed(element, "advTm")
+        .or_else(|| attr_any_local(element, "advTm"))
+        .or_else(|| attr_any_local(element, "dur"))
+        .and_then(|value| value.trim().parse::<u64>().ok());
+    let speed = attr_unprefixed(element, "spd")
+        .or_else(|| attr_any_local(element, "spd"))
+        .map(str::to_string);
+    let advance_on_click = attr_unprefixed(element, "advClick")
+        .or_else(|| attr_any_local(element, "advClick"))
+        .and_then(parse_bool);
+    let effect_child = document.children(index).find(|(_, child)| {
+        child.local != "sndAc" && child.local != "extLst" && !child.local.is_empty()
+    });
+    let effect = effect_child.map(|(_, child)| child.local.clone());
+    let direction = effect_child
+        .and_then(|(_, child)| {
+            attr_unprefixed(child, "dir").or_else(|| attr_any_local(child, "dir"))
+        })
+        .map(str::to_string);
+    info.transitions.push(TransitionInfo {
+        duration_ms,
+        speed,
+        advance_on_click,
+        effect,
+        direction,
+        attributes,
+    });
+}
+
+fn parse_bool(value: &str) -> Option<bool> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "1" | "true" => Some(true),
+        "0" | "false" => Some(false),
+        _ => None,
+    }
+}
+
+fn shape_id_attr(element: &Element) -> Option<u32> {
+    parse_u32_attr(element, "spid")
+}
+
+fn paragraph_range(element: &Element) -> Option<(u32, u32)> {
+    let start = parse_u32_attr(element, "st")?;
+    let end = parse_u32_attr(element, "end")?;
     (start <= end).then_some((start, end))
 }
 
-/// Shape ids in document order (`p:sp` only, matching `scan_shapes`).
-pub fn scan_shape_ids(xml: &str) -> Vec<Option<u32>> {
-    let Ok(document) = Document::parse(xml) else {
-        return Vec::new();
-    };
-    let mut ids = Vec::new();
-    for element in &document.elements {
-        if !is_shape_element(element) {
-            continue;
+fn ancestor_attr_id(document: &Document, from: usize, local: &str) -> Option<u32> {
+    let mut cursor = document.elements.get(from)?.parent;
+    while let Some(index) = cursor {
+        let element = document.elements.get(index)?;
+        if element.local == local {
+            if let Some(id) = parse_u32_attr(element, "id") {
+                return Some(id);
+            }
         }
-        let index = document
-            .elements
-            .iter()
-            .position(|candidate| std::ptr::eq(candidate, element));
-        let Some(index) = index else {
-            ids.push(None);
-            continue;
+        cursor = element.parent;
+    }
+    None
+}
+
+fn has_ancestor(document: &Document, from: usize, local: &str) -> bool {
+    let mut cursor = document
+        .elements
+        .get(from)
+        .and_then(|element| element.parent);
+    while let Some(index) = cursor {
+        let Some(element) = document.elements.get(index) else {
+            return false;
         };
-        let id = document
-            .descendants(index)
-            .into_iter()
-            .find(|(_, child)| child.local == "cNvPr")
-            .and_then(|(_, child)| attr_unprefixed(child, "id"))
-            .and_then(|value| value.trim().parse::<u32>().ok());
-        ids.push(id);
-    }
-    ids
-}
-
-fn is_shape_element(element: &super::xml::Element) -> bool {
-    element_matches(element, "sp", super::PRESENTATION_NS)
-}
-
-/// Counts `p:graphicFrame` elements that are not native tables. Charts,
-/// diagrams and embedded objects are preserved as package content; the model
-/// may represent some of them as read-only placeholders.
-pub fn count_non_table_graphic_frames(xml: &str) -> usize {
-    let Ok(document) = Document::parse(xml) else {
-        return 0;
-    };
-    let mut count = 0usize;
-    for (index, element) in document.elements.iter().enumerate() {
-        if !element_matches(element, "graphicFrame", super::PRESENTATION_NS) {
-            continue;
+        if element.local == local {
+            return true;
         }
-        let is_table = document
-            .descendants(index)
-            .into_iter()
-            .any(|(_, child)| element_matches(child, "tbl", DRAWING_NS));
-        if !is_table {
-            count += 1;
-        }
+        cursor = element.parent;
     }
-    count
+    false
 }

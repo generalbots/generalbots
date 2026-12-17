@@ -18,6 +18,8 @@ pub mod plan;
 pub mod scan;
 mod structure;
 pub mod table;
+mod timing_index;
+mod timing_model;
 pub(crate) mod timing;
 pub(crate) mod xml;
 

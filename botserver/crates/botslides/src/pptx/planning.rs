@@ -108,7 +108,7 @@ pub fn plan_slide(
     // split paragraph ranges. Text rewrites inside the same paragraphs are safe.
     for removed in &shapes.structure.removed {
         if let Some(id) = source.shapes.get(*removed).and_then(|shape| shape.id) {
-            if source.timing.is_animated(id) {
+            if source.timing.dependency_summary(id).referenced {
                 report.warn(PptxPatchWarning::AnimationDependencyUnsupported {
                     slide: index,
                     shape: *removed,
