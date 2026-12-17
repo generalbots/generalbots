@@ -241,6 +241,8 @@ xrm-quote-from-deal = Deal
 xrm-quote-no-deal = No deal
 xrm-order-new = New order
 xrm-order-create-failed = Could not create the document.
+xrm-document-conflict = Review or clear the fields changed by the previous selection before saving.
+xrm-document-saving = Saving…
 
 # -----------------------------------------------------------------------------
 # #3317 — typed XRM custom fields

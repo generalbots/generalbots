@@ -7,5 +7,6 @@ mod issue_3515_case_pane;
 mod issue_3515_tickets_triage;
 mod issue_3516;
 mod issue_3518;
+mod issue_4316;
 mod tax_model;
 mod tickets_pane_model;

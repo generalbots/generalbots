@@ -629,6 +629,7 @@ migration-review-changes = Rivedi modifiche
 migration-mapping-unresolved-field = Questo campo non ha una decisione. Mappalo o salta con un motivo.
 migration-preview-panel = Fixture di anteprima — nessuna scrittura, nessun lavoro reale
 migration-preview-write-blocked = Modalità anteprima: le scritture sono disabilitate.
+migration-preview-unavailable = I dati di anteprima non sono disponibili. Nessuna richiesta è stata inviata al server.
 migration-chat-explain = Spiega questo avviso di mappatura
 migration-chat-context = Passaggio: {step} · Convalida: {category}
 migration-chat-unavailable = La chat non è disponibile in questa finestra.

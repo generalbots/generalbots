@@ -493,6 +493,7 @@ tickets-context-priority = Приоритет
 tickets-context-owner = Ответственный
 tickets-context-unassigned = Не назначен
 tickets-context-due = Следующий срок
+tickets-context-sla = Состояние SLA
 tickets-context-state = Состояние
 tickets-context-case = Обращение
 tickets-summarize-handoff = Кратко описать обращение для передачи

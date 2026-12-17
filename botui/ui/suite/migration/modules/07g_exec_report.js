@@ -18,7 +18,25 @@
   var exec = M.exec;
   var util = M.execUtil;
 
-  var state = { kind: "execution", loading: false, data: null, error: null };
+  var state = {
+    kind: "execution",
+    loading: false,
+    data: null,
+    error: null,
+    scope: null,
+    generation: 0
+  };
+
+  function scopeKey() {
+    return String(M.state.source || "") + "\u0000" +
+      String(M.state.jobId === null || M.state.jobId === undefined ? "" : M.state.jobId);
+  }
+
+  function visibleData() {
+    if (!state.data) return null;
+    if (state.scope !== null && state.scope !== scopeKey()) return null;
+    return state.data;
+  }
 
   function q(selector) {
     return document.querySelector(selector);
@@ -47,16 +65,21 @@
       host.appendChild(M.el("p", "gb-mig-note", t("migration-exec-report-loading", "Reading the report from the server…")));
       return;
     }
-    if (state.error) {
-      host.appendChild(M.el("p", "gb-mig-note", M.execApi.describe(state.error)));
-      return;
-    }
-    if (!state.data) {
+    if (state.scope !== null && state.scope !== scopeKey()) {
       host.appendChild(M.el("p", "gb-mig-note", t("migration-exec-report-empty",
         "Load a report to see the counts, the operator and the signature.")));
       return;
     }
-    var payload = state.data;
+    if (state.error) {
+      host.appendChild(M.el("p", "gb-mig-note", M.execApi.describe(state.error)));
+      return;
+    }
+    var payload = visibleData();
+    if (!payload) {
+      host.appendChild(M.el("p", "gb-mig-note", t("migration-exec-report-empty",
+        "Load a report to see the counts, the operator and the signature.")));
+      return;
+    }
     var table = M.el("dl", "gb-mig-exec-report-meta");
     var pairs = [
       [t("migration-exec-report-operator", "Operator"), summaryValue(payload, ["operator", "created_by", "started_by"])],
@@ -97,7 +120,7 @@
     var host = q("[data-exec-delta]");
     if (!host) return;
     host.textContent = "";
-    var payload = state.data;
+    var payload = visibleData();
     var passes = Array.isArray(M.pick(payload, ["deltas", "delta_passes"], [])) ? M.pick(payload, ["deltas", "delta_passes"], []) : [];
     if (!passes.length) {
       host.appendChild(M.el("p", "gb-mig-note", t("migration-exec-delta-empty",
@@ -168,16 +191,28 @@
 
   function load(kind) {
     if (kind) state.kind = kind;
+    var generation = ++state.generation;
+    state.scope = scopeKey();
     state.loading = true;
     state.error = null;
+    state.data = null;
     render();
     return M.execApi.report(state.kind).then(function (payload) {
+      if (generation !== state.generation || state.scope !== scopeKey()) return null;
       state.loading = false;
       state.data = payload;
       render();
       return payload;
     }).catch(function (error) {
+      if (generation !== state.generation) return null;
       state.loading = false;
+      if ((M.execApi.isStale && M.execApi.isStale(error)) ||
+          (state.scope !== null && state.scope !== scopeKey())) {
+        state.error = null;
+        state.data = null;
+        render();
+        return null;
+      }
       state.error = error;
       render();
       M.status(M.execApi.describe(error), "error");

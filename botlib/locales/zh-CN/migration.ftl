@@ -629,6 +629,7 @@ migration-review-changes = 审查变更
 migration-mapping-unresolved-field = 此字段没有决定。请映射或填写原因后跳过。
 migration-preview-panel = 预览夹具——无写入，无真实作业
 migration-preview-write-blocked = 预览模式：写入已禁用。
+migration-preview-unavailable = 预览数据不可用。未向服务器发送任何请求。
 migration-chat-explain = 解释此映射警告
 migration-chat-context = 步骤：{step} · 验证：{category}
 migration-chat-unavailable = 此窗口中聊天不可用。

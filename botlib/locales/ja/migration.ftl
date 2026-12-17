@@ -629,6 +629,7 @@ migration-review-changes = 変更を確認
 migration-mapping-unresolved-field = このフィールドには決定がありません。マッピングするか、理由を付けてスキップしてください。
 migration-preview-panel = プレビューフィクスチャ — 書き込みなし、実際のジョブなし
 migration-preview-write-blocked = プレビューモード: 書き込みは無効です。
+migration-preview-unavailable = プレビュー データを利用できません。サーバーへのリクエストは送信されていません。
 migration-chat-explain = このマッピング警告を説明
 migration-chat-context = ステップ: {step} · 検証: {category}
 migration-chat-unavailable = このウィンドウではチャットを利用できません。

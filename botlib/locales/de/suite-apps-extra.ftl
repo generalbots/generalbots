@@ -485,6 +485,7 @@ tickets-context-priority = Priorität
 tickets-context-owner = Verantwortlich
 tickets-context-unassigned = Nicht zugewiesen
 tickets-context-due = Nächste Fälligkeit
+tickets-context-sla = SLA-Status
 tickets-context-state = Status
 tickets-context-case = Fall
 tickets-summarize-handoff = Diesen Fall für die Übergabe zusammenfassen

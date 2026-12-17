@@ -96,9 +96,12 @@
           : M.t("migration-exec-review-unverified", "The paused plan could not be verified. Unknown counts are shown as dashes. Review the mapping and inventory before continuing.");
       }
     }).catch(function () {
-      if (generation === id) {
-        status.textContent = M.t("migration-exec-review-unavailable", "The saved checkpoints could not be read. Refresh to try again.");
+      if (generation !== id) return;
+      if (requestedScope !== scope()) {
+        status.textContent = M.t("migration-exec-review-stale", "The job or plan changed. Refresh the review.");
+        return;
       }
+      status.textContent = M.t("migration-exec-review-unavailable", "The saved checkpoints could not be read. Refresh to try again.");
     });
   }
 

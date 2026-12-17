@@ -486,6 +486,7 @@ tickets-context-priority = 优先级
 tickets-context-owner = 负责人
 tickets-context-unassigned = 未分配
 tickets-context-due = 下次到期
+tickets-context-sla = SLA 状态
 tickets-context-state = 状态
 tickets-context-case = 案例
 tickets-summarize-handoff = 为移交总结此案例

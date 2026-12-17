@@ -629,6 +629,7 @@ migration-review-changes = Проверить изменения
 migration-mapping-unresolved-field = У этого поля нет решения. Сопоставьте его или пропустите с причиной.
 migration-preview-panel = Демо-данные — без записи, без реального задания
 migration-preview-write-blocked = Режим предпросмотра: запись отключена.
+migration-preview-unavailable = Данные предпросмотра недоступны. Запрос на сервер не отправлялся.
 migration-chat-explain = Объяснить это предупреждение сопоставления
 migration-chat-context = Шаг: {step} · Проверка: {category}
 migration-chat-unavailable = Чат недоступен в этом окне.

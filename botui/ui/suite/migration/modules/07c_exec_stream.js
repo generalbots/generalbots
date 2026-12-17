@@ -110,12 +110,13 @@
 
   function reconcile() {
     if (typeof M.execApi.snapshot !== "function") return Promise.resolve(null);
+    var source = M.state.source;
     var jobId = M.state.jobId;
     var generation = connectionGeneration;
     var sequence = ++snapshotSequence;
     return M.execApi.snapshot().then(function (job) {
-      if (jobId !== M.state.jobId || generation !== connectionGeneration ||
-          sequence !== snapshotSequence) return null;
+      if (source !== M.state.source || jobId !== M.state.jobId ||
+          generation !== connectionGeneration || sequence !== snapshotSequence) return null;
       M.execUtil.applySnapshot(job);
       notify();
       return job;
@@ -215,29 +216,69 @@
     });
   }
 
+  var previewScopeKey = null;
+
+  function previewScope() {
+    return String(M.state.source || "") + "\u0000" +
+      String(M.state.jobId === null || M.state.jobId === undefined ? "" : M.state.jobId);
+  }
+
+  function previewUnavailable() {
+    setPhase("unavailable", M.t("migration-exec-stream-no-fixture",
+      "Preview data is not loaded, so the console cannot show progress."));
+  }
+
   /* Preview mode: a local timer stands in for the server stream, and it is the
    * only timer this module ever leaves running. It is cleared on close. */
   function openPreview() {
-    var fixture = window.GBMigrationExecPreview;
-    if (!fixture) {
-      setPhase("unavailable", M.t("migration-exec-stream-no-fixture",
-        "Preview data is not loaded, so the console cannot show progress."));
+    var fixture = M.state.source === "preview" ? window.GBMigrationExecPreview : null;
+    if (!fixture || typeof fixture.snapshot !== "function") {
+      previewUnavailable();
+      return;
+    }
+    var initial;
+    try {
+      initial = fixture.snapshot();
+    } catch (err) {
+      previewUnavailable();
+      return;
+    }
+    if (!initial || typeof initial !== "object") {
+      previewUnavailable();
       return;
     }
     closedByUs = false;
+    previewScopeKey = previewScope();
     exec.stream.since = new Date().toISOString();
     setPhase("live", "");
-    M.execUtil.applySnapshot(fixture.snapshot());
+    M.execUtil.applySnapshot(initial);
     notify();
+    if (typeof fixture.tick !== "function") return;
     previewTimer = setInterval(function () {
       if (closedByUs) return;
+      if (M.state.source !== "preview" || previewScopeKey !== previewScope()) {
+        clearInterval(previewTimer);
+        previewTimer = null;
+        setPhase("idle", "");
+        return;
+      }
       if (M.execUtil.isTerminal()) {
         clearInterval(previewTimer);
         previewTimer = null;
         notify();
         return;
       }
-      M.execUtil.applySnapshot(fixture.tick());
+      var next;
+      try {
+        next = fixture.tick();
+      } catch (err) {
+        clearInterval(previewTimer);
+        previewTimer = null;
+        previewUnavailable();
+        return;
+      }
+      if (!next || typeof next !== "object") return;
+      M.execUtil.applySnapshot(next);
       notify();
     }, PREVIEW_TICK);
   }

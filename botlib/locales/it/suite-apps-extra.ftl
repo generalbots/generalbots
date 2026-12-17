@@ -493,6 +493,7 @@ tickets-context-priority = Priorità
 tickets-context-owner = Responsabile
 tickets-context-unassigned = Non assegnato
 tickets-context-due = Prossima scadenza
+tickets-context-sla = Stato SLA
 tickets-context-state = Stato
 tickets-context-case = Caso
 tickets-summarize-handoff = Riassumi questo caso per il passaggio

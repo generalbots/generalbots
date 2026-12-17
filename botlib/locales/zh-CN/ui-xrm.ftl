@@ -237,6 +237,8 @@ xrm-quote-from-deal = 交易
 xrm-quote-no-deal = 无交易
 xrm-order-new = 新订单
 xrm-order-create-failed = 无法创建文档。
+xrm-document-conflict = 保存前请检查或清除因之前选择而更改的字段。
+xrm-document-saving = 保存中…
 
 # -----------------------------------------------------------------------------
 # #3317 — typed XRM custom fields

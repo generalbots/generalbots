@@ -629,6 +629,7 @@ migration-review-changes = 변경 검토
 migration-mapping-unresolved-field = 이 필드에는 결정이 없습니다. 매핑하거나 이유를 입력하여 건너뛰세요.
 migration-preview-panel = 미리보기 픽스처 — 쓰기 없음, 실제 작업 없음
 migration-preview-write-blocked = 미리보기 모드: 쓰기가 비활성화됩니다.
+migration-preview-unavailable = 미리보기 데이터를 사용할 수 없습니다. 서버로 요청이 전송되지 않았습니다.
 migration-chat-explain = 이 매핑 경고 설명
 migration-chat-context = 단계: {step} · 검증: {category}
 migration-chat-unavailable = 이 창에서는 채팅을 사용할 수 없습니다.

@@ -486,6 +486,7 @@ tickets-context-priority = 優先度
 tickets-context-owner = 担当者
 tickets-context-unassigned = 未割当
 tickets-context-due = 次回期限
+tickets-context-sla = SLA状態
 tickets-context-state = 状態
 tickets-context-case = ケース
 tickets-summarize-handoff = 引き継ぎ用にケースを要約

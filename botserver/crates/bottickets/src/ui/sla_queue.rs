@@ -14,14 +14,14 @@ pub struct SlaQueueQuery {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SlaState {
+pub(super) enum SlaState {
     Breached,
     AtRisk,
     OnTrack,
 }
 
 impl SlaState {
-    fn key(self) -> &'static str {
+    pub(super) fn key(self) -> &'static str {
         match self {
             SlaState::Breached => "breached",
             SlaState::AtRisk => "at_risk",
@@ -30,7 +30,7 @@ impl SlaState {
     }
 }
 
-struct QueueEntry {
+pub(super) struct QueueEntry {
     id: Uuid,
     number: String,
     subject: String,
@@ -38,9 +38,9 @@ struct QueueEntry {
     status: String,
     assigned: bool,
     due: Option<chrono::DateTime<ChronoUtc>>,
-    deadline: chrono::DateTime<ChronoUtc>,
-    kind: &'static str,
-    state: SlaState,
+    pub(super) deadline: chrono::DateTime<ChronoUtc>,
+    pub(super) kind: &'static str,
+    pub(super) state: SlaState,
     remaining: Duration,
 }
 
@@ -87,7 +87,7 @@ fn format_minutes(total: i64) -> String {
     }
 }
 
-fn queue_entry(
+pub(super) fn queue_entry(
     ticket: &SupportTicket,
     policies: &[crate::TicketSlaPolicy],
     now: chrono::DateTime<ChronoUtc>,
@@ -140,7 +140,7 @@ fn ordered_entries(
     entries
 }
 
-fn state_badge(state: SlaState) -> &'static str {
+pub(super) fn state_badge(state: SlaState) -> &'static str {
     match state {
         SlaState::Breached => {
             "<span class=\"sla-state-badge breached\" data-i18n=\"tickets-queue-breached\">Breached</span>"

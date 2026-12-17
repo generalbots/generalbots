@@ -183,17 +183,19 @@
     function wireCreate() {
         if (!window.gbXrmDocForm) return;
         window.gbXrmDocForm.wire({
-            onCreated: function () {
+            onCreated: function (kind) {
                 loaded = false;
-                load();
+                if (kind === 'orders') {
+                    loadOrders();
+                } else {
+                    loadQuotes();
+                }
             },
         });
     }
 
-    function load() {
-        if (loaded) return;
-        loaded = true;
-        loadOne('/api/xrm/quotes', 'xrm-quotes-body', t('xrm-quotes-empty', 'No quotes yet'), t('xrm-quotes-error', 'Could not load quotes.'), 6, function (q) {
+    function loadQuotes() {
+        return loadOne('/api/xrm/quotes', 'xrm-quotes-body', t('xrm-quotes-empty', 'No quotes yet'), t('xrm-quotes-error', 'Could not load quotes.'), 6, function (q) {
             return '<tr' + (q.deal_id ? ' data-deal-id="' + esc(q.deal_id) + '"' : '') + '>' +
                 '<td>' + esc(q.quote_number || q.id) + '</td>' +
                 '<td>' + esc(q.title || '-') + (q.product_name ? ' · ' + esc(q.product_name) : '') + '</td>' +
@@ -203,8 +205,10 @@
                 statusTd(q, 'quotes') +
                 '</tr>';
         });
-        wireCreate();
-        loadOne('/api/xrm/orders', 'xrm-orders-body', t('xrm-orders-empty', 'No orders yet'), t('xrm-orders-error', 'Could not load orders.'), 6, function (o) {
+    }
+
+    function loadOrders() {
+        return loadOne('/api/xrm/orders', 'xrm-orders-body', t('xrm-orders-empty', 'No orders yet'), t('xrm-orders-error', 'Could not load orders.'), 6, function (o) {
             return '<tr>' +
                 '<td>' + esc(o.order_number || o.id) + '</td>' +
                 '<td>' + esc(o.customer || '-') + (o.product_name ? ' · ' + esc(o.product_name) : '') + '</td>' +
@@ -214,6 +218,14 @@
                 '<td>' + day(o.delivery) + '</td>' +
                 '</tr>';
         });
+    }
+
+    function load() {
+        if (loaded) return;
+        loaded = true;
+        loadQuotes();
+        wireCreate();
+        loadOrders();
     }
 
     function activate() {

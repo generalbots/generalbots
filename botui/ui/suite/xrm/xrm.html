@@ -390,6 +390,11 @@
             </tbody>
         </table>
     </div>
+
+    <!-- Record detail drawer (#1441 C1) — lives inside the shared pane root so
+         the compact overlay and back control own it; the fragment is loaded per
+         record type. -->
+    <div id="record-detail-panel" class="xrm-detail-panel gb-pane gb-pane-detail" role="region" aria-live="polite" aria-label="Record details" data-i18n-aria-label="xrm-record-details"></div>
 </div>
 
 <!-- Shared modal + campaign create form. Inlined instead of fetched through
@@ -416,9 +421,6 @@
         <div class="xrm-form-actions"><button type="button" class="xrm-form-btn secondary" data-i18n="action-cancel">Cancel</button><button type="submit" class="xrm-form-btn primary" data-i18n="xrm-cp-save">Save draft</button></div>
     </form>
 </template>
-
-<!-- Record detail drawer (#1441 C1) — the fragment is loaded per record type -->
-<div id="record-detail-panel" class="xrm-detail-panel gb-pane gb-pane-detail" role="region" aria-live="polite" aria-label="Record details"></div>
 
 <!-- #1441 P2 — audit trail drawer, opened from the header History button -->
 <div id="xrm-audit-drawer" class="xrm-audit-drawer">

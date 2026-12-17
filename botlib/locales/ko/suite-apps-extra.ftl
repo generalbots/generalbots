@@ -494,6 +494,7 @@ tickets-context-priority = 우선순위
 tickets-context-owner = 담당자
 tickets-context-unassigned = 미배정
 tickets-context-due = 다음 기한
+tickets-context-sla = SLA 상태
 tickets-context-state = 상태
 tickets-context-case = 케이스
 tickets-summarize-handoff = 인계용으로 케이스 요약

@@ -494,6 +494,7 @@ tickets-context-priority = Priority
 tickets-context-owner = Owner
 tickets-context-unassigned = Unassigned
 tickets-context-due = Next due
+tickets-context-sla = SLA state
 tickets-context-state = State
 tickets-context-case = Case
 tickets-summarize-handoff = Summarize this case for handoff

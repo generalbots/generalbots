@@ -188,14 +188,22 @@
     return window.GBMigrationPreview || null;
   }
 
+  function previewError() {
+    var error = new Error("preview_unavailable");
+    error.code = "preview_unavailable";
+    return error;
+  }
+
   function call(liveName) {
     var args = Array.prototype.slice.call(arguments, 1);
     if (state.source === "preview") {
-      var fixture = preview();
-      if (fixture && typeof fixture[liveName] === "function") {
+      return Promise.resolve().then(function () {
+        var fixture = preview();
+        if (!fixture || typeof fixture[liveName] !== "function") throw previewError();
         return fixture[liveName].apply(fixture, args);
-      }
-      return Promise.reject(new Error("preview_unavailable"));
+      }).catch(function () {
+        throw previewError();
+      });
     }
     return live[liveName].apply(live, args);
   }
@@ -204,6 +212,10 @@
    * a hostname: the operator sees the endpoint and the HTTP status only. */
   function describe(error) {
     if (!error) return M.t("migration-engine-unknown", "The migration engine did not answer.");
+    if (error.code === "preview_unavailable") {
+      return M.t("migration-preview-unavailable",
+        "Preview data is unavailable. No server request was sent.");
+    }
     if (error.code === "engine_unavailable") {
       return M.t(
         "migration-engine-missing",
@@ -233,6 +245,7 @@
   }
 
   function reportUrl() {
+    if (state.source === "preview") return "";
     return live.reportUrl("dry-run");
   }
 

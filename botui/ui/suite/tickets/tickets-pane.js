@@ -51,6 +51,13 @@
     return raw;
   }
 
+  function slaLabel(raw) {
+    if (raw === "breached") return t("tickets-queue-breached", "Breached");
+    if (raw === "at_risk") return t("tickets-queue-at-risk", "At risk");
+    if (raw === "on_track") return t("tickets-queue-on-track", "On track");
+    return t("tickets-context-none", "Not set");
+  }
+
   // The one JSON body the note editor sends. `is_internal` stays a boolean
   // because the REST route's `CreateCommentRequest` expects `Option<bool>`;
   // htmx's json-enc would stringify it, which only the UI route tolerates.
@@ -233,19 +240,25 @@
     var detail = document.querySelector("#ticket-detail .ticket-detail");
     if (!detail || detail.querySelector(".ticket-pane-context")) return;
     var card = selectedCard();
+    var server = detail.dataset || {};
     var number = detail.querySelector("h2");
     var reference = card && card.querySelector(".ticket-number") ? card.querySelector(".ticket-number").textContent : (number ? number.textContent : "");
     if (!card && reference) {
       var token = String(reference).split(":")[0].trim();
-      card = Array.prototype.find.call(document.querySelectorAll(".ticket-card"), function (item) {
+      card = Array.prototype.find.call(document.querySelectorAll(".ticket-card, .sla-queue-item"), function (item) {
         var label = item.querySelector(".ticket-number");
         return label && label.textContent.trim() === token;
       }) || null;
     }
-    var priority = card ? card.dataset.priority : "";
-    var status = card ? card.dataset.status : "";
-    var due = card ? card.dataset.due : "";
-    var owner = card ? card.dataset.assignee : "";
+    function field(name) {
+      if (server[name]) return server[name];
+      return card && card.dataset ? card.dataset[name] || "" : "";
+    }
+    var priority = field("priority");
+    var status = field("status");
+    var due = field("due");
+    var owner = field("assignee");
+    var slaState = field("slaState");
     var strip = document.createElement("div");
     strip.className = "ticket-pane-context";
     strip.setAttribute("role", "group");
@@ -256,6 +269,9 @@
         esc(ownerLabel(owner)) + "</strong></span>" +
       '<span class="ticket-context-item">' + esc(t("tickets-context-due", "Next due")) + ": <strong>" +
         esc(fmtDate(due)) + "</strong></span>" +
+      '<span class="ticket-context-item ticket-context-sla" data-sla-state="' + esc(slaState) + '">' +
+        esc(t("tickets-context-sla", "SLA state")) + ": <strong>" +
+        esc(slaLabel(slaState)) + "</strong></span>" +
       '<span class="ticket-context-item">' + esc(t("tickets-context-state", "State")) + ": <strong>" +
         esc(status || t("tickets-context-none", "Not set")) + "</strong></span>" +
       '<button type="button" class="btn btn-sm ticket-handoff" id="ticketHandoff">' +

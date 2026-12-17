@@ -202,6 +202,9 @@
         "{count} item(s) skipped with a reason. Verification will list them as accepted exceptions.", { count: ids.length }), "ok");
       return payload;
     }).catch(function (error) {
+      if (M.execApi && typeof M.execApi.isStale === "function" && M.execApi.isStale(error)) {
+        return null;
+      }
       M.status(M.execApi.describe(error), "error");
       return null;
     });
