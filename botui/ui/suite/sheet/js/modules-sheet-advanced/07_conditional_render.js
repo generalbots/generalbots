@@ -37,21 +37,37 @@
     return ws.validations || {};
   }
 
+  function currentWorksheet() {
+    const sheet = window.__LOADED_SHEET;
+    return sheet && sheet.worksheets ? sheet.worksheets[wsIndex()] || null : null;
+  }
+
+  function ruleFormula() {
+    return window.SheetRuleFormula || null;
+  }
+
   function isNum(v) {
     if (v == null || v === "") return false;
     return !isNaN(Number(v));
   }
 
-  function validateCellValue(value, rule) {
+  function validateCellValue(value, rule, row, col) {
     const v = value == null ? "" : String(value);
     switch (rule.validation_type) {
       case "number":
         return isNum(v);
       case "integer":
         return /^-?\d+$/.test(v.trim());
-      case "list":
-        if (rule.allowed_values && rule.allowed_values.length) return rule.allowed_values.indexOf(v) >= 0;
+      case "list": {
+        let allowed = rule.allowed_values;
+        const formula = ruleFormula();
+        if (formula && row != null && col != null && rule.value1) {
+          const resolved = formula.resolveValidationList(rule, row, col, currentWorksheet());
+          if (resolved) allowed = resolved;
+        }
+        if (allowed && allowed.length) return allowed.indexOf(v) >= 0;
         return true;
+      }
       case "date":
         return /^\d{4}-\d{2}-\d{2}$/.test(v);
       case "text_length": {
@@ -75,7 +91,7 @@
   function validateEdit(row, col, value) {
     const rule = validationForCell(row, col);
     if (!rule) return { valid: true, message: null };
-    const valid = validateCellValue(value, rule);
+    const valid = validateCellValue(value, rule, row, col);
     return { valid: valid, message: valid ? null : (rule.error_message || t("sheet-invalid-value", "Invalid value")) };
   }
 
@@ -131,6 +147,7 @@
 
   function countInRange(rule, value) {
     const g = grid();
+    if (!g) return 0;
     let count = 0;
     for (let r = rule.start_row; r <= rule.end_row; r++) {
       for (let c = rule.start_col; c <= rule.end_col; c++) {
@@ -142,29 +159,84 @@
     return count;
   }
 
+  function orderedRules(rules) {
+    return rules.map(function (rule, index) {
+      const priority = Number(rule.priority);
+      return { rule: rule, index: index, priority: isFinite(priority) && priority > 0 ? priority : 0 };
+    }).sort(function (a, b) {
+      if (a.priority && b.priority && a.priority !== b.priority) return a.priority - b.priority;
+      return a.index - b.index;
+    }).map(function (entry) { return entry.rule; });
+  }
+
+  function mergeStyle(target, style) {
+    if (!style) return;
+    const keys = ["background", "color", "font_weight", "font_style", "text_decoration",
+      "font_family", "font_size", "text_align", "vertical_align", "border"];
+    keys.forEach(function (key) {
+      if (target[key] === undefined && style[key] !== undefined && style[key] !== null) {
+        target[key] = style[key];
+      }
+    });
+  }
+
+  function matchesRule(rule, row, col, display) {
+    if (rule.rule_type === "duplicates") return display !== "" && countInRange(rule, display) > 1;
+    const formula = ruleFormula();
+    if (formula && formula.isFormulaCondition(rule)) {
+      return formula.evaluateCondition(rule, row, col, currentWorksheet()) === true;
+    }
+    return evalRule(rule, display);
+  }
+
+  function styleForCell(row, col, cellData) {
+    const rules = rulesFor();
+    if (!rules.length) return null;
+    const g = grid();
+    const cell = cellData || (g && g.cells ? g.cells.get(row + "," + col) : null);
+    const display = cell && cell.value != null ? String(cell.value) : "";
+    const merged = {};
+    let matched = false;
+    const ordered = orderedRules(rules);
+    for (let i = 0; i < ordered.length; i++) {
+      const rule = ordered[i];
+      if (row < rule.start_row || row > rule.end_row || col < rule.start_col || col > rule.end_col) continue;
+      if (!matchesRule(rule, row, col, display)) continue;
+      matched = true;
+      mergeStyle(merged, rule.style);
+      if (rule.stop_if_true) break;
+    }
+    return matched ? merged : null;
+  }
+
   function applyRules() {
     const g = grid();
     const rules = rulesFor();
     if (!g) return;
     const visible = g.visibleRowRange();
-    for (let i = 0; i < rules.length; i++) {
-      const rule = rules[i];
+    const ordered = orderedRules(rules);
+    const states = {};
+    for (let i = 0; i < ordered.length; i++) {
+      const rule = ordered[i];
       for (let r = Math.max(rule.start_row, visible.start); r <= Math.min(rule.end_row, visible.end - 1); r++) {
         for (let c = rule.start_col; c <= rule.end_col; c++) {
-          const d = g.cells.get(r + "," + c);
-          if (!d) continue;
-          const display = d.value != null ? String(d.value) : "";
-          let hit = evalRule(rule, display);
-          if (hit && rule.rule_type === "duplicates") {
-            hit = countInRange(rule, display) > 1 && display !== "";
-          }
-          if (!hit) continue;
-          const node = g.bodyInner.querySelector('[data-row="' + r + '"][data-col="' + c + '"]');
-          if (!node) continue;
-          applyRuleStyle(node, rule.style);
+          const key = r + "," + c;
+          let state = states[key];
+          if (state && state.stopped) continue;
+          const d = g.cells.get(key);
+          const display = d && d.value != null ? String(d.value) : "";
+          if (!matchesRule(rule, r, c, display)) continue;
+          if (!state) state = states[key] = { style: {}, stopped: false };
+          mergeStyle(state.style, rule.style);
+          if (rule.stop_if_true) state.stopped = true;
         }
       }
     }
+    Object.keys(states).forEach(function (key) {
+      const parts = key.split(",");
+      const node = g.bodyInner.querySelector('[data-row="' + parts[0] + '"][data-col="' + parts[1] + '"]');
+      if (node) applyRuleStyle(node, states[key].style);
+    });
     applyValidationMarkers(g, visible);
   }
 
@@ -209,6 +281,11 @@
     if (style.font_weight) node.style.fontWeight = style.font_weight;
     if (style.font_style) node.style.fontStyle = style.font_style;
     if (style.text_decoration) node.style.textDecoration = style.text_decoration;
+    if (style.font_family) node.style.fontFamily = style.font_family;
+    if (style.font_size) node.style.fontSize = style.font_size + "px";
+    if (style.text_align) node.style.textAlign = style.text_align;
+    if (style.vertical_align) node.style.verticalAlign = style.vertical_align;
+    if (style.border) node.style.border = style.border;
   }
 
   function wrapRender() {
@@ -234,6 +311,7 @@
   window.SheetConditionalRender = {
     apply: applyRules,
     wire: wire,
+    styleForCell: styleForCell,
   };
 
   if (window.SheetCore) {

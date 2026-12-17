@@ -125,10 +125,16 @@
     const c = parseInt(t.dataset.col, 10);
     if (isNaN(r) || isNaN(c)) return;
     const rule = validationFor(r, c);
-    if (!rule || rule.validation_type !== "list" || !rule.allowed_values || !rule.allowed_values.length) return;
+    if (!rule || rule.validation_type !== "list") return;
+    let allowed = rule.allowed_values;
+    if (window.SheetRuleFormula && typeof window.SheetRuleFormula.resolveValidationList === "function") {
+      const resolved = window.SheetRuleFormula.resolveValidationList(rule, r, c);
+      if (resolved) allowed = resolved;
+    }
+    if (!allowed || !allowed.length) return;
     if (e.detail > 1) {
       e.preventDefault();
-      showDropdown(r, c, rule.allowed_values);
+      showDropdown(r, c, allowed);
     }
   }
 

@@ -160,7 +160,9 @@ fn parse_table(xml: &str, sheet_index: usize) -> Option<TableInfo> {
             continue;
         }
         if tag.local == "table" {
-            name = plain_attr(&tag, "name").map(str::to_string);
+            name = plain_attr(&tag, "name")
+                .or_else(|| plain_attr(&tag, "displayName"))
+                .map(str::to_string);
             reference = plain_attr(&tag, "ref").map(str::to_string);
             header_rows = plain_attr(&tag, "headerRowCount")
                 .and_then(|value| value.parse::<u32>().ok())

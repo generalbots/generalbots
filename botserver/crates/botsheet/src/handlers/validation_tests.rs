@@ -10,6 +10,7 @@ fn rule(validation_type: &str, value1: Option<&str>, value2: Option<&str>) -> Va
         value1: value1.map(str::to_string),
         value2: value2.map(str::to_string),
         allowed_values: None,
+        list_source: None,
         error_title: None,
         error_message: None,
         input_title: None,

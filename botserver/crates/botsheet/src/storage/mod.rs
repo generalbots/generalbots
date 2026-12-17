@@ -27,7 +27,6 @@ mod xlsx_chart_cache;
 pub mod xlsx_comments;
 pub mod xlsx_external_links;
 pub mod xlsx_formula;
-pub(crate) mod xlsx_formula_translate;
 pub mod xlsx_pivot_refresh;
 #[cfg(test)]
 mod xlsx_dirty_patch_tests;
@@ -59,6 +58,7 @@ pub mod xlsx_rich_text;
 pub mod xlsx_rules;
 pub mod xlsx_rules_context;
 pub mod xlsx_rules_eval;
+pub mod xlsx_rules_eval_ast;
 pub mod xlsx_rules_eval_parse;
 pub mod xlsx_rules_tables;
 pub mod xlsx_shared_strings;

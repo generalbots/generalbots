@@ -23,6 +23,12 @@ pub fn extract_validations(
         let operator = dv.operator().value_string().to_string();
         let formula1 = dv.formula1();
         let formula2 = dv.formula2();
+        let allowed_values = list_values(&validation_type, formula1);
+        let list_source = if validation_type == "list" && !formula1.is_empty() {
+            Some((if allowed_values.is_some() { "literal" } else { "unresolved" }).to_string())
+        } else {
+            None
+        };
 
         let rule = ValidationRule {
             validation_type: validation_type.clone(),
@@ -33,7 +39,8 @@ pub fn extract_validations(
             },
             value1: non_empty(formula1),
             value2: non_empty(formula2),
-            allowed_values: list_values(&validation_type, formula1),
+            allowed_values,
+            list_source,
             error_title: non_empty(dv.error_title()),
             error_message: non_empty(dv.error_message()),
             input_title: non_empty(dv.prompt_title()),
@@ -58,10 +65,10 @@ pub fn extract_validations(
     }
 }
 
-/// Reads conditional formatting rules. The rule type, operator and range are
-/// mapped faithfully; the differential (dxf) style is reduced to background
-/// fill + font colour (the common highlight case). Formula-backed conditions
-/// (`expression`) keep the rule type but not the exact expression.
+/// Reads conditional formatting rules. The rule type, operator, range,
+/// priority, stop-if-true and differential (dxf) style are mapped faithfully;
+/// the exact formula expression is recovered from the raw package by
+/// `xlsx_rules_context` so formula-driven rules stay evaluable (#4262).
 pub fn extract_conditional_formats(
     sheet: &umya_spreadsheet::Worksheet,
 ) -> Option<Vec<ConditionalFormatRule>> {
@@ -104,6 +111,7 @@ pub fn extract_conditional_formats(
                     condition: condition.clone(),
                     style: style.clone(),
                     priority,
+                    stop_if_true: rule.stop_if_true(),
                 });
             }
         }

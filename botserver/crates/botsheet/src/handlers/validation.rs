@@ -86,6 +86,11 @@ pub async fn handle_data_validation(
                     value1: req.value1.clone(),
                     value2: req.value2.clone(),
                     allowed_values: allowed_values.clone(),
+                    list_source: if validation_type == "list" {
+                        Some("literal".to_string())
+                    } else {
+                        None
+                    },
                     error_title: None,
                     error_message: req.error_message.clone(),
                     input_title: None,

@@ -88,6 +88,7 @@ pub fn extract_structures(sheet: &umya_spreadsheet::Worksheet) -> ExtractedStruc
             end_row: end_row.saturating_sub(1),
             end_col: end_col.saturating_sub(1),
             has_header_row: true,
+            columns: None,
         });
     }
 
