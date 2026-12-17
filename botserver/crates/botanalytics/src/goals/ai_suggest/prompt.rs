@@ -8,7 +8,7 @@
 //! | `MAX_INTENT_CHARS` | 500 | the free-text focus is a sentence, not a document |
 //! | `MAX_CONTEXT_CHARS` | 2400 | the existing-objectives summary is a hint, not a report |
 //! | `MAX_PROMPT_CHARS` | 3200 | hard cap of the whole user message |
-//! | `MAX_OUTPUT_TOKENS` | 2400 | one objective plus 3–6 key results, with room for a reasoning pass |
+//! | `MAX_OUTPUT_TOKENS` | 3600 | up to 12 department objectives plus key results and a reasoning pass |
 //!
 //! The summary lists titles only — no owner emails, no metric SQL, no drive
 //! paths — so the prompt never carries tenant secrets. The org/branch ids are
@@ -28,15 +28,16 @@ pub(crate) const MAX_PROMPT_CHARS: usize = 3_200;
 /// Reasoning models (e.g. `nvidia/nemotron-3.5-lightning` behind
 /// `ai-gateway.kilo.ai`) spend this budget on `reasoning_content` **before**
 /// producing `content`; a 900-token cap ended the answer empty in production.
-/// 2400 leaves room for the reasoning pass plus the JSON draft, still far below
-/// a document-sized budget.
-pub(crate) const MAX_OUTPUT_TOKENS: u32 = 2400;
+/// 3600 leaves room for the reasoning pass plus a bounded multi-department
+/// JSON draft, still far below a document-sized budget.
+pub(crate) const MAX_OUTPUT_TOKENS: u32 = 3600;
 /// Key results the contract requires per objective.
 pub(crate) const MIN_KEY_RESULTS: usize = 3;
 /// Key results the contract accepts per objective.
 pub(crate) const MAX_KEY_RESULTS: usize = 6;
-/// Upper bound on suggestions in one answer.
-pub(crate) const MAX_SUGGESTIONS: usize = 3;
+/// Upper bound on suggestions in one answer (more than three departments are
+/// supported, still bounded and validated before anything is returned).
+pub(crate) const MAX_SUGGESTIONS: usize = 12;
 /// Longest single title or description line in the summary.
 const MAX_SUMMARY_LINE_CHARS: usize = 120;
 
@@ -145,7 +146,7 @@ pub(crate) fn system_prompt() -> String {
         .to_string()
         + SCHEMA
         + "\n\nRules:\n\
-         - 1 to 3 objectives; each has 3 to 5 key results.\n\
+         - 1 to 12 objectives (one per accountable department when cascading); each has 3 to 6 key results.\n\
          - A key result is a metric with a numeric target, not a task.\n\
          - `percentage` and `currency` key results need a unit (\"%\", \"BRL\", \"USD\").\n\
          - `weight` is a positive relative weight (default 1).\n\

@@ -158,7 +158,8 @@ pub struct AISuggestRequest {
     /// Absent means the operative period of today.
     #[serde(default)]
     pub period: Option<String>,
-    /// Upper bound on returned suggestions; clamped to 1..=3 server-side.
+    /// Upper bound on returned suggestions; clamped to a bounded server-side
+    /// maximum (supports more than three departments in one cascade).
     #[serde(default)]
     pub limit: Option<usize>,
 }

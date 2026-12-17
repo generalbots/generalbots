@@ -78,6 +78,9 @@ fn sync_objective_targets(
 ) {
     for objective in objectives.iter_mut() {
         for key_result in objective.key_results.iter_mut() {
+            if key_result.metric_type != "currency" {
+                continue;
+            }
             let Some(contribution_key) = key_result.contribution_key.as_deref() else {
                 continue;
             };
@@ -87,14 +90,15 @@ fn sync_objective_targets(
             else {
                 continue;
             };
-            if component.kind == ContributionKind::IncrementalRevenue {
-                key_result.title = match component.amount.as_deref() {
-                    Some(amount) => format!("{}: {}", component.scope, amount),
-                    None => component.scope.clone(),
-                };
-                key_result.target = component.amount.clone();
-                key_result.unit = Some(component.currency.clone());
+            if component.kind != ContributionKind::IncrementalRevenue {
+                continue;
             }
+            key_result.title = match component.amount.as_deref() {
+                Some(amount) => format!("{}: {}", component.scope, amount),
+                None => component.scope.clone(),
+            };
+            key_result.target = component.amount.clone();
+            key_result.unit = Some(component.currency.clone());
             key_result.owner_id = component.owner_id;
             key_result.attribution_rule = Some(component.attribution_rule.clone());
         }
@@ -171,6 +175,9 @@ fn redact_financial_detail(draft: &mut GrowthPlanDraft) {
     }
     for objective in draft.objectives.iter_mut() {
         for key_result in objective.key_results.iter_mut() {
+            if key_result.metric_type != "currency" {
+                continue;
+            }
             if let Some(old_target) = key_result.target.clone() {
                 key_result.target = Some("restricted".to_string());
                 if !old_target.is_empty() {
