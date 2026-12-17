@@ -55,12 +55,6 @@
         var cmds = toolbarEl("div", "vibe-shell-tb-group vibe-shell-tb-cmds");
         var editorPid = S.projectId();
         var mcpLabel = window.gbT ? window.gbT("vibe-mcp-toolbar", "MCP") : "MCP";
-        function projectTransitionBlocked() {
-            if (!S.projectId()) return false;
-            if (typeof selectionReady === "function" && selectionReady()) return false;
-            flashHint(vibeProjectsT("vibe-project-transition", "Wait for the selected project to finish loading."));
-            return true;
-        }
         var defs = [
             ["New Project", "New Project", function () { if (window.VibeNewProject) window.VibeNewProject.open(); else if (window.VibeWindows) window.VibeWindows.openNewProject(); }, "vibe-shell-tb-new"],
             ["Browser", "Browser", function () {
@@ -73,8 +67,13 @@
                 }
                 if (!pid) { openBrowser(null); return; }
                 startDevVm(pid)
-                    .then(function (vm) { openBrowser(vm.url); })
-                    .catch(function (error) { showRunFailure(name || S.projectName(), error); });
+                    .then(function (vm) {
+                        if (String(S.projectId() || "") !== String(pid)) return;
+                        openBrowser(vm.url);
+                    })
+                    .catch(function (error) {
+                        showRunFailure(name || S.projectName(), error, pid);
+                    });
             }, null],
             ["Editor", "Editor", function () {
                 if (projectTransitionBlocked()) return;
@@ -125,6 +124,8 @@
             var frozen = busy || branchLoading || identityPending;
             var ready = hasProject && branchReady && !frozen &&
                 (typeof selectionReady === "function" ? selectionReady() : true);
+            var generating = typeof activeProjectRunGenerating === "function" && activeProjectRunGenerating();
+            bar.classList.toggle("vibe-shell-generating", generating);
             Array.prototype.forEach.call(bar.querySelectorAll(".vibe-shell-tb-btn"), function (b) {
                 if (b.classList.contains("vibe-shell-tb-new") || b.classList.contains("vibe-shell-tb-closeall") || b.classList.contains("vibe-shell-tb-mcp")) {
                     b.disabled = busy || branchLoading;
@@ -132,8 +133,13 @@
                     else b.classList.remove("vibe-shell-tb-disabled");
                     return;
                 }
-                b.disabled = !ready;
-                b.classList.toggle("vibe-shell-tb-disabled", !ready);
+                var conflicts = generating &&
+                    (b.classList.contains("vibe-shell-tb-run") || b.classList.contains("vibe-shell-tb-deploy"));
+                b.disabled = !ready || conflicts;
+                b.classList.toggle("vibe-shell-tb-disabled", !ready || conflicts);
+                if (b.classList.contains("vibe-shell-tb-run") || b.classList.contains("vibe-shell-tb-deploy")) {
+                    b.setAttribute("aria-disabled", b.disabled ? "true" : "false");
+                }
             });
             Array.prototype.forEach.call(bar.querySelectorAll(".vibe-shell-tb-btn"), function (b) {
                 var labelEl = b.querySelector(".vibe-shell-tb-label");
@@ -149,10 +155,11 @@
             if (frozen) return;
             var terminal = bar.querySelector(".vibe-shell-tb-terminal");
             if (terminal) {
-                var noTerminal = !ready || kind === "website" || kind === "bot";
+                var terminalKindDisabled = kind === "website" || kind === "bot";
+                var noTerminal = !ready || terminalKindDisabled;
                 terminal.disabled = noTerminal;
                 terminal.classList.toggle("vibe-shell-tb-disabled", noTerminal);
-                terminal.title = noTerminal ? "No terminal for this project kind" : "Terminal";
+                terminal.title = terminalKindDisabled ? "No terminal for this project kind" : "Terminal";
             }
         }
 
@@ -207,8 +214,25 @@
             var src = document.getElementById("vibeRibbonStatus");
             if (!src) return;
             var text = String(src.textContent || "").trim();
-            if (!text) return;
-            var state = /running|execut/i.test(text) ? "running"
+            if (!text) {
+                if (window.GBStatus && typeof window.GBStatus.set === "function") {
+                    window.GBStatus.set("vibe", {
+                        state: "idle",
+                        text: "Ready",
+                        busy: false,
+                        progress: null,
+                    });
+                } else {
+                    var idleEl = document.querySelector("#window-vibe .window-statusbar-status");
+                    if (idleEl) {
+                        idleEl.textContent = "";
+                        idleEl.dataset.state = "idle";
+                    }
+                }
+                return;
+            }
+            var state = src.dataset && src.dataset.state ? src.dataset.state
+                : /running|execut/i.test(text) ? "running"
                 : /paus|approv/i.test(text) ? "paused"
                 : /fail|error|stop/i.test(text) ? "failed"
                 : "idle";

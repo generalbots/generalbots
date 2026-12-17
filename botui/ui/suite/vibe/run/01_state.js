@@ -52,7 +52,7 @@
     function runBelongsToActiveProject(run, projectId) {
         if (!run) return false;
         var active = String(projectId != null ? projectId : activeProjectId() || "");
-        if (!active) return false;
+        if (!active) return true;
         if (run.project_id && String(run.project_id) !== active) return false;
         return true;
     }
@@ -254,44 +254,36 @@
         syncRunStopControls();
     }
 
-    function activeRunState(run) {
-        return String((run && run.state) || state.runId && state.run && state.run.state || "").toLowerCase();
-    }
-
     function isActiveRunState(runState) {
         return ["pending", "running", "awaiting_approval"].indexOf(String(runState || "").toLowerCase()) !== -1;
     }
-
     function isTerminalRunState(runState) {
         return ["completed", "failed", "cancelled"].indexOf(String(runState || "").toLowerCase()) !== -1;
     }
-
     function cancelInfo(runId) {
-        if (!runId) return null;
-        return state.cancelRequests[String(runId)] || null;
+        return runId ? state.cancelRequests[String(runId)] || null : null;
     }
-
     function isCancelPending(runId) {
         var info = cancelInfo(runId);
         return !!(info && !info.closed && info.phase === "pending");
     }
-
     function setStopButtonState(btn, pending, active, visible) {
         if (!btn) return;
         btn.hidden = !visible;
         btn.disabled = pending || !active;
-        btn.classList.toggle("is-pending", pending);
-        btn.classList.toggle("active", active);
-        btn.setAttribute("aria-busy", pending ? "true" : "false");
-        var label = btn.querySelector(".vibe-shell-tb-label") || btn.querySelector("[data-stop-label]");
-        var text = pending
-            ? vibeT("vibe-run-stopping", "Stopping…")
-            : vibeT("vibe-run-stop-agent", "Stop agent");
+        if (btn.classList) {
+            btn.classList.toggle("is-pending", pending);
+            btn.classList.toggle("active", active);
+        }
+        if (typeof btn.setAttribute === "function") btn.setAttribute("aria-busy", pending ? "true" : "false");
+        var label = typeof btn.querySelector === "function"
+            ? (btn.querySelector(".vibe-shell-tb-label") || btn.querySelector("[data-stop-label]"))
+            : null;
+        var text = pending ? vibeT("vibe-run-stopping", "Stopping…") : vibeT("vibe-run-stop-agent", "Stop agent");
         if (label) label.textContent = text;
         else if (btn.id === "vibeBusyStopAgent") btn.textContent = text;
         btn.title = text;
     }
-
     function syncRunStopControls() {
         var runId = state.runId ? String(state.runId) : "";
         var runState = state.run ? String(state.run.state || "").toLowerCase() : "";
@@ -433,28 +425,20 @@
             var status = r && typeof r.status === "number" ? r.status : 0;
             var ok = !r || typeof r.ok !== "boolean" ? (status === 0 || (status >= 200 && status < 300)) : r.ok;
             function normalize(data) {
-                if (data && typeof data === "object") {
-                    if (status && data.http_status == null) data.http_status = status;
-                    if (!ok && data.success !== false) {
-                        data.success = false;
-                        if (!data.error) data.error = "HTTP " + status;
-                    }
+                if (!data || typeof data !== "object") return data;
+                if (status && data.http_status == null) data.http_status = status;
+                if (!ok && data.success !== false) {
+                    data.success = false;
+                    if (!data.error) data.error = "HTTP " + status;
                 }
                 return data;
             }
-            if (!r || typeof r.json !== "function") {
-                return normalize({ success: false, error: "invalid response", http_status: status });
-            }
+            if (!r || typeof r.json !== "function") return normalize({ success: false, error: "invalid response", http_status: status });
             return r.json().catch(function () {
                 return { success: false, error: "HTTP " + status, http_status: status };
             }).then(normalize);
         }).catch(function (error) {
-            return {
-                success: false,
-                error: (error && error.message) || "network error",
-                network_error: true,
-                http_status: 0
-            };
+            return { success: false, error: (error && error.message) || "network error", network_error: true, http_status: 0 };
         });
     }
 

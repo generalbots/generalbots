@@ -218,6 +218,16 @@ pub struct TaskScheduleEntry {
     pub resource_constrained_finish: Option<NaiveDate>,
     pub driving_predecessors: Vec<Uuid>,
     pub flagged: Option<String>,
+    /// #4288 — keep computed dates distinct from a source constraint and a
+    /// user lock/pin/manual flag on the same draft task.
+    #[serde(default)]
+    pub source_start_constraint: Option<NaiveDate>,
+    #[serde(default)]
+    pub user_locked: bool,
+    #[serde(default)]
+    pub pinned: bool,
+    #[serde(default)]
+    pub manual: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -572,6 +582,12 @@ pub struct PlanningTurnRequest {
     #[serde(default)]
     pub brief: Option<String>,
     #[serde(default)]
+    pub operation: Option<String>,
+    #[serde(default)]
+    pub active_project_id: Option<Uuid>,
+    #[serde(default)]
+    pub project_id: Option<Uuid>,
+    #[serde(default)]
     pub roster: Option<RosterSnapshot>,
     #[serde(default)]
     pub automation_enabled: Option<bool>,
@@ -597,6 +613,8 @@ pub struct UpdateDraftRequest {
     pub calendar: Option<ProjectSettings>,
     #[serde(default)]
     pub roster: Option<RosterSnapshot>,
+    #[serde(default)]
+    pub site_calendar: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]

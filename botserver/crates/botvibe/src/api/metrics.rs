@@ -252,12 +252,15 @@ pub(crate) async fn create_run(
             taken
         };
         if let Some(mut run) = run_opt {
+            if super::run_metrics::active_run_cancelled(api_clone.state.as_ref(), run_id).await {
+                run.transition(VibeRunState::Cancelled);
+            }
             // #1286 — modifying runs wait (FIFO, bounded) for the project's
             // exclusive edit slot while another session's run is executing.
             // The run stays observable as pending/running so the user's tab
             // shows the queued turn; timeout fails it explicitly instead of
             // dropping it (the #1275 lesson).
-            if needs_edit_lock {
+            if needs_edit_lock && !run.state.is_terminal() {
                 let pid = run.config.project_id.clone().unwrap_or_else(String::new);
                 let wait = tokio::time::timeout(
                     crate::project_locks::LOCK_WAIT_TIMEOUT,
@@ -283,12 +286,19 @@ pub(crate) async fn create_run(
                         );
                     }
                 }
+                if super::run_metrics::active_run_cancelled(api_clone.state.as_ref(), run_id).await {
+                    run.transition(VibeRunState::Cancelled);
+                    run.error = None;
+                }
                 if let Err(e) = api_clone.runs_store.save_run(&run) {
                     error!("Vibe: persist run {run_id} failed: {e}");
                 }
             }
             let lock_is_failed = run.state == VibeRunState::Failed;
-            if pipeline_mode.as_deref() == Some("deploy") && !lock_is_failed {
+            if pipeline_mode.as_deref() == Some("deploy")
+                && !lock_is_failed
+                && !run.state.is_terminal()
+            {
                 // vibe33 #811 — graph execution path: the deploy pipeline
                 // runs its stages through the tool executor with approval
                 // gates and fail-fast (failed stage skips the rest).
@@ -330,7 +340,10 @@ pub(crate) async fn create_run(
                     .iter()
                     .filter(|s| s.status == StageStatus::Skipped)
                     .count();
-                if failed {
+                if super::run_metrics::active_run_cancelled(api_clone.state.as_ref(), run_id).await {
+                    run.transition(VibeRunState::Cancelled);
+                    run.error = None;
+                } else if failed {
                     run.transition(VibeRunState::Failed);
                     run.error = Some(
                         report
@@ -351,10 +364,21 @@ pub(crate) async fn create_run(
                     .telemetry
                     .record_run_completion(&run, 0, None, 0.0)
                     .await;
-            } else if pipeline_mode.as_deref() != Some("deploy") && !lock_is_failed {
+            } else if pipeline_mode.as_deref() != Some("deploy")
+                && !lock_is_failed
+                && !run.state.is_terminal()
+            {
                 agent_loop.execute_run(&mut run).await;
             } else if lock_is_failed {
                 info!("Vibe run {run_id}: skipped execution — edit lock not acquired");
+            }
+            if super::run_metrics::active_run_cancelled(api_clone.state.as_ref(), run_id).await
+                && run.state != VibeRunState::Cancelled
+            {
+                run.state = VibeRunState::Cancelled;
+                run.completed_at = Some(chrono::Utc::now());
+                run.error = None;
+                run.touch();
             }
             // Keep the sidebar project status truthful: a completed run marks
             // its project active, a failed/cancelled one marks it failed.
@@ -382,6 +406,8 @@ pub(crate) async fn create_run(
                     }
                 }
             }
+            run.current_operation = None;
+            run.waiting_condition = None;
             if let Err(e) = api_clone.runs_store.save_run(&run) {
                 error!("Vibe: persist run {run_id} failed: {e}");
             }

@@ -3,6 +3,9 @@
     opacity: 0.45;
     cursor: not-allowed;
 }
+.vibe-shell-tb-btn[hidden] {
+    display: none;
+}
 
 .vibe-shell-tb-icon {
     display: inline-flex;

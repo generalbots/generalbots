@@ -28,6 +28,9 @@ impl AgentLoop {
     ) -> Result<(String, Option<LlmUsage>), String> {
         let mut last_error = String::new();
         for attempt in 0..=MAX_LLM_RETRIES {
+            if self.active_run_cancelled(run.run_id).await {
+                return Err("Run cancelled".to_string());
+            }
             // #1270 — budget-aware: when the remaining run time can no
             // longer fit one more attempt (request timeout + short backoff),
             // stop here with the real cause instead of letting the outer
@@ -63,6 +66,9 @@ impl AgentLoop {
                         attempt + 1
                     );
                     tokio::time::sleep(Duration::from_secs(backoff)).await;
+                    if self.active_run_cancelled(run.run_id).await {
+                        return Err("Run cancelled".to_string());
+                    }
                 }
             }
         }
@@ -80,7 +86,9 @@ impl AgentLoop {
         // schemas below are already filtered by use case, and the prompt
         // now names the same allowed set so it never promises a tool the
         // executor would reject.
-        let allowed_tools = self.tool_schemas_for(run.use_case).await;
+        let allowed_tools = self
+            .tool_schemas_for(run.use_case, run.config.project_id.as_deref())
+            .await;
         if !allowed_tools.is_empty() {
             let mut section = String::from(
                 "\n\nAvailable capabilities for this use case (only these tools may be called):\n",
@@ -117,7 +125,9 @@ impl AgentLoop {
             .user_agent(LLM_USER_AGENT)
             .build()
             .map_err(|e| format!("http client: {e}"))?;
-        let mut tools = self.tool_schemas_for(run.use_case).await;
+        let mut tools = self
+            .tool_schemas_for(run.use_case, run.config.project_id.as_deref())
+            .await;
         let forced_tool = Self::local_forced_tool(&api_url, run);
         if let Some(name) = forced_tool {
             // Schema names are LLM-sanitized (#1276): compare the forced
@@ -334,11 +344,15 @@ impl AgentLoop {
         Self::content_from_payload(&payload).map(|content| (content, usage))
     }
 
-    /// OpenAI-style `tools` array derived from the live tool registry.
-    pub(crate) async fn tool_schemas_for(&self, use_case: VibeUseCase) -> Vec<serde_json::Value> {
+    /// OpenAI-style `tools` array derived from the live tool registry plus
+    /// the selected project's verified external MCP tools (#4345).
+    pub(crate) async fn tool_schemas_for(
+        &self,
+        use_case: VibeUseCase,
+        project_id: Option<&str>,
+    ) -> Vec<serde_json::Value> {
         self.tool_executor
-            .registry()
-            .list_tools_for_use_case(use_case)
+            .list_tools_for_use_case_scoped(self.state.db_pool(), project_id, use_case)
             .await
             .iter()
             .map(|t| {

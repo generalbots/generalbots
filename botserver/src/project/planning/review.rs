@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use super::calendar::{add_days, WorkCalendar};
-use super::roster::member_base_capacity;
-use super::scheduler::round2;
+use super::calendar::WorkCalendar;
+use super::roster::{add_assignment_workload, member_base_capacity};
+use super::scheduler::{round2, task_work_hours};
 use super::types::*;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -78,14 +78,11 @@ fn overload_rows(draft: &PlanningDraft) -> Vec<Value> {
         let entry_by_task: HashMap<Uuid, &TaskScheduleEntry> =
             schedule.tasks.iter().map(|e| (e.task_id, e)).collect();
         for assignment in &draft.allocations.assignments {
-            for interval in &assignment.intervals {
-                let mut cursor = interval.start;
-                while cursor <= interval.end {
-                    *workload.entry((assignment.resource_id, cursor)).or_insert(0.0) +=
-                        interval.hours_per_day;
-                    cursor = add_days(cursor, 1);
-                }
-            }
+            let member = roster
+                .members
+                .iter()
+                .find(|item| item.id == assignment.resource_id);
+            add_assignment_workload(assignment, member, &calendar, &mut workload);
         }
         for task in &draft.tasks {
             if task.kind != PlanningTaskKind::Work || task.owner_id.is_none() {
@@ -101,25 +98,49 @@ fn overload_rows(draft: &PlanningDraft) -> Vec<Value> {
                 Some(owner) => owner,
                 None => continue,
             };
+            let member = roster.members.iter().find(|item| item.id == owner);
+            let private_ranges = member
+                .filter(|item| item.private_calendar && !item.availability.is_empty())
+                .map(|item| item.availability.as_slice());
+            let mut days: Vec<NaiveDate> = Vec::new();
             let mut cursor = entry.early_start;
-            let mut count = 0usize;
-            while cursor <= entry.early_finish && count < 20_000 {
-                if calendar.is_working(cursor) {
-                    count += 1;
+            for _ in 0..20_000 {
+                if cursor > entry.early_finish {
+                    break;
+                }
+                let working = match private_ranges {
+                    Some(ranges) => ranges
+                        .iter()
+                        .any(|range| cursor >= range.start && cursor <= range.end),
+                    None => calendar.is_working(cursor),
+                };
+                if working {
+                    days.push(cursor);
                 }
                 match cursor.succ_opt() {
                     Some(next) => cursor = next,
                     None => break,
                 }
             }
-            let per_day = if count > 0 { entry.work_hours / count as f32 } else { 0.0 };
+            let hours = if entry.work_hours > 0.0 {
+                entry.work_hours
+            } else {
+                task_work_hours(
+                    task,
+                    task.duration_days.unwrap_or(entry.duration_days.max(1)),
+                    &calendar,
+                )
+            };
+            let per_day = if days.is_empty() {
+                0.0
+            } else {
+                hours / days.len() as f32
+            };
             if per_day <= 0.0 {
                 continue;
             }
-            let mut day = entry.early_start;
-            while day <= entry.early_finish {
+            for day in days {
                 *workload.entry((owner, day)).or_insert(0.0) += per_day;
-                day = add_days(day, 1);
             }
         }
     }
@@ -168,7 +189,11 @@ fn overload_rows(draft: &PlanningDraft) -> Vec<Value> {
     rows
 }
 
-pub fn answer_question(draft: &PlanningDraft, question: &str) -> QuestionAnswer {
+pub fn answer_question_for(
+    draft: &PlanningDraft,
+    question: &str,
+    include_cost: bool,
+) -> QuestionAnswer {
     let norm = normalize(question);
     let data;
     let answer;
@@ -220,7 +245,116 @@ pub fn answer_question(draft: &PlanningDraft, question: &str) -> QuestionAnswer 
             })
             .unwrap_or_default();
         answer = format!("Caminho critico: {}.", critical.join(" -> "));
-        data = json!({ "critical_path": critical });
+        data = json!({
+            "critical_path": critical,
+            "finish": draft.schedule.as_ref().map(|s| s.project_finish),
+            "shortfall_working_days": draft.schedule.as_ref().map(|s| s.shortfall_working_days).unwrap_or(0),
+            "meets_target": draft.schedule.as_ref().map(|s| s.meets_target).unwrap_or(true),
+            "revision": draft.revision,
+        });
+    } else if norm.contains("marco")
+        || norm.contains("milestone")
+        || norm.contains("gate")
+        || norm.contains("portao")
+        || norm.contains("driving")
+        || norm.contains("cadeia")
+        || norm.contains("trace")
+    {
+        let schedule = draft.schedule.as_ref();
+        let selected = draft
+            .tasks
+            .iter()
+            .filter(|task| {
+                task.kind == PlanningTaskKind::Milestone || task.is_approval_gate
+            })
+            .find(|task| norm.contains(&normalize(&task.name)))
+            .map(|task| task.id);
+        let trace = selected
+            .and_then(|id| {
+                schedule.and_then(|value| {
+                    value
+                        .milestone_traces
+                        .iter()
+                        .find(|trace| trace.milestone_id == id)
+                })
+            })
+            .or_else(|| schedule.and_then(|value| value.milestone_traces.first()));
+        if let Some(trace) = trace {
+            let chain_names: Vec<String> = trace
+                .chain
+                .iter()
+                .rev()
+                .filter_map(|id| {
+                    draft
+                        .tasks
+                        .iter()
+                        .find(|task| task.id == *id)
+                        .map(|task| task.name.clone())
+                })
+                .collect();
+            answer = format!(
+                "Marco '{}' em {}; cadeia dirigente: {}.",
+                trace.milestone_name,
+                trace.date,
+                if chain_names.is_empty() {
+                    "restricao inicial".to_string()
+                } else {
+                    chain_names.join(" -> ")
+                }
+            );
+            data = json!({
+                "milestone_trace": trace,
+                "chain": chain_names,
+                "milestone_id": trace.milestone_id,
+                "revision": draft.revision,
+            });
+        } else {
+            answer = "Nenhuma trilha de marco registrada neste rascunho.".to_string();
+            data = json!({ "milestone_trace": null, "revision": draft.revision });
+        }
+    } else if norm.contains("custo")
+        || norm.contains("cost")
+        || norm.contains("orcamento")
+        || norm.contains("budget")
+        || norm.contains("rate")
+        || norm.contains("taxa")
+        || norm.contains("preco")
+        || norm.contains("price")
+    {
+        let schedule = draft.schedule.as_ref();
+        if !include_cost {
+            answer = "Custo restrito por permissao: o resumo nao expoe valores deste rascunho.".to_string();
+            data = json!({
+                "cost": null,
+                "cost_restricted": true,
+                "revision": draft.revision,
+            });
+        } else if let Some(value) = schedule {
+            let cost = &value.cost;
+            answer = format!(
+                "Custo conhecido {:.2} {} (faixa {:.2}-{:.2}); {} h sem taxa; {} h sem alocacao; total {:.2} h; {}.",
+                cost.known_cost,
+                cost.currency,
+                cost.low_cost,
+                cost.high_cost,
+                round2(cost.unrated_hours),
+                round2(cost.unstaffed_hours),
+                round2(cost.total_hours),
+                if cost.approved_baseline {
+                    "baseline aprovada"
+                } else {
+                    "estimativa proposta, nao baseline aprovada"
+                }
+            );
+            data = json!({
+                "cost": cost,
+                "finish": value.project_finish,
+                "revision": draft.revision,
+            });
+        } else {
+            answer = "Ainda nao ha custo calculado para este rascunho.".to_string();
+            data = json!({ "cost": null, "revision": draft.revision });
+        }
     } else if norm.contains("faltando") || norm.contains("missing") || norm.contains("unknown") || norm.contains("precisa") {
         let missing: Vec<String> = draft.missing_questions.iter().map(|q| q.question.clone()).collect();
         let errors: Vec<String> = draft.validation.errors.iter().map(|e| e.message.clone()).collect();
@@ -230,30 +364,121 @@ pub fn answer_question(draft: &PlanningDraft, question: &str) -> QuestionAnswer 
             if errors.is_empty() { "nenhum".to_string() } else { errors.join("; ") }
         );
         data = json!({ "missing_questions": missing, "validation_errors": errors });
+    } else if norm.contains("atras")
+        || norm.contains("delay")
+        || norm.contains("prazo revisado")
+        || norm.contains("revised deadline")
+        || norm.contains("deadline")
+        || norm.contains("prazo")
+    {
+        let schedule = draft.schedule.as_ref();
+        let finish = schedule.map(|s| s.project_finish);
+        let target = schedule.and_then(|s| s.target_finish);
+        let shortfall = schedule.map(|s| s.shortfall_working_days).unwrap_or(0);
+        let meets = schedule.map(|s| s.meets_target).unwrap_or(true);
+        let blockers: Vec<String> = draft
+            .tasks
+            .iter()
+            .filter(|task| task.is_approval_gate && draft.missing_questions.iter().any(|q| q.changes_outcome))
+            .map(|task| task.name.clone())
+            .collect();
+        answer = if meets && target.is_none() {
+            format!(
+                "Previsao atual: {}. Nenhum prazo alvo foi definido; o atraso nao pode ser comparado a um alvo.",
+                finish.map(|d| d.to_string()).unwrap_or_else(|| "?".to_string())
+            )
+        } else if meets {
+            format!(
+                "Previsao atual {} atende o prazo revisado {}.",
+                finish.map(|d| d.to_string()).unwrap_or_else(|| "?".to_string()),
+                target.map(|d| d.to_string()).unwrap_or_else(|| "?".to_string())
+            )
+        } else {
+            format!(
+                "Previsao atual {} contra o prazo revisado {}: atraso de {} dia(s) uteis. Bloqueios a verificar: {}.",
+                finish.map(|d| d.to_string()).unwrap_or_else(|| "?".to_string()),
+                target.map(|d| d.to_string()).unwrap_or_else(|| "?".to_string()),
+                shortfall.max(0),
+                if blockers.is_empty() {
+                    "sem portoes adicionais".to_string()
+                } else {
+                    blockers.join(", ")
+                }
+            )
+        };
+        data = json!({
+            "finish": finish,
+            "target_finish": target,
+            "shortfall_working_days": shortfall,
+            "meets_target": meets,
+            "blockers": blockers,
+            "revision": draft.revision,
+        });
     } else {
         let schedule = draft.schedule.as_ref();
         let finish = schedule.map(|s| s.project_finish.to_string()).unwrap_or_else(|| "?".to_string());
-        let cost = schedule.map(|s| s.cost.known_cost).unwrap_or(0.0);
         let unfilled = draft.allocations.total_unfilled_hours;
+        let (cost_text, cost_data) = if include_cost {
+            match schedule {
+                Some(value) => (
+                    format!(
+                        "custo conhecido {:.2} {} ({} h sem taxa, {} h sem alocacao, {})",
+                        value.cost.known_cost,
+                        value.cost.currency,
+                        round2(value.cost.unrated_hours),
+                        round2(value.cost.unstaffed_hours),
+                        if value.cost.partial { "parcial" } else { "completo" }
+                    ),
+                    json!(value.cost),
+                ),
+                None => ("custo indisponivel".to_string(), Value::Null),
+            }
+        } else {
+            (
+                "custo restrito por permissao".to_string(),
+                Value::Null,
+            )
+        };
+        let deadline_text = match schedule.and_then(|s| s.target_finish.map(|t| (t, s))) {
+            Some((target, value)) if value.meets_target => {
+                format!(", alvo {} atendido", target)
+            }
+            Some((target, value)) => {
+                format!(
+                    ", alvo {} com atraso de {} dia(s) util(eis)",
+                    target, value.shortfall_working_days
+                )
+            }
+            None => String::new(),
+        };
         answer = format!(
-            "Rascunho '{}' (revisao {}): previsao {}, custo conhecido {:.2} {}, {} h sem alocacao, {} tarefa(s), {} porta(oes) ilustrativa(s).",
+            "Rascunho '{}' (revisao {}): previsao {}{}, {}, {} h sem alocacao, {} tarefa(s), {} porta(oes) ilustrativa(s).",
             draft.name,
             draft.revision,
             finish,
-            cost,
-            draft.inputs.currency,
+            deadline_text,
+            cost_text,
             round2(unfilled),
             draft.tasks.len(),
             draft.tasks.iter().filter(|t| t.is_approval_gate).count()
         );
-        data = json!({
+        let mut data_value = json!({
             "draft_id": draft.id,
             "revision": draft.revision,
             "finish": schedule.map(|s| s.project_finish),
-            "cost": schedule.map(|s| s.cost.clone()),
+            "target_finish": schedule.and_then(|s| s.target_finish),
+            "shortfall_working_days": schedule.map(|s| s.shortfall_working_days).unwrap_or(0),
+            "meets_target": schedule.map(|s| s.meets_target).unwrap_or(true),
+            "cost": cost_data,
             "tasks": draft.tasks.len(),
             "unfilled_hours": unfilled,
         });
+        if !include_cost {
+            if let Some(object) = data_value.as_object_mut() {
+                object.insert("cost_restricted".to_string(), json!(true));
+            }
+        }
+        data = data_value;
     }
     QuestionAnswer {
         question: question.to_string(),
@@ -262,6 +487,10 @@ pub fn answer_question(draft: &PlanningDraft, question: &str) -> QuestionAnswer 
         changed_plan: false,
         data,
     }
+}
+
+pub fn answer_question(draft: &PlanningDraft, question: &str) -> QuestionAnswer {
+    answer_question_for(draft, question, true)
 }
 
 pub fn task_ids_for_leaves(tasks: &[PlanningTask]) -> HashSet<Uuid> {

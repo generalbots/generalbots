@@ -211,6 +211,28 @@
 .vibe-run-current-operation { color: var(--id-ink); font-weight: 600; }
 .vibe-run-last-result { color: var(--id-muted); }
 
+.vibe-run-stop-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 28px;
+    padding: 4px 9px;
+    border: 1px solid var(--id-danger-line);
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-danger-text);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    cursor: pointer;
+}
+.vibe-run-stop-btn[hidden] { display: none; }
+.vibe-run-stop-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--id-danger) 12%, transparent);
+}
+.vibe-run-stop-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.vibe-run-stop-btn.is-pending { opacity: 0.85; }
+.vibe-busy-overlay .vibe-run-stop-btn { margin-top: 14px; }
+
 .vibe-approval-card {
     border: 1px solid var(--id-warn);
     background: color-mix(in srgb, var(--id-accent) 8%, transparent);

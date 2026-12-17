@@ -46,7 +46,12 @@ impl AgentLoop {
     }
 
     pub async fn execute_run(&self, run: &mut VibeRun) {
+        if self.refresh_cancellation(run).await {
+            return;
+        }
         run.transition(VibeRunState::Running);
+        run.current_operation = None;
+        run.waiting_condition = Some("Waiting for model response".to_string());
         self.sync_active_run(run).await;
         self.broadcast_event(run, "running", "Autonomous agent loop started", 0);
         let config = run.config.clone();
@@ -65,6 +70,9 @@ impl AgentLoop {
         let deadline = tokio::time::Instant::now() + timeout_duration;
 
         let result = timeout(timeout_duration, self.run_loop(run, max_steps, deadline)).await;
+        if self.refresh_cancellation(run).await {
+            return;
+        }
 
         match result {
             Ok(()) => {
@@ -74,8 +82,13 @@ impl AgentLoop {
                 }
             }
             Err(_) => {
+                if run.state.is_terminal() {
+                    return;
+                }
                 run.transition(VibeRunState::Failed);
                 run.error = Some("Agent loop timed out".to_string());
+                run.current_operation = None;
+                run.waiting_condition = None;
                 self.sync_active_run(run).await;
                 self.telemetry
                     .record_run_completion(run, 0, None, 0.0)

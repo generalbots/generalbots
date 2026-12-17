@@ -5,9 +5,49 @@ use super::*;
 pub(crate) const DEFAULT_MAX_STEPS: u32 = 50;
 
 impl AgentLoop {
+    pub(crate) async fn active_run_cancelled(&self, run_id: uuid::Uuid) -> bool {
+        let runs = self.state.active_runs().read().await;
+        runs.get(&run_id)
+            .is_some_and(|snapshot| snapshot.state == VibeRunState::Cancelled)
+    }
+
+    /// Mirrors a cancellation written to the shared live snapshot into the
+    /// worker's own run copy. Terminal non-cancelled states are never
+    /// regressed; once observed, the loop stops before its next turn/tool.
+    pub(crate) async fn refresh_cancellation(&self, run: &mut VibeRun) -> bool {
+        if run.state == VibeRunState::Cancelled {
+            return true;
+        }
+        if run.state.is_terminal() || !self.active_run_cancelled(run.run_id).await {
+            return false;
+        }
+        run.transition(VibeRunState::Cancelled);
+        run.current_operation = None;
+        run.waiting_condition = None;
+        self.sync_active_run(run).await;
+        self.broadcast_event(run, "cancelled", "Run cancelled", 100);
+        info!("Vibe run {} cancelled", run.run_id);
+        true
+    }
+
     pub(crate) async fn sync_active_run(&self, run: &VibeRun) {
-        let mut runs = self.state.active_runs().write().await;
-        runs.insert(run.run_id, run.clone());
+        let mut snapshot = run.clone();
+        if snapshot.state.is_terminal() {
+            snapshot.current_operation = None;
+            snapshot.waiting_condition = None;
+        }
+        {
+            let mut runs = self.state.active_runs().write().await;
+            if let Some(existing) = runs.get(&snapshot.run_id) {
+                if existing.state.is_terminal() && existing.state != snapshot.state {
+                    return;
+                }
+            }
+            runs.insert(snapshot.run_id, snapshot.clone());
+        }
+        // Keep the durable snapshot aligned with the live one so project
+        // history and Properties never lag behind the dock.
+        self.state.persist_run(&snapshot);
     }
 
     pub(crate) async fn finish_truthfully(
@@ -16,6 +56,9 @@ impl AgentLoop {
         completed_msg: &str,
         review_failure: Option<&str>,
     ) {
+        if self.refresh_cancellation(run).await {
+            return;
+        }
         let requires_mutation = Self::intent_requires_mutation(&run.intent);
         let successful_mutation = run.tool_calls.iter().any(|call| {
             matches!(
@@ -79,6 +122,8 @@ impl AgentLoop {
             run.transition(VibeRunState::Failed);
             run.error = Some(error.clone());
             run.final_response = None;
+            run.current_operation = None;
+            run.waiting_condition = None;
             self.sync_active_run(run).await;
             self.telemetry
                 .record_run_completion(run, 0, None, 0.0)
@@ -86,6 +131,8 @@ impl AgentLoop {
             self.broadcast_event(run, "failed", &error, 100);
         } else {
             run.transition(VibeRunState::Completed);
+            run.current_operation = None;
+            run.waiting_condition = None;
             self.sync_active_run(run).await;
             self.telemetry
                 .record_run_completion(run, 0, None, 0.0)

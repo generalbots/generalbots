@@ -9,6 +9,9 @@ impl AgentLoop {
         max_steps: u32,
         deadline: tokio::time::Instant,
     ) {
+        if self.refresh_cancellation(run).await {
+            return;
+        }
         let mut context =
             self.prompt_manager
                 .build_context(run.use_case, &run.config.lang, &run.intent, &[]);
@@ -29,6 +32,9 @@ impl AgentLoop {
                 .and_then(|response| self.parse_tool_calls(&response).into_iter().next())
         };
         if let Some(tool_call) = local_tool_call {
+            if self.refresh_cancellation(run).await {
+                return;
+            }
             self.broadcast_event(run, "thinking", "Preparing local project action", 5);
             match self
                 .process_tool_call(run, &mut context, &tool_call, 0, max_steps)
@@ -51,6 +57,9 @@ impl AgentLoop {
         // planner failure (or timeout) the normal loop path continues
         // unchanged.
         self.inject_planner_guidance(run, &mut context).await;
+        if self.refresh_cancellation(run).await {
+            return;
+        }
 
         // #3246 — the unknown-model price fallback comes from the project
         // record / branch policy; read once per run, not once per LLM call.
@@ -63,7 +72,7 @@ impl AgentLoop {
         let mut review_failure = None;
         let mut read_progress = super::read_progress::ReadProgress::default();
         for step in 0..max_steps {
-            if run.state == VibeRunState::Cancelled {
+            if self.refresh_cancellation(run).await {
                 info!("Vibe run {} cancelled at step {}", run.run_id, step);
                 return;
             }
@@ -97,10 +106,13 @@ impl AgentLoop {
             };
 
             let model_started = std::time::Instant::now();
-            let (llm_response, llm_usage) = match self
+            let llm_result = self
                 .call_llm_with_retry(&context, run, &run.intent, deadline)
-                .await
-            {
+                .await;
+            if self.refresh_cancellation(run).await {
+                return;
+            }
+            let (llm_response, llm_usage) = match llm_result {
                 Ok((response, usage)) => (response, usage),
                 Err(e) => {
                     error!("LLM call failed at step {}: {}", step, e);
@@ -213,6 +225,9 @@ impl AgentLoop {
             let mut cap_reached = false;
             let mut skipped_this_turn: Vec<String> = Vec::new();
             for (index, tc) in tool_calls.iter().enumerate() {
+                if self.refresh_cancellation(run).await {
+                    return;
+                }
                 if (run.tool_calls.len() as u32) >= max_steps {
                     info!(
                         "Vibe run {} reached tool-call cap ({max_steps}) at step {}",
@@ -247,12 +262,38 @@ impl AgentLoop {
             }
 
             if cap_reached {
-                run.skipped_tool_calls.extend(skipped_this_turn);
+                let skipped_names = skipped_this_turn.clone();
+                run.record_skipped_tool_calls(skipped_this_turn);
+                for name in skipped_names {
+                    let mut metadata = std::collections::HashMap::new();
+                    metadata.insert("outcome".to_string(), "skipped".to_string());
+                    metadata.insert("skipped".to_string(), "true".to_string());
+                    metadata.insert("reason".to_string(), "tool_call_limit".to_string());
+                    self.telemetry
+                        .record_tool_skipped(
+                            run.run_id,
+                            run.use_case,
+                            name,
+                            Some(format!(
+                                "Tool-call limit ({max_steps}) reached; tool was not executed"
+                            )),
+                            metadata,
+                        )
+                        .await;
+                }
+                self.sync_active_run(run).await;
             }
 
             if step_mutated {
+                if self.refresh_cancellation(run).await {
+                    return;
+                }
                 self.broadcast_event(run, "verifying", "Reviewing the latest tool results", progress);
-                match self.verify_latest(&mut context, run, cost_fallback_per_1m).await {
+                let verified = self.verify_latest(&mut context, run, cost_fallback_per_1m).await;
+                if self.refresh_cancellation(run).await {
+                    return;
+                }
+                match verified {
                     Ok(()) => {
                         verify_failures = 0;
                         review_failure = None;

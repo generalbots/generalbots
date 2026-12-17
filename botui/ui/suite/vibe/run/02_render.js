@@ -254,11 +254,12 @@
                 started && String(started.event_type) === "tool_call_started") {
                 waiting = "";
             }
-            if (waiting) operation = waitingConditionLabel(waiting);
-            else if (state.run.current_operation) operation = "▶ " + state.run.current_operation;
+            if (state.run.current_operation) operation = "▶ " + state.run.current_operation;
             else if (state.currentOperation) operation = "▶ " + state.currentOperation;
             else if (runState === "running" && started && String(started.event_type) === "tool_call_started") {
                 operation = "▶ " + (started.tool_name || "tool");
+            } else if (waiting && !(runState === "running" && started && String(started.event_type) === "tool_call_started")) {
+                operation = waitingConditionLabel(waiting);
             } else if (runState === "pending") {
                 operation = vibeT("vibe-run-queued", "Queued — waiting to start");
             } else if (runState === "awaiting_approval") {
