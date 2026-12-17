@@ -5,11 +5,11 @@
 //! MCP exchange (`initialize` → `notifications/initialized` → paginated
 //! `tools/list`). No command is invoked for the health check.
 
-use super::mcp_discovery_http::{post_jsonrpc, post_notification};
+use mcp_discovery_http::{post_jsonrpc, post_notification};
 use crate::state::McpServerInfo;
 use crate::types::McpToolView;
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
@@ -70,6 +70,10 @@ struct CacheEntry {
     checked_at: DateTime<Utc>,
     duration_ms: u64,
     reachable: bool,
+    /// True once at least one probe completed successfully. Keeps a previous
+    /// zero-tool discovery stale after a later failure instead of pretending it
+    /// was never discovered.
+    has_discovery: bool,
     tools: Vec<McpToolView>,
     error: Option<String>,
 }
@@ -93,7 +97,9 @@ fn cache_key(bot_id: &str, server_name: &str) -> String {
 
 fn server_fingerprint(server: &McpServerInfo) -> String {
     format!(
-        "{}|{}|{}|{}|{}|{}",
+        "{}|{}|{}|{}|{}|{}|{}|{}",
+        server.enabled,
+        server.description,
         server.connection_type,
         server.url,
         server.timeout_seconds,
@@ -118,11 +124,29 @@ pub fn invalidate_bot(bot_id: &str) {
     guard.retain(|key, _| !key.starts_with(&prefix));
 }
 
+fn stale_from(entry: &CacheEntry, error: String) -> McpDiscoverySnapshot {
+    McpDiscoverySnapshot {
+        health: "stale".to_string(),
+        reachable: Some(false),
+        stale: true,
+        tools: entry.tools.clone(),
+        tools_count: None,
+        tools_active: false,
+        last_checked: Some(entry.checked_at.to_rfc3339()),
+        response_time_ms: Some(entry.duration_ms),
+        error: Some(error),
+    }
+}
+
 pub fn snapshot(bot_id: &str, server: &McpServerInfo) -> McpDiscoverySnapshot {
+    let key = cache_key(bot_id, &server.name);
     if !server.enabled {
+        cache()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(&key);
         return McpDiscoverySnapshot::disabled();
     }
-    let key = cache_key(bot_id, &server.name);
     let fingerprint = server_fingerprint(server);
     let entry = cache()
         .lock()
@@ -133,34 +157,41 @@ pub fn snapshot(bot_id: &str, server: &McpServerInfo) -> McpDiscoverySnapshot {
         return McpDiscoverySnapshot::unchecked();
     };
     if entry.fingerprint != fingerprint {
+        if !entry.has_discovery {
+            return McpDiscoverySnapshot::unchecked();
+        }
+        return stale_from(
+            &entry,
+            "configuration changed since last check; re-check required".to_string(),
+        );
+    }
+    if entry.reachable {
         return McpDiscoverySnapshot {
-            health: "stale".to_string(),
-            reachable: Some(false),
-            stale: true,
-            tools_count: None,
-            tools_active: false,
+            health: "connected".to_string(),
+            reachable: Some(true),
+            stale: false,
+            tools_count: Some(entry.tools.len()),
+            tools_active: true,
             tools: entry.tools,
             last_checked: Some(entry.checked_at.to_rfc3339()),
             response_time_ms: Some(entry.duration_ms),
-            error: Some("configuration changed since last check; re-check required".to_string()),
+            error: None,
         };
     }
-    let connected = entry.reachable;
-    let stale = !connected && !entry.tools.is_empty();
-    let health = if connected {
-        "connected"
-    } else if stale {
-        "stale"
-    } else {
-        "unavailable"
-    };
+    if entry.has_discovery {
+        let error = entry
+            .error
+            .clone()
+            .unwrap_or_else(|| "discovery did not complete".to_string());
+        return stale_from(&entry, error);
+    }
     McpDiscoverySnapshot {
-        health: health.to_string(),
-        reachable: Some(connected),
-        stale,
-        tools_count: connected.then_some(entry.tools.len()),
-        tools_active: connected,
-        tools: entry.tools,
+        health: "unavailable".to_string(),
+        reachable: Some(false),
+        stale: false,
+        tools: Vec::new(),
+        tools_count: None,
+        tools_active: false,
         last_checked: Some(entry.checked_at.to_rfc3339()),
         response_time_ms: Some(entry.duration_ms),
         error: entry.error,
@@ -169,43 +200,56 @@ pub fn snapshot(bot_id: &str, server: &McpServerInfo) -> McpDiscoverySnapshot {
 
 pub async fn probe_and_record(bot_id: &str, server: &McpServerInfo) -> McpDiscoverySnapshot {
     if !server.enabled {
+        invalidate_server(bot_id, &server.name);
         return McpDiscoverySnapshot::disabled();
     }
     let key = cache_key(bot_id, &server.name);
     let fingerprint = server_fingerprint(server);
-    let prior_tools = {
+    let (prior_tools, prior_discovery) = {
         let guard = cache()
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        guard
+        match guard
             .get(&key)
             .filter(|entry| entry.fingerprint == fingerprint)
-            .map(|entry| entry.tools.clone())
-            .unwrap_or_default()
+        {
+            Some(entry) => (entry.tools.clone(), entry.has_discovery),
+            None => (Vec::new(), false),
+        }
     };
     let started = Instant::now();
     let per_request = server.timeout_seconds.clamp(1, 8);
-    let total_budget = (per_request + 2).min(10);
-    let outcome =
-        tokio::time::timeout(Duration::from_secs(total_budget), probe_exchange(server, per_request))
-            .await;
+    let total_budget = per_request.saturating_add(2).min(10);
+    let outcome = tokio::time::timeout(
+        Duration::from_secs(total_budget),
+        probe_exchange(server, per_request),
+    )
+    .await;
     let duration_ms = started.elapsed().as_millis() as u64;
-    let (reachable, tools, error) = match outcome {
-        Ok(Ok(success)) => (true, success.tools, None),
-        Ok(Err(failure)) => (false, prior_tools, Some(failure.message)),
+    let checked_at = Utc::now();
+    let (reachable, tools, has_discovery, error) = match outcome {
+        Ok(Ok(success)) => (true, success.tools, true, None),
+        Ok(Err(failure)) => (
+            false,
+            prior_tools,
+            prior_discovery,
+            Some(failure.message),
+        ),
         Err(_) => (
             false,
             prior_tools,
+            prior_discovery,
             Some("request timed out".to_string()),
         ),
     };
     let entry = CacheEntry {
-        fingerprint: fingerprint.clone(),
-        checked_at: Utc::now(),
+        fingerprint,
+        checked_at,
         duration_ms,
         reachable,
-        tools: tools.clone(),
-        error: error.clone(),
+        has_discovery,
+        tools,
+        error,
     };
     {
         let mut guard = cache()
@@ -213,25 +257,7 @@ pub async fn probe_and_record(bot_id: &str, server: &McpServerInfo) -> McpDiscov
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         guard.insert(key, entry);
     }
-    let stale = !reachable && !tools.is_empty();
-    let health = if reachable {
-        "connected"
-    } else if stale {
-        "stale"
-    } else {
-        "unavailable"
-    };
-    McpDiscoverySnapshot {
-        health: health.to_string(),
-        reachable: Some(reachable),
-        stale,
-        tools_count: reachable.then_some(tools.len()),
-        tools_active: reachable,
-        tools,
-        last_checked: Some(Utc::now().to_rfc3339()),
-        response_time_ms: Some(duration_ms),
-        error,
-    }
+    snapshot(bot_id, server)
 }
 
 async fn probe_exchange(
@@ -240,7 +266,7 @@ async fn probe_exchange(
 ) -> Result<ProbeSuccess, ProbeFailure> {
     if server.connection_type != "http" {
         return Err(ProbeFailure {
-            message: "this transport cannot be verified with the HTTP MCP probe".to_string(),
+            message: "this transport cannot be verified without invoking a command".to_string(),
         });
     }
     let url = server.url.trim();
@@ -251,6 +277,7 @@ async fn probe_exchange(
     }
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(per_request_secs))
+        .connect_timeout(Duration::from_secs(per_request_secs))
         .build()
         .map_err(|_| ProbeFailure {
             message: "could not initialize HTTP client".to_string(),
@@ -281,7 +308,10 @@ async fn probe_exchange(
         .get("capabilities")
         .and_then(Value::as_object)
         .and_then(|capabilities| capabilities.get("tools"))
-        .is_some_and(|tools| !tools.is_null() && tools != &Value::Bool(false));
+        .is_some_and(|tools| match tools {
+            Value::Null | Value::Bool(false) => false,
+            _ => true,
+        });
     if !has_tools {
         return Err(ProbeFailure {
             message: "server does not advertise the tools capability".to_string(),
@@ -370,12 +400,22 @@ async fn probe_exchange(
                 });
             }
         }
-        let next_cursor = result
-            .get("nextCursor")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|next| !next.is_empty())
-            .map(str::to_string);
+        let next_cursor = match result.get("nextCursor") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(next)) => {
+                let trimmed = next.trim();
+                if trimmed.is_empty() {
+                    None
+                } else {
+                    Some(trimmed.to_string())
+                }
+            }
+            Some(_) => {
+                return Err(ProbeFailure {
+                    message: "server returned a malformed tools/list response".to_string(),
+                });
+            }
+        };
         match next_cursor {
             Some(next) => {
                 if !seen_cursors.insert(next.clone()) {
@@ -391,199 +431,4 @@ async fn probe_exchange(
     Err(ProbeFailure {
         message: "tools/list exceeded the page bound".to_string(),
     })
-}
-
-async fn apply_auth(
-    mut request: reqwest::RequestBuilder,
-    server: &McpServerInfo,
-) -> Result<reqwest::RequestBuilder, ProbeFailure> {
-    match server.auth_type.as_str() {
-        "" | "none" => Ok(request),
-        "bearer" => {
-            let token = resolved_credential(server)?;
-            request = request.bearer_auth(token);
-            Ok(request)
-        }
-        "api_key" => {
-            let key = resolved_credential(server)?;
-            let header = if server.auth_header.trim().is_empty() {
-                "X-API-Key"
-            } else {
-                server.auth_header.trim()
-            };
-            request = request.header(header, key);
-            Ok(request)
-        }
-        _ => Err(ProbeFailure {
-            message: "authentication method is not supported by the discovery probe".to_string(),
-        }),
-    }
-}
-
-fn resolved_credential(server: &McpServerInfo) -> Result<String, ProbeFailure> {
-    let reference = server.auth_ref.trim();
-    if reference.is_empty() {
-        return Err(ProbeFailure {
-            message: "authentication credential is not configured".to_string(),
-        });
-    }
-    std::env::var(reference).map_err(|_| ProbeFailure {
-        message: "authentication credential is unavailable".to_string(),
-    })
-}
-
-fn map_reqwest_error(error: &reqwest::Error) -> ProbeFailure {
-    let message = if error.is_timeout() {
-        "request timed out"
-    } else if error.is_connect() {
-        "connection failed"
-    } else {
-        "request failed"
-    };
-    ProbeFailure {
-        message: message.to_string(),
-    }
-}
-
-async fn post_jsonrpc(
-    client: &reqwest::Client,
-    server: &McpServerInfo,
-    body: &Value,
-    session_id: Option<&str>,
-    protocol_version: Option<&str>,
-    method: &str,
-) -> Result<(Value, Option<String>), ProbeFailure> {
-    let mut request = client
-        .post(server.url.trim())
-        .header("Content-Type", "application/json")
-        .header("Accept", "application/json, text/event-stream")
-        .header(
-            "MCP-Protocol-Version",
-            protocol_version.unwrap_or(LATEST_PROTOCOL_VERSION),
-        )
-        .json(body);
-    if let Some(session) = session_id {
-        request = request.header("Mcp-Session-Id", session);
-    }
-    request = apply_auth(request, server).await?;
-    let response = request.send().await.map_err(|error| map_reqwest_error(&error))?;
-    let status = response.status();
-    let session = response
-        .headers()
-        .get("mcp-session-id")
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_string);
-    if !status.is_success() {
-        return Err(ProbeFailure {
-            message: if matches!(status.as_u16(), 401 | 403) {
-                format!("authentication failed (HTTP {})", status.as_u16())
-            } else {
-                format!("server returned HTTP {}", status.as_u16())
-            },
-        });
-    }
-    let content_type = response
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or("")
-        .to_string();
-    let text = response
-        .text()
-        .await
-        .map_err(|error| map_reqwest_error(&error))?;
-    let payload = extract_jsonrpc_payload(&text, &content_type).ok_or_else(|| ProbeFailure {
-        message: "server returned a malformed JSON-RPC response".to_string(),
-    })?;
-    if let Some(error) = payload.get("error") {
-        let code = error
-            .get("code")
-            .and_then(Value::as_i64)
-            .map(|code| format!(" (code {code})"))
-            .unwrap_or_default();
-        return Err(ProbeFailure {
-            message: format!("server rejected {method}{code}"),
-        });
-    }
-    Ok((payload, session))
-}
-
-async fn post_notification(
-    client: &reqwest::Client,
-    server: &McpServerInfo,
-    body: &Value,
-    session_id: Option<&str>,
-    protocol_version: Option<&str>,
-) -> Result<(), ProbeFailure> {
-    let mut request = client
-        .post(server.url.trim())
-        .header("Content-Type", "application/json")
-        .header("Accept", "application/json, text/event-stream")
-        .header(
-            "MCP-Protocol-Version",
-            protocol_version.unwrap_or(LATEST_PROTOCOL_VERSION),
-        )
-        .json(body);
-    if let Some(session) = session_id {
-        request = request.header("Mcp-Session-Id", session);
-    }
-    request = apply_auth(request, server).await?;
-    let response = request.send().await.map_err(|error| map_reqwest_error(&error))?;
-    let status = response.status();
-    if !status.is_success() {
-        return Err(ProbeFailure {
-            message: if matches!(status.as_u16(), 401 | 403) {
-                format!("authentication failed (HTTP {})", status.as_u16())
-            } else {
-                format!("initialization notification failed (HTTP {})", status.as_u16())
-            },
-        });
-    }
-    Ok(())
-}
-
-fn extract_jsonrpc_payload(text: &str, content_type: &str) -> Option<Value> {
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    if trimmed.starts_with('{') || trimmed.starts_with('[') {
-        return serde_json::from_str::<Value>(trimmed).ok();
-    }
-    if content_type.contains("text/event-stream") || trimmed.contains("data:") {
-        for line in trimmed.lines() {
-            let Some(data) = line.trim().strip_prefix("data:") else {
-                continue;
-            };
-            let data = data.trim();
-            if data.is_empty() || data == "[DONE]" {
-                continue;
-            }
-            if let Ok(value) = serde_json::from_str::<Value>(data) {
-                return Some(value);
-            }
-        }
-    }
-    None
-}
-
-#[cfg(test)]
-mod tests {
-    use super::extract_jsonrpc_payload;
-    use serde_json::json;
-
-    #[test]
-    fn parses_sse_and_plain_jsonrpc_payloads() {
-        let sse = "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n\n";
-        assert_eq!(
-            extract_jsonrpc_payload(sse, "text/event-stream"),
-            Some(json!({"jsonrpc": "2.0", "id": 1, "result": {}}))
-        );
-        let plain = "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{}}";
-        assert_eq!(
-            extract_jsonrpc_payload(plain, "application/json"),
-            Some(json!({"jsonrpc": "2.0", "id": 2, "result": {}}))
-        );
-        assert!(extract_jsonrpc_payload("not json", "application/json").is_none());
-    }
 }

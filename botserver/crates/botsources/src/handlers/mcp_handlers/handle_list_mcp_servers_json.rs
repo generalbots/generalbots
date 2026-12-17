@@ -244,6 +244,7 @@ pub async fn handle_update_mcp_server(
         requires_approval: request.requires_approval.unwrap_or(false),
     };
 
+    crate::mcp_discovery::invalidate_server(&bot_id, &name);
     crate::mcp_discovery::invalidate_server(&bot_id, &request.name);
     match loader.add_server(&row) {
         Ok(()) => Json(ApiResponse::success(format!(
@@ -308,7 +309,7 @@ pub(super) fn set_mcp_server_enabled(work_path: &str, bot_id: &str, name: &str, 
         }
 
         let columns = parse_csv_columns(trimmed);
-        let server_name = columns.first().map(|s| s.trim().trim_matches('"')).unwrap_or("");
+        let server_name = columns.first().map(|s| s.trim()).unwrap_or("");
 
         if server_name == name {
             found = true;

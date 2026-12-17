@@ -86,14 +86,18 @@ pub async fn handle_test_mcp_server(
             success: false,
             data: Some(serde_json::json!({
                 "name": server.name,
+                "enabled": false,
                 "status": "disabled",
                 "health": disabled.health,
-                "reachable": false,
+                "reachable": null,
+                "stale": false,
                 "message": "MCP server is disabled; no probe was sent",
                 "last_checked": disabled.last_checked,
                 "response_time_ms": null,
                 "tools": [],
                 "tools_count": null,
+                "tools_active": false,
+                "error": null,
             })),
             error: Some(format!("MCP server '{}' is disabled; no probe was sent", name)),
         })
@@ -106,15 +110,16 @@ pub async fn handle_test_mcp_server(
         "error"
     };
     let message = if snapshot.health == "connected" {
-        format!(
-            "MCP server '{}' connected — discovered {} tool(s)",
-            name,
-            snapshot.tools_count.unwrap_or(0)
-        )
+        let count = snapshot
+            .tools_count
+            .map(|count| count.to_string())
+            .unwrap_or_else(|| "unknown".to_string());
+        format!("MCP server '{}' connected — discovered {} tool(s)", name, count)
     } else {
         format!(
-            "MCP server '{}' unavailable: {}",
+            "MCP server '{}' {}: {}",
             name,
+            snapshot.health,
             snapshot
                 .error
                 .as_deref()
@@ -123,6 +128,7 @@ pub async fn handle_test_mcp_server(
     };
     let data = serde_json::json!({
         "name": server.name,
+        "enabled": true,
         "status": status,
         "message": message,
         "health": snapshot.health,
@@ -179,8 +185,12 @@ pub async fn handle_scan_mcp_directory(
             serde_json::json!({
                 "name": s.name,
                 "type": s.server_type,
+                "enabled": s.enabled,
                 "tools_count": snapshot.tools_count,
-                "health": snapshot.health
+                "health": snapshot.health,
+                "stale": snapshot.stale,
+                "tools_active": snapshot.tools_active,
+                "last_checked": snapshot.last_checked
             })
         }).collect::<Vec<_>>()
     })))
@@ -280,10 +290,18 @@ pub async fn handle_mcp_servers(
         html.push_str("<div style=\"display:flex;align-items:center;gap:0.5rem;padding:1rem;background:#f9f9f9;border-radius:0.5rem;color:#666;font-size:0.9rem;grid-column:1/-1;\"><span>🔌</span><span>No servers configured. Add from catalog below or create <code>mcp.csv</code>.</span></div>");
     } else {
         for server in &scan_result.servers {
-            let is_active = server.enabled;
-            let status_text = if is_active { "Active" } else { "Inactive" };
-            let status_bg = if is_active { "#e8f5e9" } else { "#ffebee" };
-            let status_color = if is_active { "#2e7d32" } else { "#c62828" };
+            let discovery = crate::mcp_discovery::snapshot(&bot_id, server);
+            let (status_text, status_bg, status_color) = match discovery.health.as_str() {
+                "connected" => ("Connected", "#e8f5e9", "#2e7d32"),
+                "unavailable" => ("Unavailable", "#ffebee", "#c62828"),
+                "stale" => ("Stale", "#fff8e1", "#ef6c00"),
+                "disabled" => ("Disabled", "#ffebee", "#c62828"),
+                _ => ("Not checked", "#f5f5f5", "#666666"),
+            };
+            let tools_text = discovery
+                .tools_count
+                .map(|count| format!("{} tools", count))
+                .unwrap_or_else(|| "tools unknown".to_string());
 
             if let Err(e) = write!(
                 html,
@@ -295,7 +313,7 @@ pub async fn handle_mcp_servers(
                 </div>
                 <p style=\"font-size:0.85rem;color:#666;margin:0.5rem 0;\">{}</p>
                 <div style=\"display:flex;justify-content:space-between;align-items:center;margin-top:0.75rem;\">
-                <span style=\"font-size:0.75rem;background:#e3f2fd;color:#1565c0;padding:0.2rem 0.5rem;border-radius:0.25rem;\">{} tools</span>
+                <span style=\"font-size:0.75rem;background:#e3f2fd;color:#1565c0;padding:0.2rem 0.5rem;border-radius:0.25rem;\">{}</span>
                 <button style=\"padding:0.3rem 0.6rem;font-size:0.75rem;border:1px solid #ddd;border-radius:0.25rem;background:#f5f5f5;cursor:pointer;\" hx-post=\"/api/sources/mcp/{}/test\">Test</button>
                 </div></div>",
                 get_server_type_icon(&server.server_type),
@@ -303,7 +321,7 @@ pub async fn handle_mcp_servers(
                 server.server_type,
                 status_bg, status_color, status_text,
                 if server.description.is_empty() { "<em>No description</em>".to_string() } else { html_escape(&server.description) },
-                server.tools.len(),
+                tools_text,
                 html_escape(&server.name)
             ) {
                 log::warn!("MCP server HTML write failed: {e}");

@@ -28,8 +28,9 @@ pub async fn handle_add_from_catalog(
                 risk_level: None,
                 requires_approval: false,
             };
-            if let Err(e) = loader.add_server(&row) {
-                log::warn!("Failed to add MCP server from catalog: {e}");
+            match loader.add_server(&row) {
+                Ok(()) => crate::mcp_discovery::invalidate_server(&bot_id, &row.name),
+                Err(e) => log::warn!("Failed to add MCP server from catalog: {e}"),
             }
         }
     }

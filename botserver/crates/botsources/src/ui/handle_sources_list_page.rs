@@ -172,7 +172,15 @@ if (!servers || servers.length === 0) {
 grid.innerHTML = '<div class="empty-state"><h3>No MCP servers configured</h3><p>Add an MCP server to extend your AI capabilities</p></div>';
 return;
 }
-grid.innerHTML = servers.map(s => `
+const healthLabels = { connected: 'Connected', unavailable: 'Unavailable', stale: 'Stale', disabled: 'Disabled', unchecked: 'Not checked' };
+grid.innerHTML = servers.map(s => {
+const enabled = s.enabled === true;
+const health = !enabled ? 'disabled' : String(s.health || 'unchecked').toLowerCase();
+const healthLabel = healthLabels[health] || healthLabels.unchecked;
+const toolsLabel = s.tools_count === null || typeof s.tools_count === 'undefined'
+? 'tools unknown'
+: s.tools_count + ' tool' + (s.tools_count === 1 ? '' : 's');
+return `
 <div class="source-card">
 <div class="source-header">
 <div class="source-icon">🔌</div>
@@ -183,15 +191,16 @@ grid.innerHTML = servers.map(s => `
 </div>
 <div class="source-description">${escapeHtml(s.description || 'No description')}</div>
 <div class="source-meta">
-<span class="source-status ${s.enabled ? 'status-active' : 'status-inactive'}">${s.enabled ? 'Active' : 'Inactive'}</span>
-<span style="color: #666; font-size: 13px;">${s.tools_count || 0} tools</span>
+<span class="source-status ${enabled ? 'status-active' : 'status-inactive'}">${enabled ? 'Enabled' : 'Disabled'} · ${healthLabel}</span>
+<span style="color: #666; font-size: 13px;">${toolsLabel}</span>
 </div>
 <div class="source-actions" style="margin-top: 12px;">
 <button class="btn btn-sm btn-outline" onclick="testServer('${escapeHtml(s.name)}')">Test</button>
 <button class="btn btn-sm btn-outline" onclick="toggleServer('${escapeHtml(s.name)}', ${!s.enabled})">${s.enabled ? 'Disable' : 'Enable'}</button>
 </div>
 </div>
-`).join('');
+`;
+}).join('');
 }
 
 function renderRepositories(repos) {

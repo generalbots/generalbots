@@ -73,6 +73,13 @@
 .status-unavailable { background-color: var(--id-danger-icon, var(--id-warn)); }
 .status-stale { background-color: var(--id-warn); }
 
+.mcp-panel-bot {
+    min-height: 18px;
+    font-size: var(--text-2xs);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+.mcp-panel-bot:empty { display: none; }
 .mcp-panel-status {
     min-height: 18px;
     font-size: var(--text-2xs);
@@ -184,6 +191,16 @@ input:checked + .mcp-slider:before { transform: translateX(20px); }
     padding: 2px 4px;
     display: flex;
     align-items: center;
+}
+.mcp-tools-stale {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    opacity: 0.72;
+}
+.mcp-tool-pill.is-stale {
+    border-style: dashed;
+    color: var(--text-muted);
 }
 
 .mcp-loading, .mcp-empty, .mcp-error {

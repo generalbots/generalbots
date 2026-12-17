@@ -9,6 +9,23 @@
     var ticks = 0;
     var loading = false;
 
+    function rootFor(context) {
+        if (window.GBAnalyticsOps && typeof window.GBAnalyticsOps.resolveRoot === "function") {
+            var resolved = window.GBAnalyticsOps.resolveRoot(context);
+            if (resolved) return resolved;
+        }
+        if (context && context.closest) {
+            var fromContext = context.closest("[data-gb-app=analytics]");
+            if (fromContext) return fromContext;
+        }
+        var active = document.activeElement;
+        if (active && active.closest) {
+            var fromActive = active.closest("[data-gb-app=analytics]");
+            if (fromActive) return fromActive;
+        }
+        return document;
+    }
+
     function pane() {
         return document.getElementById("analytics-documents-pane");
     }
@@ -107,12 +124,15 @@
     }
     ns.activate = activate;
 
-    function showTab(name) {
+    function showTab(name, context) {
         var target = name === "documents" ? "documents" : name;
+        var root = rootFor(context);
+        var baseContext = context || (root && root !== document ? root : null);
         if (typeof previousShowTab === "function") {
-            previousShowTab(target === "documents" ? "product" : target);
+            previousShowTab(target === "documents" ? "product" : target, baseContext);
         }
-        Array.prototype.forEach.call(document.querySelectorAll(".analytics-tab"), function (tab) {
+        var scope = root && root.querySelectorAll ? root : document;
+        Array.prototype.forEach.call(scope.querySelectorAll(".analytics-tab"), function (tab) {
             var active = tab.getAttribute("data-tab") === target;
             tab.classList.toggle("active", active);
             tab.setAttribute("aria-selected", active ? "true" : "false");
@@ -120,13 +140,18 @@
             tab.tabIndex = active ? 0 : -1;
         });
         ["product", "operations", "documents"].forEach(function (id) {
-            var element = document.getElementById("analytics-" + id + "-pane");
+            var element = scope.querySelector
+                ? scope.querySelector("#analytics-" + id + "-pane")
+                : document.getElementById("analytics-" + id + "-pane");
             if (element) element.classList.toggle("active", id === target);
         });
         if (target === "documents") activate();
         else stopTimer();
     }
-    window.showAnalyticsTab = showTab;
+    if (!window.__gbAnalyticsDocsTabBridge) {
+        window.__gbAnalyticsDocsTabBridge = true;
+        window.showAnalyticsTab = showTab;
+    }
 
     function bindEvents() {
         if (window.__analyticsDocsBound) return;

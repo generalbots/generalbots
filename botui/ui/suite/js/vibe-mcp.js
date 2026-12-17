@@ -85,18 +85,40 @@ window.vibeMcp = window.vibeMcp || {
         return id ? String(id) : "";
     },
 
+    _isSafeBotId: function (value) {
+        return /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(String(value || "").trim());
+    },
+
     _extractBotId: function (project) {
         if (!project || typeof project !== "object") return "";
-        if (typeof project.bot_id === "string" && project.bot_id.trim()) return project.bot_id.trim();
+        if (typeof project.bot_id === "string" && this._isSafeBotId(project.bot_id)) {
+            return project.bot_id.trim();
+        }
         if (project.payload && typeof project.payload === "object") {
-            if (typeof project.payload.bot_id === "string" && project.payload.bot_id.trim()) {
+            if (typeof project.payload.bot_id === "string" && this._isSafeBotId(project.payload.bot_id)) {
                 return project.payload.bot_id.trim();
             }
-            if (typeof project.payload.botId === "string" && project.payload.botId.trim()) {
+            if (typeof project.payload.botId === "string" && this._isSafeBotId(project.payload.botId)) {
                 return project.payload.botId.trim();
             }
         }
         return "";
+    },
+
+    _setBotContext: function (botId) {
+        var id = this._isSafeBotId(botId) ? String(botId).trim() : "";
+        this._state.botId = id;
+        var node = document && typeof document.getElementById === "function"
+            ? document.getElementById("vibeMcpBot")
+            : null;
+        if (!node) return;
+        node.textContent = id ? this.t("vibe-mcp-bot", "Bot: {bot}", { bot: id }) : "";
+        if (id) node.setAttribute("data-bot-id", id);
+        else if (typeof node.removeAttribute === "function") node.removeAttribute("data-bot-id");
+    },
+
+    _stillOnProject: function (projectId) {
+        return String(projectId || "") === String(this._projectId() || "");
     },
 
     _knownProject: function (projectId) {
@@ -116,8 +138,9 @@ window.vibeMcp = window.vibeMcp || {
         if (!projectId) return Promise.resolve("");
         var cached = this._extractBotId(this._knownProject(projectId));
         if (!cached && typeof window.currentProjectBotId === "string" &&
-            String(window.currentProjectBotIdProject || "") === String(projectId)) {
-            cached = window.currentProjectBotId;
+            String(window.currentProjectBotIdProject || "") === String(projectId) &&
+            this._isSafeBotId(window.currentProjectBotId)) {
+            cached = String(window.currentProjectBotId).trim();
         }
         if (cached) return Promise.resolve(cached);
         return this.request("/api/vibe/projects/" + encodeURIComponent(projectId), {
@@ -138,7 +161,7 @@ window.vibeMcp = window.vibeMcp || {
             }
             var project = payload.project || (payload.data && payload.data.project) || payload.data || payload;
             var botId = self._extractBotId(project);
-            if (botId) {
+            if (botId && projectId === self._projectId()) {
                 window.currentProjectBotId = botId;
                 window.currentProjectBotIdProject = String(projectId);
             }
@@ -149,16 +172,28 @@ window.vibeMcp = window.vibeMcp || {
     },
 
     _readJson: function (response, label) {
-        if (!response) throw new Error(this.t("vibe-mcp-request-failed", "Request failed"));
+        var self = this;
+        if (!response) return Promise.reject(new Error(this.t("vibe-mcp-request-failed", "Request failed")));
         if (!response.ok) {
-            throw new Error(this.t("vibe-mcp-http-error", "Request failed (HTTP {status})", { status: response.status }));
+            var statusMessage = this.t("vibe-mcp-http-error", "Request failed (HTTP {status})", { status: response.status });
+            if (typeof response.json !== "function") return Promise.reject(new Error(statusMessage));
+            return Promise.resolve().then(function () {
+                return response.json();
+            }).then(function (data) {
+                var detail = data && (data.error || data.message);
+                throw new Error(detail ? self._safeError(detail) : statusMessage);
+            }, function () {
+                throw new Error(statusMessage);
+            });
         }
         var contentType = response.headers && response.headers.get ? (response.headers.get("content-type") || "") : "";
         if (contentType && contentType.indexOf("application/json") === -1) {
-            throw new Error(this.t("vibe-mcp-invalid-response", "Server returned an invalid response"));
+            return Promise.reject(new Error(this.t("vibe-mcp-invalid-response", "Server returned an invalid response")));
         }
-        return response.json().catch(function () {
-            throw new Error(label ? String(label) : "invalid JSON");
+        return Promise.resolve().then(function () {
+            return response.json();
+        }).catch(function () {
+            throw new Error(label ? String(label) : self.t("vibe-mcp-invalid-response", "Server returned an invalid response"));
         });
     },
 
@@ -174,6 +209,19 @@ window.vibeMcp = window.vibeMcp || {
             else if (raw && raw.reachable === false) health = "unavailable";
             else health = "unchecked";
         }
+        if (health === "disabled" && enabled) health = "unchecked";
+        if (health === "connected" && raw && (raw.reachable === false || raw.stale === true)) {
+            health = raw.stale === true ? "stale" : "unavailable";
+        }
+        if (health === "connected" && raw && raw.tools_active === false) {
+            health = "stale";
+        }
+        var stale = health === "stale";
+        var tools = Array.isArray(raw && raw.tools) ? raw.tools.filter(function (tool) {
+            return tool && typeof tool === "object" && tool.name;
+        }).map(function (tool) {
+            return { name: String(tool.name), description: String(tool.description || "") };
+        }) : [];
         var count = raw && raw.tools_count;
         if (count === null || typeof count === "undefined" || count === "") {
             count = null;
@@ -181,26 +229,35 @@ window.vibeMcp = window.vibeMcp || {
             count = Number(count);
             if (!isFinite(count) || count < 0) count = null;
         }
-        var tools = Array.isArray(raw && raw.tools) ? raw.tools.filter(function (tool) {
-            return tool && typeof tool === "object" && tool.name;
-        }).map(function (tool) {
-            return { name: String(tool.name), description: String(tool.description || "") };
-        }) : [];
-        if (enabled && health === "connected" && count === null) count = tools.length;
+        if (health === "connected") {
+            if (count === null && raw && Array.isArray(raw.tools)) count = tools.length;
+        } else {
+            count = null;
+        }
+        var toolsActive = enabled && health === "connected" && !stale &&
+            !(raw && raw.tools_active === false);
         return {
             name: String((raw && raw.name) || "Unnamed server"),
             command: String((raw && raw.server_type) || "") + (raw && raw.description ? " — " + raw.description : ""),
             enabled: enabled,
             health: health,
-            reachable: raw && typeof raw.reachable === "boolean" ? raw.reachable : (health === "connected" ? true : (health === "unavailable" || health === "stale" ? false : null)),
-            stale: !!(raw && raw.stale) || health === "stale",
+            reachable: health === "connected" ? true : (health === "unavailable" || health === "stale" ? false : null),
+            stale: stale,
             tools: tools,
-            tools_count: count,
-            tools_active: !!(raw && raw.tools_active) || health === "connected",
+            tools_count: health === "connected" ? count : null,
+            tools_active: toolsActive,
             last_checked: raw && raw.last_checked ? String(raw.last_checked) : null,
             response_time_ms: raw && typeof raw.response_time_ms === "number" ? raw.response_time_ms : null,
-            error: raw && raw.error ? String(raw.error) : null
+            error: raw && raw.error ? this._safeError(raw.error) : null
         };
+    },
+
+    _safeError: function (message) {
+        var text = String(message || "");
+        if (/(?:https?:\/\/|authorization\s*[:=]|api[_-]?key\s*[:=]|access[_-]?token\s*[:=])/i.test(text)) {
+            return this.t("vibe-mcp-invalid-response", "Server returned an invalid response");
+        }
+        return text;
     },
 
     _legacyRefresh: function (seq) {
@@ -221,8 +278,11 @@ window.vibeMcp = window.vibeMcp || {
             self.renderServers(servers);
         }).catch(function (err) {
             if (seq !== undefined && seq !== self._state.seq) return;
+            var message = self._safeError((err && err.message) || String(err));
+            self._state.error = message;
             var container = document.getElementById("mcpServerList");
-            if (container) container.innerHTML = '<div class="mcp-error">' + self._esc(err.message || String(err)) + "</div>";
+            if (container) container.innerHTML = '<div class="mcp-error">' + self._esc(message) + "</div>";
+            self._publishAvailability();
         });
     },
 
@@ -232,8 +292,12 @@ window.vibeMcp = window.vibeMcp || {
         var listContainer = document.getElementById("mcpServerList");
         var projectId = this._projectId();
         this._state.projectId = projectId;
+        this._state.servers = [];
         this._state.error = "";
         this._state.unavailable = "";
+        this._setBotContext("");
+        this._setStatus("", false);
+        this._publishAvailability();
 
         /* Compatibility for standalone embeds without the Vibe shell panel. */
         if (!projectId && !this._isShellPanel()) {
@@ -241,7 +305,6 @@ window.vibeMcp = window.vibeMcp || {
             return this._legacyRefresh(seq);
         }
         if (!projectId) {
-            this._state.botId = "";
             this._renderUnavailable(this.t("vibe-mcp-select-project", "Select a project to manage MCP servers."));
             return Promise.resolve();
         }
@@ -251,15 +314,14 @@ window.vibeMcp = window.vibeMcp || {
         return this.resolveBotId(projectId).then(function (botId) {
             if (seq !== self._state.seq || projectId !== self._projectId()) return;
             if (!botId) {
-                self._state.botId = "";
                 self._renderUnavailable(self.t("vibe-mcp-no-bot-mapping", "No bot is linked to this project."));
                 return;
             }
-            self._state.botId = String(botId);
+            self._setBotContext(String(botId));
             return self._fetchServers(projectId, botId, seq);
         }).catch(function (err) {
             if (seq !== self._state.seq || projectId !== self._projectId()) return;
-            self._state.botId = "";
+            self._setBotContext("");
             self._state.servers = [];
             self._renderUnavailable((err && err.message) || self.t("vibe-mcp-project-map-failed", "Could not resolve the bot linked to this project."), true);
         });
@@ -286,22 +348,22 @@ window.vibeMcp = window.vibeMcp || {
             self._publishAvailability();
         }).catch(function (err) {
             if (seq !== self._state.seq || projectId !== self._projectId()) return;
-            self._state.error = (err && err.message) || self.t("vibe-mcp-load-failed", "MCP servers unavailable");
+            self._state.error = self._safeError((err && err.message) || self.t("vibe-mcp-load-failed", "MCP servers unavailable"));
             self._renderUnavailable(self._state.error, true);
         });
     },
 
     _renderUnavailable: function (message, isError) {
         var listContainer = document.getElementById("mcpServerList");
-        this._state.unavailable = message || "";
+        this._state.unavailable = this._safeError(message || "");
         if (listContainer) {
             listContainer.innerHTML =
                 '<div class="mcp-empty' + (isError ? " mcp-error" : "") + '" role="status" aria-live="polite">' +
-                '<div>' + this._esc(message) + "</div>" +
+                '<div>' + this._esc(this._state.unavailable) + "</div>" +
                 '<button type="button" class="mcp-retry-btn" onclick="vibeMcp.refreshServers()">' +
                 this._esc(this.t("action-retry", "Retry")) + "</button></div>";
         }
-        this._setStatus(message, !!isError);
+        this._setStatus(this._state.unavailable, !!isError);
         this._publishAvailability();
     },
 
@@ -315,26 +377,35 @@ window.vibeMcp = window.vibeMcp || {
     },
 
     _notifyError: function (message) {
-        this._state.error = message;
-        this._setStatus(message, true);
+        var safe = this._safeError(message || "");
+        this._state.error = safe;
+        this._setStatus(safe, true);
         if (window.GBModal && typeof window.GBModal.alert === "function") {
-            window.GBModal.alert(message);
+            window.GBModal.alert(safe);
         }
     },
 
     _showErrorBanner: function (message) {
-        this._state.error = message;
-        this._setStatus(message, true);
+        var safe = this._safeError(message || "");
+        this._state.error = safe;
+        this._setStatus(safe, true);
         var listContainer = document.getElementById("mcpServerList");
         if (!listContainer) return;
         var banner = document.createElement("div");
         banner.className = "mcp-error mcp-error-banner";
         banner.setAttribute("role", "alert");
-        banner.innerHTML = "<span>" + this._esc(message) + "</span>" +
+        banner.innerHTML = "<span>" + this._esc(safe) + "</span>" +
             '<button type="button" class="mcp-retry-btn" onclick="vibeMcp.refreshServers()">' +
             this._esc(this.t("action-retry", "Retry")) + "</button>";
         if (listContainer.firstChild) listContainer.insertBefore(banner, listContainer.firstChild);
         else listContainer.appendChild(banner);
+    },
+
+    _revertSwitch: function (name, enable) {
+        if (!document || typeof document.querySelector !== "function") return;
+        var input = document.querySelector('input[data-mcp-name="' +
+            String(name).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"]');
+        if (input) input.checked = !enable;
     },
 
     toggleServer: function (name, enable) {
@@ -343,13 +414,15 @@ window.vibeMcp = window.vibeMcp || {
         var legacy = !projectId && !this._isShellPanel();
         var resolve = legacy ? Promise.resolve("") : this.resolveBotId(projectId);
         return resolve.then(function (botId) {
+            if (!legacy && !self._stillOnProject(projectId)) return;
             if (!legacy && !botId) {
                 var missing = self.t("vibe-mcp-no-bot-mapping", "No bot is linked to this project.");
+                self._revertSwitch(name, enable);
                 self._notifyError(missing);
                 self._renderUnavailable(missing);
                 return;
             }
-            if (!legacy) self._state.botId = String(botId);
+            if (!legacy) self._setBotContext(String(botId));
             var path = "/api/sources/mcp/" + encodeURIComponent(name) + "/" + (enable ? "enable" : "disable");
             if (!legacy) path += "?bot_id=" + encodeURIComponent(botId);
             return self.request(path, {
@@ -362,17 +435,27 @@ window.vibeMcp = window.vibeMcp || {
                 if (!data || data.success !== true) {
                     throw new Error((data && data.error) || self.t("vibe-mcp-toggle-failed", "MCP server update failed"));
                 }
+                if (!self._stillOnProject(projectId)) return;
                 return self.refreshServers();
             }).catch(function (err) {
-                var message = (err && err.message) || self.t("vibe-mcp-toggle-failed", "MCP server update failed");
-                var input = document.querySelector ? document.querySelector('input[data-mcp-name="' + String(name).replace(/"/g, '\\"') + '"]') : null;
-                if (input) input.checked = !enable;
+                if (!self._stillOnProject(projectId)) return;
+                var raw = (err && err.message) || self.t("vibe-mcp-toggle-failed", "MCP server update failed");
+                var message = self._safeError(raw);
+                self._revertSwitch(name, enable);
                 self._notifyError(message);
                 var readBack = self.refreshServers();
                 return Promise.resolve(readBack).then(function () {
+                    if (!self._stillOnProject(projectId)) return;
+                    self._revertSwitch(name, enable);
                     self._showErrorBanner(message);
                 });
             });
+        }).catch(function (err) {
+            if (!self._stillOnProject(projectId)) return;
+            var message = self._safeError((err && err.message) || self.t("vibe-mcp-toggle-failed", "MCP server update failed"));
+            self._revertSwitch(name, enable);
+            self._notifyError(message);
+            self._renderUnavailable(message, true);
         });
     },
 
@@ -389,29 +472,11 @@ window.vibeMcp = window.vibeMcp || {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "Accept": "application/json" },
                 body: "{}"
-            }).then(function (response) { return self._readJson(response); }).then(function () {
-                return self.refreshServers();
-            });
-        }
-        return this.resolveBotId(projectId).then(function (botId) {
-            if (!botId) {
-                var missing = self.t("vibe-mcp-no-bot-mapping", "No bot is linked to this project.");
-                self._notifyError(missing);
-                self._renderUnavailable(missing);
-                return;
-            }
-            self._state.botId = String(botId);
-            return self.request("/api/sources/mcp/" + encodeURIComponent(name) + "/test?bot_id=" + encodeURIComponent(botId), {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "Accept": "application/json" },
-                body: "{}"
-            }).then(function (response) {
-                return self._readJson(response, self.t("vibe-mcp-check-failed", "MCP check failed"));
-            }).then(function (data) {
+            }).then(function (response) { return self._readJson(response, self.t("vibe-mcp-check-failed", "MCP check failed")); }).then(function (data) {
                 var ok = data && data.success === true && (!data.data || data.data.health === "connected");
-                var errorMessage = ok ? "" : ((data && (data.error || (data.data && data.data.error || data.data && data.data.message))) ||
-                    self.t("vibe-mcp-check-failed", "MCP check failed"));
                 if (!ok) {
+                    var errorMessage = self._safeError((data && (data.error || (data.data && (data.data.error || data.data.message)))) ||
+                        self.t("vibe-mcp-check-failed", "MCP check failed"));
                     self._notifyError(errorMessage);
                     return self._asyncRefresh().then(function () {
                         self._showErrorBanner(errorMessage);
@@ -419,29 +484,73 @@ window.vibeMcp = window.vibeMcp || {
                 }
                 return self._asyncRefresh();
             }).catch(function (err) {
-                var message = (err && err.message) || self.t("vibe-mcp-check-failed", "MCP check failed");
+                var message = self._safeError((err && err.message) || self.t("vibe-mcp-check-failed", "MCP check failed"));
                 self._notifyError(message);
                 return self._asyncRefresh().then(function () {
                     self._showErrorBanner(message);
                 });
             });
+        }
+        return this.resolveBotId(projectId).then(function (botId) {
+            if (!self._stillOnProject(projectId)) return;
+            if (!botId) {
+                var missing = self.t("vibe-mcp-no-bot-mapping", "No bot is linked to this project.");
+                self._notifyError(missing);
+                self._renderUnavailable(missing);
+                return;
+            }
+            self._setBotContext(String(botId));
+            return self.request("/api/sources/mcp/" + encodeURIComponent(name) + "/test?bot_id=" + encodeURIComponent(botId), {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: "{}"
+            }).then(function (response) {
+                return self._readJson(response, self.t("vibe-mcp-check-failed", "MCP check failed"));
+            }).then(function (data) {
+                if (!self._stillOnProject(projectId)) return;
+                var ok = data && data.success === true && (!data.data || data.data.health === "connected");
+                var errorMessage = ok ? "" : self._safeError((data && (data.error || (data.data && (data.data.error || data.data.message)))) ||
+                    self.t("vibe-mcp-check-failed", "MCP check failed"));
+                if (!ok) {
+                    self._notifyError(errorMessage);
+                    return self._asyncRefresh(projectId).then(function () {
+                        if (!self._stillOnProject(projectId)) return;
+                        self._showErrorBanner(errorMessage);
+                    });
+                }
+                return self._asyncRefresh(projectId);
+            }).catch(function (err) {
+                if (!self._stillOnProject(projectId)) return;
+                var message = self._safeError((err && err.message) || self.t("vibe-mcp-check-failed", "MCP check failed"));
+                self._notifyError(message);
+                return self._asyncRefresh(projectId).then(function () {
+                    if (!self._stillOnProject(projectId)) return;
+                    self._showErrorBanner(message);
+                });
+            });
         }).catch(function (err) {
-            var message = (err && err.message) || self.t("vibe-mcp-check-failed", "MCP check failed");
+            if (!self._stillOnProject(projectId)) return;
+            var message = self._safeError((err && err.message) || self.t("vibe-mcp-check-failed", "MCP check failed"));
             self._notifyError(message);
             self._renderUnavailable(message, true);
         });
     },
 
-    _asyncRefresh: function () {
+    _asyncRefresh: function (projectId) {
+        if (projectId !== undefined && !this._stillOnProject(projectId)) return Promise.resolve();
         var result = this.refreshServers();
         return result && typeof result.then === "function" ? result : Promise.resolve(result);
     },
 
     checkAll: function () {
         var self = this;
+        var projectId = this._projectId();
         var enabled = (this._state.servers || []).filter(function (server) { return server.enabled; });
         return enabled.reduce(function (chain, server) {
-            return chain.then(function () { return self.testServer(server.name); });
+            return chain.then(function () {
+                if (!self._stillOnProject(projectId)) return;
+                return self.testServer(server.name);
+            });
         }, Promise.resolve());
     },
 
@@ -489,6 +598,7 @@ window.vibeMcp = window.vibeMcp || {
         if (!servers || servers.length === 0) {
             listContainer.innerHTML = '<div class="mcp-empty">' +
                 this._esc(this.t("vibe-mcp-empty", "No MCP servers configured for the selected bot.")) + "</div>";
+            this._publishAvailability();
             return;
         }
 
@@ -508,13 +618,21 @@ window.vibeMcp = window.vibeMcp || {
             var toolsHtml = "";
             if (server.enabled && server.health === "connected" && server.tools.length) {
                 toolsHtml = self.renderTools(server.tools, server.tools_count);
+            } else if (server.enabled && server.health === "stale" && server.tools.length) {
+                toolsHtml = '<div class="mcp-tools-stale" aria-disabled="true">' +
+                    self.renderTools(server.tools, null, true) + "</div>";
+                if (toolsSummary) {
+                    toolsHtml += '<div class="mcp-no-tools">' + self._esc(toolsSummary) + "</div>";
+                }
             } else if (toolsSummary) {
                 toolsHtml = '<div class="mcp-no-tools">' + self._esc(toolsSummary) + "</div>";
             }
             var checkDisabled = !server.enabled ? " disabled" : "";
             var cardClass = "mcp-server-card mcp-health-" + server.health + (server.stale ? " is-stale" : "");
             html +=
-                '<div class="' + cardClass + '" data-mcp-server="' + self._esc(server.name) + '">' +
+                '<div class="' + cardClass + '" data-mcp-server="' + self._esc(server.name) + '"' +
+                    ' data-mcp-health="' + self._esc(server.health) + '"' +
+                    ' data-mcp-enabled="' + (server.enabled ? "true" : "false") + '">' +
                     '<div class="mcp-server-header">' +
                         '<span class="mcp-status-dot ' + statusClass + '" aria-hidden="true"></span>' +
                         '<div class="mcp-server-info">' +
@@ -532,9 +650,9 @@ window.vibeMcp = window.vibeMcp || {
                         "</label>" +
                     "</div>" +
                     '<div class="mcp-server-actions">' +
-                        '<button type="button" class="mcp-check-btn" data-mcp-check="' + self._esc(server.name) + '" ' +
-                            (server.enabled ? "" : "disabled ") +
-                            'onclick="vibeMcp.testServer(this.getAttribute(\'data-mcp-check\'))">' +
+                        '<button type="button" class="mcp-check-btn" data-mcp-check="' + self._esc(server.name) + '"' +
+                            checkDisabled +
+                            ' onclick="vibeMcp.testServer(this.getAttribute(\'data-mcp-check\'))">' +
                             self._esc(self.t("vibe-mcp-check", "Check")) + "</button>" +
                     "</div>" +
                     '<div class="mcp-tools-list">' + toolsHtml + "</div>" +
@@ -544,19 +662,23 @@ window.vibeMcp = window.vibeMcp || {
         this._publishAvailability();
     },
 
-    renderTools: function (tools, count) {
+    renderTools: function (tools, count, stale) {
         if (count === 0) return '<div class="mcp-no-tools">' + this._esc(this.t("vibe-mcp-tools-zero", "0 tools")) + "</div>";
         if (!tools || tools.length === 0) {
-            return '<div class="mcp-no-tools">' + this._esc(this.t("vibe-mcp-tools-count", "{count} tools", { count: count === null ? "?" : count })) + "</div>";
+            if (count === null || typeof count === "undefined") {
+                return '<div class="mcp-no-tools">' + this._esc(this.t("vibe-mcp-tools-unknown", "Tools unknown — not checked")) + "</div>";
+            }
+            return '<div class="mcp-no-tools">' + this._esc(this.t("vibe-mcp-tools-count", "{count} tools", { count: count })) + "</div>";
         }
         var displayTools = tools.slice(0, 3);
         var toolsHtml = displayTools.map(function (tool) {
-            return '<div class="mcp-tool-pill" title="' + this._esc(tool.description || "") + '">' + this._esc(tool.name) + "</div>";
+            return '<div class="mcp-tool-pill' + (stale ? " is-stale" : "") + '" title="' +
+                this._esc(tool.description || "") + '">' + this._esc(tool.name) + "</div>";
         }, this).join("");
         if (tools.length > 3) {
             toolsHtml += '<div class="mcp-tool-more">+' + (tools.length - 3) + "</div>";
         }
-        if (count !== null && count > tools.length) {
+        if (count !== null && count !== undefined && count > tools.length) {
             toolsHtml += '<div class="mcp-tool-more">' + this._esc(this.t("vibe-mcp-tools-count", "{count} tools", { count: count })) + "</div>";
         }
         return toolsHtml;
@@ -564,10 +686,14 @@ window.vibeMcp = window.vibeMcp || {
 
     _publishAvailability: function () {
         var servers = this._state.servers || [];
-        var connected = servers.filter(function (server) { return server.enabled && server.health === "connected" && !server.stale; });
+        var connected = servers.filter(function (server) {
+            return server.enabled && server.health === "connected" && !server.stale && server.tools_active !== false;
+        });
         var tools = [];
         connected.forEach(function (server) {
-            (server.tools || []).forEach(function (tool) {
+            if (!Array.isArray(server.tools)) return;
+            server.tools.forEach(function (tool) {
+                if (!tool || !tool.name) return;
                 tools.push(server.name + "." + tool.name);
             });
         });
@@ -576,7 +702,21 @@ window.vibeMcp = window.vibeMcp || {
             botId: this._state.botId,
             healthyServers: connected.length,
             totalServers: servers.length,
-            tools: tools
+            tools: tools,
+            hasVerifiedDiscovery: connected.length > 0,
+            servers: servers.map(function (server) {
+                return {
+                    name: server.name,
+                    enabled: server.enabled,
+                    health: server.health,
+                    stale: server.stale,
+                    tools_active: server.tools_active,
+                    tools_count: server.tools_count,
+                    last_checked: server.last_checked
+                };
+            }),
+            error: this._state.error || "",
+            unavailable: this._state.unavailable || ""
         };
         window.vibeMcpAvailability = detail;
         try {
@@ -588,9 +728,12 @@ window.vibeMcp = window.vibeMcp || {
 
     _esc: function (str) {
         if (str === null || str === undefined) return "";
-        var div = document.createElement("div");
-        div.textContent = String(str);
-        return div.innerHTML;
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
     }
 };
 

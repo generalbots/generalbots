@@ -71,6 +71,10 @@ mod issue_4016;
 mod issue_4020;
 
 #[cfg(test)]
+#[path = "ui_tests_batch_70/issue_4447.rs"]
+mod issue_4447;
+
+#[cfg(test)]
 #[path = "ui_tests_batch_70/social_model.rs"]
 mod social_model;
 

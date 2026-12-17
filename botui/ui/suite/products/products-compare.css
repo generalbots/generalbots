@@ -1,8 +1,41 @@
 /* #3512 — split catalog price comparison; identity tokens only. */
 @import url("/suite/css/entity-chat.css");
+/* #4447 — the catalog container keeps its inline-size query and bounds both
+   the catalog views and the open comparison review inside the window. */
+.products-container {
+    min-block-size: 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+
+.products-view {
+    min-block-size: 0;
+    min-inline-size: 0;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* #4447 — while the review is open it owns the catalog container height, so
+   the catalog view keeps its scroll position in JS and the review scrolls
+   inside the same bounded window instead of growing the page. */
+.products-container.products-comparing .products-summary,
+.products-container.products-comparing .products-view {
+    display: none;
+}
+
 .products-compare {
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    min-block-size: 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     margin: 16px 24px 24px;
     padding: 16px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-padding-block: 12px;
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-panel);
     background: var(--surface, var(--id-surface-solid));
@@ -17,26 +50,41 @@
     margin-bottom: 12px;
 }
 
+.products-compare-head > div {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+}
+
 .products-compare-head h2 {
     margin: 0;
     font-size: var(--id-text-lg);
     font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .products-compare-item {
     margin: 2px 0 0;
     color: var(--id-muted);
     font-size: var(--id-text-xs);
+    overflow-wrap: anywhere;
 }
 
 .products-compare-close {
-    width: 32px;
-    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
     border: 0;
     border-radius: var(--id-radius-control);
     background: transparent;
     color: var(--id-muted);
     font-size: var(--id-text-lg);
+    line-height: 1;
     cursor: pointer;
 }
 
@@ -62,11 +110,12 @@
     display: flex;
     justify-content: space-between;
     gap: 8px;
+    min-inline-size: 0;
     font-size: var(--id-text-xs);
 }
 
-.products-compare-fact-label { color: var(--id-muted); }
-.products-compare-fact-value { font-weight: 600; text-align: right; }
+.products-compare-fact-label { color: var(--id-muted); overflow-wrap: anywhere; }
+.products-compare-fact-value { min-inline-size: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 
 .products-compare-controls {
     display: grid;
@@ -74,6 +123,8 @@
     gap: 10px 16px;
     margin-top: 12px;
 }
+
+.products-compare-controls .form-group { min-inline-size: 0; }
 
 .products-compare-controls label,
 .products-compare-override label {
@@ -84,7 +135,12 @@
 }
 
 .products-compare-controls input,
-.products-compare-controls select { width: 100%; }
+.products-compare-controls select {
+    width: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    box-sizing: border-box;
+}
 
 .products-compare-result {
     margin-top: 12px;
@@ -92,11 +148,12 @@
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     font-size: var(--id-text-xs);
+    overflow-wrap: anywhere;
 }
 
 .products-compare-result-rows {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px;
 }
 
@@ -104,6 +161,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-inline-size: 0;
     padding: 8px 10px;
     border-radius: var(--id-radius-sm);
     background: var(--id-fill);
@@ -112,7 +170,7 @@
 .products-compare-result-label { color: var(--id-muted); }
 .products-compare-result-price { font-weight: 600; font-size: var(--id-text-sm); font-variant-numeric: tabular-nums; }
 .products-compare-result-source,
-.products-compare-result-range { color: var(--id-muted); }
+.products-compare-result-range { color: var(--id-muted); overflow-wrap: anywhere; }
 
 .products-compare-difference {
     margin: 10px 0 0;
@@ -143,6 +201,9 @@
 .products-compare-override-row input {
     flex: 1 1 160px;
     min-width: 120px;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    box-sizing: border-box;
 }
 
 .products-compare-preview {
@@ -151,6 +212,7 @@
     font-size: var(--id-text-xs);
     font-variant-numeric: tabular-nums;
     color: var(--id-muted);
+    overflow-wrap: anywhere;
 }
 
 .products-compare-actions {
@@ -162,6 +224,7 @@
     margin: 10px 0 0;
     font-size: var(--id-text-xs);
     color: var(--id-muted);
+    overflow-wrap: anywhere;
 }
 
 .products-compare-status[data-tone="success"] { color: var(--id-success-text); }
@@ -188,12 +251,45 @@
     margin: 0;
     color: var(--id-danger-text);
     font-size: var(--id-text-xs);
+    overflow-wrap: anywhere;
 }
 
 .products-compare-retry { flex: 0 0 auto; }
 
-@media (max-width: 767px) {
+/* #4447 — the catalog container is the size authority, so a narrow suite
+   window on a wide desktop gets the same compact review as a phone. */
+@container catalog (max-width: 767px) {
     .products-compare { margin: 12px; }
-    .products-compare-result-rows { grid-template-columns: 1fr; }
+    .products-compare-result-rows { grid-template-columns: minmax(0, 1fr); }
     .products-compare-override-row { align-items: stretch; }
+    .products-compare-override-row input { flex: 1 1 100%; }
+    .products-compare-override-row .btn-primary,
+    .products-compare-actions .btn-secondary,
+    .products-compare-retry { min-block-size: 44px; }
+}
+
+@media (max-height: 520px) {
+    .products-container .products-header {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+    }
+    .products-container .products-header-left {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+    .products-container .products-header h1 { font-size: var(--id-text-lg); }
+    .products-container .products-header-right { flex-wrap: wrap; gap: 8px; }
+    .products-container .products-compare { margin-block: 8px 12px; padding: 12px; }
+}
+
+@media (pointer: coarse) {
+    .products-compare-close { min-block-size: 44px; min-inline-size: 44px; }
+    .products-compare-override-row .btn-primary,
+    .products-compare-actions .btn-secondary,
+    .products-compare-retry { min-block-size: 44px; }
 }
