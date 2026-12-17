@@ -16,7 +16,7 @@ fn frame_contract(width: f64, height: f64, title: &str, alt: &str, parts: &[&str
         format!("<text x=\"{}\" y=\"14\">{}</text>", js_fmt(width / 2.0), title)
     };
     format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\" role=\"img\" aria-label=\"{}\">{}{}{}</svg>",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\" role=\"img\" aria-label=\"{}\">{}{}</svg>",
         js_fmt(width),
         js_fmt(height),
         js_fmt(width),

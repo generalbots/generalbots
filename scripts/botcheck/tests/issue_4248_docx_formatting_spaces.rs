@@ -38,7 +38,7 @@ fn rich_html_patch_carries_formatting_and_exact_text() {
 
     let source = read("botserver/crates/botdocs/src/storage_docx_source.rs");
     let save_back = read("botserver/crates/botdocs/src/storage_save_back/write.rs");
-    for text in [source, save_back] {
+    for text in [source.as_str(), save_back.as_str()] {
         assert!(text.contains("patch_docx_with_content("));
         assert!(text.contains("html_to_paragraphs("));
     }
