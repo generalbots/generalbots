@@ -1,4 +1,4 @@
-use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
+use chrono::{NaiveDate, NaiveDateTime};
 
 pub(super) fn parse_ms_date(s: &str) -> Option<NaiveDate> {
     parse_ms_date_time(s).map(|parsed| parsed.date())
@@ -46,9 +46,10 @@ pub(super) fn has_timezone_offset(s: &str) -> bool {
 }
 
 /// Minutes since midnight for an MS Project timestamp.
+#[cfg(test)]
 pub(super) fn minutes_since_midnight(s: &str) -> Option<u32> {
     let parsed = parse_ms_date_time(s)?;
-    let midnight = NaiveTime::from_hms_opt(0, 0, 0)?;
+    let midnight = chrono::NaiveTime::from_hms_opt(0, 0, 0)?;
     Some(
         parsed
             .time()

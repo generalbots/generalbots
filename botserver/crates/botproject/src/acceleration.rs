@@ -15,7 +15,7 @@ pub use types::*;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use chrono::{Datelike, NaiveDate};
+use chrono::Datelike;
 use uuid::Uuid;
 
 use crate::types::*;

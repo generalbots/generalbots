@@ -5,7 +5,9 @@ use uuid::Uuid;
 use crate::types::*;
 
 mod calendar;
-use calendar::{add_days, WorkCalendar};
+#[cfg(test)]
+use calendar::add_days;
+use calendar::WorkCalendar;
 mod blockers;
 mod constraints;
 mod engine;
@@ -40,6 +42,7 @@ pub(crate) struct TaskSchedule {
     pub(crate) early_finish: NaiveDate,
     pub(crate) late_start: NaiveDate,
     pub(crate) late_finish: NaiveDate,
+    #[cfg(test)]
     pub(crate) duration: u32,
     pub(crate) total_float_days: i64,
     pub(crate) free_float_days: i64,
@@ -131,7 +134,7 @@ fn need_start(
     }
 }
 
-pub(super) fn late_edge_bound_finish(
+fn late_edge_bound_finish(
     calendar: &WorkCalendar,
     edge: Edge,
     succ_late_start: NaiveDate,
@@ -156,7 +159,7 @@ pub(super) fn late_edge_bound_finish(
     }
 }
 
-pub(super) fn free_float_allowed_finish(
+fn free_float_allowed_finish(
     calendar: &WorkCalendar,
     edge: Edge,
     succ: &EarlyDates,

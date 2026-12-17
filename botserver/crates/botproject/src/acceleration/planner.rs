@@ -60,7 +60,6 @@ pub(super) fn reallocate_moves(
     let tasks = base_tasks.to_vec();
     let mut assignments = base_assignments.to_vec();
     let mut moves = Vec::new();
-    let settings = &project.settings;
     for _ in 0..limit {
         let current = engine::evaluate(project, &tasks, resources, &assignments);
         let critical: HashSet<Uuid> = current.driving_path.iter().copied().collect();

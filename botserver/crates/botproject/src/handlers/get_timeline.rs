@@ -73,7 +73,6 @@ pub(super) async fn update_task_inner(
         .get_project(task.project_id)
         .await
         .ok_or_else(|| not_found("Project not found"))?;
-    let settings = project.settings.clone();
 
     if let Some(name) = req.name {
         if !name.trim().is_empty() {

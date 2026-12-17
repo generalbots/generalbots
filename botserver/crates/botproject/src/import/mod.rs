@@ -451,7 +451,6 @@ mod import_xml_fidelity;
 mod ms_project_calendar;
 mod parse_date_flexible;
 
-use import_xml_fidelity::*;
 use ms_project_calendar::*;
 use parse_date_flexible::*;
 use parse_ms_date::*;

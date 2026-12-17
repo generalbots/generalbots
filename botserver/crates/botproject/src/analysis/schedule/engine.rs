@@ -211,6 +211,7 @@ pub(super) fn compute_late_and_result(
                 early_finish: chosen.early_finish,
                 late_start: late_dates.late_start,
                 late_finish: late_dates.late_finish,
+                #[cfg(test)]
                 duration: chosen.duration,
                 total_float_days: total_float,
                 free_float_days: free_float,

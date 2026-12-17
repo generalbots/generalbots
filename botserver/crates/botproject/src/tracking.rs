@@ -247,7 +247,6 @@ fn task_cost_total(task: &ProjectTask, assignments: &[ResourceAssignment]) -> f6
 
 fn time_phased_for_task(
     task: &ProjectTask,
-    settings: &ProjectSettings,
     calendar: &WorkCalendar,
     work_hours: f32,
     cost: f64,
@@ -355,7 +354,6 @@ pub fn capture_baseline_revision(
         let cost = task_cost_total(task, assignments);
         let time_phased = time_phased_for_task(
             task,
-            &project.settings,
             &calendar,
             work_hours,
             cost,
@@ -1392,7 +1390,7 @@ pub fn calculate_earned_value(
     let mut rows = Vec::new();
     let mut seen_tasks = HashSet::new();
 
-    let mut build_row = |task_id: Uuid,
+    let build_row = |task_id: Uuid,
                          baseline: Option<&BaselineTask>,
                          current: Option<&ProjectTask>| -> Option<EarnedValueRow> {
         let base_task = baseline;
@@ -1518,7 +1516,6 @@ pub fn calculate_earned_value(
                 current_task.map(|task| {
                     time_phased_for_task(
                         task,
-                        &project.settings,
                         &calendar,
                         baseline_work,
                         budget,
