@@ -14,7 +14,7 @@ impl ProjectService {
     ) -> Result<Option<Project>, ProjectStoreError> {
         self.commit_staged(project_id, Some(expected_revision), move |maps| {
             if !maps.0.contains_key(&project_id) {
-                return Ok(None);
+                return Ok((None, false));
             }
             for update in &task_updates {
                 let Some(task) = maps.1.get_mut(&update.task_id) else {
@@ -59,7 +59,7 @@ impl ProjectService {
                 resource_ids.dedup();
                 task.assigned_to = resource_ids;
             }
-            Ok(Self::bump_project(maps, project_id))
+            Ok((Self::bump_project(maps, project_id), true))
         })
         .await
     }

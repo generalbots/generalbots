@@ -25,6 +25,8 @@ struct OrgSnapshot {
     assignments: Vec<ResourceAssignment>,
 }
 
+/// Why a project mutation was refused. Every variant is surfaced to the
+/// caller; none of them can leave uncommitted rows published in memory.
 #[derive(Debug, Clone)]
 pub enum ProjectStoreError {
     NotFound,
@@ -33,7 +35,25 @@ pub enum ProjectStoreError {
         expected: u64,
         actual: u64,
     },
+    /// The organization snapshot write lost a race with a newer snapshot.
+    /// Kept separate from a per-project revision conflict so both compare
+    /// revisions accurately and roll back atomically.
+    StaleSnapshot {
+        org_id: Uuid,
+        attempted: u64,
+        actual: u64,
+    },
+    /// Serialization, SQL or worker failure. Nothing was committed.
     Storage(String),
+    /// Connection/pool outage: the storage was unavailable before commit.
+    /// Clients may retry the idempotent operation when this is returned.
+    TransientStorage(String),
+}
+
+impl From<diesel::result::Error> for ProjectStoreError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Storage(format!("sql error: {error}"))
+    }
 }
 
 impl std::fmt::Display for ProjectStoreError {
@@ -44,7 +64,14 @@ impl std::fmt::Display for ProjectStoreError {
                 formatter,
                 "stale project revision for {project_id}: expected {expected}, actual {actual}"
             ),
+            Self::StaleSnapshot { org_id, attempted, actual } => write!(
+                formatter,
+                "stale project snapshot for organization {org_id}: attempted {attempted}, actual {actual}"
+            ),
             Self::Storage(message) => write!(formatter, "project storage failed: {message}"),
+            Self::TransientStorage(message) => {
+                write!(formatter, "project transient storage failed: {message}")
+            }
         }
     }
 }
@@ -57,6 +84,16 @@ pub struct ProjectService {
     pool: Option<DbPool>,
     pub(crate) commit_gate: Arc<tokio::sync::Mutex<()>>,
     pub(crate) org_revisions: Arc<RwLock<HashMap<Uuid, u64>>>,
+}
+
+impl ProjectService {
+    /// Whether this service has a durable database store. An in-memory
+    /// service is transient by construction and must not be described as
+    /// durable by callers; mutations still stage atomically in memory.
+    #[must_use]
+    pub fn is_durable(&self) -> bool {
+        self.pool.is_some()
+    }
 }
 
 mod with_pool;

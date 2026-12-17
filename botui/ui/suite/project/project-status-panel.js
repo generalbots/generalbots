@@ -505,15 +505,30 @@
     if (!loaded()) return;
     var id = window.currentProjectId;
     if (!id) return;
+    var body = { status: status };
+    var revision = project() && project().revision;
+    if (revision != null && isFinite(Number(revision))) body.base_revision = Number(revision);
     feedback(t("project-status-saving", "Saving the new status…"), "info");
     fetch("/api/projects/" + encodeURIComponent(id) + "/status", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ status: status }),
+      body: JSON.stringify(body),
     })
       .then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
+        if (!response.ok) {
+          return response.text().then(function (text) {
+            var data = null;
+            try { data = text ? JSON.parse(text) : null; } catch (error) { data = null; }
+            var conflict = typeof window.projectIsConflict === "function"
+              ? window.projectIsConflict(response.status, data)
+              : response.status === 409;
+            if (conflict && typeof window.projectConflictMessage === "function") {
+              throw new Error(window.projectConflictMessage(data));
+            }
+            throw new Error((data && data.error) || ("HTTP " + response.status));
+          });
+        }
         state.pendingStatus = "";
         state.open = [];
         var host = document.querySelector(".project-complete-preview");

@@ -300,7 +300,7 @@
   function postTask(payload) {
     var projectId = currentProjectId();
     if (!projectId) return Promise.resolve({ ok: false, status: 0, data: null });
-    return apiJson("/api/projects/" + encodeURIComponent(projectId) + "/tasks", "POST", payload)
+    return apiJson("/api/projects/" + encodeURIComponent(projectId) + "/tasks", "POST", withRevision(payload))
       .then(function (result) {
         if (result.ok) bumpRevision();
         return result;
@@ -322,21 +322,21 @@
   }
 
   function postDependency(taskId, dep) {
-    return apiJson("/api/tasks/" + encodeURIComponent(taskId) + "/dependencies", "POST", {
+    return apiJson("/api/tasks/" + encodeURIComponent(taskId) + "/dependencies", "POST", withRevision({
       predecessor_id: dep.predecessor_id,
       dependency_type: dep.dependency_type || "finish_to_start",
       lag_days: Number(dep.lag_days || 0),
       lag_working_ticks: dep.lag_working_ticks != null ? dep.lag_working_ticks : undefined
-    }).then(function (result) {
+    })).then(function (result) {
       if (result.ok) bumpRevision();
       return result;
     });
   }
 
   function removeDependencyApi(taskId, predecessorId) {
-    return apiJson("/api/tasks/" + encodeURIComponent(taskId) + "/dependencies/remove", "POST", {
+    return apiJson("/api/tasks/" + encodeURIComponent(taskId) + "/dependencies/remove", "POST", withRevision({
       predecessor_id: predecessorId
-    }).then(function (result) {
+    })).then(function (result) {
       if (result.ok) bumpRevision();
       return result;
     });

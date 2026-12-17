@@ -396,7 +396,12 @@
       });
     }).then(function (result) {
       if (!result.ok) {
-        var reason = (result.data && (result.data.error || result.data.message)) || ("HTTP " + result.status);
+        var conflict = typeof window.projectIsConflict === "function"
+          ? window.projectIsConflict(result.status, result.data)
+          : result.status === 409;
+        var reason = conflict && typeof window.projectConflictMessage === "function"
+          ? window.projectConflictMessage(result.data)
+          : ((result.data && (result.data.error || result.data.message)) || ("HTTP " + result.status));
         feedback(taskId, t("project-task-scheduling-failed", "Could not save scheduling: {error}", { error: reason }), "error");
         return;
       }
@@ -429,13 +434,26 @@
       credentials: "same-origin",
       body: JSON.stringify(payload),
     }).then(function (response) {
-      if (!response.ok) throw new Error("HTTP " + response.status);
+      if (response.ok) return response;
+      return response.text().then(function (text) {
+        var data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (error) { data = null; }
+        throw { status: response.status, data: data };
+      });
+    }).then(function () {
       if (typeof window.loadProjectData === "function") return window.loadProjectData(projectId);
     }).catch(function (error) {
       syncProjectScheduleDirection();
       if (typeof window.projectAlert === "function") {
+        var conflict = typeof window.projectIsConflict === "function"
+          ? window.projectIsConflict(error && error.status, error && error.data)
+          : !!(error && error.status === 409);
+        var reason = conflict && typeof window.projectConflictMessage === "function"
+          ? window.projectConflictMessage(error.data)
+          : ((error && error.data && (error.data.error || error.data.message)) ||
+            (error && error.message) || String(error));
         window.projectAlert(t("project-schedule-direction-failed", "Could not change the scheduling direction: {error}", {
-          error: error && error.message ? error.message : String(error),
+          error: reason,
         }));
       }
     });

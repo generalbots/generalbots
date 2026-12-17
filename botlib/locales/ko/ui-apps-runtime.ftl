@@ -1568,7 +1568,7 @@ editor-draft-unavailable = Draft unavailable
 project-load-conflict = { $resource } · { $date }: 용량 { $capacity }, 할당 { $allocated }, 초과 { $excess }. 기여 작업: { $tasks }.
 project-load-incomplete = 리소스 부하가 불완전합니다. 완전한 데이터가 필요한 결정은 비활성화되었습니다.
 project-load-last-good = 마지막 완전한 보기: { $date }
-project-import-unsaved = The import was not durably saved. The current plan is unchanged.
+project-import-unsaved = 가져오기가 영구적으로 저장되지 않았습니다. 현재 계획은 변경되지 않았습니다.
 
 # #4278 / #4279 / #4281 — baselines, actuals, earned value and engineering views
 project-view-variance = Variance
@@ -1736,6 +1736,7 @@ project-reset-default-done = Default Entry split view restored.
 project-status-date-failed = Could not set the status date.
 project-status-date-saved = Status date set to { $date }.
 project-edit-conflict = 다른 곳에서 프로젝트가 변경되었습니다. 초안은 유지됩니다. 저장 전에 새로고침하세요.
+project-edit-conflict-revisions = 예상 리비전 { $expected }, 현재 리비전 { $current }.
 project-predecessor-conflict = 종속성이 작업 제약 또는 마감일과 충돌합니다.
 project-row-label = 행 { $row }
 project-redo-done = 다시 실행이 적용되었습니다.

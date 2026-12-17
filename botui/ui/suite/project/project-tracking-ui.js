@@ -243,10 +243,16 @@
       slot: selectedSlot(),
       method: (report && report.method) || "constant_cpi",
       measures: measures,
-      goal_key_result_id: keyResult
+      goal_key_result_id: keyResult,
+      base_revision: project() && project().revision != null ? Number(project().revision) : undefined
     }).then(function (result) {
       if (!result.ok || !result.data) {
-        earnedValueStatus(issueText(result.data, t("project-evc-publish-failed", "Could not publish measures.")), "error");
+        var conflict = result.status === 409 ||
+          (result.data && result.data.code === "revision_conflict");
+        var publishMessage = conflict && typeof window.projectConflictMessage === "function"
+          ? window.projectConflictMessage(result.data)
+          : issueText(result.data, t("project-evc-publish-failed", "Could not publish measures."));
+        earnedValueStatus(publishMessage, "error");
         return;
       }
       if (window.currentProjectData && result.data.project) window.currentProjectData = result.data.project;
@@ -424,10 +430,16 @@
         author: author.trim() || undefined,
         approved_by: approver.trim(),
         approved: true,
-        effective_at: new Date().toISOString()
+        effective_at: new Date().toISOString(),
+        base_revision: project() && project().revision != null ? Number(project().revision) : undefined
       }).then(function (result) {
         if (!result.ok || !result.data) {
-          statusMessage(issueText(result.data, t("project-baseline-save-failed", "Could not save the baseline.")), "error");
+          var conflict = result.status === 409 ||
+            (result.data && result.data.code === "revision_conflict");
+          var baselineMessage = conflict && typeof window.projectConflictMessage === "function"
+            ? window.projectConflictMessage(result.data)
+            : issueText(result.data, t("project-baseline-save-failed", "Could not save the baseline."));
+          statusMessage(baselineMessage, "error");
           return;
         }
         if (window.currentProjectData && result.data.project) window.currentProjectData = result.data.project;
@@ -468,10 +480,16 @@
       statusMessage(t("project-reschedule-saving", "Moving remaining work…"), "info");
       apiJson("/api/projects/" + encodeURIComponent(projectId()) + "/reschedule-remaining", "POST", {
         status_date: statusDate,
-        move_remaining_to: target || null
+        move_remaining_to: target || null,
+        base_revision: project() && project().revision != null ? Number(project().revision) : undefined
       }).then(function (result) {
         if (!result.ok || !result.data) {
-          statusMessage(issueText(result.data, t("project-reschedule-failed", "Could not move remaining work.")), "error");
+          var conflict = result.status === 409 ||
+            (result.data && result.data.code === "revision_conflict");
+          var rescheduleMessage = conflict && typeof window.projectConflictMessage === "function"
+            ? window.projectConflictMessage(result.data)
+            : issueText(result.data, t("project-reschedule-failed", "Could not move remaining work."));
+          statusMessage(rescheduleMessage, "error");
           return;
         }
         if (window.currentProjectData && result.data.project) window.currentProjectData = result.data.project;
@@ -572,9 +590,20 @@
       dateInput.addEventListener("change", function () {
         if (!projectId()) return;
         var value = dateInput.value || null;
-        apiJson("/api/projects/" + encodeURIComponent(projectId()) + "/status-date", "PUT", { status_date: value })
+        var statusPayload = { status_date: value };
+        var revision = project() && project().revision;
+        if (revision != null && isFinite(Number(revision))) statusPayload.base_revision = Number(revision);
+        apiJson("/api/projects/" + encodeURIComponent(projectId()) + "/status-date", "PUT", statusPayload)
           .then(function (result) {
-            if (!result.ok || !result.data) { statusMessage(issueText(result.data, t("project-status-date-failed", "Could not set the status date.")), "error"); return; }
+            if (!result.ok || !result.data) {
+              var conflict = result.status === 409 ||
+                (result.data && result.data.code === "revision_conflict");
+              var statusDateMessage = conflict && typeof window.projectConflictMessage === "function"
+                ? window.projectConflictMessage(result.data)
+                : issueText(result.data, t("project-status-date-failed", "Could not set the status date."));
+              statusMessage(statusDateMessage, "error");
+              return;
+            }
             window.currentProjectData = result.data;
             statusMessage(t("project-status-date-saved", "Status date set to {date}.", { date: value || t("project-no-date", "No date") }), "success");
             if (typeof window.renderGantt === "function") window.renderGantt(window.currentTasks || [], window.currentZoom || "week");

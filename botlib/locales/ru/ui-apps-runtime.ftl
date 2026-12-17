@@ -1591,7 +1591,7 @@ editor-draft-unavailable = Draft unavailable
 project-load-conflict = { $resource } { $date }: ёмкость { $capacity }, назначено { $allocated }, превышение { $excess }. Влияющие задачи: { $tasks }.
 project-load-incomplete = Нагрузка ресурсов неполна. Решения, требующие полных данных, отключены.
 project-load-last-good = Последнее полное представление: { $date }
-project-import-unsaved = The import was not durably saved. The current plan is unchanged.
+project-import-unsaved = Импорт не был надёжно сохранён. Текущий план не изменён.
 
 # #4278 / #4279 / #4281 — baselines, actuals, earned value and engineering views
 project-view-variance = Variance
@@ -1759,6 +1759,7 @@ project-reset-default-done = Default Entry split view restored.
 project-status-date-failed = Could not set the status date.
 project-status-date-saved = Status date set to { $date }.
 project-edit-conflict = Проект был изменён в другом месте. Черновик сохранён; перезагрузите страницу перед сохранением.
+project-edit-conflict-revisions = Ожидаемая ревизия { $expected }, текущая ревизия { $current }.
 project-predecessor-conflict = Зависимость конфликтует с ограничением или сроком задачи.
 project-row-label = Строка { $row }
 project-redo-done = Повтор применён.

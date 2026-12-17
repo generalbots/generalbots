@@ -21,13 +21,20 @@ async function addDependency(taskId) {
         const resp = await fetch(`/api/tasks/${taskId}/dependencies`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ predecessor_id: predecessorId, dependency_type: dependencyType, lag_days: lagDays })
+            body: JSON.stringify(projectMutationBody({
+                predecessor_id: predecessorId,
+                dependency_type: dependencyType,
+                lag_days: lagDays
+            }))
         });
         if (resp.ok) {
             await loadProjectData(currentProjectId);
             showTaskDetail(taskId);
         } else {
-            projectAlert(projectT('project-dependency-add-failed', 'Failed to add dependency'));
+            const result = await projectReadError(resp);
+            projectAlert(projectIsConflict(result.status, result.data)
+                ? projectConflictMessage(result.data)
+                : projectT('project-dependency-add-failed', 'Failed to add dependency'));
         }
     } catch (e) {
         projectAlert(projectT('project-error', 'Error: ' + e.message, { error: e.message }));

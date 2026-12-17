@@ -1395,7 +1395,7 @@ editor-draft-unavailable = Draft unavailable
 project-load-conflict = { $resource } 于 { $date }：容量 { $capacity }，已分配 { $allocated }，超出 { $excess }。相关任务：{ $tasks }。
 project-load-incomplete = 资源负荷不完整。需要完整数据的决策已禁用。
 project-load-last-good = 上次完整视图：{ $date }
-project-import-unsaved = The import was not durably saved. The current plan is unchanged.
+project-import-unsaved = 导入未持久保存。当前计划未更改。
 
 # #4278 / #4279 / #4281 — baselines, actuals, earned value and engineering views
 project-view-variance = Variance
@@ -1563,6 +1563,7 @@ project-reset-default-done = Default Entry split view restored.
 project-status-date-failed = Could not set the status date.
 project-status-date-saved = Status date set to { $date }.
 project-edit-conflict = 项目已在其他位置更改。您的草稿已保留；保存前请重新加载。
+project-edit-conflict-revisions = 预期修订 { $expected }，当前修订 { $current }。
 project-predecessor-conflict = 该依赖关系与任务约束或截止日期冲突。
 project-row-label = 第 { $row } 行
 project-redo-done = 已重做。

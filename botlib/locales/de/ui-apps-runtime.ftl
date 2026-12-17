@@ -1395,7 +1395,7 @@ editor-draft-unavailable = Draft unavailable
 project-load-conflict = { $resource } am { $date }: Kapazität { $capacity }, zugewiesen { $allocated }, Überschuss { $excess }. Beteiligte Aufgaben: { $tasks }.
 project-load-incomplete = Die Ressourcenauslastung ist unvollständig. Entscheidungen, die vollständige Daten erfordern, sind deaktiviert.
 project-load-last-good = Letzte vollständige Ansicht: { $date }
-project-import-unsaved = The import was not durably saved. The current plan is unchanged.
+project-import-unsaved = Der Import wurde nicht dauerhaft gespeichert. Der aktuelle Plan ist unverändert.
 
 # #4278 / #4279 / #4281 — baselines, actuals, earned value and engineering views
 project-view-variance = Variance
@@ -1563,6 +1563,7 @@ project-reset-default-done = Default Entry split view restored.
 project-status-date-failed = Could not set the status date.
 project-status-date-saved = Status date set to { $date }.
 project-edit-conflict = Das Projekt wurde anderswo geändert. Ihr Entwurf bleibt erhalten; laden Sie vor dem Speichern neu.
+project-edit-conflict-revisions = Erwartete Revision { $expected }, aktuelle Revision { $current }.
 project-predecessor-conflict = Die Abhängigkeit widerspricht einer Einschränkung oder Frist der Aufgabe.
 project-row-label = Zeile { $row }
 project-redo-done = Wiederherstellen angewendet.

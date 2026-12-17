@@ -163,8 +163,9 @@ pub async fn create_baseline(
     }
     updated.updated_at = Utc::now();
     let updated = service
-        .update_project(updated)
+        .update_project_durable(updated, req.base_revision)
         .await
+        .map_err(store_error)?
         .ok_or_else(|| not_found("Project not found"))?;
     Ok(Json(json!({
         "baseline": slot_value,
@@ -183,11 +184,14 @@ pub async fn update_status_date(
     if !can_write_project(&user, &project) {
         return Err(forbidden());
     }
-    service
-        .set_project_status_date(project_id, req.status_date)
+    match service
+        .set_project_status_date_durable(project_id, req.status_date, req.base_revision)
         .await
-        .map(Json)
-        .ok_or_else(|| not_found("Project not found"))
+    {
+        Ok(Some(project)) => Ok(Json(project)),
+        Ok(None) => Err(not_found("Project not found")),
+        Err(error) => Err(store_error(error)),
+    }
 }
 
 pub async fn update_task_tracking(
@@ -205,7 +209,7 @@ pub async fn update_task_tracking(
         return Err(forbidden());
     }
     match service
-        .update_task_tracking(task.project_id, task_id, &req)
+        .update_task_tracking_durable(task.project_id, task_id, &req, req.base_revision)
         .await
     {
         Ok((updated, notes)) => Ok(Json(json!({
@@ -215,6 +219,7 @@ pub async fn update_task_tracking(
         }))),
         Err(crate::service::TrackingServiceError::NotFound) => Err(not_found("Task not found")),
         Err(crate::service::TrackingServiceError::Issues(issues)) => Err(tracking_issues(issues)),
+        Err(crate::service::TrackingServiceError::Storage(error)) => Err(store_error(error)),
     }
 }
 
@@ -233,7 +238,12 @@ pub async fn reschedule_remaining(
         .or(project.status_date)
         .ok_or_else(|| bad_request("Set a project status date before moving remaining work."))?;
     match service
-        .reschedule_remaining_work(project_id, status_date, req.move_remaining_to)
+        .reschedule_remaining_work_durable(
+            project_id,
+            status_date,
+            req.move_remaining_to,
+            req.base_revision,
+        )
         .await
     {
         Ok((project, changed_task_ids)) => Ok(Json(json!({
@@ -243,6 +253,7 @@ pub async fn reschedule_remaining(
         }))),
         Err(crate::service::TrackingServiceError::NotFound) => Err(not_found("Project not found")),
         Err(crate::service::TrackingServiceError::Issues(issues)) => Err(tracking_issues(issues)),
+        Err(crate::service::TrackingServiceError::Storage(error)) => Err(store_error(error)),
     }
 }
 

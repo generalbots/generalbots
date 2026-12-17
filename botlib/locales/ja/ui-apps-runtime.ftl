@@ -1395,7 +1395,7 @@ editor-draft-unavailable = Draft unavailable
 project-load-conflict = { $resource }（{ $date }）: 容量 { $capacity }、割り当て { $allocated }、超過 { $excess }。寄与するタスク: { $tasks }。
 project-load-incomplete = リソース負荷が不完全です。完全なデータを必要とする判断は無効になっています。
 project-load-last-good = 最後の完全な表示: { $date }
-project-import-unsaved = The import was not durably saved. The current plan is unchanged.
+project-import-unsaved = インポートは永続的に保存されませんでした。現在の計画は変更されていません。
 
 # #4278 / #4279 / #4281 — baselines, actuals, earned value and engineering views
 project-view-variance = Variance
@@ -1563,6 +1563,7 @@ project-reset-default-done = Default Entry split view restored.
 project-status-date-failed = Could not set the status date.
 project-status-date-saved = Status date set to { $date }.
 project-edit-conflict = プロジェクトは別の場所で変更されました。下書きは保持されています。保存前に再読み込みしてください。
+project-edit-conflict-revisions = 期待リビジョン { $expected }、現在のリビジョン { $current }。
 project-predecessor-conflict = 依存関係がタスクの制約または期限と競合しています。
 project-row-label = 行 { $row }
 project-redo-done = やり直しを適用しました。

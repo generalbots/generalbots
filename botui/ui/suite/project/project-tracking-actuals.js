@@ -177,10 +177,16 @@
     };
     if (statusDate) body.status_date = statusDate;
     if (percentComplete != null) body.percent_complete = Math.max(0, Math.round(percentComplete));
+    var revision = project().revision;
+    if (revision != null && isFinite(Number(revision))) body.base_revision = Number(revision);
     feedback(t("project-actuals-saving", "Saving actuals…"), "info");
     apiJson("/api/tasks/" + encodeURIComponent(taskId) + "/tracking", "PUT", body).then(function (result) {
       if (!result.ok || !result.data || !result.data.task) {
-        var message = issueText(result.data, t("project-actuals-failed", "Could not save actuals."));
+        var conflict = result.status === 409 ||
+          (result.data && result.data.code === "revision_conflict");
+        var message = conflict && typeof window.projectConflictMessage === "function"
+          ? window.projectConflictMessage(result.data)
+          : issueText(result.data, t("project-actuals-failed", "Could not save actuals."));
         feedback(message, "error");
         setStatus(message, "error");
         return;

@@ -1759,6 +1759,7 @@ project-reset-default-done = Default Entry split view restored.
 project-status-date-failed = Could not set the status date.
 project-status-date-saved = Status date set to { $date }.
 project-edit-conflict = The project changed elsewhere. Your draft is kept; reload before saving.
+project-edit-conflict-revisions = Expected revision { $expected }, current revision { $current }.
 project-predecessor-conflict = The dependency conflicts with a task constraint or deadline.
 project-row-label = Row { $row }
 project-redo-done = Redo applied.
