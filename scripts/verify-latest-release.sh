@@ -39,29 +39,22 @@ api_get() {
   fi
 }
 
-json_field() {
-  python3 -c 'import json,sys; value=json.load(sys.stdin); print(value.get(sys.argv[1], ""))' "$1"
-}
-
 echo "checking latest release of ${REPO}"
 
 release_json="$(api_get "repos/${REPO}/releases/latest")"
-tag="$(printf '%s' "$release_json" | json_field tag_name)"
-prerelease="$(printf '%s' "$release_json" | json_field prerelease)"
-draft="$(printf '%s' "$release_json" | json_field draft)"
+tag="$(printf '%s' "$release_json" | jq -r '.tag_name // ""')"
+prerelease="$(printf '%s' "$release_json" | jq -r '.prerelease // false')"
+draft="$(printf '%s' "$release_json" | jq -r '.draft // false')"
 
 [ -n "$tag" ] || fail "no latest release found for ${REPO}"
-[ "$prerelease" = "False" ] || fail "latest release ${tag} is a pre-release"
-[ "$draft" = "False" ] || fail "latest release ${tag} is a draft"
+[ "$prerelease" = "false" ] || fail "latest release ${tag} is a pre-release"
+[ "$draft" = "false" ] || fail "latest release ${tag} is a draft"
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
   || fail "latest release ${tag} is not a product tag (vMAJOR.MINOR.PATCH); a component/platform release took 'latest'"
 
 echo "latest product release: ${tag}"
 
-assets="$(printf '%s' "$release_json" | python3 -c '
-import json, sys
-print("\n".join(asset["name"] for asset in json.load(sys.stdin).get("assets", [])))
-')"
+assets="$(printf '%s' "$release_json" | jq -r '.assets[]?.name')"
 
 has_asset() {
   grep -Fxq "$1" <<<"$assets"

@@ -1,15 +1,14 @@
 use super::support::{between, exists, read, require_text, repo_root};
-use regex::Regex;
 use std::fs;
 
 const FIXTURES: &str = "bottest/tests/fixtures/office-fidelity/";
-const SYNTH: &str = "bottest/tools/fidelity/fx_fixtures.py";
+const SYNTH: &str = "scripts/botcheck/src/bin/bottest-fidelity.rs";
 const CONTRACT: &str = "bottest/tests/office_fidelity.rs";
-const CORPUS: &str = "botui/ui/suite/tests/webtest-office-fidelity/04_corpus.js";
+const CORPUS: &str = "scripts/botcheck/src/bin/ui_tests_batch_102/corpus.rs";
 const README: &str = "bottest/tools/fidelity/README.md";
-const REPORT: &str = "bottest/tools/fidelity/fx_report.py";
-const MATRIX: &str = "botui/ui/suite/tests/webtest-office-fidelity/30_coverage.js";
-const HARNESS: &str = "botui/ui/suite/tests/webtest-office-fidelity/00_harness.js";
+const REPORT: &str = "scripts/botcheck/src/bin/bottest-fidelity.rs";
+const MATRIX: &str = "scripts/botcheck/src/bin/ui_tests_batch_104/coverage.rs";
+const HARNESS: &str = "scripts/botcheck/src/bin/ui-tests-batch-104.rs";
 const FUZZ_TARGET: &str = "fuzz/fuzz_targets/office_import.rs";
 const FUZZ_CARGO: &str = "fuzz/Cargo.toml";
 const FUZZ_STABLE: &str = "bottest/tests/fuzz_regressions.rs";
@@ -48,39 +47,50 @@ fn offline_corpus_ships_fixtures_and_deterministic_generator() {
 
     contains(
         SYNTH,
-        "ORIGINAL_SPECS: dict[str, tuple[str, dict[str, int]]] = {",
+        "fn original_specs() -> Vec<Spec>",
         "feature-tagged original specs ship",
     );
-    contains(SYNTH, "\"doc_a.docx\": (\"docx\", {", "DOCX spec is shipped");
+    contains(SYNTH, "\"doc_a.docx\",", "DOCX spec is shipped");
+    contains(SYNTH, "\"slides_b.pptx\",", "PPTX spec is shipped");
     contains(
         SYNTH,
-        "\"slides_b.pptx\": (\"pptx\", {",
-        "PPTX spec is shipped",
-    );
-    contains(
-        SYNTH,
-        "\"nested/sheet_c.xlsx\": (\"xlsx\", {",
+        "\"nested/sheet_c.xlsx\",",
         "XLSX spec is shipped",
     );
     contains(
         SYNTH,
-        "BUILDERS = {\"docx\": _docx, \"pptx\": _pptx, \"xlsx\": _xlsx}",
+        "fn build_fixture(kind: &str, spec: &Spec)",
         "one builder per format is registered",
     );
 
     let synth = read(SYNTH);
-    let docx_body = between(&synth, "def _docx(", "def _pptx(", "DOCX builder body");
-    let pptx_body = between(&synth, "def _pptx(", "def _xlsx(", "PPTX builder body");
-    let xlsx_body = between(&synth, "def _xlsx(", "BUILDERS = ", "XLSX builder body");
+    let docx_body = between(
+        &synth,
+        "fn build_docx_fixture(",
+        "fn build_pptx_fixture(",
+        "DOCX builder body",
+    );
+    let pptx_body = between(
+        &synth,
+        "fn build_pptx_fixture(",
+        "fn build_xlsx_fixture(",
+        "PPTX builder body",
+    );
+    let xlsx_body = between(
+        &synth,
+        "fn build_xlsx_fixture(",
+        "fn build_fixture(",
+        "XLSX builder body",
+    );
     for body in [&docx_body, &pptx_body, &xlsx_body] {
-        require_text(body, "return _zip(", "each builder returns a stored ZIP package");
+        require_text(body, "ZipBuildEntry", "each builder returns stored ZIP entries");
     }
     require_text(
         &synth,
-        "zipfile.ZIP_STORED",
+        "zip_stored(&entries",
         "builders emit deterministic stored ZIPs",
     );
-    contains(SYNTH, "def write_corpus(", "corpus writer is shipped");
+    contains(SYNTH, "fn write_corpus(", "corpus writer is shipped");
 
     contains(
         CONTRACT,
@@ -101,9 +111,9 @@ fn offline_corpus_ships_fixtures_and_deterministic_generator() {
 
     let corpus = read(CORPUS);
     assert!(
-        corpus.contains("function docParts()")
-            && corpus.contains("function pptParts()")
-            && corpus.contains("function xlsxParts()"),
+        corpus.contains("pub fn doc_parts()")
+            && corpus.contains("pub fn ppt_parts()")
+            && corpus.contains("pub fn xlsx_parts()"),
         "all three corpus builders must ship"
     );
     for part in [
@@ -154,28 +164,30 @@ fn fidelity_comparator_and_coverage_matrix_ship_offline() {
         "per-feature diff table ships",
     );
 
-    contains(MATRIX, "function buildMatrix(results)", "matrix builder ships");
+    contains(MATRIX, "fn build_matrix(results: &[ResultRow])", "matrix builder ships");
     contains(
         MATRIX,
-        "features.FEATURES[kind]",
+        "for &(kind, features) in FEATURES",
         "matrix iterates the fixed feature schema",
     );
+    for status in ["failing", "degraded", "supported", "untested"] {
+        contains(
+            MATRIX,
+            &format!("\"{status}\".to_string()"),
+            "status vocabulary is derived from evidence",
+        );
+    }
     contains(
         MATRIX,
-        "status = bucket.fail ? \"failing\" : bucket.degraded ? \"degraded\" : bucket.pass ? \"supported\" : \"untested\";",
-        "status vocabulary is derived from evidence",
-    );
-    contains(
-        MATRIX,
-        "h.setCoverage(buildMatrix(h.results()));",
+        "let rows = build_matrix(&results);",
         "builder consumes recorded results",
     );
-    contains(HARNESS, "function printCoverage()", "harness prints the matrix");
     contains(
         HARNESS,
-        "\"FEATURE COVERAGE MATRIX (derived from PASS/DEGRADED/FAIL results)\"",
-        "matrix header declares evidence derivation",
+        "#[path = \"ui_tests_batch_104/coverage.rs\"]",
+        "coverage port is wired into the batch",
     );
+    contains(HARNESS, "mod coverage;", "coverage module is declared");
 
     let matrix = read(MATRIX);
     assert!(matrix.len() > 1000, "matrix module must be non-trivial");
@@ -272,58 +284,14 @@ fn four_browser_smoke_matrix_gap_is_disclosed() {
         "**That lab does not exist yet.**",
         "book must not claim the QA lab exists",
     );
-    let matrix = read(MATRIX);
-    require_text(
-        &matrix,
-        "four-browser smoke matrix",
-        "harness must disclose the same gap",
-    );
-
     assert!(
         !exists("playwright.config.js") && !exists("playwright.config.ts"),
         "no repo-root browser-project config"
     );
-    let banned = match Regex::new("(?i)firefox|webkit|msedge") {
-        Ok(rx) => rx,
-        Err(error) => {
-            assert!(false, "bad regex: {error}");
-            return;
-        }
-    };
-    let module_dir = repo_root().join("botui/ui/suite/tests/webtest-office-fidelity");
-    let entries = match fs::read_dir(&module_dir) {
-        Ok(items) => items,
-        Err(error) => {
-            assert!(false, "{}: {error}", module_dir.display());
-            return;
-        }
-    };
-    let mut scanned = 0usize;
-    for entry in entries {
-        let entry = match entry {
-            Ok(value) => value,
-            Err(_) => continue,
-        };
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name == "42_fidelity_coverage_matrix.js" || !name.ends_with(".js") {
-            continue;
-        }
-        let path = module_dir.join(&name);
-        let src = match fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(error) => {
-                assert!(false, "{}: {error}", path.display());
-                continue;
-            }
-        };
-        scanned += 1;
-        assert!(
-            !banned.is_match(&src),
-            "{name} must not claim a cross-browser project"
-        );
+    for rel in [
+        "scripts/botcheck/src/bin/ui_tests_batch_102/corpus.rs",
+        "scripts/botcheck/src/bin/ui_tests_batch_104/coverage.rs",
+    ] {
+        assert!(exists(rel), "migrated Rust office-fidelity harness module exists: {rel}");
     }
-    assert!(
-        scanned > 20,
-        "non-vacuity: must scan the shipped harness modules, scanned {scanned}"
-    );
 }

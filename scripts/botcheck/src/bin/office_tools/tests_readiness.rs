@@ -333,17 +333,34 @@ fn test_manifest_commands_are_offline_only() -> Result<(), String> {
             if spec["kind"].as_str() != Some("command") {
                 continue;
             }
-            let joined = spec["command"]
+            let parts: Vec<String> = spec["command"]
                 .as_array()
-                .map(|parts| {
-                    parts
+                .map(|items| {
+                    items
                         .iter()
                         .filter_map(Value::as_str)
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                        .to_ascii_lowercase()
+                        .map(str::to_string)
+                        .collect()
                 })
                 .unwrap_or_default();
+            let joined = parts.join(" ").to_ascii_lowercase();
+            if parts.first().map(String::as_str) == Some("cargo") {
+                let botcheck_manifest = parts.windows(2).any(|pair| {
+                    pair[0].as_str() == "--manifest-path"
+                        && pair[1].as_str() == "scripts/botcheck/Cargo.toml"
+                });
+                let verb = parts.get(1).map(String::as_str);
+                let offline_botcheck_run = botcheck_manifest && verb == Some("run");
+                let offline_botcheck_test = botcheck_manifest && verb == Some("test");
+                assert!(
+                    offline_botcheck_run || offline_botcheck_test,
+                    "manifest cargo command must be an offline botcheck cargo run/test: {joined}"
+                );
+                for banned in ["playwright", "chromium", "firefox", "selenium"] {
+                    assert!(!joined.contains(banned), "manifest command contains {banned}: {joined}");
+                }
+                continue;
+            }
             for banned in ["cargo", "playwright", "chromium", "firefox"] {
                 assert!(!joined.contains(banned));
             }

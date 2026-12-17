@@ -148,7 +148,7 @@ jobs:
             --exclude '**/node_modules/**' \
             --exclude './release/**' \
             -o cyclonedx-json=release/sbom-source.cdx.json
-          python3 -c "import json; d=json.load(open('release/sbom-source.cdx.json')); print('SBOM components:', len(d.get('components', [])))"
+          jq -r '"SBOM components: \(.components | length)"' release/sbom-source.cdx.json
 
       - name: Generate SLSA v1.0 provenance
         run: |
@@ -156,7 +156,7 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- release_supply_chain provenance \
             --manifest release/MANIFEST.json \
             --out release/provenance.slsa.json
-          python3 -c "import json; d=json.load(open('release/provenance.slsa.json')); print('builder:', d['predicate']['runDetails']['builder']['id']); print('invocation:', d['predicate']['runDetails']['metadata']['invocationId'])"
+          jq -r '"builder: \(.predicate.runDetails.builder.id)\ninvocation: \(.predicate.runDetails.metadata.invocationId)"' release/provenance.slsa.json
 
       - name: Sign every asset, checksum file, SBOM and provenance (keyless)
         run: |

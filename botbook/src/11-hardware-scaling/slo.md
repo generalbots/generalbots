@@ -57,7 +57,7 @@ Snapshots also carry `llm.provider_retry_pct`, `soak.rss_growth_pct` and
 `ops/slo.yaml` and therefore do not carry a gate budget here.
 
 The chat targets are split by profile on purpose. On the `local-mock` profile
-(`scripts/mock_llm.py`) the provider is not in the loop, so the first-token
+(`ci-tools mock_llm`) the provider is not in the loop, so the first-token
 target measures **our** path: WebSocket receive, classification, knowledge-base
 lookup, prompt assembly and the first streamed chunk. A real provider's latency
 is measured separately and never gates a pull request, because it is not ours to
@@ -177,7 +177,7 @@ every pull request:
 | Catalogue lookup plus placeholder interpolation | `hotpath.i18n_message_us` | ≤ 60 µs |
 | Memoised runtime regex lookup | `hotpath.regex_cache_us` | ≤ 30 µs |
 
-A load run never calls a paid provider: the mock (`scripts/mock_llm.py`) and the
+A load run never calls a paid provider: the mock (`ci-tools mock_llm`) and the
 free gateway model are priced at zero in `ops/slo.yaml`, and the smoke profile
 runs against anonymous endpoints only.
 
@@ -201,7 +201,7 @@ The load profiles above say what to run; the envelope says what a single node
 can hold while it runs. It is not a user count: it is the admission ceiling of
 the three gates that refuse work — the PostgreSQL connection ledger
 (`GB_DB_*`), the local-engine gate (`GB_LLM_*`) and the Drive grounding permit
-pool. `scripts/capacity_envelope.py` reads those constants out of the source
+pool. `ops-tools capacity_envelope` reads those constants out of the source
 and prints the envelope, so this table, the operations chapter and the code
 cannot drift apart. The derived ceilings are also ratcheted: a change that
 shrinks one of them fails the guard until a reviewed pull request refreshes
@@ -320,7 +320,7 @@ The Office editors parse OOXML archives synchronously on the request path. A
 small upload can expand into hundreds of megabytes of heap before any other cap
 is checked again, so the shared guard in `botcore` bounds the blast radius of a
 single request. Its machine-readable declaration lives in `ops/office-slo.yaml`
-under `office_memory`, which `scripts/check_office_memory.py` reads; the
+under `office_memory`, which `check-office-memory` reads; the
 latency SLOs above are a separate table in `ops/slo.yaml`.
 
 ### Typed refusals
@@ -384,7 +384,7 @@ PPTX 50 MB) with per-case peak-RSS ceilings of 900, 1200 and 1100 MiB on the
 4 GiB reference cgroup, plus a 20-cycle soak policy: RSS returns within 10 % of
 baseline, session caches grow by at most 16 MB, and structured events carry no
 document content. In CI the `slo` job runs the generator self-test, the checker
-self-test and `check_office_memory.py --check`. An invalid declaration, a
+self-test and `check-office-memory --check`. An invalid declaration, a
 missing corpus case or a supplied snapshot over a ceiling fails closed. The
 checker validates that the YAML declares a positive peak multiplier for each
 kind; the values actually enforced live in `MemoryPolicy::from_ceiling` in

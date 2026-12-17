@@ -18,9 +18,9 @@ the repository actually runs and the evidence each produces. The Ops edition's
 | workflow pinning | every GitHub Action is pinned to a commit SHA |
 
 A new advisory fails the security workflow unless it is accepted with a date in
-`deny.toml`. `scripts/verify_release_artifact.py` binds the staged bytes to
+`deny.toml`. `ops-tools verify_release_artifact` binds the staged bytes to
 `TESTED.json`, `MANIFEST.json`, `SHA256SUMS` and the release identity;
-`scripts/release_supply_chain.py verify` checks the manifest assets, SBOM
+`ops-tools release_supply_chain verify` checks the manifest assets, SBOM
 ecosystem coverage and provenance subjects/commit/run fields, and
 `release-provenance.yml` signs the product release assets listed in
 `MANIFEST.json` plus `MANIFEST.json`, `SHA256SUMS`, the source SBOM and SLSA

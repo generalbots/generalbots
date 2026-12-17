@@ -8,7 +8,7 @@
 # Usage (CI and local):
 #   pwsh scripts/gblite-smoke.ps1 -Binary target\debug\botserver.exe
 #
-# Needs: PostgreSQL reachable through DATABASE_URL, Python on PATH. No request
+# Needs: PostgreSQL reachable through DATABASE_URL, Cargo/Rust. No request
 # leaves the machine: the model endpoint is 127.0.0.1 and the secrets address is
 # an unresolvable name, so the server skips its service bootstrap.
 #
@@ -70,8 +70,6 @@ $env:MOCK_PORT = "$MockPort"
 $env:MOCK_MODEL = 'mock-gpt'
 $env:MOCK_REPLY = 'Hello from mock LLM.'
 $env:MOCK_MODE = 'answer'
-$env:PYTHONUNBUFFERED = '1'
-$env:PYTHONIOENCODING = 'utf-8'
 
 $procs = @()
 function Stop-All { foreach ($p in $script:procs) { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } } }
@@ -88,7 +86,11 @@ function Get-Json([string]$Url) {
 }
 
 try {
-    $mock = Start-Process -FilePath 'python' -ArgumentList @('-u', (Join-Path $root 'scripts\mock_llm.py')) -PassThru -WindowStyle Hidden `
+    cargo build --locked --quiet --manifest-path scripts\botcheck\Cargo.toml --no-default-features --features tools --bin ci-tools
+    if ($LASTEXITCODE -ne 0) { throw 'ci-tools build failed for deterministic local mock LLM' }
+    $mockTool = Join-Path $root 'scripts\botcheck\target\debug\ci-tools.exe'
+    if (-not (Test-Path $mockTool)) { throw "ci-tools binary not found at $mockTool" }
+    $mock = Start-Process -FilePath $mockTool -ArgumentList @('mock_llm') -PassThru -WindowStyle Hidden `
         -RedirectStandardOutput (Join-Path $root 'mock-llm.log') -RedirectStandardError (Join-Path $root 'mock-llm.log.err')
     $procs += $mock
     $mockReady = $false

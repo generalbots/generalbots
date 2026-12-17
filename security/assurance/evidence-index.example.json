@@ -117,7 +117,7 @@
         "unverified": true
       },
       "claims": {
-        "code_reference": "scripts/check_metrics_wiring.py",
+        "code_reference": "scripts/botcheck/src/bin/check-metrics-wiring.rs",
         "ci_result": "unit-tests: metrics router and RBAC wiring check pass",
         "approved_process": "09-security/security-policy-admin.md monitoring review",
         "operating_record": {

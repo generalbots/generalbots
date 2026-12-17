@@ -183,11 +183,11 @@ One record per protective control (#3718–#3723).
 ```
 
 `status` must be `pass`; `evidence_ref` must start with `private:` or
-`restricted:`. The supporting scripts in the manifest (`check_data_protection_audit.py`,
-`check_route_contract.py`, etc.) are links to partial static coverage, never a
-substitute for the control record. Their contents, raw traces and operator
-details stay private; only the approved, redacted decision metadata above is
-accepted.
+`restricted:`. The supporting Rust tools in the manifest
+(`check-data-protection-audit`, `check-route-contract`, etc.) are links to
+partial static coverage, never a substitute for the control record. Their
+contents, raw traces and operator details stay private; only the approved,
+redacted decision metadata above is accepted.
 
 ## Chat rendered comparison — `visual-comparison-v1`
 

@@ -779,19 +779,19 @@ mod tests {
                 < config.integer("observation_window_hours").expect("window") * 24
         );
 
-        let python = read_repo("scripts/pilot_cohort.py");
+        let port = read_repo("scripts/botcheck/src/bin/pilot-tools.rs");
         let rust = read_repo("botserver/src/main_module/server/pilot_admission.rs");
-        let py_cap = Regex::new(r"MAX_COHORT_ACCOUNTS = (\d+)")
+        let port_cap = Regex::new(r"MAX_COHORT_ACCOUNTS: i64 = (\d+)")
             .expect("valid regex")
-            .captures(&python)
+            .captures(&port)
             .and_then(|caps| caps[1].parse::<i64>().ok());
         let rust_cap = Regex::new(r"const MAX_ACCOUNTS: usize = (\d+);")
             .expect("valid regex")
             .captures(&rust)
             .and_then(|caps| caps[1].parse::<i64>().ok());
-        assert_eq!(py_cap, Some(20));
-        assert_eq!(rust_cap, py_cap);
-        assert!(config.integer("cohort.max_accounts").expect("max") <= py_cap.expect("cap"));
+        assert_eq!(port_cap, Some(20));
+        assert_eq!(rust_cap, port_cap);
+        assert!(config.integer("cohort.max_accounts").expect("max") <= port_cap.expect("cap"));
 
         assert!(full_sha(Some(build_sha)));
         assert!(Regex::new(r"^sha256:[0-9a-f]{64}$")
@@ -916,7 +916,7 @@ mod tests {
             .collect();
         assert!(changed.is_empty(), "closed rollback plan is idempotent");
 
-        let script = read_repo("scripts/pilot_cohort.py");
+        let script = read_repo("scripts/botcheck/src/bin/pilot-tools.rs");
         assert!(script.contains("pilot cohort self-test: cap, gates, expiry and dry-run rollback fail closed"));
         assert!(script.contains("return 2"));
         assert!(script.contains("rollback is dry-run only; pass --dry-run (no production mutation)"));
@@ -1044,9 +1044,9 @@ mod tests {
             "To pause",
             "Drain",
             "WebSocket upgrades are refused",
-            "scripts/pilot_cohort.py runtime-policy",
+            "pilot_cohort runtime-policy",
             "gb_pilot_handlers_in_flight",
-            "issue_3775_pilot_gate_offline.js",
+            "pilot_cohort --self-test",
         ] {
             assert!(runbook.contains(needle), "runbook missing: {needle}");
         }

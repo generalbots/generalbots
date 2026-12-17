@@ -103,9 +103,9 @@ pool. The envelope per hardware profile, computed from these gates, is in
 by:
 
 ```bash
-python3 scripts/capacity_envelope.py --text
-python3 scripts/capacity_envelope.py laptop --json
-python3 scripts/capacity_envelope.py --check   # documents == code
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- capacity_envelope --text
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- capacity_envelope laptop --json
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- capacity_envelope --check   # documents == code
 ```
 
 `--check` compares this page with the constants in the files named below and
@@ -161,14 +161,14 @@ export GB_TOKEN=...                                   # admin session bearer tok
 PID=$(pgrep -f 'botserver --noconsole' | head -1)
 
 # 2. 60 s smoke: 30 samples at a 2 s interval, idle plus one chat turn
-python3 scripts/soak_gate.py --collect --base "$BASE" --token "$GB_TOKEN" \
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- soak_gate --collect --base "$BASE" --token "$GB_TOKEN" \
   --pid "$PID" --duration 60 --interval 2 --profile laptop --out /tmp/smoke.json
-python3 scripts/soak_gate.py --sample /tmp/smoke.json --min-samples 3
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- soak_gate --sample /tmp/smoke.json --min-samples 3
 
 # 3. 60 min soak while the load profile runs (scripts/load/k6_ws.js)
-python3 scripts/soak_gate.py --collect --base "$BASE" --token "$GB_TOKEN" \
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- soak_gate --collect --base "$BASE" --token "$GB_TOKEN" \
   --pid "$PID" --duration 3600 --interval 10 --profile 4vcpu --out /tmp/soak.json
-python3 scripts/soak_gate.py --sample /tmp/soak.json
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- soak_gate --sample /tmp/soak.json
 ```
 
 A profile is only quoted once a series from that profile exists. Two series

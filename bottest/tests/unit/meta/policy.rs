@@ -84,16 +84,26 @@ fn unit_files_stay_under_the_line_limit() {
 }
 
 #[test]
-fn the_policy_guard_script_is_checked_in() {
-    // The CI step calls this script by path; a rename would silently disable
+fn the_policy_guard_tool_is_checked_in() {
+    // The CI step calls this Rust tool by path; a rename would silently disable
     // the guard instead of failing the build.
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .expect("bottest is a workspace member");
-    let script = repo_root.join("scripts").join("test_guards.py");
+    let tool = repo_root
+        .join("scripts")
+        .join("botcheck")
+        .join("src")
+        .join("bin")
+        .join("basic-tools.rs");
     assert!(
-        script.is_file(),
-        "scripts/test_guards.py is missing at {}",
-        script.display()
+        tool.is_file(),
+        "scripts/botcheck/src/bin/basic-tools.rs is missing at {}",
+        tool.display()
+    );
+    let source = std::fs::read_to_string(&tool).expect("read basic-tools.rs");
+    assert!(
+        source.contains("test-guards"),
+        "basic-tools.rs lost the test-guards entry point"
     );
 }

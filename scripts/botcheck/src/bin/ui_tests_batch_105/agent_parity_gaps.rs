@@ -258,7 +258,7 @@ fn toolbar_parity_is_hand_maintained_with_non_blocking_ci_gate() {
     );
     require_file(
         CI,
-        "python3 scripts/check_office_toolbar_parity.py",
+        "--bin check-office-toolbar-parity --self-test",
         "toolbar guard step is shipped",
     );
     require_file(

@@ -680,7 +680,7 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
         ),
     ));
     let mobile_modules_ok = MOBILE_RUST_MODULES.iter().all(|module| {
-        let path = root.join(REL_MOBILE_RUST_DIR).join(module);
+        let path = root.join(REL_MOBILE_RUST_DIR).join(*module);
         fs::metadata(&path).map(|meta| meta.len() > 0).unwrap_or(false)
     });
     let mobile_entry_ok = read(root, "scripts/botcheck/src/bin/ui-tests-batch-137.rs").is_ok()

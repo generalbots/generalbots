@@ -74,7 +74,7 @@ does not confirm VA-API decode on that host.
 
 ### Image manifest gate
 
-`scripts/check_graphics_support.py` parses the `Packages=` block of
+`check-graphics-support` parses the `Packages=` block of
 `desktop/os/mkosi.conf` and fails when the Mesa userspace, VA-API runtime, an
 Intel VA driver, AMD/misc firmware or the graphics diagnostics helpers are
 absent. It validates the manifest only; it does not boot the image.

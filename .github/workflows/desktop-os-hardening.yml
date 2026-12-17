@@ -37,21 +37,15 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Verify workflow YAML parses (PyYAML if available)
+      - name: Verify workflow YAML parses (yq if available)
         run: |
           set -euo pipefail
-          python3 -c "
-          import pathlib
-          import sys
-          try:
-              import yaml  # type: ignore
-          except Exception as e:
-              print('PyYAML not installed; skipping strict YAML parse:', e)
-              sys.exit(0)
-          p = pathlib.Path('.github/workflows/desktop-os-hardening.yml')
-          yaml.safe_load(p.read_text(encoding='utf-8'))
-          print('ok:', p)
-          "
+          if command -v yq >/dev/null 2>&1; then
+            yq eval '.' .github/workflows/desktop-os-hardening.yml >/dev/null
+            echo "ok: .github/workflows/desktop-os-hardening.yml"
+          else
+            echo "yq not installed; skipping strict YAML parse"
+          fi
 
       - name: Basic unit file sanity checks
         run: |
@@ -102,28 +96,19 @@ jobs:
           report="$(mktemp)"
           systemd-analyze security --no-pager --offline=yes "$unit" | tee "$report"
           # Extract the overall exposure line, e.g. "  → Overall exposure level for ...: 2.6 OK 🙂"
-          score="$(python3 -c "
-          import re
-          import sys
-          from pathlib import Path
-          text = Path(sys.argv[1]).read_text(encoding='utf-8', errors='replace')
-          # Match patterns like 'Overall exposure level ...: 4.2 OK' or '2.6 SAFE'
-          m = re.search(r'Overall exposure level[^:]*:\s*([0-9]+(?:\.[0-9]+)?)', text)
-          if not m:
-              print('could not parse Overall exposure level from systemd-analyze output', file=sys.stderr)
-              sys.exit(2)
-          print(m.group(1))
-          " "$report")"
+          score="$(sed -nE 's/.*Overall exposure level[^:]*:[[:space:]]*([0-9]+(\.[0-9]+)?).*/\1/p' "$report" | head -n 1)"
+          if [ -z "$score" ]; then
+            echo "::error::could not parse Overall exposure level from systemd-analyze output" >&2
+            exit 2
+          fi
           echo "Parsed exposure score: $score"
-          python3 -c "
-          import sys
-          score = float(sys.argv[1])
-          maxs = float(sys.argv[2])
-          if score > maxs:
-              print(f'::error::generalbots-shell.service exposure score {score} exceeds GB_SHELL_SECURITY_MAX_SCORE={maxs}')
-              sys.exit(1)
-          print(f'OK: {score} <= {maxs}')
-          " "$score" "$GB_SHELL_SECURITY_MAX_SCORE"
+          awk -v score="$score" -v maxs="$GB_SHELL_SECURITY_MAX_SCORE" 'BEGIN {
+            if (score + 0 > maxs + 0) {
+              printf "::error::generalbots-shell.service exposure score %s exceeds GB_SHELL_SECURITY_MAX_SCORE=%s\n", score, maxs
+              exit 1
+            }
+            printf "OK: %s <= %s\n", score, maxs
+          }'
 
   # #2477 — the appliance must not publish the suite ports on a LAN interface
   # unless the operator explicitly opted in. The script runs inside the OS

@@ -229,8 +229,8 @@ cover the exact asset digests in `MANIFEST.json`.
 The offline helper has no third-party dependencies:
 
 ```sh
-python3 scripts/release_supply_chain.py --self-test
-python3 scripts/release_supply_chain.py verify --dir <directory-with-release-assets>
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- release_supply_chain --self-test
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- release_supply_chain verify --dir <directory-with-release-assets>
 ```
 
 It exits non-zero on any mismatch and prints each violation with `::error::`.

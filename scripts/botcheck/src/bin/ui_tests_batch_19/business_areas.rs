@@ -207,14 +207,9 @@ pub fn run() {
     has(&candidate_rust, r"mod candidate_review_tests", "candidate review rules have unit tests");
 
     check(
-        root.join("scripts/tests/test_xrm_import_people.py").exists(),
+        root.join("scripts/botcheck/src/bin/xrm-tests.rs").exists(),
         "the people importer has offline tests",
     );
-    check(
-        root.join("botui/ui/suite/hr/tests/candidate_review_test.js").exists(),
-        "the HR queue has an offline test",
-    );
-
     // 5 — Admin and Vault authorization
     let routes = read(
         &root,

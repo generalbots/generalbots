@@ -605,8 +605,9 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
     ];
     let missing_ports: Vec<&str> = port_checks
         .iter()
+        .copied()
         .filter(|(_, text, needle)| !text.contains(needle))
-        .map(|(rel, _, _)| *rel)
+        .map(|(rel, _, _)| rel)
         .collect();
     checks.push(Check {
         name: "suite.degradation_cases_exist",

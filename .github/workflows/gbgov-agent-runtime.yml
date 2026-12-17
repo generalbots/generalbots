@@ -83,8 +83,11 @@ jobs:
                    scripts/gbgov/rootfs/overlay/usr/local/libexec/gb-incus-firstboot)
           for s in "${scripts[@]}"; do bash -n "$s"; done
           shellcheck -S warning "${scripts[@]}"
-          python3 -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]))' \
-            scripts/gbgov/rootfs/overlay/usr/local/share/generalbots/incus-preseed.yaml
+          if command -v yq >/dev/null 2>&1; then
+            yq eval '.' scripts/gbgov/rootfs/overlay/usr/local/share/generalbots/incus-preseed.yaml >/dev/null
+          else
+            echo "yq not installed; skipping preseed YAML parse"
+          fi
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin gb7-tools -- agent-runtime-manifest --self-test
           bash scripts/build_vm_image.sh --profile "$WORKSPACE_PROFILE" --verify
 

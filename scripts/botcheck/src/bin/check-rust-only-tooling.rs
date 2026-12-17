@@ -103,9 +103,8 @@ fn audit(root: &Path, tracked: &[String]) -> Result<Vec<String>, String> {
             }
             for matched in python_path.find_iter(line) {
                 let token = matched.as_str();
-                if matched.start() > 0
-                    && line[..matched.start()].ends_with(|ch| ch == '/' || ch == '$')
-                {
+                let prefix = &line[..matched.start()];
+                if !prefix.is_empty() && (prefix.ends_with('/') || prefix.ends_with('$')) {
                     continue;
                 }
                 if is_botmodels(token) || BUNDLED_PYTHON_PATHS.contains(&token) {
@@ -164,7 +163,7 @@ fn self_test() -> Result<(), String> {
         write_fixture(
             &root,
             ".github/workflows/ci.yml",
-            "jobs:\n  test:\n    steps:\n      - run: python3 botmodels/scripts/helper.py\n      - run: python3 \"scripts/wheelhouse.py\" inspect\n",
+            "jobs:\n  test:\n    steps:\n      - run: python3 botmodels/scripts/helper.py\n      - run: python3 \"scripts/wheelhouse.py\" inspect\n      - run: cp botmodels/scripts/helper.py \"$ROOT/scripts/wheelhouse.py\"\n",
         )?;
         write_fixture(&root, "README.md", "Run python3 scripts/removed.py historically.\n")?;
         let tracked = vec![

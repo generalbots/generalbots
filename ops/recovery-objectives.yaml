@@ -58,7 +58,7 @@ objective.api_liveness.rto_minutes: 5
 objective.api_liveness.rpo_minutes: 0
 objective.api_liveness.rpo_policy: not_applicable
 objective.api_liveness.runbook: botbook/src/10-configuration-deployment/operations/runbook-edge-failover.md
-objective.api_liveness.rehearsal: cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ops-tools -- readiness_route_drill --self-test
+objective.api_liveness.rehearsal: cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- readiness_route_drill --self-test
 
 objective.readiness.tier: 1
 objective.readiness.service: botserver
@@ -70,7 +70,7 @@ objective.readiness.rto_minutes: 15
 objective.readiness.rpo_minutes: 0
 objective.readiness.rpo_policy: not_applicable
 objective.readiness.runbook: botbook/src/10-configuration-deployment/operations/runbook-deploy-rollback.md
-objective.readiness.rehearsal: cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ops-tools -- readiness_route_drill --self-test
+objective.readiness.rehearsal: cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- readiness_route_drill --self-test
 
 # PostgreSQL is the only dependency whose loss makes every request fail.
 objective.database.tier: 1
@@ -128,7 +128,7 @@ objective.vault.rto_minutes: 10
 objective.vault.rpo_minutes: 0
 objective.vault.rpo_policy: not_applicable
 objective.vault.runbook: botbook/src/10-configuration-deployment/operations/runbook-identity-secrets-outage.md
-objective.vault.rehearsal: cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ops-tools -- readiness_route_drill --self-test
+objective.vault.rehearsal: cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- readiness_route_drill --self-test
 
 # The operator dashboard is the surface an on-call engineer reads first.
 objective.ops_services.tier: 2

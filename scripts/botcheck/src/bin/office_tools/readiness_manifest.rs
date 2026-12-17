@@ -200,11 +200,29 @@ pub fn validate_manifest(manifest: &Value) -> Vec<String> {
                                 .to_string()
                         })
                         .unwrap_or_default();
-                    if first != "node" && first != "python3" {
-                        problems.push(format!("{label}: only node/python3 commands are allowed here"));
+                    let botcheck_manifest = command.windows(2).any(|pair| {
+                        pair[0].as_str() == "--manifest-path"
+                            && pair[1].as_str() == "scripts/botcheck/Cargo.toml"
+                    });
+                    let cargo_run_valid = first == "cargo"
+                        && command.get(1).map(String::as_str) == Some("run")
+                        && botcheck_manifest;
+                    let cargo_test_valid = first == "cargo"
+                        && command.get(1).map(String::as_str) == Some("test")
+                        && botcheck_manifest;
+                    let cargo_valid = cargo_run_valid || cargo_test_valid;
+                    if first != "node" && first != "python3" && !cargo_valid {
+                        problems.push(format!(
+                            "{label}: only node/python3 commands or offline botcheck cargo run/test are allowed here"
+                        ));
                     }
                     let joined = command.join(" ").to_ascii_lowercase();
-                    for banned in ["cargo", "playwright", "chromium", "firefox", "selenium"] {
+                    let banned_commands: &[&str] = if cargo_valid {
+                        &["playwright", "chromium", "firefox", "selenium"]
+                    } else {
+                        &["cargo", "playwright", "chromium", "firefox", "selenium"]
+                    };
+                    for banned in banned_commands {
                         if joined.contains(banned) {
                             problems.push(format!(
                                 "{label}: '{banned}' is out of scope for this report"
