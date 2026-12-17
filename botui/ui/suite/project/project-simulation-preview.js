@@ -281,12 +281,16 @@
       });
     });
 
+    var requestedMilestoneId = request.milestone_id || request.milestoneId ||
+      opts.milestone_id || opts.milestoneId;
     var milestone = {
-      before: milestoneFor(before, taskList, request.milestone_id || request.milestoneId),
-      after: milestoneFor(after, candidateTasks, request.milestone_id || request.milestoneId),
+      before: milestoneFor(before, taskList, requestedMilestoneId),
+      after: milestoneFor(after, candidateTasks, requestedMilestoneId),
     };
     milestone.id = milestone.before.id;
     milestone.name = milestone.before.name;
+    milestone.contractual = !!idOf(requestedMilestoneId) &&
+      milestone.id === idOf(requestedMilestoneId);
     milestone.delayed = milestone.after.date > milestone.before.date;
     milestone.advanced = milestone.after.date < milestone.before.date;
 

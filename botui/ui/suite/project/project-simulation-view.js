@@ -287,7 +287,8 @@
       '<p class="project-load-status" data-status="' + esc(preview.status) + '">' +
         esc(statusLabel(preview.status)) + '</p>' +
       '<p class="project-load-line"><strong>' +
-        esc(t("project-load-milestone", "Milestone")) + '</strong> ' +
+        esc(t(milestone.contractual ? "project-load-contractual-milestone" : "project-load-milestone",
+          milestone.contractual ? "Contractual milestone" : "Milestone")) + '</strong> ' +
         esc(before.name || before.id || '—') + ': ' + esc(before.date || '—') + ' → ' +
         esc(after.date || '—') + '</p>' +
       '<p class="project-load-line"><strong>' +
@@ -416,6 +417,30 @@
     ]);
   }
 
+  /* #4272 — resolve the contractual milestone from an explicit project
+   * setting, a task marker, or a milestone carrying the contractual deadline.
+   * This keeps the preview pinned to that milestone instead of the latest. */
+  function contractualMilestoneId(project, tasks) {
+    var settings = (project && project.settings) || {};
+    var explicit = root.currentContractualMilestoneId ||
+      (project && (project.contractual_milestone_id || project.contractualMilestoneId)) ||
+      settings.contractual_milestone_id || settings.contractualMilestoneId || null;
+    if (explicit) return explicit;
+    var list = Array.isArray(tasks) ? tasks : [];
+    var marked = list.find(function (task) {
+      return task && (task.contractual_milestone || task.contractualMilestone ||
+        task.is_contractual_milestone || task.isContractualMilestone ||
+        (task.meta && (task.meta.contractual_milestone || task.meta.contractualMilestone)));
+    });
+    if (marked) return marked.id;
+    var dated = list.find(function (task) {
+      var milestone = task && (task.is_milestone || task.isMilestone ||
+        String(task.task_type || task.taskType || "").toLowerCase() === "milestone");
+      return milestone && (task.deadline || (task.meta && task.meta.deadline));
+    });
+    return dated ? dated.id : null;
+  }
+
   function projectOptions(revision) {
     var project = root.currentProjectData || {};
     var settings = project.settings || {};
@@ -431,7 +456,8 @@
         ? settings.resource_units_version : settings.resourceUnitsVersion,
       milestone_id: root.currentContractualMilestoneId ||
         project.contractual_milestone_id || project.contractualMilestoneId ||
-        settings.contractual_milestone_id || settings.contractualMilestoneId || null,
+        settings.contractual_milestone_id || settings.contractualMilestoneId ||
+        contractualMilestoneId(project, root.currentTasks),
     };
   }
 
@@ -662,7 +688,25 @@
         return;
       }
       var options = projectOptions(revision);
-      var model = core.simulate(tasks, resources, assignmentPage.assignments, options);
+      /* #4272 — never let an assignment from another project leak into the
+       * load totals even if a malformed page slipped past the server shape. */
+      var taskIds = Object.create(null);
+      tasks.forEach(function (task) {
+        if (task && task.id != null) taskIds[String(task.id)] = true;
+      });
+      var resourceIds = Object.create(null);
+      resources.forEach(function (resource) {
+        if (resource && resource.id != null) resourceIds[String(resource.id)] = true;
+      });
+      var assignments = assignmentPage.assignments.filter(function (assignment) {
+        var taskId = assignment && assignment.task_id != null
+          ? assignment.task_id : (assignment ? assignment.taskId : null);
+        var resourceId = assignment && assignment.resource_id != null
+          ? assignment.resource_id : (assignment ? assignment.resourceId : null);
+        return taskId != null && resourceIds[resourceId != null ? String(resourceId) : ""] === true &&
+          taskIds[String(taskId)] === true;
+      });
+      var model = core.simulate(tasks, resources, assignments, options);
       if (!model) return;
       var state = {
         projectId: projectId,
@@ -670,7 +714,7 @@
         serverRevision: serverRevision,
         tasks: tasks,
         resources: resources,
-        assignments: assignmentPage.assignments,
+        assignments: assignments,
         options: options,
         model: model,
         complete: true,

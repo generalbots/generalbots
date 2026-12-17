@@ -5,6 +5,14 @@ pub mod deadline_store;
 #[cfg(test)]
 mod deadline_delivery_tests;
 #[cfg(test)]
+mod deadline_reply_actions;
+#[cfg(test)]
+mod deadline_reply_dispatch;
+#[cfg(test)]
+mod deadline_reply_timeline_fixture;
+#[cfg(test)]
+mod deadline_reply_timeline_tests;
+#[cfg(test)]
 mod deadline_test_dispatch;
 #[cfg(test)]
 mod deadline_test_support;

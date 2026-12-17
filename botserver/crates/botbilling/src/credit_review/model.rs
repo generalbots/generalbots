@@ -40,6 +40,10 @@ pub(crate) struct CreditRow {
     pub account_branch: Option<Uuid>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     pub account_status: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    pub connection_id: Option<Uuid>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub import_run_id: Option<String>,
 }
 
 #[derive(diesel::QueryableByName)]

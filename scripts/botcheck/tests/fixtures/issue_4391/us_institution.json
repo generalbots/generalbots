@@ -1,0 +1,13 @@
+{
+  "institution": {
+    "institution_id": "ins_controlled_us",
+    "name": "Controlled US Bank",
+    "country_codes": [
+      "US"
+    ],
+    "products": [
+      "transactions"
+    ],
+    "supports_business_accounts": true
+  }
+}

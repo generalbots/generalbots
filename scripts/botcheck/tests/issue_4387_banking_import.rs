@@ -358,6 +358,7 @@ fn provider_normalization_windows_retries_and_exact_units_are_bounded() {
         connection_id: "conn-1".to_string(),
         provider_slug: " Pluggy ".to_string(),
         environment: " Production ".to_string(),
+        credential_envelope: None,
     };
     let normalized = feed_provider::bind_transaction_to_context(
         &context,

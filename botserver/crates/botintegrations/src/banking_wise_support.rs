@@ -12,6 +12,7 @@ use crate::error::IntegrationError;
 use crate::handlers_connections::record_outcome;
 use crate::scope::ConnectionScope;
 use crate::state::IntegrationState;
+use crate::banking_capability::ERR_STATEMENT_CAPABILITY_DISABLED;
 use crate::wise_statements::{
     WiseStatementError, WiseStatementRow, ERR_STATEMENT_PERMISSION_MISSING,
     ERR_STATEMENT_PROVIDER_UNAVAILABLE, ERR_STATEMENT_REAUTHORIZATION_REQUIRED,
@@ -71,6 +72,19 @@ fn failure_view(
     if let Some(consent) = consent {
         payload["banking_consent"] = public_consent_view(consent, now);
     }
+    payload
+}
+
+/// Failure view when the statement capability is disabled by operator or
+/// connection configuration. The consent is passed read-only so verified
+/// statement evidence remains visible and is never mutated or removed.
+pub(super) fn capability_disabled_view(
+    consent: Option<&BankingConsent>,
+    now: i64,
+) -> Value {
+    let mut payload = failure_view(consent, now, ERR_STATEMENT_CAPABILITY_DISABLED, false);
+    payload["statement_capability"] = json!("disabled");
+    payload["statement_capability_enabled"] = json!(false);
     payload
 }
 

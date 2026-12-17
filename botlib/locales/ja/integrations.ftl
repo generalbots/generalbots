@@ -651,6 +651,10 @@ integrations-banking-wise-sync-failed = 明細リクエストに失敗しまし�
 integrations-banking-wise-no-profiles = このトークンで報告された Wise プロフィールはありません。
 integrations-banking-wise-no-balances = この Wise プロフィールで報告された残高はありません。
 integrations-banking-wise-safety-note = 選択した残高には、範囲を限定した読み取り専用の明細期間のみをリクエストします。残高、手数料、換算行は分けて保持され、送金は決して許可されません。
+integrations-banking-wise-capability-disabled = Wise の明細機能は無効です。プロフィール、残高、既存の明細履歴は変更されません。
+integrations-banking-wise-capability-enabled = Wise の明細機能は有効です。
+integrations-banking-wise-capability-disable = 明細を無効にする
+integrations-banking-wise-capability-enable = 明細を有効にする
 
 # Read-only banking consent lifecycle (#4386)
 integrations-banking-consent-panel-title = 銀行の同意
@@ -750,3 +754,28 @@ integrations-banking-pluggy-limitation-transactions-not-verified = この金融�
 integrations-banking-pluggy-limitation-connector-not-reported = プロバイダーのコネクタ ID が報告されていません。
 integrations-banking-pluggy-limitation-authorization-failed = プロバイダーの認可に失敗したか拒否されました。
 integrations-banking-pluggy-limitation-generic = プロバイダーから制限が報告されました。
+
+integrations-banking-truelayer-eligibility-title = TrueLayer 口座の適格性
+integrations-banking-truelayer-check-eligibility = 適格性を確認
+integrations-banking-truelayer-eligible = 読み取り専用のインポート対象: { $count } 件の口座
+integrations-banking-truelayer-not-eligible = インポート対象外: { $reason }
+integrations-banking-truelayer-needs-selection = 適格性を確認する前に、対応する金融機関と法人向け口座を選択してください。
+
+# Plaid read-only feed controls (#4391)
+integrations-banking-plaid-panel-title = Plaid 読み取り専用フィード
+integrations-banking-plaid-country = 国 (US または CA)
+integrations-banking-plaid-institution-id = 金融機関 ID
+integrations-banking-plaid-institution-name = 金融機関名
+integrations-banking-plaid-granted-accounts = 選択した口座 ID（カンマ区切り）
+integrations-banking-plaid-accounts = 口座メタデータ（JSON または行: id|サブタイプ|通貨|国|マスク）
+integrations-banking-plaid-business = ビジネス口座
+integrations-banking-plaid-transactions-product = Transactions 製品が利用可能
+integrations-banking-plaid-public-token = Link パブリックトークン
+integrations-banking-plaid-check-eligibility = 利用可否を確認
+integrations-banking-plaid-link = Plaid Link に進む
+integrations-banking-plaid-exchange = 交換して接続
+integrations-banking-plaid-sync = Plaid 取引を更新
+integrations-banking-plaid-disconnect = Plaid を切断
+integrations-banking-plaid-ready = インポート可能
+integrations-banking-plaid-not-ready = インポート不可
+integrations-banking-plaid-sync-result = インポート確認済み: 追加 { $added } · 更新 { $updated } · スキップ { $skipped } · 失敗 { $failed }

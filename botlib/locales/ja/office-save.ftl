@@ -55,6 +55,10 @@ office-save-patch-not-preserved = 保持できなかった変更:
 office-save-patch-paragraph-count-drift = ファイルには {source} 段落、エディタには {model} 段落あります。位置で対応付けるとファイルが壊れます。
 office-save-patch-unpatchable-paragraph = 段落 {paragraph} には、書式を壊さずに書き換えられるテキストがありません。
 office-save-patch-package-unreadable = 保存されたパッケージを読み取れませんでした（{detail}）。
+office-save-patch-table-style-change = 表 {table} のスタイルまたは書式が変更されました。安全に書き戻すことはできません。
+office-save-patch-table-structure-change = 表 {table} の行、列、結合、またはセル（空の行を含む）が変更されました。安全に書き戻すことはできません。
+office-save-rebuild-copy-action = 再構築したコピーを保存
+office-save-rebuild-copy-detail = 開いている Drive ファイルはエディタのテキストから再構築されます。未対応の表の書式は保持されません。
 office-save-warning-unknown = 警告: {code}
 office-save-more-warnings = 他 {count} 件の警告
 

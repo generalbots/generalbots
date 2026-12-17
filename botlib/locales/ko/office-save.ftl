@@ -55,6 +55,10 @@ office-save-patch-not-preserved = 보존하지 못한 변경 사항:
 office-save-patch-paragraph-count-drift = 파일에는 문단이 {source}개, 편집기에는 {model}개 있습니다. 위치로 맞추면 파일이 손상됩니다.
 office-save-patch-unpatchable-paragraph = {paragraph}번 문단에는 서식을 훼손하지 않고 다시 쓸 수 있는 텍스트가 없습니다.
 office-save-patch-package-unreadable = 저장된 패키지를 읽을 수 없습니다({detail}).
+office-save-patch-table-style-change = 표 {table}의 스타일 또는 서식이 변경되어 안전하게 다시 쓸 수 없습니다.
+office-save-patch-table-structure-change = 표 {table}의 행, 열, 병합 또는 셀(빈 행 포함)이 변경되어 안전하게 다시 쓸 수 없습니다.
+office-save-rebuild-copy-action = 다시 만든 사본 저장
+office-save-rebuild-copy-detail = 열린 Drive 파일이 편집기 텍스트로 다시 만들어집니다. 지원되지 않는 표 서식은 유지되지 않습니다.
 office-save-warning-unknown = 경고: {code}
 office-save-more-warnings = 외 {count}개의 경고
 

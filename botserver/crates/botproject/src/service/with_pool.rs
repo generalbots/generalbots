@@ -49,12 +49,26 @@ impl ProjectService {
             pool,
             commit_gate: Arc::new(tokio::sync::Mutex::new(())),
             org_revisions: Arc::new(RwLock::new(HashMap::new())),
+            #[cfg(test)]
+            test_store: None,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_test_store(store: Arc<test_store::TestSnapshotStore>) -> Self {
+        let mut service = Self::with_optional_pool(None);
+        service.test_store = Some(store);
+        service
     }
 
     /// Hydrate the in-memory store from any previously persisted snapshots.
     /// Missing rows / parse failures are logged and skipped, never fatal.
     pub async fn load_from_db(&self) {
+        #[cfg(test)]
+        if let Some(store) = &self.test_store {
+            self.hydrate_snapshot_rows(store.load_rows()).await;
+            return;
+        }
         let Some(pool) = self.pool.clone() else { return; };
 
         #[derive(QueryableByName)]
@@ -84,10 +98,16 @@ impl ProjectService {
                 return;
             }
         };
+        let rows = rows
+            .into_iter()
+            .map(|row| (row.org_id, row.payload))
+            .collect();
+        self.hydrate_snapshot_rows(rows).await;
+    }
 
-        for row in rows {
-            let org_id = row.org_id;
-            let mut snap: OrgSnapshot = match serde_json::from_value(row.payload) {
+    async fn hydrate_snapshot_rows(&self, rows: Vec<(Uuid, serde_json::Value)>) {
+        for (org_id, payload) in rows {
+            let mut snap: OrgSnapshot = match serde_json::from_value(payload) {
                 Ok(s) => s,
                 Err(e) => {
                     warn!("project snapshot parse failed: {e}");
@@ -324,7 +344,7 @@ impl ProjectService {
     }
 
     pub async fn delete_project(&self, project_id: Uuid) -> bool {
-        match self.delete_project_durable(project_id).await {
+        match self.delete_project_durable(project_id, None).await {
             Ok(removed) => removed,
             Err(error) => {
                 warn!("project delete failed: {error}");
@@ -374,7 +394,7 @@ impl ProjectService {
     }
 
     pub async fn delete_task(&self, task_id: Uuid) -> bool {
-        match self.delete_task_durable(task_id).await {
+        match self.delete_task_durable(task_id, None).await {
             Ok(removed) => removed,
             Err(error) => {
                 warn!("project task delete failed: {error}");

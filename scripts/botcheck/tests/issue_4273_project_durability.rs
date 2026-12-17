@@ -1,9 +1,13 @@
 //! Offline Rust botcheck contract for #4273: acknowledge Project schedule
 //! imports and edits only after durable storage succeeds.
 //!
-//! Source-only: no server, database, browser, Node or Python process is
-//! started. It asserts the staged write, revision comparison, idempotent
-//! import replay, error propagation and UI draft/retry contracts.
+//! Source contract over the staged write, revision comparison, idempotent
+//! import replay, delete conflict, error propagation and UI draft/retry
+//! contracts. The executable isolated-store durability suite (failure
+//! injection, concurrent editors, reversed writes, restart/reload, large-plan
+//! byte recording) lives in `botserver/crates/botproject/src/service/
+//! durability_*_tests.rs` and is checked by the runtime test below. No server,
+//! database, browser, Node or Python process is started here.
 
 use std::fs;
 use std::path::PathBuf;
@@ -121,7 +125,7 @@ fn imports_and_edits_are_idempotent_revision_checked_and_acknowledged_only_after
     contains(&tracking_handler, "set_project_status_date_durable(project_id, req.status_date, req.base_revision)", "status date checked");
     contains(&tracking_handler, "update_task_tracking_durable(task.project_id, task_id, &req, req.base_revision)", "actuals checked");
     contains(&tracking_handler, "reschedule_remaining_work_durable(", "reschedule checked");
-    contains(&tracking_handler, "Err(crate::service::TrackingServiceError::Storage(error)) => Err(store_error(error))", "tracking storage errors surfaced");
+    contains(&tracking_handler, "TrackingServiceError::Storage(error) => Err(store_error(error))", "tracking storage errors surfaced");
 
     contains(&forbidden, "create_task_durable(task, req.base_revision)", "task insert checked");
     contains(&forbidden, "update_project_durable(project, req.base_revision)", "project status/update checked");
@@ -131,6 +135,17 @@ fn imports_and_edits_are_idempotent_revision_checked_and_acknowledged_only_after
     contains(&timeline, "remove_dependency_durable(task_id, req.predecessor_id, req.base_revision)", "dependency removal checked");
     contains(&timeline, "create_resource_durable(resource, req.base_revision)", "resource insert checked");
     contains(&timeline, "assign_resource_durable(", "assignment checked");
+
+    contains(&durable, "pub async fn delete_project_durable", "durable project delete");
+    contains(&durable, "pub async fn delete_task_durable", "durable task delete");
+    contains(&durable, "pub async fn delete_resource_durable", "durable resource delete");
+    contains(&durable, "self.commit_staged(project_id, expected_revision, move |maps|", "delete commits with expected revision");
+    contains(&types, "pub struct DeleteRevisionQuery", "delete revision query");
+    contains(&types, "pub base_revision: Option<u64>", "delete carries base_revision");
+    contains(&timeline, "Query(query): Query<DeleteRevisionQuery>", "delete handlers extract revision");
+    contains(&timeline, "delete_task_durable(task_id, query.base_revision)", "task delete checked");
+    contains(&timeline, "delete_resource_durable(resource_id, query.base_revision)", "resource delete checked");
+    contains(&forbidden, "delete_project_durable(project_id, query.base_revision)", "project delete checked");
     assert!(!tracking_handler.contains(".update_project("), "handler never uses non-durable update");
     assert!(!forbidden.contains(".persist_all("), "handler never bulk persists");
     assert!(!timeline.contains(".persist_all("), "import handler never bulk persists");
@@ -148,6 +163,7 @@ fn imports_and_edits_are_idempotent_revision_checked_and_acknowledged_only_after
         "pub struct UpdateTaskTrackingRequest",
         "pub struct SetStatusDateRequest",
         "pub struct RescheduleRemainingRequest",
+        "pub struct DeleteRevisionQuery",
     ] {
         let start = types
             .find(request)
@@ -201,11 +217,62 @@ fn project_ui_keeps_drafts_and_offers_retry_after_conflicts_and_storage_failures
     contains(&sheet, "withRevision({", "dependency edit carries revision");
     contains(&sheet, "revision_conflict", "sheet conflict detection");
     contains(&sheet, "Your draft is kept; reload before saving.", "sheet draft kept");
+    contains(&sheet, "?base_revision=", "task delete carries revision");
     contains(&actuals, "body.base_revision", "actuals carry revision");
     contains(&actuals, "window.projectConflictMessage(result.data)", "actuals conflict comparison");
     contains(&tracking_ui, "base_revision: project() && project().revision != null", "tracking writes carry revision");
     contains(&tracking_ui, "revision_conflict", "tracking conflict detection");
     assert!(!sheet.contains(".unwrap("), "sheet script stays panic-free");
+}
+
+#[test]
+fn runtime_durability_tests_inject_failures_concurrency_restart_and_large_plan() {
+    let service_mod = read("botserver/crates/botproject/src/service/mod.rs");
+    let test_store = read("botserver/crates/botproject/src/service/test_store.rs");
+    let support = read("botserver/crates/botproject/src/service/durability_test_support.rs");
+    let failures = read("botserver/crates/botproject/src/service/durability_failure_tests.rs");
+    let concurrency = read("botserver/crates/botproject/src/service/durability_concurrency_tests.rs");
+    let large = read("botserver/crates/botproject/src/service/durability_large_plan_tests.rs");
+
+    contains(&service_mod, "mod test_store;", "isolated snapshot store seam");
+    contains(&service_mod, "mod durability_failure_tests;", "failure injection tests wired");
+    contains(&service_mod, "mod durability_concurrency_tests;", "concurrency tests wired");
+    contains(&service_mod, "mod durability_large_plan_tests;", "large-plan tests wired");
+    contains(&test_store, "pub(crate) enum InjectedFailure", "failure injection modes");
+    contains(&test_store, "BeforeCommit", "failure before commit");
+    contains(&test_store, "DuringCommit", "failure during commit");
+    contains(&test_store, "TransientBeforeCommit", "transient storage simulation");
+    contains(&test_store, "if existing.revision >= revision", "conditional revision upsert");
+    contains(&test_store, "injected SQL failure during commit", "transaction rollback on SQL error");
+    contains(&test_store, "state.last_written_bytes = total_bytes", "bytes written recorded");
+
+    contains(&failures, "injected_commit_failures_keep_last_acknowledged_snapshot_and_reload", "failure-before/during test");
+    contains(&failures, "InjectedFailure::BeforeCommit", "before-commit injection");
+    contains(&failures, "InjectedFailure::DuringCommit", "during-commit injection");
+    contains(&failures, "ProjectStoreError::TransientStorage", "transient error propagated");
+    contains(&failures, "load_from_db()", "restart reload");
+    contains(&failures, "import_retries_are_idempotent_and_leave_no_partial_revision", "idempotent retry test");
+    contains(&failures, "Some(777)", "replay ignores stale expected revision");
+
+    contains(&concurrency, "concurrent_editors_conflict_and_reversed_write_completion_keeps_newest", "concurrent editor test");
+    contains(&concurrency, "ProjectStoreError::Conflict", "stale edit conflict comparison");
+    contains(&concurrency, "ProjectStoreError::StaleSnapshot", "late snapshot rejection");
+    contains(&concurrency, "stale_delete_operations_conflict_and_keep_project_intact", "stale delete test");
+    contains(&concurrency, "delete_task_durable(task_id, Some(0))", "stale task delete rejected");
+    contains(&concurrency, "delete_resource_durable(resource_id, Some(1))", "stale resource delete rejected");
+    contains(&concurrency, "delete_project_durable(imported.project.id, Some(2))", "stale project delete rejected");
+
+    contains(&large, "large_plan_edit_rewrites_only_affected_org_and_records_bytes", "large-plan test");
+    contains(&large, "bytes_written", "large-plan bytes recorded");
+    contains(&large, "unrelated organization snapshot must not be rewritten", "unrelated org untouched");
+
+    contains(&support, "source_uid", "task UIDs compared");
+    contains(&support, "WBS for task", "WBS compared");
+    contains(&support, "start_date", "dates compared");
+    contains(&support, "end_date", "finish dates compared");
+    contains(&support, "links for task", "links compared");
+    contains(&support, "resource count", "resources compared");
+    contains(&support, "assignment count", "assignment counts compared");
 }
 
 #[test]

@@ -6,22 +6,87 @@
 //! does not fit the remaining space; a row taller than a whole page is split
 //! line by line across pages so no text is dropped (#4209).
 //!
-//! Cells carry `colspan`/`rowspan` grid geometry, so a merged cell takes the
-//! combined width of its columns and later cells keep their own columns instead
-//! of shifting left.
+//! Cells carry `colspan`/`rowspan` grid geometry, structured paragraph blocks
+//! with formatted inline runs, and cell borders that are redrawn on every
+//! continuation slice. Later cells keep their own columns instead of shifting
+//! left.
 
+use super::blocks::InlineRun;
 use super::flow::Layouter;
-use super::model::{Line, Segment, Tag, MARGIN, PAGE_WIDTH};
-use super::text::measure;
+use super::model::{Line, Rule, Segment, Tag};
+pub use super::table_cells::{CellBlock, CellBlockKind};
+use super::table_cells::{CellLine, TABLE_LEADING, TABLE_SIZE};
+pub(crate) use super::table_cells::{wrap_cell, wrap_cell_blocks, ROW_PADDING};
+use super::table_grid::{grid, PlacedCell, MAX_SPAN};
+pub(crate) use super::table_grid::column_widths;
 
-pub(crate) const TABLE_SIZE: f32 = 9.5;
-pub(crate) const TABLE_LEADING: f32 = 12.0;
-/// Horizontal padding inside a cell (half on each side).
-const CELL_GAP: f32 = 8.0;
-const MIN_COLUMN: f32 = 36.0;
-const ROW_PADDING: f32 = 4.0;
-/// Upper bound for colspan/rowspan, keeping pathological HTML bounded.
-const MAX_SPAN: usize = 64;
+/// One table cell with its HTML merge geometry and structured content.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TableCell {
+    /// Plain text flattened from `blocks` (column sizing and compatibility).
+    pub text: String,
+    /// Structured paragraph/list/quote/code blocks with formatted runs.
+    pub blocks: Vec<CellBlock>,
+    pub colspan: usize,
+    pub rowspan: usize,
+}
+
+impl Default for TableCell {
+    fn default() -> Self {
+        Self {
+            text: String::new(),
+            blocks: Vec::new(),
+            colspan: 1,
+            rowspan: 1,
+        }
+    }
+}
+
+fn plain_blocks(text: &str) -> Vec<CellBlock> {
+    if text.is_empty() {
+        return Vec::new();
+    }
+    vec![CellBlock::new(
+        CellBlockKind::Paragraph,
+        vec![InlineRun {
+            text: text.to_string(),
+            bold: false,
+            italic: false,
+            mono: false,
+        }],
+    )]
+}
+
+impl TableCell {
+    pub fn new(text: impl Into<String>) -> Self {
+        let text = text.into();
+        Self {
+            blocks: plain_blocks(&text),
+            text,
+            colspan: 1,
+            rowspan: 1,
+        }
+    }
+
+    pub fn spanning(text: impl Into<String>, colspan: usize, rowspan: usize) -> Self {
+        let text = text.into();
+        Self {
+            blocks: plain_blocks(&text),
+            text,
+            colspan: colspan.clamp(1, MAX_SPAN),
+            rowspan: rowspan.clamp(1, MAX_SPAN),
+        }
+    }
+
+    pub fn set_blocks(&mut self, blocks: Vec<CellBlock>) {
+        self.text = blocks
+            .iter()
+            .map(CellBlock::text)
+            .collect::<Vec<_>>()
+            .join("\n");
+        self.blocks = blocks;
+    }
+}
 
 /// A table recovered from the editor HTML.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -36,42 +101,6 @@ pub struct TableRow {
     pub cells: Vec<TableCell>,
 }
 
-/// One table cell with its HTML merge geometry.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TableCell {
-    pub text: String,
-    pub colspan: usize,
-    pub rowspan: usize,
-}
-
-impl Default for TableCell {
-    fn default() -> Self {
-        Self {
-            text: String::new(),
-            colspan: 1,
-            rowspan: 1,
-        }
-    }
-}
-
-impl TableCell {
-    pub fn new(text: impl Into<String>) -> Self {
-        Self {
-            text: text.into(),
-            colspan: 1,
-            rowspan: 1,
-        }
-    }
-
-    pub fn spanning(text: impl Into<String>, colspan: usize, rowspan: usize) -> Self {
-        Self {
-            text: text.into(),
-            colspan: colspan.clamp(1, MAX_SPAN),
-            rowspan: rowspan.clamp(1, MAX_SPAN),
-        }
-    }
-}
-
 impl Table {
     pub fn column_count(&self) -> usize {
         grid(self).columns
@@ -82,155 +111,11 @@ impl Table {
     }
 }
 
-/// One cell resolved to a column position in the table grid.
-struct PlacedCell<'a> {
-    cell: &'a TableCell,
-    column: usize,
-    colspan: usize,
-}
-
-/// Resolved grid: one entry per row with each cell's starting column/span.
-struct Grid<'a> {
-    columns: usize,
-    rows: Vec<Vec<PlacedCell<'a>>>,
-}
-
-/// Places cells on the grid, skipping columns occupied by a `rowspan` from a
-/// previous row so every cell keeps its authored column geometry.
-fn grid(table: &Table) -> Grid<'_> {
-    let row_count = table.rows.len();
-    let mut occupied: Vec<Vec<bool>> = vec![Vec::new(); row_count];
-    let mut rows: Vec<Vec<PlacedCell<'_>>> = Vec::with_capacity(row_count);
-    let mut columns = 0usize;
-
-    for (row_index, row) in table.rows.iter().enumerate() {
-        let mut column = 0usize;
-        let mut placed = Vec::with_capacity(row.cells.len());
-        for cell in &row.cells {
-            let colspan = cell.colspan.clamp(1, MAX_SPAN);
-            let rowspan = cell.rowspan.clamp(1, MAX_SPAN);
-            loop {
-                let blocked = occupied.get(row_index).is_some_and(|occupied_row| {
-                    (column..column.saturating_add(colspan))
-                        .any(|slot| occupied_row.get(slot).copied().unwrap_or(false))
-                });
-                if !blocked {
-                    break;
-                }
-                column += 1;
-            }
-            let end_column = column.saturating_add(colspan);
-            let end_row = row_index.saturating_add(rowspan).min(row_count);
-            for covered_row in occupied.iter_mut().take(end_row).skip(row_index) {
-                if covered_row.len() < end_column {
-                    covered_row.resize(end_column, false);
-                }
-                for covered_column in &mut covered_row[column..end_column] {
-                    *covered_column = true;
-                }
-            }
-            placed.push(PlacedCell {
-                cell,
-                column,
-                colspan,
-            });
-            column = end_column;
-            columns = columns.max(column);
-        }
-        if let Some(occupied_row) = occupied.get(row_index) {
-            columns = columns.max(occupied_row.len());
-        }
-        rows.push(placed);
-    }
-
-    Grid { columns, rows }
-}
-
-/// Column widths in points, proportional to the widest cell of each column.
-pub(crate) fn column_widths(table: &Table, total: f32) -> Vec<f32> {
-    let layout = grid(table);
-    let columns = layout.columns.max(1);
-    let mut weights = vec![1.0_f32; columns];
-    for row in &layout.rows {
-        for placed in row {
-            let span = placed.colspan.max(1) as f32;
-            let chars = placed.cell.text.chars().count() as f32;
-            let weight = (chars / span).clamp(4.0, 32.0);
-            let end = placed
-                .column
-                .saturating_add(placed.colspan)
-                .min(columns);
-            for slot in weights.iter_mut().take(end).skip(placed.column) {
-                *slot = slot.max(weight);
-            }
-        }
-    }
-    let minimum = MIN_COLUMN.min(total / columns as f32);
-    let remaining = (total - minimum * columns as f32).max(0.0);
-    let sum: f32 = weights.iter().sum::<f32>().max(1.0);
-    weights
-        .iter()
-        .map(|weight| minimum + remaining * weight / sum)
-        .collect()
-}
-
-/// Greedy word wrap of one cell into the lines that fit its column.
-///
-/// A single word wider than the column is broken between characters instead of
-/// overflowing the cell, so long unbroken content stays inside its merged cell
-/// and is never clipped.
-pub(crate) fn wrap_cell(text: &str, width: f32) -> Vec<String> {
-    wrap_cell_styled(text, width, false)
-}
-
-fn wrap_cell_styled(text: &str, width: f32, bold: bool) -> Vec<String> {
-    let available = (width - CELL_GAP).max(1.0);
-    let space_width = measure(" ", TABLE_SIZE, bold, false);
-    let mut lines: Vec<String> = Vec::new();
-    let mut line = String::new();
-    let mut line_width = 0.0;
-    for word in text.split_whitespace() {
-        let word_width = measure(word, TABLE_SIZE, bold, false);
-        if !line.is_empty() && line_width + space_width + word_width <= available {
-            line.push(' ');
-            line.push_str(word);
-            line_width += space_width + word_width;
-            continue;
-        }
-        if !line.is_empty() {
-            lines.push(std::mem::take(&mut line));
-            line_width = 0.0;
-        }
-        if word_width <= available {
-            line.push_str(word);
-            line_width = word_width;
-            continue;
-        }
-        for ch in word.chars() {
-            let mut buffer = [0_u8; 4];
-            let encoded = ch.encode_utf8(&mut buffer);
-            let char_width = measure(encoded, TABLE_SIZE, bold, false);
-            if !line.is_empty() && line_width + char_width > available {
-                lines.push(std::mem::take(&mut line));
-                line_width = 0.0;
-            }
-            line.push(ch);
-            line_width += char_width;
-        }
-    }
-    if !line.is_empty() {
-        lines.push(line);
-    }
-    if lines.is_empty() {
-        lines.push(String::new());
-    }
-    lines
-}
-
 /// A cell wrapped to its final column width, ready to draw on any page.
 struct LaidCell {
     x: f32,
-    lines: Vec<String>,
+    width: f32,
+    lines: Vec<CellLine>,
 }
 
 /// A row wrapped once, so continuation pages reuse the exact same geometry.
@@ -246,23 +131,23 @@ impl LaidRow {
     }
 }
 
-fn lay_row(row: &TableRow, placed: &[PlacedCell<'_>], widths: &[f32]) -> LaidRow {
+fn lay_row(row: &TableRow, placed: &[PlacedCell<'_>], widths: &[f32], margin: f32) -> LaidRow {
     let mut cells = Vec::with_capacity(placed.len());
     let mut line_count = 0usize;
     for item in placed {
-        let x = MARGIN + widths.iter().take(item.column).sum::<f32>();
+        let x = margin + widths.iter().take(item.column).sum::<f32>();
         let width = widths
             .iter()
             .skip(item.column)
             .take(item.colspan)
             .sum::<f32>();
-        let lines = if row.header {
-            wrap_cell_styled(&item.cell.text, width, true)
+        let lines = if item.cell.blocks.is_empty() && !item.cell.text.is_empty() {
+            wrap_cell_blocks(&plain_blocks(&item.cell.text), width, row.header)
         } else {
-            wrap_cell(&item.cell.text, width)
+            wrap_cell_blocks(&item.cell.blocks, width, row.header)
         };
         line_count = line_count.max(lines.len());
-        cells.push(LaidCell { x, lines });
+        cells.push(LaidCell { x, width, lines });
     }
     LaidRow {
         header: row.header,
@@ -273,18 +158,21 @@ fn lay_row(row: &TableRow, placed: &[PlacedCell<'_>], widths: &[f32]) -> LaidRow
 
 impl Layouter {
     /// Lays a table out at the current cursor, repeating its header rows on
-    /// every page it continues on and splitting oversized rows line by line.
+    /// every page it continues on, splitting oversized rows line by line and
+    /// keeping the designated header with the first body row.
     pub(crate) fn add_table(&mut self, table: &Table, block: usize) {
         let layout = grid(table);
         if layout.columns == 0 {
             return;
         }
-        let widths = column_widths(table, PAGE_WIDTH - MARGIN * 2.0);
+        let widths = column_widths(table, self.content_width());
         let laid: Vec<LaidRow> = table
             .rows
             .iter()
             .enumerate()
-            .map(|(index, row)| lay_row(row, &layout.rows[index], &widths))
+            .map(|(index, row)| {
+                lay_row(row, &layout.rows[index], &widths, self.content_left())
+            })
             .collect();
         let header_indices: Vec<usize> = laid
             .iter()
@@ -292,6 +180,25 @@ impl Layouter {
             .filter_map(|(index, row)| row.header.then_some(index))
             .collect();
         let body_height = self.content_top() - self.content_bottom();
+        let leading_headers = laid.iter().take_while(|row| row.header).count();
+        if leading_headers > 0 && !self.page_is_empty() {
+            let headers_height: f32 = laid
+                .iter()
+                .take(leading_headers)
+                .map(LaidRow::height)
+                .sum();
+            let first_body_height = laid.get(leading_headers).map(LaidRow::height).unwrap_or(0.0);
+            let needed = headers_height + first_body_height;
+            let pair_moves = laid.get(leading_headers).is_some()
+                && needed <= body_height
+                && self.cursor() - needed < self.content_bottom();
+            let header_alone =
+                self.cursor() - headers_height - self.content_bottom()
+                    < TABLE_LEADING + ROW_PADDING;
+            if pair_moves || header_alone {
+                self.start_page();
+            }
+        }
 
         for (index, row) in laid.iter().enumerate() {
             let headers: Vec<&LaidRow> = header_indices
@@ -338,7 +245,8 @@ impl Layouter {
 
     /// Draws one wrapped row. If it overflows the page, only the lines that
     /// fit are drawn and the remainder continues on the next page (with the
-    /// repeated headers), preserving every cell line at its column x.
+    /// repeated headers), preserving every cell line at its column x and
+    /// redrawing the cell borders on each slice.
     fn place_row(&mut self, row: &LaidRow, block: usize, headers: &[&LaidRow]) {
         let mut next_line = 0usize;
         while next_line < row.line_count {
@@ -355,10 +263,10 @@ impl Layouter {
             }
             let remaining = row.line_count - next_line;
             let take = remaining.min(available);
-            self.draw_row_slice(row, next_line, take, start_y, block);
+            let finished = next_line + take >= row.line_count;
+            self.draw_row_slice(row, next_line, take, start_y, block, finished);
             next_line += take;
             let mut cursor = start_y - take as f32 * TABLE_LEADING;
-            let finished = next_line >= row.line_count;
             if finished {
                 cursor -= ROW_PADDING;
             }
@@ -387,24 +295,42 @@ impl Layouter {
         count: usize,
         start_y: f32,
         block: usize,
+        finished: bool,
     ) {
+        let top = (start_y + TABLE_SIZE).min(self.content_top());
+        let border_height =
+            count as f32 * TABLE_LEADING + if finished { ROW_PADDING } else { 0.0 };
         for cell in &row.cells {
-            for offset in 0..count {
+            self.push_rule(Rule {
+                x: cell.x,
+                y: top - border_height,
+                width: cell.width,
+                height: border_height,
+                stroke: 0.5,
+            });
+        }
+        for offset in 0..count {
+            let y = start_y - offset as f32 * TABLE_LEADING;
+            for cell in &row.cells {
                 let Some(content) = cell.lines.get(start_line + offset) else {
                     continue;
                 };
-                let y = start_y - offset as f32 * TABLE_LEADING;
+                let segments = if content.segments.is_empty() {
+                    vec![Segment {
+                        text: String::new(),
+                        bold: row.header,
+                        italic: false,
+                        mono: false,
+                    }]
+                } else {
+                    content.segments.clone()
+                };
                 self.push_at(Line {
                     x: cell.x,
                     y,
                     size: TABLE_SIZE,
-                    segments: vec![Segment {
-                        text: content.clone(),
-                        bold: row.header,
-                        italic: false,
-                        mono: false,
-                    }],
-                    width: measure(content, TABLE_SIZE, row.header, false),
+                    width: content.width(),
+                    segments,
                     link: None,
                     tag: Some(if row.header { Tag::Th } else { Tag::Td }),
                     block,
@@ -417,3 +343,11 @@ impl Layouter {
 #[cfg(test)]
 #[path = "table_tests.rs"]
 mod table_tests;
+
+#[cfg(test)]
+#[path = "table_tests_more.rs"]
+mod table_tests_more;
+
+#[cfg(test)]
+#[path = "table_raster_tests.rs"]
+mod table_raster_tests;

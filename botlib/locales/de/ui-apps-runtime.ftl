@@ -179,6 +179,7 @@ project-load-status-cycle = Durch einen Abhängigkeitszyklus blockiert
 project-load-status-invalid = Vorschau nicht möglich
 project-load-preview-title = Temporäre Verschiebung
 project-load-milestone = Meilenstein
+project-load-contractual-milestone = Vertragsmeilenstein
 project-load-load-line = Überlastung an betroffenen Tagen
 project-load-violation = { $task } kann nicht am { $requested } beginnen: { $predecessor } endet am { $required }.
 project-load-snapped = Das Ziel ist kein Arbeitstag; der nächste Arbeitstag wurde verwendet.

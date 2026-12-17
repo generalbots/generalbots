@@ -208,6 +208,36 @@ fn sha256_hex(body: &[u8]) -> String {
     rendered
 }
 
+/// Decode only the JOSE header to learn which Plaid verification key id the
+/// delivery claims. The header is untrusted until signature verification.
+pub fn plaid_verification_key_id(header: Option<&str>) -> Result<String, PlaidWebhookError> {
+    let header = header
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or(PlaidWebhookError::MissingVerificationHeader)?;
+    let encoded_header = header
+        .split('.')
+        .next()
+        .filter(|part| !part.is_empty())
+        .ok_or(PlaidWebhookError::MalformedVerificationToken)?;
+    let token_header: Value = serde_json::from_slice(&decode_part(encoded_header)?)
+        .map_err(|_| PlaidWebhookError::MalformedVerificationToken)?;
+    let algorithm = token_header
+        .get("alg")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    if algorithm != "ES256" {
+        return Err(PlaidWebhookError::UnsupportedAlgorithm(algorithm.to_string()));
+    }
+    token_header
+        .get("kid")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .ok_or(PlaidWebhookError::MissingKeyId)
+}
+
 /// Validate the `Plaid-Verification` JWT claims and body digest, then run the
 /// supplied signature verifier over the signing input and decoded signature.
 pub fn verify_plaid_verification<F>(

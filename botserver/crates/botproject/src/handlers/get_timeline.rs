@@ -27,9 +27,13 @@ pub async fn delete_task(
     State(service): State<Arc<ProjectService>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(task_id): Path<Uuid>,
+    Query(query): Query<DeleteRevisionQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     require_task(&service, &user, task_id).await?;
-    match service.delete_task_durable(task_id).await {
+    match service
+        .delete_task_durable(task_id, query.base_revision)
+        .await
+    {
         Ok(true) => Ok(Json(serde_json::json!({ "success": true }))),
         Ok(false) => Err(not_found("Task not found")),
         Err(error) => Err(store_error(error)),
@@ -392,9 +396,13 @@ pub async fn delete_resource(
     State(service): State<Arc<ProjectService>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(resource_id): Path<Uuid>,
+    Query(query): Query<DeleteRevisionQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     require_resource(&service, &user, resource_id).await?;
-    match service.delete_resource_durable(resource_id, None).await {
+    match service
+        .delete_resource_durable(resource_id, query.base_revision)
+        .await
+    {
         Ok(true) => Ok(Json(serde_json::json!({ "success": true }))),
         Ok(false) => Err(not_found("Resource not found")),
         Err(error) => Err(store_error(error)),

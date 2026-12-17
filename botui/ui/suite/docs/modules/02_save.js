@@ -179,7 +179,9 @@ function docsResolveContent(value) {
 // cached page or a Node harness that only loads this file keeps the historical
 // single-request behaviour instead of crashing on a missing global.
 function docsLegacySave(docId, entry, localBody, url) {
-  var payload = JSON.stringify({ id: docId, content: localBody, title: entry.title });
+  var payloadBody = { id: docId, content: localBody, title: entry.title };
+  if (entry && entry.allowRegenerate === true) payloadBody.allow_regenerate = true;
+  var payload = JSON.stringify(payloadBody);
   return docsWriteRequest(url, {
     method: "POST",
     keepalive: document.hidden && new Blob([payload]).size < 60000,
@@ -196,6 +198,26 @@ function docsLegacySave(docId, entry, localBody, url) {
   }).then(function (saved) {
     return { saved: saved, body: localBody, prepared: { expectedVersion: entry.baseVersion } };
   });
+}
+
+// #4210 — a table style/structure refusal may offer the explicit
+// allow_regenerate opt-in as a clearly described rebuilt copy. The opened
+// Drive file is never replaced unless the user chooses this action.
+function docsSaveRebuildAction(saved, docId, body, entry) {
+  if (!saved || saved.fidelity !== "model_only") return null;
+  if (saved.fidelity_reason !== "doc_save_fidelity_refused") return null;
+  if (!saved.untouched_source || !entry) return null;
+  return {
+    key: "office-save-rebuild-copy-action",
+    fallback: "Save a rebuilt copy",
+    detailKey: "office-save-rebuild-copy-detail",
+    detail: "The opened Drive file will be rebuilt from the editor text; unsupported table formatting will not be preserved.",
+    onClick: function () {
+      if (!entry || typeof scheduleSave !== "function") return;
+      entry.allowRegenerate = true;
+      scheduleSave(docId, body, entry.title);
+    }
+  };
 }
 
 function scheduleSaveArticle(article, title) {
@@ -267,6 +289,7 @@ function scheduleSave(id, content) {
         var saved = result.saved;
         body = result.body;
         if (!saved || saved.success !== true || saved.id !== docId) throw new Error("Save refused");
+        if (entry.allowRegenerate) entry.allowRegenerate = false;
         if (entry.next) return;
         // #3710 — a conditional write refuses a stale base with a 409, which
         // docsSendSave merges and retries. A server that predates the
@@ -346,6 +369,11 @@ function scheduleSave(id, content) {
         entry.sourceUnchanged = degraded;
         if (active() && window.GBOfficeSaveNotice) {
           window.GBOfficeSaveNotice.show(saved, { app: "docs", dedupe: true });
+          var rebuildAction = docsSaveRebuildAction(saved, docId, body, entry);
+          if (rebuildAction && window.GBDocsRebuildOffer &&
+              typeof window.GBDocsRebuildOffer.render === "function") {
+            window.GBDocsRebuildOffer.render(saved, rebuildAction);
+          }
         }
         if (window.GBOfficeOutcome) {
           degraded = degraded || window.GBOfficeOutcome.isDegraded(window.GBOfficeOutcome.normalize(saved));
@@ -387,6 +415,7 @@ function scheduleSave(id, content) {
         }
       })
       .catch(function (err) {
+        if (entry.allowRegenerate) entry.allowRegenerate = false;
         if (entry.next) return;
         entry.failed = true;
         var failedBody = err && err.body !== undefined ? err.body : body;

@@ -180,7 +180,7 @@ pub async fn remove(
     let connection_uuid = parse_connection_id(&connection_id)?;
     let scope = resolve_scope(&state.pool, &user, bot_uuid)?;
 
-    let (vault_path, provider_slug) = {
+    let (vault_path, provider_slug, configuration) = {
         let mut conn = state.pool.get()?;
         let stored = repository::get(&mut conn, &scope, connection_uuid)?
             .ok_or(IntegrationError::NotFound)?;
@@ -197,8 +197,17 @@ pub async fn remove(
                 "reason": "deleted by owner",
             }),
         );
-        (stored.vault_path, stored.provider_slug)
+        (stored.vault_path, stored.provider_slug, stored.configuration)
     };
+    if provider_slug.eq_ignore_ascii_case("plaid") {
+        let _ = crate::plaid_http::revoke_plaid_item(
+            &state,
+            &vault_path,
+            &configuration,
+            connection_uuid,
+        )
+        .await;
+    }
 
     let deleted = {
         let mut conn = state.pool.get()?;

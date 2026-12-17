@@ -221,3 +221,71 @@ fn reply_and_escalation_catalog_keys_exist_in_all_ten_locales() {
         }
     }
 }
+
+#[test]
+fn offline_pt_br_and_en_timeline_uses_fake_clock_two_owners_and_captured_sink() {
+    let lib = repo_file("botserver/crates/bottasks/src/lib.rs");
+    for needle in [
+        "#[cfg(test)]\nmod deadline_reply_actions;",
+        "#[cfg(test)]\nmod deadline_reply_dispatch;",
+        "#[cfg(test)]\nmod deadline_reply_timeline_fixture;",
+        "#[cfg(test)]\nmod deadline_reply_timeline_tests;",
+    ] {
+        assert_contains(&lib, needle, "offline reply timeline fixture modules are wired");
+    }
+    let delivery = repo_file("botserver/crates/bottasks/src/deadline_delivery.rs");
+    for needle in [
+        "pub(crate) trait NotificationSink",
+        "pub(crate) struct UserNotificationSink",
+        "impl NotificationSink for UserNotificationSink",
+        "pub(crate) struct NotificationDraft",
+        "pub(crate) fn render_reminder_notification(",
+        "pub(crate) fn render_escalation_sections(",
+        "let mut sink = UserNotificationSink { conn: &mut *conn };",
+        "sink.deliver(&draft)?",
+    ] {
+        assert_contains(&delivery, needle, "injectable notification sink seam");
+    }
+    let fixture = repo_file("botserver/crates/bottasks/src/deadline_reply_timeline_fixture.rs");
+    for needle in [
+        "pub(crate) struct FakeClock",
+        "pub(crate) struct CapturedNotificationSink",
+        "impl NotificationSink for CapturedNotificationSink",
+        "pub(crate) struct TimelineWorld",
+        "pub(crate) fn run_worker(&mut self, worker: &str, now: DateTime<Utc>, sink: &mut CapturedNotificationSink)",
+        "pub(crate) fn reconcile(&mut self, now: DateTime<Utc>)",
+    ] {
+        assert_contains(&fixture, needle, "deterministic fake-clock and captured-sink fixture");
+    }
+    let actions = repo_file("botserver/crates/bottasks/src/deadline_reply_actions.rs");
+    for needle in [
+        "pub(crate) fn submit_reply(",
+        "pub(crate) fn review_eta(",
+        "pub(crate) fn clear_dependency(",
+        "pub(crate) fn reopen_task(",
+        "proposed_eta",
+        "task.blocker",
+        "former_owner",
+        "reminder_expired",
+        "task_closed",
+    ] {
+        assert_contains(&actions, needle, "reply, blocker, ETA and reopen timeline actions");
+    }
+    let tests = repo_file("botserver/crates/bottasks/src/deadline_reply_timeline_tests.rs");
+    for needle in [
+        "fn timeline_in_portuguese_and_english_uses_fake_clock_two_owners_and_captured_sink()",
+        "for locale in [\"pt-BR\", \"en\"]",
+        "CapturedNotificationSink::default()",
+        "Lembrete de prazo da tarefa",
+        "Task deadline reminder",
+        "Última resposta do responsável",
+        "Last owner reply",
+        "reply before escalation cancels the send",
+        "sink.fail_next = true",
+        "assert_eq!(world.task(task_id).response_at, response_before_failure);",
+        "next scheduled action after reopen",
+        ".all(|notice| notice.recipient == owner || notice.recipient == lead));",
+    ] {
+        assert_contains(&tests, needle, "Portuguese and English offline timeline regression");
+    }
+}

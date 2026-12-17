@@ -290,6 +290,20 @@ pub async fn export_project(
                 None,
             ));
         }
+        "milestone-report" | "executive-milestone-report" => {
+            let report = crate::milestone_report::build_executive_milestone_report(
+                &project, &tasks,
+            );
+            let body = crate::milestone_report::export_executive_milestone_report_markdown(
+                &report,
+            );
+            return Ok(download_response(
+                "text/markdown; charset=utf-8",
+                &format!("{base}-milestone-report.md"),
+                body,
+                Some(("x-gb-export-format", "project-executive-milestone-report")),
+            ));
+        }
         "json" => {
             let body = export::export_json(&project, &tasks);
             return Ok(download_response(
@@ -349,7 +363,7 @@ pub async fn export_project(
             ));
         }
         _ => Err(bad_request(
-            "Unsupported export format (use xml, csv, json, handover, earned-value-snapshot, or capabilities; native mpp requires a verified writer)",
+            "Unsupported export format (use xml, csv, json, handover, milestone-report, earned-value-snapshot, or capabilities; native mpp requires a verified writer)",
         )),
     }
 }

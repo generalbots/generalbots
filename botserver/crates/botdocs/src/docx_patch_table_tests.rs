@@ -194,6 +194,27 @@ fn added_empty_row_is_refused_even_with_a_paragraph_edit() -> Result<(), String>
 }
 
 #[test]
+fn added_populated_row_is_refused_even_with_a_paragraph_edit() -> Result<(), String> {
+    let (xml, _) = table_document();
+    let model = vec!["Before".to_string(), "Header edited".to_string(), "After".to_string()];
+    let html = matching_html().replace(
+        "</tbody></table>",
+        &format!(
+            r#"<tr><td style="{}"><p>Populated row</p></td></tr></tbody></table>"#,
+            CELL_STYLE
+        ),
+    );
+    let (patched, report) = patch_document_xml_with_content(&xml, &model, Some(&html));
+    assert!(patched.is_none(), "an added populated row must refuse the whole patch");
+    assert_eq!(
+        report.warnings,
+        vec![DocxPatchWarning::TableStructureChange { table: 0 }]
+    );
+    assert_eq!(report.warning_codes(), "table_structure_change");
+    Ok(())
+}
+
+#[test]
 fn changed_empty_cell_shape_is_refused() -> Result<(), String> {
     let (xml, model) = table_document();
     let html = matching_html().replace(
@@ -336,7 +357,7 @@ fn imported_word_table_cell_edit_patches_and_keeps_table_properties() -> Result<
 }
 
 #[test]
-fn imported_word_table_style_edit_is_refused() -> Result<(), String> {
+fn imported_word_table_style_edit_patches_tblpr_and_keeps_cells() -> Result<(), String> {
     let (original, html) = imported_table_package()?;
     let edited_html = html.replace(
         r#"class="docs-table"#,
@@ -346,27 +367,45 @@ fn imported_word_table_style_edit_is_refused() -> Result<(), String> {
     let model = crate::storage_core::html_to_paragraphs(&edited_html);
     let outcome = patch_docx_with_content(&original, &model, &edited_html)
         .map_err(|error| error.code().to_string())?;
-    assert!(!outcome.patched());
-    assert_eq!(
-        outcome.report.warnings,
-        vec![DocxPatchWarning::TableStyleChange { table: 0 }]
+    assert!(
+        outcome.report.warnings.is_empty(),
+        "style edit must patch: {}",
+        outcome.report.warning_codes()
     );
+    let bytes = outcome.bytes.ok_or("style edit must produce bytes")?;
+    let saved_xml = crate::ooxml::main_document_xml(&bytes)
+        .map_err(|error| format!("read saved xml: {error}"))?;
+    assert!(saved_xml.contains("<w:tblBorders>"), "table borders written: {saved_xml}");
+    assert!(saved_xml.contains("4472C4"), "accent border colour written");
+    assert!(saved_xml.contains("TableGrid"), "existing table style kept");
+    assert!(saved_xml.contains("D9E2F3"), "untouched cell shading kept");
+    assert!(saved_xml.contains("gridSpan"), "merged cell kept");
+    assert!(saved_xml.contains("tblHeader"), "repeating header kept");
+    assert!(saved_xml.contains("<w:t>Header</w:t>"), "cell text untouched");
     Ok(())
 }
 
 #[test]
-fn imported_word_table_cell_format_edit_is_refused() -> Result<(), String> {
+fn imported_word_table_cell_format_edit_patches_only_the_edited_cell() -> Result<(), String> {
     let (original, html) = imported_table_package()?;
     let edited_html = html.replacen("D9E2F3", "123456", 1);
     assert_ne!(edited_html, html, "fixture carries the imported cell fill");
     let model = crate::storage_core::html_to_paragraphs(&edited_html);
     let outcome = patch_docx_with_content(&original, &model, &edited_html)
         .map_err(|error| error.code().to_string())?;
-    assert!(!outcome.patched(), "a cell fill edit must not be silently dropped");
-    assert_eq!(
-        outcome.report.warnings,
-        vec![DocxPatchWarning::TableStyleChange { table: 0 }]
+    assert!(
+        outcome.report.warnings.is_empty(),
+        "cell fill edit must patch: {}",
+        outcome.report.warning_codes()
     );
+    let bytes = outcome.bytes.ok_or("cell fill edit must produce bytes")?;
+    let saved_xml = crate::ooxml::main_document_xml(&bytes)
+        .map_err(|error| format!("read saved xml: {error}"))?;
+    assert!(saved_xml.contains(r#"w:fill="123456""#), "new fill written: {saved_xml}");
+    assert!(!saved_xml.contains("D9E2F3"), "old direct fill replaced");
+    assert!(saved_xml.contains("TableGrid"), "table style kept");
+    assert!(saved_xml.contains("gridSpan"), "merged cell kept");
+    assert!(saved_xml.contains("tblHeader"), "repeating header kept");
     Ok(())
 }
 
@@ -392,11 +431,11 @@ fn package_patch_refuses_table_style_and_keeps_original_bytes() -> Result<(), St
     let original = package(&xml)?;
     let html = matching_html().replace(
         r#"class="docs-table""#,
-        r#"class="docs-table docs-tbl-style-accent""#,
+        r#"class="docs-table docs-tbl-style-unsupported""#,
     );
     let outcome = patch_docx_with_content(&original, &model, &html)
         .map_err(|error| error.code().to_string())?;
-    assert!(!outcome.patched(), "a table style edit must be refused");
+    assert!(!outcome.patched(), "an unsupported table style edit must be refused");
     assert_eq!(
         outcome.report.warnings,
         vec![DocxPatchWarning::TableStyleChange { table: 0 }]

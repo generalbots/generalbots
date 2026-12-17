@@ -911,6 +911,7 @@ project-load-status-cycle = 종속성 순환으로 차단됨
 project-load-status-invalid = 미리보기할 수 없습니다
 project-load-preview-title = 임시 이동
 project-load-milestone = 마일스톤
+project-load-contractual-milestone = 계약 마일스톤
 project-load-load-line = 영향받는 날의 초과 부하
 project-load-violation = { $task }은(는) { $requested }에 시작할 수 없습니다: { $predecessor }은(는) { $required }에 종료됩니다.
 project-load-snapped = 대상 날짜가 근무일이 아닙니다. 가장 가까운 근무일을 사용했습니다.

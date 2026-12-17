@@ -1,6 +1,5 @@
 use super::*;
 use crate::invoice_money::{calculate_invoice, InvoiceLineNumbers};
-use diesel::OptionalExtension;
 
 pub async fn record_payment(
     State(state): State<Arc<BillingApiState>>,
@@ -34,6 +33,10 @@ pub async fn record_payment(
                 "has_reference": payment.payment_reference.is_some(),
             });
             let operation_id = format!("manual-payment:{}", payment.id);
+            // A manual payment has no source statement import run; linking a
+            // statement entry later writes a separate evidence trace that
+            // carries the source connection and import run.
+            let source_import_run: Option<&str> = None;
             crate::receipt_trace::ensure_schema(tx)?;
             crate::receipt_trace::append_trace(
                 tx,
@@ -51,7 +54,7 @@ pub async fn record_payment(
                     payment_id: Some(payment.id),
                     invoice_id: payment.invoice_id,
                     source_transaction_id: None,
-                    import_run_id: None,
+                    import_run_id: source_import_run,
                     consent_connection_id: None,
                     account_masked: None,
                     reviewer_id: Some(context.actor.as_str()),
@@ -175,10 +178,18 @@ pub async fn get_payment_trace(
                 "payment_id": row.payment_id,
                 "invoice_id": row.invoice_id,
                 "source_transaction_id": row.source_transaction_id,
+                "import_run_id": row.import_run_id,
+                "consent_connection_id": row.consent_connection_id,
+                "account_masked": row.account_masked,
+                "reviewer_id": row.reviewer_id,
+                "reviewer_decision": row.reviewer_decision,
                 "currency": row.currency,
                 "amount": row.amount.to_string(),
                 "before_amount": row.before_amount.as_ref().map(|value| value.to_string()),
                 "after_amount": row.after_amount.as_ref().map(|value| value.to_string()),
+                "booking_date": row.booking_date.map(|value| value.to_string()),
+                "payment_date": row.payment_date.map(|value| value.to_string()),
+                "invoice_date": row.invoice_date.map(|value| value.to_string()),
                 "reversal_of_payment_id": row.reversal_of_payment_id,
                 "erp_entry_id": row.erp_entry_id,
                 "erp_projection": erp_projection,

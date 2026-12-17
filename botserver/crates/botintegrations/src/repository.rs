@@ -160,6 +160,35 @@ pub fn update_oauth_grant(
     Ok(affected > 0)
 }
 
+/// Updates one capability flag in the stored connection configuration without
+/// touching credentials, consent evidence or imported financial records.
+pub fn set_configuration_flag(
+    conn: &mut PgConnection,
+    scope: &ConnectionScope,
+    connection_id: Uuid,
+    key: &str,
+    value: &serde_json::Value,
+) -> Result<bool, IntegrationError> {
+    let affected = diesel::sql_query(
+        "UPDATE integration_connections \
+         SET configuration = (CASE WHEN jsonb_typeof(configuration) = 'object' \
+                                   THEN configuration ELSE '{}'::jsonb END) \
+             || jsonb_build_object($5::text, $6::jsonb), \
+             updated_at = NOW() \
+         WHERE id = $7 AND org_id = $1 AND branch_id = $2 AND bot_id = $3 \
+           AND owner_user_id = $4",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.bot_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.owner_user_id())
+    .bind::<diesel::sql_types::Text, _>(key)
+    .bind::<diesel::sql_types::Jsonb, _>(value)
+    .bind::<diesel::sql_types::Uuid, _>(connection_id)
+    .execute(conn)?;
+    Ok(affected > 0)
+}
+
 pub fn insert(
     conn: &mut PgConnection,
     scope: &ConnectionScope,

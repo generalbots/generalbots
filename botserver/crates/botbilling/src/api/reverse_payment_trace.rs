@@ -45,6 +45,10 @@ struct TraceLinkRow {
     source_transaction_id: Option<Uuid>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
     consent_connection_id: Option<Uuid>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    import_run_id: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    account_masked: Option<String>,
 }
 
 pub async fn reverse_payment_with_trace(
@@ -112,7 +116,8 @@ pub async fn reverse_payment_with_trace(
             };
             crate::receipt_trace::ensure_schema(tx)?;
             let prior: Option<TraceLinkRow> = diesel::sql_query(
-                "SELECT source_transaction_id, consent_connection_id FROM billing_receipt_traces \
+                "SELECT source_transaction_id, consent_connection_id, import_run_id, account_masked \
+                 FROM billing_receipt_traces \
                  WHERE branch_id = $1 AND payment_id = $2 \
                  ORDER BY event_time DESC, id DESC LIMIT 1",
             )
@@ -147,9 +152,9 @@ pub async fn reverse_payment_with_trace(
                     payment_id: Some(reversal.payment_id),
                     invoice_id: reversal.invoice_id,
                     source_transaction_id: prior.as_ref().and_then(|row| row.source_transaction_id),
-                    import_run_id: None,
+                    import_run_id: prior.as_ref().and_then(|row| row.import_run_id.as_deref()),
                     consent_connection_id: prior.as_ref().and_then(|row| row.consent_connection_id),
-                    account_masked: None,
+                    account_masked: prior.as_ref().and_then(|row| row.account_masked.as_deref()),
                     reviewer_id: Some(actor),
                     reviewer_decision: Some("reversed"),
                     reviewed_at: Some(reversal.created_at),

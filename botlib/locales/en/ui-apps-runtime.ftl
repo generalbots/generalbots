@@ -295,6 +295,7 @@ project-load-status-cycle = Blocked by a dependency cycle
 project-load-status-invalid = Cannot preview
 project-load-preview-title = Temporary move
 project-load-milestone = Milestone
+project-load-contractual-milestone = Contractual milestone
 project-load-load-line = Overload on affected days
 project-load-violation = { $task } cannot start on { $requested }: { $predecessor } finishes on { $required }.
 project-load-snapped = The target is not a working day; the nearest working day was used.

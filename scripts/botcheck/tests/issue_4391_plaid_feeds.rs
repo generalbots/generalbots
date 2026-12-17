@@ -33,6 +33,23 @@ const PLAID_KEYS: [&str; 18] = [
     "integrations-banking-checklist-title",
     "integrations-banking-plaid-coverage",
     "integrations-banking-account-separate",
+    "integrations-banking-plaid-panel-title",
+    "integrations-banking-plaid-country",
+    "integrations-banking-plaid-institution-id",
+    "integrations-banking-plaid-institution-name",
+    "integrations-banking-plaid-granted-accounts",
+    "integrations-banking-plaid-accounts",
+    "integrations-banking-plaid-business",
+    "integrations-banking-plaid-transactions-product",
+    "integrations-banking-plaid-public-token",
+    "integrations-banking-plaid-check-eligibility",
+    "integrations-banking-plaid-link",
+    "integrations-banking-plaid-exchange",
+    "integrations-banking-plaid-sync",
+    "integrations-banking-plaid-disconnect",
+    "integrations-banking-plaid-ready",
+    "integrations-banking-plaid-not-ready",
+    "integrations-banking-plaid-sync-result",
 ];
 
 fn root() -> PathBuf {
@@ -78,6 +95,8 @@ fn plaid_provider_is_wired_once_into_catalog_registry_and_modules() {
         "/banking/plaid/eligibility",
         "/banking/plaid/link-token",
         "/banking/plaid/exchange",
+        "/banking/plaid/sync",
+        "/banking/plaid/disconnect",
         "/api/integrations/plaid/webhook",
     ] {
         contains(&routes, route, "Plaid route mounted");
@@ -87,6 +106,8 @@ fn plaid_provider_is_wired_once_into_catalog_registry_and_modules() {
         "/integration-connections/:connection_id/banking/plaid/eligibility",
         "/integration-connections/:connection_id/banking/plaid/link-token",
         "/integration-connections/:connection_id/banking/plaid/exchange",
+        "/integration-connections/:connection_id/banking/plaid/sync",
+        "/integration-connections/:connection_id/banking/plaid/disconnect",
         "/api/integrations/plaid/webhook",
     ] {
         contains(&inventory, route, "Plaid route inventoried");
@@ -213,6 +234,8 @@ fn plaid_sync_keeps_item_cursor_grants_atomic_restart_and_replay() {
 fn plaid_notifications_are_verified_deduplicated_and_coalesced() {
     let webhook = read("botserver/crates/botintegrations/src/providers/plaid/webhook.rs");
     let handlers = read("botserver/crates/botintegrations/src/plaid_handlers.rs");
+    let webhook_handler = read("botserver/crates/botintegrations/src/plaid_webhook_handler.rs");
+    let webhook_key = read("botserver/crates/botintegrations/src/providers/plaid/webhook_key.rs");
     contains(&webhook, "PLAID_VERIFICATION_HEADER: &str = \"plaid-verification\"", "Plaid verification header");
     contains(&webhook, "algorithm != \"ES256\"", "algorithm pinned");
     contains(&webhook, "request_body_sha256", "body digest claim");
@@ -226,8 +249,17 @@ fn plaid_notifications_are_verified_deduplicated_and_coalesced() {
     contains(&webhook, "ReauthorizationRequired", "item error requires reauth");
     contains(&webhook, "ProductUnavailable", "product unavailable classified");
     contains(&webhook, "writes financial events", "notification does not advance checkpoint");
-    contains(&handlers, "verify_plaid_verification", "webhook handler verifies deliveries");
-    contains(&handlers, "Plaid webhook verification failed", "unverified delivery fails closed");
+    contains(&webhook_handler, "verify_plaid_verification", "webhook handler verifies deliveries");
+    contains(&webhook_handler, "Plaid webhook verification failed", "unverified delivery fails closed");
+    contains(&webhook_handler, "parse_plaid_notification", "webhook parses verified notification");
+    contains(&webhook_handler, "state.plaid_refresh", "refresh queue wired into integration state");
+    contains(&webhook_handler, "queue.enqueue", "notification coalesced in queue");
+    contains(&webhook_handler, "banking_feed_events", "notification replay deduplicated durably");
+    contains(&webhook_handler, "fetch_webhook_verification_key", "pinned verification key fetched");
+    contains(&webhook_handler, "verify_webhook_signature", "ES256 signature verified");
+    contains(&webhook_key, "ECDSA_P256_SHA256_FIXED", "P-256 fixed signature verifier");
+    contains(&webhook_key, "/webhook_verification_key/get", "verification key endpoint allowlisted");
+    contains(&handlers, "crate::plaid_webhook_handler::handle_webhook", "webhook route delegates to verified handler");
 }
 
 #[test]
@@ -252,6 +284,21 @@ fn plaid_errors_and_ui_states_are_actionable_and_localized() {
     contains(&source_js, "role=\"status\" aria-live=\"polite\"", "status announced");
     contains(&source_js, "integrations-banking-ineligible", "actionable ineligible reason localized");
     contains(&source_js, "integrations-banking-reauth-required", "reauth reason localized");
+    let plaid_js = read("botui/ui/suite/integrations/modules/03g_banking_plaid.js");
+    for needle in [
+        "/eligibility",
+        "/link-token",
+        "/exchange",
+        "/sync",
+        "/disconnect",
+        "data-plaid-status",
+        "role=\"status\" aria-live=\"polite\"",
+        "integrations-banking-plaid-sync-result",
+    ] {
+        contains(&plaid_js, needle, "Plaid UI action wired");
+    }
+    let integrations_html = read("botui/ui/suite/integrations/integrations.html");
+    contains(&integrations_html, "03g_banking_plaid.js", "Plaid UI module loaded");
     let details_js = read("botui/ui/suite/integrations/modules/03_details_fields.js");
     contains(&details_js, "renderBankingEligibility", "provider detail shows eligibility");
     contains(&details_js, "integrations-banking-plaid-coverage", "Plaid coverage is dynamic and localized");
@@ -276,6 +323,86 @@ fn plaid_errors_and_ui_states_are_actionable_and_localized() {
     }
 }
 
+#[test]
+fn plaid_sync_disconnect_fixtures_and_behavioral_tests_are_wired() {
+    let feed = read("botserver/crates/botintegrations/src/plaid_feed_handlers.rs");
+    for needle in [
+        "load_ledger",
+        "fetch_transactions_page",
+        "drain_pages_async",
+        "PlaidError::MutationDuringPagination",
+        "stage_plaid_sync_pages",
+        "persist_staged_import",
+        "plaid_sync_contexts",
+        "consent_revoked_before_commit",
+        "record_run_failure",
+        "take_pending",
+        "plaid_notification_run_id",
+        "PLAID_PROVIDER",
+    ] {
+        contains(&feed, needle, "Plaid sync runtime wiring");
+    }
+    let http = read("botserver/crates/botintegrations/src/plaid_http.rs");
+    contains(&http, "load_plaid_connection_for_item", "webhook item lookup wired");
+    contains(&http, "revoke_plaid_item", "provider item removal helper");
+    let disconnect = read("botserver/crates/botintegrations/src/plaid_disconnect.rs");
+    contains(&disconnect, "revoke_plaid_item", "disconnect calls /item/remove helper");
+    contains(&disconnect, "banking_consent_flow::revoke", "disconnect revokes local grant");
+    let connections = read("botserver/crates/botintegrations/src/handlers_connections.rs");
+    contains(&connections, "revoke_plaid_item", "connection delete removes Plaid Item");
+    let providers = read("botserver/crates/botintegrations/src/banking_providers.rs");
+    contains(&providers, "ensure_default_adapters", "default feed adapters registered");
+    contains(&providers, "PlaidFeedAdapter", "Plaid BankFeedProvider registered");
+    let feed_adapter = read("botserver/crates/botintegrations/src/providers/plaid/feed.rs");
+    contains(&feed_adapter, "impl BankFeedProvider for PlaidFeedAdapter", "Plaid BankFeedProvider impl");
+    contains(&feed_adapter, "allowed_accounts", "adapter enforces account grants");
+    let tests = read("botserver/crates/botintegrations/src/plaid_tests.rs");
+    let sync_tests = read("botserver/crates/botintegrations/src/plaid_tests/sync.rs");
+    for needle in [
+        "us_and_canadian_examples_keep_identity_separate_and_report_exact_limits",
+        "notifications_are_deduplicated_coalesced_and_verification_checks_digest_and_freshness",
+        "verify_plaid_verification",
+    ] {
+        contains(&tests, needle, "Plaid behavioral test present");
+    }
+    for needle in [
+        "interruption_and_mutation_between_pages_recover_to_clean_run_and_replay_is_idempotent",
+        "pending_to_posted_yields_one_credit_and_corrections_require_review_preserving_history",
+        "reauthorize_with_fewer_grants_excludes_accounts_from_future_refreshes",
+        "correction_review_required",
+        "eligible_receipt_credits",
+    ] {
+        contains(&sync_tests, needle, "Plaid sync behavioral test present");
+    }
+    let base = "scripts/botcheck/tests/fixtures/issue_4391/";
+    for file in [
+        "us_institution.json",
+        "ca_institution.json",
+        "unsupported_business_institution.json",
+        "missing_transactions_institution.json",
+        "accounts.json",
+        "sync_pages.json",
+        "webhook_sync_updates.json",
+        "webhook_item_error.json",
+        "webhook_product_unavailable.json",
+    ] {
+        let fixture = read(&format!("{base}{file}"));
+        assert!(!fixture.trim().is_empty(), "empty Plaid fixture {file}");
+    }
+    let accounts = read(&format!("{base}accounts.json"));
+    contains(&accounts, "acc_us_checking_1", "controlled US account");
+    contains(&accounts, "\"USD\"", "US currency");
+    contains(&accounts, "acc_ca_checking_1", "controlled Canadian account");
+    contains(&accounts, "\"CAD\"", "Canadian currency");
+    contains(&accounts, "ins_controlled_us", "US institution identity");
+    contains(&accounts, "ins_controlled_ca", "Canadian institution identity");
+    let sync_pages = read(&format!("{base}sync_pages.json"));
+    contains(&sync_pages, "tx-pending-credit", "pending fixture row");
+    contains(&sync_pages, "tx-posted-credit", "posted supersession fixture");
+    contains(&sync_pages, "pending_transaction_id", "pending reference fixture");
+    contains(&sync_pages, "\"removed\"", "removed event fixture");
+}
+
 fn subtle_sanitized(client: &str) {
     contains(client, "secrets and raw account numbers never enter outcomes", "sanitized client");
     contains(client, "normalized.masked_account", "masked account output");
@@ -298,6 +425,15 @@ fn plaid_owned_files_stay_under_the_450_line_limit() {
         "botserver/crates/botintegrations/src/providers/plaid/eligibility.rs",
         "botserver/crates/botintegrations/src/providers/plaid/sync.rs",
         "botserver/crates/botintegrations/src/providers/plaid/webhook.rs",
+        "botserver/crates/botintegrations/src/providers/plaid/feed.rs",
+        "botserver/crates/botintegrations/src/providers/plaid/webhook_key.rs",
+        "botserver/crates/botintegrations/src/plaid_http.rs",
+        "botserver/crates/botintegrations/src/plaid_feed_handlers.rs",
+        "botserver/crates/botintegrations/src/plaid_disconnect.rs",
+        "botserver/crates/botintegrations/src/plaid_webhook_handler.rs",
+        "botserver/crates/botintegrations/src/plaid_tests.rs",
+        "botserver/crates/botintegrations/src/plaid_tests/sync.rs",
+        "botui/ui/suite/integrations/modules/03g_banking_plaid.js",
     ] {
         let count = line_count(&read(path));
         assert!(count <= 450, "{path} has {count} lines (limit 450)");

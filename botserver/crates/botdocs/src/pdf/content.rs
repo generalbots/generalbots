@@ -4,7 +4,7 @@
 //! the sequence of `(tag, block, mcid)` is returned so [`super::structure`] can
 //! build the structure tree that makes the file a tagged PDF.
 
-use super::model::{Line, Page, PlacedImage, Tag, MARGIN, PAGE_HEIGHT, PAGE_WIDTH};
+use super::model::{Line, Page, PlacedImage, Tag};
 use super::text::{measure, pdf_escape};
 
 /// One marked-content run on a page; its index is the `MCID`.
@@ -107,6 +107,15 @@ pub(crate) fn build(page: &Page) -> PageContent {
     let draws = collect(&page.lines, &page.images);
     let mut image_index = 0_usize;
 
+    // Cell borders paint behind the text and are redrawn for every table
+    // continuation slice so borders survive page breaks (#4209).
+    for rule in &page.rules {
+        ops.push_str(&format!(
+            "q {:.2} w 0.5 G {:.1} {:.1} {:.1} {:.1} re S Q\n",
+            rule.stroke, rule.x, rule.y, rule.width, rule.height
+        ));
+    }
+
     for draw in draws {
         match draw.item {
             Item::Lines { lines, tag, block } => {
@@ -167,15 +176,22 @@ pub(crate) fn build(page: &Page) -> PageContent {
     // Repeating header/footer zones are pagination artifacts, not content:
     // they stay outside the structure tree.
     if !page.header.trim().is_empty() {
-        draw_simple_text(&mut ops, &page.header, MARGIN, PAGE_HEIGHT - MARGIN + 2.0, 9.0, "F1");
+        draw_simple_text(
+            &mut ops,
+            &page.header,
+            page.margin,
+            page.height - page.margin + 2.0,
+            9.0,
+            "F1",
+        );
     }
     if !page.footer.trim().is_empty() {
-        draw_simple_text(&mut ops, &page.footer, MARGIN, MARGIN - 14.0, 9.0, "F1");
+        draw_simple_text(&mut ops, &page.footer, page.margin, page.margin - 14.0, 9.0, "F1");
     } else if page.page_no > 0 {
         let label = format!("{} / {}", page.page_no, page.page_count.max(1));
         let width = measure(&label, 9.0, false, false);
-        let x = (PAGE_WIDTH - width) / 2.0;
-        draw_simple_text(&mut ops, &label, x, MARGIN - 14.0, 9.0, "F1");
+        let x = (page.width - width) / 2.0;
+        draw_simple_text(&mut ops, &label, x, page.margin - 14.0, 9.0, "F1");
     }
 
     PageContent {

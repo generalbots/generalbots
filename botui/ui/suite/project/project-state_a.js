@@ -55,6 +55,7 @@ function projectAlert(message, title) {
 
 var currentProjectId = null;
 var currentProjectData = null;
+var currentContractualMilestoneId = null;
 var projectLoadGeneration = 0;
 var taskNameCache = {};
 var currentTasks = [];
@@ -63,6 +64,26 @@ var projectLoadFailure = null;
 var currentProjectAnalysis = null;
 var resourceById = {};
 var resourceReadGeneration = 0;
+
+// #4272 — resolve the milestone the contract commits to. Prefer an explicit
+// project setting, then a task marked as contractual, then a dated milestone
+// deadline; the resource-load preview consumes this id instead of guessing.
+function resolveContractualMilestoneId(project, tasks) {
+    if (!project) return null;
+    const settings = project.settings || {};
+    const explicit = project.contractual_milestone_id || project.contractualMilestoneId ||
+        settings.contractual_milestone_id || settings.contractualMilestoneId || null;
+    if (explicit) return String(explicit);
+    const list = Array.isArray(tasks) ? tasks : [];
+    const marked = list.find((task) => task && (task.contractual_milestone || task.contractualMilestone ||
+        task.is_contractual_milestone || task.isContractualMilestone ||
+        (task.meta && (task.meta.contractual_milestone || task.meta.contractualMilestone))));
+    if (marked) return String(marked.id);
+    const dated = list.find((task) => task && (task.is_milestone || task.isMilestone ||
+        String(task.task_type || task.taskType || '').toLowerCase() === 'milestone') &&
+        (task.deadline || (task.meta && task.meta.deadline)));
+    return dated ? String(dated.id) : null;
+}
 
 // Edit and export may only act on a project whose load actually finished.
 // #3786 — the task list is required: a header alone is not a loaded schedule.
@@ -275,6 +296,7 @@ async function loadProjectData(projectId, options) {
     resourceReadGeneration += 1;
     currentProjectId = projectId;
     currentProjectData = null;
+    currentContractualMilestoneId = null;
     currentTasksLoaded = false;
     currentTasks = [];
     currentProjectAnalysis = null;
@@ -376,6 +398,7 @@ async function loadProjectData(projectId, options) {
         // Commit the staged project and rows only after every required read
         // completed, then paint every view.
         currentProjectData = stagedProject;
+        currentContractualMilestoneId = resolveContractualMilestoneId(stagedProject, tasks);
         currentTasksLoaded = true;
         currentProjectAnalysis = analysis;
         resources.forEach((r) => { resourceById[r.id] = r.name || r.email || r.id; });

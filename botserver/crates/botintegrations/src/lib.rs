@@ -1,4 +1,5 @@
 pub mod banking;
+pub mod banking_capability;
 pub mod banking_consent_flow;
 pub mod banking_core;
 pub mod banking_handlers;
@@ -16,11 +17,20 @@ pub mod banking_pluggy;
 pub mod banking_pluggy_consent;
 pub mod banking_pluggy_handlers;
 pub mod banking_pluggy_sync;
+pub mod banking_truelayer;
+pub mod banking_truelayer_provider;
 pub mod plaid_handlers;
+#[cfg(test)]
+mod plaid_tests;
+pub mod plaid_webhook_handler;
+pub mod plaid_feed_handlers;
+pub mod plaid_disconnect;
+pub mod plaid_http;
 pub mod banking_providers;
 pub mod banking_state;
 pub mod banking_store;
 pub mod banking_wise;
+pub mod banking_wise_capability;
 pub mod wise_statements;
 pub mod http;
 pub mod db;

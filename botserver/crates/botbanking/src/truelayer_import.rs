@@ -10,12 +10,53 @@ use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
 use serde_json::Value;
 
-use crate::feed_core::{FeedStatus, FeedTransaction};
+use crate::feed_core::{FeedLedger, FeedStatus, FeedTransaction, ImportSummary, StagedImport};
 use crate::feed_model::normalized_environment;
 use crate::truelayer::{
     local_booking_date, mask_text, normalize_currency, TruelayerError, TruelayerImportContext,
     TruelayerRejectedRow, PROVIDER_SLUG,
 };
+
+/// Result of one normalized TrueLayer window committed through the shared
+/// staged importer. `rejected` rows failed normalization and never reached the
+/// ledger; missing provider identities are quarantined by `feed_core`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TruelayerImportOutcome {
+    pub summary: ImportSummary,
+    pub rejected: Vec<TruelayerRejectedRow>,
+}
+
+/// Normalize a raw TrueLayer transaction page and commit it atomically via the
+/// shared importer. Overlapping retrieval windows are safe because every row
+/// is keyed by branch, provider, environment, account, currency and provider
+/// transaction id. Inactive consent leaves the ledger untouched.
+pub fn import_truelayer_transactions(
+    ledger: &mut FeedLedger,
+    context: &TruelayerImportContext,
+    run_id: &str,
+    raw_results: &[Value],
+    consent_active: bool,
+) -> Result<TruelayerImportOutcome, TruelayerError> {
+    if context.connection_id.trim().is_empty() {
+        return Err(TruelayerError::ImportFailed(
+            "connection id is required".to_string(),
+        ));
+    }
+    if context.account_id.trim().is_empty() {
+        return Err(TruelayerError::MissingAccountId);
+    }
+    let (rows, rejected) = normalize_transactions(context, raw_results);
+    let mut staged = StagedImport::begin(
+        run_id,
+        context.connection_id.trim(),
+        ledger.checkpoint.cursor.clone(),
+    );
+    staged.stage_final_page(None, rows);
+    let summary = staged.commit(ledger, consent_active).map_err(|error| {
+        TruelayerError::ImportFailed(error.to_string())
+    })?;
+    Ok(TruelayerImportOutcome { summary, rejected })
+}
 
 fn parse_decimal(value: Option<&Value>) -> Option<Decimal> {
     match value? {

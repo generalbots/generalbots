@@ -24,12 +24,11 @@ fn styled_table_docx() -> Vec<u8> {
     buffer.into_inner()
 }
 
-/// #4210 — table style, cell format and whole-table deletion refusals leave
-/// both the stored package and its source fingerprint byte-identical; the
-/// caller only gets a typed warning. Also proves the explicit opt-in labels a
-/// table refusal rebuild as degraded.
+/// #4210/#4207 — table style and cell format edits patch in place without
+/// touching the source fingerprint; a whole-table deletion is still refused
+/// atomically and only an explicit opt-in labels its rebuild as degraded.
 #[tokio::test]
-async fn table_editors_refuse_atomically_and_keep_fingerprint() -> Result<(), String> {
+async fn table_style_cell_format_patch_and_table_deletion_refuses_atomically() -> Result<(), String> {
     let original = styled_table_docx();
     let html = crate::storage_docx::convert_docx_to_html(&original)
         .map_err(|error| format!("import: {error}"))?;
@@ -49,6 +48,23 @@ async fn table_editors_refuse_atomically_and_keep_fingerprint() -> Result<(), St
         r#"<table class="docs-table docs-tbl-style-accent" "#,
     );
     assert_ne!(table_style, html);
+    let styled = bytes_with_fidelity_from(
+        &store,
+        "carol",
+        &doc_id,
+        "Table",
+        &table_style,
+        DocxRegenerate::Refuse,
+    )
+    .await
+    .map_err(|error| format!("table style edit: {error}"))?;
+    assert_eq!(styled.fidelity, DocxFidelity::Preserved);
+    assert!(styled.patch.warnings.is_empty());
+    let styled_xml = document_xml(&styled.bytes);
+    assert!(styled_xml.contains("<w:tblBorders>"), "{styled_xml}");
+    assert!(styled_xml.contains("4472C4"), "{styled_xml}");
+    assert!(styled_xml.contains("TableGrid"), "{styled_xml}");
+
     let first_cell = html
         .find("<td")
         .map(|index| {
@@ -59,6 +75,21 @@ async fn table_editors_refuse_atomically_and_keep_fingerprint() -> Result<(), St
             )
         })
         .ok_or_else(|| format!("fixture has a cell: {html}"))?;
+    let shaded = bytes_with_fidelity_from(
+        &store,
+        "carol",
+        &doc_id,
+        "Table",
+        &first_cell,
+        DocxRegenerate::Refuse,
+    )
+    .await
+    .map_err(|error| format!("cell format edit: {error}"))?;
+    assert_eq!(shaded.fidelity, DocxFidelity::Preserved);
+    assert!(shaded.patch.warnings.is_empty());
+    let shaded_xml = document_xml(&shaded.bytes);
+    assert!(shaded_xml.contains("D9E2F3"), "cell fill patched: {shaded_xml}");
+
     let table_start = html
         .find("<table")
         .ok_or_else(|| format!("fixture has a table: {html}"))?;
@@ -67,52 +98,45 @@ async fn table_editors_refuse_atomically_and_keep_fingerprint() -> Result<(), St
         .map(|offset| table_start + offset + "</table>".len())
         .ok_or_else(|| format!("fixture closes its table: {html}"))?;
     let deleted_table = format!("{}{}", &html[..table_start], &html[table_end..]);
-
-    for (content, expected_code) in [
-        (table_style.as_str(), "table_style_change"),
-        (first_cell.as_str(), "table_style_change"),
-        (deleted_table.as_str(), "table_structure_change"),
-    ] {
-        match bytes_with_fidelity_from(
-            &store,
-            "carol",
-            &doc_id,
-            "Table",
-            content,
-            DocxRegenerate::Refuse,
-        )
-        .await
-        {
-            Err(DocxSourceError::Refused(report)) => {
-                assert_eq!(report.warning_codes(), expected_code);
-            }
-            Err(other) => return Err(format!("unexpected refusal for {expected_code}: {other}")),
-            Ok(_) => return Err(format!("{expected_code} must be refused")),
+    match bytes_with_fidelity_from(
+        &store,
+        "carol",
+        &doc_id,
+        "Table",
+        &deleted_table,
+        DocxRegenerate::Refuse,
+    )
+    .await
+    {
+        Err(DocxSourceError::Refused(report)) => {
+            assert_eq!(report.warning_codes(), "table_structure_change");
         }
-        assert_eq!(
-            store.bytes(&docx_path("carol", &doc_id)),
-            Some(original.clone()),
-            "the package must stay untouched after {expected_code}"
-        );
-        assert_eq!(
-            store.bytes(&fingerprint_path),
-            Some(fingerprint.clone()),
-            "the fingerprint must not advance after {expected_code}"
-        );
+        Err(other) => return Err(format!("unexpected refusal: {other}")),
+        Ok(_) => return Err("table_structure_change must be refused".to_string()),
     }
+    assert_eq!(
+        store.bytes(&docx_path("carol", &doc_id)),
+        Some(original.clone()),
+        "the package must stay untouched after a refused deletion"
+    );
+    assert_eq!(
+        store.bytes(&fingerprint_path),
+        Some(fingerprint.clone()),
+        "the fingerprint must not advance after a refused edit"
+    );
 
     let rebuilt = bytes_with_fidelity_from(
         &store,
         "carol",
         &doc_id,
         "Table",
-        &table_style,
+        &deleted_table,
         DocxRegenerate::Allow,
     )
     .await
     .map_err(|error| format!("explicit rebuild: {error}"))?;
     assert_eq!(rebuilt.fidelity, DocxFidelity::Degraded);
-    assert_eq!(rebuilt.patch.warning_codes(), "table_style_change");
+    assert_eq!(rebuilt.patch.warning_codes(), "table_structure_change");
     Ok(())
 }
 

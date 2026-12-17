@@ -1,0 +1,187 @@
+{
+  "clean": [
+    {
+      "item": {
+        "item_id": "item-us-1"
+      },
+      "added": [
+        {
+          "transaction_id": "us-tx-1",
+          "account_id": "acc_us_checking_1",
+          "amount": 12.34,
+          "iso_currency_code": "USD",
+          "date": "2026-12-01",
+          "pending": false,
+          "name": "Controlled transaction",
+          "revision": 1
+        },
+        {
+          "transaction_id": "ca-tx-1",
+          "account_id": "acc_ca_checking_1",
+          "amount": 20.0,
+          "iso_currency_code": "CAD",
+          "date": "2026-12-01",
+          "pending": false,
+          "name": "Controlled transaction",
+          "revision": 1
+        }
+      ],
+      "modified": [],
+      "removed": [],
+      "has_more": true,
+      "next_cursor": "cursor-2"
+    },
+    {
+      "item": {
+        "item_id": "item-us-1"
+      },
+      "added": [
+        {
+          "transaction_id": "us-tx-2",
+          "account_id": "acc_us_checking_1",
+          "amount": -50.0,
+          "iso_currency_code": "USD",
+          "date": "2026-12-02",
+          "pending": false,
+          "name": "Controlled transaction",
+          "revision": 1
+        }
+      ],
+      "modified": [],
+      "removed": [],
+      "has_more": false,
+      "next_cursor": "cursor-3"
+    }
+  ],
+  "pending": [
+    {
+      "item": {
+        "item_id": "item-us-1"
+      },
+      "added": [
+        {
+          "transaction_id": "tx-pending-credit",
+          "account_id": "acc_us_checking_1",
+          "amount": -25.0,
+          "iso_currency_code": "USD",
+          "date": "2026-12-10",
+          "pending": true,
+          "name": "Incoming wire",
+          "revision": 1
+        }
+      ],
+      "modified": [],
+      "removed": [],
+      "has_more": false,
+      "next_cursor": "cursor-pending"
+    }
+  ],
+  "posted": [
+    {
+      "item": {
+        "item_id": "item-us-1"
+      },
+      "added": [
+        {
+          "transaction_id": "tx-posted-credit",
+          "pending_transaction_id": "tx-pending-credit",
+          "account_id": "acc_us_checking_1",
+          "amount": -25.0,
+          "iso_currency_code": "USD",
+          "date": "2026-12-11",
+          "pending": false,
+          "name": "Incoming wire",
+          "revision": 2
+        }
+      ],
+      "modified": [],
+      "removed": [],
+      "has_more": false,
+      "next_cursor": "cursor-posted"
+    }
+  ],
+  "corrected": [
+    {
+      "item": {
+        "item_id": "item-us-1"
+      },
+      "added": [],
+      "modified": [
+        {
+          "transaction_id": "tx-posted-credit",
+          "pending_transaction_id": "tx-pending-credit",
+          "account_id": "acc_us_checking_1",
+          "amount": -30.0,
+          "iso_currency_code": "USD",
+          "date": "2026-12-12",
+          "pending": false,
+          "name": "Incoming wire corrected",
+          "revision": 3
+        }
+      ],
+      "removed": [],
+      "has_more": false,
+      "next_cursor": "cursor-corrected"
+    }
+  ],
+  "removed": [
+    {
+      "item": {
+        "item_id": "item-us-1"
+      },
+      "added": [],
+      "modified": [],
+      "removed": [
+        {
+          "transaction_id": "tx-posted-credit",
+          "account_id": "acc_us_checking_1"
+        }
+      ],
+      "has_more": false,
+      "next_cursor": "cursor-removed"
+    }
+  ],
+  "mixed_grants": [
+    {
+      "item": {
+        "item_id": "item-us-1"
+      },
+      "added": [
+        {
+          "transaction_id": "grant-us-1",
+          "account_id": "acc_us_checking_1",
+          "amount": 10.0,
+          "iso_currency_code": "USD",
+          "date": "2026-12-05",
+          "pending": false,
+          "name": "Controlled transaction",
+          "revision": 1
+        },
+        {
+          "transaction_id": "grant-us-2",
+          "account_id": "acc_us_checking_2",
+          "amount": 99.0,
+          "iso_currency_code": "USD",
+          "date": "2026-12-05",
+          "pending": false,
+          "name": "Controlled transaction",
+          "revision": 1
+        },
+        {
+          "transaction_id": "grant-ca-1",
+          "account_id": "acc_ca_checking_1",
+          "amount": 15.0,
+          "iso_currency_code": "CAD",
+          "date": "2026-12-05",
+          "pending": false,
+          "name": "Controlled transaction",
+          "revision": 1
+        }
+      ],
+      "modified": [],
+      "removed": [],
+      "has_more": false,
+      "next_cursor": "cursor-mixed"
+    }
+  ]
+}

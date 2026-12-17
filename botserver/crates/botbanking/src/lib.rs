@@ -17,6 +17,10 @@ mod feed_schema;
 pub mod truelayer;
 pub mod truelayer_eligibility;
 pub mod truelayer_import;
+#[cfg(test)]
+mod truelayer_tests;
+#[cfg(test)]
+mod truelayer_window_tests;
 pub mod billing;
 pub mod dashboard;
 pub mod cashflow;

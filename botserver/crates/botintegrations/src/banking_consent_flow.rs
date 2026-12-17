@@ -54,6 +54,12 @@ pub struct BankingConsentRequest {
     #[serde(default)]
     pub institution_name: Option<String>,
     #[serde(default)]
+    pub country: Option<String>,
+    #[serde(default)]
+    pub institution: Option<Value>,
+    #[serde(default)]
+    pub account_metadata: Vec<Value>,
+    #[serde(default)]
     pub accounts: Vec<String>,
     #[serde(default)]
     pub scopes: Vec<String>,
@@ -197,6 +203,16 @@ async fn start_flow(
         return Err(IntegrationError::Validation(
             "select at least one account".to_string(),
         ));
+    }
+    if provider_slug.eq_ignore_ascii_case("truelayer") {
+        crate::banking_truelayer::enforce_consent_selection(
+            request.country.as_deref(),
+            request.institution.as_ref(),
+            &request.account_metadata,
+            &accounts,
+            &scopes,
+            true,
+        )?;
     }
 
     let verifier = format!(

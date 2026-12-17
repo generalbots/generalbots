@@ -110,8 +110,8 @@ pub(crate) async fn dismiss(
             let zero = bd_from_minor(0);
             let account_masked =
                 mask_account(credit_row.account_bank.as_deref(), credit_row.account_number.as_deref());
-            let consent_connection_id =
-                queries::active_connection_for_credit(tx, branch_id, invoice.bot_id)?;
+            let (consent_connection_id, import_run_id) =
+                queries::credit_trace_links(tx, branch_id, invoice.bot_id, &credit_row)?;
             let trace_metadata = json!({
                 "credit_id": credit_id,
                 "action": "dismiss",
@@ -134,7 +134,7 @@ pub(crate) async fn dismiss(
                     payment_id: None,
                     invoice_id: Some(invoice_id),
                     source_transaction_id: Some(credit_id),
-                    import_run_id: None,
+                    import_run_id: import_run_id.as_deref(),
                     consent_connection_id,
                     account_masked: Some(account_masked.as_str()),
                     reviewer_id: Some(reviewer.as_str()),
@@ -301,6 +301,24 @@ pub(crate) async fn resolve_discrepancy(
             .execute(tx)?;
             let now = Utc::now();
             let invoice = queries::load_invoice(tx, branch_id, invoice_id, false)?;
+            let source_credit = queries::load_credit_row(tx, branch_id, row.credit_id, false)?;
+            let (consent_connection_id, import_run_id, account_masked, booking_date) =
+                match source_credit.as_ref() {
+                    Some(credit) if account_allowed(credit, branch_id) => {
+                        let (connection, import_run) =
+                            queries::credit_trace_links(tx, branch_id, invoice.bot_id, credit)?;
+                        (
+                            connection,
+                            import_run,
+                            Some(mask_account(
+                                credit.account_bank.as_deref(),
+                                credit.account_number.as_deref(),
+                            )),
+                            Some(credit.booked_at.date_naive()),
+                        )
+                    }
+                    _ => (None, None, None, None),
+                };
             let trace_metadata = json!({
                 "discrepancy_id": discrepancy_id,
                 "allocation_id": row.allocation_id,
@@ -323,9 +341,9 @@ pub(crate) async fn resolve_discrepancy(
                     payment_id: None,
                     invoice_id: Some(invoice_id),
                     source_transaction_id: Some(row.credit_id),
-                    import_run_id: None,
-                    consent_connection_id: None,
-                    account_masked: None,
+                    import_run_id: import_run_id.as_deref(),
+                    consent_connection_id,
+                    account_masked: account_masked.as_deref(),
                     reviewer_id: Some(reviewer.as_str()),
                     reviewer_decision: Some(label),
                     reviewed_at: Some(now),
@@ -333,7 +351,7 @@ pub(crate) async fn resolve_discrepancy(
                     currency: invoice.currency.as_str(),
                     before_amount: Some(&row.original_amount),
                     after_amount: row.corrected_amount.as_ref(),
-                    booking_date: None,
+                    booking_date,
                     payment_date: None,
                     invoice_date: Some(invoice.issue_date),
                     reversal_of_payment_id: None,

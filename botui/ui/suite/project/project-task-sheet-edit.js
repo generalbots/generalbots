@@ -309,8 +309,11 @@
 
   function deleteTaskApi(taskId) {
     if (!taskId || typeof window.fetch !== "function") return Promise.resolve({ ok: false, status: 0, data: null });
-    return fetch("/api/tasks/" + encodeURIComponent(taskId), {
-      method: "DELETE", credentials: "same-origin"
+    var revision = baseRevision();
+    var url = "/api/tasks/" + encodeURIComponent(taskId) +
+      (revision != null ? "?base_revision=" + encodeURIComponent(String(revision)) : "");
+    return fetch(url, {
+      method: "DELETE", credentials: "same-origin", headers: { Accept: "application/json" }
     }).then(function (response) {
       return response.text().then(function (text) {
         var data = null;

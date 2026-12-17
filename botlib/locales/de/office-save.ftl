@@ -55,6 +55,10 @@ office-save-patch-not-preserved = Änderungen, die nicht erhalten werden konnten
 office-save-patch-paragraph-count-drift = Die Datei hat {source} Absatz/Absätze und der Editor {model}: ein Abgleich nach Position würde die Datei beschädigen.
 office-save-patch-unpatchable-paragraph = Absatz {paragraph} enthält keinen Text, der ohne Zerstörung seiner Formatierung neu geschrieben werden kann.
 office-save-patch-package-unreadable = Das gespeicherte Paket konnte nicht gelesen werden ({detail}).
+office-save-patch-table-style-change = Tabelle {table} hat ihren Stil oder ihre Formatierung geändert; das kann nicht sicher zurückgeschrieben werden.
+office-save-patch-table-structure-change = Tabelle {table} hat ihre Zeilen, Spalten, Verbindungen oder Zellen (einschließlich leerer Zeilen) geändert; das kann nicht sicher zurückgeschrieben werden.
+office-save-rebuild-copy-action = Neu aufgebaute Kopie speichern
+office-save-rebuild-copy-detail = Die geöffnete Drive-Datei wird aus dem Editor-Text neu aufgebaut; nicht unterstützte Tabellenformatierung bleibt nicht erhalten.
 office-save-warning-unknown = Warnung: {code}
 office-save-more-warnings = und {count} weitere Warnung(en)
 

@@ -55,6 +55,10 @@ office-save-patch-not-preserved = Изменения, которые не уда
 office-save-patch-paragraph-count-drift = В файле {source} абзац(ев), в редакторе {model}: сопоставление по позиции повредит файл.
 office-save-patch-unpatchable-paragraph = В абзаце {paragraph} нет текста, который можно перезаписать без разрушения форматирования.
 office-save-patch-package-unreadable = Не удалось прочитать сохранённый пакет ({detail}).
+office-save-patch-table-style-change = Таблица {table} изменила стиль или форматирование; безопасно записать это обратно нельзя.
+office-save-patch-table-structure-change = Таблица {table} изменила строки, столбцы, объединения или ячейки (включая пустые строки); безопасно записать это обратно нельзя.
+office-save-rebuild-copy-action = Сохранить пересобранную копию
+office-save-rebuild-copy-detail = Открытый файл в Drive будет пересобран из текста редактора; неподдерживаемое форматирование таблиц не сохранится.
 office-save-warning-unknown = Предупреждение: {code}
 office-save-more-warnings = и ещё {count} предупреждений
 

@@ -378,3 +378,72 @@ fn zero_milestone_backward_pass_keeps_late_dates_and_float_aligned() {
     assert_eq!(side_row.total_float_days, 1);
     assert_eq!(side_row.free_float_days, 1);
 }
+
+#[test]
+fn mid_shift_gate_keeps_exact_finish_instant_and_next_working_day_successor() {
+    let a = uuid(1);
+    let m = uuid(2);
+    let b = uuid(3);
+    let friday = date(2026, 9, 4);
+    let monday_holiday = date(2026, 9, 7);
+    let tuesday = date(2026, 9, 8);
+    let mut settings = weekdays(vec![monday_holiday]);
+    settings.hours_per_day = 8.0;
+    let start_a = friday.and_hms_opt(9, 0, 0).expect("fixture time");
+    let finish_a = crate::work_time::add_working_minutes(&settings, start_a, 240, false);
+    assert_eq!(
+        finish_a,
+        friday.and_hms_opt(14, 0, 0).expect("fixture time"),
+        "four hours from 09:00 spans lunch and ends at 14:00"
+    );
+    let start_b = crate::work_time::working_day_start(&settings, tuesday)
+        .expect("Tuesday is a working day");
+    assert_eq!(start_b, tuesday.and_hms_opt(8, 0, 0).expect("fixture time"));
+    let finish_b = crate::work_time::add_working_minutes(&settings, start_b, 240, false);
+    assert_eq!(finish_b, tuesday.and_hms_opt(12, 0, 0).expect("fixture time"));
+
+    let mut first = task(a, "A", friday, 1, false, Vec::new());
+    first.duration_working_minutes = Some(240);
+    first.meta.start_datetime = Some(start_a);
+    first.meta.end_datetime = Some(finish_a);
+    let mut gate = task(
+        m,
+        "Approval Gate",
+        friday,
+        0,
+        true,
+        vec![dependency(a, DependencyType::FinishToStart, 0)],
+    );
+    gate.duration_working_minutes = Some(0);
+    gate.meta.start_datetime = Some(finish_a);
+    gate.meta.end_datetime = Some(finish_a);
+    let mut successor = task(
+        b,
+        "B",
+        tuesday,
+        1,
+        false,
+        vec![dependency(m, DependencyType::FinishToStart, 0)],
+    );
+    successor.duration_working_minutes = Some(240);
+    successor.meta.start_datetime = Some(start_b);
+    successor.meta.end_datetime = Some(finish_b);
+
+    let result = build_schedule(&[first, gate, successor], &settings, friday);
+    let marker = entry(&result, m);
+    assert_eq!(marker.early_start, friday);
+    assert_eq!(marker.early_finish, friday);
+    assert_eq!(marker.duration, 0);
+    assert_eq!(marker.total_float_days, 0);
+    assert_eq!(marker.free_float_days, 0);
+    assert!(marker.is_critical);
+    assert_eq!(entry(&result, a).early_finish, friday);
+    assert_eq!(entry(&result, b).early_start, tuesday);
+    assert_eq!(entry(&result, b).early_finish, tuesday);
+    assert_eq!(result.critical_path(), vec![a, m, b]);
+    assert_eq!(
+        (marker.early_finish, entry(&result, b).early_finish),
+        (finish_a.date(), finish_b.date()),
+        "gate stays at Friday 14:00 and B finishes Tuesday 12:00"
+    );
+}

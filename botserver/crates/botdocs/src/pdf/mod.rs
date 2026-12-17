@@ -22,12 +22,18 @@ pub mod model;
 pub mod structure;
 pub mod style;
 pub mod table;
+pub(crate) mod table_cells;
+pub(crate) mod table_grid;
 pub mod tags;
 pub mod text;
 pub mod writer;
 
 pub use blocks::{parse_blocks, Block, BlockKind, InlineRun};
-pub use layout::{layout_pages, layout_pages_with_hf, Line, Page, PageFrame, Segment};
+pub use layout::{
+    layout_pages, layout_pages_with_geometry, layout_pages_with_hf, Line, Page, PageFrame,
+    PageGeometry, Rule, Segment,
+};
+pub use table::{CellBlock, CellBlockKind, Table, TableCell, TableRow};
 pub use model::PdfMetadata;
 
 /// A filed export failure, mapped to an HTTP status by the handler.
@@ -124,14 +130,55 @@ pub fn render_pdf(html: &str, options: &PdfOptions) -> Result<Vec<u8>, PdfError>
     let (body, hf) = split_header_footer(html);
     let blocks = parse_blocks(&body);
     let metadata = resolve_metadata(html, &blocks, &options.metadata);
+    let geometry = page_geometry(&body);
     let pages = if options.strict {
-        layout::layout_or_refuse(&blocks, &hf).map_err(|refused| PdfError::UnsupportedBlock {
-            tag: refused.tag,
+        layout::layout_or_refuse_with_geometry(&blocks, &hf, geometry).map_err(|refused| {
+            PdfError::UnsupportedBlock {
+                tag: refused.tag,
+            }
         })?
     } else {
-        layout_pages_with_hf(&blocks, &hf)
+        layout_pages_with_geometry(&blocks, &hf, geometry)
     };
     Ok(writer::write_document(&pages, &metadata))
+}
+
+/// Reads the Docs page-setup marker (`docs-page-setup` with
+/// `data-page-orient`/`data-page-size`/`data-page-margin`) so PDF export honours
+/// landscape pages and the authored margin.
+fn page_geometry(html: &str) -> PageGeometry {
+    let lower = html.to_ascii_lowercase();
+    let Some(marker) = lower.find("docs-page-setup") else {
+        return PageGeometry::default();
+    };
+    let start = html[..marker].rfind('<').unwrap_or(marker);
+    let end = html[marker..]
+        .find('>')
+        .map(|offset| marker + offset)
+        .unwrap_or(html.len());
+    let tag = &html[start..end];
+    let orientation = tags::attribute_value(tag, "data-page-orient")
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let size = tags::attribute_value(tag, "data-page-size")
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let mut geometry = match (size.as_str(), orientation.as_str()) {
+        ("letter", "landscape") => PageGeometry::letter_landscape(),
+        ("letter", _) => PageGeometry::letter_portrait(),
+        (_, "landscape") => PageGeometry::a4_landscape(),
+        _ => PageGeometry::a4_portrait(),
+    };
+    if let Some(px) = tags::attribute_value(tag, "data-page-margin")
+        .and_then(|value| value.parse::<f32>().ok())
+    {
+        let points = px * 0.75;
+        let limit = geometry.width.min(geometry.height) / 3.0;
+        if points.is_finite() && points >= 0.0 {
+            geometry.margin = points.min(limit);
+        }
+    }
+    geometry
 }
 
 /// Preferred title/language overcome the defaults only when they are set.

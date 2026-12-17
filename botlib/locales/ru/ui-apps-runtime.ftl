@@ -295,6 +295,7 @@ project-load-status-cycle = Заблокировано циклом зависи
 project-load-status-invalid = Предпросмотр невозможен
 project-load-preview-title = Временный перенос
 project-load-milestone = Веха
+project-load-contractual-milestone = Договорная веха
 project-load-load-line = Перегрузка в затронутые дни
 project-load-violation = { $task } не может начаться { $requested }: { $predecessor } заканчивается { $required }.
 project-load-snapped = Целевая дата нерабочая; использован ближайший рабочий день.

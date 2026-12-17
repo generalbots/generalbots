@@ -40,8 +40,8 @@ use crate::wise_statements::{
 mod support;
 
 use support::{
-    consent_error_code, persist_failure, provider_error_code, statement_feed_transaction,
-    statement_period_payload,
+    capability_disabled_view, consent_error_code, persist_failure, provider_error_code,
+    statement_feed_transaction, statement_period_payload,
 };
 
 /// POST /api/bots/:bot_id/integration-connections/:connection_id/banking/wise/statements
@@ -82,7 +82,25 @@ pub async fn sync_statements(
                 "Wise statement sync is only available for the Wise provider".to_string(),
             ));
         }
-        let Some(mut consent) = load_consent(&mut conn, &scope, connection_uuid)? else {
+        let existing_consent = load_consent(&mut conn, &scope, connection_uuid)?;
+        if !crate::banking::statement_capability_enabled_for_row(&row) {
+            record_outcome(
+                &mut conn,
+                &scope,
+                Some(connection_uuid),
+                "banking.wise_statements_capability_disabled",
+                "denied",
+                "medium",
+                &json!({
+                    "provider": "wise",
+                    "status": "disabled",
+                    "error_code": crate::banking_capability::ERR_STATEMENT_CAPABILITY_DISABLED,
+                    "reason": "statement_capability_disabled",
+                }),
+            );
+            return Ok(Json(capability_disabled_view(existing_consent.as_ref(), now)));
+        }
+        let Some(mut consent) = existing_consent else {
             return persist_failure(
                 &state,
                 &scope,

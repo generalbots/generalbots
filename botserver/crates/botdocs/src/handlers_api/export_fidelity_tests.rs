@@ -119,3 +119,32 @@ fn a_cold_source_read_failure_export_is_degraded_and_never_preserved() {
         );
     }
 }
+
+/// #4210 — a downloaded Word file rebuilt after a refused table edit says
+/// `degraded` and names the exact table change; it is never labelled preserved.
+#[test]
+fn table_refusal_download_headers_name_the_exact_change() {
+    for (warning, code) in [
+        (
+            DocxPatchWarning::TableStyleChange { table: 0 },
+            "table_style_change",
+        ),
+        (
+            DocxPatchWarning::TableStructureChange { table: 0 },
+            "table_structure_change",
+        ),
+    ] {
+        let patch = DocxPatchReport::refused(warning);
+        let headers = docx_headers(
+            DocxFidelity::Degraded,
+            &patch,
+            Some("doc_save_fidelity_refused"),
+        );
+        assert_eq!(header(&headers, FIDELITY_HEADER), Some("degraded"));
+        assert_eq!(
+            header(&headers, REASON_HEADER),
+            Some("doc_save_fidelity_refused")
+        );
+        assert_eq!(header(&headers, WARNINGS_HEADER), Some(code));
+    }
+}

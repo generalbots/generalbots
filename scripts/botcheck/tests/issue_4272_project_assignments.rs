@@ -3,6 +3,7 @@
 //! viewer-scoped bulk read, detect partial/stale reports and keep a dated last
 //! good view. Reads shipped sources only; no node, Python, browser or server.
 
+use rquickjs::{Context, Runtime};
 use std::fs;
 use std::path::PathBuf;
 
@@ -26,6 +27,8 @@ fn backend_bulk_assignment_read_is_project_scoped_paginated_and_versioned() {
     let handler = repo_file("botserver/crates/botproject/src/handlers/get_timeline.rs");
     let service = repo_file("botserver/crates/botproject/src/service/add_dependency.rs");
     let durable = repo_file("botserver/crates/botproject/src/service/durable.rs");
+    let types = repo_file("botserver/crates/botproject/src/types.rs");
+    let forbidden = repo_file("botserver/crates/botproject/src/handlers/forbidden.rs");
 
     assert_contains(&routes, "\"/projects/:project_id/assignments\"", "canonical bulk route");
     assert_contains(&routes, "\"/api/projects/:project_id/assignments\"", "api bulk route");
@@ -55,6 +58,9 @@ fn backend_bulk_assignment_read_is_project_scoped_paginated_and_versioned() {
     assert_missing(&service, "assigned_to", "assignment query ignores assigned_to display value");
     assert_contains(&service, "self.assign_resource_durable(task_id, resource_id, units, work_hours, None)", "assignment path uses durable project guard");
     assert_contains(&durable, "if resource.project_id != project_id", "durable assignment stays in project");
+    assert_contains(&types, "pub contractual_milestone_id: Option<Uuid>", "project settings carry the contractual milestone");
+    assert_contains(&types, "pub contractual_milestone_id: Option<Option<Uuid>>", "project update can set or clear the contractual milestone");
+    assert_contains(&forbidden, "project.settings.contractual_milestone_id = milestone_id;", "project update persists the contractual milestone");
 }
 
 #[test]
@@ -97,6 +103,11 @@ fn frontend_reads_every_page_checks_revision_and_flags_incomplete_reports() {
     assert_contains(&view, "state.complete === false", "preview/level decisions guarded");
     assert_contains(&view, "lastGood.key.indexOf(projectId + ':') === 0", "last good scoped to same project");
     assert_contains(&view, "root.loadProjectData(projectId)", "stale revision reloads project");
+    assert_contains(&view, "function contractualMilestoneId(project, tasks)", "contractual milestone resolved from project/tasks");
+    assert_contains(&view, "milestone.contractual ? \"project-load-contractual-milestone\"", "preview labels the contractual milestone");
+    let state_a = repo_file("botui/ui/suite/project/project-state_a.js");
+    assert_contains(&state_a, "function resolveContractualMilestoneId(project, tasks)", "state resolves contractual milestone on load");
+    assert_contains(&state_a, "currentContractualMilestoneId = resolveContractualMilestoneId(stagedProject, tasks);", "loaded project populates contractual milestone");
 }
 
 #[test]
@@ -113,6 +124,9 @@ fn resources_surface_shows_every_conflict_and_contractual_milestone_from_preview
     assert_contains(&view, "esc(before.name || before.id || '—')", "milestone name shown");
     assert_contains(&view, "esc(after.date || '—')", "milestone after date shown");
     assert_contains(&view, "milestone_id: root.currentContractualMilestoneId", "contractual milestone id forwarded to preview");
+    assert_contains(&view, "contractualMilestoneId(project, root.currentTasks)", "contractual milestone fallback resolved from loaded tasks");
+    let preview = repo_file("botui/ui/suite/project/project-simulation-preview.js");
+    assert_contains(&preview, "milestone.contractual = !!idOf(requestedMilestoneId)", "preview identifies the contractual milestone");
     assert_contains(&simulation, "assignments.forEach(function (assignment, index) {", "simulation uses real assignment rows");
     assert_contains(&simulation, "bucketAllocations(allocations)", "simulation aggregates all task assignments");
     assert_missing(&simulation, "slice(0, 40)", "simulation never truncates assignments");
@@ -126,6 +140,7 @@ fn every_locale_catalog_localizes_the_incomplete_resource_load_copy() {
         let catalog = repo_file(&path);
         for key in [
             "project-load-conflict =",
+            "project-load-contractual-milestone =",
             "project-load-incomplete =",
             "project-load-last-good =",
             "project-load-title =",
@@ -141,4 +156,88 @@ fn every_locale_catalog_localizes_the_incomplete_resource_load_copy() {
     let pt = repo_file("botlib/locales/pt-BR/ui-apps-runtime.ftl");
     assert_contains(&en, "project-load-hint = Temporary preview — nothing is saved", "English hint preserved");
     assert_contains(&pt, "project-load-hint = Prévia temporária — nada é salvo", "pt-BR hint preserved");
+}
+
+
+fn run_quickjs_scenarios() -> serde_json::Value {
+    let fixture = repo_file("botui/ui/suite/tests/fixtures/project/load_4272.json");
+    let fixture_json: serde_json::Value =
+        serde_json::from_str(&fixture).expect("load_4272 fixture is valid JSON");
+    assert_eq!(
+        fixture_json["tasks"].as_array().map(Vec::len),
+        Some(41),
+        "committed fixture carries 41 tasks"
+    );
+    assert_eq!(
+        fixture_json["assignments"].as_array().map(Vec::len),
+        Some(2),
+        "committed fixture carries two real assignment rows"
+    );
+    assert!(
+        fixture_json["tasks"]
+            .as_array()
+            .map(|tasks| tasks.iter().all(|task| task.get("assigned_to").is_none()))
+            .unwrap_or(false),
+        "fixture bookings have no assigned_to display value"
+    );
+
+    let sources = [
+        ("project-schedule-calendar.js", repo_file("botui/ui/suite/project/project-schedule-calendar.js")),
+        ("project-schedule.js", repo_file("botui/ui/suite/project/project-schedule.js")),
+        ("project-simulation.js", repo_file("botui/ui/suite/project/project-simulation.js")),
+        ("project-simulation-preview.js", repo_file("botui/ui/suite/project/project-simulation-preview.js")),
+        ("project-simulation-view.js", repo_file("botui/ui/suite/project/project-simulation-view.js")),
+    ];
+    let fixture_js = format!("globalThis.__FIXTURE__ = {fixture};");
+
+    let runtime = Runtime::new().expect("quickjs runtime");
+    runtime.set_memory_limit(64 * 1024 * 1024);
+    let context = Context::full(&runtime).expect("quickjs context");
+    let loaded = context.with(|ctx| -> Result<(), String> {
+        ctx.eval::<(), _>(fixture_js.as_str())
+            .map_err(|error| format!("load fixture: {error}"))?;
+        for (name, source) in &sources {
+            ctx.eval::<(), _>(source.as_str())
+                .map_err(|error| format!("load {name}: {error}"))?;
+        }
+        ctx.eval::<(), _>(include_str!("support/issue_4272_project.js"))
+            .map_err(|error| format!("run scenarios: {error}"))?;
+        Ok(())
+    });
+    if let Err(error) = loaded {
+        panic!("{error}");
+    }
+    let mut jobs = 0usize;
+    while runtime.is_job_pending() {
+        assert!(jobs < 50_000, "scenario exceeded its Promise job budget");
+        if let Err(error) = runtime.execute_pending_job() {
+            panic!("scenario raised an exception in a Promise job: {error}");
+        }
+        jobs += 1;
+    }
+    let raw = context
+        .with(|ctx| ctx.eval::<String, _>("globalThis.__RESULT__ || ''"))
+        .expect("read scenario result");
+    assert!(!raw.is_empty(), "scenario did not set __RESULT__");
+    serde_json::from_str(&raw).expect("scenario result is JSON")
+}
+
+#[test]
+fn committed_fixture_runtime_covers_40_41_10000_pages_switches_and_revocation() {
+    let result = run_quickjs_scenarios();
+    let failures: Vec<String> = result["failures"]
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    assert!(failures.is_empty(), "runtime scenarios failed: {failures:#?}");
+    assert_eq!(
+        result["passed"].as_array().map(Vec::len),
+        Some(11),
+        "every committed runtime scenario must pass: {result:#?}"
+    );
 }

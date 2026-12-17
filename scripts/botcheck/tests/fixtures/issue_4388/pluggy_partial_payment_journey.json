@@ -1,0 +1,219 @@
+{
+  "fixture": "issue_4388_pluggy_partial_payment_journey",
+  "provider": "pluggy",
+  "environment": "sandbox",
+  "pilot_workspace_token": "ws-banking-pilot-001",
+  "bank_coverage_established": false,
+  "production_permissions": "pending",
+  "coverage_note": "Sanitized sandbox fixture only. A sandbox result does not establish live bank coverage; production permissions remain pending provider confirmation.",
+  "institution": {
+    "slug": "banco-do-brasil",
+    "name": "Banco do Brasil",
+    "connector_id": "conn-bb-sandbox-001"
+  },
+  "consent": {
+    "connection_id": "conn-pluggy-sandbox-001",
+    "item_id": "item-sandbox-bb-001",
+    "connector_id": "conn-bb-sandbox-001",
+    "consent_id": "consent-sandbox-bb-001",
+    "environment": "sandbox",
+    "status": "active",
+    "pending_approval": false,
+    "scopes": ["accounts.read", "balances.read", "transactions.read"],
+    "allowed_accounts": ["acc-business-checking-brl-001"],
+    "expires_at": 1798761600
+  },
+  "accounts": [
+    {
+      "id": "acc-business-checking-brl-001",
+      "type": "CHECKING_ACCOUNT",
+      "subtype": "business_checking",
+      "ownerType": "business",
+      "isBusiness": true,
+      "currencyCode": "BRL",
+      "number": "12345678901",
+      "itemId": "item-sandbox-bb-001",
+      "masked_label": "••••8901",
+      "eligible": true,
+      "selected": true,
+      "limitation": null
+    },
+    {
+      "id": "acc-personal-checking-brl-002",
+      "type": "CHECKING_ACCOUNT",
+      "subtype": "business_checking",
+      "ownerType": "individual",
+      "isBusiness": false,
+      "currencyCode": "BRL",
+      "number": "98765432100",
+      "itemId": "item-sandbox-bb-001",
+      "masked_label": "••••2100",
+      "eligible": false,
+      "selected": false,
+      "limitation": "unsupported_account_type"
+    },
+    {
+      "id": "acc-business-savings-brl-003",
+      "type": "SAVINGS_ACCOUNT",
+      "subtype": "business_savings",
+      "ownerType": "business",
+      "isBusiness": true,
+      "currencyCode": "BRL",
+      "number": "11223344556",
+      "itemId": "item-sandbox-bb-001",
+      "masked_label": "••••4556",
+      "eligible": false,
+      "selected": false,
+      "limitation": "unsupported_account_type"
+    },
+    {
+      "id": "acc-business-checking-usd-004",
+      "type": "CHECKING_ACCOUNT",
+      "subtype": "business_checking",
+      "ownerType": "business",
+      "isBusiness": true,
+      "currencyCode": "USD",
+      "number": "55667788990",
+      "itemId": "item-sandbox-bb-001",
+      "masked_label": "••••8990",
+      "eligible": false,
+      "selected": false,
+      "limitation": "unsupported_currency"
+    }
+  ],
+  "transaction_pages": [
+    {
+      "run_id": "pluggy-sandbox-run-1",
+      "page": {
+        "results": [
+          {
+            "id": "tx-brl-600-001",
+            "description": "PIX recebido ACME 1234567890",
+            "currency": "BRL",
+            "amount": "600.00",
+            "creditDebitType": "CREDIT",
+            "status": "POSTED",
+            "bookingDate": "2026-12-10T09:30:00Z",
+            "bookingTime": "2026-12-10T09:30:00Z",
+            "valueDate": "2026-12-10",
+            "providerId": "bank-ref-600",
+            "pixReceiptId": "E2E000000012026121009300000000001",
+            "fee": "0.00"
+          },
+          {
+            "id": "tx-brl-pending-999",
+            "description": "PIX agendado ACME 1234567890",
+            "currency": "BRL",
+            "amount": "999.00",
+            "creditDebitType": "CREDIT",
+            "status": "PENDING",
+            "bookingDate": "2026-12-11T10:00:00Z",
+            "providerId": "bank-ref-999",
+            "fee": "0.00"
+          }
+        ],
+        "nextPage": "cursor-page-2"
+      }
+    },
+    {
+      "run_id": "pluggy-sandbox-run-1",
+      "page": {
+        "results": [
+          {
+            "id": "tx-brl-400-002",
+            "description": "PIX recebido ACME 1234567890",
+            "currency": "BRL",
+            "amount": "400.00",
+            "creditDebitType": "CREDIT",
+            "status": "POSTED",
+            "bookingDate": "2026-12-12T11:15:00Z",
+            "valueDate": "2026-12-12",
+            "providerId": "bank-ref-400",
+            "fee": "0.00"
+          }
+        ],
+        "nextPage": null
+      }
+    }
+  ],
+  "duplicate_notification": {
+    "run_id": "pluggy-sandbox-run-2",
+    "page": {
+      "results": [
+        {
+          "id": "tx-brl-600-001",
+          "description": "PIX recebido ACME 1234567890",
+          "currency": "BRL",
+          "amount": "600.00",
+          "creditDebitType": "CREDIT",
+          "status": "POSTED",
+          "bookingDate": "2026-12-10T09:30:00Z",
+          "bookingTime": "2026-12-10T09:30:00Z",
+          "valueDate": "2026-12-10",
+          "providerId": "bank-ref-600",
+          "pixReceiptId": "E2E000000012026121009300000000001",
+          "fee": "0.00"
+        }
+      ],
+      "nextPage": null
+    }
+  },
+  "invoice": {
+    "id": "inv-pilot-00138",
+    "invoice_number": "INV-2026-00138",
+    "branch_id": "branch-pilot-001",
+    "currency": "BRL",
+    "total_minor": 100000,
+    "paid_minor": 0,
+    "due_minor": 100000,
+    "status": "open",
+    "reference": null,
+    "revision": 1
+  },
+  "expected": {
+    "posted_credits_after_duplicate_import": 2,
+    "posted_credit_amounts_minor": [60000, 40000],
+    "pending_credit_excluded": true,
+    "billing_posting_on_import": "none",
+    "review_candidate_count_before_confirm": 2,
+    "first_confirmed_credit_external_id": "tx-brl-600-001",
+    "after_first_confirm": {
+      "paid_minor": 60000,
+      "due_minor": 40000,
+      "status": "partial",
+      "allocation_count": 1,
+      "payment_count": 1
+    },
+    "replay_adds_allocations_or_payments": 0,
+    "second_confirmed_credit_external_id": "tx-brl-400-002",
+    "after_second_confirm": {
+      "paid_minor": 100000,
+      "due_minor": 0,
+      "status": "paid",
+      "allocation_count": 2,
+      "payment_count": 2
+    }
+  },
+  "support_matrix": [
+    {"institution": "banco-do-brasil", "institution_name": "Banco do Brasil", "environment": "sandbox", "account_type": "business_checking", "capability": "transactions.list", "enabled": true, "limitation": null},
+    {"institution": "banco-do-brasil", "institution_name": "Banco do Brasil", "environment": "sandbox", "account_type": "business_savings", "capability": "transactions.list", "enabled": false, "limitation": "unsupported_account_type"},
+    {"institution": "banco-do-brasil", "institution_name": "Banco do Brasil", "environment": "production", "account_type": "business_checking", "capability": "transactions.list", "enabled": false, "limitation": "production_permissions_pending"},
+    {"institution": "banco-do-brasil", "institution_name": "Banco do Brasil", "environment": "production", "account_type": "business_savings", "capability": "transactions.list", "enabled": false, "limitation": "production_permissions_pending"},
+    {"institution": "itau", "institution_name": "Itaú", "environment": "sandbox", "account_type": "business_checking", "capability": "transactions.list", "enabled": true, "limitation": null},
+    {"institution": "itau", "institution_name": "Itaú", "environment": "sandbox", "account_type": "business_savings", "capability": "transactions.list", "enabled": false, "limitation": "unsupported_account_type"},
+    {"institution": "itau", "institution_name": "Itaú", "environment": "production", "account_type": "business_checking", "capability": "transactions.list", "enabled": false, "limitation": "production_permissions_pending"},
+    {"institution": "itau", "institution_name": "Itaú", "environment": "production", "account_type": "business_savings", "capability": "transactions.list", "enabled": false, "limitation": "production_permissions_pending"},
+    {"institution": "bradesco", "institution_name": "Bradesco", "environment": "sandbox", "account_type": "business_checking", "capability": "transactions.list", "enabled": true, "limitation": null},
+    {"institution": "bradesco", "institution_name": "Bradesco", "environment": "sandbox", "account_type": "business_savings", "capability": "transactions.list", "enabled": false, "limitation": "unsupported_account_type"},
+    {"institution": "bradesco", "institution_name": "Bradesco", "environment": "production", "account_type": "business_checking", "capability": "transactions.list", "enabled": false, "limitation": "production_permissions_pending"},
+    {"institution": "bradesco", "institution_name": "Bradesco", "environment": "production", "account_type": "business_savings", "capability": "transactions.list", "enabled": false, "limitation": "production_permissions_pending"},
+    {"institution": "santander", "institution_name": "Santander", "environment": "sandbox", "account_type": "business_checking", "capability": "transactions.list", "enabled": true, "limitation": null},
+    {"institution": "santander", "institution_name": "Santander", "environment": "sandbox", "account_type": "business_savings", "capability": "transactions.list", "enabled": false, "limitation": "unsupported_account_type"},
+    {"institution": "santander", "institution_name": "Santander", "environment": "production", "account_type": "business_checking", "capability": "transactions.list", "enabled": false, "limitation": "production_permissions_pending"},
+    {"institution": "santander", "institution_name": "Santander", "environment": "production", "account_type": "business_savings", "capability": "transactions.list", "enabled": false, "limitation": "production_permissions_pending"},
+    {"institution": "nubank", "institution_name": "Nubank", "environment": "sandbox", "account_type": "business_checking", "capability": "transactions.list", "enabled": true, "limitation": null},
+    {"institution": "nubank", "institution_name": "Nubank", "environment": "sandbox", "account_type": "business_savings", "capability": "transactions.list", "enabled": false, "limitation": "unsupported_account_type"},
+    {"institution": "nubank", "institution_name": "Nubank", "environment": "production", "account_type": "business_checking", "capability": "transactions.list", "enabled": false, "limitation": "production_permissions_pending"},
+    {"institution": "nubank", "institution_name": "Nubank", "environment": "production", "account_type": "business_savings", "capability": "transactions.list", "enabled": false, "limitation": "production_permissions_pending"}
+  ]
+}

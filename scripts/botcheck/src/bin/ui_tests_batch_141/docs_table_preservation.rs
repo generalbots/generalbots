@@ -1,4 +1,6 @@
-use super::support::{require_text, suite};
+use super::support::{read, require_text, suite};
+use rquickjs::{Context, Runtime};
+use serde_json::Value;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
@@ -267,4 +269,94 @@ fn docs_table_sorting_and_fit_model() {
     assert_eq!(distributed.cols, vec!["50%".to_string(), "50%".to_string()]);
     assert_eq!(distributed.nested_cols, vec!["33%".to_string()], "nested colgroup untouched");
     assert_eq!(distributed.colspan.as_deref(), Some("2"), "merged colspan preserved");
+}
+
+/// #4208 runtime DOM regression.
+///
+/// Executes the shipped Docs table modules inside QuickJS against the shared
+/// `mini_dom` fixture (no browser). Each operation runs on a fresh table and
+/// compares serialized structure (`article.innerHTML`), rendered layout
+/// signature, keyboard focus, saved content and accessibility (a11y)
+/// references in isolation and after one undo/redo step. The fixture also
+/// checks querySelector-visible node identities, spans, scope and IDREFs.
+#[test]
+fn docs_table_dom_operations_round_trip_structure_layout_focus_saved_content_and_a11y() {
+    let mini_dom = read("botui/tests/lib/mini_dom.js");
+    let scenario_base = read("scripts/botcheck/tests/fixtures/issue_4208/docs_table_dom_base.js");
+    let scenario = read("scripts/botcheck/tests/fixtures/issue_4208/docs_table_dom.js");
+    let sources = [
+        ("33_tables_model.js", read("botui/ui/suite/docs/modules/33_tables_model.js")),
+        ("33b_tables_commit.js", read("botui/ui/suite/docs/modules/33b_tables_commit.js")),
+        ("34_tables_ops.js", read("botui/ui/suite/docs/modules/34_tables_ops.js")),
+        ("34b_tables_format.js", read("botui/ui/suite/docs/modules/34b_tables_format.js")),
+        ("36_tables_a11y.js", read("botui/ui/suite/docs/modules/36_tables_a11y.js")),
+    ];
+
+    let runtime = match Runtime::new() {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            assert!(false, "quickjs runtime: {error}");
+            return;
+        }
+    };
+    runtime.set_memory_limit(64 * 1024 * 1024);
+    let context = match Context::full(&runtime) {
+        Ok(context) => context,
+        Err(error) => {
+            assert!(false, "quickjs context: {error}");
+            return;
+        }
+    };
+    let loaded = context.with(|ctx| -> Result<(), String> {
+        ctx.eval::<(), _>("var module = { exports: {} }; var exports = module.exports;")
+            .map_err(|error| format!("init module shim: {error}"))?;
+        ctx.eval::<(), _>(mini_dom.as_str())
+            .map_err(|error| format!("load mini_dom.js: {error}"))?;
+        ctx.eval::<(), _>("globalThis.createDocument = module.exports.createDocument;")
+            .map_err(|error| format!("read createDocument: {error}"))?;
+        ctx.eval::<(), _>(scenario_base.as_str())
+            .map_err(|error| format!("load docs table DOM base: {error}"))?;
+        ctx.eval::<(), _>(scenario.as_str())
+            .map_err(|error| format!("load docs table DOM scenario: {error}"))?;
+        for (name, source) in &sources {
+            ctx.eval::<(), _>(source.as_str())
+                .map_err(|error| format!("load {name}: {error}"))?;
+        }
+        ctx.eval::<(), _>("globalThis.__RESULT__ = JSON.stringify(globalThis.__runDocs4208());")
+            .map_err(|error| format!("run docs table DOM scenario: {error}"))?;
+        Ok(())
+    });
+    if let Err(error) = loaded {
+        assert!(false, "{error}");
+        return;
+    }
+    let raw = match context.with(|ctx| ctx.eval::<String, _>("globalThis.__RESULT__ || ''")) {
+        Ok(raw) => raw,
+        Err(error) => {
+            assert!(false, "read docs table DOM result: {error}");
+            return;
+        }
+    };
+    let result: Value = match serde_json::from_str(&raw) {
+        Ok(value) => value,
+        Err(error) => {
+            assert!(false, "docs table DOM result is not JSON: {error} ({raw})");
+            return;
+        }
+    };
+    let failures: Vec<String> = result
+        .get("failures")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    assert!(failures.is_empty(), "docs table DOM failures: {failures:?}");
+    let passed = result.get("passed").and_then(Value::as_u64).unwrap_or(0);
+    assert!(passed >= 2000, "expected rounded DOM comparisons, got {passed}");
+    let cases = result.get("cases").and_then(Value::as_u64).unwrap_or(0);
+    assert_eq!(cases, 20, "all isolated table edit cases must run");
 }

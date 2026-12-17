@@ -11,13 +11,19 @@
 mod actions;
 mod client;
 mod eligibility;
+mod feed;
 mod sync;
 mod webhook;
+mod webhook_key;
 
 pub use botbanking::plaid::*;
 pub use client::{
-    create_link_token, exchange_public_token, fetch_transactions_page, PlaidCredentials,
-    PlaidExchangeResult,
+    classify_client_error, create_link_token, exchange_public_token, fetch_accounts,
+    fetch_transactions_page, PlaidCredentials, PlaidExchangeResult,
+};
+pub use webhook_key::{
+    fetch_webhook_verification_key, remove_item, verification_public_key_bytes,
+    verify_webhook_signature,
 };
 pub use eligibility::{
     evaluate_plaid_selection, PlaidAccountDecision, PlaidSelectionRequest, PlaidSelectionReport,
@@ -26,8 +32,11 @@ pub use sync::{
     apply_plaid_pages_with_restart, drain_pages, notification_run_id, plaid_sync_contexts,
     run_plaid_sync, PlaidSyncPageSummary, PLAID_SYNC_ENDPOINT, PLAID_SYNC_MUTATION_ERROR,
 };
+pub use botbanking::plaid_sync::stage_plaid_sync_pages;
+pub use feed::PlaidFeedAdapter;
 pub use webhook::{
-    parse_plaid_notification, plaid_notification_action, verify_plaid_verification,
+    parse_plaid_notification, plaid_notification_action, plaid_verification_key_id,
+    verify_plaid_verification,
     PlaidNotification, PlaidNotificationAction, PlaidRefreshDecision, PlaidRefreshQueue,
     PlaidRefreshRequest, PlaidVerificationClaims, PlaidWebhookError, PLAID_ITEM_ERROR,
     PLAID_SYNC_UPDATES_AVAILABLE, PLAID_TRANSACTIONS_REMOVED, PLAID_VERIFICATION_HEADER,

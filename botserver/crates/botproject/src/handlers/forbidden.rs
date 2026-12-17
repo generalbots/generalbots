@@ -206,9 +206,13 @@ pub async fn delete_project(
     State(service): State<Arc<ProjectService>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
+    Query(query): Query<DeleteRevisionQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     require_project(&service, &user, project_id).await?;
-    match service.delete_project_durable(project_id).await {
+    match service
+        .delete_project_durable(project_id, query.base_revision)
+        .await
+    {
         Ok(true) => Ok(Json(serde_json::json!({ "success": true }))),
         Ok(false) => Err(not_found("Project not found")),
         Err(error) => Err(store_error(error)),
@@ -243,6 +247,9 @@ pub async fn update_project(
     }
     if let Some(direction) = req.schedule_direction {
         project.settings.schedule_direction = direction;
+    }
+    if let Some(milestone_id) = req.contractual_milestone_id {
+        project.settings.contractual_milestone_id = milestone_id;
     }
     project.updated_at = Utc::now();
 

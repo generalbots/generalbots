@@ -18,7 +18,7 @@ use crate::providers::plaid::{
 use crate::providers::rest_client::{send, RestRequest, MAX_RESPONSE_BYTES};
 use crate::providers::ERR_INVALID_REQUEST;
 
-const PLAID_ALLOWED_PATHS: [&str; 7] = [
+const PLAID_ALLOWED_PATHS: [&str; 8] = [
     "/link/token/create",
     "/item/public_token/exchange",
     "/accounts/get",
@@ -26,6 +26,7 @@ const PLAID_ALLOWED_PATHS: [&str; 7] = [
     "/transactions/sync",
     "/statements/list",
     "/item/remove",
+    "/webhook_verification_key/get",
 ];
 
 #[derive(Debug, Clone)]
@@ -142,6 +143,20 @@ fn account_list(credentials: &Value, keys: &[&str]) -> Vec<String> {
         }
     }
     accounts.into_iter().collect()
+}
+
+/// Map a sanitized client error sentinel back to the shared Plaid error enum.
+pub fn classify_client_error(detail: &str) -> PlaidError {
+    match detail.trim() {
+        PLAID_SYNC_MUTATION_ERROR => PlaidError::MutationDuringPagination,
+        PLAID_ERR_REAUTH_REQUIRED => PlaidError::ItemLoginRequired,
+        PLAID_ERR_RATE_LIMITED => PlaidError::RateLimited,
+        PLAID_ERR_INSTITUTION_DOWN => PlaidError::InstitutionDown,
+        PLAID_ERR_PRODUCT_UNAVAILABLE => PlaidError::ProductUnavailable,
+        PLAID_ERR_ACCOUNT_NOT_GRANTED => PlaidError::AccountNotGranted,
+        PLAID_ERR_PROVIDER_UNAVAILABLE => PlaidError::InstitutionDown,
+        other => PlaidError::Shared(other.to_string()),
+    }
 }
 
 pub(super) fn action_error_for_plaid(error: &PlaidError) -> String {
@@ -290,7 +305,7 @@ pub(super) fn sanitized_accounts(
     Ok((output, omitted))
 }
 
-pub(super) async fn fetch_accounts(
+pub async fn fetch_accounts(
     credentials: &PlaidCredentials,
     include_balances: bool,
 ) -> Result<(Vec<Value>, usize), String> {
@@ -401,4 +416,3 @@ pub async fn fetch_transactions_page(
     }
     post_json(credentials, "/transactions/sync", body, true).await
 }
-

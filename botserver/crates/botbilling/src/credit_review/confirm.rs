@@ -264,8 +264,8 @@ pub(crate) async fn confirm(
                 }
             };
             let trace_id = Uuid::new_v4();
-            let consent_connection_id =
-                queries::active_connection_for_credit(tx, branch_id, invoice.bot_id)?;
+            let (consent_connection_id, import_run_id) =
+                queries::credit_trace_links(tx, branch_id, invoice.bot_id, &credit_row)?;
             let account_masked =
                 super::model::mask_account(credit_row.account_bank.as_deref(), credit_row.account_number.as_deref());
             let after_due_bd = bd_from_minor(after_due_minor);
@@ -300,7 +300,7 @@ pub(crate) async fn confirm(
                     payment_id: Some(payment_id),
                     invoice_id: Some(invoice_id),
                     source_transaction_id: Some(credit_id),
-                    import_run_id: None,
+                    import_run_id: import_run_id.as_deref(),
                     consent_connection_id,
                     account_masked: Some(account_masked.as_str()),
                     reviewer_id: Some(reviewer.as_str()),

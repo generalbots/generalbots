@@ -56,6 +56,10 @@ office-save-patch-not-preserved = Changes that could not be preserved:
 office-save-patch-paragraph-count-drift = The file has {source} paragraph(s) and the editor has {model}: matching them by position would corrupt the file.
 office-save-patch-unpatchable-paragraph = Paragraph {paragraph} has no text that can be rewritten without destroying its formatting.
 office-save-patch-package-unreadable = The stored package could not be read ({detail}).
+office-save-patch-table-style-change = Table {table} changed its style or formatting, which cannot be written back safely.
+office-save-patch-table-structure-change = Table {table} changed its rows, columns, spans or cells (including empty rows), which cannot be written back safely.
+office-save-rebuild-copy-action = Save a rebuilt copy
+office-save-rebuild-copy-detail = The opened Drive file will be rebuilt from the editor text; unsupported table formatting will not be preserved.
 office-save-warning-unknown = Warning: {code}
 office-save-more-warnings = and {count} more warning(s)
 
