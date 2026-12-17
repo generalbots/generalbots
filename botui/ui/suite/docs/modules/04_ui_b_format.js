@@ -19,15 +19,26 @@ function docsFormat(command, value) {
   article.__docsPendingFormat = range && range.end > range.start
     ? { mark: mark, position: range.start, length: range.end - range.start }
     : null;
+  var clearBefore = command === "removeFormat" && typeof docsClearFormatSnapshot === "function"
+    ? docsClearFormatSnapshot(article)
+    : null;
   var applied = false;
   try {
     gbFormat("styleWithCSS", true);
     var virtual = article.__docsVirtualCtrl;
-    applied = virtual && typeof virtual.formatTransaction === "function" && !window.__docsVirtualFormatWrapped
-      ? virtual.formatTransaction(function () { return gbFormat(command, value); })
-      : gbFormat(command, value);
+    if (command === "removeFormat" && typeof docsClearFormatting === "function") {
+      var clear = function () { return docsClearFormatting(article); };
+      applied = virtual && typeof virtual.formatTransaction === "function"
+        ? virtual.formatTransaction(clear)
+        : clear();
+    } else {
+      applied = virtual && typeof virtual.formatTransaction === "function" && !window.__docsVirtualFormatWrapped
+        ? virtual.formatTransaction(function () { return gbFormat(command, value); })
+        : gbFormat(command, value);
+    }
   } catch (e) {
     article.__docsPendingFormat = null;
+    if (clearBefore && typeof docsClearFormatCommit === "function") docsClearFormatCommit(article, clearBefore, false);
     return;
   }
   if (applied === false) article.__docsPendingFormat = null;
@@ -36,6 +47,7 @@ function docsFormat(command, value) {
   if (typeof article.focus === "function") article.focus();
   if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
   if (typeof docsRememberSelection === "function") docsRememberSelection(article);
+  if (clearBefore && typeof docsClearFormatCommit === "function") docsClearFormatCommit(article, clearBefore, applied);
   docsSyncFormatState();
 }
 
@@ -160,14 +172,22 @@ function docsApplyFontFamily(value) {
 
 function docsSyncFormatState() {
   var host = document.getElementById("window-body-docs") || document;
+  var article = typeof getActiveArticle === "function" ? getActiveArticle() : null;
   var buttons = host.querySelectorAll("[data-cmd]");
   for (var i = 0; i < buttons.length; i++) {
     var command = buttons[i].getAttribute("data-cmd");
     var active = false;
-    try {
-      active = document.queryCommandState(command);
-    } catch (e) {
-      active = false;
+    var effective = typeof docsEffectiveCommandState === "function"
+      ? docsEffectiveCommandState(article, command)
+      : null;
+    if (effective !== null) {
+      active = effective;
+    } else {
+      try {
+        active = document.queryCommandState(command);
+      } catch (e) {
+        active = false;
+      }
     }
     buttons[i].setAttribute("aria-pressed", active ? "true" : "false");
   }
