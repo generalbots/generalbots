@@ -2,6 +2,39 @@
 
 use super::*;
 
+// The Properties dialog keeps a bounded history list for performance. Its
+// rolled-up token totals and run count are computed by a separate project-wide
+// aggregate below, so they never shrink when older runs fall past this limit.
+const PROJECT_HISTORY_RUNS_SQL: &str = "\
+SELECT r.run_id, r.state, r.intent, \
+        r.config->>'pipeline_mode' AS pipeline_mode, \
+        r.created_at, r.completed_at, r.error, \
+        COALESCE(SUM(t.tokens_used), 0)::bigint AS tokens_total, \
+        COALESCE(SUM((t.metadata->>'input_tokens')::bigint), 0)::bigint AS tokens_input, \
+        COALESCE(SUM((t.metadata->>'output_tokens')::bigint), 0)::bigint AS tokens_output \
+ FROM vibe_runs r \
+ LEFT JOIN vibe_telemetry t ON t.run_id = r.run_id \
+ WHERE r.config->>'project_id' = $1 \
+ GROUP BY r.run_id \
+ ORDER BY r.created_at DESC, r.run_id DESC \
+ LIMIT 200";
+
+const PROJECT_HISTORY_TOTALS_SQL: &str = "\
+SELECT COUNT(*)::bigint AS run_count, \
+       COALESCE(SUM(per_run.tokens_total), 0)::bigint AS tokens_total, \
+       COALESCE(SUM(per_run.tokens_input), 0)::bigint AS tokens_input, \
+       COALESCE(SUM(per_run.tokens_output), 0)::bigint AS tokens_output \
+ FROM ( \
+     SELECT r.run_id, \
+            GREATEST(COALESCE(SUM(t.tokens_used), 0), 0)::bigint AS tokens_total, \
+            GREATEST(COALESCE(SUM((t.metadata->>'input_tokens')::bigint), 0), 0)::bigint AS tokens_input, \
+            GREATEST(COALESCE(SUM((t.metadata->>'output_tokens')::bigint), 0), 0)::bigint AS tokens_output \
+     FROM vibe_runs r \
+     LEFT JOIN vibe_telemetry t ON t.run_id = r.run_id \
+     WHERE r.config->>'project_id' = $1 \
+     GROUP BY r.run_id \
+ ) per_run";
+
 pub(crate) async fn serve_project_file(
     Extension(registry): Extension<ProjectRegistryRef>,
     Extension(rbac): Extension<ProjectRbac>,
@@ -119,60 +152,49 @@ pub(crate) async fn project_run_history(
     }
     let want = id.to_string();
     let mut conn = conn;
-    // Runs whose payload carries this project id, newest first, with token
-    // usage aggregated from the persisted telemetry rows.
-    let runs = diesel::sql_query(
-        "SELECT r.run_id, r.state, r.intent, \
-                r.config->>'pipeline_mode' AS pipeline_mode, \
-                r.created_at, r.completed_at, r.error, \
-                COALESCE(SUM(t.tokens_used), 0)::bigint AS tokens_total, \
-                COALESCE(SUM((t.metadata->>'input_tokens')::bigint), 0)::bigint AS tokens_input, \
-                COALESCE(SUM((t.metadata->>'output_tokens')::bigint), 0)::bigint AS tokens_output \
-         FROM vibe_runs r \
-         LEFT JOIN vibe_telemetry t ON t.run_id = r.run_id \
-         WHERE r.config->>'project_id' = $1 \
-         GROUP BY r.run_id \
-         ORDER BY r.created_at DESC \
-         LIMIT 200",
-    )
-    .bind::<diesel::sql_types::Text, _>(&want)
-    .load::<HistoryRunRow>(&mut conn);
+    // Runs whose payload carries this project id, newest first with a stable
+    // tie-breaker, with per-run token usage aggregated from telemetry rows.
+    let runs = diesel::sql_query(PROJECT_HISTORY_RUNS_SQL)
+        .bind::<diesel::sql_types::Text, _>(&want)
+        .load::<HistoryRunRow>(&mut conn);
     let rows = match runs {
         Ok(rows) => rows,
         Err(e) => return history_resp(None, format!("run history: {e}")),
     };
-    let mut totals = ProjectTokenTotals {
-        tokens: 0,
-        input_tokens: 0,
-        output_tokens: 0,
+    // Totals cover the full project, independent of the bounded detail list.
+    // The inner GROUP BY emits one row per run (including zero-event runs via
+    // the LEFT JOIN), so multiple telemetry rows aggregate exactly once and
+    // the outer COUNT(*) is the true run count.
+    let totals_row = diesel::sql_query(PROJECT_HISTORY_TOTALS_SQL)
+        .bind::<diesel::sql_types::Text, _>(&want)
+        .get_result::<HistoryTotalsRow>(&mut conn);
+    let totals_row = match totals_row {
+        Ok(row) => row,
+        Err(e) => return history_resp(None, format!("run totals: {e}")),
+    };
+    let totals = ProjectTokenTotals {
+        tokens: totals_row.tokens_total.max(0) as u64,
+        input_tokens: totals_row.tokens_input.max(0) as u64,
+        output_tokens: totals_row.tokens_output.max(0) as u64,
     };
     let out: Vec<ProjectRunRow> = rows
         .into_iter()
-        .map(|r| {
-            totals.tokens = totals.tokens.saturating_add(r.tokens_total.max(0) as u64);
-            totals.input_tokens = totals
-                .input_tokens
-                .saturating_add(r.tokens_input.max(0) as u64);
-            totals.output_tokens = totals
-                .output_tokens
-                .saturating_add(r.tokens_output.max(0) as u64);
-            ProjectRunRow {
-                run_id: r.run_id,
-                state: r.state,
-                intent: r.intent,
-                pipeline_mode: r.pipeline_mode,
-                created_at: r.created_at.to_rfc3339(),
-                completed_at: r.completed_at.map(|c| c.to_rfc3339()),
-                error: r.error,
-                tokens: ProjectTokenTotals {
-                    tokens: r.tokens_total.max(0) as u64,
-                    input_tokens: r.tokens_input.max(0) as u64,
-                    output_tokens: r.tokens_output.max(0) as u64,
-                },
-            }
+        .map(|r| ProjectRunRow {
+            run_id: r.run_id,
+            state: r.state,
+            intent: r.intent,
+            pipeline_mode: r.pipeline_mode,
+            created_at: r.created_at.to_rfc3339(),
+            completed_at: r.completed_at.map(|c| c.to_rfc3339()),
+            error: r.error,
+            tokens: ProjectTokenTotals {
+                tokens: r.tokens_total.max(0) as u64,
+                input_tokens: r.tokens_input.max(0) as u64,
+                output_tokens: r.tokens_output.max(0) as u64,
+            },
         })
         .collect();
-    let run_count = out.len() as u64;
+    let run_count = totals_row.run_count.max(0) as u64;
     Json(ProjectHistoryResponse {
         success: true,
         runs: out,

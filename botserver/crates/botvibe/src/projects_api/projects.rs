@@ -206,6 +206,18 @@ pub(crate) struct HistoryRunRow {
     pub(crate) tokens_output: i64,
 }
 
+#[derive(diesel::QueryableByName)]
+pub(crate) struct HistoryTotalsRow {
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub(crate) run_count: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub(crate) tokens_total: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub(crate) tokens_input: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub(crate) tokens_output: i64,
+}
+
 pub(crate) fn history_resp(runs: Option<Vec<ProjectRunRow>>, error: String) -> Response {
     Json(ProjectHistoryResponse {
         success: false,

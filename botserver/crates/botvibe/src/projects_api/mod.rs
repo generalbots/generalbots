@@ -6,6 +6,8 @@
 
 mod branches;
 mod limits;
+mod preview_html;
+mod preview_html_markup;
 mod projects;
 mod serve;
 mod workspace;
@@ -42,9 +44,9 @@ pub(crate) use limits::{get_policy, get_project_limits, put_policy, put_project_
 pub use projects::DeleteProjectQuery;
 pub(crate) use projects::{
     deleted, err_response, forbidden, history_resp, ok_project, ok_projects, project_run_port,
-    ApiResult, CreatePrRequest, ExportFile, ExportResponse, HistoryRunRow, OneRow,
-    ProjectHistoryResponse, ProjectRunRow, ProjectTokenTotals, VmPreviewQuery, DEV_VM_PORT_MAX,
-    DEV_VM_PORT_MIN,
+    ApiResult, CreatePrRequest, ExportFile, ExportResponse, HistoryRunRow, HistoryTotalsRow,
+    OneRow, ProjectHistoryResponse, ProjectRunRow, ProjectTokenTotals, VmPreviewQuery,
+    DEV_VM_PORT_MAX, DEV_VM_PORT_MIN,
 };
 pub(crate) use serve::{
     default_gateway_ip, serve_inject_token, serve_mime_for, urlencode_path, ServeQuery,

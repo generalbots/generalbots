@@ -33,6 +33,8 @@ function projectInfoHtml(p) {
         '<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px solid var(--border,var(--id-ink))">' +
         '<span style="color:var(--text-muted,#999)">Total tokens</span><b id="vibe-pi-total">…</b></div>' +
         '<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px solid var(--border,var(--id-ink))">' +
+        '<span style="color:var(--text-muted,#999)">' + gbT("vibe-project-run-count", "Run count") + '</span><b id="vibe-pi-run-count">…</b></div>' +
+        '<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px solid var(--border,var(--id-ink))">' +
         '<span style="color:var(--text-muted,#999)">Input tokens</span><b id="vibe-pi-input">…</b></div>' +
         '<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px solid var(--border,var(--id-ink))">' +
         '<span style="color:var(--text-muted,#999)">Output tokens</span><b id="vibe-pi-output">…</b></div>' +
@@ -59,6 +61,7 @@ function projectInfoHtml(p) {
         '<div style="font-weight:800;font-size: var(--id-text-xs);margin-bottom:6px">🗂 Run history</div>' +
         '<div id="vibe-pi-runs" style="max-height:180px;overflow-y:auto;border:1px solid var(--border,var(--id-ink));border-radius:6px">' +
         '<div class="vibe-empty" style="padding:10px">Loading history…</div></div></div>' +
+        '<div id="vibe-pi-limit" class="vibe-empty" style="padding:6px 0" role="status" aria-live="polite" hidden></div>' +
         '<div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end">' +
         '<button type="button" class="vibe-btn" data-pi-close>Close</button>' +
         '<button type="button" class="vibe-btn" style="background:var(--id-danger-icon);border-color:var(--id-danger-icon);color:var(--id-surface-solid)" data-pi-delete="' +
@@ -83,11 +86,27 @@ function loadProjectInfoStats(p) {
             }
             var totals = (data && data.totals) || {};
             setText("vibe-pi-total", fmtTokens(totals.tokens));
+            setText("vibe-pi-run-count", fmtTokens(data && data.run_count));
             setText("vibe-pi-input", fmtTokens(totals.input_tokens));
             setText("vibe-pi-output", fmtTokens(totals.output_tokens));
+            var runs = (data && data.runs) || [];
+            var totalRuns = Number((data && data.run_count) || 0);
+            var limit = document.getElementById("vibe-pi-limit");
+            if (limit) {
+                if (totalRuns > runs.length) {
+                    limit.textContent = gbT(
+                        "vibe-project-history-limited",
+                        "Showing the latest {shown} of {total} runs. Totals include all runs.",
+                        { shown: fmtTokens(runs.length), total: fmtTokens(totalRuns) }
+                    );
+                    limit.hidden = false;
+                } else {
+                    limit.textContent = "";
+                    limit.hidden = true;
+                }
+            }
             var box = document.getElementById("vibe-pi-runs");
             if (!box) return;
-            var runs = (data && data.runs) || [];
             if (!runs.length) {
                 box.innerHTML = '<div class="vibe-empty" style="padding:10px">No runs yet — start a Run or Chat with the agent.</div>';
                 return;
@@ -122,7 +141,9 @@ function loadProjectInfoStats(p) {
         .catch(function () {
             var box = document.getElementById("vibe-pi-runs");
             if (box) box.innerHTML = '<div class="vibe-empty" style="padding:10px">History unavailable.</div>';
-            ["vibe-pi-total", "vibe-pi-input", "vibe-pi-output"].forEach(function (elId) {
+            var limit = document.getElementById("vibe-pi-limit");
+            if (limit) { limit.textContent = ""; limit.hidden = true; }
+            ["vibe-pi-total", "vibe-pi-run-count", "vibe-pi-input", "vibe-pi-output"].forEach(function (elId) {
                 var el = document.getElementById(elId);
                 if (el) el.textContent = "—";
             });

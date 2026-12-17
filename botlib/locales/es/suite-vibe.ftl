@@ -243,6 +243,10 @@ vibe-run-history-loading = Cargando ejecuciones…
 vibe-run-history-unavailable = No se pudo cargar el historial de ejecuciones.
 vibe-run-history-empty = Aún no hay ejecuciones para este proyecto.
 
+# #4514 — Project Properties run totals cover all runs, while the list is bounded.
+vibe-project-run-count = Número de ejecuciones
+vibe-project-history-limited = Mostrando las últimas { $shown } de { $total } ejecuciones. Los totales incluyen todas las ejecuciones.
+
 # #4471 — agent run stop control and cancellation states.
 vibe-run-stopping = Deteniendo…
 vibe-run-stop-agent = Detener agente

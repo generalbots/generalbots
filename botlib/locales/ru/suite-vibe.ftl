@@ -248,6 +248,10 @@ vibe-run-history-loading = Загрузка запусков…
 vibe-run-history-unavailable = Не удалось загрузить историю запусков.
 vibe-run-history-empty = Для этого проекта ещё нет запусков.
 
+# #4514 — Project Properties run totals cover all runs, while the list is bounded.
+vibe-project-run-count = Количество запусков
+vibe-project-history-limited = Показаны последние { $shown } из { $total } запусков. Итоги включают все запуски.
+
 # #4471 — agent run stop control and cancellation states.
 vibe-run-stopping = Остановка…
 vibe-run-stop-agent = Остановить агента

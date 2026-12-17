@@ -243,6 +243,10 @@ vibe-run-history-loading = 正在加载运行…
 vibe-run-history-unavailable = 无法加载运行历史。
 vibe-run-history-empty = 此项目尚无运行。
 
+# #4514 — Project Properties run totals cover all runs, while the list is bounded.
+vibe-project-run-count = 运行次数
+vibe-project-history-limited = 显示最近 { $shown } 次运行，共 { $total } 次。总计包含全部运行。
+
 # #4464 — automatic development workspace cleanup never targets non-development VMs.
 vibe-dev-workspace-stop-failed = 无法停止开发工作区“{ $workspace }”（最后已知状态：{ $state }）。{ $reason }
 vibe-dev-vm-lookup-invalid = VM 查询响应无效

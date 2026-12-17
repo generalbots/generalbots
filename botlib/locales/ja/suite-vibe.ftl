@@ -243,6 +243,10 @@ vibe-run-history-loading = 実行履歴を読み込み中…
 vibe-run-history-unavailable = 実行履歴を読み込めませんでした。
 vibe-run-history-empty = このプロジェクトの実行はまだありません。
 
+# #4514 — Project Properties run totals cover all runs, while the list is bounded.
+vibe-project-run-count = 実行回数
+vibe-project-history-limited = 最新 { $shown } / { $total } 件の実行を表示しています。合計にはすべての実行が含まれます。
+
 # #4471 — agent run stop control and cancellation states.
 vibe-run-stopping = 停止中…
 vibe-run-stop-agent = エージェントを停止

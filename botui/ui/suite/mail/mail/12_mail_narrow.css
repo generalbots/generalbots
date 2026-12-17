@@ -18,8 +18,13 @@
         margin-inline-start: auto;
     }
 
-    .mail-layout,
-    .mail-layout.is-rail-collapsed {
+    /* #4502 — include the window body in the compact selector so it outranks
+     * the shared desktop panel rule (`.window-body .mail-layout`), which is
+     * keyed to the viewport and otherwise keeps a 208px rail track inside a
+     * narrow Mail window. The drawer is off-canvas here; the inbox owns the
+     * single remaining track at every compact container width. */
+    #mailTplSlot1 .mail-layout,
+    #mailTplSlot1 .mail-layout.is-rail-collapsed {
         grid-template-columns: minmax(0, 1fr);
     }
 
@@ -44,11 +49,37 @@
 
     .mail-toolbar .mail-current {
         max-width: 40vw;
+        min-inline-size: 0;
     }
 
+    /* #4502 — with the main column filling the window, the mail-main
+     * container crosses 640px between 641 and 720px. Keep the compact
+     * toolbar targets and containment for the whole drawer breakpoint. */
     .mail-toolbar .search-box {
         order: 3;
         flex-basis: 100%;
+        box-sizing: border-box;
+        min-block-size: 44px;
+    }
+
+    .mail-toolbar .mail-toolbar-actions,
+    .mail-toolbar .mail-mobile-actions {
+        max-inline-size: 100%;
+    }
+
+    .mail-toolbar .mail-toolbar-actions .icon-btn,
+    .mail-toolbar .search-box .btn-icon {
+        inline-size: 44px;
+        block-size: 44px;
+        min-inline-size: 44px;
+        min-block-size: 44px;
+        box-sizing: border-box;
+    }
+
+    .mail-toolbar .mail-current,
+    .mail-folder-count {
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .mail-compose-fab {
@@ -90,6 +121,7 @@
         max-height: 100dvh;
         min-block-size: 0;
         overflow: hidden;
+        grid-template-columns: minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr);
     }
 
@@ -155,6 +187,7 @@
         max-height: 100dvh;
         min-block-size: 0;
         overflow: hidden;
+        grid-template-columns: minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr);
     }
 

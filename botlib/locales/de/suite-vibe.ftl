@@ -243,6 +243,10 @@ vibe-run-history-loading = Ausführungen werden geladen…
 vibe-run-history-unavailable = Ausführungsverlauf konnte nicht geladen werden.
 vibe-run-history-empty = Noch keine Ausführungen für dieses Projekt.
 
+# #4514 — Project Properties run totals cover all runs, while the list is bounded.
+vibe-project-run-count = Anzahl der Läufe
+vibe-project-history-limited = Die neuesten { $shown } von { $total } Läufen werden angezeigt. Die Summen umfassen alle Läufe.
+
 # #4464 — automatic development workspace cleanup never targets non-development VMs.
 vibe-dev-workspace-stop-failed = Der Entwicklungsarbeitsbereich „{ $workspace }“ konnte nicht beendet werden (letzter bekannter Status: { $state }). { $reason }
 vibe-dev-vm-lookup-invalid = Ungültige Antwort beim Abrufen der VMs

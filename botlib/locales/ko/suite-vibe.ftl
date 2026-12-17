@@ -248,6 +248,10 @@ vibe-run-history-loading = 실행 불러오는 중…
 vibe-run-history-unavailable = 실행 기록을 불러올 수 없습니다.
 vibe-run-history-empty = 이 프로젝트의 실행이 아직 없습니다.
 
+# #4514 — Project Properties run totals cover all runs, while the list is bounded.
+vibe-project-run-count = 실행 수
+vibe-project-history-limited = 최신 { $shown }/{ $total }개 실행을 표시합니다. 합계에는 모든 실행이 포함됩니다.
+
 # #4471 — agent run stop control and cancellation states.
 vibe-run-stopping = 중지 중…
 vibe-run-stop-agent = 에이전트 중지
