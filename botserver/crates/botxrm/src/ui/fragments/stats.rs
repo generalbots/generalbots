@@ -1,92 +1,133 @@
 //! #1441 C4/C7 — pipeline summary cards, the kanban column fragments and the
 //! reporting fragments (conversion funnel by source, weighted forecast).
 //!
-//! Every monetary card formats with the branch's dominant currency instead of
-//! a hardcoded `$`, and the funnel/forecast fragments give the suite the
-//! reporting the epic asks for without a second round trip to another app.
+//! #4405 — every money card and aggregate groups its own records by normalized
+//! currency with exact decimal arithmetic. Mixed currencies stay grouped;
+//! missing currencies render unavailable rather than borrowing another row's
+//! code. The funnel/forecast fragments give the suite the reporting the epic
+//! asks for without a second round trip to another app.
 
 use axum::{
     extract::{Query, State},
     http::HeaderMap,
     response::Html,
 };
-use diesel::dsl::sum;
 use diesel::prelude::*;
-use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
 
 use super::lists::or_dash;
 use super::{branch_ctx, format_money, GridQuery};
 use crate::models::html_escape;
-use crate::schema::{xrm_deals, xrm_pipeline_stages};
+use crate::schema::xrm_deals;
+use crate::stats_money::{self, DealMoneyRow, ForecastDealRow};
 use crate::CrateState;
 
-/// Stage probability fallback used only when the branch has no
-/// `xrm_pipeline_stages` row for that stage. The org-configured weights are
-/// the source of truth (see `crate::stages`); the built-ins mirror
-/// `models::stage_probability` so a fresh branch still renders.
-fn stage_weight(stage: &str) -> f64 {
-    match stage {
-        "new" => 0.10,
-        "qualified" | "qualification" => 0.25,
-        "proposal" => 0.50,
-        "negotiation" => 0.75,
-        "won" | "converted" => 1.0,
-        _ => 0.0,
-    }
+type MoneyTuple = (Option<String>, Option<f64>, Option<String>);
+type ForecastTuple = (
+    Option<String>,
+    Option<f64>,
+    Option<String>,
+    Option<i32>,
+    Option<serde_json::Value>,
+    Option<String>,
+);
+
+fn deal_money_rows(rows: Vec<MoneyTuple>) -> Vec<DealMoneyRow> {
+    rows.into_iter()
+        .map(|(stage, value, currency)| DealMoneyRow {
+            stage,
+            value,
+            currency,
+        })
+        .collect()
 }
 
-/// The currency most used by the branch's open pipeline; falls back to USD so
-/// a card never renders a bare number. Shared with the JSON aggregate
-/// (`handlers::xrm::get_xrm_stats`) so every surface reports the same unit.
-pub(crate) fn dominant_currency(conn: &mut diesel::PgConnection, branch_id: Uuid) -> String {
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
-        currency: Option<String>,
-    }
-    // The `uses` aggregate only ranks the rows (ORDER BY … DESC LIMIT 1), so it
-    // is projected away rather than bound to an unread field.
-    diesel::sql_query(
-        "SELECT currency FROM xrm_deals \
-         WHERE branch_id = $1 AND currency IS NOT NULL \
-         GROUP BY currency ORDER BY COUNT(*) DESC LIMIT 1",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch_id)
-    .load::<Row>(conn)
-    .ok()
-    .and_then(|rows| rows.into_iter().next())
-    .and_then(|r| r.currency)
-    .unwrap_or_else(|| "USD".to_string())
+/// Open deals for the pipeline, average and forecast metrics. Filtering to
+/// `closed_at IS NULL` keeps historical rows in any currency out of these
+/// metrics entirely.
+pub(crate) fn load_open_deal_money(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+) -> diesel::QueryResult<Vec<DealMoneyRow>> {
+    let rows = xrm_deals::table
+        .filter(xrm_deals::branch_id.eq(branch_id))
+        .filter(xrm_deals::closed_at.is_null())
+        .select((xrm_deals::stage, xrm_deals::value, xrm_deals::currency))
+        .load::<MoneyTuple>(conn)?;
+    Ok(deal_money_rows(rows))
 }
 
-/// One monetary card body, escaped and formatted in the branch currency.
-fn money_card(total: Option<f64>, currency: &str) -> String {
-    html_escape(&format_money(total.unwrap_or(0.0), Some(currency)))
+/// Open rows with their stored probability and pipeline context so the
+/// forecast resolves each deal's own stage weight in one batch (#4404).
+pub(crate) fn load_open_forecast_rows(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+) -> diesel::QueryResult<Vec<ForecastDealRow>> {
+    let rows = xrm_deals::table
+        .filter(xrm_deals::branch_id.eq(branch_id))
+        .filter(xrm_deals::closed_at.is_null())
+        .select((
+            xrm_deals::stage,
+            xrm_deals::value,
+            xrm_deals::currency,
+            xrm_deals::probability,
+            xrm_deals::custom_fields,
+            xrm_deals::category_slug,
+        ))
+        .load::<ForecastTuple>(conn)?;
+    Ok(rows
+        .into_iter()
+        .map(
+            |(stage, value, currency, probability, custom_fields, category_slug)| {
+                ForecastDealRow {
+                    stage,
+                    value,
+                    currency,
+                    probability,
+                    custom_fields,
+                    category_slug,
+                }
+            },
+        )
+        .collect())
 }
 
-/// `/api/xrm/stats/pipeline-value` — sum of open deal values.
+/// Won deals inside the #4407 calendar-month reporting window.
+pub(crate) fn load_won_month_deal_money(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    month_start: chrono::DateTime<chrono::Utc>,
+    upper: chrono::DateTime<chrono::Utc>,
+) -> diesel::QueryResult<Vec<DealMoneyRow>> {
+    let rows = xrm_deals::table
+        .filter(xrm_deals::branch_id.eq(branch_id))
+        .filter(xrm_deals::won.eq(true))
+        .filter(xrm_deals::closed_at.ge(month_start))
+        .filter(xrm_deals::closed_at.le(upper))
+        .select((xrm_deals::stage, xrm_deals::value, xrm_deals::currency))
+        .load::<MoneyTuple>(conn)?;
+    Ok(deal_money_rows(rows))
+}
+
+/// `/api/xrm/stats/pipeline-value` — open pipeline grouped by currency.
 pub async fn handle_xrm_stats_pipeline_value(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
 ) -> Html<String> {
     let Ok(mut conn) = state.db_pool.get() else {
-        return Html(format_money(0.0, Some("USD")));
+        return Html(stats_money::render_unavailable());
     };
     let branch_id = branch_ctx(&state, &headers, &mut conn);
-    // #3081 — "open" is `closed_at IS NULL`, the same predicate `/api/xrm/stats`
-    // and the weighted forecast use. The previous `won IS DISTINCT FROM true`
-    // also counted closed-lost deals, so this card could never match the
-    // aggregate the API reports.
-    let total: Option<f64> = xrm_deals::table
-        .filter(xrm_deals::branch_id.eq(branch_id))
-        .filter(xrm_deals::closed_at.is_null())
-        .select(sum(xrm_deals::value))
-        .get_result(&mut conn)
-        .unwrap_or(None);
-    let currency = dominant_currency(&mut conn, branch_id);
-    Html(money_card(total, &currency))
+    let rows = match load_open_deal_money(&mut conn, branch_id) {
+        Ok(rows) => rows,
+        Err(error) => {
+            log::warn!("XRM pipeline stats query failed: {error}");
+            return Html(stats_money::render_unavailable());
+        }
+    };
+    let metrics = stats_money::summarize_open(&rows);
+    Html(stats_money::render_money_fragment(&metrics.pipeline))
 }
 
 /// `/api/xrm/stats/conversion-rate` — won deals over total deals.
@@ -115,63 +156,54 @@ pub async fn handle_xrm_stats_conversion_rate(
     Html(format!("{rate:.1}%"))
 }
 
-/// `/api/xrm/stats/avg-deal` — average value of open deals, the same ratio
-/// `/api/xrm/stats` returns so the card and the aggregate agree.
+/// `/api/xrm/stats/avg-deal` — average open deal per currency, never a mixed
+/// sum divided by all currencies' rows.
 pub async fn handle_xrm_stats_avg_deal(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
 ) -> Html<String> {
     let Ok(mut conn) = state.db_pool.get() else {
-        return Html(format_money(0.0, Some("USD")));
+        return Html(stats_money::render_unavailable());
     };
     let branch_id = branch_ctx(&state, &headers, &mut conn);
-    let total: Option<f64> = xrm_deals::table
-        .filter(xrm_deals::branch_id.eq(branch_id))
-        .filter(xrm_deals::closed_at.is_null())
-        .select(sum(xrm_deals::value))
-        .get_result(&mut conn)
-        .unwrap_or(None);
-    let count: i64 = xrm_deals::table
-        .filter(xrm_deals::branch_id.eq(branch_id))
-        .filter(xrm_deals::closed_at.is_null())
-        .count()
-        .get_result(&mut conn)
-        .unwrap_or(0);
-    let avg = match (total, count) {
-        (Some(t), c) if c > 0 => t / c as f64,
-        _ => 0.0,
+    let rows = match load_open_deal_money(&mut conn, branch_id) {
+        Ok(rows) => rows,
+        Err(error) => {
+            log::warn!("XRM average deal stats query failed: {error}");
+            return Html(stats_money::render_unavailable());
+        }
     };
-    let currency = dominant_currency(&mut conn, branch_id);
-    Html(money_card(Some(avg), &currency))
+    let metrics = stats_money::summarize_open(&rows);
+    Html(stats_money::render_money_fragment(&metrics.average))
 }
 
 /// `/api/xrm/stats/won-month` — value of deals won in the current calendar
-/// month in the branch's reporting timezone, up to the current instant.
+/// month in the branch's reporting timezone, up to the current instant,
+/// grouped by the actual currency of those won rows.
 pub async fn handle_xrm_stats_won_month(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
 ) -> Html<String> {
     let Ok(mut conn) = state.db_pool.get() else {
-        return Html(format_money(0.0, Some("USD")));
+        return Html(stats_money::render_unavailable());
     };
     let branch_id = branch_ctx(&state, &headers, &mut conn);
     let now = chrono::Utc::now();
     let (month_start, upper) =
         crate::reporting_period::month_to_date_bounds(&mut conn, branch_id, &headers, now);
-    let total: Option<f64> = xrm_deals::table
-        .filter(xrm_deals::branch_id.eq(branch_id))
-        .filter(xrm_deals::won.eq(true))
-        .filter(xrm_deals::closed_at.ge(month_start))
-        .filter(xrm_deals::closed_at.le(upper))
-        .select(sum(xrm_deals::value))
-        .get_result(&mut conn)
-        .unwrap_or(None);
-    let currency = dominant_currency(&mut conn, branch_id);
-    Html(money_card(total, &currency))
+    let rows = match load_won_month_deal_money(&mut conn, branch_id, month_start, upper) {
+        Ok(rows) => rows,
+        Err(error) => {
+            log::warn!("XRM won-month stats query failed: {error}");
+            return Html(stats_money::render_unavailable());
+        }
+    };
+    let total = stats_money::summarize_won(&rows);
+    Html(stats_money::render_money_fragment(&total))
 }
 
-/// `/api/ui/xrm/stats/forecast` — weighted pipeline forecast (open pipeline ×
-/// stage probability) with the open count and the currency it is in.
+/// `/api/ui/xrm/stats/forecast` — weighted open pipeline per currency with the
+/// currency-independent open count and configured stage probabilities.
 pub async fn handle_xrm_stats_forecast(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
@@ -180,61 +212,43 @@ pub async fn handle_xrm_stats_forecast(
         return Html(r#"<div class="report-empty">Forecast unavailable</div>"#.to_string());
     };
     let branch_id = branch_ctx(&state, &headers, &mut conn);
-
-    let rows: Vec<(Option<String>, Option<f64>)> = crate::default_on_error(
-        xrm_deals::table
-            .filter(xrm_deals::branch_id.eq(branch_id))
-            .filter(xrm_deals::closed_at.is_null())
-            .select((xrm_deals::stage, xrm_deals::value))
-            .load(&mut conn),
-        "forecast stages",
-    );
-
-    // #3081 — the weighted forecast used hardcoded 10/25/50/75/100% weights
-    // even when the branch configured its own stage probabilities. Read the
-    // real catalog first and fall back to the built-ins only for stages the
-    // branch has not configured.
-    let stage_rows: Vec<(String, i32)> = crate::default_on_error(
-        xrm_pipeline_stages::table
-            .filter(xrm_pipeline_stages::branch_id.eq(branch_id))
-            .select((xrm_pipeline_stages::name, xrm_pipeline_stages::probability))
-            .load(&mut conn),
-        "forecast stage probabilities",
-    );
-    let configured: HashMap<String, f64> = stage_rows
-        .iter()
-        .map(|(name, probability)| (name.to_ascii_lowercase(), f64::from(*probability) / 100.0))
-        .collect();
-
-    let currency = dominant_currency(&mut conn, branch_id);
-    let mut open_value = 0.0;
-    let mut weighted = 0.0;
-    let mut open_count = 0i64;
-    for (stage, value) in &rows {
-        let v = value.unwrap_or(0.0);
-        let key = stage.as_deref().unwrap_or("new").to_ascii_lowercase();
-        let weight = configured
-            .get(&key)
-            .copied()
-            .unwrap_or_else(|| stage_weight(&key));
-        open_value += v;
-        weighted += v * weight;
-        open_count += 1;
-    }
-    let confidence = if open_count > 0 {
-        (weighted / open_value.max(1.0) * 100.0).clamp(0.0, 100.0)
-    } else {
-        0.0
+    let rows = match load_open_forecast_rows(&mut conn, branch_id) {
+        Ok(rows) => rows,
+        Err(error) => {
+            log::warn!("XRM forecast stages query failed: {error}");
+            return Html(r#"<div class="report-empty">Forecast unavailable</div>"#.to_string());
+        }
     };
-    Html(format!(
-        r#"<div class="report-card"><div class="report-label">Weighted forecast</div><div class="report-value">{weighted}</div><div class="report-meta">{open_count} open · {open_value} pipeline · {confidence:.0}% confidence</div></div>"#,
-        weighted = html_escape(&format_money(weighted, Some(&currency))),
-        open_value = html_escape(&format_money(open_value, Some(&currency))),
-    ))
+    // #4404 — resolve each deal's pipeline from the branch-scoped stage
+    // catalogue once, matching preview and write. Equal stage names in
+    // different pipelines never overwrite one another, stored probabilities
+    // stay authoritative when present, and terminal rows leave the open
+    // forecast and its open value/count.
+    let catalog = match crate::handlers::stage_preview::load_stage_catalog(&mut conn, branch_id) {
+        Ok(catalog) => catalog,
+        Err(error) => {
+            log::warn!("XRM forecast stage catalogue query failed: {error}");
+            return Html(r#"<div class="report-empty">Forecast unavailable</div>"#.to_string());
+        }
+    };
+    let metrics = stats_money::summarize_forecast(&rows, &|row| {
+        let stage_name = row.stage.as_deref().unwrap_or("new");
+        let pipeline_id =
+            catalog.pipeline_for(row.custom_fields.as_ref(), row.category_slug.as_deref());
+        if catalog.is_terminal_for(stage_name, pipeline_id) {
+            return None;
+        }
+        let probability = row
+            .probability
+            .unwrap_or_else(|| catalog.probability_for(stage_name, pipeline_id));
+        Some(f64::from(probability) / 100.0)
+    });
+    Html(stats_money::render_forecast_fragment(&metrics))
 }
 
 /// `/api/ui/xrm/stats/funnel` — conversion funnel by lead source: how many
-/// leads each source produced and how many converted.
+/// leads each source produced and how many converted. Counts are
+/// non-monetary and independent of currency.
 pub async fn handle_xrm_stats_funnel(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
@@ -272,7 +286,6 @@ pub async fn handle_xrm_stats_funnel(
     if rows.is_empty() {
         return Html(r#"<div class="report-empty">No funnel data yet</div>"#.to_string());
     }
-    let currency = dominant_currency(&mut conn, branch_id);
     let mut html = String::from(r#"<div class="report-card"><div class="report-label">Funnel by source</div><table class="xrm-table report-table"><thead><tr><th>Source</th><th>Leads</th><th>Won</th><th>Rate</th></tr></thead><tbody>"#);
     for row in rows {
         let rate = if row.total > 0 {
@@ -287,10 +300,7 @@ pub async fn handle_xrm_stats_funnel(
             won = row.won,
         ));
     }
-    html.push_str(&format!(
-        r#"</tbody></table><div class="report-meta">Values in {currency}</div></div>"#,
-        currency = html_escape(&currency)
-    ));
+    html.push_str("</tbody></table></div>");
     Html(html)
 }
 
@@ -354,14 +364,16 @@ pub async fn handle_xrm_pipeline(
 
     let contact_ids: Vec<Uuid> = leads.iter().filter_map(|l| l.contact_id).collect();
     let contacts = super::lists::load_contacts(&mut conn, &contact_ids);
-    let currency = dominant_currency(&mut conn, branch_id);
 
     let mut html = String::new();
     for lead in leads {
         let contact = super::lists::contact_name(contacts.iter().find(|c| Some(c.id) == lead.contact_id));
-        let value = match lead.value {
-            Some(v) => html_escape(&format_money(v, lead.currency.as_deref().or(Some(&currency)))),
-            None => "-".to_string(),
+        let value = match (lead.value, lead.currency.as_deref()) {
+            (Some(v), Some(currency)) if !currency.trim().is_empty() => {
+                html_escape(&format_money(v, Some(currency)))
+            }
+            (Some(_), _) => stats_money::render_unavailable(),
+            (None, _) => "-".to_string(),
         };
         html.push_str(&format!(
             r##"<div class="pipeline-card" draggable="true" data-id="{id}">

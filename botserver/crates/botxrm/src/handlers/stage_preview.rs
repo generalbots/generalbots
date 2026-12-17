@@ -14,11 +14,14 @@ use axum::{
 };
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::models::{stage_probability, XrmPipelineStage};
-use crate::schema::{xrm_accounts, xrm_contacts, xrm_deals, xrm_pipeline_stages};
+use crate::schema::{
+    xrm_accounts, xrm_categories, xrm_contacts, xrm_deals, xrm_pipeline_stages,
+};
 use crate::CrateState;
 
 #[derive(Debug, Deserialize)]
@@ -71,6 +74,26 @@ pub(crate) fn pipeline_id_for(
         })
 }
 
+/// Branch-aware pipeline lookup used by preview, write and forecast. A
+/// branch-specific category row shadows the global catalogue row of the same
+/// slug, matching `GET /api/xrm/categories`.
+pub(crate) fn pipeline_id_for_branch(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    custom_fields: Option<&serde_json::Value>,
+    category_slug: Option<&str>,
+) -> Option<Uuid> {
+    custom_fields
+        .and_then(|value| value.get("pipeline_id"))
+        .and_then(|value| value.as_str())
+        .and_then(|value| Uuid::parse_str(value).ok())
+        .or_else(|| {
+            category_slug.and_then(|slug| {
+                crate::categories::default_pipeline_id_for(conn, slug, branch_id)
+            })
+        })
+}
+
 /// One stage row for a branch, scoped to a pipeline when the deal belongs to
 /// one. `pipeline_id = NULL` addresses the legacy global stages.
 pub(crate) fn stage_row(
@@ -90,6 +113,125 @@ pub(crate) fn stage_row(
     query.first::<XrmPipelineStage>(conn).ok()
 }
 
+#[derive(Debug, Clone)]
+struct StageDefinition {
+    pipeline_id: Option<Uuid>,
+    name: String,
+    probability: i32,
+    is_won: bool,
+    is_lost: bool,
+}
+
+/// Branch-scoped stage catalogue and category pipeline map, loaded once per
+/// aggregate so forecast calculation never queries per deal and never lets a
+/// different pipeline's stage override a branch or built-in fallback.
+#[derive(Debug, Default)]
+pub(crate) struct StageCatalog {
+    stages: Vec<StageDefinition>,
+    category_pipelines: HashMap<String, Option<Uuid>>,
+}
+
+pub(crate) fn load_stage_catalog(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+) -> diesel::result::QueryResult<StageCatalog> {
+    let stage_rows: Vec<(Option<Uuid>, String, i32, bool, bool)> =
+        xrm_pipeline_stages::table
+            .filter(xrm_pipeline_stages::branch_id.eq(branch_id))
+            .select((
+                xrm_pipeline_stages::pipeline_id,
+                xrm_pipeline_stages::name,
+                xrm_pipeline_stages::probability,
+                xrm_pipeline_stages::is_won,
+                xrm_pipeline_stages::is_lost,
+            ))
+            .load(conn)?;
+    let branch_categories: Vec<(String, Option<Uuid>)> = xrm_categories::table
+        .filter(xrm_categories::branch_id.eq(branch_id))
+        .select((xrm_categories::slug, xrm_categories::default_pipeline_id))
+        .load(conn)?;
+    let global_categories: Vec<(String, Option<Uuid>)> = xrm_categories::table
+        .filter(xrm_categories::branch_id.eq(Uuid::nil()))
+        .select((xrm_categories::slug, xrm_categories::default_pipeline_id))
+        .load(conn)?;
+    let mut category_pipelines = HashMap::new();
+    for (slug, pipeline_id) in global_categories {
+        category_pipelines.insert(slug, pipeline_id);
+    }
+    for (slug, pipeline_id) in branch_categories {
+        category_pipelines.insert(slug, pipeline_id);
+    }
+    let stages = stage_rows
+        .into_iter()
+        .map(
+            |(pipeline_id, name, probability, is_won, is_lost)| StageDefinition {
+                pipeline_id,
+                name,
+                probability,
+                is_won,
+                is_lost,
+            },
+        )
+        .collect();
+    Ok(StageCatalog {
+        stages,
+        category_pipelines,
+    })
+}
+
+impl StageCatalog {
+    pub(crate) fn pipeline_for(
+        &self,
+        custom_fields: Option<&serde_json::Value>,
+        category_slug: Option<&str>,
+    ) -> Option<Uuid> {
+        custom_fields
+            .and_then(|value| value.get("pipeline_id"))
+            .and_then(|value| value.as_str())
+            .and_then(|value| Uuid::parse_str(value).ok())
+            .or_else(|| {
+                category_slug
+                    .and_then(|slug| self.category_pipelines.get(slug).copied().flatten())
+            })
+    }
+
+    fn definition_for(&self, stage: &str, pipeline_id: Option<Uuid>) -> Option<&StageDefinition> {
+        if let Some(id) = pipeline_id {
+            if let Some(row) = self.stages.iter().find(|row| {
+                row.pipeline_id == Some(id) && row.name.eq_ignore_ascii_case(stage)
+            }) {
+                return Some(row);
+            }
+        }
+        self.stages.iter().find(|row| {
+            row.pipeline_id.is_none() && row.name.eq_ignore_ascii_case(stage)
+        })
+    }
+
+    pub(crate) fn has_definition(&self, stage: &str, pipeline_id: Option<Uuid>) -> bool {
+        self.definition_for(stage, pipeline_id).is_some()
+    }
+
+    pub(crate) fn probability_for(&self, stage: &str, pipeline_id: Option<Uuid>) -> i32 {
+        self.definition_for(stage, pipeline_id)
+            .map(|row| row.probability)
+            .unwrap_or_else(|| stage_probability(stage))
+    }
+
+    pub(crate) fn is_terminal_for(&self, stage: &str, pipeline_id: Option<Uuid>) -> bool {
+        match self.definition_for(stage, pipeline_id) {
+            Some(row) => row.is_won || row.is_lost,
+            None => is_builtin_terminal_stage(stage),
+        }
+    }
+}
+
+pub(crate) fn is_builtin_terminal_stage(stage: &str) -> bool {
+    ["won", "lost", "converted"]
+        .iter()
+        .any(|name| name.eq_ignore_ascii_case(stage))
+}
+
 /// The probability the branch configured for a stage, falling back to the
 /// hardcoded default only when neither the pipeline nor the global catalog
 /// carries a row. The write path uses this so the persisted deal probability
@@ -100,10 +242,13 @@ pub(crate) fn stage_probability_for(
     stage: &str,
     pipeline_id: Option<Uuid>,
 ) -> i32 {
-    stage_row(conn, branch_id, stage, pipeline_id)
-        .or_else(|| stage_row(conn, branch_id, stage, None))
-        .map(|row| row.probability)
-        .unwrap_or_else(|| stage_probability(stage))
+    match load_stage_catalog(conn, branch_id) {
+        Ok(catalog) => catalog.probability_for(stage, pipeline_id),
+        Err(error) => {
+            log::warn!("XRM stage catalogue failed for probability lookup: {error}");
+            stage_probability(stage)
+        }
+    }
 }
 
 fn is_default_stage(stage: &str) -> bool {
@@ -198,14 +343,21 @@ pub async fn preview_lead_stage(
         .map_err(|_| (StatusCode::NOT_FOUND, "Lead not found".to_string()))?;
 
     let from_stage = lead.stage.clone().unwrap_or_else(|| "new".to_string());
-    let pipeline_id = pipeline_id_for(
+    let pipeline_id = pipeline_id_for_branch(
         &mut conn,
+        branch_id,
         lead.custom_fields.as_ref(),
         lead.category_slug.as_deref(),
     );
-    let has_stage = stage_row(&mut conn, branch_id, &to_stage, pipeline_id).is_some()
-        || stage_row(&mut conn, branch_id, &to_stage, None).is_some()
-        || is_default_stage(&to_stage);
+    let catalog = match load_stage_catalog(&mut conn, branch_id) {
+        Ok(catalog) => catalog,
+        Err(error) => {
+            log::warn!("XRM stage catalogue failed for preview: {error}");
+            StageCatalog::default()
+        }
+    };
+    let has_stage =
+        catalog.has_definition(&to_stage, pipeline_id) || is_default_stage(&to_stage);
     if !has_stage {
         return Err((StatusCode::NOT_FOUND, "Stage not found".to_string()));
     }
@@ -216,8 +368,20 @@ pub async fn preview_lead_stage(
         .probability
         .unwrap_or_else(|| stage_probability_for(&mut conn, branch_id, &from_stage, pipeline_id));
     let value = lead.value.unwrap_or(0.0);
-    let weighted_before = value * f64::from(probability_before) / 100.0;
-    let weighted_after = value * f64::from(probability_after) / 100.0;
+    let deal_open =
+        lead.closed_at.is_none() && !catalog.is_terminal_for(&from_stage, pipeline_id);
+    let weighted_before = if deal_open {
+        value * f64::from(probability_before) / 100.0
+    } else {
+        0.0
+    };
+    // A terminal target leaves the open pipeline on commit, so its open
+    // forecast contribution is zero while the deal keeps its win probability.
+    let weighted_after = if catalog.is_terminal_for(&to_stage, pipeline_id) {
+        0.0
+    } else {
+        value * f64::from(probability_after) / 100.0
+    };
 
     let required_fields = required_fields_for(&mut conn, branch_id, &to_stage, pipeline_id);
     let stored = lead.custom_fields.as_ref().and_then(|value| value.as_object());

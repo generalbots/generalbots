@@ -164,6 +164,32 @@ pub fn default_pipeline_id(
         .flatten()
 }
 
+/// Branch-aware category default pipeline: a branch row shadows the global
+/// catalogue row of the same slug (including an explicit empty override).
+pub fn default_pipeline_id_for(
+    conn: &mut diesel::PgConnection,
+    slug: &str,
+    branch_id: Uuid,
+) -> Option<Uuid> {
+    let rows: Vec<(Uuid, Option<Uuid>)> = xrm_categories::table
+        .filter(xrm_categories::slug.eq(slug))
+        .filter(
+            xrm_categories::branch_id
+                .eq(branch_id)
+                .or(xrm_categories::branch_id.eq(Uuid::nil())),
+        )
+        .select((xrm_categories::branch_id, xrm_categories::default_pipeline_id))
+        .load(conn)
+        .ok()?;
+    match rows.iter().find(|(row_branch, _)| *row_branch == branch_id) {
+        Some((_, pipeline_id)) => *pipeline_id,
+        None => rows
+            .iter()
+            .find(|(row_branch, _)| *row_branch == Uuid::nil())
+            .and_then(|(_, pipeline_id)| *pipeline_id),
+    }
+}
+
 /// The first stage key/label of a pipeline (the stage a new record inherits).
 pub fn first_stage_key(
     conn: &mut diesel::PgConnection,
