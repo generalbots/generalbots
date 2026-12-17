@@ -173,7 +173,7 @@ fn sheet_modules_formula_fill_paste_i18n_undo_select_and_ranges() -> Result<(), 
     assert_eq!(undo.get("0,0").and_then(|c| c.value.as_deref()), Some("new"));
 
     let captured = select_column_range(100, 3);
-    assert_eq!((captured.1, captured.2, captured.0, captured.3), (3, 3, 0, 99));
+    assert_eq!((captured.1, captured.3, captured.0, captured.2), (3, 3, 0, 99));
     let captured = select_row_range(26, 5);
     assert_eq!((captured.0, captured.2, captured.1, captured.3), (5, 5, 0, 25));
 

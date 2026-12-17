@@ -257,6 +257,7 @@ fn lists_lifecycle_reimplemented_and_contracts() {
     vm.search_lists("alph");
     assert_eq!(vm.dom.cards.len(), 1);
     assert_eq!(vm.dom.cards[0].name, "Alpha");
+    vm.search_lists("");
 
     vm.import_lists();
     assert_eq!(vm.dom.import_modal, "flex");

@@ -235,7 +235,7 @@ fn recalc_sheet_source_invariants() {
     );
     require_absent(
         &grid_ops,
-        "build_dependency_graph(",
+        r"build_dependency_graph\(",
         "paste no longer rebuilds the graph",
     );
     require_text(

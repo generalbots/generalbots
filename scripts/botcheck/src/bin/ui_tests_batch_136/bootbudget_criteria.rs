@@ -215,10 +215,17 @@ fn static_gap_no_css_bundling_entry_pages_link_separate_stylesheets() {
     let mut all_hrefs = desktop.stylesheet_hrefs.clone();
     all_hrefs.extend(chat.stylesheet_hrefs.iter().cloned());
     assert!(
-        !all_hrefs
-            .iter()
-            .any(|href| href.to_ascii_lowercase().contains("bundle")
-                || href.to_ascii_lowercase().contains("all.css")),
+        !all_hrefs.iter().any(|href| {
+            let lower = href.to_ascii_lowercase();
+            let file = match lower.split('?').next() {
+                Some(before_query) => match before_query.rsplit('/').next() {
+                    Some(name) => name,
+                    None => before_query,
+                },
+                None => lower.as_str(),
+            };
+            file.contains("bundle") || file == "all.css" || file == "all.min.css"
+        }),
         "a bundled stylesheet unexpectedly ships"
     );
 }

@@ -26,7 +26,7 @@ fn desktop_htmx_after_request_listener_no_longer_calls_update_login_button() {
     let listener = span(
         &src,
         "document.body.addEventListener(\"htmx:afterRequest\"",
-        "// Listen for auth state changes",
+        "var savedWall = localStorage.getItem",
     );
     forbid_text(
         &listener,
@@ -54,8 +54,8 @@ fn desktop_htmx_after_request_listener_no_longer_calls_update_login_button() {
     require_text(&auth, "gb:auth:expired", "expiry still re-evaluates auth");
     assert_eq!(
         count_matches(&src, "updateLoginButton()"),
-        4,
-        "the only auth/me re-evaluations are init plus the three auth events"
+        5,
+        "auth/me re-evaluations are init, the three auth events and the boot cookie-session refresh"
     );
 }
 
@@ -151,12 +151,12 @@ fn route_contract_unchanged_and_no_new_i18n_key_or_user_facing_literal() {
     );
     let added = span(
         &core,
-        "// #2968 — identity is session-scoped",
-        "var identityCache = Object.create(null);",
+        "/* #SSO — a cookie-only session",
+        "var COOKIE_SESSION_TOKEN = \"__cookie-session__\";",
     );
     require_text(
         &added,
-        "Single-flight",
+        "fetched once",
         "the session-scoped single-flight rationale is documented at the cache",
     );
     let cache_helper = span(

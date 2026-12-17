@@ -1,6 +1,6 @@
 //! OM state, selection and history methods mirroring 46_om_state.js.
 
-use super::om_model::{by_id, ensure_slide, fresh, top_level, LIMIT};
+use super::om_model::{by_id, blank_slide, ensure_slide, fresh, top_level, LIMIT};
 use serde_json::Value;
 
 pub struct Om {
@@ -50,7 +50,10 @@ impl Om {
 
     pub fn slide(&self, idx: Option<i64>) -> Option<Value> {
         let key = self.slide_key(idx);
-        self.state.get("slides").and_then(|s| s.get(&key)).cloned()
+        match self.state.get("slides").and_then(|s| s.get(&key)) {
+            Some(slide) => Some(slide.clone()),
+            None => Some(blank_slide()),
+        }
     }
 
     pub fn next_uid(&mut self, prefix: &str) -> String {

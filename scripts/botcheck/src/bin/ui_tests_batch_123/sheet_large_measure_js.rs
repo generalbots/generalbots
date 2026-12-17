@@ -34,7 +34,7 @@ fn total_regex(files: &[String], pattern: &str) -> usize {
 #[test]
 fn sheet_large_baseline_observes_shipped_sheet_js_module_count() {
     let files = sheet_js_files();
-    assert_eq!(files.len(), 152, "sheet JS module count");
+    assert_eq!(files.len(), 154, "sheet JS module count");
     assert!(
         files.iter().all(|rel| !rel.contains("/tests/")),
         "tests/ leaked into the scan set"
@@ -48,7 +48,7 @@ fn sheet_large_baseline_observes_sheet_js_tree_line_count() {
         .iter()
         .map(|rel| line_count(&read(rel)))
         .sum();
-    assert_eq!(lines, 39264, "shipped sheet JS line count");
+    assert_eq!(lines, 40128, "shipped sheet JS line count");
 }
 
 #[test]
@@ -58,12 +58,12 @@ fn sheet_large_baseline_observes_loaded_sheet_references() {
         .iter()
         .map(|rel| count_matches(&read(rel), "__LOADED_SHEET"))
         .sum::<usize>();
-    assert_eq!(occurrences, 147, "__LOADED_SHEET occurrences");
+    assert_eq!(occurrences, 149, "__LOADED_SHEET occurrences");
     let matching = files
         .iter()
         .filter(|rel| read(rel).contains("__LOADED_SHEET"))
         .count();
-    assert_eq!(matching, 48, "modules retaining the global");
+    assert_eq!(matching, 49, "modules retaining the global");
 }
 
 #[test]
@@ -194,8 +194,8 @@ fn sheet_large_observes_progress_signals() {
 fn sheet_large_observes_gbt_wrapper_modules_and_panel_label_helper() {
     let files = sheet_js_files();
     let matching = files_matching(&files, I18N_WRAPPER);
-    assert_eq!(matching.len(), 33, "gbT wrapper modules (baseline drifted from 12)");
-    assert_eq!(total_regex(&files, I18N_WRAPPER), 35, "gbT wrapper call sites");
+    assert_eq!(matching.len(), 37, "gbT wrapper modules (baseline drifted from 12)");
+    assert_eq!(total_regex(&files, I18N_WRAPPER), 39, "gbT wrapper call sites");
     require_text(
         &read(PANELS),
         "function label(",

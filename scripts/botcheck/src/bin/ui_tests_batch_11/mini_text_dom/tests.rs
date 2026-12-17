@@ -79,7 +79,7 @@ fn text_dom_walker_ranges_and_offsets() {
     let (located, local) = locate(&article, 8);
     assert_eq!(located.map(|n| n.borrow().data.clone()).as_deref(), Some("bold"));
     assert_eq!(local, 2);
-    assert!(top_ancestor(&a).ptr_eq(&article));
+    assert!(top_ancestor(&a).ptr_eq(&doc.document_element()));
     let mut walker = doc.create_tree_walker(article.clone());
     assert_eq!(
         walker.next_node().map(|n| n.text_content()).as_deref(),

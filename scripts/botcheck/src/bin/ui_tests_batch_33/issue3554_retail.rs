@@ -283,7 +283,8 @@ fn vision_records_empty_labels_and_zero_confidence() {
     assert!(rust.contains("serde_json::json!([])"), "labels remain empty without an engine");
     assert!(rust.contains("Decimal::new(0, 2)"), "confidence is the honest zero");
     assert!(
-        rust.contains("\"engine\": \"none\"") || rust.contains("engine: \"none\""),
+        rust.contains("let mut engine_name = \"none\"")
+            && rust.contains("engine: engine_name.to_string()"),
         "no engine is reported as none"
     );
 }

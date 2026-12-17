@@ -137,8 +137,8 @@ fn issue_4440_pos_handoff_sources_and_locales() -> Result<(), String> {
         "checkout stores method-recorded settlement separately from handoff status"
     );
     for needle in [
-        "contact_id: this.state.contactId || null",
-        "account_id: this.state.accountId || null",
+        "order.contact_id = this.state.contactId || null",
+        "order.account_id = this.state.accountId || null",
         "currency = this.state.currency",
         "pos-handoff-walk-in",
         "pos-handoff-completed",

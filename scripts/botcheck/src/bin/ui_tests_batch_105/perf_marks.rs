@@ -84,7 +84,7 @@ fn perf_signal_dispatch_and_report_expose_only_normalized_pii_free_fields() {
     let detail = between(
         MARKS,
         "var detail = { appId: label(appId, 32), stage: stage };",
-        "} catch (e) { /* instrumentation must never break the app */ }",
+        "} catch (e) {",
     );
     for field in PII_FIELDS {
         let field = *field;
@@ -143,8 +143,8 @@ fn every_shipped_office_ui_hook_dispatches_correct_app_and_stage() {
             label: "docs save",
             line: r#"if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("docs", "save");"#,
             fn_marker: "function scheduleSave(id, content) {",
-            end_marker: "/* Restore a local draft",
-            success: Some(r#"setSaveStatus("All changes saved", false);"#),
+            end_marker: "function docsCloseName(article) {",
+            success: Some(r#"docsT("docs-all-changes-saved", "All changes saved")"#),
             failure: Some(".catch(function (err) {"),
         },
         Hook {
@@ -161,7 +161,7 @@ fn every_shipped_office_ui_hook_dispatches_correct_app_and_stage() {
             label: "sheet export",
             line: r#"if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("sheet", "export", job.format);"#,
             fn_marker: "function exportFormat(format, ext) {",
-            end_marker: "function showToast(msg, ok) {",
+            end_marker: "function showToast(msg, ok, retry) {",
             success: Some("download(blob, job.filename);"),
             failure: Some(".catch(function (err) {"),
         },
@@ -170,7 +170,7 @@ fn every_shipped_office_ui_hook_dispatches_correct_app_and_stage() {
             label: "slides transition",
             line: r#"if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("slides", "slide");"#,
             fn_marker: "function gbSlidesMarkTransition() {",
-            end_marker: "window.refreshSlideView = function (slideIndex) {",
+            end_marker: "window.refreshSlideView = function (slideIndex, options) {",
             success: None,
             failure: None,
         },
@@ -220,8 +220,8 @@ fn every_shipped_office_ui_hook_dispatches_correct_app_and_stage() {
     );
     let refresh = between(
         SLIDES_EVENTS,
-        "window.refreshSlideView = function (slideIndex) {",
-        r#"document.addEventListener("click", function (e) {"#,
+        "window.refreshSlideView = function (slideIndex, options) {",
+        "function injectCanvasStyles() {",
     );
     let mark_call = find_index(&refresh, "gbSlidesMarkTransition();", "slide mark call");
     let ajax = find_index(&refresh, "htmx.ajax(", "slide view ajax");
@@ -235,11 +235,12 @@ fn every_shipped_office_ui_hook_dispatches_correct_app_and_stage() {
 fn sheet_recalc_mark_fires_only_after_cells_are_applied_and_rendered() {
     let rr = between(
         GRID_GEOMETRY,
-        "VirtualGrid.requestRange = function (afterApply) {",
+        "VirtualGrid.requestRange = function (afterApply, options) {",
         "VirtualGrid.renderRowHeaders = function (range) {",
     );
     for line in [
-        "if (seq !== self.requestSeq) return;",
+        "if (seq !== self.requestSeq || (issuedScope !== undefined && self.currentCacheScope() !== issuedScope)) return;",
+        "self.cells.applyServerBatch(data.cells, keepLocal);",
         "self.cells.set(k, data.cells[k]);",
         "self.render();",
         r#"if (typeof afterApply === "function") afterApply();"#,
@@ -247,8 +248,12 @@ fn sheet_recalc_mark_fires_only_after_cells_are_applied_and_rendered() {
     ] {
         require_text(&rr, line, "requestRange must contain required line");
     }
-    let stale = find_index(&rr, "if (seq !== self.requestSeq) return;", "stale guard");
-    let apply = find_index(&rr, "self.cells.set(k, data.cells[k]);", "apply cells");
+    let stale = find_index(
+        &rr,
+        "if (seq !== self.requestSeq || (issuedScope !== undefined && self.currentCacheScope() !== issuedScope)) return;",
+        "stale guard",
+    );
+    let apply = find_index(&rr, "self.cells.applyServerBatch(data.cells, keepLocal);", "apply cells");
     let render = find_index(&rr, "self.render();", "render");
     let callback = find_index(
         &rr,
@@ -298,7 +303,7 @@ fn sheet_recalc_mark_fires_only_after_cells_are_applied_and_rendered() {
     passive(
         GRID_BOOT,
         "function formatSelectedRange(payload, gridOrCtx) {",
-        "function initToolbar(scopeBody) {",
+        "function cellRefPosition(ref) {",
         "grid.requestRange();",
         "format",
     );

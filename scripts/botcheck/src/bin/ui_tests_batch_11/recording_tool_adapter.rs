@@ -414,6 +414,7 @@ impl RecordingToolAdapter {
                 None => return error("unknown"),
             };
             stored.status = Status::Completed;
+            stored.review_required = false;
             stored.clone()
         };
         self.executions.push(execution.clone());

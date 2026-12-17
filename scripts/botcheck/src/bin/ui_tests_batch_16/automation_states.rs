@@ -55,7 +55,9 @@ mod tests {
         assert!(source.contains("stateEl.setAttribute(\"aria-atomic\", \"true\")"));
         assert!(source.contains("discardBtn = makeButton(\"chat-autotask-draft-discard\""));
         assert!(server_source.contains("if user == scope.owner_id"));
-        assert!(server_source.contains("role.eq_ignore_ascii_case(\"admin\")"));
+        assert!(server_source.contains("resolve_user_role_for_bot("));
+        assert!(server_source
+            .contains("role.eq_ignore_ascii_case(crate::security::user_role::ROLE_ADMIN)"));
         assert!(server_source.contains("StatusCode::FORBIDDEN"));
         assert!(server_source.contains("error-goals-automation-forbidden"));
     }

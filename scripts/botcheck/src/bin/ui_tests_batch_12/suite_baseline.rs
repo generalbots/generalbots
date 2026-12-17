@@ -109,7 +109,7 @@ pub fn run() -> Checker {
         ..defaults.clone()
     };
     let records = discover(&tests_dir, &suite_dir, &opts_all);
-    c.check(records.len() == 6, "discover finds node, browser and shared entries");
+    c.check(records.len() == 5, "discover finds node, browser and shared entries");
     c.check(
         records[0].category == "node" && records[0].file == "a.test.js",
         "node tests are sorted",

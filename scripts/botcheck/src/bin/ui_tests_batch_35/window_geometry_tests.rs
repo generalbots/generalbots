@@ -58,7 +58,7 @@ fn compact_viewport_keeps_windows_inside_with_sheet_layout() {
     let viewport = Viewport { width: 390.0, height: 844.0 };
     let ws = rect_of(0.0, 56.0, 390.0, 720.0);
     for id in ["sheet", "xrm"] {
-        let workspace = Workspace { rect: ws, client_left: 0.0, client_top: 56.0, client_width: 390.0, client_height: 720.0 };
+        let workspace = Workspace { rect: ws, client_left: 0.0, client_top: 0.0, client_width: 390.0, client_height: 720.0 };
         let mut env = Env::new(viewport, workspace, false);
         direct(&mut env, id);
         assert_inside(&env, id, ws, &format!("{id} at 390x844"));

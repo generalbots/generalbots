@@ -330,7 +330,7 @@ fn semicolon_separator_and_absolute_reference_contracts() {
         &[
             "function columnOf(ref) {",
             "var letters = String(ref).toUpperCase().replace(/\\$/, \"\").match(/^[A-Z]+/);",
-            "var value = resolveCell(ast.v, context);",
+            "case \"cell\": return resolveCell(ast.v, context);",
         ],
         "absolute reference resolution contract",
     );

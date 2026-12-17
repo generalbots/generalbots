@@ -175,7 +175,7 @@ fn drag_drop_reorders_rows_as_one_undoable_action() {
             "var after = model.rows.map(function (item) { return item.id; });",
             "label: O.t(\"slides-outline-action-reorder\", \"reorder outline item\"),",
             "undo: function () { applyOrder(model, list, before); },",
-            "redo: function () { applyOrder(model, list, after); },",
+            "redo: function () { applyOrder(model, list, after); }",
         ],
         "drag/drop contract",
     );

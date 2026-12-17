@@ -13,7 +13,7 @@ pub fn run_fixture_checks() -> Result<(), String> {
     // success
     let mut run = ThemeRun::boot("mica");
     let old = run.active_link().ok_or_else(|| "mica boot link".to_string())?;
-    let attempt = run.state_set(object("light", "nord"));
+    let attempt = run.manager_set(object("light", "nord"));
     let staged = run.staged("nord")?;
     require(run.links() == vec![old, staged], "success stages one candidate after active")?;
     require_visible(&run, "mica", "dark")?;
@@ -36,7 +36,7 @@ pub fn run_fixture_checks() -> Result<(), String> {
     for initial in ["mica", "default"] {
         let mut run = ThemeRun::boot(initial);
         let old = run.active_link();
-        let attempt = run.state_set(object("light", "aurora"));
+        let attempt = run.manager_set(object("light", "aurora"));
         let rejected = run.staged("aurora")?;
         run.trigger_error(rejected)?;
         require(attempt.get() == Op::False, "failed set resolves false")?;
@@ -99,9 +99,9 @@ pub fn run_fixture_checks() -> Result<(), String> {
     let mut run = ThemeRun::boot("carbon");
     let carbon = run.active_link().ok_or_else(|| "carbon boot link".to_string())?;
     let original = run.saved_json()?;
-    let paper = run.state_set(object("light", "paper"));
+    let paper = run.manager_set(object("light", "paper"));
     let late = run.staged("paper")?;
-    let nord = run.state_set(object("dark", "nord"));
+    let nord = run.manager_set(object("dark", "nord"));
     let winner = run.staged("nord")?;
     require(run.links() == vec![carbon, winner], "nord winner staged")?;
     require_visible(&run, "carbon", "dark")?;
@@ -118,7 +118,7 @@ pub fn run_fixture_checks() -> Result<(), String> {
     )?;
     require(run.links() == vec![winner] && run.writes() == 1, "nord commit")?;
     require_visible(&run, "nord", "dark")?;
-    let mica = run.state_set(object("light", "mica"));
+    let mica = run.manager_set(object("light", "mica"));
     let failed = run.staged("mica")?;
     require(run.links() == vec![winner, failed], "mica staged")?;
     run.trigger_error(failed)?;
@@ -137,7 +137,7 @@ pub fn run_fixture_checks() -> Result<(), String> {
     let old = run.active_link().ok_or_else(|| "mica boot link".to_string())?;
     let abandoned = run.load_theme("nord");
     let staged = run.staged("nord")?;
-    let reselect = run.state_set(object("dark", "mica"));
+    let reselect = run.manager_set(object("dark", "mica"));
     require(reselect.get() == Op::True && abandoned.get() == Op::Null, "reselect resolves true, abandons nord")?;
     run.trigger_load(staged)?;
     run.trigger_error(staged)?;
@@ -154,7 +154,7 @@ pub fn run_fixture_checks() -> Result<(), String> {
     let a = run.staged("nord")?;
     let second = run.load_theme("aurora");
     let b = run.staged("aurora")?;
-    let latest = run.state_set(object("light", "carbon"));
+    let latest = run.manager_set(object("light", "carbon"));
     let c = run.staged("carbon")?;
     require(run.links() == vec![old, c], "only newest candidate staged")?;
     run.still()?;

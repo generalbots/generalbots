@@ -263,7 +263,7 @@ fn properties_default_title_from_pres_title_and_save_undo_locally() {
             "FIELDS.forEach(function (field) { after[field.name] = (inputs[field.name].value || \"\").trim(); });",
             "O.save(STORE, after);",
             "undo: function () { O.save(STORE, before); },",
-            "redo: function () { O.save(STORE, after); },",
+            "redo: function () { O.save(STORE, after); }",
             "slides-outline-props-saved",
         ],
         "properties save/undo contract",

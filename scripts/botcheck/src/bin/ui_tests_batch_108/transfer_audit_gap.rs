@@ -155,7 +155,7 @@ fn no_browser_reachable_second_real_user_in_local_dev() {
     );
     contains(
         LOGIN,
-        "lookup_admin_credentials_user_id(&body.email, &body.password)",
+        "lookup_admin_credentials_user_id(&login_email, &body.password)",
         "dev login consults the one bootstrap credential",
     );
     contains(

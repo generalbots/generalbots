@@ -150,7 +150,7 @@ fn connect_submit_blocks_unwired_and_missing_required_fields_before_fetch() {
     );
     require_text(
         &panel,
-        "var validation = validateConnectForm(provider, form);",
+        "validation = validateConnectForm(provider, form);",
         "validation runs before fetch",
     );
     require_text(

@@ -208,7 +208,7 @@ fn integrations_connect_form_offered_without_llm_action_but_unwired_readonly() {
     );
     require_match(
         &form,
-        r#"(?s)if \(authKind === "oauth2"\) \{.*?if \(!fields\) \{\s*return oauth \|\| null;\s*\}.*?return oauth \+ credentialForm\(""#,
+        r#"(?s)if \(authKind === "oauth2"\) \{.*?if \(!fields\) \{\s*return oauth \|\| null;\s*\}.*?return oauth \+ credentialForm\("#,
         "oauth fields fall back to manual credential form when present",
     );
     require_text(

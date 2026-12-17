@@ -197,7 +197,7 @@ fn window_chrome_load_handler_defers_non_critical_work() {
 
     let on_one = span(
         &src,
-        "const onOne = () => {",
+        "const onOne = (ok) => {",
         "const timer = setTimeout(",
         "link load handler",
     );
@@ -276,8 +276,8 @@ fn window_clamp_batches_single_geometry_read_before_write() {
     ordered(
         clamp,
         &[
-            "// #3661 — use transform-free layout metrics.",
             "const rect = win.getBoundingClientRect();",
+            "// #3661 — use transform-free layout metrics.",
             "const layoutW = win.offsetWidth || rect.width;",
             "const finalH = clampH === null ? layoutH : clampH;",
             "const finalW = clampW === null ? layoutW : clampW;",
@@ -385,7 +385,7 @@ fn non_vacuity_owned_modules_small_shipped_and_apis_survive() {
     let finish = span(
         &chrome,
         "const finish = () => {",
-        "const onOne = () => {",
+        "const onOne = (ok) => {",
         "reveal finish",
     );
     require_text(

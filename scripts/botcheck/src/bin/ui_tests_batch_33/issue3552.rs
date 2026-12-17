@@ -224,7 +224,7 @@ fn selected_app_css_never_paints_the_shell_or_another_window() {
     for id in SELECTED {
         for file in style_files_for(&route_for(id)) {
             let rel = file
-                .strip_prefix(suite_root())
+                .strip_prefix(normalize_path(&suite_root()))
                 .unwrap_or(&file)
                 .to_string_lossy()
                 .replace('\\', "/");

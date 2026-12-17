@@ -178,9 +178,19 @@ impl Banking06 {
             .and_then(|id| self.pairs.iter().find(|row| row.id == id));
         match (bank, plat) {
             (Some(bank), Some(plat)) => {
+                let bank_label = if bank.description.is_empty() {
+                    bank.order_id
+                } else {
+                    bank.description
+                };
+                let plat_label = if plat.description.is_empty() {
+                    plat.order_id
+                } else {
+                    plat.description
+                };
                 self.grid_html = format!(
                     "<div>{}</div><div>{}</div>",
-                    bank.description, plat.order_id
+                    bank_label, plat_label
                 );
             }
             _ => {

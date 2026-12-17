@@ -361,7 +361,7 @@ fn confirm_stages_allow_once_cancel_denies_and_legacy_cards_keep_five_grants() {
     let resolve = span(
         &src,
         "function resolve(card, requestId, decision) {",
-        "// Renders one request into a message; idempotent per request id.",
+        "window.GBRenderConsentCard = function (msgEl, req) {",
         "consent resolve",
     );
     require_text(

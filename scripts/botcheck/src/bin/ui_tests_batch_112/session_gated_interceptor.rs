@@ -31,8 +31,8 @@ fn client_never_fabricates_response_when_page_has_no_session_token() {
     );
     require_text(
         &src,
-        "typeof window.getGBAccessToken === \"function\" && window.getGBAccessToken()",
-        "getGBAccessToken() is the single session authority for this gate too",
+        "typeof window.GBSecurity.getToken === \"function\"",
+        "GBSecurity.getToken() is the single session authority for this gate too",
     );
     for forbidden in [
         "noSessionResponse",
@@ -165,11 +165,19 @@ fn follow_up_four_named_401_sources_still_go_through_central_gate() {
         ),
         (
             TASKS_STATS_A,
-            &["fetch(\"/api/ui/tasks/stats\")", "response.text()"],
+            &[
+                "window.GBTasksFilterState.buildUrl(\"/api/ui/tasks/stats\", false)",
+                "fetch(statsUrl",
+                "response.text()",
+            ],
         ),
         (
             TASKS_STATS_B,
-            &["fetch(\"/api/ui/tasks/stats\")", "response.text()"],
+            &[
+                "window.GBTasksFilterState.buildUrl(\"/api/ui/tasks/stats\", false)",
+                "fetch(statsUrl",
+                "response.text()",
+            ],
         ),
         (
             CHAT_HISTORY,

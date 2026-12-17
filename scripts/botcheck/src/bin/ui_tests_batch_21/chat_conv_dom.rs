@@ -152,6 +152,9 @@ impl Document {
 
     pub fn set_attribute(&mut self, node: usize, name: &str, value: &str) {
         if let Some(n) = self.nodes.get_mut(node) {
+            if name == "id" {
+                n.id = value.to_string();
+            }
             n.attrs.insert(name.to_string(), value.to_string());
         }
     }

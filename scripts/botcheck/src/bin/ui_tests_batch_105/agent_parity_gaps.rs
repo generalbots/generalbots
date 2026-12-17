@@ -163,9 +163,12 @@ fn anchored_comment_add_has_no_review_request_verb_or_reviewer_notification() {
             return;
         }
     };
+    // `tasks.deadline.eta.review` accepts or rejects a human task owner's
+    // proposed ETA; it is not a comment review request or reviewer notice.
     let hits: Vec<&(String, String)> = names
         .iter()
         .filter(|entry| review_verb.is_match(&entry.0))
+        .filter(|entry| entry.0 != "tasks.deadline.eta.review")
         .collect();
     assert_eq!(
         hits.len(),

@@ -177,28 +177,43 @@ fn issue_3515_submitting_note_posts_json_and_refreshes_pane_and_list() {
 #[test]
 fn issue_3515_failed_note_keeps_draft_and_does_not_refresh() {
     let pane = read(PANE);
-    let catch_block = between(&pane, ".catch(function (fetchError) {", "// Capture phase on document");
+    let reject_block = between(
+        &pane,
+        "function reportRejected(fetchError) {",
+        "return fetch(request.url, request.options)",
+    );
+    let finally_block = between(
+        &pane,
+        "}, reportRejected).finally(function () {",
+        "// Capture phase on document",
+    );
     check(
-        catch_block.contains("if (submit) submit.disabled = false;"),
+        finally_block.contains("if (submit) submit.disabled = false;")
+            && finally_block.contains("textarea.readOnly = false;")
+            && finally_block.contains("checkbox.disabled = false;"),
         "the editor is usable again",
     );
     check(
-        catch_block.contains(r#"if (banner && banner.dataset) banner.dataset.mode = internal ? "internal" : "reply";"#),
+        reject_block.contains(r#"if (banner && banner.dataset) banner.dataset.mode = internal ? "internal" : "reply";"#),
         "a failed note keeps the draft and does not refresh",
     );
     check(
-        catch_block.contains("t(\"tickets-reply-failed\", \"Could not save the reply\")"),
+        reject_block.contains("t(\"tickets-reply-failed\", \"Could not save the reply\")"),
         "Could not save the reply",
     );
     check(
-        catch_block.contains("window.gbLogError(fetchError, \"submitTicketReply\");"),
+        reject_block.contains("window.gbLogError(fetchError, \"submitTicketReply\");"),
         "logs a failed save",
     );
     check(
-        !catch_block.contains("refreshCase(")
-            && !catch_block.contains("refreshList(")
-            && !catch_block.contains("refreshTicketsList(")
-            && !catch_block.contains("refreshSlaQueue("),
+        !reject_block.contains("refreshCase(")
+            && !reject_block.contains("refreshList(")
+            && !reject_block.contains("refreshTicketsList(")
+            && !reject_block.contains("refreshSlaQueue(")
+            && !finally_block.contains("refreshCase(")
+            && !finally_block.contains("refreshList(")
+            && !finally_block.contains("refreshTicketsList(")
+            && !finally_block.contains("refreshSlaQueue("),
         "a failure refreshes nothing",
     );
 }

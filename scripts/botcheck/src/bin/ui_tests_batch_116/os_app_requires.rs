@@ -24,7 +24,7 @@ fn requirements_declare_mail_and_meet_components() {
         r"\(Some\(requirement\),\s*Some\(components\)\)",
         "is_available has a provisioned branch",
     );
-    require_match(&requires, r#"format!\("Needs"#, "unavailable_reason names the component");
+    require_match(&requires, r#"format!\(\s*"Needs"#, "unavailable_reason names the component");
 }
 
 #[test]

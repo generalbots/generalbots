@@ -144,7 +144,7 @@ fn sharepoint_fieldset_shows_conflict_policy_and_provenance_line() {
     );
     require_text(
         &module,
-        "values.site = target.siteName || \"\u{2014}\",",
+        "site: target.siteName || \"\u{2014}\",",
         "site name shown",
     );
 }

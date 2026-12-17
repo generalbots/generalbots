@@ -18,10 +18,10 @@ fn contains(rel: &str, needle: &str, message: &str) {
 
 fn render_call(fmt: &str) -> &'static str {
     match fmt {
-        "pdf" => "html_to_pdf(&doc.content)",
+        "pdf" => "crate::pdf::render_pdf(&doc.content, &options)",
         "docx" => "docx_bytes_with_fidelity(",
         "odt" => "html_to_odt_zip(",
-        "md" => "html_to_markdown(&doc.content)",
+        "md" => "export_active_content::sanitize_markdown(&doc.content)",
         "html" => "render_html_export(",
         _ => "strip_html(&doc.content)",
     }

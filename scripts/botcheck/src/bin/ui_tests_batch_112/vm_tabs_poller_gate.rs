@@ -108,30 +108,42 @@ fn canonical_token_is_only_credential_for_vm_tabs() {
     let src = read(APP_MODULE);
     require_text(
         &src,
-        "function hasSession()",
-        "one session predicate must exist",
+        "function sessionToken()",
+        "one token resolver must exist",
     );
     require_text(
         &src,
-        "typeof window.getGBAccessToken === \"function\" && !!window.getGBAccessToken()",
-        "getGBAccessToken() is the single session authority",
+        "typeof window.GBSecurity.getToken === \"function\"",
+        "GBSecurity.getToken() is the single session authority",
+    );
+    require_text(
+        &src,
+        "return window.GBSecurity.getToken() || \"\";",
+        "the token resolves through the shared security storage module",
+    );
+    require_text(
+        &src,
+        "window.GBSession && typeof window.GBSession.token === \"function\"",
+        "the shared GBSession token is the fallback",
+    );
+    require_text(
+        &src,
+        "window.__GB_COOKIE_SESSION__",
+        "cookie-only sessions are accepted without a readable token",
     );
     let headers = span(&src, "function authHeaders() {", "\n    }");
     require_text(
         &headers,
-        "window.getGBAccessToken()",
-        "the Bearer token must come from the canonical accessor",
+        "if (!hasSession()) return {};",
+        "auth headers are only built for a live session",
     );
-    forbid_text(
+    require_text(
         &headers,
-        "localStorage",
-        "no stale localStorage token may be pre-attached",
+        "security.buildAuthHeaders({})",
+        "the Bearer token comes from the shared security resolver",
     );
-    forbid_text(
-        &headers,
-        "sessionStorage",
-        "no stale sessionStorage token may be pre-attached",
-    );
+    forbid_text(&src, "localStorage", "no stale localStorage token may be pre-attached");
+    forbid_text(&src, "sessionStorage", "no stale sessionStorage token may be pre-attached");
     let api = span(&src, "function api(path, method, body) {", "\n    }");
     require_text(
         &api,
@@ -171,7 +183,26 @@ fn desktop_headless_vm_tabs_module_shares_the_same_gates() {
         "the VM tabs endpoint must stay behind the gate",
     );
     let headers = span(&src, "function authHeaders() {", "\n    }");
-    require_text(&headers, "window.getGBAccessToken()", "canonical token only");
+    require_text(
+        &headers,
+        "const token = sessionToken();",
+        "auth headers use the shared session token resolver",
+    );
+    require_text(
+        &headers,
+        "token ? { 'Authorization': 'Bearer ' + token } : {}",
+        "the Bearer header is emitted only for a readable token",
+    );
+    require_text(
+        &src,
+        "window.GBSession && typeof window.GBSession.token === 'function'",
+        "the shared GBSession token is consulted first",
+    );
+    require_text(
+        &src,
+        "window.getGBAccessToken()",
+        "the legacy accessor remains a cookie/session fallback",
+    );
     forbid_text(&headers, "localStorage", "no stale storage token");
     forbid_text(&headers, "sessionStorage", "no stale session token");
     assert_eq!(

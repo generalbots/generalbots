@@ -165,7 +165,7 @@ fn replace_all_covers_slides_tables_charts_and_notes_in_one_undo_step() {
             "var changes = [];",
             "label: O.t(\"slides-outline-fr-action-all\", \"replace all matches\"),",
             "undo: function () { changes.forEach(function (c) { writeRef(c.ref, c.after, c.before); }); },",
-            "redo: function () { changes.forEach(function (c) { writeRef(c.ref, c.before, c.after); }); },",
+            "redo: function () { changes.forEach(function (c) { writeRef(c.ref, c.before, c.after); }); }",
             "O.writeText(target, after);",
             "slides-outline-fr-replaced-all",
         ],

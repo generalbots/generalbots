@@ -65,13 +65,17 @@ pub fn num(value: Option<&Value>, fallback: f64) -> f64 {
     }
 }
 
+pub fn blank_slide() -> Value {
+    json!({
+        "size": preset("16:9").unwrap_or(Value::Null),
+        "objects": [], "groups": [], "nextZ": 1, "guides": []
+    })
+}
+
 pub fn ensure_slide<'a>(state: &'a mut Value, key: &str) -> &'a mut Value {
     let slot = &mut state["slides"][key];
     if !slot.is_object() {
-        *slot = json!({
-            "size": preset("16:9").unwrap_or(Value::Null),
-            "objects": [], "groups": [], "nextZ": 1, "guides": []
-        });
+        *slot = blank_slide();
     }
     for field in ["objects", "groups", "guides"] {
         if !slot.get(field).map(|v| v.is_array()).unwrap_or(false) {

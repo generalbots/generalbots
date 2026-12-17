@@ -137,7 +137,12 @@ fn consent_preview_affected_count_key_ships_in_all_catalogs() {
     );
     require_text(
         &src,
-        "function t(k, fb) { return typeof gbT === \"function\" ? gbT(k, fb) : fb; }",
+        "function t(k, fb, params) {",
+        "renderer defines the translation helper",
+    );
+    require_text(
+        &src,
+        "var text = typeof gbT === \"function\" ? gbT(k, fb, params) : fb;",
         "renderer routes labels through gbT",
     );
     require_text(

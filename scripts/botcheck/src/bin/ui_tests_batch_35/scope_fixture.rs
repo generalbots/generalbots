@@ -112,14 +112,14 @@ fn write_target(record: &Record, context: Option<&Context>, requested_branch: Op
     let Some(context) = context else {
         return Target { ok: false, reason: Some("not visible"), destination: None };
     };
+    if record.scope == "unclassified" {
+        return Target { ok: false, reason: Some("unclassified"), destination: None };
+    }
     if !visible(record, Some(context)) {
         return Target { ok: false, reason: Some("not visible"), destination: None };
     }
     if record.scope == "shared catalog" {
         return Target { ok: false, reason: Some("read-only catalog"), destination: None };
-    }
-    if record.scope == "unclassified" {
-        return Target { ok: false, reason: Some("unclassified"), destination: None };
     }
     if record.scope == "branch" {
         if let Some(requested) = requested_branch {

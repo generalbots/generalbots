@@ -13,7 +13,7 @@ const EDITOR_EDITS: &str = "botserver/crates/boteditor/src/handlers/edits.rs";
 const DOCS_HISTORY: &str = "botserver/crates/botdocs/src/handlers_api/history.rs";
 const SHEET_UNDO: &str = "botserver/crates/botsheet/src/collaboration/undo.rs";
 const SLIDES_UNDO: &str = "botui/ui/suite/slides/modules/09_undo.js";
-const DESIGNER: &str = "botbook/src/05-multi-agent/designer.md";
+const DESIGNER: &str = "botbook/src/07-user-interface/apps/designer.md";
 const MIGRATIONS: &str = "botserver/migrations";
 
 fn contains(rel_path: &str, needle: &str, msg: &str) {
@@ -239,12 +239,12 @@ fn no_durable_agent_batch_undo_data_model_in_candidate_stores() {
 
     contains(
         SHEET_UNDO,
-        "pub fn undo(&mut self, actor: &str, state: &mut CellState) -> bool {",
+        "pub fn undo(&mut self, caller: &str, state: &CellState) -> UndoOutcome {",
         "Sheets undo is per actor and per cell",
     );
     contains(
         SHEET_UNDO,
-        "fn can_apply(state: &CellState, record: &EditRecord, actor: &str) -> bool {",
+        "fn owned_by(state: &CellState, cell: &CellKey, actor: &str) -> bool {",
         "the overwrite guard a real batch undo must reuse ships",
     );
     contains(

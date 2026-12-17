@@ -441,7 +441,6 @@
                 if (e.key === 'Delete' && GBDesignerState.selectedNode) {
                     deleteSelectedNode();
                 }
-
                 if (e.key === 'Escape') {
                     deselectAll();
                     hideContextMenu();

@@ -118,7 +118,16 @@ fn query_console_sources_post_sql_and_render_result_table() {
         "result headers are built from returned columns",
     );
     require_text(&actions, "database-query-returned", "result summary catalog key");
-    require_text(&actions, "'Query returned'", "result summary fallback");
+    require_text(
+        &actions,
+        "window.gbT(\"database-query-returned\", \"Query returned\")",
+        "result summary translated label with English fallback",
+    );
+    require_text(
+        &actions,
+        ": \"Query returned\")",
+        "result summary fallback",
+    );
     require_text(&actions, "' row(s).</div>' + html;", "result summary appends row count");
 }
 

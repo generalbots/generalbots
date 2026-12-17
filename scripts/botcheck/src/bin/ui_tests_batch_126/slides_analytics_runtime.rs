@@ -29,12 +29,19 @@ fn analytics_layers_are_dom_free_and_window_guarded() {
 #[test]
 fn four_shipped_namespaces_merge_into_one_analytics_object() {
     let state_src = suite("slides/modules/66_analytics_state.js");
-    for name in [
-        "fresh", "load", "save", "tr", "num", "pseudonym", "bucketDevice", "bucketGeo",
+    for needle in [
+        "A.fresh = fresh;",
+        "A.load = function (explicit) {",
+        "A.save = function (state, explicit) {",
+        "A.tr = function (key, fallback, params) {",
+        "A.num = function (value, fallback) {",
+        "A.pseudonym = function (id) {",
+        "A.bucketDevice = function (raw) {",
+        "A.bucketGeo = function (raw) {",
     ] {
-        require_text(&state_src, &format!("{name}: {name},"), "state namespace export");
+        require_text(&state_src, needle, "state namespace export");
     }
-    require_text(&state_src, "seed: seed,", "seed exported");
+    require_text(&state_src, "A.seed = function (state, count) {", "seed exported");
     let compute_src = suite("slides/modules/67_analytics_compute.js");
     require_text(&compute_src, "A.compute = function (state) {", "compute exported");
     require_text(&compute_src, "A.csv = {};", "csv exported");

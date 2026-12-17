@@ -357,7 +357,6 @@ fn command_palette_grouping_filter_focus_and_exclusion_contract() {
         "class=\"gb-palette-group\"",
         "if (r.group !== group) {",
         "var destination = r.type === \"app\"",
-        "\" · \" + command.name",
         "tr(\"palette-needs\", \"Needs: {fields}\"",
         "var described = r.title + (destination ? \" — \" + destination : \"\");",
         "described += \" — \" + tr(\"palette-needs\"",
@@ -371,6 +370,7 @@ fn command_palette_grouping_filter_focus_and_exclusion_contract() {
     ], "palette grouping/filter/focus");
     contains_all(&rank, &[
         "if (opts.appFilter && app.id !== opts.appFilter) return;",
+        "\" · \" + command.name",
     ], "rank app filter");
     contains_all(&catalog, &[
         "if (opts.appFilter) return app.id === opts.appFilter;",

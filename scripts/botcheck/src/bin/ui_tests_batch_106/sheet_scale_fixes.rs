@@ -130,9 +130,9 @@ fn window_cache_negotiates_etag_reuses_304_caps_lru_and_installs() {
     );
     ordered(
         &html,
-        "js/constants/06_boot.js",
+        "js/constants/05_sheet_api.js",
         "js/modules-sheet-advanced/46_window_cache.js",
-        "window cache must load after SheetAPI/boot",
+        "window cache must load after SheetAPI so self-install wraps getRange",
     );
 
     let render = read(GRID_RENDER);

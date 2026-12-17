@@ -61,7 +61,7 @@ fn monitoring_live_telemetry_is_honest_offline_contract() {
         &[
             "prefers-reduced-motion: reduce",
             "pauseAnimations()",
-            "renderActivity(snapshot)",
+            "renderActivity(state, snapshot)",
             "activity ||",
         ],
         "telemetry motion",

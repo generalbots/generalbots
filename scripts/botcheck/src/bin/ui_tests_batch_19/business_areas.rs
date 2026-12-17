@@ -186,16 +186,32 @@ pub fn run() {
     );
 
     let people_io = suite_read(&root, "people/modules/people-io.js");
-    has(&people_io, r"function identityKeys\(contact\)", "People import has one identity function");
+    let people_actions = suite_read(&root, "people/modules/people-state/04_profile_actions.js");
+    has(&people_actions, r"function identityKey\(contact\)", "People has one identity function");
+    has(
+        &people_actions,
+        r"contactIdentityKey: identityKey",
+        "People exports its identity function to import and dedupe",
+    );
     has(
         &people_io,
-        r#"return name && phone \? \["person:" \+ name \+ "\|" \+ phone\] : \[\];"#,
-        "a row without email or phone has no key and goes to review",
+        r"scope\.contactIdentityKey\(contact\)",
+        "People import reuses the shared identity function",
+    );
+    has(
+        &people_actions,
+        r"return JSON\.stringify\(\[first, last, email, phones\]\);",
+        "identity covers name, mailbox and normalized phones",
+    );
+    has(
+        &people_io,
+        r"if \(!key && !String\(data\.email\)\.trim\(\) && !/\[0-9\]/\.test\(data\.phone\)\)",
+        "a row without name and contact evidence goes to review",
     );
     has(&people_io, r"renderImportReview\(review\)", "unclassified imports stay visible for review");
     has(
         &people_io,
-        r"keys\.some\(\(key\) => known\.has\(key\)\)",
+        r"if \(known\.has\(key\)\) \{\s*duplicates\+\+;",
         "known contacts are skipped, not re-imported",
     );
 

@@ -320,7 +320,7 @@ fn issue_4230_navigation_polling_and_payload_guards() {
     assert_eq!(navigation_target(&json!({"state": "cancelled"})), "sign_up");
     assert_eq!(navigation_target(&json!({"state": "expired"})), "sign_up");
     assert_eq!(navigation_target(&json!({"state": "awaiting_verification"})), "verify_email");
-    assert_eq!(navigation_target(&json!({"state": "failed"})), "verify_email");
+    assert_eq!(navigation_target(&json!({"state": "failed"})), "setup_pending");
 
     assert_eq!(next_poll_delay_ms(&json!({"state": "awaiting_verification"}), 1.0), Some(5000.0));
     assert_eq!(

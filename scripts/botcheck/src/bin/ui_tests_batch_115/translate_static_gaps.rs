@@ -73,7 +73,10 @@ fn strip_comments(source: &str) -> String {
 
 #[test]
 fn translate_static_docs_ships_text_apply_and_server_history_undo_only() {
-    assert!(exists(DOC_TRANSLATE), "shipped docs translation module must exist");
+    assert!(
+        exists(&format!("botui/ui/suite/{DOC_TRANSLATE}")),
+        "shipped docs translation module must exist"
+    );
     let src = strip_comments(&suite(DOC_TRANSLATE));
     require_text(&src, "/api/docs/ai/translate", "docs translation endpoint");
     require_text(&src, "/api/docs/autosave", "autosave undo seeding");
@@ -158,7 +161,10 @@ fn translate_static_org_glossary_is_local_only_not_server_enforced() {
     require_text(&docs, "docs-lang-glossary-local", "glossary advertised browser-local");
     require_text(&docs, "docs-lang-glossary-note", "server-dictionary limitation stated");
     forbid_match(&docs, r"/api/(glossary|termbase|dictionary)", "no org glossary endpoint");
-    assert!(exists(GLOSSARY_PANEL), "language panel module exists");
+    assert!(
+        exists(&format!("botui/ui/suite/{GLOSSARY_PANEL}")),
+        "language panel module exists"
+    );
     let src = suite(DOC_TRANSLATE);
     forbid_text(&src, "glossary", "translate apply never consults glossary");
     forbid_text(&src, "termbase", "translate apply never consults termbase");

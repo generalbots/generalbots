@@ -293,7 +293,11 @@ fn card_escapes_program_and_sends_nothing() {
     require_text(card, "card.setAttribute(\"data-draft-hash\", String(draft.hash || \"\"));", "draft hash attribute");
     require_text(card, "goalLabel.setAttribute(\"data-i18n\", \"chat-autotask-draft-goal\");", "static label i18n key");
     require_text(card, "el(\"span\", \"gb-consent-app-value\", boundTo)", "dynamic binding text node");
-    require_text(card, "return parts.join(\" \\u203a \");", "binding separator");
+    require_text(card, "var boundTo = goalText(draft);", "binding uses the goal text helper");
+    let goal_start = find_index(&source, "function goalText(draft)", "goal text helper");
+    let goal_end = find_index(&source, "function runsHref(draft)", "runs href helper");
+    let goal_text = &source[goal_start..goal_end];
+    require_text(goal_text, "return parts.join(\" \\u203a \");", "binding separator");
     require_text(card, "stateEl.setAttribute(\"role\", \"status\");", "status region");
     require_text(card, "stateEl.setAttribute(\"aria-live\", \"polite\");", "polite live region");
     require_text(card, "stateEl.setAttribute(\"aria-atomic\", \"true\");", "atomic status region");
@@ -312,8 +316,14 @@ fn approve_posts_documented_body_and_reports_bound_run() {
     require_text(approve, "if (draft.key_result_id) payload.key_result_id = draft.key_result_id;", "conditional key result");
     require_text(approve, "if (typeof draft.interval_seconds === \"number\") payload.interval_seconds = draft.interval_seconds;", "interval preserved");
     require_text(approve, "if (typeof draft.auto_check_in === \"boolean\") payload.auto_check_in = draft.auto_check_in;", "check-in preserved");
-    require_text(approve, "headers: authHeaders({ \"Content-Type\": \"application/json\" })", "json headers");
-    require_text(approve, "headers.Authorization = \"Bearer \" + token;", "bearer header fallback");
+    let post_start = find_index(&source, "function postJson(url, payload)", "post helper");
+    let post_end = find_index(&source, "function setDisabled(card, locked)", "disable helper");
+    let post = &source[post_start..post_end];
+    require_text(post, "headers: authHeaders({ \"Content-Type\": \"application/json\" })", "json headers");
+    let auth_start = find_index(&source, "function authHeaders(extra)", "auth header helper");
+    let auth_end = find_index(&source, "function decodeBase64Utf8(raw)", "base64 helper");
+    let auth = &source[auth_start..auth_end];
+    require_text(auth, "headers.Authorization = \"Bearer \" + token;", "bearer header fallback");
     require_text(approve, "card.setAttribute(\"data-run-id\", String(result.body.run_id));", "run id reported");
     require_text(approve, "setState(card, draft.key_result_id ? \"approved\" : \"saved\");", "bound vs saved state");
     let body = json!({

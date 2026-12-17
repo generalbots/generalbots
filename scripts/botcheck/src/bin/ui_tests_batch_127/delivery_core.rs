@@ -272,14 +272,21 @@ fn pre_show_summary_reports_builds_transitions_media_and_timing() {
     require_all(
         &rehearsal,
         &[
-            "D.presenterInput = {",
-            "keyDown: function (P, event, actions) {",
-            "bindAudience: function (P, advance) {",
             "D.presenterSupport = {",
             "summary: pSummary,",
             "out.staticFallback = out.unsupported || D.reducedMotion();",
         ],
-        "presenter summary/input source contract",
+        "presenter summary source contract",
+    );
+    let sections = module("54_delivery_sections.js");
+    require_all(
+        &sections,
+        &[
+            "D.presenterInput = {",
+            "keyDown: function (P, event, actions) {",
+            "bindAudience: function (P, advance) {",
+        ],
+        "presenter input source contract",
     );
 }
 

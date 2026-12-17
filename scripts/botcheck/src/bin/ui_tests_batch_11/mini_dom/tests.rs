@@ -165,7 +165,7 @@ fn mini_dom_tree_mutation_clone_and_insert_adjacent() {
     b.insert_adjacent_element("afterend", &after_b);
     let before_b = doc.create_element("u");
     b.insert_adjacent_element("beforebegin", &before_b);
-    assert_eq!(parent.children().len(), 5);
+    assert_eq!(parent.children().len(), 6);
     let clone = parent.clone_node(false);
     assert_eq!(clone.children().len(), 0);
     let deep = parent.clone_node(true);

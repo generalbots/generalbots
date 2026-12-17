@@ -4,7 +4,7 @@
 
 use super::support::require_text;
 
-const SVG_REL: &str = "botui/ui/suite/sheet/js/modules-sheet-advanced/33_charting_svg.js";
+const SVG_REL: &str = "sheet/js/modules-sheet-advanced/33_charting_svg.js";
 
 fn esc(value: Option<&str>) -> String {
     let raw = match value {

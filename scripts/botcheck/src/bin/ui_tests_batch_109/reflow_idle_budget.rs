@@ -136,7 +136,7 @@ fn non_critical_paint_defers_to_idle_with_timer_fallback() {
         "window.setTimeout(() => this._clampWindowIntoView(wid), 1)",
         "clamp timer fallback",
     );
-    let finish = span(&wchrome, "const finish = () => {", "const onOne = () => {", "finish");
+    let finish = span(&wchrome, "const finish = () => {", "const onOne = (ok) => {", "finish");
     require_text(finish, "body.classList.add(\"gb-window-ready\");", "reveal synchronous");
     ordered(
         finish,

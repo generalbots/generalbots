@@ -151,6 +151,12 @@ fn evaluator_error_laziness_and_formula_contracts() {
             "function evaluateCircular(cells, options) {",
             "function format(value, options) {",
             "function evaluateExample(name, options) {",
+            "function references(formula) {",
+            "return tokens.filter(function (token) {",
+            "return token.type === \"ident\" && /^[A-Za-z]{1,3}[1-9][0-9]*$/.test(token.value);",
+            "function hasCycle(cells) {",
+            "var deps = references(raw);",
+            "function hasCycle(cells) {",
         ],
         "evaluator dispatch/error/precedence contracts",
     );
@@ -162,12 +168,6 @@ fn evaluator_error_laziness_and_formula_contracts() {
             "Parser.prototype.power = function () {",
             "Parser.prototype.signed = function () {",
             "while (this.peekOp(\"^\")) { this.take(); left = node(\"bin\", \"^\", { l: left, r: this.signed() }); }",
-            "function references(formula) {",
-            "return tokens.filter(function (token) {",
-            "return token.type === \"ident\" && /^[A-Za-z]{1,3}[1-9][0-9]*$/.test(token.value);",
-            "function hasCycle(cells) {",
-            "var deps = references(raw);",
-            "function hasCycle(cells) {",
         ],
         "parser precedence/cycle helper contracts",
     );
@@ -285,7 +285,6 @@ fn tokenizer_parser_and_has_cycle_contracts() {
             "if (pair === \"<=\" || pair === \">=\" || pair === \"<>\") { tokens.push({ type: \"op\", value: pair }); i += 2; continue; }",
             "if (\"+-*/^&=%:,;()[]<>\".indexOf(ch) >= 0) {",
             "node(\"call\", token.value.toUpperCase(), { args: args })",
-            "var tokens = P.tokenize(formula) || [];",
         ],
         "tokenizer/parser token contracts",
     );
@@ -295,6 +294,7 @@ fn tokenizer_parser_and_has_cycle_contracts() {
         &evaluator,
         &[
             "function references(formula) {",
+            "var tokens = P.tokenize(formula) || [];",
             "return token.type === \"ident\" && /^[A-Za-z]{1,3}[1-9][0-9]*$/.test(token.value);",
             "function hasCycle(cells) {",
             "if (state[ref] === 1) return true;",

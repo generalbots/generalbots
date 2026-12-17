@@ -26,7 +26,7 @@ fn issue_3530_handoff_contract() -> Result<(), String> {
     assert!(transfer.contains("\"kind\": \"transferred\""), "a transfer returns its timeline event");
     assert!(transfer.contains("from_agent_id"), "the timeline event records the previous owner");
     let availability = find_pos(&transfer, "target.is_available()")?;
-    let load_update = find_pos(&transfer, "set_agent_load(&mut conn")?;
+    let load_update = find_pos(&transfer, "set_agent_load(tx")?;
     assert!(availability < load_update, "availability is checked before the owner or load changes");
     assert!(handlers_mod.contains("pub(crate) fn events_for"), "events are projected for the conversation");
     assert!(conversation.contains("\"events\": events_for"), "opening a conversation returns its timeline");

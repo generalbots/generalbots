@@ -229,7 +229,7 @@ fn inventory_scope_org_join_own_links_and_admin_fail_closed() {
     );
     require_text(
         org_sql,
-        "l.created_by = $2",
+        "lower(btrim(l.created_by)) = lower(btrim($2))",
         "caller identity is bound from the principal",
     );
     ordered(
@@ -251,7 +251,7 @@ fn inventory_scope_org_join_own_links_and_admin_fail_closed() {
     );
     require_text(
         own_sql,
-        "WHERE created_by = $1 ORDER BY created_at DESC",
+        "WHERE lower(btrim(created_by)) = lower(btrim($1)) ORDER BY created_at DESC",
         "own view filters on the caller only",
     );
     assert!(
@@ -334,7 +334,7 @@ fn inventory_module_ships_two_deterministic_rust_tests() {
     );
     require_text(
         tests,
-        "assert!(ORGANIZATION_LINKS_SQL.contains(\"l.created_by = $2\"));",
+        "assert!(ORGANIZATION_LINKS_SQL.contains(\"lower(btrim(l.created_by)) = lower(btrim($2))\"));",
         "test pins the caller bind to the principal",
     );
     require_text(
@@ -370,7 +370,7 @@ fn inventory_module_ships_two_deterministic_rust_tests() {
     );
     require_text(
         tests,
-        "assert!(OWN_LINKS_SQL.contains(\"WHERE created_by = $1\"));",
+        "assert!(OWN_LINKS_SQL.contains(\"WHERE lower(btrim(created_by)) = lower(btrim($1))\"));",
         "test pins the own-links predicate",
     );
     require_text(

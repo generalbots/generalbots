@@ -34,6 +34,11 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn is_part_rs(path: &Path) -> bool {
+    // Ported Rust test modules under scripts/botcheck are fixtures, not shipped
+    // partN.rs source slices; the naming rule guards product source only.
+    if path.to_string_lossy().contains("scripts/botcheck/") {
+        return false;
+    }
     let pattern = regex(r"(^|/)part\d+\.rs$");
     pattern.is_match(&path.to_string_lossy())
 }

@@ -192,7 +192,7 @@ fn campaigns_recovery_contracts_and_load_paths() {
     contains(&recovery, "if (loadInFlight) return loadInFlight", "parallel loads reuse one promise");
     contains(&recovery, "Campaigns are unavailable right now. Nothing was sent.", "campaign failure copy");
     contains(&recovery, "You don't have permission to perform this action.", "permission copy");
-    contains(&recovery, "const denied = failure(listFailure)", "denied state uses failure mapping");
+    contains(&recovery, "var denied = failure(listFailure)", "denied state uses failure mapping");
     contains(&recovery, "Instagram feed unavailable", "Instagram partial warning");
     contains(&recovery, "if (publishPending) return Promise.resolve()", "publish double-tap guard");
     contains(&recovery, "button.setAttribute(\"aria-busy\", pending ? \"true\" : \"false\")", "publish busy state");

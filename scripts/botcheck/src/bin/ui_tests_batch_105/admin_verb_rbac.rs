@@ -78,15 +78,16 @@ fn typed_command_auth_error_uses_fixed_messages_and_fails_closed() {
         &resolve,
         &[
             "    state.conn.get().ok()?;",
-            "    let role = crate::security::user_role::resolve_user_role(&state.conn, user_id);",
+            "    let org_id = bot_org(state, bot_id);",
+            "    let role = resolve_user_role_for_bot(&state.conn, user_id, bot_id, org_id);",
             "    (!role.is_empty()).then_some(role)",
         ],
         "a pool failure leaves the gated role unresolved",
     );
     assert_eq!(
-        count_matches(&resolve, "resolve_user_role("),
+        count_matches(&resolve, "resolve_user_role_for_bot("),
         1,
-        "role resolution must call the shared resolver exactly once"
+        "role resolution must call the shared tenant resolver exactly once"
     );
 }
 
@@ -95,7 +96,7 @@ fn catalog_verb_gate_and_api_exec_route_gate_both_deny_before_execution() {
     let src = read(EXEC);
     require_text(
         &src,
-        "use super::command_auth::{authorize_admin_command, requires_admin, resolve_gated_role};",
+        "use super::command_auth::{authorize_admin_command, authorize_catalog_command, resolve_gated_role};",
         "executor imports the typed gate helpers",
     );
     let exec_start = find_index(&src, EXEC_FN, "trusted executor");
@@ -113,9 +114,7 @@ fn catalog_verb_gate_and_api_exec_route_gate_both_deny_before_execution() {
     ordered(
         before_dispatch,
         &[
-            "    let gated = requires_admin(name);",
-            "    let role = gated.then(|| resolve_gated_role(state, user_id)).flatten();",
-            "    if let Err(error) = authorize_admin_command(role.as_deref(), gated) {",
+            "    if let Err(error) = authorize_catalog_command(state, user_id, bot_uuid, name) {",
             r#"        botlog::safe_info!("command '{name}' denied: {}", error.sanitized_message());"#,
             "        return Err(error.into());",
             "    let obj = match params {",
@@ -123,31 +122,52 @@ fn catalog_verb_gate_and_api_exec_route_gate_both_deny_before_execution() {
         "catalog verb gate runs before handler dispatch",
     );
     assert_eq!(
-        count_matches(before_dispatch, "authorize_admin_command("),
+        count_matches(before_dispatch, "authorize_catalog_command("),
         1,
-        "the catalog gate must call authorize_admin_command exactly once before dispatch"
+        "the catalog gate must call authorize_catalog_command exactly once before dispatch"
     );
 
     let api_exec = between(
         EXEC,
         r#"        "api.exec" => {"#,
-        r#"        "crm.people.list" | "people.list" =>"#,
+        r#"        "xrm.people.list" | "people.list" =>"#,
     );
     ordered(
         &api_exec,
         &[
             "            if crate::apps::commands::admin_only_verb_binding(&method, &path) {",
-            "                let role = resolve_gated_role(state, user_id);",
+            "                let role = resolve_gated_role(state, user_id, bot_uuid);",
             "                if let Err(error) = authorize_admin_command(role.as_deref(), true) {",
             "                    return Err(error.into());",
+            "            if platform_route_admin(&method, &path) == Some(true) {",
             "            crate::core::bot::api_exec::exec_endpoint_trusted(",
         ],
         "api.exec route gate denies before the HTTP loopback",
     );
+    let platform_at = find_index(
+        &api_exec,
+        "            if platform_route_admin(&method, &path) == Some(true) {",
+        "api.exec platform route gate",
+    );
+    let platform_tail = match api_exec.get(platform_at..) {
+        Some(part) => part,
+        None => "",
+    };
+    ordered(
+        &platform_tail,
+        &[
+            "            if platform_route_admin(&method, &path) == Some(true) {",
+            "                let role = resolve_gated_role(state, user_id, bot_uuid);",
+            "                if let Err(error) = authorize_admin_command(role.as_deref(), true) {",
+            "                    return Err(error.into());",
+            "            crate::core::bot::api_exec::exec_endpoint_trusted(",
+        ],
+        "api.exec platform catalog gate denies before the HTTP loopback",
+    );
     assert_eq!(
         count_matches(&api_exec, "authorize_admin_command("),
-        1,
-        "the api.exec gate must make its own authorize_admin_command call"
+        2,
+        "the api.exec gate must authorize both the catalog and platform admin routes"
     );
 
     let reverse = between(

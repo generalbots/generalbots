@@ -26,7 +26,7 @@ const CONSUMERS: [&str; 12] = [
 const THEME_WRITE: &str = r#"setAttribute\(\s*["']data-theme["']"#;
 const SCHEME_WRITE: &str = r#"setAttribute\(\s*["']data-color-scheme["']"#;
 const ROOT_DATASET_WRITE: &str =
-    r#"(?:document\.documentElement|root)\.dataset\.(?:theme|colorScheme)\s*=(?!=)"#;
+    r#"(?:document\.documentElement|root)\.dataset\.(?:theme|colorScheme)\s*=(?:[^=]|$)"#;
 
 fn css_rule<'a>(source: &'a str, selector: &str) -> &'a str {
     let marker = format!("{selector} {{");

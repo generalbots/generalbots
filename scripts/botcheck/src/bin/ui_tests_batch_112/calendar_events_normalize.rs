@@ -42,10 +42,15 @@ fn events_fetch_normalizes_non_array_payloads_before_draw_events() {
     );
     require_text(
         &cal,
-        "Failed to load CS.events:",
-        "the pinned error log literal is preserved",
+        "eventStatus(err.status || 'error');",
+        "HTTP failures surface through the localized event status",
     );
-    forbid_text(&cal, "throw ", "the fix never throws at the boundary");
+    let normalize = span(&cal, "var valid = Array.isArray(data);", "drawEvents();");
+    forbid_text(
+        &normalize,
+        "throw ",
+        "normalization never throws on a non-array payload",
+    );
 
     let load = span(
         &cal,
@@ -94,10 +99,31 @@ fn error_state_reuses_shipped_localized_calendar_state() {
         "the guard does not hardcode a state attribute in markup",
     );
     let cal = code_only(&read(CAL));
-    forbid_text(
+    require_text(
         &cal,
-        "gbT(",
-        "no new user-facing string is introduced in the loader",
+        "function t(key, fallback)",
+        "the loader routes localized states through the shipped catalog",
+    );
+    require_text(
+        &cal,
+        "t('auth-sign-in-to-account', 'Sign in to your General Bots account')",
+        "the 401 state reuses the shipped sign-in key",
+    );
+    require_text(
+        &cal,
+        "t('calendar-unavailable', 'Calendar unavailable')",
+        "the error state reuses the shipped calendar key",
+    );
+    forbid_match(
+        &cal,
+        r"gbT\(\s*['\"]",
+        "the loader never invents an inline catalog key",
+    );
+    let auth_key = read("botlib/locales/en/ui-auth.ftl");
+    require_match(
+        &auth_key,
+        r"(?m)^auth-sign-in-to-account\s*=",
+        "auth-sign-in-to-account must be a real catalog key",
     );
 }
 

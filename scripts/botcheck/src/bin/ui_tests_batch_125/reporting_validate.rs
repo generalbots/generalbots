@@ -66,7 +66,8 @@ pub fn add_area(store: &mut StateStore, name: &str, range: &str) -> AreaValidati
     if !valid.ok {
         return valid;
     }
-    let id = area_id("area", 1767225600000, 0.5);
+    let count = area_count(store) as u64;
+    let id = area_id("area", 1767225600000 + count, 0.5);
     let item = json!({ "id": id, "name": valid.name, "range": valid.range });
     store.mutate(move |state| {
         if let Some(list) = state.get_mut("printAreas").and_then(|v| v.as_array_mut()) {

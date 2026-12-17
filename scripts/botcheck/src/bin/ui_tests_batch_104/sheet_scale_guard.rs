@@ -33,7 +33,7 @@ fn sheet_edit_and_paste_preflight_cascade_before_mutating_refusal_is_400() {
     );
     ordered(
         edit,
-        "preflight_recalc_with_graph(&sheet.worksheets[index]",
+        "preflight_recalc_with_graph(\n            &sheet.worksheets[index],",
         "cell.value = value;",
         "single-cell edit must price cached-graph cascade before value write",
     );

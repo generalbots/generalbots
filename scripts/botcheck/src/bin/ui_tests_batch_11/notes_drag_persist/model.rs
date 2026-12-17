@@ -180,7 +180,8 @@ fn parse_cards(html: &str) -> Vec<Card> {
             .find("</div>")
             .map(|offset| whole.start() + offset)
             .unwrap_or(html.len());
-        let fragment = &html[whole.start()..end];
+        let tag_start = html[..whole.start()].rfind("<div").unwrap_or(whole.start());
+        let fragment = &html[tag_start..end];
         let left = left_re.captures(fragment).and_then(|c| c.get(1));
         let top = top_re.captures(fragment).and_then(|c| c.get(1));
         cards.push(Card {

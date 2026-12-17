@@ -304,7 +304,7 @@ fn constant_aliases_arrays_and_range_references_contract() {
     require_all(
         &parser,
         &[
-            "return node(\"array\", null, { items: items }) : null;",
+            "return this.expect(\"]\") ? node(\"array\", null, { items: items }) : null;",
             "if (upper === \"TRUE\") return node(\"bool\", true);",
             "if (upper === \"FALSE\") return node(\"bool\", false);",
             "return node(\"range\", null, { from: normal, to: this.take().value.toUpperCase().replace(/\\$/g, \"\") });",

@@ -499,7 +499,6 @@
       var token = "";
       if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") token = window.GBSecurity.getToken() || "";
       else if (window.GBSession && typeof window.GBSession.token === "function") token = window.GBSession.token() || "";
-      else if (window.localStorage) token = window.localStorage.getItem("management_token") || "";
       if (token) headers.Authorization = "Bearer " + token;
       if (window.GBSecurity && typeof window.GBSecurity.csrfToken === "function") {
         var csrf = window.GBSecurity.csrfToken();

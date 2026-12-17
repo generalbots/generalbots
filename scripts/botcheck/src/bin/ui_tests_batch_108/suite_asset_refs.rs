@@ -97,8 +97,12 @@ fn tasks_stats_callers_use_registered_route_and_dead_paths_are_absent() {
     for rel in callers {
         let src = read(&rel);
         assert!(
-            src.contains("fetch(\"/api/ui/tasks/stats\")"),
-            "{rel} must fetch the registered stats route /api/ui/tasks/stats"
+            src.contains("buildUrl(\"/api/ui/tasks/stats\", false)"),
+            "{rel} must build the registered stats route /api/ui/tasks/stats"
+        );
+        assert!(
+            src.contains("fetch(statsUrl"),
+            "{rel} must fetch the resolved stats route URL"
         );
         assert!(
             !src.contains("/api/tasks/stats/json"),

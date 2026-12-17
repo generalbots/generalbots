@@ -4,22 +4,71 @@ use std::collections::HashMap;
 
 const LOCALES: [&str; 10] = ["en", "pt-BR", "es", "fr", "de", "it", "ru", "ja", "ko", "zh-CN"];
 
+fn strip_trailing_commas(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut in_string = false;
+    let mut escaped = false;
+    let mut i = 0;
+    while i < chars.len() {
+        let ch = chars[i];
+        if in_string {
+            out.push(ch);
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                in_string = false;
+            }
+            i += 1;
+            continue;
+        }
+        if ch == '"' {
+            in_string = true;
+            out.push(ch);
+            i += 1;
+            continue;
+        }
+        if ch == ',' {
+            let mut j = i + 1;
+            while j < chars.len() && chars[j].is_whitespace() {
+                j += 1;
+            }
+            if j < chars.len() && chars[j] == '}' {
+                i += 1;
+                continue;
+            }
+        }
+        out.push(ch);
+        i += 1;
+    }
+    out
+}
+
 fn parse_dictionary(locale: &str) -> HashMap<String, String> {
     let file = format!("botui/ui/wizard/i18n/{locale}.js");
     let text = read_rel(&file);
-    let Some(start) = text.find('{') else {
+    let marker = format!("window.GBWizardLocales[\"{locale}\"]");
+    let Some(marker_pos) = text.find(&marker) else {
+        assert!(false, "no dictionary assignment in {file}");
+        return HashMap::new();
+    };
+    let Some(open_rel) = text[marker_pos..].find('{') else {
         assert!(false, "no object in {file}");
         return HashMap::new();
     };
+    let start = marker_pos + open_rel;
     let Some(end) = text.rfind('}') else {
         assert!(false, "no closing brace in {file}");
         return HashMap::new();
     };
-    let Some(json_text) = text.get(start..=end) else {
+    let Some(raw) = text.get(start..=end) else {
         assert!(false, "{file}: invalid dictionary bounds");
         return HashMap::new();
     };
-    let value: Value = match serde_json::from_str(json_text) {
+    let json_text = strip_trailing_commas(raw);
+    let value: Value = match serde_json::from_str(&json_text) {
         Ok(value) => value,
         Err(error) => {
             assert!(false, "{file}: {error}");

@@ -116,6 +116,7 @@ impl BootApp {
     }
 
     fn trigger_htmx_load(&mut self) {
+        self.visible = true;
         let listeners = self.htmx_load_listeners;
         for _ in 0..listeners {
             self.boot_attempts = 0;

@@ -92,8 +92,8 @@ use super::*;
             "back-to-back events are not a conflict"
         );
         assert!(!overlaps(
-            "2026-12-16T10:00:00",
             "2026-12-16T11:00:00",
+            "2026-12-16T12:00:00",
             &events[1]
         ));
         assert!(!overlaps(

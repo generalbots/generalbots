@@ -187,7 +187,7 @@ fn universal_search_grouping_deeplink_and_orchestrator_contract() {
         "panel.id = \"gb-search-panel\";",
         "panel.className = \"gb-search-panel\";",
         "panel.style.display = \"none\";",
-        "panel.style.display = \"block\";",
+        "p.style.display = \"block\";",
         "class=\"gb-search-result",
         "class=\"gb-search-group\"",
         "node.onclick = function () {",
