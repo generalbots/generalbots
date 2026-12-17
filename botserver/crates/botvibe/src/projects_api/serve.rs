@@ -64,19 +64,7 @@ pub(crate) fn serve_mime_for(path: &str) -> &'static str {
 /// whole original URL (path + query) round-trips through `Query<VmPreviewQuery>`
 /// without being split at the first `&`.
 pub(crate) fn urlencode_path(path: &str) -> String {
-    let mut out = String::with_capacity(path.len());
-    for b in path.bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => {
-                out.push(b as char)
-            }
-            _ => {
-                out.push('%');
-                out.push_str(&format!("{b:02X}"));
-            }
-        }
-    }
-    out
+    super::preview_html::urlencode_path(path)
 }
 
 /// Rewrite relative `src`/`href` asset URLs in an HTML document so sub-resources

@@ -107,6 +107,24 @@
         }, { signal: lifecycle.signal });
     });
 
+    function sourcesFailedFrom(event) {
+        const detail = (event && event.detail) || {};
+        const target = detail.target || (event && event.target);
+        const list = document.getElementById("sources-list");
+        if (target && list && (target === list || (list.contains && list.contains(target)))) return true;
+        const elt = detail.elt;
+        return Boolean(elt && elt.closest && elt.closest(".source-category, #view-all-sources"));
+    }
+
+    ["htmx:responseError", "htmx:sendError"].forEach(function (name) {
+        document.addEventListener(name, function (event) {
+            if (!sourcesFailedFrom(event)) return;
+            const panel = sourcesPanel();
+            if (!panel || panel.classList.contains("hidden")) return;
+            setStatus(t("research-sources-unavailable", "Could not load sources."), "error");
+        }, { signal: lifecycle.signal });
+    });
+
     function cardFor(number) {
         return document.querySelector('#sources-list .source-detail-card[data-source="' + number + '"]');
     }
@@ -189,7 +207,11 @@
             return;
         }
         const panel = sourcesPanel();
-        if (panel) panel.classList.remove("hidden");
+        if (window.GBResearchSources && typeof window.GBResearchSources.open === "function") {
+            window.GBResearchSources.open();
+        } else if (panel) {
+            panel.classList.remove("hidden");
+        }
         card.scrollIntoView({ behavior: "smooth", block: "center" });
         const passage = card.querySelector(".source-detail-snippet");
         const hasPassage = card.dataset.hasPassage === "true";
@@ -205,12 +227,35 @@
         if (back) back.hidden = false;
     }
 
+    function closeOverlaySources() {
+        const panel = sourcesPanel();
+        if (!panel) return;
+        const container = panel.closest ? panel.closest(".research-container") : null;
+        const containerNarrow = container && typeof container.clientWidth === "number" && container.clientWidth <= 1024;
+        const viewportNarrow = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1024px)").matches;
+        const positioned = typeof window.getComputedStyle === "function"
+            && window.getComputedStyle(panel).position === "absolute";
+        if (!containerNarrow && !viewportNarrow && !positioned) return;
+        if (window.GBResearchSources && typeof window.GBResearchSources.close === "function") {
+            window.GBResearchSources.close({ restoreFocus: false });
+        } else {
+            panel.classList.add("hidden");
+            panel.classList.remove("is-expanded");
+        }
+    }
+
     function returnToReading() {
         const back = document.getElementById("research-return");
         if (back) back.hidden = true;
+        closeOverlaySources();
         const citation = reading.citation;
         window.scrollTo({ top: reading.y, behavior: "smooth" });
-        if (citation && citation.isConnected) citation.focus({ preventScroll: true });
+        if (citation && citation.isConnected) {
+            citation.focus({ preventScroll: true });
+        } else if (reading.source) {
+            const fresh = document.querySelector('#main-results .citation[data-source="' + reading.source + '"]');
+            if (fresh && typeof fresh.focus === "function") fresh.focus({ preventScroll: true });
+        }
     }
 
     document.addEventListener("click", function (event) {
@@ -218,6 +263,7 @@
         if (citation) {
             reading.y = window.scrollY;
             reading.citation = citation;
+            reading.source = citation.dataset ? citation.dataset.source : null;
         }
     }, { capture: true, signal: lifecycle.signal });
 
@@ -290,12 +336,77 @@
     }
     document.getElementById("research-compare-pinned")?.addEventListener("click", comparePinned, { signal: lifecycle.signal });
 
-    function afterResults() {
+    let pendingSourceFocus = null;
+
+    document.addEventListener("htmx:beforeSwap", function (event) {
+        const detail = (event && event.detail) || {};
+        const target = detail.target || (event && event.target);
+        if (!target || target.id !== "sources-list") return;
         const panel = sourcesPanel();
-        if (panel) panel.classList.remove("hidden");
+        const active = document.activeElement;
+        if (!panel || !active || !panel.contains || !panel.contains(active)) {
+            pendingSourceFocus = null;
+            return;
+        }
+        if (active.dataset && active.dataset.pinSource) {
+            pendingSourceFocus = { type: "pin", value: active.dataset.pinSource };
+        } else {
+            const card = active.closest && active.closest(".source-detail-card");
+            if (card && card.dataset && card.dataset.source) {
+                pendingSourceFocus = { type: "source", value: card.dataset.source };
+            } else if (active.id) {
+                pendingSourceFocus = { type: "id", value: active.id };
+            } else {
+                pendingSourceFocus = { type: "none", value: "" };
+            }
+        }
+    }, { signal: lifecycle.signal });
+
+    function restoreSourcesFocus(targetId) {
+        if (targetId !== "sources-list") return;
+        const saved = pendingSourceFocus;
+        pendingSourceFocus = null;
+        const panel = sourcesPanel();
+        if (!saved || saved.type === "none" || !panel || panel.classList.contains("hidden")) return;
+        const active = document.activeElement;
+        if (active && active !== document.body && active.isConnected !== false) return;
+        let next = null;
+        document.querySelectorAll("#sources-list .source-detail-card").forEach(function (card) {
+            if (next) return;
+            if (saved.type === "pin") {
+                card.querySelectorAll("[data-pin-source]").forEach(function (button) {
+                    if (!next && button.dataset && button.dataset.pinSource === saved.value) next = button;
+                });
+            } else if (saved.type === "source" && card.dataset && card.dataset.source === saved.value) {
+                next = card.querySelector(".research-pin-btn") || card;
+            }
+        });
+        if (!next && saved.type === "id") {
+            const candidate = document.getElementById(saved.value);
+            if (candidate && panel.contains && panel.contains(candidate)) next = candidate;
+        }
+        if (next && typeof next.focus === "function") next.focus({ preventScroll: true });
+    }
+
+    function afterResults(targetId) {
+        const panel = sourcesPanel();
+        if (panel && targetId === "main-results") {
+            if (window.GBResearchSources && typeof window.GBResearchSources.open === "function") {
+                window.GBResearchSources.open();
+            } else {
+                panel.classList.remove("hidden");
+                panel.setAttribute("aria-hidden", "false");
+                panel.removeAttribute("inert");
+            }
+            if (window.GBResearchSources && typeof window.GBResearchSources.markSearchResults === "function") {
+                window.GBResearchSources.markSearchResults();
+            }
+        }
         decoratePins();
-        const back = document.getElementById("research-return");
-        if (back) back.hidden = true;
+        if (targetId === "main-results") {
+            const back = document.getElementById("research-return");
+            if (back) back.hidden = true;
+        }
         setStatus("");
     }
 
@@ -303,7 +414,10 @@
         const target = event.detail && event.detail.target;
         if (!target) return;
         if (target.id === "main-results") clearSearchFailure();
-        if (target.id === "main-results" || target.id === "sources-list") afterResults();
+        if (target.id === "main-results" || target.id === "sources-list") {
+            afterResults(target.id);
+            restoreSourcesFocus(target.id);
+        }
     }, { signal: lifecycle.signal });
 
     if (document.readyState === "loading") {

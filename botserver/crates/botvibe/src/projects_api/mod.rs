@@ -5,6 +5,7 @@
 //! creator `owner`; update requires `developer+`; delete requires `owner`.
 
 mod branches;
+pub(crate) mod checkout;
 mod limits;
 mod preview_html;
 mod preview_html_markup;
@@ -44,9 +45,9 @@ pub(crate) use limits::{get_policy, get_project_limits, put_policy, put_project_
 pub use projects::DeleteProjectQuery;
 pub(crate) use projects::{
     deleted, err_response, forbidden, history_resp, ok_project, ok_projects, project_run_port,
-    ApiResult, CreatePrRequest, ExportFile, ExportResponse, HistoryRunRow, HistoryTotalsRow,
-    OneRow, ProjectHistoryResponse, ProjectRunRow, ProjectTokenTotals, VmPreviewQuery,
-    DEV_VM_PORT_MAX, DEV_VM_PORT_MIN,
+    vm_cleanup_pending, ApiResult, CreatePrRequest, ExportFile, ExportResponse, HistoryRunRow,
+    HistoryTotalsRow, OneRow, ProjectHistoryResponse, ProjectRunRow, ProjectTokenTotals,
+    VmPreviewQuery, DEV_VM_PORT_MAX, DEV_VM_PORT_MIN,
 };
 pub(crate) use serve::{
     default_gateway_ip, serve_inject_token, serve_mime_for, urlencode_path, ServeQuery,
@@ -57,8 +58,8 @@ pub use workspace::{
 pub(crate) use workspace::{workspace_key, ws_ok};
 pub use workspace_files::RunProjectQuery;
 pub(crate) use workspace_files::{
-    create_project_pr, export_project, list_project_files, read_project_file, run_project_app,
-    ws_err, ws_forbidden,
+    classify_workspace_error, create_project_pr, export_project, list_project_files,
+    read_project_file, run_project_app, ws_error, ws_forbidden,
 };
 pub(crate) use workspace_preview::{preview_vm_app, resolve_iframe_user, run_website_via_proxy};
 pub(crate) use workspace_serve::{project_run_history, serve_project_file, write_project_file};

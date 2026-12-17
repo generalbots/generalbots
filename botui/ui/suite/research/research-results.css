@@ -108,13 +108,31 @@
     border-radius: var(--id-radius-sm);
 }
 
+/* #4453 — the Research app can live in a phone-width window inside a wide
+   desktop. Measure the app container itself, not the viewport, and anchor the
+   overlay Sources states inside it. */
+#research-app.research-container {
+    position: relative;
+    container-type: inline-size;
+    container-name: research-shell;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: hidden;
+}
+
 /* Sources Panel (Right) */
 .sources-panel {
     width: 360px;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 0;
+    max-height: 100%;
+    box-sizing: border-box;
     border-left: 1px solid var(--border);
     background: var(--id-surface-solid);
     display: flex;
     flex-direction: column;
+    overflow: hidden;
     transition: transform 0.2s ease;
 }
 
@@ -123,13 +141,18 @@
 }
 
 .sources-panel.is-expanded {
-    width: min(480px, 42vw);
+    width: min(480px, 100%);
+    max-width: 100%;
+    min-width: 0;
 }
 
 .sources-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    min-width: 0;
     padding: 16px;
     border-bottom: 1px solid var(--border);
 }
@@ -138,16 +161,27 @@
     font-size: var(--id-text-md);
     font-weight: 600;
     margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .sources-actions {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 4px;
+    min-width: 0;
 }
 
 .sources-list {
     flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y pinch-zoom;
     padding: 16px;
 }
 
@@ -156,6 +190,8 @@
     color: var(--id-muted);
     font-size: var(--id-text-sm);
     text-align: center;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
 }
 
 .source-document {
@@ -169,6 +205,8 @@
     line-height: 1.5;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+    max-inline-size: 100%;
+    overflow-x: hidden;
 }
 
 .source-detail-card.is-open .source-document {
@@ -181,6 +219,9 @@
     border-radius: var(--id-radius-sm);
     background: var(--id-surface-solid);
     margin-bottom: 12px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
     transition: all 0.2s;
 }
 
@@ -192,8 +233,15 @@
 .source-detail-header {
     display: flex;
     align-items: flex-start;
+    flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 12px;
+    min-inline-size: 0;
+}
+
+.source-detail-header > div {
+    flex: 1 1 10rem;
+    min-width: 0;
 }
 
 .source-detail-number {
@@ -215,12 +263,19 @@
     font-weight: 600;
     line-height: 1.4;
     margin-bottom: 4px;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .source-detail-url {
+    display: block;
     font-size: var(--text-2xs);
     color: var(--id-accent-text);
     text-decoration: none;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .source-detail-url:hover {
@@ -232,10 +287,13 @@
     color: var(--id-muted);
     line-height: 1.6;
     margin-bottom: 12px;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
 }
 
 .source-detail-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
 }
 
@@ -255,6 +313,11 @@
 .source-action-btn:hover {
     background: var(--id-accent-soft);
     border-color: var(--id-accent);
+}
+.source-action-btn:focus-visible,
+.btn-icon-sm:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 

@@ -1,11 +1,19 @@
 /* #3513 — pinned evidence and citation focus states. Tokens only. */
 @import url("/suite/css/entity-chat.css");
 .sources-pinned {
+    flex: 0 0 auto;
     margin: 0 12px 12px;
     padding: 10px 12px;
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     background: var(--id-fill);
+    min-inline-size: 0;
+    max-inline-size: calc(100% - 24px);
+    max-block-size: 35%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
 }
 
 .sources-pinned-head {
@@ -33,13 +41,15 @@
 
 .research-pinned-item {
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 6px;
     padding: 4px 6px;
     border-radius: var(--id-radius-sm);
     background: var(--surface, var(--id-surface-solid));
     font-size: var(--id-text-xs);
+    min-inline-size: 0;
+    max-inline-size: 100%;
 }
 
 .research-pinned-title {
@@ -71,6 +81,8 @@
 }
 
 .research-pin-btn {
+    flex: 0 0 auto;
+    max-inline-size: 100%;
     margin-top: 6px;
     padding: 3px 8px;
     border: 1px solid var(--border, var(--id-line));
@@ -79,6 +91,8 @@
     color: var(--id-muted);
     font: inherit;
     font-size: var(--text-2xs);
+    white-space: normal;
+    overflow-wrap: anywhere;
     cursor: pointer;
 }
 
@@ -100,22 +114,29 @@
 }
 
 .research-source-status {
+    flex: 0 0 auto;
     min-height: 1.3em;
+    min-inline-size: 0;
+    max-inline-size: calc(100% - 24px);
     margin: 8px 12px;
     font-size: var(--id-text-xs);
     color: var(--id-muted);
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .research-source-status[data-tone="warn"] { color: var(--id-warn-text); }
 .research-source-status[data-tone="error"] { color: var(--id-danger-text); }
 
-.citation:focus-visible {
+.citation:focus-visible,
+.source-detail-card:focus-visible {
     box-shadow: var(--id-focus);
     outline: none;
 }
 
 @media (max-width: 767px) {
-    .sources-pinned { margin: 0 8px 8px; }
-    .research-pinned-item { grid-template-columns: 1fr auto; }
+    .sources-pinned { margin: 0 8px 8px; max-inline-size: calc(100% - 16px); }
+    .research-source-status { margin: 8px; max-inline-size: calc(100% - 16px); }
+    .research-pinned-item { grid-template-columns: minmax(0, 1fr) auto; }
     .research-pinned-meta { display: none; }
 }

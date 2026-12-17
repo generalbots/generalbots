@@ -291,6 +291,20 @@
             syncHistory();
         }
 
+        function currentFrameUrl(page) {
+            var host = pageEl(state.pages.indexOf(page));
+            var iframe = host ? host.querySelector("iframe.browser-canvas") : null;
+            if (!iframe || !iframe.contentWindow) return "";
+            try {
+                var loc = iframe.contentWindow.location;
+                if (loc && loc.href && loc.href !== "about:blank" &&
+                    loc.origin === window.location.origin) return loc.href;
+            } catch (error) {
+                void error;
+            }
+            return "";
+        }
+
         function reload() {
             var page = activePage();
             if (!page) return;
@@ -300,6 +314,11 @@
             }
             if (!page.url) {
                 core.setBrowserStatus(t("browser-nothing-to-reload", "Nothing to reload yet."), "warn");
+                return;
+            }
+            var frameUrl = currentFrameUrl(page);
+            if (frameUrl) {
+                navigateTo(frameUrl, true, page);
                 return;
             }
             navigateTo(page.url, true, page);

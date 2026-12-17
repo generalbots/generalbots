@@ -116,15 +116,19 @@ pub(crate) async fn preview_vm_app(
     } else {
         None
     };
-    let path = query.path.as_deref().unwrap_or("/");
+    let requested_path = match query.path.as_deref() {
+        Some(raw) if raw.starts_with('/') => raw.to_string(),
+        Some(raw) if !raw.is_empty() => format!("/{raw}"),
+        _ => "/".to_string(),
+    };
     // The vibe-http proxy device binds on the Incus HOST (`0.0.0.0:{port}`).
     // When botserver runs directly on the host (dev machines) `127.0.0.1` is
     // correct; when botserver runs inside an Incus container (prod bot
     // container), 127.0.0.1 is the container itself and the host is only
     // reachable via the default gateway. Probe the candidates in order.
-    let mut candidates = vec![format!("http://127.0.0.1:{port}{path}")];
+    let mut candidates = vec![format!("http://127.0.0.1:{port}{requested_path}")];
     if let Some(gateway) = default_gateway_ip() {
-        let host_candidate = format!("http://{gateway}:{port}{path}");
+        let host_candidate = format!("http://{gateway}:{port}{requested_path}");
         if !candidates.contains(&host_candidate) {
             candidates.push(host_candidate);
         }
@@ -184,6 +188,12 @@ pub(crate) async fn preview_vm_app(
         }
     };
     let status = resp.status();
+    let document_path = resp
+        .url()
+        .path_and_query()
+        .map(|value| value.as_str().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| requested_path.clone());
     let content_type = resp
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
@@ -199,7 +209,7 @@ pub(crate) async fn preview_vm_app(
     };
     let body: axum::body::Body = if content_type.to_lowercase().contains("html") {
         match std::str::from_utf8(&bytes) {
-            Ok(text) => serve_inject_preview(text, project_id, port)
+            Ok(text) => serve_inject_preview(text, project_id, port, &document_path)
                 .into_bytes()
                 .into(),
             Err(_) => bytes.into(),
@@ -272,14 +282,15 @@ pub(crate) fn resolve_iframe_user(token: Option<String>) -> Option<Authenticated
 /// Rewrite an HTML document served through the dev-VM preview proxy so the app
 /// keeps working when embedded in a same-origin iframe.
 ///
-/// Two problems are solved (reported 2026-09-01):
+/// Two problems are solved:
 /// 1. Root-relative `src`/`href` URLs (`/style.css`) and inline `fetch('/api/..')`
 ///    calls resolve against the botserver origin, hit the `/api/*` auth middleware
 ///    and return `missing_token`. They are rewritten to route back through the
 ///    preview proxy itself (`path=`), exactly like the workspace `serve` route
 ///    does for relative assets.
-/// 2. Relative asset URLs (`app.js`) are also routed through the proxy (they
-///    would otherwise resolve against `/api/vibe/projects/...` and 404).
+/// 2. Relative asset URLs (`app.js`, `img/logo.png`, `?page=2`) are resolved
+///    against the actual app document URL (directory + query) before routing
+///    through the proxy.
 ///
 /// #3622 — the rewritten URLs deliberately carry no `token=` query: the iframe
 /// and every sub-resource it loads are same-origin, so the browser sends the
@@ -287,87 +298,12 @@ pub(crate) fn resolve_iframe_user(token: Option<String>) -> Option<Authenticated
 /// server-side fallback for header-less legacy clients, never something this
 /// handler copies into the page (that would leak the JWT into DOM, history and
 /// proxy logs).
-pub(crate) fn serve_inject_preview(html: &str, project_id: Uuid, port: u16) -> String {
+pub(crate) fn serve_inject_preview(
+    html: &str,
+    project_id: Uuid,
+    port: u16,
+    document_path: &str,
+) -> String {
     let proxy_base = format!("/api/vibe/projects/{project_id}/vm-preview?port={port}&path=");
-    let shim = format!(
-        r##"<script>/* gb vm-preview proxy shim */
-(function(){{
-  var base = {proxy_base_q:?};
-  function proxify(u) {{
-    if (typeof u !== "string" || !u) return u;
-    if (u.indexOf("http://") === 0 || u.indexOf("https://") === 0 ||
-        u.indexOf("//") === 0 || u.indexOf("data:") === 0 ||
-        u.indexOf("blob:") === 0 || u.indexOf("#") === 0 ||
-        u.indexOf("/api/vibe/projects/") === 0) return u;
-    var p = u.charAt(0) === "/" ? u : "/" + u;
-    return base + encodeURIComponent(p);
-  }}
-  var of = window.fetch;
-  if (of) window.fetch = function(input, init) {{
-    return of.call(this, proxify(input), init);
-  }};
-  var OX = window.XMLHttpRequest;
-  if (OX && OX.prototype && OX.prototype.open) {{
-    var op = OX.prototype.open;
-    OX.prototype.open = function(m, u, async, user, pass) {{
-      return op.call(this, m, proxify(u), async, user, pass);
-    }};
-  }}
-}})();</script>"##,
-        proxy_base_q = proxy_base,
-    );
-    let mut out = String::with_capacity(html.len() + shim.len() + 64);
-    let mut rest = html;
-    while !rest.is_empty() {
-        // Find the next `src="|href="|src='|href='` marker.
-        let candidates = ["src=\"", "href=\"", "src='", "href='"]
-            .into_iter()
-            .filter_map(|m| rest.find(m).map(|p| (p, m)))
-            .min_by_key(|(p, _)| *p);
-        match candidates {
-            Some((pos, marker)) => {
-                out.push_str(&rest[..pos]);
-                out.push_str(marker);
-                let quote = &marker[marker.len() - 1..];
-                let value_start = pos + marker.len();
-                let value_end = rest[value_start..]
-                    .find(quote)
-                    .map(|p| value_start + p)
-                    .unwrap_or(rest.len());
-                let url = &rest[value_start..value_end];
-                if !url.is_empty()
-                    && !url.starts_with("http://")
-                    && !url.starts_with("https://")
-                    && !url.starts_with("//")
-                    && !url.starts_with("#")
-                    && !url.starts_with("data:")
-                    && !url.starts_with("blob:")
-                    && !url.starts_with("/api/vibe/projects/")
-                {
-                    let p = if url.starts_with('/') {
-                        url.to_string()
-                    } else {
-                        format!("/{url}")
-                    };
-                    out.push_str(&proxy_base);
-                    out.push_str(&urlencode_path(&p));
-                } else {
-                    out.push_str(url);
-                }
-                out.push_str(quote);
-                rest = &rest[value_end + 1..];
-            }
-            None => {
-                out.push_str(rest);
-                rest = "";
-            }
-        }
-    }
-    // Inject the fetch/XHR shim before </head> (or prepend if no head).
-    if let Some(idx) = out.find("</head>") {
-        out.insert_str(idx, &shim);
-    } else {
-        out.insert_str(0, &shim);
-    }
-    out
+    super::preview_html::transform_preview_html(html, &proxy_base, document_path)
 }

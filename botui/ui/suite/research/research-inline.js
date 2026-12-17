@@ -12,7 +12,63 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         const sourcesPanel = document.getElementById("sources-panel");
         const sidebar = document.getElementById("research-sidebar");
         const shareStates = new WeakMap();
+        const saveStates = new WeakMap();
         let sharePanelSequence = 0;
+        let saveSequence = 0;
+        let sourcesView = "search";
+        let collectionNavigationId = "";
+        const collectionContext = { id: "", name: "" };
+
+        function syncSourcesPanel(open, expanded) {
+            if (!sourcesPanel) return;
+            if (open) {
+                sourcesPanel.classList.remove("hidden");
+                sourcesPanel.classList.toggle("is-expanded", Boolean(expanded));
+                sourcesPanel.setAttribute("aria-hidden", "false");
+                sourcesPanel.removeAttribute("inert");
+            } else {
+                sourcesPanel.classList.add("hidden");
+                sourcesPanel.classList.remove("is-expanded");
+                sourcesPanel.setAttribute("aria-hidden", "true");
+                sourcesPanel.setAttribute("inert", "");
+            }
+            const viewAll = document.getElementById("view-all-sources");
+            if (viewAll) {
+                viewAll.setAttribute("aria-expanded", open && expanded ? "true" : "false");
+            }
+        }
+
+        function openSourcesPanel(options) {
+            if (!sourcesPanel) return;
+            const expanded = options && typeof options.expanded === "boolean"
+                ? options.expanded
+                : sourcesPanel.classList.contains("is-expanded");
+            syncSourcesPanel(true, expanded);
+        }
+
+        function closeSourcesPanel(options) {
+            if (!sourcesPanel) return;
+            const active = document.activeElement;
+            const hadFocus = Boolean(active && sourcesPanel.contains && sourcesPanel.contains(active));
+            syncSourcesPanel(false, false);
+            if (!hadFocus || (options && options.restoreFocus === false)) return;
+            const viewAll = document.getElementById("view-all-sources");
+            if (viewAll && typeof viewAll.focus === "function") viewAll.focus();
+        }
+
+        function sourcesListHasCards() {
+            const list = document.getElementById("sources-list");
+            return Boolean(list && list.querySelector && list.querySelector(".source-detail-card"));
+        }
+
+        window.GBResearchSources = {
+            open: openSourcesPanel,
+            close: closeSourcesPanel,
+            isOpen: function () {
+                return Boolean(sourcesPanel && !sourcesPanel.classList.contains("hidden"));
+            },
+            markSearchResults: function () { sourcesView = "search"; },
+        };
 
         searchInput.addEventListener("input", function () {
             this.style.height = "auto";
@@ -80,19 +136,20 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         document.addEventListener("click", function (e) {
             const viewAll = e.target.closest("#view-all-sources");
             if (!viewAll) return;
-            sourcesPanel.classList.remove("hidden");
-            sourcesPanel.classList.add("is-expanded");
-            viewAll.setAttribute("aria-expanded", "true");
+            openSourcesPanel({ expanded: true });
+            if (sourcesView === "search" && sourcesListHasCards()) return;
+            sourcesView = "all";
             htmx.ajax("GET", "/api/ui/research/sources?category=all", {
                 target: "#sources-list",
             });
         });
 
-        document
-            .getElementById("close-sources")
-            .addEventListener("click", function () {
-                sourcesPanel.classList.add("hidden");
+        const closeSourcesButton = document.getElementById("close-sources");
+        if (closeSourcesButton) {
+            closeSourcesButton.addEventListener("click", function () {
+                closeSourcesPanel();
             });
+        }
 
         const exportButton = document.getElementById("export-citations");
         if (exportButton) {
@@ -133,7 +190,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
 
         function revealSource(item) {
             if (!item || !sourcesPanel) return;
-            sourcesPanel.classList.remove("hidden");
+            openSourcesPanel();
             item.classList.add("is-open");
             item.scrollIntoView({ behavior: "smooth", block: "center" });
             item.classList.add("highlight");
@@ -172,12 +229,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             const category = e.target.closest(".source-category");
             if (category) {
                 const value = category.dataset.category || "all";
+                openSourcesPanel();
+                sourcesView = "category";
                 htmx.ajax(
                     "GET",
                     `/api/ui/research/sources?category=${encodeURIComponent(value)}`,
                     { target: "#sources-list" },
                 );
-                if (sourcesPanel) sourcesPanel.classList.remove("hidden");
             }
         });
 
@@ -234,24 +292,58 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
 
         htmx.on("#main-results", "htmx:afterSwap", function () {
             suggestionsPanel.classList.add("hidden");
-            if (sourcesPanel) sourcesPanel.classList.remove("hidden");
+            sourcesView = "search";
+            openSourcesPanel();
 
             useResultTemplate();
+
+            const collectionView = resultsContainer.querySelector(".collection-results[data-collection-id]");
+            if (collectionView) {
+                const viewId = (collectionView.dataset.collectionId || "").trim();
+                const viewName = collectionView.dataset.collectionName || "";
+                if (viewId && (!collectionNavigationId || viewId === collectionNavigationId)) {
+                    setActiveCollection(viewId, viewName);
+                }
+                collectionNavigationId = "";
+            }
 
             updateSourceCounts();
         });
 
-        function useResultTemplate() {
+        document.addEventListener("htmx:beforeSwap", function (event) {
+            const detail = event.detail || {};
+            const target = detail.target;
+            if (!target || target.id !== "main-results" || !collectionNavigationId) return;
+            const responseText = typeof detail.serverResponse === "string" ? detail.serverResponse : "";
+            const match = responseText.match(/data-collection-id="([^"]+)"/);
+            if (match && match[1] !== collectionNavigationId) {
+                detail.shouldSwap = false;
+            }
+        });
+
+        document.addEventListener("htmx:responseError", function (event) {
+            const target = event.detail && event.detail.target;
+            if (!target || target.id !== "main-results" || !collectionNavigationId) return;
+            collectionNavigationId = "";
+            researchToast(researchT(
+                "research-collection-load-failed",
+                "Could not load this collection. Your current results are still shown.",
+            ));
+        });
+
+        function attachResultActions(card) {
             const tpl = document.getElementById("result-template");
-            if (!tpl) return;
-            document.querySelectorAll("#main-results .result-card").forEach(function (card) {
-                if (card.querySelector(".answer-actions")) return;
-                const content = card.querySelector(".answer-content");
-                const actions = tpl.content.querySelector(".answer-actions");
-                if (actions && content) {
-                    card.appendChild(actions.cloneNode(true));
-                }
-            });
+            if (!tpl || !card || card.querySelector(".answer-actions")) return;
+            const content = card.querySelector(".answer-content");
+            const actions = tpl.content.querySelector(".answer-actions");
+            if (actions && content) {
+                const host = content.closest(".result-answer") || card;
+                host.appendChild(actions.cloneNode(true));
+            }
+        }
+
+        function useResultTemplate() {
+            document.querySelectorAll("#main-results .result-card").forEach(attachResultActions);
         }
 
         function researchToast(msg) {
@@ -282,6 +374,94 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         function currentSourcesText() {
             const list = document.getElementById("sources-list");
             return list ? list.innerText.trim() : "";
+        }
+
+        function setActiveCollection(id, name) {
+            collectionContext.id = (id || "").trim();
+            collectionContext.name = (name || "").trim();
+            document.querySelectorAll(".collection-item").forEach(function (item) {
+                const active = Boolean(collectionContext.id) && item.dataset.id === collectionContext.id;
+                item.classList.toggle("is-active", active);
+                if (active) item.setAttribute("aria-current", "true");
+                else item.removeAttribute("aria-current");
+            });
+        }
+
+        function currentDestination() {
+            let id = (collectionContext.id || "").trim();
+            if (!id) {
+                const active = document.querySelector(".collection-item.is-active[data-id]");
+                id = active ? (active.dataset.id || "").trim() : "";
+            }
+            const valid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+            if (!valid) return { id: "", name: "" };
+            let name = (collectionContext.name || "").trim();
+            if (!name) {
+                const item = document.querySelector('.collection-item[data-id="' + id + '"]');
+                const node = item ? item.querySelector(".collection-name") : null;
+                name = node ? node.textContent.trim() : "";
+            }
+            return { id: id, name: name };
+        }
+
+        function currentResultReferences(card) {
+            const references = [];
+            const seen = new Set();
+            function add(reference) {
+                if (!reference) return;
+                const id = (reference.id || "").trim();
+                const title = (reference.title || "").trim();
+                const url = (reference.url || "").trim();
+                const snippet = (reference.snippet || "").trim();
+                if (!id && !url && !title) return;
+                const key = id || (url + "|" + title);
+                if (seen.has(key)) return;
+                seen.add(key);
+                references.push({
+                    id: id,
+                    title: title || url || id,
+                    url: url,
+                    snippet: snippet,
+                });
+            }
+            document.querySelectorAll("#sources-list .source-detail-card").forEach(function (sourceCard) {
+                const id = sourceCard.dataset.id || "";
+                const titleNode = sourceCard.querySelector(".source-detail-title");
+                const link = sourceCard.querySelector("a.source-action-btn[href]");
+                const snippetNode = sourceCard.querySelector(".source-detail-snippet");
+                add({
+                    id: id,
+                    title: titleNode ? titleNode.textContent.trim() : id,
+                    url: link ? (link.getAttribute("href") || "") : "",
+                    snippet: snippetNode ? snippetNode.textContent.trim() : "",
+                });
+            });
+            if (card) {
+                card.querySelectorAll(".result-item[data-id]").forEach(function (item) {
+                    const id = item.dataset.id || "";
+                    const titleNode = item.querySelector(".result-title");
+                    const snippetNode = item.querySelector(".result-snippet");
+                    add({
+                        id: id,
+                        title: titleNode ? titleNode.textContent.trim() : id,
+                        url: "",
+                        snippet: snippetNode ? snippetNode.textContent.trim() : "",
+                    });
+                });
+            }
+            return references;
+        }
+
+        function currentResultTitle(btn, card) {
+            const heading = card ? card.querySelector(".result-answer h3, .result-heading, .result-title") : null;
+            const headingText = heading ? heading.textContent.trim() : "";
+            if (headingText && headingText !== "AI Answer") return headingText;
+            return searchInput.value.trim() || researchT("research-shared-title", "Research result");
+        }
+
+        function csrfToken() {
+            const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+            return match ? decodeURIComponent(match[1]) : "";
         }
 
         function showManualShareLink(card, shareURL) {
@@ -335,19 +515,93 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         }
 
         function saveCurrentResult(btn) {
-            const ans = currentAnswerText(btn);
+            const card = btn.closest(".result-card");
+            if (!card) {
+                researchToast(researchT("research-save-empty-answer", "This result has no answer to save"));
+                return;
+            }
+            const existing = saveStates.get(card);
+            if (existing && existing.pending) return;
+            const answer = currentAnswerText(btn);
+            if (!answer) {
+                researchToast(researchT("research-save-empty-answer", "This result has no answer to save"));
+                return;
+            }
+            const destination = currentDestination();
+            if (!destination.id) {
+                researchToast(researchT("research-save-no-collection", "Choose a collection before saving"));
+                return;
+            }
+            const title = currentResultTitle(btn, card);
+            const references = currentResultReferences(card);
+            const request = {
+                token: ++saveSequence,
+                pending: true,
+                card: card,
+                button: btn,
+                collectionId: destination.id,
+                answer: answer,
+                title: title,
+            };
+            saveStates.set(card, request);
+            btn.disabled = true;
+            btn.setAttribute("aria-busy", "true");
+
+            function stillCurrent() {
+                return saveStates.get(card) === request
+                    && card.isConnected
+                    && btn.isConnected
+                    && currentAnswerText(btn) === request.answer;
+            }
+
+            function releasePending() {
+                if (saveStates.get(card) !== request) return;
+                request.pending = false;
+                if (card.isConnected && btn.isConnected) {
+                    btn.disabled = false;
+                    btn.removeAttribute("aria-busy");
+                }
+                saveStates.delete(card);
+            }
+
+            const headers = { "Content-Type": "application/json" };
+            const token = csrfToken();
+            if (token) headers["X-CSRF-Token"] = token;
+
             fetch("/api/ui/research/collections/save", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ title: researchT("research-shared-title", "Research result"), content: ans, url: "" }),
+                credentials: "same-origin",
+                headers: headers,
+                body: JSON.stringify({
+                    collection_id: destination.id,
+                    title: title,
+                    content: answer,
+                    url: "",
+                    sources: references,
+                }),
             })
-                .then(function (r) { return r.json(); })
-                .then(function (d) {
-                    researchToast(d && d.ok
-                        ? researchT("research-save-saved", "Saved to collection")
-                        : researchT("research-save-failed", "Save failed"));
+                .then(function (response) {
+                    return response.json().catch(function () { return null; }).then(function (data) {
+                        if (!response.ok || !data || data.ok !== true || data.saved !== true) {
+                            throw new Error((data && data.error) || "save-failed");
+                        }
+                        return data;
+                    });
                 })
-                .catch(function () { researchToast(researchT("research-save-failed", "Save failed")); });
+                .then(function () {
+                    const current = stillCurrent();
+                    const sameCollection = current && currentDestination().id === destination.id;
+                    releasePending();
+                    if (!current || !sameCollection) return;
+                    btn.dataset.saved = "true";
+                    researchToast(researchT("research-save-saved", "Saved to collection"));
+                })
+                .catch(function () {
+                    const current = stillCurrent();
+                    releasePending();
+                    if (!current) return;
+                    researchToast(researchT("research-save-failed", "Save failed"));
+                });
         }
 
         function shareCurrentResult(btn) {
@@ -406,12 +660,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             answerWrap.appendChild(content);
             card.appendChild(answerWrap);
             resultsContainer.appendChild(card);
+            attachResultActions(card);
 
             suggestionsPanel.classList.add("hidden");
             if (sources) {
                 const sourcesList = document.getElementById("sources-list");
                 if (sourcesList) sourcesList.textContent = sources;
-                if (sourcesPanel) sourcesPanel.classList.remove("hidden");
+                openSourcesPanel();
             }
         }
 
@@ -479,12 +734,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
 
         document.addEventListener("click", function (e) {
             const collectionItem = e.target.closest(".collection-item");
-            if (collectionItem) {
-                const collectionId = collectionItem.dataset.id;
-                htmx.ajax("GET", `/api/ui/research/collections/${collectionId}`, {
-                    target: "#main-results",
-                });
-            }
+            if (!collectionItem) return;
+            const collectionId = (collectionItem.dataset.id || "").trim();
+            if (!collectionId) return;
+            const nameNode = collectionItem.querySelector(".collection-name");
+            setActiveCollection(collectionId, nameNode ? nameNode.textContent.trim() : "");
+            collectionNavigationId = collectionId;
+            htmx.ajax("GET", `/api/ui/research/collections/${encodeURIComponent(collectionId)}`, {
+                target: "#main-results",
+            });
         });
 
         document.addEventListener("click", function (e) {
@@ -507,7 +765,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             if (form) form.requestSubmit();
         };
 
-        window.toggleResearchSidebar = function () {
-            sidebar.classList.toggle("open");
+        window.toggleResearchSidebar = functio sidebar.classList.toggle("open");
         };
     })();
