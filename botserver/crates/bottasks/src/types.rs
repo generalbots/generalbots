@@ -47,6 +47,7 @@ pub struct Task {
     pub due_timezone: Option<String>,
     pub due_date_only: Option<NaiveDate>,
     pub due_revision: i32,
+    pub original_due_date: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Insertable)]
@@ -67,6 +68,7 @@ pub struct NewTask {
     pub due_timezone: Option<String>,
     pub due_date_only: Option<NaiveDate>,
     pub due_revision: i32,
+    pub original_due_date: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Queryable, Insertable, Serialize, Deserialize)]

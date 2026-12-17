@@ -495,11 +495,26 @@ pub async fn handle_task_response(
         Ok(None) => return not_found_response("Task not found".to_string()),
         Err(error) => return internal_error_response(error),
     };
-    if task_is_closed(&task) {
-        return json_error(StatusCode::CONFLICT, "task_closed", "This task is already closed");
-    }
+    let request_id = payload
+        .request_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
     if task.assignee_id != Some(caller) {
         return json_error(StatusCode::FORBIDDEN, "former_owner", "Only the current owner can answer this reminder");
+    }
+    if let Ok(Some(existing)) = load_response(&mut conn, task.id, &request_id) {
+        return Json(json!({
+            "response": response_json(&existing),
+            "duplicate": true,
+            "task": task,
+        }))
+        .into_response();
+    }
+    if task_is_closed(&task) {
+        return json_error(StatusCode::CONFLICT, "task_closed", "This task is already closed");
     }
     if let Some(expected) = payload.expected_updated_at {
         if task.updated_at != Some(expected) {

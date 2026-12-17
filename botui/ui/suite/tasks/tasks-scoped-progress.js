@@ -168,6 +168,7 @@ function selectTask(taskId) {
 
 function deselectTask() {
   TasksState.selectedTaskId = null;
+  if (window.GBTasksDeadlineResponse) window.GBTasksDeadlineResponse.clear();
   document.getElementById("window-tasks").querySelectorAll(".task-card").forEach((card) => {
     card.classList.remove("selected");
   }, 100);
@@ -237,6 +238,7 @@ function loadTaskDetails(taskId) {
 
   addAgentLog("info", `[LOAD] Loading task #${taskId} details`);
   TasksState.loadingTaskId = taskId;
+  if (window.GBTasksDeadlineResponse) window.GBTasksDeadlineResponse.load(taskId);
 
   const emptyState = document.getElementById("detail-empty");
   const detailContent = document.getElementById("task-detail-content");

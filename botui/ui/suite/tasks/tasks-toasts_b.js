@@ -227,7 +227,8 @@ function hideAllDetailSections() {
     "goal-progress-section",
     "pending-fill-section",
     "scheduler-info-section",
-    "monitor-info-section"
+    "monitor-info-section",
+    "task-deadline-section"
   ];
   ids.forEach(function (id) {
     var el = document.getElementById(id);

@@ -196,6 +196,9 @@ diesel::table! {
         due_timezone -> Nullable<Text>,
         due_date_only -> Nullable<Date>,
         due_revision -> Int4,
+        // Original commitment preserved when a reviewed ETA changes the due
+        // date (#4304); added by migration 6.10.7-task-response-tracking.
+        original_due_date -> Nullable<Timestamptz>,
     }
 }
 

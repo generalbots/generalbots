@@ -99,6 +99,7 @@ fn new_task_row_with_deadline(
         due_timezone: deadline.due_timezone.clone(),
         due_date_only: deadline.due_date_only,
         due_revision: 0,
+        original_due_date: deadline.due_date,
     }
 }
 
@@ -329,6 +330,11 @@ impl TaskEngine {
         let new_due_all_day = resolved_deadline.due_all_day;
         let new_due_timezone = resolved_deadline.due_timezone;
         let new_due_date_only = resolved_deadline.due_date_only;
+        let new_original_due_date = if update.due_date.is_some() {
+            new_due_date
+        } else {
+            current.original_due_date.or(current.due_date)
+        };
         let new_parent_id = match &update.parent_id {
             None => current.parent_id,
             Some(inner) => *inner,
@@ -353,6 +359,7 @@ impl TaskEngine {
                 due_timezone.eq(new_due_timezone),
                 due_date_only.eq(new_due_date_only),
                 due_revision.eq(new_due_revision),
+                original_due_date.eq(new_original_due_date),
                 parent_id.eq(new_parent_id),
                 estimated_hours.eq(new_estimated_hours),
                 updated_at.eq(Utc::now()),
