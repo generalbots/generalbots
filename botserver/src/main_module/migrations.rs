@@ -2,6 +2,7 @@
 
 use diesel::prelude::*;
 use diesel::sql_query;
+use diesel::migration::{MigrationSource, MigrationVersion};
 use diesel_migrations::{embed_migrations, EmbeddedMigrations, MigrationHarness};
 
 const MIGRATIONS: EmbeddedMigrations = embed_migrations!("migrations/");
@@ -23,7 +24,34 @@ pub fn run_diesel_migrations(
         log::warn!("Failed to normalize migration versions (continuing): {}", e);
     }
 
-    match conn.run_pending_migrations(MIGRATIONS) {
+    // Diesel sorts migration versions as strings. That makes `6.10.x` run
+    // before `6.9.x`, even when the latter creates tables and indexes required
+    // by the former. Keep the on-disk names stable and apply pending work in
+    // numeric component order instead.
+    let result = (|| {
+        let applied: std::collections::HashSet<String> = conn
+            .applied_migrations()?
+            .into_iter()
+            .map(|version| version.to_string())
+            .collect();
+        let mut pending = <EmbeddedMigrations as MigrationSource<diesel::pg::Pg>>::migrations(
+            &MIGRATIONS,
+        )?
+        .into_iter()
+        .filter(|migration| !applied.contains(&migration.name().version().to_string()))
+        .collect::<Vec<_>>();
+        pending.sort_by_key(|migration| semantic_migration_key(&migration.name().to_string()));
+
+        let mut applied_versions = Vec::with_capacity(pending.len());
+        for migration in pending {
+            applied_versions.push(conn.run_migration(&*migration)?);
+        }
+        Ok::<Vec<MigrationVersion<'static>>, Box<dyn std::error::Error + Send + Sync>>(
+            applied_versions,
+        )
+    })();
+
+    match result {
         Ok(applied) => {
             if applied.is_empty() {
                 log::info!("All migrations already applied");
@@ -45,10 +73,19 @@ pub fn run_diesel_migrations(
     }
 }
 
+fn semantic_migration_key(name: &str) -> Vec<u64> {
+    name.split('_')
+        .next()
+        .unwrap_or(name)
+        .split('.')
+        .map(|part| part.parse::<u64>().unwrap_or(u64::MAX))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::MIGRATIONS;
-    use diesel::migration::{Migration, MigrationSource};
+    use diesel::migration::MigrationSource;
     use diesel_migrations::EmbeddedMigrations;
 
     /// #3631 — the tenant backfill must ship inside the binary, otherwise the
@@ -64,5 +101,11 @@ mod tests {
                 .any(|m| m.name().to_string() == "6.9.60-dashboard-branch-backfill"),
             "6.9.60-dashboard-branch-backfill is missing from embedded migrations"
         );
+    }
+
+    #[test]
+    fn semantic_order_places_nine_before_ten() {
+        assert!(semantic_migration_key("6.9.100-saas-providers-and-accounts").as_slice()
+            < semantic_migration_key("6.10.0-provider-commercial-workspace").as_slice());
     }
 }

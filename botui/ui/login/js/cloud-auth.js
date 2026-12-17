@@ -451,6 +451,25 @@ async function handleSignup(e) {
         res.status, data, 'signup-error-failed', 'Signup failed.'));
       return;
     }
+    const signupState = window.GBSignupResume && typeof window.GBSignupResume.classify === 'function'
+      ? window.GBSignupResume.classify(data) : null;
+    // HTTP 200 means the request was accepted, not that a session exists.
+    // Awaiting verification and resumable setup must stay on this form until
+    // the server reports a ready account with a real session token.
+    if (signupState && !signupState.ready && !signupState.quoteOnly) {
+      if (signupState.verificationRequired) {
+        showFormError(errEl, liveEl, _t(
+          'auth-email-sent-to',
+          'Your account was created. Check your email to verify the address before signing in.'
+        ));
+      } else {
+        showFormError(errEl, liveEl, _t(
+          'signup-auth-progress',
+          'Your account is still being set up. Please try again shortly.'
+        ));
+      }
+      return;
+    }
     const token = data.token;
     const emailOut = data.account?.email || email;
     var cookieHost = canUseCookieSession();

@@ -48,12 +48,37 @@ pub(crate) fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
 /// printed its help text and no `.gborg` bucket was created).
 /// Preference order: the configured path, then the standard stack locations.
 pub fn resolve_oc_binary(configured: &str) -> String {
-    for cand in [configured, "/opt/gbo/bin/oc", "/tmp/oc", "/usr/local/bin/oc"] {
+    for cand in [
+        configured,
+        "/opt/gbo/bin/oc",
+        "/opt/gbo/bin/mc",
+        "/tmp/oc",
+        "/tmp/mc",
+        "/usr/local/bin/oc",
+        "/usr/local/bin/mc",
+    ] {
+        if cand.is_empty() {
+            continue;
+        }
         if Path::new(cand).exists() {
             return cand.to_string();
         }
     }
-    configured.to_string()
+    // Keep a deterministic, image-specific path when the binary is absent so
+    // startup diagnostics name the missing dependency instead of rejecting an
+    // empty command string.
+    "/opt/gbo/bin/mc".to_string()
+}
+
+#[cfg(test)]
+mod oc_resolution_tests {
+    use super::resolve_oc_binary;
+
+    #[test]
+    fn empty_configuration_never_returns_an_empty_command() {
+        let resolved = resolve_oc_binary("");
+        assert!(!resolved.is_empty() || cfg!(target_os = "windows"));
+    }
 }
 /// Creates OtterIO `.gborg` bucket for the org and uploads bot files.
 /// Kept for existing callers; resumable signup uses

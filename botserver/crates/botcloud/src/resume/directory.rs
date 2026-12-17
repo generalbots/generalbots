@@ -227,54 +227,20 @@ pub(crate) async fn provision_directory_identity(
     }
 
     if let Some(password) = password.map(str::trim).filter(|p| !p.is_empty()) {
-        let mut pw_ok = false;
-        if created_here {
-            let pw_request = with_dir_headers(
-                client.post(format!("{dir_url}/management/v1/users/{user_id}/password")),
-                dir_token,
-                external,
-            )
-            .json(&serde_json::json!({ "password": password }));
-            match pw_request.send().await {
-                Ok(response) if response.status().is_success() => {
-                    pw_ok = probe_directory_password(
-                        &client,
-                        dir_url,
-                        dir_token,
-                        external,
-                        &attempt.email,
-                        password,
-                    )
-                    .await;
-                }
-                Ok(response) => {
-                    tracing::error!(
-                        "signup: Zitadel password set returned {} for attempt {}",
-                        response.status(),
-                        attempt.id
-                    );
-                }
-                Err(_) => {
-                    tracing::error!(
-                        "signup: Zitadel password set transport error for attempt {}",
-                        attempt.id
-                    );
-                }
-            }
-        } else {
-            // Never overwrite the credential of an identity that predates this
-            // call. A successful probe only proves a retry of an import that
-            // already carried this password.
-            pw_ok = probe_directory_password(
-                &client,
-                dir_url,
-                dir_token,
-                external,
-                &attempt.email,
-                password,
-            )
-            .await;
-        }
+        let pw_ok;
+        // ImportHumanUser already stores the supplied password. Zitadel keeps
+        // the new identity in INITIAL state, where SetHumanPassword returns
+        // FailedPrecondition. Probe the imported credential directly and never
+        // issue the redundant password mutation.
+        pw_ok = probe_directory_password(
+            &client,
+            dir_url,
+            dir_token,
+            external,
+            &attempt.email,
+            password,
+        )
+        .await;
         if !pw_ok {
             if created_here {
                 let delete = with_dir_headers(
