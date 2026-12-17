@@ -49,7 +49,7 @@ pub(super) fn collect_table_changes(
         match property.as_str() {
             "width" => {
                 let value = actual_css.get(property).map(String::as_str).unwrap_or("auto");
-                changes.width = Some(parse_length_value(value).ok_or(())?);
+                changes.width = Some(parse_length_value(value)?);
             }
             "table-layout" => {
                 let value = actual_css

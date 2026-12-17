@@ -13,8 +13,8 @@ use flate2::write::ZlibEncoder;
 use flate2::Compression;
 
 pub(super) struct PdfImage {
-    width: u32,
-    height: u32,
+    pub(super) width: u32,
+    pub(super) height: u32,
     color_space: &'static str,
     filter: &'static str,
     data: Vec<u8>,
