@@ -264,35 +264,61 @@ async fn rest_tool_list_and_project_execution_contracts_are_preserved() {
     assert_eq!(response["failure_kind"], "handler_failed");
 }
 
-#[test]
-fn redacted_handshake_and_invocation_transcript_is_consistent() {
-    const REDACTED_TRANSCRIPT: &str = r#"[
-      {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","clientInfo":{"name":"independent-mcp-client","version":"0.1.0"}}},
-      {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","serverInfo":{"name":"gb-vibe","version":"redacted"},"capabilities":{"tools":{"listChanged":false}}}},
-      {"jsonrpc":"2.0","method":"notifications/initialized"},
-      {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}},
-      {"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"file__read","description":"Read a file from the project workspace","inputSchema":{"type":"object"},"_meta":{"vibe/toolName":"file/read","vibe/source":{"type":"local"},"vibe/requiresApproval":false,"vibe/mutating":false},"annotations":{"readOnlyHint":true,"destructiveHint":false}}]}},
-      {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"file__read","arguments":{"project":"fixture","path":"README.md"}}},
-      {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"project\":\"fixture\",\"path\":\"README.md\",\"size\":6,\"content\":\"Draft\\n\"}"}],"isError":false,"structuredContent":{"project":"fixture","path":"README.md","size":6,"content":"Draft\n"},"_meta":{"tool":"file/read","vibe/toolName":"file/read","latency_ms":1}}}
-    ]"#;
-    let entries: Vec<Value> =
-        serde_json::from_str(REDACTED_TRANSCRIPT).expect("transcript must be valid JSON");
-    assert!(entries.iter().any(|entry| {
-        entry.get("method").and_then(Value::as_str) == Some("notifications/initialized")
-            && entry.get("id").is_none()
-    }));
-    for id in ["1", "2", "3"] {
-        let wanted = id.parse::<i64>().expect("numeric id");
-        assert!(entries.iter().any(|entry| {
-            entry.get("id").and_then(Value::as_i64) == Some(wanted)
-                && entry.get("result").is_some()
-        }));
-    }
-    let call = entries
-        .iter()
-        .find(|entry| entry.get("method").and_then(Value::as_str) == Some("tools/call"))
-        .expect("invocation entry");
-    assert_eq!(call["params"]["name"], "file__read");
+#[tokio::test]
+async fn redacted_handshake_and_invocation_transcript_is_consistent() {
+    const REDACTED_TRANSCRIPT: &str = include_str!(
+        "../../tests/fixtures/issue_4337/redacted_transcript.json"
+    );
+    let transcript: Value = serde_json::from_str(REDACTED_TRANSCRIPT)
+        .expect("redacted transcript fixture must be valid JSON");
+    assert_eq!(transcript["endpoint"], "/api/vibe/mcp");
+    assert_eq!(transcript["transport"], "streamable-http");
+    assert_eq!(transcript["authentication"], "required (test principal redacted)");
+
+    let harness = test_harness();
+    let user = test_user();
+    let (_, initialize) = mcp_rpc(
+        &harness,
+        &user,
+        VibeMcpQuery::default(),
+        rpc_request(
+            json!("1"),
+            "initialize",
+            json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "independent-mcp-client"}}),
+        ),
+    )
+    .await;
+    let negotiated = initialize
+        .expect("initialize response")
+        .pointer("/result/protocolVersion")
+        .cloned()
+        .expect("server negotiated protocolVersion");
+    assert_eq!(transcript["negotiatedProtocolVersion"], negotiated);
+
+    let exchanges = transcript["exchanges"]
+        .as_array()
+        .expect("transcript exchanges array");
+    assert_eq!(exchanges.len(), 3);
+    assert_eq!(exchanges[0]["httpStatus"], 200);
+    assert_eq!(exchanges[0]["response"]["id"], exchanges[0]["request"]["id"]);
+    assert_eq!(
+        exchanges[0]["response"]["result"]["protocolVersion"],
+        negotiated
+    );
+
+    assert!(exchanges[1]["request"].get("id").is_none());
+    assert_eq!(exchanges[1]["httpStatus"], 202);
+    assert!(exchanges[1]["response"].is_null());
+
+    assert_eq!(exchanges[2]["request"]["method"], "tools/call");
+    assert_eq!(exchanges[2]["response"]["id"], exchanges[2]["request"]["id"]);
+    assert_eq!(exchanges[2]["request"]["params"]["name"], "file__read");
+    assert_eq!(
+        exchanges[2]["response"]["result"]["_meta"]["vibe/toolName"],
+        "file/read"
+    );
+    assert_eq!(exchanges[2]["response"]["result"]["isError"], false);
+
     let lower = REDACTED_TRANSCRIPT.to_ascii_lowercase();
     for secret_marker in ["bearer ", "authorization", "password", "api_key", "access_token"] {
         assert!(!lower.contains(secret_marker), "transcript must stay redacted");

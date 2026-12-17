@@ -16,6 +16,8 @@ mod contract_workspace_tests;
 mod contract_git_tests;
 #[cfg(test)]
 mod contract_surface_tests;
+#[cfg(test)]
+mod contract_scope_tests;
 
 use crate::types::{VibeState, VibeToolCall, VibeToolResult, VibeUseCase};
 use serde::{Deserialize, Serialize};

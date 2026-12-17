@@ -19,3 +19,19 @@ jobs:
           persist-credentials: false
       - name: Verify registered cases and runtime dependency inventory
         run: bash scripts/botcheck/ci.sh
+
+  vibe-mcp:
+    name: Vibe MCP behavioral tests (#4337)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: botcheck-vibe-mcp
+      - name: Vibe MCP handler, registry and independent HTTP client tests
+        run: cargo test --locked -p botvibe --lib api::mcp_ -- --nocapture
+      - name: Generated-app MCP resource runtime tests
+        run: cargo test --locked -p botserver --bin botserver core::bot::mcp_apps::tests -- --nocapture

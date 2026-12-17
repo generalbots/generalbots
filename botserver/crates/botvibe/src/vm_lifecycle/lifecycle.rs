@@ -2,6 +2,8 @@
 
 use super::*;
 use super::recovery::{vm_operation, ProviderState};
+use super::lifecycle_model::{stop_plan, StopPlan};
+use super::restore_plan::{provision_step, ProvisionStep};
 
 pub const VM_INSTANCES_SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS vm_instances (
@@ -31,7 +33,7 @@ CREATE INDEX IF NOT EXISTS idx_vm_instances_status ON vm_instances(status);
 /// for VM projects that need a third tier.
 pub const VALID_ENVS: &[&str] = &["test", "development", "staging", "production"];
 
-pub const VALID_TIERS: &[&str] = &["small", "medium", "large"];
+pub const VALID_TIERS: &[&str] = crate::projects_api::workspace_run_tier_plan::VALID_TIERS;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VmInstance {
@@ -96,13 +98,7 @@ impl VmLifecycle {
                 VALID_ENVS.join("/")
             ));
         }
-        let tier = req.tier.trim().to_lowercase();
-        if !VALID_TIERS.contains(&tier.as_str()) {
-            return Err(format!(
-                "invalid tier '{tier}', expected {}",
-                VALID_TIERS.join("/")
-            ));
-        }
+        let tier = crate::projects_api::workspace_run_tier_plan::normalize_tier(&req.tier)?;
         Ok((env, tier))
     }
 
@@ -237,11 +233,15 @@ impl VmLifecycle {
         tier: &str,
         vm_id: Uuid,
     ) -> Result<(), String> {
-        if !self.linux_exists(container)? {
-            self.linux_create(container, tier, vm_id)?;
-        }
-        if !self.linux_running(container)? {
-            self.linux_start(container)?;
+        let exists = self.linux_exists(container)?;
+        let running = exists && self.linux_running(container)?;
+        match provision_step(exists, running) {
+            ProvisionStep::Create => {
+                self.linux_create(container, tier, vm_id)?;
+                if !self.linux_running(container)? { self.linux_start(container)?; }
+            }
+            ProvisionStep::Start => self.linux_start(container)?,
+            ProvisionStep::ReuseRunning => {}
         }
         Ok(())
     }
@@ -261,9 +261,10 @@ impl VmLifecycle {
 
     pub(super) fn stop_observed(&self, inst: VmInstance) -> Result<VmInstance, String> {
         let mut confirmed_stop = false;
-        match self.provider_state(&inst.container_name) {
-            Ok(ProviderState::Stopped) => {}
-            Ok(ProviderState::Running) => {
+        let observed = self.provider_state(&inst.container_name);
+        match stop_plan(&observed) {
+            StopPlan::AlreadyStopped => {}
+            StopPlan::StopAndConfirm => {
                 self.update_vm_observation(&inst.id, "running", None)?;
                 if let Err(error) = self.linux_stop(&inst.container_name) {
                     self.mark_unavailable(&inst, &error)?;
@@ -277,7 +278,7 @@ impl VmLifecycle {
                     }
                 }
             }
-            observed => {
+            StopPlan::Reconcile => {
                 let result = self.reconcile_snapshot(inst, observed)?;
                 return Err(result.error.unwrap_or_else(|| {
                     "The VM provider did not find a stoppable instance".to_string()

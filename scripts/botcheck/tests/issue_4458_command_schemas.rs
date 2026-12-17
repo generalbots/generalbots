@@ -55,6 +55,7 @@ fn schema_contract_and_handler_fixtures_cover_the_command_matrix() {
     let workspace = repo_file("botserver/crates/botvibe/src/tool_executor/contract_workspace_tests.rs");
     let git_tests = repo_file("botserver/crates/botvibe/src/tool_executor/contract_git_tests.rs");
     let surfaces = repo_file("botserver/crates/botvibe/src/tool_executor/contract_surface_tests.rs");
+    let scope_tests = repo_file("botserver/crates/botvibe/src/tool_executor/contract_scope_tests.rs");
     for (source, label, needles) in [
         (
             &tests,
@@ -92,6 +93,17 @@ fn schema_contract_and_handler_fixtures_cover_the_command_matrix() {
                 "tool_schemas_for",
             ],
         ),
+        (
+            &scope_tests,
+            "contract_scope_tests.rs",
+            vec![
+                "isolated_project_branch_roles_enforce_mcp_scope_and_context_injection",
+                "seed_scoped_project",
+                "seed_project_role",
+                "project developer access",
+                "spoofed project argument must not be used for the write",
+            ],
+        ),
     ] {
         for needle in needles {
             assert!(source.contains(needle), "{label} missing {needle:?}");
@@ -104,9 +116,27 @@ fn schema_contract_and_handler_fixtures_cover_the_command_matrix() {
         "mod contract_workspace_tests;",
         "mod contract_git_tests;",
         "mod contract_surface_tests;",
+        "mod contract_scope_tests;",
     ] {
         assert!(mod_rs.contains(module), "tool_executor/mod.rs missing {module}");
     }
+    let mcp_support = repo_file("botserver/crates/botvibe/src/api/mcp_support.rs");
+    for needle in [
+        "register_test_project_in_branch",
+        "fn role_allows(",
+        "test_project_role",
+        "resolve_role(user.user_id, project.id)",
+    ] {
+        assert!(
+            mcp_support.contains(needle),
+            "mcp_support.rs missing {needle:?}"
+        );
+    }
+    let ci = repo_file(".github/workflows/ci.yml");
+    assert!(
+        ci.contains("- botvibe") && ci.contains("cargo test -p botvibe --lib"),
+        "CI must execute the botvibe library tests that cover the #4458 contract matrix"
+    );
 }
 
 #[test]

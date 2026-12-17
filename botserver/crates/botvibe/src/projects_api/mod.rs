@@ -15,6 +15,7 @@ mod workspace;
 mod workspace_files;
 mod workspace_preview;
 mod workspace_run_tier;
+pub(crate) mod workspace_run_tier_plan;
 mod workspace_serve;
 
 use crate::harness;

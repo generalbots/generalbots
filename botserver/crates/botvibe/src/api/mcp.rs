@@ -23,6 +23,8 @@ use support::{
     resolve_project_for_mcp, resolve_query_project, rpc_error, rpc_error_value, rpc_result,
     tool_error_result, tool_success_result,
 };
+#[cfg(test)]
+pub(crate) use support::{register_test_project, register_test_project_in_branch, register_test_project_role};
 
 pub(crate) const SUPPORTED_MCP_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 const LATEST_MCP_VERSION: &str = "2025-06-18";

@@ -3,7 +3,7 @@
 //! preservation contracts.
 
 use super::test_support::*;
-use super::mcp::VibeMcpQuery;
+use super::mcp::{register_test_project, VibeMcpQuery};
 use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use crate::agent_loop::sanitize_tool_name_for_llm;
 use crate::tool_executor::{ToolCategory, ToolDescriptor, ToolFuture, ToolHandler, ToolSchema};
@@ -84,6 +84,7 @@ async fn mcp_client_paginates_reads_replaces_and_reads_back_fixture_bytes() {
     workspace.seed_file(project, "Draft\n");
     let harness = test_harness();
     let user = test_user();
+    register_test_project(project);
     register_fixture_tools(&harness, 55).await;
 
     // initialize / version negotiation / ping / initialized notification
@@ -244,6 +245,7 @@ async fn mcp_error_matrix_separates_protocol_and_tool_errors() {
     workspace.seed_file(project, "Draft\n");
     let harness = test_harness();
     let user = test_user();
+    register_test_project(project);
 
     // absent file: valid tools/call -> MCP tool error, never false success
     let (status, response) = mcp_rpc(

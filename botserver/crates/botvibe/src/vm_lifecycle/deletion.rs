@@ -9,6 +9,7 @@
 
 use std::collections::HashSet;
 
+use super::lifecycle_model::{cleanup_container_owner_conflict, cleanup_record_conflict};
 use super::cleanup_jobs::{CleanupJob, CleanupTarget};
 use super::deletion_types::{
     failure_for, safe_error, CleanupOutcome, VmCleanupFailure, VmCleanupPhase, VmDeleteReport,
@@ -42,9 +43,12 @@ impl VmLifecycle {
             Err(error) => return Err(self.fail_cleanup(target, VmCleanupPhase::Record, error)),
         };
         if let Some(inst) = &inst {
-            if inst.project_id != target.project_id
-                || inst.container_name != target.container_name
-            {
+            if cleanup_record_conflict(
+                inst.project_id.as_bytes(),
+                &inst.container_name,
+                target.project_id.as_bytes(),
+                &target.container_name,
+            ) {
                 return Err(self.fail_cleanup(
                     target,
                     VmCleanupPhase::Ownership,
@@ -54,7 +58,12 @@ impl VmLifecycle {
         }
         match self.lookup_by_container_name(&target.container_name) {
             Ok(Some(owner))
-                if owner.id != target.vm_id || owner.project_id != target.project_id =>
+                if cleanup_container_owner_conflict(
+                    owner.id.as_bytes(),
+                    owner.project_id.as_bytes(),
+                    target.vm_id.as_bytes(),
+                    target.project_id.as_bytes(),
+                ) =>
             {
                 return Err(self.fail_cleanup(
                     target,

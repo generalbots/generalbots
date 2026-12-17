@@ -68,6 +68,8 @@ pub mod publish;
 pub mod rbac;
 pub mod retention;
 pub mod run_store;
+#[cfg(test)]
+mod run_store_test_memory;
 pub mod scaffold;
 pub mod scaffold_locks;
 pub mod schema;

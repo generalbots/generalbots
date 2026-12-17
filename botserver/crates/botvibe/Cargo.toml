@@ -33,7 +33,7 @@ regex = { workspace = true }
 sha2 = { workspace = true }
 uuid = { workspace = true, features = ["v4", "serde"] }
 log = { workspace = true }
-tokio = { workspace = true, features = ["rt", "sync", "macros", "time"] }
+tokio = { workspace = true, features = ["rt", "sync", "macros", "time", "net"] }
 axum = { workspace = true }
 thiserror = { workspace = true }
 futures = { workspace = true }

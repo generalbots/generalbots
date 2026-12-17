@@ -427,4 +427,16 @@ fn offline_fake_clock_sink_and_durable_fixture_cover_delivery_acceptance() {
         "pub(crate) fn retry_decision(",
         "retry backoff decision is shared with the fake-clock fixture",
     );
+    let workflow = repo_file(".github/workflows/ci.yml");
+    contains(
+        &workflow,
+        "          - bottasks\n",
+        "bottasks lib tests run in the CI workspace-tests matrix",
+    );
+    let matrix = repo_file("workspace-test-matrix.toml");
+    absent(
+        &matrix,
+        "  \"bottasks\",\n  \"bottax\",",
+        "bottasks is selected by CI instead of deferred",
+    );
 }

@@ -219,6 +219,39 @@ pub(crate) fn rpc_request(id: Value, method: &str, params: Value) -> Value {
     })
 }
 
+pub(crate) async fn mcp_rpc_scoped(
+    harness: &TestHarness,
+    user: &AuthenticatedUser,
+    project: Option<&str>,
+    project_id: Option<&str>,
+    use_case: Option<&str>,
+    payload: Value,
+) -> (StatusCode, Option<Value>) {
+    mcp_rpc(
+        harness,
+        user,
+        VibeMcpQuery {
+            project: project.map(str::to_string),
+            project_id: project_id.map(str::to_string),
+            use_case: use_case.map(str::to_string),
+        },
+        payload,
+    )
+    .await
+}
+
+pub(crate) fn seed_scoped_project(name: &str, branch_id: Uuid) -> crate::projects::Project {
+    super::mcp::register_test_project_in_branch(name, branch_id)
+}
+
+pub(crate) fn seed_project_role(
+    project_id: Uuid,
+    user_id: Uuid,
+    role: crate::rbac::ProjectRole,
+) {
+    super::mcp::register_test_project_role(project_id, user_id, role);
+}
+
 pub(crate) async fn direct_tool_call(
     harness: &TestHarness,
     user: &AuthenticatedUser,

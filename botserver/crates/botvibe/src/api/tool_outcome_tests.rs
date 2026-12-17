@@ -221,6 +221,16 @@ async fn stub_outcomes_keep_empty_success_distinct_from_missing_and_failed_resul
         persisted.tool_calls[0].result.as_ref().map(|result| result.success),
         Some(false)
     );
+    let stored = harness
+        .api
+        .runs_store
+        .get_run(failed_run)
+        .expect("failed stub outcome persisted through VibeRunStore::save_run");
+    assert_eq!(stored.state, VibeRunState::Failed);
+    assert_eq!(
+        stored.tool_calls[0].result.as_ref().and_then(|result| result.error.as_deref()),
+        Some("simulated handler failure")
+    );
     let events = harness.telemetry.get_events_for_run(failed_run, 100).await;
     let event = find_run_tool(&events, "fixture/fail").expect("failed telemetry");
     assert_eq!(event.event_type, VibeTelemetryEventType::ToolCallFailed);
@@ -243,6 +253,13 @@ async fn stub_outcomes_keep_empty_success_distinct_from_missing_and_failed_resul
     let persisted = latest_persisted(&harness, missing_run);
     assert_eq!(persisted.state, VibeRunState::Failed);
     assert!(persisted.tool_calls[0].result.is_none());
+    let stored = harness
+        .api
+        .runs_store
+        .get_run(missing_run)
+        .expect("missing-result outcome persisted through VibeRunStore::save_run");
+    assert_eq!(stored.state, VibeRunState::Failed);
+    assert!(stored.tool_calls[0].result.is_none());
     let events = harness.telemetry.get_events_for_run(missing_run, 100).await;
     let event = find_run_tool(&events, "fixture/missing").expect("missing telemetry");
     assert_eq!(event.event_type, VibeTelemetryEventType::ToolCallFailed);
@@ -266,6 +283,20 @@ async fn stub_outcomes_keep_empty_success_distinct_from_missing_and_failed_resul
     assert_eq!(
         persisted.tool_calls[0].result.as_ref().map(|result| result.success),
         Some(true)
+    );
+    let stored = harness
+        .api
+        .runs_store
+        .get_run(empty_run)
+        .expect("empty-success outcome persisted through VibeRunStore::save_run");
+    assert_eq!(stored.state, VibeRunState::Completed);
+    assert_eq!(
+        stored.tool_calls[0].result.as_ref().map(|result| result.success),
+        Some(true)
+    );
+    assert_eq!(
+        stored.tool_calls[0].result.as_ref().map(|result| result.data.clone()),
+        Some(Value::Null)
     );
     let events = harness.telemetry.get_events_for_run(empty_run, 100).await;
     let event = find_run_tool(&events, "fixture/empty").expect("empty telemetry");

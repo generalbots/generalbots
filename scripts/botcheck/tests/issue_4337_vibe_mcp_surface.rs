@@ -193,4 +193,128 @@ fn mcp_discovery_dispatch_and_rest_apps_contracts_are_preserved() {
     contains(&apps, "/api/mcp/apps", "generated app endpoint preserved");
     contains(&apps, "\"resources/list\" =>", "resources/list preserved");
     contains(&apps, "\"resources/read\" =>", "resources/read preserved");
+    contains(&apps, "read_resource_with_drive", "resources/read runtime seam preserved");
+    contains(&apps, "list_resources_from_drive", "resources/list runtime seam preserved");
+}
+
+#[test]
+fn mcp_behavioral_http_suite_and_redacted_transcript_are_committed() {
+    let transcript_source = repo_file(
+        "botserver/crates/botvibe/tests/fixtures/issue_4337/redacted_transcript.json",
+    );
+    let transcript: serde_json::Value =
+        serde_json::from_str(&transcript_source).expect("transcript fixture is valid JSON");
+    assert_eq!(transcript["endpoint"], "/api/vibe/mcp");
+    assert_eq!(transcript["transport"], "streamable-http");
+    assert_eq!(transcript["negotiatedProtocolVersion"], "2025-06-18");
+    let exchanges = transcript["exchanges"]
+        .as_array()
+        .expect("transcript exchanges array");
+    assert_eq!(exchanges.len(), 3, "initialize, initialized, tools/call");
+    assert_eq!(exchanges[0]["httpStatus"], 200);
+    assert_eq!(exchanges[0]["response"]["id"], exchanges[0]["request"]["id"]);
+    assert_eq!(
+        exchanges[0]["response"]["result"]["protocolVersion"],
+        "2025-06-18"
+    );
+    assert!(exchanges[1]["request"].get("id").is_none());
+    assert_eq!(exchanges[1]["httpStatus"], 202);
+    assert!(exchanges[1]["response"].is_null());
+    assert_eq!(exchanges[2]["response"]["id"], exchanges[2]["request"]["id"]);
+    assert_eq!(exchanges[2]["request"]["params"]["name"], "file__read");
+    assert_eq!(
+        exchanges[2]["response"]["result"]["structuredContent"]["content"],
+        "Draft\n"
+    );
+    let lower = transcript_source.to_ascii_lowercase();
+    for secret_marker in ["bearer ", "authorization", "password", "api_key", "access_token"] {
+        assert!(
+            !lower.contains(secret_marker),
+            "committed transcript must stay redacted"
+        );
+    }
+
+    let http_tests = repo_file("botserver/crates/botvibe/src/api/mcp_http_tests.rs");
+    let lifecycle_tests =
+        repo_file("botserver/crates/botvibe/src/api/mcp_http_lifecycle_tests.rs");
+    let support = repo_file("botserver/crates/botvibe/src/api/mcp_http_test_support.rs");
+    let surface_tests = repo_file("botserver/crates/botvibe/src/api/mcp_surface_tests.rs");
+    let registry_tests = repo_file("botserver/crates/botvibe/src/api/mcp_registry_tests.rs");
+    let apps_tests = repo_file("botserver/src/core/bot/mcp_apps_tests.rs");
+
+    contains(
+        &http_tests,
+        "discover_tools(&connection, &auth, 5)",
+        "independent MCP client discovers over Streamable HTTP",
+    );
+    contains(
+        &http_tests,
+        "invoke_tool_remote(",
+        "independent MCP client calls tools over Streamable HTTP",
+    );
+    contains(
+        &http_tests,
+        "captured_http_transcript_matches_committed_redacted_fixture",
+        "captured transcript test present",
+    );
+    contains(
+        &http_tests,
+        "include_str!(\n        \"../../tests/fixtures/issue_4337/redacted_transcript.json\"\n    )",
+        "transcript test compares committed fixture",
+    );
+    contains(
+        &support,
+        "tokio::net::TcpListener::bind(\"127.0.0.1:0\")",
+        "real loopback Streamable HTTP transport",
+    );
+    contains(&support, "router(VibeApiDeps {", "real Vibe router mounted");
+    contains(
+        &lifecycle_tests,
+        "http_endpoint_requires_authentication_and_reports_discovery",
+        "HTTP auth/discovery test present",
+    );
+    contains(
+        &lifecycle_tests,
+        "http_cancellation_returns_accepted_without_false_success",
+        "HTTP cancellation test present",
+    );
+    contains(
+        &lifecycle_tests,
+        "http_project_scope_rechecks_permissions_and_rejects_viewer_mutation",
+        "HTTP project permission test present",
+    );
+    contains(
+        &surface_tests,
+        "mcp_client_paginates_reads_replaces_and_reads_back_fixture_bytes",
+        "surface fixture read/replace test present",
+    );
+    contains(
+        &surface_tests,
+        "mcp_error_matrix_separates_protocol_and_tool_errors",
+        "error matrix test present",
+    );
+    contains(
+        &registry_tests,
+        "mcp_registry_matrix_tracks_use_cases_and_registry_mutations",
+        "use-case/registry mutation matrix test present",
+    );
+    contains(
+        &apps_tests,
+        "generated_app_resources_list_and_read_round_trip",
+        "generated app resources runtime test present",
+    );
+
+    let ci = repo_file(".github/workflows/ci.yml");
+    contains(&ci, "          - botvibe\n", "botvibe library tests selected in CI matrix");
+    let botcheck_workflow = repo_file(".github/workflows/botcheck.yml");
+    contains(
+        &botcheck_workflow,
+        "cargo test --locked -p botvibe --lib api::mcp_",
+        "Botcheck workflow executes Vibe MCP behavioral tests",
+    );
+    contains(
+        &botcheck_workflow,
+        "cargo test --locked -p botserver --bin botserver core::bot::mcp_apps::tests",
+        "Botcheck workflow executes generated-app resource tests",
+    );
 }

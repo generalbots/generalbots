@@ -15,9 +15,13 @@ mod activity;
 mod cleanup_jobs;
 mod deletion;
 mod deletion_types;
+mod idle_sweep;
 mod lifecycle;
+mod lifecycle_model;
 mod reap;
+mod reap_runtime;
 mod recovery;
+mod restore_plan;
 #[cfg(test)]
 mod tests;
 

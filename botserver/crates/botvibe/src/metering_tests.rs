@@ -106,4 +106,12 @@ fn legacy_vm_hour_rows_stay_intact_and_excluded_from_views_and_caps() {
             "assessment must stay read-only: found {mutation:?}"
         );
     }
+    let fixture = include_str!("../../../scripts/assess-legacy-vm-hours.fixture.sql");
+    assert!(fixture.contains("CREATE TABLE metering_usage"));
+    assert!(fixture.contains("'vm_hours'"));
+    assert!(fixture.contains("'build_minutes'"));
+    let expected = include_str!("../../../scripts/assess-legacy-vm-hours.fixture.expected.txt");
+    assert_eq!(expected.lines().count(), 3);
+    assert!(expected.contains("|3.5"));
+    assert!(expected.contains("|1.5"));
 }

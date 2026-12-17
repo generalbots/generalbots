@@ -7,6 +7,10 @@ use crate::security::auth_api::types::AuthenticatedUser;
 use botcore::shared::utils::DbPool;
 use uuid::Uuid;
 
+#[path = "vm_refusal_model.rs"]
+mod vm_refusal_model;
+use vm_refusal_model::{terminal_refusal_kind, TerminalRefusalKind};
+
 /// SECURITY gate for container attachment: the requested container must be a
 /// `vm_instances` row for a project the caller can access (direct or group
 /// membership with at least the `viewer` role).
@@ -144,19 +148,19 @@ pub(super) fn vm_status_refusal(
     } else {
         "Use Run in the Vibe project to start its VM, then reopen Terminal."
     };
-    match status {
-        "running" => None,
-        "stopped" => Some((
+    match terminal_refusal_kind(status) {
+        TerminalRefusalKind::None => None,
+        TerminalRefusalKind::Stopped => Some((
             axum::http::StatusCode::CONFLICT,
             "vm_stopped",
             format!("The VM is stopped. {recover}"),
         )),
-        "missing" => Some((
+        TerminalRefusalKind::Missing => Some((
             axum::http::StatusCode::CONFLICT,
             "vm_not_found",
             format!("The VM instance is missing from the provider. {recover}"),
         )),
-        "failed" => {
+        TerminalRefusalKind::Failed => {
             let detail = stored_error.unwrap_or("the provider did not confirm startup");
             let safe = botsecurity_core::error_sanitizer::ErrorSanitizer::production()
                 .sanitize_message(detail);
@@ -166,17 +170,17 @@ pub(super) fn vm_status_refusal(
                 format!("The VM failed to start: {safe}. {recover}"),
             ))
         }
-        "unavailable" => Some((
+        TerminalRefusalKind::Unavailable => Some((
             axum::http::StatusCode::SERVICE_UNAVAILABLE,
             "vm_unavailable",
             format!("The VM provider is unavailable. {recover}"),
         )),
-        "created" => Some((
+        TerminalRefusalKind::NotRunning => Some((
             axum::http::StatusCode::CONFLICT,
             "vm_not_running",
             format!("The VM has not started yet. {recover}"),
         )),
-        _ => Some((
+        TerminalRefusalKind::Other => Some((
             axum::http::StatusCode::SERVICE_UNAVAILABLE,
             "terminal_unavailable",
             format!("The VM is not ready ({status}). {recover}"),
