@@ -122,7 +122,7 @@ fn edge_4398_form_sends_one_numeric_rate_and_keeps_errors() {
     require(&form, "data-products-form-error", "#4398 inline form error");
     require_match(
         &form,
-        r"function\s+findServiceForm\s*\([^)]*\)\s*\{[^}]*closest\(\s*[\"']form\[data-service-form\][\"']\s*\)",
+        r##"function\s+findServiceForm\s*\([^)]*\)\s*\{[^}]*closest\(\s*["']form\[data-service-form\]["']\s*\)"##,
         "#4398 scoped form lookup",
     );
     require_match(

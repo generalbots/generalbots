@@ -172,9 +172,9 @@ fn bulk_move_redo_reapplies_post_move_order_after_undo() {
     let before = [0usize, 1, 2];
     let after = reordered(&before, &[1], 1);
     assert_eq!(after, vec![0, 2, 1]);
-    let mut rail = before.to_vec();
     let before_strings: Vec<String> = before.iter().map(|index| index.to_string()).collect();
     let after_strings: Vec<String> = after.iter().map(|index| index.to_string()).collect();
+    let mut rail = before_strings.clone();
     assert!(restore_order(&mut rail, &before_strings));
     assert_eq!(rail, before_strings);
     assert!(restore_order(&mut rail, &after_strings));
