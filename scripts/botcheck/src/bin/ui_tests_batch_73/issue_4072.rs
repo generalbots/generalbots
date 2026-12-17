@@ -318,7 +318,7 @@ fn minutes_header_markup_catalogs_css_and_label_widths() {
                 );
             }
         }
-        if locale == "en" || locale == "pt-BR" {
+        if *locale == "en" || *locale == "pt-BR" {
             let widths: Vec<usize> = labels.iter().map(|(_, width)| *width).collect();
             assert!(wrap(&widths, phone) <= 3, "{locale} six tasks fit a 390px phone in at most three rows");
             assert!(wrap(&widths, window) <= 2, "{locale} six tasks fit a 550px window in at most two rows");

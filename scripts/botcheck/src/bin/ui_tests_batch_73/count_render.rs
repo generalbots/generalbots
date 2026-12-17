@@ -63,7 +63,7 @@ fn render_counts(session: &Session, translator: &Translator) -> String {
         Some(value) => value.to_string(),
         None => translator.t("vision-count-not-set", "Not set", &[]),
     };
-    let cells = [
+    let cells: Vec<(String, String, &str)> = vec![
         (
             translator.t("vision-count-proposed", "Unreviewed suggestions", &[]),
             proposed,

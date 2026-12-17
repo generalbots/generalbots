@@ -1,6 +1,7 @@
+use serde_json::Value;
 use super::count_model::{
-    js_number, key_of, Marker, Session, Translator, STATE_ACCEPTED, STATE_REJECTED,
-    STATE_SUGGESTED,
+    js_number, key_of, whole_number, Counts, Marker, Session, Translator, Unresolved,
+    STATE_ACCEPTED, STATE_REJECTED, STATE_SUGGESTED,
 };
 pub fn toggle_annotations(session: &mut Session) -> bool {
     session.annotations_visible = !session.annotations_visible;

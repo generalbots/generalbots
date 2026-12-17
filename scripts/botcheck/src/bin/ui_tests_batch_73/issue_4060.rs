@@ -1,6 +1,6 @@
 use super::alt_model::{
     build_form_data, clean, language_supported, read_description, render_alt, AltController,
-    DescribeResult, Description, FileRef,
+    DescribeResult, Description, FileRef, FormData,
 };
 use super::support::{all_captures, catalog_file, parse_ftl, read, suite, LOCALES};
 use std::collections::BTreeMap;
