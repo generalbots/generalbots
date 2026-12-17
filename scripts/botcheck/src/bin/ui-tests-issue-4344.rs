@@ -254,3 +254,10 @@ fn all_locales_define_the_new_vibe_consent_copy() {
     require(&en, "chat-consent-vibe-declined = Declined — no run was started", "English decline copy");
     require(&pt, "chat-consent-vibe-declined = Recusado — nenhuma execução foi iniciada", "Portuguese decline copy");
 }
+
+fn main() {
+    println!(
+        "ui-tests-issue-4344 is compiled as #[cfg(test)] tests; \
+         run cargo test --bin ui-tests-issue-4344"
+    );
+}
