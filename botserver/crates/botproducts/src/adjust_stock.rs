@@ -5,14 +5,82 @@ use crate::service_rules::{
 };
 use diesel::OptionalExtension;
 
-/// Next stock quantity for an adjustment, shared by the locked transaction and
-/// the offline regression checks. Unlimited stock (`-1`) stays a sentinel value.
-pub(crate) fn next_stock_quantity(current: i32, movement_type: &str, quantity: i32) -> i32 {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StockMovementKind {
+    Add,
+    Subtract,
+    Set,
+}
+
+fn stock_movement_kind(movement_type: &str) -> Option<StockMovementKind> {
     match movement_type {
-        "in" | "purchase" | "return" | "adjustment_add" => current + quantity,
-        "out" | "sale" | "adjustment_remove" | "damage" => current - quantity,
-        "set" => quantity,
-        _ => current + quantity,
+        "in" | "purchase" | "return" | "adjustment_add" => Some(StockMovementKind::Add),
+        "out" | "sale" | "adjustment_remove" | "damage" => Some(StockMovementKind::Subtract),
+        "set" => Some(StockMovementKind::Set),
+        _ => None,
+    }
+}
+
+fn validate_adjustment_quantity(
+    kind: StockMovementKind,
+    quantity: i32,
+) -> Result<(), &'static str> {
+    match kind {
+        StockMovementKind::Add | StockMovementKind::Subtract if quantity < 0 => {
+            Err("error-product-invalid-quantity")
+        }
+        StockMovementKind::Set if quantity < -1 => Err("error-product-invalid-stock"),
+        _ => Ok(()),
+    }
+}
+
+/// Next stock quantity for an adjustment, shared by the locked transaction and
+/// the offline regression checks. Unlimited stock (`-1`, any negative sentinel)
+/// stays a sentinel value; finite stock never crosses into a negative count.
+pub(crate) fn next_stock_quantity(
+    current: i32,
+    movement_type: &str,
+    quantity: i32,
+) -> Result<i32, &'static str> {
+    let kind = stock_movement_kind(movement_type).ok_or("error-product-invalid-movement")?;
+    validate_adjustment_quantity(kind, quantity)?;
+    match kind {
+        StockMovementKind::Add => {
+            if current < 0 {
+                Ok(current)
+            } else {
+                current
+                    .checked_add(quantity)
+                    .filter(|next| *next >= 0)
+                    .ok_or("error-product-invalid-result")
+            }
+        }
+        StockMovementKind::Subtract => {
+            if current < 0 {
+                Ok(current)
+            } else {
+                let next = current
+                    .checked_sub(quantity)
+                    .ok_or("error-product-invalid-result")?;
+                if next < 0 {
+                    Err("error-product-invalid-result")
+                } else {
+                    Ok(next)
+                }
+            }
+        }
+        StockMovementKind::Set => Ok(quantity),
+    }
+}
+
+enum AdjustStockTxError {
+    Diesel(diesel::result::Error),
+    Invalid(&'static str),
+}
+
+impl From<diesel::result::Error> for AdjustStockTxError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Diesel(error)
     }
 }
 
@@ -28,12 +96,6 @@ pub async fn adjust_stock(
     // transaction filters on that branch, so a caller from branch A can never
     // move branch B's stock (issue #2128).
     let branch_id = verified_branch(&headers, &state.pool).ok_or_else(|| unauthorized(&locale))?;
-    let mut conn = state
-        .pool
-        .get()
-        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    let now = Utc::now();
     let AdjustStockRequest {
         quantity,
         movement_type,
@@ -41,15 +103,35 @@ pub async fn adjust_stock(
         reference_type,
         reference_id,
     } = req;
-    let org_id = org_for_branch(&state.pool, branch_id);
-    let bot_id = bot_for_branch(&state.pool, branch_id);
+
+    // Validate the operation and quantity before any read or write. Unknown
+    // kinds are rejected instead of falling through as additions, and negative
+    // deltas are rejected instead of reversing a movement's direction.
+    let kind = stock_movement_kind(&movement_type).ok_or_else(|| {
+        api_error_field(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-product-invalid-movement",
+            "movement_type",
+        )
+    })?;
+    validate_adjustment_quantity(kind, quantity).map_err(|code| {
+        api_error_field(&locale, StatusCode::BAD_REQUEST, code, "quantity")
+    })?;
+
+    let mut conn = state
+        .pool
+        .get()
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    let now = Utc::now();
 
     // Lock the row, compute the new quantity and append the movement history in
     // one transaction. Concurrent adjustments serialize on the `FOR UPDATE`
     // lock instead of reading the same stock and overwriting each other, and a
     // failed movement insert rolls the stock change back too.
     let outcome = conn
-        .transaction::<Option<Product>, diesel::result::Error, _>(|tx| {
+        .transaction::<Option<Product>, AdjustStockTxError, _>(|tx| {
             let existing: Option<Product> = products::table
                 .filter(products::id.eq(id))
                 .filter(products::branch_id.eq(branch_id))
@@ -60,8 +142,8 @@ pub async fn adjust_stock(
                 return Ok(None);
             };
 
-            let new_quantity =
-                next_stock_quantity(product.stock_quantity, &movement_type, quantity);
+            let new_quantity = next_stock_quantity(product.stock_quantity, &movement_type, quantity)
+                .map_err(AdjustStockTxError::Invalid)?;
             let updated: Product = diesel::update(
                 products::table.filter(products::id.eq(id).and(products::branch_id.eq(branch_id))),
             )
@@ -73,8 +155,8 @@ pub async fn adjust_stock(
 
             let movement = InventoryMovement {
                 id: Uuid::new_v4(),
-                org_id,
-                bot_id,
+                org_id: org_for_branch_conn(tx, branch_id),
+                bot_id: bot_for_branch_conn(tx, branch_id),
                 product_id: id,
                 movement_type,
                 quantity,
@@ -91,7 +173,14 @@ pub async fn adjust_stock(
 
             Ok(Some(updated))
         })
-        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+        .map_err(|error| match error {
+            AdjustStockTxError::Diesel(error) => {
+                api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)
+            }
+            AdjustStockTxError::Invalid(code) => {
+                api_error_field(&locale, StatusCode::BAD_REQUEST, code, "quantity")
+            }
+        })?;
 
     match outcome {
         Some(product) => Ok(Json(product)),

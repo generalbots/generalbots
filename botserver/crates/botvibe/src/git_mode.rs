@@ -27,6 +27,8 @@ use std::path::Path;
 
 #[path = "git_mode_clone.rs"]
 mod clone_helpers;
+#[path = "git_mode_checkout.rs"]
+mod checkout_policy;
 
 const GIT_USER_NAME: &str = "Vibe Agent";
 const GIT_USER_EMAIL: &str = "vibe@gbo.local";
@@ -47,9 +49,10 @@ pub async fn ensure_git_repo(project: &Project) -> Result<(), String> {
     if project.source_control != "git" {
         return Ok(());
     }
-    // Path-injection guard: restrict the user-controlled project name to the
-    // workspace-safe charset before it reaches any filesystem join.
-    let safe_name = crate::harness::sanitize_project_id(&project.name)?;
+    // Path-injection guard: normalize the user-controlled project name with
+    // the canonical slug before it reaches any filesystem join (dotted/
+    // uppercase names must land in the SAME directory the editor/agent read).
+    let safe_name = VmLifecycle::project_slug(&project.name);
     let cwd = ensure_workspace(&safe_name)?;
     // Containment barrier: canonicalize and verify the workspace stays inside
     // the workspaces root (defense against path injection; symlink-aware).
@@ -218,11 +221,10 @@ pub async fn ensure_github_clone(project: &Project) -> Result<(), String> {
     if project.source_control != "github" && project.source_control != "import" {
         return Ok(());
     }
-    // Path-injection guard: the project name arrives from the REST body and
-    // becomes a filesystem path below (temp clone dir + rename target).
-    // Restrict it to the same charset `ensure_workspace` will accept so the
-    // join can never traverse outside the workspaces root.
-    let safe_name = crate::harness::sanitize_project_id(&project.name)?;
+    // Path-injection guard: use the canonical workspace slug for BOTH the
+    // workspace directory and temp clone dir, so a dotted/uppercase import
+    // lands where the editor/agent/publish look.
+    let safe_name = VmLifecycle::project_slug(&project.name);
     let cwd = ensure_workspace(&safe_name)?;
     // Containment barrier for the github-clone flow (temp dir + rename below).
     let root = crate::harness::workspace_root();
@@ -419,11 +421,12 @@ async fn import_into_internal(project: &Project, cwd: &Path) -> Result<(), Strin
 /// out — the working tree and running app stay put. Returns the branch name
 /// or `None` when there is nothing committed yet.
 pub fn snapshot_deploy_branch(project: &Project) -> Result<Option<String>, String> {
-    if project.source_control != "git" {
+    if !crate::deploy_source::is_git_backed(&project.source_control) {
         return Ok(None);
     }
-    // Path-injection guard (same as ensure_git_repo/ensure_github_clone).
-    let cwd = ensure_workspace(&crate::harness::sanitize_project_id(&project.name)?)?;
+    // Path-injection guard (same canonical workspace slug as
+    // ensure_git_repo/ensure_github_clone).
+    let cwd = ensure_workspace(&VmLifecycle::project_slug(&project.name))?;
     if !cwd.join(".git").exists() {
         return Ok(None);
     }

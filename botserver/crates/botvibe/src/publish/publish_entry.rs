@@ -117,9 +117,9 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
     #[cfg(not(target_os = "windows"))]
     let repo_name = VmLifecycle::alm_repo(&project.name);
     // #3588 — record the revision the request named (explicit revision, else
-    // HEAD) for git-mode projects. Non-git modes keep an empty value: there is
-    // no committed revision to trace.
-    let shipped_rev = if project.source_control == "git" {
+    // HEAD) for git-backed projects (`git`, `github`, `import`). Native-mode
+    // projects keep an empty value: there is no committed revision to trace.
+    let shipped_rev = if crate::deploy_source::is_git_backed(&project.source_control) {
         crate::deploy_source::deploy_revision(&project, deploy_rev.as_deref()).unwrap_or_else(|e| {
             log::warn!(
                 "Vibe publish {}: deploy revision unavailable: {e}",

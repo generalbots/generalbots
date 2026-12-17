@@ -50,7 +50,13 @@ impl SitePublish<'_> {
         // #1505 — a sanctioned production deploy ships the pushed git
         // state: resolve the revision once (explicit arg > HEAD) and carry
         // it through both the test staging and the promote-to-prod swap.
-        let deploy_rev = crate::deploy_source::deploy_revision(project, deploy_rev.as_deref())?;
+        // #4516 — imported and GitHub-cloned websites are git-backed too;
+        // native-mode sites keep the legacy workspace-walk fallback below.
+        let deploy_rev = if crate::deploy_source::is_git_backed(&project.source_control) {
+            crate::deploy_source::deploy_revision(project, deploy_rev.as_deref())?
+        } else {
+            None
+        };
         let (proxy_url, route) = if site_env == crate::site_env::SiteEnv::Production {
             // The test twin's URL is intentionally discarded: the public
             // release is what this call reports, and the twin's own route
