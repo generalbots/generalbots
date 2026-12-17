@@ -213,18 +213,28 @@ fn importer_exporter_and_fixture_pin_xml_fidelity_contract() {
         "SUBDAY_LAG_KEPT",
         "SUBDAY_DURATION_KEPT",
         "DURATION_UNIT_NOT_PARSED",
-        "TASK_TIME_OF_DAY_DROPPED",
-        "PROJECT_START_TIME_DROPPED",
         "TIMEZONE_OFFSET_DROPPED",
         "CALENDAR_EXCEPTIONS_IGNORED",
         "CALENDAR_PARTIAL_WEEK",
-        "CALENDAR_OTHER_IGNORED",
-        "RESOURCE_CALENDAR_IGNORED",
         "CALENDAR_HOURS_MISMATCH",
         "UNSUPPORTED_XML_IGNORED",
     ] {
         assert!(fidelity.contains(code), "missing warning code {code}");
     }
+    for removed in [
+        "TASK_TIME_OF_DAY_DROPPED",
+        "PROJECT_START_TIME_DROPPED",
+        "CALENDAR_OTHER_IGNORED",
+        "RESOURCE_CALENDAR_IGNORED",
+    ] {
+        assert!(
+            !fidelity.contains(removed),
+            "obsolete warning code {removed} must not return after calendar/time preservation"
+        );
+    }
+    assert!(importer.contains("project_start_datetime"), "project start time is preserved");
+    assert!(importer.contains("start_datetime"), "task start time is preserved");
+    assert!(importer.contains("working_windows"), "calendar working windows are preserved");
 
     assert!(fixture.contains("<MinutesPerDay>360</MinutesPerDay>"));
     assert!(fixture.contains("<LinkLag>1800</LinkLag>"));
