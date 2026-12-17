@@ -65,16 +65,16 @@
     var level = "ok", message = "";
     if (scanned >= F.MAX_SOURCE_ROWS && range.r2 - range.r1 > F.MAX_SOURCE_ROWS) {
       level = "block";
-      message = t("pivot.estimate_max_rows",
+      message = t("pivot-estimate-max-rows",
         "Source has more than {max} rows. Narrow the source range or add a filter.", { max: F.MAX_SOURCE_ROWS });
     } else if (possible > F.MAX_MATRIX_CELLS) {
       level = "block";
-      message = t("pivot.estimate_blocked_cells",
+      message = t("pivot-estimate-blocked-cells",
         "This layout can create about {cells} cells. Narrow the source range, add filters, or move a field out of Columns.",
         { cells: possible.toLocaleString() });
     } else if (possible > F.WARN_MATRIX_CELLS) {
       level = "warn";
-      message = t("pivot.estimate_warn_cells",
+      message = t("pivot-estimate-warn-cells",
         "This layout can create about {cells} cells. Preview is paged and only occupied cells are kept; consider narrowing the request.",
         { cells: possible.toLocaleString() });
     }

@@ -132,3 +132,11 @@ slides-masters-review-contrast = {layout} : le contraste de {role} est de {ratio
 slides-masters-review-font = {theme} : {key} utilise « {font} », absente des polices de marque approuvées
 slides-masters-review-media = Diapositive {n} : le média « {src} » de {role} est manquant
 slides-masters-review-alignment = {layout} : {role} commence à x={x}, pas à {margin}
+
+# Missing user-facing strings added for UI coverage
+slides-masters-theme-preview = Aperçu en direct du thème
+slides-masters-theme-sample-title = Titre de la diapositive
+slides-masters-theme-sample-body = Exemple de texte du corps
+slides-masters-theme-usage = Hérité par {n} diapositive(s) avec affectation explicite du thème.
+slides-masters-layout-gallery = Mises en page
+slides-masters-layout-usage = {n} diapositive(s)

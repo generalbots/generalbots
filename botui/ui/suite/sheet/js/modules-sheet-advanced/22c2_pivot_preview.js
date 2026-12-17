@@ -46,19 +46,19 @@
     var rowEnd = Math.min(result.entries.length, (state.pageRow + 1) * F.PAGE_ROWS);
     var colStart = result.colKeys.length ? state.pageCol * F.PAGE_COLS + 1 : 0;
     var colEnd = Math.min(result.colKeys.length, (state.pageCol + 1) * F.PAGE_COLS);
-    var info = label("pivot.page_info",
+    var info = label("pivot-page-info",
       "Rows page {rp}/{rt} (showing {rs}\u2013{re} of {rows}) \u00b7 Columns page {cp}/{ct} (showing {cs}\u2013{ce} of {cols})", {
         rp: state.pageRow + 1, rt: rowPages, rs: rowStart, re: rowEnd, rows: result.entries.length,
         cp: state.pageCol + 1, ct: colPages, cs: colStart, ce: colEnd, cols: result.colKeys.length,
       });
     return '<div class="ss-pivot-pager">' +
-      '<button type="button" data-pivot-page="row-prev" aria-label="' + esc(label("pivot.page_prev_rows", "Previous rows page")) +
+      '<button type="button" data-pivot-page="row-prev" aria-label="' + esc(label("pivot-page-prev-rows", "Previous rows page")) +
       '"' + (state.pageRow <= 0 ? " disabled" : "") + ">\u2039</button>" +
-      '<button type="button" data-pivot-page="row-next" aria-label="' + esc(label("pivot.page_next_rows", "Next rows page")) +
+      '<button type="button" data-pivot-page="row-next" aria-label="' + esc(label("pivot-page-next-rows", "Next rows page")) +
       '"' + (state.pageRow >= rowPages - 1 ? " disabled" : "") + ">\u203a</button>" +
-      '<button type="button" data-pivot-page="col-prev" aria-label="' + esc(label("pivot.page_prev_cols", "Previous columns page")) +
+      '<button type="button" data-pivot-page="col-prev" aria-label="' + esc(label("pivot-page-prev-cols", "Previous columns page")) +
       '"' + (state.pageCol <= 0 ? " disabled" : "") + ">\u2190</button>" +
-      '<button type="button" data-pivot-page="col-next" aria-label="' + esc(label("pivot.page_next_cols", "Next columns page")) +
+      '<button type="button" data-pivot-page="col-next" aria-label="' + esc(label("pivot-page-next-cols", "Next columns page")) +
       '"' + (state.pageCol >= colPages - 1 ? " disabled" : "") + ">\u2192</button>" +
       '<span class="ss-pivot-page-info" data-pivot-page-info="1">' + esc(info) + "</span></div>";
   }
@@ -70,13 +70,13 @@
     var result = state.result;
     if (state.previewRunning) {
       box.innerHTML = '<div class="ss-pivot-empty">' +
-        esc(label("pivot.running", "Calculating\u2026")) + "</div>";
+        esc(label("pivot-running", "Calculating\u2026")) + "</div>";
       return;
     }
     if (!result) { box.textContent = ""; return; }
     if (!result.ok) {
       box.innerHTML = '<div class="ss-pivot-blocked" role="alert">' +
-        esc(result.error || label("pivot.failed", "Pivot failed.")) + "</div>";
+        esc(result.error || label("pivot-failed", "Pivot failed.")) + "</div>";
       return;
     }
     var measures = result.measures || [];
@@ -95,10 +95,10 @@
     var visibleCols = colKeys.slice(colStart, colStart + F.PAGE_COLS);
     var rowHeader = result.rowFieldNames && result.rowFieldNames.length
       ? result.rowFieldNames.join(" / ")
-      : label("pivot.row_header", "Row");
+      : label("pivot-row-header", "Row");
     var html = pagerHtml(state, result);
     html += '<div class="ss-pivot-table-wrap"><table class="ss-pivot-table"><caption>' +
-      esc(label("pivot.preview_title", "Pivot preview")) + "</caption><thead><tr><th>" +
+      esc(label("pivot-preview-title", "Pivot preview")) + "</caption><thead><tr><th>" +
       esc(rowHeader) + "</th>";
     if (!hasColAxis) {
       measures.forEach(function (measure) {
@@ -114,7 +114,7 @@
       });
       if (state.definition.showRowTotals) {
         measures.forEach(function (measure) {
-          html += "<th>" + esc(label("pivot.total", "Total") +
+          html += "<th>" + esc(label("pivot-total", "Total") +
             (measures.length > 1 ? " " + measure.agg + "(" + measure.field + ")" : "")) + "</th>";
         });
       }
@@ -150,13 +150,13 @@
       var span = 1 + (hasColAxis ? visibleCols.length : 1) * measures.length +
         (hasColAxis ? rowTotalSpan : 0);
       html += '<tr><td colspan="' + span + '">' +
-        esc(label("pivot.empty", "No result.")) + "</td></tr>";
+        esc(label("pivot-empty", "No result.")) + "</td></tr>";
     }
     var showTotalRow = hasColAxis
       ? (state.definition.showColTotals || state.definition.showGrandTotal)
       : state.definition.showGrandTotal;
     if (showTotalRow) {
-      html += '<tr class="ss-pivot-total"><th>' + esc(label("pivot.total", "Total")) + "</th>";
+      html += '<tr class="ss-pivot-total"><th>' + esc(label("pivot-total", "Total")) + "</th>";
       if (!hasColAxis) {
         measures.forEach(function (measure, m) {
           var gv = state.definition.showGrandTotal ? result.grandValues[m] : null;
@@ -183,10 +183,10 @@
     if (result.rows.length < result.allRowCount || result.colKeys.length > F.PAGE_COLS ||
         result.entries.length > F.PAGE_ROWS || result.allColCount > F.PAGE_COLS) {
       html += '<div class="ss-pivot-hint" data-pivot-paged="1">' +
-        esc(label("pivot.paged_totals",
+        esc(label("pivot-paged-totals",
           "Preview is paged; totals cover the complete result. No rows or columns were dropped silently.")) +
         (result.rows.length < result.allRowCount ? " " +
-          esc(label("pivot.top_n_applied", "Top N applied: ")) + result.rows.length + "/" + result.allRowCount : "") +
+          esc(label("pivot-top-n-applied", "Top N applied: ")) + result.rows.length + "/" + result.allRowCount : "") +
         "</div>";
     }
     box.innerHTML = html;

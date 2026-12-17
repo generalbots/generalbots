@@ -1517,7 +1517,7 @@ goals-link-empty-search = No objective matches that search.
 goals-link-detach = Unlink objective
 goals-link-load-failed = Objectives are unavailable right now.
 goals-link-saved = Objective linked.
-goals-link-removed = Objective unlinked.
+goals-link-unlinked = Objective unlinked.
 goals-link-attach-failed = Could not link the objective.
 goals-link-detach-failed = Could not unlink the objective.
 chat-link-goal = Link to goal
@@ -2222,4 +2222,4 @@ plan-empty-saved-body = This saved plan has no tasks. Add a task or load sample 
 plan-server-unavailable = Can't reach the server. Your plan is kept on this device.
 plan-server-retry = Retry connection
 
-learn-app-unavailable = Unavailable
+learn-app-status-unavailable = Unavailable

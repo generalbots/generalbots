@@ -1517,7 +1517,7 @@ goals-link-empty-search = Нет целей, соответствующих за
 goals-link-detach = Отвязать цель
 goals-link-load-failed = Цели сейчас недоступны.
 goals-link-saved = Цель привязана.
-goals-link-removed = Цель отвязана.
+goals-link-unlinked = Цель отвязана.
 goals-link-attach-failed = Не удалось привязать цель.
 goals-link-detach-failed = Не удалось отвязать цель.
 chat-link-goal = Связать с целью
@@ -2222,4 +2222,4 @@ plan-empty-saved-body = В сохранённом плане пока нет з�
 plan-server-unavailable = Не удалось подключиться к серверу. Ваш план сохранён на этом устройстве.
 plan-server-retry = Повторить подключение
 
-learn-app-unavailable = Недоступно
+learn-app-status-unavailable = Недоступно

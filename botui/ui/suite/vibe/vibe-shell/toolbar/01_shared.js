@@ -28,8 +28,8 @@
         switch (String(phase || "")) {
             case "provision": return vibeShellT("vibe-run-phase-provision", "VM provisioning");
             case "start": return vibeShellT("vibe-run-phase-start", "VM start");
-            case "file_transfer": return vibeShellT("vibe-run-phase-file_transfer", "file transfer");
-            case "app_process": return vibeShellT("vibe-run-phase-app_process", "application process");
+            case "file_transfer": return vibeShellT("vibe-run-phase-file-transfer", "file transfer");
+            case "app_process": return vibeShellT("vibe-run-phase-app-process", "application process");
             case "readiness": return vibeShellT("vibe-run-phase-readiness", "readiness check");
             case "preview": return vibeShellT("vibe-run-phase-preview", "preview proxy");
             case "workspace": return vibeShellT("vibe-run-phase-workspace", "workspace files");

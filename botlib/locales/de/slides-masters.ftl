@@ -132,3 +132,11 @@ slides-masters-review-contrast = {layout}: Kontrast von {role} beträgt {ratio}:
 slides-masters-review-font = {theme}: {key} verwendet „{font}“, das nicht zu den freigegebenen Markenschriften gehört
 slides-masters-review-media = Folie {n}: Medium „{src}“ für {role} fehlt
 slides-masters-review-alignment = {layout}: {role} beginnt bei x={x}, nicht bei {margin}
+
+# Missing user-facing strings added for UI coverage
+slides-masters-theme-preview = Live-Designvorschau
+slides-masters-theme-sample-title = Folientitel
+slides-masters-theme-sample-body = Beispieltext für den Haupttext
+slides-masters-theme-usage = Von {n} Folie(n) mit expliziter Themenzuweisung geerbt.
+slides-masters-layout-gallery = Layouts
+slides-masters-layout-usage = {n} Folie(n)

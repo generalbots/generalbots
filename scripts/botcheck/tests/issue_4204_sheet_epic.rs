@@ -232,16 +232,16 @@ fn pivot_engine_and_preview_handle_row_only_and_col_only_layouts() {
     let dialog = suite_file("22c_pivot_dialog.js");
     assert_contains(
         &dialog,
-        "label(\"pivot.need_value\", \"Choose at least one value field.\")",
+        "label(\"pivot-need-value\", \"Choose at least one value field.\")",
         "missing values preview error is localized",
     );
     assert_contains(&dialog, "state.previewToken = null; state.previewSeq += 1;", "new preview cancels old work");
     assert_contains(&dialog, "pct = Math.max(0, Math.min(100, pct));", "progress percentage stays clamped");
 
     let estimate = suite_file("22a2_pivot_estimate.js");
-    assert_contains(&estimate, "t(\"pivot.estimate_max_rows\"", "row-limit estimate warning is localized");
+    assert_contains(&estimate, "t(\"pivot-estimate_max_rows\"", "row-limit estimate warning is localized");
     assert_contains(&estimate, "{ max: F.MAX_SOURCE_ROWS }", "row-limit warning passes max rows");
-    assert_contains(&estimate, "t(\"pivot.estimate_blocked_cells\"", "blocked estimate message is localized");
-    assert_contains(&estimate, "t(\"pivot.estimate_warn_cells\"", "large estimate warning is localized");
+    assert_contains(&estimate, "t(\"pivot-estimate_blocked_cells\"", "blocked estimate message is localized");
+    assert_contains(&estimate, "t(\"pivot-estimate_warn_cells\"", "large estimate warning is localized");
     assert_contains(&estimate, "{ cells: possible.toLocaleString() }", "cell warnings pass cell count");
 }

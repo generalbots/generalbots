@@ -74,7 +74,7 @@
   }
 
   function statusLabel(status) {
-    var key = "tasks-reminder-status-" + status;
+    var key = "tasks-reminder-status-" + String(status || "").replace(/_/g, "-");
     return t(key, status || "", {});
   }
 

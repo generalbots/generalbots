@@ -132,3 +132,8 @@ slides-om-size-apply = Appliquer la taille de la diapositive
 slides-om-size-warn-title = Redimensionner la diapositive ?
 slides-om-size-warn = Modifier la taille de la diapositive de {from} à {to} redimensionne tous les objets proportionnellement. Continuer ?
 slides-om-status-size-changed = Taille de la diapositive changée en {size}
+
+# Missing user-facing strings added for UI coverage
+slides-om-local-object-name = {type} {n}
+slides-om-local-more = +{n} de plus
+slides-om-local-only-objects = Local uniquement — non enregistré sur le serveur : {objects}

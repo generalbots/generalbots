@@ -119,7 +119,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     var badges = document.getElementById("la-stat-badges");
     if (hours) hours.textContent = (progress.hours_learned || 0).toFixed(1);
     if (completed) completed.textContent = progress.courses_completed || 0;
-    var unavailable = t("learn-app-unavailable", "Unavailable");
+    var unavailable = t("learn-app-status-unavailable", "Unavailable");
     if (streak) streak.textContent = progress.streak == null ? unavailable : (progress.streak + " " + t("learn-app-days", "days"));
     if (badges) {
       if (progress.badges == null) badges.textContent = unavailable;
@@ -213,7 +213,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   function renderProgress() {
     var statsList = document.getElementById("la-stats-list");
     if (statsList) {
-      var unavailable = t("learn-app-unavailable", "Unavailable");
+      var unavailable = t("learn-app-status-unavailable", "Unavailable");
       var stats = [
         { label: t("learn-app-hours-learned", "Hours Learned"), value: (progress.hours_learned || 0).toFixed(1) + "h" },
         { label: t("learn-app-courses-done", "Courses Done"), value: progress.courses_completed || 0 },

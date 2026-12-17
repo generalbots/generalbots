@@ -20,7 +20,7 @@
     if (!bounds) {
       state.invalidated = [];
       UI.renderInvalidated(modal);
-      UI.setStatus(modal, label("pivot.invalid_range", "Enter a valid range such as A1:D4."), true); return false;
+      UI.setStatus(modal, label("pivot-invalid-range", "Enter a valid range such as A1:D4."), true); return false;
     }
     state.bounds = bounds;
     state.fields = F.extractFields(state.source.worksheet, bounds);
@@ -52,7 +52,7 @@
     }
     var bounds = F.parseRange(state.rangeText);
     if (!bounds) {
-      state.result = { ok: false, error: label("pivot.invalid_range", "Enter a valid range such as A1:D4.") };
+      state.result = { ok: false, error: label("pivot-invalid-range", "Enter a valid range such as A1:D4.") };
       state.lastEstimate = null; UI.renderInvalidated(modal); UI.renderEstimate(modal, null); UI.renderPreview(modal);
       return Promise.resolve(null);
     }
@@ -65,7 +65,7 @@
     else if (!previousInvalidated.length) state.invalidated = [];
     UI.renderInvalidated(modal);
     if (!state.definition.values.length) {
-      state.result = { ok: false, error: label("pivot.need_value", "Choose at least one value field.") };
+      state.result = { ok: false, error: label("pivot-need-value", "Choose at least one value field.") };
       state.lastEstimate = null; UI.renderEstimate(modal, null); UI.renderPreview(modal);
       return Promise.resolve(null);
     }
@@ -73,7 +73,7 @@
     state.previewToken = token; state.previewRunning = true;
     if (progress) { progress.hidden = false; progress.setAttribute("aria-valuenow", "0"); }
     UI.renderPreview(modal);
-    var cancelText = label("pivot.cancelled", "Preview cancelled.");
+    var cancelText = label("pivot-cancelled", "Preview cancelled.");
     var promise = M.computeAsync(state.source.worksheet, bounds, state.definition, {
       fields: state.fields, definition: state.definition, token: token, cancelMessage: cancelText,
       onProgress: function (info) {
@@ -83,7 +83,7 @@
           pct = Math.max(0, Math.min(100, pct));
           progress.setAttribute("aria-valuenow", String(pct));
           var lab = progress.querySelector(".ss-pivot-progress-label");
-          if (lab) lab.textContent = label("pivot.calculating", "Calculating preview\u2026") + " " + pct + "%";
+          if (lab) lab.textContent = label("pivot-calculating", "Calculating preview\u2026") + " " + pct + "%";
         }
       },
     });
@@ -106,7 +106,7 @@
       state.previewRunning = false;
       if (state.previewToken === token) state.previewToken = null;
       if (progress) progress.hidden = true;
-      var text = label("pivot.failed", "Pivot failed: ") +
+      var text = label("pivot-failed", "Pivot failed: ") +
         (error && error.message ? error.message : error);
       state.result = { ok: false, error: text };
       UI.renderPreview(modal); UI.setStatus(modal, text, true);
@@ -260,12 +260,12 @@
     if (toggle) {
       state.fieldsCollapsed = !state.fieldsCollapsed;
       toggle.setAttribute("aria-expanded", state.fieldsCollapsed ? "false" : "true");
-      toggle.textContent = state.fieldsCollapsed ? label("pivot.show_fields", "Show fields") :
-        label("pivot.hide_fields", "Hide fields");
+      toggle.textContent = state.fieldsCollapsed ? label("pivot-show-fields", "Show fields") :
+        label("pivot-hide-fields", "Hide fields");
       UI.renderFieldList(modal); return;
     }
     if (target.closest("[data-pivot-cancel]")) {
-      cancelPreview(modal); UI.setStatus(modal, label("pivot.cancelled", "Preview cancelled."), false); return;
+      cancelPreview(modal); UI.setStatus(modal, label("pivot-cancelled", "Preview cancelled."), false); return;
     }
     if (target.closest("[data-pivot-preview]")) { runPreview(modal); return; }
     var remove = target.closest("[data-pivot-remove]");
@@ -365,7 +365,7 @@
     opts = opts || {};
     var context = UI.pivotContext();
     if (!context.sheet || !context.worksheet) {
-      UI.notify(label("sidebar.load_first", "Load a spreadsheet first."), true);
+      UI.notify(label("sidebar-load-first", "Load a spreadsheet first."), true);
       return null;
     }
     var source = context;
@@ -373,7 +373,7 @@
     if (editing) {
       source = resolveSourceForEdit(editing, context);
       if (!source.worksheet) {
-        UI.notify(label("pivot.source_missing", "The pivot source worksheet is no longer available."), true);
+        UI.notify(label("pivot-source-missing", "The pivot source worksheet is no longer available."), true);
         return null;
       }
     }

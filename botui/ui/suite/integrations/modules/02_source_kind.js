@@ -84,9 +84,10 @@
             ? tr("integrations-banking-last-verified", "Last verified sync: { $when }", { when: verifiedAt })
             : tr("integrations-banking-never-verified", "Not verified yet");
         var outcomeKey = String(row.last_sync_outcome || consent.last_sync_outcome || "").trim().toLowerCase();
+        var outcomeLocaleKey = outcomeKey.replace(/_/g, "-");
         var outcomeLabel = outcomeKey
             ? " · " + tr("integrations-banking-sync-state", "Sync: { $state }", {
-                state: tr("integrations-banking-sync-" + outcomeKey,
+                state: tr("integrations-banking-sync-" + outcomeLocaleKey,
                     namespace.titleCase(outcomeKey, tr("integrations-availability-unavailable", "Unavailable")))
             })
             : "";

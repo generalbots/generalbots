@@ -1514,7 +1514,7 @@ goals-link-empty-search = Aucun objectif ne correspond à cette recherche.
 goals-link-detach = Délier l’objectif
 goals-link-load-failed = Les objectifs sont indisponibles pour le moment.
 goals-link-saved = Objectif lié.
-goals-link-removed = Objectif délié.
+goals-link-unlinked = Objectif délié.
 goals-link-attach-failed = Impossible de lier l’objectif.
 goals-link-detach-failed = Impossible de délier l’objectif.
 chat-link-goal = Lier à un objectif
@@ -2219,4 +2219,4 @@ plan-empty-saved-body = Ce plan enregistré ne contient aucune tâche. Ajoutez u
 plan-server-unavailable = Impossible de joindre le serveur. Votre plan reste enregistré sur cet appareil.
 plan-server-retry = Réessayer la connexion
 
-learn-app-unavailable = Indisponible
+learn-app-status-unavailable = Indisponible

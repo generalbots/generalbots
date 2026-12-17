@@ -1514,7 +1514,7 @@ goals-link-empty-search = 検索に一致する目標はありません。
 goals-link-detach = 目標のリンクを解除
 goals-link-load-failed = 現在、目標を利用できません。
 goals-link-saved = 目標をリンクしました。
-goals-link-removed = 目標のリンクを解除しました。
+goals-link-unlinked = 目標のリンクを解除しました。
 goals-link-attach-failed = 目標をリンクできませんでした。
 goals-link-detach-failed = 目標のリンクを解除できませんでした。
 chat-link-goal = 目標にリンク
@@ -2219,4 +2219,4 @@ plan-empty-saved-body = この保存済みプランにはタスクがありま�
 plan-server-unavailable = サーバーに接続できません。プランはこのデバイスに保存されています。
 plan-server-retry = 接続を再試行
 
-learn-app-unavailable = 利用できません
+learn-app-status-unavailable = 利用できません

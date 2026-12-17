@@ -111,8 +111,9 @@
         var freshness = namespace.bankingFreshness(row);
         var next = namespace.bankingNextAction(row);
         var outcomeKey = String((row && row.last_sync_outcome) || consent.last_sync_outcome || "").trim().toLowerCase();
+        var outcomeLocaleKey = outcomeKey.replace(/_/g, "-");
         var outcomeText = outcomeKey
-            ? t("integrations-banking-sync-" + outcomeKey,
+            ? t("integrations-banking-sync-" + outcomeLocaleKey,
                 namespace.titleCase(outcomeKey, t("integrations-availability-unavailable", "Unavailable")))
             : "";
         var outcomeLine = outcomeText

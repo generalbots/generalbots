@@ -85,7 +85,7 @@ fn run_failure_ui_stays_on_project_and_offers_retry() {
     ] {
         require_text(
             &shared,
-            &format!("vibe-run-phase-{phase}"),
+            &format!("vibe-run-phase-{}", phase.replace('_', "-")),
             &format!("UI maps {phase} failure phase"),
         );
     }
@@ -111,8 +111,8 @@ fn run_failure_catalog_keys_exist_in_all_locales() {
         "vibe-run-failed-generic",
         "vibe-run-phase-provision",
         "vibe-run-phase-start",
-        "vibe-run-phase-file_transfer",
-        "vibe-run-phase-app_process",
+        "vibe-run-phase-file-transfer",
+        "vibe-run-phase-app-process",
         "vibe-run-phase-readiness",
         "vibe-run-phase-preview",
         "vibe-run-phase-workspace",

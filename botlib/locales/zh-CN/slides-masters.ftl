@@ -132,3 +132,11 @@ slides-masters-review-contrast = {layout}：{role} 的对比度 {ratio}:1 低于
 slides-masters-review-font = {theme}：{key} 使用了“{font}”，该字体不在批准的品牌字体中
 slides-masters-review-media = 幻灯片 {n}：缺少 {role} 媒体“{src}”
 slides-masters-review-alignment = {layout}：{role} 从 x={x} 开始，而不是 {margin}
+
+# Missing user-facing strings added for UI coverage
+slides-masters-theme-preview = 主题实时预览
+slides-masters-theme-sample-title = 幻灯片标题
+slides-masters-theme-sample-body = 正文文本示例
+slides-masters-theme-usage = 由 {n} 张已显式指定主题的幻灯片继承。
+slides-masters-layout-gallery = 布局
+slides-masters-layout-usage = {n} 张幻灯片

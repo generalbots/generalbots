@@ -167,7 +167,7 @@ Object.assign(app, {
             never_synced: 'Never synced', in_progress: 'In progress', succeeded: 'Succeeded',
             failed: 'Failed', disconnected: 'Disconnected', unsupported: 'Unsupported'
         };
-        return this.syncT('banking-sync-outcome-' + key, fallbacks[key]);
+        return this.syncT('banking-sync-outcome-' + String(key).replace(/_/g, '-'), fallbacks[key]);
     },
 
     syncOutcomeClass(outcome) {
@@ -197,10 +197,10 @@ Object.assign(app, {
         };
         const token = raw.split(':')[0].trim();
         if (Object.prototype.hasOwnProperty.call(fallbacks, token)) {
-            return this.syncT('banking-sync-reason-' + token, fallbacks[token]);
+            return this.syncT('banking-sync-reason-' + String(token).replace(/_/g, '-'), fallbacks[token]);
         }
         if (/no bank connector is configured/i.test(raw)) {
-            return this.syncT('banking-sync-reason-connector_unavailable', fallbacks.connector_unavailable);
+            return this.syncT('banking-sync-reason-connector-unavailable', fallbacks.connector_unavailable);
         }
         return this.syncT('banking-sync-reason-unknown', 'Sync could not be completed.');
     },

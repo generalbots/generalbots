@@ -132,3 +132,8 @@ slides-om-size-apply = Foliengröße anwenden
 slides-om-size-warn-title = Folie neu skalieren?
 slides-om-size-warn = Das Ändern der Foliengröße von {from} auf {to} skaliert alle Objekte proportional. Fortfahren?
 slides-om-status-size-changed = Foliengröße geändert auf {size}
+
+# Missing user-facing strings added for UI coverage
+slides-om-local-object-name = {type} {n}
+slides-om-local-more = +{n} weitere
+slides-om-local-only-objects = Nur lokal — nicht auf dem Server gespeichert: {objects}

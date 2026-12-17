@@ -88,32 +88,21 @@ fn placeholders(value: &str) -> Vec<String> {
 }
 
 fn used_prefixed_keys(sources: &[String], prefix: &str) -> Vec<String> {
-    let needle = format!("\"{prefix}");
     let mut keys = Vec::new();
+    let pattern = format!(
+        r#"\b(?:label|t|tr|tOr|gbT|_t)\(\s*"({}[a-z0-9-]+)""#,
+        regex::escape(prefix)
+    );
+    let Ok(rx) = regex::Regex::new(&pattern) else {
+        return keys;
+    };
     for source in sources {
-        let mut offset = 0;
-        while let Some(relative) = source[offset..].find(&needle) {
-            let start = offset + relative + needle.len();
-            let end_relative = match source[start..].find('"') {
-                Some(value) => value,
-                None => break,
-            };
-            let suffix = &source[start..start + end_relative];
-            let valid_suffix = !suffix.is_empty()
-                && !suffix.ends_with('_')
-                && !suffix.ends_with('-')
-                && suffix.chars().all(|ch| {
-                    ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_' || ch == '.'
-                });
-            if valid_suffix {
-                let key = format!("{prefix}{suffix}");
+        for captures in rx.captures_iter(source) {
+            if let Some(found) = captures.get(1) {
+                let key = found.as_str().to_string();
                 if !keys.contains(&key) {
                     keys.push(key);
                 }
-            }
-            offset = start + end_relative + 1;
-            if offset >= source.len() {
-                break;
             }
         }
     }
@@ -139,7 +128,7 @@ fn pivot_and_chart_catalog_keys_exist_in_every_locale() {
         "22e_pivot_saved_ui.js",
     ]
     .map(suite_file);
-    let used = used_prefixed_keys(&modules, "pivot.");
+    let used = used_prefixed_keys(&modules, "pivot-");
     assert!(
         used.len() > 40,
         "expected pivot modules to reference many catalog keys, found {}",
@@ -153,30 +142,30 @@ fn pivot_and_chart_catalog_keys_exist_in_every_locale() {
     }
 
     let required = [
-        "sidebar.load_first",
-        "pivot.need_value",
-        "pivot.page_info",
-        "pivot.paged_totals",
-        "pivot.estimate",
-        "pivot.estimate_max_rows",
-        "pivot.estimate_blocked_cells",
-        "pivot.estimate_warn_cells",
-        "pivot.overwrite_required",
-        "pivot.source_missing",
-        "pivot.static_help",
-        "pivot.rows",
-        "pivot.cols",
-        "pivot.values",
-        "pivot.filters",
-        "pivot.type_number",
-        "pivot.type_date",
-        "pivot.type_boolean",
-        "pivot.type_text",
-        "pivot.type_empty",
-        "pivot.drop_rows",
-        "pivot.drop_cols",
-        "pivot.drop_values",
-        "pivot.drop_filters",
+        "sidebar-load-first",
+        "pivot-need-value",
+        "pivot-page-info",
+        "pivot-paged-totals",
+        "pivot-estimate",
+        "pivot-estimate-max-rows",
+        "pivot-estimate-blocked-cells",
+        "pivot-estimate-warn-cells",
+        "pivot-overwrite-required",
+        "pivot-source-missing",
+        "pivot-static-help",
+        "pivot-rows",
+        "pivot-cols",
+        "pivot-values",
+        "pivot-filters",
+        "pivot-type-number",
+        "pivot-type-date",
+        "pivot-type-boolean",
+        "pivot-type-text",
+        "pivot-type-empty",
+        "pivot-drop-rows",
+        "pivot-drop-cols",
+        "pivot-drop-values",
+        "pivot-drop-filters",
     ];
     for key in required {
         assert!(
@@ -195,13 +184,13 @@ fn pivot_and_chart_catalog_keys_exist_in_every_locale() {
     assert!(en_error.contains("{error}"), "chart error key must keep its error placeholder");
     let en_series = catalog_value(&en_chart, "sheet-charting-series-number").unwrap_or("");
     assert!(en_series.contains("{n}"), "series fallback must keep its number placeholder");
-    let en_page = catalog_value(&en_pivot, "pivot.page_info").unwrap_or("");
+    let en_page = catalog_value(&en_pivot, "pivot-page-info").unwrap_or("");
     for placeholder in [
         "{rp}", "{rt}", "{rs}", "{re}", "{rows}", "{cp}", "{ct}", "{cs}", "{ce}", "{cols}",
     ] {
         assert!(
             en_page.contains(placeholder),
-            "pivot.page_info must keep {placeholder}"
+            "pivot-page-info must keep {placeholder}"
         );
     }
 

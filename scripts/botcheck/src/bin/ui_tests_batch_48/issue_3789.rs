@@ -16,7 +16,7 @@ fn shipped_contracts() {
     require_text(&panels, "if (value === null || value === undefined) return \"\";", "empty numeric group renders blank");
     require_text(&panels, "if (typeof value === \"number\") {", "measured zero renders as number");
     require_text(&panels, "return index === 0 ? value : null;", "measureAt keeps null distinct from zero");
-    require_text(&panels, "label(\"pivot.total\", \"Total\")", "total column label");
+    require_text(&panels, "label(\"pivot-total\", \"Total\")", "total column label");
     let handler = read("botserver/crates/botsheet/src/handlers/pivot/mod.rs");
     require_text(&handler, "aggregator.observe(row_key, col_key, &observed);", "handler observes each source row");
     require_text(&handler, "aggregator.finish(&aggregations);", "handler finalizes per level");

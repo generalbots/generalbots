@@ -33,10 +33,10 @@ fn pivot_preview_insert_source_contracts() {
     }
     let ui = pivot_source("22e_pivot_saved_ui.js");
     for needle in [
-        "pivot.no_saved", "No saved pivots in this workbook yet.", "pivot.static_copy",
-        "Static copy", "pivot.stale", "Source data changed", "data-pivot-edit",
+        "pivot-no-saved", "No saved pivots in this workbook yet.", "pivot-static-copy",
+        "Static copy", "pivot-stale", "Source data changed", "data-pivot-edit",
         "data-pivot-refresh", "data-pivot-rename", "data-pivot-delete", "data-pivot-undo",
-        "data-pivot-destination-summary", "data-pivot-insert", "pivot.overwrite_required",
+        "data-pivot-destination-summary", "data-pivot-insert", "pivot-overwrite-required",
         "var liveSource = S.sourceWorksheetFor(sheet, state.source);",
         "modal.__pivotSource.worksheet = rebound",
         "Promise.resolve().then(function () {",

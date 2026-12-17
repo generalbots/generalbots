@@ -251,7 +251,7 @@
         request(api.detachRequest(state.subject, objectiveId))
             .then(function (data) {
                 setGoals(state, data && data.goals);
-                toast(t("goals-link-removed", "Objective unlinked."), "success");
+                toast(t("goals-link-unlinked", "Objective unlinked."), "success");
             })
             .catch(function (error) {
                 status(state, t("goals-link-detach-failed", "Could not unlink the objective."));

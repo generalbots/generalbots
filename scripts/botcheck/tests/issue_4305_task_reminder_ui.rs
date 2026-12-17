@@ -86,7 +86,7 @@ fn reminder_panel_strings_exist_in_all_ten_locale_catalogs() {
         "tasks-reminder-stage-redistribute",
         "tasks-reminder-stage-exception",
         "tasks-reminder-status-queued",
-        "tasks-reminder-status-provider_accepted",
+        "tasks-reminder-status-provider-accepted",
         "tasks-reminder-status-delivered",
         "tasks-reminder-status-failed",
         "tasks-reminder-status-suppressed",

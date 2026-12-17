@@ -3,11 +3,11 @@
     "use strict";
 
     const REASONS = {
-        amount_and_reference: ["billing-credit-reason-amount_reference", "Amount matches and the reference points to this invoice."],
-        existing_payment_evidence: ["billing-credit-reason-existing_payment", "An existing payment already references this credit."],
-        exact_amount_unique: ["billing-credit-reason-exact_amount", "This is the only posted credit with this amount."],
+        amount_and_reference: ["billing-credit-reason-amount-reference", "Amount matches and the reference points to this invoice."],
+        existing_payment_evidence: ["billing-credit-reason-existing-payment", "An existing payment already references this credit."],
+        exact_amount_unique: ["billing-credit-reason-exact-amount", "This is the only posted credit with this amount."],
         ambiguous_duplicate: ["billing-credit-reason-ambiguous", "Same amount as another credit; select carefully."],
-        amount_and_payer_reference: ["billing-credit-reason-payer_reference", "The payer reference also matches."]
+        amount_and_payer_reference: ["billing-credit-reason-payer-reference", "The payer reference also matches."]
     };
 
     const state = {

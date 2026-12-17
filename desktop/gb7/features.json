@@ -58,7 +58,7 @@
       "evidence": {
         "issue": "#1637",
         "tests": [
-          "botserver/src/core/bot/pipeline/enriched_llm.rs",
+          "botserver/src/core/bot/pipeline/enriched_llm/mod.rs",
           "botui/ui/suite/chat/chat-init_a.js",
           "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
         ],
@@ -229,7 +229,7 @@
       "evidence": {
         "issue": "#1644",
         "tests": [
-          "botserver/src/core/computer_use.rs",
+          "botserver/src/core/computer_use/mod.rs",
           "botserver/src/main_module/routes/computer_use_routes.rs",
           "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
         ],

@@ -246,7 +246,7 @@
   function openPivot() {
     var source = pivotContext();
     if (!source.sheet || !source.worksheet) {
-      notify(label("sidebar.load_first", "Load a spreadsheet first."), true);
+      notify(label("sidebar-load-first", "Load a spreadsheet first."), true);
       return;
     }
     // Snapshot the workbook and the active tab; Run() reuses it, never the live tab.
@@ -263,25 +263,25 @@
       '<div class="ss-modal-content" style="background:var(--sheet-bg-elevated, var(--id-surface-solid));border:1px solid var(--sheet-border, var(--id-line));border-radius: var(--id-radius-sm);max-width:640px;width:92%;max-height:86vh;overflow:auto;">' +
       '<div class="ss-modal-header" style="padding:16px;border-bottom:1px solid var(--sheet-border, var(--id-line));display:flex;justify-content:space-between;align-items:center;">' +
       '<h3 style="margin:0;color:var(--sheet-fg, var(--id-ink));font-size: var(--id-text-base);">' +
-      escapeHtml(label("pivot.title", "Pivot Table")) +
+      escapeHtml(label("pivot-title", "Pivot Table")) +
       "</h3>" +
       '<button type="button" data-pivot-close="1" style="background:none;border:none;color:var(--sheet-muted, var(--id-muted));cursor:pointer;font-size: var(--id-text-2xl);">×</button>' +
       "</div>" +
       '<form id="pivot-form" style="padding:16px;display:flex;flex-direction:column;gap:10px;">' +
-      fieldRow("pivot.source_range", "Source range", "source_range", "A1:C10", true) +
+      fieldRow("pivot-source-range", "Source range", "source_range", "A1:C10", true) +
       '<div id="pivot-source" data-pivot-source="1" style="color:var(--sheet-muted, var(--id-muted));font-size: var(--id-text-xs);overflow-wrap:anywhere;"></div>' +
-      fieldRow("pivot.rows", "Rows (comma-separated headers)", "rows", "Category", false) +
-      fieldRow("pivot.cols", "Columns (optional)", "cols", "Region", false) +
-      fieldRow("pivot.values", "Values (header)", "value_field", "Amount", true) +
+      fieldRow("pivot-rows", "Rows (comma-separated headers)", "rows", "Category", false) +
+      fieldRow("pivot-cols", "Columns (optional)", "cols", "Region", false) +
+      fieldRow("pivot-values", "Values (header)", "value_field", "Amount", true) +
       '<label style="color:var(--sheet-fg, var(--id-ink));font-size: var(--id-text-xs);display:flex;flex-direction:column;gap:4px;">' +
-      escapeHtml(label("pivot.agg", "Aggregation")) +
+      escapeHtml(label("pivot-agg", "Aggregation")) +
       '<select name="agg" style="padding:8px;background:var(--sheet-bg, var(--id-surface-solid));border:1px solid var(--sheet-border, var(--id-line));border-radius: var(--id-radius-sm);color:var(--sheet-fg, var(--id-ink));">' +
       '<option value="SUM">SUM</option><option value="COUNT">COUNT</option>' +
       '<option value="COUNT_NUMBERS">COUNT NUMBERS</option>' +
       '<option value="AVG">AVG</option><option value="MIN">MIN</option><option value="MAX">MAX</option>' +
       "</select></label>" +
       '<button type="submit" style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:10px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;">' +
-      escapeHtml(label("pivot.run", "Run pivot")) +
+      escapeHtml(label("pivot-run", "Run pivot")) +
       "</button>" +
       '<div id="pivot-result" style="min-height:48px;color:var(--id-text);font-size: var(--id-text-xs);"></div>' +
       "</form>" +
@@ -352,7 +352,7 @@
 
   function renderPivot(container, result, valueLabel) {
     if (!result) {
-      container.textContent = label("pivot.empty", "No result.");
+      container.textContent = label("pivot-empty", "No result.");
       return;
     }
     var rowKeys = result.rowKeys || [], colKeys = result.colKeys || [];
@@ -365,7 +365,7 @@
     var colFields = Array.isArray(result.colFields) ? result.colFields : null;
     var hasRowAxis = rowFields ? rowFields.length > 0 : true;
     var hasColAxis = colFields ? colFields.length > 0 : colKeys.length > 0;
-    var rowHeader = result.rowLabel || (rowFields && rowFields.length ? rowFields.join(" / ") : (valueLabel || label("pivot.row", "Row")));
+    var rowHeader = result.rowLabel || (rowFields && rowFields.length ? rowFields.join(" / ") : (valueLabel || label("pivot-row", "Row")));
     var cellValue = function (rowKey, colKey, measureIndex) {
       return formatValue(cells[rowKey + "\u0000" + colKey + "\u0000" + measureIndex]);
     };
@@ -388,10 +388,10 @@
         }
       });
       if (measureCount === 1) {
-        html += '<th style="' + th + '">' + escapeHtml(label("pivot.total", "Total")) + "</th>";
+        html += '<th style="' + th + '">' + escapeHtml(label("pivot-total", "Total")) + "</th>";
       } else {
         specs.forEach(function (spec) {
-          html += '<th style="' + th + '">' + escapeHtml(label("pivot.total", "Total")) + " (" + escapeHtml(spec.agg) + ")</th>";
+          html += '<th style="' + th + '">' + escapeHtml(label("pivot-total", "Total")) + " (" + escapeHtml(spec.agg) + ")</th>";
         });
       }
     }
@@ -415,7 +415,7 @@
         }
         html += "</tr>";
       });
-      html += '<tr><th style="' + th + '">' + escapeHtml(label("pivot.total", "Total")) + "</th>";
+      html += '<tr><th style="' + th + '">' + escapeHtml(label("pivot-total", "Total")) + "</th>";
       if (!hasColAxis) {
         for (var grandMeasure = 0; grandMeasure < measureCount; grandMeasure += 1) {
           html += '<td style="' + td + '">' + formatValue(measureAt(result.grandTotal, grandMeasure)) + "</td>";
@@ -432,7 +432,7 @@
       }
       html += "</tr>";
     } else {
-      html += '<tr><th style="' + th + '">' + escapeHtml(label("pivot.total", "Total")) + "</th>";
+      html += '<tr><th style="' + th + '">' + escapeHtml(label("pivot-total", "Total")) + "</th>";
       if (!hasColAxis) {
         for (var onlyGrand = 0; onlyGrand < measureCount; onlyGrand += 1) {
           html += '<td style="' + td + '">' + formatValue(measureAt(result.grandTotal, onlyGrand)) + "</td>";
@@ -453,7 +453,7 @@
     if (rowKeys.length > CELL_LIMIT || colKeys.length > CELL_LIMIT) {
       html +=
         '<div style="margin-top:8px;color:var(--id-warn);font-size: var(--id-text-xs);">' +
-        escapeHtml(label("pivot.truncated", "Showing the first 200 rows/columns.")) +
+        escapeHtml(label("pivot-truncated", "Showing the first 200 rows/columns.")) +
         "</div>";
     }
     container.innerHTML = html;
@@ -485,17 +485,17 @@
       ],
     };
     if (!body.values[0].field) {
-      resultBox.textContent = label("pivot.need_value", "Enter the header of the values column.");
+      resultBox.textContent = label("pivot-need-value", "Enter the header of the values column.");
       return;
     }
     submit.disabled = true;
-    resultBox.textContent = label("pivot.running", "Calculating…");
+    resultBox.textContent = label("pivot-running", "Calculating…");
     postJson("/api/sheet/pivot", body)
       .then(function (data) {
         renderPivot(resultBox, data && data.result, body.values[0].field);
       })
       .catch(function (error) {
-        resultBox.textContent = label("pivot.failed", "Pivot failed: ") + error.message;
+        resultBox.textContent = label("pivot-failed", "Pivot failed: ") + error.message;
       })
       .then(function () {
         submit.disabled = false;

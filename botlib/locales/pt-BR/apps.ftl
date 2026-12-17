@@ -1515,7 +1515,7 @@ goals-link-empty-search = Nenhum objetivo corresponde à pesquisa.
 goals-link-detach = Desvincular objetivo
 goals-link-load-failed = Os objetivos estão indisponíveis no momento.
 goals-link-saved = Objetivo vinculado.
-goals-link-removed = Objetivo desvinculado.
+goals-link-unlinked = Objetivo desvinculado.
 goals-link-attach-failed = Não foi possível vincular o objetivo.
 goals-link-detach-failed = Não foi possível desvincular o objetivo.
 chat-link-goal = Vincular a um objetivo
@@ -2220,4 +2220,4 @@ plan-empty-saved-body = Este plano salvo não tem tarefas. Adicione uma tarefa o
 plan-server-unavailable = Não foi possível conectar ao servidor. Seu plano fica salvo neste dispositivo.
 plan-server-retry = Tentar conexão novamente
 
-learn-app-unavailable = Indisponível
+learn-app-status-unavailable = Indisponível

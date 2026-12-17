@@ -81,22 +81,22 @@
     var blocked = dest.type === "existing" && (!target || !startValid || (overlap && !dest.overwrite));
     if (summary) {
       if (dest.type === "new") {
-        summary.textContent = label("pivot.dest_summary_new", "Destination: new worksheet") +
+        summary.textContent = label("pivot-dest-summary-new", "Destination: new worksheet") +
           (state.name ? " \u2014 " + state.name : "");
       } else {
-        summary.textContent = label("pivot.dest_summary_existing", "Destination: existing worksheet") + " " +
+        summary.textContent = label("pivot-dest-summary-existing", "Destination: existing worksheet") + " " +
           (target ? target.name : dest.worksheetName || ("#" + (dest.worksheetIndex + 1))) +
           " @ " + (dest.startCell || "A1") +
-          (overlap ? (dest.overwrite ? " \u2014 " + label("pivot.overwrite_on", "existing cells will be replaced") :
-            " \u2014 " + label("pivot.overwrite_required", "cells contain data; enable overwrite or choose another cell")) : "");
+          (overlap ? (dest.overwrite ? " \u2014 " + label("pivot-overwrite-on", "existing cells will be replaced") :
+            " \u2014 " + label("pivot-overwrite-required", "cells contain data; enable overwrite or choose another cell")) : "");
       }
       summary.setAttribute("data-state", blocked ? "error" : "ok");
     }
     if (insert) {
       insert.disabled = !!state.busy || blocked;
-      insert.textContent = state.editingEntry ? label("pivot.update", "Update pivot") :
-        (dest.type === "existing" ? label("pivot.insert_existing", "Insert into existing sheet") :
-          label("pivot.insert_new", "Insert into new sheet"));
+      insert.textContent = state.editingEntry ? label("pivot-update", "Update pivot") :
+        (dest.type === "existing" ? label("pivot-insert-existing", "Insert into existing sheet") :
+          label("pivot-insert-new", "Insert into new sheet"));
       insert.setAttribute("aria-busy", state.busy ? "true" : "false");
     }
   }
@@ -104,14 +104,14 @@
   function savedBadges(entry) {
     var out = [];
     if (entry.static) out.push('<span class="ss-pivot-badge ss-pivot-badge-static" title="' +
-      esc(label("pivot.static_help", "Native Excel pivot persistence is unavailable; this is a static snapshot.")) + '">' +
-      esc(label("pivot.static_copy", "Static copy")) + "</span>");
+      esc(label("pivot-static-help", "Native Excel pivot persistence is unavailable; this is a static snapshot.")) + '">' +
+      esc(label("pivot-static-copy", "Static copy")) + "</span>");
     if (entry.stale) out.push('<span class="ss-pivot-badge ss-pivot-badge-stale">' +
-      esc(label("pivot.stale", "Source data changed")) + "</span>");
+      esc(label("pivot-stale", "Source data changed")) + "</span>");
     if (entry.sourceMissing) out.push('<span class="ss-pivot-badge ss-pivot-badge-error">' +
-      esc(label("pivot.source_missing_badge", "Source missing")) + "</span>");
+      esc(label("pivot-source-missing-badge", "Source missing")) + "</span>");
     if (entry.degraded) out.push('<span class="ss-pivot-badge ss-pivot-badge-error">' +
-      esc(label("pivot.degraded", "Degraded definition")) + "</span>");
+      esc(label("pivot-degraded", "Degraded definition")) + "</span>");
     return out.join(" ");
   }
 
@@ -126,10 +126,10 @@
       return (f.field || f.name) + " " + (f.operator || "include") +
         ((f.values || []).length ? " " + f.values.join(",") : "");
     }).join("; ");
-    return [rows && label("pivot.rows", "Rows") + ": " + rows,
-      cols && label("pivot.cols", "Columns") + ": " + cols,
-      vals && label("pivot.values", "Values") + ": " + vals,
-      filters && label("pivot.filters", "Filters") + ": " + filters].filter(Boolean).join(" \u00b7 ");
+    return [rows && label("pivot-rows", "Rows") + ": " + rows,
+      cols && label("pivot-cols", "Columns") + ": " + cols,
+      vals && label("pivot-values", "Values") + ": " + vals,
+      filters && label("pivot-filters", "Filters") + ": " + filters].filter(Boolean).join(" \u00b7 ");
   }
 
   function renderUndo(modal) {
@@ -138,7 +138,7 @@
     if (!box) return;
     if (!state.lastDeleted) { box.innerHTML = ""; return; }
     box.innerHTML = '<div class="ss-pivot-undo" role="status">' +
-      '<span>' + esc(label("pivot.deleted", "Deleted") + " " + state.lastDeleted.name) + "</span>" +
+      '<span>' + esc(label("pivot-deleted", "Deleted") + " " + state.lastDeleted.name) + "</span>" +
       '<button type="button" class="ss-pivot-link" data-pivot-undo="1">' +
       esc(label("action-undo", "Undo")) + "</button></div>";
   }
@@ -151,7 +151,7 @@
     var entries = S.listEntries(sheet, state.source.sheetId);
     if (!entries.length) {
       box.innerHTML = '<div class="ss-pivot-empty">' +
-        esc(label("pivot.no_saved", "No saved pivots in this workbook yet.")) + "</div>";
+        esc(label("pivot-no-saved", "No saved pivots in this workbook yet.")) + "</div>";
       renderUndo(modal);
       return;
     }
@@ -163,7 +163,7 @@
       return '<div class="ss-pivot-saved-item" role="listitem" data-pivot-saved-id="' + esc(entry.id) + '" ' +
         'data-pivot-saved-sheet="' + esc(destIndex) + '">' +
         '<div class="ss-pivot-saved-head"><button type="button" class="ss-pivot-saved-name" data-pivot-edit="' +
-        esc(entry.id) + '">' + esc(entry.name || label("pivot.title", "Pivot Table")) + "</button>" +
+        esc(entry.id) + '">' + esc(entry.name || label("pivot-title", "Pivot Table")) + "</button>" +
         savedBadges(entry) + "</div>" +
         '<div class="ss-pivot-saved-meta">' + esc(src + " \u2192 " + dest +
           (entry.destination.startCell ? " @" + entry.destination.startCell : "")) + "</div>" +
@@ -183,10 +183,10 @@
     var sheet = outcome.sheet || currentSheet(modal);
     var count = sheet && sheet.worksheets ? sheet.worksheets.length : 0;
     var name = outcome.destinationName || (outcome.entry && outcome.entry.destination.worksheetName) ||
-      label("pivot.title", "Pivot Table");
-    var message = label("pivot.saved_ok", "Pivot saved in") + " \u2014 " + name +
-      (count ? " (" + count + " " + label("pivot.sheets", "sheets") + ")" : "");
-    if (outcome.staticCopy) message += " \u00b7 " + label("pivot.static_copy", "Static copy");
+      label("pivot-title", "Pivot Table");
+    var message = label("pivot-saved-ok", "Pivot saved in") + " \u2014 " + name +
+      (count ? " (" + count + " " + label("pivot-sheets", "sheets") + ")" : "");
+    if (outcome.staticCopy) message += " \u00b7 " + label("pivot-static-copy", "Static copy");
     if (state.definition) state.definition.id = outcome.entry ? outcome.entry.id : state.definition.id;
     D.setStatus(modal, message, false);
     S.notify(message, false);
@@ -212,7 +212,7 @@
     var rangeText = rangeInput ? rangeInput.value.trim() : state.rangeText;
     var bounds = F.parseRange(rangeText);
     if (!bounds) {
-      D.setStatus(modal, label("pivot.invalid_range", "Enter a valid range such as A1:D4."), true);
+      D.setStatus(modal, label("pivot-invalid-range", "Enter a valid range such as A1:D4."), true);
       return Promise.resolve(null);
     }
     state.rangeText = rangeText;
@@ -234,7 +234,7 @@
       return Promise.resolve(null);
     }
     if (!state.definition.values.length) {
-      D.setStatus(modal, label("pivot.need_value", "Choose at least one value field."), true);
+      D.setStatus(modal, label("pivot-need-value", "Choose at least one value field."), true);
       return Promise.resolve(null);
     }
     var nameInput = modal.querySelector("[data-pivot-name]");
@@ -243,19 +243,19 @@
     var dest = state.destination;
     if (dest.type === "existing") {
       if (!F.parseRef(dest.startCell || "A1")) {
-        D.setStatus(modal, label("pivot.bad_location", "Enter a valid start cell such as A1."), true);
+        D.setStatus(modal, label("pivot-bad-location", "Enter a valid start cell such as A1."), true);
         return Promise.resolve(null);
       }
       var sheets = sheet && Array.isArray(sheet.worksheets) ? sheet.worksheets : [];
       var target = sheets[dest.worksheetIndex];
       if (!target) {
-        D.setStatus(modal, label("pivot.dest_missing", "Choose an existing worksheet."), true);
+        D.setStatus(modal, label("pivot-dest-missing", "Choose an existing worksheet."), true);
         return Promise.resolve(null);
       }
       dest.worksheetName = target.name;
       var rect = targetRect(state.result, state);
       if (rangeHasData(target, dest.startCell, rect.height, rect.width) && !dest.overwrite) {
-        D.setStatus(modal, label("pivot.overwrite_required",
+        D.setStatus(modal, label("pivot-overwrite-required",
           "The destination contains data. Enable overwrite or choose another location."), true);
         renderDestination(modal);
         return Promise.resolve(null);
@@ -268,7 +268,7 @@
     });
     state.busy = true;
     renderDestination(modal);
-    D.setStatus(modal, label("pivot.saving", "Saving pivot\u2026"), false);
+    D.setStatus(modal, label("pivot-saving", "Saving pivot\u2026"), false);
     var editing = state.editingEntry;
     var action = Promise.resolve().then(function () {
       return editing
@@ -304,7 +304,7 @@
       return outcome;
     }, function (error) {
       state.busy = false;
-      var msg = label("pivot.save_failed", "Could not save the pivot: ") +
+      var msg = label("pivot-save-failed", "Could not save the pivot: ") +
         (error && error.message ? error.message : error);
       if (error && error.code === "pivot_source_changed") msg = D.staleMessage();
       D.setStatus(modal, msg, true);
@@ -320,7 +320,7 @@
     if (!state || state.busy) return Promise.resolve(null);
     state.busy = true;
     renderDestination(modal);
-    D.setStatus(modal, label("pivot.working", "Working\u2026"), false);
+    D.setStatus(modal, label("pivot-working", "Working\u2026"), false);
     var promise = Promise.resolve().then(function () {
       return typeof action === "function" ? action() : action;
     });
@@ -364,12 +364,12 @@
       var fentry = findEntry(modal, refresh.getAttribute("data-pivot-refresh"));
       if (!fentry) return;
       if (fentry.sourceMissing) {
-        D.setStatus(modal, label("pivot.source_missing", "The pivot source worksheet is no longer available."), true);
+        D.setStatus(modal, label("pivot-source-missing", "The pivot source worksheet is no longer available."), true);
         return;
       }
       runSavedAction(modal, function () { return S.refreshEntry(fentry, currentSheet(modal)); },
-        function () { return label("pivot.refreshed", "Pivot refreshed in place:") + " " + fentry.name; },
-        label("pivot.refresh_failed", "Could not refresh the pivot: "));
+        function () { return label("pivot-refreshed", "Pivot refreshed in place:") + " " + fentry.name; },
+        label("pivot-refresh-failed", "Could not refresh the pivot: "));
       return;
     }
     var del = target.closest("[data-pivot-delete]");
@@ -377,16 +377,16 @@
       var dentry = findEntry(modal, del.getAttribute("data-pivot-delete"));
       if (!dentry) return;
       runSavedAction(modal, function () { return S.deleteEntry(dentry, currentSheet(modal)); },
-        function (outcome) { state.lastDeleted = dentry; renderUndo(modal); return label("pivot.deleted", "Deleted") + " " + dentry.name; },
-        label("pivot.delete_failed", "Could not delete the pivot: "));
+        function (outcome) { state.lastDeleted = dentry; renderUndo(modal); return label("pivot-deleted", "Deleted") + " " + dentry.name; },
+        label("pivot-delete-failed", "Could not delete the pivot: "));
       return;
     }
     var undo = target.closest("[data-pivot-undo]");
     if (undo && state.lastDeleted) {
       var restore = state.lastDeleted;
       runSavedAction(modal, function () { return S.restoreEntry(restore, currentSheet(modal)); },
-        function () { state.lastDeleted = null; renderUndo(modal); return label("pivot.restored", "Restored") + " " + restore.name; },
-        label("pivot.restore_failed", "Could not restore the pivot: "));
+        function () { state.lastDeleted = null; renderUndo(modal); return label("pivot-restored", "Restored") + " " + restore.name; },
+        label("pivot-restore-failed", "Could not restore the pivot: "));
     }
   }
 

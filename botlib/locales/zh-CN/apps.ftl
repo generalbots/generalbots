@@ -1514,7 +1514,7 @@ goals-link-empty-search = 没有匹配该搜索的目标。
 goals-link-detach = 取消关联目标
 goals-link-load-failed = 当前无法获取目标。
 goals-link-saved = 已关联目标。
-goals-link-removed = 已取消关联目标。
+goals-link-unlinked = 已取消关联目标。
 goals-link-attach-failed = 无法关联该目标。
 goals-link-detach-failed = 无法取消关联该目标。
 chat-link-goal = 关联到目标
@@ -2219,4 +2219,4 @@ plan-empty-saved-body = 此保存的计划还没有任务。请添加任务或�
 plan-server-unavailable = 无法连接到服务器。您的计划保存在此设备上。
 plan-server-retry = 重试连接
 
-learn-app-unavailable = 不可用
+learn-app-status-unavailable = 不可用

@@ -1517,7 +1517,7 @@ goals-link-empty-search = 검색과 일치하는 목표가 없습니다.
 goals-link-detach = 목표 연결 해제
 goals-link-load-failed = 현재 목표를 사용할 수 없습니다.
 goals-link-saved = 목표가 연결되었습니다.
-goals-link-removed = 목표 연결이 해제되었습니다.
+goals-link-unlinked = 목표 연결이 해제되었습니다.
 goals-link-attach-failed = 목표를 연결할 수 없습니다.
 goals-link-detach-failed = 목표 연결을 해제할 수 없습니다.
 chat-link-goal = 목표에 연결
@@ -2222,4 +2222,4 @@ plan-empty-saved-body = 이 저장된 계획에는 작업이 없습니다. 작�
 plan-server-unavailable = 서버에 연결할 수 없습니다. 계획은 이 기기에 저장되어 있습니다.
 plan-server-retry = 연결 다시 시도
 
-learn-app-unavailable = 사용할 수 없음
+learn-app-status-unavailable = 사용할 수 없음

@@ -30,7 +30,7 @@
     }
 
     function decisionLabel(choice) {
-        return t("project-import-decision-" + choice, choice);
+        return t("project-import-decision-" + String(choice).replace(/_/g, "-"), choice);
     }
 
     function choiceText(choice) {
@@ -39,7 +39,7 @@
             : choice === "remove"
                 ? "Remove approved work"
                 : choice;
-        return t("project-import-decision-" + choice, fallback);
+        return t("project-import-decision-" + String(choice).replace(/_/g, "-"), fallback);
     }
 
     function offerMode(file, input, runNewImport) {
