@@ -132,7 +132,7 @@ pub struct SocialApp {
     pending: Option<PendingPublish>,
 }
 
-fn char_slice(value: &str, start: usize, end: usize) -> String {
+pub(super) fn char_slice(value: &str, start: usize, end: usize) -> String {
     value
         .chars()
         .skip(start)
@@ -140,7 +140,7 @@ fn char_slice(value: &str, start: usize, end: usize) -> String {
         .collect()
 }
 
-fn excerpt(value: &str, limit: usize) -> String {
+pub(super) fn excerpt(value: &str, limit: usize) -> String {
     let text = value.split_whitespace().collect::<Vec<_>>().join(" ");
     let count = text.chars().count();
     if count > limit {
@@ -152,7 +152,7 @@ fn excerpt(value: &str, limit: usize) -> String {
     }
 }
 
-fn context_line(value: &str) -> String {
+pub(super) fn context_line(value: &str) -> String {
     value.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 

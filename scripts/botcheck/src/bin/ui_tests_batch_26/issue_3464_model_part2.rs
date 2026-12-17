@@ -1,5 +1,8 @@
 use super::super::common::translate;
-use super::{Draft, PendingPublish, Post, SocialApp};
+use super::{
+    char_slice, context_line, excerpt, Draft, PendingPublish, Post, SelectOption, SocialApp,
+    MAX_LENGTH,
+};
 
 impl SocialApp {
     pub(super) fn community_name(&self) -> String {
