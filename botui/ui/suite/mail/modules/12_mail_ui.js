@@ -165,7 +165,6 @@
 
   function applyPrefs() {
     var prefs = readPrefs();
-    state.account = accountKey();
     applyRail(mobile() ? true : prefs.rail === false);
     applyDensity(prefs.density === "compact" ? "compact" : "comfortable");
     applyReader(prefs.reader !== false);

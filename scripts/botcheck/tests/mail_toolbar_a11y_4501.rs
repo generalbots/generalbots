@@ -216,3 +216,13 @@ fn locale_catalogs_cover_all_toolbar_accessible_label_keys() {
         }
     }
 }
+
+#[test]
+fn restoring_toolbar_preferences_keeps_storage_prefix_out_of_mailbox_id() {
+    let ui = read("botui/ui/suite/mail/modules/12_mail_ui.js");
+    assert!(ui.contains("state.account = select.value;"));
+    assert!(ui.contains("window.localStorage.getItem(accountKey())"));
+    assert!(ui.contains("window.localStorage.setItem(accountKey(),"));
+    assert!(!ui.contains("state.account = accountKey()"),
+        "restoring preferences must not prefix the next preference write or mailbox request");
+}
