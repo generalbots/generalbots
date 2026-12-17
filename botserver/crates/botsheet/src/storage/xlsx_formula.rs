@@ -161,6 +161,104 @@ fn is_unquoted_sheet_char(ch: char) -> bool {
     ch.is_alphanumeric() || matches!(ch, '_' | '.' | '\\' | '?')
 }
 
+/// Collects every decoded local worksheet name referenced as `Name!` in a
+/// formula, ignoring string literals, structured references and external
+/// workbook qualifiers. Chart save validation uses this to reject stale refs.
+pub(crate) fn referenced_local_sheets(text: &str) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = Vec::new();
+    let mut index = 0usize;
+    let mut after_bracket = false;
+    while index < chars.len() {
+        let ch = chars[index];
+        if ch == '"' {
+            index += 1;
+            while index < chars.len() {
+                if chars[index] == '"' {
+                    if index + 1 < chars.len() && chars[index + 1] == '"' {
+                        index += 2;
+                        continue;
+                    }
+                    index += 1;
+                    break;
+                }
+                index += 1;
+            }
+            after_bracket = false;
+            continue;
+        }
+        if ch == '[' {
+            index += 1;
+            while index < chars.len() && chars[index] != ']' {
+                index += 1;
+            }
+            if index < chars.len() {
+                index += 1;
+            }
+            after_bracket = true;
+            continue;
+        }
+        if ch == '\'' {
+            let mut probe = index + 1;
+            let mut closed = false;
+            while probe < chars.len() {
+                if chars[probe] == '\'' {
+                    if probe + 1 < chars.len() && chars[probe + 1] == '\'' {
+                        probe += 2;
+                        continue;
+                    }
+                    closed = true;
+                    break;
+                }
+                probe += 1;
+            }
+            if closed && probe + 1 < chars.len() && chars[probe + 1] == '!' {
+                let mut decoded = String::new();
+                let mut cursor = index + 1;
+                while cursor < probe {
+                    if chars[cursor] == '\'' && cursor + 1 < probe && chars[cursor + 1] == '\'' {
+                        decoded.push('\'');
+                        cursor += 2;
+                    } else {
+                        decoded.push(chars[cursor]);
+                        cursor += 1;
+                    }
+                }
+                if !decoded.contains('[') {
+                    out.push(decoded);
+                }
+                index = probe + 2;
+                after_bracket = false;
+                continue;
+            }
+            index = if closed { probe + 1 } else { chars.len() };
+            after_bracket = false;
+            continue;
+        }
+        if is_unquoted_sheet_char(ch) {
+            let start = index;
+            let mut probe = index;
+            while probe < chars.len() && is_unquoted_sheet_char(chars[probe]) {
+                probe += 1;
+            }
+            if probe < chars.len() && chars[probe] == '!' && !after_bracket {
+                out.push(chars[start..probe].iter().collect());
+                index = probe + 1;
+                after_bracket = false;
+                continue;
+            }
+            index = probe;
+            after_bracket = false;
+            continue;
+        }
+        if !ch.is_whitespace() {
+            after_bracket = false;
+        }
+        index += 1;
+    }
+    out
+}
+
 fn renamed_name(name: &str, renames: &[(String, String)]) -> Option<String> {
     renames
         .iter()

@@ -10,7 +10,7 @@ pub(super) type Maps = (
 );
 
 impl ProjectService {
-    fn snapshot_org(
+    pub(super) fn snapshot_org(
         maps: &Maps,
         org_id: Uuid,
         revision: u64,

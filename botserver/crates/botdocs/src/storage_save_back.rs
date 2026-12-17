@@ -29,6 +29,7 @@
 //! `preserved`.
 
 mod payload;
+mod lower_fidelity;
 mod store;
 mod write;
 
@@ -51,6 +52,9 @@ mod refusal_tests;
 #[cfg(test)]
 #[path = "storage_save_back_regenerate_tests.rs"]
 mod regenerate_tests;
+#[cfg(test)]
+#[path = "storage_save_back_cold_tests.rs"]
+mod cold_tests;
 #[cfg(test)]
 #[path = "storage_save_back_tests.rs"]
 mod tests;

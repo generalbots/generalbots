@@ -724,6 +724,18 @@ fn compare_pair(
             "deltas".to_string(),
             Value::Array(semantic.deltas.iter().map(|d| d.to_value()).collect()),
         );
+        map.insert(
+            "object_digests".to_string(),
+            semantic.object_digests_json(),
+        );
+        map.insert(
+            "relationship_edges".to_string(),
+            semantic.relationship_edges_json(),
+        );
+        map.insert(
+            "relationship_diff".to_string(),
+            semantic.relationship_diff_json(),
+        );
     }
     entry
 }

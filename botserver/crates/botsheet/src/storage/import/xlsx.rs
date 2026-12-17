@@ -173,8 +173,17 @@ fn parse_xlsx_to_worksheets_inner(
         .ok();
         if let Some(Ok(workbook)) = parsed {
             let mut worksheets = Vec::new();
+            // Chart/dialog/macro sheets are not grid worksheets: umya adds
+            // every <sheet> entry to its collection, so filter by the raw
+            // workbook relationship type (#4254).
+            let worksheet_names = super::super::xlsx_workbook::worksheet_sheet_names(bytes);
 
             for sheet in workbook.sheet_collection() {
+                if let Some(names) = &worksheet_names {
+                    if !names.iter().any(|name| name == sheet.name()) {
+                        continue;
+                    }
+                }
                 let mut data: HashMap<String, crate::types::CellData> = HashMap::new();
 
                 // Iterate actual cells (umya's map), not the 1..=max bounding box.

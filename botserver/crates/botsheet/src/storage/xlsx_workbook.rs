@@ -69,6 +69,23 @@ impl WorkbookResolution {
     }
 }
 
+/// Names of workbook sheets bound to `/worksheet` relationships, in workbook
+/// order. Chart, dialog and macro sheets are excluded so import does not turn
+/// a chart sheet into a blank worksheet (#4254).
+pub fn worksheet_sheet_names(bytes: &[u8]) -> Option<Vec<String>> {
+    let entries = super::xlsx_zip_preserve::read_entries(bytes).ok()?;
+    let workbook_xml = entry_text(&entries, "xl/workbook.xml").ok()?;
+    let rels_xml = entry_text(&entries, "xl/_rels/workbook.xml.rels").ok()?;
+    let rels = parse_workbook_rels(&rels_xml);
+    let orig = parse_sheets(&workbook_xml).ok()?;
+    Some(
+        orig.into_iter()
+            .filter(|sheet| rels.worksheet_targets.contains_key(&sheet.rid))
+            .map(|sheet| sheet.name)
+            .collect(),
+    )
+}
+
 /// Resolves the model's worksheets against the original workbook (pure read).
 pub fn resolve_bindings(
     entries: &[(String, Vec<u8>)],

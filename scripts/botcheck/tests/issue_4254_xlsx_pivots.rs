@@ -87,31 +87,83 @@ fn cache_text(entries: &[(String, Vec<u8>)], name: &str) -> String {
     String::from_utf8(data.clone()).expect("cache xml utf-8")
 }
 
+/// WithChartSheet-shaped parts: five pivot definitions sharing cache IDs
+/// 0/1/2 and the Chart2 chart-sheet drawing chain.
+fn with_chart_sheet_entries() -> Vec<(String, Vec<u8>)> {
+    let mut entries = Vec::new();
+    for index in 1..=5 {
+        let cache_id = match index {
+            1 | 2 | 3 => 0,
+            4 => 2,
+            _ => 1,
+        };
+        entries.push((
+            format!("xl/pivotTables/pivotTable{index}.xml"),
+            format!(
+                r#"<pivotTableDefinition name="PivotTable{index}" cacheId="{cache_id}"><location ref="A3:D10"/><pageFields count="1"><pageField fld="3" item="0" hier="-1"/></pageFields></pivotTableDefinition>"#
+            )
+            .into_bytes(),
+        ));
+    }
+    for index in 1..=3 {
+        entries.push((
+            format!("xl/pivotCache/pivotCacheDefinition{index}.xml"),
+            cache_definition(r#"<worksheetSource ref="A1:D13" sheet="Sheet1"/>"#),
+        ));
+        entries.push((
+            format!("xl/pivotCache/pivotCacheRecords{index}.xml"),
+            br#"<pivotCacheRecords count="12"><r><n v="889017"/></r></pivotCacheRecords>"#.to_vec(),
+        ));
+    }
+    entries.push((
+        "xl/chartsheets/sheet1.xml".to_string(),
+        br#"<chartsheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><drawing r:id="rId1"/></chartsheet>"#.to_vec(),
+    ));
+    entries.push((
+        "xl/chartsheets/_rels/sheet1.xml.rels".to_string(),
+        br#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>"#.to_vec(),
+    ));
+    entries.push((
+        "xl/drawings/drawing1.xml".to_string(),
+        br#"<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"><xdr:absoluteAnchor><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></xdr:absoluteAnchor></xdr:wsDr>"#.to_vec(),
+    ));
+    entries.push((
+        "xl/drawings/_rels/drawing1.xml.rels".to_string(),
+        br#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>"#.to_vec(),
+    ));
+    entries.push((
+        "xl/charts/chart1.xml".to_string(),
+        br#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"/>"#.to_vec(),
+    ));
+    entries
+}
+
 #[test]
 fn unrelated_edit_keeps_pivots_caches_records_and_chart_sheet_parts_identical() {
-    let mut entries = vec![
-        (
-            "xl/pivotTables/pivotTable1.xml".to_string(),
-            b"<pivotTableDefinition name=\"PivotTable1\" cacheId=\"0\"/>".to_vec(),
-        ),
-        (
-            "xl/pivotCache/pivotCacheDefinition1.xml".to_string(),
-            cache_definition(r#"<worksheetSource ref="A1:D13" sheet="Sheet1"/>"#),
-        ),
-        (
-            "xl/pivotCache/pivotCacheRecords1.xml".to_string(),
-            b"<pivotCacheRecords count=\"0\"/>".to_vec(),
-        ),
-        (
-            "xl/chartsheets/sheet1.xml".to_string(),
-            b"<chartsheet><drawing r:id=\"rId1\"/></chartsheet>".to_vec(),
-        ),
-        (
-            "xl/charts/chart1.xml".to_string(),
-            b"<c:chartSpace/>".to_vec(),
-        ),
-    ];
+    let entries = with_chart_sheet_entries();
     let before = entries.clone();
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|(name, _)| name.starts_with("xl/pivotTables/"))
+            .count(),
+        5
+    );
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|(name, _)| name.starts_with("xl/pivotCache/pivotCacheDefinition"))
+            .count(),
+        3
+    );
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|(name, _)| name.starts_with("xl/pivotCache/pivotCacheRecords"))
+            .count(),
+        3
+    );
+    let mut entries = entries;
     let model = sheet("Sheet1", None);
     // Sheet1!J20 is outside the A1:D13 source area.
     xlsx_pivot_refresh::reconcile_pivot_caches(&mut entries, &model, &changed("Sheet1", 19, 9))
@@ -182,6 +234,31 @@ fn source_edit_marks_every_intersecting_local_cache_and_never_touches_other_part
         entries[4].1, chart_before,
         "the chart sheet part must stay untouched"
     );
+
+    let fixture = with_chart_sheet_entries();
+    let mut entries = fixture.clone();
+    xlsx_pivot_refresh::reconcile_pivot_caches(&mut entries, &model, &changed("Sheet1", 1, 2))
+        .expect("reconcile shared caches");
+    for index in 1..=3 {
+        let name = format!("xl/pivotCache/pivotCacheDefinition{index}.xml");
+        assert_eq!(
+            cache_text(&entries, &name)
+                .matches(r#"refreshOnLoad="1""#)
+                .count(),
+            1,
+            "{name} must carry one pending refresh marker"
+        );
+    }
+    for (index, (name, data)) in entries.iter().enumerate() {
+        if name.starts_with("xl/pivotTables/")
+            || name.starts_with("xl/pivotCache/pivotCacheRecords")
+            || name.starts_with("xl/chartsheets/")
+            || name.starts_with("xl/drawings/")
+            || name.starts_with("xl/charts/")
+        {
+            assert_eq!(data, &fixture[index].1, "{name} must stay untouched");
+        }
+    }
 }
 
 #[test]
@@ -299,5 +376,16 @@ fn workbook_and_relationships_distinguish_chart_sheets() {
         &patch,
         "part.contains(\"/worksheets/sheet\")",
         "content-type cleanup never drops chartsheet overrides",
+    );
+    assert_contains(
+        &workbook,
+        "pub fn worksheet_sheet_names(",
+        "import filters chart sheets out of the worksheet model",
+    );
+    let import = repo_file("botserver/crates/botsheet/src/storage/import/xlsx.rs");
+    assert_contains(
+        &import,
+        "worksheet_sheet_names(bytes)",
+        "umya sheet collection is filtered by raw workbook relationship type",
     );
 }

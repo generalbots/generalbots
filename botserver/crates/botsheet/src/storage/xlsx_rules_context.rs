@@ -46,7 +46,13 @@ pub(crate) fn resolve_workbook_rules(bytes: &[u8], worksheets: &mut [Worksheet])
             config.columns = Some(table.columns.clone());
         }
     }
-    let mut updates: Vec<(usize, String, Option<Vec<String>>, Option<&'static str>)> = Vec::new();
+    let mut updates: Vec<(
+        usize,
+        String,
+        Option<Vec<String>>,
+        Option<&'static str>,
+        Option<String>,
+    )> = Vec::new();
     for (ws_index, worksheet) in worksheets.iter().enumerate() {
         let Some(validations) = worksheet.validations.as_ref() else {
             continue;
@@ -56,7 +62,7 @@ pub(crate) fn resolve_workbook_rules(bytes: &[u8], worksheets: &mut [Worksheet])
                 continue;
             }
             let (row, col) = parse_cell_key(key).unwrap_or((0, 0));
-            let (resolved, source) = match rule.value1.as_deref() {
+            let (resolved, source, expression) = match rule.value1.as_deref() {
                 Some(raw) => {
                     let resolved = resolve_list_source(
                         raw,
@@ -72,14 +78,19 @@ pub(crate) fn resolve_workbook_rules(bytes: &[u8], worksheets: &mut [Worksheet])
                     } else {
                         "unresolved"
                     };
-                    (resolved, Some(source))
+                    let expression = if resolved.is_some() {
+                        browser_list_expression(raw, ws_index, &defined)
+                    } else {
+                        None
+                    };
+                    (resolved, Some(source), expression)
                 }
-                None => (None, Some("unresolved")),
+                None => (None, Some("unresolved"), None),
             };
-            updates.push((ws_index, key.clone(), resolved, source));
+            updates.push((ws_index, key.clone(), resolved, source, expression));
         }
     }
-    for (ws_index, key, allowed, source) in updates {
+    for (ws_index, key, allowed, source, expression) in updates {
         if let Some(worksheet) = worksheets.get_mut(ws_index) {
             if let Some(rule) = worksheet
                 .validations
@@ -88,6 +99,7 @@ pub(crate) fn resolve_workbook_rules(bytes: &[u8], worksheets: &mut [Worksheet])
             {
                 rule.allowed_values = allowed;
                 rule.list_source = source.map(String::from);
+                rule.list_expression = expression;
             }
         }
     }
@@ -97,6 +109,56 @@ pub(crate) fn resolve_workbook_rules(bytes: &[u8], worksheets: &mut [Worksheet])
 fn parse_cell_key(key: &str) -> Option<(u32, u32)> {
     let (row, col) = key.split_once(',')?;
     Some((row.trim().parse().ok()?, col.trim().parse().ok()?))
+}
+
+/// Expression the browser evaluates live for a resolved list: follow a
+/// workbook/sheet name to its target formula, otherwise keep the direct source
+/// formula. Literals and unresolved rules stay `None` (the browser falls back
+/// to `value1`/`allowed_values`).
+fn browser_list_expression(
+    raw: &str,
+    ws_index: usize,
+    defined: &[DefinedName],
+) -> Option<String> {
+    let trimmed = raw.trim();
+    let mut current = trimmed.strip_prefix('=').unwrap_or(trimmed).trim().to_string();
+    if current.is_empty() || literal_list_values(&current).is_some() {
+        return None;
+    }
+    let mut seen: Vec<String> = Vec::new();
+    for _ in 0..8 {
+        let target = defined
+            .iter()
+            .find(|item| {
+                item.local_sheet == Some(ws_index) && item.name.eq_ignore_ascii_case(&current)
+            })
+            .or_else(|| {
+                defined.iter().find(|item| {
+                    item.local_sheet.is_none() && item.name.eq_ignore_ascii_case(&current)
+                })
+            });
+        let Some(target) = target else {
+            return Some(current);
+        };
+        let key = match target.local_sheet {
+            Some(sheet) => format!("sheet:{sheet}:{}", target.name.to_ascii_lowercase()),
+            None => format!("workbook:{}", target.name.to_ascii_lowercase()),
+        };
+        if seen.contains(&key) {
+            return None;
+        }
+        seen.push(key);
+        let value = target.value.trim();
+        let next = value.strip_prefix('=').unwrap_or(value).trim();
+        if next.is_empty() {
+            return None;
+        }
+        if literal_list_values(next).is_some() {
+            return Some(next.to_string());
+        }
+        current = next.to_string();
+    }
+    None
 }
 
 fn classify_list_source(

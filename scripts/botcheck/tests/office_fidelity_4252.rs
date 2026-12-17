@@ -155,6 +155,54 @@ fn nested_cross_sheet_iferror_and_text_evaluate_through_the_workbook() {
 }
 
 #[test]
+fn financial_control_runtime_regressions_cover_correction_reopen_and_derivatives() {
+    let calc = repo_file(
+        "botserver/crates/botsheet/src/storage/xlsx_office_fidelity_4252_calc_tests.rs",
+    );
+    for needle in [
+        "first_product_render_matches_the_pinned_native_control",
+        "one_unit_correction_reconciles_dependents_other_months_and_charts",
+        "34145.0 / 37220.0",
+        "7803.0 / 193312.0",
+        "expected_changed",
+        "DRE Comparativo",
+        "Pivot Categoria",
+    ] {
+        assert_contains(&calc, needle, "runtime calculation regression");
+    }
+    let save = repo_file(
+        "botserver/crates/botsheet/src/storage/xlsx_office_fidelity_4252_save_tests.rs",
+    );
+    for needle in [
+        "save_reconciles_stale_caches_preserves_parts_and_survives_reopen_and_revert",
+        "stale_control_package",
+        "apply_k2_correction(&mut reopened, 34144.0)",
+        "width=\"13.5\"",
+        "conditionalFormatting",
+        "formula_bodies",
+    ] {
+        assert_contains(&save, needle, "runtime save/reopen regression");
+    }
+    let derivatives = repo_file(
+        "botserver/crates/botsheet/src/storage/xlsx_office_fidelity_4252_derivatives_tests.rs",
+    );
+    for needle in [
+        "manual_calculation_and_zero_denominator_derivatives_reconcile",
+        "calcMode=\"manual\"",
+        "IFERROR(K2/J2,0)",
+        "unknown_formula_result_invalidates_stale_cache_instead_of_zero",
+    ] {
+        assert_contains(&derivatives, needle, "runtime derivative regression");
+    }
+    let layout = repo_file("botserver/crates/botsheet/src/storage/xlsx_layout_patch.rs");
+    assert_contains(
+        &layout,
+        "value.parse::<f64>().ok()",
+        "fractional column widths compare by rounded model width",
+    );
+}
+
+#[test]
 fn financial_control_fixture_is_pinned_for_this_regression() {
     let root = repo_root();
     let fixture = root.join("bottest/tests/fixtures/office-fidelity/Painel_Financeiro_Completo.xlsx");

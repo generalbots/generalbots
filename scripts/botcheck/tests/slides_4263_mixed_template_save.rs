@@ -143,6 +143,56 @@ fn preserve_keeps_inheritance_and_uses_the_neighbouring_layout_for_new_slides() 
 }
 
 #[test]
+fn mixed_template_behavioral_regressions_are_wired() {
+    let modules = source("botserver/crates/botslides/src/pptx/mod.rs");
+    has(&modules, "mod mixed_template_fixture;", "synthetic mixed-template fixture is wired");
+    has(&modules, "mod mixed_template_parts;", "fixture XML builders are wired");
+    has(&modules, "mod mixed_template_tests;", "mixed inheritance tests are wired");
+    has(&modules, "mod mixed_template_save_tests;", "mixed save tests are wired");
+
+    let fixture = source("botserver/crates/botslides/src/pptx/mixed_template_fixture.rs");
+    has(&fixture, "pub(super) fn mixed_template_deck(", "KEY02-like deck builder exists");
+    has(&fixture, "let slide_count = if single_slide { 1 } else { 3 };", "single-slide seed and A/B/A deck are both generated");
+    has(&fixture, "for layout in 1..=13usize", "all thirteen layout parts are generated");
+    has(&fixture, "if layout != 7", "layout 7 exercises the master-side layout relationship fallback");
+    has(&fixture, "logoA.png", "master A has its own inherited logo");
+    has(&fixture, "backgroundB.png", "master B has its own background image");
+
+    let parts = source("botserver/crates/botslides/src/pptx/mixed_template_parts.rs");
+    has(&parts, "showMasterSp=\\\"0\\\"", "one slide suppresses master graphics");
+    has(&parts, "overrideClrMapping", "one slide carries a color-map override");
+    has(&parts, "a:schemeClr val=\"accent1\"", "a local run override uses the slide's own theme");
+    has(&parts, "typeface=\"+mj-lt\"", "layout title fonts inherit from each master theme");
+
+    let tests = source("botserver/crates/botslides/src/pptx/mixed_template_tests.rs");
+    has(&tests, "fn master_chain_resolves_ab_slides_themes_and_all_thirteen_layouts", "mixed master/layout chain test exists");
+    has(&tests, "assert_eq!(masters.len(), 2", "both masters are asserted");
+    has(&tests, "assert_eq!(layouts.len(), 13", "all 13 layouts are asserted");
+    has(&tests, "theme_colors_for_resolved", "per-slide master palettes are asserted");
+    has(&tests, "showMasterSp=0 suppresses master graphics", "hidden master graphics are asserted");
+    has(&tests, "fn single_slide_seed_noop_and_derived_title_edit_keep_every_non_slide_part", "single-slide seed no-op/edit test exists");
+    has(&tests, "Derived title", "the single-slide seed carries a derived title");
+    has(&tests, "PreservedPptx::Unchanged", "no-op save returns original bytes");
+    has(&tests, "raw_entry(edited, &name)", "all non-slide parts are compared raw");
+
+    let save_tests = source("botserver/crates/botslides/src/pptx/mixed_template_save_tests.rs");
+    has(&save_tests, "fn editing_only_the_b_title_keeps_inheritance_overrides_and_logo_counts", "B-title edit regression exists");
+    has(&save_tests, "fn reorder_and_added_slide_keep_the_mixed_chain_and_spare_layouts", "reorder/added-slide regression exists");
+    has(&save_tests, "no inherited fill is serialized", "no fallback-driven color drift is asserted");
+    has(&save_tests, "no slide-level logo copy", "no new slide-level artwork copies are asserted");
+    has(&save_tests, "slideLayout7.xml", "a slide added next to B follows B's layout");
+
+    let manifest = source("botsampledocs/manifest.json");
+    has(&manifest, "\"NEG-PPTX-LAYOUT-REDIRECT\"", "the same-named layout redirect negative control is pinned");
+    let redirect = source("scripts/botcheck/tests/office_fidelity_4263_layout_redirect.rs");
+    has(
+        &redirect,
+        "same_named_layout_redirect_fails_threshold_one_with_identical_slide_text",
+        "the layout redirect control fails threshold 1 with identical slide XML",
+    );
+}
+
+#[test]
 fn package_surgery_keeps_every_non_slide_relationship_intact() {
     let surgery = source("botserver/crates/botslides/src/pptx/surgery.rs");
     has(

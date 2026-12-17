@@ -153,3 +153,49 @@ pub(crate) fn count_non_table_graphic_frames(xml: &str) -> usize {
     }
     count
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shape_index_records_group_paths_signatures_and_stacking_order() {
+        let xml = concat!(
+            "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" ",
+            "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">",
+            "<p:cSld><p:spTree><p:grpSp><p:nvGrpSpPr><p:cNvPr id=\"10\" name=\"Outer\"/>",
+            "<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>",
+            "<p:grpSp><p:nvGrpSpPr><p:cNvPr id=\"11\" name=\"Inner\"/>",
+            "<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>",
+            "<p:sp><p:nvSpPr><p:cNvPr id=\"12\" name=\"Label\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>",
+            "<p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"12700\" cy=\"12700\"/></a:xfrm></p:spPr>",
+            "<p:txBody><a:bodyPr/><a:p><a:r><a:t>Alpha</a:t></a:r></a:p>",
+            "<a:p><a:r><a:t>Beta</a:t></a:r></a:p></p:txBody></p:sp>",
+            "</p:grpSp></p:grpSp></p:spTree></p:cSld></p:sld>"
+        );
+        let document = Document::parse(xml).expect("parse fixture");
+        let index = build_shape_index(&document, xml);
+        assert_eq!(index.len(), 3);
+        let shape = index.get(&12).expect("shape id 12");
+        assert_eq!(shape.object_type, "sp");
+        assert_eq!(shape.parent_groups, vec![10u32, 11u32]);
+        assert_eq!(shape.content_signature, "sp|Label|Alpha\nBeta");
+        assert_eq!(shape.stacking_order, 2);
+        assert_eq!(index.get(&10).map(|entry| entry.stacking_order), Some(0));
+        assert_eq!(index.get(&11).map(|entry| entry.stacking_order), Some(1));
+        assert_eq!(scan_shape_ids(xml), vec![Some(12u32)]);
+    }
+
+    #[test]
+    fn non_table_graphic_frames_exclude_native_tables() {
+        let xml = concat!(
+            "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" ",
+            "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">",
+            "<p:spTree><p:graphicFrame><a:graphic><a:graphicData>",
+            "<a:tbl><a:tblGrid/></a:tbl></a:graphicData></a:graphic></p:graphicFrame>",
+            "<p:graphicFrame><a:graphic><a:graphicData/></a:graphic></p:graphicFrame>",
+            "</p:spTree></p:sld>"
+        );
+        assert_eq!(count_non_table_graphic_frames(xml), 1);
+    }
+}

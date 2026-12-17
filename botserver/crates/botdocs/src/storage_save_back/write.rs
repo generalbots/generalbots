@@ -116,10 +116,10 @@ fn plan_docx_package(
 
 /// Save-back bound to one document of one caller.
 pub struct SourceSaveBack<'a> {
-    store: &'a dyn SaveBackStore,
-    docs_bucket: &'a str,
-    user_id: &'a str,
-    doc_id: &'a str,
+    pub(super) store: &'a dyn SaveBackStore,
+    pub(super) docs_bucket: &'a str,
+    pub(super) user_id: &'a str,
+    pub(super) doc_id: &'a str,
 }
 
 impl<'a> SourceSaveBack<'a> {
@@ -349,6 +349,11 @@ impl<'a> SourceSaveBack<'a> {
         policy: &dyn SaveBackPolicy,
         plan: &SaveBackPlan,
     ) -> Result<SaveBackOutcome, SaveBackError> {
+        // #4255 — a deliberate lower-fidelity rebuild is a distinct copy; the
+        // opened source and its binding are never replaced by it.
+        if plan.fidelity == SaveFidelity::Regenerated {
+            return super::lower_fidelity::write_regenerated_copy(self, policy, plan).await;
+        }
         let (bucket, key) = (plan.binding.bucket.as_str(), plan.binding.key.as_str());
         let missing = SaveBackError::Missing {
             bucket: bucket.to_string(),
@@ -415,14 +420,7 @@ impl<'a> SourceSaveBack<'a> {
             log::warn!("docs save-back: could not advance the binding for {key}: {error}");
         }
 
-        // #3264 — never let a rebuild read as a faithful in-place patch.
-        let message = if plan.fidelity == SaveFidelity::Regenerated {
-            format!(
-                "Saved to {key} (rebuilt from the text model; formatting the model cannot express was not preserved)"
-            )
-        } else {
-            format!("Saved to {key}")
-        };
+        let message = format!("Saved to {key}");
         Ok(SaveBackOutcome {
             target: SaveTargetInfo {
                 bucket: advanced.bucket,

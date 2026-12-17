@@ -202,3 +202,46 @@ fn array_and_datatable_formulas_are_distinct_from_shared_groups() {
         "editing a structural formula keeps the typed degradation warning"
     );
 }
+
+#[test]
+fn executable_botsheet_round_trip_tests_cover_every_issue_case() {
+    let tests = read("botserver/crates/botsheet/src/storage/xlsx_cell_shared_tests.rs");
+    let storage = read("botserver/crates/botsheet/src/storage/mod.rs");
+    assert!(
+        storage.contains("mod xlsx_cell_shared_tests;"),
+        "the executable shared-formula round-trip tests must be registered"
+    );
+    for test in [
+        "fn literal_edit_refreshes_followers_and_keeps_shared_groups_intact()",
+        "fn replacing_master_splits_group_and_materializes_live_follower()",
+        "fn replacing_follower_splits_group_without_editing_independent_master()",
+        "fn long_group_sentinel_edit_materializes_every_survivor_and_mixed_refs()",
+        "fn array_and_datatable_controls_never_enter_shared_reconciliation()",
+    ] {
+        assert!(tests.contains(test), "missing executable test `{test}`");
+    }
+    for contract in [
+        "produce_xlsx(&sheet)",
+        "xl/worksheets/sheet1.xml",
+        "recalculate_workbook",
+        "import_spreadsheet_bytes(&produced.bytes",
+        "assert!(!xml.contains(r#\"si=\"0\"\"#)",
+        "SENTINEL",
+        "NamedRate",
+        "B$2+$B2+NamedRate",
+        "array",
+        "dataTable",
+        "FormulaStructureLost",
+    ] {
+        assert!(
+            tests.contains(contract),
+            "executable round-trip test missing saved-part assertion `{contract}`"
+        );
+    }
+    let manifest = read("botsampledocs/manifest.json");
+    assert!(
+        manifest.contains("\"id\": \"NEG-XLSX-FOLLOWER-ONLY\"")
+            && manifest.contains("xlsx_shared_follower_only"),
+        "#4253 must add the invalid follower-only control to #4247"
+    );
+}

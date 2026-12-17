@@ -7,7 +7,7 @@
 //! The rewrite is transactional: a part that cannot be parsed fails the save
 //! before any entry is committed, so a workbook is never half-renamed.
 
-use super::xlsx_formula::rename_formula_sheet_refs;
+use super::xlsx_formula::{referenced_local_sheets, rename_formula_sheet_refs};
 use super::xlsx_xml::{
     attr_by_local, is_spreadsheet_tag, xml_escape, xml_unescape, XmlScanner, XmlTag,
 };
@@ -301,4 +301,54 @@ fn rewrite_plain_sheet_attr(
             ));
         }
     }
+}
+
+/// Rejects chart formulas that still name a local worksheet missing from the
+/// workbook after a rename. Cached `numCache`/`strCache` points are ignored: a
+/// stale reference fails even when cached pixels would render plausible data.
+pub(crate) fn validate_chart_sheet_references(
+    entries: &[(String, Vec<u8>)],
+    sheet_names: &[String],
+) -> Result<(), String> {
+    for (name, data) in entries {
+        if part_kind(name) != PartKind::Chart {
+            continue;
+        }
+        let text = std::str::from_utf8(data)
+            .map_err(|_| format!("{name}: chart part is not UTF-8"))?;
+        let mut scanner = XmlScanner::new(text);
+        let mut open_formula: Option<usize> = None;
+        loop {
+            let tag = scanner
+                .next_tag()
+                .map_err(|reason| format!("{name}: unsafe chart XML: {reason}"))?;
+            let Some(tag) = tag else {
+                break;
+            };
+            if tag.local != "f" {
+                continue;
+            }
+            if tag.closing {
+                let Some(start) = open_formula.take() else {
+                    continue;
+                };
+                if start <= tag.start {
+                    let decoded = xml_unescape(&text[start..tag.start]);
+                    for reference in referenced_local_sheets(&decoded) {
+                        let exists = sheet_names
+                            .iter()
+                            .any(|sheet_name| sheet_name.eq_ignore_ascii_case(&reference));
+                        if !exists {
+                            return Err(format!(
+                                "{name}: stale chart reference {reference}! in `{decoded}`: worksheet '{reference}' does not exist"
+                            ));
+                        }
+                    }
+                }
+            } else if !tag.self_closing {
+                open_formula = Some(tag.end);
+            }
+        }
+    }
+    Ok(())
 }

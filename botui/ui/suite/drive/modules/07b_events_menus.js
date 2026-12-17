@@ -34,6 +34,12 @@ function showContextMenu(x, y, path, type, bucket) {
     var copyLinkLabel = window.gbT
         ? window.gbT("app-copy-link", "Copy link")
         : "Copy link";
+    var mppCapable = !isFolder && window.GBProjectMpp &&
+        typeof window.GBProjectMpp.canOpen === "function" &&
+        window.GBProjectMpp.canOpen(path);
+    var mppOpenLabel = window.gbT
+        ? window.gbT("project-import-mpp-action", "Microsoft Project (.mpp)")
+        : "Microsoft Project (.mpp)";
     var hideMenu = "document.getElementById('context-menu').style.display='none';";
     var hasClipboard = clipboardFiles.length > 0;
     var isStarred = (window._starredPaths && window._starredPaths[path]) ||
@@ -43,6 +49,7 @@ function showContextMenu(x, y, path, type, bucket) {
         ? '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.loadFiles(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.open + '<span>Open</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.shareFolder(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.link + '<span>Share folder</span></div>'
         : '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.openFile(\'' + ep + '\', \'' + eb + '\')">' + icons.open + '<span>Open</span></div>'
+        + (mppCapable ? '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.openMicrosoftProjectFromDrive(\'' + ep + '\', \'' + eb + '\')">' + icons.open + '<span>' + escapeHtml(mppOpenLabel) + '</span></div>' : '')
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.previewFile(\'' + ep + '\', \'' + eb + '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg><span>Preview</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.downloadFile(\'' + ep + '\', \'' + eb + '\')">' + icons.download + '<span>Download</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.useInChat(\'' + ep + '\', \'' + eb + '\')">' + icons.chat + '<span>' + useInChatLabel + '</span></div>'

@@ -1,6 +1,14 @@
 //! #3264 — a DOCX patch that cannot be applied never rebuilds the document
 //! from the flattened model: the stored package stays byte-for-byte untouched,
 //! the refusal is typed, and only `allow_regenerate` can replace it.
+//!
+//! #4255 — the cold storage fault matrix extends these refusal guarantees in
+//! `storage_docx_cold_failure_tests.rs` (timeout, denied read, missing package
+//! with source marker, truncated package, stale fingerprint, failed import
+//! persist, interrupted package/fingerprint write) with zero-write assertions.
+//! Retry-once, résumé 7 tables/34 cells, FIN-204 workday header/footer/table
+//! and version-conflict preservation live in `storage_docx_retry_tests.rs` and
+//! `storage_drive_cold_save_tests.rs`.
 use super::test_support::*;
 use super::*;
 

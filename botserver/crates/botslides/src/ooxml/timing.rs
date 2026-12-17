@@ -404,3 +404,46 @@ fn has_ancestor(document: &Document, from: usize, local: &str) -> bool {
     }
     false
 }
+
+#[cfg(test)]
+#[path = "timing_tests.rs"]
+mod timing_tests;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scan_timing_reads_slide_scoped_targets_builds_ranges_and_transitions() {
+        let xml = concat!(
+            "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">",
+            "<p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id=\"5\" name=\"Label\"/>",
+            "<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/>",
+            "<a:ext cx=\"12700\" cy=\"12700\"/></a:xfrm></p:spPr>",
+            "<p:txBody><a:bodyPr/><a:p><a:r><a:t>Alpha</a:t></a:r></a:p></p:txBody></p:sp>",
+            "</p:spTree></p:cSld><p:transition spd=\"slow\" advTm=\"5000\"><p:fade dir=\"out\"/></p:transition>",
+            "<p:timing><p:tnLst><p:par><p:cTn id=\"1\"><p:childTnLst>",
+            "<p:animEffect><p:cBhvr><p:cTn id=\"2\" dur=\"500\"/><p:tgtEl><p:spTgt spid=\"5\">",
+            "<p:txEl><p:pRg st=\"1\" end=\"1\"/></p:txEl></p:spTgt></p:tgtEl></p:cBhvr></p:animEffect>",
+            "<p:cond evt=\"onClick\" delay=\"50\"><p:tn val=\"2\"/></p:cond>",
+            "</p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid=\"5\" grpId=\"0\" build=\"p\"/></p:bldLst></p:timing></p:sld>"
+        );
+        let info = scan_timing(xml);
+        assert_eq!(info.shape_index.get(&5).map(|entry| entry.object_type.as_str()), Some("sp"));
+        assert_eq!(info.targets.iter().copied().collect::<Vec<u32>>(), vec![5u32]);
+        assert_eq!(info.paragraph_ranges.get(&5), Some(&vec![(1u32, 1u32)]));
+        assert_eq!(info.build_order.len(), 1);
+        assert_eq!(
+            info.timing_node_refs.get(&1).map(|refs| refs.iter().copied().collect::<Vec<u32>>()),
+            Some(vec![2u32])
+        );
+        assert!(info.paragraph_edit_forbidden(5));
+        assert_eq!(info.transitions.len(), 1);
+        assert_eq!(info.transitions[0].duration_ms, Some(5000));
+        assert_eq!(info.transitions[0].effect.as_deref(), Some("fade"));
+        let summary = info.dependency_summary(5);
+        assert!(summary.referenced);
+        assert_eq!(summary.build_order, Some(0));
+        assert_eq!(summary.transition_count, 1);
+    }
+}

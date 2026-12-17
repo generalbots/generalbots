@@ -186,7 +186,7 @@ pub async fn rename_worksheet(
     }
     if let (Some(idx), Some(name)) = (req.index, req.name.as_ref()) {
         if idx < sheet.worksheets.len() {
-            sheet.worksheets[idx].name = name.clone();
+            crate::storage::xlsx_rename_model::rename_worksheet_model(&mut sheet, idx, name);
         }
     }
     sheet.updated_at = Utc::now();

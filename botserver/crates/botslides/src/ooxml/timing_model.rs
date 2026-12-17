@@ -101,3 +101,34 @@ pub struct DependencySummary<'a> {
     pub trigger_count: usize,
     pub timing_node_link_count: usize,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_timing_info_has_no_indexed_shapes_or_dependencies() {
+        let info = TimingInfo::default();
+        assert!(info.shape_index.is_empty());
+        assert!(info.effect_targets.is_empty());
+        assert!(info.targets.is_empty());
+        assert!(info.build_order.is_empty());
+        assert!(info.connectors.is_empty());
+        assert!(info.triggers.is_empty());
+        assert!(info.timing_node_refs.is_empty());
+        assert!(info.transitions.is_empty());
+        let summary = DependencySummary {
+            referenced: false,
+            object_type: None,
+            parent_groups: &[],
+            content_signature: None,
+            stacking_order: None,
+            build_order: None,
+            transition_count: 0,
+            trigger_count: 0,
+            timing_node_link_count: 0,
+        };
+        assert!(!summary.referenced);
+        assert!(summary.parent_groups.is_empty());
+    }
+}

@@ -239,6 +239,9 @@ pub fn preview_import(
         )
         .to_string();
         count_row(&mut changes, &kind);
+        let parent_source_uid = incoming_task.parent_id.and_then(|parent| {
+            incoming_task_uid_by_id.get(&parent).copied().flatten()
+        });
         rows.push(RevisionRow {
             entity: "task".to_string(),
             source_uid: uid,
@@ -252,6 +255,11 @@ pub fn preview_import(
             dependency_effects: dependency_fx,
             milestone_effect,
             requires_decision: conflict,
+            parent_source_uid,
+            outline_level: Some(incoming_task.outline_level),
+            is_milestone: incoming_task.is_milestone,
+            start_date: Some(incoming_task.start_date),
+            finish_date: Some(incoming_task.end_date),
         });
     }
 
@@ -299,6 +307,9 @@ pub fn preview_import(
         } else {
             None
         };
+        let parent_source_uid = current_task.parent_id.and_then(|parent| {
+            current_task_uid_by_id.get(&parent).copied().flatten()
+        });
         let kind = "deleted".to_string();
         count_row(&mut changes, &kind);
         rows.push(RevisionRow {
@@ -314,6 +325,11 @@ pub fn preview_import(
             dependency_effects: dependency_fx,
             milestone_effect,
             requires_decision: approved,
+            parent_source_uid,
+            outline_level: Some(current_task.outline_level),
+            is_milestone: current_task.is_milestone,
+            start_date: Some(current_task.start_date),
+            finish_date: Some(current_task.end_date),
         });
     }
 
@@ -330,10 +346,34 @@ pub fn preview_import(
     );
 
     let can_apply_without_decisions = pending_decisions.is_empty();
+    let project_start_date = Some(incoming.project.start_date);
+    let project_finish_date = incoming
+        .project
+        .end_date
+        .or_else(|| incoming.tasks.iter().map(|task| task.end_date).max());
+    let project_start_datetime = incoming
+        .project
+        .settings
+        .project_start_datetime
+        .or_else(|| incoming.tasks.iter().filter_map(|task| task.meta.start_datetime).min());
+    let project_finish_datetime = incoming
+        .project
+        .settings
+        .project_finish_datetime
+        .or_else(|| incoming.tasks.iter().filter_map(|task| task.meta.end_datetime).max());
     ImportPreview {
         target_project_id: current.map(|project| project.id),
         source_plan_id: incoming.project.settings.source_plan_id.clone(),
         source_plan_uid: incoming.project.settings.source_plan_uid,
+        project_name: incoming.project.name.clone(),
+        project_start_date,
+        project_finish_date,
+        project_start_datetime,
+        project_finish_datetime,
+        task_count: incoming.tasks.len(),
+        resource_count: incoming.resources.len(),
+        assignment_count: incoming.assignments.len(),
+        calendar_count: incoming.project.settings.calendars.len(),
         lineage_status,
         lineage_verified,
         already_applied,

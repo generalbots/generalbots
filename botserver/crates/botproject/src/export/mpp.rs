@@ -1,9 +1,7 @@
 //! #4266 — Microsoft Project (.mpp) capability and save-copy contract.
-//!
-//! Reading MPP14 is provided by the compiled binary reader. Native writing is
-//! a separate capability: until a writer has been proven with a Microsoft
-//! Project desktop round trip it stays unavailable and cannot be advertised,
-//! faked with XML, or allowed to overwrite the source plan.
+//! Reading MPP14 uses the compiled binary reader. Native writing stays
+//! unavailable and unadvertised, never faked with XML or by overwriting the
+//! source plan, until a Microsoft Project desktop round trip is proven.
 
 use std::collections::BTreeSet;
 
@@ -12,6 +10,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::mpp_host::*;
+use super::mpp_roundtrip::version_results_json;
 use crate::types::*;
 
 /// Flipped only by a writer build with a recorded desktop round trip.
@@ -81,6 +80,17 @@ impl MppWriteError {
             actions: save_actions(project_id),
         }
     }
+
+    pub fn invalid_native_container(project_id: Uuid) -> Self {
+        Self {
+            error: "not_native_mpp",
+            format: "mpp",
+            read_supported: true,
+            write_supported: MPP_NATIVE_WRITE_VERIFIED,
+            message: "The generated file failed independent OLE/CFB Microsoft Project container verification. A renamed XML or text file, a changed extension alone, or a container without Microsoft Project streams is not accepted as a native .mpp copy. The original file was left untouched; export Project XML instead.",
+            actions: save_actions(project_id),
+        }
+    }
 }
 
 fn save_actions(project_id: Uuid) -> Vec<MppSaveAction> {
@@ -146,6 +156,7 @@ pub fn capabilities_json() -> Value {
                 "read_versions": MPP_SUPPORTED_READ_VERSIONS,
                 "write_versions": MPP_SUPPORTED_WRITE_VERSIONS,
                 "unverified_write_versions": MPP_UNVERIFIED_WRITE_VERSIONS,
+                "version_results": version_results_json(),
                 "host_requirements": host_support_json(),
                 "verification_checks": MPP_DESKTOP_ROUND_TRIP_CHECKS,
                 "verified_round_trips": [],
@@ -174,6 +185,7 @@ pub fn capabilities_json() -> Value {
             "candidates": writer_candidates_json(),
             "host_requirements": host_support_json(),
             "verification_checks": MPP_DESKTOP_ROUND_TRIP_CHECKS,
+            "version_results": version_results_json(),
             "verified_round_trips": []
         },
         "legacy_xml_consumers": {

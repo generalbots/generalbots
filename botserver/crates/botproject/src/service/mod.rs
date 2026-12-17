@@ -97,6 +97,7 @@ impl ProjectService {
 }
 
 mod with_pool;
+mod snapshot_json;
 mod add_dependency;
 mod durable;
 mod project_service;

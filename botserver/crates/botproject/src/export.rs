@@ -11,8 +11,10 @@ use crate::types::*;
 
 pub mod mpp;
 pub mod mpp_host;
+pub mod mpp_roundtrip;
 pub use mpp::*;
 pub use mpp_host::*;
+pub use mpp_roundtrip::*;
 
 /// Map a task dependency type to the MS Project `PredecessorLink` `Type`
 /// integer. See the reverse mapping in [`crate::import`]: 0=FF, 1=FS, 2=SF,

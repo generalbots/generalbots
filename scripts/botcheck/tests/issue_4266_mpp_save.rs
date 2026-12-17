@@ -53,6 +53,27 @@ fn capabilities_and_host_requirements_never_advertise_unverified_write() {
 }
 
 #[test]
+fn round_trip_verification_seam_and_version_results_are_wired() {
+    let mpp = read("botserver/crates/botproject/src/export/mpp.rs");
+    let export = read("botserver/crates/botproject/src/export.rs");
+    let roundtrip = read("botserver/crates/botproject/src/export/mpp_roundtrip.rs");
+    let handler = read("botserver/crates/botproject/src/handlers/export_project.rs");
+
+    assert!(export.contains("pub mod mpp_roundtrip;"));
+    assert!(export.contains("pub use mpp_roundtrip::*;"));
+    assert!(mpp.contains("\"version_results\": version_results_json()"));
+    assert!(roundtrip.contains("pub fn read_native_mpp_independently"));
+    assert!(roundtrip.contains("pub fn compare_mpp_round_trip"));
+    assert!(roundtrip.contains("pub fn verify_mpp_round_trip"));
+    assert!(roundtrip.contains("pub fn deliver_mpp_copy"));
+    assert!(roundtrip.contains("pub fn version_results_json"));
+    assert!(roundtrip.contains("signed_lag"));
+    assert!(roundtrip.contains("custom_fields"));
+    assert!(roundtrip.contains("driving_path"));
+    assert!(handler.contains("read_native_mpp_independently"));
+}
+
+#[test]
 fn native_mpp_save_requires_save_copy_preflight_and_rejects_fake_outputs() {
     let mpp = read("botserver/crates/botproject/src/export/mpp.rs");
     let handler = read("botserver/crates/botproject/src/handlers/export_project.rs");

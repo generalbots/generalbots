@@ -114,6 +114,18 @@ function openComments(path) {
     }
 }
 
+/* #4267 — the Drive entry uses the same shared MPP capability check as the
+ * Project desktop and mobile pickers and opens the preview-before-commit flow. */
+function openMicrosoftProjectFromDrive(path, bucket) {
+    if (!window.GBProjectMpp || typeof window.GBProjectMpp.canOpen !== "function" ||
+        !window.GBProjectMpp.canOpen(path)) {
+        showNotification(driveT("project-import-mpp-unsupported",
+            "Native Microsoft Project (.mpp) files cannot be read here. In Microsoft Project, choose File > Save As > XML, then choose Open again. No project was created."), "error");
+        return;
+    }
+    openFile(path, bucket);
+}
+
 function uploadClipboardFiles(fileList) {
     const files = Array.from(fileList).filter(function(f) { return f && f.size > 0; });
     if (files.length === 0) return;

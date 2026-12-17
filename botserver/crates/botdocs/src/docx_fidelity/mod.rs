@@ -5,6 +5,7 @@
 //! list and floating-object preservation around body patches.
 
 pub mod anchors;
+pub mod display;
 pub mod fields;
 pub mod fingerprint;
 pub mod format;
@@ -18,6 +19,10 @@ pub mod validate;
 
 pub use anchors::{
     snapshot_bookmarks, BookmarkOwnership, BookmarkSnapshot, StoryLocation,
+};
+pub use display::{
+    attach_unsupported_display, is_local_reference, record_unsupported_display,
+    UnsupportedDisplayRecord,
 };
 pub use fields::{
     field_structures_in_part, snapshot_fields, validate_field_structure, FieldKind, FieldSnapshot,
@@ -43,3 +48,13 @@ pub use source::{parse_source_paragraph, Marker, SourceParagraph, SourceRun};
 pub use validate::{
     validate_document_preservation, validate_review_pairing, validate_text_edit_allowed,
 };
+
+#[cfg(test)]
+#[path = "../docx_fidelity_4257_support.rs"]
+mod issue_4257_support;
+#[cfg(test)]
+#[path = "../docx_fidelity_4257_tests.rs"]
+mod issue_4257_tests;
+#[cfg(test)]
+#[path = "../docx_fidelity_4257_patch_tests.rs"]
+mod issue_4257_patch_tests;

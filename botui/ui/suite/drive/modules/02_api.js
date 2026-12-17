@@ -375,6 +375,15 @@ async function openFile(path, bucket) {
             window.WindowManager.openDeepLink("slides", { file: path, bucket: resolvedBucket || "" });
             return;
         }
+        if (app === "project" && window.WindowManager) {
+            window.WindowManager.openDeepLink("project", {
+                drive_bucket: resolvedBucket || "",
+                drive_path: path,
+                bucket: resolvedBucket || "",
+                file: path
+            });
+            return;
+        }
         if (app === "designer" && window.WindowManager) {
             var fileName = path.split("/").pop() || "Script";
             openDriveEditorWindow("designer-" + Date.now(), fileName,

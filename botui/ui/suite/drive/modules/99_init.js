@@ -271,6 +271,7 @@ window.DriveModule = {
     pasteInto: pasteInto,
     askAIOnFile: askAIOnFile,
     openComments: openComments,
+    openMicrosoftProjectFromDrive: openMicrosoftProjectFromDrive,
     restoreTrash: restoreTrash,
     emptyTrash: emptyTrash,
     showVersionHistory: showVersionHistory,

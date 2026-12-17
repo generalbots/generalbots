@@ -57,6 +57,10 @@ mod alignment_tests;
 mod surgery_flow_tests;
 
 #[cfg(test)]
+#[path = "issue_4259_tests.rs"]
+mod issue_4259_tests;
+
+#[cfg(test)]
 #[path = "structure_tests.rs"]
 mod structure_tests;
 
@@ -81,8 +85,32 @@ mod issue_3812_tests;
 mod master_tests;
 
 #[cfg(test)]
+#[path = "issue_4260_tests.rs"]
+mod issue_4260_tests;
+
+#[cfg(test)]
+#[path = "mixed_template_parts.rs"]
+mod mixed_template_parts;
+
+#[cfg(test)]
+#[path = "mixed_template_fixture.rs"]
+mod mixed_template_fixture;
+
+#[cfg(test)]
+#[path = "mixed_template_tests.rs"]
+mod mixed_template_tests;
+
+#[cfg(test)]
+#[path = "mixed_template_save_tests.rs"]
+mod mixed_template_save_tests;
+
+#[cfg(test)]
 #[path = "test_support.rs"]
 mod test_support;
+
+#[cfg(test)]
+#[path = "issue_4259_fixture.rs"]
+mod issue_4259_fixture;
 
 pub use export::export_to_pptx;
 pub use import::{load_pptx, read_pptx_slide_size};

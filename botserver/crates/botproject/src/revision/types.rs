@@ -58,6 +58,19 @@ pub struct RevisionRow {
     pub dependency_effects: Vec<String>,
     pub milestone_effect: Option<String>,
     pub requires_decision: bool,
+    /// #4267 — preview metadata for task rows: source parent UID, outline
+    /// depth, milestone flag and dates so a new-project import can be reviewed
+    /// before anything is committed.
+    #[serde(default)]
+    pub parent_source_uid: Option<i64>,
+    #[serde(default)]
+    pub outline_level: Option<u32>,
+    #[serde(default)]
+    pub is_milestone: bool,
+    #[serde(default)]
+    pub start_date: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub finish_date: Option<chrono::NaiveDate>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -65,6 +78,26 @@ pub struct ImportPreview {
     pub target_project_id: Option<Uuid>,
     pub source_plan_id: Option<String>,
     pub source_plan_uid: Option<i64>,
+    /// #4267 — project-level dates and counts shown before committing either a
+    /// new import or a revision.
+    #[serde(default)]
+    pub project_name: String,
+    #[serde(default)]
+    pub project_start_date: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub project_finish_date: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub project_start_datetime: Option<chrono::NaiveDateTime>,
+    #[serde(default)]
+    pub project_finish_datetime: Option<chrono::NaiveDateTime>,
+    #[serde(default)]
+    pub task_count: usize,
+    #[serde(default)]
+    pub resource_count: usize,
+    #[serde(default)]
+    pub assignment_count: usize,
+    #[serde(default)]
+    pub calendar_count: usize,
     pub lineage_status: LineageStatus,
     pub lineage_verified: bool,
     pub already_applied: bool,

@@ -295,7 +295,8 @@ fn sheet_parts(
     rels: &HashMap<String, super::xlsx_pivots_xml::Relationship>,
 ) -> HashMap<String, SheetRef> {
     let mut sheets = HashMap::new();
-    for (index, (name, rid)) in sheet_entries(workbook).into_iter().enumerate() {
+    let mut worksheet_index = 0usize;
+    for (name, rid) in sheet_entries(workbook) {
         let Some(relationship) = rels.get(&rid) else {
             continue;
         };
@@ -305,7 +306,14 @@ fn sheet_parts(
         let Some(part) = normalize_path("xl", &relationship.target) else {
             continue;
         };
-        sheets.insert(part, SheetRef { index, name });
+        sheets.insert(
+            part,
+            SheetRef {
+                index: worksheet_index,
+                name,
+            },
+        );
+        worksheet_index += 1;
     }
     sheets
 }

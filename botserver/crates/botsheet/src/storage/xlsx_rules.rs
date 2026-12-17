@@ -41,6 +41,8 @@ pub fn extract_validations(
             value2: non_empty(formula2),
             allowed_values,
             list_source,
+            list_expression: None,
+            allow_blank: dv.allow_blank(),
             error_title: non_empty(dv.error_title()),
             error_message: non_empty(dv.error_message()),
             input_title: non_empty(dv.prompt_title()),
@@ -131,19 +133,33 @@ fn dxf_style(style: Option<&umya_spreadsheet::structs::Style>) -> CellStyle {
     let Some(style) = style else {
         return CellStyle::default();
     };
+    // Excel stores a conditional-format fill in either `fgColor` (solid
+    // pattern) or only `bgColor` (the common dxf shape), so accept both.
     let background = style
         .fill()
         .and_then(|f| f.pattern_fill())
-        .and_then(|pf| pf.foreground_color())
-        .map(|c| argb_to_hex(&c.argb_str()))
-        .filter(|c| c != "#FFFFFF");
+        .and_then(|pf| {
+            let foreground = pf
+                .foreground_color()
+                .and_then(color_hex)
+                .filter(|c| c != "#FFFFFF");
+            foreground.or_else(|| {
+                pf.background_color()
+                    .and_then(color_hex)
+                    .filter(|c| c != "#FFFFFF")
+            })
+        });
 
     let font = style.font();
     let color = font
-        .map(|f| argb_to_hex(&f.color().argb_str()))
+        .and_then(|f| color_hex(&f.color()))
         .filter(|c| c != "#000000");
-    let font_family = font.map(|f| f.name().to_string());
-    let font_size = font.map(|f| f.size().round() as u32);
+    let font_family = font
+        .map(|f| f.name().trim().to_string())
+        .filter(|name| !name.is_empty());
+    let font_size = font
+        .map(|f| f.size().round() as u32)
+        .filter(|size| *size > 0);
     let font_weight = font.and_then(|f| {
         if f.bold() {
             Some("bold".to_string())
@@ -189,6 +205,14 @@ fn dxf_style(style: Option<&umya_spreadsheet::structs::Style>) -> CellStyle {
         border,
         ..CellStyle::default()
     }
+}
+
+fn color_hex(color: &umya_spreadsheet::structs::Color) -> Option<String> {
+    let argb = color.argb_str();
+    if argb == "00000000" {
+        return None;
+    }
+    Some(argb_to_hex(&argb))
 }
 
 fn argb_to_hex(argb: &str) -> String {
@@ -253,13 +277,19 @@ fn list_values(validation_type: &str, formula1: &str) -> Option<Vec<String>> {
     literal_list_values(formula1)
 }
 
-/// Parses an A1 range (`A1:B10`) into zero-based (start_row, start_col, end_row, end_col).
+/// Parses an A1 range (`A1`, `A1:B10`) into zero-based
+/// (start_row, start_col, end_row, end_col). Single-cell sqrefs are common on
+/// data validations and conditional formats (#4262).
 fn parse_a1_range(a1: &str) -> Option<(u32, u32, u32, u32)> {
-    let parts: Vec<&str> = a1.split(':').collect();
-    if parts.len() != 2 {
+    let trimmed = a1.trim();
+    if trimmed.is_empty() {
         return None;
     }
-    let (sr, sc) = super::xlsx_layout::parse_cell_ref(parts[0])?;
-    let (er, ec) = super::xlsx_layout::parse_cell_ref(parts[1])?;
-    Some((sr, sc, er, ec))
+    let (first, second) = match trimmed.split_once(':') {
+        Some((start, end)) => (start.trim(), end.trim()),
+        None => (trimmed, trimmed),
+    };
+    let (sr, sc) = super::xlsx_layout::parse_cell_ref(first)?;
+    let (er, ec) = super::xlsx_layout::parse_cell_ref(second)?;
+    Some((sr.min(er), sc.min(ec), sr.max(er), sc.max(ec)))
 }

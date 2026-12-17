@@ -4,13 +4,21 @@
 //! and text offset — not by visible text alone, which is ambiguous for repeated
 //! clauses. This module checks range/reference/revision pairing semantically,
 //! including zero-width comment anchors, and verifies that all comment-related
-//! OPC parts stay reachable through the document relationships.
+//! OPC parts stay reachable through the document relationships. Thread reply
+//! ancestry (`w15:commentEx`, `w15:paraIdParent`, `w15:done`) and durable-id
+//! metadata (`w16cid:durableId`, `w16cex:dateUtc`) are validated by
+//! `review_threads::validate_comment_threads`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::docx_fidelity::source::parse_source_paragraph;
 use crate::docx_fidelity::fingerprint::attr_from_tag;
 use crate::math_omml_scan::next_tag;
+
+#[path = "review_threads.rs"]
+mod review_threads;
+
+pub use review_threads::{comment_threads, validate_comment_threads, CommentThreadNode};
 
 fn local_of(name: &str) -> &str {
     name.rsplit_once(':').map(|(_, local)| local).unwrap_or(name)
@@ -355,5 +363,32 @@ pub(crate) fn validate_comment_parts(
     if !document_ids.is_empty() && !has_relationship_to("word/comments.xml", "comments") {
         return Err("document comment ranges have no comments relationship".to_string());
     }
+    validate_comment_threads(parts)?;
     Ok(())
+}
+
+#[cfg(test)]
+#[path = "review_test_support.rs"]
+mod review_test_support;
+
+#[cfg(test)]
+#[path = "review_behavior_tests.rs"]
+mod behavior_tests;
+
+#[cfg(test)]
+#[path = "review_patch_tests.rs"]
+mod patch_tests;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_width_anchor_is_a_valid_range_until_its_width_changes() {
+        let zero = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:commentRangeStart w:id="0"/><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p></w:body></w:document>"#;
+        assert!(validate_review_pairing(zero).is_ok());
+        let widened = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:commentRangeStart w:id="0"/><w:r><w:t>text</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p></w:body></w:document>"#;
+        let error = validate_comment_range_semantics(zero, widened).err().unwrap_or_default();
+        assert!(error.contains("zero-width anchor changed width"), "{error}");
+    }
 }

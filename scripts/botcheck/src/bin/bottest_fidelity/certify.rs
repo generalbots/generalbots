@@ -613,7 +613,14 @@ fn build_verify_report(manifest_path: &Path, root: &Path, cache: Option<&Path>) 
     for required in [
         "NEG-DOCX-CHANGED-HEADER",
         "NEG-XLSX-WRONG-FORMULA",
+        "NEG-XLSX-FOLLOWER-ONLY",
         "NEG-PPTX-SWAPPED-PICTURES",
+        "NEG-PPTX-WRONG-OWNER-NOTES",
+        "NEG-PPTX-WRONG-OWNER-COMMENTS",
+        "NEG-PPTX-LAYOUT-REDIRECT",
+        "NEG-XLSX-MISSING-CACHE-RELATION",
+        "NEG-XLSX-CHARTSHEET-MISCLASSIFIED",
+        "NEG-DOCX-SWAPPED-FOOTER",
     ] {
         if !negative_ids.iter().any(|id| id == required) {
             errors.push(format!(
@@ -899,6 +906,18 @@ fn run_certify(opts: &CliOpts) -> i32 {
                     "deltas_count".to_string(),
                     Value::Number(serde_json::Number::from(cmp.deltas.len() as u64)),
                 );
+                report.insert(
+                    "owner_relationship_target_diff".to_string(),
+                    cmp.relationship_diff_json(),
+                );
+                report.insert(
+                    "relationship_edges".to_string(),
+                    cmp.relationship_edges_json(),
+                );
+                report.insert(
+                    "object_digests".to_string(),
+                    cmp.object_digests_json(),
+                );
                 if !pin_ok {
                     report.insert(
                         "error".to_string(),
@@ -1139,6 +1158,205 @@ fn xlsx_bytes(formula: &str, cached: &str) -> Vec<u8> {
     bytes_entries(&borrowed)
 }
 
+/// Synthetic shared-formula master+follower workbook for #4253's invalid
+/// follower-only control: `master_present=false` removes D5's `<f>` while
+/// leaving the expressionless E5 follower (`t="shared" si="0"`).
+fn xlsx_shared_bytes(master_present: bool) -> Vec<u8> {
+    let office_rel = format!(
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"
+    );
+    let worksheet_rel = format!(
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"
+    );
+    let workbook = format!(
+        "<workbook xmlns=\"{s}\" xmlns:r=\"{r}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
+        s = S_NS,
+        r = R_NS
+    );
+    let d5 = if master_present {
+        r#"<c r="D5"><f t="shared" si="0" ref="D5:E5">SUM(D2:D4)</f><v>15</v></c>"#
+    } else {
+        r#"<c r="D5"><v>15</v></c>"#
+    };
+    let sheet = format!(
+        concat!(
+            "<worksheet xmlns=\"{s}\"><sheetData>",
+            "<row r=\"2\"><c r=\"D2\"><v>2</v></c></row>",
+            "<row r=\"3\"><c r=\"D3\"><v>5</v></c></row>",
+            "<row r=\"4\"><c r=\"D4\"><v>8</v></c></row>",
+            "<row r=\"5\">{d5}<c r=\"E5\"><f t=\"shared\" si=\"0\"/><v>18</v></c></row>",
+            "</sheetData></worksheet>"
+        ),
+        s = S_NS,
+        d5 = d5
+    );
+    let entries = vec![
+        ("[Content_Types].xml".to_string(), content_types().into_bytes()),
+        (
+            "_rels/.rels".to_string(),
+            rels_xml(&[("rId1", office_rel.as_str(), "xl/workbook.xml")]).into_bytes(),
+        ),
+        ("xl/workbook.xml".to_string(), workbook.into_bytes()),
+        (
+            "xl/_rels/workbook.xml.rels".to_string(),
+            rels_xml(&[("rId1", worksheet_rel.as_str(), "worksheets/sheet1.xml")]).into_bytes(),
+        ),
+        ("xl/worksheets/sheet1.xml".to_string(), sheet.into_bytes()),
+    ];
+    let borrowed: Vec<(&str, Vec<u8>)> = entries
+        .iter()
+        .map(|(name, data)| (name.as_str(), data.clone()))
+        .collect();
+    bytes_entries(&borrowed)
+}
+
+fn pivot_chart_xlsx_bytes(missing_cache: bool, misclassify_chart: bool) -> Vec<u8> {
+    let office_rel = format!(
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"
+    );
+    let worksheet_rel = format!(
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"
+    );
+    let chart_rel_type = if misclassify_chart {
+        worksheet_rel.clone()
+    } else {
+        format!("http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartsheet")
+    };
+    let pivot_cache_rel = format!(
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotCacheDefinition"
+    );
+    let pivot_table_rel = format!(
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotTable"
+    );
+    let pivot_records_rel = format!(
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotCacheRecords"
+    );
+    let drawing_rel = format!(
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing"
+    );
+    let chart_rel = format!(
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart"
+    );
+    let pivot_caches = if missing_cache {
+        String::new()
+    } else {
+        r#"<pivotCaches><pivotCache cacheId="0" r:id="rId3"/></pivotCaches>"#.to_string()
+    };
+    let workbook = format!(
+        concat!(
+            "<workbook xmlns=\"{s}\" xmlns:r=\"{r}\"><sheets>",
+            "<sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/>",
+            "<sheet name=\"Chart2\" sheetId=\"2\" r:id=\"rId2\"/>",
+            "</sheets>{caches}</workbook>"
+        ),
+        s = S_NS,
+        r = R_NS,
+        caches = pivot_caches
+    );
+    let mut workbook_rels = vec![
+        ("rId1".to_string(), worksheet_rel.clone(), "worksheets/sheet1.xml".to_string()),
+        ("rId2".to_string(), chart_rel_type, "chartsheets/sheet1.xml".to_string()),
+    ];
+    if !missing_cache {
+        workbook_rels.push((
+            "rId3".to_string(),
+            pivot_cache_rel,
+            "pivotCache/pivotCacheDefinition1.xml".to_string(),
+        ));
+    }
+    let workbook_rels_refs: Vec<(&str, &str, &str)> = workbook_rels
+        .iter()
+        .map(|(id, kind, target)| (id.as_str(), kind.as_str(), target.as_str()))
+        .collect();
+    let chart_sheet_rel = rels_xml(&[("rId1", drawing_rel.as_str(), "../drawings/drawing1.xml")]);
+    let drawing = concat!(
+        "<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" ",
+        "xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"",
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships\">",
+        "<xdr:absoluteAnchor><xdr:pos x=\"0\" y=\"0\"/><xdr:ext cx=\"0\" cy=\"0\"/>",
+        "<c:chart r:id=\"rId1\"/><xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>"
+    );
+    let entries = vec![
+        ("[Content_Types].xml".to_string(), content_types().into_bytes()),
+        (
+            "_rels/.rels".to_string(),
+            rels_xml(&[("rId1", office_rel.as_str(), "xl/workbook.xml")]).into_bytes(),
+        ),
+        ("xl/workbook.xml".to_string(), workbook.into_bytes()),
+        (
+            "xl/_rels/workbook.xml.rels".to_string(),
+            rels_xml(&workbook_rels_refs).into_bytes(),
+        ),
+        (
+            "xl/worksheets/sheet1.xml".to_string(),
+            format!("<worksheet xmlns=\"{}\"><sheetData/></worksheet>", S_NS).into_bytes(),
+        ),
+        (
+            "xl/worksheets/_rels/sheet1.xml.rels".to_string(),
+            rels_xml(&[("rId1", pivot_table_rel.as_str(), "../pivotTables/pivotTable1.xml")])
+                .into_bytes(),
+        ),
+        (
+            "xl/pivotTables/pivotTable1.xml".to_string(),
+            format!(
+                "<pivotTableDefinition xmlns=\"{}\" name=\"PivotTable1\" cacheId=\"0\"><location ref=\"A3:B5\"/></pivotTableDefinition>",
+                S_NS
+            )
+            .into_bytes(),
+        ),
+        (
+            "xl/pivotCache/pivotCacheDefinition1.xml".to_string(),
+            format!(
+                concat!(
+                    "<pivotCacheDefinition xmlns=\"{}\">",
+                    "<cacheSource type=\"worksheet\"><worksheetSource ref=\"A1:D13\" sheet=\"Sheet1\"/></cacheSource>",
+                    "<cacheFields count=\"1\"><cacheField name=\"Category\"/></cacheFields>",
+                    "</pivotCacheDefinition>"
+                ),
+                S_NS
+            )
+            .into_bytes(),
+        ),
+        (
+            "xl/pivotCache/_rels/pivotCacheDefinition1.xml.rels".to_string(),
+            rels_xml(&[("rId1", pivot_records_rel.as_str(), "pivotCacheRecords1.xml")])
+                .into_bytes(),
+        ),
+        (
+            "xl/pivotCache/pivotCacheRecords1.xml".to_string(),
+            format!("<pivotCacheRecords xmlns=\"{}\" count=\"0\"/>", S_NS).into_bytes(),
+        ),
+        (
+            "xl/chartsheets/sheet1.xml".to_string(),
+            format!(
+                "<chartsheet xmlns=\"{}\" xmlns:r=\"{}\"><drawing r:id=\"rId1\"/></chartsheet>",
+                S_NS, R_NS
+            )
+            .into_bytes(),
+        ),
+        (
+            "xl/chartsheets/_rels/sheet1.xml.rels".to_string(),
+            chart_sheet_rel.into_bytes(),
+        ),
+        ("xl/drawings/drawing1.xml".to_string(), drawing.as_bytes().to_vec()),
+        (
+            "xl/drawings/_rels/drawing1.xml.rels".to_string(),
+            rels_xml(&[("rId1", chart_rel.as_str(), "../charts/chart1.xml")]).into_bytes(),
+        ),
+        (
+            "xl/charts/chart1.xml".to_string(),
+            "<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"/>"
+                .as_bytes()
+                .to_vec(),
+        ),
+    ];
+    let borrowed: Vec<(&str, Vec<u8>)> = entries
+        .iter()
+        .map(|(name, data)| (name.as_str(), data.clone()))
+        .collect();
+    bytes_entries(&borrowed)
+}
+
 fn pptx_bytes(swap: bool) -> Vec<u8> {
     let office_rel = format!(
         "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"
@@ -1205,6 +1423,269 @@ fn pptx_bytes(swap: bool) -> Vec<u8> {
         (
             "ppt/media/image2.jpg".to_string(),
             b"image-two-bytes-synthetic".to_vec(),
+        ),
+    ];
+    let borrowed: Vec<(&str, Vec<u8>)> = entries
+        .iter()
+        .map(|(name, data)| (name.as_str(), data.clone()))
+        .collect();
+    bytes_entries(&borrowed)
+}
+
+fn pptx_owner_bytes(swap_notes: bool, swap_comments: bool) -> Vec<u8> {
+    let office_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
+    let slide_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide";
+    let layout_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout";
+    let image_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
+    let notes_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide";
+    let comments_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments";
+    let authors_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/commentAuthors";
+    let presentation = format!(
+        "<p:presentation xmlns:p=\"{p}\" xmlns:r=\"{r}\"><p:sldIdLst>\
+         <p:sldId id=\"256\" r:id=\"rId1\"/><p:sldId id=\"257\" r:id=\"rId2\"/></p:sldIdLst></p:presentation>",
+        p = P_NS,
+        r = R_NS
+    );
+    let slide = format!(
+        "<p:sld xmlns:p=\"{p}\" xmlns:a=\"{a}\" xmlns:r=\"{r}\"><p:cSld><p:spTree>\
+         <p:sp><p:txBody><a:p><a:r><a:t>Review</a:t></a:r></a:p></p:txBody></p:sp>\
+         </p:spTree></p:cSld></p:sld>",
+        p = P_NS,
+        a = A_NS,
+        r = R_NS
+    );
+    let notes = |text: &str| {
+        format!(
+            "<p:notes xmlns:p=\"{p}\" xmlns:a=\"{a}\"><p:cSld><p:spTree>\
+             <p:sp><p:txBody><a:p><a:r><a:t>{text}</a:t></a:r></a:p></p:txBody></p:sp>\
+             </p:spTree></p:cSld></p:notes>",
+            p = P_NS,
+            a = A_NS
+        )
+    };
+    let comment = |author_id: &str, text: &str| {
+        format!(
+            "<p:cmLst xmlns:p=\"{p}\"><p:cm authorId=\"{author_id}\" dt=\"2026-01-01T00:00:00.000\" idx=\"1\">\
+             <p:pos x=\"10\" y=\"10\"/><p:text>{text}</p:text></p:cm></p:cmLst>",
+            p = P_NS
+        )
+    };
+    let authors = format!(
+        "<p:cmAuthorLst xmlns:p=\"{p}\">\
+         <p:cmAuthor id=\"0\" name=\"Alice\" initials=\"A\"/>\
+         <p:cmAuthor id=\"1\" name=\"Bob\" initials=\"B\"/></p:cmAuthorLst>",
+        p = P_NS
+    );
+    let (notes1, notes2) = if swap_notes {
+        ("../notesSlides/notesSlide2.xml", "../notesSlides/notesSlide1.xml")
+    } else {
+        ("../notesSlides/notesSlide1.xml", "../notesSlides/notesSlide2.xml")
+    };
+    let (comments1, comments2) = if swap_comments {
+        ("../comments/comment2.xml", "../comments/comment1.xml")
+    } else {
+        ("../comments/comment1.xml", "../comments/comment2.xml")
+    };
+    let slide1_rels = rels_xml(&[
+        ("rId1", layout_rel, "../slideLayouts/slideLayout1.xml"),
+        ("rId2", notes_rel, notes1),
+        ("rId3", image_rel, "../media/imageA.png"),
+        ("rId4", comments_rel, comments1),
+    ]);
+    let slide2_rels = rels_xml(&[
+        ("rId1", layout_rel, "../slideLayouts/slideLayout1.xml"),
+        ("rId2", notes_rel, notes2),
+        ("rId3", image_rel, "../media/imageB.png"),
+        ("rId4", comments_rel, comments2),
+    ]);
+    let entries = vec![
+        ("[Content_Types].xml".to_string(), content_types().into_bytes()),
+        (
+            "_rels/.rels".to_string(),
+            rels_xml(&[("rId1", office_rel, "ppt/presentation.xml")]).into_bytes(),
+        ),
+        ("ppt/presentation.xml".to_string(), presentation.into_bytes()),
+        (
+            "ppt/_rels/presentation.xml.rels".to_string(),
+            rels_xml(&[
+                ("rId1", slide_rel, "slides/slide1.xml"),
+                ("rId2", slide_rel, "slides/slide2.xml"),
+                ("rId3", authors_rel, "commentAuthors.xml"),
+            ])
+            .into_bytes(),
+        ),
+        ("ppt/slides/slide1.xml".to_string(), slide.clone().into_bytes()),
+        ("ppt/slides/slide2.xml".to_string(), slide.into_bytes()),
+        (
+            "ppt/slides/_rels/slide1.xml.rels".to_string(),
+            slide1_rels.into_bytes(),
+        ),
+        (
+            "ppt/slides/_rels/slide2.xml.rels".to_string(),
+            slide2_rels.into_bytes(),
+        ),
+        (
+            "ppt/notesSlides/notesSlide1.xml".to_string(),
+            notes("A-only").into_bytes(),
+        ),
+        (
+            "ppt/notesSlides/notesSlide2.xml".to_string(),
+            notes("B-only").into_bytes(),
+        ),
+        (
+            "ppt/comments/comment1.xml".to_string(),
+            comment("0", "A comment").into_bytes(),
+        ),
+        (
+            "ppt/comments/comment2.xml".to_string(),
+            comment("1", "B comment").into_bytes(),
+        ),
+        ("ppt/commentAuthors.xml".to_string(), authors.into_bytes()),
+        (
+            "ppt/slideLayouts/slideLayout1.xml".to_string(),
+            format!("<p:sldLayout xmlns:p=\"{P_NS}\"/>").into_bytes(),
+        ),
+        (
+            "ppt/media/imageA.png".to_string(),
+            b"image-a-bytes-synthetic".to_vec(),
+        ),
+        (
+            "ppt/media/imageB.png".to_string(),
+            b"image-b-bytes-synthetic".to_vec(),
+        ),
+    ];
+    let borrowed: Vec<(&str, Vec<u8>)> = entries
+        .iter()
+        .map(|(name, data)| (name.as_str(), data.clone()))
+        .collect();
+    bytes_entries(&borrowed)
+}
+
+/// Synthetic two-master deck whose two layouts share the display name
+/// "Title Only". Redirecting slide1 to the layout on the other master keeps
+/// the slide XML, text and object counts identical; only the relationship
+/// chain changes (#4247/#4263).
+fn pptx_layout_redirect_bytes(redirect: bool) -> Vec<u8> {
+    let office_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
+    let slide_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide";
+    let master_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster";
+    let layout_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout";
+    let theme_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme";
+    let presentation = format!(
+        "<p:presentation xmlns:p=\"{p}\" xmlns:r=\"{r}\"><p:sldMasterIdLst>\
+         <p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/>\
+         <p:sldMasterId id=\"2147483649\" r:id=\"rId2\"/></p:sldMasterIdLst>\
+         <p:sldIdLst><p:sldId id=\"256\" r:id=\"rId3\"/></p:sldIdLst></p:presentation>",
+        p = P_NS,
+        r = R_NS
+    );
+    let slide = format!(
+        "<p:sld xmlns:p=\"{p}\" xmlns:a=\"{a}\" xmlns:r=\"{r}\"><p:cSld><p:spTree>\
+         <p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Title 1\"/><p:cNvSpPr/>\
+         <p:nvPr><p:ph type=\"title\"/></p:nvPr></p:nvSpPr>\
+         <p:spPr><a:xfrm><a:off x=\"635000\" y=\"381000\"/><a:ext cx=\"10160000\" cy=\"1270000\"/></a:xfrm></p:spPr>\
+         <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Same title</a:t></a:r></a:p></p:txBody></p:sp>\
+         </p:spTree></p:cSld></p:sld>",
+        p = P_NS,
+        a = A_NS,
+        r = R_NS
+    );
+    let layout = |name: &str| {
+        format!(
+            "<p:sldLayout xmlns:p=\"{p}\" xmlns:a=\"{a}\" showMasterSp=\"1\"><p:cSld name=\"{name}\"><p:spTree/></p:cSld></p:sldLayout>",
+            p = P_NS,
+            a = A_NS,
+            name = name
+        )
+    };
+    let master = |name: &str| {
+        format!(
+            "<p:sldMaster xmlns:p=\"{p}\" xmlns:a=\"{a}\"><p:cSld name=\"{name}\"><p:spTree/></p:cSld></p:sldMaster>",
+            p = P_NS,
+            a = A_NS,
+            name = name
+        )
+    };
+    let theme = |name: &str| {
+        format!(
+            "<a:theme xmlns:a=\"{a}\" name=\"{name}\"><a:themeElements/></a:theme>",
+            a = A_NS,
+            name = name
+        )
+    };
+    let slide_layout = if redirect {
+        "../slideLayouts/slideLayout4.xml"
+    } else {
+        "../slideLayouts/slideLayout1.xml"
+    };
+    let entries: Vec<(String, Vec<u8>)> = vec![
+        ("[Content_Types].xml".to_string(), content_types().into_bytes()),
+        (
+            "_rels/.rels".to_string(),
+            rels_xml(&[("rId1", office_rel, "ppt/presentation.xml")]).into_bytes(),
+        ),
+        ("ppt/presentation.xml".to_string(), presentation.into_bytes()),
+        (
+            "ppt/_rels/presentation.xml.rels".to_string(),
+            rels_xml(&[
+                ("rId1", master_rel, "slideMasters/slideMaster1.xml"),
+                ("rId2", master_rel, "slideMasters/slideMaster2.xml"),
+                ("rId3", slide_rel, "slides/slide1.xml"),
+            ])
+            .into_bytes(),
+        ),
+        ("ppt/slides/slide1.xml".to_string(), slide.into_bytes()),
+        (
+            "ppt/slides/_rels/slide1.xml.rels".to_string(),
+            rels_xml(&[("rId1", layout_rel, slide_layout)]).into_bytes(),
+        ),
+        (
+            "ppt/slideLayouts/slideLayout1.xml".to_string(),
+            layout("Title Only").into_bytes(),
+        ),
+        (
+            "ppt/slideLayouts/slideLayout4.xml".to_string(),
+            layout("Title Only").into_bytes(),
+        ),
+        (
+            "ppt/slideLayouts/_rels/slideLayout1.xml.rels".to_string(),
+            rels_xml(&[("rId1", master_rel, "../slideMasters/slideMaster1.xml")]).into_bytes(),
+        ),
+        (
+            "ppt/slideLayouts/_rels/slideLayout4.xml.rels".to_string(),
+            rels_xml(&[("rId1", master_rel, "../slideMasters/slideMaster2.xml")]).into_bytes(),
+        ),
+        (
+            "ppt/slideMasters/slideMaster1.xml".to_string(),
+            master("A Master").into_bytes(),
+        ),
+        (
+            "ppt/slideMasters/slideMaster2.xml".to_string(),
+            master("B Master").into_bytes(),
+        ),
+        (
+            "ppt/slideMasters/_rels/slideMaster1.xml.rels".to_string(),
+            rels_xml(&[
+                ("rId1", layout_rel, "../slideLayouts/slideLayout1.xml"),
+                ("rId2", theme_rel, "../theme/theme1.xml"),
+            ])
+            .into_bytes(),
+        ),
+        (
+            "ppt/slideMasters/_rels/slideMaster2.xml.rels".to_string(),
+            rels_xml(&[
+                ("rId1", layout_rel, "../slideLayouts/slideLayout4.xml"),
+                ("rId2", theme_rel, "../theme/theme2.xml"),
+            ])
+            .into_bytes(),
+        ),
+        (
+            "ppt/theme/theme1.xml".to_string(),
+            theme("Aurora").into_bytes(),
+        ),
+        (
+            "ppt/theme/theme2.xml".to_string(),
+            theme("Ember").into_bytes(),
         ),
     ];
     let borrowed: Vec<(&str, Vec<u8>)> = entries
@@ -1563,6 +2044,25 @@ fn builtin_negative_controls() -> Vec<ControlOutcome> {
         &xlsx_after,
     );
 
+    let follower_expected: Vec<String> = vec![
+        "E5".to_string(),
+        "follower-only".to_string(),
+        "missing master".to_string(),
+        "si=0".to_string(),
+    ];
+    let follower_before = xlsx_shared_bytes(true);
+    let follower_after = xlsx_shared_bytes(false);
+    let follower_control = evaluate_control(
+        "NEG-XLSX-FOLLOWER-ONLY",
+        "synthetic-equivalent",
+        "xlsx",
+        "sheet1.xml D5 shared master removed; E5 becomes follower-only (si=0)",
+        "formula",
+        &follower_expected,
+        &follower_before,
+        &follower_after,
+    );
+
     let picture_expected: Vec<String> = vec![
         "ppt/slides/slide6.xml".to_string(),
         "shape".to_string(),
@@ -1582,7 +2082,105 @@ fn builtin_negative_controls() -> Vec<ControlOutcome> {
         &pptx_after,
     );
 
-    vec![header_control, formula_control, picture_control]
+    let notes_expected: Vec<String> = vec![
+        "ppt/slides/slide1.xml".to_string(),
+        "notesSlide1.xml".to_string(),
+        "notesSlide2.xml".to_string(),
+        "A-only".to_string(),
+        "B-only".to_string(),
+        "Review".to_string(),
+    ];
+    let notes_control = evaluate_control(
+        "NEG-PPTX-WRONG-OWNER-NOTES",
+        "synthetic-equivalent",
+        "pptx",
+        "swap notesSlide owners between two identical Review slides",
+        "ownership",
+        &notes_expected,
+        &pptx_owner_bytes(false, false),
+        &pptx_owner_bytes(true, false),
+    );
+
+    let comments_expected: Vec<String> = vec![
+        "ppt/slides/slide1.xml".to_string(),
+        "comment1.xml".to_string(),
+        "comment2.xml".to_string(),
+        "author=Alice".to_string(),
+        "author=Bob".to_string(),
+        "A comment".to_string(),
+        "B comment".to_string(),
+        "Review".to_string(),
+    ];
+    let comments_control = evaluate_control(
+        "NEG-PPTX-WRONG-OWNER-COMMENTS",
+        "synthetic-equivalent",
+        "pptx",
+        "swap comment owners and authors between two identical Review slides",
+        "ownership",
+        &comments_expected,
+        &pptx_owner_bytes(false, false),
+        &pptx_owner_bytes(false, true),
+    );
+
+    let layout_expected: Vec<String> = vec![
+        "ppt/slides/slide1.xml".to_string(),
+        "relationship".to_string(),
+        "slideLayout1.xml".to_string(),
+        "slideLayout4.xml".to_string(),
+    ];
+    let layout_control = evaluate_control(
+        "NEG-PPTX-LAYOUT-REDIRECT",
+        "synthetic-equivalent",
+        "pptx",
+        "slide1.xml.rels redirect Title Only from slideLayout1 (master A) to slideLayout4 (master B)",
+        "relationship",
+        &layout_expected,
+        &pptx_layout_redirect_bytes(false),
+        &pptx_layout_redirect_bytes(true),
+    );
+
+    let pivot_before = pivot_chart_xlsx_bytes(false, false);
+    let missing_cache_control = evaluate_control(
+        "NEG-XLSX-MISSING-CACHE-RELATION",
+        "synthetic-equivalent",
+        "xlsx",
+        "remove workbook pivotCache relationship for cacheId 0",
+        "pivot_cache",
+        &[
+            "missing cache relationship".to_string(),
+            "pivotTable1.xml".to_string(),
+            "cacheId=0".to_string(),
+        ],
+        &pivot_before,
+        &pivot_chart_xlsx_bytes(true, false),
+    );
+    let chartsheet_control = evaluate_control(
+        "NEG-XLSX-CHARTSHEET-MISCLASSIFIED",
+        "synthetic-equivalent",
+        "xlsx",
+        "workbook relationship rId2 /chartsheet -> /worksheet for Chart2",
+        "chartsheet",
+        &[
+            "chart-sheet misclassification".to_string(),
+            "Chart2".to_string(),
+            "xl/chartsheets/sheet1.xml".to_string(),
+            "worksheet".to_string(),
+        ],
+        &pivot_before,
+        &pivot_chart_xlsx_bytes(false, true),
+    );
+
+    vec![
+        header_control,
+        formula_control,
+        follower_control,
+        picture_control,
+        notes_control,
+        comments_control,
+        layout_control,
+        missing_cache_control,
+        chartsheet_control,
+    ]
 }
 
 fn harmless_controls() -> Vec<(String, bool, String)> {
@@ -1688,6 +2286,18 @@ fn load_manifest_controls(
             )
         } else if get_str(&mutation, "kind") == "swap_relationship_targets" {
             format!("{} swap targets", get_str(&mutation, "part"))
+        } else if get_str(&mutation, "kind") == "swap_slide_owner_targets" {
+            format!(
+                "swap {} ownership between slide1.xml and slide2.xml",
+                get_str(&mutation, "relation")
+            )
+        } else if get_str(&mutation, "kind") == "xlsx_shared_follower_only" {
+            format!(
+                "{} cell {} follower-only without master si={}",
+                get_str(&mutation, "part"),
+                get_str(&mutation, "cell"),
+                get_str(&mutation, "si")
+            )
         } else {
             get_str(&mutation, "kind").to_string()
         };
@@ -1788,18 +2398,52 @@ fn load_manifest_controls(
                 }),
             }
         } else {
-            out.push(ControlOutcome {
-                id: id.clone(),
-                source: "missing-local-fixture".to_string(),
-                format,
-                mutation: mutation_desc,
-                expected_category,
-                rejected: false,
-                category_ok: false,
-                diagnostics_ok: false,
-                deltas: Vec::new(),
-                diagnostic: format!("missing fixture: {} has no source.local_path", id),
-            });
+            // Fallback controls are pinned to the #4244 archive. When the
+            // archive is not cached locally, run the equivalent synthetic
+            // mutation so the semantic gate is still executable offline and
+            // report that source explicitly.
+            let id_match = id.as_str();
+            let synthetic = match id_match {
+                "NEG-DOCX-CHANGED-HEADER" => Some((docx_bytes("FIN-204 Fee review", "w", "rId1"), docx_bytes("FIN-999 Fee review", "w", "rId1"))),
+                "NEG-XLSX-WRONG-FORMULA" => Some((xlsx_bytes("D7-E7", "0"), xlsx_bytes("D7+E7", "0"))),
+                "NEG-XLSX-FOLLOWER-ONLY" => Some((xlsx_shared_bytes(true), xlsx_shared_bytes(false))),
+                "NEG-PPTX-WRONG-OWNER-NOTES" => Some((pptx_owner_bytes(false, false), pptx_owner_bytes(true, false))),
+                "NEG-PPTX-WRONG-OWNER-COMMENTS" => Some((pptx_owner_bytes(false, false), pptx_owner_bytes(false, true))),
+                "NEG-PPTX-LAYOUT-REDIRECT" => Some((pptx_layout_redirect_bytes(false), pptx_layout_redirect_bytes(true))),
+                "NEG-XLSX-MISSING-CACHE-RELATION" => Some((
+                    pivot_chart_xlsx_bytes(false, false),
+                    pivot_chart_xlsx_bytes(true, false),
+                )),
+                "NEG-XLSX-CHARTSHEET-MISCLASSIFIED" => Some((
+                    pivot_chart_xlsx_bytes(false, false),
+                    pivot_chart_xlsx_bytes(false, true),
+                )),
+                _ => None,
+            };
+            match synthetic {
+                Some((before, after)) => out.push(evaluate_control(
+                    &id,
+                    "synthetic-equivalent (workday fallback not cached locally)",
+                    &format,
+                    &mutation_desc,
+                    &expected_category,
+                    &must_include,
+                    &before,
+                    &after,
+                )),
+                None => out.push(ControlOutcome {
+                    id,
+                    source: "missing-local-fixture".to_string(),
+                    format,
+                    mutation: mutation_desc,
+                    expected_category,
+                    rejected: false,
+                    category_ok: false,
+                    diagnostics_ok: false,
+                    deltas: Vec::new(),
+                    diagnostic: "no local fixture and no synthetic equivalent".to_string(),
+                }),
+            }
         }
     }
     Ok(out)
@@ -1823,7 +2467,7 @@ fn run_negative_controls(opts: &CliOpts) -> i32 {
         }
     };
     let harmless = harmless_controls();
-    let required_controls = if opts.case_filter.is_some() { 1 } else { 3 };
+    let required_controls = if opts.case_filter.is_some() { 1 } else { 7 };
     let controls_ok = controls.len() >= required_controls && controls.iter().all(|c| c.passed());
     let harmless_ok = harmless.iter().all(|(_, ok, _)| *ok);
     let ok = controls_ok && harmless_ok;

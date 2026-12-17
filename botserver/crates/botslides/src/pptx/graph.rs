@@ -368,3 +368,36 @@ fn push_graph_refs(element: &Element, refs: &mut Vec<String>) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "graph_tests.rs"]
+mod graph_tests;
+
+#[cfg(test)]
+mod tests {
+    use super::graphic_frames;
+
+    #[test]
+    fn graphic_frames_classify_chart_and_diagram_children() {
+        let slide = concat!(
+            "<p:sld><p:cSld><p:spTree>",
+            "<p:graphicFrame><p:xfrm/><a:graphic><a:graphicData>",
+            "<c:chart r:id=\"rIdChart\"/></a:graphicData></a:graphic></p:graphicFrame>",
+            "<p:graphicFrame><p:xfrm/><a:graphic><a:graphicData>",
+            "<dgm:relIds r:dm=\"rIdData\" r:lo=\"rIdLayout\"/>",
+            "</a:graphicData></a:graphic></p:graphicFrame>",
+            "<p:graphicFrame><p:xfrm/><a:graphic><a:graphicData>",
+            "<a:tbl/></a:graphicData></a:graphic></p:graphicFrame>",
+            "</p:spTree></p:cSld></p:sld>"
+        );
+        let frames = graphic_frames(slide);
+        assert_eq!(frames.len(), 2, "tables are not native graph frames");
+        assert_eq!(frames[0].1, "chart");
+        assert_eq!(frames[0].2, vec!["rIdChart".to_string()]);
+        assert_eq!(frames[1].1, "diagram");
+        assert_eq!(
+            frames[1].2,
+            vec!["rIdData".to_string(), "rIdLayout".to_string()]
+        );
+    }
+}
