@@ -116,8 +116,8 @@ fn docs_ai_result_static_guards_keep_surfaces_distinct() {
     let toolbar = read(TOOLBAR);
     let panel = read(PANEL);
     let module = suite(MODULE);
-    require_match(&toolbar, r#"hx-target="#ai-result-modal""#, "modal form target");
-    require_match(&panel, r#"hx-target="#ai-result-panel""#, "sidebar form target");
+    require_match(&toolbar, r##"hx-target="#ai-result-modal""##, "modal form target");
+    require_match(&panel, r##"hx-target="#ai-result-panel""##, "sidebar form target");
     require_absent(
         &module,
         r#"getElementById\("ai-result-panel"\)"#,
