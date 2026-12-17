@@ -143,6 +143,16 @@
     font-variant-numeric: tabular-nums;
 }
 
+.billing-reverse-payment {
+    align-self: flex-start;
+    margin-top: 4px;
+}
+
+.billing-reverse-payment:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
 .billing-balance-payment-meta,
 .billing-balance-empty {
     color: var(--id-muted);

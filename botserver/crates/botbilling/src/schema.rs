@@ -46,7 +46,8 @@ pub use botschema::billing_grace_periods;
 // #4389 credit review decisions/discrepancies.
 pub use botschema::{
     billing_credit_discrepancies, billing_credit_reviews, billing_invoice_operations,
-    billing_payment_allocations, billing_payment_reversals,
+    billing_payment_allocations, billing_payment_duplicate_audit, billing_payment_operations,
+    billing_payment_reversals, billing_receipt_traces,
 };
 
 // The `allow_tables_to_appear_in_same_query!` list moved to `botschema::billing`:

@@ -295,6 +295,8 @@ pub fn configure_billing_api_routes() -> Router<Arc<BillingApiState>> {
         .route("/api/billing/invoices/:id/void", put(void_invoice))
         .route("/api/billing/payments", get(list_payments).post(record_payment))
         .route("/api/billing/payments/:id", get(get_payment))
+        .route("/api/billing/payments/:id/trace", get(get_payment_trace))
+        .route("/api/billing/payments/:id/reverse", post(reverse_payment))
         .route("/api/billing/quotes", get(list_quotes).post(create_quote))
         .route("/api/billing/quotes/:id", get(get_quote).delete(delete_quote))
         .route("/api/billing/quotes/:id/accept", put(accept_quote))

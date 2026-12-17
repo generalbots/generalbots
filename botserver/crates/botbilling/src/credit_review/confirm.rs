@@ -13,18 +13,21 @@ use uuid::Uuid;
 
 use crate::api::BillingApiState;
 use crate::api_models::{generate_payment_number, BillingPayment};
+use crate::payment_posting::{
+    commit_new_payment_allocation, link_existing_allocation, ExistingPaymentAllocation,
+    NewPaymentAllocation,
+};
 use crate::receipt_core::{preview_allocation, ConfirmationEffect, ReviewError};
-use crate::schema::{billing_invoices, billing_payments};
+use crate::receipt_trace::{append_trace, ensure_schema as ensure_trace_schema, ReceiptTraceInput};
 
 use super::model::{
     account_allowed, bd_from_minor, credit_from_row, credit_revision, err, existing_payments,
-    invoice_to_core, minor_from_bd, request_fingerprint, reviewer_from_headers,
-    safe_payer_reference, IdRow,
+    invoice_to_core, minor_from_bd, request_fingerprint, safe_payer_reference, IdRow,
 };
 use super::queries::{self, load_allocations_for_source};
 use super::review_store::{
-    insert_allocation, insert_review, invoice_revision_matches, nonempty_reason, parse_credit_id,
-    stored_response, DecisionError, ReviewInsert,
+    insert_review, invoice_revision_matches, nonempty_reason, parse_credit_id, stored_response,
+    DecisionError, ReviewInsert,
 };
 
 pub(crate) async fn confirm(
@@ -36,9 +39,21 @@ pub(crate) async fn confirm(
     let mut conn = state.pool.get().map_err(|error| {
         err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {error}"))
     })?;
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| crate::get_bot_context(&state.pool, &state.get_default_bot));
-    let reviewer = reviewer_from_headers(&headers);
+    ensure_trace_schema(&mut conn).map_err(|error| {
+        err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Trace schema error: {error}"),
+        )
+    })?;
+    let context = crate::payment_posting::resolve_posting_context(
+        &headers,
+        &mut conn,
+        &state.pool,
+        &state.get_default_bot,
+    )
+    .map_err(|error| error.into_http())?;
+    let branch_id = context.branch_id;
+    let reviewer = context.actor;
     let credit_id = parse_credit_id(&req.credit_id).map_err(DecisionError::into_http)?;
     let idempotency_key = req.idempotency_key.trim();
     if idempotency_key.is_empty() {
@@ -123,6 +138,8 @@ pub(crate) async fn confirm(
             let old_paid = invoice.amount_paid.clone();
             let old_due = invoice.amount_due.clone();
             let allocation_id = Uuid::new_v4();
+            let credit_source = credit_id.to_string();
+            let allocation_identity = format!("bank_credit:{credit_id}");
             let (payment_id, effect, updated_invoice, after_due_minor) = match &preview.effect {
                 ConfirmationEffect::LinkExistingEvidence { payment_id } => {
                     let payment_uuid = Uuid::parse_str(payment_id).map_err(|_| {
@@ -170,21 +187,26 @@ pub(crate) async fn confirm(
                             ReviewError::AlreadyAllocated.to_string(),
                         ));
                     }
-                    insert_allocation(
+                    link_existing_allocation(
                         tx,
-                        allocation_id,
-                        branch_id,
-                        invoice_id,
-                        payment_uuid,
-                        credit_id,
-                        &amount_bd,
-                        &invoice.currency,
-                        &reviewer,
-                        &reason,
-                        &old_paid,
-                        &old_paid,
-                        &old_due,
-                        &old_due,
+                        ExistingPaymentAllocation {
+                            branch_id,
+                            invoice_id,
+                            payment_id: payment_uuid,
+                            allocation_id,
+                            allocation_identity: &allocation_identity,
+                            source_type: "bank_credit",
+                            source_transaction_id: Some(&credit_source),
+                            amount: &amount_bd,
+                            currency: &invoice.currency,
+                            actor: &reviewer,
+                            reason: &reason,
+                            old_amount_paid: &old_paid,
+                            new_amount_paid: &old_paid,
+                            old_amount_due: &old_due,
+                            new_amount_due: &old_due,
+                            now,
+                        },
                     )?;
                     (
                         payment_uuid,
@@ -193,11 +215,7 @@ pub(crate) async fn confirm(
                         minor_from_bd(&old_due),
                     )
                 }
-                ConfirmationEffect::PostNewPayment {
-                    invoice_new_paid_minor,
-                    invoice_new_due_minor,
-                    ..
-                } => {
+                ConfirmationEffect::PostNewPayment { .. } => {
                     let payment_uuid = Uuid::new_v4();
                     let payment = BillingPayment {
                         id: payment_uuid,
@@ -219,72 +237,97 @@ pub(crate) async fn confirm(
                         created_at: now,
                         branch_id,
                     };
-                    diesel::insert_into(billing_payments::table)
-                        .values(&payment)
-                        .execute(tx)?;
-                    let new_paid = old_paid.clone() + amount_bd.clone();
-                    let new_due = old_due.clone() - amount_bd.clone();
-                    let new_status = if *invoice_new_due_minor <= 0 {
-                        "paid"
-                    } else if *invoice_new_paid_minor > 0 {
-                        "partial"
-                    } else {
-                        invoice.status.as_str()
-                    };
-                    let paid_at = if new_status == "paid" {
-                        Some(now)
-                    } else {
-                        invoice.paid_at.clone()
-                    };
-                    diesel::update(
-                        billing_invoices::table
-                            .filter(billing_invoices::id.eq(invoice_id))
-                            .filter(billing_invoices::branch_id.eq(branch_id)),
-                    )
-                    .set((
-                        billing_invoices::amount_paid.eq(new_paid.clone()),
-                        billing_invoices::amount_due.eq(new_due.clone()),
-                        billing_invoices::status.eq(new_status.to_string()),
-                        billing_invoices::paid_at.eq(paid_at),
-                        billing_invoices::updated_at.eq(now),
-                    ))
-                    .execute(tx)?;
-                    insert_allocation(
+                    let committed = commit_new_payment_allocation(
                         tx,
-                        allocation_id,
-                        branch_id,
-                        invoice_id,
-                        payment_uuid,
-                        credit_id,
-                        &amount_bd,
-                        &invoice.currency,
-                        &reviewer,
-                        &reason,
-                        &old_paid,
-                        &new_paid,
-                        &old_due,
-                        &new_due,
+                        NewPaymentAllocation {
+                            branch_id,
+                            invoice: &invoice,
+                            payment: &payment,
+                            allocation_id,
+                            allocation_identity: &allocation_identity,
+                            source_type: "bank_credit",
+                            source_transaction_id: Some(&credit_source),
+                            amount: &amount_bd,
+                            currency: &invoice.currency,
+                            actor: &reviewer,
+                            reason: &reason,
+                            now,
+                        },
                     )?;
-                    let mut updated = invoice.clone();
-                    updated.amount_paid = new_paid;
-                    updated.amount_due = new_due;
-                    updated.status = new_status.to_string();
-                    updated.paid_at = paid_at;
-                    updated.updated_at = now;
                     (
                         payment_uuid,
                         "new_payment",
-                        updated,
-                        *invoice_new_due_minor,
+                        committed.updated_invoice,
+                        minor_from_bd(&committed.after_due),
                     )
                 }
             };
+            let trace_id = Uuid::new_v4();
+            let consent_connection_id =
+                queries::active_connection_for_credit(tx, branch_id, invoice.bot_id)?;
+            let account_masked =
+                super::model::mask_account(credit_row.account_bank.as_deref(), credit_row.account_number.as_deref());
+            let after_due_bd = bd_from_minor(after_due_minor);
+            let booking_date = Some(credit_row.booked_at.date_naive());
+            let payment_date = Some(now.date_naive());
+            let invoice_date = Some(invoice.issue_date);
+            let trace_metadata = json!({
+                "credit_id": credit_id,
+                "allocation_id": allocation_id,
+                "payment_id": payment_id,
+                "effect": effect,
+                "has_source_reference": credit_row.external_reference.is_some(),
+            });
+            let operation_id = format!("credit-review:{idempotency_key}");
+            append_trace(
+                tx,
+                &ReceiptTraceInput {
+                    id: trace_id,
+                    org_id: invoice.org_id,
+                    branch_id,
+                    bot_id: Some(invoice.bot_id),
+                    operation_id: &operation_id,
+                    event_type: if effect == "linked_existing_evidence" {
+                        "receipt.evidence_linked"
+                    } else {
+                        "receipt.confirmed"
+                    },
+                    actor: reviewer.as_str(),
+                    source: "bank_credit_review",
+                    reason: Some(reason.as_str()),
+                    receipt_id: payment_id,
+                    payment_id: Some(payment_id),
+                    invoice_id: Some(invoice_id),
+                    source_transaction_id: Some(credit_id),
+                    import_run_id: None,
+                    consent_connection_id,
+                    account_masked: Some(account_masked.as_str()),
+                    reviewer_id: Some(reviewer.as_str()),
+                    reviewer_decision: Some("confirmed"),
+                    reviewed_at: Some(now),
+                    amount: &amount_bd,
+                    currency: invoice.currency.as_str(),
+                    before_amount: Some(&old_due),
+                    after_amount: Some(&after_due_bd),
+                    booking_date,
+                    payment_date,
+                    invoice_date,
+                    reversal_of_payment_id: None,
+                    erp_entry_id: None,
+                    erp_account_code: None,
+                    erp_journal_id: None,
+                    erp_posting_path: None,
+                    metadata: &trace_metadata,
+                },
+            )?;
             let response = json!({
                 "status": "confirmed",
                 "action": "confirm",
                 "credit_id": credit_id,
                 "allocation_id": allocation_id,
                 "payment_id": payment_id,
+                "trace_id": trace_id,
+                "erp_projection": "unposted_unmapped",
                 "effect": effect,
                 "invoice": updated_invoice,
                 "before_due_minor": minor_from_bd(&old_due),
@@ -293,7 +336,6 @@ pub(crate) async fn confirm(
                 "reason": reason,
                 "decided_at": now,
             });
-            let after_due_bd = bd_from_minor(after_due_minor);
             insert_review(
                 tx,
                 ReviewInsert {

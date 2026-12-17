@@ -1,5 +1,6 @@
 <!-- Payment Form - Billing Partial -->
 <form class="invoice-form" hx-post="/api/billing/payments" hx-target="#payments-table-body" hx-swap="innerHTML" hx-on:htmx:after-request="if(event.detail.elt===this && event.detail.successful) closeBillingModal()">
+    <input type="hidden" name="operation_key" value="">
     <div class="invoice-form-header">
         <h2 class="invoice-form-title" data-i18n="billing-record-payment">Record Payment</h2>
         <button type="button" class="form-close" onclick="closeBillingModal()" data-i18n-title="action-close" data-i18n-aria-label="action-close">
@@ -37,7 +38,7 @@
             </div>
             <div class="form-group">
                 <label class="form-label" data-i18n="billing-amount">Amount *</label>
-                <input type="number" name="amount" class="form-input" required data-i18n-placeholder="billing-placeholder-amount" min="0" step="0.01">
+                <input type="number" name="amount" class="form-input" required data-i18n-placeholder="billing-placeholder-amount" min="0.01" step="0.01">
             </div>
         </div>
         <div class="form-row">
@@ -87,6 +88,17 @@
         const n = Number(value);
         if (!Number.isFinite(n)) return 0;
         return Math.round(n * 100);
+    }
+
+    var operationKey = document.querySelector('input[name="operation_key"]');
+    if (operationKey && !operationKey.value) {
+        try {
+            operationKey.value = window.crypto && typeof window.crypto.randomUUID === "function"
+                ? "payment-form-" + window.crypto.randomUUID()
+                : "payment-form-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+        } catch (error) {
+            operationKey.value = "payment-form-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+        }
     }
 
     // Update invoice info when selection changes

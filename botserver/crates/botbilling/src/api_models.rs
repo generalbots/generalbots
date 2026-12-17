@@ -220,7 +220,13 @@ pub struct RecordPaymentRequest {
     pub amount: f64,
     #[serde(default, alias = "method")]
     pub payment_method: Option<String>,
-    #[serde(default, alias = "reference")]
+    #[serde(
+        default,
+        alias = "reference",
+        alias = "source",
+        alias = "source_transaction_id",
+        alias = "source_reference"
+    )]
     pub payment_reference: Option<String>,
     #[serde(default)]
     pub payer_name: Option<String>,
@@ -228,11 +234,11 @@ pub struct RecordPaymentRequest {
     pub payer_email: Option<String>,
     #[serde(default)]
     pub notes: Option<String>,
-    #[serde(default, alias = "idempotency_key")]
+    #[serde(default, alias = "idempotency_key", alias = "key")]
     pub operation_key: Option<String>,
     #[serde(default)]
     pub currency: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "invoice_revision", alias = "expected_revision")]
     pub expected_invoice_revision: Option<String>,
     #[serde(default)]
     pub reason: Option<String>,

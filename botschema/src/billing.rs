@@ -25,7 +25,8 @@ pub use catalog::{
 };
 pub use integrity::{
     billing_credit_discrepancies, billing_credit_reviews, billing_invoice_operations,
-    billing_payment_allocations, billing_payment_reversals,
+    billing_payment_allocations, billing_payment_duplicate_audit, billing_payment_operations,
+    billing_payment_reversals, billing_receipt_traces,
 };
 pub use inventory::{inventory_movements, product_variants};
 pub use invoices::{billing_invoice_items, billing_invoices};

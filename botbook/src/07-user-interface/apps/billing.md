@@ -72,6 +72,22 @@ Record and track incoming payments:
 - **Amount** - Payment amount
 - **Method** - Payment method used
 
+Recording a payment against an invoice is one transaction on the server: the
+invoice row is locked, the payment, allocation and invoice balance move
+together, and the response is stored under the submission's operation key. An
+identical retry returns the committed receipt; reusing the key or an external
+reference with another invoice, amount or currency is refused. Zero, negative,
+non-cent, foreign-currency, wrong-branch and voided-invoice requests make no
+financial changes, and excess allocations are declined after rereading the
+locked balance. Unallocated payments keep their separate workflow.
+
+The balance panel sends the operation key and the invoice revision it showed.
+When the server answers with a stale revision, the panel refreshes the balance,
+shows the new amount and requires a new confirmation instead of reporting
+success. Each applied payment can be reversed from the payment history; the
+reversal restores the invoice balance, marks the payment and allocation as
+reversed, and keeps a linked `billing_payment_reversals` audit record.
+
 ### Payment Methods
 
 | Method | Description |
@@ -160,7 +176,8 @@ Real-time financial metrics:
 | `/api/billing/invoices/:id/credit-review/discrepancies/:discrepancy_id/resolve` | POST | Record a correction decision |
 | `/api/billing/invoices/export` | GET | Export invoices |
 | `/api/billing/payments` | GET | List payments |
-| `/api/billing/payments` | POST | Record new payment |
+| `/api/billing/payments` | POST | Record new payment atomically with an operation key |
+| `/api/billing/payments/:id/reverse` | POST | Reverse a payment and restore the invoice balance |
 | `/api/billing/quotes` | GET | List quotes |
 | `/api/billing/quotes` | POST | Create new quote |
 | `/api/billing/quotes/:id/accept` | POST | Convert quote to invoice |
@@ -256,6 +273,13 @@ Available in Analytics:
 | **Aging Report** | Overdue invoices by age |
 | **Payment History** | Payments received over time |
 | **Monthly Revenue** | Month-over-month comparison |
+| **Receipt trace** | Confirmed receipts linked to bank credit review, payment, invoice and ERP projection |
+
+Payments, invoice balances and the receipt trace distinguish received, applied,
+outstanding, unresolved and reversed amounts in words. Imported bank deposits,
+pending credits and dismissed candidates never count as confirmed collections.
+A receipt without a supported ERP mapping stays explicitly unposted; no synthetic
+ERP entry is created.
 
 ---
 
