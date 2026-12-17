@@ -120,7 +120,6 @@ fn about_summary_unknown_values_retry_and_locales_contract() {
         "about-summary-title",
         "about-version-unavailable-short",
         "about-summary-build",
-        "about-commit",
         "about-summary-edition",
         "about-update-channel",
         "about-update-channel-stable",
@@ -152,6 +151,7 @@ fn about_summary_unknown_values_retry_and_locales_contract() {
             );
         }
         let system = read(&format!("botlib/locales/{locale}/suite-system.ftl"));
+        has(&system, "about-commit =", &format!("{locale} suite-system catalog"));
         has(
             &system,
             "about-version =",

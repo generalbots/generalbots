@@ -24,7 +24,11 @@ fn unsupported_calendar_write_is_not_exposed_or_sent() {
         assert!(!html.contains(dead_entry), "the UI still exposes {dead_entry}");
         assert!(!js.contains(dead_entry), "the client still handles {dead_entry}");
     }
-    assert!(!js.contains("/api/o365/calendar"), "the client must not POST to the GET-only calendar route");
+    // The calendar tab must still load its events. Only a read without
+    // request options is allowed, and no other call site may use this route.
+    let read_call = "apiCall('/api/o365/calendar')";
+    assert!(js.contains(read_call), "calendar must still load events");
+    assert_eq!(js.matches("/api/o365/calendar").count(), 1, "unexpected calendar request");
 
     for locale in ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"] {
         let catalog = read(&format!("botlib/locales/{locale}/apps.ftl"));
