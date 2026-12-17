@@ -28,7 +28,7 @@
 <div id="vibeRunDockHost"></div>
 
 <!-- #1190 animated execution overlay: shown while a run is executing. -->
-<div id="vibeExecOverlay" class="vibe-exec-overlay hidden" style="display:none">
+<div id="vibeExecOverlay" class="vibe-exec-overlay hidden" style="display:none" role="status" aria-live="polite" aria-hidden="true">
 <div class="vibe-exec-ring"></div>
 <span class="vibe-exec-label" data-i18n="vibe-agent-executing">AGENT EXECUTING…</span>
 </div>
@@ -338,7 +338,7 @@
     }
     source.forEach(function (original) {
       var text = label(original);
-      if (!text) return;
+      if (!text || original.hidden) return;
       var item = document.createElement("button");
       item.type = "button";
       item.setAttribute("role", "menuitem");

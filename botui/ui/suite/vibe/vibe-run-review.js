@@ -12,7 +12,44 @@
   var reviewBranch = "";
   var reviewGeneration = 0;
   var reviewTimer = null;
+  var reviewRoot = null;
+  var reviewProjectTimer = null;
+  var reviewOutputTimer = null;
+  var reviewTickTimer = null;
   var lastCollapseFocus = null;
+  function newestRunDock() {
+    var roots = Array.prototype.slice.call(document.querySelectorAll("#vibeRunDock"));
+    for (var i = roots.length - 1; i >= 0; i--) {
+      var win = roots[i].closest(".window-element-glass, .window-element");
+      if (!win || !win.classList.contains("closing")) return roots[i];
+    }
+    return null;
+  }
+  function activeRoot() {
+    if (reviewRoot && reviewRoot.isConnected) {
+      var win = reviewRoot.closest(".window-element-glass, .window-element");
+      if (!win || !win.classList.contains("closing")) return reviewRoot;
+    }
+    var fresh = newestRunDock();
+    if (fresh) reviewRoot = fresh;
+    else reviewRoot = null;
+    return reviewRoot;
+  }
+  function byId(id) {
+    var root = activeRoot();
+    return root ? root.querySelector("#" + id) : null;
+  }
+  function clearReviewView() {
+    var before = byId("vibeReviewBefore");
+    var after = byId("vibeReviewAfter");
+    if (before) before.textContent = "";
+    if (after) after.textContent = "";
+    var empty = byId("vibeReviewEmpty");
+    if (empty) empty.hidden = true;
+    reviewRows = [];
+    reviewChanges = [];
+    reviewCurrent = -1;
+  }
   function applyParams(text, params) {
     if (!params) return String(text == null ? "" : text);
     return Object.keys(params).reduce(function (out, name) {
@@ -20,8 +57,7 @@
       return out.replace(pattern, function () { return String(params[name] == null ? "" : params[name]); });
     }, String(text == null ? "" : text));
   }
-  function t(key, fallback, params) {
-    var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
+  function t(key, fallback, params) {    var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
     if (value == null) value = fallback == null ? key : fallback;
     return applyParams(value, params);
   }
@@ -54,7 +90,7 @@
     });
   }
   function status(message, isError) {
-    var node = document.getElementById("vibeReviewStatus");
+    var node = byId("vibeReviewStatus");
     if (!node) return;
     node.textContent = message || "";
     node.dataset.state = isError ? "error" : "";
@@ -97,8 +133,8 @@
     return rows;
   }
   function paintReview() {
-    var before = document.getElementById("vibeReviewBefore");
-    var after = document.getElementById("vibeReviewAfter");
+    var before = byId("vibeReviewBefore");
+    var after = byId("vibeReviewAfter");
     if (!before || !after) return;
     before.textContent = "";
     after.textContent = "";
@@ -116,7 +152,7 @@
       before.appendChild(left);
       after.appendChild(right);
     });
-    var empty = document.getElementById("vibeReviewEmpty");
+    var empty = byId("vibeReviewEmpty");
     if (empty) empty.hidden = reviewRows.length > 0;
     reviewCurrent = -1;
     navigate(1, true);
@@ -130,10 +166,11 @@
     if (position < 0) position = direction > 0 ? -1 : 0;
     reviewCurrent = (position + direction + reviewChanges.length) % reviewChanges.length;
     var row = reviewChanges[reviewCurrent];
-    document.querySelectorAll(".vibe-review-line.is-current").forEach(function (node) {
+    var scope = activeRoot() || document;
+    scope.querySelectorAll(".vibe-review-line.is-current").forEach(function (node) {
       node.classList.remove("is-current");
     });
-    Array.prototype.forEach.call(document.querySelectorAll('.vibe-review-line[data-row="' + row + '"]'), function (node) {
+    Array.prototype.forEach.call(scope.querySelectorAll('.vibe-review-line[data-row="' + row + '"]'), function (node) {
       node.classList.add("is-current");
       if (!silent) node.scrollIntoView({ block: "nearest", behavior: "smooth" });
     });
@@ -143,11 +180,11 @@
     }), false);
   }
   function reviewFileLabel(file) {
-    var node = document.getElementById("vibeReviewFile");
+    var node = byId("vibeReviewFile");
     if (node) node.textContent = file || t("vibe-review-no-file", "No file selected");
   }
   function retryButton(handler) {
-    var bar = document.getElementById("vibeReviewStatus");
+    var bar = byId("vibeReviewStatus");
     if (!bar) return;
     bar.textContent = "";
     var message = document.createElement("span");
@@ -169,10 +206,9 @@
     reviewProjectName = String(project || "");
     reviewBranch = current.branchName();
     reviewFile = "";
-    reviewRows = [];
-    reviewChanges = [];
-    reviewCurrent = -1;
+    clearReviewView();
     reviewFileLabel("");
+    if (!activeRoot()) return;
     if (!project || !current.projectId()) {
       status(t("vibe-review-select-project", "Select a project to review its changes."), false);
       return;
@@ -180,7 +216,8 @@
     status(t("vibe-review-loading", "Loading changes…"), false);
     var repo = encodeURIComponent(project);
     api("/api/git/status?repo=" + repo).then(function (data) {
-      if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId) return;
+      if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId ||
+          String(current.projectName() || "") !== reviewProjectName) return;
       if (!data || data.http_status >= 400 || data.success === false) throw new Error((data && data.error) || "status");
       var files = (data && data.files) || [];
       if (!files.length) {
@@ -199,7 +236,8 @@
       reviewFile = String(file);
       reviewFileLabel(file + " · " + (reviewBranch || current.branchName()));
       return api("/api/git/diff/" + encodeURIComponent(file) + "?repo=" + repo).then(function (diffData) {
-        if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId || current.branchName() !== reviewBranch) return;
+        if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId ||
+            String(current.projectName() || "") !== reviewProjectName || current.branchName() !== reviewBranch) return;
         if (!diffData || diffData.http_status >= 400 || diffData.success === false) throw new Error((diffData && diffData.error) || "diff");
         var diff = diffData && diffData.diff != null ? String(diffData.diff) : "";
         reviewRows = pairDiff(diff);
@@ -207,12 +245,14 @@
         status(t("vibe-review-lines", "{count} line(s) in the diff", { count: lineCount(diff) }), false);
       });
     }).catch(function () {
-      if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId) return;
+      if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId ||
+          String(current.projectName() || "") !== reviewProjectName) return;
       retryButton(function () { loadReview(); });
     });
   }
   function toggleCollapse(button, bodyId) {
-    var body = document.getElementById(bodyId);
+    var scope = button.closest("#vibeRunDock") || document;
+    var body = scope.querySelector("#" + bodyId);
     if (!body) return;
     var expanded = button.getAttribute("aria-expanded") !== "false";
     var scroll = body.scrollTop;
@@ -238,7 +278,7 @@
     }
     var rowIndex = reviewChanges[reviewCurrent >= 0 ? reviewCurrent : 0];
     var row = reviewRows[rowIndex] || {};
-    var snippet = document.getElementById("vibeReviewSnippet");
+    var snippet = byId("vibeReviewSnippet");
     var includeSnippet = !!(snippet && snippet.checked);
     var current = context();
     var file = reviewFile || current.activeFile();
@@ -292,8 +332,20 @@
       });
     }
   }
+  var reviewListeners = [];
+  function listenReview(target, type, handler) {
+    if (!target) return;
+    target.addEventListener(type, handler);
+    reviewListeners.push({ target: target, type: type, handler: handler });
+  }
+  function releaseReviewListeners() {
+    reviewListeners.forEach(function (entry) {
+      entry.target.removeEventListener(entry.type, entry.handler);
+    });
+    reviewListeners = [];
+  }
   function bindReview() {
-    var toggle = document.getElementById("vibeReviewToggle");
+    var toggle = byId("vibeReviewToggle");
     if (toggle && toggle.dataset.bound !== "1") {
       toggle.dataset.bound = "1";
       function act(event) {
@@ -301,10 +353,10 @@
         event.preventDefault();
         toggleCollapse(toggle, "vibeReviewWrap");
       }
-      toggle.addEventListener("click", act);
-      toggle.addEventListener("keydown", act);
+      listenReview(toggle, "click", act);
+      listenReview(toggle, "keydown", act);
     }
-    var outputToggle = document.getElementById("vibeOutputToggle");
+    var outputToggle = byId("vibeOutputToggle");
     if (outputToggle && outputToggle.dataset.bound !== "1") {
       outputToggle.dataset.bound = "1";
       function actOutput(event) {
@@ -312,59 +364,59 @@
         event.preventDefault();
         toggleCollapse(outputToggle, "vibeOutputWrap");
       }
-      outputToggle.addEventListener("click", actOutput);
-      outputToggle.addEventListener("keydown", actOutput);
+      listenReview(outputToggle, "click", actOutput);
+      listenReview(outputToggle, "keydown", actOutput);
     }
-    var prev = document.getElementById("vibeReviewPrev");
+    var prev = byId("vibeReviewPrev");
     if (prev && prev.dataset.bound !== "1") {
       prev.dataset.bound = "1";
-      prev.addEventListener("click", function () { navigate(-1, false); });
+      listenReview(prev, "click", function () { navigate(-1, false); });
     }
-    var next = document.getElementById("vibeReviewNext");
+    var next = byId("vibeReviewNext");
     if (next && next.dataset.bound !== "1") {
       next.dataset.bound = "1";
-      next.addEventListener("click", function () { navigate(1, false); });
+      listenReview(next, "click", function () { navigate(1, false); });
     }
-    var reload = document.getElementById("vibeReviewReload");
+    var reload = byId("vibeReviewReload");
     if (reload && reload.dataset.bound !== "1") {
       reload.dataset.bound = "1";
-      reload.addEventListener("click", loadReview);
+      listenReview(reload, "click", loadReview);
     }
-    var ask = document.getElementById("vibeReviewAsk");
+    var ask = byId("vibeReviewAsk");
     if (ask && ask.dataset.bound !== "1") {
       ask.dataset.bound = "1";
-      ask.addEventListener("click", askAboutChange);
+      listenReview(ask, "click", askAboutChange);
     }
-    var retry = document.getElementById("vibeRunRetry");
+    var retry = byId("vibeRunRetry");
     if (retry && retry.dataset.bound !== "1") {
       retry.dataset.bound = "1";
-      retry.addEventListener("click", function () {
-        var recovery = document.getElementById("vibeRunRecovery");
+      listenReview(retry, "click", function () {
+        var recovery = byId("vibeRunRecovery");
         if (recovery) recovery.hidden = true;
         if (window.VibeTransport && typeof window.VibeTransport.play === "function") window.VibeTransport.play();
       });
     }
-    var openLog = document.getElementById("vibeRunOpenLog");
+    var openLog = byId("vibeRunOpenLog");
     if (openLog && openLog.dataset.bound !== "1") {
       openLog.dataset.bound = "1";
-      openLog.addEventListener("click", function () {
+      listenReview(openLog, "click", function () {
         if (window.VibeWindows && window.VibeWindows.openRunDock) window.VibeWindows.openRunDock();
-        var log = document.getElementById("vibeRunnerLogList");
+        var log = byId("vibeRunnerLogList");
         if (log) log.focus();
       });
     }
   }
   function updateOutput() {
-    var pre = document.getElementById("vibeRunOutputText");
+    var pre = byId("vibeRunOutputText");
     if (!pre) return;
     var lines = [];
-    var runId = document.getElementById("vibeRunId");
-    var state = document.getElementById("vibeRunState");
-    var outcome = document.getElementById("vibeRunOutcome");
+    var runId = byId("vibeRunId");
+    var state = byId("vibeRunState");
+    var outcome = byId("vibeRunOutcome");
     if (runId) lines.push(runId.textContent || "—");
     if (state) lines.push(t("vibe-review-state", "State: {state}", { state: state.textContent || "—" }));
     if (outcome && outcome.textContent) lines.push(outcome.textContent);
-    var log = document.getElementById("vibeRunnerLogList");
+    var log = byId("vibeRunnerLogList");
     if (log) {
       var entries = log.querySelectorAll(".vibe-runner-log-line");
       Array.prototype.slice.call(entries, -20).forEach(function (line) {
@@ -374,8 +426,8 @@
     pre.textContent = lines.join("\n");
   }
   function monitorRecovery() {
-    var stateEl = document.getElementById("vibeRunState");
-    var recovery = document.getElementById("vibeRunRecovery");
+    var stateEl = byId("vibeRunState");
+    var recovery = byId("vibeRunRecovery");
     if (!stateEl || !recovery) return;
     var value = String(stateEl.textContent || "").toUpperCase();
     var failed = value === "FAILED" || value === "CANCELLED" || value === "EXPIRED";
@@ -383,13 +435,14 @@
       recovery.hidden = true;
       return;
     }
-    var text = document.getElementById("vibeRunRecoveryText");
+    var text = byId("vibeRunRecoveryText");
     if (text) {
       text.textContent = t("vibe-review-recovery", "The run did not finish. Its output is preserved — retry or open the log.");
     }
     recovery.hidden = false;
   }
   function tick() {
+    if (!activeRoot()) return;
     bindReview();
     monitorRecovery();
     updateOutput();
@@ -402,13 +455,50 @@
     tick();
     reviewTimer = window.setInterval(tick, 1500);
   }
-  function mount() {
+  function mount(root) {
+    reviewRoot = root || newestRunDock();
+    if (!reviewRoot) return;
     armTick();
     loadReview();
   }
+  function unmount() {
+    if (reviewTimer) {
+      clearInterval(reviewTimer);
+      reviewTimer = null;
+    }
+    if (reviewProjectTimer) {
+      clearTimeout(reviewProjectTimer);
+      reviewProjectTimer = null;
+    }
+    if (reviewOutputTimer) {
+      clearTimeout(reviewOutputTimer);
+      reviewOutputTimer = null;
+    }
+    if (reviewTickTimer) {
+      clearTimeout(reviewTickTimer);
+      reviewTickTimer = null;
+    }
+    reviewGeneration += 1;
+    reviewProjectId = "";
+    reviewProjectName = "";
+    reviewBranch = "";
+    reviewFile = "";
+    reviewRows = [];
+    reviewChanges = [];
+    reviewCurrent = -1;
+    releaseReviewListeners();
+    reviewRoot = null;
+    lastCollapseFocus = null;
+  }
 
-  document.addEventListener("htmx:load", function () { window.setTimeout(tick, 50); });
-  document.addEventListener("htmx:afterSwap", function () { window.setTimeout(tick, 50); });
+  document.addEventListener("htmx:load", function () {
+    if (reviewTickTimer) clearTimeout(reviewTickTimer);
+    reviewTickTimer = window.setTimeout(tick, 50);
+  });
+  document.addEventListener("htmx:afterSwap", function () {
+    if (reviewTickTimer) clearTimeout(reviewTickTimer);
+    reviewTickTimer = window.setTimeout(tick, 50);
+  });
   document.addEventListener("gb:vibe-project", function () {
     reviewGeneration += 1;
     reviewProjectId = "";
@@ -418,22 +508,39 @@
     reviewRows = [];
     reviewChanges = [];
     reviewCurrent = -1;
+    if (reviewProjectTimer) {
+      clearTimeout(reviewProjectTimer);
+      reviewProjectTimer = null;
+    }
+    clearReviewView();
     reviewFileLabel("");
+    if (!activeRoot()) return;
     status(t("vibe-review-loading", "Loading changes…"), false);
-    window.setTimeout(loadReview, 120);
+    reviewProjectTimer = window.setTimeout(function () {
+      reviewProjectTimer = null;
+      loadReview();
+    }, 120);
   });
-  document.addEventListener("gb:vibe-run", function () { window.setTimeout(updateOutput, 100); });
-  document.addEventListener("gb:vibe-run-finished", function () { window.setTimeout(tick, 100); });
+  document.addEventListener("gb:vibe-run", function () {
+    if (reviewOutputTimer) clearTimeout(reviewOutputTimer);
+    reviewOutputTimer = window.setTimeout(function () {
+      reviewOutputTimer = null;
+      updateOutput();
+    }, 100);
+  });
+  document.addEventListener("gb:vibe-run-finished", function () {
+    if (reviewTickTimer) clearTimeout(reviewTickTimer);
+    reviewTickTimer = window.setTimeout(tick, 100);
+  });
   document.addEventListener("gb-window-close", function (event) {
     var id = event && event.detail && event.detail.id;
     if (id !== "vibe-run" && id !== "vibe") return;
-    if (reviewTimer) {
-      clearInterval(reviewTimer);
-      reviewTimer = null;
-    }
+    unmount();
   });
   function init() {
     if (!document.getElementById("vibeRunDock") && !document.getElementById("vibeReviewAsk")) return;
+    reviewRoot = newestRunDock();
+    if (!reviewRoot) return;
     armTick();
   }
 
@@ -443,6 +550,7 @@
   window.VibeRunReview = {
     load: loadReview,
     mount: mount,
+    unmount: unmount,
     bind: bindReview,
     next: function () { navigate(1, false); },
     prev: function () { navigate(-1, false); }

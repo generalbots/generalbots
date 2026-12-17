@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/vibe/vibe-run.css" />
+<link rel="stylesheet" href="/suite/vibe/vibe-run.css?v=11" />
 
 <!-- Vibe Run Dock — multi-agent execution board: TODOs, approval, sessions and runs. -->
 <div id="vibeRunDock" class="vibe-rd">
@@ -13,6 +13,7 @@
         <div class="vibe-rd-action-row">
             <strong>Multi-agent runner</strong>
             <button type="button" id="vibePreviewBtn" class="vibe-btn" title="Open the selected project app"><span style="display:inline-flex;vertical-align:-2px;margin-right:4px" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>Preview</button>
+            <button type="button" id="vibeRunStopBtn" class="vibe-btn vibe-run-stop-btn" data-vibe-stop-run="1" hidden data-i18n-title="vibe-run-stop-agent" title="Stop agent"><span style="display:inline-flex;vertical-align:-2px;margin-right:4px" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><rect x="5" y="5" width="14" height="14"/></svg></span><span data-stop-label data-i18n="vibe-run-stop-agent">Stop agent</span></button>
             <span id="vibeRunDockState" class="vibe-chip state-pending">IDLE</span>
         </div>
 
@@ -73,8 +74,8 @@
 
         <div class="vibe-rd-section vibe-todo-section">
             <h4>// AGENT TODO BOARD</h4>
-            <div id="vibeTodoList" class="vibe-todo-list">
-                <div class="vibe-rd-empty">Select a project and press ▶ Play.</div>
+            <div id="vibeTodoList" class="vibe-todo-list" role="status" aria-live="polite">
+                <div class="vibe-rd-empty" data-i18n="vibe-run-todo-empty">No tasks yet — start a run to see its plan stages.</div>
             </div>
         </div>
 
@@ -141,8 +142,8 @@
         <div class="vibe-rd-section">
             <h4 class="vibe-rd-collapsible" data-rd-collapse="vibeRunsWrap">// RUNS <span class="vibe-rd-arrow" aria-hidden="true" data-icon="chevronDown" data-icon-size="13"></span></h4>
             <div id="vibeRunsWrap">
-                <div id="vibeRunsList">
-                    <div class="vibe-rd-empty">No runs yet.</div>
+                <div id="vibeRunsList" role="status" aria-live="polite">
+                    <div class="vibe-rd-empty" data-i18n="vibe-run-history-loading">Loading runs…</div>
                 </div>
             </div>
         </div>
