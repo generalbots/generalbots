@@ -297,6 +297,21 @@ path = "src/bin/check-mobile-budget.rs"
 required-features = ["tools"]
 
 [[bin]]
+name = "check-mobile-apps"
+path = "src/bin/check-mobile-apps.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-mobile-features"
+path = "src/bin/check-mobile-features.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-rust-only-tooling"
+path = "src/bin/check-rust-only-tooling.rs"
+required-features = ["tools"]
+
+[[bin]]
 name = "check-pip-audit-coverage"
 path = "src/bin/check-pip-audit-coverage.rs"
 required-features = ["tools"]
@@ -1354,4 +1369,9 @@ required-features = ["tools"]
 [[bin]]
 name = "ui-tests-batch-130"
 path = "src/bin/ui-tests-batch-130.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-137"
+path = "src/bin/ui-tests-batch-137.rs"
 required-features = ["tools"]
