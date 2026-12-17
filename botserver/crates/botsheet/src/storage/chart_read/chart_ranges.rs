@@ -70,7 +70,7 @@ pub(crate) fn resolve_values_checked(
         Ok(areas) => areas,
         Err(status) => return (Vec::new(), status),
     };
-    let mut out = Vec::new();
+    let mut values = Vec::new();
     for (ws_idx, r0, c0, r1, c1) in areas {
         let Some(worksheet) = worksheets.get(ws_idx) else {
             continue;
@@ -207,32 +207,19 @@ fn split_top_level_areas(range: &str) -> Vec<&str> {
 
 /// Splits `'Other Sheet'!A1:B2` or `Other!A1:B2` or `A1:B2` into the optional
 /// unescaped sheet name and the cell-range part.
-fn split_sheet_prefix(area: &str) -> Option<(Option<String>, &str)> {
+pub(in crate::storage) fn split_sheet_prefix(area: &str) -> Option<(Option<String>, &str)> {
     let trimmed = area.trim();
-    if trimmed.starts_with('\'') {
-        let body = &trimmed[1..];
-        let chars: Vec<char> = body.chars().collect();
+    if let Some(mut body) = trimmed.strip_prefix('\'') {
         let mut name = String::new();
-        let mut i = 0usize;
-        let mut closed = None;
-        while i < chars.len() {
-            if chars[i] == '\'' {
-                if i + 1 < chars.len() && chars[i + 1] == '\'' {
-                    name.push('\'');
-                    i += 2;
-                    continue;
-                }
-                closed = Some(i);
-                break;
-            }
-            name.push(chars[i]);
-            i += 1;
+        loop {
+            let (part, rest) = body.split_once('\'')?;
+            name.push_str(part);
+            let Some(next) = rest.strip_prefix('\'') else {
+                return Some((Some(name), rest.trim_start().strip_prefix('!')?));
+            };
+            name.push('\'');
+            body = next;
         }
-        let close = closed?;
-        let rest: String = chars[close + 1..].iter().collect();
-        let rest = rest.trim_start();
-        let cell_part = rest.strip_prefix('!')?;
-        return Some((Some(name), cell_part));
     }
     match trimmed.split_once('!') {
         Some((name, cell)) => Some((Some(name.trim().trim_matches('\'').to_string()), cell)),
@@ -255,7 +242,7 @@ fn parse_range_bounds(range: &str) -> Option<(u32, u32, u32, u32)> {
     Some((r1.min(r2), c1.min(c2), r1.max(r2), c1.max(c2)))
 }
 
-fn parse_number(cell: &CellData) -> Option<f64> {
+pub(super) fn parse_number(cell: &CellData) -> Option<f64> {
     if let Some(botsheet_core::engine::value::CellValue::Number(n)) = &cell.typed {
         return Some(*n);
     }
@@ -330,6 +317,15 @@ mod tests {
             data,
             ..Worksheet::default()
         }
+    }
+
+    #[test]
+    fn quoted_prefix_preserves_unicode_and_escaped_apostrophes() {
+        assert_eq!(
+            split_sheet_prefix("'São d''Água' !$A$1"),
+            Some((Some("São d'Água".to_string()), "$A$1"))
+        );
+        assert_eq!(split_sheet_prefix("'unterminated!A1"), None);
     }
 
     #[test]

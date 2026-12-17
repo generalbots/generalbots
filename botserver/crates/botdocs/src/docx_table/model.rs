@@ -158,11 +158,11 @@ impl Shading {
         if pattern.eq_ignore_ascii_case("nil") || pattern.eq_ignore_ascii_case("none") {
             return None;
         }
-        let usable = |value: Option<&str>| {
+        fn usable(value: Option<&str>) -> Option<&str> {
             value
                 .map(str::trim)
                 .filter(|fill| !fill.is_empty() && !fill.eq_ignore_ascii_case("auto"))
-        };
+        }
         let fill = usable(self.fill.as_deref());
         if pattern.eq_ignore_ascii_case("solid") {
             usable(self.color.as_deref()).or(fill)

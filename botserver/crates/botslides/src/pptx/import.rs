@@ -11,7 +11,7 @@ use crate::types::{
 };
 
 use super::geometry::shape_type_from_preset;
-use super::paint::{attr_value, frame, shape_fill, FillColor, ThemeColors};
+use super::paint::{attr_value, frame, shape_fill, FillColor, Frame, ThemeColors};
 
 /// The fill of a shape whose fill cannot be resolved (#3812). Only data the
 /// importer cannot express (a gradient, or a scheme colour with no theme part)
@@ -54,18 +54,18 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
     let source_theme = ThemeColors::load(&mut archive);
     let mut slides = Vec::new();
     for slide_ref in slide_order {
-        let name = slide_ref.part;
+        let name = slide_ref.part.as_str();
         let mut content = String::new();
         {
             let mut file = archive
-                .by_name(&name)
+                .by_name(name)
                 .map_err(|e| format!("open {name}: {e}"))?;
             file.read_to_string(&mut content)
                 .map_err(|e| format!("read {name}: {e}"))?;
         }
-        let rels = slide_rels(&mut archive, &name);
+        let rels = slide_rels(&mut archive, name);
         slides.push(parse_slide_xml(
-            &name,
+            name,
             slide_ref.key(),
             &content,
             &mut archive,
@@ -556,7 +556,7 @@ fn find_tag(xml: &str, tag: &str) -> Option<usize> {
     None
 }
 
-fn block_ranges(xml: &str, open: &str, close: &str) -> Vec<&str> {
+fn block_ranges<'a>(xml: &'a str, open: &str, close: &str) -> Vec<&'a str> {
     let mut out = Vec::new();
     let mut cursor = 0;
     while let Some(start) = crate::ooxml::scan::find_open(xml, cursor, open) {

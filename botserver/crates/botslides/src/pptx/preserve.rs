@@ -215,7 +215,7 @@ pub fn preserve_pptx(
     let graphs = match GraphicGraphs::capture(original, &protected_parts) {
         Ok(graphs) => graphs,
         Err(failure) => {
-            return Ok(refuse_graph(source, failure, false, &mut report));
+            return Ok(refuse_graph(source, failure, false, report));
         }
     };
 
@@ -275,7 +275,7 @@ pub fn preserve_pptx(
         return Err("the patch plan wrote nothing into the source package".to_string());
     }
     if let Err(failure) = graphs.verify(&bytes) {
-        return Ok(refuse_graph(source, failure, true, &mut report));
+        return Ok(refuse_graph(source, failure, true, report));
     }
     report.slides_patched = parts_written;
     Ok(PreservedPptx::Patched(bytes, report))
@@ -286,7 +286,7 @@ fn refuse_graph(
     source: &SourceTexts,
     failure: GraphFailure,
     changed: bool,
-    report: &mut PptxPatchReport,
+    mut report: PptxPatchReport,
 ) -> PreservedPptx {
     let kind = failure.kind().to_string();
     let slide = source

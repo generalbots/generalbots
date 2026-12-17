@@ -65,8 +65,12 @@ fn local_name(name: &str) -> &str {
 }
 
 impl Node {
+    fn local(&self) -> &str {
+        local_name(&self.name)
+    }
+
     fn is(&self, local: &str) -> bool {
-        local_name(&self.name) == local
+        self.local() == local
     }
 
     fn attr(&self, name: &str) -> Option<&str> {

@@ -308,7 +308,7 @@ mod tests {
         let result = resolve_notes_index(&list, Some("last"), Some(2));
         assert!(result.is_err(), "a moved slide must not answer with another slide's notes");
         let (status, body) = result.expect_err("conflict");
-        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(status, axum::http::StatusCode::CONFLICT);
         assert_eq!(body.0["code"], "slide_moved");
         assert_eq!(body.0["slide_index"], 0);
         assert_eq!(body.0["requested_index"], 2);

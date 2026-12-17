@@ -3,7 +3,7 @@
 use crate::storage_core::escape_html;
 
 use super::layout::CellFormat;
-use super::model::{Border, CellMargins, DocxTableCell, Shading, WidthKind};
+use super::model::{Border, CellMargins, DocxTableCell, Shading, TableWidth, WidthKind};
 
 pub(crate) use super::html_table::{table_open_tag, TableOpenSpec};
 

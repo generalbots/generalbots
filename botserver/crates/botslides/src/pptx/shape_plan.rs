@@ -61,7 +61,7 @@ pub fn plan_shapes(
             }
             report.re_emitted = report.re_emitted.saturating_add(model_shape.paragraphs.len());
             inserted.push(ShapeInsert {
-                anchor: anchor.map(|anchor| anchor.index).unwrap_or(usize::MAX),
+                anchor: anchor.as_ref().map(|anchor| anchor.index).unwrap_or(usize::MAX),
                 after: anchor.map(|anchor| anchor.after).unwrap_or(true),
                 paragraphs: model_shape.paragraphs.clone(),
                 geometry: Some(model_shape.rect),

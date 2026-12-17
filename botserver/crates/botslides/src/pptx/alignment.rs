@@ -234,7 +234,7 @@ pub fn align_slides(source: &SourceTexts, model: &[ModelSlide]) -> SlideAlignmen
     // ambiguity above is the safe answer.
     let mut still_added = Vec::new();
     for model_index in added {
-        let model_text = model[*model_index].flat_text();
+        let model_text = model[model_index].flat_text();
         let matches: Vec<usize> = removed
             .iter()
             .copied()

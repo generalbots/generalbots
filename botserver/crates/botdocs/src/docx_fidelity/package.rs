@@ -30,7 +30,10 @@ fn read_parts(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, String> {
         let mut entry = archive
             .by_index(index)
             .map_err(|e| format!("zip entry {index}: {e}"))?;
-        let name = entry.name().map(str::to_string).unwrap_or_default();
+        let name = entry
+            .name()
+            .map_err(|e| format!("zip entry {index} name: {e}"))?
+            .to_string();
         let mut content = Vec::new();
         entry
             .read_to_end(&mut content)
@@ -199,7 +202,7 @@ pub fn validate_package_fidelity(before: &[u8], after: &[u8]) -> Result<(), Vec<
         {
             errors.append(&mut problems);
         }
-        if old_rels != after_rels {
+        if before_rels != after_rels {
             errors.push("word/_rels/document.xml.rels changed".to_string());
         }
         if let Some(rels) = before_rels.as_deref() {

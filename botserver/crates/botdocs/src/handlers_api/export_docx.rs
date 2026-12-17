@@ -391,8 +391,10 @@ struct Placement<'a> {
 
 fn layout_table(table: &HtmlTable) -> (usize, Vec<Vec<Placement<'_>>>, Vec<Vec<Option<Cover>>>) {
     let row_count = table.rows.len();
-    let mut covers: Vec<Vec<Option<Cover>>> = vec![Vec::new(); row_count];
-    let mut placements: Vec<Vec<Placement<'_>>> = vec![Vec::new(); row_count];
+    let mut covers: Vec<Vec<Option<Cover>>> = Vec::with_capacity(row_count);
+    covers.resize_with(row_count, Vec::new);
+    let mut placements: Vec<Vec<Placement<'_>>> = Vec::with_capacity(row_count);
+    placements.resize_with(row_count, Vec::new);
     let mut columns = 0usize;
     for (row_index, row) in table.rows.iter().enumerate() {
         let mut col = 0usize;

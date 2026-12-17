@@ -26,6 +26,7 @@ pub(crate) use self::chart_ranges::{
     ResolvedChartData, ResolvedChartSeries,
 };
 pub(crate) use self::chart_table::resolve_chart_data;
+pub(super) use self::chart_ranges::split_sheet_prefix;
 
 const DEFAULT_WIDTH: u32 = 300;
 const DEFAULT_HEIGHT: u32 = 180;

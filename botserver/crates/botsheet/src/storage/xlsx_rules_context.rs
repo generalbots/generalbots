@@ -156,7 +156,7 @@ fn resolve_conditional_conditions(
         }
         let name = plain_attr(&tag, "name").unwrap_or_default().to_string();
         let rid = relationship_attr(&tag, "id").unwrap_or_default();
-        if let Some((_, target)) = rels.get(&rid) {
+        if let Some((_, target)) = rels.get(rid) {
             if let Some(part) = resolve_package_target("xl", target) {
                 sheet_parts.insert(name, part);
             }

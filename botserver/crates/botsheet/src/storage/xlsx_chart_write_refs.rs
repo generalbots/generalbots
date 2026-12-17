@@ -1,7 +1,7 @@
 //! Chart series reference resolution split from `xlsx_write_charts` so both
 //! files stay inside the project size ceiling.
 
-use crate::storage::chart_read::resolve_chart_data;
+use crate::storage::chart_read::{resolve_chart_data, split_sheet_prefix};
 use crate::types::{ChartConfig, Worksheet};
 
 use super::{column_name, quoted_sheet_name, SeriesSpec};
@@ -244,39 +244,6 @@ fn split_areas(range: &str) -> Vec<&str> {
     }
     out.push(range[start..].trim());
     out.into_iter().filter(|area| !area.is_empty()).collect()
-}
-
-fn split_sheet_prefix(area: &str) -> Option<(Option<String>, &str)> {
-    let trimmed = area.trim();
-    if trimmed.starts_with('\'') {
-        let body = &trimmed[1..];
-        let chars: Vec<char> = body.chars().collect();
-        let mut name = String::new();
-        let mut index = 0usize;
-        let mut closed = None;
-        while index < chars.len() {
-            if chars[index] == '\'' {
-                if index + 1 < chars.len() && chars[index + 1] == '\'' {
-                    name.push('\'');
-                    index += 2;
-                    continue;
-                }
-                closed = Some(index);
-                break;
-            }
-            name.push(chars[index]);
-            index += 1;
-        }
-        let close = closed?;
-        let rest: String = chars[close + 1..].iter().collect();
-        let rest = rest.trim_start();
-        let cell_part = rest.strip_prefix('!')?;
-        return Some((Some(name), cell_part));
-    }
-    match trimmed.split_once('!') {
-        Some((name, cell)) => Some((Some(name.trim().to_string()), cell)),
-        None => Some((None, trimmed)),
-    }
 }
 
 fn parse_area(range: &str) -> Option<(Option<String>, u32, u32, u32, u32)> {

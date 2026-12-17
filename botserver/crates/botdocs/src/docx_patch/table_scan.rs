@@ -13,7 +13,7 @@
 use super::scan::qualified_name;
 use super::table_attrs::{
     cell_attrs_unsupported, cell_structure_signature, normalized_attrs, parse_attrs,
-    table_attrs_unsupported,
+    table_attrs_unsupported, CELL_STRUCTURE_ATTRS,
 };
 use crate::math_omml_scan::next_tag;
 use crate::storage_core::{decode_html_entities, strip_html};

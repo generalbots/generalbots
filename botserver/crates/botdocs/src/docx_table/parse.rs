@@ -2,8 +2,7 @@
 
 use crate::math_omml_scan::next_tag;
 
-use super::model::DocxTable;
-use super::model::TableLook;
+use super::model::{CellMargin, DocxTable, TableLook};
 use super::parse_cells::parse_row;
 use super::style::ThemeColors;
 use super::style_parse::{

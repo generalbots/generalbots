@@ -262,10 +262,6 @@ pub fn parse_cache(xml: &[u8]) -> Option<CacheInfo> {
     Some(cache)
 }
 
-fn local_name(name: &str) -> &str {
-    name.rsplit(':').next().unwrap_or(name)
-}
-
 /// Normalizes a package-relative target against a base directory into a zip
 /// entry path (shared by pivot extraction and table-source resolution).
 pub fn normalize_path(base_dir: &str, target: &str) -> Option<String> {

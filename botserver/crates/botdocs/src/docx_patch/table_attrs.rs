@@ -14,7 +14,7 @@ const IGNORED_ATTRS: &[&str] = &[
 ];
 
 /// Cell attributes that define structure/merges rather than visual style.
-const CELL_STRUCTURE_ATTRS: &[&str] = &[
+pub(super) const CELL_STRUCTURE_ATTRS: &[&str] = &[
     "colspan",
     "rowspan",
     "data-grid-col",

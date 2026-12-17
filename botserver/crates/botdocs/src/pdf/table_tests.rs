@@ -1,10 +1,11 @@
 //! Regression tests for PDF table pagination, long cells and merged columns
 //! (#4209).
 
+use crate::pdf::model::{MARGIN, PAGE_HEIGHT, PAGE_WIDTH};
 use crate::pdf::flow::Layouter;
 use crate::pdf::table::{TableCell, Table, TableRow};
 use crate::pdf::{
-    layout_pages, parse_blocks, Block, BlockKind, Line, Page, MARGIN, PAGE_HEIGHT, PAGE_WIDTH,
+    layout_pages, parse_blocks, Block, BlockKind, Line, Page,
 };
 
 fn line_by_text<'a>(pages: &'a [Page], text: &str) -> Option<&'a Line> {

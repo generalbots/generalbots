@@ -454,23 +454,23 @@ fn raw_element(xml: &str, element: &Element) -> String {
         .to_string()
 }
 
-fn find_child(
-    document: &Document,
+fn find_child<'a>(
+    document: &'a Document,
     parent: usize,
     local: &str,
     ns: &str,
-) -> Option<(usize, &Element)> {
+) -> Option<(usize, &'a Element)> {
     document
         .children(parent)
         .find(|(_, element)| element_matches(element, local, ns))
 }
 
-fn find_descendant(
-    document: &Document,
+fn find_descendant<'a>(
+    document: &'a Document,
     root: usize,
     local: &str,
     ns: &str,
-) -> Option<(usize, &Element)> {
+) -> Option<(usize, &'a Element)> {
     document.descendants(root).into_iter().find(|(_, element)| {
         element_matches(element, local, ns)
     })

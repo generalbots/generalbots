@@ -2,7 +2,7 @@ use super::*;
 use crate::engine::value::CellValue;
 use crate::types::{
     CellData, ChartAnchor, ChartConfig, ChartDataset, ChartDefinition, ChartOptions,
-    ChartPosition, ChartSeries,
+    ChartPosition, ChartSeries, Worksheet,
 };
 use std::collections::HashMap;
 

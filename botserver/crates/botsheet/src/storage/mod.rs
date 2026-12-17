@@ -17,6 +17,7 @@ pub mod import;
 pub mod import_binary;
 pub mod import_ods;
 mod xlsx_cell_build;
+mod xlsx_cell_cache;
 mod xlsx_cell_dimension;
 mod xlsx_cell_emit;
 mod xlsx_cell_match;

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use super::timing_model::ShapeIndexEntry;
 use super::xml::{attr_any_local, attr_unprefixed, element_matches, Document, Element};
-use super::{DRAWING_NS, PRESENTATION_NS};
+use super::xml::{DRAWING_NS, PRESENTATION_NS};
 
 pub(crate) fn build_shape_index(
     document: &Document,

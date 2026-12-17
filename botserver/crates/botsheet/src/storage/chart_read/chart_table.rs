@@ -4,7 +4,7 @@
 use crate::types::Worksheet;
 
 use super::chart_ranges::{
-    parse_number_text, resolve_areas, resolve_range_labels, ResolvedChartData,
+    parse_number, parse_number_text, resolve_areas, resolve_range_labels, ResolvedChartData,
     ResolvedChartSeries,
 };
 
