@@ -1,7 +1,8 @@
 use regex::Regex;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ScanCounts {
@@ -62,8 +63,23 @@ pub fn forbid_text(text: &str, needle: &str, label: &str) {
     assert!(!text.contains(needle), "{label}: forbidden {needle:?}");
 }
 
+fn cached_regex(pattern: &str) -> Result<Regex, regex::Error> {
+    static CACHE: OnceLock<Mutex<HashMap<String, Regex>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock() {
+        if let Some(found) = guard.get(pattern) {
+            return Ok(found.clone());
+        }
+    }
+    let compiled = Regex::new(pattern)?;
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(pattern.to_string(), compiled.clone());
+    }
+    Ok(compiled)
+}
+
 pub fn require_match(text: &str, pattern: &str, label: &str) {
-    let rx = match Regex::new(pattern) {
+    let rx = match cached_regex(pattern) {
         Ok(rx) => rx,
         Err(error) => {
             assert!(false, "bad regex {pattern}: {error}");
@@ -74,7 +90,7 @@ pub fn require_match(text: &str, pattern: &str, label: &str) {
 }
 
 pub fn forbid_match(text: &str, pattern: &str, label: &str) {
-    let rx = match Regex::new(pattern) {
+    let rx = match cached_regex(pattern) {
         Ok(rx) => rx,
         Err(error) => {
             assert!(false, "bad regex {pattern}: {error}");
@@ -85,7 +101,7 @@ pub fn forbid_match(text: &str, pattern: &str, label: &str) {
 }
 
 pub fn regex_is_match(text: &str, pattern: &str, label: &str) -> bool {
-    match Regex::new(pattern) {
+    match cached_regex(pattern) {
         Ok(rx) => rx.is_match(text),
         Err(error) => {
             assert!(false, "{label}: bad regex {pattern}: {error}");
@@ -109,7 +125,7 @@ pub fn count_matches(text: &str, needle: &str) -> usize {
 }
 
 pub fn count_regex(text: &str, pattern: &str, label: &str) -> usize {
-    let rx = match Regex::new(pattern) {
+    let rx = match cached_regex(pattern) {
         Ok(rx) => rx,
         Err(error) => {
             assert!(false, "{label}: bad regex {pattern}: {error}");
@@ -189,7 +205,7 @@ pub fn crate_names() -> Vec<String> {
 }
 
 fn count_or_zero(text: &str, pattern: &str, label: &str) -> usize {
-    match Regex::new(pattern) {
+    match cached_regex(pattern) {
         Ok(rx) => rx.find_iter(text).count(),
         Err(error) => {
             assert!(false, "{label}: bad regex {pattern}: {error}");

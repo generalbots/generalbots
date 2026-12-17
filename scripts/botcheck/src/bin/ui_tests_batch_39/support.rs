@@ -1,6 +1,8 @@
 use regex::Regex;
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock};
 
 pub fn repo_root() -> PathBuf {
     if let Ok(root) = std::env::var("GB_ROOT") {
@@ -41,9 +43,24 @@ pub fn suite(rel: &str) -> String {
     read_repo(&format!("botui/ui/suite/{rel}"))
 }
 
+fn regex_cache() -> &'static Mutex<HashMap<String, Regex>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, Regex>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
 pub fn regex(pattern: &str) -> Regex {
+    if let Ok(cache) = regex_cache().lock() {
+        if let Some(cached) = cache.get(pattern) {
+            return cached.clone();
+        }
+    }
     match Regex::new(pattern) {
-        Ok(regex) => regex,
+        Ok(compiled) => {
+            if let Ok(mut cache) = regex_cache().lock() {
+                cache.insert(pattern.to_string(), compiled.clone());
+            }
+            compiled
+        }
         Err(error) => {
             assert!(false, "bad regex {pattern}: {error}");
             loop {}

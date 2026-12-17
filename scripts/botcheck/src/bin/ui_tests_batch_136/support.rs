@@ -1,7 +1,8 @@
 use regex::Regex;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 
 pub fn repo_root() -> PathBuf {
     if let Ok(manifest) = std::env::var("CARGO_MANIFEST_DIR") {
@@ -98,11 +99,25 @@ impl TagCounts {
     }
 }
 
+fn compile_cache() -> &'static Mutex<HashMap<String, Regex>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, Regex>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
 fn compile(pattern: &str, label: &str) -> Regex {
-    match Regex::new(pattern) {
+    if let Ok(cache) = compile_cache().lock() {
+        if let Some(cached) = cache.get(pattern) {
+            return cached.clone();
+        }
+    }
+    let rx = match Regex::new(pattern) {
         Ok(rx) => rx,
         Err(error) => panic!("bad {label}: {error}"),
+    };
+    if let Ok(mut cache) = compile_cache().lock() {
+        cache.insert(pattern.to_string(), rx.clone());
     }
+    rx
 }
 
 fn parse_attrs(tag_text: &str) -> BTreeMap<String, String> {
