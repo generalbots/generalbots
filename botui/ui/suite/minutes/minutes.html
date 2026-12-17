@@ -19,13 +19,13 @@
     </header>
 
     <nav class="min-tabs">
-        <button class="min-tab active" data-tab-trigger="upcoming" hx-get="/suite/minutes/fragments/upcoming" hx-target="#min-content" hx-swap="innerHTML">Próximas</button>
-        <button class="min-tab" data-tab-trigger="live" hx-get="/suite/minutes/fragments/live" hx-target="#min-content" hx-swap="innerHTML" data-i18n="minutes-tab-live">Em andamento</button>
-        <button class="min-tab" data-tab-trigger="transcripts" hx-get="/suite/minutes/fragments/transcripts" hx-target="#min-content" hx-swap="innerHTML">Transcrições</button>
-        <button class="min-tab" data-tab-trigger="documents" hx-get="/suite/minutes/fragments/documents" hx-target="#min-content" hx-swap="innerHTML" data-i18n="minutes-tab-documents">Atas</button>
-        <button class="min-tab" data-tab-trigger="actions" hx-get="/suite/minutes/fragments/actions" hx-target="#min-content" hx-swap="innerHTML">Ações</button>
+        <button class="min-tab active" data-tab-trigger="upcoming" hx-get="/suite/minutes/fragments/upcoming" hx-target="#min-content" hx-swap="innerHTML" data-i18n="minutes-tab-upcoming">Upcoming</button>
+        <button class="min-tab" data-tab-trigger="live" hx-get="/suite/minutes/fragments/live" hx-target="#min-content" hx-swap="innerHTML" data-i18n="minutes-tab-live">In progress</button>
+        <button class="min-tab" data-tab-trigger="transcripts" hx-get="/suite/minutes/fragments/transcripts" hx-target="#min-content" hx-swap="innerHTML" data-i18n="minutes-tab-transcripts">Transcripts</button>
+        <button class="min-tab" data-tab-trigger="documents" hx-get="/suite/minutes/fragments/documents" hx-target="#min-content" hx-swap="innerHTML" data-i18n="minutes-tab-documents">Minutes</button>
+        <button class="min-tab" data-tab-trigger="actions" hx-get="/suite/minutes/fragments/actions" hx-target="#min-content" hx-swap="innerHTML" data-i18n="minutes-tab-actions">Actions</button>
         <button class="min-tab" data-tab-trigger="templates" hx-get="/suite/minutes/fragments/templates" hx-target="#min-content" hx-swap="innerHTML" data-i18n="workspace-templates">Templates</button>
-        <button class="min-tab" data-tab-trigger="signatures" hx-get="/suite/minutes/fragments/signatures" hx-target="#min-content" hx-swap="innerHTML" data-i18n="minutes-tab-signatures">Assinaturas</button>
+        <button class="min-tab" data-tab-trigger="signatures" hx-get="/suite/minutes/fragments/signatures" hx-target="#min-content" hx-swap="innerHTML" data-i18n="minutes-tab-signatures">Signatures</button>
     </nav>
 
     <div class="min-content" id="min-content" hx-get="/suite/minutes/fragments/upcoming" hx-trigger="load delay:0" hx-swap="innerHTML"
@@ -35,22 +35,22 @@
          data-gb-empty-title-fallback="No meetings scheduled"
          data-gb-empty-desc="minutes-state-empty-desc"
          data-gb-empty-desc-fallback="Schedule a meeting and the transcript, summary and actions land here.">
-        <p class="min-loading" role="status" aria-live="polite" data-i18n="minutes-loading-upcoming">Carregando próximas reuniões…</p>
+        <p class="min-loading" role="status" aria-live="polite" data-i18n="minutes-loading-upcoming">Loading upcoming meetings…</p>
     </div>
 </div>
 
 <div id="min-meeting-modal" class="min-modal" hidden>
     <div class="min-modal-content">
-        <h3>Agendar reunião</h3>
+        <h3 data-i18n="minutes-action-schedule">Schedule meeting</h3>
         <form onsubmit="return submitMinuteForm(event, '/api/minutes/forms/meeting')">
-            <label>Título <input name="title" required></label>
-            <label><span data-i18n="minutes-label-date">Data </span><input type="date" name="date" required></label>
-            <label>Hora <input type="time" name="time" required></label>
-            <label>Duração (min) <input type="number" name="duration" value="30" min="5" required></label>
-            <label><span data-i18n="minutes-label-location">Local </span><input name="location" data-i18n-placeholder="minutes-placeholder-location"></label>
+            <label><span data-i18n="minutes-label-title">Title</span> <input name="title" required></label>
+            <label><span data-i18n="minutes-label-date">Date</span> <input type="date" name="date" required></label>
+            <label><span data-i18n="minutes-label-time">Time</span> <input type="time" name="time" required></label>
+            <label><span data-i18n="minutes-label-duration">Duration (min)</span> <input type="number" name="duration" value="30" min="5" required></label>
+            <label><span data-i18n="minutes-label-location">Location</span> <input name="location" data-i18n-placeholder="minutes-placeholder-location"></label>
             <div class="min-modal-actions">
                 <button type="button" class="min-btn" onclick="closeMinModal('min-meeting-modal')" data-i18n="action-cancel">Cancel</button>
-                <button type="submit" class="min-btn min-btn-primary">Agendar</button>
+                <button type="submit" class="min-btn min-btn-primary" data-i18n="minutes-action-schedule-submit">Schedule</button>
             </div>
         </form>
     </div>
@@ -58,24 +58,24 @@
 
 <div id="min-action-modal" class="min-modal" hidden>
     <div class="min-modal-content">
-        <h3>Nova ação</h3>
+        <h3 data-i18n="minutes-action-new">New action</h3>
         <form onsubmit="return submitMinuteForm(event, '/api/minutes/forms/action')">
-            <label>ID da reunião (opcional) <input name="meeting_id" data-i18n-placeholder="minutes-placeholder-meeting-id"></label>
-            <label>Título <input name="title" required></label>
-            <label>Responsável <input name="owner" required></label>
-            <label><span data-i18n="minutes-label-deadline">Prazo </span><input type="date" name="due"></label>
-            <label>Prioridade
+            <label><span data-i18n="minutes-label-meeting-id-optional">Meeting ID (optional)</span> <input name="meeting_id" data-i18n-placeholder="minutes-placeholder-meeting-id"></label>
+            <label><span data-i18n="minutes-label-title">Title</span> <input name="title" required></label>
+            <label><span data-i18n="minutes-followup-owner">Owner</span> <input name="owner" required></label>
+            <label><span data-i18n="minutes-label-deadline">Deadline</span> <input type="date" name="due"></label>
+            <label><span data-i18n="minutes-followup-priority">Priority</span>
                 <select name="priority">
-                    <option value="low">Baixa</option>
-                    <option value="medium" selected>Média</option>
-                    <option value="high">Alta</option>
-                    <option value="critical">Crítica</option>
+                    <option value="low" data-i18n="minutes-priority-low">Low</option>
+                    <option value="medium" selected data-i18n="minutes-priority-medium">Medium</option>
+                    <option value="high" data-i18n="minutes-priority-high">High</option>
+                    <option value="critical" data-i18n="minutes-priority-critical">Critical</option>
                 </select>
             </label>
-            <label>Notas <textarea name="notes" rows="2"></textarea></label>
+            <label><span data-i18n="minutes-label-notes">Notes</span> <textarea name="notes" rows="2"></textarea></label>
             <div class="min-modal-actions">
                 <button type="button" class="min-btn" onclick="closeMinModal('min-action-modal')" data-i18n="action-cancel">Cancel</button>
-                <button type="submit" class="min-btn min-btn-primary">Criar</button>
+                <button type="submit" class="min-btn min-btn-primary" data-i18n="minutes-action-create">Create</button>
             </div>
         </form>
     </div>
@@ -83,20 +83,20 @@
 
 <div id="min-attendance-modal" class="min-modal" hidden>
     <div class="min-modal-content">
-        <h3>Confirmação de presença</h3>
+        <h3 data-i18n="minutes-attendance-title">Attendance confirmation</h3>
         <form onsubmit="return submitMinuteFormWithId(event, 'min-attendance-meeting', '/api/minutes/forms/attendance/')">
-            <label>ID da reunião <input id="min-attendance-meeting" name="meeting_id" required data-i18n-placeholder="minutes-placeholder-meeting-id"></label>
-            <label><span data-i18n="minutes-label-participant">Participante </span><input name="attendee" required data-i18n-placeholder="minutes-placeholder-participant"></label>
-            <label>Status
+            <label><span data-i18n="minutes-label-meeting-id">Meeting ID</span> <input id="min-attendance-meeting" name="meeting_id" required data-i18n-placeholder="minutes-placeholder-meeting-id"></label>
+            <label><span data-i18n="minutes-label-participant">Participant</span> <input name="attendee" required data-i18n-placeholder="minutes-placeholder-participant"></label>
+            <label><span data-i18n="minutes-label-status">Status</span>
                 <select name="status">
-                    <option value="confirmed" selected data-i18n="minutes-status-confirmed">Confirmado</option>
-                    <option value="declined" data-i18n="minutes-status-declined">Recusado</option>
-                    <option value="tentative" data-i18n="minutes-status-tentative">Talvez</option>
+                    <option value="confirmed" selected data-i18n="minutes-status-confirmed">Confirmed</option>
+                    <option value="declined" data-i18n="minutes-status-declined">Declined</option>
+                    <option value="tentative" data-i18n="minutes-status-tentative">Maybe</option>
                 </select>
             </label>
             <div class="min-modal-actions">
                 <button type="button" class="min-btn" onclick="closeMinModal('min-attendance-modal')" data-i18n="action-cancel">Cancel</button>
-                <button type="submit" class="min-btn min-btn-primary" data-i18n="minutes-action-register">Registrar</button>
+                <button type="submit" class="min-btn min-btn-primary" data-i18n="minutes-action-register">Register</button>
             </div>
         </form>
     </div>
@@ -107,18 +107,18 @@
 </div>
 <div id="min-doc-modal" class="min-modal" hidden>
     <div class="min-modal-content">
-        <h3 data-i18n="minutes-editor-title">Editor de ata</h3>
+        <h3 data-i18n="minutes-editor-title">Minutes editor</h3>
         <form onsubmit="return submitMinuteForm(event, '/api/minutes/forms/document')">
-            <label>ID da reunião (opcional) <input name="meeting_id" data-i18n-placeholder="minutes-placeholder-meeting-id"></label>
-            <label>Título <input name="title" required></label>
-            <label>Tipo
+            <label><span data-i18n="minutes-label-meeting-id-optional">Meeting ID (optional)</span> <input name="meeting_id" data-i18n-placeholder="minutes-placeholder-meeting-id"></label>
+            <label><span data-i18n="minutes-label-title">Title</span> <input name="title" required></label>
+            <label><span data-i18n="minutes-label-type">Type</span>
                 <select name="kind">
-                    <option value="minutes" selected>Ata</option>
-                    <option value="transcript">Transcrição</option>
-                    <option value="summary" data-i18n="minutes-option-summary">Resumo</option>
+                    <option value="minutes" selected data-i18n="minutes-option-minutes">Minutes</option>
+                    <option value="transcript" data-i18n="minutes-option-transcript">Transcript</option>
+                    <option value="summary" data-i18n="minutes-option-summary">Summary</option>
                 </select>
             </label>
-            <label>Conteúdo <textarea name="content" rows="4"></textarea></label>
+            <label><span data-i18n="minutes-label-content">Content</span> <textarea name="content" rows="4"></textarea></label>
             <div class="min-modal-actions">
                 <button type="button" class="min-btn" onclick="closeMinModal('min-doc-modal')" data-i18n="action-cancel">Cancel</button>
                 <button type="submit" class="min-btn min-btn-primary" data-i18n="action-save">Save</button>
@@ -129,13 +129,13 @@
 
 <div id="min-sign-modal" class="min-modal" hidden>
     <div class="min-modal-content">
-        <h3 data-i18n="minutes-digital-signature-title">Assinatura digital</h3>
+        <h3 data-i18n="minutes-digital-signature-title">Digital signature</h3>
         <form onsubmit="return submitMinuteFormWithId(event, 'min-sign-doc', '/api/minutes/forms/sign/')">
-            <label><span data-i18n="minutes-label-document-id">ID do documento </span><input id="min-sign-doc" name="document_id" required data-i18n-placeholder="minutes-placeholder-document-id"></label>
-            <label><span data-i18n="minutes-label-signer">Assinante </span><input name="signer" required data-i18n-placeholder="minutes-placeholder-participant"></label>
+            <label><span data-i18n="minutes-label-document-id">Document ID</span> <input id="min-sign-doc" name="document_id" required data-i18n-placeholder="minutes-placeholder-document-id"></label>
+            <label><span data-i18n="minutes-label-signer">Signer</span> <input name="signer" required data-i18n-placeholder="minutes-placeholder-participant"></label>
             <div class="min-modal-actions">
                 <button type="button" class="min-btn" onclick="closeMinModal('min-sign-modal')" data-i18n="action-cancel">Cancel</button>
-                <button type="submit" class="min-btn min-btn-primary" data-i18n="minutes-action-sign">Assinar</button>
+                <button type="submit" class="min-btn min-btn-primary" data-i18n="minutes-action-sign">Sign</button>
             </div>
         </form>
     </div>
