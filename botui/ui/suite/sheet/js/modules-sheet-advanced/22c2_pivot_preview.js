@@ -83,6 +83,8 @@
     if (!measures.length) { box.textContent = ""; return; }
     var entries = result.entries || [];
     var colKeys = result.colKeys || [];
+    var hasRowAxis = result.hasRowAxis !== undefined ? !!result.hasRowAxis : true;
+    var hasColAxis = result.hasColAxis !== undefined ? !!result.hasColAxis : colKeys.length > 0;
     var rowPages = Math.max(1, Math.ceil(entries.length / F.PAGE_ROWS));
     var colPages = Math.max(1, Math.ceil(colKeys.length / F.PAGE_COLS));
     state.pageRow = Math.max(0, Math.min(state.pageRow || 0, rowPages - 1));
@@ -91,63 +93,89 @@
     var visibleEntries = entries.slice(rowStart, rowStart + F.PAGE_ROWS);
     var colStart = state.pageCol * F.PAGE_COLS;
     var visibleCols = colKeys.slice(colStart, colStart + F.PAGE_COLS);
+    var rowHeader = result.rowFieldNames && result.rowFieldNames.length
+      ? result.rowFieldNames.join(" / ")
+      : label("pivot.row_header", "Row");
     var html = pagerHtml(state, result);
     html += '<div class="ss-pivot-table-wrap"><table class="ss-pivot-table"><caption>' +
       esc(label("pivot.preview_title", "Pivot preview")) + "</caption><thead><tr><th>" +
-      esc(label("pivot.row_header", "Row")) + "</th>";
-    visibleCols.forEach(function (colKey) {
+      esc(rowHeader) + "</th>";
+    if (!hasColAxis) {
       measures.forEach(function (measure) {
-        var head = F.displayKey(colKey);
-        if (measures.length > 1) head += " \u00b7 " + measure.agg + "(" + measure.field + ")";
-        html += "<th>" + esc(head) + "</th>";
+        html += "<th>" + esc(measure.agg + "(" + measure.field + ")") + "</th>";
       });
-    });
-    if (state.definition.showRowTotals) {
-      measures.forEach(function (measure) {
-        html += "<th>" + esc(label("pivot.total", "Total") +
-          (measures.length > 1 ? " " + measure.agg + "(" + measure.field + ")" : "")) + "</th>";
+    } else {
+      visibleCols.forEach(function (colKey) {
+        measures.forEach(function (measure) {
+          var head = F.displayKey(colKey);
+          if (measures.length > 1) head += " \u00b7 " + measure.agg + "(" + measure.field + ")";
+          html += "<th>" + esc(head) + "</th>";
+        });
       });
+      if (state.definition.showRowTotals) {
+        measures.forEach(function (measure) {
+          html += "<th>" + esc(label("pivot.total", "Total") +
+            (measures.length > 1 ? " " + measure.agg + "(" + measure.field + ")" : "")) + "</th>";
+        });
+      }
     }
     html += "</tr></thead><tbody>";
     visibleEntries.forEach(function (entry) {
       var rowValues = result.rowTotalValues[entry.key] || (entry.subtotal ? result.subtotals[entry.key] : null);
       html += '<tr class="' + (entry.subtotal ? "ss-pivot-subtotal" : "") + '"><th>' +
         esc(F.displayKey(entry.subtotal ? entry.label : entry.key)) + "</th>";
-      visibleCols.forEach(function (colKey) {
+      if (!hasColAxis) {
         measures.forEach(function (measure, m) {
-          var val = measureValueAt(result, entry, colKey, m);
-          html += "<td>" + esc(displayNumber(result, val, m, { rowValues: rowValues, colKey: colKey })) + "</td>";
+          var val = measureValueAt(result, entry, "", m);
+          html += "<td>" + esc(displayNumber(result, val, m, { rowValues: rowValues })) + "</td>";
         });
-      });
-      if (state.definition.showRowTotals) {
-        measures.forEach(function (measure, m) {
-          var rv = rowValues ? rowValues[m] : null;
-          html += "<td>" + esc(displayNumber(result, rv, m, { rowValues: rowValues })) + "</td>";
+      } else {
+        visibleCols.forEach(function (colKey) {
+          measures.forEach(function (measure, m) {
+            var val = measureValueAt(result, entry, colKey, m);
+            html += "<td>" + esc(displayNumber(result, val, m, { rowValues: rowValues, colKey: colKey })) + "</td>";
+          });
         });
+        if (state.definition.showRowTotals) {
+          measures.forEach(function (measure, m) {
+            var rv = rowValues ? rowValues[m] : null;
+            html += "<td>" + esc(displayNumber(result, rv, m, { rowValues: rowValues })) + "</td>";
+          });
+        }
       }
       html += "</tr>";
     });
-    if (!visibleEntries.length) {
-      var span = 1 + visibleCols.length * measures.length +
-        (state.definition.showRowTotals ? measures.length : 0);
+    if (!visibleEntries.length && hasRowAxis) {
+      var rowTotalSpan = (state.definition.showRowTotals ? measures.length : 0);
+      var span = 1 + (hasColAxis ? visibleCols.length : 1) * measures.length +
+        (hasColAxis ? rowTotalSpan : 0);
       html += '<tr><td colspan="' + span + '">' +
         esc(label("pivot.empty", "No result.")) + "</td></tr>";
     }
-    var showTotalRow = state.definition.showColTotals || state.definition.showGrandTotal;
+    var showTotalRow = hasColAxis
+      ? (state.definition.showColTotals || state.definition.showGrandTotal)
+      : state.definition.showGrandTotal;
     if (showTotalRow) {
       html += '<tr class="ss-pivot-total"><th>' + esc(label("pivot.total", "Total")) + "</th>";
-      visibleCols.forEach(function (colKey) {
-        var colValues = result.colTotalValues[colKey] || [];
-        measures.forEach(function (measure, m) {
-          var cv = state.definition.showColTotals ? colValues[m] : null;
-          html += "<td>" + esc(displayNumber(result, cv, m, { colKey: colKey })) + "</td>";
-        });
-      });
-      if (state.definition.showRowTotals) {
+      if (!hasColAxis) {
         measures.forEach(function (measure, m) {
           var gv = state.definition.showGrandTotal ? result.grandValues[m] : null;
           html += "<td>" + esc(displayNumber(result, gv, m, {})) + "</td>";
         });
+      } else {
+        visibleCols.forEach(function (colKey) {
+          var colValues = result.colTotalValues[colKey] || [];
+          measures.forEach(function (measure, m) {
+            var cv = state.definition.showColTotals ? colValues[m] : null;
+            html += "<td>" + esc(displayNumber(result, cv, m, { colKey: colKey })) + "</td>";
+          });
+        });
+        if (state.definition.showRowTotals) {
+          measures.forEach(function (measure, m) {
+            var gv = state.definition.showGrandTotal ? result.grandValues[m] : null;
+            html += "<td>" + esc(displayNumber(result, gv, m, {})) + "</td>";
+          });
+        }
       }
       html += "</tr>";
     }

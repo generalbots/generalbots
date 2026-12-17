@@ -8,7 +8,21 @@
   ];
   const HIERARCHY = { heatmap: true, treemap: true, sunburst: true };
 
-  function label(key, fallback) { return t(key, fallback); }
+  function label(key, fallback, params) { return t(key, fallback, params); }
+
+  function defaultPosition(rangeText) {
+    const parsed = window.SheetChartingData && window.SheetChartingData.parseRange
+      ? window.SheetChartingData.parseRange(rangeText)
+      : null;
+    if (!parsed) return { row: 1, col: 1, width: 320, height: 200 };
+    let col = parsed.end.col + 2;
+    let row = parsed.start.row;
+    if (col > 12) {
+      col = parsed.start.col;
+      row = parsed.end.row + 2;
+    }
+    return { row: row, col: col, width: 320, height: 200 };
+  }
 
   function hasNumbers(definition) {
     const datasets = definition && definition.datasets ? definition.datasets : [];
@@ -235,7 +249,7 @@
           },
           variance: varianceBox.checked,
         },
-        position: source.position || { row: 1, col: 1, width: 320, height: 200 },
+        position: source.position || defaultPosition(rangeInput.value),
         localOnly: true,
       };
     }

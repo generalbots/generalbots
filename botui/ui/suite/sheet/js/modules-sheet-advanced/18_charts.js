@@ -68,6 +68,18 @@
 
   const LABEL_FILL = "var(--sheet-fg, var(--id-ink))";
 
+  function chartText(key, fallback, params) {
+    let text = fallback;
+    if (typeof window.gbT === "function") text = window.gbT(key, fallback, params);
+    else if (window.SheetI18n && typeof window.SheetI18n.t === "function") text = window.SheetI18n.t(key, fallback, params);
+    if (params && typeof params === "object" && text === fallback) {
+      Object.keys(params).forEach(function (name) {
+        text = String(text).split("{" + name + "}").join(String(params[name]));
+      });
+    }
+    return text;
+  }
+
   function drawYAxis(svgParts, pad, plotH, max, w) {
     const ticks = 4;
     for (let i = 0; i <= ticks; i++) {
@@ -84,7 +96,7 @@
     let x = 40;
     for (let i = 0; i < sets.length; i++) {
       const d = sets[i];
-      const label = d.label || ("Series " + (i + 1));
+      const label = d.label || chartText("sheet-charting-series-number", "Series {n}", { n: i + 1 });
       svgParts.push('<rect x="' + x + '" y="' + (y - 8) + '" width="10" height="10" fill="' + escapeXml(d.color || "var(--id-accent)") + '"/>');
       svgParts.push('<text x="' + (x + 14) + '" y="' + y + '" fill="' + LABEL_FILL + '" font-size="10">' + escapeXml(label) + '</text>');
       x += 14 + label.length * 6.5 + 14;
@@ -101,7 +113,7 @@
     const parts = [];
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
     parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
-    parts.push('<text x="' + (w / 2) + '" y="15" fill="' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle" font-family="sans-serif">' + escapeXml(c.title || "Chart") + '</text>');
+    parts.push('<text x="' + (w / 2) + '" y="15" fill="' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle" font-family="sans-serif">' + escapeXml(c.title || chartText("sheet-charting-default-title", "Chart")) + '</text>');
     drawYAxis(parts, pad, plotH, max, w);
     const count = Math.max(labels.length, 1);
     const series = c.datasets.length || 1;
@@ -134,7 +146,7 @@
     const parts = [];
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
     parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
-    parts.push('<text x="' + (w / 2) + '" y="15" fill="' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle">' + escapeXml(c.title || "Chart") + '</text>');
+    parts.push('<text x="' + (w / 2) + '" y="15" fill="' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle">' + escapeXml(c.title || chartText("sheet-charting-default-title", "Chart")) + '</text>');
     drawYAxis(parts, pad, plotH, max, w);
     const count = Math.max(labels.length, 1);
     for (let sIdx = 0; sIdx < c.datasets.length; sIdx++) {
@@ -165,7 +177,7 @@
     const parts = [];
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
     parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
-    parts.push('<text x="' + (w / 2) + '" y="15" fill="' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle">' + escapeXml(c.title || "Chart") + '</text>');
+    parts.push('<text x="' + (w / 2) + '" y="15" fill="' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle">' + escapeXml(c.title || chartText("sheet-charting-default-title", "Chart")) + '</text>');
     const colors = ["var(--id-accent)", "#ef4444", "#22c55e", "#eab308", "#a855f7", "#06b6d4", "#f97316", "#ec4899"];
     const labels = c.labels && c.labels.length ? c.labels : [];
     let a0 = -Math.PI / 2;
@@ -182,7 +194,7 @@
         const large = a1 - a0 > Math.PI ? 1 : 0;
         const color = colors[(s + i) % colors.length];
         parts.push('<path d="M' + cx2 + ',' + cy2 + ' L' + x0 + ',' + y0 + ' A' + r + ',' + r + ' 0 ' + large + ' 1 ' + x1 + ',' + y1 + ' Z" fill="' + color + '"/>');
-        slices.push({ label: labels[i] || d.label || ("Item " + (i + 1)), color: color });
+        slices.push({ label: labels[i] || d.label || chartText("sheet-charting-item-number", "Item {n}", { n: i + 1 }), color: color });
         a0 = a1;
       });
     });
@@ -306,7 +318,7 @@
         return reloadWorkbook();
       })
       .catch(function (e) {
-        if (window.sheetNotify) window.sheetNotify("Chart not updated: " + e.message, true);
+        if (window.sheetNotify) window.sheetNotify(chartText("sheet-charting-error-update", "Could not update the chart: {error}", { error: e.message }), true);
         return null;
       });
   }
@@ -365,7 +377,7 @@
     handle.addEventListener("pointerdown", function (event) {
       beginDrag(event, "resize");
     });
-    layer.title = "Double-click to edit";
+    layer.title = chartText("sheet-charting-edit-hint-basic", "Double-click to edit");
     layer.addEventListener("dblclick", function (event) {
       event.preventDefault();
       event.stopPropagation();

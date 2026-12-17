@@ -8,6 +8,18 @@
 (function () {
   var F = window.SheetPivotFields;
 
+  function t(key, fallback, params) {
+    var text = fallback;
+    if (typeof window.gbT === "function") text = window.gbT(key, fallback, params);
+    else if (window.SheetI18n && typeof window.SheetI18n.t === "function") text = window.SheetI18n.t(key, fallback, params);
+    if (params && typeof params === "object" && text === fallback) {
+      Object.keys(params).forEach(function (name) {
+        text = String(text).split("{" + name + "}").join(String(params[name]));
+      });
+    }
+    return text;
+  }
+
   function estimate(ws, range, definition, fields) {
     var def = definition || {};
     var rowFields = (def.rows || []).map(function (ref) {
@@ -53,15 +65,18 @@
     var level = "ok", message = "";
     if (scanned >= F.MAX_SOURCE_ROWS && range.r2 - range.r1 > F.MAX_SOURCE_ROWS) {
       level = "block";
-      message = "Source has more than " + F.MAX_SOURCE_ROWS + " rows. Narrow the source range or add a filter.";
+      message = t("pivot.estimate_max_rows",
+        "Source has more than {max} rows. Narrow the source range or add a filter.", { max: F.MAX_SOURCE_ROWS });
     } else if (possible > F.MAX_MATRIX_CELLS) {
       level = "block";
-      message = "This layout can create about " + possible.toLocaleString() +
-        " cells. Narrow the source range, add filters, or move a field out of Columns.";
+      message = t("pivot.estimate_blocked_cells",
+        "This layout can create about {cells} cells. Narrow the source range, add filters, or move a field out of Columns.",
+        { cells: possible.toLocaleString() });
     } else if (possible > F.WARN_MATRIX_CELLS) {
       level = "warn";
-      message = "This layout can create about " + possible.toLocaleString() +
-        " cells. Preview is paged and only occupied cells are kept; consider narrowing the request.";
+      message = t("pivot.estimate_warn_cells",
+        "This layout can create about {cells} cells. Preview is paged and only occupied cells are kept; consider narrowing the request.",
+        { cells: possible.toLocaleString() });
     }
     return {
       ok: level !== "block", sourceRows: sourceRows, scanned: scanned, filteredOut: filteredOut,

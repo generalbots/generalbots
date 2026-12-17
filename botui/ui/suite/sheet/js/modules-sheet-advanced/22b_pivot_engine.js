@@ -38,12 +38,12 @@
   function createRun(ws, range, definition, fields, estimateInfo) {
     var def = definition;
     var rowFields = def.rows.map(function (ref) {
-      var found = F.findField(fields, ref.fieldId || ref.field) || { id: ref.fieldId, col: -1 };
-      return { id: found.id, col: found.col, dateGroup: ref.dateGroup || def.dateGroup || "none" };
+      var found = F.findField(fields, ref.fieldId || ref.field) || { id: ref.fieldId, col: -1, name: ref.field || "" };
+      return { id: found.id, col: found.col, name: found.name || ref.field || "", dateGroup: ref.dateGroup || def.dateGroup || "none" };
     });
     var colFields = def.cols.map(function (ref) {
-      var found = F.findField(fields, ref.fieldId || ref.field) || { id: ref.fieldId, col: -1 };
-      return { id: found.id, col: found.col, dateGroup: ref.dateGroup || def.dateGroup || "none" };
+      var found = F.findField(fields, ref.fieldId || ref.field) || { id: ref.fieldId, col: -1, name: ref.field || "" };
+      return { id: found.id, col: found.col, name: found.name || ref.field || "", dateGroup: ref.dateGroup || def.dateGroup || "none" };
     });
     var measures = def.values.map(function (ref) {
       var found = F.findField(fields, ref.fieldId || ref.field) || { id: ref.fieldId, col: -1 };
@@ -58,6 +58,7 @@
     });
     var cells = nullMap(), rowAcc = nullMap(), colAcc = nullMap(), grandAcc = nullMap(), subAcc = nullMap(), subCellAcc = nullMap();
     var rowSet = nullMap(), colSet = nullMap(), rowKeys = [], colKeys = [];
+    var rowAllSet = nullMap(), colAllSet = nullMap(), rowAllKeys = [], colAllKeys = [];
     var scanned = 0, accepted = 0, filteredOut = 0;
 
     function observe(r) {
@@ -75,8 +76,10 @@
         return F.groupedValue(F.valueString(F.cell(ws, r, field.col)), field.dateGroup);
       });
       var rk = rowParts.join("\u0000"), ck = colParts.join("\u0000");
-      if (!rowSet[rk]) { rowSet[rk] = true; rowKeys.push(rk); }
-      if (!colSet[ck]) { colSet[ck] = true; colKeys.push(ck); }
+      if (!rowAllSet[rk]) { rowAllSet[rk] = true; rowAllKeys.push(rk); }
+      if (!colAllSet[ck]) { colAllSet[ck] = true; colAllKeys.push(ck); }
+      if (rowFields.length && !rowSet[rk]) { rowSet[rk] = true; rowKeys.push(rk); }
+      if (colFields.length && !colSet[ck]) { colSet[ck] = true; colKeys.push(ck); }
       for (var m = 0; m < measures.length; m += 1) {
         var c = F.cell(ws, r, measures[m].col);
         var val = { populated: F.populated(c), num: F.numeric(c) };
@@ -126,14 +129,14 @@
         cellsOut[rk + "\u0000" + ck + "\u0000" + m] = accResult(cells[key], measures[m].agg);
       });
       var rowTotalValues = nullMap(), colTotalValues = nullMap();
-      rowKeys.forEach(function (rk) {
+      rowAllKeys.forEach(function (rk) {
         var arr = measures.map(function (measure, m) {
           return accResult(rowAcc[idKey(["r", rk, m])], measure.agg);
         });
         rowTotalValues[rk] = arr;
         rowTotals[rk] = measures.length === 1 ? arr[0] : arr;
       });
-      colKeys.forEach(function (ck) {
+      colAllKeys.forEach(function (ck) {
         var arr = measures.map(function (measure, m) {
           return accResult(colAcc[idKey(["k", ck, m])], measure.agg);
         });
@@ -187,6 +190,9 @@
       return {
         ok: true,
         rowKeys: rowKeys, colKeys: colKeys, rows: rows, entries: entries,
+        hasRowAxis: rowFields.length > 0, hasColAxis: colFields.length > 0,
+        rowFieldNames: rowFields.map(function (field) { return field.name; }).filter(Boolean),
+        colFieldNames: colFields.map(function (field) { return field.name; }).filter(Boolean),
         allRowCount: allRowCount, allColCount: colKeys.length,
         cells: cellsOut, rowTotals: rowTotals, colTotals: colTotals,
         rowTotalValues: rowTotalValues, colTotalValues: colTotalValues,

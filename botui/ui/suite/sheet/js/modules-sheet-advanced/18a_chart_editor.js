@@ -1,5 +1,17 @@
 "use strict";
 window.SheetChartEditor = (function () {
+  function t(key, fallback, params) {
+    var text = fallback;
+    if (typeof window.gbT === "function") text = window.gbT(key, fallback, params);
+    else if (window.SheetI18n && typeof window.SheetI18n.t === "function") text = window.SheetI18n.t(key, fallback, params);
+    if (params && typeof params === "object" && text === fallback) {
+      Object.keys(params).forEach(function (name) {
+        text = String(text).split("{" + name + "}").join(String(params[name]));
+      });
+    }
+    return text;
+  }
+
   function field(labelText, control) {
     const row = document.createElement("label");
     row.style.cssText = "display:block;margin-bottom:8px;";
@@ -28,7 +40,7 @@ window.SheetChartEditor = (function () {
     const box = document.createElement("div");
     box.id = "ss-chart-editor";
     box.setAttribute("role", "dialog");
-    box.setAttribute("aria-label", "Edit chart");
+    box.setAttribute("aria-label", t("sheet-charting-edit-title", "Edit chart"));
     box.style.cssText =
       "position:fixed;z-index:var(--z-overlay);min-width:250px;padding:14px;border-radius: var(--id-radius-sm);" +
       "background:var(--sheet-bg-elevated,var(--id-ink));color:var(--sheet-fg,var(--id-gray-100));" +
@@ -50,7 +62,9 @@ window.SheetChartEditor = (function () {
     typeOptions.forEach(function (pair) {
       const option = document.createElement("option");
       option.value = pair[0];
-      option.textContent = pair[1];
+      const typeKey = "sheet-charting-type-" + pair[0];
+      option.textContent = t(typeKey, pair[1]);
+      option.setAttribute("data-i18n", typeKey);
       if (currentType === pair[0]) option.selected = true;
       typeSelect.appendChild(option);
     });
@@ -71,13 +85,15 @@ window.SheetChartEditor = (function () {
     actions.style.cssText = "display:flex;gap:8px;justify-content:flex-end;margin-top:10px;";
     const cancel = document.createElement("button");
     cancel.type = "button";
-    cancel.textContent = "Cancel";
+    cancel.textContent = t("sheet-charting-cancel", "Cancel");
+    cancel.setAttribute("data-i18n", "sheet-charting-cancel");
     cancel.style.cssText =
       "padding:5px 12px;border-radius: var(--id-radius-sm);border:1px solid var(--sheet-border,var(--id-ink));" +
       "background:transparent;color:var(--sheet-fg,var(--id-gray-100));cursor:pointer;";
     const save = document.createElement("button");
     save.type = "button";
-    save.textContent = "Apply";
+    save.textContent = t("sheet-charting-apply", "Apply");
+    save.setAttribute("data-i18n", "sheet-charting-apply");
     save.id = "ssChartApply";
     save.style.cssText =
       "padding:5px 12px;border-radius: var(--id-radius-sm);border:1px solid var(--id-success);background:var(--id-success);" +
@@ -85,10 +101,10 @@ window.SheetChartEditor = (function () {
 
     actions.appendChild(cancel);
     actions.appendChild(save);
-    box.appendChild(field("Title", titleInput));
-    box.appendChild(field("Type", typeSelect));
-    box.appendChild(field("Data range", rangeInput));
-    box.appendChild(field("Category range", labelInput));
+    box.appendChild(field(t("sheet-charting-editor-title", "Title"), titleInput));
+    box.appendChild(field(t("sheet-charting-editor-type", "Type"), typeSelect));
+    box.appendChild(field(t("sheet-charting-editor-data-range", "Data range"), rangeInput));
+    box.appendChild(field(t("sheet-charting-editor-category-range", "Category range"), labelInput));
     box.appendChild(actions);
     document.body.appendChild(box);
 

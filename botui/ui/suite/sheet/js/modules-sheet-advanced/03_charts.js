@@ -107,7 +107,7 @@
       })
       .catch(function (error) {
         if (opts && typeof opts.onError === "function") opts.onError(error);
-        else if (window.sheetNotify) window.sheetNotify("Chart not created: " + (error && error.message ? error.message : "error"), true);
+        else if (window.sheetNotify) window.sheetNotify(tr("sheet-charting-error-create", "Could not create the chart: {error}", { error: error && error.message ? error.message : "error" }), true);
         return null;
       });
   }
@@ -186,7 +186,7 @@
     list.className = "gb-chart-series-list";
     series.forEach(function (item, index) {
       var row = document.createElement("li");
-      var label = item.label || ("Series " + (index + 1));
+      var label = item.label || tr("sheet-charting-series-number", "Series {n}", { n: index + 1 });
       var values = (item.data || []).map(function (value) {
         return value == null ? "-" : String(value);
       }).join(", ");
@@ -274,7 +274,6 @@
       showFormRetry(form, form.dataset.chartStale || "The active workbook or worksheet changed.");
       return;
     }
-    setFormBusy(form, true);
     if (typeof form.requestSubmit === "function") form.requestSubmit();
     else if (typeof form.dispatchEvent === "function") form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     else if (window.htmx && typeof window.htmx.trigger === "function") window.htmx.trigger(form, "submit");
@@ -297,6 +296,18 @@
         else if (window.SheetCore && typeof window.SheetCore.renderTabBar === "function") window.SheetCore.renderTabBar();
       })
       .catch(function () { /* the form is already closed; the next load reconciles */ });
+  }
+
+  function tr(key, fallback, params) {
+    var text = fallback;
+    if (typeof window.gbT === "function") text = window.gbT(key, fallback, params);
+    else if (window.SheetI18n && typeof window.SheetI18n.t === "function") text = window.SheetI18n.t(key, fallback, params);
+    if (params && typeof params === "object" && text === fallback) {
+      Object.keys(params).forEach(function (name) {
+        text = String(text).split("{" + name + "}").join(String(params[name]));
+      });
+    }
+    return text;
   }
 
   function chartFormAfterRequest(event, form) {

@@ -46,16 +46,14 @@
     }
     if (UI.isStale(modal)) {
       state.result = { ok: false, blocked: true, error: UI.staleMessage() };
-      state.lastEstimate = null;
-      UI.renderEstimate(modal, null); UI.renderPreview(modal);
+      state.lastEstimate = null; UI.renderEstimate(modal, null); UI.renderPreview(modal);
       UI.setStatus(modal, UI.staleMessage(), true);
       return Promise.resolve(null);
     }
     var bounds = F.parseRange(state.rangeText);
     if (!bounds) {
       state.result = { ok: false, error: label("pivot.invalid_range", "Enter a valid range such as A1:D4.") };
-      state.lastEstimate = null;
-      UI.renderInvalidated(modal); UI.renderEstimate(modal, null); UI.renderPreview(modal);
+      state.lastEstimate = null; UI.renderInvalidated(modal); UI.renderEstimate(modal, null); UI.renderPreview(modal);
       return Promise.resolve(null);
     }
     state.bounds = bounds;
@@ -66,6 +64,11 @@
     if (rec.invalidated.length) state.invalidated = rec.invalidated;
     else if (!previousInvalidated.length) state.invalidated = [];
     UI.renderInvalidated(modal);
+    if (!state.definition.values.length) {
+      state.result = { ok: false, error: label("pivot.need_value", "Choose at least one value field.") };
+      state.lastEstimate = null; UI.renderEstimate(modal, null); UI.renderPreview(modal);
+      return Promise.resolve(null);
+    }
     var token = { cancelled: false };
     state.previewToken = token; state.previewRunning = true;
     if (progress) { progress.hidden = false; progress.setAttribute("aria-valuenow", "0"); }
@@ -384,9 +387,8 @@
     modal.setAttribute("aria-modal", "true");
     modal.setAttribute("aria-labelledby", "pivot-title");
     modal.__pivotSource = {
-      sheet: source.sheet, worksheet: source.worksheet,
-      worksheetIndex: source.worksheetIndex, worksheetName: source.worksheetName,
-      sheetId: source.sheetId, version: source.version,
+      sheet: source.sheet, worksheet: source.worksheet, worksheetIndex: source.worksheetIndex,
+      worksheetName: source.worksheetName, sheetId: source.sheetId, version: source.version,
     };
     var inferred = editing && editing.source && editing.source.range
       ? { range: editing.source.range, bounds: F.parseRange(editing.source.range), name: "", kind: "range" }
@@ -411,12 +413,9 @@
     if (dest.type !== "existing") dest.type = dest.type || "new";
     if (dest.type === "existing" && typeof dest.worksheetIndex !== "number") {
       var defaultIndex = source.worksheetIndex;
-      if (source.sheet.worksheets && source.sheet.worksheets.length > 1) {
-        defaultIndex = source.worksheetIndex === 0 ? 1 : 0;
-      }
+      if (source.sheet.worksheets && source.sheet.worksheets.length > 1) defaultIndex = source.worksheetIndex === 0 ? 1 : 0;
       dest.worksheetIndex = defaultIndex;
-      dest.worksheetName = source.sheet.worksheets[defaultIndex] ?
-        source.sheet.worksheets[defaultIndex].name : source.worksheet.name;
+      dest.worksheetName = source.sheet.worksheets[defaultIndex] ? source.sheet.worksheets[defaultIndex].name : source.worksheet.name;
     }
     var state = {
       source: sourceForState, rangeText: inferred.range, bounds: inferred.bounds,
