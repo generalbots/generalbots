@@ -1,4 +1,6 @@
 use super::*;
+use axum::extract::Extension;
+use botsecurity_auth::auth_api::{AuthenticatedUser, Role};
 
 pub(crate) async fn list_workspaces(
     State(state): State<Arc<WorkspacesState>>,
@@ -66,6 +68,7 @@ pub(crate) async fn list_workspaces(
 
 pub(crate) async fn create_workspace(
     State(state): State<Arc<WorkspacesState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<CreateWorkspaceRequest>,
 ) -> Result<Json<Workspace>, WorkspacesError> {
     let mut conn = state
@@ -76,7 +79,11 @@ pub(crate) async fn create_workspace(
     let branch_id = get_bot_context(&state);
     let id = Uuid::new_v4();
     let now = Utc::now();
-    let user_id = Uuid::nil();
+    let user_id = if user.roles.contains(&Role::Anonymous) {
+        Uuid::nil()
+    } else {
+        user.user_id
+    };
 
     let settings = WorkspaceSettings::default();
     let settings_json = serde_json::to_value(&settings).unwrap_or_else(|_| serde_json::json!({}));

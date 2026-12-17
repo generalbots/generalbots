@@ -43,20 +43,23 @@ crate but nothing mounts them.
 
 ## Identity and scope
 
-No handler in this crate takes an authentication extractor. The routes sit
-behind the platform API authentication, but inside the crate:
+No handler in this crate takes an authentication extractor except
+`create_workspace` and `delete_page`, which resolve
+`Extension<AuthenticatedUser>`. The routes sit behind the platform API
+authentication, and inside the crate:
 
 | Fact | Where |
 |---|---|
 | Tenant scope is the branch of the bot with `is_default_for_branch = TRUE` | `lib.rs:37-48` |
-| `created_by`, `last_edited_by` and the owner member are `Uuid::nil()` | `handlers.rs:79,103,114-121`; `handlers_pages.rs:19,111` |
+| `created_by`, `last_edited_by` and the page author are `Uuid::nil()` | `handlers_pages.rs:21,113`; `delete_page` resolves the authenticated user |
+| Workspace creation records the authenticated user as `created_by` and owner member | `handlers.rs` |
 | Member roles: `owner`, `admin`, `editor`, `commenter`, `viewer` | `domain.rs:60-91` |
 | Errors are `{"error": "<message>"}` with 404/403/400/500 | `domain.rs:422-438` |
 
 Consequences worth knowing: every workspace listed is every workspace in the
-branch (there is no per-member filter), creating one records the nil user as
-owner, and deleting one is not owner-gated. The membership table is stored but
-never read for authorization.
+branch (there is no per-member filter), creating one records the caller as
+owner, and deleting one is not owner-gated. The membership table is read by
+`delete_page` to establish `PagePermissionType::Delete`.
 
 ## Workspaces
 
@@ -80,8 +83,8 @@ name and description. For every row the handler also loads the members and the
 ids of root pages (pages with no parent), in `position` order.
 
 Create resolves `org_id` and `bot_id` from the first bot of the branch (nil if
-none), inserts the workspace, then inserts one `owner` member with the nil user
-id (`handlers.rs:67-137`).
+none), inserts the workspace, then inserts one `owner` member for the
+authenticated caller.
 
 Update replaces only the fields present, re-serialises the settings and returns
 the refreshed workspace. `icon` is `{icon_type: "emoji" | "image" | "lucide",
@@ -111,8 +114,13 @@ built server-side from the workspace's pages ordered by `position`
 (`handlers.rs:293-334`). Create verifies that the workspace exists, computes the
 next `position` among siblings, and stores an empty block array and empty
 properties. Update replaces `title`, `icon` and/or the whole `blocks` array and
-sets `last_edited_by` to the nil user. Delete removes the page's comments and
-versions, deletes its direct children, then the page; a missing page is `404`.
+sets `last_edited_by` to the nil user. Delete resolves the page and its
+workspace, checks the verified branch claim, membership and
+`PagePermissionType::Delete`, refuses cross-workspace or nested-child cases,
+and removes the page's comments, history and direct children with the parent in
+one Diesel transaction; a missing, unauthorized or stale target rolls back and
+returns `404`/`403`/`400`. Success is `204 No Content` with a `pageDeleted`
+`HX-Trigger` naming the affected workspace.
 
 There is no page-move route and no route that returns a single block.
 
