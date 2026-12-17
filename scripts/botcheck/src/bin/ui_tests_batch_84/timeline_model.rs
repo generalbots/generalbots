@@ -325,7 +325,7 @@ pub fn build_timeline(today: &str, holidays: &[String]) -> Vec<Entry> {
         .iter()
         .map(|entry| {
             (
-                entry.dependency_id.to_string(),
+                entry.id.to_string(),
                 entry.label.to_string(),
                 entry.completed,
             )
