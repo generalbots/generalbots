@@ -16,7 +16,8 @@ HERE="$(cd "$(dirname "$SELF")" && pwd)"
 
 missing=""
 for required in generalbots botserver ui/suite/desktop.html .product.desktop-local \
-  generalbots.png desktop-apps.tsv desktop-file-formats.tsv; do
+  generalbots.png desktop-apps.tsv desktop-file-formats.tsv \
+  icons/hicolor/256x256/apps/general-bots.png; do
   [ -e "$HERE/$required" ] || missing="$missing $required"
 done
 if [ -n "$missing" ]; then
@@ -37,7 +38,9 @@ DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 APP_DIR="$DATA_HOME/applications"
-ICON_DIR="$DATA_HOME/icons/hicolor/256x256/apps"
+ICON_BASE_DIR="$DATA_HOME/icons/hicolor"
+ICON_DIR="$ICON_BASE_DIR/256x256/apps"
+SCALABLE_ICON_DIR="$ICON_BASE_DIR/scalable/apps"
 DIR_DIR="$DATA_HOME/desktop-directories"
 MENU_DIR="$CONFIG_HOME/menus/applications-merged"
 MANIFEST_DIR="$STATE_HOME/general-bots"
@@ -89,7 +92,7 @@ if [ -s "$MANIFEST" ] && [ -x "$HERE/uninstall.sh" ]; then
   "$HERE/uninstall.sh" --prefix "$TARGET" --artifacts-only --quiet || true
 fi
 
-mkdir -p "$PREFIX" "$BIN_DIR" "$APP_DIR" "$ICON_DIR" "$DIR_DIR" "$MENU_DIR" "$MANIFEST_DIR"
+mkdir -p "$PREFIX" "$BIN_DIR" "$APP_DIR" "$ICON_DIR" "$SCALABLE_ICON_DIR" "$DIR_DIR" "$MENU_DIR" "$MANIFEST_DIR"
 
 echo "Installing to $TARGET"
 rm -rf "$TARGET"
@@ -104,19 +107,59 @@ ln -sfn "$TARGET/start.sh" "$BIN_DIR/general-bots"
 # Owned artifacts are appended only after each file was written successfully.
 ARTIFACTS="$MANIFEST_DIR/artifacts.$$"
 printf 'scope\tstable_id\tversion\tpath\n' > "$ARTIFACTS"
+ROLLBACK_ACTIVE=0
+rollback_registration() {
+  local status=$?
+  [ "$ROLLBACK_ACTIVE" -eq 1 ] || return 0
+  echo "Installation failed; rolling back this registration pass." >&2
+  local removed=0 skipped=0
+  while IFS=$'\t' read -r scope stable_id version path; do
+    [ "$scope" = "scope" ] && continue
+    [ -n "$path" ] || continue
+    [ "$stable_id" = "install-root" ] && continue
+    case "$path" in
+      /*) rm -f -- "$path" 2>/dev/null && removed=$((removed + 1)) || skipped=$((skipped + 1)) ;;
+      *) skipped=$((skipped + 1)) ;;
+    esac
+  done < "$ARTIFACTS"
+  rm -f -- "$ARTIFACTS"
+  echo "Rolled back $removed owned artifact(s); $skipped item(s) need manual cleanup." >&2
+  exit "$status"
+}
+trap rollback_registration ERR
+ROLLBACK_ACTIVE=1
 track() {
   local stable_id="$1" path="$2"
   printf 'user\t%s\t%s\t%s\n' "$stable_id" "$VERSION" "$path" >> "$ARTIFACTS"
 }
 
 copy_icon() {
-  local stable_id="$1" destination="$2"
-  cp "$TARGET/generalbots.png" "$destination"
+  local stable_id="$1" destination="$2" source="${3:-$TARGET/generalbots.png}"
+  mkdir -p "$(dirname "$destination")"
+  cp "$source" "$destination"
   chmod 0644 "$destination"
   track "$stable_id" "$destination"
 }
 
-copy_icon "icon-launcher" "$ICON_DIR/general-bots.png"
+copy_icon_sizes() {
+  local stable_id="$1" destination="$2"
+  local size found=0
+  for size in 16 24 32 48 64 128 256; do
+    local source="$TARGET/icons/hicolor/${size}x${size}/apps/general-bots.png"
+    if [ -s "$source" ]; then
+      copy_icon "${stable_id}-${size}" "$ICON_BASE_DIR/${size}x${size}/apps/general-bots.png" "$source"
+      found=1
+    fi
+  done
+  if [ "$found" -eq 0 ]; then
+    copy_icon "$stable_id" "$ICON_BASE_DIR/256x256/apps/general-bots.png"
+  fi
+  if [ -s "$TARGET/generalbots.ico" ]; then
+    copy_icon "${stable_id}-ico" "$ICON_BASE_DIR/256x256/apps/general-bots.ico" "$TARGET/generalbots.ico"
+  fi
+}
+
+copy_icon_sizes "icon-launcher" "$ICON_DIR/general-bots.png"
 if [ -L "$BIN_DIR/general-bots" ]; then
   track "bin-launcher" "$BIN_DIR/general-bots"
 fi
@@ -167,7 +210,12 @@ while IFS=$'\t' read -r app_id title route category; do
   fi
   desktop_id="org.generalbots.desktop.app.${app_id}.desktop"
   icon_name="general-bots-${app_id}"
-  copy_icon "icon-app-${app_id}" "$ICON_DIR/${icon_name}.png"
+  app_icon="$TARGET/icons/hicolor/scalable/apps/${icon_name}.svg"
+  if [ -s "$app_icon" ]; then
+    copy_icon "icon-app-${app_id}" "$SCALABLE_ICON_DIR/${icon_name}.svg" "$app_icon"
+  else
+    copy_icon "icon-app-${app_id}" "$ICON_DIR/${icon_name}.png"
+  fi
 
   mime_types="$(awk -F'\t' -v id="$app_id" 'NR > 1 && $5 == id && $7 == "true" { if (!seen[$2]++) { printf "%s%s", (count++ ? ";" : ""), $2 } }' "$TARGET/desktop-file-formats.tsv")"
   exec_line="$(desktop_quote "$TARGET/start.sh") --app ${app_id}"
@@ -227,6 +275,8 @@ fi
 track "install-root" "$TARGET"
 
 mv "$ARTIFACTS" "$MANIFEST"
+ROLLBACK_ACTIVE=0
+trap - ERR
 
 # Old single-entry installer wrote general-bots.desktop; migrate it away.
 if [ -f "$APP_DIR/general-bots.desktop" ]; then

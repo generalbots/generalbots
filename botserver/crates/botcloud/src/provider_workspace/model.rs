@@ -279,7 +279,9 @@ fn detail_permissions_for_scopes(
         contacts: scopes.contains(&ProviderScope::CustomersDetail),
         quotes: scopes.contains(&ProviderScope::BillingRead),
         invoices: scopes.contains(&ProviderScope::BillingRead),
-        documents: matches!(role, ProviderRole::Admin | ProviderRole::Finance),
+        // #4225 — finance is a provider billing role and must never read customer
+        // documents or bot conversations; only the provider admin owns that view.
+        documents: role == ProviderRole::Admin,
         usage: matches!(
             role,
             ProviderRole::Admin | ProviderRole::Finance | ProviderRole::Support

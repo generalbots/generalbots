@@ -92,3 +92,6 @@ slides-export-animations-omitted = アニメーションのタイミングと画
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 slides-anim-save-failed = Could not save to the deck
+slides-export-images-warn = 印刷用に一部の画像を読み込めませんでした: { $assets }。[印刷を再試行] を選択して再試行してください。
+slides-export-asset-slide = スライド { $slide }、画像 { $index }
+slides-export-retry-print = 印刷を再試行

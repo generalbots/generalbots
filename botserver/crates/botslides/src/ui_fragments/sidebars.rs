@@ -520,6 +520,62 @@ pub(crate) fn css_color(value: Option<&str>, fallback: &str) -> String {
     fallback.to_string()
 }
 
+/// A compact CSS percentage without noisy trailing zeros.
+fn css_percent(value: f64) -> String {
+    let rounded = (value * 10_000.0).round() / 10_000.0;
+    let mut text = format!("{rounded:.4}");
+    while text.ends_with('0') {
+        text.pop();
+    }
+    if text.ends_with('.') {
+        text.pop();
+    }
+    if text == "-0" {
+        "0".to_string()
+    } else {
+        text
+    }
+}
+
+/// Shared picture markup for the canvas preview and the print/HTML export
+/// (#4193). A PPTX picture crop (`a:srcRect`) scales the full source inside an
+/// overflow-hidden frame so the visible crop fills the authored extent; a
+/// plain picture keeps `object-fit:contain`.
+pub(crate) fn render_picture_html(
+    src: &str,
+    crop: Option<&crate::types::ImageCrop>,
+    inert: bool,
+) -> String {
+    let source = html_escape(src);
+    let inert_css = if inert { "pointer-events:none;" } else { "" };
+    let draggable = if inert { " draggable=\"false\"" } else { "" };
+    if let Some(crop) = crop.filter(|crop| crop.is_visible() && !crop.is_identity()) {
+        let visible_width = crop.visible_width();
+        let visible_height = crop.visible_height();
+        let width = 100.0 / visible_width;
+        let height = 100.0 / visible_height;
+        let left = -crop.left / visible_width * 100.0;
+        let top = -crop.top / visible_height * 100.0;
+        let crop_attr = format!(
+            "l={} t={} r={} b={}",
+            css_percent(crop.left),
+            css_percent(crop.top),
+            css_percent(crop.right),
+            css_percent(crop.bottom)
+        );
+        return format!(
+            r#"<div class="picture-crop" data-crop="{crop_attr}" style="position:relative;width:100%;height:100%;overflow:hidden;{inert_css}"><img src="{source}" alt=""{draggable} style="position:absolute;display:block;left:{}%;top:{}%;width:{}%;height:{}%;max-width:none;object-fit:fill;{inert_css}"/></div>"#,
+            css_percent(left),
+            css_percent(top),
+            css_percent(width),
+            css_percent(height)
+        );
+    }
+    format!(
+        r#"<img src="{source}" alt=""{draggable} style="width:100%;height:100%;object-fit:contain;display:block;{inert_css}"/>"#
+    )
+}
+
 fn shape_css(e: &crate::types::SlideElement, fill: &str) -> String {
     let shape_type = e.content.shape_type.as_deref().unwrap_or("rectangle");
     let mut css = format!(
@@ -761,10 +817,7 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
                 let inner = if src.is_empty() {
                     String::new()
                 } else {
-                    format!(
-                        r#"<img src="{}" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain;pointer-events:none;" />"#,
-                        html_escape(&src)
-                    )
+                    render_picture_html(&src, e.content.crop.as_ref(), true)
                 };
                 (inner, "background:transparent;padding:0;".to_string())
             }

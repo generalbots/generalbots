@@ -436,3 +436,9 @@ mod tests;
 #[cfg(test)]
 #[path = "../docx_patch_table_tests.rs"]
 mod table_tests;
+#[cfg(test)]
+#[path = "../docx_patch_rich_tests.rs"]
+mod rich_tests;
+#[cfg(test)]
+#[path = "../docx_patch_package_tests.rs"]
+mod package_tests;

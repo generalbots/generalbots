@@ -85,6 +85,7 @@ pub fn chart_element(chart: &ChartSpec, theme: &PresentationTheme) -> SlideEleme
             text: Some(sanitize_text(&chart.title, 96)),
             html: None,
             src: None,
+            crop: None,
             shape_type: None,
             chart_data: Some(ChartData {
                 chart_type: chart.kind.as_str().to_string(),

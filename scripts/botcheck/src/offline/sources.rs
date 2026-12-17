@@ -1,9 +1,12 @@
 use regex::Regex;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 const MANIFEST_HEADER: &str = "path\tclassification\towner\texecution\tparent\tdisposition";
+const REPLACEMENTS_FILE: &str = "scripts/botcheck/offline-replacements.tsv";
+const REPLACEMENTS_HEADER: &str =
+    "former_path\treplacement_file\treplacement_test\towner\tdisposition";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntryData {
@@ -12,6 +15,15 @@ pub struct EntryData {
     pub owner: String,
     pub execution: String,
     pub parent: Option<String>,
+    pub disposition: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReplacementData {
+    pub former_path: String,
+    pub replacement_file: String,
+    pub replacement_test: String,
+    pub owner: String,
     pub disposition: String,
 }
 
@@ -253,4 +265,115 @@ pub fn load_manifest(root: &Path) -> Result<Vec<EntryData>, String> {
         }
     }
     Ok(entries)
+}
+
+pub fn replacement_entries(root: &Path) -> Result<Vec<ReplacementData>, String> {
+    let manifest = root.join(REPLACEMENTS_FILE);
+    if !manifest.is_file() {
+        return Ok(Vec::new());
+    }
+    let text = fs::read_to_string(&manifest)
+        .map_err(|error| format!("{}: {error}", manifest.display()))?;
+    let mut entries = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        let line = line.trim_end_matches('\r');
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') || trimmed == REPLACEMENTS_HEADER {
+            continue;
+        }
+        let columns: Vec<&str> = line.split('\t').collect();
+        if columns.len() != 5 {
+            return Err(format!(
+                "{}:{} expected 5 tab-separated columns, found {}",
+                manifest.display(),
+                index + 1,
+                columns.len()
+            ));
+        }
+        if columns[0].trim().is_empty() {
+            return Err(format!(
+                "{}:{} empty retired path",
+                manifest.display(),
+                index + 1
+            ));
+        }
+        entries.push(ReplacementData {
+            former_path: normalize_path(columns[0].trim()),
+            replacement_file: normalize_path(columns[1].trim()),
+            replacement_test: columns[2].trim().to_owned(),
+            owner: columns[3].trim().to_owned(),
+            disposition: columns[4].trim().to_owned(),
+        });
+    }
+    Ok(entries)
+}
+
+pub fn validate_replacement_entries(
+    root: &Path,
+    entries: &BTreeMap<String, EntryData>,
+    replacements: &[ReplacementData],
+) -> Vec<String> {
+    let mut errors = Vec::new();
+    let mut seen = BTreeSet::new();
+    let workflow = root.join(".github/workflows/ci.yml");
+    let ci = fs::read_to_string(&workflow).unwrap_or_default();
+    for item in replacements {
+        let former = normalize_path(&item.former_path);
+        if !seen.insert(former.clone()) {
+            errors.push(format!("duplicate retired replacement path: {former}"));
+        }
+        let owner = item.owner.trim();
+        if owner.is_empty() || owner == "-" || owner.eq_ignore_ascii_case("unknown") {
+            errors.push(format!("missing replacement owner for {former}"));
+        }
+        let disposition = item.disposition.trim();
+        if disposition.is_empty() || disposition == "-" {
+            errors.push(format!("missing replacement disposition for {former}"));
+        }
+        if let Some(entry) = entries.get(&former) {
+            if entry.classification != "retired-with-replacement" {
+                errors.push(format!(
+                    "replacement entry {former} is classified {:?}, not retired-with-replacement",
+                    entry.classification
+                ));
+            }
+        }
+        let replacement = normalize_path(&item.replacement_file);
+        let eligible = replacement.starts_with("scripts/botcheck/src/bin/ui-tests-batch-")
+            || replacement.starts_with("scripts/botcheck/src/bin/ui_tests_batch_");
+        if !eligible {
+            errors.push(format!(
+                "replacement for {former} must live in a ui-tests-batch Rust target: {replacement}"
+            ));
+        }
+        let test = item.replacement_test.trim();
+        if test.is_empty() || test == "-" {
+            errors.push(format!("missing replacement test for {former}"));
+        }
+        match fs::read_to_string(root.join(&replacement)) {
+            Ok(text) => {
+                if !test.is_empty() && !text.contains(&format!("fn {test}(")) {
+                    errors.push(format!(
+                        "missing replacement test {test} in {replacement} for {former}"
+                    ));
+                }
+            }
+            Err(_) => errors.push(format!(
+                "missing retired replacement file {replacement} for {former}"
+            )),
+        }
+    }
+    if !replacements.is_empty()
+        && (!ci.contains("ui-tests-batch-*.rs") || !ci.contains("cargo test"))
+    {
+        errors.push("CI workflow does not run ui-tests-batch-* Rust replacements".into());
+    }
+    for (path, entry) in entries {
+        if entry.classification == "retired-with-replacement" && !seen.contains(path) {
+            errors.push(format!(
+                "retired-with-replacement offline entry has no reviewed replacement: {path}"
+            ));
+        }
+    }
+    errors
 }

@@ -92,3 +92,6 @@ slides-export-animations-omitted = 애니메이션 타이밍과 화면 전환은
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 slides-anim-save-failed = Could not save to the deck
+slides-export-images-warn = 인쇄용으로 일부 이미지를 불러오지 못했습니다: { $assets }. [인쇄 다시 시도]를 선택하여 다시 시도하세요.
+slides-export-asset-slide = 슬라이드 { $slide }, 이미지 { $index }
+slides-export-retry-print = 인쇄 다시 시도

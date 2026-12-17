@@ -7,7 +7,7 @@ mod runtimes;
 mod settings;
 mod ui;
 
-use catalog::CASES;
+use catalog::{CASES, MANIFEST};
 use process::SafeCommand;
 use serde_json::{json, Value};
 use std::{env, path::Path, process::ExitCode, time::Instant};
@@ -82,7 +82,7 @@ fn run(args: &[&str], json: bool) -> Result<bool, String> {
         ["list"] => {
             let pending = catalog::validate(&paths, &root)?;
             if json {
-                println!("{}", json!({"cases":CASES, "pending":pending}));
+                println!("{}", json!({"cases":CASES, "manifest":MANIFEST, "pending":pending}));
             } else {
                 for case in CASES {
                     println!("{}\t{}", case.id, case.path);
@@ -158,45 +158,97 @@ fn run_tests(
         return Err("empty selection".into());
     }
     let mut results = Vec::<Value>::new();
-    let mut failed = 0;
+    let mut summary = Summary::default();
     for case in &cases {
+        let metadata = catalog::manifest_entry(case.id).ok_or("missing manifest entry")?;
         let start = Instant::now();
-        let result = process::run_worker(root, case.id);
-        let (status, detail) = match result {
-            Ok(message) => ("passed", message),
-            Err(message) => {
-                failed += 1;
-                ("failed", message)
+        let (status, detail) = if metadata.status == "skipped" || metadata.status == "unavailable" {
+            (metadata.status, metadata.reason.to_owned())
+        } else {
+            match process::run_worker(root, case.id) {
+                Ok(message) => ("passed", message),
+                Err(message) => ("failed", message),
             }
         };
         if !json {
             println!("[{status}] {} ({}): {detail}", case.id, case.path);
         }
-        results.push(
-            json!({"id": case.id, "source":case.path,"status":status,"detail":detail,
-            "duration_ms":start.elapsed().as_millis()}),
-        );
+        summary.record(case.id, status, metadata.required)?;
+        let reason = if status == "skipped" || status == "unavailable" {
+            detail.clone()
+        } else {
+            String::new()
+        };
+        results.push(json!({"id": case.id, "source":case.path,"status":status,
+            "detail":detail,"reason":reason,"required":metadata.required,
+            "duration_ms":start.elapsed().as_millis()}));
     }
-    let selected = cases.len();
-    let passed = selected - failed;
+    let pass = summary.passes();
     if json {
-        println!(
-            "{}",
-            json!({"scope":"registered-offline","selected":selected, "passed":passed, "failed":failed,
-            "skipped":0,"pending_files":pending,"shard":shard_spec.map(|(part,total)|format!("{part}/{total}")),
-            "cases":results})
-        );
+        let mut report = summary.to_json(pending, shard_spec);
+        if let Value::Object(object) = &mut report {
+            object.insert("scope".into(), json!("registered-offline"));
+            object.insert("cases".into(), json!(results));
+        }
+        println!("{report}");
     } else {
         println!(
-            "{passed}/{selected} passed. {pending} additional candidate files pending migration."
+            "{}/{} passed ({} failed, {} skipped, {} unavailable). {pending} additional candidate files pending migration.",
+            summary.passed,
+            summary.selected,
+            summary.failed,
+            summary.skipped,
+            summary.unavailable
         );
+        if !summary.required_unmet.is_empty() {
+            println!("required cases not passed: {}", summary.required_unmet.join(", "));
+        }
     }
-    Ok(failed == 0)
+    Ok(pass)
+}
+
+#[derive(Default)]
+struct Summary {
+    selected: usize,
+    passed: usize,
+    failed: usize,
+    skipped: usize,
+    unavailable: usize,
+    required_unmet: Vec<String>,
+}
+
+impl Summary {
+    fn record(&mut self, id: &str, status: &str, required: bool) -> Result<(), String> {
+        self.selected += 1;
+        match status {
+            "passed" => self.passed += 1,
+            "failed" => self.failed += 1,
+            "skipped" => self.skipped += 1,
+            "unavailable" => self.unavailable += 1,
+            other => return Err(format!("unknown result status {other:?}")),
+        }
+        if required && status != "passed" {
+            self.required_unmet.push(id.to_owned());
+        }
+        Ok(())
+    }
+
+    fn passes(&self) -> bool {
+        self.failed == 0 && self.required_unmet.is_empty()
+    }
+
+    fn to_json(&self, pending: usize, shard: Option<(usize, usize)>) -> Value {
+        json!({"selected":self.selected,"passed":self.passed,"failed":self.failed,
+            "skipped":self.skipped,"unavailable":self.unavailable,
+            "required_unmet":self.required_unmet,"pending_files":pending,
+            "shard":shard.map(|(part,total)|format!("{part}/{total}"))})
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::parse_shard;
+    use super::{parse_shard, Summary};
+    use serde_json::json;
 
     #[test]
     fn shard_spec_is_one_based_and_bounded() {
@@ -205,5 +257,30 @@ mod tests {
         for invalid in ["0/3", "4/3", "1/0", "1", "x/2", "-1/2"] {
             assert!(parse_shard(invalid).is_err(), "{invalid} must be rejected");
         }
+    }
+
+    #[test]
+    fn skipped_and_unavailable_results_have_reasons_and_counts() {
+        let mut summary = Summary::default();
+        summary.record("ok", "passed", true).expect("passed");
+        summary.record("skip", "skipped", true).expect("skipped");
+        summary.record("off", "unavailable", false).expect("unavailable");
+        summary.record("bad", "failed", true).expect("failed");
+        let report = summary.to_json(2, Some((1, 2)));
+        assert_eq!(report["selected"], json!(4));
+        assert_eq!(report["passed"], json!(1));
+        assert_eq!(report["failed"], json!(1));
+        assert_eq!(report["skipped"], json!(1));
+        assert_eq!(report["unavailable"], json!(1));
+        assert_eq!(report["required_unmet"], json!(["skip", "bad"]));
+        assert_eq!(report["pending_files"], json!(2));
+        assert_eq!(report["shard"], json!("1/2"));
+        assert!(!summary.passes());
+
+        let mut missing = Summary::default();
+        missing.record("required-missing", "unavailable", true).expect("record");
+        assert!(!missing.passes());
+        assert_eq!(missing.required_unmet, vec!["required-missing".to_string()]);
+        assert!(summary.record("weird", "unknown", false).is_err());
     }
 }

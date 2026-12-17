@@ -368,6 +368,28 @@
 
   function start() {
     if (!document.getElementById("docs-content")) return;
+    // #4179 — explicit local file import (file association / Open from device).
+    window.gbDocsImportLocalFile = function (file) {
+      if (!file) return Promise.resolve(false);
+      if (typeof capturePendingSaves === "function") capturePendingSaves();
+      var form = new FormData();
+      form.append("file", file, file.name || "import.docx");
+      return fetch("/api/docs/import", { method: "POST", body: form, credentials: "same-origin" })
+        .then(function (response) {
+          if (response.status === 401) throw new Error("file-assoc-unavailable-login");
+          return response.json().catch(function () { return {}; }).then(function (body) {
+            if (!response.ok) {
+              var code = (body && (body.code || body.error)) || "inaccessible";
+              throw new Error(String(code).toLowerCase().indexOf("unsupported") !== -1 ? "unsupported-format" : "import-failed");
+            }
+            return body;
+          });
+        })
+        .then(function (doc) {
+          if (!doc || !doc.id) throw new Error("corrupt");
+          return loadDocs(doc.id);
+        });
+    };
     var deepLink = window.__gbAppParams__ || {};
     var params = new URLSearchParams(window.location.search);
     var linkToken = params.get("link") || deepLink.link;

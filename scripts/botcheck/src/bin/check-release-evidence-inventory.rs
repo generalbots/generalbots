@@ -13,6 +13,8 @@ mod constants;
 mod date;
 #[path = "check_release_evidence_inventory/derive.rs"]
 mod derive;
+#[path = "check_release_evidence_inventory/emit.rs"]
+mod emit;
 #[path = "check_release_evidence_inventory/entries.rs"]
 mod entries;
 #[path = "check_release_evidence_inventory/selftest.rs"]
@@ -25,6 +27,7 @@ mod validate;
 use constants::DEFAULT_INVENTORY;
 use date::{current_date, parse_date, Date};
 use derive::{derive_inventory, load_json, resolve_revision};
+use emit::emit_candidate_inventory;
 use entries::validate_inventory;
 use std::env;
 use std::path::{Path, PathBuf};
@@ -40,6 +43,7 @@ struct Cli {
     revision: Option<String>,
     today: Date,
     self_test: bool,
+    emit_candidate: bool,
 }
 
 fn take_argument(args: &[String], index: &mut usize, name: &str) -> Result<String, String> {
@@ -55,11 +59,13 @@ fn parse_args(args: &[String]) -> Result<Cli, String> {
     let mut revision: Option<String> = None;
     let mut today: Option<Date> = None;
     let mut self_test = false;
+    let mut emit_candidate = false;
     let mut index = 0usize;
     while index < args.len() {
         let arg = args[index].as_str();
         match arg {
             "--self-test" => self_test = true,
+            "--emit-candidate" => emit_candidate = true,
             "--root" => root = PathBuf::from(take_argument(args, &mut index, "--root")?),
             "--inventory" => {
                 inventory = Some(take_argument(args, &mut index, "--inventory")?)
@@ -101,6 +107,7 @@ fn parse_args(args: &[String]) -> Result<Cli, String> {
         revision,
         today: today.unwrap_or_else(current_date),
         self_test,
+        emit_candidate,
     })
 }
 
@@ -116,6 +123,7 @@ fn print_help() {
          \x20 --inventory PATH      inventory record (default: security/assurance/release-evidence-inventory.example.json)\n\
          \x20 --revision SHA        candidate commit; defaults to GITHUB_SHA or git HEAD\n\
          \x20 --today YYYY-MM-DD    date used to detect stale evidence\n\
+         \x20 --emit-candidate      print a complete fail-closed inventory scaffold for the candidate revision\n\
          \x20 --self-test           prove the gate fails closed with synthetic fixtures"
     );
 }
@@ -140,6 +148,37 @@ fn main() -> ExitCode {
         } else {
             ExitCode::from(1)
         };
+    }
+    if cli.emit_candidate {
+        let revision = match resolve_revision(&cli.root, cli.revision.as_deref()) {
+            Ok(revision) => revision,
+            Err(error) => {
+                eprintln!("check_release_evidence_inventory: error: {error}");
+                return ExitCode::from(2);
+            }
+        };
+        let derived = match derive_inventory(&cli.root) {
+            Ok(derived) => derived,
+            Err(error) => {
+                eprintln!(
+                    "check_release_evidence_inventory: cannot derive candidate inventory: {error}"
+                );
+                return ExitCode::from(2);
+            }
+        };
+        let value = emit_candidate_inventory(&derived, &revision, &cli.today);
+        match serde_json::to_string_pretty(&value) {
+            Ok(text) => {
+                println!("{text}");
+                return ExitCode::SUCCESS;
+            }
+            Err(error) => {
+                eprintln!(
+                    "check_release_evidence_inventory: cannot serialize candidate scaffold: {error}"
+                );
+                return ExitCode::from(2);
+            }
+        }
     }
     let revision = match resolve_revision(&cli.root, cli.revision.as_deref()) {
         Ok(revision) => revision,

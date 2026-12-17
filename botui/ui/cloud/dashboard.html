@@ -38,6 +38,7 @@
   <link rel="apple-touch-icon" href="/suite/assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=1">
   <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-ownership-report.css">
 </head>
 <body class="mgmt-layout">
 
@@ -86,6 +87,17 @@
           <div class="usage-value" id="usage-org-note">Shared max: 5 · Private Cloud: unlimited</div>
         </div>
       </div>
+
+      <!-- OWNERSHIP CHECK (#4225) -->
+      <section class="scope-report" aria-labelledby="scope-title" data-cloud-ownership-report>
+        <h2 id="scope-title" data-i18n="cloud-ownership-check">Ownership check</h2>
+        <button type="button" hx-get="/cloud/partials/admin/ownership-summary"
+          hx-target="#scope-counts" hx-sync="this:replace" hx-trigger="load, click"
+          aria-controls="scope-counts" data-i18n="cloud-refresh-check">Refresh check</button>
+        <div id="scope-counts" role="status" aria-live="polite"
+          data-i18n-aria-label="cloud-ownership-counts-label"
+          aria-label="Commercial ownership counts"></div>
+      </section>
 
       <!-- YOUR BOTS (#4241 HTMX fragment) -->
       <section class="cloud-load" aria-labelledby="bots-heading">
@@ -195,6 +207,7 @@
 <script src="/suite/js/gb-open.js?v=1"></script>
 <script src="/cloud/js/gb-shared.js"></script>
 <script src="/cloud/js/cloud.js"></script>
+<script src="/cloud/js/cloud-ownership-report.js"></script>
 <script>
 (async function() {
   // #2090 — dynamic dashboard copy resolves through the catalogue.

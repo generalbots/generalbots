@@ -92,3 +92,6 @@ slides-export-animations-omitted = Animation timing and slide transitions stay i
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 slides-anim-save-failed = Could not save to the deck
+slides-export-images-warn = Some images could not be loaded for print: { $assets }. Choose Retry print to try again.
+slides-export-asset-slide = Slide { $slide }, image { $index }
+slides-export-retry-print = Retry print

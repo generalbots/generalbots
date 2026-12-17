@@ -323,6 +323,7 @@ mod tests {
                 text: Some(text.to_string()),
                 html: None,
                 src: None,
+                crop: None,
                 shape_type: None,
                 chart_data: None,
                 table_data: None,

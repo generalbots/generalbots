@@ -1,0 +1,66 @@
+name: Security pages and advisories
+
+# #4171 — read-only offline validation of the public security bulletin,
+# advisory detail/status/hall-of-fame pages, incident metadata and the
+# canonical public advisory catalogue.
+#
+# This workflow only reads tracked files and runs the two existing offline
+# validators plus their self-tests. It never approves editorial changes,
+# publishes advisories, writes to the repository or prints unpublished records
+# or reporter data. Editorial approval and publication stay separate.
+#
+# Both validators also run when the checkers themselves change, so a drift in
+# the contract gate is caught even without a page edit.
+
+on:
+  push:
+    branches: ["main", "dev2"]
+    paths:
+      - "security/pages/**"
+      - "security/incidents/**"
+      - "botlib/src/security/advisory/data/advisories.json"
+      - "scripts/botcheck/src/bin/check-security-pages.rs"
+      - "scripts/botcheck/src/bin/check-security-status-pages.rs"
+      - "scripts/botcheck/Cargo.toml"
+      - "scripts/botcheck/Cargo.lock"
+      - ".github/workflows/security-pages.yml"
+  pull_request:
+    branches: ["main", "dev2"]
+    paths:
+      - "security/pages/**"
+      - "security/incidents/**"
+      - "botlib/src/security/advisory/data/advisories.json"
+      - "scripts/botcheck/src/bin/check-security-pages.rs"
+      - "scripts/botcheck/src/bin/check-security-status-pages.rs"
+      - "scripts/botcheck/Cargo.toml"
+      - "scripts/botcheck/Cargo.lock"
+      - ".github/workflows/security-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-pages-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate security pages and advisories
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Validate bulletin catalogues, fallback and markup (#4171)
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-pages --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-pages
+      - name: Validate status, incident metadata and hall of fame (#2721, #4171)
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-status-pages --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-status-pages

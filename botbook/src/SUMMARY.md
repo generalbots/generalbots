@@ -678,6 +678,7 @@
    - [OtterIO Storage](./10-configuration-deployment/otterio.md)
    - [Integrations OAuth Administration Runbook](./10-configuration-deployment/integrations-oauth-admin.md)
    - [SMS Provider Configuration](./10-configuration-deployment/sms-providers.md)
+   - [Cloud seller and customer scope](./10-configuration-deployment/cloud-multi-seller-scope.md)
    - [Sources Sync Strategy](./10-configuration-deployment/sources-sync-strategy.md)
    - [Production Readiness Gate](./10-configuration-deployment/production-readiness.md)
    - [Operations: on-call, SLOs and runbooks](./10-configuration-deployment/operations/README.md)

@@ -18,10 +18,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use workspace_tests::{
     build_matrix_report, classify_invocations, load_inventory, parse_cargo_test_log,
     parse_invocations_from_text, render_inventory_only_page, report_to_json, run_report_json,
-    verify_run, Fixture, Invocation, MatrixReport,
+    run_report_markdown, verify_run, Fixture, Invocation, MatrixReport,
 };
 
-const USAGE: &str = "usage: check-workspace-tests [--root ROOT] [--config PATH] [--check] [--report PATH] [--json]\n       check-workspace-tests --self-test\n       check-workspace-tests verify-run --fixture ID --log PATH [--root ROOT] [--config PATH] [--revision SHA] [--out PATH]";
+const USAGE: &str = "usage: check-workspace-tests [--root ROOT] [--config PATH] [--check] [--report PATH] [--json]\n       check-workspace-tests --self-test\n       check-workspace-tests verify-run --fixture ID --log PATH [--root ROOT] [--config PATH] [--revision SHA] [--out PATH] [--summary PATH]";
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -421,6 +421,38 @@ fn run_verification_fixture() -> Result<(), String> {
         good_json.contains("\"executed\": 1") && good_json.contains("\"revision\": \"abc123\""),
         "run report did not include counts and revision",
     )?;
+    let markdown = run_report_markdown(&fixture, &verification, "abc123");
+    for needle in [
+        "Tested revision: `abc123`",
+        "Fixture: `fixture`",
+        "Package: `fixture-crate`",
+        "Target: `lib`",
+        "Feature set: `--no-default-features`",
+        "Selector: `tests::`",
+        "Status: `executed`",
+        "Executed: 1",
+        "Skipped: 0",
+        "Failed: 0",
+    ] {
+        expect(
+            markdown.contains(needle),
+            &format!("run report markdown is missing `{needle}`: {markdown}"),
+        )?;
+    }
+    let mut feature_fixture = fixture.clone();
+    feature_fixture.features = vec!["chat".to_string()];
+    expect(
+        run_report_markdown(&feature_fixture, &verification, "abc123")
+            .contains("Feature set: `--no-default-features --features chat`"),
+        "run report markdown did not render no-default plus explicit features",
+    )?;
+    let mut default_fixture = fixture.clone();
+    default_fixture.no_default_features = false;
+    expect(
+        run_report_markdown(&default_fixture, &verification, "abc123")
+            .contains("Feature set: `default features`"),
+        "run report markdown did not render the default feature set",
+    )?;
 
     let zero = "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n";
     let zero_verification = verify_run(&fixture, zero)?;
@@ -512,6 +544,7 @@ fn handle_verify_run(args: &[String], default_root: &Path) -> Result<ExitCode, S
     let mut log_path: Option<PathBuf> = None;
     let mut revision = "unknown".to_string();
     let mut out: Option<PathBuf> = None;
+    let mut summary: Option<PathBuf> = None;
     let mut index = 0usize;
     while index < args.len() {
         match args[index].as_str() {
@@ -541,6 +574,10 @@ fn handle_verify_run(args: &[String], default_root: &Path) -> Result<ExitCode, S
                 index += 1;
                 out = args.get(index).map(PathBuf::from);
             }
+            "--summary" => {
+                index += 1;
+                summary = args.get(index).map(PathBuf::from);
+            }
             "--help" | "-h" => {
                 println!("{USAGE}");
                 return Ok(ExitCode::SUCCESS);
@@ -563,6 +600,13 @@ fn handle_verify_run(args: &[String], default_root: &Path) -> Result<ExitCode, S
             let _ = fs::create_dir_all(parent);
         }
         fs::write(&path, &payload)
+            .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    }
+    if let Some(path) = summary {
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        fs::write(&path, run_report_markdown(&fixture, &verification, &revision))
             .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
     }
     println!(

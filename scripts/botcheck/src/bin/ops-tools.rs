@@ -20,6 +20,8 @@ mod capacity;
 mod release_chain;
 #[path = "ops_tools/verify_release.rs"]
 mod verify_release;
+#[path = "ops_tools/release_evidence/mod.rs"]
+mod release_evidence;
 #[path = "ops_tools/stage_windows.rs"]
 mod stage_windows;
 #[path = "ops_tools/routes.rs"]
@@ -59,6 +61,7 @@ fn usage() -> String {
         "  release_supply_chain         SLSA provenance / release chain verifier",
         "  stage_windows_installers     stage/check the Windows offline installer cache",
         "  verify_release_artifact      promotion gate for staged release artifacts",
+        "  release_evidence             per-asset release evidence fixture validator (#4166)",
         "  readiness_route_drill        offline readiness route drill",
         "  route_contract_status        status-aware route contract self-test",
         "  smoke_app_surfaces           app surface smoke and contract check",
@@ -89,6 +92,7 @@ fn main() -> ExitCode {
         "release_supply_chain" => release_chain::release_supply_chain_main(rest),
         "stage_windows_installers" => stage_windows::stage_windows_installers_main(rest),
         "verify_release_artifact" => verify_release::verify_release_artifact_main(rest),
+        "release_evidence" => release_evidence::release_evidence_main(rest),
         "readiness_route_drill" => routes::readiness_route_drill_main(rest),
         "route_contract_status" => routes::route_contract_status_main(rest),
         "smoke_app_surfaces" => surfaces::smoke_app_surfaces_main(rest),

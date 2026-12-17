@@ -440,13 +440,31 @@
     }
     load();
   }
+  function openLocalFile(file) {
+    if (!file) return false;
+    var lightbox = element("photosLightbox");
+    var img = element("photosLbImg");
+    if (!lightbox || !img) return false;
+    releaseTempPreview();
+    var url = URL.createObjectURL(file);
+    img.dataset.tempUrl = url;
+    img.alt = file.name || t("photos-preview-alt", "Preview");
+    img.src = url;
+    lightbox.style.display = "flex";
+    document.dispatchEvent(new CustomEvent("gb-desktop-local-preview", {
+      detail: { fileName: file.name || "", source: "local-device", uploaded: false }
+    }));
+    return true;
+  }
   root.gbPhotos = {
     load: load,
     blobUrlFor: blobUrlFor,
     releaseTempUrl: releaseTempPreview,
+    openLocalFile: openLocalFile,
     images: function () { return allImages.slice(); },
     rendered: function () { return renderedCount; },
   };
+  window.gbPhotosOpenLocalFile = openLocalFile;
   window.GBPhotos = root.gbPhotos;
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", bootPhotos, { once: true });

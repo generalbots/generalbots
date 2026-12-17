@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "tool": "office-fidelity-corpus-results",
+  "corpus": "botsampledocs",
+  "revision": "2026-12-17.1",
+  "issue": 4245,
+  "case_id": "PPTX-NUTRITION-01",
+  "format": "pptx",
+  "role": "pinned-starter-no-edit-control",
+  "issues": [
+    4245,
+    4246,
+    4247,
+    4250,
+    4259,
+    4260,
+    4261,
+    4263
+  ],
+  "required_checks": [
+    {
+      "issue": 4246,
+      "check": "pinned starter hash, parts, relationships and counts verified"
+    },
+    {
+      "issue": 4247,
+      "check": "no-edit save control has zero semantic deltas; negative controls reject swapped pictures"
+    },
+    {
+      "issue": 4250,
+      "check": "complete slide order resolved under equivalent XML syntax"
+    },
+    {
+      "issue": 4259,
+      "check": "slide/notes/comment identity preserved when titles match"
+    },
+    {
+      "issue": 4260,
+      "check": "timing and build targets stay attached to grouped shapes"
+    },
+    {
+      "issue": 4261,
+      "check": "editable charts, embedded workbooks and SmartArt preserved"
+    },
+    {
+      "issue": 4263,
+      "check": "multiple template designs and inherited placeholders retained"
+    }
+  ],
+  "source": {
+    "path": "bottest/tests/fixtures/office-fidelity/Rice_and_Beans_Nutrition.pptx",
+    "sha256": "c93cbd2f6e7d9bb98350ba26c9af23a1674f33908316f33d0cff1c25ae4eeeb0",
+    "bytes": 3149431
+  },
+  "edit": {
+    "applied": false,
+    "description": "No-edit save control for the pinned starter. The combined PPTX-BOARD-01 edit replaces Q3 review with Q4 review on the second visible slide.",
+    "allowed_deltas": []
+  },
+  "unmodified": {
+    "input_path": "bottest/tests/fixtures/office-fidelity/Rice_and_Beans_Nutrition.pptx",
+    "input_sha256": "c93cbd2f6e7d9bb98350ba26c9af23a1674f33908316f33d0cff1c25ae4eeeb0",
+    "output_path": "botsampledocs/results/2026-12-17.1/unmodified/Rice_and_Beans_Nutrition.pptx",
+    "output_sha256": "c93cbd2f6e7d9bb98350ba26c9af23a1674f33908316f33d0cff1c25ae4eeeb0",
+    "output_bytes": 3149431,
+    "semantic_compare": {
+      "status": "pass",
+      "comparison": "bittest-fidelity semantic package compare original vs no-edit copy",
+      "expected_delta_count": 0,
+      "deltas_count": 0,
+      "deltas": [],
+      "minimal_diff": {
+        "observed": [],
+        "description": "no-edit control must produce zero semantic deltas"
+      }
+    },
+    "render_evidence": {
+      "status": "pass",
+      "tool": "LibreOffice 26.8.2.2 680(Build:2)",
+      "os": "Linux 6.12.113+deb13-amd64 x86_64",
+      "mode": "headless PDF export and pdftotext extraction",
+      "limitations": "Environment-specific LibreOffice render evidence only; not Microsoft Office and not a reviewed pixel baseline.",
+      "unmodified": {
+        "pdf_pages": 11,
+        "pdf_sha256": "c2f25760fac687fbc96b3ecc89a0740e735caab22c1b41696a32d53f0dc3f8b3",
+        "text_sha256": "6acdd4de5ecf9851d0fc2d456f7072de8453402274f9668dd13b245b3dbe8b02",
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/PPTX-NUTRITION-01/unmodified /home/rodriguez/.cache/vibe/vibe1-wave2/bottest/tests/fixtures/office-fidelity/Rice_and_Beans_Nutrition.pptx"
+      },
+      "checks": {
+        "pdf_export_succeeded": true,
+        "page_count_positive": true,
+        "page_count_positive_and_stable": true
+      }
+    },
+    "native_reopen": {
+      "status": "not run",
+      "application": "Microsoft PowerPoint desktop",
+      "reason": "Microsoft Office desktop is not installed in the offline Linux harness; no native reopen outcome is claimed."
+    },
+    "product_path": {
+      "status": "not run",
+      "reason": "No built botserver/editor route is available in this offline fixture harness; product open -> edit -> save results remain pending."
+    },
+    "stage_status": {
+      "open_verified": "not run",
+      "round_trip_verified": "not run",
+      "protected_read_only": "not run",
+      "failed": false
+    }
+  },
+  "edited": {
+    "status": "not applicable",
+    "reason": "This pinned starter is a no-edit save control; the edited run is covered by its target combined case."
+  },
+  "offline_checks": {
+    "structure_verification": "pass",
+    "unmodified_semantic_compare": "pass",
+    "edited_semantic_compare": "not applicable",
+    "libreoffice_render": "pass",
+    "native_desktop_reopen": "not run",
+    "product_open_edit_save": "not run"
+  },
+  "known_failures": []
+}

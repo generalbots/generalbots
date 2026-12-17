@@ -210,6 +210,52 @@ pub struct SlideElement {
     pub locked: bool,
 }
 
+/// Crop fractions of a source picture, in reading order. Every edge is a
+/// fraction (`0.0..=1.0`) of the original image removed before stretching the
+/// remainder to the authored frame (#4193). Imported from OOXML `a:srcRect`
+/// where `100_000` units equal the full source extent.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
+pub struct ImageCrop {
+    #[serde(default)]
+    pub left: f64,
+    #[serde(default)]
+    pub top: f64,
+    #[serde(default)]
+    pub right: f64,
+    #[serde(default)]
+    pub bottom: f64,
+}
+
+impl ImageCrop {
+    /// True when all edges are finite, in range, and at least one pixel row
+    /// and column remains visible.
+    pub fn is_visible(&self) -> bool {
+        let edges = [self.left, self.top, self.right, self.bottom];
+        edges.iter().all(|edge| edge.is_finite() && *edge >= 0.0 && *edge <= 1.0)
+            && self.left + self.right < 1.0
+            && self.top + self.bottom < 1.0
+    }
+
+    /// A crop that leaves the full source image untouched.
+    pub fn is_identity(&self) -> bool {
+        self.left == 0.0
+            && self.top == 0.0
+            && self.right == 0.0
+            && self.bottom == 0.0
+    }
+
+    /// Visible horizontal fraction of the source image, clamped away from
+    /// zero so a hostile crop can never divide by zero.
+    pub fn visible_width(&self) -> f64 {
+        (1.0 - self.left - self.right).clamp(0.01, 1.0)
+    }
+
+    /// Visible vertical fraction of the source image, clamped away from zero.
+    pub fn visible_height(&self) -> f64 {
+        (1.0 - self.top - self.bottom).clamp(0.01, 1.0)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ElementContent {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -218,6 +264,8 @@ pub struct ElementContent {
     pub html: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub src: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crop: Option<ImageCrop>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shape_type: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

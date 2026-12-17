@@ -426,16 +426,28 @@ pub fn plan_reconciliation(
 
 /// Multi-seller writes stay disabled until the review queue is clear.
 pub fn can_enable_multi_seller(report: &ReconciliationReport) -> Result<(), CommercialRefusal> {
-    if !report.quarantine.is_empty() {
+    can_enable_multi_seller_counts(
+        report.counts.total_rows,
+        report.assignments.len(),
+        report.quarantine.len(),
+    )
+}
+
+/// Count-based gate shared by the dry-run planner and the persisted DB gate.
+pub fn can_enable_multi_seller_counts(
+    total_rows: usize,
+    assigned_rows: usize,
+    quarantined_rows: usize,
+) -> Result<(), CommercialRefusal> {
+    if quarantined_rows > 0 {
         return Err(CommercialRefusal::new(
             CommercialRefusalCode::AmbiguousOwnership,
             format!(
-                "{} legacy row(s) remain quarantined for review.",
-                report.quarantine.len()
+                "{quarantined_rows} legacy row(s) remain quarantined for review."
             ),
         ));
     }
-    if report.counts.total_rows != report.assignments.len() {
+    if total_rows != assigned_rows {
         return Err(CommercialRefusal::new(
             CommercialRefusalCode::UnresolvedRelationship,
             "Reconciliation counts do not match assigned rows.",

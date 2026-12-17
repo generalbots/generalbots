@@ -63,6 +63,8 @@ pub struct WizardContext {
     pub resume_step: Option<u8>,
     pub completed_components: Vec<String>,
     pub components: Vec<ComponentSpec>,
+    #[serde(default)]
+    pub desktop_registration: crate::desktop::desktop_registration::DesktopRegistrationSummary,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

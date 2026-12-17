@@ -162,6 +162,30 @@ fn table_exports_as_native_graphic_frame_without_flattened_text() {
 }
 
 #[test]
+fn picture_crop_round_trips_through_regenerated_pptx() {
+    let mut picture = element(
+        "image",
+        ElementContent {
+            src: Some("data:image/png;base64,bm90".to_string()),
+            crop: Some(ImageCrop {
+                top: 0.25758,
+                bottom: 0.25758,
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    );
+    picture.width = 340.0;
+    picture.height = 120.0;
+    let bytes = exported(vec![picture]);
+    let slide = part_text(&bytes, "ppt/slides/slide1.xml");
+    assert!(
+        slide.contains("<a:srcRect l=\"0\" t=\"25758\" r=\"0\" b=\"25758\"/>"),
+        "the authored crop must survive a regenerated package: {slide}"
+    );
+}
+
+#[test]
 fn table_exports_authored_rotation() {
     let mut table = element(
         "table",

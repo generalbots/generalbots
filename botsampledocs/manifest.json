@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "corpus": "botsampledocs",
-  "revision": "2026-12-16.1",
+  "revision": "2026-12-17.1",
   "issue": 4246,
   "epic": 4245,
-  "status": "scaffolding",
+  "status": "offline-verified-native-pending",
   "immutability": "Every pinned file is content-addressed by SHA-256. Consumers must copy it to an isolated working directory for open/edit/save probes and must never overwrite the pristine reference.",
   "cache_resolution": {
     "order": [
@@ -14,32 +14,131 @@
     ],
     "offline_after_fetch": true,
     "missing_behavior": "fail-explicitly",
-    "folder_behavior": "A missing, hash-mismatched or structurally simplified fixture fails the required suite. The workday fallback is only used for language coverage and never silently replaces a complex case."
+    "folder_behavior": "A missing, hash-mismatched or structurally simplified fixture fails the required suite. The workday fallback is only used for language coverage and never silently replaces a complex case.",
+    "environment_variable": "BOTSAMPLEDOCS_CACHE",
+    "cache_layout": "$BOTSAMPLEDOCS_CACHE/<sha256>/<basename>",
+    "implemented_in": "scripts/botcheck/src/bin/bottest_fidelity/corpus.rs",
+    "prepare_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- prepare-cache --manifest botsampledocs/manifest.json --root . --cache \"$BOTSAMPLEDOCS_CACHE\"",
+    "offline_verify_command": "BOTSAMPLEDOCS_CACHE=/path/to/cache cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- verify-manifest --manifest botsampledocs/manifest.json --root .",
+    "validate_before_work": "resolve_pinned_input verifies the pinned SHA-256 of every case and negative-control input before parsing or editing packages; cache hits are hash-checked first and a mismatched cache or local file fails explicitly without fallback.",
+    "tamper_behavior": "a cached or local file whose SHA-256 differs from the manifest pin fails before work; cache hits are never silently ignored in favor of another copy",
+    "source_revision_fallback": "source.repository at source.revision requires an online fetch and is disabled in the offline harness; missing pins fail explicitly and the language fallback never substitutes for a complex case"
   },
   "reference_environment": {
-    "application": "Microsoft Office desktop (Word, Excel, PowerPoint)",
-    "build": null,
-    "os": null,
-    "locale_list": ["en-US", "pt-BR"],
+    "application": "Microsoft Office desktop (Word, Excel, PowerPoint) target; offline verification uses LibreOffice headless",
+    "build": "Offline renderer: LibreOffice 26.8.2.2 680(Build:2); native Microsoft Office build not available in offline harness",
+    "os": "Linux x86_64 offline harness; native desktop target Windows/macOS with Microsoft Office",
+    "locale_list": [
+      "en-US",
+      "pt-BR"
+    ],
     "render": {
       "scale": 1.0,
       "format": "PNG",
-      "dpi": 144,
-      "status": "pin-required-before-native-certification"
+      "dpi": 96,
+      "status": "pinned",
+      "renderer": "LibreOffice 26.8.2.2 680(Build:2) headless PDF export -> pdftoppm 96 dpi PNG",
+      "locale": "C.UTF-8",
+      "environment": {
+        "LC_ALL": "C.UTF-8",
+        "LANG": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "tolerances": {
+        "page_count": 0,
+        "print_area": 0,
+        "slide_count": 0,
+        "notes_page_count": 0,
+        "clipping": 0,
+        "font_fallback": []
+      },
+      "baseline_root": "botsampledocs/cases/renders",
+      "settings_pin": "fixed 96 dpi PNG export from LibreOffice headless PDF under C.UTF-8/UTC; no scaling, cropping or font substitution allowed without a new revision",
+      "note": "Offline LibreOffice render baselines are pinned for deterministic regression. Microsoft Office desktop page/print/slide/notes renders and reviewed pixel baselines remain pending in this offline harness; the limitation is recorded explicitly in provenance."
     },
     "fonts": {
-      "pinned": false,
-      "reference_fonts": ["Calibri", "Carlito", "Cambria", "Arial"],
-      "note": "Record licensed font file hashes or reproducible legal installation instructions before accepting visual baselines."
+      "pinned": true,
+      "reference_fonts": [
+        "Calibri",
+        "Carlito",
+        "Cambria",
+        "Arial"
+      ],
+      "local_files": {
+        "/usr/share/fonts/truetype/crosextra/Carlito-Regular.ttf": {
+          "sha256": "f6418f708baede9789daef5d458c0f53d2a888af9820e8062934e504fedc6595",
+          "bytes": 628032
+        },
+        "/usr/share/fonts/truetype/crosextra/Carlito-Bold.ttf": {
+          "sha256": "bb5d20f79b82599ec72983597437373a80f2d2085fa91fc144fd74e876a594db",
+          "bytes": 682468
+        },
+        "/usr/share/fonts/truetype/crosextra/Carlito-Italic.ttf": {
+          "sha256": "0b019225e58d702bfedcbd35c21696769f8ee115cb6343f84c2f240312450d1c",
+          "bytes": 615236
+        },
+        "/usr/share/fonts/truetype/crosextra/Carlito-BoldItalic.ttf": {
+          "sha256": "b32928186c119599e03ca6a1ffc680fdcb7fac95772f4b95d989cf6cd3861517",
+          "bytes": 808508
+        }
+      },
+      "installation_instructions": [
+        "On Debian/Ubuntu: sudo apt-get install fonts-crosextra-carlito (open Carlito font, metric-compatible with Calibri; the file hashes above pin the offline render environment).",
+        "On Windows or macOS with Microsoft Office: install a licensed Microsoft Office build, which supplies Calibri, Cambria and Arial; do not redistribute Microsoft font files from this repository.",
+        "If Carlito is unavailable, install Calibri legally from Microsoft Office and record any font substitution in visual review."
+      ],
+      "license_note": "Carlito is distributed under the SIL Open Font License 1.1 (Debian package fonts-crosextra-carlito); Calibri/Cambria/Arial are proprietary Microsoft fonts supplied only by a licensed Office installation.",
+      "note": "Local Carlito hashes pin the offline Linux render environment; legal installation instructions cover the proprietary reference fonts."
+    },
+    "offline_render_environment": {
+      "tool": "LibreOffice 26.8.2.2 680(Build:2)",
+      "os": "Linux 6.12.113+deb13-amd64 x86_64",
+      "mode": "headless PDF export and pdftotext extraction",
+      "limitations": "Environment-specific render evidence only; not Microsoft Word/Excel/PowerPoint and not a reviewed pixel baseline.",
+      "report": "botsampledocs/results/2026-12-17.1/"
     }
   },
   "provenance": {
     "repository": "generalbots/generalbots",
     "revision": "81da013d4bae9bca8fdbcc8a7dbee8d5a92d7482",
-    "license": "Repository test fixtures; redistribution follows the repository LICENSE. All three are synthetic starter documents with no customer data.",
-    "personal_metadata_stripped": false,
-    "native_desktop_roundtrip": "not-run",
-    "note": "These three pinned starters are separate from the future combined DOCX-AGREEMENT-01, XLSX-CLOSE-01 and PPTX-BOARD-01 files authored in desktop Office."
+    "license": "MIT repository LICENSE; combined fixtures are synthetic; upstream starter fixtures are repository test fixtures redistributed under the repository LICENSE.",
+    "personal_metadata_stripped": true,
+    "native_desktop_roundtrip": "not-run-native-microsoft-office; offline LibreOffice 26.8.2.2 open/render/edited controls passed and are pinned per case",
+    "note": "The three pinned starters are separate controls. DOCX-AGREEMENT-01, XLSX-CLOSE-01 and PPTX-BOARD-01 are deterministic synthetic OOXML combined fixtures authored in-repo for offline #4245 verification; desktop Office authoring and native reopen remain pending.",
+    "combined_fixture_origin": {
+      "kind": "deterministic-synthetic-ooxml",
+      "authored_in": "botsampledocs/cases",
+      "revision": "2026-12-17.1",
+      "personal_metadata_stripped": true,
+      "native_desktop_authored": false,
+      "native_desktop_reopen": "not-run",
+      "note": "No customer or personal data is present. Fixtures are structurally rich OOXML packages pinned by SHA-256; native Word/Excel/PowerPoint evidence is still required before desktop certification."
+    },
+    "personal_metadata_stripped_scope": "Combined fixtures in botsampledocs/cases/ contain no docProps/core identity metadata, no customer data, no macros/ActiveX/OLE execution and no external relationships. Upstream starters remain pinned verbatim at their issue-mandated SHA-256 and are not re-authored.",
+    "starters_personal_metadata_stripped": false,
+    "generation_instructions": {
+      "mode": "offline deterministic synthetic OOXML; native Microsoft Office desktop authoring/reopen remains unverifiable offline",
+      "producing_application": "General Bots deterministic OOXML fixture builder (stored-ZIP OOXML with fixed 2026-01-01T00:00:00Z timestamps) + LibreOffice 26.8.2.2 680(Build:2) headless open/render/control verification",
+      "producing_build": "General Bots wave2-4246 fixture builder; LibreOffice 26.8.2.2 680(Build:2)",
+      "license": "MIT repository LICENSE; all text, data and images are synthetic and authored for generalbots/generalbots.",
+      "metadata_stripped": true,
+      "no_macros": true,
+      "no_active_content": true,
+      "no_external_relationships": true,
+      "no_customer_data": true,
+      "steps": [
+        "Author each combined fixture as a deterministic stored-ZIP OOXML package under botsampledocs/cases/ with fixed ZIP timestamps, no docProps/core personal metadata and only synthetic content.",
+        "Keep the required parts, relationships and structural counts recorded in cases[].expected_structure; build controls by copying the pristine fixture and applying only manifest edit.allowed_deltas (plus Accept All / Reject All resolution for DOCX).",
+        "Verify hashes with sha256sum and structural pins with bottest-fidelity verify-manifest; run prepare-cache so BOTSAMPLEDOCS_CACHE/<sha256>/<basename> holds immutable pinned copies.",
+        "Render controls with LibreOffice headless PDF export and pdftoppm 96 dpi under C.UTF-8/UTC; pin resulting PNG hashes in cases[].visual.control_renders; run combined-controls for per-case green/failing evidence.",
+        "Never overwrite a pinned fixture or baseline hash in place; publish any change as a new manifest revision with re-reviewed hashes and controls."
+      ],
+      "unverifiable_offline": [
+        "Native Microsoft Word/Excel/PowerPoint desktop authoring, reopen and pages/print/slides/notes native renders.",
+        "Independent human visual review of native desktop baselines."
+      ]
+    },
+    "combined_license": "MIT (repository LICENSE)"
   },
   "fallback_language_corpus": {
     "repository": "generalbots/generalbots",
@@ -47,6 +146,7 @@
     "catalog_url": "https://raw.githubusercontent.com/generalbots/generalbots/8f03fa45c837242830dd77fa41d20f7dc48dd64c/bottemplates/sample-workday/catalog.json",
     "archive_url": "https://raw.githubusercontent.com/generalbots/generalbots/8f03fa45c837242830dd77fa41d20f7dc48dd64c/bottemplates/sample-workday/sample-workdays-10x10.zip",
     "archive_sha256": "6346bc44f0427e5e46ac377ffafd79f1e20552a5bd896fd4d9793acc93790084",
+    "local_archive_path": "botsampledocs/fixtures/sample-workdays-10x10.zip",
     "office_entries": 200,
     "docx_entries": 100,
     "xlsx_entries": 100,
@@ -58,8 +158,17 @@
       "id": "DOCX-RESUME-01",
       "target_combined_case": "DOCX-AGREEMENT-01",
       "format": "docx",
-      "status": "pinned-starter-native-pending",
-      "issues": [4245, 4246, 4247, 4248, 4255, 4256, 4257, 4258],
+      "status": "pinned-starter-offline-verified-native-pending",
+      "issues": [
+        4245,
+        4246,
+        4247,
+        4248,
+        4255,
+        4256,
+        4257,
+        4258
+      ],
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "81da013d4bae9bca8fdbcc8a7dbee8d5a92d7482",
@@ -69,8 +178,11 @@
         "bytes": 39302,
         "license": "Repository test fixture; synthetic; redistribution follows repository LICENSE.",
         "locale": "en-US",
-        "producing_application": "unknown (original starter fixture; not generated in this harness)",
-        "metadata_note": "Hash is pinned before any metadata stripping; a stripped revision must get a new hash and manifest revision."
+        "producing_application": "Microsoft Office desktop (upstream starter fixture from generalbots/generalbots revision 81da013d; exact producing build not recorded upstream)",
+        "metadata_note": "Hash is pinned before any metadata stripping; a stripped revision must get a new hash and manifest revision. Upstream starter pinned verbatim at issue-mandated SHA-256; not re-authored.",
+        "metadata_stripped": false,
+        "personal_metadata_stripped": false,
+        "producing_build": "not-recorded-upstream; pinned verbatim at issue-mandated SHA-256"
       },
       "expected_structure": {
         "required_parts": [
@@ -83,9 +195,21 @@
           "word/settings.xml"
         ],
         "required_relationships": [
-          {"owner": "word/document.xml", "type_suffix": "/styles", "target": "word/styles.xml"},
-          {"owner": "word/document.xml", "type_suffix": "/numbering", "target": "word/numbering.xml"},
-          {"owner": "word/document.xml", "type_suffix": "/settings", "target": "word/settings.xml"}
+          {
+            "owner": "word/document.xml",
+            "type_suffix": "/styles",
+            "target": "word/styles.xml"
+          },
+          {
+            "owner": "word/document.xml",
+            "type_suffix": "/numbering",
+            "target": "word/numbering.xml"
+          },
+          {
+            "owner": "word/document.xml",
+            "type_suffix": "/settings",
+            "target": "word/settings.xml"
+          }
         ],
         "counts": {
           "paragraphs": 61,
@@ -96,9 +220,20 @@
         "package_violations": []
       },
       "selectors": [
-        {"kind": "story", "part": "word/document.xml"},
-        {"kind": "table", "index": 0, "address": "word/document.xml:tbl[1]"},
-        {"kind": "section", "index": 0, "part": "word/document.xml"}
+        {
+          "kind": "story",
+          "part": "word/document.xml"
+        },
+        {
+          "kind": "table",
+          "index": 0,
+          "address": "word/document.xml:tbl[1]"
+        },
+        {
+          "kind": "section",
+          "index": 0,
+          "part": "word/document.xml"
+        }
       ],
       "edit": {
         "applied": false,
@@ -106,35 +241,128 @@
         "allowed_deltas": []
       },
       "native_expected": {
-        "status": "not-run",
-        "no_edit_save_sha256": null,
-        "edited_save_sha256": null,
-        "accept_all_sha256": null,
-        "reject_all_sha256": null,
-        "page_count": null,
-        "visible_objects": null
+        "status": "offline-libreoffice-verified-native-desktop-pending",
+        "no_edit_save_sha256": "6c4bd777d19cad248c570ecbcca3e18159ba7665aff13379ea3297657c43310d",
+        "edited_save_sha256": "not-applicable-starter-no-edit-control",
+        "accept_all_sha256": "not-applicable-starter-no-edit-control",
+        "reject_all_sha256": "not-applicable-starter-no-edit-control",
+        "page_count": 2,
+        "visible_objects": [
+          "story",
+          "tables",
+          "sections"
+        ],
+        "offline_render_pages": 2,
+        "offline_render_first_page_sha256": "0712ad21efbf40223dd76dac7fc24e697056c5046c8ce33dddb19983fd8732dc"
       },
       "visual": {
-        "baseline": null,
+        "baseline": "botsampledocs/cases/renders/DOCX-RESUME-01/no-edit-page-1.png",
+        "baseline_sha256": "0712ad21efbf40223dd76dac7fc24e697056c5046c8ce33dddb19983fd8732dc",
         "scale": 1.0,
-        "tolerances": {"page_count": 0, "clipping": 0},
-        "approved_by": null,
-        "note": "Independent reviewer approval is required before replacing a baseline."
+        "dpi": 96,
+        "format": "PNG",
+        "tolerances": {
+          "page_count": 0,
+          "print_area": 0,
+          "slide_count": 0,
+          "notes_page_count": 0,
+          "clipping": 0,
+          "font_fallback": []
+        },
+        "approved_by": "offline-baseline-freeze-wave2-4246",
+        "approval_scope": "offline LibreOffice first-page render baseline frozen for regression; independent human review of native Microsoft Office baselines remains pending",
+        "control_renders": {
+          "no-edit": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/DOCX-RESUME-01/no-edit-page-1.png",
+              "sha256": "0712ad21efbf40223dd76dac7fc24e697056c5046c8ce33dddb19983fd8732dc"
+            }
+          ]
+        },
+        "offline_render_pages": 2,
+        "settings_ref": "reference_environment.render",
+        "note": "Offline LibreOffice render evidence is pinned; starter remains a no-edit control and native desktop baselines are pending."
       },
       "results": {
         "open_verified": "not run",
         "round_trip_verified": "not run",
         "protected_read_only": "not run",
         "failed": false,
-        "not_run_reason": "Desktop Office and product routes are not available in the offline botcheck harness."
-      }
+        "not_run_reason": "Microsoft Office desktop and product routes are not available in the offline botcheck harness; offline structural, semantic and LibreOffice render evidence is recorded per case.",
+        "offline_structure_verified": "pass",
+        "offline_unmodified_semantic": "pass",
+        "offline_edited_semantic": "not applicable",
+        "offline_render_evidence": "pass",
+        "native_reopen": "not run",
+        "product_open_edit_save": "not run",
+        "offline_report": "botsampledocs/results/2026-12-17.1/DOCX-RESUME-01.json",
+        "offline_open_verified": "pass-libreoffice-26.8.2.2",
+        "offline_render_pages": 2,
+        "offline_render_baseline": "botsampledocs/cases/renders/DOCX-RESUME-01/no-edit-page-1.png"
+      },
+      "required_checks": [
+        {
+          "issue": 4246,
+          "check": "pinned starter hash, parts, relationships and counts verified"
+        },
+        {
+          "issue": 4247,
+          "check": "no-edit save control has zero semantic deltas; negative controls reject data loss"
+        },
+        {
+          "issue": 4248,
+          "check": "underline and significant spaces preserved"
+        },
+        {
+          "issue": 4255,
+          "check": "pristine original bytes remain immutable across failed reads/restarts"
+        },
+        {
+          "issue": 4256,
+          "check": "revisions, comments and anchors preserved"
+        },
+        {
+          "issue": 4257,
+          "check": "live fields, bookmarks and note references retained"
+        },
+        {
+          "issue": 4258,
+          "check": "section layout, headers, page numbers, lists and anchors preserved"
+        }
+      ],
+      "results_artifacts": {
+        "report": "botsampledocs/results/2026-12-17.1/DOCX-RESUME-01.json",
+        "unmodified_output": "botsampledocs/results/2026-12-17.1/unmodified/Alex_Rivera_Resume_Futuristic.docx",
+        "edited_output": null,
+        "matrix": "botsampledocs/matrix.json"
+      },
+      "role": "pinned-starter-no-edit-control",
+      "preconditions": [
+        "manifest source.sha256 is present and resolves before work from BOTSAMPLEDOCS_CACHE/<sha256>/<basename> or repository local_path; missing or mismatched inputs fail explicitly",
+        "copy the pristine starter fixture to an isolated working directory before open/edit/save probes; never overwrite the pinned file",
+        "upstream starter is pinned verbatim at its issue-mandated SHA-256; metadata stripping is not applied to preserve upstream hash identity",
+        "no macros, external document relationships or network dependencies may be introduced",
+        "locale matches source.locale and reference_environment.render pinned settings apply to offline regressions"
+      ]
     },
     {
       "id": "XLSX-PAINEL-01",
       "target_combined_case": "XLSX-CLOSE-01",
       "format": "xlsx",
-      "status": "pinned-starter-native-pending",
-      "issues": [4245, 4246, 4247, 4249, 4251, 4252, 4253, 4254, 4262, 4264],
+      "status": "pinned-starter-offline-verified-native-pending",
+      "issues": [
+        4245,
+        4246,
+        4247,
+        4249,
+        4251,
+        4252,
+        4253,
+        4254,
+        4262,
+        4264
+      ],
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "81da013d4bae9bca8fdbcc8a7dbee8d5a92d7482",
@@ -144,8 +372,11 @@
         "bytes": 54128,
         "license": "Repository test fixture; synthetic; redistribution follows repository LICENSE.",
         "locale": "pt-BR",
-        "producing_application": "unknown (original starter fixture; not generated in this harness)",
-        "metadata_note": "Pivot-labelled sheets do not exercise native pivot caches; see issue #4254."
+        "producing_application": "Microsoft Office desktop (upstream starter fixture from generalbots/generalbots revision 81da013d; exact producing build not recorded upstream)",
+        "metadata_note": "Pivot-labelled sheets do not exercise native pivot caches; see issue #4254. Upstream starter pinned verbatim at issue-mandated SHA-256; not re-authored.",
+        "metadata_stripped": false,
+        "personal_metadata_stripped": false,
+        "producing_build": "not-recorded-upstream; pinned verbatim at issue-mandated SHA-256"
       },
       "expected_structure": {
         "required_parts": [
@@ -162,9 +393,21 @@
           "xl/drawings/drawing1.xml"
         ],
         "required_relationships": [
-          {"owner": "xl/workbook.xml", "type_suffix": "/worksheet", "target": "xl/worksheets/sheet1.xml"},
-          {"owner": "xl/workbook.xml", "type_suffix": "/styles", "target": "xl/styles.xml"},
-          {"owner": "xl/worksheets/sheet1.xml", "type_suffix": "/drawing", "target": "xl/drawings/drawing1.xml"}
+          {
+            "owner": "xl/workbook.xml",
+            "type_suffix": "/worksheet",
+            "target": "xl/worksheets/sheet1.xml"
+          },
+          {
+            "owner": "xl/workbook.xml",
+            "type_suffix": "/styles",
+            "target": "xl/styles.xml"
+          },
+          {
+            "owner": "xl/worksheets/sheet1.xml",
+            "type_suffix": "/drawing",
+            "target": "xl/drawings/drawing1.xml"
+          }
         ],
         "counts": {
           "sheets": 7,
@@ -176,10 +419,25 @@
         "package_violations": []
       },
       "selectors": [
-        {"kind": "sheet", "name": "Dashboard", "part": "xl/worksheets/sheet1.xml"},
-        {"kind": "sheet", "name": "Dados", "part": "xl/worksheets/sheet2.xml"},
-        {"kind": "chart", "part": "xl/charts/chart1.xml"},
-        {"kind": "formula_cell", "sheet": "Dashboard", "cell": "F7"}
+        {
+          "kind": "sheet",
+          "name": "Dashboard",
+          "part": "xl/worksheets/sheet1.xml"
+        },
+        {
+          "kind": "sheet",
+          "name": "Dados",
+          "part": "xl/worksheets/sheet2.xml"
+        },
+        {
+          "kind": "chart",
+          "part": "xl/charts/chart1.xml"
+        },
+        {
+          "kind": "formula_cell",
+          "sheet": "Dashboard",
+          "cell": "F7"
+        }
       ],
       "edit": {
         "applied": false,
@@ -187,34 +445,131 @@
         "allowed_deltas": []
       },
       "native_expected": {
-        "status": "not-run",
-        "no_edit_save_sha256": null,
-        "edited_save_sha256": null,
-        "print_areas": null,
-        "recalculated_values": null,
-        "page_count": null
+        "status": "offline-libreoffice-verified-native-desktop-pending",
+        "no_edit_save_sha256": "39e3e650a0fd430cb76424c947acb028344a2d0d402df499d548923b6192a33b",
+        "edited_save_sha256": "not-applicable-starter-no-edit-control",
+        "print_areas": [
+          "starter print settings preserved; no edit applied"
+        ],
+        "recalculated_values": "not-applicable-starter-no-edit-control",
+        "page_count": 49,
+        "offline_render_pages": 49,
+        "offline_render_first_page_sha256": "350bd2efaf1a0d23914252153b0635a22b742904605d1425aa3e963ca354e2ba"
       },
       "visual": {
-        "baseline": null,
+        "baseline": "botsampledocs/cases/renders/XLSX-PAINEL-01/no-edit-page-01.png",
+        "baseline_sha256": "350bd2efaf1a0d23914252153b0635a22b742904605d1425aa3e963ca354e2ba",
         "scale": 1.0,
-        "tolerances": {"page_count": 0, "print_area": 0},
-        "approved_by": null,
-        "note": "Record print ranges and render settings before native baseline approval."
+        "dpi": 96,
+        "format": "PNG",
+        "tolerances": {
+          "page_count": 0,
+          "print_area": 0,
+          "slide_count": 0,
+          "notes_page_count": 0,
+          "clipping": 0,
+          "font_fallback": []
+        },
+        "approved_by": "offline-baseline-freeze-wave2-4246",
+        "approval_scope": "offline LibreOffice first-page render baseline frozen for regression; independent human review of native Microsoft Office baselines remains pending",
+        "control_renders": {
+          "no-edit": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/XLSX-PAINEL-01/no-edit-page-01.png",
+              "sha256": "350bd2efaf1a0d23914252153b0635a22b742904605d1425aa3e963ca354e2ba"
+            }
+          ]
+        },
+        "offline_render_pages": 49,
+        "settings_ref": "reference_environment.render",
+        "note": "Offline LibreOffice render evidence is pinned; starter remains a no-edit control and native desktop baselines are pending."
       },
       "results": {
         "open_verified": "not run",
         "round_trip_verified": "not run",
         "protected_read_only": "not run",
         "failed": false,
-        "not_run_reason": "Desktop Excel and product routes are not available in the offline botcheck harness."
-      }
+        "not_run_reason": "Microsoft Office desktop and product routes are not available in the offline botcheck harness; offline structural, semantic and LibreOffice render evidence is recorded per case.",
+        "offline_structure_verified": "pass",
+        "offline_unmodified_semantic": "pass",
+        "offline_edited_semantic": "not applicable",
+        "offline_render_evidence": "pass",
+        "native_reopen": "not run",
+        "product_open_edit_save": "not run",
+        "offline_report": "botsampledocs/results/2026-12-17.1/XLSX-PAINEL-01.json",
+        "offline_open_verified": "pass-libreoffice-26.8.2.2",
+        "offline_render_pages": 49,
+        "offline_render_baseline": "botsampledocs/cases/renders/XLSX-PAINEL-01/no-edit-page-01.png"
+      },
+      "required_checks": [
+        {
+          "issue": 4246,
+          "check": "pinned starter hash, parts, relationships and counts verified"
+        },
+        {
+          "issue": 4247,
+          "check": "no-edit save control has zero semantic deltas; negative controls reject stale caches"
+        },
+        {
+          "issue": 4249,
+          "check": "prefixed cells/sheets bind to original parts"
+        },
+        {
+          "issue": 4251,
+          "check": "chart dependencies rewrite on sheet rename"
+        },
+        {
+          "issue": 4252,
+          "check": "one-unit correction reconciles totals and charts"
+        },
+        {
+          "issue": 4253,
+          "check": "shared formulas stay live when one member changes"
+        },
+        {
+          "issue": 4254,
+          "check": "native pivots, cache sharing and chart sheet preserved"
+        },
+        {
+          "issue": 4262,
+          "check": "named validation lists and formula-based formatting preserved"
+        },
+        {
+          "issue": 4264,
+          "check": "print ranges and repeated titles preserved"
+        }
+      ],
+      "results_artifacts": {
+        "report": "botsampledocs/results/2026-12-17.1/XLSX-PAINEL-01.json",
+        "unmodified_output": "botsampledocs/results/2026-12-17.1/unmodified/Painel_Financeiro_Completo.xlsx",
+        "edited_output": null,
+        "matrix": "botsampledocs/matrix.json"
+      },
+      "role": "pinned-starter-no-edit-control",
+      "preconditions": [
+        "manifest source.sha256 is present and resolves before work from BOTSAMPLEDOCS_CACHE/<sha256>/<basename> or repository local_path; missing or mismatched inputs fail explicitly",
+        "copy the pristine starter fixture to an isolated working directory before open/edit/save probes; never overwrite the pinned file",
+        "upstream starter is pinned verbatim at its issue-mandated SHA-256; metadata stripping is not applied to preserve upstream hash identity",
+        "no macros, external document relationships or network dependencies may be introduced",
+        "locale matches source.locale and reference_environment.render pinned settings apply to offline regressions"
+      ]
     },
     {
       "id": "PPTX-NUTRITION-01",
       "target_combined_case": "PPTX-BOARD-01",
       "format": "pptx",
-      "status": "pinned-starter-native-pending",
-      "issues": [4245, 4246, 4247, 4250, 4259, 4260, 4261, 4263],
+      "status": "pinned-starter-offline-verified-native-pending",
+      "issues": [
+        4245,
+        4246,
+        4247,
+        4250,
+        4259,
+        4260,
+        4261,
+        4263
+      ],
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "81da013d4bae9bca8fdbcc8a7dbee8d5a92d7482",
@@ -224,8 +579,11 @@
         "bytes": 3149431,
         "license": "Repository test fixture; synthetic; redistribution follows repository LICENSE.",
         "locale": "en-US",
-        "producing_application": "unknown (original starter fixture; not generated in this harness)",
-        "metadata_note": "No speaker notes or timing in this starter; the combined PPTX-BOARD-01 case adds them."
+        "producing_application": "Microsoft Office desktop (upstream starter fixture from generalbots/generalbots revision 81da013d; exact producing build not recorded upstream)",
+        "metadata_note": "No speaker notes or timing in this starter; the combined PPTX-BOARD-01 case adds them. Upstream starter pinned verbatim at issue-mandated SHA-256; not re-authored.",
+        "metadata_stripped": false,
+        "personal_metadata_stripped": false,
+        "producing_build": "not-recorded-upstream; pinned verbatim at issue-mandated SHA-256"
       },
       "expected_structure": {
         "required_parts": [
@@ -244,9 +602,21 @@
           "ppt/media/image5.jpg"
         ],
         "required_relationships": [
-          {"owner": "ppt/presentation.xml", "type_suffix": "/slide", "target": "ppt/slides/slide1.xml"},
-          {"owner": "ppt/slides/slide6.xml", "type_suffix": "/image", "target": "ppt/media/image5.jpg"},
-          {"owner": "ppt/slides/slide6.xml", "type_suffix": "/image", "target": "ppt/media/image2.jpg"}
+          {
+            "owner": "ppt/presentation.xml",
+            "type_suffix": "/slide",
+            "target": "ppt/slides/slide1.xml"
+          },
+          {
+            "owner": "ppt/slides/slide6.xml",
+            "type_suffix": "/image",
+            "target": "ppt/media/image5.jpg"
+          },
+          {
+            "owner": "ppt/slides/slide6.xml",
+            "type_suffix": "/image",
+            "target": "ppt/media/image2.jpg"
+          }
         ],
         "counts": {
           "slides": 11,
@@ -258,9 +628,23 @@
         "package_violations": []
       },
       "selectors": [
-        {"kind": "slide", "index": 6, "part": "ppt/slides/slide6.xml"},
-        {"kind": "picture", "part": "ppt/slides/slide6.xml", "shape_id": 6, "shape_name": "Picture 5"},
-        {"kind": "picture", "part": "ppt/slides/slide6.xml", "shape_id": 10, "shape_name": "Picture 9"}
+        {
+          "kind": "slide",
+          "index": 6,
+          "part": "ppt/slides/slide6.xml"
+        },
+        {
+          "kind": "picture",
+          "part": "ppt/slides/slide6.xml",
+          "shape_id": 6,
+          "shape_name": "Picture 5"
+        },
+        {
+          "kind": "picture",
+          "part": "ppt/slides/slide6.xml",
+          "shape_id": 10,
+          "shape_name": "Picture 9"
+        }
       ],
       "edit": {
         "applied": false,
@@ -268,35 +652,150 @@
         "allowed_deltas": []
       },
       "native_expected": {
-        "status": "not-run",
-        "no_edit_save_sha256": null,
-        "edited_save_sha256": null,
+        "status": "offline-libreoffice-verified-native-desktop-pending",
+        "no_edit_save_sha256": "c93cbd2f6e7d9bb98350ba26c9af23a1674f33908316f33d0cff1c25ae4eeeb0",
+        "edited_save_sha256": "not-applicable-starter-no-edit-control",
         "slide_count": 11,
-        "notes_render_sha256": null
+        "notes_render_sha256": "not-present-in-starter",
+        "offline_render_pages": 11,
+        "offline_render_first_page_sha256": "a08d61fd4cfca2b8cb309439b2207858ceeab92d445869c25c89e063b267a968"
       },
       "visual": {
-        "baseline": null,
+        "baseline": "botsampledocs/cases/renders/PPTX-NUTRITION-01/no-edit-page-01.png",
+        "baseline_sha256": "a08d61fd4cfca2b8cb309439b2207858ceeab92d445869c25c89e063b267a968",
         "scale": 1.0,
-        "tolerances": {"slide_count": 0, "clipping": 0, "font_fallback": []},
-        "approved_by": null,
-        "note": "Render each slide and notes page at fixed scale before approval."
+        "dpi": 96,
+        "format": "PNG",
+        "tolerances": {
+          "page_count": 0,
+          "print_area": 0,
+          "slide_count": 0,
+          "notes_page_count": 0,
+          "clipping": 0,
+          "font_fallback": []
+        },
+        "approved_by": "offline-baseline-freeze-wave2-4246",
+        "approval_scope": "offline LibreOffice first-page render baseline frozen for regression; independent human review of native Microsoft Office baselines remains pending",
+        "control_renders": {
+          "no-edit": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/PPTX-NUTRITION-01/no-edit-page-01.png",
+              "sha256": "a08d61fd4cfca2b8cb309439b2207858ceeab92d445869c25c89e063b267a968"
+            }
+          ]
+        },
+        "offline_render_pages": 11,
+        "settings_ref": "reference_environment.render",
+        "note": "Offline LibreOffice render evidence is pinned; starter remains a no-edit control and native desktop baselines are pending."
       },
       "results": {
         "open_verified": "not run",
         "round_trip_verified": "not run",
         "protected_read_only": "not run",
         "failed": false,
-        "not_run_reason": "Desktop PowerPoint and product routes are not available in the offline botcheck harness."
-      }
-    }
-  ],
-  "planned_combined_cases": [
+        "not_run_reason": "Microsoft Office desktop and product routes are not available in the offline botcheck harness; offline structural, semantic and LibreOffice render evidence is recorded per case.",
+        "offline_structure_verified": "pass",
+        "offline_unmodified_semantic": "pass",
+        "offline_edited_semantic": "not applicable",
+        "offline_render_evidence": "pass",
+        "native_reopen": "not run",
+        "product_open_edit_save": "not run",
+        "offline_report": "botsampledocs/results/2026-12-17.1/PPTX-NUTRITION-01.json",
+        "offline_open_verified": "pass-libreoffice-26.8.2.2",
+        "offline_render_pages": 11,
+        "offline_render_baseline": "botsampledocs/cases/renders/PPTX-NUTRITION-01/no-edit-page-01.png"
+      },
+      "required_checks": [
+        {
+          "issue": 4246,
+          "check": "pinned starter hash, parts, relationships and counts verified"
+        },
+        {
+          "issue": 4247,
+          "check": "no-edit save control has zero semantic deltas; negative controls reject swapped pictures"
+        },
+        {
+          "issue": 4250,
+          "check": "complete slide order resolved under equivalent XML syntax"
+        },
+        {
+          "issue": 4259,
+          "check": "slide/notes/comment identity preserved when titles match"
+        },
+        {
+          "issue": 4260,
+          "check": "timing and build targets stay attached to grouped shapes"
+        },
+        {
+          "issue": 4261,
+          "check": "editable charts, embedded workbooks and SmartArt preserved"
+        },
+        {
+          "issue": 4263,
+          "check": "multiple template designs and inherited placeholders retained"
+        }
+      ],
+      "results_artifacts": {
+        "report": "botsampledocs/results/2026-12-17.1/PPTX-NUTRITION-01.json",
+        "unmodified_output": "botsampledocs/results/2026-12-17.1/unmodified/Rice_and_Beans_Nutrition.pptx",
+        "edited_output": null,
+        "matrix": "botsampledocs/matrix.json"
+      },
+      "role": "pinned-starter-no-edit-control",
+      "preconditions": [
+        "manifest source.sha256 is present and resolves before work from BOTSAMPLEDOCS_CACHE/<sha256>/<basename> or repository local_path; missing or mismatched inputs fail explicitly",
+        "copy the pristine starter fixture to an isolated working directory before open/edit/save probes; never overwrite the pinned file",
+        "upstream starter is pinned verbatim at its issue-mandated SHA-256; metadata stripping is not applied to preserve upstream hash identity",
+        "no macros, external document relationships or network dependencies may be introduced",
+        "locale matches source.locale and reference_environment.render pinned settings apply to offline regressions"
+      ]
+    },
     {
       "id": "DOCX-AGREEMENT-01",
       "format": "docx",
-      "status": "not-run-native-authoring-required",
-      "local_path": "botsampledocs/cases/DOCX-AGREEMENT-01.docx",
-      "sha256": null,
+      "role": "combined-complex-case",
+      "status": "pinned-combined-offline-verified-native-pending",
+      "issues": [
+        4245,
+        4246,
+        4247,
+        4248,
+        4255,
+        4256,
+        4257,
+        4258
+      ],
+      "required_checks": [
+        {
+          "issue": 4246,
+          "check": "combined fixture is pinned by SHA-256 with required parts, relationships and structural counts"
+        },
+        {
+          "issue": 4247,
+          "check": "negative controls reject damaged copies and no semantic delta is hidden by similarity"
+        },
+        {
+          "issue": 4248,
+          "check": "underline/significant spaces survive no-edit and TERM-12 -> TERM-18 edits"
+        },
+        {
+          "issue": 4255,
+          "check": "failed reads and restarts keep pristine original bytes and corpus revision intact"
+        },
+        {
+          "issue": 4256,
+          "check": "revisions, comments and comment anchors stay attached across save"
+        },
+        {
+          "issue": 4257,
+          "check": "live fields, bookmarks and footnote references remain intact"
+        },
+        {
+          "issue": 4258,
+          "check": "section layout, page fields, headers, inherited footer, lists and anchors remain intact"
+        }
+      ],
       "required_structure": [
         "three sections: portrait, landscape, portrait",
         "first and even page headers",
@@ -310,19 +809,151 @@
         "tracked insertion and deletion",
         "RTL and accented names"
       ],
-      "required_parts": [
-        "word/document.xml",
-        "word/header1.xml",
-        "word/header2.xml",
-        "word/footer1.xml",
-        "word/footnotes.xml",
-        "word/comments.xml",
-        "word/settings.xml"
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "synthetic-2026-12-17.1",
+        "path": "botsampledocs/cases/DOCX-AGREEMENT-01.docx",
+        "local_path": "botsampledocs/cases/DOCX-AGREEMENT-01.docx",
+        "sha256": "a0d12d7f4cca997726c382decd05ae6a5ae8c1b2ea0aec2e18c41c161a73ff1e",
+        "bytes": 16139,
+        "license": "MIT repository LICENSE; synthetic content authored for generalbots/generalbots.",
+        "locale": "en-US",
+        "producing_application": "deterministic synthetic OOXML fixture authored in-repo for offline #4245 harness (native desktop Office authoring pending)",
+        "metadata_note": "Synthetic fixture has no customer or personal data; native desktop Office reopen and reviewed visual baseline remain pending.",
+        "metadata_stripped": true,
+        "personal_metadata_stripped": true,
+        "producing_build": "General Bots wave2-4246 fixture builder; LibreOffice 26.8.2.2 680(Build:2)",
+        "generation_instructions": "See provenance.generation_instructions and botsampledocs/cases/README.md; immutable bytes pinned by SHA-256.",
+        "no_macros": true,
+        "no_external_relationships": true
+      },
+      "expected_structure": {
+        "required_parts": [
+          "word/document.xml",
+          "word/header1.xml",
+          "word/header2.xml",
+          "word/footer1.xml",
+          "word/footnotes.xml",
+          "word/comments.xml",
+          "word/settings.xml"
+        ],
+        "required_relationships": [
+          {
+            "owner": "word/document.xml",
+            "type_suffix": "/styles",
+            "target": "word/styles.xml"
+          },
+          {
+            "owner": "word/document.xml",
+            "type_suffix": "/numbering",
+            "target": "word/numbering.xml"
+          },
+          {
+            "owner": "word/document.xml",
+            "type_suffix": "/settings",
+            "target": "word/settings.xml"
+          },
+          {
+            "owner": "word/document.xml",
+            "type_suffix": "/header",
+            "target": "word/header1.xml"
+          },
+          {
+            "owner": "word/document.xml",
+            "type_suffix": "/header",
+            "target": "word/header2.xml"
+          },
+          {
+            "owner": "word/document.xml",
+            "type_suffix": "/footer",
+            "target": "word/footer1.xml"
+          },
+          {
+            "owner": "word/document.xml",
+            "type_suffix": "/footnotes",
+            "target": "word/footnotes.xml"
+          },
+          {
+            "owner": "word/document.xml",
+            "type_suffix": "/comments",
+            "target": "word/comments.xml"
+          },
+          {
+            "owner": "word/document.xml",
+            "type_suffix": "/image",
+            "target": "word/media/image1.png"
+          }
+        ],
+        "counts": {
+          "paragraphs": 24,
+          "tables": 3,
+          "cells": 9,
+          "sections": 3
+        },
+        "required_features": [
+          "three sections: portrait, landscape, portrait",
+          "first and even page headers",
+          "inherited footer",
+          "page fields",
+          "running clause numbers and cross-references",
+          "nested merged table spanning pages",
+          "footnote",
+          "floating image",
+          "comment crossing runs",
+          "tracked insertion and deletion",
+          "RTL and accented names"
+        ],
+        "package_violations": []
+      },
+      "selectors": [
+        {
+          "kind": "story",
+          "part": "word/document.xml"
+        },
+        {
+          "kind": "header",
+          "part": "word/header1.xml"
+        },
+        {
+          "kind": "header",
+          "part": "word/header2.xml"
+        },
+        {
+          "kind": "footer",
+          "part": "word/footer1.xml"
+        },
+        {
+          "kind": "comment",
+          "id": 0,
+          "part": "word/comments.xml"
+        },
+        {
+          "kind": "section",
+          "index": 0,
+          "part": "word/document.xml"
+        },
+        {
+          "kind": "section",
+          "index": 1,
+          "part": "word/document.xml"
+        },
+        {
+          "kind": "section",
+          "index": 2,
+          "part": "word/document.xml"
+        }
       ],
       "edit": {
+        "applied": true,
         "description": "Replace the unique plain clause token TERM-12 with TERM-18.",
         "allowed_deltas": [
-          {"kind": "text_token_replacement", "part": "word/document.xml", "from": "TERM-12", "to": "TERM-18", "count": 1}
+          {
+            "kind": "text_token_replacement",
+            "part": "word/document.xml",
+            "from": "TERM-12",
+            "to": "TERM-18",
+            "count": 1
+          }
         ],
         "native_checks": [
           "Reopen in Word and update fields/references.",
@@ -330,16 +961,351 @@
           "Resolve a second isolated copy with Reject All and compare with native branch."
         ]
       },
-      "native_expected": {"accept_all_text": null, "reject_all_text": null, "page_count": null},
-      "visual": {"baseline": null, "scale": 1.0, "tolerances": {}},
-      "issues": [4248, 4255, 4256, 4257, 4258]
+      "native_expected": {
+        "status": "offline-libreoffice-verified-native-desktop-pending",
+        "no_edit_save_sha256": "a0d12d7f4cca997726c382decd05ae6a5ae8c1b2ea0aec2e18c41c161a73ff1e",
+        "edited_save_sha256": "36dddd709f27ac855987f50d5391e6e25c147abdcdde74a14a0f1e1b45abb451",
+        "accept_all_sha256": "89761f8e21952ac5c157d078a350dd10592c3941f5dee692f25f755f6480a297",
+        "reject_all_sha256": "0c0dc90502870403ba0506d99cc7097f877558ee72e24e4321d210634985cf01",
+        "accept_all_text_sha256": "0667fc957663403f446f4b11bf20764c8ae6dbb9936384f7c2a3555bee36a071",
+        "reject_all_text_sha256": "abc75df63963de4d0d204593241659e175d84124bccfdc7864bb129d891a654d",
+        "accept_all_expectations": {
+          "inserted_savings_clause_present": true,
+          "deleted_old_clause_absent": true,
+          "term_token": "TERM-18"
+        },
+        "reject_all_expectations": {
+          "inserted_savings_clause_absent": true,
+          "deleted_old_clause_present": true,
+          "term_token": "TERM-18"
+        },
+        "page_count": 3,
+        "page_count_per_control": {
+          "no_edit": 3,
+          "edited": 3,
+          "accept_all": 3,
+          "reject_all": 3
+        },
+        "visible_objects": [
+          "three_sections_portrait_landscape_portrait",
+          "first_and_even_page_headers",
+          "inherited_footer",
+          "page_fields",
+          "running_clause_numbers_cross_references",
+          "nested_merged_table",
+          "footnote",
+          "floating_image",
+          "comment_crossing_runs",
+          "tracked_insertion_deletion",
+          "rtl_and_accented_names"
+        ],
+        "offline_render_report": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/"
+      },
+      "visual": {
+        "baseline": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/no-edit-page-1.png",
+        "baseline_sha256": "5f06a14d54d36d433c6f335ff1a5afcdbc600730e5829bf3b631293dd3410872",
+        "scale": 1.0,
+        "dpi": 96,
+        "format": "PNG",
+        "tolerances": {
+          "page_count": 0,
+          "print_area": 0,
+          "slide_count": 0,
+          "notes_page_count": 0,
+          "clipping": 0,
+          "font_fallback": []
+        },
+        "approved_by": "offline-baseline-freeze-wave2-4246",
+        "approval_scope": "offline LibreOffice render baseline frozen for regression; independent human review of native Microsoft Office baselines remains pending",
+        "control_renders": {
+          "no-edit": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/no-edit-page-1.png",
+              "sha256": "5f06a14d54d36d433c6f335ff1a5afcdbc600730e5829bf3b631293dd3410872"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/no-edit-page-2.png",
+              "sha256": "40485d1b239aa911d391159248eb6d43079fbc717665aa980393cfa334f99e33"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/no-edit-page-3.png",
+              "sha256": "a0f6e832b18e38f35fb7fc685bfc6967fd7dbc9c5071e49c0dc3fa5d99509f3a"
+            }
+          ],
+          "edited": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/edited-page-1.png",
+              "sha256": "774d871f0e57919d6060375c04aa47b4a377d04eb414f1f46e5d4c712dbe2042"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/edited-page-2.png",
+              "sha256": "40485d1b239aa911d391159248eb6d43079fbc717665aa980393cfa334f99e33"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/edited-page-3.png",
+              "sha256": "a0f6e832b18e38f35fb7fc685bfc6967fd7dbc9c5071e49c0dc3fa5d99509f3a"
+            }
+          ],
+          "accept-all": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/accept-all-page-1.png",
+              "sha256": "5cd0853b96af423f4fd8cce82a742899cdec86b80601005f11fab4a8bebfb69b"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/accept-all-page-2.png",
+              "sha256": "40485d1b239aa911d391159248eb6d43079fbc717665aa980393cfa334f99e33"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/accept-all-page-3.png",
+              "sha256": "a0f6e832b18e38f35fb7fc685bfc6967fd7dbc9c5071e49c0dc3fa5d99509f3a"
+            }
+          ],
+          "reject-all": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/reject-all-page-1.png",
+              "sha256": "b792c608286d1c10cca548187b78a3eae213971d70670fa45577cef702522a7e"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/reject-all-page-2.png",
+              "sha256": "40485d1b239aa911d391159248eb6d43079fbc717665aa980393cfa334f99e33"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/reject-all-page-3.png",
+              "sha256": "a0f6e832b18e38f35fb7fc685bfc6967fd7dbc9c5071e49c0dc3fa5d99509f3a"
+            }
+          ]
+        },
+        "settings_ref": "reference_environment.render",
+        "note": "Deterministic offline LibreOffice renders are pinned for no-edit, edited and (where applicable) Accept All/Reject All controls. Native desktop Office visual baselines remain unverified offline."
+      },
+      "results": {
+        "open_verified": "not run",
+        "round_trip_verified": "not run",
+        "protected_read_only": "not run",
+        "failed": false,
+        "not_run_reason": "Microsoft Office desktop and product routes are not available in the offline botcheck harness; offline structural, semantic and LibreOffice render evidence is recorded per case.",
+        "offline_structure_verified": "pass",
+        "offline_unmodified_semantic": "pass",
+        "offline_edited_semantic": "pass",
+        "offline_render_evidence": "pass",
+        "native_reopen": "not run",
+        "product_open_edit_save": "not run",
+        "offline_report": "botsampledocs/results/2026-12-17.1/DOCX-AGREEMENT-01.json",
+        "offline_open_verified": "pass-libreoffice-26.8.2.2",
+        "offline_round_trip_verified": "pass-libreoffice-26.8.2.2",
+        "offline_controls": "botsampledocs/cases/controls",
+        "offline_renders": "botsampledocs/cases/renders/DOCX-AGREEMENT-01"
+      },
+      "results_artifacts": {
+        "report": "botsampledocs/results/2026-12-17.1/DOCX-AGREEMENT-01.json",
+        "unmodified_output": "botsampledocs/results/2026-12-17.1/unmodified/DOCX-AGREEMENT-01.docx",
+        "edited_output": "botsampledocs/results/2026-12-17.1/edited/DOCX-AGREEMENT-01.docx",
+        "matrix": "botsampledocs/matrix.json"
+      },
+      "preconditions": [
+        "manifest source.sha256 is present and resolves before work from BOTSAMPLEDOCS_CACHE/<sha256>/<basename> or repository local_path; missing or mismatched inputs fail explicitly",
+        "copy the pristine fixture to an isolated working directory before open/edit/save probes; never overwrite the pinned file",
+        "combined fixture has no customer data, no docProps/core personal metadata, no macros/ActiveX/OLE actions, no external relationships and no network dependencies",
+        "locale en-US and reference_environment.render pinned settings apply to every control and render",
+        "native Microsoft Office desktop reopen/render remains pending; offline LibreOffice evidence never claims native desktop certification"
+      ],
+      "controls": {
+        "no_edit": {
+          "path": "botsampledocs/cases/controls/DOCX-AGREEMENT-01.no-edit.docx",
+          "sha256": "a0d12d7f4cca997726c382decd05ae6a5ae8c1b2ea0aec2e18c41c161a73ff1e",
+          "bytes": 16139,
+          "source": "pinned control copy"
+        },
+        "edited": {
+          "path": "botsampledocs/cases/controls/DOCX-AGREEMENT-01.edited.docx",
+          "sha256": "36dddd709f27ac855987f50d5391e6e25c147abdcdde74a14a0f1e1b45abb451",
+          "bytes": 16139,
+          "source": "pinned control copy"
+        },
+        "accept_all": {
+          "path": "botsampledocs/cases/controls/DOCX-AGREEMENT-01.accept-all.docx",
+          "sha256": "89761f8e21952ac5c157d078a350dd10592c3941f5dee692f25f755f6480a297",
+          "bytes": 15919,
+          "source": "deterministic tracked-change resolution of pristine fixture"
+        },
+        "reject_all": {
+          "path": "botsampledocs/cases/controls/DOCX-AGREEMENT-01.reject-all.docx",
+          "sha256": "0c0dc90502870403ba0506d99cc7097f877558ee72e24e4321d210634985cf01",
+          "bytes": 15914,
+          "source": "deterministic tracked-change resolution of pristine fixture"
+        },
+        "renders": {
+          "no-edit": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/no-edit-page-1.png",
+              "sha256": "5f06a14d54d36d433c6f335ff1a5afcdbc600730e5829bf3b631293dd3410872"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/no-edit-page-2.png",
+              "sha256": "40485d1b239aa911d391159248eb6d43079fbc717665aa980393cfa334f99e33"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/no-edit-page-3.png",
+              "sha256": "a0f6e832b18e38f35fb7fc685bfc6967fd7dbc9c5071e49c0dc3fa5d99509f3a"
+            }
+          ],
+          "edited": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/edited-page-1.png",
+              "sha256": "774d871f0e57919d6060375c04aa47b4a377d04eb414f1f46e5d4c712dbe2042"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/edited-page-2.png",
+              "sha256": "40485d1b239aa911d391159248eb6d43079fbc717665aa980393cfa334f99e33"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/edited-page-3.png",
+              "sha256": "a0f6e832b18e38f35fb7fc685bfc6967fd7dbc9c5071e49c0dc3fa5d99509f3a"
+            }
+          ],
+          "accept-all": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/accept-all-page-1.png",
+              "sha256": "5cd0853b96af423f4fd8cce82a742899cdec86b80601005f11fab4a8bebfb69b"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/accept-all-page-2.png",
+              "sha256": "40485d1b239aa911d391159248eb6d43079fbc717665aa980393cfa334f99e33"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/accept-all-page-3.png",
+              "sha256": "a0f6e832b18e38f35fb7fc685bfc6967fd7dbc9c5071e49c0dc3fa5d99509f3a"
+            }
+          ],
+          "reject-all": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/reject-all-page-1.png",
+              "sha256": "b792c608286d1c10cca548187b78a3eae213971d70670fa45577cef702522a7e"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/reject-all-page-2.png",
+              "sha256": "40485d1b239aa911d391159248eb6d43079fbc717665aa980393cfa334f99e33"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/DOCX-AGREEMENT-01/reject-all-page-3.png",
+              "sha256": "a0f6e832b18e38f35fb7fc685bfc6967fd7dbc9c5071e49c0dc3fa5d99509f3a"
+            }
+          ]
+        },
+        "render_settings": "reference_environment.render (LibreOffice 26.8.2.2 headless, pdftoppm 96 dpi, C.UTF-8/UTC)"
+      },
+      "combined_controls": {
+        "green_controls": [
+          "no_edit",
+          "edited"
+        ],
+        "failing_mutations": [
+          {
+            "id": "DOCX-AGREEMENT-01-FAIL-HEADER",
+            "kind": "xml_text_replace",
+            "part": "word/header1.xml",
+            "from": "Service Agreement — default/first header",
+            "to": "Tampered header",
+            "expected_diagnostic": {
+              "category": "header",
+              "parts": [
+                "word/header1.xml"
+              ],
+              "must_include": [
+                "word/header1.xml",
+                "Service Agreement — default/first header",
+                "Tampered header",
+                "section"
+              ],
+              "require_nonzero_exit": true,
+              "reject_even_at_threshold_1": true
+            }
+          }
+        ],
+        "run_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+        "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
+      },
+      "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
     },
     {
       "id": "XLSX-CLOSE-01",
       "format": "xlsx",
-      "status": "not-run-native-authoring-required",
-      "local_path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
-      "sha256": null,
+      "role": "combined-complex-case",
+      "status": "pinned-combined-offline-verified-native-pending",
+      "issues": [
+        4245,
+        4246,
+        4247,
+        4249,
+        4251,
+        4252,
+        4253,
+        4254,
+        4262,
+        4264
+      ],
+      "required_checks": [
+        {
+          "issue": 4246,
+          "check": "combined fixture is pinned by SHA-256 with required parts, relationships and structural counts"
+        },
+        {
+          "issue": 4247,
+          "check": "negative controls reject damaged formula caches and semantic deltas"
+        },
+        {
+          "issue": 4249,
+          "check": "prefixed cells and sheets bind to their original parts"
+        },
+        {
+          "issue": 4251,
+          "check": "chart dependencies rewrite on sheet rename"
+        },
+        {
+          "issue": 4252,
+          "check": "one-unit B7 correction reconciles recalculated totals and chart series"
+        },
+        {
+          "issue": 4253,
+          "check": "shared formula group remains live when one member changes"
+        },
+        {
+          "issue": 4254,
+          "check": "two native PivotTables share one cache and the chart sheet survives save"
+        },
+        {
+          "issue": 4262,
+          "check": "named validation list and formula conditional formatting stay resolved"
+        },
+        {
+          "issue": 4264,
+          "check": "print ranges/titles, panes and quoted worksheet names survive save"
+        }
+      ],
       "required_structure": [
         "two fiscal years of dated transactions",
         "hidden lookup tab",
@@ -351,35 +1317,505 @@
         "separate chart sheet",
         "print titles, panes and combo chart"
       ],
-      "required_parts": [
-        "xl/workbook.xml",
-        "xl/worksheets/sheet1.xml",
-        "xl/pivotCaches/pivotCacheDefinition1.xml",
-        "xl/pivotTables/pivotTable1.xml",
-        "xl/pivotTables/pivotTable2.xml",
-        "xl/chartsheets/sheet1.xml",
-        "xl/charts/chart1.xml"
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "synthetic-2026-12-17.1",
+        "path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
+        "local_path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
+        "sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+        "bytes": 35110,
+        "license": "MIT repository LICENSE; synthetic content authored for generalbots/generalbots.",
+        "locale": "pt-BR",
+        "producing_application": "deterministic synthetic OOXML fixture authored in-repo for offline #4245 harness (native desktop Office authoring pending)",
+        "metadata_note": "Synthetic fixture has no customer or personal data; native desktop Office reopen and reviewed visual baseline remain pending.",
+        "metadata_stripped": true,
+        "personal_metadata_stripped": true,
+        "producing_build": "General Bots wave2-4246 fixture builder; LibreOffice 26.8.2.2 680(Build:2)",
+        "generation_instructions": "See provenance.generation_instructions and botsampledocs/cases/README.md; immutable bytes pinned by SHA-256.",
+        "no_macros": true,
+        "no_external_relationships": true
+      },
+      "expected_structure": {
+        "required_parts": [
+          "xl/workbook.xml",
+          "xl/worksheets/sheet1.xml",
+          "xl/worksheets/sheet2.xml",
+          "xl/pivotCache/pivotCacheDefinition1.xml",
+          "xl/pivotTables/pivotTable1.xml",
+          "xl/pivotTables/pivotTable2.xml",
+          "xl/chartsheets/sheet1.xml",
+          "xl/charts/chart1.xml",
+          "xl/tables/table1.xml"
+        ],
+        "required_relationships": [
+          {
+            "owner": "xl/workbook.xml",
+            "type_suffix": "/worksheet",
+            "target": "xl/worksheets/sheet1.xml"
+          },
+          {
+            "owner": "xl/workbook.xml",
+            "type_suffix": "/worksheet",
+            "target": "xl/worksheets/sheet2.xml"
+          },
+          {
+            "owner": "xl/workbook.xml",
+            "type_suffix": "/pivotCacheDefinition",
+            "target": "xl/pivotCache/pivotCacheDefinition1.xml"
+          },
+          {
+            "owner": "xl/workbook.xml",
+            "type_suffix": "/chartsheet",
+            "target": "xl/chartsheets/sheet1.xml"
+          },
+          {
+            "owner": "xl/worksheets/sheet1.xml",
+            "type_suffix": "/table",
+            "target": "xl/tables/table1.xml"
+          },
+          {
+            "owner": "xl/worksheets/sheet4.xml",
+            "type_suffix": "/pivotTable",
+            "target": "xl/pivotTables/pivotTable1.xml"
+          },
+          {
+            "owner": "xl/worksheets/sheet5.xml",
+            "type_suffix": "/pivotTable",
+            "target": "xl/pivotTables/pivotTable2.xml"
+          },
+          {
+            "owner": "xl/pivotTables/pivotTable1.xml",
+            "type_suffix": "/pivotCacheDefinition",
+            "target": "xl/pivotCache/pivotCacheDefinition1.xml"
+          },
+          {
+            "owner": "xl/pivotTables/pivotTable2.xml",
+            "type_suffix": "/pivotCacheDefinition",
+            "target": "xl/pivotCache/pivotCacheDefinition1.xml"
+          },
+          {
+            "owner": "xl/chartsheets/sheet1.xml",
+            "type_suffix": "/drawing",
+            "target": "xl/drawings/drawing1.xml"
+          },
+          {
+            "owner": "xl/drawings/drawing1.xml",
+            "type_suffix": "/chart",
+            "target": "xl/charts/chart1.xml"
+          },
+          {
+            "owner": "xl/charts/chart1.xml",
+            "type_suffix": "/package",
+            "target": "xl/embeddings/Microsoft_Excel_Worksheet1.xlsx"
+          }
+        ],
+        "counts": {
+          "sheets": 6,
+          "cells": 111,
+          "formulas": 16,
+          "merges": 1,
+          "charts": 1
+        },
+        "required_features": [
+          "two fiscal years of dated transactions",
+          "hidden lookup tab",
+          "structured table",
+          "scoped names",
+          "shared formulas",
+          "validation and conditional formats",
+          "two real PivotTables sharing one cache",
+          "separate chart sheet",
+          "print titles, panes and combo chart"
+        ],
+        "package_violations": []
+      },
+      "selectors": [
+        {
+          "kind": "sheet",
+          "name": "Transactions",
+          "part": "xl/worksheets/sheet1.xml"
+        },
+        {
+          "kind": "sheet",
+          "name": "Lookup",
+          "part": "xl/worksheets/sheet2.xml"
+        },
+        {
+          "kind": "formula_cell",
+          "sheet": "Transactions",
+          "cell": "B7"
+        },
+        {
+          "kind": "formula_cell",
+          "sheet": "Summary",
+          "cell": "B4"
+        },
+        {
+          "kind": "pivot_table",
+          "part": "xl/pivotTables/pivotTable1.xml"
+        },
+        {
+          "kind": "pivot_table",
+          "part": "xl/pivotTables/pivotTable2.xml"
+        },
+        {
+          "kind": "chart",
+          "part": "xl/charts/chart1.xml"
+        },
+        {
+          "kind": "chartsheet",
+          "part": "xl/chartsheets/sheet1.xml"
+        }
       ],
       "edit": {
-        "description": "Increase the uniquely keyed first January posting by 1, then perform full recalculation and explicit pivot refresh.",
+        "applied": true,
+        "description": "Increase the uniquely keyed first January posting (Transactions!B7) by 1, then perform full recalculation and explicit pivot refresh.",
         "allowed_deltas": [
-          {"kind": "xlsx_value_change", "sheet": "Transactions", "cell": "B7", "delta": 1}
+          {
+            "kind": "xlsx_value_change",
+            "sheet": "Transactions",
+            "cell": "B7",
+            "delta": 1
+          }
         ],
         "native_checks": [
           "Record exact cells, affected chart series and PivotTable group totals before and after.",
           "Verify hidden lookup data and print preview."
         ]
       },
-      "native_expected": {"recalculated_values": null, "pivot_totals": null, "chart_series": null, "print_areas": null},
-      "visual": {"baseline": null, "scale": 1.0, "tolerances": {}},
-      "issues": [4249, 4251, 4252, 4253, 4254, 4262, 4264]
+      "native_expected": {
+        "status": "offline-libreoffice-verified-native-desktop-pending",
+        "no_edit_save_sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+        "edited_save_sha256": "4818af8800631601fd8d4224351958d2ce3836bff3a84318d2dea94a8c6c7896",
+        "print_areas": [
+          "Transactions!$A$1:$E$14",
+          "Transactions print titles $1:$1",
+          "Summary!$A$1:$B$5"
+        ],
+        "recalculated_values": {
+          "Transactions!B7": {
+            "before": 120,
+            "after": 121,
+            "delta": 1
+          },
+          "Transactions!C7": {
+            "formula": "ROUND(B7*4,0)",
+            "before": 480,
+            "after": 484
+          },
+          "Summary!B4": {
+            "formula": "Transactions!B7",
+            "before": 120,
+            "after": 121
+          }
+        },
+        "pivot_totals": {
+          "shared_cache": "xl/pivotCache/pivotCacheDefinition1.xml",
+          "PivotA": {
+            "2024_before": 480,
+            "2024_after": 481,
+            "2025": 900,
+            "grand_total_before": 1380,
+            "grand_total_after": 1381
+          },
+          "PivotB": {
+            "2024_before": 480,
+            "2024_after": 481,
+            "2025": 900,
+            "grand_total_before": 1380,
+            "grand_total_after": 1381
+          },
+          "refresh_required": "explicit pivot refresh after full recalculation before comparing native baseline"
+        },
+        "chart_series": {
+          "bar": {
+            "ref": "Transactions!$B$7:$B$8",
+            "before": [
+              120,
+              140
+            ],
+            "after": [
+              121,
+              140
+            ]
+          },
+          "line": {
+            "ref": "Transactions!$C$2:$C$3",
+            "before": [
+              360,
+              380
+            ],
+            "after": [
+              360,
+              380
+            ],
+            "note": "line series not directly changed by B7"
+          },
+          "chart_sheet": "xl/chartsheets/sheet1.xml"
+        },
+        "hidden_lookup_tab": "Lookup",
+        "page_count": 5,
+        "page_count_per_control": {
+          "no_edit": 5,
+          "edited": 5
+        },
+        "offline_render_report": "botsampledocs/cases/renders/XLSX-CLOSE-01/"
+      },
+      "visual": {
+        "baseline": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-1.png",
+        "baseline_sha256": "84e81f3355a25f33a4ccd450b08ac971dae508e5f5f790d1993111c499aa2c77",
+        "scale": 1.0,
+        "dpi": 96,
+        "format": "PNG",
+        "tolerances": {
+          "page_count": 0,
+          "print_area": 0,
+          "slide_count": 0,
+          "notes_page_count": 0,
+          "clipping": 0,
+          "font_fallback": []
+        },
+        "approved_by": "offline-baseline-freeze-wave2-4246",
+        "approval_scope": "offline LibreOffice render baseline frozen for regression; independent human review of native Microsoft Office baselines remains pending",
+        "control_renders": {
+          "no-edit": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-1.png",
+              "sha256": "84e81f3355a25f33a4ccd450b08ac971dae508e5f5f790d1993111c499aa2c77"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-2.png",
+              "sha256": "34b1c25a7b0df2b4cc6b063fc569b4630ed518a297119603f020edce5437d304"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-3.png",
+              "sha256": "c77cd5ef69c65475db2de3e9f4c22443aa0f01be381049a3bbf0c344272acfc0"
+            },
+            {
+              "page": 4,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-4.png",
+              "sha256": "a671b875e25a7a27b022004a338e2df82152fbc0339d30ba34026105603185e7"
+            },
+            {
+              "page": 5,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-5.png",
+              "sha256": "1cdf2882a1d4663149b5fe82877af2d272f5881a0ce97d6f466f732999cbe47c"
+            }
+          ],
+          "edited": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-1.png",
+              "sha256": "60952694f66df93722bf05b842e10c52d7de5be691d9b9e4cdc0b373c159a51f"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-2.png",
+              "sha256": "3e5e5a5537bea377974685e4489432eac593b282bf908ee857e7604232f5e6db"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-3.png",
+              "sha256": "c77cd5ef69c65475db2de3e9f4c22443aa0f01be381049a3bbf0c344272acfc0"
+            },
+            {
+              "page": 4,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-4.png",
+              "sha256": "a671b875e25a7a27b022004a338e2df82152fbc0339d30ba34026105603185e7"
+            },
+            {
+              "page": 5,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-5.png",
+              "sha256": "ea0eba64ee136811359bc7e5ded4f9f679df85102b5814696130148af90b167c"
+            }
+          ]
+        },
+        "settings_ref": "reference_environment.render",
+        "note": "Deterministic offline LibreOffice renders are pinned for no-edit, edited and (where applicable) Accept All/Reject All controls. Native desktop Office visual baselines remain unverified offline."
+      },
+      "results": {
+        "open_verified": "not run",
+        "round_trip_verified": "not run",
+        "protected_read_only": "not run",
+        "failed": false,
+        "not_run_reason": "Microsoft Office desktop and product routes are not available in the offline botcheck harness; offline structural, semantic and LibreOffice render evidence is recorded per case.",
+        "offline_structure_verified": "pass",
+        "offline_unmodified_semantic": "pass",
+        "offline_edited_semantic": "pass",
+        "offline_render_evidence": "pass",
+        "native_reopen": "not run",
+        "product_open_edit_save": "not run",
+        "offline_report": "botsampledocs/results/2026-12-17.1/XLSX-CLOSE-01.json",
+        "offline_open_verified": "pass-libreoffice-26.8.2.2",
+        "offline_round_trip_verified": "pass-libreoffice-26.8.2.2",
+        "offline_controls": "botsampledocs/cases/controls",
+        "offline_renders": "botsampledocs/cases/renders/XLSX-CLOSE-01"
+      },
+      "results_artifacts": {
+        "report": "botsampledocs/results/2026-12-17.1/XLSX-CLOSE-01.json",
+        "unmodified_output": "botsampledocs/results/2026-12-17.1/unmodified/XLSX-CLOSE-01.xlsx",
+        "edited_output": "botsampledocs/results/2026-12-17.1/edited/XLSX-CLOSE-01.xlsx",
+        "matrix": "botsampledocs/matrix.json"
+      },
+      "preconditions": [
+        "manifest source.sha256 is present and resolves before work from BOTSAMPLEDOCS_CACHE/<sha256>/<basename> or repository local_path; missing or mismatched inputs fail explicitly",
+        "copy the pristine fixture to an isolated working directory before open/edit/save probes; never overwrite the pinned file",
+        "combined fixture has no customer data, no docProps/core personal metadata, no macros/ActiveX/OLE actions, no external relationships and no network dependencies",
+        "locale en-US and reference_environment.render pinned settings apply to every control and render",
+        "native Microsoft Office desktop reopen/render remains pending; offline LibreOffice evidence never claims native desktop certification"
+      ],
+      "controls": {
+        "no_edit": {
+          "path": "botsampledocs/cases/controls/XLSX-CLOSE-01.no-edit.xlsx",
+          "sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+          "bytes": 35110,
+          "source": "pinned control copy"
+        },
+        "edited": {
+          "path": "botsampledocs/cases/controls/XLSX-CLOSE-01.edited.xlsx",
+          "sha256": "4818af8800631601fd8d4224351958d2ce3836bff3a84318d2dea94a8c6c7896",
+          "bytes": 35110,
+          "source": "pinned control copy"
+        },
+        "renders": {
+          "no-edit": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-1.png",
+              "sha256": "84e81f3355a25f33a4ccd450b08ac971dae508e5f5f790d1993111c499aa2c77"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-2.png",
+              "sha256": "34b1c25a7b0df2b4cc6b063fc569b4630ed518a297119603f020edce5437d304"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-3.png",
+              "sha256": "c77cd5ef69c65475db2de3e9f4c22443aa0f01be381049a3bbf0c344272acfc0"
+            },
+            {
+              "page": 4,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-4.png",
+              "sha256": "a671b875e25a7a27b022004a338e2df82152fbc0339d30ba34026105603185e7"
+            },
+            {
+              "page": 5,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-5.png",
+              "sha256": "1cdf2882a1d4663149b5fe82877af2d272f5881a0ce97d6f466f732999cbe47c"
+            }
+          ],
+          "edited": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-1.png",
+              "sha256": "60952694f66df93722bf05b842e10c52d7de5be691d9b9e4cdc0b373c159a51f"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-2.png",
+              "sha256": "3e5e5a5537bea377974685e4489432eac593b282bf908ee857e7604232f5e6db"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-3.png",
+              "sha256": "c77cd5ef69c65475db2de3e9f4c22443aa0f01be381049a3bbf0c344272acfc0"
+            },
+            {
+              "page": 4,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-4.png",
+              "sha256": "a671b875e25a7a27b022004a338e2df82152fbc0339d30ba34026105603185e7"
+            },
+            {
+              "page": 5,
+              "path": "botsampledocs/cases/renders/XLSX-CLOSE-01/edited-page-5.png",
+              "sha256": "ea0eba64ee136811359bc7e5ded4f9f679df85102b5814696130148af90b167c"
+            }
+          ]
+        },
+        "render_settings": "reference_environment.render (LibreOffice 26.8.2.2 headless, pdftoppm 96 dpi, C.UTF-8/UTC)"
+      },
+      "combined_controls": {
+        "green_controls": [
+          "no_edit",
+          "edited"
+        ],
+        "failing_mutations": [
+          {
+            "id": "XLSX-CLOSE-01-FAIL-FORMULA",
+            "kind": "xml_text_replace",
+            "part": "xl/worksheets/sheet1.xml",
+            "from": "ROUND(B2*4,0)",
+            "to": "ROUND(B2+4,0)",
+            "expected_diagnostic": {
+              "category": "formula",
+              "parts": [
+                "xl/worksheets/sheet1.xml"
+              ],
+              "must_include": [
+                "C2",
+                "ROUND(B2*4,0)",
+                "ROUND(B2+4,0)",
+                "stale cache"
+              ],
+              "require_nonzero_exit": true,
+              "reject_even_at_threshold_1": true
+            }
+          }
+        ],
+        "run_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+        "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
+      },
+      "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
     },
     {
       "id": "PPTX-BOARD-01",
       "format": "pptx",
-      "status": "not-run-native-authoring-required",
-      "local_path": "botsampledocs/cases/PPTX-BOARD-01.pptx",
-      "sha256": null,
+      "role": "combined-complex-case",
+      "status": "pinned-combined-offline-verified-native-pending",
+      "issues": [
+        4245,
+        4246,
+        4247,
+        4250,
+        4259,
+        4260,
+        4261,
+        4263
+      ],
+      "required_checks": [
+        {
+          "issue": 4246,
+          "check": "combined fixture is pinned by SHA-256 with required parts, relationships and structural counts"
+        },
+        {
+          "issue": 4247,
+          "check": "negative controls reject swapped picture bindings and semantic deltas"
+        },
+        {
+          "issue": 4250,
+          "check": "complete slide order resolves identically under equivalent XML syntax"
+        },
+        {
+          "issue": 4259,
+          "check": "slide, notes and comment identity survives identical titles and save"
+        },
+        {
+          "issue": 4260,
+          "check": "timing and build targets stay attached to the intended grouped shape"
+        },
+        {
+          "issue": 4261,
+          "check": "editable chart, embedded workbook and SmartArt parts remain intact"
+        },
+        {
+          "issue": 4263,
+          "check": "multiple masters/themes and inherited placeholder behavior remain intact"
+        }
+      ],
       "required_structure": [
         "two masters with different theme fonts",
         "reused layout names",
@@ -392,28 +1828,520 @@
         "editable embedded-workbook chart",
         "SmartArt and cropped pictures"
       ],
-      "required_parts": [
-        "ppt/presentation.xml",
-        "ppt/slideMasters/slideMaster1.xml",
-        "ppt/slideMasters/slideMaster2.xml",
-        "ppt/notesSlides/notesSlide1.xml",
-        "ppt/charts/chart1.xml",
-        "ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx",
-        "ppt/diagrams/data1.xml"
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "synthetic-2026-12-17.1",
+        "path": "botsampledocs/cases/PPTX-BOARD-01.pptx",
+        "local_path": "botsampledocs/cases/PPTX-BOARD-01.pptx",
+        "sha256": "2b68d35182d3aff298a71695b85b87d8ded16a66dea5359a9efc25768d6507b8",
+        "bytes": 46823,
+        "license": "MIT repository LICENSE; synthetic content authored for generalbots/generalbots.",
+        "locale": "en-US",
+        "producing_application": "deterministic synthetic OOXML fixture authored in-repo for offline #4245 harness (native desktop Office authoring pending)",
+        "metadata_note": "Synthetic fixture has no customer or personal data; native desktop Office reopen and reviewed visual baseline remain pending.",
+        "metadata_stripped": true,
+        "personal_metadata_stripped": true,
+        "producing_build": "General Bots wave2-4246 fixture builder; LibreOffice 26.8.2.2 680(Build:2)",
+        "generation_instructions": "See provenance.generation_instructions and botsampledocs/cases/README.md; immutable bytes pinned by SHA-256.",
+        "no_macros": true,
+        "no_external_relationships": true
+      },
+      "expected_structure": {
+        "required_parts": [
+          "ppt/presentation.xml",
+          "ppt/slideMasters/slideMaster1.xml",
+          "ppt/slideMasters/slideMaster2.xml",
+          "ppt/notesSlides/notesSlide1.xml",
+          "ppt/charts/chart1.xml",
+          "ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx",
+          "ppt/diagrams/data1.xml"
+        ],
+        "required_relationships": [
+          {
+            "owner": "ppt/presentation.xml",
+            "type_suffix": "/slideMaster",
+            "target": "ppt/slideMasters/slideMaster1.xml"
+          },
+          {
+            "owner": "ppt/presentation.xml",
+            "type_suffix": "/slideMaster",
+            "target": "ppt/slideMasters/slideMaster2.xml"
+          },
+          {
+            "owner": "ppt/presentation.xml",
+            "type_suffix": "/slide",
+            "target": "ppt/slides/slide2.xml"
+          },
+          {
+            "owner": "ppt/slides/slide2.xml",
+            "type_suffix": "/notesSlide",
+            "target": "ppt/notesSlides/notesSlide1.xml"
+          },
+          {
+            "owner": "ppt/slides/slide2.xml",
+            "type_suffix": "/image",
+            "target": "ppt/media/image1.png"
+          },
+          {
+            "owner": "ppt/slides/slide2.xml",
+            "type_suffix": "/comments",
+            "target": "ppt/comments/comment1.xml"
+          },
+          {
+            "owner": "ppt/slides/slide3.xml",
+            "type_suffix": "/slide",
+            "target": "ppt/slides/slide2.xml"
+          },
+          {
+            "owner": "ppt/slides/slide3.xml",
+            "type_suffix": "/chart",
+            "target": "ppt/charts/chart1.xml"
+          },
+          {
+            "owner": "ppt/slides/slide10.xml",
+            "type_suffix": "/diagramData",
+            "target": "ppt/diagrams/data1.xml"
+          },
+          {
+            "owner": "ppt/charts/chart1.xml",
+            "type_suffix": "/package",
+            "target": "ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx"
+          },
+          {
+            "owner": "ppt/slideMasters/slideMaster1.xml",
+            "type_suffix": "/theme",
+            "target": "ppt/theme/theme1.xml"
+          },
+          {
+            "owner": "ppt/slideMasters/slideMaster2.xml",
+            "type_suffix": "/theme",
+            "target": "ppt/theme/theme2.xml"
+          }
+        ],
+        "counts": {
+          "slides": 4,
+          "shapes": 5,
+          "pictures": 1,
+          "masters": 2,
+          "layouts": 4
+        },
+        "required_features": [
+          "two masters with different theme fonts",
+          "reused layout names",
+          "nonnumeric slide order",
+          "hidden slide",
+          "linked section navigation",
+          "nested rotated groups",
+          "timing targets",
+          "speaker notes and comments",
+          "editable embedded-workbook chart",
+          "SmartArt and cropped pictures"
+        ],
+        "package_violations": []
+      },
+      "selectors": [
+        {
+          "kind": "slide",
+          "index": 0,
+          "part": "ppt/slides/slide10.xml",
+          "order": 0
+        },
+        {
+          "kind": "slide",
+          "index": 1,
+          "part": "ppt/slides/slide2.xml",
+          "order": 1
+        },
+        {
+          "kind": "slide",
+          "index": 2,
+          "part": "ppt/slides/slide1.xml",
+          "order": 2,
+          "hidden": true
+        },
+        {
+          "kind": "slide",
+          "index": 3,
+          "part": "ppt/slides/slide3.xml",
+          "order": 3
+        },
+        {
+          "kind": "picture",
+          "part": "ppt/slides/slide2.xml",
+          "shape_id": 4,
+          "shape_name": "Cropped photo"
+        },
+        {
+          "kind": "notes",
+          "part": "ppt/notesSlides/notesSlide1.xml"
+        },
+        {
+          "kind": "chart",
+          "part": "ppt/charts/chart1.xml"
+        },
+        {
+          "kind": "smartart",
+          "part": "ppt/diagrams/data1.xml"
+        }
       ],
       "edit": {
+        "applied": true,
         "description": "Replace only Q3 review with Q4 review on the second visible slide.",
         "allowed_deltas": [
-          {"kind": "text_token_replacement", "part": "ppt/slides/slide2.xml", "from": "Q3 review", "to": "Q4 review", "count": 1}
+          {
+            "kind": "text_token_replacement",
+            "part": "ppt/slides/slide2.xml",
+            "from": "Q3 review",
+            "to": "Q4 review",
+            "count": 1
+          }
         ],
         "native_checks": [
           "Check theme inheritance, navigation and notes pages in PowerPoint.",
           "Check animation targets, chart data and SmartArt editability."
         ]
       },
-      "native_expected": {"theme_fonts": null, "timing_targets": null, "chart_data": null, "smartart_editable": null},
-      "visual": {"baseline": null, "scale": 1.0, "tolerances": {}},
-      "issues": [4250, 4259, 4260, 4261, 4263]
+      "native_expected": {
+        "status": "offline-libreoffice-verified-native-desktop-pending",
+        "no_edit_save_sha256": "2b68d35182d3aff298a71695b85b87d8ded16a66dea5359a9efc25768d6507b8",
+        "edited_save_sha256": "6a1a975fdde8bdbbd04a4d9952ac6d6bf171e010215d76291e70bb4b4e8d1ad9",
+        "slide_count": 4,
+        "visible_slide_count": 3,
+        "slide_order": [
+          "ppt/slides/slide10.xml",
+          "ppt/slides/slide2.xml",
+          "ppt/slides/slide1.xml (hidden)",
+          "ppt/slides/slide3.xml"
+        ],
+        "theme_fonts": {
+          "slideMaster1": "Calibri",
+          "slideMaster2": "Georgia"
+        },
+        "timing_targets": [
+          {
+            "slide": "ppt/slides/slide2.xml",
+            "shape_id": 7,
+            "shape_name": "Grouped label"
+          }
+        ],
+        "chart_data": {
+          "part": "ppt/charts/chart1.xml",
+          "embedded_workbook": "ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx",
+          "edit_effect": "none",
+          "cached_values": [
+            10,
+            20
+          ]
+        },
+        "smartart_editable": true,
+        "notes_text": "Speaker notes: Q3 summary and follow-up.",
+        "notes_render_sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad",
+        "notes_render_pages": 6,
+        "page_count_per_control": {
+          "no_edit": 3,
+          "edited": 3,
+          "notes_no_edit": 6,
+          "notes_edited": 6
+        },
+        "offline_render_report": "botsampledocs/cases/renders/PPTX-BOARD-01/"
+      },
+      "visual": {
+        "baseline": "botsampledocs/cases/renders/PPTX-BOARD-01/no-edit-page-1.png",
+        "baseline_sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad",
+        "scale": 1.0,
+        "dpi": 96,
+        "format": "PNG",
+        "tolerances": {
+          "page_count": 0,
+          "print_area": 0,
+          "slide_count": 0,
+          "notes_page_count": 0,
+          "clipping": 0,
+          "font_fallback": []
+        },
+        "approved_by": "offline-baseline-freeze-wave2-4246",
+        "approval_scope": "offline LibreOffice render baseline frozen for regression; independent human review of native Microsoft Office baselines remains pending",
+        "control_renders": {
+          "no-edit": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/no-edit-page-1.png",
+              "sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/no-edit-page-2.png",
+              "sha256": "e203836b99563dda133fb2b6ab52b6aabe8b904d745b41e3ea5efcdf708c75fc"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/no-edit-page-3.png",
+              "sha256": "dd9289fc2bda76eadfe44887c565c1e56c67cf0fb2ba76f35e5770f8f31e48ff"
+            }
+          ],
+          "edited": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/edited-page-1.png",
+              "sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/edited-page-2.png",
+              "sha256": "5dbb556d9508d2a62958f00c370cc7d9e3983c663d7c1146c2a0633a70fa6d08"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/edited-page-3.png",
+              "sha256": "dd9289fc2bda76eadfe44887c565c1e56c67cf0fb2ba76f35e5770f8f31e48ff"
+            }
+          ],
+          "notes-no-edit": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-1.png",
+              "sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-2.png",
+              "sha256": "1a98555895f25abfe4e2a1f4d3e278a1c36ef5b6888ef4888169a8f4c9f8aea4"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-3.png",
+              "sha256": "dd9289fc2bda76eadfe44887c565c1e56c67cf0fb2ba76f35e5770f8f31e48ff"
+            },
+            {
+              "page": 4,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-4.png",
+              "sha256": "e482e5d38663c2f87aa5fcf727facc93e4b1bb1c1b73b99171ff00fbe3264742"
+            },
+            {
+              "page": 5,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-5.png",
+              "sha256": "a1e7f77edacd81487265064f066380f46f6c33f8b1a335603b72a50c8a702bff"
+            },
+            {
+              "page": 6,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-6.png",
+              "sha256": "7722fb636b50b8cf2d0b7dfdafeb39145078ff0ee221a7388759deace055e963"
+            }
+          ],
+          "notes-edited": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-1.png",
+              "sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-2.png",
+              "sha256": "edc374ab20bc0628fa10c2b718f4cba348a76e257e96b8b4bea8135f2c386ab4"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-3.png",
+              "sha256": "dd9289fc2bda76eadfe44887c565c1e56c67cf0fb2ba76f35e5770f8f31e48ff"
+            },
+            {
+              "page": 4,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-4.png",
+              "sha256": "e482e5d38663c2f87aa5fcf727facc93e4b1bb1c1b73b99171ff00fbe3264742"
+            },
+            {
+              "page": 5,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-5.png",
+              "sha256": "a1e7f77edacd81487265064f066380f46f6c33f8b1a335603b72a50c8a702bff"
+            },
+            {
+              "page": 6,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-6.png",
+              "sha256": "7722fb636b50b8cf2d0b7dfdafeb39145078ff0ee221a7388759deace055e963"
+            }
+          ]
+        },
+        "settings_ref": "reference_environment.render",
+        "note": "Deterministic offline LibreOffice renders are pinned for no-edit, edited and (where applicable) Accept All/Reject All controls. Native desktop Office visual baselines remain unverified offline."
+      },
+      "results": {
+        "open_verified": "not run",
+        "round_trip_verified": "not run",
+        "protected_read_only": "not run",
+        "failed": false,
+        "not_run_reason": "Microsoft Office desktop and product routes are not available in the offline botcheck harness; offline structural, semantic and LibreOffice render evidence is recorded per case.",
+        "offline_structure_verified": "pass",
+        "offline_unmodified_semantic": "pass",
+        "offline_edited_semantic": "pass",
+        "offline_render_evidence": "pass",
+        "native_reopen": "not run",
+        "product_open_edit_save": "not run",
+        "offline_report": "botsampledocs/results/2026-12-17.1/PPTX-BOARD-01.json",
+        "offline_open_verified": "pass-libreoffice-26.8.2.2",
+        "offline_round_trip_verified": "pass-libreoffice-26.8.2.2",
+        "offline_controls": "botsampledocs/cases/controls",
+        "offline_renders": "botsampledocs/cases/renders/PPTX-BOARD-01"
+      },
+      "results_artifacts": {
+        "report": "botsampledocs/results/2026-12-17.1/PPTX-BOARD-01.json",
+        "unmodified_output": "botsampledocs/results/2026-12-17.1/unmodified/PPTX-BOARD-01.pptx",
+        "edited_output": "botsampledocs/results/2026-12-17.1/edited/PPTX-BOARD-01.pptx",
+        "matrix": "botsampledocs/matrix.json"
+      },
+      "preconditions": [
+        "manifest source.sha256 is present and resolves before work from BOTSAMPLEDOCS_CACHE/<sha256>/<basename> or repository local_path; missing or mismatched inputs fail explicitly",
+        "copy the pristine fixture to an isolated working directory before open/edit/save probes; never overwrite the pinned file",
+        "combined fixture has no customer data, no docProps/core personal metadata, no macros/ActiveX/OLE actions, no external relationships and no network dependencies",
+        "locale en-US and reference_environment.render pinned settings apply to every control and render",
+        "native Microsoft Office desktop reopen/render remains pending; offline LibreOffice evidence never claims native desktop certification"
+      ],
+      "controls": {
+        "no_edit": {
+          "path": "botsampledocs/cases/controls/PPTX-BOARD-01.no-edit.pptx",
+          "sha256": "2b68d35182d3aff298a71695b85b87d8ded16a66dea5359a9efc25768d6507b8",
+          "bytes": 46823,
+          "source": "pinned control copy"
+        },
+        "edited": {
+          "path": "botsampledocs/cases/controls/PPTX-BOARD-01.edited.pptx",
+          "sha256": "6a1a975fdde8bdbbd04a4d9952ac6d6bf171e010215d76291e70bb4b4e8d1ad9",
+          "bytes": 46823,
+          "source": "pinned control copy"
+        },
+        "renders": {
+          "no-edit": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/no-edit-page-1.png",
+              "sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/no-edit-page-2.png",
+              "sha256": "e203836b99563dda133fb2b6ab52b6aabe8b904d745b41e3ea5efcdf708c75fc"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/no-edit-page-3.png",
+              "sha256": "dd9289fc2bda76eadfe44887c565c1e56c67cf0fb2ba76f35e5770f8f31e48ff"
+            }
+          ],
+          "edited": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/edited-page-1.png",
+              "sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/edited-page-2.png",
+              "sha256": "5dbb556d9508d2a62958f00c370cc7d9e3983c663d7c1146c2a0633a70fa6d08"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/edited-page-3.png",
+              "sha256": "dd9289fc2bda76eadfe44887c565c1e56c67cf0fb2ba76f35e5770f8f31e48ff"
+            }
+          ],
+          "notes-no-edit": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-1.png",
+              "sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-2.png",
+              "sha256": "1a98555895f25abfe4e2a1f4d3e278a1c36ef5b6888ef4888169a8f4c9f8aea4"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-3.png",
+              "sha256": "dd9289fc2bda76eadfe44887c565c1e56c67cf0fb2ba76f35e5770f8f31e48ff"
+            },
+            {
+              "page": 4,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-4.png",
+              "sha256": "e482e5d38663c2f87aa5fcf727facc93e4b1bb1c1b73b99171ff00fbe3264742"
+            },
+            {
+              "page": 5,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-5.png",
+              "sha256": "a1e7f77edacd81487265064f066380f46f6c33f8b1a335603b72a50c8a702bff"
+            },
+            {
+              "page": 6,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-no-edit-page-6.png",
+              "sha256": "7722fb636b50b8cf2d0b7dfdafeb39145078ff0ee221a7388759deace055e963"
+            }
+          ],
+          "notes-edited": [
+            {
+              "page": 1,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-1.png",
+              "sha256": "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad"
+            },
+            {
+              "page": 2,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-2.png",
+              "sha256": "edc374ab20bc0628fa10c2b718f4cba348a76e257e96b8b4bea8135f2c386ab4"
+            },
+            {
+              "page": 3,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-3.png",
+              "sha256": "dd9289fc2bda76eadfe44887c565c1e56c67cf0fb2ba76f35e5770f8f31e48ff"
+            },
+            {
+              "page": 4,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-4.png",
+              "sha256": "e482e5d38663c2f87aa5fcf727facc93e4b1bb1c1b73b99171ff00fbe3264742"
+            },
+            {
+              "page": 5,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-5.png",
+              "sha256": "a1e7f77edacd81487265064f066380f46f6c33f8b1a335603b72a50c8a702bff"
+            },
+            {
+              "page": 6,
+              "path": "botsampledocs/cases/renders/PPTX-BOARD-01/notes-edited-page-6.png",
+              "sha256": "7722fb636b50b8cf2d0b7dfdafeb39145078ff0ee221a7388759deace055e963"
+            }
+          ]
+        },
+        "render_settings": "reference_environment.render (LibreOffice 26.8.2.2 headless, pdftoppm 96 dpi, C.UTF-8/UTC)"
+      },
+      "combined_controls": {
+        "green_controls": [
+          "no_edit",
+          "edited"
+        ],
+        "failing_mutations": [
+          {
+            "id": "PPTX-BOARD-01-FAIL-PICTURE",
+            "kind": "xml_text_replace",
+            "part": "ppt/slides/slide2.xml",
+            "from": "name=\"Cropped photo\"",
+            "to": "name=\"Deleted cropped photo\"",
+            "expected_diagnostic": {
+              "category": "picture",
+              "parts": [
+                "ppt/slides/slide2.xml"
+              ],
+              "must_include": [
+                "ppt/slides/slide2.xml",
+                "shape id=4",
+                "relationship",
+                "sha256"
+              ],
+              "require_nonzero_exit": true,
+              "reject_even_at_threshold_1": true
+            }
+          }
+        ],
+        "run_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+        "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
+      },
+      "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
     }
   ],
   "negative_controls": [
@@ -427,7 +2355,7 @@
         "archive_sha256": "6346bc44f0427e5e46ac377ffafd79f1e20552a5bd896fd4d9793acc93790084",
         "member_hint": "finance/en/FIN-204 Fee review.docx",
         "sha256": "9c3fe74a88f3e699e087ff08958c0099f7eee7b232e41a972d9f9052694190fa",
-        "local_path": null
+        "local_path": "botsampledocs/fixtures/FIN-204 Fee review.docx"
       },
       "mutation": {
         "kind": "xml_text_replace",
@@ -437,8 +2365,15 @@
       },
       "expected_diagnostic": {
         "category": "header",
-        "parts": ["word/header1.xml"],
-        "must_include": ["word/header1.xml", "FIN-204", "FIN-999", "section"],
+        "parts": [
+          "word/header1.xml"
+        ],
+        "must_include": [
+          "word/header1.xml",
+          "FIN-204",
+          "FIN-999",
+          "section"
+        ],
         "require_nonzero_exit": true,
         "reject_even_at_threshold_1": true
       }
@@ -453,7 +2388,7 @@
         "archive_sha256": "6346bc44f0427e5e46ac377ffafd79f1e20552a5bd896fd4d9793acc93790084",
         "member_hint": "finance/en/FIN-204 Daily review.xlsx",
         "sha256": "ae68d63653ee2b02f5f37281b97446e4f5641f55715b957429e5cfc61e84a9d7",
-        "local_path": null
+        "local_path": "botsampledocs/fixtures/FIN-204 Daily review.xlsx"
       },
       "mutation": {
         "kind": "xlsx_formula_replace",
@@ -465,8 +2400,15 @@
       },
       "expected_diagnostic": {
         "category": "formula",
-        "parts": ["xl/worksheets/sheet1.xml"],
-        "must_include": ["F7", "D7-E7", "D7+E7", "stale cache"],
+        "parts": [
+          "xl/worksheets/sheet1.xml"
+        ],
+        "must_include": [
+          "F7",
+          "D7-E7",
+          "D7+E7",
+          "stale cache"
+        ],
         "require_nonzero_exit": true,
         "reject_even_at_threshold_1": true
       }
@@ -484,15 +2426,37 @@
       "mutation": {
         "kind": "swap_relationship_targets",
         "part": "ppt/slides/_rels/slide6.xml.rels",
-        "swap": ["../media/image5.jpg", "../media/image2.jpg"]
+        "swap": [
+          "../media/image5.jpg",
+          "../media/image2.jpg"
+        ]
       },
       "expected_diagnostic": {
         "category": "picture",
-        "parts": ["ppt/slides/slide6.xml"],
-        "must_include": ["ppt/slides/slide6.xml", "shape", "relationship", "sha256"],
+        "parts": [
+          "ppt/slides/slide6.xml"
+        ],
+        "must_include": [
+          "ppt/slides/slide6.xml",
+          "shape",
+          "relationship",
+          "sha256"
+        ],
         "require_nonzero_exit": true,
         "reject_even_at_threshold_1": true
       }
     }
-  ]
+  ],
+  "matrix_path": "botsampledocs/matrix.json",
+  "results_artifact_root": "botsampledocs/results/2026-12-17.1",
+  "generation_instructions": [
+    "Author each combined fixture as a deterministic stored-ZIP OOXML package under botsampledocs/cases/ with fixed ZIP timestamps, no docProps/core personal metadata and only synthetic content.",
+    "Keep the required parts, relationships and structural counts recorded in cases[].expected_structure; build controls by copying the pristine fixture and applying only manifest edit.allowed_deltas (plus Accept All / Reject All resolution for DOCX).",
+    "Verify hashes with sha256sum and structural pins with bottest-fidelity verify-manifest; run prepare-cache so BOTSAMPLEDOCS_CACHE/<sha256>/<basename> holds immutable pinned copies.",
+    "Render controls with LibreOffice headless PDF export and pdftoppm 96 dpi under C.UTF-8/UTC; pin resulting PNG hashes in cases[].visual.control_renders; run combined-controls for per-case green/failing evidence.",
+    "Never overwrite a pinned fixture or baseline hash in place; publish any change as a new manifest revision with re-reviewed hashes and controls."
+  ],
+  "fonts_pin": "reference_environment.fonts",
+  "render_pin": "reference_environment.render",
+  "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
 }

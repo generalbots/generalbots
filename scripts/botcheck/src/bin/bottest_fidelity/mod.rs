@@ -4,6 +4,8 @@
 //! comparator and the manifest/case/negative-control commands.
 
 pub mod certify;
+pub mod combined_controls;
+pub mod corpus;
 pub mod package;
 pub mod xml;
 

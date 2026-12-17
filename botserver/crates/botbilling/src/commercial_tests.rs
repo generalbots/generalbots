@@ -192,3 +192,173 @@ fn installation_mismatch_is_rejected_before_any_scope() {
     assert_eq!(err.code, CommercialRefusalCode::InstallationMismatch);
     assert_eq!(err.http_status(), 403);
 }
+
+#[test]
+fn two_sellers_two_customers_same_user_distinct_grants_never_mix() {
+    let seller_a = provider(1, ProviderStatus::Active);
+    let seller_b = provider(2, ProviderStatus::Active);
+    let accounts = [
+        account(10, 1),
+        account(11, 1),
+        account(20, 2),
+        account(21, 2),
+    ];
+    assert_eq!(
+        accounts.iter().map(|a| a.customer_branch_id).collect::<std::collections::BTreeSet<_>>().len(),
+        4,
+        "each customer branch is distinct"
+    );
+    let mut keys = std::collections::BTreeSet::new();
+    for account in accounts.clone() {
+        let mut ctx = base_ctx(
+            if account.provider_id == seller_a.id { seller_a.clone() } else { seller_b.clone() },
+            Some(account),
+            ActorKind::CustomerAdmin,
+        );
+        // The same human belongs to every customer organization, but the
+        // resolved account, seller and cache partition must still differ.
+        ctx.actor.user_id = Some(uuid(42));
+        assert!(authorize_operation(&ctx, CommercialOperation::List).is_ok());
+        assert!(authorize_operation(&ctx, CommercialOperation::Count).is_ok());
+        assert!(authorize_operation(&ctx, CommercialOperation::Search).is_ok());
+        assert!(authorize_operation(&ctx, CommercialOperation::Detail).is_ok());
+        assert!(keys.insert(ctx.cache_key("invoices", "list")));
+    }
+    assert_eq!(keys.len(), 4);
+
+    // One person is provider staff for both sellers with distinct grants.
+    let mut staff_a = base_ctx(seller_a.clone(), None, ActorKind::ProviderStaff);
+    staff_a.actor.user_id = Some(uuid(42));
+    let mut staff_b = base_ctx(seller_b.clone(), None, ActorKind::ProviderStaff);
+    staff_b.actor.user_id = Some(uuid(42));
+    assert!(authorize_operation(&staff_a, CommercialOperation::ManageOffers).is_ok());
+    assert!(authorize_operation(&staff_b, CommercialOperation::ManageOffers).is_ok());
+    assert_ne!(
+        staff_a.cache_key("offers", "list"),
+        staff_b.cache_key("offers", "list")
+    );
+    // A grant for seller B never authorizes seller A's context.
+    staff_a.actor.provider_id = Some(seller_b.id);
+    let err = authorize_operation(&staff_a, CommercialOperation::ManageOffers)
+        .expect_err("distinct grant cannot cross seller boundary");
+    assert_eq!(err.code, CommercialRefusalCode::Forbidden);
+    // Provider staff still cannot read customer documents/conversations.
+    let err = authorize_operation(
+        &base_ctx(seller_b, Some(account(20, 2)), ActorKind::ProviderStaff),
+        CommercialOperation::Detail,
+    )
+    .expect_err("staff cannot read customer records");
+    assert_eq!(err.code, CommercialRefusalCode::Forbidden);
+}
+
+#[test]
+fn revoking_a_grant_takes_effect_on_the_next_operation() {
+    let seller = provider(1, ProviderStatus::Active);
+    let mut staff = base_ctx(seller, None, ActorKind::ProviderStaff);
+    assert!(authorize_operation(&staff, CommercialOperation::ManageOffers).is_ok());
+    staff.actor.grant_active = false;
+    let err = authorize_operation(&staff, CommercialOperation::ManageOffers)
+        .expect_err("revoked grant must be refused on the next operation");
+    assert_eq!(err.code, CommercialRefusalCode::Forbidden);
+}
+
+#[test]
+fn unresolved_relationship_returns_no_data_for_every_scope_operation() {
+    let ctx = base_ctx(provider(1, ProviderStatus::Active), None, ActorKind::CustomerAdmin);
+    for operation in [
+        CommercialOperation::List,
+        CommercialOperation::Count,
+        CommercialOperation::Search,
+        CommercialOperation::Detail,
+        CommercialOperation::Mutate,
+        CommercialOperation::Bulk,
+        CommercialOperation::Export,
+        CommercialOperation::BackgroundJob,
+        CommercialOperation::Event,
+        CommercialOperation::CreateSale,
+        CommercialOperation::RenewContract,
+    ] {
+        let err = authorize_operation(&ctx, operation)
+            .expect_err("unresolved relationship must return no commercial data");
+        assert_eq!(err.code, CommercialRefusalCode::UnresolvedRelationship);
+    }
+}
+
+#[test]
+fn bulk_export_jobs_and_events_require_customer_write_scope() {
+    let seller = provider(1, ProviderStatus::Active);
+    let account = account(10, 1);
+    let admin = base_ctx(seller.clone(), Some(account.clone()), ActorKind::CustomerAdmin);
+    let end_user = base_ctx(seller.clone(), Some(account.clone()), ActorKind::EndUser);
+    let staff = base_ctx(seller, Some(account), ActorKind::ProviderStaff);
+    for operation in [
+        CommercialOperation::Bulk,
+        CommercialOperation::Export,
+        CommercialOperation::BackgroundJob,
+        CommercialOperation::Event,
+    ] {
+        assert!(authorize_operation(&admin, operation).is_ok());
+        assert_eq!(
+            authorize_operation(&end_user, operation).expect_err("end user is read-only").code,
+            CommercialRefusalCode::Forbidden
+        );
+        assert_eq!(
+            authorize_operation(&staff, operation).expect_err("staff cannot export").code,
+            CommercialRefusalCode::Forbidden
+        );
+    }
+}
+
+#[test]
+fn rollback_after_two_sellers_wrote_preserves_reads_and_owner_identity() {
+    let seller_a = provider(1, ProviderStatus::Active);
+    let seller_b = provider(2, ProviderStatus::Active);
+    let mut ctx_a = base_ctx(seller_a.clone(), Some(account(10, 1)), ActorKind::CustomerAdmin);
+    let mut ctx_b = base_ctx(seller_b.clone(), Some(account(20, 2)), ActorKind::CustomerAdmin);
+    for ctx in [&ctx_a, &ctx_b] {
+        assert!(authorize_operation(ctx, CommercialOperation::CreateSale).is_ok());
+        assert!(authorize_operation(ctx, CommercialOperation::ManageOffers).is_ok());
+    }
+    let keys_before = [
+        ctx_a.cache_key("invoices", "list"),
+        ctx_b.cache_key("invoices", "list"),
+    ];
+    let issuers_before = [
+        ctx_a.customer_account.as_ref().map(|a| a.customer_org_id),
+        ctx_b.customer_account.as_ref().map(|a| a.customer_org_id),
+    ];
+    // Feature switch rollback stops new seller writes.
+    ctx_a.multi_seller_enabled = false;
+    ctx_b.multi_seller_enabled = false;
+    for ctx in [&ctx_a, &ctx_b] {
+        for operation in [
+            CommercialOperation::CreateSale,
+            CommercialOperation::ManageOffers,
+            CommercialOperation::RegisterProvider,
+        ] {
+            assert_eq!(
+                authorize_operation(ctx, operation).expect_err("rollback stops seller writes").code,
+                CommercialRefusalCode::FeatureDisabled
+            );
+        }
+        assert!(authorize_operation(ctx, CommercialOperation::Detail).is_ok());
+        assert!(authorize_operation(ctx, CommercialOperation::List).is_ok());
+        assert!(authorize_operation(ctx, CommercialOperation::RenewContract).is_ok());
+    }
+    assert_eq!(
+        keys_before,
+        [
+            ctx_a.cache_key("invoices", "list"),
+            ctx_b.cache_key("invoices", "list"),
+        ],
+        "rollback preserves the verified account scope"
+    );
+    assert_eq!(
+        issuers_before,
+        [
+            ctx_a.customer_account.as_ref().map(|a| a.customer_org_id),
+            ctx_b.customer_account.as_ref().map(|a| a.customer_org_id),
+        ],
+        "historic customer owner identity is untouched"
+    );
+}

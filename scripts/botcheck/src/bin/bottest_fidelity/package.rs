@@ -1144,7 +1144,10 @@ pub fn apply_allowed_deltas(
                 let sheet_path = if sheet.is_empty() {
                     None
                 } else {
-                    resolve_sheet_path(&patched, sheet)
+                    Some(
+                        resolve_sheet_path(&patched, sheet)
+                            .ok_or_else(|| format!("allowance-sheet-missing:{}", sheet))?,
+                    )
                 };
                 let mut patched_any = false;
                 for (path, tree) in patched.xml.iter_mut() {
@@ -1157,6 +1160,47 @@ pub fn apply_allowed_deltas(
                         }
                     }
                     if patch_cell_number(tree, cell, delta)? {
+                        patched_any = true;
+                        break;
+                    }
+                }
+                if !patched_any {
+                    return Err(format!("allowance-cell-missing:{}!{}", sheet, cell));
+                }
+            }
+            "xlsx_formula_cache_update" => {
+                let sheet = edit
+                    .get("sheet")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("");
+                let cell = edit
+                    .get("cell")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| "allowance-missing-cell".to_string())?;
+                let expected = edit
+                    .get("to")
+                    .or_else(|| edit.get("expected"))
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| "allowance-missing-to".to_string())?;
+                let sheet_path = if sheet.is_empty() {
+                    None
+                } else {
+                    Some(
+                        resolve_sheet_path(&patched, sheet)
+                            .ok_or_else(|| format!("allowance-sheet-missing:{}", sheet))?,
+                    )
+                };
+                let mut patched_any = false;
+                for (path, tree) in patched.xml.iter_mut() {
+                    if !(path.starts_with("xl/worksheets/") && path.ends_with(".xml")) {
+                        continue;
+                    }
+                    if let Some(wanted) = &sheet_path {
+                        if wanted != path {
+                            continue;
+                        }
+                    }
+                    if patch_formula_cache(tree, cell, expected)? {
                         patched_any = true;
                         break;
                     }
@@ -1221,6 +1265,27 @@ fn patch_cell_number(tree: &mut XNode, address: &str, delta: f64) -> Result<bool
         .map_err(|_| format!("allowance-cell-not-numeric:{}", address))?;
     let new = old + delta;
     value_node.text = format_number(new);
+    Ok(true)
+}
+
+fn patch_formula_cache(tree: &mut XNode, address: &str, expected: &str) -> Result<bool, String> {
+    let cell = find_cell_mut(tree, address);
+    let cell = match cell {
+        Some(c) => c,
+        None => return Ok(false),
+    };
+    if !cell
+        .children
+        .iter()
+        .any(|child| child.local() == "f")
+    {
+        return Err(format!("allowance-cell-has-no-formula:{}", address));
+    }
+    let value_node = match cell.find_descendant_mut("v") {
+        Some(v) => v,
+        None => return Err(format!("allowance-cell-has-no-value:{}", address)),
+    };
+    value_node.text = expected.to_string();
     Ok(true)
 }
 

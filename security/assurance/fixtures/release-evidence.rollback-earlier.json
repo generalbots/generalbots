@@ -1,0 +1,117 @@
+{
+  "schema": "generalbots.release-evidence/1.0",
+  "sample": true,
+  "channel": "product",
+  "release_tag": "v7.1.1",
+  "source_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "repository": "generalbots/generalbots",
+  "ref": "refs/tags/v7.1.1",
+  "build_run": {
+    "workflow": ".github/workflows/release.yml",
+    "run_id": "222222222",
+    "run_attempt": "1",
+    "conclusion": "success"
+  },
+  "verifier_run": {
+    "workflow": ".github/workflows/release-provenance.yml",
+    "run_id": "333333333",
+    "run_attempt": "1",
+    "job": "supply-chain",
+    "conclusion": "success"
+  },
+  "expected_assets": [
+    {
+      "name": "generalbots-7.1.1-linux-x86_64.tar.gz",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "required": true
+    },
+    {
+      "name": "generalbots-linux-x86_64.tar.gz",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "required": true,
+      "reason": "Stable download alias copied from the versioned Linux tarball."
+    }
+  ],
+  "assets": [
+    {
+      "name": "generalbots-7.1.1-linux-x86_64.tar.gz",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "produced": true,
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "checks": {
+        "checksum": {
+          "state": "verified",
+          "reason": "SHA-256 matches MANIFEST.json and SHA256SUMS.",
+          "reference": "SHA256SUMS"
+        },
+        "tested_build": {
+          "state": "verified",
+          "reason": "TESTED.json records this installer digest from first-run provisioning.",
+          "reference": "TESTED.json"
+        },
+        "artifact_signature": {
+          "state": "verified",
+          "reason": "cosign verify-blob passed for this asset digest in the release-provenance run.",
+          "reference": "generalbots-7.1.1-linux-x86_64.tar.gz.bundle"
+        },
+        "provenance": {
+          "state": "verified",
+          "reason": "Subject digest, source commit and release run match MANIFEST.json.",
+          "reference": "provenance.slsa.json"
+        },
+        "sbom": {
+          "state": "verified",
+          "reason": "Release SBOM checks passed and the packaged inventory lists this asset.",
+          "reference": "sbom-source.cdx.json"
+        },
+        "native_platform_signing": {
+          "state": "out_of_scope",
+          "reason": "The Linux tarball is not an OS-signed package; its cosign artifact signature is a separate claim.",
+          "reference": null
+        }
+      }
+    },
+    {
+      "name": "generalbots-linux-x86_64.tar.gz",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "produced": true,
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "checks": {
+        "checksum": {
+          "state": "verified",
+          "reason": "SHA-256 matches MANIFEST.json and SHA256SUMS.",
+          "reference": "SHA256SUMS"
+        },
+        "tested_build": {
+          "state": "verified",
+          "reason": "TESTED.json records this installer digest from first-run provisioning.",
+          "reference": "TESTED.json"
+        },
+        "artifact_signature": {
+          "state": "verified",
+          "reason": "cosign verify-blob passed for this asset digest in the release-provenance run.",
+          "reference": "generalbots-linux-x86_64.tar.gz.bundle"
+        },
+        "provenance": {
+          "state": "verified",
+          "reason": "Subject digest, source commit and release run match MANIFEST.json.",
+          "reference": "provenance.slsa.json"
+        },
+        "sbom": {
+          "state": "verified",
+          "reason": "Release SBOM checks passed and the packaged inventory lists this asset.",
+          "reference": "sbom-source.cdx.json"
+        },
+        "native_platform_signing": {
+          "state": "out_of_scope",
+          "reason": "The Linux tarball is not an OS-signed package; its cosign artifact signature is a separate claim.",
+          "reference": null
+        }
+      }
+    }
+  ]
+}

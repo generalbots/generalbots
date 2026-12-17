@@ -65,6 +65,7 @@ struct CliOpts {
     json_path: Option<PathBuf>,
     md_path: Option<PathBuf>,
     case_filter: Option<String>,
+    cache: Option<PathBuf>,
     threshold: f64,
 }
 
@@ -78,6 +79,7 @@ impl CliOpts {
             json_path: None,
             md_path: None,
             case_filter: None,
+            cache: None,
             threshold: 1.0,
         }
     }
@@ -94,10 +96,18 @@ fn usage(command: &str) -> String {
                 .to_string()
         }
         "negative-controls" => {
-            "usage: bottest-fidelity negative-controls --manifest PATH [--root DIR] [--json PATH]"
+            "usage: bottest-fidelity negative-controls --manifest PATH [--root DIR] [--case ID] [--json PATH]"
                 .to_string()
         }
-        _ => "usage: bottest-fidelity <compare|self-test|verify-manifest|certify|negative-controls> [options]"
+        "prepare-cache" => {
+            "usage: bottest-fidelity prepare-cache --manifest PATH --root DIR --cache DIR [--json PATH]"
+                .to_string()
+        }
+        "combined-controls" => {
+            "usage: bottest-fidelity combined-controls --manifest PATH [--root DIR] [--cache DIR] [--case ID] [--json PATH]"
+                .to_string()
+        }
+        _ => "usage: bottest-fidelity <compare|self-test|verify-manifest|certify|negative-controls|prepare-cache|combined-controls> [options]"
             .to_string(),
     }
 }
@@ -124,6 +134,7 @@ fn parse_cli(command: &str, args: &[String]) -> Result<CliOpts, i32> {
                 | "--json"
                 | "--md"
                 | "--case"
+                | "--cache"
                 | "--threshold"
         );
         if !takes_value {
@@ -154,6 +165,7 @@ fn parse_cli(command: &str, args: &[String]) -> Result<CliOpts, i32> {
             "--json" => opts.json_path = Some(PathBuf::from(value)),
             "--md" => opts.md_path = Some(PathBuf::from(value)),
             "--case" => opts.case_filter = Some(value),
+            "--cache" => opts.cache = Some(PathBuf::from(value)),
             "--threshold" => match value.parse::<f64>() {
                 Ok(v) if (0.0..=1.0).contains(&v) => opts.threshold = v,
                 _ => {
@@ -177,6 +189,19 @@ pub fn run_cli(command: &str, args: &[String]) -> i32 {
         "verify-manifest" => run_verify_manifest(&opts),
         "certify" | "check-corpus" => run_certify(&opts),
         "negative-controls" => run_negative_controls(&opts),
+        "prepare-cache" => super::corpus::run_prepare_cache(
+            opts.manifest.as_deref(),
+            opts.root.as_deref(),
+            opts.cache.as_deref(),
+            opts.json_path.as_deref(),
+        ),
+        "combined-controls" => super::combined_controls::run_combined_controls(
+            opts.manifest.as_deref(),
+            opts.root.as_deref(),
+            opts.cache.as_deref(),
+            opts.case_filter.as_deref(),
+            opts.json_path.as_deref(),
+        ),
         _ => {
             eprintln!("error: unknown command {}", command);
             2
@@ -241,20 +266,12 @@ fn get_str<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(|v| v.as_str()).unwrap_or("")
 }
 
-fn case_file_path(root: &Path, case: &Value) -> Option<PathBuf> {
-    let local = case
-        .get("source")
-        .and_then(|s| s.get("local_path"))
-        .and_then(|v| v.as_str())
-        .or_else(|| case.get("local_path").and_then(|v| v.as_str()));
-    local.map(|rel| root.join(rel))
-}
-
 fn verify_one_package(
     root: &Path,
     case: &Value,
     label: &str,
     require_structure: bool,
+    cache: Option<&Path>,
 ) -> Result<(Map<String, Value>, Vec<String>), String> {
     let mut info = Map::new();
     let mut errors: Vec<String> = Vec::new();
@@ -270,27 +287,32 @@ fn verify_one_package(
     }
     let source = case.get("source").cloned().unwrap_or(Value::Null);
     let expected_sha = get_str(&source, "sha256").to_string();
-    let path = match case_file_path(root, case) {
-        Some(p) => p,
-        None => {
-            errors.push(format!("{}: missing source.local_path for {}", label, id));
-            info.insert("status".to_string(), Value::String("missing-pin".to_string()));
+    let resolved = match super::corpus::resolve_pinned_input(root, case, cache) {
+        Ok(input) => input,
+        Err(err) => {
+            errors.push(format!("{}: {}", label, err));
+            let status = if err.contains("missing pinned fixture") {
+                "missing"
+            } else if err.contains("missing source.local_path") {
+                "missing-pin"
+            } else if err.contains("missing pinned SHA-256") {
+                "missing-pin"
+            } else {
+                "failed"
+            };
+            info.insert("status".to_string(), Value::String(status.to_string()));
             return Ok((info, errors));
         }
     };
+    let path = resolved.path;
     info.insert(
         "path".to_string(),
         Value::String(path.to_string_lossy().into_owned()),
     );
-    if !path.is_file() {
-        errors.push(format!(
-            "{}: missing pinned fixture {}",
-            label,
-            path.display()
-        ));
-        info.insert("status".to_string(), Value::String("missing".to_string()));
-        return Ok((info, errors));
-    }
+    info.insert(
+        "source_kind".to_string(),
+        Value::String(resolved.source_kind),
+    );
     let bytes = match fs::read(&path) {
         Ok(b) => b,
         Err(e) => {
@@ -383,7 +405,7 @@ fn verify_one_package(
     Ok((info, errors))
 }
 
-fn build_verify_report(manifest_path: &Path, root: &Path) -> Result<Value, String> {
+fn build_verify_report(manifest_path: &Path, root: &Path, cache: Option<&Path>) -> Result<Value, String> {
     let manifest = read_manifest(manifest_path)?;
     let mut errors: Vec<String> = Vec::new();
     let mut case_reports: Vec<Value> = Vec::new();
@@ -411,59 +433,98 @@ fn build_verify_report(manifest_path: &Path, root: &Path) -> Result<Value, Strin
     if cases.is_empty() {
         errors.push("manifest cases must contain at least one pinned complex case".to_string());
     }
-    let mut planned_ids: Vec<String> = Vec::new();
-    if let Some(planned) = manifest
-        .get("planned_combined_cases")
-        .and_then(|v| v.as_array())
-    {
-        for item in planned {
-            let id = get_str(item, "id").to_string();
-            if id.is_empty() {
-                errors.push("planned_combined_cases entry missing id".to_string());
-            }
-            if let Some(sha) = item.get("sha256").and_then(|v| v.as_str()) {
-                if sha.is_empty() {
-                    errors.push(format!("planned case {} has empty sha256", id));
-                } else {
-                    match case_file_path(root, item) {
-                        Some(path) if path.is_file() => {
-                            let actual = sha256_hex(&fs::read(&path).unwrap_or_default());
-                            if actual != sha {
-                                errors.push(format!(
-                                    "planned case {} hash mismatch: expected {}, actual {}",
-                                    id, sha, actual
-                                ));
-                            }
-                        }
-                        _ => errors.push(format!(
-                            "planned case {} pins sha256 but fixture is missing",
-                            id
-                        )),
-                    }
-                }
-            }
-            planned_ids.push(id);
+    let mut case_ids: Vec<String> = Vec::new();
+    for case in &cases {
+        let id = get_str(case, "id").to_string();
+        if !id.is_empty() {
+            case_ids.push(id);
         }
     }
     for required in ["DOCX-AGREEMENT-01", "XLSX-CLOSE-01", "PPTX-BOARD-01"] {
-        if !planned_ids.iter().any(|id| id == required) {
+        if !case_ids.iter().any(|id| id == required) {
             errors.push(format!(
-                "planned_combined_cases missing required stable case {}",
+                "cases missing required combined complex case {}",
                 required
             ));
         }
     }
     for (index, case) in cases.iter().enumerate() {
         let label = format!("cases[{}]", index);
-        let target = get_str(case, "target_combined_case");
-        if !target.is_empty() && !planned_ids.iter().any(|id| id == target) {
+        let id = get_str(case, "id").to_string();
+        let issues = case
+            .get("issues")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        if issues.is_empty() {
+            errors.push(format!("{}: case {} missing issue mapping", label, id));
+        }
+        let required_checks = case
+            .get("required_checks")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        if required_checks.is_empty() {
             errors.push(format!(
-                "{}: target_combined_case {} is not declared in planned_combined_cases",
-                get_str(case, "id"),
-                target
+                "{}: case {} missing required_checks mapping",
+                label, id
             ));
         }
-        match verify_one_package(root, case, &label, true) {
+        for (check_index, check) in required_checks.iter().enumerate() {
+            if check.get("issue").and_then(|v| v.as_i64()).is_none() {
+                errors.push(format!(
+                    "{}: case {} required_checks[{}] missing numeric issue",
+                    label, id, check_index
+                ));
+            }
+            if get_str(check, "check").is_empty() {
+                errors.push(format!(
+                    "{}: case {} required_checks[{}] missing check text",
+                    label, id, check_index
+                ));
+            }
+        }
+        let target = get_str(case, "target_combined_case");
+        if !target.is_empty() && !case_ids.iter().any(|known| known == target) {
+            errors.push(format!(
+                "{}: target_combined_case {} is not declared in cases",
+                id, target
+            ));
+        }
+        if let Some(artifacts) = case.get("results_artifacts") {
+            for key in ["report", "matrix"] {
+                if let Some(rel) = artifacts.get(key).and_then(|v| v.as_str()) {
+                    if !root.join(rel).is_file() {
+                        errors.push(format!(
+                            "{}: missing results artifact {} for {}",
+                            label, rel, id
+                        ));
+                    }
+                } else {
+                    errors.push(format!(
+                        "{}: results_artifacts.{} missing for {}",
+                        label, key, id
+                    ));
+                }
+            }
+            if let Some(rel) = artifacts.get("unmodified_output").and_then(|v| v.as_str()) {
+                if !root.join(rel).is_file() {
+                    errors.push(format!(
+                        "{}: missing unmodified output {} for {}",
+                        label, rel, id
+                    ));
+                }
+            }
+            if let Some(rel) = artifacts.get("edited_output").and_then(|v| v.as_str()) {
+                if !root.join(rel).is_file() {
+                    errors.push(format!(
+                        "{}: missing edited output {} for {}",
+                        label, rel, id
+                    ));
+                }
+            }
+        }
+        match verify_one_package(root, case, &label, true, cache) {
             Ok((mut info, case_errors)) => {
                 for err in &case_errors {
                     errors.push(err.clone());
@@ -508,30 +569,38 @@ fn build_verify_report(manifest_path: &Path, root: &Path) -> Result<Value, Strin
             Value::Bool(local.is_some()),
         );
         if let Some(local) = local {
-            let path = root.join(local);
-            if !path.is_file() {
-                errors.push(format!(
-                    "negative control {}: local fixture missing {}",
-                    id,
-                    path.display()
-                ));
-                report.insert("status".to_string(), Value::String("missing".to_string()));
-            } else {
-                let bytes = fs::read(&path).unwrap_or_default();
-                let actual = sha256_hex(&bytes);
-                let expected = get_str(&source, "sha256");
-                if !expected.is_empty() && expected != actual {
-                    errors.push(format!(
-                        "negative control {}: hash mismatch expected {}, actual {}",
-                        id, expected, actual
-                    ));
-                } else {
+            let mut pseudo_map = Map::new();
+            pseudo_map.insert("id".to_string(), Value::String(id.clone()));
+            pseudo_map.insert("source".to_string(), source.clone());
+            let pseudo = Value::Object(pseudo_map);
+            match super::corpus::resolve_pinned_input(root, &pseudo, cache) {
+                Ok(resolved) => {
+                    let bytes = fs::read(&resolved.path).unwrap_or_default();
+                    let actual = sha256_hex(&bytes);
                     report.insert(
                         "status".to_string(),
                         Value::String("pinned-ok".to_string()),
                     );
+                    report.insert("sha256".to_string(), Value::String(actual));
+                    report.insert(
+                        "path".to_string(),
+                        Value::String(resolved.path.to_string_lossy().into_owned()),
+                    );
+                    report.insert(
+                        "source_kind".to_string(),
+                        Value::String(resolved.source_kind),
+                    );
                 }
-                report.insert("sha256".to_string(), Value::String(actual));
+                Err(err) => {
+                    errors.push(format!(
+                        "negative control {}: {} (local_path {})",
+                        id, err, local
+                    ));
+                    report.insert(
+                        "status".to_string(),
+                        Value::String("missing-or-mismatched".to_string()),
+                    );
+                }
             }
         } else {
             report.insert(
@@ -593,7 +662,7 @@ fn run_verify_manifest(opts: &CliOpts) -> i32 {
         }
     };
     let root = resolve_root(opts, manifest_path);
-    let report = match build_verify_report(manifest_path, &root) {
+    let report = match build_verify_report(manifest_path, &root, opts.cache.as_deref()) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("error: {}", e);
@@ -685,7 +754,7 @@ fn run_certify(opts: &CliOpts) -> i32 {
         }
     };
     let root = resolve_root(opts, manifest_path);
-    let verification = build_verify_report(manifest_path, &root);
+    let verification = build_verify_report(manifest_path, &root, opts.cache.as_deref());
     let mut errors: Vec<String> = Vec::new();
     if let Ok(v) = &verification {
         if let Some(list) = v.get("errors").and_then(|x| x.as_array()) {
@@ -1275,6 +1344,186 @@ fn mutate_swap_rels(bytes: &[u8], part: &str, a: &str, b: &str) -> Result<Vec<u8
     Ok(rebuild_zip(&entries))
 }
 
+fn mutate_xml_text_replace(
+    bytes: &[u8],
+    part: &str,
+    from: &str,
+    to: &str,
+) -> Result<Vec<u8>, String> {
+    if from.is_empty() {
+        return Err("mutation-empty-from".to_string());
+    }
+    let mut entries = read_zip_bytes(bytes)?;
+    let mut found = false;
+    for (name, data) in entries.iter_mut() {
+        if name != part {
+            continue;
+        }
+        found = true;
+        let text = std::str::from_utf8(data)
+            .map_err(|_| format!("mutation-not-utf8:{}", part))?;
+        if !text.contains(from) {
+            return Err(format!("mutation-token-missing:{}:{}", part, from));
+        }
+        *data = text.replace(from, to).into_bytes();
+    }
+    if !found {
+        return Err(format!("mutation-part-missing:{}", part));
+    }
+    Ok(rebuild_zip(&entries))
+}
+
+fn find_child_element_range(
+    content: &str,
+    wanted_local: &str,
+) -> Result<Option<(usize, usize, usize)>, String> {
+    let mut cursor = 0usize;
+    while let Some(rel) = content[cursor..].find('<') {
+        let lt = cursor + rel;
+        let rest = &content[lt..];
+        if rest.starts_with("</") || rest.starts_with("<?") || rest.starts_with("<!--") {
+            cursor = lt + 1;
+            continue;
+        }
+        let gt_rel = match rest.find('>') {
+            Some(v) => v,
+            None => return Err("mutation-bad-xml".to_string()),
+        };
+        let gt = lt + gt_rel;
+        let tag = &content[lt..=gt];
+        let name_end = tag
+            .find(|c: char| c.is_whitespace() || c == '>' || c == '/')
+            .unwrap_or(tag.len());
+        let qname = &tag[1..name_end];
+        let local = qname.rsplit(':').next().unwrap_or(qname);
+        if local == wanted_local {
+            if tag.ends_with("/>") {
+                return Ok(Some((lt, gt + 1, gt + 1)));
+            }
+            let close = format!("</{}>", qname);
+            let close_rel = content[gt + 1..]
+                .find(&close)
+                .ok_or_else(|| format!("mutation-unclosed-element:{}", qname))?;
+            let close_at = gt + 1 + close_rel;
+            return Ok(Some((lt, gt + 1, close_at)));
+        }
+        cursor = gt + 1;
+    }
+    Ok(None)
+}
+
+fn replace_cell_formula(
+    xml: &str,
+    cell: &str,
+    from: &str,
+    to: &str,
+    keep_cached: Option<&str>,
+) -> Result<String, String> {
+    if from.is_empty() {
+        return Err("mutation-empty-from".to_string());
+    }
+    let marker = format!("r=\"{}\"", cell);
+    let mut search_from = 0usize;
+    while let Some(rel) = xml[search_from..].find(&marker) {
+        let pos = search_from + rel;
+        let boundary_ok = xml[..pos]
+            .chars()
+            .next_back()
+            .map(|c| c.is_whitespace() || c == '<')
+            .unwrap_or(true);
+        if !boundary_ok {
+            search_from = pos + marker.len();
+            continue;
+        }
+        let open_pos = match xml[..pos].rfind('<') {
+            Some(v) => v,
+            None => return Err("mutation-bad-xml".to_string()),
+        };
+        let open_end_rel = match xml[pos..].find('>') {
+            Some(v) => v,
+            None => return Err("mutation-bad-xml".to_string()),
+        };
+        let open_end = pos + open_end_rel;
+        let open_tag = &xml[open_pos..=open_end];
+        let name_end = open_tag
+            .find(|c: char| c.is_whitespace() || c == '>' || c == '/')
+            .unwrap_or(open_tag.len());
+        let qname = &open_tag[1..name_end];
+        let local = qname.rsplit(':').next().unwrap_or(qname);
+        if local != "c" || pos > open_end {
+            search_from = open_end + 1;
+            continue;
+        }
+        if open_tag.ends_with("/>") {
+            return Err(format!("mutation-cell-empty:{}", cell));
+        }
+        let content_start = open_end + 1;
+        let close = format!("</{}>", qname);
+        let close_rel = xml[content_start..]
+            .find(&close)
+            .ok_or_else(|| format!("mutation-cell-unclosed:{}", cell))?;
+        let content_end = content_start + close_rel;
+        let content = &xml[content_start..content_end];
+        let f_range = find_child_element_range(content, "f")?
+            .ok_or_else(|| format!("mutation-cell-no-formula:{}", cell))?;
+        let formula = &content[f_range.1..f_range.2];
+        if !formula.contains(from) {
+            return Err(format!(
+                "mutation-formula-token-missing:{}:{}",
+                cell, from
+            ));
+        }
+        if let Some(expected) = keep_cached {
+            let v_range = find_child_element_range(content, "v")?
+                .ok_or_else(|| format!("mutation-cell-cache-missing:{}", cell))?;
+            let cached = &content[v_range.1..v_range.2];
+            if cached != expected {
+                return Err(format!(
+                    "mutation-cache-mismatch:{}:expected={}:actual={}",
+                    cell, expected, cached
+                ));
+            }
+        }
+        let new_formula = formula.replacen(from, to, 1);
+        let mut new_content = String::with_capacity(content.len() + 8);
+        new_content.push_str(&content[..f_range.1]);
+        new_content.push_str(&new_formula);
+        new_content.push_str(&content[f_range.2..]);
+        let mut out = String::with_capacity(xml.len() + 8);
+        out.push_str(&xml[..content_start]);
+        out.push_str(&new_content);
+        out.push_str(&xml[content_end..]);
+        return Ok(out);
+    }
+    Err(format!("mutation-cell-missing:{}", cell))
+}
+
+fn mutate_xlsx_formula_replace(
+    bytes: &[u8],
+    part: &str,
+    cell: &str,
+    from: &str,
+    to: &str,
+    keep_cached: Option<&str>,
+) -> Result<Vec<u8>, String> {
+    let mut entries = read_zip_bytes(bytes)?;
+    let mut found = false;
+    for (name, data) in entries.iter_mut() {
+        if name != part {
+            continue;
+        }
+        found = true;
+        let text = std::str::from_utf8(data)
+            .map_err(|_| format!("mutation-not-utf8:{}", part))?;
+        let updated = replace_cell_formula(text, cell, from, to, keep_cached)?;
+        *data = updated.into_bytes();
+    }
+    if !found {
+        return Err(format!("mutation-part-missing:{}", part));
+    }
+    Ok(rebuild_zip(&entries))
+}
+
 fn builtin_negative_controls() -> Vec<ControlOutcome> {
     let header_expected: Vec<String> = vec![
         "word/header1.xml".to_string(),
@@ -1378,15 +1627,32 @@ fn harmless_controls() -> Vec<(String, bool, String)> {
     out
 }
 
-fn load_manifest_controls(manifest_path: &Path, root: &Path) -> Result<Vec<ControlOutcome>, String> {
+fn load_manifest_controls(
+    manifest_path: &Path,
+    root: &Path,
+    case_filter: Option<&str>,
+) -> Result<Vec<ControlOutcome>, String> {
     let manifest = read_manifest(manifest_path)?;
     let controls = manifest
         .get("negative_controls")
         .and_then(|v| v.as_array())
         .cloned()
         .unwrap_or_default();
+    if controls.is_empty() {
+        return Err("zero negative controls declared in manifest".to_string());
+    }
+    let selected: Vec<&Value> = match case_filter {
+        Some(filter) => {
+            let found = controls
+                .iter()
+                .find(|control| get_str(control, "id") == filter)
+                .ok_or_else(|| format!("unknown negative control: {}", filter))?;
+            vec![found]
+        }
+        None => controls.iter().collect(),
+    };
     let mut out: Vec<ControlOutcome> = Vec::new();
-    for control in &controls {
+    for control in selected {
         let id = get_str(control, "id").to_string();
         let format = get_str(control, "format").to_string();
         let source = control.get("source").cloned().unwrap_or(Value::Null);
@@ -1466,83 +1732,51 @@ fn load_manifest_controls(manifest_path: &Path, root: &Path) -> Result<Vec<Contr
                 });
                 continue;
             }
-            if get_str(&mutation, "kind") == "swap_relationship_targets" {
-                let swap = mutation
-                    .get("swap")
-                    .and_then(|v| v.as_array())
-                    .cloned()
-                    .unwrap_or_default();
-                let a = swap
-                    .first()
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("");
-                let b = swap
-                    .get(1)
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("");
-                match mutate_swap_rels(&bytes, get_str(&mutation, "part"), a, b) {
-                    Ok(mutated) => out.push(evaluate_control(
-                        &id,
-                        &format!("pinned-fixture:{}", local),
-                        &format,
-                        &mutation_desc,
-                        &expected_category,
-                        &must_include,
-                        &bytes,
-                        &mutated,
-                    )),
-                    Err(e) => out.push(ControlOutcome {
-                        id,
-                        source: format!("pinned-fixture:{}", local),
-                        format,
-                        mutation: mutation_desc,
-                        expected_category,
-                        rejected: false,
-                        category_ok: false,
-                        diagnostics_ok: false,
-                        deltas: Vec::new(),
-                        diagnostic: e,
-                    }),
+            let source_label = format!("pinned-fixture:{}", local);
+            let mutation_kind = get_str(&mutation, "kind");
+            let mutated_result: Result<Vec<u8>, String> = match mutation_kind {
+                "swap_relationship_targets" => {
+                    let swap = mutation
+                        .get("swap")
+                        .and_then(|v| v.as_array())
+                        .cloned()
+                        .unwrap_or_default();
+                    let a = swap.first().and_then(|v| v.as_str()).unwrap_or("");
+                    let b = swap.get(1).and_then(|v| v.as_str()).unwrap_or("");
+                    mutate_swap_rels(&bytes, get_str(&mutation, "part"), a, b)
                 }
-            } else {
-                out.push(ControlOutcome {
-                    id,
-                    source: format!("pinned-fixture:{}", local),
-                    format,
-                    mutation: mutation_desc,
-                    expected_category,
-                    rejected: false,
-                    category_ok: false,
-                    diagnostics_ok: false,
-                    deltas: Vec::new(),
-                    diagnostic: "unsupported-local-mutation-kind".to_string(),
-                });
-            }
-        } else {
-            // Fallback controls are pinned to the #4244 archive. When the
-            // archive is not cached locally, run the equivalent synthetic
-            // mutation so the semantic gate is still executable offline and
-            // report that source explicitly.
-            let id_match = id.as_str();
-            let synthetic = match id_match {
-                "NEG-DOCX-CHANGED-HEADER" => Some((docx_bytes("FIN-204 Fee review", "w", "rId1"), docx_bytes("FIN-999 Fee review", "w", "rId1"))),
-                "NEG-XLSX-WRONG-FORMULA" => Some((xlsx_bytes("D7-E7", "0"), xlsx_bytes("D7+E7", "0"))),
-                _ => None,
+                "xml_text_replace" => mutate_xml_text_replace(
+                    &bytes,
+                    get_str(&mutation, "part"),
+                    get_str(&mutation, "from"),
+                    get_str(&mutation, "to"),
+                ),
+                "xlsx_formula_replace" => mutate_xlsx_formula_replace(
+                    &bytes,
+                    get_str(&mutation, "part"),
+                    get_str(&mutation, "cell"),
+                    get_str(&mutation, "from"),
+                    get_str(&mutation, "to"),
+                    mutation
+                        .get("keep_cached_value")
+                        .and_then(|v| v.as_str()),
+                ),
+                other => Err(format!("unsupported-mutation-kind:{}", other)),
             };
-            match synthetic {
-                Some((before, after)) => out.push(evaluate_control(
+            match mutated_result {
+                Ok(mutated) => out.push(evaluate_control(
                     &id,
-                    "synthetic-equivalent (workday fallback not cached locally)",
+                    &source_label,
                     &format,
                     &mutation_desc,
                     &expected_category,
                     &must_include,
-                    &before,
-                    &after,
+                    &bytes,
+                    &mutated,
                 )),
-                None => out.push(ControlOutcome {
+                Err(e) => out.push(ControlOutcome {
                     id,
-                    source: "missing-local-fixture".to_string(),
+                    source: source_label,
                     format,
                     mutation: mutation_desc,
                     expected_category,
@@ -1550,9 +1784,22 @@ fn load_manifest_controls(manifest_path: &Path, root: &Path) -> Result<Vec<Contr
                     category_ok: false,
                     diagnostics_ok: false,
                     deltas: Vec::new(),
-                    diagnostic: "no local fixture and no synthetic equivalent".to_string(),
+                    diagnostic: e,
                 }),
             }
+        } else {
+            out.push(ControlOutcome {
+                id: id.clone(),
+                source: "missing-local-fixture".to_string(),
+                format,
+                mutation: mutation_desc,
+                expected_category,
+                rejected: false,
+                category_ok: false,
+                diagnostics_ok: false,
+                deltas: Vec::new(),
+                diagnostic: format!("missing fixture: {} has no source.local_path", id),
+            });
         }
     }
     Ok(out)
@@ -1568,7 +1815,7 @@ fn run_negative_controls(opts: &CliOpts) -> i32 {
         }
     };
     let root = resolve_root(opts, manifest_path);
-    let controls = match load_manifest_controls(manifest_path, &root) {
+    let controls = match load_manifest_controls(manifest_path, &root, opts.case_filter.as_deref()) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("error: {}", e);
@@ -1576,7 +1823,8 @@ fn run_negative_controls(opts: &CliOpts) -> i32 {
         }
     };
     let harmless = harmless_controls();
-    let controls_ok = controls.len() >= 3 && controls.iter().all(|c| c.passed());
+    let required_controls = if opts.case_filter.is_some() { 1 } else { 3 };
+    let controls_ok = controls.len() >= required_controls && controls.iter().all(|c| c.passed());
     let harmless_ok = harmless.iter().all(|(_, ok, _)| *ok);
     let ok = controls_ok && harmless_ok;
     let mut report = Map::new();
@@ -1586,6 +1834,13 @@ fn run_negative_controls(opts: &CliOpts) -> i32 {
     );
     report.insert("schema_version".to_string(), Value::Number(1.into()));
     report.insert("ok".to_string(), Value::Bool(ok));
+    report.insert(
+        "selected_case".to_string(),
+        match &opts.case_filter {
+            Some(id) => Value::String(id.clone()),
+            None => Value::Null,
+        },
+    );
     report.insert(
         "controls".to_string(),
         Value::Array(controls.iter().map(|c| c.to_value()).collect()),

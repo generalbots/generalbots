@@ -1342,7 +1342,7 @@ pub(crate) fn render_markdown(results: &[ResultRow]) -> String {
         String::new(),
         "A **GAP** row is the to-do list for the program: commit the source evidence, make the checker run, or supply the allowlisted execution receipt. Source presence is **PRESENT**, never **PASS**.".to_string(),
         String::new(),
-        "The execution receipt schema and a redacted sample live in `ops/production-readiness-receipt.schema.json` and `ops/production-readiness-receipt.example.json`.".to_string(),
+        "The execution receipt schema and redacted samples live in `ops/production-readiness-receipt.schema.json`, `ops/production-readiness-receipt.example.json`, `ops/production-readiness-report-{pass,present,gap,fail}.example.json` and `ops/production-readiness-ci-run.example.md`.".to_string(),
         String::new(),
     ]);
     lines.join("\n")

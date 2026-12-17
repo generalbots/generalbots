@@ -354,7 +354,20 @@
     hooks = hooks || hooksRef || {};
     if (!request || typeof request !== "object") return false;
     var kind = String(request.kind || "");
+    function nativeInvoke(command, args) {
+      var api = window.GBTAURI;
+      if (!api || api.available === false || typeof api.invoke !== "function") return null;
+      return api.invoke(command, args || {});
+    }
     if (kind === "launcher") {
+      var launcherPending = nativeInvoke("desktop_open_launcher_window", {});
+      if (launcherPending) {
+        launcherPending.catch(function () {
+          if (typeof hooks.openLauncher === "function") hooks.openLauncher();
+          else if (window.GBLauncher && typeof window.GBLauncher.open === "function") window.GBLauncher.open();
+        });
+        return true;
+      }
       if (typeof hooks.openLauncher === "function") {
         hooks.openLauncher();
         return true;
@@ -374,9 +387,21 @@
         notify(t("file-assoc-error-unknown-app", "This application is not installed in this Desktop Edition."));
         return false;
       }
-      var wm2 = window.WindowManager;
-      if (!wm2 || typeof wm2.openDeepLink !== "function") return false;
-      wm2.openDeepLink(id, request.params || {}, {});
+      var wmApp = window.WindowManager;
+      var reason = wmApp && typeof wmApp.appAccessReason === "function" ? wmApp.appAccessReason(id) : "";
+      if (reason) {
+        openAppWithReason(id, reason);
+        return false;
+      }
+      var appPending = nativeInvoke("desktop_open_app_window", { appId: id });
+      if (appPending) {
+        appPending.catch(function () {
+          if (wmApp && typeof wmApp.openDeepLink === "function") wmApp.openDeepLink(id, request.params || {}, {});
+        });
+        return true;
+      }
+      if (!wmApp || typeof wmApp.openDeepLink !== "function") return false;
+      wmApp.openDeepLink(id, request.params || {}, {});
       return true;
     }
     if (kind === "open") {
@@ -386,6 +411,21 @@
       if (!item.ok) {
         notify(item.message || t("file-assoc-error-unsupported", "This file type is not supported."));
         return false;
+      }
+      var openPending = nativeInvoke("desktop_open_app_window", { appId: item.appId, filePath: item.path });
+      if (openPending) {
+        openPending.then(function () {}, function () {
+          if (window.GBDesktopFileOpen && typeof window.GBDesktopFileOpen.openPath === "function") {
+            window.GBDesktopFileOpen.openPath(item.path, item.appId);
+          } else {
+            offerFileToApp(item);
+          }
+        });
+        return true;
+      }
+      if (window.GBDesktopFileOpen && typeof window.GBDesktopFileOpen.openPath === "function") {
+        window.GBDesktopFileOpen.openPath(item.path, item.appId);
+        return true;
       }
       return offerFileToApp(item);
     }
@@ -432,6 +472,18 @@
       api.event.listen("gb-desktop-request-ready", maybeDrain).catch(function () {});
       api.event.listen("gb-launcher-open", function () {
         dispatchRequest({ kind: "launcher" }, hooksRef);
+      }).catch(function () {});
+      api.event.listen("gb-launcher-focus-search", function () {
+        if (window.GBLauncher && typeof window.GBLauncher.open === "function") {
+          window.GBLauncher.open({ windowMode: true });
+          if (typeof window.GBLauncher.focusSearch === "function") window.GBLauncher.focusSearch();
+        }
+      }).catch(function () {});
+      api.event.listen("gb-settings-open-section", function () {
+        var wm = window.WindowManager;
+        if (wm && typeof wm.openDeepLink === "function") {
+          wm.openDeepLink("settings", { section: "file-associations" }, {});
+        }
       }).catch(function () {});
     }
     maybeDrain();

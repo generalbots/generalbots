@@ -161,11 +161,23 @@ pub fn handoff(app: &tauri::AppHandle, request: &FinishRequest) -> Result<(), St
         warn!("wizard: could not persist the accent: {e}");
     }
 
+    // #4179 — after the executable and icons exist, register the General Bots
+    // group and desktop shortcut. Installer scripts already did this on
+    // Windows/macOS; the Linux fallback is repeatable/idempotent.
+    match crate::desktop::desktop_registration::register_installed() {
+        Ok(info) => info!(
+            "wizard: desktop registration ready ({}, {})",
+            info.group_path, info.desktop_shortcut
+        ),
+        Err(reason) => warn!("wizard: desktop shortcuts not registered yet: {reason}"),
+    }
+
     let marker = serde_json::json!({
         "completed_at": chrono::Utc::now().to_rfc3339(),
         "desktop_local": cfg!(feature = "desktop-local"),
         "workspace": workspace_path().to_string_lossy(),
         "network_mode": network_mode,
+        "desktop_registration": crate::desktop::desktop_registration::current(),
     });
     let raw =
         serde_json::to_string_pretty(&marker).map_err(|e| format!("serialize marker: {e}"))?;

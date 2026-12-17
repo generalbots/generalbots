@@ -106,11 +106,51 @@ fn extra_grant_scopes_expand_detail_permissions_and_retry() {
 }
 
 #[test]
+fn finance_billing_role_cannot_read_customer_documents_or_conversations() {
+    let finance = grant(ProviderRole::Finance, Vec::new());
+    assert!(finance.allows(ProviderScope::BillingRead));
+    assert!(finance.allows(ProviderScope::BillingWrite));
+    assert!(finance.allows(ProviderScope::FinanceWrite));
+    let perms = detail_permissions(ProviderRole::Finance);
+    assert!(perms.invoices);
+    assert!(perms.quotes);
+    assert!(!perms.documents, "provider finance must not read customer documents");
+    let grant_perms = detail_permissions_for_grant(&finance);
+    assert!(!grant_perms.documents, "grant-derived detail permissions keep documents denied");
+    assert!(!detail_permissions(ProviderRole::Support).documents);
+    assert!(!detail_permissions(ProviderRole::Sales).documents);
+    let admin = detail_permissions(ProviderRole::Admin);
+    assert!(admin.documents, "provider admin keeps oversight copy access");
+}
+
+#[test]
 fn revoked_grant_loses_all_scopes_immediately() {
     let mut revoked = grant(ProviderRole::Admin, Vec::new());
     revoked.revoked = true;
     assert!(!revoked.allows(ProviderScope::WorkspaceRead));
     assert!(!revoked.allows(ProviderScope::GrantsManage));
+}
+
+#[test]
+fn revoking_a_grant_takes_effect_on_the_next_permission_check() {
+    let mut active = grant(ProviderRole::Admin, Vec::new());
+    let before = detail_permissions_for_grant(&active);
+    assert!(before.contacts);
+    assert!(before.quotes);
+    assert!(before.invoices);
+    assert!(before.documents);
+    assert!(active.allows(ProviderScope::BillingRead));
+    active.revoked = true;
+    let after = detail_permissions_for_grant(&active);
+    assert!(!after.contacts);
+    assert!(!after.quotes);
+    assert!(!after.invoices);
+    assert!(!after.documents);
+    assert!(!after.usage);
+    assert!(!after.audit);
+    assert!(!after.retry);
+    assert!(!active.allows(ProviderScope::BillingRead));
+    assert!(!active.allows(ProviderScope::WorkspaceRead));
 }
 
 #[test]

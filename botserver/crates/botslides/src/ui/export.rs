@@ -298,10 +298,14 @@ body {{ font-family: {}, sans-serif; background: {}; }}
                     // #4193 — imported pictures live in `content.src`; the old
                     // writer fell through to html/text and emitted an empty box.
                     match element.content.src.as_deref() {
-                        Some(src) if !src.is_empty() => format!(
-                            r#"<img src="{}" alt="" style="width:100%;height:100%;object-fit:contain;display:block;"/>"#,
-                            xml_escape(src)
-                        ),
+                        Some(src) if !src.is_empty() => {
+                            style.push_str(" overflow: hidden;");
+                            crate::ui_fragments::sidebars::render_picture_html(
+                                src,
+                                element.content.crop.as_ref(),
+                                false,
+                            )
+                        }
                         _ => String::new(),
                     }
                 }
@@ -436,7 +440,7 @@ pub fn export_to_svg(slide: &Slide, width: u32, height: u32) -> String {
         bg_color
     ));
 
-    for element in &slide.elements {
+    for (index, element) in slide.elements.iter().enumerate() {
         match element.element_type.as_str() {
             "text" => {
                 let text = element.content.text.as_deref().unwrap_or("");
@@ -566,15 +570,43 @@ pub fn export_to_svg(slide: &Slide, width: u32, height: u32) -> String {
             }
             "image" => {
                 if let Some(ref src) = element.content.src {
-                    svg.push_str(&format!(
-                        r#" <image x="{}" y="{}" width="{}" height="{}" href="{}"/>
+                    if let Some(crop) = element
+                        .content
+                        .crop
+                        .as_ref()
+                        .filter(|crop| crop.is_visible() && !crop.is_identity())
+                    {
+                        let visible_width = crop.visible_width();
+                        let visible_height = crop.visible_height();
+                        let image_x = element.x - crop.left / visible_width * element.width;
+                        let image_y = element.y - crop.top / visible_height * element.height;
+                        let image_width = element.width / visible_width;
+                        let image_height = element.height / visible_height;
+                        svg.push_str(&format!(
+                            r#" <defs><clipPath id="picture-crop-{index}"><rect x="{}" y="{}" width="{}" height="{}"/></clipPath></defs>
+ <g clip-path="url(#picture-crop-{index})"><image x="{}" y="{}" width="{}" height="{}" href="{}"/></g>
 "#,
-                        element.x,
-                        element.y,
-                        element.width,
-                        element.height,
-                        xml_escape(src)
-                    ));
+                            element.x,
+                            element.y,
+                            element.width,
+                            element.height,
+                            image_x,
+                            image_y,
+                            image_width,
+                            image_height,
+                            xml_escape(src)
+                        ));
+                    } else {
+                        svg.push_str(&format!(
+                            r#" <image x="{}" y="{}" width="{}" height="{}" href="{}"/>
+"#,
+                            element.x,
+                            element.y,
+                            element.width,
+                            element.height,
+                            xml_escape(src)
+                        ));
+                    }
                 }
             }
             _ => {}

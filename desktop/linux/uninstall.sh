@@ -93,6 +93,7 @@ remove_owned_path() {
 }
 
 had_manifest=0
+DEFERRED_MENU_PATHS=()
 if [ -s "$MANIFEST" ]; then
   had_manifest=1
   # Read only paths owned by this installer; skip header and any unknown scope.
@@ -101,6 +102,12 @@ if [ -s "$MANIFEST" ]; then
     [ "$scope" = "user" ] || continue
     [ "$stable_id" = "install-root" ] && [ "$ARTIFACTS_ONLY" -eq 1 ] && continue
     if [ "$stable_id" = "install-root" ] && [ "$path" != "$TARGET" ]; then
+      continue
+    fi
+    # Group metadata is removed below only when no other General Bots entry
+    # remains; deleting it unconditionally would drop a shared group.
+    if [ "$stable_id" = "menu-directory" ] || [ "$stable_id" = "menu-group" ]; then
+      DEFERRED_MENU_PATHS+=("$path")
       continue
     fi
     remove_owned_path "$path"
@@ -117,8 +124,11 @@ if [ "$had_manifest" -eq 0 ]; then
     [ -e "$entry" ] || continue
     grep -q '^X-GB-Stable-Id=' "$entry" 2>/dev/null && rm -f -- "$entry" || true
   done
-  rm -f "$DIR_DIR/general-bots.directory" "$MENU_DIR/general-bots.menu"
-  rm -f "$ICON_DIR/general-bots.png" "$ICON_DIR"/general-bots-*.png
+  rm -f "$ICON_DIR/general-bots.png" "$ICON_DIR/general-bots.ico" "$ICON_DIR"/general-bots-*.png "$ICON_DIR"/general-bots-*.ico
+  for size in 16 24 32 48 64 128 256; do
+    rm -f "$DATA_HOME/icons/hicolor/${size}x${size}/apps/general-bots.png" 2>/dev/null || true
+  done
+  rm -f "$DATA_HOME/icons/hicolor/scalable/apps"/general-bots-*.svg 2>/dev/null || true
   for shortcut in "$HOME/Desktop/General Bots.desktop" \
     "${XDG_DESKTOP_DIR:-$HOME/Desktop}/General Bots.desktop"; do
     [ -f "$shortcut" ] && grep -q '^X-GB-Stable-Id=desktop-shortcut' "$shortcut" 2>/dev/null && rm -f -- "$shortcut" || true
@@ -129,6 +139,29 @@ if [ "$had_manifest" -eq 0 ]; then
     esac
   fi
 fi
+
+# Delete the menu group only when it is empty: an unrelated entry that also
+# uses the GeneralBots category keeps the group metadata in place.
+remaining_group_entries=0
+for entry in "$APP_DIR"/*.desktop; do
+  [ -e "$entry" ] || continue
+  if grep -q '^Categories=.*GeneralBots;' "$entry" 2>/dev/null; then
+    remaining_group_entries=$((remaining_group_entries + 1))
+  fi
+done
+if [ "$remaining_group_entries" -eq 0 ]; then
+  for path in "${DEFERRED_MENU_PATHS[@]:-}"; do
+    [ -n "$path" ] && remove_owned_path "$path"
+  done
+  rm -f "$DIR_DIR/general-bots.directory" "$MENU_DIR/general-bots.menu"
+  rmdir "$DIR_DIR" "$MENU_DIR" 2>/dev/null || true
+else
+  say "Kept the General Bots menu group because $remaining_group_entries other entry(ies) still use it."
+fi
+remaining_cleanup=0
+for path in "${DEFERRED_MENU_PATHS[@]:-}"; do
+  [ -n "$path" ] && [ -e "$path" ] && remaining_cleanup=$((remaining_cleanup + 1))
+done
 
 # Clean up only empty owned directories; never remove a non-empty shared dir.
 rmdir "$STATE_HOME/general-bots" 2>/dev/null || true
@@ -143,6 +176,7 @@ if [ "$ARTIFACTS_ONLY" -eq 0 ]; then
   say "Removed General Bots desktop entries and program files ($removed owned item(s))."
   say "User data in ${XDG_DATA_HOME:-$HOME/.local/share}/generalbots was preserved."
   say "If your desktop chooser still lists General Bots, open it and pick a new default app."
+  [ "$remaining_cleanup" -eq 0 ] || say "Remaining cleanup: $remaining_cleanup shared-menu item(s) were kept; remove them by hand if this group is no longer used."
 else
   say "Removed $removed owned desktop artifact(s) before reinstall."
 fi

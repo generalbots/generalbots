@@ -1172,6 +1172,31 @@ fn slide_rels(
     map
 }
 
+/// Authored picture crop (`a:srcRect`), normalised to edge fractions (#4193).
+/// The OOXML attributes are in 1/1000 percent (100_000 = the whole image), so
+/// slide 6's independent `t="25758" b="25758"` and `t="37090" b="37090"` crops
+/// stay distinct on their own pictures.
+fn picture_crop(pic_xml: &str) -> Option<crate::types::ImageCrop> {
+    let start = find_tag(pic_xml, "<a:srcRect")?;
+    let rest = &pic_xml[start..];
+    let open_end = rest.find('>')?;
+    let tag = &rest[..=open_end];
+    let fraction = |name: &str| {
+        attr_value(tag, name)
+            .and_then(|value| value.trim().parse::<f64>().ok())
+            .filter(|value| value.is_finite())
+            .map(|value| (value / 100_000.0).clamp(0.0, 1.0))
+            .unwrap_or(0.0)
+    };
+    let crop = crate::types::ImageCrop {
+        left: fraction("l"),
+        top: fraction("t"),
+        right: fraction("r"),
+        bottom: fraction("b"),
+    };
+    (crop.is_visible() && !crop.is_identity()).then_some(crop)
+}
+
 fn parse_pic_element(
     pic_xml: &str,
     rels: &HashMap<String, String>,
@@ -1217,6 +1242,7 @@ fn parse_pic_element(
         rotation: frame.rotation,
         content: ElementContent {
             src: Some(src),
+            crop: picture_crop(pic_xml),
             ..Default::default()
         },
         style: ElementStyle::default(),

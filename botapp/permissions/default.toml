@@ -65,6 +65,20 @@ permissions = [
     "allow-agent-runtime-remove",
     "allow-agent-runtime-check-update",
     "allow-local-password-reset",
+    "allow-take-desktop-session",
+    "allow-desktop-take-window-requests",
+    "allow-desktop-open-app-window",
+    "allow-desktop-open-launcher-window",
+    "allow-desktop-open-settings-window",
+    "allow-desktop-focus-main-window",
+    "allow-desktop-broadcast-session-cleared",
+    "allow-desktop-is-native-window-host",
+    "allow-desktop-request-quit",
+    "allow-desktop-quit-response",
+    "allow-desktop-read-local-file",
+    "allow-desktop-pick-local-file",
+    "allow-wizard-desktop-registration",
+    "allow-wizard-register-desktop-integration",
 ]
 
 [[permission]]
@@ -391,3 +405,68 @@ commands.allow = ["agent_runtime_remove"]
 identifier = "allow-agent-runtime-check-update"
 description = "Allow the agent_runtime_check_update command"
 commands.allow = ["agent_runtime_check_update"]
+
+[[permission]]
+identifier = "allow-desktop-take-window-requests"
+description = "Deliver queued desktop file requests to one native app window"
+commands.allow = ["desktop_take_window_requests"]
+
+[[permission]]
+identifier = "allow-desktop-open-app-window"
+description = "Open or focus a top-level native window for a catalog app"
+commands.allow = ["desktop_open_app_window"]
+
+[[permission]]
+identifier = "allow-desktop-open-launcher-window"
+description = "Open or focus the single native launcher window"
+commands.allow = ["desktop_open_launcher_window"]
+
+[[permission]]
+identifier = "allow-desktop-open-settings-window"
+description = "Open or focus the shared Settings window on File associations"
+commands.allow = ["desktop_open_settings_window"]
+
+[[permission]]
+identifier = "allow-desktop-focus-main-window"
+description = "Bring the main suite window forward"
+commands.allow = ["desktop_focus_main_window"]
+
+[[permission]]
+identifier = "allow-desktop-broadcast-session-cleared"
+description = "Clear protected content in every native window after sign-out"
+commands.allow = ["desktop_broadcast_session_cleared"]
+
+[[permission]]
+identifier = "allow-desktop-is-native-window-host"
+description = "Report whether native per-app windows are available"
+commands.allow = ["desktop_is_native_window_host"]
+
+[[permission]]
+identifier = "allow-desktop-request-quit"
+description = "Coordinate unsaved-work prompts before stopping the shared host"
+commands.allow = ["desktop_request_quit"]
+
+[[permission]]
+identifier = "allow-desktop-quit-response"
+description = "Reply to a coordinated quit request from a native window"
+commands.allow = ["desktop_quit_response"]
+
+[[permission]]
+identifier = "allow-desktop-read-local-file"
+description = "Read one selected local file after explicit confirmation"
+commands.allow = ["desktop_read_local_file"]
+
+[[permission]]
+identifier = "allow-desktop-pick-local-file"
+description = "Pick one local file through the native dialog"
+commands.allow = ["desktop_pick_local_file"]
+
+[[permission]]
+identifier = "allow-wizard-desktop-registration"
+description = "Read the General Bots group and desktop shortcut summary for the wizard"
+commands.allow = ["wizard_desktop_registration"]
+
+[[permission]]
+identifier = "allow-wizard-register-desktop-integration"
+description = "Register the General Bots group and desktop shortcut after setup"
+commands.allow = ["wizard_register_desktop_integration"]

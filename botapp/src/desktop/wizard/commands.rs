@@ -196,6 +196,17 @@ pub fn wizard_open_url(app: tauri::AppHandle, url: String) -> Result<(), String>
 }
 
 #[tauri::command]
+pub fn wizard_desktop_registration() -> crate::desktop::desktop_registration::DesktopRegistrationSummary {
+    crate::desktop::desktop_registration::current()
+}
+
+#[tauri::command]
+pub fn wizard_register_desktop_integration(
+) -> Result<crate::desktop::desktop_registration::DesktopRegistrationSummary, String> {
+    crate::desktop::desktop_registration::register_installed()
+}
+
+#[tauri::command]
 pub async fn wizard_finish(app: tauri::AppHandle, request: FinishRequest) -> Result<(), String> {
     provision::finish(app, request).await
 }

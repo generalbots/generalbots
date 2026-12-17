@@ -17,7 +17,16 @@ pub fn branch_from_jwt(
     conn: &mut diesel::PgConnection,
 ) -> Option<uuid::Uuid> {
     let branch = botsecurity_core::scope::branch_from_jwt(headers, conn);
-    crate::commercial_isolation::restrict_branch_for_provider_staff(conn, headers, branch)
+    let branch =
+        crate::commercial_isolation::restrict_branch_for_provider_staff(conn, headers, branch);
+    match branch {
+        Some(id) if !id.is_nil()
+            && !crate::commercial_scope::authorize_xrm_branch(conn, headers, id) =>
+        {
+            Some(uuid::Uuid::nil())
+        }
+        other => other,
+    }
 }
 
 /// Pool variant of [`branch_from_jwt`] with the same isolation guard.

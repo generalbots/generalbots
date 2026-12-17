@@ -342,6 +342,11 @@ fn case_all_passing(harness: &mut Harness) {
     harness.check(row.self_test.status == PASS, "self-test PASS");
     harness.check(row.offline_check.status == PASS, "offline check PASS");
     harness.check(row.execution.status == PASS, "execution PASS");
+    harness.check(
+        row.operator_exercise.status == GAP
+            && row.operator_exercise.detail.contains("separate evidence class"),
+        "CI fixture never completes the operator exercise",
+    );
     let results = vec![row];
     let summary = summarize(&results);
     harness.check(summary.pass == 1, "exactly one pass per claim");

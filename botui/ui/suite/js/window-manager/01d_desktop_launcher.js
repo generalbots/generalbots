@@ -95,18 +95,64 @@
     return box;
   }
 
+  function nativeInvoke(command, args) {
+    var api = window.GBTAURI;
+    if (!api || api.available === false || typeof api.invoke !== "function") {
+      return null;
+    }
+    return api.invoke(command, args || {});
+  }
+
+  function finishFromLauncher() {
+    if (nativeWindowMode) closeLauncherWindow();
+    else close(true);
+  }
+
   function openApp(app) {
     var wm = window.WindowManager;
+    var pending = nativeInvoke("desktop_open_app_window", { appId: app.id });
+    if (pending) {
+      pending.then(function () { finishFromLauncher(); }, function () {
+        finishFromLauncher();
+        if (wm && typeof wm.openDeepLink === "function") wm.openDeepLink(app.id, {}, {});
+      });
+      return;
+    }
     if (!wm || typeof wm.openDeepLink !== "function") return;
-    close(true);
+    finishFromLauncher();
     wm.openDeepLink(app.id, {}, {});
   }
 
   function openSettings() {
     var wm = window.WindowManager;
+    var pending = nativeInvoke("desktop_open_settings_window", {});
+    if (pending) {
+      pending.then(function () { finishFromLauncher(); }, function () {
+        finishFromLauncher();
+        if (wm && typeof wm.openDeepLink === "function") {
+          wm.openDeepLink("settings", { section: "file-associations" }, {});
+        }
+      });
+      return;
+    }
     if (!wm || typeof wm.openDeepLink !== "function") return;
-    close(true);
+    finishFromLauncher();
     wm.openDeepLink("settings", { section: "file-associations" }, {});
+  }
+
+  function requestQuit() {
+    var wm = window.WindowManager;
+    var pending = nativeInvoke("desktop_request_quit", {});
+    if (pending) {
+      pending.then(function (result) {
+        if (!result || result.started === false) {
+          var status = document.getElementById("gbLauncherQuitStatus");
+          if (status) status.textContent = t("quit-in-progress", "Finishing quit… wait for open windows to confirm.");
+        }
+      }, function () {});
+      return;
+    }
+    if (wm && typeof wm.closeAll === "function") wm.closeAll();
   }
 
   function closeLauncherWindow() {
@@ -225,6 +271,8 @@
       '<button type="button" class="gb-launcher-settings" id="gbLauncherSettingsBtn">' +
       '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' +
       "<span>" + t("launcher-settings", "Settings") + "</span></button>" +
+      '<button type="button" class="gb-launcher-quit" id="gbLauncherQuitBtn">' +
+      "<span>" + t("launcher-quit", "Quit General Bots") + "</span></button>" +
       '<button type="button" class="gb-launcher-close" id="gbLauncherCloseBtn" aria-label="' + t("action-close", "Close") + '" title="' + t("action-close", "Close") + '">×</button>' +
       "</div></header>" +
       '<label class="gb-launcher-search" for="gbLauncherSearch">' +
@@ -233,6 +281,7 @@
       "</label>" +
       '<div class="gb-launcher-grid-wrap" id="gbLauncherGrid" role="list"></div>' +
       '<p class="gb-launcher-empty" id="gbLauncherEmpty" role="status" aria-live="polite" hidden>' + t("start-menu-no-apps", "No apps found") + "</p>" +
+      '<p class="gb-launcher-quit-status" id="gbLauncherQuitStatus" role="status" aria-live="polite"></p>' +
       "</div>";
     document.body.appendChild(overlay);
 
@@ -240,6 +289,7 @@
     var grid = overlay.querySelector("#gbLauncherGrid");
     var empty = overlay.querySelector("#gbLauncherEmpty");
     var settingsBtn = overlay.querySelector("#gbLauncherSettingsBtn");
+    var quitBtn = overlay.querySelector("#gbLauncherQuitBtn");
     var closeBtn = overlay.querySelector("#gbLauncherCloseBtn");
     function paint() {
       var list = filterEntries(entries(), input ? input.value : "");
@@ -250,6 +300,7 @@
     }
     if (input) input.addEventListener("input", paint);
     if (settingsBtn) settingsBtn.addEventListener("click", openSettings);
+    if (quitBtn) quitBtn.addEventListener("click", requestQuit);
     if (closeBtn) closeBtn.addEventListener("click", closeLauncherWindow);
     overlay.addEventListener("mousedown", function (event) {
       if (event.target === overlay && !nativeWindowMode) close(true);
@@ -294,17 +345,24 @@
     var mode = params.get("ui");
     var app = params.get("app");
     var launcher = params.get("launcher");
+    var section = params.get("section");
     if (mode === "launcher" || launcher === "1") {
       nativeWindowMode = true;
       document.documentElement.classList.add("gb-launcher-window");
       window.setTimeout(function () { open({ windowMode: true }); }, 0);
+    }
+    if (mode === "app") {
+      nativeWindowMode = true;
+      document.documentElement.classList.add("gb-native-app-window");
     }
     if (app) {
       window.setTimeout(function () {
         var c = catalog();
         var id = c ? c.canonicalId(app) : app;
         if (window.WindowManager && typeof window.WindowManager.openDeepLink === "function") {
-          window.WindowManager.openDeepLink(id, {}, {});
+          var deepParams = {};
+          if (section) deepParams.section = section;
+          window.WindowManager.openDeepLink(id, deepParams, {});
         }
       }, 0);
     }

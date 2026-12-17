@@ -1,9 +1,16 @@
-//! Offline contract checks for #4248: formatting-only edits and significant
-//! spaces must survive an imported paragraph patch, and an unrepresentable
-//! edit must be refused instead of silently reported as preserved.
+//! Offline checks for #4248: formatting-only edits and significant spaces
+//! must survive an imported paragraph patch, an unrepresentable edit must be
+//! refused instead of silently reported as preserved, and #4247 must reject a
+//! pristine-after-edit or space-normalized exporter round trip.
 
+#[path = "../src/bin/bottest_support/mod.rs"]
+mod support;
+
+use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use support::{unique_temp_dir, zip_stored, ZipBuildEntry};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -112,4 +119,119 @@ fn fallback_paragraph_import_keeps_run_emphasis() {
     let ooxml = read("botserver/crates/botdocs/src/ooxml.rs");
     assert!(ooxml.contains("crate::math_omml::paragraph_inline_html(&own)"));
     assert!(ooxml.contains("paragraphs_inner_html_to_html"));
+}
+
+const W_NS: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const CT_NS: &str = "http://schemas.openxmlformats.org/package/2006/content-types";
+const PKG_REL_NS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+
+fn title_paragraph(text: &str, underlined: bool) -> String {
+    let underline = if underlined {
+        r#"<w:u w:val="single"/>"#
+    } else {
+        ""
+    };
+    format!(
+        r#"<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="48"/>{underline}<w:lang w:val="en"/></w:rPr><w:t xml:space="preserve">{text}</w:t></w:r></w:p>"#
+    )
+}
+
+fn comparator_docx(body: &str) -> Vec<u8> {
+    let document = format!(
+        r#"<w:document xmlns:w="{W_NS}"><w:body>{body}<w:sectPr/></w:body></w:document>"#
+    );
+    let content_types = format!(r#"<Types xmlns="{CT_NS}"/>"#);
+    let root_rels = format!(
+        r#"<Relationships xmlns="{PKG_REL_NS}"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#
+    );
+    let entries = vec![
+        ZipBuildEntry {
+            name: "[Content_Types].xml".to_string(),
+            data: content_types.into_bytes(),
+        },
+        ZipBuildEntry {
+            name: "_rels/.rels".to_string(),
+            data: root_rels.into_bytes(),
+        },
+        ZipBuildEntry {
+            name: "word/document.xml".to_string(),
+            data: document.into_bytes(),
+        },
+    ];
+    zip_stored(&entries, 0o644u32 << 16)
+}
+
+fn write_bytes(path: &Path, bytes: &[u8]) {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .unwrap_or_else(|error| panic!("mkdir {}: {error}", parent.display()));
+    }
+    fs::write(path, bytes)
+        .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
+}
+
+#[test]
+fn fidelity_comparator_rejects_pristine_after_edit_and_normalized_spaces() {
+    let tmp = unique_temp_dir(&std::env::temp_dir(), "vibe4248-").expect("temporary directory");
+    let original = tmp.join("original");
+    let roundtrip = tmp.join("roundtrip");
+
+    // The expected edited package underlines the title, but the exporter
+    // returns the pristine un-underlined input after the edit.
+    write_bytes(
+        &original.join("format-only.docx"),
+        &comparator_docx(&title_paragraph("Fee review", true)),
+    );
+    write_bytes(
+        &roundtrip.join("format-only.docx"),
+        &comparator_docx(&title_paragraph("Fee review", false)),
+    );
+
+    // The expected text keeps two spaces, but the exporter silently
+    // normalizes them to one.
+    write_bytes(
+        &original.join("spaces.docx"),
+        &comparator_docx(&title_paragraph("Fee  review", false)),
+    );
+    write_bytes(
+        &roundtrip.join("spaces.docx"),
+        &comparator_docx(&title_paragraph("Fee review", false)),
+    );
+
+    let report_path = tmp.join("comparison.json");
+    let output = Command::new(env!("CARGO_BIN_EXE_bottest-fidelity"))
+        .args([
+            "--original",
+            original.to_str().expect("original path"),
+            "--roundtrip",
+            roundtrip.to_str().expect("roundtrip path"),
+            "--threshold",
+            "1",
+            "--json",
+            report_path.to_str().expect("report path"),
+        ])
+        .output()
+        .unwrap_or_else(|error| panic!("run bottest-fidelity: {error}"));
+    assert!(
+        !output.status.success(),
+        "a pristine or space-normalized round trip must fail #4247: stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report_text = fs::read_to_string(&report_path).expect("comparison report");
+    let report: Value = serde_json::from_str(&report_text).expect("valid comparison JSON");
+    assert_eq!(report["summary"]["passed"], Value::Bool(false));
+    assert_eq!(report["summary"]["semantic_failures"].as_u64(), Some(2));
+    let files = report["files"].as_array().expect("files report");
+    assert_eq!(files.len(), 2);
+    for file in files {
+        assert_eq!(file["semantic_ok"], Value::Bool(false), "{file}");
+        let deltas = file["deltas"].as_array().expect("semantic deltas");
+        assert!(
+            deltas.iter().any(|delta| {
+                delta["category"] == "xml_part" && delta["path"] == "word/document.xml"
+            }),
+            "missing document XML delta: {deltas:?}"
+        );
+    }
 }

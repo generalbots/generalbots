@@ -113,6 +113,24 @@ pub(super) fn xfrm_xml(x: f64, y: f64, w: f64, h: f64, rotation: f64) -> String 
     )
 }
 
+fn crop_units(fraction: f64) -> i64 {
+    (fraction.clamp(0.0, 1.0) * 100_000.0).round() as i64
+}
+
+/// `a:srcRect` for a cropped picture (#4193), or empty for an uncropped one.
+fn src_rect_xml(crop: Option<&crate::types::ImageCrop>) -> String {
+    match crop {
+        Some(crop) if crop.is_visible() && !crop.is_identity() => format!(
+            "<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>",
+            crop_units(crop.left),
+            crop_units(crop.top),
+            crop_units(crop.right),
+            crop_units(crop.bottom)
+        ),
+        _ => String::new(),
+    }
+}
+
 fn slide_shape_xml(element: &SlideElement, id: usize, images: &mut Vec<ImagePart>) -> String {
     let name = format!("Shape {id}");
     let xfrm = xfrm_xml(
@@ -128,9 +146,10 @@ fn slide_shape_xml(element: &SlideElement, id: usize, images: &mut Vec<ImagePart
         if let Some((ext, bytes)) = decode_data_uri(src) {
             let rel_id = images.len() + 2; // rId1 = slide layout
             images.push(ImagePart { ext, bytes });
+            let crop = src_rect_xml(element.content.crop.as_ref());
             return format!(
                 "<p:pic><p:nvPicPr><p:cNvPr id=\"{id}\" name=\"{name}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>\
-                 <p:blipFill><a:blip r:embed=\"rId{rel_id}\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>\
+                 <p:blipFill><a:blip r:embed=\"rId{rel_id}\"/>{crop}<a:stretch><a:fillRect/></a:stretch></p:blipFill>\
                  <p:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>"
             );
         }

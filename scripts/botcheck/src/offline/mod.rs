@@ -41,6 +41,8 @@ pub struct Report {
     pub npm_only_paths: Vec<String>,
     pub ci_only_paths: Vec<String>,
     pub neither_paths: Vec<String>,
+    pub retired_replacements: usize,
+    pub retired_replacement_paths: Vec<String>,
 }
 
 pub fn is_candidate(path: &str) -> bool {
@@ -196,6 +198,7 @@ pub fn validate(root: &Path, paths: &[String]) -> Result<Report, String> {
     let ci = sources::ci_entries(root)?;
     let catalog = sources::catalog_cases(root)?;
     let pending = sources::pending_entries(root)?;
+    let replacements = sources::replacement_entries(root)?;
 
     let package_selected: BTreeSet<String> = package
         .iter()
@@ -266,6 +269,11 @@ pub fn validate(root: &Path, paths: &[String]) -> Result<Report, String> {
     }
 
     validate_parents(root, &entries, &mut errors);
+    errors.extend(sources::validate_replacement_entries(
+        root,
+        &entries,
+        &replacements,
+    ));
 
     for path in &package {
         if !root.join(path.as_str()).is_file() {
@@ -370,6 +378,11 @@ pub fn validate(root: &Path, paths: &[String]) -> Result<Report, String> {
         }
     }
 
+    let retired_replacement_paths: Vec<String> = replacements
+        .iter()
+        .map(|item| sources::normalize_path(&item.former_path))
+        .collect();
+
     Ok(Report {
         candidates: candidates.len(),
         reviewed: entries.len(),
@@ -387,6 +400,8 @@ pub fn validate(root: &Path, paths: &[String]) -> Result<Report, String> {
         npm_only_paths: npm_only,
         ci_only_paths: ci_only,
         neither_paths: neither,
+        retired_replacements: replacements.len(),
+        retired_replacement_paths,
     })
 }
 
@@ -400,6 +415,10 @@ pub fn print_report(report: &Report, json: bool) -> Result<(), String> {
         println!(
             "offline inventory: {} candidates reviewed ({} scheduled, {} pending review)",
             report.candidates, report.scheduled, report.pending_review
+        );
+        println!(
+            "retired replacements: {} (reviewed Rust ports)",
+            report.retired_replacements
         );
         println!(
             "selection: npm={} ci={} botcheck={} both={} npm-only={} ci-only={} neither={} (package entries={})",

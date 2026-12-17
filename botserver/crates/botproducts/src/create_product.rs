@@ -79,7 +79,29 @@ pub async fn list_products(
     // Products app grid rendered "No products yet" against a seeded catalogue
     // (#2204). Reads stay scoped — never another tenant's branch — and writes
     // still fail closed in `create_product` (issue #2128).
-    let branch_id = if has_token {
+    let explicit_commercial = query.provider_id.is_some()
+        || query.customer_account_id.is_some()
+        || query.customer_branch_id.is_some()
+        || query.service_scope.is_some();
+    let branch_id = if explicit_commercial {
+        if !has_token {
+            return Err(unauthorized(&locale));
+        }
+        let request = crate::commercial_scope::ProductScopeRequest {
+            installation_id: query
+                .installation_id
+                .unwrap_or_else(botbilling::commercial::local_installation_id),
+            provider_id: query.provider_id,
+            customer_account_id: query.customer_account_id,
+            customer_branch_id: query.customer_branch_id,
+            service_scope: query.service_scope.as_deref(),
+            operation: botbilling::commercial::CommercialOperation::List,
+        };
+        let ctx = crate::commercial_scope::resolve_product_context(&mut conn, &headers, &request)
+            .map_err(|_| unauthorized(&locale))?;
+        crate::commercial_scope::scoped_product_branch(&ctx)
+            .map_err(|_| unauthorized(&locale))?
+    } else if has_token {
         verified_branch(&headers, &state.pool).unwrap_or_else(Uuid::nil)
     } else {
         Uuid::nil()

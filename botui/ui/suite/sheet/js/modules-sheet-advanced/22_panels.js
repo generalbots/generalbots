@@ -163,11 +163,13 @@
   }
 
   function importFile(input) {
-    var file = input && input.files && input.files[0];
-    if (!file) return;
+    var file = input && typeof File !== "undefined" && input instanceof File
+      ? input
+      : (input && input.files && input.files[0]);
+    if (!file) return Promise.resolve(false);
     var form = new FormData();
-    form.append("file", file);
-    fetch("/api/sheet/import", {
+    form.append("file", file, file.name || "workbook.xlsx");
+    return fetch("/api/sheet/import", {
       method: "POST",
       headers: authHeaders(),
       body: form,
@@ -180,14 +182,17 @@
         if (nameInput && sheet && sheet.name) nameInput.value = sheet.name;
         notify(label("import.done", "Workbook imported"), false);
         if (sheet && sheet.id && typeof window.loadSheet === "function") {
-          window.loadSheet(sheet.id);
+          return window.loadSheet(sheet.id);
         }
+        return sheet;
       })
       .catch(function (error) {
         notify(label("import.failed", "Import failed: ") + error.message, true);
+        return false;
       })
-      .then(function () {
-        input.value = "";
+      .then(function (result) {
+        if (input && typeof input.value === "string") input.value = "";
+        return result;
       });
   }
 

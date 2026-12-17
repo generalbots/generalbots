@@ -1931,6 +1931,53 @@ pub fn run_report_json(
     )
 }
 
+fn run_report_feature_set(fixture: &Fixture) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if fixture.no_default_features {
+        parts.push("--no-default-features".to_string());
+    }
+    if !fixture.features.is_empty() {
+        parts.push(format!("--features {}", fixture.features.join(",")));
+    }
+    if parts.is_empty() {
+        "default features".to_string()
+    } else {
+        parts.join(" ")
+    }
+}
+
+pub fn run_report_markdown(
+    fixture: &Fixture,
+    verification: &RunVerification,
+    revision: &str,
+) -> String {
+    let mut out = String::new();
+    out.push_str("## Offline Rust fixture result (#4162)\n\n");
+    out.push_str(&format!("- Tested revision: `{revision}`\n"));
+    out.push_str(&format!("- Fixture: `{}`\n", fixture.id));
+    out.push_str(&format!("- Package: `{}`\n", fixture.package));
+    out.push_str(&format!("- Target: `{}`\n", fixture.target));
+    if let Some(target_name) = &fixture.target_name {
+        out.push_str(&format!("- Target name: `{target_name}`\n"));
+    }
+    out.push_str(&format!(
+        "- Feature set: `{}`\n",
+        run_report_feature_set(fixture)
+    ));
+    out.push_str(&format!("- Selector: `{}`\n", fixture.selector));
+    out.push_str(&format!("- Status: `{}`\n", verification.status));
+    out.push_str(&format!("- Executed: {}\n", verification.executed));
+    out.push_str(&format!("- Skipped: {}\n", verification.skipped));
+    out.push_str(&format!("- Failed: {}\n", verification.failed));
+    if !verification.errors.is_empty() {
+        out.push_str("- Errors:\n");
+        for error in &verification.errors {
+            out.push_str(&format!("  - {error}\n"));
+        }
+    }
+    out
+}
+
 pub fn coverage_page_path(root: &Path) -> PathBuf {
     root.join(COVERAGE_PAGE)
 }
