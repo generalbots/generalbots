@@ -41,6 +41,9 @@ pub struct AgentLoop {
     pub(crate) state: Arc<dyn VibeState>,
     pub(crate) permissions: PermissionEngineRef,
     pub(crate) skills: Arc<SkillStore>,
+    #[cfg(test)]
+    pub(crate) scripted_completions:
+        Arc<std::sync::Mutex<std::collections::VecDeque<String>>>,
 }
 
 impl AgentLoop {
@@ -57,7 +60,35 @@ impl AgentLoop {
             state,
             permissions: Arc::new(PermissionEngine::new()),
             skills: Arc::new(SkillStore::new()),
+            #[cfg(test)]
+            scripted_completions: Arc::new(std::sync::Mutex::new(
+                std::collections::VecDeque::new(),
+            )),
         }
+    }
+
+    /// Deterministic offline model fixture for #4335 acceptance tests: each
+    /// model or review request consumes the next scripted response in order.
+    #[cfg(test)]
+    pub(crate) fn with_scripted_completions(mut self, completions: Vec<String>) -> Self {
+        self.scripted_completions = Arc::new(std::sync::Mutex::new(completions.into()));
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn next_scripted_completion(&self) -> Option<String> {
+        self.scripted_completions
+            .lock()
+            .ok()
+            .and_then(|mut queue| queue.pop_front())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_scripted_completions(&self) -> bool {
+        self.scripted_completions
+            .lock()
+            .ok()
+            .is_some_and(|queue| !queue.is_empty())
     }
 
     pub async fn execute_run(&self, run: &mut VibeRun) {

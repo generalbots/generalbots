@@ -86,6 +86,7 @@ pub(crate) async fn execute_run(
     if let Err(e) = api.runs_store.save_run(&current_run) {
         error!("Vibe: persist running run {run_id} failed: {e}");
     }
+    api.state.persist_run(&current_run);
 
     for (index, tool_call) in tool_calls.iter().enumerate() {
         let mut owned = tool_call.clone();
@@ -209,6 +210,7 @@ pub(crate) async fn execute_run(
         if let Err(e) = api.runs_store.save_run(&current_run) {
             error!("Vibe: persist run {run_id} after tool result failed: {e}");
         }
+        api.state.persist_run(&current_run);
 
         if !success {
             let message = failure.unwrap_or_else(|| {
@@ -223,6 +225,7 @@ pub(crate) async fn execute_run(
             if let Err(e) = api.runs_store.save_run(&current_run) {
                 error!("Vibe: persist failed run {run_id} failed: {e}");
             }
+            api.state.persist_run(&current_run);
             {
                 let mut runs = api.runs.write().await;
                 runs.insert(run_id, current_run.clone());
@@ -251,6 +254,7 @@ pub(crate) async fn execute_run(
     if let Err(e) = api.runs_store.save_run(&current_run) {
         error!("Vibe: persist completed run {run_id} failed: {e}");
     }
+    api.state.persist_run(&current_run);
     let last_call = current_run.tool_calls.last();
     let tool = last_call.map(|call| call.tool_name.clone());
     let result = last_call.and_then(|call| {

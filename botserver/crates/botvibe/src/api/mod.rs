@@ -7,6 +7,19 @@ mod run;
 mod run_metrics;
 mod run_ownership;
 mod run_snapshot;
+mod retry;
+#[cfg(test)]
+pub(crate) mod test_support;
+#[cfg(test)]
+mod mcp_surface_tests;
+#[cfg(test)]
+mod mcp_registry_tests;
+#[cfg(test)]
+mod tool_failure_tests;
+#[cfg(test)]
+mod tool_outcome_tests;
+#[cfg(test)]
+mod retry_tests;
 #[cfg(test)]
 mod tests;
 mod tool_capabilities;
@@ -51,6 +64,7 @@ pub(crate) use run_metrics::{
     cancel_run, get_global_metrics, get_run, get_run_metrics, promote_project_site,
     rollback_project_site, unpublish_project_site,
 };
+pub(crate) use retry::retry_run;
 pub(crate) use run_ownership::{caller_run_scope, load_owned_run, run_not_found};
 pub(crate) use tool_capabilities::{
     execute_run, list_capabilities_for_use_case, list_tools_for_use_case, ScopedToolsQuery,

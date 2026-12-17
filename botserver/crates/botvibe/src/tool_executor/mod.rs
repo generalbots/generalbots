@@ -3,7 +3,19 @@
 mod executor;
 mod project_admin;
 mod registry;
+mod registry_schema;
 mod scoped;
+
+#[cfg(test)]
+mod contract_test_support;
+#[cfg(test)]
+mod contract_handler_tests;
+#[cfg(test)]
+mod contract_workspace_tests;
+#[cfg(test)]
+mod contract_git_tests;
+#[cfg(test)]
+mod contract_surface_tests;
 
 use crate::types::{VibeState, VibeToolCall, VibeToolResult, VibeUseCase};
 use serde::{Deserialize, Serialize};

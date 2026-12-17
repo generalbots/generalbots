@@ -157,6 +157,9 @@ fn review_requires_an_explicit_unambiguous_verdict() {
     assert_eq!(AgentLoop::last_verdict("VERIFIED\nFAILED"), None);
     assert_eq!(AgentLoop::last_verdict("No explicit verdict here"), None);
     assert_eq!(AgentLoop::last_verdict(""), None);
+    assert_eq!(AgentLoop::last_verdict("NOT VERIFIED"), None);
+    assert_eq!(AgentLoop::last_verdict("FAILED. Result UNVERIFIED"), None);
+    assert_eq!(AgentLoop::last_verdict("failed"), None);
 }
 
 #[test]

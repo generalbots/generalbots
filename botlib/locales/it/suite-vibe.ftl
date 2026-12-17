@@ -307,3 +307,5 @@ vibe-projects-retry-checkout = Riprova checkout
 vibe-np-checkout-failed-kept = Il progetto è stato mantenuto, ma il checkout del sorgente non è riuscito: { $reason }
 vibe-np-shallow-label = Clone superficiale (profondità 1 — più rapido per repository grandi)
 vibe-deploy-app-security = 🔐 SICUREZZA APP
+vibe-run-last-check = Ultimo controllo
+vibe-run-failed-chat = Esecuzione non riuscita: { $reason }

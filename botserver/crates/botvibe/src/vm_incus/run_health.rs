@@ -321,6 +321,57 @@ impl VmLifecycle {
         .map_err(|error| format!("VM app readiness probe: {error}"))
     }
 
+    /// Confirm the project preview proxy actually answers HTTP on the host
+    /// port after the device is attached (#4466). A successful `incus config
+    /// device add` alone proves nothing about the service behind it.
+    pub(crate) fn probe_host_preview(host_port: u16) -> Result<(), String> {
+        use std::io::{Read, Write};
+        use std::net::{SocketAddr, TcpStream};
+        use std::time::Duration;
+
+        let address = SocketAddr::from(([127, 0, 0, 1], host_port));
+        let mut last = "no response".to_string();
+        for attempt in 0..10 {
+            match TcpStream::connect_timeout(&address, Duration::from_secs(1)) {
+                Ok(mut stream) => {
+                    let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
+                    let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
+                    let request =
+                        "GET / HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n";
+                    if let Err(error) = stream.write_all(request.as_bytes()) {
+                        last = format!("write preview request: {error}");
+                    } else {
+                        let mut buffer = [0u8; 512];
+                        match stream.read(&mut buffer) {
+                            Ok(0) => last = "preview closed without a response".to_string(),
+                            Ok(read) => {
+                                let head = String::from_utf8_lossy(&buffer[..read]);
+                                let status = head
+                                    .lines()
+                                    .next()
+                                    .and_then(|line| line.split_whitespace().nth(1))
+                                    .and_then(|code| code.parse::<u16>().ok());
+                                match status {
+                                    Some(code) if (200..500).contains(&code) => return Ok(()),
+                                    Some(code) => {
+                                        last = format!("preview returned HTTP {code}");
+                                    }
+                                    None => last = "preview returned no HTTP status".to_string(),
+                                }
+                            }
+                            Err(error) => last = format!("read preview response: {error}"),
+                        }
+                    }
+                }
+                Err(error) => last = format!("connect preview port: {error}"),
+            }
+            if attempt < 9 {
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        }
+        Err(last)
+    }
+
     /// Run a sequence of `systemctl` commands inside the dev container.
     #[cfg(not(target_os = "windows"))]
     pub(crate) fn run_systemctl(

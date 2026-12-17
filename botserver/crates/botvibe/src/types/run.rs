@@ -112,6 +112,10 @@ pub struct VibeRunConfig {
     /// otherwise the development agent loop. Persisted so the UI can tell
     /// a prod run from a dev run (e.g. skip auto-opening the dev browser).
     pub pipeline_mode: Option<String>,
+    /// Original run this child run explicitly retries (#4335). The retry
+    /// preserves the earlier run's results and copies its budget unchanged.
+    #[serde(default)]
+    pub retry_of: Option<Uuid>,
 }
 
 impl Default for VibeRunConfig {
@@ -133,6 +137,7 @@ impl Default for VibeRunConfig {
             project_id: None,
             project_name: None,
             pipeline_mode: None,
+            retry_of: None,
         }
     }
 }

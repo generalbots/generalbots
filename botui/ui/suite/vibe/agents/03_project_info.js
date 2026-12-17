@@ -134,7 +134,7 @@ function loadProjectInfoStats(p) {
                 }
                 var tok = fmtTokens(r.tokens && r.tokens.tokens);
                 var mode = r.pipeline_mode ? " [" + esc(r.pipeline_mode) + "]" : "";
-                var err = r.error ? ' <span style="color:#f87171">' + esc(String(r.error).substring(0, 90)) + "</span>" : "";
+                var err = r.error ? ' <span style="color:#f87171;word-break:break-word" title="' + esc(String(r.error)) + '">' + esc(String(r.error)) + "</span>" : "";
                 return (
                     '<div style="padding:6px 8px;border-bottom:1px solid var(--border,var(--id-ink))">' +
                     '<div style="display:flex;justify-content:space-between;gap:10px"><b>' +

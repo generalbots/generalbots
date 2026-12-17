@@ -109,6 +109,11 @@ pub struct GetRunResponse {
     pub last_tool_success: Option<bool>,
     pub last_tool_error: Option<String>,
     pub last_result_summary: Option<String>,
+    /// Bounded description of the last useful check/tool result (entry,
+    /// tests, readiness or workspace operation) shown in Properties, Run Dock
+    /// and Chat (#4467).
+    #[serde(default)]
+    pub last_useful_check: Option<String>,
     pub failed_tool_call_count: usize,
     pub skipped_tool_call_count: usize,
     pub retried_tool_call_count: usize,
@@ -234,6 +239,10 @@ pub fn router(deps: VibeApiDeps) -> axum::Router {
     axum::Router::new()
         .route("/api/vibe/run", axum::routing::post(create_run))
         .route("/api/vibe/run/:run_id", axum::routing::get(get_run))
+        .route(
+            "/api/vibe/run/:run_id/retry",
+            axum::routing::post(super::retry::retry_run),
+        )
         .route(
             "/api/vibe/run/:run_id/cancel",
             axum::routing::post(cancel_run),
@@ -511,6 +520,30 @@ pub(crate) fn run_to_response(run: &VibeRun) -> GetRunResponse {
             None
         }
     });
+    let last_useful_check = last_call.and_then(|call| {
+        let result = call.result.as_ref()?;
+        if result.success {
+            let text = if result.data.is_null() {
+                "no data returned".to_string()
+            } else {
+                result.data.to_string()
+            };
+            Some(format!(
+                "{}: {}",
+                call.tool_name,
+                truncate_chars(&text, 160)
+            ))
+        } else {
+            let reason = call
+                .recorded_failure()
+                .unwrap_or_else(|| "reported failure".to_string());
+            Some(format!(
+                "{}: {}",
+                call.tool_name,
+                truncate_chars(&reason, 160)
+            ))
+        }
+    });
     let terminal = run.state.is_terminal();
     let current_operation = if terminal {
         None
@@ -539,6 +572,7 @@ pub(crate) fn run_to_response(run: &VibeRun) -> GetRunResponse {
         last_tool_success,
         last_tool_error,
         last_result_summary,
+        last_useful_check,
         failed_tool_call_count,
         skipped_tool_call_count,
         retried_tool_call_count,

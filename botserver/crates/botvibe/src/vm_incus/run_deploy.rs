@@ -74,10 +74,7 @@ impl VmLifecycle {
             {
                 return Err(RunFailure::new(
                     "workspace",
-                    format!(
-                        "The project web entry '{}' is missing from the workspace.",
-                        resolved.entry
-                    ),
+                    super::run_readiness::ENTRY_MISSING_REASON,
                 ));
             }
             // Only a static workspace uses the generated HTTP server.
@@ -215,7 +212,7 @@ impl VmLifecycle {
             self.install_staged_run_unit(name, &previous)
                 .map_err(|error| RunFailure::new("file_transfer", error))?;
             self.run_health_probe(name, interpreter, &probe, "port-free")
-                .map_err(|_| RunFailure::new("readiness", "Port 3000 is occupied or could not be checked. Check the project VM and retry."))?;
+                .map_err(|_| RunFailure::new("readiness", super::run_readiness::PORT_BUSY_REASON))?;
             self.activate_run_revision(name, &previous, &attempted)
                 .map_err(|error| RunFailure::new("file_transfer", error))?;
             if resolved.is_rust {
@@ -227,11 +224,11 @@ impl VmLifecycle {
             }
             start_attempted = true;
             self.run_systemctl(name, "start Vibe application", &[&["systemctl", "start", "vibe-app.service"]])
-                .map_err(|_| RunFailure::new("app_process", "The project service failed to start. Check vibe-app.service in Terminal."))?;
+                .map_err(|_| RunFailure::new("app_process", super::run_readiness::SERVICE_START_REASON))?;
             self.run_health_probe(name, interpreter, &probe, "20")
-                .map_err(|_| RunFailure::new("readiness", "The project did not answer HTTP on port 3000 before the readiness deadline. Check vibe-app.service in Terminal."))?;
+                .map_err(|_| RunFailure::new("readiness", super::run_readiness::HTTP_DEADLINE_REASON))?;
             self.run_systemctl(name, "check Vibe application", &[&["systemctl", "is-active", "vibe-app.service"]])
-                .map_err(|_| RunFailure::new("app_process", "The project service exited during startup. Check vibe-app.service in Terminal."))?;
+                .map_err(|_| RunFailure::new("app_process", super::run_readiness::SERVICE_EXIT_REASON))?;
             self.run_systemctl(name, "enable Vibe application", &[&["systemctl", "enable", "vibe-app.service"]])
                 .map_err(|error| RunFailure::new("app_process", error))?;
 
@@ -241,6 +238,20 @@ impl VmLifecycle {
             // failed with `bind: address already in use` on prod.
             self.attach_run_proxy_device(name, host_port)
                 .map_err(|error| RunFailure::new("preview", error))?;
+            // #4466 — attaching the proxy device is not readiness. Re-check
+            // the managed service and probe the actual preview URL before
+            // returning success, so Browser and Vibe never open a dead URL.
+            self.run_systemctl(name, "recheck Vibe application", &[&["systemctl", "is-active", "vibe-app.service"]])
+                .map_err(|_| RunFailure::new("app_process", super::run_readiness::SERVICE_EXIT_REASON))?;
+            if host_port != 0 {
+                if let Err(error) = Self::probe_host_preview(host_port) {
+                    log::warn!("Vibe Run {name} preview probe failed: {error}");
+                    return Err(RunFailure::new(
+                        "preview",
+                        super::run_readiness::PREVIEW_UNREACHABLE_REASON,
+                    ));
+                }
+            }
             // host_port == 0 (prod publish) skips the device and returns the
             // in-container URL; every other value is allowlisted by the
             // bind-site guard before a proxy device is attached.

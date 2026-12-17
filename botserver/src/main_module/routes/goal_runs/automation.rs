@@ -300,6 +300,17 @@ fn load_scope(
     })
 }
 
+/// Pure authorization decision for binding an automation: the owner and a
+/// bot admin are allowed; every other role is refused. Kept separate so the
+/// owner, admin and viewer cases can be exercised without a database.
+fn bind_decision(is_owner: bool, role: Option<&str>) -> bool {
+    is_owner
+        || matches!(
+            role,
+            Some(role) if role.eq_ignore_ascii_case(crate::security::user_role::ROLE_ADMIN)
+        )
+}
+
 /// Only the key result's owner (falling back to the objective owner) or an
 /// admin **of this bot's tenant** may author and bind an automation for it
 /// (GHSA-x7gf-79ph-f85m: an admin of another tenant is a regular user here).
@@ -318,7 +329,7 @@ fn ensure_may_bind(
         scope.bot_id,
         None,
     );
-    if role.eq_ignore_ascii_case(crate::security::user_role::ROLE_ADMIN) {
+    if bind_decision(false, Some(role.as_str())) {
         return Ok(());
     }
     Err(api_error(
@@ -365,4 +376,29 @@ fn refusal(locale: &Locale, error: &AuthoringError) -> ApiError {
     }
     log::warn!("goals automation refused ({}): {error}", error.code());
     (status, Json(body))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bind_decision;
+
+    #[test]
+    fn owner_can_bind_without_a_role_lookup() {
+        assert!(bind_decision(true, None));
+        assert!(bind_decision(true, Some("viewer")));
+    }
+
+    #[test]
+    fn bot_admin_can_bind_case_insensitively() {
+        assert!(bind_decision(false, Some("admin")));
+        assert!(bind_decision(false, Some("ADMIN")));
+    }
+
+    #[test]
+    fn ordinary_viewer_and_unknown_roles_are_refused() {
+        assert!(!bind_decision(false, Some("viewer")));
+        assert!(!bind_decision(false, Some("user")));
+        assert!(!bind_decision(false, Some("")));
+        assert!(!bind_decision(false, None));
+    }
 }

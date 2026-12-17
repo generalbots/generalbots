@@ -237,10 +237,20 @@
         } else if (isPollStale(state.run) && !isTerminal) {
             setText("vibeRunOutcome", "\u26A0 " + vibeT("vibe-run-count-stale", "Status stale — retrying"));
         } else if (state.run.error) {
-            setText("vibeRunOutcome", "❌ " + state.run.error);
+            var outcomeError = "❌ " + state.run.error;
+            if (state.run.last_useful_check &&
+                String(state.run.error).indexOf(state.run.last_useful_check) === -1) {
+                outcomeError += " · " + vibeT("vibe-run-last-check", "Last check") + ": " +
+                    state.run.last_useful_check;
+            }
+            setText("vibeRunOutcome", outcomeError);
         } else if (state.run.state === "failed") {
             var stageReason = failedStageReason();
             setText("vibeRunOutcome", "❌ " + (stageReason || stageStatusLabel("failed")));
+            if (state.run.last_useful_check) {
+                setText("vibeRunLastResult", "🔎 " + vibeT("vibe-run-last-check", "Last check") + ": " +
+                    state.run.last_useful_check);
+            }
         } else if (state.run.state === "completed") {
             setText("vibeRunOutcome", "✅ " + stageStatusLabel("completed"));
         }

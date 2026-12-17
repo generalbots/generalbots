@@ -307,28 +307,6 @@ pub(crate) fn resolve_web_entry_with_config(
     resolve::resolve_with_config(files, config)
 }
 
-/// Readiness probe for containers that have Python without Node.
-pub(crate) const HEALTH_PROBE_PYTHON: &str = r#"import http.client, socket, sys, time
-mode = sys.argv[1] if len(sys.argv) > 1 else "20"
-if mode == "port-free":
-    with socket.socket() as listener:
-        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind(("127.0.0.1", 3000))
-    sys.exit(0)
-for _ in range(int(mode)):
-    connection = http.client.HTTPConnection("127.0.0.1", 3000, timeout=1)
-    try:
-        connection.request("GET", "/")
-        if 200 <= connection.getresponse().status < 500:
-            sys.exit(0)
-    except (OSError, http.client.HTTPException):
-        pass
-    finally:
-        connection.close()
-    time.sleep(1)
-sys.exit(1)
-"#;
-
 #[cfg(test)]
 #[path = "web_entry_tests.rs"]
 mod entry_resolution_tests;

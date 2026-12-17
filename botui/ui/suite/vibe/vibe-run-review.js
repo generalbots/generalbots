@@ -395,7 +395,11 @@
       listenReview(retry, "click", function () {
         var recovery = byId("vibeRunRecovery");
         if (recovery) recovery.hidden = true;
-        if (window.VibeTransport && typeof window.VibeTransport.play === "function") window.VibeTransport.play();
+        if (window.VibeTransport && typeof window.VibeTransport.retry === "function") {
+          window.VibeTransport.retry();
+        } else if (window.VibeTransport && typeof window.VibeTransport.play === "function") {
+          window.VibeTransport.play();
+        }
       });
     }
     var openLog = byId("vibeRunOpenLog");

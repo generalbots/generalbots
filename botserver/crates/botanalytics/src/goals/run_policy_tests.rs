@@ -97,13 +97,16 @@ fn output_is_capped_by_characters_not_bytes() {
 #[test]
 fn a_program_reports_its_value_as_json_or_a_bare_number() {
     assert_eq!(parse_outcome_value(r#"{"value": 42}"#), Some(42.0));
+    assert_eq!(parse_outcome_value(r#"{"value": -3.5}"#), Some(-3.5));
     assert_eq!(
         parse_outcome_value("done:\n```json\n{\"value\": 2.5}\n```"),
         Some(2.5)
     );
     assert_eq!(parse_outcome_value(" 17.25 "), Some(17.25));
     assert_eq!(parse_outcome_value(r#"{"other": 1}"#), None);
+    assert_eq!(parse_outcome_value(r#"{"value": "42"}"#), None);
     assert_eq!(parse_outcome_value("no numbers"), None);
+    assert_eq!(parse_outcome_value("3.5 4.5"), None);
     assert_eq!(parse_outcome_value(""), None);
 }
 

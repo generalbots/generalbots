@@ -63,12 +63,30 @@ fn goals_automation_permission_test_recognizes_scoped_admin_constant() {
     let port = read("scripts/botcheck/src/bin/ui_tests_batch_16/automation_states.rs");
     let automation = read("botserver/src/main_module/routes/goal_runs/automation.rs");
     let roles = read("botserver/src/security/user_role.rs");
+    let fallback = read("scripts/botcheck/src/bin/ui_tests_batch_16/deep_link.rs");
+    let consent = read("scripts/botcheck/src/bin/ui_tests_batch_23/issue_3372.rs");
 
     contains(&port, "server_source.contains(\"if user == scope.owner_id\")", "port checks owner rule");
+    contains(&port, "server_source.contains(\"resolve_user_role_for_bot(\")", "port checks bot-scoped role resolver");
+    contains(
+        &port,
+        "server_source\n            .contains(\"role.eq_ignore_ascii_case(crate::security::user_role::ROLE_ADMIN)\")",
+        "port checks canonical admin constant",
+    );
     contains(&port, "server_source.contains(\"StatusCode::FORBIDDEN\")", "port checks refusal rule");
-    contains(&port, "server_source.contains(\"role.eq_ignore_ascii_case(\\\"admin\\\")\")", "port checks admin branch");
+    contains(&port, "server_source.contains(\"error-goals-automation-forbidden\")", "port checks forbidden code");
+    assert!(
+        !port.contains("\\\"admin\\\""),
+        "port no longer relies on the stale literal admin comparison"
+    );
     contains(&automation, "role.eq_ignore_ascii_case(crate::security::user_role::ROLE_ADMIN)", "server admin branch intact");
+    contains(&automation, "fn bind_decision(is_owner: bool, role: Option<&str>) -> bool", "isolated bind decision seam");
+    contains(&automation, "bind_decision(true, None)", "owner acceptance fixture");
+    contains(&automation, "bind_decision(false, Some(\"admin\"))", "admin acceptance fixture");
+    contains(&automation, "bind_decision(false, Some(\"viewer\"))", "viewer refusal fixture");
     contains(&roles, "pub const ROLE_ADMIN: &str = \"admin\";", "canonical role is admin");
+    contains(&fallback, "fn fallback_lands_on_runs_tab_and_keeps_key_result_context()", "3228 fallback test present");
+    contains(&consent, "fn autotask_consent_contracts_and_bound_selection()", "3372 consent test present");
 }
 
 #[test]
@@ -165,10 +183,24 @@ fn events_replay_refresh_count_and_status_agree() {
 fn goals_run_policy_strict_persisted_modes_and_permissive_conversion() {
     let policy = read("botserver/crates/botanalytics/src/goals/run_policy.rs");
     let tests = read("botserver/crates/botanalytics/src/goals/run_policy_tests.rs");
+    let module = read("botserver/crates/botanalytics/src/goals/mod.rs");
+    let ci = read(".github/workflows/ci.yml");
 
     contains(&policy, "match label {\n            \"real\" => Some(Self::Real),\n            \"demo\" => Some(Self::Demo),\n            _ => None,\n        }", "stored labels stay canonical");
     contains(&policy, "label.trim().to_ascii_lowercase().as_str()", "permissive conversion separate");
-    contains(&tests, "RunMode::parse_label(\" real \"), None", "stale permissive stored expectation removed");
-    contains(&tests, "for label in [\"\", \" REAL \", \" DeMo \", \"production\", \"real-mode\", \"demo \"]", "stored variants rejected");
+    contains(&policy, "pub fn from_label(label: &str) -> Self", "permissive conversion named");
+    contains(&tests, "assert!(!demo_flag(Some(\"0\")));", "demo flag off for unexpected values");
+    contains(&tests, "assert!(demo_flag(Some(\" TRUE \")));", "demo flag accepts normalized truthy value");
+    contains(&tests, "assert_eq!(RunMode::from_label(\" DeMo \"), RunMode::Demo);", "permissive conversion normalizes case and whitespace");
+    contains(&tests, "assert_eq!(RunMode::from_label(\" REAL \"), RunMode::Real);", "permissive real conversion covered");
     contains(&tests, "RunMode::from_label(\"anything-else\"), RunMode::Real", "permissive conversion covered");
+    contains(&tests, "assert_eq!(RunMode::parse_label(\"real\"), Some(RunMode::Real));", "canonical real accepted");
+    contains(&tests, "assert_eq!(RunMode::parse_label(\"demo\"), Some(RunMode::Demo));", "canonical demo accepted");
+    contains(&tests, "for label in [\"\", \"REAL\", \"DEMO\", \" real \", \" DeMo \", \"demo \", \"future\", \"real-mode\"]", "stored variants rejected");
+    contains(&tests, "assert_eq!(RunMode::parse_label(label), None, \"label: {label:?}\");", "rejected variants asserted");
+    assert!(!tests.contains("parse_label(\" real \")"), "stale permissive stored expectation removed");
+    assert!(!tests.contains("parse_label(\" DEMO \")"), "stale uppercase stored expectation removed");
+    contains(&tests, "fn a_program_reports_its_value_as_json_or_a_bare_number()", "JSON parser test included in module");
+    contains(&module, "#[path = \"run_policy_tests.rs\"]\nmod run_policy_tests;", "run policy module wired into botanalytics tests");
+    contains(&ci, "          - botanalytics", "CI unit test matrix includes botanalytics");
 }

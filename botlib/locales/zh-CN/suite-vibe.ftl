@@ -302,3 +302,5 @@ vibe-projects-retry-checkout = 重试检出
 vibe-np-checkout-failed-kept = 项目已保留，但源仓库检出失败：{ $reason }
 vibe-np-shallow-label = 浅克隆（深度 1 — 更大仓库更快）
 vibe-deploy-app-security = 🔐 应用安全
+vibe-run-last-check = 最后检查
+vibe-run-failed-chat = 运行失败：{ $reason }

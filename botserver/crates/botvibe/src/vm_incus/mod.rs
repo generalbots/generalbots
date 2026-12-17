@@ -14,9 +14,11 @@ mod health;
 mod isolation;
 mod isolation_host;
 mod linux;
+mod probe_scripts;
 mod run_deploy;
 mod run_deps;
 mod run_health;
+mod run_readiness;
 mod run_revision;
 mod run_revision_deps;
 mod run_revision_plan;
@@ -33,13 +35,14 @@ use sha2::{Digest, Sha256};
 #[cfg(target_os = "windows")]
 use std::sync::OnceLock;
 
-pub(crate) use health::{checked_run, HEALTH_PROBE_JS, HEALTH_PROBE_SH};
+pub(crate) use health::checked_run;
+pub(crate) use probe_scripts::{HEALTH_PROBE_JS, HEALTH_PROBE_PYTHON, HEALTH_PROBE_SH};
 pub(crate) use run_revision::{prepare_run_files, ActiveRevision, PreparedRunFiles, RunDependencies};
 pub(crate) use web_entry::{
     exec_start_line, exec_start_program_line, is_safe_entry, normalize_rel_dir, resolve_web_entry,
     resolve_web_entry_with_config, resolve_rust_plan, start_command_exec_line,
     validate_manifest_entries, validate_manifest_entries_for, validate_run_config,
-    validate_start_command, workspace_file_present, RunConfig, WebEntry, HEALTH_PROBE_PYTHON,
+    validate_start_command, workspace_file_present, RunConfig, WebEntry,
 };
 
 pub(crate) fn incus_source_path(path: &std::path::Path) -> Result<String, String> {

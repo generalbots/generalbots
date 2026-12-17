@@ -159,11 +159,38 @@ fn due_label(task: &Task) -> String {
     }
 }
 
-fn delivery_key(job: &ReminderJobRow) -> String {
+pub(crate) fn delivery_key(job: &ReminderJobRow) -> String {
     format!(
         "task:{}:r{}:{}:{}:{}",
         job.task_id, job.due_revision, job.recipient_id, job.policy_id, job.stage
     )
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RetryDecision {
+    Retry { next_attempt_at: DateTime<Utc> },
+    Fail,
+}
+
+/// Pure retry/backoff decision shared by the durable worker and the offline
+/// fake-clock regression fixture.
+pub(crate) fn retry_decision(
+    policy: &ReminderPolicy,
+    attempts: i32,
+    permanent: bool,
+    now: DateTime<Utc>,
+) -> RetryDecision {
+    let max_attempts = policy.max_attempts.max(1);
+    if !permanent && attempts < max_attempts {
+        let shift = u32::try_from((attempts - 1).max(0)).unwrap_or(0).min(10);
+        let base = policy.retry_backoff_seconds.max(1);
+        let backoff = base.saturating_mul(1i64 << shift).clamp(1, 86_400);
+        RetryDecision::Retry {
+            next_attempt_at: now + Duration::seconds(backoff),
+        }
+    } else {
+        RetryDecision::Fail
+    }
 }
 
 fn body_key(stage: &str) -> &'static str {
@@ -479,53 +506,51 @@ fn retry_or_fail(
     permanent: bool,
     now: DateTime<Utc>,
 ) -> Result<(), String> {
-    let max_attempts = policy.max_attempts.max(1);
-    if !permanent && job.attempts < max_attempts {
-        let shift = u32::try_from((job.attempts - 1).max(0)).unwrap_or(0).min(10);
-        let base = policy.retry_backoff_seconds.max(1);
-        let backoff = base.saturating_mul(1i64 << shift).clamp(1, 86_400);
-        let next = now + Duration::seconds(backoff);
-        diesel::sql_query(
-            "UPDATE task_reminder_jobs SET status = 'queued', next_attempt_at = $2, \
-               last_error = $3, updated_at = $4, claimed_by = NULL, claimed_at = NULL, \
-               lease_expires_at = NULL WHERE id = $1",
-        )
-        .bind::<SqlUuid, _>(job.id)
-        .bind::<Timestamptz, _>(next)
-        .bind::<Text, _>(error)
-        .bind::<Timestamptz, _>(now)
-        .execute(conn)
-        .map_err(|db| format!("Reminder retry error: {db}"))?;
-        record_event(
-            conn,
-            job.branch_id,
-            job.task_id,
-            None,
-            "delivery_failed",
-            json!({
-                "stage": job.stage,
-                "attempt": job.attempts,
-                "retry_at": next,
-                "error": error,
-                "permanent": false,
-            }),
-        )?;
-        Ok(())
-    } else {
-        set_job_status(conn, job, "failed", Some(error), now)?;
-        record_event(
-            conn,
-            job.branch_id,
-            job.task_id,
-            None,
-            "delivery_failed",
-            json!({
-                "stage": job.stage,
-                "attempt": job.attempts,
-                "error": error,
-                "permanent": true,
-            }),
-        )
+    match retry_decision(policy, job.attempts, permanent, now) {
+        RetryDecision::Retry { next_attempt_at: next } => {
+            diesel::sql_query(
+                "UPDATE task_reminder_jobs SET status = 'queued', next_attempt_at = $2, \
+                   last_error = $3, updated_at = $4, claimed_by = NULL, claimed_at = NULL, \
+                   lease_expires_at = NULL WHERE id = $1",
+            )
+            .bind::<SqlUuid, _>(job.id)
+            .bind::<Timestamptz, _>(next)
+            .bind::<Text, _>(error)
+            .bind::<Timestamptz, _>(now)
+            .execute(conn)
+            .map_err(|db| format!("Reminder retry error: {db}"))?;
+            record_event(
+                conn,
+                job.branch_id,
+                job.task_id,
+                None,
+                "delivery_failed",
+                json!({
+                    "stage": job.stage,
+                    "attempt": job.attempts,
+                    "retry_at": next,
+                    "error": error,
+                    "permanent": false,
+                }),
+            )?;
+            Ok(())
+        }
+        RetryDecision::Fail => {
+            set_job_status(conn, job, "failed", Some(error), now)?;
+            record_event(
+                conn,
+                job.branch_id,
+                job.task_id,
+                None,
+                "delivery_failed",
+                json!({
+                    "stage": job.stage,
+                    "attempt": job.attempts,
+                    "error": error,
+                    "permanent": true,
+                }),
+            )
+        }
     }
 }
 

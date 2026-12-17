@@ -370,3 +370,61 @@ fn autotask_scheduler_does_not_create_human_reminders() {
         "human reminder delivery never reads AutoTask rows",
     );
 }
+
+#[test]
+fn offline_fake_clock_sink_and_durable_fixture_cover_delivery_acceptance() {
+    let lib = repo_file("botserver/crates/bottasks/src/lib.rs");
+    for needle in [
+        "#[cfg(test)]\nmod deadline_delivery_tests;",
+        "#[cfg(test)]\nmod deadline_test_dispatch;",
+        "#[cfg(test)]\nmod deadline_test_support;",
+    ] {
+        contains(&lib, needle, "behavioral reminder fixture modules are wired");
+    }
+    let support = repo_file("botserver/crates/bottasks/src/deadline_test_support.rs");
+    for needle in [
+        "pub(crate) struct FakeClock",
+        "pub(crate) struct VisibleNotification",
+        "pub(crate) fn reconcile(&mut self, now: DateTime<Utc>)",
+        "pub(crate) fn claim(&mut self, worker: &str, now: DateTime<Utc>)",
+    ] {
+        contains(&support, needle, "deterministic reminder fixture");
+    }
+    contains(
+        &support,
+        "Mirrors `FOR UPDATE SKIP LOCKED`",
+        "two-worker claim semantics are modeled in the fixture",
+    );
+    let dispatch = repo_file("botserver/crates/bottasks/src/deadline_test_dispatch.rs");
+    for needle in [
+        "pub(crate) fn dispatch_claimed",
+        "provider_accepted",
+        "reminder_duplicate_suppressed",
+        "invalid_destination",
+        "provider_refused",
+        "grace_not_delivered",
+        "retry_decision(policy, job.attempts, permanent, now)",
+    ] {
+        contains(&dispatch, needle, "fake sink/fault dispatch fixture");
+    }
+    let tests = repo_file("botserver/crates/bottasks/src/deadline_delivery_tests.rs");
+    for needle in [
+        "fn fake_clock_records_advance_at_1600_and_grace_at_1730_without_autotask_reminders()",
+        "fn two_workers_restart_after_provider_acceptance_and_replay_emit_one_notice_per_stage()",
+        "fn just_before_dispatch_changes_suppress_obsolete_notice_and_occurrences_are_distinct()",
+        "fn transient_outage_invalid_destination_and_permanent_refusal_are_truthful()",
+        "assert_eq!(at_1600, utc(2026, 12, 15, 16, 0));",
+        "world.claim(\"worker-b\", at_1600).is_none()",
+        "assert_eq!(grace_at, utc(2026, 12, 15, 16, 30));",
+        "assert_eq!(delivered.delivered_at, Some(third_at));",
+        "assert_eq!(escalation.scheduled_for, utc(2026, 12, 22, 17, 0));",
+    ] {
+        contains(&tests, needle, "offline acceptance regression");
+    }
+    let delivery = repo_file("botserver/crates/bottasks/src/deadline_delivery.rs");
+    contains(
+        &delivery,
+        "pub(crate) fn retry_decision(",
+        "retry backoff decision is shared with the fake-clock fixture",
+    );
+}

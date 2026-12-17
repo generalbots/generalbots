@@ -2,6 +2,12 @@ pub mod deadline;
 pub mod deadline_delivery;
 pub mod deadline_handlers;
 pub mod deadline_store;
+#[cfg(test)]
+mod deadline_delivery_tests;
+#[cfg(test)]
+mod deadline_test_dispatch;
+#[cfg(test)]
+mod deadline_test_support;
 pub mod redistribution_handlers;
 pub mod scheduler;
 pub mod scheduler_exec;

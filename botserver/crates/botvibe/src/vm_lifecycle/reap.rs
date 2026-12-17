@@ -1,9 +1,9 @@
 //! `vm_lifecycle::reap` — split per #1443 (AGENTS.md 450-line rule).
 
 use super::*;
-use super::recovery::vm_operation;
+use super::recovery::{vm_operation, ProviderState};
 
-fn check_vm_reuse(vm: &VmInstance, branch_id: Uuid, requested_tier: Option<&str>) -> Result<(), String> {
+pub(crate) fn check_vm_reuse(vm: &VmInstance, branch_id: Uuid, requested_tier: Option<&str>) -> Result<(), String> {
     if vm.branch_id != branch_id {
         return Err("The existing VM does not belong to this project branch".to_string());
     }
@@ -16,6 +16,39 @@ fn check_vm_reuse(vm: &VmInstance, branch_id: Uuid, requested_tier: Option<&str>
         }
     }
     Ok(())
+}
+
+/// Surfaces an unresolved first-provision cleanup so a failed Run never looks
+/// like a clean, retryable provisioning failure while an owned VM still exists.
+pub(super) fn partial_cleanup_failure(original: &str, cleanup: &str) -> String {
+    format!(
+        "{original} The partial VM cleanup is unresolved: {cleanup}"
+    )
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum IdleReapAction {
+    Skip,
+    Reconcile,
+    Stop,
+}
+
+/// Automatic idle stops apply only to confirmed running, eligible
+/// nonproduction rows. Non-running/missing observations reconcile instead of
+/// stopping, and the failure reason stays intact.
+pub(super) fn idle_reap_action(
+    status: &str,
+    env: &str,
+    idle_eligible: bool,
+    observed: &Result<ProviderState, String>,
+) -> IdleReapAction {
+    if status != "running" || env == "production" || !idle_eligible {
+        return IdleReapAction::Skip;
+    }
+    match observed {
+        Ok(ProviderState::Running) => IdleReapAction::Stop,
+        _ => IdleReapAction::Reconcile,
+    }
 }
 
 /// Containers already reported missing by the prod-VM guard. The guard runs on
@@ -70,6 +103,12 @@ impl VmLifecycle {
         &self.pool
     }
 
+    /// Look up a project VM by its container name so terminal reconnect can
+    /// reconcile the persisted lifecycle state with the provider.
+    pub fn find_by_container(&self, container_name: &str) -> Result<Option<VmInstance>, String> {
+        self.lookup_by_container_name(container_name)
+    }
+
     pub(crate) fn conn(
         &self,
     ) -> Result<
@@ -115,7 +154,7 @@ impl VmLifecycle {
         require_requested_tier: bool,
     ) -> Result<VmInstance, String> {
         let (env, tier) = Self::validate(req)?;
-        let _operation = vm_operation(project_id, &env)?;
+        let _operation = vm_operation(&self.pool, project_id, &env)?;
         // #2648 — the container name embeds the tenant tag, so two branches
         // with an identically named project provision distinct instances.
         let container = Self::container_name(project_name, &env, req.runner_enabled, branch_id);
@@ -199,25 +238,23 @@ impl VmLifecycle {
             }
         })();
         if let Err(e) = result {
-            self.set_failed(&inst.id, &e)?;
+            let mut failure = e;
             if !existed_before {
-                match self.linux_exists(&inst.container_name) {
-                    Ok(true) => {
-                        if let Err(cleanup) = self.linux_delete(&inst.container_name) {
-                            log::warn!(
-                                "Vibe provision: remove partial VM {} failed: {cleanup}",
-                                inst.container_name
-                            );
-                        }
-                    }
-                    Ok(false) => {}
-                    Err(cleanup) => log::warn!(
-                        "Vibe provision: inspect partial VM {} failed: {cleanup}",
+                let cleanup = match self.linux_exists(&inst.container_name) {
+                    Ok(true) => self.linux_delete(&inst.container_name),
+                    Ok(false) => Ok(()),
+                    Err(cleanup) => Err(cleanup),
+                };
+                if let Err(cleanup) = cleanup {
+                    failure = partial_cleanup_failure(&failure, &cleanup);
+                    log::error!(
+                        "Vibe provision: unresolved cleanup for {}: {cleanup}",
                         inst.container_name
-                    ),
+                    );
                 }
             }
-            return Err(e);
+            self.set_failed(&inst.id, &failure)?;
+            return Err(failure);
         }
         self.set_status(&inst.id, "running")?;
         self.lookup(&project_id, &env)
@@ -238,7 +275,7 @@ impl VmLifecycle {
             if vm.env != "production" {
                 continue;
             }
-            let Ok(_operation) = vm_operation(vm.project_id, &vm.env) else {
+            let Ok(_operation) = vm_operation(&self.pool, vm.project_id, &vm.env) else {
                 continue;
             };
             let vm = match self.lookup_by_id(&vm.id) {
@@ -361,7 +398,7 @@ impl VmLifecycle {
             if vm.status != "running" || vm.env == "production" {
                 continue;
             }
-            let Ok(_operation) = vm_operation(vm.project_id, &vm.env) else {
+            let Ok(_operation) = vm_operation(&self.pool, vm.project_id, &vm.env) else {
                 continue;
             };
             let current = match self.lookup_by_id(&vm.id) {
@@ -378,15 +415,19 @@ impl VmLifecycle {
                 continue;
             };
             let observed = self.provider_state(&vm.container_name);
-            if !matches!(observed, Ok(super::recovery::ProviderState::Running)) {
-                if let Err(error) = self.reconcile_snapshot(current, observed) {
-                    log::warn!("Vibe reaper: could not reconcile VM {}: {error}", vm.id);
+            match idle_reap_action(&current.status, &current.env, true, &observed) {
+                IdleReapAction::Stop => match self.stop_observed(current) {
+                    Ok(_) => reaped.push(format!("{} (idle, stopped)", vm.container_name)),
+                    Err(e) => {
+                        log::error!("Vibe reaper: idle-stop {} failed: {e}", vm.container_name)
+                    }
+                },
+                IdleReapAction::Reconcile => {
+                    if let Err(error) = self.reconcile_snapshot(current, observed) {
+                        log::warn!("Vibe reaper: could not reconcile VM {}: {error}", vm.id);
+                    }
                 }
-                continue;
-            }
-            match self.stop_observed(current) {
-                Ok(_) => reaped.push(format!("{} (idle, stopped)", vm.container_name)),
-                Err(e) => log::error!("Vibe reaper: idle-stop {} failed: {e}", vm.container_name),
+                IdleReapAction::Skip => {}
             }
         }
         Ok(reaped)

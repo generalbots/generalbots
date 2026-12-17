@@ -90,4 +90,147 @@ mod tests {
         assert!(!Activity { stopping: true, ..idle }.is_idle(elapsed, budget));
         assert!(!Activity { last: elapsed - Duration::from_secs(1), ..idle }.is_idle(elapsed, budget));
     }
+
+    #[test]
+    fn fake_clock_reap_stops_only_confirmed_idle_development_instance_once() {
+        use super::super::recovery::ProviderState;
+        use super::super::reap::{idle_reap_action, IdleReapAction};
+
+        struct FakeClock {
+            start: Instant,
+            now_secs: u64,
+        }
+        impl FakeClock {
+            fn now(&self) -> Instant {
+                self.start + Duration::from_secs(self.now_secs)
+            }
+            fn at(&self, secs: u64) -> Instant {
+                self.start + Duration::from_secs(secs)
+            }
+        }
+        struct ScenarioRow {
+            name: &'static str,
+            status: &'static str,
+            env: &'static str,
+            last_secs: u64,
+            active: usize,
+            observed: Result<ProviderState, String>,
+        }
+        #[derive(Default)]
+        struct RecordingStop {
+            calls: Vec<&'static str>,
+        }
+        impl RecordingStop {
+            fn record(&mut self, name: &'static str) {
+                self.calls.push(name);
+            }
+        }
+
+        let clock = FakeClock {
+            start: Instant::now(),
+            now_secs: 600,
+        };
+        let budget = Duration::from_secs(300);
+        let mut rows = vec![
+            ScenarioRow {
+                name: "activity-just-before-sweep",
+                status: "running",
+                env: "development",
+                last_secs: 599,
+                active: 0,
+                observed: Ok(ProviderState::Running),
+            },
+            ScenarioRow {
+                name: "long-running-command",
+                status: "running",
+                env: "development",
+                last_secs: 120,
+                active: 1,
+                observed: Ok(ProviderState::Running),
+            },
+            ScenarioRow {
+                name: "truly-idle-dev",
+                status: "running",
+                env: "development",
+                last_secs: 0,
+                active: 0,
+                observed: Ok(ProviderState::Running),
+            },
+            ScenarioRow {
+                name: "failed-provision",
+                status: "failed",
+                env: "development",
+                last_secs: 0,
+                active: 0,
+                observed: Ok(ProviderState::Missing),
+            },
+            ScenarioRow {
+                name: "already-stopped",
+                status: "stopped",
+                env: "development",
+                last_secs: 0,
+                active: 0,
+                observed: Ok(ProviderState::Stopped),
+            },
+            ScenarioRow {
+                name: "production-instance",
+                status: "running",
+                env: "production",
+                last_secs: 0,
+                active: 0,
+                observed: Ok(ProviderState::Running),
+            },
+            ScenarioRow {
+                name: "late-restart",
+                status: "running",
+                env: "development",
+                last_secs: 595,
+                active: 0,
+                observed: Ok(ProviderState::Running),
+            },
+            ScenarioRow {
+                name: "missing-runtime",
+                status: "running",
+                env: "development",
+                last_secs: 0,
+                active: 0,
+                observed: Ok(ProviderState::Missing),
+            },
+        ];
+        let mut stops = RecordingStop::default();
+        for _sweep in 0..2 {
+            for row in rows.iter_mut() {
+                let activity = Activity {
+                    last: clock.at(row.last_secs),
+                    active: row.active,
+                    stopping: false,
+                };
+                let idle_eligible = activity.is_idle(clock.now(), budget);
+                match idle_reap_action(row.status, row.env, idle_eligible, &row.observed) {
+                    IdleReapAction::Stop => {
+                        stops.record(row.name);
+                        row.status = "stopped";
+                    }
+                    IdleReapAction::Reconcile => row.status = "missing",
+                    IdleReapAction::Skip => {}
+                }
+            }
+        }
+        assert_eq!(stops.calls, vec!["truly-idle-dev"]);
+        let failed = rows
+            .iter()
+            .find(|row| row.name == "failed-provision")
+            .expect("failed row");
+        assert_eq!(failed.status, "failed");
+        let production = rows
+            .iter()
+            .find(|row| row.name == "production-instance")
+            .expect("production row");
+        assert_eq!(production.status, "running");
+        let idle = rows
+            .iter()
+            .find(|row| row.name == "truly-idle-dev")
+            .expect("idle row");
+        assert_eq!(idle.status, "stopped");
+    }
 }

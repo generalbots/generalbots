@@ -12,11 +12,20 @@ mod llm_run;
 mod llm_tool_calls;
 mod metering;
 mod parsing;
+#[cfg(test)]
+mod model_fixture;
 mod read_progress;
+#[cfg(test)]
+mod read_progress_tests;
 mod run_loop;
+#[cfg(test)]
+mod budget_tests;
 #[cfg(test)]
 mod tests;
 mod verification;
+mod verification_checks;
+#[cfg(test)]
+mod verification_tests;
 
 use crate::permissions::{PermissionEngine, PermissionEngineRef};
 use crate::prompt_manager::VibePromptManager;
@@ -53,4 +62,11 @@ pub(crate) use parsing::{
 pub(crate) use run_loop::{truncate, DEFAULT_MAX_STEPS};
 #[cfg(target_os = "windows")]
 pub(crate) use verification::path_requires_repair;
-pub(crate) use verification::{ToolStep, VerifyFailure, MAX_VERIFY_FAILURES};
+pub(crate) use verification::{
+    evaluate_verification, last_verdict, review_action, CheckOutcome, ModelReviewOutcome,
+    ReviewAction, ToolStep, VerificationCheck, VerificationReport, VerifyFailure,
+    MAX_VERIFY_FAILURES,
+};
+pub(crate) use verification_checks::{
+    collect_verification_evidence, finalize_report, workspace_verification_fingerprint,
+};

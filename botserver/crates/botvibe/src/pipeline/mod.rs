@@ -9,6 +9,10 @@
 //! silent success.
 
 mod nodes;
+#[cfg(test)]
+mod no_tests_fixture;
+#[cfg(test)]
+mod no_tests_tests;
 mod runner;
 #[cfg(test)]
 mod tests;

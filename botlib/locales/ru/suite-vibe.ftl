@@ -307,3 +307,5 @@ vibe-projects-retry-checkout = Повторить получение репоз�
 vibe-np-checkout-failed-kept = Проект сохранён, но не удалось получить исходный репозиторий: { $reason }
 vibe-np-shallow-label = Поверхностное клонирование (глубина 1 — быстрее для больших репозиториев)
 vibe-deploy-app-security = 🔐 БЕЗОПАСНОСТЬ ПРИЛОЖЕНИЯ
+vibe-run-last-check = Последняя проверка
+vibe-run-failed-chat = Запуск не удался: { $reason }

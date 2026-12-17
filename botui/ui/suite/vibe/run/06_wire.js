@@ -407,6 +407,7 @@
     };
 
     var _playFallback = typeof playRun === "function" ? playRun : pauseRun;
+    var _retryFallback = typeof retryRun === "function" ? retryRun : _playFallback;
     var _deployFallback = typeof deployRun === "function" ? deployRun : pauseRun;
     window.VibeRun = {
         start: typeof start === "function" ? start : function () {
@@ -416,12 +417,14 @@
         onProgress: typeof onProgress === "function" ? onProgress : function () {},
         preview: typeof previewProject === "function" ? previewProject : function () {},
         play: _playFallback,
+        retry: _retryFallback,
         deploy: _deployFallback,
         pause: pauseRun,
         stop: runStop
     };
     window.VibeTransport = {
         play: window.VibeRun.play,
+        retry: window.VibeRun.retry,
         deploy: window.VibeRun.deploy,
         pause: pauseRun,
         stop: runStop,

@@ -254,7 +254,7 @@ impl VmLifecycle {
 
     pub fn stop(&self, vm_id: Uuid) -> Result<VmInstance, String> {
         let inst = self.lookup_by_id(&vm_id)?;
-        let _operation = vm_operation(inst.project_id, &inst.env)?;
+        let _operation = vm_operation(&self.pool, inst.project_id, &inst.env)?;
         let inst = self.lookup_by_id(&vm_id)?;
         self.stop_observed(inst)
     }
@@ -302,7 +302,7 @@ impl VmLifecycle {
 
     pub fn sync_status(&self, vm_id: Uuid) -> Result<VmInstance, String> {
         let inst = self.lookup_by_id(&vm_id)?;
-        let _operation = vm_operation(inst.project_id, &inst.env)?;
+        let _operation = vm_operation(&self.pool, inst.project_id, &inst.env)?;
         let vm = self.lookup_by_id(&vm_id)?;
         let observed = self.provider_state(&vm.container_name);
         self.reconcile_snapshot(vm, observed)

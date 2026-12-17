@@ -340,11 +340,22 @@ pub(crate) fn deploy_app_handler(
 
 pub struct VibeToolExecutor {
     pub(crate) registry: Arc<ToolRegistry>,
+    #[cfg(test)]
+    pub(crate) missing_result_tools: Arc<tokio::sync::RwLock<std::collections::HashSet<String>>>,
 }
 
 impl VibeToolExecutor {
     pub fn new(registry: Arc<ToolRegistry>) -> Self {
-        Self { registry }
+        Self {
+            registry,
+            #[cfg(test)]
+            missing_result_tools: Arc::new(tokio::sync::RwLock::new(std::collections::HashSet::new())),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn simulate_missing_result(&self, tool_name: &str) {
+        self.missing_result_tools.write().await.insert(tool_name.to_string());
     }
 
     pub async fn execute(
@@ -413,6 +424,11 @@ impl VibeToolExecutor {
             }
         };
 
+        #[cfg(test)]
+        if self.missing_result_tools.read().await.contains(&tool_call.tool_name) {
+            tool_call.result = None;
+            return Ok(());
+        }
         let latency = start.elapsed().as_millis() as u64;
         tool_call.result = Some(VibeToolResult {
             latency_ms: latency,

@@ -146,10 +146,15 @@ pub(crate) fn apply_event_summary(response: &mut GetRunResponse, events: &[VibeT
                 let last_success = last.event_type == VibeTelemetryEventType::ToolCallCompleted
                     && last.success;
                 response.last_tool_success = Some(last_success);
+                let last_tool_label = last.tool_name.clone().unwrap_or_else(|| "tool".to_string());
                 if last_success {
                     response.last_tool_error = None;
                     if let Some(summary) = last.metadata.get("result_summary") {
                         response.last_result_summary = Some(summary.clone());
+                        response.last_useful_check = Some(format!(
+                            "{last_tool_label}: {}",
+                            truncate_chars(summary, 160)
+                        ));
                     }
                 } else {
                     response.last_tool_error = last
@@ -161,6 +166,14 @@ pub(crate) fn apply_event_summary(response: &mut GetRunResponse, events: &[VibeT
                                 format!("tool '{name}' reported failure without a diagnostic")
                             })
                         });
+                    let error_text = response
+                        .last_tool_error
+                        .clone()
+                        .unwrap_or_else(|| "reported failure".to_string());
+                    response.last_useful_check = Some(format!(
+                        "{last_tool_label}: {}",
+                        truncate_chars(&error_text, 160)
+                    ));
                     response.last_result_summary = None;
                 }
             }

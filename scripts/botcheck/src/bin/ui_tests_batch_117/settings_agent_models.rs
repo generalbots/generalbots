@@ -161,7 +161,7 @@ fn agent_models_no_account_explains_and_never_writes() {
     let module = read(&format!("{SETTINGS}/settings-ai-agent-models.js"));
     let accounts = read(&format!("{SETTINGS}/settings-ai-accounts.js"));
     require_text(&accounts, "default: return t(\"settings-ai-status-off\", \"Not connected\");", "unlinked status label");
-    require_text(&accounts, "var CLI_PROVIDERS = [\"claude-code\", \"codex-cli\", \"antigravity\"];", "CLI model-list providers");
+    require_text(&accounts, "var CLI_PROVIDERS = [\"claude-code\", \"codex-cli\", \"antigravity\", \"free\"];", "CLI model-list providers");
     require_text(&accounts, "(hasModelList(provider) ? '<div data-ai-models=\"' + escapeHtml(provider) + '\"></div>' : \"\") +", "model box exists for provider");
     require_text(&accounts, "data-ai-connect=\"' + escapeHtml(provider) + '\"' + (linked ? \" hidden\" : \"\")", "connect action on card");
     let body_html = between(&module, "function bodyHtml(state, provider)", "function shell(node, provider)", "bodyHtml");

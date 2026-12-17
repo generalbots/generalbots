@@ -11,6 +11,9 @@ mod api_db;
 #[path = "support/issue_4459_deploy.rs"]
 mod deploy;
 
+#[path = "support/issue_4459_regressions.rs"]
+mod regressions;
+
 use rquickjs::{Context, Runtime};
 use serde_json::Value;
 use std::fs;
@@ -25,6 +28,10 @@ const DEPLOY_ACTIONS_JS: &str =
     include_str!("../../../botui/ui/suite/vibe/dialog-deploy/03_actions.js");
 const CANVAS_LOAD_JS: &str = include_str!("../../../botui/ui/suite/vibe/canvas/04_load_save_init.js");
 const CANVAS_CHAT_JS: &str = include_str!("../../../botui/ui/suite/vibe/canvas/05_chat_llm.js");
+const RUN_STATE_JS: &str = include_str!("../../../botui/ui/suite/vibe/run/01_state.js");
+const RUN_RENDER_JS: &str = include_str!("../../../botui/ui/suite/vibe/run/02_render.js");
+const RUN_POLLING_JS: &str = include_str!("../../../botui/ui/suite/vibe/run/03_polling.js");
+const RUN_TRANSPORT_JS: &str = include_str!("../../../botui/ui/suite/vibe/run/04_transport.js");
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -79,6 +86,14 @@ fn failures(result: &Value) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+fn run_quickjs_owned(harness: &str, sources: &[(String, String)], scenario: &str) -> Value {
+    let pairs: Vec<(&str, &str)> = sources
+        .iter()
+        .map(|(name, source)| (name.as_str(), source.as_str()))
+        .collect();
+    run_quickjs(harness, &pairs, scenario)
 }
 
 #[test]
@@ -196,4 +211,47 @@ fn source_contract_runner_selects_issue_before_reading_fixtures() {
             "contract runner missing {needle:?}"
         );
     }
+}
+
+#[test]
+fn pre_fix_failed_command_is_displayed_as_done_before_the_fix() {
+    let fixed: Vec<(String, String)> = [
+        ("01_state.js", RUN_STATE_JS),
+        ("02_render.js", RUN_RENDER_JS),
+        ("03_polling.js", RUN_POLLING_JS),
+        ("04_transport.js", RUN_TRANSPORT_JS),
+    ]
+    .iter()
+    .map(|(name, source)| ((*name).to_string(), (*source).to_string()))
+    .collect();
+    let green = run_quickjs_owned(
+        regressions::RUN_DOM_HARNESS,
+        &fixed,
+        regressions::FAILED_COMMAND_SCENARIO_JS,
+    );
+    let green_bad = failures(&green);
+    assert!(
+        green_bad.is_empty(),
+        "current failed command status failures: {green_bad:?}"
+    );
+    let prefix: Vec<(String, String)> = ["01_state.js", "02_render.js", "03_polling.js", "04_transport.js"]
+        .iter()
+        .map(|name| {
+            let path = format!(
+                "scripts/botcheck/tests/fixtures/issue_4459/pre_fix_failed_command/{name}"
+            );
+            ((*name).to_string(), read(&path))
+        })
+        .collect();
+    let red = run_quickjs_owned(
+        regressions::RUN_DOM_HARNESS,
+        &prefix,
+        regressions::FAILED_COMMAND_SCENARIO_JS,
+    );
+    let bad = failures(&red);
+    assert!(
+        bad.iter()
+            .any(|label| label == "failed task is failed, never done"),
+        "pre-fix failed command must render as done: {bad:?}"
+    );
 }

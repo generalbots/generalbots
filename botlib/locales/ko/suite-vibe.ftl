@@ -307,3 +307,5 @@ vibe-projects-retry-checkout = 체크아웃 다시 시도
 vibe-np-checkout-failed-kept = 프로젝트는 유지되었지만 소스 체크아웃에 실패했습니다: { $reason }
 vibe-np-shallow-label = 얕은 클론(깊이 1 — 대규모 저장소에 더 빠름)
 vibe-deploy-app-security = 🔐 앱 보안
+vibe-run-last-check = 마지막 확인
+vibe-run-failed-chat = 실행 실패: { $reason }

@@ -111,7 +111,7 @@ fn unlinked_preview_is_visible_read_only_and_explained() {
 fn connecting_accounts_are_read_only_and_never_write() {
     let module = read(&format!("{SETTINGS}/settings-ai-agent-models.js"));
     let accounts = read(&format!("{SETTINGS}/settings-ai-accounts.js"));
-    require_text(&accounts, "var CLI_PROVIDERS = [\"claude-code\", \"codex-cli\", \"antigravity\"];", "both agents expose catalogues");
+    require_text(&accounts, "var CLI_PROVIDERS = [\"claude-code\", \"codex-cli\", \"antigravity\", \"free\"];", "both agents expose catalogues");
     require_text(&accounts, "modelPanels.mount(account.provider, account.status);", "both catalogues are mounted");
     require_text(&module, "return state.status === \"linked\";", "only linked status is writable");
     require_text(&module, "var locked = readOnly ? ' disabled aria-disabled=\"true\"' : \"\";", "connecting switches disabled");

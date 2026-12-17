@@ -12,6 +12,11 @@
 use log::{info, warn};
 use std::time::Duration;
 
+#[path = "scaffold_decision.rs"]
+mod decision;
+
+use decision::{starter_decision, StarterDecision};
+
 /// Upper bounds for LLM-produced starters (a scaffold is a starting point,
 /// not a full app — small keeps it reviewable and fast).
 const MAX_SCAFFOLD_FILES: usize = 12;
@@ -94,11 +99,9 @@ async fn scaffold_with_settings(
     if workspace_has_files(key)? {
         return Ok(ScaffoldSource::Existing);
     }
-    let is_bot = project_type.eq_ignore_ascii_case("bot");
-    let brief = description.map(str::trim).filter(|brief| !brief.is_empty());
-    if !is_bot && brief.is_some() {
+    if starter_decision(project_type, description) == StarterDecision::Llm {
         if let Some(files) =
-            llm_scaffold(project_name, project_type, framework, brief, settings).await
+            llm_scaffold(project_name, project_type, framework, description, settings).await
         {
             match write_files(key, &files) {
                 Ok(()) => {
@@ -347,6 +350,23 @@ mod tests {
         assert!(vibe_owns_workspace(""));
         assert!(!vibe_owns_workspace("github"));
         assert!(!vibe_owns_workspace("import"));
+    }
+
+    #[test]
+    fn starter_decision_skips_llm_for_blank_briefs_and_bots() {
+        assert_eq!(starter_decision("apps", None), StarterDecision::Template);
+        assert_eq!(
+            starter_decision("apps", Some("   \n\t ")),
+            StarterDecision::Template
+        );
+        assert_eq!(
+            starter_decision("website", Some("build a shop")),
+            StarterDecision::Llm
+        );
+        assert_eq!(
+            starter_decision("bot", Some("support assistant")),
+            StarterDecision::Template
+        );
     }
 
     #[tokio::test]

@@ -99,6 +99,14 @@ impl AgentLoop {
         if self.budget_exceeded(run).await {
             return Err(LlmCallError::BudgetReached);
         }
+        #[cfg(test)]
+        if let Some(content) = self.next_scripted_completion() {
+            return Ok(LlmCompletion {
+                content,
+                usage: None,
+                model: None,
+            });
+        }
         let mut prompt = self.prompt_manager.compose_prompt(context, user_message);
         // #1446 G7 — capabilities reach the LLM as text too: the tool
         // schemas below are already filtered by use case, and the prompt

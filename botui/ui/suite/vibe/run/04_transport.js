@@ -292,6 +292,28 @@
         });
     }
 
+    function retryRun() {
+        state.paused = false;
+        var current = state.run;
+        var canRetry = state.runId && current &&
+            (current.state === "failed" || current.state === "cancelled");
+        if (!canRetry) return playRun();
+        return api("/api/vibe/run/" + encodeURIComponent(state.runId) + "/retry", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}"
+        }).then(function (data) {
+            if (data && data.success && data.run_id) {
+                runFocus(data.run_id);
+                if (window.VibeWindows && typeof window.VibeWindows.openRunDock === "function") {
+                    window.VibeWindows.openRunDock();
+                }
+                return { ok: true, run_id: data.run_id };
+            }
+            return playRun();
+        }).catch(function () { return playRun(); });
+    }
+
     function deployRun() {
         if (typeof hasActiveRun === "function" && hasActiveRun()) {
             var activeMsg = vibeT("vibe-run-run-in-progress",

@@ -176,7 +176,7 @@ impl VmLifecycle {
             Some(inst) => inst,
             None => {
                 if let Some(job) = self.lookup_cleanup_job(vm_id)? {
-                    let _operation = vm_operation(job.project_id, &job.env).map_err(|error| {
+                    let _operation = vm_operation(&self.pool, job.project_id, &job.env).map_err(|error| {
                         format!(
                             "VM cleanup pending at {}: {error}",
                             VmCleanupPhase::Check.as_str()
@@ -188,7 +188,7 @@ impl VmLifecycle {
                 return Err(format!("vm lookup: VM {vm_id} not found"));
             }
         };
-        let _operation = vm_operation(inst.project_id, &inst.env).map_err(|error| {
+        let _operation = vm_operation(&self.pool, inst.project_id, &inst.env).map_err(|error| {
             format!(
                 "VM cleanup pending at {}: {error}",
                 VmCleanupPhase::Check.as_str()
@@ -255,7 +255,7 @@ impl VmLifecycle {
         let mut seen = HashSet::new();
         for job in self.query_cleanup_jobs(Some(project_id))? {
             seen.insert(job.vm_id);
-            let Ok(_operation) = vm_operation(job.project_id, &job.env) else {
+            let Ok(_operation) = vm_operation(&self.pool, job.project_id, &job.env) else {
                 report.pending.push(VmCleanupFailure {
                     vm_id: job.vm_id,
                     container_name: job.container_name.clone(),
@@ -285,7 +285,7 @@ impl VmLifecycle {
             if seen.contains(&vm.id) {
                 continue;
             }
-            let _operation = match vm_operation(vm.project_id, &vm.env) {
+            let _operation = match vm_operation(&self.pool, vm.project_id, &vm.env) {
                 Ok(guard) => guard,
                 Err(error) => {
                     report.pending.push(VmCleanupFailure {
@@ -363,7 +363,7 @@ impl VmLifecycle {
         let jobs = self.query_cleanup_jobs(None)?;
         let mut cleaned = Vec::new();
         for job in jobs {
-            let Ok(_operation) = vm_operation(job.project_id, &job.env) else {
+            let Ok(_operation) = vm_operation(&self.pool, job.project_id, &job.env) else {
                 continue;
             };
             let target = CleanupTarget::from_job(&job);

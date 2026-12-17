@@ -89,7 +89,8 @@ impl AgentLoop {
 
         let mut empty_parse_rounds: u32 = 0;
         let mut verify_failures: u32 = 0;
-        let mut review_failure = None;
+        let mut review_failure: Option<String> = None;
+        let mut last_review_fingerprint: Option<String> = None;
         let mut read_progress = super::read_progress::ReadProgress::default();
         for step in 0..max_steps {
             if self.refresh_cancellation(run).await {
@@ -217,7 +218,7 @@ impl AgentLoop {
                     run.final_response = Some(llm_response.clone());
                     context.add_assistant_message(llm_response);
                     self.finish_truthfully(
-                        run, "Agent finished — no more tool calls", review_failure,
+                        run, "Agent finished — no more tool calls", review_failure.as_deref(),
                     ).await;
                     return;
                 }
@@ -316,6 +317,21 @@ impl AgentLoop {
                 if self.refresh_cancellation(run).await {
                     return;
                 }
+                // #4467 — never pay for the same review against an unchanged
+                // workspace after a failed verification; stop with the last
+                // failure reason instead of repeating identical work.
+                let fingerprint = workspace_verification_fingerprint(run);
+                if verify_failures > 0
+                    && last_review_fingerprint.as_deref() == Some(fingerprint.as_str())
+                {
+                    let reason = format!(
+                        "{} Workspace unchanged since the previous review; stopped repeating the same work.",
+                        review_failure.clone().unwrap_or_default()
+                    );
+                    review_failure = Some(reason.clone());
+                    self.finish_truthfully(run, "Agent finished", Some(&reason)).await;
+                    return;
+                }
                 // #4515 — never start the paid self-verification after the cap
                 // is reached; produced files stay in the workspace.
                 if self.budget_exceeded(run).await {
@@ -356,24 +372,39 @@ impl AgentLoop {
                         return;
                     }
                     Err(VerifyFailure::Reason(reason)) => {
-                        review_failure = Some(reason);
+                        last_review_fingerprint = Some(fingerprint.clone());
                         verify_failures += 1;
-                        self.broadcast_event(run, "verifying", reason, progress);
-                        context.add_user_message(
-                            format!("{reason} Use the last tool result to address the issue. Keep earlier work.")
-                        );
+                        let action = review_action(verify_failures, false);
+                        let message = match action {
+                            ReviewAction::StopLimit => format!(
+                                "{reason} Stopped after {verify_failures} verification failures."
+                            ),
+                            _ => reason.clone(),
+                        };
+                        review_failure = Some(message.clone());
+                        self.broadcast_event(run, "verifying", &message, progress);
                         if self.budget_exceeded(run).await {
                             self.finish_budget_reached(
                                 run,
                                 "remaining agent steps after workspace review",
-                                Some(reason),
+                                Some(&message),
                             )
                             .await;
                             return;
                         }
-                        if verify_failures >= MAX_VERIFY_FAILURES {
-                            self.finish_truthfully(run, "Agent finished", review_failure).await;
-                            return;
+                        match action {
+                            ReviewAction::StopUnchanged | ReviewAction::StopLimit => {
+                                self.finish_truthfully(
+                                    run, "Agent finished", review_failure.as_deref(),
+                                )
+                                .await;
+                                return;
+                            }
+                            ReviewAction::Retry => {
+                                context.add_user_message(
+                                    format!("{reason} Use the last tool result to address the issue. Keep earlier work.")
+                                );
+                            }
                         }
                     }
                 }
@@ -387,7 +418,7 @@ impl AgentLoop {
                 self.finish_truthfully(
                     run,
                     "Tool-call limit reached — run finished with the work produced so far",
-                    review_failure,
+                    review_failure.as_deref(),
                 )
                 .await;
                 return;
@@ -407,7 +438,7 @@ impl AgentLoop {
 
         if run.state == VibeRunState::Running {
             self.finish_truthfully(
-                run, "Max steps reached — loop completed", review_failure,
+                run, "Max steps reached — loop completed", review_failure.as_deref(),
             ).await;
         }
     }

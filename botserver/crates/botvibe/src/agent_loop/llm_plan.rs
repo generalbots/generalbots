@@ -70,6 +70,10 @@ impl AgentLoop {
         context: &mut crate::types::VibeContext,
         cost_fallback_per_1m: f64,
     ) -> Result<(), LlmCallError> {
+        #[cfg(test)]
+        if self.has_scripted_completions() {
+            return Ok(());
+        }
         if self.budget_exceeded(run).await {
             return Err(LlmCallError::BudgetReached);
         }

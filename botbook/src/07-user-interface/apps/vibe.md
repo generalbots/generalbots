@@ -34,7 +34,15 @@ mirrors the current run card and last runner-log lines.
 Switching projects during a slow run keeps that run's output with its own
 project: the run archive snapshots the run card and events before the switch and
 restores them when the project is selected again. A failed or cancelled run
-shows an inline recovery bar offering **Retry** and **Open log**.
+shows an inline recovery bar offering **Retry** and **Open log**. **Retry**
+calls `POST /api/vibe/run/:run_id/retry`: the earlier run and its results stay
+intact, the child run keeps the configured tool-call limit and budget
+unchanged, and it starts without automatically replaying side-effectful calls.
+
+When a run stops because its configured tool-call limit leaves a requested call
+unexecuted, it ends as `failed` with the limit and skipped tool names in the
+error/terminal API, event stream and durable record; produced files remain in
+the workspace and no completion event is emitted.
 
 ---
 

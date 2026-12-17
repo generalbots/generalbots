@@ -399,6 +399,22 @@ mod tests {
         assert_eq!(authorize_tenant(true, None, BUCKET), Ok(()));
     }
 
+    #[tokio::test]
+    async fn generated_app_discovery_document_stays_available() {
+        use axum::response::IntoResponse;
+
+        let response = super::info().await.into_response();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), 4096)
+            .await
+            .expect("info response body");
+        let value: serde_json::Value =
+            serde_json::from_slice(&bytes).expect("info response json");
+        assert_eq!(value["name"], "gb-generated-apps");
+        assert_eq!(value["endpoint"], "/api/mcp/apps");
+        assert_eq!(value["resources"], "ui://generated/{hash}");
+    }
+
     #[test]
     fn access_error_status_codes_are_fail_closed() {
         assert_eq!(

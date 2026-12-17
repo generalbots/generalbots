@@ -138,6 +138,7 @@ pub(crate) async fn create_run(
         project_id,
         project_name: project_name.clone(),
         pipeline_mode: req.pipeline_mode.clone(),
+        retry_of: None,
     };
 
     let intent = match (project_name.as_deref(), req.intent.as_str()) {

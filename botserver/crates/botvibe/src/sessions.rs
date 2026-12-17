@@ -403,6 +403,7 @@ async fn resume_session(
             .run
             .as_ref()
             .and_then(|r| r.config.pipeline_mode.clone()),
+        retry_of: None,
     };
 
     let mut run = VibeRun::new(

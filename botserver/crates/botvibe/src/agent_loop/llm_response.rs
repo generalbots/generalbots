@@ -51,6 +51,13 @@ impl AgentLoop {
         if self.budget_exceeded(run).await {
             return Err(LlmCallError::BudgetReached);
         }
+        #[cfg(test)]
+        if let Some(content) = self.next_scripted_completion() {
+            return Ok(PlainLlmCall {
+                content: Ok(content),
+                usage: None,
+            });
+        }
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(LLM_REQUEST_TIMEOUT_SECS))
             .user_agent(LLM_USER_AGENT)
@@ -176,11 +183,7 @@ impl AgentLoop {
     /// respected (and vice versa). Returns `None` when no explicit verdict token
     /// is present.
     pub(crate) fn last_verdict(response: &str) -> Option<bool> {
-        match response.trim() {
-            "VERIFIED" => Some(true),
-            "FAILED" => Some(false),
-            _ => None,
-        }
+        super::verification::last_verdict(response)
     }
 
     pub(crate) fn parse_tool_calls(&self, llm_response: &str) -> Vec<ExtractedToolCall> {
@@ -270,6 +273,7 @@ impl AgentLoop {
         cost_fallback_per_1m: f64,
     ) -> Result<(), VerifyFailure> {
         let question = "Review the latest tool results for the requested change. Reply exactly VERIFIED or FAILED. A review of tool results is not a test execution.";
+        let evidence = collect_verification_evidence(run, self.state.as_ref()).await;
         let (model, api_key, api_url) = self.resolve_llm(run);
         let system = self.prompt_manager.system_prompt_for(run.use_case, &run.config.lang);
         let prompt = self.prompt_manager.compose_prompt(context, question);
@@ -282,6 +286,7 @@ impl AgentLoop {
             Err(LlmCallError::BudgetReached) => return Err(VerifyFailure::BudgetReached),
             Err(LlmCallError::Failed(error)) => {
                 let latency = started.elapsed().as_millis() as u64;
+                let outcome = ModelReviewOutcome::from_error(&error);
                 warn!("Vibe run {} could not complete model review: {error}", run.run_id);
                 self.record_llm_usage(
                     run,
@@ -292,12 +297,15 @@ impl AgentLoop {
                     latency,
                     false,
                     Some(error),
-                    &[("outcome", "provider_failure")],
+                    &[
+                        ("outcome", "provider_failure"),
+                        ("verdict", outcome.verdict_label()),
+                        ("verification", "true"),
+                    ],
                 )
                 .await;
-                return Err(VerifyFailure::Reason(
-                    "The model could not review the latest workspace change.",
-                ));
+                let report = finalize_report(evidence, outcome);
+                return Err(VerifyFailure::Reason(report.failure_reason()));
             }
         };
         let latency = started.elapsed().as_millis() as u64;
@@ -305,11 +313,8 @@ impl AgentLoop {
         match plain.content {
             Ok(response) => {
                 let verdict = Self::last_verdict(&response);
-                let verdict_label = match verdict {
-                    Some(true) => "verified",
-                    Some(false) => "rejected",
-                    None => "inconclusive",
-                };
+                let outcome = ModelReviewOutcome::from_verdict(verdict);
+                let verdict_label = outcome.verdict_label();
                 self.record_llm_usage(
                     run,
                     &model,
@@ -319,20 +324,25 @@ impl AgentLoop {
                     latency,
                     true,
                     None,
-                    &[("verdict", verdict_label)],
+                    &[
+                        ("verdict", verdict_label),
+                        ("verification", "true"),
+                    ],
                 )
                 .await;
-                match verdict {
+                let report = finalize_report(evidence, outcome);
+                let verdict_match = match verdict {
                     Some(true) => Ok(()),
-                    Some(false) => Err(VerifyFailure::Reason(
-                        "Model review rejected the latest workspace change. Inspect the last tool result in the run history.",
-                    )),
-                    None => Err(VerifyFailure::Reason(
-                        "Model review did not return an explicit verdict for the latest change.",
-                    )),
+                    Some(false) => Err(()),
+                    None => Err(()),
+                };
+                if verdict_match.is_err() || !report.verified() {
+                    return Err(VerifyFailure::Reason(report.failure_reason()));
                 }
+                Ok(())
             }
             Err(error) => {
+                let outcome = ModelReviewOutcome::Malformed;
                 warn!("Vibe run {} could not complete model review: {error}", run.run_id);
                 self.record_llm_usage(
                     run,
@@ -343,12 +353,15 @@ impl AgentLoop {
                     latency,
                     false,
                     Some(error),
-                    &[("outcome", "malformed_response")],
+                    &[
+                        ("outcome", "malformed_response"),
+                        ("verdict", outcome.verdict_label()),
+                        ("verification", "true"),
+                    ],
                 )
                 .await;
-                Err(VerifyFailure::Reason(
-                    "The model could not review the latest workspace change.",
-                ))
+                let report = finalize_report(evidence, outcome);
+                Err(VerifyFailure::Reason(report.failure_reason()))
             }
         }
     }

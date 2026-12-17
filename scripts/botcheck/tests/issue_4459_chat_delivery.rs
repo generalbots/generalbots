@@ -61,7 +61,34 @@ fn locale_catalog(locale: &str) -> Value {
     Value::Object(map)
 }
 
-fn run_chat_scenario(locale: &str) -> Value {
+fn current_chat_sources() -> Vec<(String, String)> {
+    [
+        ("entity-chat.js", ENTITY_CHAT_JS),
+        ("chat-ask-notes.js", CHAT_ASK_NOTES_JS),
+        ("chat-ask-about.js", CHAT_ASK_ABOUT_JS),
+        ("vibe-run-review.js", VIBE_RUN_REVIEW_JS),
+        ("chat-send_a.js", CHAT_SEND_A_JS),
+        ("41_consent_cards_vibe.js", CONSENT_VIBE_JS),
+    ]
+    .iter()
+    .map(|(name, source)| ((*name).to_string(), (*source).to_string()))
+    .collect()
+}
+
+fn pre_fix_chat_sources(case_dir: &str, overrides: &[(&str, &str)]) -> Vec<(String, String)> {
+    let mut sources = current_chat_sources();
+    for (name, fixture) in overrides {
+        let path = format!("scripts/botcheck/tests/fixtures/issue_4459/{case_dir}/{fixture}");
+        let source = read(&path);
+        match sources.iter_mut().find(|(source_name, _)| source_name == name) {
+            Some(entry) => entry.1 = source,
+            None => panic!("unknown chat source {name}"),
+        }
+    }
+    sources
+}
+
+fn run_chat_scenario(locale: &str, scenario: &str, sources: &[(String, String)]) -> Value {
     let primary = locale_catalog(locale);
     let english = locale_catalog("en");
     let harness = format!(
@@ -76,18 +103,11 @@ fn run_chat_scenario(locale: &str) -> Value {
     let loaded = context.with(|ctx| -> Result<(), String> {
         ctx.eval::<(), _>(harness.as_str())
             .map_err(|error| format!("load harness: {error}"))?;
-        for (name, source) in [
-            ("entity-chat.js", ENTITY_CHAT_JS),
-            ("chat-ask-notes.js", CHAT_ASK_NOTES_JS),
-            ("chat-ask-about.js", CHAT_ASK_ABOUT_JS),
-            ("vibe-run-review.js", VIBE_RUN_REVIEW_JS),
-            ("chat-send_a.js", CHAT_SEND_A_JS),
-            ("41_consent_cards_vibe.js", CONSENT_VIBE_JS),
-        ] {
-            ctx.eval::<(), _>(source)
+        for (name, source) in sources {
+            ctx.eval::<(), _>(source.as_str())
                 .map_err(|error| format!("load {name}: {error}"))?;
         }
-        ctx.eval::<(), _>(chat_scenario::SCENARIO_JS)
+        ctx.eval::<(), _>(scenario)
             .map_err(|error| format!("run scenario: {error}"))?;
         Ok(())
     });
@@ -124,8 +144,9 @@ fn failures(result: &Value) -> Vec<String> {
 
 #[test]
 fn localized_review_chat_delivery_uses_real_catalogs_and_blocks_stale_or_failed_sends() {
+    let sources = current_chat_sources();
     for locale in ["pt-BR", "en"] {
-        let result = run_chat_scenario(locale);
+        let result = run_chat_scenario(locale, chat_scenario::SCENARIO_JS, &sources);
         let bad = failures(&result);
         assert!(
             bad.is_empty(),
@@ -147,6 +168,86 @@ fn localized_review_chat_delivery_uses_real_catalogs_and_blocks_stale_or_failed_
             );
         }
     }
+}
+
+#[test]
+fn pre_fix_missing_chat_metadata_fails_localized_delivery() {
+    let fixed = run_chat_scenario(
+        "pt-BR",
+        chat_scenario::METADATA_SCENARIO_JS,
+        &current_chat_sources(),
+    );
+    let fixed_bad = failures(&fixed);
+    assert!(
+        fixed_bad.is_empty(),
+        "current localized handoff failures: {fixed_bad:?}"
+    );
+    let content = fixed
+        .get("firstContent")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    assert!(
+        content.contains("Projeto:")
+            && content.contains("proj-A")
+            && content.contains("Alpha")
+            && content.contains("main")
+            && content.contains("index.html"),
+        "localized request keeps all review context: {content:?}"
+    );
+    let prefix = pre_fix_chat_sources(
+        "pre_fix_chat_metadata",
+        &[
+            ("entity-chat.js", "entity-chat.js"),
+            ("chat-ask-about.js", "chat-ask-about.js"),
+            ("chat-ask-notes.js", "chat-ask-notes.js"),
+            ("vibe-run-review.js", "vibe-run-review.js"),
+            ("chat-send_a.js", "chat-send_a.js"),
+        ],
+    );
+    let red = run_chat_scenario("pt-BR", chat_scenario::METADATA_SCENARIO_JS, &prefix);
+    let bad = failures(&red);
+    assert!(
+        bad.iter()
+            .any(|label| label == "Chat request carries the selected project id"),
+        "pre-fix handoff must fail on the missing project id: {bad:?}"
+    );
+    assert!(
+        bad.iter()
+            .any(|label| label == "Chat request carries the selected branch")
+            && bad
+                .iter()
+                .any(|label| label == "Chat request carries the selected file"),
+        "pre-fix handoff must drop the selected branch and file metadata: {bad:?}"
+    );
+}
+
+#[test]
+fn pre_fix_stale_selection_is_not_blocked_before_the_fix() {
+    let fixed = run_chat_scenario(
+        "pt-BR",
+        chat_scenario::STALE_SCENARIO_JS,
+        &current_chat_sources(),
+    );
+    let fixed_bad = failures(&fixed);
+    assert!(
+        fixed_bad.is_empty(),
+        "current stale selection guard failures: {fixed_bad:?}"
+    );
+    let prefix = pre_fix_chat_sources(
+        "pre_fix_stale_selection",
+        &[
+            ("entity-chat.js", "entity-chat.js"),
+            ("chat-ask-about.js", "chat-ask-about.js"),
+            ("chat-ask-notes.js", "chat-ask-notes.js"),
+        ],
+    );
+    let red = run_chat_scenario("pt-BR", chat_scenario::STALE_SCENARIO_JS, &prefix);
+    let bad = failures(&red);
+    assert!(
+        bad.iter()
+            .any(|label| label == "stale selection blocks Chat submission"),
+        "pre-fix stale selection must submit instead of blocking: {bad:?}"
+    );
 }
 
 #[test]
