@@ -140,6 +140,10 @@
   }
   app.toggleSignExpression = toggleSignExpression;
 
+  function isContinuationOperator(value) {
+    return /^[+\-*/^]$/.test(value);
+  }
+
   function pressKey(value) {
     var expr = app.state.expr;
     if (value === "C") {
@@ -174,8 +178,7 @@
       app.state.lastResult = null;
       app.state.justEvaluated = false;
     } else {
-      var isOperator = /^[+\-*/^]$/.test(value);
-      if (isOperator && app.state.justEvaluated && typeof app.state.lastResult === "number" && isFinite(app.state.lastResult)) {
+      if (isContinuationOperator(value) && app.state.justEvaluated && typeof app.state.lastResult === "number" && isFinite(app.state.lastResult)) {
         expr = String(app.state.lastResult) + value;
       } else {
         expr += value;
@@ -205,6 +208,7 @@
       case "mr":
         if (engine) {
           app.state.expr += String(app.state.memory);
+          app.state.justEvaluated = false;
           app.renderScreen();
         }
         break;
@@ -410,6 +414,11 @@
       } else if (e.key === "Escape") {
         e.preventDefault();
         clearEntry();
+      } else if (app.state.justEvaluated && isContinuationOperator(e.key) &&
+        !e.ctrlKey && !e.metaKey && !e.altKey &&
+        input.selectionStart === input.value.length && input.selectionEnd === input.value.length) {
+        e.preventDefault();
+        pressKey(e.key);
       } else if (
         e.key.length === 1 &&
         !"0123456789+-*/.()%^!,".includes(e.key) &&

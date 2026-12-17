@@ -170,9 +170,18 @@ fn calculator_4369_arithmetic_correction_and_history_contract() {
     contains(&events, "function toggleSignExpression(expression)", "sign toggle helper");
     contains(&events, "if (before.endsWith(\"-\")) {", "sign toggle preserves subtraction operator");
     contains(&events, "return before + \"(-\" + number[0] + \")\";", "sign toggle wraps operand");
-    contains(&events, "if (isOperator && app.state.justEvaluated && typeof app.state.lastResult === \"number\" && isFinite(app.state.lastResult)) {",
+    contains(&events, "if (isContinuationOperator(value) && app.state.justEvaluated && typeof app.state.lastResult === \"number\" && isFinite(app.state.lastResult)) {",
         "continuing after equals keeps full result");
     contains(&events, "expr = String(app.state.lastResult) + value;", "operator continuation uses raw value");
+    let evaluated_preview = render
+        .split_once("if (app.state.justEvaluated) {")
+        .and_then(|(_, branch)| branch.split_once('}'))
+        .map(|(branch, _)| branch)
+        .unwrap_or("");
+    contains(evaluated_preview, "preview.textContent = \"= \" + app.state.expr;\n      return;",
+        "rendering the rounded Equals result does not overwrite the raw value");
+    contains(&events, "input.selectionStart === input.value.length && input.selectionEnd === input.value.length) {\n        e.preventDefault();\n        pressKey(e.key);",
+        "keyboard operators at the end continue via the keypad handler without replacing selected input");
 
     // History keeps raw precision, handles legacy entries and stays per user.
     contains(&state, "value: entry && typeof entry.value === \"number\" && isFinite(entry.value) ? entry.value : null,",

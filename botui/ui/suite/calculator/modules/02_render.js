@@ -52,6 +52,11 @@
     if (!preview) return;
     preview.innerHTML = "&nbsp;";
     if (!app.state.expr || !engine) return;
+    if (app.state.justEvaluated) {
+      // The displayed result is rounded. Keep the evaluated value for chaining.
+      preview.textContent = "= " + app.state.expr;
+      return;
+    }
     try {
       var value = engine.evaluate(normalizeDecimal(app.state.expr), { angle: app.state.angle });
       preview.textContent = "= " + engine.format(value);
