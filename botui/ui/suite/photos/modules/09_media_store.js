@@ -10,7 +10,7 @@
 
   const DEFAULT_SCOPE = "gallery";
   const externalConsumers = new Map();
-  const liveStores = [];
+  const liveStores = new Set();
 
   function authHeaders() {
     const headers = { "Content-Type": "application/json" };
@@ -145,6 +145,7 @@
     const retained = new Set();
     const persistentUrls = new Set();
     const revoked = new Set();
+    let retired = false;
 
     function rootKey(root) {
       return root === undefined || root === null ? "" : String(root);
@@ -193,6 +194,11 @@
       });
     }
 
+    function retire() {
+      retired = true;
+      pruneRetained();
+    }
+
     function pruneRetained() {
       retained.forEach(function (url) {
         if (!retainedUrl(url)) {
@@ -206,6 +212,7 @@
         removeUrlFromMaps(url);
         revokeUrl(url);
       });
+      if (retired && !owned.size && !controllers.size) liveStores.delete(store);
     }
 
     function makeController(owner) {
@@ -217,6 +224,7 @@
 
     function releaseController(controller) {
       if (controller) controllers.delete(controller);
+      if (retired) pruneRetained();
     }
 
     function abortAll(owner) {
@@ -377,6 +385,7 @@
     }
 
     const store = {
+      authHeaders: authHeaders,
       fetchImageBlob: fetchImageBlob,
       makeController: makeController,
       releaseController: releaseController,
@@ -392,9 +401,10 @@
       clearTempUrls: clearTempUrls,
       urlFor: urlFor,
       pruneRetained: pruneRetained,
+      retire: retire,
       isRetained: retainedUrl,
     };
-    liveStores.push(store);
+    liveStores.add(store);
     return store;
   }
 

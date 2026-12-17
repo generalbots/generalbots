@@ -81,17 +81,6 @@
         if (host) host.hidden = true;
     }
 
-    function searchFailedFrom(event) {
-        const detail = (event && event.detail) || {};
-        const results = document.getElementById("main-results");
-        const form = document.getElementById("research-form");
-        const target = detail.target || (event && event.target);
-        if (target && results && (target === results || results.contains(target))) return true;
-        const elt = detail.elt;
-        if (elt && form && (elt === form || form.contains(elt))) return true;
-        return Boolean(target && form && (target === form || form.contains(target)));
-    }
-
     function retryFailedSearch() {
         if (typeof window.GBResearchRetrySearch === "function") {
             window.GBResearchRetrySearch(failedQuery);
@@ -100,9 +89,12 @@
 
     ["htmx:responseError", "htmx:sendError"].forEach(function (name) {
         document.addEventListener(name, function (event) {
-            if (!searchFailedFrom(event)) return;
-            const input = document.getElementById("search-input");
-            failedQuery = input ? input.value : null;
+            const form = document.getElementById("research-form");
+            const detail = event.detail;
+            if (!form || detail?.elt !== form) return;
+            const query = detail.requestConfig?.parameters?.query;
+            if (typeof query !== "string") return;
+            failedQuery = query;
             showSearchFailure();
         }, { signal: lifecycle.signal });
     });

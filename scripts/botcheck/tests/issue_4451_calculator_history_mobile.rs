@@ -5,7 +5,7 @@
 //! `cargo test --manifest-path scripts/botcheck/Cargo.toml --test issue_4451_calculator_history_mobile`.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const LOCALES: [&str; 10] = [
     "en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN",
@@ -82,14 +82,14 @@ fn history_uses_one_visibility_contract_in_every_mode() {
 
     require(
         &markup,
-        "/suite/calculator/calculator-history.css?v=1",
+        "/suite/calculator/calculator-history.css?v=2",
         "history stylesheet is loaded",
     );
     let base_at = markup
         .find("/suite/calculator/calculator.css?v=6")
         .expect("calculator stylesheet missing");
     let history_at = markup
-        .find("/suite/calculator/calculator-history.css?v=1")
+        .find("/suite/calculator/calculator-history.css?v=2")
         .expect("history stylesheet missing");
     assert!(base_at < history_at, "history stylesheet loads after base styles");
 
@@ -101,11 +101,6 @@ fn history_uses_one_visibility_contract_in_every_mode() {
     require(&base_css, "container-type: inline-size;", "calculator size container");
     require(&base_css, "container-name: gb-calc;", "named calculator container");
     require(&base_css, ".gb-calc-shell {", "calculator layout shell");
-    require(
-        css_block(&base_css, ".gb-calc"),
-        "position: relative;",
-        "calculator anchors its narrow history sheet",
-    );
     require(
         css_block(&history_css, ".gb-calc-history"),
         "display: flex;",
@@ -119,7 +114,7 @@ fn history_uses_one_visibility_contract_in_every_mode() {
     require_absent(scientific_pane, "display", "scientific adjusts layout only");
     require(
         scientific_pane,
-        "max-height: 220px;",
+        "max-height: min(50%, 220px);",
         "scientific desktop stacked pane height",
     );
 
@@ -141,17 +136,19 @@ fn narrow_history_pane_fits_width_height_and_long_labels() {
     let responsive = container_query(&history_css);
 
     for needle in [
-        "position: absolute;",
-        "inset: auto 0 0 0;",
         "width: auto;",
         "max-width: 100%;",
-        "max-height: min(60%, 20rem);",
+        "max-height: min(50%, 20rem);",
         "border-top: 1px solid var(--id-line);",
         "background: var(--id-surface-solid);",
         "box-shadow: var(--id-shadow-float);",
     ] {
         require(&responsive, needle, "narrow history sheet geometry");
     }
+    require_absent(&responsive, "position: absolute;", "history never covers the keypad");
+    require(&responsive, "flex-direction: column;", "narrow pane and keypad stack in flow");
+    require(&responsive, "overflow-y: auto;", "short windows scroll the calculator controls");
+    require(&responsive, ".gb-calc-main > .gb-calc-standard {\n    min-height: 44px;", "short windows retain a scrollable keypad row");
     require(
         css_block(&history_css, ".gb-calc-history-list"),
         "overflow-y: auto;",
@@ -273,6 +270,7 @@ fn opening_resizing_or_dismissing_never_clears_or_reevaluates_entries() {
     let state = read("botui/ui/suite/calculator/modules/01_state.js");
     let render = read("botui/ui/suite/calculator/modules/02_render.js");
     let events = read("botui/ui/suite/calculator/modules/03_events.js");
+    let init = read("botui/ui/suite/calculator/modules/99_init.js");
 
     let render_history = between(
         &render,
@@ -313,9 +311,16 @@ fn opening_resizing_or_dismissing_never_clears_or_reevaluates_entries() {
     }
 
     let modules = format!("{state}\n{render}\n{events}");
-    require_absent(&modules, "ResizeObserver", "resizing is CSS only");
+    require_absent(&modules, "ResizeObserver", "resizing leaves calculation and history modules alone");
     require_absent(&modules, "addEventListener(\"resize\"", "no double-quoted resize handler");
     require_absent(&modules, "addEventListener('resize'", "no single-quoted resize handler");
+    let focus_observer = between(&init, "new ResizeObserver(function () {", "focusObserver.observe(box);", "resize focus observer");
+    require(focus_observer, "box.contains(focused)", "resize adjusts focus within its own calculator");
+    require(focus_observer, "focused.scrollIntoView({ block: \"nearest\", inline: \"nearest\" });", "resize reveals the focused control");
+    require(focus_observer, "focusObserver.disconnect();", "resize observer detaches with the calculator");
+    for forbidden in ["render", "evaluate", "clearHistory", "pushHistory", "writeStore"] {
+        require_absent(focus_observer, forbidden, "resize observer only scrolls focus");
+    }
 
     require(
         &state,

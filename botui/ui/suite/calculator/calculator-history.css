@@ -13,9 +13,18 @@
   flex-direction: column;
 }
 
+.gb-calc.is-scientific .gb-calc-shell {
+  overflow: hidden;
+}
+
+.gb-calc.is-scientific .gb-calc-main {
+  flex: 0 1 auto;
+  overflow-y: auto;
+}
+
 .gb-calc.is-scientific .gb-calc-history {
   width: auto;
-  max-height: 220px;
+  max-height: min(50%, 220px);
   border-left: 0;
   border-top: 1px solid var(--id-line);
 }
@@ -136,26 +145,32 @@
 /* One responsive contract for every mode: the pane follows its own
    calculator width instead of hiding below a viewport media query. */
 @container gb-calc (max-width: 720px) {
+  .gb-calc .gb-calc-shell,
+  .gb-calc.is-scientific .gb-calc-shell {
+    flex-direction: column;
+    overflow: hidden;
+  }
   .gb-calc-main {
     gap: var(--id-space-2);
     padding: var(--id-space-2);
   }
-  .gb-calc.is-scientific .gb-calc-shell {
-    overflow: hidden;
-  }
+  .gb-calc .gb-calc-main,
   .gb-calc.is-scientific .gb-calc-main {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
   }
+  .gb-calc-main > .gb-calc-standard {
+    min-height: 44px;
+  }
+  .gb-calc-main > .gb-calc-converter {
+    flex-shrink: 0;
+  }
   .gb-calc .gb-calc-history,
   .gb-calc.is-scientific .gb-calc-history {
-    position: absolute;
-    inset: auto 0 0 0;
-    z-index: 2;
     width: auto;
     max-width: 100%;
-    max-height: min(60%, 20rem);
+    max-height: min(50%, 20rem);
     border-left: 0;
     border-top: 1px solid var(--id-line);
     border-radius: var(--id-radius-panel) var(--id-radius-panel) 0 0;

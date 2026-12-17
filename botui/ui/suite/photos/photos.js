@@ -1,6 +1,9 @@
 "use strict";
 (function () {
-  if (window.GBPhotos) return;
+  const root = document.currentScript?.parentElement?.querySelector(".gb-photos") ||
+    document.querySelector(".gb-photos");
+  if (!root || root.gbPhotos) return;
+  const element = function (id) { return root.querySelector("#" + id); };
   const IMG_EXT = /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i;
   const CONCURRENCY = 4;
   const PAGE_SIZE = 100;
@@ -48,13 +51,13 @@
   let listingGeneration = 0;
   let disposed = false;
   function bindGalleryDispose() {
-    const grid = document.getElementById("photosGrid");
+    const grid = element("photosGrid");
     if (grid && window.GBPhotosMedia && typeof window.GBPhotosMedia.bindDispose === "function") {
       window.GBPhotosMedia.bindDispose(grid, disposeGallery);
     }
   }
   function releaseTempPreview() {
-    const img = document.getElementById("photosLbImg");
+    const img = element("photosLbImg");
     if (!img) return;
     const tempUrl = img.dataset.tempUrl;
     if (!tempUrl) return;
@@ -63,7 +66,7 @@
     media.releaseTempUrl(tempUrl);
   }
   function ownsTile(tile, generation) {
-    return !!tile && tile.isConnected !== false &&
+    return !!tile && tile.isConnected !== false && root.contains(tile) &&
       tile.dataset.gbPhotosGeneration === String(generation);
   }
   function disposeGallery() {
@@ -77,16 +80,22 @@
     allImages = [];
     renderedCount = 0;
     media.abortAll("gallery");
-    if (window.GBPhotosLightbox && typeof window.GBPhotosLightbox.close === "function") {
-      window.GBPhotosLightbox.close();
-    }
+    if (root.gbPhotosLightbox) root.gbPhotosLightbox.close();
     releaseTempPreview();
     media.clearTempUrls();
-    const grid = document.getElementById("photosGrid");
+    const grid = element("photosGrid");
     if (grid) grid.textContent = "";
-    const img = document.getElementById("photosLbImg");
+    const img = element("photosLbImg");
     if (img) img.removeAttribute("src");
     media.clearUrls();
+    if (typeof media.retire === "function") media.retire();
+    if (window.GBPhotos === root.gbPhotos) {
+      const sibling = Array.from(document.querySelectorAll(".gb-photos")).find(function (gallery) {
+        return gallery !== root && gallery.gbPhotos;
+      });
+      window.GBPhotos = sibling?.gbPhotos;
+    }
+    delete root.gbPhotos;
   }
   function t(key, fallback, params) {
     const raw = window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -96,8 +105,8 @@
     });
   }
   function load() {
-    const grid = document.getElementById("photosGrid");
-    if (!grid) return;
+    const grid = element("photosGrid");
+    if (!grid || !root.isConnected) return;
     bindGalleryDispose();
     disposed = false;
     const generation = ++listingGeneration;
@@ -111,12 +120,12 @@
     grid.innerHTML = '<div class="photos-empty" role="status" aria-live="polite">' +
       escapeHtml(t("photos-loading", "Loading your images from Drive…")) + "</div>";
     media.clearUrls();
-    if (window.GBPhotosGallery) {
+    if (root.gbPhotosGallery) {
       // #4010 — a refresh replaces the tiles, never the selection.
-      window.GBPhotosGallery.resetChecks();
-      window.GBPhotosGallery.sync();
+      root.gbPhotosGallery.resetChecks();
+      root.gbPhotosGallery.sync();
     }
-    const count = document.getElementById("photosCount");
+    const count = element("photosCount");
     if (count) count.textContent = "";
     const controller = media.makeController("gallery");
     fetch("/api/files/list?scope=user&_=" + Date.now(), {
@@ -157,7 +166,7 @@
   function renderNextPage(generation) {
     if (disposed || (generation !== undefined && generation !== listingGeneration)) return;
     generation = generation === undefined ? listingGeneration : generation;
-    const grid = document.getElementById("photosGrid");
+    const grid = element("photosGrid");
     if (!grid) return;
     const next = allImages.slice(renderedCount, renderedCount + PAGE_SIZE);
     if (!next.length) return;
@@ -178,24 +187,24 @@
       tile.addEventListener("click", function (event) {
         // #4010 — in Select mode the tile toggles the stable reference; the
         // lightbox still opens normally when Select is off.
-        if (window.GBPhotosGallery && window.GBPhotosGallery.handleTileClick(event, f)) return;
+        if (root.gbPhotosGallery && root.gbPhotosGallery.handleTileClick(event, f)) return;
         openLightbox(tile, f);
       });
       cell.appendChild(tile);
-      if (window.GBPhotosGallery) window.GBPhotosGallery.decorate(cell, tile, f);
+      if (root.gbPhotosGallery) root.gbPhotosGallery.decorate(cell, tile, f);
       frag.appendChild(cell);
     });
     grid.appendChild(frag);
     renderedCount += next.length;
     bindLazyLoading(generation);
     maybeAddLoadMore(generation);
-    if (window.GBPhotosGallery) window.GBPhotosGallery.sync();
+    if (root.gbPhotosGallery) root.gbPhotosGallery.sync();
   }
   function maybeAddLoadMore(generation) {
-    const grid = document.getElementById("photosGrid");
+    const grid = element("photosGrid");
     if (!grid) return;
     if (disposed || generation !== listingGeneration) return;
-    const existing = document.getElementById("photosLoadMore");
+    const existing = element("photosLoadMore");
     if (existing) existing.remove();
     if (renderedCount >= allImages.length) return;
     const wrap = document.createElement("div");
@@ -220,7 +229,7 @@
   function bindLazyLoading(generation) {
     if (disposed || (generation !== undefined && generation !== listingGeneration)) return;
     generation = generation === undefined ? listingGeneration : generation;
-    const tiles = Array.from(document.querySelectorAll(".photo-tile:not([data-observed])"));
+    const tiles = Array.from(root.querySelectorAll(".photo-tile:not([data-observed])"));
     if (!tiles.length) return;
     if (!("IntersectionObserver" in window)) {
       tiles.forEach(function (tile) { tile.dataset.observed = "1"; enqueueTile(tile, generation); });
@@ -326,12 +335,12 @@
   async function openLightbox(tile, file) {
     const path = (tile && tile.getAttribute("data-path")) || (file && file.path) || "";
     const name = (file && file.name) || path;
-    if (window.GBPhotosLightbox) {
-      window.GBPhotosLightbox.open({ path: path, name: name, trigger: tile });
+    if (root.gbPhotosLightbox) {
+      root.gbPhotosLightbox.open({ path: path, name: name, trigger: tile });
       return;
     }
-    const lightbox = document.getElementById("photosLightbox");
-    const img = document.getElementById("photosLbImg");
+    const lightbox = element("photosLightbox");
+    const img = element("photosLbImg");
     if (!lightbox || !img || disposed) return;
     const generation = listingGeneration;
     const controller = media.makeController("gallery");
@@ -371,9 +380,9 @@
   }
   function renderError(err) {
     teardownObserver();
-    const grid = document.getElementById("photosGrid");
+    const grid = element("photosGrid");
     if (!grid) return;
-    if (window.GBPhotosGallery) window.GBPhotosGallery.resetChecks();
+    if (root.gbPhotosGallery) root.gbPhotosGallery.resetChecks();
     const msg = (err && err.message) ? err.message : t("photos-drive-error", "Could not reach your Drive.");
     grid.innerHTML =
       '<div class="photos-empty photos-error" role="alert">' +
@@ -381,9 +390,9 @@
       '<p class="photos-hint">' + escapeHtml(t("photos-error-hint", "Connect a Drive to see your images here. If your Drive is connected, try refreshing.")) + "</p>" +
       '<button class="photos-retry" id="photosRetry" type="button">' + escapeHtml(t("photos-retry", "Retry")) + "</button>" +
       "</div>";
-    const retry = document.getElementById("photosRetry");
+    const retry = element("photosRetry");
     if (retry) retry.addEventListener("click", load);
-    const count = document.getElementById("photosCount");
+    const count = element("photosCount");
     if (count) count.textContent = "";
   }
   function escapeHtml(value) {
@@ -400,26 +409,26 @@
     if (window.GBPhotosWallpapers && typeof window.GBPhotosWallpapers.init === "function") {
       window.GBPhotosWallpapers.init();
     }
-    if (window.GBPhotosGallery && typeof window.GBPhotosGallery.init === "function") {
-      window.GBPhotosGallery.init();
+    if (root.gbPhotosGallery && typeof root.gbPhotosGallery.init === "function") {
+      root.gbPhotosGallery.init();
     }
-    const lbImg = document.getElementById("photosLbImg");
+    const lbImg = element("photosLbImg");
     if (lbImg) lbImg.alt = t("photos-preview-alt", "Preview");
-    const refresh = document.getElementById("photosRefresh");
+    const refresh = element("photosRefresh");
     if (refresh && !refresh.dataset.gbPhotosInit) {
       refresh.dataset.gbPhotosInit = "1";
       refresh.addEventListener("click", load);
     }
-    const close = document.getElementById("photosLbClose");
+    const close = element("photosLbClose");
     if (close && !close.dataset.gbPhotosInit) {
       close.dataset.gbPhotosInit = "1";
       close.addEventListener("click", function () {
-        const lbEl = document.getElementById("photosLightbox");
+        const lbEl = element("photosLightbox");
         releaseTempPreview();
         if (lbEl) lbEl.style.display = "none";
       });
     }
-    const lb = document.getElementById("photosLightbox");
+    const lb = element("photosLightbox");
     if (lb && !lb.dataset.gbPhotosInit) {
       lb.dataset.gbPhotosInit = "1";
       lb.addEventListener("click", function (e) {
@@ -431,16 +440,17 @@
     }
     load();
   }
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bootPhotos, { once: true });
-  } else {
-    bootPhotos();
-  }
-  window.GBPhotos = {
+  root.gbPhotos = {
     load: load,
     blobUrlFor: blobUrlFor,
     releaseTempUrl: releaseTempPreview,
     images: function () { return allImages.slice(); },
     rendered: function () { return renderedCount; },
   };
+  window.GBPhotos = root.gbPhotos;
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootPhotos, { once: true });
+  } else {
+    bootPhotos();
+  }
 })();

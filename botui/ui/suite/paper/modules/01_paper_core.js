@@ -444,8 +444,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                     <td style="border: 1px solid var(--border); padding: 8px;"></td>
                 </tr>
             </table>
-        `;
-            gbFormat("insertHTML", html);
+        `.trim();
+            // Native insertion otherwise converts an adjacent space to NBSP
+            // when it becomes the first character after the table.
+            const originalStyle = editor.getAttribute("style");
+            editor.style.setProperty("white-space", "pre-wrap");
+            try {
+                gbFormat("insertHTML", html);
+            } finally {
+                if (originalStyle === null) editor.removeAttribute("style");
+                else editor.setAttribute("style", originalStyle);
+            }
         }
 
         function insertImage() {

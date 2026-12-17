@@ -366,6 +366,10 @@
   function restorePhoto() {
     var photo = readPhoto();
     if (!photo || !authorized()) return;
+    if (photoUrls[photo.path]) {
+      paintPhoto({ url: photoUrls[photo.path], fit: photo.fit, position: photo.position });
+      return;
+    }
     if (!window.GBPhotos || typeof window.GBPhotos.blobUrlFor !== "function") return;
     window.GBPhotos.blobUrlFor(photo.path, photo.name, "wallpaper").then(function (url) {
       cachePhotoUrl(photo.path, url);

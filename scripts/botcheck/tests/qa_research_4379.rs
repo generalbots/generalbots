@@ -380,8 +380,8 @@ fn research_4379_search_failure_retry_and_clear_pins_contract() {
     );
     contains(
         &pins,
-        "failedQuery = input ? input.value : null;",
-        "failed query is captured for Retry",
+        "const query = detail.requestConfig?.parameters?.query;",
+        "Retry restores the submitted query even if the input changed while it was pending",
     );
     contains(
         &pins,

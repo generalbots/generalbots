@@ -50,8 +50,8 @@ fn photos_disposal_invalidates_generation_stops_queue_and_aborts_reads() {
     before(dispose, "teardownObserver();", "loadQueue = [];", "dispose disconnects observer before dropping queue");
     before(dispose, "loadQueue = [];", "media.abortAll(\"gallery\");", "dispose drops queue before aborting reads");
     before(dispose, "media.abortAll(\"gallery\");", "media.clearUrls();", "dispose aborts reads before releasing URLs");
-    contains(dispose, "window.GBPhotosLightbox.close()", "dispose closes the lightbox");
-    before(dispose, "window.GBPhotosLightbox.close()", "media.clearUrls();", "lightbox closes before URL release");
+    contains(dispose, "root.gbPhotosLightbox.close()", "dispose closes the lightbox");
+    before(dispose, "root.gbPhotosLightbox.close()", "media.clearUrls();", "lightbox closes before URL release");
     contains(dispose, "media.clearTempUrls();", "dispose releases temporary preview URLs");
     contains(dispose, "if (disposed) return;", "disposer is idempotent");
 
@@ -92,6 +92,7 @@ fn photos_media_store_owns_url_roots_temp_previews_and_retention() {
 
     before(&markup, "/suite/photos/modules/09_media_store.js", "/suite/photos/photos.js",
         "media store loads before the gallery");
+    contains(&store, "authHeaders: authHeaders,", "gallery store exposes listing auth headers");
     contains(&store, "const revoked = new Set();", "revocation is tracked per URL");
     contains(&store, "function trackUrl(url)", "created URLs are tracked");
     contains(&store, "if (revoked.has(url) && !owned.has(url)) return;", "an owned URL is revoked once");
@@ -166,7 +167,7 @@ fn photos_lightbox_keeps_request_order_and_silent_cancellation() {
     contains(&lightbox, "document.removeEventListener(\"keydown\", onKeydown);",
         "disposal removes the lightbox keydown listener");
     contains(&lightbox, "pruneRetainedUrls();", "closing or switching the preview sweeps retained URLs");
-    before(&lightbox, "img.removeAttribute(\"src\");", "window.GBPhotos.releaseTempUrl();",
+    before(&lightbox, "img.removeAttribute(\"src\");", "root.gbPhotos.releaseTempUrl();",
         "close drops the image before releasing its temp URL");
 
     contains(&photos, "if (existing) {", "lightbox fallback reuses the gallery thumbnail URL");
