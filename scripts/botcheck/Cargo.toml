@@ -1235,3 +1235,8 @@ required-features = ["tools"]
 name = "ui-tests-batch-103"
 path = "src/bin/ui-tests-batch-103.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-111"
+path = "src/bin/ui-tests-batch-111.rs"
+required-features = ["tools"]
