@@ -274,6 +274,10 @@ pub(crate) fn admin_routes() -> Vec<RoutePermission> {
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/hr/candidates/**", "GET", "")
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
+        // #4442 — public applications contain candidate contact details, so
+        // this read stays HR-administrator-only ahead of the broad GET rule.
+        RoutePermission::new("/api/hr/recruitment/{id}/applications", "GET", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/hr/**", "GET", ""),
         RoutePermission::new("/api/hr/**", "POST", "")
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),

@@ -96,43 +96,6 @@ pub async fn update_employee(headers: HeaderMap, Path(id): Path<String>, Json(it
     Ok(Json(serde_json::json!({"item": {"id": parsed, "name": name, "email": email, "department": department, "role": role, "status": status}})))
 }
 
-pub async fn list_recruitment(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] position: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] department: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
-        #[diesel(sql_type = diesel::sql_types::BigInt)] candidates: i64,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] opened_at: chrono::DateTime<Utc>,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, position, department, status, candidates, opened_at
-         FROM hr_recruitment WHERE branch_id = $1 ORDER BY opened_at DESC LIMIT 500",
-    ).bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn).map_err(db::map_diesel_err)?;
-    let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
-        "id": r.id, "position": r.position, "department": r.department,
-        "status": r.status, "visibility": "internal",
-        "candidates": r.candidates, "opened_at": r.opened_at,
-    })).collect();
-    // Internal vacancies have no stored application stages; reviewer decisions
-    // and imported contacts are not applications, so every stage is unknown.
-    Ok(Json(serde_json::json!({
-        "items": items,
-        "pipeline": {
-            "applied": serde_json::Value::Null,
-            "screening": serde_json::Value::Null,
-            "interview": serde_json::Value::Null,
-            "hired": serde_json::Value::Null,
-        },
-    })))
-}
-
 pub async fn list_attendance(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);

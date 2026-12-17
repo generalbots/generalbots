@@ -348,10 +348,12 @@ pub fn configure_router() -> Router {
     // endpoint (`/forms/:slug/submit-form`) live in botserver. The platform
     // proxy sends every non-/api path here, so without an explicit route the
     // static fallback answered the desktop shell and a campaign link could
-    // never resolve on the suite origin.
+    // never resolve on the suite origin. #4442 — public vacancy pages,
+    // applications and sitemap use the same proxy path.
     router = router
         .route("/render/*path", any(proxy_api))
-        .route("/forms/*path", any(proxy_api));
+        .route("/forms/*path", any(proxy_api))
+        .route("/careers/*path", any(proxy_api));
 
     router = add_static_routes(router, &suite_path);
 

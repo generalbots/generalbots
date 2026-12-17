@@ -90,6 +90,10 @@ pub(super) fn build_csrf_config(no_security: bool) -> CsrfConfig {
             // validation instead of a session cookie. The slug addresses one
             // published site, never a tenant namespace.
             "/forms/*".into(),
+            // #4442 — public vacancy application intake has no session cookie;
+            // the handler validates the exact live vacancy, limits requests
+            // per caller and uses a honeypot instead.
+            "/careers/*".into(),
             // CalDAV clients (Thunderbird, Apple Calendar, DAVx5) authenticate
             // with HTTP Basic and their write verbs — PROPFIND, REPORT, PUT,
             // DELETE — are not in the exempt method list, so a CSRF check

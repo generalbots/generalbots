@@ -2,6 +2,7 @@ use axum::routing::{get, post, put};
 use axum::Router;
 use crate::candidates;
 use crate::handlers;
+use crate::{recruitment_apply, recruitment_public, recruitment_publish};
 
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
     Router::new()
@@ -10,7 +11,27 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/api/hr/employees/:id", put(handlers::update_employee))
         .route("/api/hr/candidates", get(candidates::list_candidate_reviews))
         .route("/api/hr/candidates/:contact_id", post(candidates::review_candidate))
-        .route("/api/hr/recruitment", get(handlers::list_recruitment).post(handlers::create_recruitment))
+        .route("/api/hr/recruitment", get(recruitment_publish::list_recruitment).post(handlers::create_recruitment))
+        .route("/api/hr/recruitment/:id/publish", post(recruitment_publish::publish_vacancy))
+        .route("/api/hr/recruitment/:id/withdraw", post(recruitment_publish::withdraw_vacancy))
+        .route(
+            "/api/hr/recruitment/:id/applications",
+            get(recruitment_publish::list_vacancy_applications),
+        )
+        .route("/careers/sitemap.xml", get(recruitment_public::sitemap_all))
+        .route("/careers/:organization", get(recruitment_public::list_public_vacancies))
+        .route(
+            "/careers/:organization/sitemap.xml",
+            get(recruitment_public::sitemap_org),
+        )
+        .route(
+            "/careers/:organization/:vacancy",
+            get(recruitment_public::show_public_vacancy),
+        )
+        .route(
+            "/careers/:organization/:vacancy/apply",
+            post(recruitment_apply::apply_public_vacancy),
+        )
         .route("/api/hr/attendance", get(handlers::list_attendance))
         .route("/api/hr/performance", get(handlers::list_performance))
         .route("/api/hr/reviews", get(crate::review_progress::list_review_roster))

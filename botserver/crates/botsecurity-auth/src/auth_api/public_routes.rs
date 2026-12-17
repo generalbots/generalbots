@@ -79,6 +79,16 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     routes.read("/render/:slug");
     routes.form(Method::POST, "/forms/:slug/submit");
     routes.form(Method::POST, "/forms/:slug/submit-form");
+    // #4442 — explicitly published public vacancy pages, application intake
+    // and their sitemap. Internal vacancies are never listed here.
+    routes.read("/careers/sitemap.xml");
+    routes.read("/careers/:organization");
+    routes.read("/careers/:organization/sitemap.xml");
+    routes.read("/careers/:organization/:vacancy");
+    routes.form(
+        Method::POST,
+        "/careers/:organization/:vacancy/apply",
+    );
     routes.read("/api/catalog/products");
     routes.read("/api/catalog/products/:sku");
     routes.read("/api/catalog/plans");

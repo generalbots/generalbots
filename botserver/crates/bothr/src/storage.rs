@@ -37,6 +37,43 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
         "ALTER TABLE hr_review_cycles ADD COLUMN IF NOT EXISTS branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'",
         "ALTER TABLE hr_employees ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ",
         "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ",
+        // #4442 — explicit publication fields. Existing vacancies stay private
+        // until an authorized HR user publishes them.
+        "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS public_slug TEXT",
+        "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS public_organization TEXT",
+        "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS employer TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS location TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS work_mode VARCHAR(20) NOT NULL DEFAULT 'onsite'",
+        "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS employment_type VARCHAR(30) NOT NULL DEFAULT 'full-time'",
+        "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS duties TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS public_language VARCHAR(10) NOT NULL DEFAULT 'en'",
+        "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS published_at TIMESTAMPTZ",
+        "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ",
+        "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS application_deadline DATE",
+        "CREATE UNIQUE INDEX IF NOT EXISTS hr_recruitment_branch_public_slug
+            ON hr_recruitment (branch_id, public_slug) WHERE public_slug IS NOT NULL",
+        "CREATE UNIQUE INDEX IF NOT EXISTS hr_recruitment_public_organization_slug
+            ON hr_recruitment (public_organization, public_slug)
+            WHERE public_slug IS NOT NULL AND public_organization IS NOT NULL",
+        // #4442 — vacancy-specific applications; one contact per vacancy,
+        // separate rows for separate openings.
+        "CREATE TABLE IF NOT EXISTS hr_job_applications (
+            id UUID PRIMARY KEY,
+            vacancy_id UUID NOT NULL,
+            branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+            full_name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            phone TEXT NOT NULL DEFAULT '',
+            cover_letter TEXT NOT NULL DEFAULT '',
+            request_key TEXT NOT NULL DEFAULT '',
+            status VARCHAR(20) NOT NULL DEFAULT 'received',
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())",
+        "CREATE UNIQUE INDEX IF NOT EXISTS hr_job_applications_vacancy_email
+            ON hr_job_applications (vacancy_id, lower(email))",
+        "CREATE INDEX IF NOT EXISTS hr_job_applications_branch_vacancy
+            ON hr_job_applications (branch_id, vacancy_id)",
         "ALTER TABLE hr_review_cycles ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ",
         "ALTER TABLE hr_goals ADD COLUMN IF NOT EXISTS branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'",
         "CREATE TABLE IF NOT EXISTS hr_payroll_runs (

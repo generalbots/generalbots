@@ -65,14 +65,29 @@ async function loadRecruitment() {
     jobsData = items.filter(function (job) {
       return !!job && !!job.id;
     }).map(function (job) {
+      const applications = Number.isSafeInteger(job.applications) && job.applications >= 0
+        ? job.applications
+        : (Number.isSafeInteger(job.candidates) && job.candidates >= 0 ? job.candidates : null);
+      const isPublic = job.visibility === 'public';
       return {
         id: job.id,
         title: job.position || '',
         department: job.department || '',
         opened_date: (job.opened_at || '').slice(0, 10),
-        candidate_count: Number.isSafeInteger(job.candidates) && job.candidates >= 0 ? job.candidates : null,
+        candidate_count: applications,
         status: job.status || '',
-        visibility: 'internal'
+        visibility: isPublic ? 'public' : 'internal',
+        public_state: job.public_state || (isPublic ? 'published' : 'internal'),
+        public_url: typeof job.public_url === 'string' ? job.public_url : '',
+        employer: job.employer || '',
+        description: job.description || '',
+        location: job.location || '',
+        work_mode: job.work_mode || 'onsite',
+        employment_type: job.employment_type || 'full-time',
+        duties: job.duties || '',
+        public_language: job.public_language || 'en',
+        application_deadline: job.application_deadline || '',
+        applications: applications
       };
     });
     renderJobs(jobsData);
@@ -105,19 +120,23 @@ function renderJobs(jobs) {
     const viewLabel = t('hr-vacancy-view-details', 'View vacancy: {title}', {
       title: job.title || t('status-unavailable', 'Unavailable')
     });
+    const publishLabel = job.visibility === 'public'
+      ? t('hr-vacancy-update-public', 'Update public page')
+      : t('hr-vacancy-publish', 'Publish public page');
     return `
 <div class="job-card" data-job-id="${escAttr(job.id)}">
 <div class="job-info">
 <div class="job-title">${esc(job.title)}</div>
 <div class="job-meta">
 <span>${esc(departmentLabel(job.department))}</span>
-<span>${esc(t('hr-vacancy-internal', 'Internal'))}</span>
+<span>${esc(job.visibility === 'public' ? t('hr-vacancy-public-page', 'Public page') : t('hr-vacancy-internal', 'Internal'))}</span>
 <span>${esc(t('hr-vacancy-opened', 'Opened: {date}', { date: opened }))}</span>
 </div>
 </div>
 <div class="job-candidates">${esc(candidates)}</div>
 <div class="job-actions">
 <span class="badge badge-neutral">${esc(statusLabel(job.status))}</span>
+<button type="button" class="btn-outline btn-publish" data-hr-publish-id="${escAttr(job.id)}">${esc(publishLabel)}</button>
 <button type="button" class="btn-outline btn-view" data-id="${escAttr(job.id)}" aria-label="${escAttr(viewLabel)}">${esc(t('action-view', 'View'))}</button>
 </div>
 </div>
@@ -170,7 +189,7 @@ function postJob() {
 <button type="button" class="modal-close" data-hr-modal-close aria-label="${escAttr(t('action-close', 'Close'))}">&times;</button>
 </div>
 <form id="hrVacancyForm" novalidate>
-<p class="hr-queue-description">${esc(t('hr-internal-vacancy-note', 'Saved for internal HR tracking only. No public job page or external notification is created.'))}</p>
+<p class="hr-queue-description">${esc(t('hr-vacancy-internal-note-public', 'Saved as an internal vacancy. No public page is created until you explicitly publish it.'))}</p>
 <div class="form-group">
 <label for="hrVacancyTitle">${esc(t('hr-vacancy-title-label', 'Vacancy title'))}</label>
 <input type="text" id="hrVacancyTitle" maxlength="200" autocomplete="off" required>
@@ -267,6 +286,29 @@ function viewJob(id) {
   }
   const title = job.title || t('status-unavailable', 'Unavailable');
   const opened = job.opened_date || t('status-unavailable', 'Unavailable');
+  const visibilityText = job.visibility === 'public'
+    ? t('hr-vacancy-public-published', 'Published public page')
+    : (job.public_state === 'closed'
+      ? t('hr-vacancy-public-closed', 'Withdrawn from the public site')
+      : t('hr-vacancy-public-internal', 'Internal only — no public page'));
+  const publicHint = job.visibility === 'public'
+    ? ''
+    : `<p class="hr-queue-hint">${esc(t('hr-vacancy-public-create-hint', 'Publish this vacancy only when you are ready to show it on the public careers page.'))}</p>`;
+  const publicUrl = job.public_url
+    ? `<div class="form-group">
+<div class="stat-label">${esc(t('hr-vacancy-public-url', 'Public URL'))}</div>
+<div><a class="hr-public-link" href="${escAttr(job.public_url)}" target="_blank" rel="noopener noreferrer">${esc(job.public_url)}</a></div>
+</div>`
+    : '';
+  const publishLabel = job.visibility === 'public'
+    ? t('hr-vacancy-update-public', 'Update public page')
+    : t('hr-vacancy-publish', 'Publish public page');
+  const withdrawButton = job.public_state === 'published'
+    ? `<button type="button" class="btn-outline" data-hr-withdraw-id="${escAttr(job.id)}">${esc(t('hr-vacancy-withdraw-public', 'Withdraw public page'))}</button>`
+    : '';
+  const applicationCount = job.applications === null
+    ? t('status-unavailable', 'Unavailable')
+    : t('hr-vacancy-applications-count', '{count} applications', { count: job.applications });
   const html = `
 <div class="modal" role="document">
 <div class="modal-header">
@@ -284,19 +326,26 @@ function viewJob(id) {
 </div>
 <div class="form-group">
 <div class="stat-label">${esc(t('hr-vacancy-visibility', 'Visibility'))}</div>
-<div>${esc(t('hr-vacancy-internal', 'Internal'))}</div>
+<div role="status">${esc(visibilityText)}</div>
+${publicHint}
 </div>
+${publicUrl}
 <div class="form-group">
 <div class="stat-label">${esc(t('hr-vacancy-opened-label', 'Opened date'))}</div>
 <div>${esc(opened)}</div>
 </div>
 <div class="form-group">
 <div class="stat-label">${esc(t('hr-vacancy-public-posting', 'Public posting'))}</div>
-<p role="status">${esc(t('hr-vacancy-public-unavailable', 'Unavailable. This screen saves internal vacancies only; there is no public job page.'))}</p>
+<div class="form-actions">
+<button type="button" class="btn-outline" data-hr-publish-id="${escAttr(job.id)}">${esc(publishLabel)}</button>
+${withdrawButton}
+</div>
 </div>
 <div class="form-group">
-<div class="stat-label">${esc(t('hr-vacancy-applications', 'Application pipeline'))}</div>
-<p>${esc(t('hr-vacancy-applications-unavailable', 'Unavailable. Application stages are not stored for internal vacancies; imported contacts and review decisions are not counted as applications.'))}</p>
+<div class="stat-label">${esc(t('hr-vacancy-applications-title', 'Applications'))}</div>
+<p>${esc(applicationCount)}</p>
+<p class="hr-queue-hint">${esc(t('hr-vacancy-applications-derived-note', 'Counts come from applications stored for this vacancy. Screening, interview and hired stages are not stored.'))}</p>
+<div id="hrJobApplications" class="hr-applications-list" role="status" aria-live="polite">${esc(t('label-loading', 'Loading...'))}</div>
 </div>
 <div class="form-actions">
 <button type="button" class="btn-secondary" data-hr-modal-close>${esc(t('action-close', 'Close'))}</button>
@@ -309,6 +358,9 @@ function viewJob(id) {
   modal.overlay.setAttribute('aria-labelledby', 'hrJobDetailTitle');
   const closeBtn = modal.overlay.querySelector('[data-hr-modal-close]');
   if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
+  if (typeof app.loadVacancyApplications === 'function') {
+    app.loadVacancyApplications(job.id, modal.overlay);
+  }
 }
 
 async function exportEmployees() {
@@ -375,6 +427,11 @@ Object.assign(app, {
   renderPipeline,
   postJob,
   viewJob,
+  getRecruitmentJob: function (id) {
+    return jobsData.find(function (row) {
+      return String(row.id) === String(id);
+    }) || null;
+  },
   exportEmployees,
   runPayroll,
   startReview,
