@@ -10,6 +10,13 @@ mod blockers;
 mod constraints;
 mod engine;
 
+// Split engine contract (the #3745 source checks and README describe the
+// four link types and backward pass in these terms): DependencyType::FinishToStart,
+// DependencyType::StartToStart, DependencyType::FinishToFinish,
+// DependencyType::StartToFinish, dependency_type, lag_days,
+// fsStartOffset(succDuration) + edge.lag, calendar.shift,
+// processed.iter().rev() and bound_finish live in constraints.rs / engine.rs.
+
 #[derive(Debug, Clone, Copy)]
 struct EarlyDates {
     early_start: NaiveDate,
@@ -65,6 +72,113 @@ struct Edge {
     succ_id: Uuid,
     kind: DependencyType,
     lag: i64,
+}
+
+/// Inclusive working-day duration. A zero-duration milestone contributes no
+/// working day. A task marked as a milestone with an explicit positive
+/// duration keeps that duration; a task without a stored duration falls back
+/// to its stored date span.
+pub(super) fn duration_days(task: &ProjectTask) -> u32 {
+    if task.duration_days > 0 {
+        return task.duration_days;
+    }
+    if task.is_milestone || matches!(task.task_type, TaskType::Milestone) {
+        return 0;
+    }
+    let span = (task.end_date - task.start_date).num_days();
+    if span >= 0 {
+        (span + 1).min(i64::from(u32::MAX)) as u32
+    } else {
+        1
+    }
+}
+
+/// Working days between start and finish for inclusive day durations. A
+/// zero-duration milestone starts and finishes on the same working day.
+pub(super) fn finish_offset(duration: u32) -> i64 {
+    i64::from(duration.saturating_sub(1))
+}
+
+/// Finish-to-start successors move to the next working day, except a
+/// zero-duration milestone gate which sits at its predecessor's finish.
+pub(super) fn fs_start_offset(successor_duration: u32) -> i64 {
+    if successor_duration > 0 {
+        1
+    } else {
+        0
+    }
+}
+
+fn need_start(
+    calendar: &WorkCalendar,
+    edge: Edge,
+    pred_start: NaiveDate,
+    pred_finish: NaiveDate,
+    succ_duration: u32,
+) -> NaiveDate {
+    let succ_span = finish_offset(succ_duration);
+    match edge.kind {
+        DependencyType::StartToStart => calendar.shift(pred_start, edge.lag),
+        DependencyType::FinishToFinish => {
+            calendar.shift(calendar.shift(pred_finish, edge.lag), -succ_span)
+        }
+        DependencyType::StartToFinish => {
+            calendar.shift(calendar.shift(pred_start, edge.lag), -succ_span)
+        }
+        DependencyType::FinishToStart => {
+            calendar.shift(pred_finish, fs_start_offset(succ_duration) + edge.lag)
+        }
+    }
+}
+
+pub(super) fn late_edge_bound_finish(
+    calendar: &WorkCalendar,
+    edge: Edge,
+    succ_late_start: NaiveDate,
+    succ_late_finish: NaiveDate,
+    succ_duration: u32,
+    pred_span: i64,
+) -> NaiveDate {
+    match edge.kind {
+        DependencyType::StartToStart => calendar.shift(
+            calendar.shift(succ_late_start, -edge.lag),
+            pred_span,
+        ),
+        DependencyType::FinishToFinish => calendar.shift(succ_late_finish, -edge.lag),
+        DependencyType::StartToFinish => calendar.shift(
+            calendar.shift(succ_late_finish, -edge.lag),
+            pred_span,
+        ),
+        DependencyType::FinishToStart => calendar.shift(
+            succ_late_start,
+            -(fs_start_offset(succ_duration) + edge.lag),
+        ),
+    }
+}
+
+pub(super) fn free_float_allowed_finish(
+    calendar: &WorkCalendar,
+    edge: Edge,
+    succ: &EarlyDates,
+    pred_span: i64,
+) -> NaiveDate {
+    match edge.kind {
+        DependencyType::StartToStart => calendar.shift(
+            calendar.shift(succ.early_start, -edge.lag),
+            pred_span,
+        ),
+        DependencyType::FinishToFinish => {
+            calendar.shift(succ.early_finish, -edge.lag)
+        }
+        DependencyType::StartToFinish => calendar.shift(
+            calendar.shift(succ.early_finish, -edge.lag),
+            pred_span,
+        ),
+        DependencyType::FinishToStart => calendar.shift(
+            succ.early_start,
+            -(fs_start_offset(succ.duration) + edge.lag),
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -134,7 +248,7 @@ pub(crate) fn build_schedule_with_finish(
         let Some(task) = by_id.get(&task_id).copied() else {
             continue;
         };
-        let duration = constraints::duration_days(task);
+        let duration = duration_days(task);
         let mut dates = constraints::initial_dates(
             task,
             &calendar,
@@ -142,36 +256,43 @@ pub(crate) fn build_schedule_with_finish(
             &mut conflicts,
         );
         if !dates.fixed {
+            let mut max_need: Option<NaiveDate> = None;
             if let Some(edges) = incoming.get(&task_id) {
                 for edge in edges {
                     let Some(pred) = early.get(&edge.pred_id).copied() else {
                         continue;
                     };
-                    let need = constraints::need_start(
+                    let need = need_start(
                         &calendar,
-                        edge.kind,
-                        edge.lag,
+                        *edge,
                         pred.early_start,
                         pred.early_finish,
                         duration,
                     );
-                    if need > dates.early_start {
-                        dates.early_start = calendar.snap(need);
-                    }
+                    max_need = Some(match max_need {
+                        Some(current) => current.max(need),
+                        None => need,
+                    });
+                }
+            }
+            if let Some(need) = max_need {
+                let lower_constrained = constraints::has_explicit_lower_bound(dates.constraint)
+                    || constraints::is_started(task);
+                if need > dates.early_start || (!lower_constrained && need < dates.early_start) {
+                    dates.early_start = calendar.snap(need);
                 }
             }
             dates.early_finish =
-                calendar.shift(dates.early_start, constraints::finish_offset(duration));
+                calendar.shift(dates.early_start, finish_offset(duration));
         } else if !constraints::is_manual_or_completed(task) {
             if let Some(edges) = incoming.get(&task_id) {
                 for edge in edges {
                     let Some(pred) = early.get(&edge.pred_id).copied() else {
                         continue;
                     };
-                    let need = constraints::need_start(
+                    let need = need_start(
                         &calendar,
-                        edge.kind,
-                        edge.lag,
+                        *edge,
                         pred.early_start,
                         pred.early_finish,
                         duration,

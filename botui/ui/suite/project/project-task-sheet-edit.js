@@ -176,7 +176,9 @@
       working_windows: config.working_windows || config.workingWindows,
       calendar_exceptions: config.calendar_exceptions || config.calendarExceptions,
       hours_per_day: config.hours_per_day || config.hoursPerDay,
-      project_start: config.project_start || project.start_date || project.startDate
+      project_start: config.project_start || project.start_date || project.startDate,
+      project_finish: project.end_date || project.endDate || config.project_finish || config.projectFinish,
+      schedule_direction: config.schedule_direction || config.scheduleDirection
     };
   }
 

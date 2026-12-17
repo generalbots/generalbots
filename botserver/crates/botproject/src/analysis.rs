@@ -33,11 +33,14 @@ impl ProjectService {
         let mut max_date = project.end_date.unwrap_or(project.start_date);
 
         for task in &tasks {
-            if task.start_date < min_date {
-                min_date = task.start_date;
+            let scheduled = schedule.tasks.get(&task.id);
+            let start_date = scheduled.map(|row| row.early_start).unwrap_or(task.start_date);
+            let end_date = scheduled.map(|row| row.early_finish).unwrap_or(task.end_date);
+            if start_date < min_date {
+                min_date = start_date;
             }
-            if task.end_date > max_date {
-                max_date = task.end_date;
+            if end_date > max_date {
+                max_date = end_date;
             }
 
             let assigned_resources: Vec<String> = assignments
@@ -57,15 +60,15 @@ impl ProjectService {
                 milestones.push(GanttMilestone {
                     id: task.id,
                     name: task.name.clone(),
-                    date: task.start_date,
+                    date: start_date,
                     is_completed: task.percent_complete == 100,
                 });
             } else {
                 gantt_tasks.push(GanttTask {
                     id: task.id,
                     name: task.name.clone(),
-                    start_date: task.start_date,
-                    end_date: task.end_date,
+                    start_date,
+                    end_date,
                     percent_complete: task.percent_complete,
                     is_critical,
                     is_summary: task.is_summary,

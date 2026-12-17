@@ -163,7 +163,8 @@
     return Math.max(0, Math.round(Number(duration) || 0) - 1);
   }
   function fsStartOffset(successorDuration) {
-    return successorDuration > 0 ? 1 : 0;
+    var duration = successorDuration;
+    return duration > 0 ? 1 : 0;
   }
   function durationOf(task) {
     var value = Number(task && (task.duration_days != null ? task.duration_days : task.durationDays));
@@ -297,7 +298,7 @@
         kind === "must_start_on" || kind === "must_finish_on";
       if (needsDate && isNaN(cDate)) {
         addConflict(task, "CONSTRAINT_DATE_MISSING", "project-conflict-constraint-date-missing",
-          "Constraint {constraint} needs a date; links and project start are used instead",
+          "Constraint needs a date; links and project start are used instead",
           null, null);
       }
       if (isCompleted(task) || mode === "manual") {
@@ -383,19 +384,19 @@
         if ((dates.constraint === "start_no_later_than") && !isNaN(dates.constraintDate) &&
             dates.earlyStart > dates.constraintDate) {
           addConflict(task, "START_NO_LATER_CONFLICT", "project-conflict-start-no-later",
-            "Start {start} exceeds the latest start constraint {limit}",
+            "Start exceeds the latest start constraint",
             dates.earlyStart, dates.constraintDate);
         }
         if ((dates.constraint === "finish_no_later_than") && !isNaN(dates.constraintDate) &&
             dates.earlyFinish > dates.constraintDate) {
           addConflict(task, "FINISH_NO_LATER_CONFLICT", "project-conflict-finish-no-later",
-            "Finish {finish} exceeds the latest finish constraint {limit}",
+            "Finish exceeds the latest finish constraint",
             dates.earlyFinish, dates.constraintDate);
         }
       }
       if (!isNaN(dates.deadline) && dates.earlyFinish > dates.deadline) {
         addConflict(task, "DEADLINE_MISSED", "project-conflict-deadline",
-          "Task finishes {finish} after its deadline {limit}", dates.earlyFinish, dates.deadline);
+          "Task finishes after its deadline", dates.earlyFinish, dates.deadline);
       }
     }
 
@@ -407,12 +408,22 @@
       var task = byId[id];
       var dates = initialEarly(task);
       if (!dates.fixed) {
+        var maxNeed = null;
         incoming[id].forEach(function (edge) {
           var pred = early[edge.predId];
           if (!pred) return;
           var needStart = needStartFor(calendar, edge, pred, dates.duration);
-          if (needStart > dates.earlyStart) dates.earlyStart = calendar.snap(needStart);
+          maxNeed = maxNeed == null ? needStart : Math.max(maxNeed, needStart);
         });
+        if (maxNeed != null) {
+          var lowerConstrained = dates.constraint === "start_no_earlier_than" ||
+            dates.constraint === "finish_no_earlier_than" ||
+            dates.constraint === "must_start_on" || dates.constraint === "must_finish_on" ||
+            hasStarted(task);
+          if (maxNeed > dates.earlyStart || (!lowerConstrained && maxNeed < dates.earlyStart)) {
+            dates.earlyStart = calendar.snap(maxNeed);
+          }
+        }
         dates.earlyFinish = calendar.shift(dates.earlyStart, finishOffset(dates.duration));
       } else if (!isManualOrCompleted(task)) {
         incoming[id].forEach(function (edge) {
@@ -421,7 +432,7 @@
           var needStart = needStartFor(calendar, edge, pred, dates.duration);
           if (needStart > dates.earlyStart) {
             addConflict(task, "CONSTRAINT_CONFLICT", "project-conflict-constraint",
-              "Dependency from {predecessor} requires a later date than the fixed task constraint",
+              "Dependency requires a later date than the fixed task constraint",
               needStart, dates.earlyStart);
           }
         });
@@ -548,12 +559,23 @@
         chosen.hasExact = false;
       } else if (useLate) {
         addConflict(byId[id], direction === "backward" ? "PROJECT_FINISH_CONFLICT" : "CONSTRAINT_CONFLICT",
-          "project-conflict-constraint",
-          "Scheduling wants start {limit}, but links or constraints require {start}",
+          direction === "backward" ? "project-conflict-project-finish" : "project-conflict-constraint",
+          "Scheduling wants a later-stage date than links or constraints allow",
           e.earlyStart, l.lateStart);
       }
       scheduled[id] = chosen;
     });
+
+    var scheduledStart = Infinity;
+    var scheduledEnd = -Infinity;
+    order.forEach(function (id) {
+      var e = scheduled[id];
+      if (!e) return;
+      if (e.earlyStart < scheduledStart) scheduledStart = e.earlyStart;
+      if (e.earlyFinish > scheduledEnd) scheduledEnd = e.earlyFinish;
+    });
+    if (isFinite(scheduledStart)) projectStart = scheduledStart;
+    if (isFinite(scheduledEnd)) projectEnd = scheduledEnd;
 
     var result = {};
     order.forEach(function (id) {
@@ -590,7 +612,7 @@
       }
       if (totalFloat < 0) {
         addConflict(task, "NEGATIVE_FLOAT", "project-conflict-negative-float",
-          "Total float is negative ({days} working day(s)): earliest start {start} is after latest allowed start {limit}",
+          "Total float is negative: earliest start is after the latest allowed start",
           orig.earlyStart, l.lateStart);
       }
       var mine = conflicts.filter(function (row) { return row.task_id === id; });
@@ -613,7 +635,7 @@
         lateFinishDate: dateFromDay(l.lateFinish),
         totalFloatDays: totalFloat,
         freeFloatDays: freeFloat,
-        isCritical: cycleIds.indexOf(id) === -1 && totalFloat <= 0,
+        isCritical: cycleIds.indexOf(id) === -1 && !isManualOrCompleted(task) && totalFloat <= 0,
         negativeFloat: totalFloat < 0,
         taskMode: taskMode(task),
         constraintType: constraintType(task),

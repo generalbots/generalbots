@@ -432,13 +432,26 @@ function renderGantt(tasks, zoom) {
 
   zoom = zoom || "week";
   var allTasks = tasks || [];
-  tasks = window.ProjectTaskSheet && typeof window.ProjectTaskSheet.visibleTasks === "function"
+  var schedule = ganttSchedule(allTasks);
+  var displayTasks = allTasks.map(function (task) {
+    var row = schedule && schedule.tasks ? schedule.tasks[String(task && task.id)] : null;
+    if (!row || !row.earlyStartDate || !row.earlyFinishDate) return task;
+    var copy = Object.assign({}, task);
+    copy.start_date = row.earlyStartDate;
+    copy.end_date = row.earlyFinishDate;
+    copy.startDate = row.earlyStartDate;
+    copy.endDate = row.earlyFinishDate;
+    return copy;
+  });
+  var visibleSource = window.ProjectTaskSheet && typeof window.ProjectTaskSheet.visibleTasks === "function"
     ? window.ProjectTaskSheet.visibleTasks(allTasks)
     : allTasks;
+  var visibleIds = {};
+  visibleSource.forEach(function (task) { visibleIds[String(task.id)] = true; });
+  tasks = displayTasks.filter(function (task) { return visibleIds[String(task.id)]; });
   var pxPerDay = GANTT_PX_PER_DAY[zoom] || GANTT_PX_PER_DAY.week;
-  var range = ganttDateRange(allTasks);
+  var range = ganttDateRange(displayTasks);
   var totalWidth = range.days * pxPerDay;
-  var schedule = ganttSchedule(allTasks);
   var criticalMap = ganttCriticalMap(schedule);
   var baselineMap = ganttBaselineMap();
 

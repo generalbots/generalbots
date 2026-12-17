@@ -76,6 +76,9 @@ Visual timeline view with dependency management.
 | **Critical Path** | Highlight tasks affecting project completion |
 | **Baselines** | Compare current progress against planned schedule |
 | **Zoom Levels** | Day, week, month, quarter views |
+| **Scheduling** | Projects run from project start or finish; tasks are auto or manual, with ASAP/ALAP and start/finish no-earlier/no-later, must-start/must-finish constraints plus separate deadlines (`botui/ui/suite/project/project-schedule.js`, `botserver/crates/botproject/src/analysis/schedule.rs`) |
+| **Constraints and blockers** | Both CPM passes use the working calendar, actuals, all four link types and signed lag. Negative float, infeasible constraints and cycles are listed with conflicting dates; dependency states distinguish upcoming, satisfied and blocking links (`project-status-panel.js`) |
+| **Task Inspector** | The Task Inspector action shows the driving predecessor, controlling restriction or calendar, remaining float, conflicts and downstream milestone impact using the same schedule calculation as the Gantt (`project-task-inspector.js`) |
 
 ### Tasks
 

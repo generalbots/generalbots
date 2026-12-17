@@ -195,8 +195,10 @@
         delayedByTask: !!(row && dates && row.isCritical && dates.isCritical),
       };
     });
-    var calUid = task.meta && task.meta.calendar_uid != null ? task.meta.calendar_uid
-      : (task.meta && task.meta.calendarUid != null ? task.meta.calendarUid : null);
+    var calUid = task.calendar_uid != null ? task.calendar_uid
+      : (task.calendarUid != null ? task.calendarUid
+        : (task.meta && task.meta.calendar_uid != null ? task.meta.calendar_uid
+          : (task.meta && task.meta.calendarUid != null ? task.meta.calendarUid : null)));
     var projectUid = projectSettings.source_calendar_uid != null
       ? projectSettings.source_calendar_uid : projectSettings.sourceCalendarUid;
     var calendars = Array.isArray(projectSettings.calendars) ? projectSettings.calendars : [];
@@ -208,8 +210,14 @@
         ? projectSettings.source_calendar_name
         : (calUid != null ? t("project-task-calendar-task", "Task calendar {uid}", { uid: calUid })
           : t("project-task-calendar-project", "Project calendar")));
-    var taskMode = task.task_mode || task.taskMode ||
-      ((task.is_manual === true || task.isManual === true) ? "manual" : "auto");
+    var taskMode;
+    var isManual = task.is_manual === true || task.isManual === true;
+    if (isManual) taskMode = "manual";
+    else if (window.GBProjectCalendar && typeof window.GBProjectCalendar.taskMode === "function") {
+      taskMode = window.GBProjectCalendar.taskMode(task);
+    } else {
+      taskMode = task.task_mode || task.taskMode || "auto";
+    }
     return {
       taskId: task.id,
       taskName: task.name || task.title || String(task.id),
@@ -226,7 +234,7 @@
         constraintType: task.constraint_type || task.constraintType || task.constraint || "as_soon_as_possible",
         constraintDate: dateOf(task.constraint_date || task.constraintDate),
         deadline: dateOf(task.deadline),
-        fixed: !!(row && taskMode === "manual") || row && row.earlyStartDate === (row.lateStartDate) && row.isCritical,
+        fixed: !!(row && (taskMode === "manual" || row.isCritical)),
       },
       calendar: (calUid != null ? "task:" : "project:") + (chosenUid != null ? chosenUid : "default"),
       calendarName: calendarName,
