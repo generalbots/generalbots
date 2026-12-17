@@ -1550,12 +1550,15 @@ pub(crate) fn run(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let owners_path = if product.join(OWNERSHIP).is_file() {
-        product.join(OWNERSHIP)
+    // `registry_owners` resolves OWNERSHIP relative to the supplied product
+    // root. Passing the ownership file itself made the checker append the
+    // relative path twice and fail before it could validate any contracts.
+    let owners_root = if product.join(OWNERSHIP).is_file() {
+        product.as_path()
     } else {
-        root.join(OWNERSHIP)
+        root.as_path()
     };
-    let owners = match registry_owners(&owners_path) {
+    let owners = match registry_owners(owners_root) {
         Ok(owners) => owners,
         Err(error) => {
             eprintln!("{error}");
