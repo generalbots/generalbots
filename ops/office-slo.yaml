@@ -119,7 +119,7 @@ cross_cutting:
 # #2530 — per-request memory guardrails (declarative half of the gate).
 #
 # The section below declares the synthetic large-file corpus and the RSS
-# ceilings used by scripts/check_office_memory.py. It is deliberately a
+# ceilings used by `check-office-memory`. It is deliberately a
 # DECLARATION, not evidence: the 4 GB cgroup soak and the peak-RSS numbers must
 # come from a runtime UAT snapshot, never from values invented here. The CI
 # step validates the corpus generator, this table and (when supplied) a real
@@ -127,11 +127,11 @@ cross_cutting:
 office_memory:
   issue: 2530
   status: declared-offline-gate
-  notes: "Runtime RSS numbers (peak/baseline/return) are not declared here; supply measured values via scripts/check_office_memory.py --snapshot before any PASS claim, otherwise the soak stays UNVERIFIED."
+  notes: "Runtime RSS numbers (peak/baseline/return) are not declared here; supply measured values via `cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory -- --snapshot PATH` before any PASS claim, otherwise the soak stays UNVERIFIED."
   cgroup_reference_mb: 4096
   corpus:
-    generator: scripts/office_largefile_corpus.py
-    checker: scripts/check_office_memory.py
+    generator: scripts/botcheck/src/bin/office_tools/largefile.rs
+    checker: scripts/botcheck/src/bin/check-office-memory.rs
     synthetic_only: true
     seed: 2530
     min_size_mb: 5

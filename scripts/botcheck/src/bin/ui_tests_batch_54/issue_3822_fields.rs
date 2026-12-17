@@ -314,18 +314,6 @@ fn fields_module_lane_and_locales_are_ordered() {
         "nothing else loads between dialog and actions"
     );
 
-    let harness = suite("tests/webtest-slides-insert/00_harness.js");
-    let rels = regex(r"(?s)var MODULE_RELS = \[(.*?)\];")
-        .captures(&harness)
-        .and_then(|caps| caps.get(1))
-        .map(|m| {
-            regex(r#""([^"]+)""#)
-                .captures_iter(m.as_str())
-                .filter_map(|caps| caps.get(1).map(|v| v.as_str().to_string()))
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    assert_eq!(rels.join("|"), lane.join("|"), "harness loads shipped lane order");
     for rel in lane {
         let source = suite(rel);
         assert!(

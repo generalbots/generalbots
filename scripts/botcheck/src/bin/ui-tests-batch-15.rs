@@ -2327,8 +2327,6 @@ mod tests {
             "botui/ui/suite/calendar/calendar-templates.js",
         ));
         let css = read_repo("botui/ui/suite/calendar/calendar-ical-responsive.css");
-        let live = read_repo("botui/ui/suite/calendar/tests/3752_calendar_mobile_live.js");
-        assert!(live.contains("calendar-mobile-live"));
 
         for id in [
             "calendar-menu-toggle",

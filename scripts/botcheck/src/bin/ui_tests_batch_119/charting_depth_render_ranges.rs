@@ -2,7 +2,7 @@ use super::charting_model::js_fmt;
 use super::charting_range_model::{
     alt_of, bind_range, model_from_range, parse_range, waterfall, Grid,
 };
-use super::support::{find_index, module, require_text, suite};
+use super::support::{find_index, module, require_text};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -169,11 +169,6 @@ fn charting_depth_render_add_local_uses_fixed_clock_and_keyed_store() {
     require_text(&source, "setTimeout(applyAll, 0);", "boot applyAll scheduled");
     require_text(&source, "\"gb-sheet-locale\"", "locale listener registered");
     require_text(&source, "document.body.addEventListener(\"htmx:afterSwap\", schedule);", "htmx listener");
-    require_text(
-        &suite("tests/webtest-sheet-charting-depth/00_harness.js"),
-        "scheduled.push({ fn: fn, ms: ms });",
-        "harness records scheduled ms",
-    );
 }
 
 #[test]

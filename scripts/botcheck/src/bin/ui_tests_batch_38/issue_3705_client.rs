@@ -728,14 +728,9 @@ impl Client {
 mod tests {
     use super::*;
     use crate::issue_3705_harness::fixture;
-    use crate::support::require_text;
 
     #[test]
     fn client_grid_formula_and_anchor_primitives_work() {
-        let source = crate::support::suite("tests/issue_3705_five_editor_client.js");
-        for marker in ["createClient", "switchTab", "applyKey", "docIdOfUrl", "resolveStale"] {
-            require_text(&source, marker, "client harness helpers");
-        }
         let mut client = Client::new("alice-3705", "Alice", false);
         client.seed(&fixture());
         assert_eq!(client.grid_value(0, 0), "1");

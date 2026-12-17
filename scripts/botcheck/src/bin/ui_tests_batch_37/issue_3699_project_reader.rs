@@ -1,6 +1,6 @@
 use super::project_import::{ImportFile, ImportMode, ProjectImportApp};
 use super::support::{
-    matches, package_test_script, read, regex, require_absent, require_locale_keys, require_match,
+    matches, read, regex, require_absent, require_locale_keys, require_match,
     require_text, slice_between, suite,
 };
 
@@ -259,9 +259,5 @@ fn mpp_reader_mapping_warnings_limits_and_panic_free_contracts() {
             "project-import-mpp-version-unsupported",
             "project-import-mpp-password",
         ],
-    );
-    assert!(
-        package_test_script().contains("issue_3699_project_mpp_reader_offline.js"),
-        "npm test runs the #3699 contract"
     );
 }

@@ -31,14 +31,6 @@ mod webtest_data_protection;
 mod webtest_delta_records;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_92/webtest_docs_eq.rs"]
-mod webtest_docs_eq;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_92/webtest_docs_eq_00_harness.rs"]
-mod webtest_docs_eq_00_harness;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_92/docs_eq_parser.rs"]
 mod docs_eq_parser;
 
@@ -49,10 +41,6 @@ mod docs_eq_model;
 #[cfg(test)]
 #[path = "ui_tests_batch_92/webtest_docs_eq_10_eq.rs"]
 mod webtest_docs_eq_10_eq;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_92/webtest_docs_find.rs"]
-mod webtest_docs_find;
 
 fn main() {
     println!(

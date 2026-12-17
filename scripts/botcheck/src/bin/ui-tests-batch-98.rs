@@ -27,16 +27,12 @@ mod structure_dom;
 mod structure_10;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_98/table_entry.rs"]
-mod table_entry;
+#[path = "ui_tests_batch_98/table_dom.rs"]
+mod table_dom;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_98/table_harness.rs"]
 mod table_harness;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_98/table_dom.rs"]
-mod table_dom;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_98/table_model.rs"]
@@ -63,16 +59,12 @@ mod table_10_commit;
 mod table_static;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_98/virtual_entry.rs"]
-mod virtual_entry;
+#[path = "ui_tests_batch_98/virtual_parse.rs"]
+mod virtual_parse;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_98/virtual_harness.rs"]
 mod virtual_harness;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_98/virtual_parse.rs"]
-mod virtual_parse;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_98/virtual_model.rs"]

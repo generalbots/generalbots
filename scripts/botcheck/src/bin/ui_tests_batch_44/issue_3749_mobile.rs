@@ -274,15 +274,4 @@ fn desktop_bottom_drawer_contract_i18n_smoke_and_test_runner() {
         r"mobile\.project\][\s\S]*?touch_alternative[^\n]*#3749",
         "mobile app contract names #3749 touch alternatives",
     );
-    let pkg: serde_json::Value =
-        serde_json::from_str(&read("botui/package.json")).unwrap_or(serde_json::Value::Null);
-    let test_script = pkg
-        .get("scripts")
-        .and_then(|value| value.get("test"))
-        .and_then(|value| value.as_str())
-        .unwrap_or("");
-    assert!(
-        test_script.contains("issue_3749_project_mobile_offline.js"),
-        "npm test runs the #3749 contract"
-    );
 }

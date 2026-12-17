@@ -107,9 +107,6 @@ fn edge_4158_sheet_export_menu_contract_and_placement() {
     assert_eq!(format!("{workbook_name}.{}", "pdf"), "GB-QA-Eric-mobile-XLSX.pdf");
     require_match(&export, r"isExportableId\(String\(bound", "valid workbook binding");
     require_text(&export, "if (jobStillBound(job))", "stale response guard");
-    let localonly = read("botui/ui/suite/tests/issue_4158_sheet_export_menu_offline.js");
-    require_text(&localonly, "okResponse(\"marker-xlsx\")", "xlsx marker fixture");
-    require_text(&localonly, "failureResponse()", "failure fixture");
 
     // Ten locale catalogs define both keys with translated values.
     for locale in LOCALES {

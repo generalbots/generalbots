@@ -1,4 +1,4 @@
-use super::common::esc_html;
+use crate::common::esc_html;
 use serde_json::{Map, Value};
 
 fn status_entry(status: Option<&str>) -> (&'static str, &'static str, &'static str, &'static str) {

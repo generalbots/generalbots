@@ -230,7 +230,6 @@ fn roster(list: &[Employee], rows: &std::collections::BTreeMap<String, Participa
 
 #[test]
 fn issue_4109_fixture_contract_and_hr_review_contract_model() {
-    let fixture = read("botui/ui/suite/tests/lib/issue_4109_hr_review_fixture.js");
     let modules = [
         "botui/ui/suite/hr/modules/01_state_utils.js",
         "botui/ui/suite/hr/modules/08_review_progress.js",
@@ -244,26 +243,6 @@ fn issue_4109_fixture_contract_and_hr_review_contract_model() {
     let actions = &sources[3];
     let html = read("botui/ui/suite/hr/hr.html");
     let css = read("botui/ui/suite/hr/hr-review-progress.css");
-
-    require_text(&fixture, "const { createDocument } = require(path.join(FIXTURE_ROOT, \"botui/tests/lib/mini_dom.js\"));", "fixture mini-DOM");
-    require_text(&fixture, "function makeHr(ROOT)", "fixture factory");
-    require_text(&fixture, "module.exports = { makeHr: makeHr, flush: flush };", "fixture exports");
-    for module in [
-        "hr/modules/01_state_utils.js",
-        "hr/modules/08_review_progress.js",
-        "hr/modules/08b_review_progress_render.js",
-        "hr/modules/08c_review_progress_actions.js",
-    ] {
-        require_text(&fixture, &format!("loadModule(sandbox, \"{module}\");"), "fixture module load");
-    }
-    require_text(&fixture, "if (pathname === \"/api/hr/reviews\" && method === \"GET\") {", "fixture roster route");
-    require_text(&fixture, "const match = /^\\/api\\/hr\\/reviews\\/([^/]+)(\\/actions)?$/.exec(pathname);", "fixture detail/action route");
-    require_text(&fixture, "if ((body.version || 0) !== row.version) return response(409, { code: \"stale\" });", "fixture stale guard");
-    require_text(&fixture, "(body.section === \"self\" && role !== \"employee\")", "fixture self role guard");
-    require_text(&fixture, "(body.section === \"feedback\" && role !== \"reviewer\")", "fixture feedback role guard");
-    require_text(&fixture, "employees.filter((employee) => employee.inRoster !== false)", "fixture roster excludes non-roster reviewers");
-    require_text(&fixture, "can_acknowledge: isEmployee && stage === \"completed\"", "fixture acknowledgement gate");
-    require_text(&fixture, "can_finalize: isReviewer", "fixture finalize gate");
 
     require_text(utils, "const API_BASE = '/api/hr';", "state utils API base");
     require_text(utils, "function fetchApi(url, options)", "state utils fetch helper");

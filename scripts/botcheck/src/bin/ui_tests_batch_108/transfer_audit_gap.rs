@@ -19,7 +19,6 @@ const SKIP_DIRS: &[&str] = &[
     "node_modules",
     "target",
     "tests",
-    "webtest-office-fidelity",
 ];
 
 fn contains(rel_path: &str, needle: &str, msg: &str) {

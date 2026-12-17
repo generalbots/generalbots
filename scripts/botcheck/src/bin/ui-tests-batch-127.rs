@@ -22,10 +22,6 @@
 mod support;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_127/chart_entry.rs"]
-mod chart_entry;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_127/chart_harness.rs"]
 mod chart_harness;
 
@@ -40,10 +36,6 @@ mod chart_style;
 #[cfg(test)]
 #[path = "ui_tests_batch_127/chart_link.rs"]
 mod chart_link;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_127/delivery_entry.rs"]
-mod delivery_entry;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_127/delivery_harness.rs"]

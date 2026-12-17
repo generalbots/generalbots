@@ -35,10 +35,6 @@ mod docs_model_ops;
 mod docs_model_core;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_96/docs_model_harness.rs"]
-mod docs_model_harness;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_96/docs_model_runtime.rs"]
 mod docs_model_runtime;
 
@@ -67,16 +63,8 @@ mod docs_nav_bookmarks;
 mod docs_nav_quickparts;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_96/docs_nav_entry.rs"]
-mod docs_nav_entry;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_96/docs_nav_harness.rs"]
 mod docs_nav_harness;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_96/docs_nav_dom.rs"]
-mod docs_nav_dom;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_96/docs_nav_runtime.rs"]

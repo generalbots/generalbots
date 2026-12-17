@@ -1123,21 +1123,9 @@ impl Server {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::{require_text, suite};
 
     #[test]
     fn model_formulae_and_lww_register_match_the_js_fixture() {
-        let source = suite("tests/issue_3705_five_editor_model.js");
-        for marker in [
-            "createCellState",
-            "evalFormula",
-            "createServer",
-            "mergeReplay",
-            "undoStep",
-            "closeDuringSave",
-        ] {
-            require_text(&source, marker, "model fixture exports");
-        }
         assert_eq!(col_index("A"), 0);
         assert_eq!(col_index("AA"), 26);
         let worksheet = json!({

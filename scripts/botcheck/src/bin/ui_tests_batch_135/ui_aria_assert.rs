@@ -143,26 +143,7 @@ fn aria_assert_chat_messages_declares_log_and_polite_region() {
 }
 
 #[test]
-fn aria_assert_documented_runtime_gaps_stay_complete_in_source() {
-    let src = suite("tests/webtest-ui-aria/20_assert.js");
-    for id in [
-        "AT-SPOTCHECK",
-        "PER-APP-OUTCOMES",
-        "PRESENCE-RUNTIME",
-        "UNANNOUNCED-WRITES-PROXY",
-        "CHAT-LOG-REGION",
-    ] {
-        assert_eq!(
-            count_matches(&src, &format!("\"{id}\"")),
-            1,
-            "gap {id} must remain declared exactly once"
-        );
-    }
-    require_text(
-        &src,
-        "metrics.writesOutsideRegionFiles + \" of \" + metrics.dynamicWrites",
-        "unannounced writes proxy statement",
-    );
+fn aria_assert_unannounced_writes_proxy_gap_remains_observable() {
     assert!(
         metrics().writes_outside_region_files > 0,
         "unannounced writes proxy gap remains observable"

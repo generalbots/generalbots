@@ -1,6 +1,6 @@
 use super::project_import::{ImportFile, ImportMode, ProjectImportApp};
 use super::support::{
-    package_test_script, read, require_absent, require_locale_keys, require_match, require_text,
+    read, require_absent, require_locale_keys, require_match, require_text,
     slice_between, suite,
 };
 
@@ -134,9 +134,5 @@ fn mpp_guard_source_contracts_and_locale_labels() {
             "project-import-mpp-unsupported",
             "project-import-choose-xml",
         ],
-    );
-    assert!(
-        package_test_script().contains("issue_3698_project_mpp_guard_offline.js"),
-        "npm test runs the #3698 contract"
     );
 }

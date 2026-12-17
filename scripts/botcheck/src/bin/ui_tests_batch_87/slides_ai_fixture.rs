@@ -2,33 +2,6 @@ use super::support::{read, require_match, require_text, suite};
 
 #[test]
 fn edge_3862_slides_ai_fixture_dom_and_keyboard_scope() {
-    let fixture = suite("tests/lib/slides_ai_fixture.js");
-    for token in [
-        "const COMPOUND = /([#.]?[\\w-]+)|(\\[[^\\]]+\\])/g;",
-        "function matches(node, compound)",
-        "function splitSelector(selector)",
-        "function queryAll(root, selector)",
-        "function El(tag)",
-        "nodeType: 1",
-        "getAttribute: function (name)",
-        "setAttribute: function (name, value)",
-        "addEventListener: function (type, fn, capture)",
-        "removeEventListener: function (type, fn, capture)",
-        "Object.defineProperty(node, \"id\"",
-        "Object.defineProperty(node, \"textContent\"",
-        "focus: function () { if (activeDoc) activeDoc.activeElement = node; }",
-        "function makeDocument()",
-        "function makeWindow()",
-        "function runListeners(nodes, type, capture, event)",
-        "const captureChain = [win].concat(path.slice().reverse());",
-        "event.stopImmediatePropagation = function ()",
-        "function fire(env, node, type, init)",
-        "function key(name, extra)",
-        "module.exports = { El, makeDocument, makeWindow, fire, key };",
-    ] {
-        require_text(&fixture, token, "slides AI fixture DOM");
-    }
-
     let keyboard = suite("js/gb-keyboard.js");
     for token in [
         "[aria-modal='true'], dialog[open], [role='dialog'][aria-modal='true']",

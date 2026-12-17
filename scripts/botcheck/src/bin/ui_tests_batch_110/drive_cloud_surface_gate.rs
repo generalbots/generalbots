@@ -10,7 +10,6 @@ const INIT: &str = "botui/ui/suite/drive/modules/99_init.js";
 const REMOVABLE: &str = "botui/ui/suite/drive/modules/12_removable.js";
 const EXTERNAL: &str = "botui/ui/suite/drive/modules/11_external.js";
 const UTILS: &str = "botui/ui/suite/drive/modules/03_utils.js";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
 
 fn guarded_before(body: &str, call: &str, label: &str) {
     let pos = find_index(body, call, label);
@@ -295,11 +294,6 @@ fn no_drive_module_issues_lan_exposure_or_unguarded_os_probes() {
             );
         }
     }
-    require_text(
-        &read(RUNNER),
-        "require(\"./webtest-office-fidelity/73_drive_cloud_surface_gate\")",
-        "guard is still required by the runner",
-    );
 }
 
 #[test]

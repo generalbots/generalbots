@@ -236,13 +236,6 @@ fn check() -> Result<(), String> {
         checks.check(catalog_source.contains(needle), label);
     }
 
-    let live_probe = read_rel("botui/tests/lib/catalog_live_probe.js")?;
-    checks.check(
-        live_probe.contains("function runLiveProbe")
-            && live_probe.contains("runLiveProbe"),
-        "catalog live probe helper is present (network probe skipped offline)",
-    );
-
     checks.check(
         registry_apps.len() >= 60,
         format!("parsed the full registry (got {})", registry_apps.len()),

@@ -2,7 +2,6 @@ use super::support::{
     compact, count_matches, exists, line_count, locale_catalog, read, require_text, span,
     LOCALES_EIGHT,
 };
-use regex::Regex;
 
 const HELPERS: &str = "botui/ui/suite/js/collab-comments/01_helpers.js";
 const PANEL: &str = "botui/ui/suite/js/collab-comments/99_panel.js";
@@ -16,8 +15,6 @@ const TASKS_STATS_A: &str = "botui/ui/suite/tasks/tasks-scoped-filters.js";
 const TASKS_STATS_B: &str = "botui/ui/suite/tasks/tasks-toasts_b.js";
 const CHAT_HISTORY: &str = "botui/ui/suite/chat/modules/21_tabs_events.js";
 const CHAT_MODELS: &str = "botui/ui/suite/chat/chat-model-picker.js";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const GUARD: &str = "botui/ui/suite/tests/webtest-office-fidelity/90_session_gated_pollers.js";
 const HINT_KEY: &str = "cloud-settings-signin-first";
 
 #[test]

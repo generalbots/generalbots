@@ -59,20 +59,12 @@ mod forms_ui;
 mod merge_dialog_model;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_93/docs_find_harness.rs"]
-mod docs_find_harness;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_93/docs_find.rs"]
 mod docs_find;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_93/docs_replace_scopes.rs"]
 mod docs_replace_scopes;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_93/docs_forms_entry.rs"]
-mod docs_forms_entry;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_93/docs_forms_harness.rs"]

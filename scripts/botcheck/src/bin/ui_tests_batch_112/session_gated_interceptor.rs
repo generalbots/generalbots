@@ -1,5 +1,4 @@
 use super::support::{count_matches, line_count, read, require_text, span};
-use regex::Regex;
 
 const HELPERS: &str = "botui/ui/suite/js/collab-comments/01_helpers.js";
 const PANEL: &str = "botui/ui/suite/js/collab-comments/99_panel.js";
@@ -13,8 +12,6 @@ const TASKS_STATS_A: &str = "botui/ui/suite/tasks/tasks-scoped-filters.js";
 const TASKS_STATS_B: &str = "botui/ui/suite/tasks/tasks-toasts_b.js";
 const CHAT_HISTORY: &str = "botui/ui/suite/chat/modules/21_tabs_events.js";
 const CHAT_MODELS: &str = "botui/ui/suite/chat/chat-model-picker.js";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const GUARD: &str = "botui/ui/suite/tests/webtest-office-fidelity/90_session_gated_pollers.js";
 #[test]
 fn client_never_fabricates_response_when_page_has_no_session_token() {
     let src = read(INTERCEPTOR);
@@ -213,7 +210,7 @@ fn follow_up_four_named_401_sources_still_go_through_central_gate() {
 }
 
 #[test]
-fn guard_90_is_registered_and_shipped_sources_stay_focused() {
+fn shipped_sources_stay_focused() {
     for rel in [
         HELPERS,
         PANEL,
@@ -236,35 +233,6 @@ fn guard_90_is_registered_and_shipped_sources_stay_focused() {
         assert!(
             src.len() > 500,
             "{rel} must remain a shipped module"
-        );
-    }
-    let guard_src = read(GUARD);
-    assert!(
-        line_count(&guard_src) < 450,
-        "guard must stay under 450 lines"
-    );
-    require_text(
-        &read(RUNNER),
-        "require(\"./webtest-office-fidelity/90_session_gated_pollers\");",
-        "guard 90 must be registered in webtest-office-fidelity.js to run in CI",
-    );
-    for name in [
-        "GB_COLLAB_POLL_GATE_PROBE_ROOT",
-        "GB_CHAT_POLL_GATE_PROBE_ROOT",
-        "GB_SESSION_GATE_PROBE_ROOT",
-        "GB_SESSION_CALLSITE_PROBE_ROOT",
-    ] {
-        let pattern = format!(r"=\s*process\.env\.{}\b", regex::escape(name));
-        let hooks = match Regex::new(&pattern) {
-            Ok(rx) => rx.find_iter(&guard_src).count(),
-            Err(error) => {
-                assert!(false, "bad hook regex {pattern}: {error}");
-                0
-            }
-        };
-        assert_eq!(
-            hooks, 1,
-            "the guard exposes exactly one {name} hook for mutation testing"
         );
     }
 }

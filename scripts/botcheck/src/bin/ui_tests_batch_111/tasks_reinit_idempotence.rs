@@ -7,7 +7,6 @@ use regex::Regex;
 const STATE: &str = "botui/ui/suite/tasks/tasks-scoped-state.js";
 const PROGRESS: &str = "botui/ui/suite/tasks/tasks-scoped-progress.js";
 const HTML: &str = "botui/ui/suite/tasks/tasks.html";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
 
 const BIND_KEYS: &[&str] = &[
     "boot-afterSwap",
@@ -175,7 +174,7 @@ fn tasks_reinit_every_listener_registration_is_guarded() {
 }
 
 #[test]
-fn tasks_reinit_shipped_wiring_size_ceilings_and_guard_registration() {
+fn tasks_reinit_shipped_wiring_size_ceilings() {
     let html = read(HTML);
     let state_at = html.find("/suite/tasks/tasks-scoped-state.js");
     let progress_at = html.find("/suite/tasks/tasks-scoped-progress.js");
@@ -195,10 +194,4 @@ fn tasks_reinit_shipped_wiring_size_ceilings_and_guard_registration() {
         assert!(line_count(&src) > 300, "{rel} must remain a shipped module");
         forbid_match(&src, r"(?i)\bhttps?://", &format!("{rel} external CDN"));
     }
-    let runner = read(RUNNER);
-    require_text(
-        &runner,
-        "require(\"./webtest-office-fidelity/87_tasks_reinit_idempotence\")",
-        "guard 87 required by runner",
-    );
 }

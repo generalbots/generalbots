@@ -5,7 +5,6 @@ use super::support::{
 
 const MENU: &str = "botui/ui/suite/docs/modules/02b_export.js";
 const HELPERS: &str = "botui/ui/suite/docs/docs-export-helpers.js";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
 const KEYS: &[&str] = &["status-in-progress", "action-cancel"];
 
 #[test]
@@ -125,12 +124,6 @@ fn export_keys_locales_and_module_budget() {
             &format!("{rel} external CDN"),
         );
     }
-    let runner = read(RUNNER);
-    require_text(
-        &runner,
-        "require(\"./webtest-office-fidelity/84_export_progress_cancel\")",
-        "guard 84 required by runner",
-    );
     require_match(
         &read(MENU),
         r#"docsT\(\"action-cancel\""#,

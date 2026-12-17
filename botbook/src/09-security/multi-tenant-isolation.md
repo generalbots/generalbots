@@ -401,7 +401,8 @@ explicitly `shared catalog`. Calculator, Clock, Notepad, Store install state,
 Timer and the Weather browser cache are `local`.
 
 The offline fixture
-`botui/ui/suite/tests/issue_3664_scope_contract_offline.js` covers two branches
+`scripts/botcheck/src/bin/ui_tests_batch_35/scope_fixture.rs` (with its
+`scope_contract.rs` inventory guard) covers two branches
 of one organization, a second organization, a shared catalog row, a second
 personal owner and a user with approved access to both branches. It checks
 filtered rows, counts, a later page, write destinations, missing-context

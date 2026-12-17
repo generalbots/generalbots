@@ -87,7 +87,7 @@ pub fn find_root() -> PathBuf {
     for candidate in candidates {
         let mut cursor: Option<&Path> = Some(candidate.as_path());
         while let Some(dir) = cursor {
-            if dir.join("botui/tests").is_dir() && dir.join("botserver").is_dir() {
+            if dir.join("botui/ui/suite").is_dir() && dir.join("botserver").is_dir() {
                 return dir.to_path_buf();
             }
             cursor = dir.parent();

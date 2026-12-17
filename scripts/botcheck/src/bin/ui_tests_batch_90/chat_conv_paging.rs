@@ -7,7 +7,6 @@ use std::collections::BTreeSet;
 
 const CONVOS: &str = "botui/ui/suite/js/sidebar-convos.js";
 const HISTORY: &str = "botui/ui/suite/js/sidebar-history.js";
-const STUB: &str = "botui/ui/suite/tests/chat-conv-stub-dom.js";
 const SERVER: &str = "botserver/src/main_module/routes/chat_history/sessions.rs";
 const DESKTOP: &str = "botui/ui/suite/desktop.html";
 
@@ -311,7 +310,7 @@ fn chat_conv_paging_signed_out_401_state() {
 
 #[test]
 fn chat_conv_paging_budgets() {
-    for rel in [CONVOS, HISTORY, STUB] {
+    for rel in [CONVOS, HISTORY] {
         assert!(file_exists(rel), "{rel} missing");
         let lines = line_count_js(&read(rel));
         assert!(lines <= 450, "{rel} is {lines} lines, over the 450-line budget");

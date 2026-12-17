@@ -1,11 +1,7 @@
-use super::support::{
-    count_matches, find_index, forbid_text, line_count, read, require_match, require_text, span,
-};
+use super::support::{count_matches, find_index, forbid_text, line_count, read, require_text, span};
 use regex::Regex;
 
 const CHROME: &str = "botui/ui/suite/js/window-manager/03_window_chrome.js";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const GUARD: &str = "botui/ui/suite/tests/webtest-office-fidelity/91_chrome_idle_task_budget.js";
 const LAYOUT: &[&str] = &[
     "getComputedStyle",
     "getBoundingClientRect",
@@ -228,24 +224,13 @@ fn no_idle_task_reads_layout_then_writes_and_geometry_stays_in_clamp() {
 }
 
 #[test]
-fn guard_91_is_registered_focused_and_mutation_probe_ready() {
+fn chrome_size_ceiling_and_pinned_literals() {
     let src = read(CHROME);
     let lines = line_count(&src);
     assert!(
         lines < 450,
         "03_window_chrome.js must stay under 450 lines, got {lines}"
     );
-    let guard_src = read(GUARD);
-    assert!(
-        line_count(&guard_src) < 450,
-        "guard must stay under 450 lines"
-    );
-    require_text(
-        &read(RUNNER),
-        "require(\"./webtest-office-fidelity/91_chrome_idle_task_budget\");",
-        "guard 91 must be registered in webtest-office-fidelity.js to run in CI",
-    );
-
     for literal in [
         "var chromeWork = [], chromeWorkQueued = false;",
         "if (chromeWorkQueued) return;",
@@ -271,22 +256,5 @@ fn guard_91_is_registered_focused_and_mutation_probe_ready() {
             "reclampAfterReveal();",
         ],
         "guard 68 reveal-before-clamp order survives",
-    );
-
-    require_match(
-        &guard_src,
-        r"= process\.env\.GB_WCHROME_PROBE_ROOT",
-        "probe root hook exists",
-    );
-    let hooks = match Regex::new(r"= process\.env\.GB_WCHROME_PROBE_ROOT") {
-        Ok(rx) => rx.find_iter(&guard_src).count(),
-        Err(error) => {
-            assert!(false, "bad hook regex: {error}");
-            0
-        }
-    };
-    assert_eq!(
-        hooks, 1,
-        "the guard exposes exactly one probe-root hook for mutation testing"
     );
 }

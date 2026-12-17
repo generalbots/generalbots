@@ -8,7 +8,6 @@ const IMPORT: &str = "botserver/crates/botslides/src/handlers/import.rs";
 const PERSIST: &str = "botserver/crates/botslides/src/handlers/import_persist.rs";
 const NOTICE: &str = "botserver/crates/botslides/src/import_notice.rs";
 const TESTS: &str = "botserver/crates/botslides/src/handlers/import_persistence_tests.rs";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
 const KEY: &str = "file-macros-removed";
 
 fn compact(src: &str) -> String {
@@ -143,12 +142,6 @@ fn slides_import_persistence_tests_pin_storage_notices_and_errors() {
         require_text(&tests, needle, "persistence test pin");
     }
 
-    let runner = read(RUNNER);
-    require_text(
-        &runner,
-        "require(\"./webtest-office-fidelity/85_slides_import_persistence\")",
-        "guard 85 required by runner",
-    );
     for rel in [IMPORT, PERSIST, NOTICE, TESTS] {
         let src = read(rel);
         forbid_match(&src, r"(?i)\bhttps?://", &format!("{rel} external URL"));

@@ -1,21 +1,7 @@
-use super::support::{matches, read, suite};
+use super::support::{matches, suite};
 
 #[test]
 fn offline_companion_and_shipped_mobile_hooks_remain_present() {
-    let offline = read("botui/ui/suite/tests/issue_3749_project_mobile_offline.js");
-    assert!(
-        offline.contains("createDocument"),
-        "offline companion drives the shipped module in the tiny DOM"
-    );
-    assert!(
-        offline.contains("project-mobile.css"),
-        "offline companion resolves the shipped mobile CSS"
-    );
-    assert!(
-        offline.contains("44"),
-        "offline companion still pins the 44px targets"
-    );
-
     let css = suite("project/project-mobile.css");
     let js = suite("project/project-mobile.js");
     assert!(

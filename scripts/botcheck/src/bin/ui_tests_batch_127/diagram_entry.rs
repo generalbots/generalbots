@@ -1,13 +1,9 @@
-//! Rust port of botui/ui/suite/tests/webtest-slides-diagram.js.
-//! Entry wiring plus the inline cycle-connector assertion mirrored in Rust.
-//! The sibling suite `10_diagram.js` is pending.txt line 985 (next batch).
+//! Shipped diagram presets and flow cycle-connector contracts.
+//! Pure-Rust geometry mirrors the shipped presets/flow source contracts.
 
-use super::support::{exists, find_index, require_all, require_text, suite};
+use super::support::{require_all, suite};
 use std::f64::consts::PI;
 
-const ENTRY: &str = "tests/webtest-slides-diagram.js";
-const HARNESS: &str = "tests/webtest-slides-diagram/00_harness.js";
-const DIAGRAM: &str = "tests/webtest-slides-diagram/10_diagram.js";
 const NODE_W: f64 = 150.0;
 const NODE_H: f64 = 68.0;
 
@@ -130,64 +126,7 @@ fn by_id<'a>(nodes: &'a [Node], id: &str) -> Option<&'a Node> {
 }
 
 #[test]
-fn diagram_entry_loads_harness_then_suite_and_finishes() {
-    let entry = suite(ENTRY);
-    require_text(&entry, "\"use strict\";", "strict entry");
-    require_text(
-        &entry,
-        "var harness = require(\"./webtest-slides-diagram/00_harness\");",
-        "entry loads diagram harness",
-    );
-    require_text(
-        &entry,
-        "require(\"./webtest-slides-diagram/10_diagram\");",
-        "entry loads diagram runtime suite",
-    );
-    require_text(&entry, "harness.finish();", "entry finishes harness");
-    ordered_wiring(&entry);
-    for rel in [
-        "botui/ui/suite/tests/webtest-slides-diagram.js",
-        "botui/ui/suite/tests/webtest-slides-diagram/00_harness.js",
-        "botui/ui/suite/tests/webtest-slides-diagram/10_diagram.js",
-    ] {
-        assert!(exists(rel), "mapped JavaScript test must exist: {rel}");
-    }
-    assert!(!suite(HARNESS).is_empty(), "diagram harness is non-empty");
-    assert!(!suite(DIAGRAM).is_empty(), "diagram suite is non-empty");
-}
-
-fn ordered_wiring(entry: &str) {
-    let harness_at = find_index(entry, "00_harness", "harness require");
-    let suite_at = find_index(entry, "10_diagram", "runtime require");
-    let inline_at = find_index(entry, "cycle connectors attach to the edges facing the next node", "inline test");
-    let finish_at = find_index(entry, "harness.finish();", "finish call");
-    assert!(harness_at < suite_at, "harness loads before diagram suite");
-    assert!(suite_at < inline_at, "diagram suite registers before inline test");
-    assert!(inline_at < finish_at, "finish runs after inline test registers");
-}
-
-#[test]
-fn diagram_entry_declares_cycle_connector_inline_test() {
-    let entry = suite(ENTRY);
-    require_all(
-        &entry,
-        &[
-            "harness.test(\"cycle connectors attach to the edges facing the next node\", function () {",
-            "var gb = harness.loadModules();",
-            "var ns = [];",
-            "for (var i = 0; i < 6; i++) {",
-            "ns.push({ id: \"c\" + i, text: \"c\" + i, icon: \"\", color: \"\", level: 0, parentId: null,",
-            "x: 0, y: 0, w: gb.presets.NODE_W, h: gb.presets.NODE_H });",
-            "var cs = gb.presets.layout(\"cycle\", ns);",
-            "gb.flow.recompute({ nodes: ns, connectors: cs });",
-            "var ports = gb.flow.autoPorts(from, to);",
-            "harness.assert(JSON.stringify(c.path[0]) === JSON.stringify([",
-            "gb.flow.portPoint(from, ports[0]).x, gb.flow.portPoint(from, ports[0]).y",
-            "harness.assert(JSON.stringify(c.path[c.path.length - 1]) === JSON.stringify([",
-            "gb.flow.portPoint(to, ports[1]).x, gb.flow.portPoint(to, ports[1]).y",
-        ],
-        "inline cycle connector test source",
-    );
+fn diagram_cycle_layout_and_flow_source_contracts() {
     require_all(
         &suite("slides/modules/31_diag_presets.js"),
         &[

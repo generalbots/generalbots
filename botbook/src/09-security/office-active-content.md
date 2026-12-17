@@ -155,18 +155,19 @@ derived artifact (#3718). The source classification is the only authority:
 Offline contract (no browser, server or network):
 
 ```bash
-node botui/ui/suite/tests/issue_3718_office_classification_test.js
-node botui/ui/suite/tests/issue_3722_active_content_policy_offline.js
+cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ui-tests-batch-40
+cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ui-tests-batch-41
 ```
 
-`issue_3718_office_classification_test.js` runs the shipped client policy in a
-vm, checks every refusal and its alternative, reads synthetic preview/export
-metadata, and pins the preview, thumbnail and export wiring plus all ten
-locale catalogs.
+`scripts/botcheck/src/bin/ui_tests_batch_40/issue_3718.rs` models the shipped
+client policy, checks every refusal and its alternative, reads synthetic
+preview/export metadata, and pins the preview, thumbnail and export wiring plus
+all ten locale catalogs.
 
-The test executes the shipped classification rows against inert synthetic part
-names and relationship targets, checks every feature/surface pair and action,
-and verifies the fail-closed paths and the preview/export wiring. Rust unit
+`scripts/botcheck/src/bin/ui_tests_batch_41/issue_3722.rs` (with
+`issue_3722_policy.rs`) checks the shipped classification rows against inert
+synthetic part names and relationship targets, every feature/surface pair and
+action, and the fail-closed paths and preview/export wiring. Rust unit
 tests in `office_active_content/tests.rs` exercise the same boundaries,
 including the bounded receipt and package relationship reading; they run with
 `cargo test -p botsecurity-core` in CI.

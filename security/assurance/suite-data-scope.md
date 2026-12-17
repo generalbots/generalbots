@@ -75,9 +75,11 @@ revision and matching fixture reference.
 
 ## Scope boundaries and the isolated fixture contract
 
-The offline regression
-[`issue_3664_scope_contract_offline.js`](../../botui/ui/suite/tests/issue_3664_scope_contract_offline.js)
-drives synthetic rows through the same boundary the inventory names. It is a
+The offline Rust port
+[`scope_contract.rs`](../../scripts/botcheck/src/bin/ui_tests_batch_35/scope_contract.rs)
+and its synthetic fixture
+[`scope_fixture.rs`](../../scripts/botcheck/src/bin/ui_tests_batch_35/scope_fixture.rs)
+drive synthetic rows through the same boundary the inventory names. It is a
 source and documentation contract, not a runtime or browser verdict.
 
 | Boundary | Visible when | Mutation destination | Missing context |
@@ -340,7 +342,7 @@ the #3655 coverage matrix. Fixture state is tracked per app in
 confirmed the authored assertions). An executed record must name its matching
 revision and fixture reference. `browser_pending` remains a separate
 dimension; no app has recorded browser evidence yet. The shared
-`issue_3664_scope_contract_offline.js` contract is authored and wired into CI,
+`scope_contract.rs` and `scope_fixture.rs` Rust contract is authored and wired into CI,
 but its execution results are not recorded here as runtime or browser passes.
 
 | App ID | Fixture source | Assertions | Result |
@@ -361,8 +363,9 @@ delayed-task branch change).
 
 ## Remaining acceptance evidence
 
-- The isolated offline fixture in `issue_3664_scope_contract_offline.js`
-  covers two branches in one organization, a second organization, an explicitly
+- The isolated offline fixture in
+  `scripts/botcheck/src/bin/ui_tests_batch_35/scope_fixture.rs` (with its
+  `scope_contract.rs` inventory guard) covers two branches in one organization, a second organization, an explicitly
   shared catalog row, a second personal owner and an approved multi-branch
   identity. It asserts filtered rows, counts, a later page, write destination,
   missing-context denial, an unclassified resource and a delayed job after a

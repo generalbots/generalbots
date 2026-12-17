@@ -8,15 +8,6 @@ use super::intake_metrics::Metrics;
 use super::intake_scan::{scan, INTAKE_KEYS, LOCALES};
 use super::support::{find_index, line_of, read, suite};
 
-const GAPS: &[(&str, &str)] = &[
-    ("CAMERA-RUNTIME", "real camera capture needs device + CDP screenshot"),
-    ("IOS-FOLDER", "iOS Safari folder hide logic needs real-device emulation"),
-    ("OS-SHARE", "installed PWA share sheet requires a real share-sheet event"),
-    ("UPLOAD-RETRY", "IndexedDB queue recovery needs a deliberately interrupted upload"),
-    ("PHOTO-COMPRESSION", "compressor byte counts need a real photo and network panel"),
-    ("SHARE-AUTH", "runtime token discovery needs a device share launch"),
-];
-
 fn locales_for<'a>(m: &'a Metrics, key: &str) -> Option<&'a Vec<String>> {
     m.i18n
         .by_key
@@ -305,20 +296,4 @@ fn intake_known_bug_share_post_has_no_server_side_fallback() {
         m.server_routes.share_intake_mentions, 0,
         "no matching Rust route"
     );
-}
-
-#[test]
-fn intake_documented_gaps_stay_recorded_and_unclaimed() {
-    assert_eq!(GAPS.len(), 6, "gap count");
-    for (code, why) in GAPS {
-        assert!(!code.is_empty(), "gap code");
-        assert!(!why.is_empty(), "gap rationale");
-    }
-    let source = suite("tests/webtest-ui-intake/20_assert.js");
-    for (code, _) in GAPS {
-        assert!(
-            source.contains(&format!("h.gap(\"{code}\"")),
-            "documented gap {code} mapped from JS source"
-        );
-    }
 }

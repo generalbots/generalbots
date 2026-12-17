@@ -2,8 +2,6 @@ use super::support::{count_matches, forbid_text, line_count, read, require_text,
 
 const APP_MODULE: &str = "botui/ui/suite/browser/vm-tabs.js";
 const DESKTOP_MODULE: &str = "botui/ui/suite/desktop/vm-tabs.js";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const GUARD: &str = "botui/ui/suite/tests/webtest-office-fidelity/93_vm_tabs_poller_gate.js";
 
 #[test]
 fn browser_app_poller_rechecks_owning_app_on_every_fetch() {
@@ -189,7 +187,7 @@ fn desktop_headless_vm_tabs_module_shares_the_same_gates() {
 }
 
 #[test]
-fn guard_93_is_registered_and_mutation_probeable() {
+fn shipped_sources_stay_focused() {
     for rel in [APP_MODULE, DESKTOP_MODULE] {
         let src = read(rel);
         assert!(
@@ -201,26 +199,4 @@ fn guard_93_is_registered_and_mutation_probeable() {
             "{rel} must remain a shipped module"
         );
     }
-    let guard_src = read(GUARD);
-    assert!(
-        line_count(&guard_src) < 450,
-        "guard must stay under 450 lines"
-    );
-    require_text(
-        &read(RUNNER),
-        "require(\"./webtest-office-fidelity/93_vm_tabs_poller_gate\");",
-        "guard 93 must be registered in webtest-office-fidelity.js to run in CI",
-    );
-    let rx = match regex::Regex::new(r"=\s*process\.env\.GB_VM_TABS_PROBE_ROOT\b") {
-        Ok(rx) => rx,
-        Err(error) => {
-            assert!(false, "bad probe hook regex: {error}");
-            return;
-        }
-    };
-    assert_eq!(
-        rx.find_iter(&guard_src).count(),
-        1,
-        "the guard exposes exactly one GB_VM_TABS_PROBE_ROOT hook for mutation testing"
-    );
 }

@@ -45,10 +45,6 @@ mod criteria;
 mod vm;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_124/sheet_ocr_entry.rs"]
-mod sheet_ocr_entry;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_124/sheet_ocr_harness.rs"]
 mod sheet_ocr_harness;
 

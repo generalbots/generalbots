@@ -1,4 +1,7 @@
-use super::audit_eval_value::{tokenize, EvalVal, Token, MAX_DEPTH, MAX_NODES};
+use super::audit_eval_value::{
+    tokenize, EvalVal, ParseResult, Token, MAX_DEPTH, MAX_NODES,
+};
+pub use super::audit_eval_value::Ast;
 use regex::Regex;
 
 fn op_prec(op: &str) -> Option<i64> {

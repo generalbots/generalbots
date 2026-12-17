@@ -5,8 +5,6 @@ use super::support::{
 const CORE: &str = "botui/ui/suite/js/sidebar_a_core.js";
 const SHELL: &str = "botui/ui/suite/desktop-inline/04_auth_fullscreen_a.js";
 const CARD: &str = "botui/ui/suite/settings/settings-workspace-card.js";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const GUARD: &str = "botui/ui/suite/tests/webtest-office-fidelity/94_auth_fetch_budget.js";
 
 fn ordered(src: &str, before: &str, after: &str, msg: &str) {
     let b = src.find(before);
@@ -170,16 +168,6 @@ fn route_contract_unchanged_and_no_new_i18n_key_or_user_facing_literal() {
         &cache_helper,
         "data-i18n",
         "the cache helper introduces no i18n attribute",
-    );
-    require_text(
-        &read(RUNNER),
-        "require(\"./webtest-office-fidelity/94_auth_fetch_budget\");",
-        "guard 94 must be registered in webtest-office-fidelity.js to run in CI",
-    );
-    let guard_src = read(GUARD);
-    assert!(
-        line_count(&guard_src) < 450,
-        "guard must stay under 450 lines"
     );
 }
 

@@ -54,8 +54,6 @@ fn nav_01_runtime_five_shipped_nav_iifes_load_into_one_shared_sandbox() {
     }
     assert!(!combined.contains("NS.openFindReplace ="));
     assert!(!combined.contains("NS.undoReplace ="));
-    let harness = suite("tests/webtest-docs-nav/00_harness.js");
-    require_text(&harness, "gbT: function (key, fallback) { return fallback; },", "gbT stub present");
 }
 
 #[test]

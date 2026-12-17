@@ -1,7 +1,7 @@
 //! Port of botui/ui/suite/tests/webtest-route-contract/20_criteria.js.
 
-use super::route_harness::{walk, CATALOG_MOD, CI_WORKFLOW, FIND_API};
-use super::support::{exists, line_count, read, require_text};
+use super::route_harness::{CATALOG_MOD, CI_WORKFLOW, FIND_API};
+use super::support::{read, require_text};
 
 const CATALOG_TEST: &str =
     "botserver/src/core/bot/endpoint_inventory/endpoint_inventory_tests.rs";
@@ -9,8 +9,6 @@ const SERVER: &str = "botserver/src/main_module/server/run_axum_server.rs";
 // The legacy Python guard was ported to the botcheck Rust tool; its checks and
 // self-test contract are preserved there.
 const GUARD: &str = "scripts/botcheck/src/bin/check-route-contract.rs";
-const ROUTE_SUITE_DIR: &str = "botui/ui/suite/tests/webtest-route-contract";
-const ROUTE_SUITE_ENTRY: &str = "botui/ui/suite/tests/webtest-route-contract.js";
 
 #[test]
 fn rust_contract_tests_exist_without_building_the_real_router() {
@@ -115,46 +113,4 @@ fn catalog_status_field_is_consumed_by_the_manifest_builder() {
     require_text(&catalog, "fn from_endpoint(", "catalog status derivation missing");
     require_text(&catalog, "endpoint_status(", "endpoint status resolver missing");
     require_text(&find, "\"status\": ep.status", "manifest status field missing");
-}
-
-#[test]
-fn route_contract_harness_is_read_only_and_small() {
-    assert!(
-        !exists(&format!("{ROUTE_SUITE_DIR}/baseline.json")),
-        "harness owns a baseline file"
-    );
-    let mut files = vec![ROUTE_SUITE_ENTRY.to_string()];
-    files.extend(walk(ROUTE_SUITE_DIR, ".js"));
-    assert_eq!(files.len(), 6, "owned file count");
-    let write_api = format!("write{}", "FileSync");
-    let append_api = format!("append{}", "FileSync");
-    for rel in &files {
-        let text = read(rel);
-        assert!(
-            line_count(&text) < 450,
-            "file over 450 lines: {rel}"
-        );
-        assert!(
-            !text.contains(&write_api) && !text.contains(&append_api),
-            "harness writes a file: {rel}"
-        );
-    }
-}
-
-#[test]
-fn scanner_source_avoids_gbt_concatenation_and_i18n_attribute_selectors() {
-    let gbt = format!("gb{}", "T(");
-    let attr = format!("data-i18n{}", "=");
-    let selector = format!("{attr}\"");
-    for rel in walk(ROUTE_SUITE_DIR, ".js") {
-        let text = read(&rel);
-        assert!(
-            !text.contains(&gbt),
-            "gbT call in harness source: {rel}"
-        );
-        assert!(
-            !text.contains(&selector),
-            "literal i18n attribute selector in harness source: {rel}"
-        );
-    }
 }

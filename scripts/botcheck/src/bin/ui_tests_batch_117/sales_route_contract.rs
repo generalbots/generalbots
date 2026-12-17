@@ -21,7 +21,7 @@ fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
     haystack.windows(needle.len()).any(|window| window == needle)
 }
 
-fn walk(dir: &Path, own_wrapper: &Path, hits: &mut Vec<String>) {
+fn walk(dir: &Path, hits: &mut Vec<String>) {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(_) => return,
@@ -38,10 +38,7 @@ fn walk(dir: &Path, own_wrapper: &Path, hits: &mut Vec<String>) {
         }
         let path = entry.path();
         if path.is_dir() {
-            walk(&path, own_wrapper, hits);
-            continue;
-        }
-        if path == own_wrapper {
+            walk(&path, hits);
             continue;
         }
         let bytes = match fs::read(&path) {
@@ -179,8 +176,7 @@ fn auth_middleware_wraps_whole_app_and_prefix_stays_authenticated() {
 fn no_first_party_suite_ui_references_retired_prefix() {
     let root = repo_root();
     let ui = root.join("botui/ui");
-    let own_wrapper = root.join("botui/ui/suite/tests/webtest-sales-route-contract.js");
     let mut hits: Vec<String> = Vec::new();
-    walk(&ui, &own_wrapper, &mut hits);
+    walk(&ui, &mut hits);
     assert!(hits.is_empty(), "first-party references: {}", hits.join(", "));
 }

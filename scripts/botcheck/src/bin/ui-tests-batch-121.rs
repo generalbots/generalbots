@@ -79,10 +79,6 @@ mod sheets_connect;
 mod sheets_connect_more;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_121/controls_entry.rs"]
-mod controls_entry;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_121/controls_harness.rs"]
 mod controls_harness;
 

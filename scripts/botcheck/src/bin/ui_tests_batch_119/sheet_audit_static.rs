@@ -185,30 +185,6 @@ fn sheet_audit_static_overlay_and_cycle_navigation_are_view_only() {
 }
 
 #[test]
-fn sheet_audit_static_harness_is_self_contained_and_exits_nonzero() {
-    let runner = suite("tests/webtest-sheet-audit.js");
-    require_text(
-        &runner,
-        "require(\"./webtest-sheet-audit/00_harness\")",
-        "harness required",
-    );
-    for file in ["10_graph.js", "20_eval.js", "30_reports.js", "40_ui.js", "50_static.js"] {
-        let stem = file.trim_end_matches(".js");
-        require_text(
-            &runner,
-            &format!("\"./webtest-sheet-audit/{stem}\""),
-            &format!("{file} loaded by runner"),
-        );
-    }
-    require_text(&runner, "harness.finish()", "report finalized");
-    require_match(
-        &suite("tests/webtest-sheet-audit/00_harness.js"),
-        r"process\.exitCode = FAIL > 0 \? 1 : 0",
-        "FAIL results produce non-zero exit code",
-    );
-}
-
-#[test]
 fn sheet_audit_static_rust_find_cycles_in_reports_exact_membership() {
     let text = read("botserver/crates/botsheet-core/src/dependency_graph/incremental.rs");
     require_match(

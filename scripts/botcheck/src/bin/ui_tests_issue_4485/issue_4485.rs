@@ -1,4 +1,6 @@
 mod dom_harness;
+mod mini_dom_a;
+mod mini_dom_b;
 mod scenarios;
 
 use rquickjs::{Context, Runtime};
@@ -158,13 +160,7 @@ fn issue_4485_mounted_plan_desktop_windows_and_states() {
         }
     }
 
-    let mini_dom = match read(&root, "botui/tests/lib/mini_dom.js") {
-        Ok(source) => source,
-        Err(error) => {
-            assert!(false, "{error}");
-            return;
-        }
-    };
+    let mini_dom = format!("{}\n{}", mini_dom_a::SOURCE, mini_dom_b::SOURCE);
     let runtime = match Runtime::new() {
         Ok(runtime) => runtime,
         Err(error) => {

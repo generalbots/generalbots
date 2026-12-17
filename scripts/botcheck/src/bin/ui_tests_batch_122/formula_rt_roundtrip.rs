@@ -5,7 +5,6 @@
 use super::support::{assert_close, require_all, require_text, span, suite};
 
 const MODULES: &str = "sheet/js/modules-sheet-advanced/";
-const HARNESS: &str = "tests/webtest-sheet-formula-rt/00_harness.js";
 
 const ORDER: &[(&str, &str, &str)] = &[
     ("73_functions_errors.js", "SheetFormulaErrors", "errors"),
@@ -68,10 +67,8 @@ fn numbervalue_inverse(text: &str, decimal: char, group: char) -> Option<f64> {
 
 #[test]
 fn nine_shipped_iifes_export_from_the_shared_sandbox_order() {
-    let harness = suite(HARNESS);
     assert_eq!(ORDER.len(), 9, "expected nine shipped modules");
-    for (file, export, field) in ORDER {
-        require_text(&harness, &format!("  \"{file}\","), "harness ORDER module");
+    for (file, export, _field) in ORDER {
         let src = module(file);
         assert!(!src.is_empty(), "shipped module is non-empty: {file}");
         require_text(
@@ -86,12 +83,6 @@ fn nine_shipped_iifes_export_from_the_shared_sandbox_order() {
         "function storageKey() { return \"gb-sheet-functions:\" + sheetId(); }",
         "settings storage key is workbook-scoped",
     );
-    require_text(
-        &harness,
-        "var FIXED_SHEET_ID = \"sheet-2572-fixed\";",
-        "fixed uid stub drives the storage key",
-    );
-    require_text(&harness, "fixedSheetId: FIXED_SHEET_ID,", "fixed id exported");
     assert!(ORDER.iter().any(|(_, _, field)| *field == "settings"));
 }
 

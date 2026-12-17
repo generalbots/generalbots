@@ -10,7 +10,6 @@ const SHEET_TESTS: &str = "botserver/crates/botsheet/src/handlers/ai_tests.rs";
 const SHEET_DTO: &str = "botserver/crates/botsheet-core/src/types/requests_feature.rs";
 const SLIDES_DOC: &str = "botbook/src/08-rest-api-tools/slides-api.md";
 const SHEET_DOC: &str = "botbook/src/08-rest-api-tools/sheets-api.md";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
 
 fn doc_section<'a>(src: &'a str, heading: &str) -> &'a str {
     // The botbook pages were rewritten after the JS guard: the AI sections are
@@ -309,14 +308,5 @@ fn offline_unit_tests_cover_typed_actions_and_unavailability() {
         &read_with_probe(SHEET_TESTS),
         "every_action_command_reaches_the_llm_prompt",
         "sheet prompt coverage test",
-    );
-}
-
-#[test]
-fn static_guard_is_wired_into_fidelity_runner() {
-    require_text(
-        &read_with_probe(RUNNER),
-        "require(\"./webtest-office-fidelity/72_ai_endpoints\")",
-        "72_ai_endpoints registered in runner",
     );
 }

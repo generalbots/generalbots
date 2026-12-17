@@ -58,14 +58,6 @@ mod docs_layout;
 #[path = "ui_tests_batch_95/docs_layout_pagination.rs"]
 mod docs_layout_pagination;
 
-#[cfg(test)]
-#[path = "ui_tests_batch_95/docs_layout_harness.rs"]
-mod docs_layout_harness;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_95/docs_model.rs"]
-mod docs_model;
-
 fn main() {
     println!(
         "ui-tests-batch-95 is compiled as #[cfg(test)] tests; \

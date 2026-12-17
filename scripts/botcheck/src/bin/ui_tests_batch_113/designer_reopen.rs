@@ -8,7 +8,6 @@ const NODES: &str = "botui/ui/suite/designer-inline-nodes.js";
 const CONTEXT: &str = "botui/ui/suite/designer-inline-context-menu.js";
 const SEARCH: &str = "botui/ui/suite/designer-inline-search.js";
 const HTML: &str = "botui/ui/suite/designer.html";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
 const FILES: [&str; 4] = [STATE, NODES, CONTEXT, SEARCH];
 
 #[test]
@@ -154,7 +153,7 @@ fn designer_reopen_size_reads_are_guarded_and_listeners_bind_once() {
 }
 
 #[test]
-fn designer_reopen_shipped_wiring_size_ceiling_and_runner() {
+fn designer_reopen_shipped_wiring_size_ceiling() {
     let html = read(HTML);
     let order = [
         "/suite/designer-inline-state.js",
@@ -190,10 +189,4 @@ fn designer_reopen_shipped_wiring_size_ceiling_and_runner() {
             &format!("{rel} external CDN"),
         );
     }
-    let runner = read(RUNNER);
-    require_text(
-        &runner,
-        "require(\"./webtest-office-fidelity/96_designer_reopen\")",
-        "this guard must be registered in the fidelity runner",
-    );
 }

@@ -1,4 +1,4 @@
-use super::support::{contains, order, read, suite};
+use super::support::{contains, order, suite};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -207,7 +207,6 @@ fn run(id: &str) -> Value {
 #[test]
 fn goal_runs_parse_contracts_and_stale_state() {
     let src = suite("goals/modules/04_runs.js");
-    let harness = read("botui/ui/suite/goals/tests/3373_3374_harness.js");
     contains(&src, "if (Array.isArray(payload)) return { ok: true, runs: payload };", "legacy array accepted");
     contains(&src, "if (!payload || !Array.isArray(payload.runs))", "documented runs shape required");
     contains(&src, "kind: \"invalid\"", "malformed body is invalid");
@@ -232,7 +231,6 @@ fn goal_runs_parse_contracts_and_stale_state() {
     );
     contains(&src, "retryGoalRunsFor", "per-objective retry exported");
     order(&src, "async function loadObjectives()", "async function loadGoalRuns()", "objective loader precedes run loader");
-    contains(&harness, "const selected = /<option value=\"([^\"]*)\" selected/.exec(node._html);", "harness mirrors select selected option");
 
     // 2xx error object -> unavailable health region, never empty state.
     let mut test = RunsVm::new(

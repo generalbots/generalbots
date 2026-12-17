@@ -84,9 +84,10 @@ One gap in this class: the gate's `NoScript` denial
 ### Lifecycle
 
 The contract has five states. Production implements two partial state machines;
-the exact five-state model with these names exists only in the Node fixture the
-botui tests use (`botui/tests/lib/recording_tool_adapter.js:23-29`, transitions
-at `106-255`). It is a test contract, not a server guarantee.
+the exact five-state model with these names exists only in the Rust test fixture
+port the botui tests use
+(`scripts/botcheck/src/bin/ui_tests_batch_11/recording_tool_adapter.rs:7-13`,
+transitions at `230-421`). It is a test contract, not a server guarantee.
 
 | State | Meaning | Production equivalent | Enforced at |
 |---|---|---|---|
@@ -111,7 +112,7 @@ at `106-255`). It is a test contract, not a server guarantee.
   `pipeline/tool_exec/script.rs:130`).
 - **Gap:** destination and object version are explicit only in the approvals
   workflow and in the test fixture
-  (`botui/tests/lib/recording_tool_adapter.js:74-87`, `106-135`).
+  (`scripts/botcheck/src/bin/ui_tests_batch_11/recording_tool_adapter.rs`).
 
 ### Changed target, once-only and correlation
 
@@ -125,8 +126,7 @@ at `106-255`). It is a test contract, not a server guarantee.
   bind no version.
 - **Gap:** changed-target re-review exists for documents, not for consent or
   tool calls. The fixture models it as `target_changed` /
-  `requiresReview` (`botui/tests/lib/recording_tool_adapter.js:153-164`,
-  `224-235`).
+  `requiresReview` (`scripts/botcheck/src/bin/ui_tests_batch_11/recording_tool_adapter.rs`).
 - **Once-only application.** Consent consumes the allow-once entry before the
   grant lookup (`consent_gate.rs:73-86`,
   `botconsent/enforce/resolve.rs:168-189`). Approvals refuse a second decision
@@ -153,7 +153,7 @@ at `106-255`). It is a test contract, not a server guarantee.
   The UI renders the label as text and submits the server-supplied tool name
   (`botui/ui/suite/chat/chat-suggestions.js:12`, `26-34`), and the test asserts
   that the payload carries no authority
-  (`botui/tests/suggestion_authority.test.js:145-153`).
+  (`scripts/botcheck/src/bin/ui_tests_batch_13/suggestion_authority.rs`).
 - The execution gate reads `session_tool_associations`, never the request
   payload (`tool_context.rs:14-30`). Code execution reuses the same association
   (`pipeline/tool_exec/code_exec/gate.rs:41-48`).

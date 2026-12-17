@@ -1,11 +1,14 @@
 //! Static audit: map the 100 UAT.md scenarios to automated test coverage.
 //!
 //! Offline only. This binary reads UAT.md plus the automated suite sources
-//! under `botui/ui/suite/tests/` and `bottest/tests/` and reports, per
-//! scenario, whether a test carries its stable ID (for example `DOC-05`) as
-//! a label. It does NOT run a test, a browser, cargo or a model call. A
-//! scenario whose ID is absent from every automated suite source is a GAP
-//! (manual / LLM / hardware only), even if a module harness happens to
+//! under `botui/ui/suite/tests/`, `bottest/tests/` and the Rust port sources
+//! under `scripts/botcheck/src/bin/`, and reports, per scenario, whether a
+//! test carries its stable ID (for example `DOC-05`) as a label. It also
+//! consults the reviewed `scripts/botcheck/uat-scenario-ports.tsv` mapping
+//! for scenarios whose labeled JavaScript test was retired and ported to Rust.
+//! It does NOT run a test, a browser, cargo or a model call. A scenario whose
+//! ID is absent from every automated suite source and the reviewed mapping is
+//! a GAP (manual / LLM / hardware only), even if a module harness happens to
 //! exercise the same app code.
 //!
 //! Exit code 0 requires BOTH:
@@ -25,6 +28,8 @@ const MIN_SCENARIOS: usize = 90;
 const MIN_COVERAGE: f64 = 0.60;
 const DETERMINISTIC_IDS: [&str; 1] = ["DOC-05"];
 const SUITE_DIRS: [&str; 2] = ["botui/ui/suite/tests", "bottest/tests"];
+const RUST_PORT_DIR: &str = "scripts/botcheck/src/bin";
+const UAT_PORT_MAPPING: &str = "scripts/botcheck/uat-scenario-ports.tsv";
 
 const USAGE: &str = "usage: check-uat-scenario-coverage [-h] [--root ROOT]";
 const HELP: &str = "Static audit: map the 100 UAT.md scenarios to automated test coverage.\n\n\
@@ -158,6 +163,68 @@ fn collect_suite_files(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(),
     Ok(())
 }
 
+fn read_sources(root: &Path, files: &[PathBuf], sources: &mut Vec<(String, String)>) -> Result<(), String> {
+    for path in files {
+        let bytes = fs::read(path)
+            .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        let text = String::from_utf8_lossy(&bytes).to_uppercase();
+        let relative = match path.strip_prefix(root) {
+            Ok(value) => value.to_string_lossy().replace('\\', "/"),
+            Err(_) => path.to_string_lossy().replace('\\', "/"),
+        };
+        match sources
+            .iter_mut()
+            .find(|(existing, _)| existing == &relative)
+        {
+            Some((_, value)) => *value = text,
+            None => sources.push((relative, text)),
+        }
+    }
+    Ok(())
+}
+
+fn collect_rust_port_files(root: &Path) -> Result<Vec<PathBuf>, String> {
+    let directory = root.join(RUST_PORT_DIR);
+    if !directory.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut files = Vec::new();
+    let entries = fs::read_dir(&directory)
+        .map_err(|error| format!("cannot list {}: {error}", directory.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|error| format!("cannot list {}: {error}", directory.display()))?;
+        let path = entry.path();
+        let file_type = entry
+            .file_type()
+            .map_err(|error| format!("cannot stat {}: {error}", path.display()))?;
+        if file_type.is_dir() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !name.starts_with("ui_tests_") {
+                continue;
+            }
+            let mut nested = Vec::new();
+            collect_suite_files(&path, &mut nested)
+                .map_err(|error| format!("cannot list {}: {error}", path.display()))?;
+            for nested_path in nested {
+                let nested_name = match nested_path.file_name() {
+                    Some(value) => value.to_string_lossy().to_ascii_lowercase(),
+                    None => continue,
+                };
+                if nested_name.ends_with(".rs") {
+                    files.push(nested_path);
+                }
+            }
+        } else if file_type.is_file() || (file_type.is_symlink() && path.is_file()) {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with("ui-tests-") && name.ends_with(".rs") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort_by_key(|path| path_key(path));
+    Ok(files)
+}
+
 fn inventory_suite_sources(root: &Path) -> Result<Vec<(String, String)>, String> {
     let mut sources: Vec<(String, String)> = Vec::new();
     for relative_dir in SUITE_DIRS {
@@ -189,24 +256,69 @@ fn inventory_suite_sources(root: &Path) -> Result<Vec<(String, String)>, String>
             })
             .collect();
         files.sort_by_key(|path| path_key(path));
-        for path in files {
-            let bytes = fs::read(&path)
-                .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
-            let text = String::from_utf8_lossy(&bytes).to_uppercase();
-            let relative = match path.strip_prefix(root) {
-                Ok(value) => value.to_string_lossy().replace('\\', "/"),
-                Err(_) => path.to_string_lossy().replace('\\', "/"),
-            };
-            match sources
-                .iter_mut()
-                .find(|(existing, _)| existing == &relative)
-            {
-                Some((_, value)) => *value = text,
-                None => sources.push((relative, text)),
-            }
+        read_sources(root, &files, &mut sources)?;
+    }
+    let rust_ports = collect_rust_port_files(root)?;
+    read_sources(root, &rust_ports, &mut sources)?;
+    Ok(sources)
+}
+
+fn load_port_mapping(root: &Path) -> Result<Vec<(String, String)>, String> {
+    let path = root.join(UAT_PORT_MAPPING);
+    if !path.is_file() {
+        return Ok(Vec::new());
+    }
+    let bytes = fs::read(&path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    let mut mapping = Vec::new();
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for (index, raw) in text.lines().enumerate() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let fields: Vec<&str> = line.split('\t').collect();
+        if fields.len() < 2 {
+            return Err(format!(
+                "{}:{}: expected tab-separated scenario id and Rust port path",
+                UAT_PORT_MAPPING,
+                index + 1
+            ));
+        }
+        let scenario_id = fields[0].trim().to_ascii_uppercase();
+        let rust_port = fields[1].trim().replace('\\', "/");
+        if scenario_id.is_empty() || rust_port.is_empty() {
+            return Err(format!(
+                "{}:{}: scenario id and Rust port path must be non-empty",
+                UAT_PORT_MAPPING,
+                index + 1
+            ));
+        }
+        let port_path = Path::new(&rust_port);
+        if port_path.is_absolute()
+            || port_path
+                .components()
+                .any(|part| matches!(part, Component::ParentDir))
+        {
+            return Err(format!(
+                "{}:{}: Rust port path must stay inside the repository: {rust_port}",
+                UAT_PORT_MAPPING,
+                index + 1
+            ));
+        }
+        if !root.join(port_path).is_file() {
+            return Err(format!(
+                "{}:{}: mapped Rust port does not exist: {rust_port}",
+                UAT_PORT_MAPPING,
+                index + 1
+            ));
+        }
+        if seen.insert(scenario_id.clone()) {
+            mapping.push((scenario_id, rust_port));
         }
     }
-    Ok(sources)
+    Ok(mapping)
 }
 
 fn forbidden_boundary(byte: u8) -> bool {
@@ -246,6 +358,7 @@ fn gap_reason(block: &str) -> String {
 fn map_scenarios(
     scenarios: &[(String, String)],
     sources: &[(String, String)],
+    mapping: &[(String, String)],
 ) -> Vec<ScenarioResult> {
     let mut results = Vec::new();
     for (scenario_id, block) in scenarios {
@@ -254,6 +367,14 @@ fn map_scenarios(
             if contains_label(text, scenario_id) {
                 evidence = path.clone();
                 break;
+            }
+        }
+        if evidence.is_empty() {
+            if let Some((_, port)) = mapping
+                .iter()
+                .find(|(mapped_id, _)| mapped_id == scenario_id)
+            {
+                evidence = port.clone();
             }
         }
         if !evidence.is_empty() {
@@ -419,16 +540,19 @@ fn main() -> ExitCode {
     };
     let root = resolve_path(root_input);
 
-    let audit = parse_scenarios(&root.join("UAT.md"))
-        .and_then(|scenarios| inventory_suite_sources(&root).map(|sources| (scenarios, sources)));
-    let (scenarios, sources) = match audit {
+    let audit = parse_scenarios(&root.join("UAT.md")).and_then(|scenarios| {
+        inventory_suite_sources(&root).and_then(|sources| {
+            load_port_mapping(&root).map(|mapping| (scenarios, sources, mapping))
+        })
+    });
+    let (scenarios, sources, mapping) = match audit {
         Ok(value) => value,
         Err(error) => {
             eprintln!("FAIL {error}");
             return ExitCode::FAILURE;
         }
     };
-    let results = map_scenarios(&scenarios, &sources);
+    let results = map_scenarios(&scenarios, &sources, &mapping);
     let code = report(&results, &root);
     ExitCode::from(code as u8)
 }

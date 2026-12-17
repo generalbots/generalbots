@@ -27,10 +27,6 @@ mod docs_offline_model;
 mod docs_offline;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_97/docs_review_entry.rs"]
-mod docs_review_entry;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_97/docs_review_harness.rs"]
 mod docs_review_harness;
 
@@ -57,10 +53,6 @@ mod docs_review_state;
 #[cfg(test)]
 #[path = "ui_tests_batch_97/docs_review_deferred.rs"]
 mod docs_review_deferred;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_97/docs_structure_entry.rs"]
-mod docs_structure_entry;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_97/docs_structure_harness.rs"]

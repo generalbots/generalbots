@@ -134,9 +134,9 @@ fn static_no_script_level_form_factor_gating_in_shipped_html() {
 
 #[test]
 fn static_runtime_defer_loader_ships_with_matchmedia_gating() {
-    let loader_path = repo_root().join("botui/ui/suite/suite/js/boot-budget.js");
+    let loader_path = repo_root().join("botui/ui/suite/js/boot-budget.js");
     assert!(loader_path.is_file(), "boot-budget.js is missing");
-    let src = suite("suite/js/boot-budget.js");
+    let src = suite("js/boot-budget.js");
     require_text(&src, "COMPACT_QUERY = \"(max-width: 767px)\"", "compact query");
     require_text(&src, "global.matchMedia(COMPACT_QUERY)", "matchMedia gate");
     require_text(&src, "var DEFERRED = {", "DEFERRED map");
@@ -249,7 +249,7 @@ fn static_gap_no_content_hashing_on_stylesheet_refs() {
 
 #[test]
 fn static_gap_compressed_mobile_budget_is_documented_target() {
-    let src = suite("suite/js/boot-budget.js");
+    let src = suite("js/boot-budget.js");
     require_text(&src, "350 KB", "stated JS budget");
     require_text(&src, "120 KB", "stated CSS budget");
     require_text(&src, "390px", "phone viewport target");

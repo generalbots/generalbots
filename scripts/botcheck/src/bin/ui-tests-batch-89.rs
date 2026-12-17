@@ -15,10 +15,6 @@
 mod support;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_89/webtest_apps_harness.rs"]
-mod webtest_apps_harness;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_89/calculator.rs"]
 mod calculator;
 

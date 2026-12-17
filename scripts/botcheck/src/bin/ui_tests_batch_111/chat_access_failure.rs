@@ -5,7 +5,6 @@ use super::support::{
 const SEND_A: &str = "botui/ui/suite/chat/chat-send_a.js";
 const SEND_B: &str = "botui/ui/suite/chat/chat-send_b.js";
 const WS_A: &str = "botui/ui/suite/chat/chat-websocket_a.js";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
 const KEY: &str = "chat-bot-private-signin";
 const FALLBACK: &str = "This bot is private — sign in to continue";
 
@@ -265,11 +264,4 @@ fn chat_access_offline_queue_and_locale_contract() {
             "{locale} is missing key {KEY}"
         );
     }
-
-    let runner = read(RUNNER);
-    require_text(
-        &runner,
-        "require(\"./webtest-office-fidelity/82_chat_access_failure\")",
-        "guard 82 required by runner",
-    );
 }

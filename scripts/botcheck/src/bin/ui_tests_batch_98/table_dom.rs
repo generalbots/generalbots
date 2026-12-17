@@ -386,5 +386,3 @@ pub(super) fn parse_table_html(dom: &mut TableDom, html: &str) -> Option<usize> 
     }
     Some(table)
 }
-
-#[derive(Clone, Debug)]

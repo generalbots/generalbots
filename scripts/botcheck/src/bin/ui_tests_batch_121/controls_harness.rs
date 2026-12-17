@@ -1,8 +1,8 @@
-//! Port of `webtest-sheet-controls/00_harness.js` module loading surface.
+//! Shipped sheet controls module loading surface.
 
 use super::support::{read, require_text};
 
-pub const MODULE_DIR: &str = "sheet/js/modules-sheet-advanced/";
+pub const MODULE_DIR: &str = "botui/ui/suite/sheet/js/modules-sheet-advanced/";
 
 pub const CONTROL_MODULES: &[&str] = &[
     "44_controls_core.js",
@@ -42,9 +42,4 @@ fn controls_harness_loads_ten_shipped_modules() {
         require_text(&source, "\"use strict\";", file_name);
         require_text(&source, exports[index], file_name);
     }
-    let harness = read("botui/ui/suite/tests/webtest-sheet-controls/00_harness.js");
-    require_text(&harness, "function gbT(key, fallback, params)", "controls harness fallback translator");
-    require_text(&harness, "function loadControls()", "controls harness loader");
-    require_text(&harness, "if (core && typeof core.reset === \"function\") core.reset();",
-        "controls harness resets core cache");
 }

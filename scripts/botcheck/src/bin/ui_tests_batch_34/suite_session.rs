@@ -1,4 +1,4 @@
-use crate::support::{line_count, read_rel, regex, require};
+use crate::support::{read_rel, regex, require};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -123,9 +123,6 @@ pub fn run_3655(root: &Path) -> Result<(), String> {
             )?;
         }
     }
-
-    let regression = read_rel(root, "botui/ui/suite/tests/issue_3655_shared_session_offline.js")?;
-    require(line_count(&regression) <= 450, "issue_3655 regression exceeds 450 lines")?;
 
     let integrations = read_suite(root, "integrations/modules/01_state.js")?;
     require(integrations.contains("security.buildAuthHeaders"), "integrations authHeaders does not delegate to GBSecurity")?;

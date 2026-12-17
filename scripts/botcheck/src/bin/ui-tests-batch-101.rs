@@ -51,10 +51,6 @@ mod kyc_retail_appkit;
 #[path = "ui_tests_batch_101/mail_queue_status.rs"]
 mod mail_queue_status;
 
-#[cfg(test)]
-#[path = "ui_tests_batch_101/office_fidelity.rs"]
-mod office_fidelity;
-
 fn main() {
     println!(
         "ui-tests-batch-101 is compiled as #[cfg(test)] tests; \

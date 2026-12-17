@@ -262,8 +262,6 @@ fn nav_deferred_11_static_shipped_loader_order_matches_shared_sandbox_order() {
         }
         previous = Some(index);
     }
-    let harness = suite("tests/webtest-docs-nav/00_harness.js");
-    require_text(&harness, "\"docs/modules/19_nav_core.js\"", "harness loads core module first");
 }
 
 #[test]

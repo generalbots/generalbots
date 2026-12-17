@@ -373,8 +373,6 @@ fn complementary_server_history_module_exports_undo_redo_handles() {
     );
     require_text(&history, "walk(\"undo\")", "undo handle");
     require_text(&history, "walk(\"redo\")", "redo handle");
-    let harness = suite("tests/webtest-docs-review/00_harness.js");
-    require_text(&harness, "\"docs/modules/11_history_server.js\",", "harness loads history module");
 }
 
 #[test]

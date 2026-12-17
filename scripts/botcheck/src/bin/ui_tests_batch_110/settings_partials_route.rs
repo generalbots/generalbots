@@ -12,8 +12,6 @@ const PROXY: &str = "botui/src/ui_server/proxy.rs";
 const AXUM: &str = "botserver/src/main_module/server/run_axum_server.rs";
 const LINUX_PKG: &str = "desktop/linux/package.sh";
 const RELEASE: &str = ".github/workflows/release.yml";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const GUARD: &str = "botui/ui/suite/tests/webtest-office-fidelity/77_settings_partials_route.js";
 
 const TEN: &[&str] = &[
     "01_profile_security.html",
@@ -282,18 +280,3 @@ fn linux_and_windows_release_packaging_copy_whole_suite_and_ci_sets_botui_path()
         "CI smoke test starts botserver against packaged suite root",
     );
 }
-
-#[test]
-fn settings_partials_guard_is_wired_and_small() {
-    let src = read(GUARD);
-    assert!(src.len() > 4000, "guard must be a non-trivial assertion set");
-    assert!(
-        super::support::line_count(&src) < 450,
-        "guard must stay under 450 lines"
-    );
-    let runner = read(RUNNER);
-    require_text(
-        &runner,
-        "require(\"./webtest-office-fidelity/77_settings_partials_route\")",
-        "guard registered in webtest-office-fidelity.js to run in CI",
-    );}

@@ -3,7 +3,7 @@
 //! Pure-Rust history models mirror the runtime assertions; static contracts
 //! pin slides/modules/42_stm_table_editor.js.
 
-use super::support::{count_matches, module, require_text, suite};
+use super::support::{count_matches, module, require_text};
 
 #[derive(Clone, Debug, PartialEq)]
 struct Commit {
@@ -76,17 +76,6 @@ fn shipped_editor_and_bulk_internals_are_reachable_without_browser() {
     for name in ["selected", "thumbFor", "label", "snapshot", "restoreOrder", "move", "duplicate", "remove"] {
         require_text(&bulk, &format!("function {name}("), "bulk internal");
     }
-    let harness = suite("tests/webtest-slides-table/00_harness.js");
-    require_text(
-        &harness,
-        "window.__stmEditorInternals = { finishEdit: finishEdit, cellCoords: cellCoords, ",
-        "editor internals export contract",
-    );
-    require_text(
-        &harness,
-        "window.__stmBulkInternals = { selected: selected, thumbFor: thumbFor, label: label, ",
-        "bulk internals export contract",
-    );
 }
 
 #[test]

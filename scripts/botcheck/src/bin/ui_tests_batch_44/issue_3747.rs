@@ -363,15 +363,4 @@ fn variants_agree_markup_ids_are_unique_and_scripts_reveal_active_tab() {
         "reveal helper never dispatches a second listing call"
     );
 
-    let pkg: serde_json::Value =
-        serde_json::from_str(&read("botui/package.json")).unwrap_or(serde_json::Value::Null);
-    let test_script = pkg
-        .get("scripts")
-        .and_then(|value| value.get("test"))
-        .and_then(|value| value.as_str())
-        .unwrap_or("");
-    assert!(
-        test_script.contains("issue_3747_explorer_mobile_offline.js"),
-        "npm test runs the #3747 contract"
-    );
 }

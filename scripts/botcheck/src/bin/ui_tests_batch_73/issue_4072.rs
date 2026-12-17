@@ -334,7 +334,6 @@ fn minutes_header_markup_catalogs_css_and_label_widths() {
         "minutes/minutes.css",
         "minutes/minutes.js",
         "minutes/minutes-inline.js",
-        "tests/issue_4072_minutes_header_offline.js",
     ] {
         let source = suite(file);
         let lines = source.split('\n').count();

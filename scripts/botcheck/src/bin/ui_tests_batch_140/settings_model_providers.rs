@@ -1,7 +1,7 @@
 //! Source/locale/hygiene port of `issue_4174_settings_model_providers_offline.js`.
 
 use super::support::{
-    forbid_match, line_count, locale_catalog, read, require_match, require_text, LOCALES,
+    line_count, locale_catalog, read, require_match, require_text, LOCALES,
 };
 use regex::Regex;
 use std::collections::BTreeSet;
@@ -9,7 +9,6 @@ use std::collections::BTreeSet;
 const PROVIDERS_JS: &str = "botui/ui/suite/settings/settings-model-providers.js";
 const KEY_MODELS_JS: &str = "botui/ui/suite/settings/settings-model-key-models.js";
 const MODEL_JS: &str = "botui/ui/suite/settings/settings-model.js";
-const JS_TEST: &str = "botui/ui/suite/tests/issue_4174_settings_model_providers_offline.js";
 const MODEL_CONFIG_RS: &str = "botserver/crates/botsettings/src/model_config/mod.rs";
 const ACCOUNTS_RS: &str = "botserver/crates/botsettings/src/model_config/accounts.rs";
 const TEST_ENDPOINT_RS: &str = "botserver/crates/botsettings/src/model_config/test_endpoint.rs";
@@ -153,16 +152,10 @@ fn settings_provider_keys_exist_in_all_ten_locale_catalogs() {
 }
 
 #[test]
-fn settings_provider_files_stay_under_450_lines_and_load_no_cdn() {
-    for file in [PROVIDERS_JS, KEY_MODELS_JS, JS_TEST] {
+fn settings_provider_files_stay_under_450_lines() {
+    for file in [PROVIDERS_JS, KEY_MODELS_JS] {
         let text = read(file);
         let lines = line_count(&text);
         assert!(lines < 450, "{file} has {lines} lines (limit 450)");
     }
-    let test_source = read(JS_TEST);
-    forbid_match(
-        &test_source,
-        r"(?i)(https?:)?//(cdn|unpkg|jsdelivr)",
-        "test loads no CDN",
-    );
 }

@@ -25,10 +25,6 @@ mod support;
 mod ocr_bug_proofs;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_125/reporting_entry.rs"]
-mod reporting_entry;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_125/reporting_harness.rs"]
 mod reporting_harness;
 
@@ -63,10 +59,6 @@ mod reporting_schedule;
 #[cfg(test)]
 #[path = "ui_tests_batch_125/reporting_boot_static.rs"]
 mod reporting_boot_static;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_125/structured_entry.rs"]
-mod structured_entry;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_125/structured_harness.rs"]

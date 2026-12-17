@@ -1,11 +1,10 @@
 use super::support::{
-    count_matches, crate_names, exists, find_line, parse_exemptions, read, require_text, suite,
+    crate_names, exists, find_line, parse_exemptions, read, require_text,
 };
 use regex::Regex;
 
 const XRM: &str = "bottest/tests/integration/xrm_flow.rs";
 const CAMPAIGN: &str = "bottest/tests/integration/campaign_flow.rs";
-const CRITERIA_JS: &str = "botui/ui/suite/tests/webtest-test-floor/20_criteria.js";
 
 fn has(text: &str, needle: &str, label: &str) {
     require_text(text, needle, label);
@@ -206,29 +205,4 @@ fn test_floor_criteria_gap_issue_snapshot_is_stale_but_residuals_remain() {
         })
         .count();
     assert!(xrm_named > 0 && campaign_named > 0, "named integration files");
-}
-
-#[test]
-fn test_floor_criteria_deferred_runtime_checks_stay_explicit_in_source() {
-    let src = suite("tests/webtest-test-floor/20_criteria.js");
-    for label in [
-        "cargo test -p botserver --bin botserver actual result",
-        "cargo test -p bottest --features integration tenant_isolation actual result",
-        "per-crate coverage report and floor gate result",
-        "XRM flow DB state verified end to end at runtime",
-        "Campaign flow DB state verified end to end at runtime",
-        "browser verification of any changed web-facing behaviour",
-    ] {
-        require_text(&src, label, "deferred runtime gap documented in JS source");
-    }
-    assert_eq!(
-        count_matches(&src, "defer("),
-        6,
-        "six CI/runtime deferred checks preserved"
-    );
-    assert_eq!(
-        count_matches(&read(CRITERIA_JS), "bug("),
-        3,
-        "three residual gap findings preserved"
-    );
 }

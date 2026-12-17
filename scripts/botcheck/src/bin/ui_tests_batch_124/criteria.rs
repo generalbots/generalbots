@@ -26,10 +26,6 @@ const INCREMENTAL: &str =
 #[test]
 fn baseline_table_and_large_fixture_set_are_not_repo_artifacts() {
     assert!(
-        !exists("botui/ui/suite/tests/webtest-sheet-large/baseline.json"),
-        "harness must not own a baseline file"
-    );
-    assert!(
         !exists("botserver/crates/botsheet/bench/sheet-large"),
         "no shipped 5/10/25 MB fixture set"
     );

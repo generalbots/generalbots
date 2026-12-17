@@ -4,7 +4,6 @@ const SEND_A: &str = "botui/ui/suite/chat/chat-send_a.js";
 const SEND_B: &str = "botui/ui/suite/chat/chat-send_b.js";
 const WS_A: &str = "botui/ui/suite/chat/chat-websocket_a.js";
 const INIT_A: &str = "botui/ui/suite/chat/chat-init_a.js";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
 
 #[test]
 fn chat_access_modules_and_pinned_apis_ship() {
@@ -52,17 +51,5 @@ fn chat_access_modules_and_pinned_apis_ship() {
         count_matches(&init_a, ".focus("),
         1,
         "guard 75's single-focus pin in chat-init_a is untouched"
-    );
-
-    let runner = read(RUNNER);
-    require_text(
-        &runner,
-        "require(\"./webtest-office-fidelity/82_chat_access_failure\")",
-        "guard 82 required by runner",
-    );
-    require_text(
-        &runner,
-        "require(\"./webtest-office-fidelity/82b_chat_access_failure_nonvacuity\")",
-        "split non-vacuity guard required by runner",
     );
 }

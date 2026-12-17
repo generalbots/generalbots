@@ -7,9 +7,7 @@
 
 use super::chat_mobile_dom::*;
 use super::chat_mobile_harness::{Engine, GAP};
-use super::support::{
-    forbid_match, read, require_match, require_text, suite,
-};
+use super::support::{forbid_match, require_match, require_text, suite};
 use regex::Regex;
 
 #[test]
@@ -271,25 +269,5 @@ fn static_single_mobile_media_intake_sheet_is_shipped() {
         &suite("chat/modules/79_intake_sheet.js"),
         "GBIntakeSheet",
         "intake module shipped and bound",
-    );
-}
-
-#[test]
-fn static_regression_2516_boot_gap_maps_to_criterion_4_and_criterion_5_stays_runtime_proven() {
-    let src = read("botui/ui/suite/tests/webtest-ui-chat-mobile/30_invariants.js");
-    require_text(
-        &src,
-        "criterion 4 of #2516 remains open: progressive/deferred module split",
-        "boot-split marker points at criterion 4",
-    );
-    assert!(
-        !src.contains("criterion 5 of #2516 remains open"),
-        "criterion 5 must not be reported open; it is runtime-proven"
-    );
-    let scroll = read("botui/ui/suite/tests/webtest-ui-chat-mobile/20_scroll.js");
-    require_text(
-        &scroll,
-        "windowing does not yank a reader scrolling up mid-answer",
-        "criterion 5 runtime proof present in 20_scroll.js",
     );
 }

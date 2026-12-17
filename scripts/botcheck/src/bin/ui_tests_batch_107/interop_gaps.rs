@@ -33,7 +33,6 @@ const SKIP_DIRS: &[&str] = &[
     "node_modules",
     "target",
     "tests",
-    "webtest-office-fidelity",
 ];
 
 struct Scan {

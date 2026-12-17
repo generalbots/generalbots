@@ -187,7 +187,6 @@ fn campaigns_recovery_contracts_and_load_paths() {
     let monitor = suite("js/campaigns/04_monitor.js");
     let actions = suite("js/campaigns/05_actions.js");
     let html = suite("campaigns/campaigns.html");
-    let harness = super::support::read("botui/tests/lib/campaigns_harness.js");
 
     contains(&recovery, "data-gb-state", "load failure marks the app root");
     contains(&recovery, "if (loadInFlight) return loadInFlight", "parallel loads reuse one promise");
@@ -210,7 +209,6 @@ fn campaigns_recovery_contracts_and_load_paths() {
     contains(&html, "data-gb-app=\"campaigns\"", "campaign app root");
     contains(&html, "id=\"studio-monitor-body\"", "monitor body");
     contains(&html, "id=\"studio-publish-btn\"", "publish button");
-    contains(&harness, "Spring launch", "campaign fixture name");
 
     // Failed load paints the error row and a working retry.
     let mut failed = CampaignVm::new();

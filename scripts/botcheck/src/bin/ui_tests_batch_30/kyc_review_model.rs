@@ -1,4 +1,4 @@
-use super::common::esc_html;
+use crate::common::esc_html;
 use super::kyc_model::{
     checks_for, decide_role_allowed, evidence_for, group_case, is_terminal, risk_summary,
     state_label, state_mark, status_key, CaseRow, EvidenceView,

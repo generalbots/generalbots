@@ -1,7 +1,6 @@
 use super::issue_3705_client::sheet_hash;
 use super::issue_3705_harness::{fixture, normalized_hash};
 use super::issue_3705_world::World;
-use crate::support::require_text;
 use serde_json::{json, Value};
 
 fn server_value(world: &mut World, id: &str, ws: usize, row: i64, col: i64) -> String {
@@ -40,15 +39,6 @@ fn paste(world: &mut World, id: &str, row: i64, col: i64, values: &[&str]) {
 
 #[test]
 fn five_editors_offline_regression() {
-    let source = crate::support::suite("tests/issue_3705_sheet_five_editors_offline.js");
-    for marker in [
-        "five independent editors",
-        "offline_replay",
-        "closeDuringSave",
-        "row insert/undo has no sheet UI",
-    ] {
-        require_text(&source, marker, "sheet offline regression harness");
-    }
     let mut seed = fixture();
     seed["acl"]["observer-3705"] = json!("viewer");
     let fixture_hash = normalized_hash(&seed);

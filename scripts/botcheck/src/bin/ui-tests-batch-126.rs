@@ -65,14 +65,6 @@ mod anim_motion_model;
 mod shell_overlays;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_126/slides_analytics_entry.rs"]
-mod slides_analytics_entry;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_126/slides_analytics_harness.rs"]
-mod slides_analytics_harness;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_126/slides_analytics_test_support.rs"]
 mod slides_analytics_test_support;
 
@@ -83,14 +75,6 @@ mod slides_analytics_runtime;
 #[cfg(test)]
 #[path = "ui_tests_batch_126/slides_analytics_runtime_more.rs"]
 mod slides_analytics_runtime_more;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_126/slides_anim_entry.rs"]
-mod slides_anim_entry;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_126/slides_anim_harness.rs"]
-mod slides_anim_harness;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_126/slides_anim_runtime.rs"]

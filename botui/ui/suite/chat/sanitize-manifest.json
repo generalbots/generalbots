@@ -19,5 +19,5 @@
       "dom-clobbering"
     ]
   },
-  "verification": "node botui/ui/suite/tests/webtest-sanitize-xss.js"
+  "verification": "cargo test --bin ui-tests-batch-117"
 }

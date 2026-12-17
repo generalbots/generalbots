@@ -358,14 +358,9 @@ mod tests {
     use super::*;
     use crate::issue_3705_harness::fixture;
     use crate::issue_3705_model::{Server, Store};
-    use crate::support::require_text;
 
     #[test]
     fn hub_routes_hello_presence_edits_and_blocked_attach() {
-        let source = crate::support::suite("tests/issue_3705_five_editor_hub.js");
-        for marker in ["createHub", "createEnvironment", "/api/sheet/cell", "offline_replay", "dropAll"] {
-            require_text(&source, marker, "hub exports and routes");
-        }
         let store = Store {
             workbook: fixture(),
             oplog_version: 0,

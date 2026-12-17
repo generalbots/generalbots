@@ -35,10 +35,6 @@ mod gb7_sanitizer_corpus;
 mod goals_autotask_card;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_100/goals_autotask_stub.rs"]
-mod goals_autotask_stub;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_100/integrations_automation_status.rs"]
 mod integrations_automation_status;
 

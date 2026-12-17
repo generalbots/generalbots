@@ -1,11 +1,9 @@
 use super::support::{
-    compact, count_matches, exists, find_index, forbid_text, line_count, read, require_text,
+    compact, count_matches, exists, find_index, forbid_text, read, require_text,
 };
 
 const CLOUD: &str = "botui/src/ui_server/cloud.rs";
 const UI_ROUTER: &str = "botui/src/ui_server/mod.rs";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const GUARD: &str = "botui/ui/suite/tests/webtest-office-fidelity/89_cloud_shared_assets.js";
 
 fn function_body(src: &str, signature: &str) -> String {
     let start = find_index(src, signature, "missing function signature");
@@ -264,23 +262,5 @@ fn all_pinned_assets_exist_in_local_ui_tree() {
     assert!(
         mf.contains("\"name\"") && mf.contains("\"icons\""),
         "non-vacuity: the manifest is a real PWA document"
-    );
-}
-
-#[test]
-fn shared_assets_guard_is_registered_and_focused() {
-    let src = read(GUARD);
-    assert!(
-        src.len() > 4500,
-        "guard must be a non-trivial assertion set"
-    );
-    assert!(
-        line_count(&src) < 450,
-        "guard must stay under 450 lines"
-    );
-    require_text(
-        &read(RUNNER),
-        "require(\"./webtest-office-fidelity/89_cloud_shared_assets\");",
-        "the guard must be registered in webtest-office-fidelity.js to run in CI",
     );
 }

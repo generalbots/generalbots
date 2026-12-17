@@ -187,14 +187,14 @@ fn inspection_model_review_history_rotation_removal_and_storage() {
     assert_eq!(rotated_point.0, 0.5);
     assert_eq!(rotated_point.1, 0.75);
 
-    let pending_initial = super::inspection_model::pending(&draft);
-    let confirmed_initial = super::inspection_model::confirmed(&draft);
+    let pending_initial = super::inspection_storage::pending(&draft);
+    let confirmed_initial = super::inspection_storage::confirmed(&draft);
     assert!(pending_initial.len() == 2 && confirmed_initial.is_empty());
     let first_id = draft.observations[0].id.clone();
     let _ = set_observation_review(&mut draft, &first_id, "confirmed");
     assert!(
-        super::inspection_model::pending(&draft).len() == 1
-            && super::inspection_model::confirmed(&draft).len() == 1
+        super::inspection_storage::pending(&draft).len() == 1
+            && super::inspection_storage::confirmed(&draft).len() == 1
     );
     let _ = set_source_review(&mut draft, &sources[0].id, "reviewed");
     let mut state = summary(&draft);
@@ -202,7 +202,7 @@ fn inspection_model_review_history_rotation_removal_and_storage() {
     let _ = set_observation_review(&mut draft, &first_id, "pending");
     let _ = update_observation(&mut draft, &first_id, "Corner is torn; tray visible.");
     assert!(
-        super::inspection_model::pending(&draft).len() == 2
+        super::inspection_storage::pending(&draft).len() == 2
             && draft.observations[0].review == "pending"
     );
     let _ = set_observation_review(&mut draft, &first_id, "confirmed");
@@ -272,8 +272,8 @@ fn inspection_model_review_history_rotation_removal_and_storage() {
                 && resumed.sources[0].rotation == 90.0
         );
     }
-    let listed = super::inspection_model::list_drafts(&storage);
-    let latest = super::inspection_model::latest_draft(&storage);
+    let listed = super::inspection_storage::list_drafts(&storage);
+    let latest = super::inspection_storage::latest_draft(&storage);
     assert!(
         listed.len() == 1 && latest.map(|item| item.id) == Some(save_draft_value.id.clone())
     );

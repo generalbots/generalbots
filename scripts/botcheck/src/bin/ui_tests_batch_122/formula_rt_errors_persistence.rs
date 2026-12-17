@@ -204,19 +204,6 @@ fn date_functions_read_persisted_settings_on_every_call_contract() {
         ],
         "date functions re-read persisted date system",
     );
-    let harness = suite("tests/webtest-sheet-formula-rt/00_harness.js");
-    require_all(
-        &harness,
-        &[
-            "function withPersistedSettings(patch, fn) {",
-            "settings.save(next);",
-            "try {",
-            "return fn();",
-            "} finally {",
-            "settings.save(before);",
-        ],
-        "harness restores settings after each persisted-settings fixture",
-    );
 }
 
 #[test]

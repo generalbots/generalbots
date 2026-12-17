@@ -7,7 +7,6 @@ mod sheet_modules;
 mod sheet_sort;
 mod sheet_sort_ui;
 mod suggestion_authority;
-mod test_entry_paths;
 
 /// Locate the repository root without relying on the process working dir.
 pub fn repo_root() -> PathBuf {

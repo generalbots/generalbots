@@ -12,8 +12,8 @@ pub const EXIT_LAUNCH: i32 = 2;
 pub const EXIT_HARNESS: i32 = 3;
 pub const EXIT_SKIP: i32 = 4;
 pub const NO_BROWSER_CODES: &[&str] = &["CDP_ENDPOINT_UNREACHABLE", "CDP_NOT_BROWSER"];
-pub const BROWSER_CONTRACTS: &[&str] = &["office_save_close.cjs", "meet_invites.cjs"];
-pub const SHARED_HARNESSES: &[&str] = &["3379_close_all_test.js", "3422_3423_shared_ui_test.js"];
+pub const BROWSER_CONTRACTS: &[&str] = &["browser_one.cjs", "browser_two.cjs"];
+pub const SHARED_HARNESSES: &[&str] = &["shared_one.js", "shared_two.js"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
@@ -125,7 +125,7 @@ pub fn discover(
         }
     }
     for name in sorted_entries(tests_dir) {
-        if name.ends_with(".cjs") && name != "run_suite_baseline.cjs" {
+        if name.ends_with(".cjs") && name != "runner.cjs" {
             records.push(Record {
                 category: "browser".to_string(),
                 abs: tests_dir.join(&name),

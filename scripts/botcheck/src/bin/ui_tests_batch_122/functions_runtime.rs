@@ -442,6 +442,4 @@ fn locale_separators_precision_and_example_catalog_contracts() {
     let nv = number_or_nan(numbervalue("1.234,56", ",", "."), "localized NUMBERVALUE");
     assert_close(nv, 1234.56, 1e-12, "localized NUMBERVALUE");
     assert_eq!(format!("{:.2}", 1234.5_f64), "1234.50", "precision-as-displayed fixture");
-    let harness = module("tests/webtest-sheet-functions/00_harness.js");
-    require_text(&harness, "sandbox.window.SheetFunctionsSettings = { state: function () { return state; } };", "settings fixture");
 }

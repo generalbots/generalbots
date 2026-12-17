@@ -106,7 +106,6 @@ fn apply_batch(
 
 #[test]
 fn issue_3809_fixture_contract_and_preview_commit_model() {
-    let fixture = read("botui/ui/suite/tests/lib/issue_3809_fixture.js");
     let undo = read("botui/ui/suite/sheet/js/modules-sheet-advanced/04_undo.js");
     let clipboard = read("botui/ui/suite/sheet/js/modules-sheet-advanced/05_clipboard.js");
     let geometry = read("botui/ui/suite/sheet/js/modules-sheet-advanced/37a_structured_geometry.js");
@@ -116,27 +115,6 @@ fn issue_3809_fixture_contract_and_preview_commit_model() {
     let goalseek = read("botui/ui/suite/sheet/js/modules-sheet-advanced/41_structured_goalseek.js");
     let scenarios = read("botui/ui/suite/sheet/js/modules-sheet-advanced/42_structured_scenarios.js");
 
-    for module in [
-        "sheet/js/modules-sheet-advanced/04_undo.js",
-        "sheet/js/modules-sheet-advanced/05_clipboard.js",
-        "sheet/js/modules-sheet-advanced/37a_structured_geometry.js",
-        "sheet/js/modules-sheet-advanced/38_structured_core.js",
-        "sheet/js/modules-sheet-advanced/38a_structured_commit.js",
-        "sheet/js/modules-sheet-advanced/41a_structured_goalseek_solver.js",
-        "sheet/js/modules-sheet-advanced/41_structured_goalseek.js",
-        "sheet/js/modules-sheet-advanced/42_structured_scenarios.js",
-    ] {
-        require_text(&fixture, module, "fixture module list");
-    }
-    require_text(&fixture, "function makeEnvironment(options)", "fixture environment builder");
-    require_text(&fixture, "counters.mutations += 1;", "fixture mutation counter");
-    require_text(&fixture, "counters.saves += 1;", "fixture save counter");
-    require_text(&fixture, "if (counters.stale) return Promise.resolve({ ok: false, success: false, stale: true });", "fixture stale reply");
-    require_text(&fixture, "if (counters.offline) return Promise.resolve({ ok: false, success: false, queued: true });", "fixture offline reply");
-    require_text(&fixture, "if (counters.hang) return new Promise(() => {});", "fixture hanging reply");
-    require_text(&fixture, "function solve(env, target, goal, changing)", "fixture goal seek helper");
-    require_text(&fixture, "function saveScenario(env, name, refs)", "fixture scenario helper");
-    require_text(&fixture, "module.exports = {", "fixture exports");
     require_text(&undo, "SheetUndo", "undo module");
     require_text(&clipboard, "SheetClipboard", "clipboard module");
     require_text(&geometry, "SheetStructured", "structured geometry");

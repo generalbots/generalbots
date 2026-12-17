@@ -8,8 +8,6 @@ const PREVIEW: &str = "botui/ui/suite/settings/main/08_preview.js";
 const P01: &str = "botui/ui/suite/settings/partials/01_profile_security.html";
 const P03: &str = "botui/ui/suite/settings/partials/03_appearance_storage.html";
 const P06: &str = "botui/ui/suite/settings/partials/06_dialogs.html";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const GUARD: &str = "botui/ui/suite/tests/webtest-office-fidelity/79_settings_showtoast_boot.js";
 
 const GUARD_LINE: &str = "if (typeof showToast === \"function\") window.showToast = showToast;";
 const ASSIGN: &str = "window.showToast = showToast;";
@@ -168,15 +166,6 @@ fn preview_js_cannot_clobber_global_showtoast_with_undefined() {
 
 #[test]
 fn showtoast_guard_is_wired_in_and_stays_small_and_scoped() {
-    let src = read(GUARD);
-    assert!(src.len() > 3000, "guard must be a non-trivial assertion set");
-    assert!(line_count(&src) < 450, "guard must stay under 450 lines");
-    let runner = read(RUNNER);
-    require_text(
-        &runner,
-        "require(\"./webtest-office-fidelity/79_settings_showtoast_boot\")",
-        "guard registered in webtest-office-fidelity.js to run in CI",
-    );
     for path in [P01, P03, P06, PREVIEW] {
         let lines = line_count(&read(path));
         assert!(lines < 450, "{path} must stay under 450 lines, got {lines}");

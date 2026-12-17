@@ -7,8 +7,6 @@ use serde_json::{json, Value};
 const CAL: &str = "botui/ui/suite/calendar/calendar.js";
 const DRAW: &str = "botui/ui/suite/calendar/modules/calendar-draw.js";
 const HTML: &str = "botui/ui/suite/calendar/calendar.html";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const GUARD: &str = "botui/ui/suite/tests/webtest-office-fidelity/88_calendar_events_normalize.js";
 
 #[test]
 fn events_fetch_normalizes_non_array_payloads_before_draw_events() {
@@ -162,7 +160,7 @@ fn every_draw_layer_iteration_is_behind_one_array_gate() {
 }
 
 #[test]
-fn script_order_size_ceilings_and_guard_88_registration() {
+fn script_order_and_size_ceilings() {
     let html = read(HTML);
     let at_cal = html.find("/suite/calendar/calendar.js");
     let at_draw = html.find("/suite/calendar/modules/calendar-draw.js");
@@ -186,32 +184,6 @@ fn script_order_size_ceilings_and_guard_88_registration() {
             &format!("{rel} must not reference an external CDN"),
         );
     }
-    let guard_src = read(GUARD);
-    assert!(
-        line_count(&guard_src) < 450,
-        "guard must stay under 450 lines"
-    );
-    require_text(
-        &read(RUNNER),
-        "require(\"./webtest-office-fidelity/88_calendar_events_normalize\");",
-        "guard 88 must be registered in the fidelity runner",
-    );
-    require_match(
-        &guard_src,
-        r"= process\.env\.GB_CAL2941_PROBE_ROOT",
-        "probe root hook exists",
-    );
-    let hooks = match regex::Regex::new(r"= process\.env\.GB_CAL2941_PROBE_ROOT") {
-        Ok(rx) => rx.find_iter(&guard_src).count(),
-        Err(error) => {
-            assert!(false, "bad hook regex: {error}");
-            0
-        }
-    };
-    assert_eq!(
-        hooks, 1,
-        "the guard exposes exactly one probe-root hook"
-    );
 }
 
 struct CalendarModel {

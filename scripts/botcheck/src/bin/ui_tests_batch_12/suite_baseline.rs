@@ -97,13 +97,13 @@ pub fn run() -> Checker {
     for name in [
         "a.test.js",
         "b.test.js",
-        "office_save_close.cjs",
-        "run_suite_baseline.cjs",
+        "browser_one.cjs",
+        "runner.cjs",
         "notes.txt",
     ] {
         fs::write(tests_dir.join(name), "").ok();
     }
-    fs::write(suite_dir.join("3379_close_all_test.js"), "").ok();
+    fs::write(suite_dir.join("shared_one.js"), "").ok();
     let opts_all = Options {
         only: None,
         ..defaults.clone()
@@ -123,18 +123,18 @@ pub fn run() -> Checker {
         "second node test follows",
     );
     c.check(
-        records[2].category == "browser" && records[2].file == "office_save_close.cjs",
+        records[2].category == "browser" && records[2].file == "browser_one.cjs",
         "browser contracts exclude the baseline runner",
     );
     c.check(
         records.iter().any(|r| r.category == "shared-ui"
-            && r.file == "3379_close_all_test.js"
+            && r.file == "shared_one.js"
             && !r.missing),
         "present shared harness is not marked missing",
     );
     c.check(
         records.iter().any(|r| r.category == "shared-ui"
-            && r.file == "3422_3423_shared_ui_test.js"
+            && r.file == "shared_two.js"
             && r.missing),
         "absent shared harness is marked missing",
     );

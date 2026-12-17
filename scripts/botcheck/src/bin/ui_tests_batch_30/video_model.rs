@@ -1,4 +1,4 @@
-use super::common::{days_from_civil, esc_html, format_iso_ms};
+use crate::common::{days_from_civil, esc_html, format_iso_ms};
 
 pub const FRESH_FRAME_MS: i64 = 90_000;
 pub const EVENT_TOLERANCE_MS: i64 = 30_000;

@@ -20,10 +20,6 @@
 mod support;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_123/ingest_runner.rs"]
-mod ingest_runner;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_123/ingest_harness.rs"]
 mod ingest_harness;
 
@@ -66,10 +62,6 @@ mod ingest_batch_policy;
 #[cfg(test)]
 #[path = "ui_tests_batch_123/ingest_static.rs"]
 mod ingest_static;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_123/sheet_large_runner.rs"]
-mod sheet_large_runner;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_123/sheet_large_harness.rs"]

@@ -417,5 +417,4 @@ fn edge_4115_handoff_briefing_catchup_boundary_and_catalogs() {
         .map(|(_, value)| value.trim().chars().count())
         .unwrap_or(0);
     assert!(en_removed > 40, "English keeps long removed label");
-    let _ = read("botui/ui/suite/tests/issue_4115_handoff_briefing_catchup_offline.js");
 }

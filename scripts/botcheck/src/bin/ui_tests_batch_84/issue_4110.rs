@@ -170,7 +170,4 @@ fn edge_4110_dependency_cycle_model_and_wiring() {
         .map(|(_, value)| value.chars().count())
         .unwrap_or(0);
     assert!(pt_removed >= 80, "pt-BR carries the long removal notice");
-
-    let js_test = read("botui/ui/suite/tests/issue_4110_dependency_cycle_offline.js");
-    assert!(js_test.lines().count() < 450, "JS regression stays under 450 lines");
 }

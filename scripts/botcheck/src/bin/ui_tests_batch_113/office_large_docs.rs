@@ -1,7 +1,6 @@
 use super::office_large_matrix::{PATTERN_PROGRESS_CANCEL, PATTERN_WINDOWED_READ};
-use super::support::{find_line, read, require_text, scan_app_js};
+use super::support::{find_line, scan_app_js};
 
-const DOCS: &str = "botui/ui/suite/tests/webtest-office-large/10_docs.js";
 const STATE: &str = "botui/ui/suite/docs/modules/84_large_state.js";
 const WINDOW: &str = "botui/ui/suite/docs/modules/86_large_window.js";
 const EXPORT: &str = "botui/ui/suite/docs/modules/02b_export.js";
@@ -10,21 +9,6 @@ const IMPORT: &str = "botserver/crates/botdocs/src/handlers_api/import.rs";
 
 fn anchor(rel: &str, pattern: &str) -> usize {
     find_line(rel, pattern)
-}
-
-#[test]
-fn docs_large_matrix_cells_are_declared_pass() {
-    let docs = read(DOCS);
-    for capability in [
-        "windowed_reads",
-        "progress_cancel",
-        "virtualized_render",
-        "memory_caps",
-        "documented_oom",
-    ] {
-        let declaration = format!("H.matrixCell(\"Docs\", \"{capability}\", \"PASS\"");
-        require_text(&docs, &declaration, "Docs matrix cell status");
-    }
 }
 
 #[test]

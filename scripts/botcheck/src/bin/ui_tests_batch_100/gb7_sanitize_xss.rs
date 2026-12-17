@@ -415,7 +415,6 @@ fn sanitize_2743_every_innerhtml_sink_uses_the_shared_sanitizer() {
 fn size_2743_touched_sanitizer_files_stay_under_the_450_line_limit() {
     for file in [
         "chat/chat-sanitize.js",
-        "tests/webtest-gb7/55_sanitize_xss.js",
     ] {
         let lines = line_count(&suite(file));
         assert!(lines <= 450, "{file} has {lines} lines (max 450)");

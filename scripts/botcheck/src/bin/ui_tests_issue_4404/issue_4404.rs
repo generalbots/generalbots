@@ -116,7 +116,7 @@ fn issue_4404_forecast_batches_pipeline_context_and_keeps_stored_probability() {
     assert!(
         matches(r"XRM forecast stages query failed", &stats)
             && matches(r"XRM forecast stage catalogue query failed", &stats)
-            && matches(r"report-empty\">Forecast unavailable", &stats),
+            && matches(r#"report-empty">Forecast unavailable"#, &stats),
         "failed forecasts report unavailable instead of a genuine zero"
     );
 }

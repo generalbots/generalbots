@@ -413,16 +413,7 @@ pub fn marker_label(content: &str, ts: i64, now: i64) -> String {
 }
 
 #[test]
-fn harness_fixture_contract_and_loaded_modules_exist() {
-    let src = super::support::suite("tests/webtest-ui-chat-mobile/00_harness.js");
-    for needle in [
-        "var FIXED_NOW = Date.UTC(2026, 0, 15, 12, 0, 0);",
-        "var FIXED_UID = \"2516-fixed-session\";",
-        "var GAP = 16;",
-        "var MODULES = [",
-    ] {
-        super::support::require_text(&src, needle, "harness fixture contract");
-    }
+fn harness_fixture_constants_and_loaded_modules_exist() {
     assert_eq!(FIXED_NOW, 1_768_478_400_000);
     assert_eq!(FIXED_UID, "2516-fixed-session");
     assert_eq!(GAP, 16);

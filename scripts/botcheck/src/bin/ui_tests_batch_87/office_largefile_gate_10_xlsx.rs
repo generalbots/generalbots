@@ -4,50 +4,6 @@ use std::collections::HashMap;
 
 #[test]
 fn edge_3700_xlsx_large_file_size_and_viewport_prime_contracts() {
-    let xlsx = suite("tests/office_largefile_gate/10_xlsx.js");
-    for token in [
-        "var XLSX_50MB_BYTES = 50000000;",
-        "var XLSX_50MIB_BYTES = 50 * 1024 * 1024;",
-        "var XLSX_MAX_NEAR_TARGET = 1.01;",
-        "var XLSX_VIEW_CELLS = 60 * 26;",
-        "var PRIME_MAX_CELLS = 20000;",
-        "var PRIME_MAX_BYTES = 1024 * 1024;",
-        "var CELL_CACHE_MAX_ENTRIES = 2048;",
-        "var CELL_CACHE_MAX_BYTES = 1024 * 1024;",
-        "ui.load(\"sheet/js/constants/01_constants.js\", sandbox);",
-        "ui.load(\"sheet/js/constants/01b_cell_cache.js\", sandbox);",
-        "ui.load(\"sheet/js/constants/05b_open_pipeline.js\", sandbox);",
-        "function makeGrid(D, ranges)",
-        "totalRows: 1048576",
-        "totalCols: 16384",
-        "visibleRowRange: function ()",
-        "visibleColRange: function ()",
-        "function checkManifest(fixture, minimum, maximum)",
-        "h.equal(fixture.counts.cells, 250000",
-        "h.equal(fixture.counts.rows, f.XLSX_ROWS",
-        "h.equal(fixture.counts.cols, f.XLSX_COLS",
-        "h.equal(fixture.sha256.length, 64",
-        "h.atLeast(fixture.compressedBytes, 1",
-        "fixture.compressedBytes < fixture.expandedBytes",
-        "XLSX manifests carry real 50,000,000-byte and 50 MiB payloads",
-        "XLSX open primes only the viewport, not all 250,000 cells",
-        "XLSX range below the limit primes normally",
-        "XLSX hostile oversized range fails closed at the shipped cell cap",
-        "\"A1:Z100\"",
-        "\"A1:CV400\"",
-        "h.equal(metrics.capped, false",
-        "h.equal(metrics.scanned, XLSX_VIEW_CELLS",
-        "h.equal(metrics.materialized, XLSX_VIEW_CELLS",
-        "grid.cells.isPinned(\"0,0\")",
-        "!grid.cells.has(\"4999,49\")",
-        "h.equal(metrics.capped, true",
-        "h.equal(metrics.area, PRIME_MAX_CELLS",
-        "h.atMost(grid.cells.size, CELL_CACHE_MAX_ENTRIES",
-        "h.atMost(grid.cells.bytes, CELL_CACHE_MAX_BYTES",
-    ] {
-        require_text(&xlsx, token, "XLSX large-file gate tests");
-    }
-
     let pipeline = suite("sheet/js/constants/05b_open_pipeline.js");
     for token in [
         "var DEFAULT_ROWS = 60;",

@@ -3,7 +3,6 @@ use regex::Regex;
 use std::collections::BTreeSet;
 
 const I18N: &str = "botui/ui/suite/js/i18n.js";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
 const CACHE_KEY_EXPECTED: &str =
     "gb-i18n-cache-${locale}-${cacheBuild}-${CATALOG_REVISION}";
 
@@ -201,16 +200,6 @@ fn i18n_no_new_user_facing_literal_or_gbt_fallback() {
     ] {
         require_text(&minimal, literal, "minimal fallback literal");
     }
-}
-
-#[test]
-fn i18n_guard_is_registered_in_fidelity_runner() {
-    let runner = read(RUNNER);
-    require_text(
-        &runner,
-        "require(\"./webtest-office-fidelity/81_i18n_cache_revision\")",
-        "guard 81 wired into runner",
-    );
 }
 
 #[test]

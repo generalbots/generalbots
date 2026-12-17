@@ -1,4 +1,3 @@
-use super::support::{read, require_text};
 use regex::Regex;
 use std::collections::BTreeSet;
 
@@ -155,22 +154,6 @@ pub(super) fn sheet_key(sheets: &[Sheet], index: usize) -> String {
 
 #[test]
 fn sheet_model_source_contract_and_cell_parsing() {
-    let src = read("botui/ui/suite/tests/sheet_dep_model_3704.js");
-    for name in [
-        "function cellId(sheet, row, col)",
-        "function splitCell(key)",
-        "function columnIndex(letters)",
-        "function parseCell(token)",
-        "function refsOf(formula, owner)",
-        "function buildGraph(sheets)",
-        "function findCycles(dependents)",
-        "function collectDependents(roots, dependents)",
-        "function recalc(graph, sheets, index, roots, cap)",
-    ] {
-        require_text(&src, name, "sheet dependency model helper");
-    }
-    require_text(&src, "rowEnd - rows > 1024 || colEnd - cols > 256", "wide range endpoint cap");
-    require_text(&src, "if (component.length > 1) cyclic.push.apply(cyclic, component);", "multi-node cycle membership");
     assert_eq!(cell_id("sheet1", 2, 3), "sheet1!2,3");
     assert_eq!(split_cell("sheet1!2,3"), Some(("sheet1".to_string(), 2, 3)));
     assert_eq!(split_cell("broken"), None);

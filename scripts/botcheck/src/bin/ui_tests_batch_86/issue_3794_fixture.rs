@@ -41,24 +41,10 @@ fn note_payload(sheet_id: &str, worksheet_index: i64, row: i64, col: i64, raw: &
 
 #[test]
 fn issue_3794_fixture_contract_and_sheet_dialog_semantics() {
-    let fixture = read("botui/ui/suite/tests/lib/issue_3794_fixture.js");
     let tabs = read("botui/ui/suite/sheet/js/modules-sheet-advanced/06_tabs.js");
     let notes = read("botui/ui/suite/sheet/js/modules-sheet-advanced/19_notes.js");
     let modal = read("botui/ui/suite/js/gb-modal.js");
     let api = read("botui/ui/suite/sheet/js/constants/05_sheet_api.js");
-
-    require_text(&fixture, "const { createDocument } = require(path.join(ROOT, \"botui/tests/lib/mini_dom.js\"));", "fixture uses shared mini-DOM");
-    require_text(&fixture, "tabs: \"botui/ui/suite/sheet/js/modules-sheet-advanced/06_tabs.js\"", "fixture loads tabs renderer");
-    require_text(&fixture, "notes: \"botui/ui/suite/sheet/js/modules-sheet-advanced/19_notes.js\"", "fixture loads notes module");
-    require_text(&fixture, "modal: \"botui/ui/suite/js/gb-modal.js\"", "fixture loads GBModal");
-    require_text(&fixture, "api: \"botui/ui/suite/sheet/js/constants/05_sheet_api.js\"", "fixture loads sheet API adapter");
-    require_text(&fixture, "async function rename(env, value)", "fixture rename helper");
-    require_text(&fixture, "async function noteAction(env, label, value)", "fixture note helper");
-    require_text(&fixture, "function openRenameApi(getReply)", "fixture API helper");
-    require_text(&fixture, "module.exports = { boot, rename, noteAction, openRenameApi, settle, response, memoryStorage };", "fixture public exports");
-    require_text(&fixture, "const renames = [];", "fixture records renames");
-    require_text(&fixture, "const noteRequests = [];", "fixture records note requests");
-    require_text(&fixture, "sheet: { id: \"wb-3794\", name: \"QA\", worksheets: worksheets }", "fixture workbook id");
 
     require_text(&tabs, "renameWorksheet: renameWorksheetClient", "tab rename exported");
     require_text(&tabs, "sheet-tab-rename-duplicate-name", "duplicate name key");

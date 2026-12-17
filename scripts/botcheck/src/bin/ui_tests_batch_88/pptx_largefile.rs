@@ -1,4 +1,4 @@
-use super::support::{read, require_match, require_text, suite};
+use super::support::{require_match, require_text, suite};
 
 const MAX_MOUNTED_THUMBS: usize = 12;
 const MAX_MOUNTED_SORTER: usize = 8;
@@ -71,46 +71,6 @@ fn scroll_to_index(
     })
 }
 
-fn slide_counts(count: usize) -> (usize, usize) {
-    let tables = (0..count).filter(|index| index % 2 == 0).count();
-    let charts = count - tables;
-    (tables, charts)
-}
-
-#[test]
-fn pptx_fixture_builder_contract_is_deterministic() {
-    let fixtures = read("botui/ui/suite/tests/office_largefile_gate/00_fixtures.js");
-    require_text(&fixtures, "var PPTX_SLIDES = 100;", "100-slide fixture constant");
-    require_text(&fixtures, "var PPTX_CONTROL_SLIDES = 50;", "control fixture constant");
-    require_text(&fixtures, "function pptxSlides(count)", "slide generator");
-    require_text(&fixtures, "if (index % 2 === 0)", "alternating mixed media slides");
-    require_text(&fixtures, "element_type: \"table\"", "native table slide");
-    require_text(&fixtures, "element_type: \"chart\"", "native chart slide");
-    require_text(&fixtures, "table_data: { cells:", "native table body");
-    require_text(&fixtures, "chart_data: {", "native chart data");
-    require_text(&fixtures, "function buildPptx(count)", "package builder");
-    require_text(&fixtures, "ppt\\/slides\\/slide\\d+\\.xml", "slide part counter");
-    require_text(&fixtures, "ppt\\/charts\\/chart\\d+\\.xml", "chart part counter");
-    require_text(&fixtures, "zip.countTag(zip.readXml(archive.files, name), \"tbl\")", "table tag count");
-    require_text(&fixtures, "crypto.createHash(\"sha256\")", "package sha256 digest");
-    require_text(&fixtures, ".digest(\"hex\")", "hex digest length is 64");
-    require_text(&fixtures, "compressedBytes: bytes.length", "compressed byte measurement");
-    require_text(&fixtures, "expandedBytes: archive.names.reduce", "expanded byte measurement");
-
-    let (full_tables, full_charts) = slide_counts(100);
-    assert_eq!(full_tables, 50, "50 native table bodies");
-    assert_eq!(full_charts, 50, "50 native chart parts");
-    let (control_tables, control_charts) = slide_counts(50);
-    assert_eq!(control_tables + control_charts, 50, "control mixed media count");
-    assert_eq!(control_tables, 25, "control table count");
-    assert_eq!(control_charts, 25, "control chart count");
-
-    let test = read("botui/ui/suite/tests/office_largefile_gate/30_pptx.js");
-    require_text(&test, "var PPTX_TARGET_BYTES = 100000;", "package byte threshold");
-    require_text(&test, "h.atLeast(full.compressedBytes, PPTX_TARGET_BYTES", "100-slide byte assertion");
-    require_text(&test, "h.equal(full.sha256.length, 64", "sha256 length assertion");
-    require_text(&test, "h.assert(full.sha256 !== control.sha256", "distinct package hashes");
-}
 
 #[test]
 fn pptx_control_below_threshold_keeps_full_rail() {

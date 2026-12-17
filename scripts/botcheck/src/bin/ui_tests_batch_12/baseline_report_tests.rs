@@ -7,7 +7,7 @@ use std::fs;
 pub fn run() -> Checker {
     let mut c = Checker::default();
     let tests_dir = unique_temp_dir("gb-suite-baseline-report");
-    fs::write(tests_dir.join("office_save_close.cjs"), "").ok();
+    fs::write(tests_dir.join("browser_one.cjs"), "").ok();
     let parsed = Options {
         only: Some(vec!["node".to_string(), "browser".to_string()]),
         label: "x".to_string(),
@@ -29,8 +29,8 @@ pub fn run() -> Checker {
     };
     let browser_record = Record {
         category: "browser".to_string(),
-        file: "office_save_close.cjs".to_string(),
-        abs: tests_dir.join("office_save_close.cjs"),
+        file: "browser_one.cjs".to_string(),
+        abs: tests_dir.join("browser_one.cjs"),
         cwd: tests_dir.clone(),
         missing: false,
     };
@@ -227,11 +227,11 @@ pub fn run() -> Checker {
         "notice explains app-contract was not requested",
     );
     c.check(
-        notes_off.iter().any(|n| n.contains("meet_invites.cjs")),
+        notes_off.iter().any(|n| n.contains("browser_two.cjs")),
         "notice names missing browser contract",
     );
     c.check(
-        !notes_off.iter().any(|n| n.contains("office_save_close.cjs")),
+        !notes_off.iter().any(|n| n.contains("browser_one.cjs")),
         "present browser contract has no notice",
     );
     let notes_on = notices(&tests_dir, true);
@@ -253,7 +253,7 @@ pub fn run() -> Checker {
                 "line-1\nline-2".to_string(),
             ),
             (
-                "office_save_close.cjs".to_string(),
+                "browser_one.cjs".to_string(),
                 "browser".to_string(),
                 "launch-failure".to_string(),
                 "LAUNCH-FAIL CDP_OPEN_FAILED: boom".to_string(),

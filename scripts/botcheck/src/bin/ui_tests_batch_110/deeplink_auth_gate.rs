@@ -5,7 +5,6 @@ use super::support::{
 
 const DEEPLINK: &str = "botui/ui/suite/js/window-manager/06_deeplinks.js";
 const REGISTRY: &str = "botui/ui/suite/js/window-manager/01_registry.js";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
 const LOCALES: &[&str] = &["en", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 const KEYS: &[&str] = &["cloud-appstores-login-first", "auth-go-to-login"];
 
@@ -236,11 +235,6 @@ fn non_vacuity_small_modules_apis_and_required_guard() {
         &deep,
         "offerPreviewApp(appId, params, opts)",
         "preview app offer preserved",
-    );
-    require_text(
-        &read(RUNNER),
-        "require(\"./webtest-office-fidelity/80_deeplink_auth_gate\")",
-        "guard required by fidelity runner",
     );
 }
 

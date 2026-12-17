@@ -2,13 +2,10 @@ use super::support::{
     code_only_lines, count_matches, forbid_text, line_count, read, require_match, require_text,
     span,
 };
-use regex::Regex;
 
 const ATTENDANT: &str = "botui/ui/suite/attendant/attendant-events/01_init_queue.js";
 const RENDER: &str = "botui/ui/suite/js/window-manager/07_status_b_render.js";
 const EVENTS: &str = "botui/ui/suite/js/window-manager/07_status_c_events.js";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const GUARD: &str = "botui/ui/suite/tests/webtest-office-fidelity/86_sweep_null_dropdown_resolve.js";
 
 #[test]
 fn sweep86_outside_click_null_checks_dropdown() {
@@ -117,7 +114,7 @@ fn sweep86_resolve_target_defined_once_and_imported_by_events() {
 }
 
 #[test]
-fn sweep86_guard_registered_and_sources_focused() {
+fn sweep86_sources_focused() {
     for rel in [ATTENDANT, RENDER, EVENTS] {
         let src = read(rel);
         assert!(
@@ -126,27 +123,4 @@ fn sweep86_guard_registered_and_sources_focused() {
         );
         assert!(src.len() > 500, "{rel} must remain a shipped module");
     }
-    let guard_src = read(GUARD);
-    assert!(
-        line_count(&guard_src) < 450,
-        "guard must stay under 450 lines"
-    );
-    let runner = read(RUNNER);
-    require_text(
-        &runner,
-        "require(\"./webtest-office-fidelity/86_sweep_null_dropdown_resolve\")",
-        "guard 86 registered in runner",
-    );
-    let hook_rx = match Regex::new(r"=\s*process\.env\.GB_SWEEP86_PROBE_ROOT") {
-        Ok(rx) => rx,
-        Err(error) => {
-            assert!(false, "bad hook regex: {error}");
-            return;
-        }
-    };
-    assert_eq!(
-        hook_rx.find_iter(&guard_src).count(),
-        1,
-        "guard exposes exactly one probe-root hook"
-    );
 }

@@ -4,7 +4,6 @@
 //! matrix from recorded result names and exports `buildMatrix`. This port
 //! reproduces that pure model and pins the matrix status/evidence rules.
 
-use super::support::{require_text, suite};
 use regex::Regex;
 use std::collections::HashMap;
 
@@ -150,37 +149,6 @@ fn find_row<'a>(rows: &'a [CoverageRow], app: &str, feature: &str, label: &str) 
             &rows[0]
         }
     }
-}
-
-#[test]
-fn coverage_source_contract_and_schema() {
-    let coverage = suite("tests/webtest-office-fidelity/30_coverage.js");
-    require_text(&coverage, "function buildMatrix(results)", "matrix builder ships");
-    require_text(
-        &coverage,
-        "features.FEATURES[kind]",
-        "matrix iterates the fixed feature schema",
-    );
-    require_text(
-        &coverage,
-        "h.setCoverage(buildMatrix(h.results()));",
-        "builder consumes recorded results",
-    );
-    require_text(
-        &coverage,
-        "module.exports = { buildMatrix: buildMatrix };",
-        "builder exported",
-    );
-    require_text(
-        &coverage,
-        "Gap: licensed de-identified corpus (100+ files/format) is out of scope offline.",
-        "offline corpus gap note recorded",
-    );
-    assert_eq!(
-        FEATURES.iter().map(|(_, items)| items.len()).sum::<usize>(),
-        34,
-        "feature schema has 34 rows"
-    );
 }
 
 #[test]

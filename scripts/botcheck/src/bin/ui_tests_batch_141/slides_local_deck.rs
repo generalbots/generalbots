@@ -1,5 +1,5 @@
 use super::support::{
-    exists, find_index, forbid_text, read, require_text, suite,
+    find_index, forbid_text, read, require_text, suite,
 };
 use serde_json::{json, Value};
 
@@ -95,7 +95,6 @@ fn slides_local_deck_and_export_source_contracts() {
     let unsaved_at = find_index(&export_handler, "slides_export_unsaved", "unsaved code");
     let not_found_at = find_index(&export_handler, "slides_export_not_found", "not-found code");
     assert!(unsaved_at > 0 && not_found_at > 0 && unsaved_at != not_found_at);
-    assert!(exists("botui/ui/suite/tests/issue_4197_4200_slides_local_deck_offline.js"));
 }
 
 #[derive(Clone, Debug)]

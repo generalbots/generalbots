@@ -15,14 +15,6 @@
 mod support;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_94/docs_lang_entry.rs"]
-mod docs_lang_entry;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_94/docs_lang_harness.rs"]
-mod docs_lang_harness;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_94/docs_lang_data.rs"]
 mod docs_lang_data;
 
@@ -33,18 +25,6 @@ mod docs_lang_model;
 #[cfg(test)]
 #[path = "ui_tests_batch_94/docs_lang.rs"]
 mod docs_lang;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_94/docs_large_entry.rs"]
-mod docs_large_entry;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_94/docs_large_harness.rs"]
-mod docs_large_harness;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_94/docs_large_dom.rs"]
-mod docs_large_dom;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_94/docs_large_fixture.rs"]

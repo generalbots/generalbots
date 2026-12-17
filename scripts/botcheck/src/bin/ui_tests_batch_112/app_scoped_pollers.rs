@@ -5,8 +5,6 @@ const CHAT_BROWSER: &str = "botui/ui/suite/chat/modules/60_computer_use.js";
 const CHAT_TERMINAL: &str = "botui/ui/suite/chat/modules/61_terminal_use.js";
 const RBAC_ROUTES: &str =
     "botserver/crates/botsecurity-auth/src/rbac_middleware/routes_user/app_routes.rs";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const GUARD: &str = "botui/ui/suite/tests/webtest-office-fidelity/92_app_scoped_pollers.js";
 
 #[test]
 fn automations_timers_are_owned_by_gb_app_lifecycle() {
@@ -177,7 +175,7 @@ fn actions_pending_pollers_use_canonical_admin_token() {
 }
 
 #[test]
-fn guard_92_is_registered_and_mutation_probeable() {
+fn shipped_sources_stay_focused() {
     for rel in [AUTO_RENDER, CHAT_BROWSER, CHAT_TERMINAL, RBAC_ROUTES] {
         let src = read(rel);
         assert!(
@@ -189,26 +187,4 @@ fn guard_92_is_registered_and_mutation_probeable() {
             "{rel} must remain a shipped source"
         );
     }
-    let guard_src = read(GUARD);
-    assert!(
-        line_count(&guard_src) < 450,
-        "guard must stay under 450 lines"
-    );
-    require_text(
-        &read(RUNNER),
-        "require(\"./webtest-office-fidelity/92_app_scoped_pollers\");",
-        "guard 92 must be registered in webtest-office-fidelity.js to run in CI",
-    );
-    let rx = match regex::Regex::new(r"=\s*process\.env\.GB_APP_SCOPE_PROBE_ROOT\b") {
-        Ok(rx) => rx,
-        Err(error) => {
-            assert!(false, "bad probe hook regex: {error}");
-            return;
-        }
-    };
-    assert_eq!(
-        rx.find_iter(&guard_src).count(),
-        1,
-        "the guard exposes exactly one GB_APP_SCOPE_PROBE_ROOT hook for mutation testing"
-    );
 }

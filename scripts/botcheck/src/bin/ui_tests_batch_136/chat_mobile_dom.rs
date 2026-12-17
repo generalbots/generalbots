@@ -431,16 +431,7 @@ impl Engine {
 }
 
 #[test]
-fn dom_fixture_matches_chat_mobile_stub_contract() {
-    let src = super::support::suite("tests/webtest-ui-chat-mobile/05_dom.js");
-    for needle in [
-        "function makeMessage(engine, index, height, kind) {",
-        "messages.clientHeight = 800;",
-        "function buildDom(engine) {",
-        "function fresh() {",
-    ] {
-        super::support::require_text(&src, needle, "05_dom fixture contract");
-    }
+fn dom_fixture_matches_chat_mobile_engine_defaults() {
     let engine = Engine::transcript(2, 60);
     assert_eq!(engine.client_height, 800);
     assert_eq!(engine.scroll_height(), 2 * (60 + GAP));

@@ -40,28 +40,11 @@ fn submit_dialog(state: &mut DialogState) -> bool {
 
 #[test]
 fn issue_3799_sheet_task_fixture_contract_and_dialog_state() {
-    let fixture = read("botui/ui/suite/tests/lib/issue_3799_sheet_task_fixture.js");
     let style = read("botui/ui/suite/js/office-task-dialog-style.js");
     let fields = read("botui/ui/suite/js/office-task-dialog-fields.js");
     let core = read("botui/ui/suite/js/office-task-dialog.js");
     let tabs = read("botui/ui/suite/sheet/js/modules-sheet-advanced/06_tabs.js");
     let notes = read("botui/ui/suite/sheet/js/modules-sheet-advanced/19_notes.js");
-
-    require_text(&fixture, "style: \"botui/ui/suite/js/office-task-dialog-style.js\"", "fixture loads dialog style");
-    require_text(&fixture, "fields: \"botui/ui/suite/js/office-task-dialog-fields.js\"", "fixture loads dialog fields");
-    require_text(&fixture, "core: \"botui/ui/suite/js/office-task-dialog.js\"", "fixture loads dialog core");
-    require_text(&fixture, "tabs: \"botui/ui/suite/sheet/js/modules-sheet-advanced/06_tabs.js\"", "fixture loads tabs");
-    require_text(&fixture, "notes: \"botui/ui/suite/sheet/js/modules-sheet-advanced/19_notes.js\"", "fixture loads notes");
-    require_text(&fixture, "const effects = { prompts: 0, confirms: 0, alerts: 0 };", "fixture tracks generic fallback effects");
-    require_text(&fixture, "sandbox.GBModal = {", "fixture installs generic fallback spy");
-    require_text(&fixture, "const dialog = () => document.querySelector(\"dialog.office-task\");", "fixture queries shared shell");
-    require_text(&fixture, ".office-task__field-error", "fixture reads field error");
-    require_text(&fixture, ".office-task__primary", "fixture reads primary");
-    require_text(&fixture, ".office-task__cancel", "fixture reads cancel");
-    require_text(&fixture, ".office-task__status", "fixture reads status");
-    require_text(&fixture, "resolveNote(result)", "fixture resolves note writes");
-    require_text(&fixture, "rejectNote(reason)", "fixture rejects note writes");
-    require_text(&fixture, "module.exports = { boot, settle, response, memoryStorage };", "fixture exports");
 
     require_text(&style, "window.GBOfficeTaskDialogStyle", "style module");
     require_text(&style, ".office-task__field-error", "field error style");

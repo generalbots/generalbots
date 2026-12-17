@@ -1,4 +1,4 @@
-use super::common::{attr, esc_html};
+use crate::common::{attr, esc_html};
 use regex::Regex;
 use serde_json::Value;
 use std::collections::HashMap;

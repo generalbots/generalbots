@@ -15,8 +15,6 @@ const GRID_PARTIAL: &str = "botui/ui/suite/monitoring/partials/02_grid_view.html
 const LOCAL: &str = "botui/src/ui_server/local_static.rs";
 const PROXY: &str = "botui/src/ui_server/proxy.rs";
 const ROUTER: &str = "botui/src/ui_server/mod.rs";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const GUARD: &str = "botui/ui/suite/tests/webtest-office-fidelity/99_monitoring_partials_route.js";
 const LOCALES: [&str; 10] = [
     "en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN",
 ];
@@ -228,25 +226,6 @@ fn monitoring_partials_are_covered_by_local_first_serving_chain() {
         "both serving branches register the partials proxy route"
     );
     require_text(&router, "for dir in SUITE_DIRS {", "disk branch enumerates suite dirs");
-}
-
-#[test]
-fn monitoring_guard_is_wired_and_stays_small() {
-    let guard = read(GUARD);
-    assert!(
-        guard.len() > 2500,
-        "guard must be a non-trivial assertion set"
-    );
-    assert!(
-        line_count(&guard) < 450,
-        "guard must stay under 450 lines"
-    );
-    let runner = read(RUNNER);
-    require_text(
-        &runner,
-        "require(\"./webtest-office-fidelity/99_monitoring_partials_route\")",
-        "the guard must be registered in webtest-office-fidelity.js to run in CI",
-    );
 }
 
 #[test]

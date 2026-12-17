@@ -6,12 +6,12 @@
 # while `status` is `proposed`, no admission is open and no feature gate is on.
 #
 # Consumers:
-#   scripts/pilot_cohort.py validate
-#   scripts/pilot_cohort.py admit --build <sha> --fresh --within-limits
-#   scripts/pilot_cohort.py gate --feature docs --build <sha>
-#   scripts/pilot_cohort.py rollback --dry-run --state <state.json>
+#   pilot-tools pilot_cohort validate
+#   pilot-tools pilot_cohort admit --build <sha> --fresh --within-limits
+#   pilot-tools pilot_cohort gate --feature docs --build <sha>
+#   pilot-tools pilot_cohort rollback --dry-run --state <state.json>
 #
-# Shape: flat dotted keys parsed by scripts/slo_common.py, so the gate has no
+# Shape: flat dotted keys parsed by `pilot-tools pilot_cohort`, so the gate has no
 # YAML dependency. Proof lane names follow the January 1 pilot lanes; a feature
 # stays off until its lane proof is PASS on the exact build. Evidence
 # references are opaque and must start with `private:` or `restricted:`.

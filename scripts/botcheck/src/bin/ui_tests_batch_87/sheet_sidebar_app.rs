@@ -1,48 +1,7 @@
-use super::support::{read, require_text, suite};
+use super::support::{require_text, suite};
 
 #[test]
 fn edge_3754_sheet_sidebar_harness_contract_and_model() {
-    let fixture = suite("tests/lib/sheet_sidebar_app.js");
-    for token in [
-        "createDocument",
-        "const SUITE = path.resolve(__dirname, \"..\", \"..\")",
-        "const BOOT = \"sheet/sheet-inline/02_boot.js\"",
-        "function isReal(id)",
-        "function bindSheet(target, sheetId, loadedSheet)",
-        "beginSheetOpen: (inst, requestedId)",
-        "isSheetOpenCurrent: (inst, token, requestedId)",
-        "endSheetOpen: (inst, token)",
-        "SheetAPI: { flush: () => Promise.resolve() }",
-        "fetch = (url, options)",
-        "/api/sheet/new",
-        "/api/sheet/list",
-        "/api/sheet/save",
-        "/api/sheet/load",
-        "01_sidebar_a.js",
-        "01_sidebar_b.js",
-        "app.boot = function (win)",
-        "doc.currentScript = win.body",
-        "app.respondDraft",
-        "app.respondError",
-        ".ss-metadata-card",
-        "data-sheet-id",
-        ".ss-card-name",
-    ] {
-        require_text(&fixture, token, "sheet sidebar harness");
-    }
-
-    let mini_dom = read("botui/tests/lib/mini_dom.js");
-    for token in [
-        "class MiniNode",
-        "function createDocument",
-        "querySelectorAll",
-        "addEventListener",
-        "dataset",
-        "module.exports = { createDocument, MiniNode, parseSelector }",
-    ] {
-        require_text(&mini_dom, token, "mini DOM");
-    }
-
     let sidebar_a = suite("sheet/sheet-inline/01_sidebar_a.js");
     for token in [
         "function _sheetCatalogState(body)",

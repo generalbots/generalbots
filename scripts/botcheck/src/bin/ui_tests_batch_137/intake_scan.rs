@@ -3,7 +3,7 @@
 //! std/regex/serde_json only; no Node or Python process is spawned.
 
 use super::support::{
-    count_regex, exists, find_index, ftl_has_key, line_of, quoted, require_match, rust_mentions,
+    count_regex, exists, find_index, ftl_has_key, line_of, quoted, rust_mentions,
     suite, repo_root,
 };
 use super::intake_metrics::{
@@ -430,9 +430,4 @@ fn intake_scan_every_intake_i18n_key_resolves_in_all_eight_catalogs() {
             None => assert!(false, "missing i18n metric for {key}"),
         }
     }
-    require_match(
-        &super::support::read("botui/ui/suite/tests/webtest-ui-intake/10_scan.js"),
-        r"function ftlHasKey\(locale, key\) \{",
-        "scan helper contract",
-    );
 }

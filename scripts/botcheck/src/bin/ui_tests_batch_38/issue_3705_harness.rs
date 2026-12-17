@@ -217,14 +217,9 @@ pub fn normalized_hash(workbook: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::require_text;
 
     #[test]
     fn fixture_normalization_sorts_cells_and_keeps_identity_style_comments() {
-        let source = crate::support::suite("tests/issue_3705_five_editor_harness.js");
-        for marker in ["normalizeWorkbook", "normalizedHash", "fixture", "createEnvironment"] {
-            require_text(&source, marker, "harness exports");
-        }
         let seed = fixture();
         assert_eq!(seed["id"], "wb-3705-five-editors");
         assert_eq!(seed["comments"][0]["text"], "seed comment");

@@ -345,8 +345,6 @@ fn parity_line_limit() {
         let lines = line_count(&read(&format!("{PARITY}{file}")));
         assert!(lines <= 450, "{file} is {lines} lines (limit 450)");
     }
-    let stub = line_count(&read("botui/ui/suite/tests/chat-parity-stub-dom.js"));
-    assert!(stub <= 450, "stub DOM stays small");
     let budget = line_count(&read("botui/ui/suite/js/boot-budget.js"));
     assert!(budget <= 450, "boot-budget.js stays under the limit");
 }

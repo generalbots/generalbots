@@ -1,12 +1,10 @@
 use super::support::{
-    code_only_lines, count_matches, forbid_text, line_count, read, require_text,
+    code_only_lines, count_matches, forbid_text, read, require_text,
 };
 
 const UI_ROUTER: &str = "botui/src/ui_server/mod.rs";
 const PROXY: &str = "botui/src/ui_server/proxy.rs";
 const LOCAL: &str = "botui/src/ui_server/local_static.rs";
-const RUNNER: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const GUARD: &str = "botui/ui/suite/tests/webtest-office-fidelity/83_local_partials_serving.js";
 
 fn array_members(src: &str, name: &str) -> Vec<String> {
     let marker = format!("const {name}: &[&str] = &[");
@@ -206,7 +204,7 @@ fn local_partials_serving_uses_botui_ui_without_backend() {
 }
 
 #[test]
-fn local_partials_classifier_unit_tests_and_guard_registration() {
+fn local_partials_classifier_unit_tests() {
     let local = read(LOCAL);
     let body = function_body(&local, "fn api_ws_cloud_and_writes_are_never_locally_served()");
     for needle in [
@@ -222,17 +220,4 @@ fn local_partials_classifier_unit_tests_and_guard_registration() {
     for needle in ["std::fs::write", "is_some()", "is_none()"] {
         require_text(&disk, needle, "disk serving unit test");
     }
-
-    let guard = read(GUARD);
-    assert!(guard.len() > 4000, "guard must be a non-trivial assertion set");
-    assert!(
-        line_count(&guard) < 450,
-        "guard must stay under 450 lines"
-    );
-    let runner = read(RUNNER);
-    require_text(
-        &runner,
-        "require(\"./webtest-office-fidelity/83_local_partials_serving\")",
-        "guard 83 registered in runner",
-    );
 }

@@ -1,4 +1,3 @@
-use super::support::{require_text, suite};
 use regex::Regex;
 use std::fmt::Write as _;
 
@@ -18,71 +17,6 @@ fn regex_count(pattern: &str, text: &str) -> usize {
 
 #[test]
 fn edge_3700_office_largefile_generated_fixture_contracts() {
-    let fixtures = suite("tests/office_largefile_gate/00_fixtures.js");
-    for token in [
-        "var XLSX_ROWS = 5000;",
-        "var XLSX_COLS = 50;",
-        "var XLSX_VALUE_LENGTH_50MB = 194;",
-        "var XLSX_VALUE_LENGTH_50MIB = 204;",
-        "var DOCX_PAGES = 400;",
-        "var DOCX_LINES_PER_PAGE = 9;",
-        "var DOCX_BLOCKS = DOCX_PAGES * (DOCX_LINES_PER_PAGE + 1) + (DOCX_PAGES - 1);",
-        "var DOCX_PAGE_BREAKS = DOCX_PAGES - 1;",
-        "var DOCX_PAGE_HEIGHT = 1123;",
-        "var PPTX_SLIDES = 100;",
-        "var PPTX_CONTROL_SLIDES = 50;",
-        "require(\"crypto\")",
-        "require(\"zlib\")",
-        "require(\"../webtest-office-fidelity/01_host\")",
-        "require(\"../webtest-office-fidelity/02_zip\")",
-        "function sha256(buffer)",
-        "crypto.createHash(\"sha256\").update(buffer).digest(\"hex\")",
-        "function gzipBytes(buffer)",
-        "zlib.gzipSync(buffer).length",
-        "function buildXlsx(valueLength, id)",
-        "text = (\"v\" + row + \"-\" + col).padEnd(valueLength, \"x\");",
-        "sourceBytes += key.length + text.length;",
-        "compressedBytes: gzipBytes(Buffer.from(canonical))",
-        "sha256: sha256(canonical)",
-        "function xlsxManifests()",
-        "function xmlEscape(text)",
-        "function docxDocumentXml()",
-        "w:br w:type=\"page\"",
-        "function buildDocxPackage()",
-        "host.XLSX.makeZipStored(files)",
-        "zip.readStoredZip(bytes)",
-        "function docxManifest()",
-        "renderer: { pinned: true, pageHeightPx: DOCX_PAGE_HEIGHT, font: \"Pinned Sans\", sizePt: 11 }",
-        "sha256: sha256(pkg.bytes)",
-        "function pptxSlides(count)",
-        "element_type: \"table\"",
-        "element_type: \"chart\"",
-        "function buildPptx(count)",
-        "host.Docs.exportPPTX(pptxSlides(count), { filename: \"gate-\" + count + \".pptx\" })",
-        "officeHost.blobBytes(blob)",
-        "/^ppt\\/slides\\/slide\\d+\\.xml$/",
-        "/^ppt\\/charts\\/chart\\d+\\.xml$/",
-        "zip.countTag(zip.readXml(archive.files, name), \"tbl\")",
-        "sha256: sha256(bytes)",
-        "module.exports = {",
-        "XLSX_ROWS: XLSX_ROWS",
-        "buildXlsx: buildXlsx",
-        "xlsxManifests: xlsxManifests",
-        "buildDocxPackage: buildDocxPackage",
-        "docxManifest: docxManifest",
-        "pptxSlides: pptxSlides",
-        "buildPptx: buildPptx",
-    ] {
-        require_text(&fixtures, token, "office fixture factory");
-    }
-    let host = suite("tests/webtest-office-fidelity/01_host.js");
-    require_text(&host, "ExportImportXLSX", "office host XLSX export");
-    require_text(&host, "ExportImportDocs", "office host Docs export");
-    require_text(&host, "blobBytes", "office host blob bytes");
-    let zip = suite("tests/webtest-office-fidelity/02_zip.js");
-    require_text(&zip, "function readStoredZip(bytes, options)", "stored zip reader");
-    require_text(&zip, "function countTag(xml, local)", "zip tag counter");
-
     fn sha256_hex(data: &[u8]) -> String {
         const K: [u32; 64] = [
             0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,

@@ -14,39 +14,6 @@ fn json_bool(value: Option<&serde_json::Value>, fallback: bool) -> bool {
 }
 #[test]
 fn edge_3828_mail_draft_stub_dom_and_recipient_snapshot_model() {
-    let fixture = suite("tests/mail-draft-stub-dom.js");
-    for token in [
-        "var ORIGIN = \"https://mail.example\";",
-        "var ACCOUNT = \"account-1\";",
-        "var DRAFT_KEY = \"gb-mail-draft:\" + ORIGIN + \":\" + ACCOUNT;",
-        "function makeStore(seed)",
-        "function makeFailingStore()",
-        "throw new Error(\"QuotaExceededError\")",
-        "function boot(options)",
-        "var doc = h.makeDocument();",
-        "ctx.location = { origin: ORIGIN };",
-        "ctx.localStorage = store;",
-        "proto.replaceChildren = function ()",
-        "proto.dispatchEvent = function (event)",
-        "var form = append(\"compose-form\", \"form\");",
-        "var draftState = append(\"compose-draft-state\", \"div\");",
-        "var modal = append(\"compose-modal\", \"dialog\");",
-        "ctx.fetch = function (url, init)",
-        "ctx.mailFetch = ctx.fetch;",
-        "h.load(\"mail/modules/06b_recipient_chips.js\", sandbox);",
-        "h.load(\"mail/modules/02a_drafts_attachments.js\", sandbox);",
-        "h.load(\"mail/modules/02e_drafts_recipients.js\", sandbox);",
-        "h.load(\"mail/modules/02d_drafts_server.js\", sandbox);",
-        "h.load(\"mail/modules/02b_drafts.js\", sandbox);",
-        "function pressEnter(input)",
-        "function composeEnd(input, text)",
-        "function interrupt()",
-        "function resume()",
-        "flush: function (rounds)",
-        "DRAFT_KEY: DRAFT_KEY",
-    ] {
-        require_text(&fixture, token, "mail draft stub DOM fixture");
-    }
     let drafts = suite("mail/modules/02b_drafts.js");
     for token in [
         "var MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024;",

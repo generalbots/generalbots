@@ -21,14 +21,6 @@
 mod support;
 
 #[cfg(test)]
-#[path = "ui_tests_batch_122/formula_rt_entry.rs"]
-mod formula_rt_entry;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_122/formula_rt_harness.rs"]
-mod formula_rt_harness;
-
-#[cfg(test)]
 #[path = "ui_tests_batch_122/formula_rt_roundtrip.rs"]
 mod formula_rt_roundtrip;
 
@@ -43,14 +35,6 @@ mod formula_rt_errors_persistence;
 #[cfg(test)]
 #[path = "ui_tests_batch_122/formula_rt_semantics.rs"]
 mod formula_rt_semantics;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_122/functions_entry.rs"]
-mod functions_entry;
-
-#[cfg(test)]
-#[path = "ui_tests_batch_122/functions_harness.rs"]
-mod functions_harness;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_122/functions_runtime.rs"]
