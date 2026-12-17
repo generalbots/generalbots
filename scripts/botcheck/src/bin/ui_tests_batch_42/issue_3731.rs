@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{require_match, require_text, suite};
 use std::collections::BTreeMap;
 
@@ -261,7 +262,7 @@ fn failed_read_keeps_previous_workbook_and_shows_retry() {
         app.grid_cells.get("A1").map(String::as_str),
         Some("keep me")
     );
-    let box_info = app.error_box.as_ref().expect("failure rendered in window");
+    let box_info = app.error_box.as_ref().or_assert("failure rendered in window");
     assert_eq!(box_info.role, "alert");
     assert!(!box_info.message.is_empty());
     assert!(box_info.hint.contains("previous workbook is still open"));
@@ -286,10 +287,10 @@ fn failed_first_open_on_scratch_never_binds_failed_id() {
     app.open("target-id", Err("The workbook could not be read from storage.".to_string()));
     assert_ne!(app.sheet_id, "target-id", "failed id must not become document");
     assert!(app.loaded_sheet.is_none(), "no workbook was opened");
-    let error = app.load_error.as_ref().expect("window records failure");
+    let error = app.load_error.as_ref().or_assert("window records failure");
     assert_eq!(error.requested_id, "target-id");
     assert_ne!(app.initial_id.as_deref(), Some("target-id"));
-    let box_info = app.error_box.as_ref().expect("failure visible");
+    let box_info = app.error_box.as_ref().or_assert("failure visible");
     assert!(box_info.hint.contains("Nothing was opened"));
     assert!(box_info.retry_target == "target-id");
     assert!(app.grid_cells.is_empty(), "no blank grid bound");
@@ -302,7 +303,7 @@ fn boot_path_records_error_instead_of_blank_scratch_workbook() {
         "current",
         Err("The workbook could not be read from storage. Nothing was changed — retry.".to_string()),
     );
-    let error = app.load_error.as_ref().expect("boot failure surfaced");
+    let error = app.load_error.as_ref().or_assert("boot failure surfaced");
     assert!(error.message.contains("could not be read"));
     assert_ne!(app.initial_id.as_deref(), Some("current"));
     assert_eq!(app.initial_id, None, "no workbook id bound after failed open");
@@ -313,7 +314,7 @@ fn genuinely_empty_workbook_loads_as_document() {
     let mut app = SheetApp::new(None);
     app.open("empty-id", Ok(Sheet::empty()));
     assert_eq!(app.sheet_id, "empty-id");
-    let loaded = app.loaded_sheet.as_ref().expect("empty workbook loaded");
+    let loaded = app.loaded_sheet.as_ref().or_assert("empty workbook loaded");
     assert_eq!(loaded.id, "empty-id");
     assert_eq!(loaded.worksheets.len(), 1, "worksheet present even with no cells");
     assert!(app.load_error.is_none(), "empty document is not a failure");

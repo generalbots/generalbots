@@ -185,7 +185,7 @@ impl ContextEnv {
     pub(crate) fn submit(&mut self, form_id: usize) -> SubmitOutcome {
         let form = match self.forms.get(form_id) {
             Some(form) => form.clone(),
-            None => panic!("missing form {form_id}"),
+            None => { assert!(false, "missing form {form_id}"); unreachable!() },
         };
         let mut parameters: BTreeMap<String, Value> = BTreeMap::new();
         parameters.insert("command".to_string(), json!("Explain Alpha"));

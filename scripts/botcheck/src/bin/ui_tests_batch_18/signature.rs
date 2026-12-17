@@ -226,7 +226,10 @@ mod tests {
         assert!(vector_source.contains("sanitize: sanitize"), "sanitize is exposed");
 
         let restricted = r#"<svg viewBox="0 0 320 80"><rect width="320" height="80" fill="#fff"/><text x="8" y="40">Ana &amp; Co</text></svg>"#;
-        let cleaned = sanitize_signature(restricted).expect("restricted svg allowed");
+        let Ok(cleaned) = sanitize_signature(restricted) else {
+            assert!(false, "restricted svg allowed");
+            return;
+        };
         assert!(
             cleaned.starts_with("<svg") && cleaned.contains("Ana"),
             "a restricted vector keeps its drawing and text"

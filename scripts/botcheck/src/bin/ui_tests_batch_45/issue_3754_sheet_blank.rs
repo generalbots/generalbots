@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::sheet_model::{SheetApp, Workbook};
 use super::support::{require_match, require_text, suite};
 
@@ -74,7 +75,7 @@ fn launcher_opens_a_real_draft_and_unsaved_draft_is_not_listed() {
     app.add_window("sheet-launcher", None, "Untitled Spreadsheet");
     let draft = app
         .boot("sheet-launcher", None)
-        .expect("launcher asks for a draft");
+        .or_assert("launcher asks for a draft");
     assert_eq!(app.drafts.len(), 1, "one draft per opened window");
     assert_eq!(app.pending_lists.len(), 1, "My Sheets is read at the same time");
     assert_eq!(
@@ -98,7 +99,7 @@ fn launcher_opens_a_real_draft_and_unsaved_draft_is_not_listed() {
 fn saved_draft_appears_once_with_confirmed_name_and_newest_first() {
     let mut app = SheetApp::new();
     app.add_window("sheet-launcher", None, "Untitled Spreadsheet");
-    let draft = app.boot("sheet-launcher", None).expect("draft request");
+    let draft = app.boot("sheet-launcher", None).or_assert("draft request");
     assert!(app.respond_draft(draft, "draft-3754", "Untitled Spreadsheet"));
     app.respond_list(
         0,
@@ -108,7 +109,7 @@ fn saved_draft_appears_once_with_confirmed_name_and_newest_first() {
 
     app.instances
         .get_mut("sheet-launcher")
-        .expect("window")
+        .or_assert("window")
         .name_input = "Synthetic 3754".to_string();
     let saved = app.save(
         "sheet-launcher",
@@ -155,7 +156,7 @@ fn saved_draft_appears_once_with_confirmed_name_and_newest_first() {
 fn stale_list_cannot_drop_the_saved_draft() {
     let mut app = SheetApp::new();
     app.add_window("sheet-launcher", None, "Untitled Spreadsheet");
-    let draft = app.boot("sheet-launcher", None).expect("draft request");
+    let draft = app.boot("sheet-launcher", None).or_assert("draft request");
     assert!(app.respond_draft(draft, "draft-3754", "Untitled Spreadsheet"));
     app.respond_list(
         0,
@@ -165,7 +166,7 @@ fn stale_list_cannot_drop_the_saved_draft() {
     let stale = app.begin_list("sheet-launcher");
     app.instances
         .get_mut("sheet-launcher")
-        .expect("window")
+        .or_assert("window")
         .name_input = "Synthetic 3754".to_string();
     assert!(app.save(
         "sheet-launcher",
@@ -199,10 +200,10 @@ fn stale_list_cannot_drop_the_saved_draft() {
 fn a_late_opened_workbook_wins_over_the_draft() {
     let mut app = SheetApp::new();
     app.add_window("sheet-launcher", None, "Untitled Spreadsheet");
-    let draft = app.boot("sheet-launcher", None).expect("draft request");
+    let draft = app.boot("sheet-launcher", None).or_assert("draft request");
     app.respond_list(0, vec![]);
 
-    let inst = app.instances.get_mut("sheet-launcher").expect("window");
+    let inst = app.instances.get_mut("sheet-launcher").or_assert("window");
     assert!(inst.bind_sheet("real-b", None));
     app.initial_id = Some("real-b".to_string());
 
@@ -218,7 +219,7 @@ fn a_late_opened_workbook_wins_over_the_draft() {
 fn failed_draft_keeps_window_usable_and_never_lists_sentinel() {
     let mut app = SheetApp::new();
     app.add_window("sheet-launcher", None, "Untitled Spreadsheet");
-    let draft = app.boot("sheet-launcher", None).expect("draft request");
+    let draft = app.boot("sheet-launcher", None).or_assert("draft request");
     app.fail_draft(draft);
     assert_eq!(app.instances["sheet-launcher"].sheet_id, "current");
 

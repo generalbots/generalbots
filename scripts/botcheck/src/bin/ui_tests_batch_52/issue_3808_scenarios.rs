@@ -122,7 +122,7 @@ fn scenarios_save_validation_round_trip_and_storage_failure() {
     env.set_cell("E1", cell(json!(2.25)));
     env.set_cell("F1", cell(json!("20")));
     let captured = capture(&env, &["A1", "B1", "C1", "D1", "E1", "F1"].map(String::from))
-        .expect("valid refs");
+        .unwrap_or_else(|error| { assert!(false, "valid refs: {error:?}"); unreachable!() });
     let values: Vec<String> = captured.iter().map(|(_, value)| value.clone()).collect();
     assert_eq!(values.join("|"), "0||false|-1.5|2.25|20", "capture lost values");
     let invalid = capture(&env, &["A1".to_string(), "invalid".to_string()]);

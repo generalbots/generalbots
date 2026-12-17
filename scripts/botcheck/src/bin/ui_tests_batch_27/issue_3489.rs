@@ -2,8 +2,7 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::batch::read_repo;
-    use regex::Regex;
+    use crate::batch::{compile_regex, read_repo};
 
     fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
         let Some(start_at) = source.find(start) else {
@@ -39,16 +38,14 @@ mod tests {
         assert!(runs.contains("[redacted-email]"));
         assert!(runs.contains("Preview only. Nothing is sent or executed."));
         assert!(runs.contains("STATE.preview = true"));
-        assert!(!Regex::new(r"STATE\.preview = true[\s\S]{0,200}fetch\(")
-            .expect("valid regex")
+        assert!(!compile_regex(r"STATE\.preview = true[\s\S]{0,200}fetch\(")
             .is_match(&runs));
 
         assert!(runs.contains("function sideEffects(run)"));
         assert!(runs.contains("Side effects that would repeat"));
         assert!(runs.contains("No side effects would repeat."));
         assert!(runs.contains("automations-retry-unsupported"));
-        assert!(Regex::new("Targeted retry is not available for this run")
-            .expect("valid regex")
+        assert!(compile_regex("Targeted retry is not available for this run")
             .is_match(&runs));
         assert!(runs.contains("data-auto-run-retry=\"1\" disabled aria-disabled=\"true\""));
         assert!(
@@ -67,11 +64,9 @@ mod tests {
             "checkAccess: function () { return Boolean(STATE.run && findRun(STATE.run.id)); }"
         ));
         let ask_section = between(&runs, "function askAbout", "function onClick");
-        assert!(!Regex::new(r"(?i)payload|credentials?|api[_-]?key|Bearer|secret")
-            .expect("valid regex")
+        assert!(!compile_regex(r"(?i)payload|credentials?|api[_-]?key|Bearer|secret")
             .is_match(ask_section));
-        assert!(!Regex::new(r"sendMessage\s*\(|\.send\s*\(|requestSubmit\s*\(")
-            .expect("valid regex")
+        assert!(!compile_regex(r"sendMessage\s*\(|\.send\s*\(|requestSubmit\s*\(")
             .is_match(&runs));
         assert!(runs.contains("gb-chat-return-context"));
         assert!(runs.contains("app: \"automations\""));
@@ -81,8 +76,7 @@ mod tests {
         assert!(runs.contains("tabindex=\"0\""));
         assert!(runs.contains("aria-live=\"polite\""));
         let combined = format!("{html}{runs}");
-        assert!(!Regex::new(r"(^|[^.\w$])alert\s*\(")
-            .expect("valid regex")
+        assert!(!compile_regex(r"(^|[^.\w$])alert\s*\(")
             .is_match(&combined));
         assert!(css.contains("@media (max-width: 639px)"));
         assert!(css.contains("@media (max-width: 900px)"));

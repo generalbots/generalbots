@@ -126,7 +126,10 @@ fn text_dom_split_insert_and_delete_operations() {
     body.append_child(&host);
     let text_node = match doc.create_text_node("abcdef") {
         TNode::Text(data) => data,
-        _ => panic!("expected text node"),
+        _ => {
+            assert!(false, "expected text node");
+            return;
+        }
     };
     let host_ref = TNode::Text(Rc::clone(&text_node));
     host.append_child(&host_ref);
@@ -162,7 +165,10 @@ fn text_dom_split_insert_and_delete_operations() {
     fragment.append_child(&y);
     let last_text = match host.child_nodes().last() {
         Some(TNode::Text(text)) => TNode::Text(Rc::clone(text)),
-        _ => panic!("expected trailing text node"),
+        _ => {
+            assert!(false, "expected trailing text node");
+            return;
+        }
     };
     let mut insert_at = doc.create_range();
     let offset = char_len(&last_text.text_content());

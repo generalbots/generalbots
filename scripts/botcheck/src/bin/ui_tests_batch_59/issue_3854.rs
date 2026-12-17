@@ -106,14 +106,14 @@ fn completed_and_streaming_paths_keep_all_three_hard_break_forms() {
         let completed = CompletedView::new(source);
         let paragraph = completed
             .last_paragraph()
-            .unwrap_or_else(|| panic!("{name}: paragraph missing"));
+            .unwrap_or_else(|| { assert!(false, "{name}: paragraph missing"); unreachable!() });
         assert_line_break_between(&paragraph, "Ana", "Bruno", name);
         assert_eq!(completed.original_content, source, "{name}: completed copied source");
 
         let mut streaming = StreamView::new();
         streaming.update(source);
         let stream_paragraph = last_stream_paragraph(&streaming)
-            .unwrap_or_else(|| panic!("{name}: streamed paragraph missing"));
+            .unwrap_or_else(|| { assert!(false, "{name}: streamed paragraph missing"); unreachable!() });
         assert_line_break_between(&stream_paragraph, "Ana", "Bruno", name);
         assert_eq!(streaming.original_content, source, "{name}: streamed source");
     }
@@ -130,7 +130,7 @@ fn issue_fixture_keeps_both_names_across_split_frames() {
     view.update("Prazos:\n\nAna  ");
     view.update(source);
 
-    let paragraph = last_stream_paragraph(&view).expect("paragraph rendered");
+    let paragraph = last_stream_paragraph(&view).unwrap_or_else(|| { assert!(false, "paragraph rendered"); unreachable!() });
     assert_line_break_between(&paragraph, "Ana", "Bruno", "split frames");
     let paragraphs = view.paragraphs();
     assert_eq!(paragraphs.len(), 2, "paragraph before answer survives");
@@ -141,7 +141,7 @@ fn issue_fixture_keeps_both_names_across_split_frames() {
 #[test]
 fn adjacent_soft_lines_stay_separate_instead_of_merging() {
     let completed = CompletedView::new("Ana\nBruno");
-    let paragraph = completed.last_paragraph().expect("paragraph rendered");
+    let paragraph = completed.last_paragraph().unwrap_or_else(|| { assert!(false, "paragraph rendered"); unreachable!() });
     assert!(!paragraph.contains("<br"), "soft line break not turned into hard break");
     assert_eq!(plain_text(&paragraph), "Ana\nBruno", "newline survives for pre-wrap layout");
 }
@@ -174,7 +174,7 @@ fn hard_break_inside_fenced_code_stays_source_text() {
     let pre = regex(r"(?is)<pre\b[^>]*>[\s\S]*?</pre>")
         .find(&completed.content)
         .map(|found| found.as_str().to_string())
-        .expect("code block rendered");
+        .unwrap_or_else(|| { assert!(false, "code block rendered"); unreachable!() });
     assert!(!pre.to_lowercase().contains("<br"), "code gained an HTML line break");
     assert_eq!(plain_text(&pre), "Ana  \nBruno\n", "fenced source byte-for-byte intact");
 }

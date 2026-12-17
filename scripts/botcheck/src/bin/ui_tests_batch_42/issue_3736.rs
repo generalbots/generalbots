@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::issue_3736_matrix::{
     EXPECTED_DOCS, EXPECTED_PROJECT, EXPECTED_SHEETS, EXPECTED_SLIDES,
 };
@@ -123,7 +124,7 @@ fn project_mpp_guard_refuses_before_building_a_project() {
     let source = read(PROJECT_MPP);
     let start = source
         .find("pub(super) fn import_ms_project_mpp")
-        .expect("mpp guard function");
+        .or_assert("mpp guard function");
     let rest = &source[start..];
     let end = rest.find("pub(super) fn import_json").unwrap_or(rest.len());
     let guard = &rest[..end];
@@ -216,9 +217,9 @@ fn mail_has_no_shared_upload_policy_gate() {
     assert!(hits.is_empty(), "Mail has no shared upload-policy gate: {hits:?}");
 
     let compose = read(MAIL_COMPOSE);
-    let compose_start = compose.find("function attachFile()").expect("attachFile function");
+    let compose_start = compose.find("function attachFile()").or_assert("attachFile function");
     let compose_rest = &compose[compose_start..];
-    let compose_end = compose_rest.find("input.click();").expect("attachFile click");
+    let compose_end = compose_rest.find("input.click();").or_assert("attachFile click");
     let compose_block = &compose_rest[..compose_end];
     assert!(!matches(compose_block, r"\baccept\b"), "file input has no accept allowlist");
     require_text(compose_block, "pending.push(file)", "composer queues every selected file");
@@ -287,7 +288,7 @@ fn explorer_routes_and_picker_accept_filter_are_stable() {
     let accept = accept_re
         .captures(&drive_html)
         .and_then(|cap| cap.get(1).map(|m| m.as_str().to_string()))
-        .expect("Explorer file picker accept filter");
+        .or_assert("Explorer file picker accept filter");
     for ext in ["odt", "ods", "odp", "xml", "rtf", "tsv"] {
         assert!(!accept.contains(&format!(".{ext}")), "picker omits .{ext}");
     }

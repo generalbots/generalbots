@@ -231,15 +231,15 @@ impl<'a> Parser<'a> {
             Some(b'[') => self.parse_array(),
             Some(b'"') => self.parse_string().map(JVal::Str),
             Some(b't') => {
-                self.expect("true")?;
+                self.expect_literal("true")?;
                 Ok(JVal::Bool(true))
             }
             Some(b'f') => {
-                self.expect("false")?;
+                self.expect_literal("false")?;
                 Ok(JVal::Bool(false))
             }
             Some(b'n') => {
-                self.expect("null")?;
+                self.expect_literal("null")?;
                 Ok(JVal::Null)
             }
             Some(b'-') | Some(b'0'..=b'9') => self.parse_number(),
@@ -247,7 +247,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn expect(&mut self, literal: &str) -> Result<(), String> {
+    fn expect_literal(&mut self, literal: &str) -> Result<(), String> {
         if self.input[self.pos..].starts_with(literal) {
             self.pos += literal.len();
             Ok(())

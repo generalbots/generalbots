@@ -136,7 +136,7 @@ impl ChatAbout {
             notes: bound.notes,
             notes_key: bound.notes_key,
         });
-        let ctx = self.ctx.clone().expect("ctx");
+        let ctx = self.ctx.clone().unwrap_or_else(|| { assert!(false, "ctx"); unreachable!() });
         if !ctx.question.is_empty() && self.input.trim().is_empty() {
             self.input = ctx.question.clone();
         }

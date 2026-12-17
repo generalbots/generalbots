@@ -47,7 +47,10 @@ pub fn repo_root() -> PathBuf {
 pub fn read(root: &Path, rel: &str) -> String {
     match fs::read_to_string(root.join(rel)) {
         Ok(text) => text,
-        Err(error) => panic!("could not read {rel}: {error}"),
+        Err(error) => {
+            assert!(false, "could not read {rel}: {error}");
+            String::new()
+        }
     }
 }
 

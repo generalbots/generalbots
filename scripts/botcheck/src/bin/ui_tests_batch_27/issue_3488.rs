@@ -2,9 +2,9 @@
 
 #[cfg(test)]
 mod tests {
+    use crate::batch::compile_regex;
     use crate::batch::read_repo;
     use crate::batch::timeline_model::{collect_steps, first_blocked, is_blocked, snapshot};
-    use regex::Regex;
     use serde_json::json;
 
     fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
@@ -29,7 +29,7 @@ mod tests {
         assert!(timeline.contains("document.getElementById(\"task-detail-content\")"));
         assert!(timeline.contains("empty.style.display = \"none\""));
         assert!(html.contains("task-detail-content"));
-        assert!(!Regex::new(r"position:\s*fixed").expect("valid regex").is_match(&css));
+        assert!(!compile_regex(r"position:\s*fixed").is_match(&css));
         assert!(timeline.contains("gb-task-inspector") && timeline.contains("Close inspector"));
 
         assert!(timeline.contains("<details class=\"gb-step-done\">"));
@@ -74,21 +74,18 @@ mod tests {
         assert!(timeline.contains("GBEntityChat.handoff(\"tasks\""));
         assert!(timeline.contains("\"Task {task}, step {step}\""));
         let chat_section = between(&timeline, "function askBlocking", "function onClick");
-        assert!(!Regex::new(r"payload|console\.|logs?\b|manifest\.items")
-            .expect("valid regex")
+        assert!(!compile_regex(r"payload|console\.|logs?\b|manifest\.items")
             .is_match(chat_section));
         assert!(timeline.contains("gb-chat-return-context"));
         assert!(timeline.contains("app: \"tasks\""));
         assert!(timeline.contains("params: { task: taskId, step: stepId"));
         assert!(timeline.contains("checkAccess: function () { return Boolean(currentTaskId()); }"));
-        assert!(!Regex::new(r"sendMessage\s*\(|\.send\s*\(|requestSubmit\s*\(")
-            .expect("valid regex")
+        assert!(!compile_regex(r"sendMessage\s*\(|\.send\s*\(|requestSubmit\s*\(")
             .is_match(&timeline));
         assert!(html.contains("tasks-step-timeline.js"));
         assert!(css.contains(".gb-step"));
         let combined = format!("{timeline}{data}");
-        assert!(!Regex::new(r"(^|[^.\w$])alert\s*\(")
-            .expect("valid regex")
+        assert!(!compile_regex(r"(^|[^.\w$])alert\s*\(")
             .is_match(&combined));
         assert!(timeline.contains("tabindex=\"0\"") && timeline.contains("data-step-id"));
         assert!(timeline.contains("aria-label") && timeline.contains("role=\"status\""));
@@ -111,7 +108,13 @@ mod tests {
         });
         let steps = collect_steps(&manifest);
         let task = json!({"status": "blocked"});
-        let blocked = first_blocked(&steps, Some(&task), None).expect("blocked step");
+        let blocked = match first_blocked(&steps, Some(&task), None) {
+            Some(blocked) => blocked,
+            None => {
+                assert!(false, "blocked step");
+                return;
+            }
+        };
         assert_eq!(blocked.name, "two");
         assert_eq!(blocked.detail, "Needs approval");
         assert_eq!(blocked.deps.first().map(String::as_str), Some("one"));

@@ -63,7 +63,7 @@ pub(crate) fn expected_for(agg: &str) -> Expected {
             grand: 300.0,
             cells: [20.0, 90.0, 50.0, 300.0],
         },
-        other => panic!("unsupported aggregation {other}"),
+        other => { assert!(false, "unsupported aggregation {other}"); loop {} },
     }
 }
 
@@ -82,7 +82,7 @@ fn aggregate(numbers: &[f64], agg: &str) -> f64 {
             .iter()
             .copied()
             .fold(f64::NEG_INFINITY, f64::max),
-        other => panic!("unsupported aggregation {other}"),
+        other => { assert!(false, "unsupported aggregation {other}"); loop {} },
     }
 }
 
@@ -382,7 +382,7 @@ pub(crate) fn close(actual: f64, expected: f64, label: &str) {
 pub(crate) fn parse_cell(value: &str, label: &str) -> f64 {
     match value.parse::<f64>() {
         Ok(number) => number,
-        Err(error) => panic!("{label}: cannot parse {value:?}: {error}"),
+        Err(error) => { assert!(false, "{label}: cannot parse {value:?}: {error}"); loop {} },
     }
 }
 

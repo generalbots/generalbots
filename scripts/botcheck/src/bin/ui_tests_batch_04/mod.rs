@@ -2,8 +2,6 @@
 //! checks. Everything here is std-only; the tests read repository fixtures
 //! directly and reimplement the small JS/DOM/VM contracts in Rust.
 
-#![allow(dead_code)]
-
 pub mod drive_parse;
 pub mod drive_preview_cases;
 pub mod drive_render;
@@ -47,8 +45,13 @@ pub fn find_repo_root() -> PathBuf {
 
 pub fn read_rel(root: &Path, relative: &str) -> String {
     let path = root.join(relative);
-    fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("failed to read {}: {error}", path.display()))
+    match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) => {
+            assert!(false, "failed to read {}: {error}", path.display());
+            String::new()
+        }
+    }
 }
 
 pub fn read_rel_all(root: &Path, relatives: &[&str]) -> String {
@@ -111,7 +114,8 @@ impl Checks {
         if self.failed == 0 {
             return;
         }
-        panic!(
+        assert!(
+            false,
             "{suite}: {} passed, {} failed:\n- {}",
             self.passed,
             self.failed,

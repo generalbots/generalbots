@@ -45,16 +45,40 @@ fn row_for<'a>(rows: &'a [InventoryRow], app: &str, resource_part: &str) -> Opti
 
 fn registry_apps() -> BTreeSet<String> {
     let directory = root().join("botserver/src/apps/registry");
-    let entries = fs::read_dir(&directory).unwrap_or_else(|error| panic!("read registry {}: {error}", directory.display()));
-    let re = Regex::new(r#"\bid:\s*"([^"]+)""#).unwrap_or_else(|error| panic!("registry regex: {error}"));
+    let entries = match fs::read_dir(&directory) {
+        Ok(entries) => entries,
+        Err(error) => {
+            assert!(false, "read registry {}: {error}", directory.display());
+            return BTreeSet::new();
+        }
+    };
+    let re = match Regex::new(r#"\bid:\s*"([^"]+)""#) {
+        Ok(regex) => regex,
+        Err(error) => {
+            assert!(false, "registry regex: {error}");
+            return BTreeSet::new();
+        }
+    };
     let mut ids = BTreeSet::new();
     for entry in entries {
-        let entry = entry.unwrap_or_else(|error| panic!("registry entry: {error}"));
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                assert!(false, "registry entry: {error}");
+                continue;
+            }
+        };
         let path = entry.path();
         if path.extension().and_then(|value| value.to_str()) != Some("rs") {
             continue;
         }
-        let text = fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) => {
+                assert!(false, "read {}: {error}", path.display());
+                continue;
+            }
+        };
         for capture in re.captures_iter(&text) {
             if let Some(id) = capture.get(1) {
                 ids.insert(id.as_str().to_string());
@@ -105,7 +129,10 @@ fn inventory_classifications_and_source_evidence_stay_intact() {
         ("vision", "Image analysis", "branch"),
     ];
     for &(app, resource, scope) in &expected {
-        let row = row_for(&rows, app, resource).unwrap_or_else(|| panic!("{app} / {resource} inventoried"));
+        let Some(row) = row_for(&rows, app, resource) else {
+            assert!(false, "{app} / {resource} inventoried");
+            return;
+        };
         assert_eq!(row.scope.as_str(), scope, "{app} / {resource} scope");
         let evidence = row.sources
             .iter()
@@ -115,17 +142,35 @@ fn inventory_classifications_and_source_evidence_stay_intact() {
         let token = if scope == "user" { "owner" } else { "branch" };
         assert!(evidence.contains(token), "{app} cites source naming its {scope} boundary");
     }
-    let notes = row_for(&rows, "notes", "Sticky note").expect("notes row");
+    let Some(notes) = row_for(&rows, "notes", "Sticky note") else {
+        assert!(false, "notes row");
+        return;
+    };
     assert_eq!(notes.scope, "user");
-    let drive_personal = row_for(&rows, "drive", "Personal file").expect("personal drive row");
+    let Some(drive_personal) = row_for(&rows, "drive", "Personal file") else {
+        assert!(false, "personal drive row");
+        return;
+    };
     assert_eq!(drive_personal.scope, "user");
-    let drive_bot = row_for(&rows, "drive", "Bot file").expect("bot drive row");
+    let Some(drive_bot) = row_for(&rows, "drive", "Bot file") else {
+        assert!(false, "bot drive row");
+        return;
+    };
     assert_eq!(drive_bot.scope, "bot");
-    let business_plan = row_for(&rows, "goals", "Company business").expect("business plan row");
+    let Some(business_plan) = row_for(&rows, "goals", "Company business") else {
+        assert!(false, "business plan row");
+        return;
+    };
     assert_eq!(business_plan.scope, "organization");
-    let storefront = row_for(&rows, "products", "Public storefront").expect("storefront row");
+    let Some(storefront) = row_for(&rows, "products", "Public storefront") else {
+        assert!(false, "storefront row");
+        return;
+    };
     assert_eq!(storefront.scope, "shared catalog");
-    let metadata = row_for(&rows, "store", "Built-in app").expect("store metadata row");
+    let Some(metadata) = row_for(&rows, "store", "Built-in app") else {
+        assert!(false, "store metadata row");
+        return;
+    };
     assert_eq!(metadata.scope, "shared catalog");
     let mut local_apps: Vec<String> = rows
         .iter()
@@ -195,7 +240,13 @@ fn shared_resolver_policy_and_scheduler_implement_documented_precedence() {
         assert!(delayed.contains(marker.as_str()), "delayed work refuses {refusal}");
     }
     let count_stats = read("botserver/crates/bottickets/src/ui/handle_stats_by_status.rs");
-    let branch_eq = Regex::new(r"branch_id\.eq\(branch_id\)").unwrap_or_else(|error| panic!("regex: {error}"));
+    let branch_eq = match Regex::new(r"branch_id\.eq\(branch_id\)") {
+        Ok(regex) => regex,
+        Err(error) => {
+            assert!(false, "regex: {error}");
+            return;
+        }
+    };
     assert!(branch_eq.find_iter(&count_stats).count() >= 4, "ticket counts and stats filter branch");
     assert!(read("botserver/crates/botpeople/src/export.rs").contains("branch_id"));
     assert!(read("botserver/crates/botanalytics/src/goals/export_scope.rs").contains("record.branch_id != branch_id"));

@@ -104,7 +104,7 @@ fn late_folder_selects_itself_through_document_delegation() {
     let folder_word = pt_br
         .get("mail-chat-folder")
         .map(String::as_str)
-        .unwrap_or_else(|| panic!("missing mail-chat-folder in pt-BR catalog"));
+        .unwrap_or_else(|| { assert!(false, "missing mail-chat-folder in pt-BR catalog"); loop {} });
     assert_eq!(folder_word, "Pasta");
 
     let mut ui = FolderUi::boot();

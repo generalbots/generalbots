@@ -95,7 +95,8 @@ fn attendant_drawer_css_markup_and_behavior() {
         }
     }
     let Some((breakpoint, mobile)) = mobile_entry else {
-        panic!("row4: attendant mobile media block exists");
+        assert!(false, "row4: attendant mobile media block exists");
+        return;
     };
     assert!(breakpoint >= 390, "attendant drawer breakpoint covers 390px");
     has(&rule(&css, ".attendant-queue-toggle"), r"display:\s*none", "toggle hidden wide");

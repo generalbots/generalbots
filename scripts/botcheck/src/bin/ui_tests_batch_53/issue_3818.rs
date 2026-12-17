@@ -31,7 +31,7 @@ fn shipped_css_and_module_keep_suggestions_in_the_dialog_and_visual_viewport() {
         .captures(&css)
         .and_then(|capture| capture.get(1))
         .map(|item| item.as_str().to_string())
-        .expect("recipient-suggestion CSS rule");
+        .unwrap_or_else(|| { assert!(false, "recipient-suggestion CSS rule"); unreachable!() });
     require_match(&rule, r"min-block-size:\s*44px", "rows are 44px");
     let module = suite("mail/modules/06_recipient_suggest.js");
     require_text(
@@ -60,7 +60,7 @@ fn case_to(width: f64, height: f64) {
     world.query("to", "an");
     assert_eq!(world.pending_requests, 1, "To asks the API");
     world.answer(&data_to(), true);
-    let open = world.panel.clone().expect("panel open");
+    let open = world.panel.clone().unwrap_or_else(|| { assert!(false, "panel open"); unreachable!() });
     assert_eq!(open.row_rects.len(), 2, "two suggestions render");
     assert!(
         open.geometry.left >= world.dialog.left
@@ -108,7 +108,7 @@ fn cc_list_hangs_off_cc_field_and_beats_subject_input() {
     let mut world = SuggestWorld::new(390.0, 844.0);
     world.query("cc", "car");
     world.answer(&data_cc(), true);
-    let open = world.panel.clone().expect("panel open");
+    let open = world.panel.clone().unwrap_or_else(|| { assert!(false, "panel open"); unreachable!() });
     assert_eq!(open.row_rects.len(), 1);
     assert!(
         open.geometry.top >= world.cc.bottom,
@@ -135,7 +135,7 @@ fn one_result_is_tappable_inside_the_frame() {
     let mut world = SuggestWorld::new(390.0, 844.0);
     world.query("to", "an");
     world.answer(&data_to()[..1], true);
-    let open = world.panel.clone().expect("panel open");
+    let open = world.panel.clone().unwrap_or_else(|| { assert!(false, "panel open"); unreachable!() });
     assert_eq!(open.row_rects.len(), 1);
     assert!(open.panel_rect.bottom <= world.dialog.bottom - 8.0);
     assert!(open.panel_rect.top >= world.to.bottom);
@@ -152,7 +152,7 @@ fn ten_results_are_capped_and_clipped_rows_cannot_be_tapped() {
     let mut world = SuggestWorld::new(390.0, 844.0);
     world.query("to", "pe");
     world.answer(&data_ten(), true);
-    let open = world.panel.clone().expect("panel open");
+    let open = world.panel.clone().unwrap_or_else(|| { assert!(false, "panel open"); unreachable!() });
     assert_eq!(open.row_rects.len(), 10);
     assert!(open.geometry.max_height <= 280.0, "list capped at 280px");
     assert!(open.panel_rect.bottom <= world.dialog.bottom - 8.0);
@@ -168,7 +168,7 @@ fn ten_results_are_capped_and_clipped_rows_cannot_be_tapped() {
     assert!(open.row_rects[9].bottom > open.panel_rect.bottom);
     let clipped = open.row_rects[9].centre();
     assert_ne!(world.hit_id(clipped.0, clipped.1), "row-9");
-    let last_visible = *visible.last().expect("visible row");
+    let last_visible = *visible.last().unwrap_or_else(|| { assert!(false, "visible row"); unreachable!() });
     assert!(world.tap_row(last_visible));
     assert_eq!(
         world.selected,
@@ -223,12 +223,12 @@ fn rotation_reclamps_open_list_and_keeps_rows_tappable() {
     let mut world = SuggestWorld::new(390.0, 844.0);
     world.query("to", "an");
     world.answer(&data_to(), true);
-    let portrait = world.panel.clone().expect("panel open");
+    let portrait = world.panel.clone().unwrap_or_else(|| { assert!(false, "panel open"); unreachable!() });
     assert!(portrait.panel_rect.right <= world.dialog.right);
     world.resize(844.0, 390.0);
     world.reposition();
     assert!(world.panel_open);
-    let landscape = world.panel.clone().expect("panel open");
+    let landscape = world.panel.clone().unwrap_or_else(|| { assert!(false, "panel open"); unreachable!() });
     assert!(landscape.panel_rect.right <= world.dialog.right);
     assert!(landscape.panel_rect.bottom <= world.dialog.bottom - 8.0);
     assert!(landscape.panel_rect.top >= world.to.bottom - 4.0);
@@ -244,11 +244,11 @@ fn keyboard_resize_reclamps_above_visual_viewport() {
     let mut world = SuggestWorld::new(390.0, 844.0);
     world.query("to", "pe");
     world.answer(&data_ten(), true);
-    let before = world.panel.clone().expect("panel open");
+    let before = world.panel.clone().unwrap_or_else(|| { assert!(false, "panel open"); unreachable!() });
     assert!(before.panel_rect.bottom > 492.0);
     world.visual_height = Some(500.0);
     world.reposition();
-    let after = world.panel.clone().expect("panel open");
+    let after = world.panel.clone().unwrap_or_else(|| { assert!(false, "panel open"); unreachable!() });
     assert!(after.panel_rect.bottom <= 500.0 - 8.0);
     assert!(after.geometry.max_height <= 500.0 - 8.0 - world.to.bottom - 4.0);
     let visible: Vec<usize> = after
@@ -276,7 +276,7 @@ fn outside_tap_dismisses_and_escape_closes_first() {
     let picked = world.selected.len();
     world.query("to", "an");
     world.answer(&data_to(), true);
-    let reopened = world.panel.clone().expect("panel open");
+    let reopened = world.panel.clone().unwrap_or_else(|| { assert!(false, "panel open"); unreachable!() });
     let outside_y = reopened.panel_rect.bottom + 40.0;
     assert!(outside_y < world.height);
     assert!(!world.tap_point(world.width / 2.0, outside_y));

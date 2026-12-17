@@ -30,7 +30,7 @@ pub fn repo_root() -> PathBuf {
 
 pub fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
-    fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    fs::read_to_string(&path).unwrap_or_else(|error| { assert!(false, "{}: {error}", path.display()); unreachable!() })
 }
 
 pub fn suite(rel: &str) -> String {
@@ -38,7 +38,7 @@ pub fn suite(rel: &str) -> String {
 }
 
 pub fn regex(pattern: &str) -> Regex {
-    Regex::new(pattern).unwrap_or_else(|error| panic!("bad regex {pattern}: {error}"))
+    Regex::new(pattern).unwrap_or_else(|error| { assert!(false, "bad regex {pattern}: {error}"); unreachable!() })
 }
 
 pub fn matches(text: &str, pattern: &str) -> bool {
@@ -58,8 +58,8 @@ pub fn require_absent(text: &str, pattern: &str, label: &str) {
 }
 
 pub fn require_before(text: &str, first: &str, second: &str, label: &str) {
-    let left = text.find(first).unwrap_or_else(|| panic!("{label}: missing {first:?}"));
-    let right = text.find(second).unwrap_or_else(|| panic!("{label}: missing {second:?}"));
+    let left = text.find(first).unwrap_or_else(|| { assert!(false, "{label}: missing {first:?}"); unreachable!() });
+    let right = text.find(second).unwrap_or_else(|| { assert!(false, "{label}: missing {second:?}"); unreachable!() });
     assert!(left < right, "{label}: expected {first:?} before {second:?}");
 }
 
@@ -69,20 +69,20 @@ pub fn locale_catalog(locale: &str) -> BTreeMap<String, String> {
     let entry_re = regex(r"^\s*([a-z0-9-]+)\s*=\s*(.*)$");
     let mut catalog = BTreeMap::new();
     let entries = fs::read_dir(&dir)
-        .unwrap_or_else(|error| panic!("{}: {error}", dir.display()));
+        .unwrap_or_else(|error| { assert!(false, "{}: {error}", dir.display()); unreachable!() });
     for entry in entries {
-        let path = entry.expect("locale entry").path();
+        let path = entry.unwrap_or_else(|error| { assert!(false, "locale entry: {error:?}"); unreachable!() }).path();
         if path.extension().and_then(|value| value.to_str()) != Some("ftl") {
             continue;
         }
         let text = fs::read_to_string(&path)
-            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+            .unwrap_or_else(|error| { assert!(false, "{}: {error}", path.display()); unreachable!() });
         for line in text.lines() {
             let Some(capture) = entry_re.captures(line) else {
                 continue;
             };
-            let key = capture.get(1).expect("key").as_str().to_string();
-            let value = capture.get(2).expect("value").as_str().trim().to_string();
+            let key = capture.get(1).unwrap_or_else(|| { assert!(false, "key"); unreachable!() }).as_str().to_string();
+            let value = capture.get(2).unwrap_or_else(|| { assert!(false, "value"); unreachable!() }).as_str().trim().to_string();
             assert!(
                 !catalog.contains_key(&key),
                 "{locale}: {key} is defined twice"

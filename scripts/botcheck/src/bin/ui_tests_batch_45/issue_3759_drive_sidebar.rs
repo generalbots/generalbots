@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{css_blocks, matches, norm_ws, regex, require_match, require_text, suite};
 use std::collections::BTreeMap;
 
@@ -20,7 +21,7 @@ fn find_rule_containing(css: &str, text: &str) -> Option<String> {
 fn has(block: &Option<String>, pattern: &str, label: &str) {
     let body = block
         .as_ref()
-        .unwrap_or_else(|| panic!("{label}: rule not found"));
+        .unwrap_or_else(|| { assert!(false, "{label}: rule not found"); loop {} });
     assert!(
         matches(body, pattern),
         "{label}: block was: {}",
@@ -156,11 +157,11 @@ fn explorer_sidebar_markup_and_css_pin_rail_and_overlay_contract() {
     let toggle_tag = regex(r#"<button[^>]*id="toggle-drive-sidebar"[^>]*>"#)
         .find(&html)
         .map(|found| found.as_str().to_string())
-        .expect("collapse control exists in drive.html");
+        .or_assert("collapse control exists in drive.html");
     require_match(&toggle_tag, r#"aria-controls="drive-sidebar""#, "control owns sidebar");
     require_match(&toggle_tag, r#"aria-expanded="true""#, "control starts expanded");
-    let aside_start = html.find("<aside class=\"drive-sidebar\"").expect("sidebar aside");
-    let aside_end = html[aside_start..].find("</aside>").expect("aside closes") + aside_start + 8;
+    let aside_start = html.find("<aside class=\"drive-sidebar\"").or_assert("sidebar aside");
+    let aside_end = html[aside_start..].find("</aside>").or_assert("aside closes") + aside_start + 8;
     require_text(
         &html[aside_start..aside_end],
         "id=\"drive-sidebar\"",
@@ -190,13 +191,13 @@ fn explorer_sidebar_markup_and_css_pin_rail_and_overlay_contract() {
         .captures(&root_css)
         .and_then(|caps| caps.get(1))
         .and_then(|value| value.as_str().parse::<u32>().ok())
-        .expect("collapsed rail token");
+        .or_assert("collapsed rail token");
     assert_eq!(rail_token, 56);
     let expanded_width = regex(r"(?s):root\s+\.drive-sidebar\s*\{.*?width:\s*(\d+)px")
         .captures(&identity_css)
         .and_then(|caps| caps.get(1))
         .and_then(|value| value.as_str().parse::<u32>().ok())
-        .expect("expanded sidebar width");
+        .or_assert("expanded sidebar width");
     assert_eq!(expanded_width, 232);
 
     let collapsed = find_rule(
@@ -300,10 +301,10 @@ fn explorer_sidebar_markup_and_css_pin_rail_and_overlay_contract() {
         "drive.css loads explorer sidebar contract"
     );
     assert!(
-        drive_css.find("styles/drive-mobile.css").expect("mobile css")
+        drive_css.find("styles/drive-mobile.css").or_assert("mobile css")
             < drive_css
                 .find("styles/explorer-sidebar.css")
-                .expect("explorer css"),
+                .or_assert("explorer css"),
         "sidebar contract loads after narrow toolbar rules"
     );
 

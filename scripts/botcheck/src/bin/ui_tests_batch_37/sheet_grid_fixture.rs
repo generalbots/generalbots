@@ -134,7 +134,10 @@ impl Fixture {
     pub fn last_deferred(&self) -> DeferredRequest {
         match &self.deferred {
             Some(request) => request.clone(),
-            None => panic!("expected a deferred range request"),
+            None => {
+                assert!(false, "expected a deferred range request");
+                loop {}
+            }
         }
     }
 }

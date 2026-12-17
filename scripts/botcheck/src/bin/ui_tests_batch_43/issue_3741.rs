@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::compact_run::set_style;
 use super::compact_types::{rect_of, Run};
 use super::support::{matches, require_match, require_text, suite};
@@ -18,8 +19,8 @@ fn phone_starts_single_app_with_switcher_and_widening_restores_rects() {
         .iter()
         .find(|rec| rec.id != shown[0])
         .map(|rec| rec.id.clone())
-        .expect("parked window");
-    let parked = run.el(&parked_id).expect("parked element");
+        .or_assert("parked window");
+    let parked = run.el(&parked_id).or_assert("parked element");
     assert_eq!(parked.style.display, "none", "parked app display none");
     assert!(parked.classes.contains("gb-window-parked"), "parked class");
     assert_eq!(parked.aria_hidden.as_deref(), Some("true"), "parked aria-hidden");
@@ -28,7 +29,7 @@ fn phone_starts_single_app_with_switcher_and_widening_restores_rects() {
     assert_eq!(buttons.len(), 2, "switcher lists both apps");
     assert!(buttons.iter().any(|button| button.selected), "active app selected");
 
-    let saved = run.compact.as_ref().expect("compact state").styles.clone();
+    let saved = run.compact.as_ref().or_assert("compact state").styles.clone();
     run.resize(1280.0, 900.0, 0.0, 0.0);
     run.sync_compact_layout();
     assert!(!run.is_compact_layout(), "1280px leaves compact layout");
@@ -47,13 +48,13 @@ fn switcher_moves_active_app_without_destroying_windows() {
         .iter()
         .find(|button| button.app_id != first)
         .cloned()
-        .expect("parked app switcher button");
+        .or_assert("parked app switcher button");
     let other_id = other.app_id;
     assert!(run.activate_compact_window(&other_id), "switcher activates parked app");
     assert!(run.is_compact_layout(), "switcher keeps compact mode");
     assert_eq!(run.visible()[0], other_id, "clicked app becomes only active app");
     assert_eq!(run.windows.len(), 2, "switching did not destroy other app");
-    assert_eq!(run.el(&first).expect("first").style.display, "none", "previous app parked");
+    assert_eq!(run.el(&first).or_assert("first").style.display, "none", "previous app parked");
     assert!(
         run.switcher_buttons()
             .iter()
@@ -64,7 +65,7 @@ fn switcher_moves_active_app_without_destroying_windows() {
     );
     run.toggle_minimize(&first);
     assert_eq!(run.visible()[0], first, "taskbar/dock brings parked app back");
-    assert_eq!(run.el(&other_id).expect("other").style.display, "none", "previous app parked again");
+    assert_eq!(run.el(&other_id).or_assert("other").style.display, "none", "previous app parked again");
 }
 
 #[test]
@@ -75,7 +76,7 @@ fn desktop_split_shrinks_at_390_and_restores_saved_rects_and_sides() {
     set_style(&mut run, "docs", "504px", "4px", "492px", "884px");
     let mut saved = BTreeMap::new();
     for (index, id) in ["mail", "docs"].iter().enumerate() {
-        let el = run.els.get_mut(*id).expect("window element");
+        let el = run.els.get_mut(*id).or_assert("window element");
         saved.insert((*id).to_string(), el.style.clone());
         if let Some(rec) = run.windows.iter_mut().find(|rec| rec.id == *id) {
             rec.snap_layout = Some(if index == 1 { "right" } else { "left" }.into());

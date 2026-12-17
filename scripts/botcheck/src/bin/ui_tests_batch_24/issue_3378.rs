@@ -1,5 +1,4 @@
-use super::common::{find_root, must_all, read_repo, read_suite};
-use regex::Regex;
+use super::common::{compile_regex, find_root, must_all, read_repo, read_suite};
 use std::collections::BTreeMap;
 
 #[derive(Default, Clone)]
@@ -128,11 +127,23 @@ impl DeepLinkSim {
 
 fn declared_preview_keys(root: &std::path::Path) -> Vec<String> {
     let source = read_repo(root, "botserver/src/apps/commands/app_deep_links_extra.rs");
-    let start = source.find("\"preview\",").expect("preview declared");
+    let start = match source.find("\"preview\",") {
+        Some(start) => start,
+        None => {
+            assert!(false, "preview declared");
+            return Vec::new();
+        }
+    };
     let tail = &source[start..];
-    let end = tail.find("];").expect("preview table closed");
+    let end = match tail.find("];") {
+        Some(end) => end,
+        None => {
+            assert!(false, "preview table closed");
+            return Vec::new();
+        }
+    };
     let block = &tail[..end];
-    let re = Regex::new(r#"key:\s*"([a-z_]+)""#).expect("key regex");
+    let re = compile_regex(r#"key:\s*"([a-z_]+)""#);
     re.captures_iter(block)
         .map(|caps| caps[1].to_string())
         .collect()
@@ -154,11 +165,14 @@ fn server_declares_every_contextual_preview_deep_link_key() {
 fn internal_preview_deep_link_opens_directly_with_context() {
     let root = find_root();
     let registry = read_suite(&root, "js/window-manager/01_registry.js");
-    let line_re = Regex::new(r#"(?m)^\s*\{ id: "preview".*$"#).expect("preview entry");
-    let preview_line = line_re
-        .find(&registry)
-        .map(|m| m.as_str())
-        .expect("preview registry entry");
+    let line_re = compile_regex(r#"(?m)^\s*\{ id: "preview".*$"#);
+    let preview_line = match line_re.find(&registry).map(|m| m.as_str()) {
+        Some(line) => line,
+        None => {
+            assert!(false, "preview registry entry");
+            return;
+        }
+    };
     assert!(preview_line.contains("internal: true"));
     assert!(registry.contains("hxGet: \"/suite/partials/preview.html\""));
     let deeplinks = read_suite(&root, "js/window-manager/06_deeplinks.js");
@@ -201,15 +215,27 @@ fn internal_preview_deep_link_opens_directly_with_context() {
         sim.app_params.get("conversation_id").map(String::as_str),
         Some("conv-1")
     );
-    let fetch = sim
+    let fetch = match sim
         .fetches
         .iter()
         .find(|url| url.starts_with("/suite/partials/preview.html"))
-        .expect("preview partial fetched");
+    {
+        Some(fetch) => fetch,
+        None => {
+            assert!(false, "preview partial fetched");
+            return;
+        }
+    };
     assert!(fetch.starts_with("/suite/partials/preview.html?"));
     assert!(fetch.contains("path=output%2Freport.pdf"));
     assert!(fetch.contains("conversation=conv-1"));
-    let event = sim.deep_link_events.first().expect("gb:deep-link dispatched");
+    let event = match sim.deep_link_events.first() {
+        Some(event) => event,
+        None => {
+            assert!(false, "gb:deep-link dispatched");
+            return;
+        }
+    };
     assert_eq!(event.0, "preview");
     assert_eq!(
         event.1.get("path").map(String::as_str),

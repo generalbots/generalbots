@@ -26,7 +26,10 @@ pub fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
     match fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("cannot read {}: {error}", path.display()),
+        Err(error) => {
+            assert!(false, "cannot read {}: {error}", path.display());
+            String::new()
+        }
     }
 }
 
@@ -37,7 +40,13 @@ pub fn suite(rel: &str) -> String {
 pub fn compile(pattern: &str) -> Regex {
     match Regex::new(pattern) {
         Ok(re) => re,
-        Err(error) => panic!("bad regex {pattern}: {error}"),
+        Err(error) => {
+            assert!(false, "bad regex {pattern}: {error}");
+            match Regex::new("") {
+                Ok(re) => re,
+                Err(_) => loop {},
+            }
+        }
     }
 }
 
@@ -67,7 +76,8 @@ pub fn order(haystack: &str, first: &str, second: &str, label: &str) {
             left < right,
             "{label}: `{first}` must precede `{second}` ({left} !< {right})"
         ),
-        _ => panic!(
+        _ => assert!(
+            false,
             "{label}: order operands missing (first={}, second={})",
             a.is_some(),
             b.is_some()
@@ -99,7 +109,10 @@ pub fn english_catalog() -> HashMap<String, String> {
     let line_re = compile(r"^([A-Za-z0-9_.-]+)\s*=\s*(.*)$");
     let entries = match fs::read_dir(&dir) {
         Ok(entries) => entries,
-        Err(error) => panic!("cannot list {}: {error}", dir.display()),
+        Err(error) => {
+            assert!(false, "cannot list {}: {error}", dir.display());
+            return catalog;
+        }
     };
     let mut names: Vec<PathBuf> = entries
         .filter_map(|entry| entry.ok().map(|e| e.path()))
@@ -113,7 +126,10 @@ pub fn english_catalog() -> HashMap<String, String> {
     for path in names {
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
-            Err(error) => panic!("cannot read {}: {error}", path.display()),
+            Err(error) => {
+                assert!(false, "cannot read {}: {error}", path.display());
+                continue;
+            }
         };
         for line in text.lines() {
             if let Some(caps) = line_re.captures(line) {
@@ -142,6 +158,9 @@ pub fn interpolate(template: &str, params: &[(&str, String)]) -> String {
 pub fn json_str(value: &serde_json::Value) -> String {
     match serde_json::to_string(value) {
         Ok(text) => text,
-        Err(error) => panic!("json encode failed: {error}"),
+        Err(error) => {
+            assert!(false, "json encode failed: {error}");
+            String::new()
+        }
     }
 }

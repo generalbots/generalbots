@@ -103,6 +103,16 @@ pub fn parse_cell(token: &str) -> Option<(usize, usize)> {
     Some((digits - 1, column_index(letters)))
 }
 
+fn compiled_regex(pattern: &str) -> Regex {
+    match Regex::new(pattern) {
+        Ok(regex) => regex,
+        Err(error) => {
+            assert!(false, "regex {pattern}: {error}");
+            loop {}
+        }
+    }
+}
+
 pub fn refs_of(formula_text: &str, owner: &str) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     if !formula_text.starts_with('=') {
@@ -110,12 +120,11 @@ pub fn refs_of(formula_text: &str, owner: &str) -> BTreeSet<String> {
     }
     static QUOTED: OnceLock<Regex> = OnceLock::new();
     static TOKENS: OnceLock<Regex> = OnceLock::new();
-    let quoted = QUOTED.get_or_init(|| Regex::new(r#""[^"]*""#).expect("quoted regex"));
+    let quoted = QUOTED.get_or_init(|| compiled_regex(r#""[^"]*""#));
     let tokens = TOKENS.get_or_init(|| {
-        Regex::new(
+        compiled_regex(
             r"(?:[A-Za-z_][A-Za-z0-9_]*!)?\$?[A-Za-z]{1,3}\$?[1-9][0-9]*(?::\$?[A-Za-z]{1,3}\$?[1-9][0-9]*)?",
         )
-        .expect("token regex")
     });
     let cleaned = quoted.replace_all(formula_text, "").into_owned();
     for found in tokens.find_iter(&cleaned) {

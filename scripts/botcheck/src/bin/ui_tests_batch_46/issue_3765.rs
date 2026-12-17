@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::issue_3765_model::{Call, MailSearch, CURSOR};
 use super::support::{query_of, require_match, require_text, suite};
 
@@ -93,7 +94,7 @@ fn failure_503_keeps_50_rows_and_exposes_retry_with_same_cursor() {
     assert_eq!(ui.footer(0).button_cursor, CURSOR, "retry keeps same cursor");
     assert!(!ui.footer(0).button_disabled, "retry is usable again");
     assert_eq!(ui.footer(0).button_text, "Retry", "control says Retry");
-    let status = ui.status_of(0).expect("inline status present");
+    let status = ui.status_of(0).or_assert("inline status present");
     assert_eq!(status.role, "status", "inline status announced politely");
     assert_eq!(status.aria_live, "polite", "inline status live region");
     assert!(status.class_name.contains("is-error"), "status marked error");
@@ -113,7 +114,7 @@ fn retry_reuses_cursor_and_filters_then_appends_final_five_rows_once() {
     assert_eq!(ui.calls.len(), 2, "Retry sends exactly one more request");
     assert_same_continuation(&failed_call, &ui.calls[1]);
     assert!(
-        !ui.status_of(0).expect("status").class_name.contains("is-error"),
+        !ui.status_of(0).or_assert("status").class_name.contains("is-error"),
         "retry clears error styling"
     );
     assert!(ui.footer(0).button_disabled, "retry control disabled in flight");
@@ -139,7 +140,7 @@ fn network_send_error_keeps_rows_and_retry_affordance() {
     assert_eq!(ui.footer(0).button_text, "Retry", "network rejection leaves Retry");
     assert_eq!(ui.footer(0).button_cursor, CURSOR, "Retry still carries cursor");
     assert!(
-        !ui.status_of(0).expect("status").text.is_empty(),
+        !ui.status_of(0).or_assert("status").text.is_empty(),
         "network rejection shows inline copy"
     );
 }

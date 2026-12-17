@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{require_text, suite};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -151,7 +152,7 @@ impl RenameEnv {
         }
         let problem = self.name_problem(snapshot.target_index, &snapshot.value);
         if !problem.is_empty() {
-            let dialog = self.dialog.as_mut().expect("dialog open");
+            let dialog = self.dialog.as_mut().or_assert("dialog open");
             dialog.error = problem.clone();
             dialog.error_hidden = false;
             dialog.invalid = true;
@@ -169,7 +170,7 @@ impl RenameEnv {
             name: next,
             instance: self.sheet_id.clone(),
         });
-        let dialog = self.dialog.as_mut().expect("dialog open");
+        let dialog = self.dialog.as_mut().or_assert("dialog open");
         dialog.busy = true;
         dialog.primary_disabled = true;
         dialog.cancel_disabled = true;
@@ -180,7 +181,7 @@ impl RenameEnv {
     fn resolve_rename_ok(&mut self) {
         assert!(self.pending, "no rename request is pending");
         self.pending = false;
-        let call = self.renames.last().cloned().expect("rename call");
+        let call = self.renames.last().cloned().or_assert("rename call");
         self.worksheets[call.index].name = call.name;
         self.dialog = None;
         self.renders += 1;
@@ -189,7 +190,7 @@ impl RenameEnv {
     fn resolve_http_failure(&mut self) {
         assert!(self.pending, "no rename request is pending");
         self.pending = false;
-        let dialog = self.dialog.as_mut().expect("dialog open");
+        let dialog = self.dialog.as_mut().or_assert("dialog open");
         dialog.busy = false;
         dialog.primary_disabled = false;
         dialog.cancel_disabled = false;
@@ -201,7 +202,7 @@ impl RenameEnv {
     fn resolve_offline(&mut self) {
         assert!(self.pending, "no rename request is pending");
         self.pending = false;
-        let dialog = self.dialog.as_mut().expect("dialog open");
+        let dialog = self.dialog.as_mut().or_assert("dialog open");
         dialog.busy = false;
         dialog.primary_disabled = false;
         dialog.cancel_disabled = false;
@@ -223,7 +224,7 @@ impl RenameEnv {
 fn rename_names_worksheet_and_spreadsheet_prefills_focuses_and_closes_unchanged() {
     let mut env = RenameEnv::new();
     env.rename_worksheet(0);
-    let dialog = env.dialog.clone().expect("rename dialog opened");
+    let dialog = env.dialog.clone().or_assert("rename dialog opened");
     assert_eq!(dialog.heading, "Rename worksheet");
     assert!(dialog.description.contains("Alpha"));
     assert!(dialog.description.contains("Budget"));
@@ -248,7 +249,7 @@ fn blank_duplicate_and_overlong_names_are_refused_before_any_request() {
     env.rename_worksheet(0);
     env.set_input("   ");
     assert!(!env.click_primary());
-    let dialog = env.dialog.clone().expect("blank name keeps dialog");
+    let dialog = env.dialog.clone().or_assert("blank name keeps dialog");
     assert_eq!(dialog.error, "Enter a name for the worksheet.");
     assert!(!dialog.error_hidden);
     assert!(dialog.invalid);
@@ -257,14 +258,14 @@ fn blank_duplicate_and_overlong_names_are_refused_before_any_request() {
 
     env.set_input("Beta");
     assert!(!env.click_primary());
-    let dialog = env.dialog.clone().expect("duplicate keeps dialog");
+    let dialog = env.dialog.clone().or_assert("duplicate keeps dialog");
     assert!(dialog.error.contains("Beta"));
     assert!(dialog.error.contains("already exists"));
     assert!(env.renames.is_empty());
 
     env.set_input(&"x".repeat(32));
     assert!(!env.click_primary());
-    let dialog = env.dialog.clone().expect("over-long keeps dialog");
+    let dialog = env.dialog.clone().or_assert("over-long keeps dialog");
     assert_eq!(dialog.error, "Use 31 characters or fewer.");
     assert!(env.renames.is_empty());
     assert_eq!(env.worksheets[0].name, "Alpha");
@@ -275,7 +276,7 @@ fn blank_duplicate_and_overlong_names_are_refused_before_any_request() {
     assert_eq!(env.renames[0].name, "Gamma", "entered name is trimmed");
     assert_eq!(env.renames[0].index, 0);
     assert_eq!(env.renames[0].instance, env.sheet_id, "captured workbook is sent");
-    let dialog = env.dialog.as_ref().expect("busy dialog");
+    let dialog = env.dialog.as_ref().or_assert("busy dialog");
     assert!(dialog.busy, "aria-busy is reported");
     assert!(dialog.primary_disabled, "primary blocks duplicate submit");
     assert!(dialog.cancel_disabled, "Cancel is disabled while saving");
@@ -292,7 +293,7 @@ fn http_failure_keeps_dialog_typed_name_and_old_name() {
     env.set_input("Delta");
     assert!(env.click_primary());
     env.resolve_http_failure();
-    let dialog = env.dialog.clone().expect("failed rename keeps dialog");
+    let dialog = env.dialog.clone().or_assert("failed rename keeps dialog");
     assert_eq!(dialog.status, "The worksheet could not be renamed. Try again.");
     assert_eq!(dialog.value, "Delta", "typed name kept");
     assert!(!dialog.primary_disabled, "retry button enabled");
@@ -310,7 +311,7 @@ fn offline_failure_names_offline_state_and_retry_succeeds() {
     env.set_input("Epsilon");
     assert!(env.click_primary());
     env.resolve_offline();
-    let dialog = env.dialog.clone().expect("offline failure keeps dialog");
+    let dialog = env.dialog.clone().or_assert("offline failure keeps dialog");
     assert_eq!(dialog.status, "You are offline. The worksheet was not renamed.");
     assert!(env.click_primary());
     assert_eq!(env.renames.len(), 2, "retry sends second rename");

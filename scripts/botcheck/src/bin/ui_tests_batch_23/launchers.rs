@@ -167,8 +167,8 @@ fn launchers_registration_eligibility_and_start_menu() {
 
     let events = list.iter().find(|app| app.id == "events").cloned();
     let preview = list.iter().find(|app| app.id == "preview").cloned();
-    let Some(events_entry) = events else { panic!("events entry missing") };
-    let Some(preview_entry) = preview else { panic!("preview entry missing") };
+    let Some(events_entry) = events else { assert!(false, "events entry missing"); return; };
+    let Some(preview_entry) = preview else { assert!(false, "preview entry missing"); return; };
     assert!(!is_discoverable(&events_entry, false, false));
     assert!(!is_discoverable(&events_entry, true, false), "opting in without role cannot see admin");
     assert!(!is_discoverable(&preview_entry, false, false));

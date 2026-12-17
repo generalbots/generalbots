@@ -107,14 +107,14 @@ impl StaleEnv {
     fn form(&self, id: usize) -> &UiForm {
         match self.forms.iter().find(|form| form.id == id) {
             Some(form) => form,
-            None => panic!("missing form {id}"),
+            None => { assert!(false, "missing form {id}"); unreachable!() },
         }
     }
 
     fn form_mut(&mut self, id: usize) -> &mut UiForm {
         match self.forms.iter_mut().find(|form| form.id == id) {
             Some(form) => form,
-            None => panic!("missing form {id}"),
+            None => { assert!(false, "missing form {id}"); unreachable!() },
         }
     }
 
@@ -250,7 +250,7 @@ impl StaleEnv {
 fn strip(env: &StaleEnv) -> &TransportStrip {
     match env.strip.as_ref() {
         Some(strip) => strip,
-        None => panic!("transport strip missing"),
+        None => { assert!(false, "transport strip missing"); unreachable!() },
     }
 }
 
@@ -305,7 +305,7 @@ fn request_carries_identity_selection_and_formula() {
     assert_eq!(request.parameters.get("worksheet_id").map(value_text), Some("ws-actual".to_string()));
     let selection = match request.parameters.get("selection") {
         Some(selection) => selection,
-        None => panic!("selection missing"),
+        None => { assert!(false, "selection missing"); unreachable!() },
     };
     assert_eq!(selection.get("range").and_then(Value::as_str), Some("B2"));
     let cells = selection.get("cells").and_then(Value::as_array).cloned().unwrap_or_default();

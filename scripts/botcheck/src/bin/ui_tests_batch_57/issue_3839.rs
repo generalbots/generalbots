@@ -88,7 +88,7 @@ impl MailEnv {
         let key = format!("smart-reply-{id}");
         match self.containers.get(&key) {
             Some(container) => container,
-            None => panic!("missing container {key}"),
+            None => { assert!(false, "missing container {key}"); unreachable!() },
         }
     }
 
@@ -262,7 +262,7 @@ fn four_unrelated_messages_get_distinct_grounded_intents_and_prompts() {
     for (name, phrase) in tasks {
         let prompt = match prepared.get(name) {
             Some(item) => &item.prompt,
-            None => panic!("missing prepared {name}"),
+            None => { assert!(false, "missing prepared {name}"); unreachable!() },
         };
         assert!(prompt.contains(phrase), "{name} prompt uses its own instruction");
     }
@@ -290,7 +290,7 @@ fn four_unrelated_messages_get_distinct_grounded_intents_and_prompts() {
         assert!(item.generic, "{name} fallback is labelled generic");
         let signature = match serde_json::to_string(&item.suggestions) {
             Ok(text) => text,
-            Err(error) => panic!("serialize suggestions: {error}"),
+            Err(error) => { assert!(false, "serialize suggestions: {error}"); unreachable!() },
         };
         fallback_signatures.insert(signature);
         for suggestion in &item.suggestions {
@@ -346,7 +346,7 @@ fn client_posts_grounded_prompt_and_failure_shows_labelled_templates() {
     assert_eq!(env.calls[0].body["email_id"], json!("q"), "the email id is preserved");
     let question_context = match env.calls[0].body.get("context").and_then(Value::as_str) {
         Some(text) => text.to_string(),
-        None => panic!("missing context"),
+        None => { assert!(false, "missing context"); unreachable!() },
     };
     assert!(question_context.contains("Q3 revenue"), "the question prompt is grounded");
 
@@ -360,7 +360,7 @@ fn client_posts_grounded_prompt_and_failure_shows_labelled_templates() {
     assert_eq!(env.calls.len(), 2, "one request for the scheduling message");
     let scheduling_context = match env.calls[1].body.get("context").and_then(Value::as_str) {
         Some(text) => text.to_string(),
-        None => panic!("missing scheduling context"),
+        None => { assert!(false, "missing scheduling context"); unreachable!() },
     };
     assert!(
         scheduling_context.contains("confirm Friday"),

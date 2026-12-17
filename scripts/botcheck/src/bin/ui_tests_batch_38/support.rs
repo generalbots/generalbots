@@ -24,7 +24,13 @@ pub fn repo_root() -> PathBuf {
 
 pub fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
-    fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) => {
+            assert!(false, "{}: {error}", path.display());
+            String::new()
+        }
+    }
 }
 
 pub fn suite(rel: &str) -> String {
@@ -32,7 +38,13 @@ pub fn suite(rel: &str) -> String {
 }
 
 pub fn regex(pattern: &str) -> Regex {
-    Regex::new(pattern).unwrap_or_else(|error| panic!("bad regex {pattern}: {error}"))
+    match Regex::new(pattern) {
+        Ok(regex) => regex,
+        Err(error) => {
+            assert!(false, "bad regex {pattern}: {error}");
+            loop {}
+        }
+    }
 }
 
 pub fn matches(text: &str, pattern: &str) -> bool {
@@ -63,24 +75,28 @@ pub fn between(source: &str, start: &str, end: &str) -> String {
 
 pub fn composer_form() -> String {
     let html = suite("partials/chat.html");
-    let start = html
-        .find("<form class=\"input-container chat-composer\"")
-        .expect("shipped composer form is present");
-    let end = html[start..]
-        .find("</form>")
-        .map(|offset| start + offset + "</form>".len())
-        .expect("composer form closes");
+    let Some(start) = html.find("<form class=\"input-container chat-composer\"") else {
+        assert!(false, "shipped composer form is present");
+        return String::new();
+    };
+    let Some(offset) = html[start..].find("</form>") else {
+        assert!(false, "composer form closes");
+        return String::new();
+    };
+    let end = start + offset + "</form>".len();
     html[start..end].to_string()
 }
 
 pub fn composer_and_sheet_fragment() -> String {
     let html = suite("partials/chat.html");
-    let start = html
-        .find("<form class=\"input-container chat-composer\"")
-        .expect("shipped composer form is present");
-    let end = html
-        .find("<div class=\"entity-card-tooltip\"")
-        .expect("intake sheet boundary is present");
+    let Some(start) = html.find("<form class=\"input-container chat-composer\"") else {
+        assert!(false, "shipped composer form is present");
+        return String::new();
+    };
+    let Some(end) = html.find("<div class=\"entity-card-tooltip\"") else {
+        assert!(false, "intake sheet boundary is present");
+        return String::new();
+    };
     assert!(end > start, "shipped composer and intake sheet are present");
     html[start..end].to_string()
 }

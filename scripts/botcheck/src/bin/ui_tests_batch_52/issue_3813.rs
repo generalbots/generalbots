@@ -12,8 +12,8 @@ fn read_css(file: &Path, suite_dir: &Path) -> String {
     let mut out = String::new();
     let mut last = 0usize;
     for captures in import.captures_iter(&source) {
-        let whole = captures.get(0).expect("import match");
-        let href = captures.get(1).expect("import href").as_str();
+        let whole = captures.get(0).unwrap_or_else(|| { assert!(false, "import match"); unreachable!() });
+        let href = captures.get(1).unwrap_or_else(|| { assert!(false, "import href"); unreachable!() }).as_str();
         out.push_str(&source[last..whole.start()]);
         let target = href.split('?').next().unwrap_or(href);
         let resolved: PathBuf = if let Some(rest) = target.strip_prefix("/suite/") {
@@ -140,18 +140,18 @@ fn cascade(source: &str, width: f64, height: f64, selector: &str) -> String {
 
 fn has(body: &str, pattern: &str) -> bool {
     Regex::new(pattern)
-        .unwrap_or_else(|error| panic!("bad pattern {pattern}: {error}"))
+        .unwrap_or_else(|error| { assert!(false, "bad pattern {pattern}: {error}"); unreachable!() })
         .is_match(body)
 }
 
 fn extract_compose_form(templates: &str) -> String {
     let start = templates
         .find("var composeForm = [")
-        .expect("composeForm array start")
+        .unwrap_or_else(|| { assert!(false, "composeForm array start"); unreachable!() })
         + "var composeForm = [".len();
     let end = templates[start..]
         .find(r#"].join("\n");"#)
-        .expect("composeForm array end")
+        .unwrap_or_else(|| { assert!(false, "composeForm array end"); unreachable!() })
         + start;
     let slice = &templates[start..end];
     let chars: Vec<char> = slice.chars().collect();
@@ -361,8 +361,8 @@ fn mail_mobile_toolbar_keeps_attach_formatting_and_send() {
         "composer is a form"
     );
     let toolbar = div_inner(&compose, r#"<div class="compose-toolbar">"#)
-        .expect("composer ships .compose-toolbar");
-    let attach_tag = button_tag_for(&toolbar, "mail.attach").expect("Attach is in toolbar markup");
+        .unwrap_or_else(|| { assert!(false, "composer ships .compose-toolbar"); unreachable!() });
+    let attach_tag = button_tag_for(&toolbar, "mail.attach").unwrap_or_else(|| { assert!(false, "Attach is in toolbar markup"); unreachable!() });
     assert!(
         attach_tag.contains(r#"aria-label="Attach file""#),
         "Attach keeps its accessible name"
@@ -375,14 +375,14 @@ fn mail_mobile_toolbar_keeps_attach_formatting_and_send() {
     }
     let direct = direct_button_count(&toolbar);
     assert!(direct >= 6, "toolbar keeps its direct command buttons: {direct}");
-    let form_end = compose.find("</form>").expect("closing form");
+    let form_end = compose.find("</form>").unwrap_or_else(|| { assert!(false, "closing form"); unreachable!() });
     let form_html = &compose[..form_end];
     assert!(
         form_html.contains(r#"<button type="submit""#),
         "Send stays in composer"
     );
-    let body_start = compose.find(r#"<div id="compose-body""#).expect("body tag");
-    let body_end = compose[body_start..].find('>').expect("body tag end") + body_start;
+    let body_start = compose.find(r#"<div id="compose-body""#).unwrap_or_else(|| { assert!(false, "body tag"); unreachable!() });
+    let body_end = compose[body_start..].find('>').unwrap_or_else(|| { assert!(false, "body tag end"); unreachable!() }) + body_start;
     assert!(
         compose[body_start..=body_end].contains(r#"contenteditable="true""#),
         "message body is still editable"

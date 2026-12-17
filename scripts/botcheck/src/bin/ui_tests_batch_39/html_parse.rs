@@ -1,6 +1,5 @@
 use super::model::char_len;
 use super::support::regex;
-use regex::Regex;
 
 pub fn decode(text: &str) -> String {
     let mut out = String::new();
@@ -57,7 +56,7 @@ pub fn text_of(html: &str) -> String {
     }
     let br = regex(r"(?i)<br\s*/?>");
     let blocks = regex(r"(?i)</(p|div|li|h[1-6]|tr|td|th|blockquote|pre|figcaption|section|article)>");
-    let tags = Regex::new(r"<[^>]*>").expect("tag regex");
+    let tags = regex(r"<[^>]*>");
     let with_breaks = br.replace_all(source, "\n");
     let with_spaces = blocks.replace_all(&with_breaks, " ");
     let stripped = tags.replace_all(&with_spaces, "");

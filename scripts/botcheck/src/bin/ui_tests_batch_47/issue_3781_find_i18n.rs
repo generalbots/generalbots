@@ -2,6 +2,7 @@
 
 #[cfg(test)]
 mod tests {
+    use crate::batch::common::OrAssert;
     use crate::batch::common::read_repo;
     use crate::batch::find_replace_model::FindModel;
     use std::collections::BTreeMap;
@@ -128,7 +129,7 @@ mod tests {
         let mut label = LabelModel::new(Some("test-option-label"), None, "Match case")
             .with_control("standalone-case", true);
         label.translate(&catalog);
-        let box = label.control("standalone-case").expect("checkbox kept");
+        let box = label.control("standalone-case").or_assert("checkbox kept");
         assert!(box.checked, "checkbox state preserved");
         assert_eq!(label.text_content(), "Option traduite");
     }

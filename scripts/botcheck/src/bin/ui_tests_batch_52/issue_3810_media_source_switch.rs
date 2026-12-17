@@ -10,7 +10,7 @@ fn open_media(hub: &mut SlidesHub, id: &str) {
 fn last_body(hub: &SlidesHub, path: &str) -> Value {
     hub.last_call(path)
         .map(|call| call.body.clone())
-        .unwrap_or_else(|| panic!("no request posted to {path}"))
+        .unwrap_or_else(|| { assert!(false, "no request posted to {path}"); unreachable!() })
 }
 
 fn source_keys_of(body: &Value) -> String {
@@ -132,7 +132,7 @@ fn slides_media_source_switch_cases() {
     hub.open();
     hub.select("media-drive");
     hub.type_field("drivePath", DRIVE_B);
-    let pending = hub.begin_resolve_deferred().expect("resolution started");
+    let pending = hub.begin_resolve_deferred().unwrap_or_else(|| { assert!(false, "resolution started"); unreachable!() });
     hub.select("media-image");
     hub.type_field("url", URL_A);
     hub.release_resolve(&pending, true);
@@ -153,7 +153,7 @@ fn slides_media_source_switch_cases() {
     let mut hub = SlidesHub::new();
     hub.open();
     hub.select("media-upload");
-    let read = hub.pick_file(Some(1200)).expect("local pick starts a read");
+    let read = hub.pick_file(Some(1200)).unwrap_or_else(|| { assert!(false, "local pick starts a read"); unreachable!() });
     hub.select("media-drive");
     hub.type_field("drivePath", DRIVE_B);
     hub.complete_file_read(&read, "data:image/png;base64,QUFB");
@@ -171,7 +171,7 @@ fn slides_media_source_switch_cases() {
     let mut hub = SlidesHub::new();
     hub.open();
     hub.select("media-upload");
-    let read = hub.pick_file(Some(900)).expect("local pick starts a read");
+    let read = hub.pick_file(Some(900)).unwrap_or_else(|| { assert!(false, "local pick starts a read"); unreachable!() });
     hub.complete_file_read(&read, "data:image/png;base64,QUFB");
     assert_eq!(hub.preview_image.as_deref(), Some("data:image/png;base64,QUFB"));
     assert!(!hub.insert_disabled, "chosen local file did not arm Insert");

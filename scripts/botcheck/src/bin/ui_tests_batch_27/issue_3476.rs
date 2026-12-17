@@ -2,8 +2,7 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::batch::read_repo;
-    use regex::Regex;
+    use crate::batch::{compile_regex, read_repo};
 
     #[test]
     fn approvals_offline_contract() {
@@ -59,8 +58,7 @@ mod tests {
         );
         assert!(
             revision.contains("approvals-revision-blocked")
-                && Regex::new("Approve, request changes and sign stay blocked")
-                    .expect("valid regex")
+                && compile_regex("Approve, request changes and sign stay blocked")
                     .is_match(&revision),
             "a changed document blocks approval until a fresh comparison"
         );
@@ -91,8 +89,7 @@ mod tests {
         );
         assert!(
             render.contains("approvals-impact")
-                && Regex::new("Approve advances the route; Request changes returns it to the owner; Delegate reassigns")
-                    .expect("valid regex")
+                && compile_regex("Approve advances the route; Request changes returns it to the owner; Delegate reassigns")
                     .is_match(&state),
             "each decision states its impact before it is used"
         );
@@ -161,14 +158,13 @@ mod tests {
             "access is rechecked before resolving"
         );
         assert!(
-            !Regex::new("sendMessage\\s*\\(|\\.send\\s*\\(|requestSubmit\\s*\\(|fetch\\s*\\(\\s*[\"']/api/approvals/[^\"']*/decide")
-                .expect("valid regex")
+            !compile_regex("sendMessage\\s*\\(|\\.send\\s*\\(|requestSubmit\\s*\\(|fetch\\s*\\(\\s*[\"']/api/approvals/[^\"']*/decide")
                 .is_match(&chat),
             "the handoff never decides or sends"
         );
         assert!(
             chat.contains("controller.update")
-                && !Regex::new("postMessage").expect("valid regex").is_match(&chat),
+                && !compile_regex("postMessage").is_match(&chat),
             "the context is handed over in memory"
         );
 
@@ -183,15 +179,13 @@ mod tests {
         );
         let combined = format!("{html}{render}{events}{revision}{review}");
         assert!(
-            !Regex::new("(^|[^.\\w$])alert\\s*\\(")
-                .expect("valid regex")
+            !compile_regex("(^|[^.\\w$])alert\\s*\\(")
                 .is_match(&combined),
             "no blocking browser alert is used"
         );
         assert!(
             html.contains("@media")
-                || Regex::new("@media")
-                    .expect("valid regex")
+                || compile_regex("@media")
                     .is_match(&read_repo("botui/ui/suite/approvals/approvals.css")),
             "the queue and preview have narrow-window rules"
         );

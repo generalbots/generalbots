@@ -5,7 +5,10 @@ use super::common::{count_matches, read_repo_file};
 fn load(relative: &str) -> String {
     match read_repo_file(relative) {
         Ok(source) => source,
-        Err(error) => panic!("{error}"),
+        Err(error) => {
+            assert!(false, "{error}");
+            String::new()
+        }
     }
 }
 

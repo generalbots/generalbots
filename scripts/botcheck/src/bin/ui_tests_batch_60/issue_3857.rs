@@ -150,10 +150,10 @@ fn chat_page_loads_the_editor_and_locale_strings_exist() {
     let html = suite("partials/chat.html");
     let helper_at = html
         .find("50_message_a_helpers.js")
-        .expect("chat page loads the action bar helpers");
+        .unwrap_or_else(|| { assert!(false, "chat page loads the action bar helpers"); unreachable!() });
     let editor_at = html
         .find("/suite/chat/messages/51_message_edit.js")
-        .expect("chat page loads the in-place editor module");
+        .unwrap_or_else(|| { assert!(false, "chat page loads the in-place editor module"); unreachable!() });
     assert!(
         helper_at < editor_at,
         "editor must load after the action bar helpers"
@@ -175,11 +175,11 @@ fn edit_action_delegates_to_editor_without_touching_the_composer() {
     let helper = suite("chat/messages/50_message_a_helpers.js");
     let start = helper
         .find("makeBtn(\"edit\"")
-        .expect("edit action exists in the action bar");
+        .unwrap_or_else(|| { assert!(false, "edit action exists in the action bar"); unreachable!() });
     let end = helper[start..]
         .find("makeBtn(\"regenerate\"")
         .map(|offset| start + offset)
-        .expect("regenerate action follows edit");
+        .unwrap_or_else(|| { assert!(false, "regenerate action follows edit"); unreachable!() });
     let block = &helper[start..end];
     require_text(
         block,
@@ -188,13 +188,13 @@ fn edit_action_delegates_to_editor_without_touching_the_composer() {
     );
     assert!(
         !regex::Regex::new(r"input\.value\s*=")
-            .expect("regex")
+            .unwrap_or_else(|error| { assert!(false, "regex: {error:?}"); unreachable!() })
             .is_match(block),
         "Edit must not assign #messageInput.value"
     );
     assert!(
         !regex::Regex::new(r#"dispatchEvent\(new Event\("input""#)
-            .expect("regex")
+            .unwrap_or_else(|error| { assert!(false, "regex: {error:?}"); unreachable!() })
             .is_match(block),
         "Edit must not dispatch input"
     );

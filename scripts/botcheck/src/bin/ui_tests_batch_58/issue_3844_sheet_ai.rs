@@ -5,7 +5,7 @@ use super::support::{require_match, require_text, suite};
 fn sheet_ai_proposal_previews_applies_undoes_and_ignores_second_apply() {
     let mut env = SheetEnv::new(WriteOutcome::Ok);
     env.deliver(r#"{"response":"Review","action":"sheet.cell.set","data":{"cell":"A1","value":42}}"#);
-    let proposal = env.proposal.as_ref().expect("typed proposal renders preview");
+    let proposal = env.proposal.as_ref().unwrap_or_else(|| { assert!(false, "typed proposal renders preview"); unreachable!() });
     assert!(env.writes.is_empty(), "receiving the answer writes nothing");
     assert!(env.reloads.is_empty(), "receiving the answer never reloads the workbook");
     assert!(proposal.diff.contains("A1"), "preview names the bound cell");
@@ -70,7 +70,7 @@ fn sheet_ai_range_proposal_applies_every_cell() {
     env.deliver(
         r#"{"response":"Fill","action":"sheet.range.set","data":{"range":"A1:B2","values":[[10,20],[30,40]]}}"#,
     );
-    let diff = env.proposal.as_ref().expect("range proposal").diff.clone();
+    let diff = env.proposal.as_ref().unwrap_or_else(|| { assert!(false, "range proposal"); unreachable!() }).diff.clone();
     assert!(diff.contains("A1") && diff.contains("B2"), "range preview lists bound cells: {diff}");
     env.apply();
     assert_eq!(env.writes.len(), 4, "range Apply writes each cell once");
@@ -84,11 +84,11 @@ fn sheet_ai_changed_source_requires_refresh_before_apply() {
     env.cells.insert("0,0".to_string(), "9".to_string());
     env.apply();
     assert!(env.writes.is_empty(), "changed source cell is not overwritten");
-    let proposal = env.proposal.as_ref().expect("proposal");
+    let proposal = env.proposal.as_ref().unwrap_or_else(|| { assert!(false, "proposal"); unreachable!() });
     assert!(proposal.status.contains("Refresh"), "stale preview asks for refresh");
     assert!(env.button("refresh") && env.disabled("apply"), "stale preview disables Apply and offers Refresh");
     env.refresh();
-    let diff = env.proposal.as_ref().expect("refreshed").diff.clone();
+    let diff = env.proposal.as_ref().unwrap_or_else(|| { assert!(false, "refreshed"); unreachable!() }).diff.clone();
     assert!(diff.contains('9'), "refresh re-reads current value");
     env.apply();
     assert_eq!(env.writes, vec![("A1".to_string(), "42".to_string())]);
@@ -110,7 +110,7 @@ fn sheet_ai_failed_queued_unacknowledged_and_stale_writes_keep_contract() {
     assert_eq!(queued.writes.len(), 1, "queued save sends one write");
     assert_eq!(queued.cell(0, 0), "42", "queued save keeps edit for retry queue");
     assert!(queued.undo_entries.is_empty(), "queued save records no undo entry");
-    let qp = queued.proposal.as_ref().expect("proposal kept");
+    let qp = queued.proposal.as_ref().unwrap_or_else(|| { assert!(false, "proposal kept"); unreachable!() });
     assert!(qp.status.contains("not saved"), "queued save is not reported applied");
     assert!(!queued.disabled("apply"), "queued save keeps proposal pending");
     assert!(queued.disabled("undo"), "queued save leaves Undo disabled");
@@ -120,7 +120,7 @@ fn sheet_ai_failed_queued_unacknowledged_and_stale_writes_keep_contract() {
     unack.deliver(r#"{"response":"Review","action":"sheet.cell.set","data":{"cell":"A1","value":42}}"#);
     unack.apply();
     assert_eq!(unack.cell(0, 0), "1", "unacknowledged save restores original value");
-    let up = unack.proposal.as_ref().expect("proposal kept");
+    let up = unack.proposal.as_ref().unwrap_or_else(|| { assert!(false, "proposal kept"); unreachable!() });
     assert!(up.status.contains("not saved"), "unacknowledged save is not reported applied");
     assert!(!unack.disabled("apply"), "unacknowledged save keeps proposal pending");
     assert!(unack.reloads.is_empty(), "unacknowledged save does not reload workbook");
@@ -129,7 +129,7 @@ fn sheet_ai_failed_queued_unacknowledged_and_stale_writes_keep_contract() {
     stale.deliver(r#"{"response":"Review","action":"sheet.cell.set","data":{"cell":"A1","value":42}}"#);
     stale.apply();
     assert_eq!(stale.cell(0, 0), "1", "stale save restores original value");
-    let sp = stale.proposal.as_ref().expect("proposal kept");
+    let sp = stale.proposal.as_ref().unwrap_or_else(|| { assert!(false, "proposal kept"); unreachable!() });
     assert!(sp.status.contains("Refresh"), "stale save asks for refresh");
     assert!(stale.disabled("apply") && stale.button("refresh"), "stale save disables Apply and keeps proposal");
     assert_eq!(stale.writes.len(), 1, "stale save writes cell once");

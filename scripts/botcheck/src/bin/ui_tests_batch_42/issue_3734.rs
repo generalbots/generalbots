@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{repo_root, require_absent, require_match, require_text, server, suite};
 use std::fs;
 
@@ -271,11 +272,11 @@ fn slides_server_paths_never_build_blank_deck_for_read_failure() {
 #[test]
 fn every_locale_has_the_retry_message() {
     let locales_dir = repo_root().join("botlib/locales");
-    let entries = fs::read_dir(&locales_dir).expect("locales dir");
+    let entries = fs::read_dir(&locales_dir).or_assert("locales dir");
     let mut checked = 0usize;
     let mut found_en = false;
     for entry in entries {
-        let path = entry.expect("locale entry").path();
+        let path = entry.or_assert("locale entry").path();
         if !path.is_dir() {
             continue;
         }
@@ -287,7 +288,7 @@ fn every_locale_has_the_retry_message() {
             found_en = true;
         }
         let catalog = fs::read_to_string(path.join("ui-apps-runtime.ftl"))
-            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+            .unwrap_or_else(|error| { assert!(false, "{}: {error}", path.display()); loop {} });
         for key in [
             "slides-deck-read-retry",
             "slides-deck-open-from-drive-retry",

@@ -57,13 +57,13 @@ mod tests {
             attached: Vec::new(),
         });
         let container = run.dom.create_element("div");
-        let root = match run.mount(container, "ticket:T-1") {
-            Some(root) => root,
-            None => panic!("mount returns a picker"),
+        let Some(root) = run.mount(container, "ticket:T-1") else {
+            assert!(false, "mount returns a picker");
+            return;
         };
-        let add = match run.add_button(root) {
-            Some(add) => add,
-            None => panic!("picker exposes the add button"),
+        let Some(add) = run.add_button(root) else {
+            assert!(false, "picker exposes the add button");
+            return;
         };
         run.click(add);
         let options = nodes_with(&run, root, "data-gb-goal-option");
@@ -93,18 +93,18 @@ mod tests {
             attached: Vec::new(),
         });
         let container = run.dom.create_element("div");
-        let root = match run.mount(container, "ticket:T-1") {
-            Some(root) => root,
-            None => panic!("mount"),
+        let Some(root) = run.mount(container, "ticket:T-1") else {
+            assert!(false, "mount");
+            return;
         };
-        let add = match run.add_button(root) {
-            Some(add) => add,
-            None => panic!("add"),
+        let Some(add) = run.add_button(root) else {
+            assert!(false, "add");
+            return;
         };
         run.click(add);
-        let input = match by_class(&run, root, "gb-goal-search").into_iter().next() {
-            Some(input) => input,
-            None => panic!("combobox input exists"),
+        let Some(input) = by_class(&run, root, "gb-goal-search").into_iter().next() else {
+            assert!(false, "combobox input exists");
+            return;
         };
         run.dom.set_value(input, "hire");
         run.fire(input, "input");
@@ -126,24 +126,24 @@ mod tests {
             attached: Vec::new(),
         });
         let container = run.dom.create_element("div");
-        let root = match run.mount(container, "ticket:T-1") {
-            Some(root) => root,
-            None => panic!("mount"),
+        let Some(root) = run.mount(container, "ticket:T-1") else {
+            assert!(false, "mount");
+            return;
         };
-        let add = match run.add_button(root) {
-            Some(add) => add,
-            None => panic!("add"),
+        let Some(add) = run.add_button(root) else {
+            assert!(false, "add");
+            return;
         };
         run.click(add);
-        let option = match nodes_with(&run, root, "data-gb-goal-option").into_iter().next() {
-            Some(option) => option,
-            None => panic!("the objective is offered before attaching"),
+        let Some(option) = nodes_with(&run, root, "data-gb-goal-option").into_iter().next() else {
+            assert!(false, "the objective is offered before attaching");
+            return;
         };
         run.fire(option, "mousedown");
         let post = run.calls.iter().find(|call| call.method == "POST");
-        let post = match post {
-            Some(post) => post,
-            None => panic!("choosing an objective performs the attach POST"),
+        let Some(post) = post else {
+            assert!(false, "choosing an objective performs the attach POST");
+            return;
         };
         assert_eq!(post.url, "/api/goals/links");
         let body = post.body.clone().unwrap_or(Value::Null);
@@ -162,20 +162,20 @@ mod tests {
             Some("gb://goal/11111111-1111-4111-8111-111111111111".to_string())
         );
         assert!(run.dom.text_content(chips[0]).contains("Grow ARR to 5M"));
-        let popover = match by_class(&run, root, "gb-goal-popover").into_iter().next() {
-            Some(node) => node,
-            None => panic!("popover exists"),
+        let Some(popover) = by_class(&run, root, "gb-goal-popover").into_iter().next() else {
+            assert!(false, "popover exists");
+            return;
         };
         assert!(run.dom.nodes[popover].hidden, "the combobox closes after attaching");
-        let detach = match nodes_with(&run, root, "data-gb-goal-detach").into_iter().next() {
-            Some(node) => node,
-            None => panic!("the chip offers a detach control"),
+        let Some(detach) = nodes_with(&run, root, "data-gb-goal-detach").into_iter().next() else {
+            assert!(false, "the chip offers a detach control");
+            return;
         };
         run.click(detach);
         let delete = run.calls.iter().find(|call| call.method == "DELETE");
-        let delete = match delete {
-            Some(delete) => delete,
-            None => panic!("detach performs the DELETE"),
+        let Some(delete) = delete else {
+            assert!(false, "detach performs the DELETE");
+            return;
         };
         assert!(delete.url.contains("subject=ticket%3AT-1"));
         assert!(delete
@@ -197,24 +197,24 @@ mod tests {
             attached: Vec::new(),
         });
         let container = run.dom.create_element("div");
-        let root = match run.mount(container, "ticket:T-1") {
-            Some(root) => root,
-            None => panic!("mount"),
+        let Some(root) = run.mount(container, "ticket:T-1") else {
+            assert!(false, "mount");
+            return;
         };
-        let add = match run.add_button(root) {
-            Some(add) => add,
-            None => panic!("add"),
+        let Some(add) = run.add_button(root) else {
+            assert!(false, "add");
+            return;
         };
         run.click(add);
-        let empty = match by_class(&run, root, "gb-goal-empty").into_iter().next() {
-            Some(node) => node,
-            None => panic!("empty state is part of the picker"),
+        let Some(empty) = by_class(&run, root, "gb-goal-empty").into_iter().next() else {
+            assert!(false, "empty state is part of the picker");
+            return;
         };
         assert!(!run.dom.nodes[empty].hidden);
         assert!(run.dom.text_content(empty).contains("No objectives yet."));
-        let create = match by_class(&run, root, "gb-goal-create").into_iter().next() {
-            Some(node) => node,
-            None => panic!("the empty state links to creating an objective"),
+        let Some(create) = by_class(&run, root, "gb-goal-create").into_iter().next() else {
+            assert!(false, "the empty state links to creating an objective");
+            return;
         };
         assert!(!run.dom.nodes[create].hidden);
         assert_eq!(nodes_with(&run, root, "data-gb-goal-option").len(), 0);
@@ -230,9 +230,9 @@ mod tests {
             })],
         });
         let container = run.dom.create_element("div");
-        let root = match run.mount(container, "ticket:T-1") {
-            Some(root) => root,
-            None => panic!("mount"),
+        let Some(root) = run.mount(container, "ticket:T-1") else {
+            assert!(false, "mount");
+            return;
         };
         let chips = nodes_with(&run, root, "data-gb-link");
         assert_eq!(chips.len(), 1, "a stored link is a chip on first paint");

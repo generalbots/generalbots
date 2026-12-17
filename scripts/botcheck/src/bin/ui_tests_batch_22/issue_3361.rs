@@ -97,12 +97,24 @@ fn issue_3361_pos_tax_contract() {
     assert_eq!(configured.tax_label, "Tax (7.5%)");
     configured.add_to_cart("p1");
     assert!(configured.confirm_order(), "order is posted");
-    let call = configured
+    let call = match configured
         .calls
         .iter()
         .find(|call| call.url.ends_with("/api/pos/orders"))
-        .expect("order call");
-    let order: &Value = call.body.as_ref().expect("order body");
+    {
+        Some(call) => call,
+        None => {
+            assert!(false, "order call");
+            return;
+        }
+    };
+    let order: &Value = match call.body.as_ref() {
+        Some(body) => body,
+        None => {
+            assert!(false, "order body");
+            return;
+        }
+    };
     assert_eq!(order["tax"].as_f64(), Some(0.75));
     assert_eq!(order["total"].as_f64(), Some(10.75));
     assert_eq!(

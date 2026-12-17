@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::issue_3728_drive::DriveModel;
 use super::issue_3728_loader::{query_params, Loader};
 use super::support::{regex, require_text, suite};
@@ -32,7 +33,7 @@ fn classic_modules_load_as_one_ordered_wave_and_retry_on_failure() {
     let list_asset = names
         .iter()
         .find(|src| src.contains("05_files.js"))
-        .expect("05_files module");
+        .or_assert("05_files module");
     let list_params = query_params(list_asset);
     assert_eq!(list_params.get("v").map(String::as_str), Some("2"));
     assert_eq!(list_params.get("rev").map(String::as_str), Some("7.7.7"));
@@ -46,7 +47,7 @@ fn classic_modules_load_as_one_ordered_wave_and_retry_on_failure() {
     run.start();
     assert_eq!(run.scripts.len(), before_reentry, "reentry while loading does not duplicate core");
     run.finish_core(false);
-    let init = run.scripts.last().expect("init script");
+    let init = run.scripts.last().or_assert("init script");
     assert!(
         init.src.contains("99_init.js"),
         "initialization follows every essential dependency"

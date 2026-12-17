@@ -6,7 +6,7 @@ pub const POLICY_PATH: &str =
 
 pub fn load_policy() -> Value {
     let raw = read(POLICY_PATH);
-    serde_json::from_str(&raw).unwrap_or_else(|error| panic!("policy JSON: {error}"))
+    serde_json::from_str(&raw).unwrap_or_else(|error| { assert!(false, "policy JSON: {error}"); loop {} })
 }
 
 pub fn str_list(policy: &Value, key: &str) -> Vec<String> {

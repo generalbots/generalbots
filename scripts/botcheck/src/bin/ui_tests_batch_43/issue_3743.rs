@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::sheet_sort_cells::{record_at, sort_records};
 use super::sheet_sort_range::{
     capture, normalized_selection, partial_selection, resolve_sort_range,
@@ -22,7 +23,7 @@ fn table(start_row: i32, start_col: i32, end_row: i32, end_col: i32) -> Table {
 fn active_cell_and_partial_selection_default_to_filter_body() {
     let mut g = grid(Vec::new());
     let call = capture(&mut g, Some([1, 1, 1, 1]), 1, true, SortOptions::default())
-        .expect("one active cell sends one sort request");
+        .or_assert("one active cell sends one sort request");
     assert_eq!(call.url, "/api/sheet/sort");
     assert_eq!(call.payload.range(), [1, 0, 3, 2], "B2 sorts A2:C4");
     assert_eq!(call.payload.sort_col, 1, "sorts column B");
@@ -32,10 +33,10 @@ fn active_cell_and_partial_selection_default_to_filter_body() {
 
     let mut g = grid(Vec::new());
     let call = capture(&mut g, Some([1, 1, 3, 1]), 1, true, SortOptions::default())
-        .expect("partial selection defaults to record body");
+        .or_assert("partial selection defaults to record body");
     assert_eq!(call.payload.range(), [1, 0, 3, 2]);
     g.selection = normalized_selection(Some([1, 1, 3, 1]));
-    let resolved = resolve_sort_range(&g, 1).expect("resolved range");
+    let resolved = resolve_sort_range(&g, 1).or_assert("resolved range");
     assert!(resolved.expanded, "partial selection is expanded");
     assert_eq!(resolved.range.start_row, 1);
     assert_eq!(resolved.range.start_col, 0);
@@ -52,7 +53,7 @@ fn selection_only_sort_is_explicit_and_sends_exact_selection() {
         allow_partial: true,
     };
     let call = capture(&mut g, Some([1, 1, 3, 1]), 1, true, options)
-        .expect("selection-only sends one request");
+        .or_assert("selection-only sends one request");
     assert_eq!(call.payload.range(), [1, 1, 3, 1], "selection-only sends B2:B4");
 }
 
@@ -60,7 +61,7 @@ fn selection_only_sort_is_explicit_and_sends_exact_selection() {
 fn full_table_selection_excludes_header_and_carries_descending() {
     let mut g = grid(vec![table(0, 0, 3, 2)]);
     let call = capture(&mut g, Some([0, 0, 3, 2]), 1, false, SortOptions::default())
-        .expect("full table selection sorts");
+        .or_assert("full table selection sorts");
     assert_eq!(call.payload.range(), [1, 0, 3, 2], "header excluded");
     assert!(!call.payload.ascending, "descending carried in request");
 }
@@ -72,7 +73,7 @@ fn cell_below_autofilter_sorts_own_record_only() {
     g.cells.insert((4, 1), Cell::number(150.0));
     g.cells.insert((4, 2), Cell::formula(30.0, "=B5*0.2"));
     let call = capture(&mut g, Some([4, 1, 4, 1]), 1, true, SortOptions::default())
-        .expect("row below filter sorts");
+        .or_assert("row below filter sorts");
     let range = call.payload.range();
     assert!(range[0] == 4 && range[2] == 4, "stays on row 5: {range:?}");
     assert!(range[1] == 0 && range[3] == 2, "keeps record columns: {range:?}");
@@ -89,7 +90,7 @@ fn unrelated_selections_cannot_move_sort_anchor() {
     for (name, selection) in cases {
         let mut g = grid(Vec::new());
         let call = capture(&mut g, selection, 1, true, SortOptions::default())
-            .unwrap_or_else(|| panic!("{name} still sorts invoice table"));
+            .unwrap_or_else(|| { assert!(false, "{name} still sorts invoice table"); loop {} });
         assert_eq!(
             call.payload.range(),
             [1, 0, 3, 2],
@@ -130,14 +131,14 @@ fn menu_offers_cancel_ascending_and_warned_partial_sort() {
     assert!(cancel_calls.is_empty(), "Cancel sends no sort request");
 
     let call = capture(&mut g, Some([1, 1, 1, 1]), 1, true, SortOptions::default())
-        .expect("ascending menu choice sends one request");
+        .or_assert("ascending menu choice sends one request");
     assert_eq!(call.payload.range(), [1, 0, 3, 2], "menu sorts A2:C4");
 
     let mut g = grid(Vec::new());
     g.selection = normalized_selection(Some([1, 1, 3, 1]));
     let menu = menu_for(&g, 1);
     assert_eq!(menu.label, "Sort range: A2:C4");
-    let warning = menu.warning.expect("partial selection warns");
+    let warning = menu.warning.or_assert("partial selection warns");
     assert!(warning.contains("Only the selected rows will move"));
     let partial = menu
         .buttons
@@ -150,7 +151,7 @@ fn menu_offers_cancel_ascending_and_warned_partial_sort() {
         allow_partial: true,
     };
     let call = capture(&mut g, Some([1, 1, 3, 1]), 1, true, options)
-        .expect("warned selection-only sends one request");
+        .or_assert("warned selection-only sends one request");
     assert_eq!(call.payload.range(), [1, 1, 3, 1], "sends exactly B2:B4");
 }
 
@@ -158,7 +159,7 @@ fn menu_offers_cancel_ascending_and_warned_partial_sort() {
 fn sorted_rows_keep_record_tuple_and_leave_header_and_f9_sentinel() {
     let mut g = grid(Vec::new());
     let call = capture(&mut g, Some([1, 1, 1, 1]), 1, true, SortOptions::default())
-        .expect("sort request");
+        .or_assert("sort request");
     let payload = call.payload;
     let cells = invoice_cells();
     let sorted = sort_records(&cells, &payload);

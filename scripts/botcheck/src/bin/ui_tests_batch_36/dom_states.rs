@@ -301,12 +301,11 @@ pub fn single_block(host: &Node) -> &Node {
 
 pub fn title_of(host: &Node) -> String {
     let block = single_block(host);
-    block
-        .find_class("empty-state-title")
-        .expect("shared state block has no .empty-state-title")
-        .text
-        .trim()
-        .to_string()
+    let Some(title) = block.find_class("empty-state-title") else {
+        assert!(false, "shared state block has no .empty-state-title");
+        return String::new();
+    };
+    title.text.trim().to_string()
 }
 
 pub fn expect_loading(host: &Node) {
@@ -340,9 +339,10 @@ pub fn expect_filtered(host: &Node, expected_title: &str) -> String {
     assert_eq!(block.attr("aria-live"), Some("polite"));
     assert_eq!(host.attr("aria-busy"), None);
     assert_eq!(title_of(host), expected_title);
-    let action = block
-        .find_class("empty-state-action")
-        .expect("filtered block offers no way out of the filter");
+    let Some(action) = block.find_class("empty-state-action") else {
+        assert!(false, "filtered block offers no way out of the filter");
+        return String::new();
+    };
     assert_eq!(action.text.trim(), "Clear filters");
     action.text.trim().to_string()
 }
@@ -354,9 +354,10 @@ pub fn expect_denied(host: &Node, expected_title: &str) -> String {
     assert_eq!(block.attr("aria-live"), Some("assertive"));
     assert_eq!(host.attr("aria-busy"), None);
     assert_eq!(title_of(host), expected_title);
-    let retry = block
-        .find_class("empty-state-action")
-        .expect("denied block has no retry control");
+    let Some(retry) = block.find_class("empty-state-action") else {
+        assert!(false, "denied block has no retry control");
+        return String::new();
+    };
     assert_eq!(retry.text.trim(), "Try again");
     retry.text.trim().to_string()
 }

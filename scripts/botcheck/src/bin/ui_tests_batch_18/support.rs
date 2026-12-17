@@ -6,6 +6,16 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub fn compiled_regex(pattern: &str, label: &str) -> Regex {
+    match Regex::new(pattern) {
+        Ok(regex) => regex,
+        Err(error) => {
+            assert!(false, "{label}: invalid regex {pattern}: {error}");
+            Regex::new("a^").unwrap_or_else(|_| loop {})
+        }
+    }
+}
+
 pub fn repo_root() -> PathBuf {
     if let Ok(root) = env::var("GB_ROOT") {
         if !root.is_empty() {
@@ -17,18 +27,27 @@ pub fn repo_root() -> PathBuf {
 
 pub fn load(relative: &str) -> String {
     let path = repo_root().join(relative);
-    fs::read_to_string(&path).unwrap_or_else(|error| {
-        panic!("could not read {}: {error}", path.display())
-    })
+    match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) => {
+            assert!(false, "could not read {}: {error}", path.display());
+            String::new()
+        }
+    }
 }
 
 pub fn list_dir(relative: &str) -> Vec<String> {
     let path = repo_root().join(relative);
-    let mut names: Vec<String> = fs::read_dir(&path)
-        .unwrap_or_else(|error| panic!("could not list {}: {error}", path.display()))
-        .filter_map(|entry| entry.ok())
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .collect();
+    let mut names: Vec<String> = match fs::read_dir(&path) {
+        Ok(entries) => entries
+            .filter_map(|entry| entry.ok())
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect(),
+        Err(error) => {
+            assert!(false, "could not list {}: {error}", path.display());
+            Vec::new()
+        }
+    };
     names.sort();
     names
 }
@@ -56,9 +75,9 @@ pub fn encode_uri_component(input: &str) -> String {
 }
 
 pub fn css_declarations(css: &str, selector: &str) -> String {
-    let comments = Regex::new(r"(?s)/\*.*?\*/").expect("comment regex");
+    let comments = compiled_regex(r"(?s)/\*.*?\*/", "comment regex");
     let source = comments.replace_all(css, "");
-    let rule = Regex::new(r"(?s)([^{}]+)\{([^{}]*)\}").expect("rule regex");
+    let rule = compiled_regex(r"(?s)([^{}]+)\{([^{}]*)\}", "rule regex");
     let mut found = Vec::new();
     for capture in rule.captures_iter(&source) {
         let selectors: Vec<&str> = capture[1].split(',').map(str::trim).collect();
@@ -71,7 +90,7 @@ pub fn css_declarations(css: &str, selector: &str) -> String {
 
 pub fn css_declarations_first(css: &str, selector: &str) -> String {
     let pattern = format!(r"{}\s*\{{([^}}]*)\}}", regex::escape(selector));
-    let regex = Regex::new(&pattern).expect("selector regex");
+    let regex = compiled_regex(&pattern, "selector regex");
     match regex.captures(css) {
         Some(capture) => capture[1]
             .split_whitespace()
@@ -94,16 +113,18 @@ fn unescape_js_single(value: &str) -> String {
 
 /// Extracts the single-quoted HTML lines of `var rail = [...]` / `var guide = [...]`.
 pub fn extract_js_array(source: &str, marker: &str) -> String {
-    let start = source
-        .find(marker)
-        .unwrap_or_else(|| panic!("layout marker missing: {marker}"))
-        + marker.len();
+    let Some(marker_at) = source.find(marker) else {
+        assert!(false, "layout marker missing: {marker}");
+        return String::new();
+    };
+    let start = marker_at + marker.len();
     let rest = &source[start..];
-    let end = rest
-        .find("].join(")
-        .unwrap_or_else(|| panic!("layout array terminator missing after {marker}"));
+    let Some(end) = rest.find("].join(") else {
+        assert!(false, "layout array terminator missing after {marker}");
+        return String::new();
+    };
     let body = &rest[..end];
-    let line = Regex::new(r"(?m)^\s*'((?:\\.|[^'])*)',?\s*$").expect("js string line");
+    let line = compiled_regex(r"(?m)^\s*'((?:\\.|[^'])*)',?\s*$", "js string line");
     let parts: Vec<String> = line
         .captures_iter(body)
         .map(|capture| unescape_js_single(&capture[1]))
@@ -173,10 +194,10 @@ fn decode_attr(value: &str) -> String {
 }
 
 fn parse_attrs(raw: &str) -> BTreeMap<String, String> {
-    let regex = Regex::new(
+    let regex = compiled_regex(
         r#"([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?"#,
-    )
-    .expect("attribute regex");
+        "attribute regex",
+    );
     let mut attrs = BTreeMap::new();
     for capture in regex.captures_iter(raw) {
         let name = capture[1].to_ascii_lowercase();

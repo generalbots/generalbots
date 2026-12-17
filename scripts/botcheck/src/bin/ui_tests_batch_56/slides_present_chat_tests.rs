@@ -104,7 +104,7 @@ fn long_slide_body_is_clipped_with_visible_ellipsis() {
     fixture.has_chip = true;
     fixture.set_body_text(&"x".repeat(400));
     assert_eq!(fixture.open(false), true);
-    let payload = fixture.delivered.last().cloned().expect("payload");
+    let payload = fixture.delivered.last().cloned().unwrap_or_else(|| { assert!(false, "payload"); unreachable!() });
     assert!(payload.context.chars().count() <= 240);
     assert!(payload.context.ends_with('…'));
 }
@@ -146,7 +146,7 @@ fn notes_are_requested_for_resolved_slide_and_staged_after_review() {
     assert!(url.contains("slide_id=2"));
     assert!(url.contains("revision=rev-7"));
     fixture.flush();
-    let panel = fixture.notes_panel.clone().expect("review panel");
+    let panel = fixture.notes_panel.clone().unwrap_or_else(|| { assert!(false, "review panel"); unreachable!() });
     assert!(panel.body.contains("Pause before the chart."));
     assert_eq!(fixture.add_notes(), true);
     assert!(fixture.input.contains("Pause before the chart."));
@@ -165,7 +165,7 @@ fn notes_payload_carries_notes_and_source_key() {
     assert_eq!(fixture.open(true), true);
     fixture.flush();
     assert_eq!(fixture.add_notes(), true);
-    let payload = fixture.delivered.last().cloned().expect("payload");
+    let payload = fixture.delivered.last().cloned().unwrap_or_else(|| { assert!(false, "payload"); unreachable!() });
     assert_eq!(payload.notes.as_deref(), Some("Pause before the chart."));
     assert!(payload
         .notes_key

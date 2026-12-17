@@ -170,8 +170,8 @@ fn decode(text: &str) -> String {
     let mut replaced = String::new();
     let mut last = 0usize;
     for item in numeric.captures_iter(&out) {
-        let whole = item.get(0).expect("whole");
-        let digits = item.get(1).expect("digits");
+        let whole = item.get(0).unwrap_or_else(|| { assert!(false, "whole"); unreachable!() });
+        let digits = item.get(1).unwrap_or_else(|| { assert!(false, "digits"); unreachable!() });
         replaced.push_str(&out[last..whole.start()]);
         if let Ok(code) = digits.as_str().parse::<u32>() {
             if code > 0 && code < 1_114_112 {

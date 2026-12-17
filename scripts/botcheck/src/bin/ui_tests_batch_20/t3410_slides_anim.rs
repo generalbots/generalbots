@@ -76,14 +76,14 @@ fn issue_3410_hydrate_undo_redo_and_persist() {
             "transition_config": {"transition_type": "push", "duration": 600, "direction": "left", "advance_on_click": true}
         }]
     }));
-    let slide = match anim.slides.get("0") {
-        Some(value) => value,
-        None => panic!("slide 0 hydrated"),
+    let Some(slide) = anim.slides.get("0") else {
+        assert!(false, "slide 0 hydrated");
+        return;
     };
     check(slide.effects.len() == 1 && slide.effects[0].effect == "wipe", "hydrate restores the ordered effect list");
-    let transition = match &slide.transition {
-        Some(value) => value,
-        None => panic!("slide transition hydrated"),
+    let Some(transition) = &slide.transition else {
+        assert!(false, "slide transition hydrated");
+        return;
     };
     check(transition.kind == "push" && transition.duration == 600.0, "hydrate restores transition timing");
 
@@ -99,9 +99,9 @@ fn issue_3410_hydrate_undo_redo_and_persist() {
             request.url == "/api/slides/element/update"
                 && request.body.get("action").and_then(Value::as_str) == Some("set_animations")
         });
-    let request = match request {
-        Some(value) => value,
-        None => panic!("persisting effects posts the deck element update"),
+    let Some(request) = request else {
+        assert!(false, "persisting effects posts the deck element update");
+        return;
     };
     check(request.body["presentation_id"] == json!("deck1"), "the deck id is part of the save");
     check(request.body["element_id"] == json!("el1"), "the animation is attached to its element");
@@ -130,9 +130,9 @@ fn issue_3410_export_discloses_animation_omission() {
         },
     );
     let with_effects = run_export(&with_slides);
-    let disclosure = match with_effects.first() {
-        Some(value) => value,
-        None => panic!("an export disclosure was emitted"),
+    let Some(disclosure) = with_effects.first() else {
+        assert!(false, "an export disclosure was emitted");
+        return;
     };
     check(disclosure.kind == "toast" && disclosure.level.as_deref() == Some("warn"),
         "an animated deck warns before the export download");

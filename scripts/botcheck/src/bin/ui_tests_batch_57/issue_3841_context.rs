@@ -63,7 +63,7 @@ fn snapshot_carries_workbook_worksheet_selection_formula_and_refreshes_edits() {
     assert_eq!(selection_range(&request.parameters), Some("B2".to_string()), "request carries selection.range B2");
     let selection = match request.parameters.get("selection") {
         Some(selection) => selection,
-        None => panic!("selection missing"),
+        None => { assert!(false, "selection missing"); unreachable!() },
     };
     assert_eq!(selection.get("sheet_id").and_then(Value::as_str), Some("s1"), "selection scoped to workbook");
     assert_eq!(selection.get("worksheet_index"), Some(&json!(1)), "selection scoped to worksheet 1");
@@ -147,7 +147,7 @@ fn range_picker_updates_typed_ranges_guards_duplicates_and_cancel_restores() {
     assert!(env.click_change(first), "Alterar intervalo opens range picker");
     let picker = match env.windows[first].picker.as_ref() {
         Some(picker) => picker,
-        None => panic!("picker missing"),
+        None => { assert!(false, "picker missing"); unreachable!() },
     };
     assert!(picker.hint.to_lowercase().contains("select the cells"), "picker asks for cells");
     assert_eq!(picker.input, "B2", "picker starts from current AI target");
@@ -163,7 +163,7 @@ fn range_picker_updates_typed_ranges_guards_duplicates_and_cancel_restores() {
     });
     let picker = match env.windows[first].picker.as_ref() {
         Some(picker) => picker,
-        None => panic!("picker missing after select"),
+        None => { assert!(false, "picker missing after select"); unreachable!() },
     };
     assert_eq!(picker.state, "picked", "picker reports picked range");
     assert!(picker.hint.to_lowercase().contains("ai target updated to a1:b2"), "picker confirms new target");
@@ -196,14 +196,14 @@ fn range_picker_updates_typed_ranges_guards_duplicates_and_cancel_restores() {
     assert!(env.click_change(first), "reopening picker succeeds");
     let picker = match env.windows[first].picker.as_ref() {
         Some(picker) => picker,
-        None => panic!("picker missing on reopen"),
+        None => { assert!(false, "picker missing on reopen"); unreachable!() },
     };
     assert!(picker.hint.to_lowercase().contains("select the cells"), "reopening asks for cells again");
     env.set_picker_input(first, "not-a-range");
     env.press_enter(first);
     let picker = match env.windows[first].picker.as_ref() {
         Some(picker) => picker,
-        None => panic!("picker should stay open for invalid range"),
+        None => { assert!(false, "picker should stay open for invalid range"); unreachable!() },
     };
     assert_eq!(picker.state, "invalid", "invalid range keeps picker open");
     assert!(picker.hint.to_lowercase().contains("valid range"), "invalid range gives guidance");

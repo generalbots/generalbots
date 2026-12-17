@@ -25,7 +25,7 @@ fn completed_paragraph_keeps_identity_and_selection_across_appended_chunks() {
     view.update("Alpha beta.\n\nNext", "");
     let first = match view.paragraphs().first() {
         Some(node) => node.clone(),
-        None => panic!("first paragraph not rendered"),
+        None => { assert!(false, "first paragraph not rendered"); unreachable!() },
     };
     view.select(first.clone());
     assert_eq!(view.selected(), "Alpha beta.", "selection starts on completed paragraph");
@@ -53,7 +53,7 @@ fn selection_survives_later_paragraphs_and_lists() {
     assert_eq!(view.selected(), "Alpha beta.", "selection survives appended list");
     let list = match view.query_tag("UL") {
         Some(node) => node,
-        None => panic!("list missing"),
+        None => { assert!(false, "list missing"); unreachable!() },
     };
     assert_eq!(descendants(&list, "LI").len(), 2, "list appended once");
 
@@ -71,22 +71,22 @@ fn completed_list_item_keeps_identity_and_selection_while_list_grows() {
     view.update("Alpha beta.\n\n- one", "");
     let first_item = match view.query_tag("LI") {
         Some(node) => node,
-        None => panic!("first list item not rendered"),
+        None => { assert!(false, "first list item not rendered"); unreachable!() },
     };
     let list = match view.query_tag("UL") {
         Some(node) => node,
-        None => panic!("list missing"),
+        None => { assert!(false, "list missing"); unreachable!() },
     };
     view.select(first_item.clone());
     view.update("Alpha beta.\n\n- one\n- two", "");
     let updated_list = match view.query_tag("UL") {
         Some(node) => node,
-        None => panic!("list missing after update"),
+        None => { assert!(false, "list missing after update"); unreachable!() },
     };
     assert!(Rc::ptr_eq(&updated_list, &list), "list element stays mounted");
     let updated_item = match view.query_tag("LI") {
         Some(node) => node,
-        None => panic!("first item missing after update"),
+        None => { assert!(false, "first item missing after update"); unreachable!() },
     };
     assert!(Rc::ptr_eq(&updated_item, &first_item), "completed item keeps its node");
     assert_eq!(text_content(&first_item), "one", "completed item text unchanged");
@@ -100,17 +100,17 @@ fn completed_code_block_is_not_rerendered_when_paragraph_appended() {
     view.update("Alpha beta.\n\n```js\nconst x = 1;\n```", "");
     let first = match view.paragraphs().first() {
         Some(node) => node.clone(),
-        None => panic!("paragraph missing"),
+        None => { assert!(false, "paragraph missing"); unreachable!() },
     };
     let pre = match view.query_tag("PRE") {
         Some(node) => node,
-        None => panic!("code block not rendered"),
+        None => { assert!(false, "code block not rendered"); unreachable!() },
     };
     view.select(first.clone());
     view.update("Alpha beta.\n\n```js\nconst x = 1;\n```\n\nAfter code.", "");
     let updated_pre = match view.query_tag("PRE") {
         Some(node) => node,
-        None => panic!("code block missing after update"),
+        None => { assert!(false, "code block missing after update"); unreachable!() },
     };
     assert!(Rc::ptr_eq(&updated_pre, &pre), "code block identity preserved");
     assert!(view.is_connected(&pre), "code block stays mounted");
@@ -123,7 +123,7 @@ fn growing_reasoning_replaces_only_the_thinking_prefix() {
     view.update("Alpha beta.\n\nNext sentence.", "");
     let first = match view.paragraphs().first() {
         Some(node) => node.clone(),
-        None => panic!("paragraph missing"),
+        None => { assert!(false, "paragraph missing"); unreachable!() },
     };
     view.select(first.clone());
     view.update("Alpha beta.\n\nNext sentence.", "step");

@@ -322,9 +322,9 @@ fn loaded_milestone_stages_scoped_unsent_chat_draft() {
     assert!(panel.fetches.is_empty());
     assert_eq!(panel.project_status, status_before);
     assert_eq!(panel.tasks, before_tasks);
-    let feedback = panel.feedback.clone().expect("feedback");
+    let feedback = panel.feedback.clone().unwrap_or_else(|| { assert!(false, "feedback"); unreachable!() });
     assert!(feedback.text.contains("Nothing is sent"));
-    let handoff = panel.handoff.clone().expect("handoff args");
+    let handoff = panel.handoff.clone().unwrap_or_else(|| { assert!(false, "handoff args"); unreachable!() });
     assert_eq!(handoff.source, "project");
     assert!(handoff.context.contains("Project Beta · milestone Launch"));
     assert!(handoff.question.contains("Summarize the blockers"));
@@ -359,7 +359,7 @@ fn project_without_milestone_shows_explicit_error_and_leaves_chat_alone() {
     );
     panel.render();
     panel.click_blockers_chat();
-    let feedback = panel.feedback.clone().expect("inline feedback");
+    let feedback = panel.feedback.clone().unwrap_or_else(|| { assert!(false, "inline feedback"); unreachable!() });
     assert!(feedback.text.contains("Select a milestone"));
     assert_eq!(feedback.tone, "error");
     assert_eq!(panel.input, "");
@@ -388,7 +388,7 @@ fn switching_project_invalidates_rendered_milestone_selection() {
     panel.render();
     panel.open_project("p2", "Beta", "active", blocked_tasks());
     panel.click_blockers_chat();
-    let feedback = panel.feedback.clone().expect("inline feedback");
+    let feedback = panel.feedback.clone().unwrap_or_else(|| { assert!(false, "inline feedback"); unreachable!() });
     assert!(feedback.text.contains("Select the milestone again"));
     assert_eq!(feedback.tone, "error");
     assert_eq!(panel.input, "");

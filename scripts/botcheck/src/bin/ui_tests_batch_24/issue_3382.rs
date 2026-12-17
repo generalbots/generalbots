@@ -1,6 +1,5 @@
-use super::common::{find_root, must_all, read_repo};
+use super::common::{compile_regex, find_root, must_all, read_repo};
 use super::issue_3382_sim::{app_packs, modules, row_id, run_id};
-use regex::Regex;
 use std::collections::HashMap;
 
 #[test]
@@ -99,10 +98,13 @@ fn inventory_names_every_app_and_blocks_every_outbound_surface() {
         assert!(packs.iter().any(|p| p.app == app), "inventory includes {app}");
     }
     for app in ["mail", "campaigns", "automations", "store"] {
-        let pack = packs
-            .iter()
-            .find(|p| p.app == app)
-            .unwrap_or_else(|| panic!("{app} is inventoried"));
+        let pack = match packs.iter().find(|p| p.app == app) {
+            Some(pack) => pack,
+            None => {
+                assert!(false, "{app} is inventoried");
+                continue;
+            }
+        };
         assert_eq!(pack.status, "Blocked", "{app} is blocked");
         assert_eq!(pack.module, "", "{app} has no module");
     }
@@ -124,7 +126,7 @@ fn supported_packs_map_back_to_modules_and_unsupported_do_not() {
     );
     let mods = modules(&inventory);
     let packs = app_packs(&inventory);
-    let table_re = Regex::new(r"^[a-z0-9_]+$").expect("table regex");
+    let table_re = compile_regex(r"^[a-z0-9_]+$");
     let mut owners: HashMap<String, String> = HashMap::new();
     for module in &mods {
         assert!(!module.name.is_empty());
@@ -135,10 +137,13 @@ fn supported_packs_map_back_to_modules_and_unsupported_do_not() {
             assert!(owners.insert(table.clone(), module.name.clone()).is_none());
         }
         for app in &module.apps {
-            let pack = packs
-                .iter()
-                .find(|p| p.app == *app)
-                .unwrap_or_else(|| panic!("{} names inventoried app {app}", module.name));
+            let pack = match packs.iter().find(|p| p.app == *app) {
+                Some(pack) => pack,
+                None => {
+                    assert!(false, "{} names inventoried app {app}", module.name);
+                    continue;
+                }
+            };
             assert_eq!(pack.module, module.name);
             assert_eq!(pack.status, "Supported", "{app} is supported");
         }
@@ -150,14 +155,20 @@ fn supported_packs_map_back_to_modules_and_unsupported_do_not() {
             pack.app
         );
     }
-    let pos = mods
-        .iter()
-        .find(|m| m.name == "pos")
-        .expect("pos module");
-    let products = mods
-        .iter()
-        .find(|m| m.name == "products")
-        .expect("products module");
+    let pos = match mods.iter().find(|m| m.name == "pos") {
+        Some(module) => module,
+        None => {
+            assert!(false, "pos module");
+            return;
+        }
+    };
+    let products = match mods.iter().find(|m| m.name == "products") {
+        Some(module) => module,
+        None => {
+            assert!(false, "products module");
+            return;
+        }
+    };
     assert!(pos.apps.contains(&"pos".to_string()));
     assert!(pos.tables.contains(&"pos_products".to_string()));
     assert!(pos.tables.contains(&"pos_orders".to_string()));
@@ -169,8 +180,7 @@ fn supported_packs_map_back_to_modules_and_unsupported_do_not() {
 fn pos_pack_includes_products_prices_stock_customers_orders_and_return() {
     let root = find_root();
     let seed = read_repo(&root, "botserver/crates/botsampledata/src/branch/seed.rs");
-    assert!(Regex::new(r#""latte",\s*"LATTE",\s*"Sample Latte",\s*4\.50_f64,\s*40_i64"#)
-        .expect("regex")
+    assert!(compile_regex(r#""latte",\s*"LATTE",\s*"Sample Latte",\s*4\.50_f64,\s*40_i64"#)
         .is_match(&seed));
     assert!(seed.contains("\"croissant\"") && seed.contains("\"beans\""));
     assert!(seed.contains("sample-cash"));
@@ -187,8 +197,7 @@ fn pos_pack_includes_products_prices_stock_customers_orders_and_return() {
         ],
         "seed inserts",
     );
-    assert!(Regex::new(r#""customer-1",\s*"Ana""#)
-        .expect("regex")
+    assert!(compile_regex(r#""customer-1",\s*"Ana""#)
         .is_match(&seed));
 }
 
@@ -201,7 +210,7 @@ fn every_seed_insert_is_idempotent_and_registered_in_ledger() {
         &root,
         "botserver/migrations/6.9.42-sample-data-registry/up.sql",
     );
-    let re = Regex::new(r#""INSERT INTO (\w+)[\s\S]*?""#).expect("insert regex");
+    let re = compile_regex(r#""INSERT INTO (\w+)[\s\S]*?""#);
     let inserts = re.captures_iter(&seed).collect::<Vec<_>>();
     assert_eq!(inserts.len(), 14, "all seed inserts are accounted for");
     for caps in &inserts {
@@ -242,10 +251,9 @@ fn disable_removes_only_branch_rows_and_reports_conflicts() {
     let root = find_root();
     let store = read_repo(&root, "botserver/crates/botsampledata/src/branch/store.rs");
     let cli = read_repo(&root, "botserver/crates/botsampledata/src/branch/cli.rs");
-    let select_re = Regex::new(
+    let select_re = compile_regex(
         r"sample_data_objects[\s\S]{0,160}WHERE marker = \$1 AND branch_id = \$2",
-    )
-    .expect("select regex");
+    );
     assert!(select_re.is_match(&store));
     must_all(
         &store,
@@ -264,8 +272,7 @@ fn disable_removes_only_branch_rows_and_reports_conflicts() {
         ],
         "sample data cleanup",
     );
-    let referenced = Regex::new(r#"skipped\.push\(format!\([\s\S]{0,90}"referenced:"#)
-        .expect("referenced regex");
+    let referenced = compile_regex(r#"skipped\.push\(format!\([\s\S]{0,90}"referenced:"#);
     assert!(referenced.is_match(&store));
     assert!(cli.contains("--force"));
     assert_eq!(store.matches("DELETE FROM").count(), 2);

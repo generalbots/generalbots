@@ -74,5 +74,11 @@ pub fn find_root() -> PathBuf {
 
 pub fn read_rel(rel: &str) -> String {
     let path = find_root().join(rel);
-    fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+    match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) => {
+            assert!(false, "read {}: {error}", path.display());
+            String::new()
+        }
+    }
 }

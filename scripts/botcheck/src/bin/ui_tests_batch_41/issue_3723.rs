@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::issue_3723_model::{
     apply_identity, clear_all, current_scope, now_ms, DocsTab, DraftTab, MemoryStorage, A,
     A_OTHER_BRANCH, B, DOC_ID, DRAFT_KEY,
@@ -23,7 +24,7 @@ fn original_editor_recovers_draft_and_metadata_after_restart() {
         "user A stores an offline draft"
     );
     let stored: Value =
-        serde_json::from_str(&local.get(DRAFT_KEY).expect("stored draft")).expect("draft JSON");
+        serde_json::from_str(&local.get(DRAFT_KEY).or_assert("stored draft")).or_assert("draft JSON");
     assert_eq!(stored["v"], json!(2), "record carries schema version 2");
     assert_eq!(stored["s"], json!("o1|b1|u1"), "record carries full identity scope");
     assert!(
@@ -33,7 +34,7 @@ fn original_editor_recovers_draft_and_metadata_after_restart() {
     assert_eq!(stored["title"], json!("Renamed offline"), "pending rename travels with body");
 
     let mut restarted = DraftTab::load_tab(&mut local, &mut session, Some(&A), true, None);
-    let draft = restarted.load(&mut local, "docs:doc-3723").expect("recovered draft");
+    let draft = restarted.load(&mut local, "docs:doc-3723").or_assert("recovered draft");
     assert_eq!(draft["c"], json!("<p>Offline edit</p>"), "recovered body");
     assert_eq!(draft["title"], json!("Renamed offline"), "recovered rename");
     let (state, _) = restarted.load_state(&mut local, "docs:doc-3723");
@@ -67,7 +68,7 @@ fn second_user_after_sign_out_is_isolated_both_directions() {
     assert!(user_b.load(&mut local, "docs:doc-3723").is_none(), "B reads nothing after A signs out");
     assert_eq!(user_b.load_state(&mut local, "docs:doc-3723").0, "missing");
     assert!(user_b.save(&mut local, "docs:doc-3723", "<p>B body</p>", None));
-    let stored: Value = serde_json::from_str(&local.get(DRAFT_KEY).expect("B draft")).expect("json");
+    let stored: Value = serde_json::from_str(&local.get(DRAFT_KEY).or_assert("B draft")).or_assert("json");
     assert_eq!(stored["s"], json!("o1|b1|u2"), "B draft scoped to B");
     assert!(user_a.load(&mut local, "docs:doc-3723").is_none(), "A cannot read B draft");
     assert_eq!(user_a.load_state(&mut local, "docs:doc-3723").0, "other-user");
@@ -174,7 +175,7 @@ fn previous_version_scoped_record_still_recovers() {
     let mut local = MemoryStorage::new(&[("gb-offline-draft:docs:v1", record.as_str())]);
     let mut session = MemoryStorage::default();
     let mut tab = DraftTab::load_tab(&mut local, &mut session, Some(&A), true, None);
-    let draft = tab.load(&mut local, "docs:v1").expect("v1 scoped record recovers");
+    let draft = tab.load(&mut local, "docs:v1").or_assert("v1 scoped record recovers");
     assert_eq!(draft["c"], json!("<p>v1 body</p>"));
 }
 

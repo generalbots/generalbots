@@ -2,8 +2,7 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::batch::{read_repo, LOCALES};
-    use regex::Regex;
+    use crate::batch::{compile_regex, read_repo, LOCALES};
 
     #[test]
     fn send_email_action_contract() {
@@ -27,8 +26,7 @@ mod tests {
         assert!(mail.contains("saveDraft"));
         assert!(mail.contains("mail-record-draft-ready"));
         assert!(mail.contains("mail-record-draft-waiting"));
-        assert!(!Regex::new(r"requestSubmit|\.submit\(")
-            .expect("valid regex")
+        assert!(!compile_regex(r"requestSubmit|\.submit\(")
             .is_match(&mail));
 
         let integrations = [

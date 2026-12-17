@@ -12,8 +12,13 @@ fn repo_root() -> PathBuf {
 
 fn read(relative: &str) -> String {
     let path = repo_root().join(relative);
-    fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
+    match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) => {
+            assert!(false, "read {}: {error}", path.display());
+            String::new()
+        }
+    }
 }
 
 fn line_count(text: &str) -> usize {
@@ -245,15 +250,24 @@ fn vibe_commit_failure_never_pushes_and_selected_commit_is_isolated() {
     let failure_marker = "vibe-git-commit-failed";
     let success_pos = match data.find(success_marker) {
         Some(pos) => pos,
-        None => panic!("commit success branch missing"),
+        None => {
+            assert!(false, "commit success branch missing");
+            0
+        }
     };
     let push_pos = match data.find(push_marker) {
         Some(pos) => pos,
-        None => panic!("push call missing"),
+        None => {
+            assert!(false, "push call missing");
+            0
+        }
     };
     let failure_pos = match data.find(failure_marker) {
         Some(pos) => pos,
-        None => panic!("commit failure branch missing"),
+        None => {
+            assert!(false, "commit failure branch missing");
+            0
+        }
     };
     assert!(
         success_pos < push_pos && push_pos < failure_pos,

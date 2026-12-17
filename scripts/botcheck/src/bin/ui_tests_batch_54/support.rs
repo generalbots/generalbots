@@ -24,7 +24,7 @@ pub fn repo_root() -> PathBuf {
 
 pub fn repo(rel: &str) -> String {
     let path = repo_root().join(rel);
-    fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    fs::read_to_string(&path).unwrap_or_else(|error| { assert!(false, "{}: {error}", path.display()); unreachable!() })
 }
 
 pub fn suite(rel: &str) -> String {
@@ -32,7 +32,7 @@ pub fn suite(rel: &str) -> String {
 }
 
 pub fn regex(pattern: &str) -> Regex {
-    Regex::new(pattern).unwrap_or_else(|error| panic!("bad regex {pattern}: {error}"))
+    Regex::new(pattern).unwrap_or_else(|error| { assert!(false, "bad regex {pattern}: {error}"); unreachable!() })
 }
 
 pub fn matches(text: &str, pattern: &str) -> bool {

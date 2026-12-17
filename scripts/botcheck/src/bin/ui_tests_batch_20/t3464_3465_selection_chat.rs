@@ -11,9 +11,9 @@ fn issue_3464_selection_contract_and_prefill() {
         kind: Some(" event ".to_string()),
         title: Some("  Week   planning ".to_string()),
     });
-    let normalized = match first {
-        Some(value) => value,
-        None => panic!("calendar selection normalizes"),
+    let Some(normalized) = first else {
+        assert!(false, "calendar selection normalizes");
+        return;
     };
     check(
         normalized
@@ -42,31 +42,33 @@ fn issue_3464_selection_contract_and_prefill() {
     );
 
     let mut shell = Shell::new();
-    let first_sel = shell
-        .set(
-            &SelectionInput {
-                app: Some("calendar".to_string()),
-                id: Some("42".to_string()),
-                kind: Some("event".to_string()),
-                title: Some("Week planning".to_string()),
-            },
-            true,
-        )
-        .unwrap_or_else(|| panic!("selection set"));
+    let Some(first_sel) = shell.set(
+        &SelectionInput {
+            app: Some("calendar".to_string()),
+            id: Some("42".to_string()),
+            kind: Some("event".to_string()),
+            title: Some("Week planning".to_string()),
+        },
+        true,
+    ) else {
+        assert!(false, "selection set");
+        return;
+    };
     check(first_sel.title == "Week planning", "set returns the normalized selection");
     check(shell.snapshot() == Some(first_sel.clone()), "snapshot exposes the wire contract");
     check(shell.snapshot().map(|sel| sel.id) == Some("42".to_string()), "active selection readable");
     check(shell.storage_writes == 0, "no name, id or title is written to storage");
     check(shell.pill_visible, "the pill is the shell affordance");
 
-    let handed = shell
-        .handoff(&SelectionInput {
-            app: Some("billing".to_string()),
-            id: Some("inv-7".to_string()),
-            kind: Some("invoice".to_string()),
-            title: Some("Invoice 7".to_string()),
-        })
-        .unwrap_or_else(|| panic!("handoff returns selection"));
+    let Some(handed) = shell.handoff(&SelectionInput {
+        app: Some("billing".to_string()),
+        id: Some("inv-7".to_string()),
+        kind: Some("invoice".to_string()),
+        title: Some("Invoice 7".to_string()),
+    }) else {
+        assert!(false, "handoff returns selection");
+        return;
+    };
     check(handed.id == "inv-7", "the handoff keeps the selection");
     check(shell.opened_windows == 1, "the handoff opens Chat in a window");
     check(shell.send_message_calls == 0, "the handoff never sends a message");
@@ -76,13 +78,15 @@ fn issue_3464_selection_contract_and_prefill() {
     check(line.contains("Week planning"), "the context line names the selection");
     let kept = replace_prefill("my draft", "", &line);
     check(kept == format!("{line}\nmy draft"), "the draft is kept below the context line");
-    let retro = normalize(&SelectionInput {
+    let Some(retro) = normalize(&SelectionInput {
         app: Some("calendar".to_string()),
         id: Some("43".to_string()),
         kind: Some("event".to_string()),
         title: Some("Retro".to_string()),
-    })
-    .unwrap_or_else(|| panic!("retro selection"));
+    }) else {
+        assert!(false, "retro selection");
+        return;
+    };
     let retro_line = prefill_line(&retro);
     let replaced = replace_prefill(&kept, &line, &retro_line);
     check(
@@ -160,9 +164,9 @@ fn issue_3465_chat_handoff_keeps_draft_and_replaces_context() {
         kind: Some("event".to_string()),
         title: Some("Review".to_string()),
     });
-    let chip = match &chat.chip {
-        Some(value) => value,
-        None => panic!("Chat shows its context chip"),
+    let Some(chip) = &chat.chip else {
+        assert!(false, "Chat shows its context chip");
+        return;
     };
     check(chip.id == "chatSelectionContext" && !chip.hidden, "Chat shows its context chip");
     check(chip.remove_class == "chat-selection-remove", "chip has a remove control");

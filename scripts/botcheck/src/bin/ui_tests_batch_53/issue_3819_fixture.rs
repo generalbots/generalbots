@@ -179,7 +179,7 @@ impl MoveWorld {
             rect,
         };
         self.menu = Some(menu);
-        self.menu.as_ref().expect("menu just rendered")
+        self.menu.as_ref().unwrap_or_else(|| { assert!(false, "menu just rendered"); unreachable!() })
     }
 
     pub fn move_to(&mut self, from: &str, to: &str, email: &str) {
@@ -190,7 +190,7 @@ impl MoveWorld {
             _ => 2,
         };
         assert!(
-            !self.menu.as_ref().expect("menu").options[target_index].disabled,
+            !self.menu.as_ref().unwrap_or_else(|| { assert!(false, "menu"); unreachable!() }).options[target_index].disabled,
             "destination option enabled"
         );
         if from != to {

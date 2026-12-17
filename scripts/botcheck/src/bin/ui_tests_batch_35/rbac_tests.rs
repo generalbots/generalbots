@@ -78,12 +78,18 @@ fn every_capability_verb_and_api_command_is_mapped_with_reason() {
         let app = policy.canonical_app(&raw_app);
         for verb in ops {
             let name = format!("{app}.{verb}");
-            let entry = mapping.commands.get(&name).unwrap_or_else(|| panic!("capability command mapped: {name}"));
+            let Some(entry) = mapping.commands.get(&name) else {
+                assert!(false, "capability command mapped: {name}");
+                return;
+            };
             assert!(known.contains(&entry.disposition.as_str()), "known disposition: {name}");
             assert!(!entry.reason.is_empty(), "reason present: {name}");
         }
         for name in api {
-            let entry = mapping.commands.get(&name).unwrap_or_else(|| panic!("api command mapped: {name}"));
+            let Some(entry) = mapping.commands.get(&name) else {
+                assert!(false, "api command mapped: {name}");
+                return;
+            };
             assert!(!entry.reason.is_empty(), "reason present: {name}");
         }
     }
@@ -101,7 +107,10 @@ fn each_app_exposes_eight_grant_operations_with_reasoned_verdict() {
         }
         assert_eq!(app.operations.len(), 8, "eight operations: {id}");
         for operation in OPERATIONS {
-            let rule = app.operations.get(*operation).unwrap_or_else(|| panic!("operation present: {id}.{operation}"));
+            let Some(rule) = app.operations.get(*operation) else {
+                assert!(false, "operation present: {id}.{operation}");
+                return;
+            };
             assert!(!rule.reason.is_empty(), "operation reason: {id}.{operation}");
             assert!(DISPOSITIONS.contains(&rule.disposition.as_str()), "known operation disposition: {id}.{operation}");
         }
@@ -131,11 +140,17 @@ fn host_only_surfaces_inherit_their_parent_grant() {
     let policy = Policy::load();
     let member = role_opts("user");
     let mapping = policy.mapping();
-    let minutes = mapping.apps.get("minutes").expect("minutes mapped");
+    let Some(minutes) = mapping.apps.get("minutes") else {
+        assert!(false, "minutes mapped");
+        return;
+    };
     assert_eq!(minutes.parent.as_deref(), Some("meet"));
     assert_eq!(minutes.disposition, "inherited");
     assert_eq!(policy.reason("minutes", &member), policy.reason("meet", &member));
-    let preview = mapping.apps.get("preview").expect("preview mapped");
+    let Some(preview) = mapping.apps.get("preview") else {
+        assert!(false, "preview mapped");
+        return;
+    };
     assert_eq!(preview.parent.as_deref(), Some("caller"));
     let mut out_terminal = signed_out_opts();
     out_terminal.caller_id = Some("terminal".to_string());
@@ -161,11 +176,17 @@ fn server_catalog_rules_win_over_the_local_fallback() {
     assert_eq!(denied.app, "docs");
     assert_eq!(denied.operation.as_deref(), Some("export"));
     assert!(denied.roles.iter().any(|role| role.as_str() == "admin"));
-    let catalog = member.catalog.as_ref().expect("catalog fixture");
+    let Some(catalog) = member.catalog.as_ref() else {
+        assert!(false, "catalog fixture");
+        return;
+    };
     let app = &catalog[0];
     assert_eq!(app.id.as_str(), "docs");
     let command = &app.commands[0];
-    let rule = command.access_policy.default_route_rule.as_ref().expect("route rule");
+    let Some(rule) = command.access_policy.default_route_rule.as_ref() else {
+        assert!(false, "route rule");
+        return;
+    };
     assert_eq!(rule.pattern.as_str(), "/api/docs/export/**");
     assert_eq!(rule.permission.as_str(), "");
     let mut admin = role_opts("admin");

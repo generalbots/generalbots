@@ -221,10 +221,10 @@ fn mail_thread_selection_static_contract_and_locales() {
     );
     let reply_at = html
         .find("05b_mail_reply.js")
-        .expect("mail page loads the reply module");
+        .unwrap_or_else(|| { assert!(false, "mail page loads the reply module"); unreachable!() });
     let reader_at = html
         .find("11_mail_reader.js")
-        .expect("mail page loads the reader");
+        .unwrap_or_else(|| { assert!(false, "mail page loads the reader"); unreachable!() });
     assert!(reply_at < reader_at, "selection module loads before the reader");
     require_locale_key("botlib/locales/{locale}/email.ftl", "mail-reply-target-required");
 }

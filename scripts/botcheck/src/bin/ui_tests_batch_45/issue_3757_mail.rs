@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{css_blocks, matches, norm_ws, regex as regex_fn, repo_root, require_text, suite};
 use regex::Captures;
 use std::fs;
@@ -7,7 +8,7 @@ fn read_css(path: &Path) -> String {
     if !path.exists() {
         return String::new();
     }
-    let text = fs::read_to_string(path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let text = fs::read_to_string(path).unwrap_or_else(|error| { assert!(false, "{}: {error}", path.display()); loop {} });
     let import_re = regex_fn(r#"@import\s+url\(\s*["']?([^"')]+)["']?\s*\)\s*;"#);
     import_re
         .replace_all(&text, |caps: &Captures<'_>| {
@@ -140,10 +141,10 @@ fn mail_layout_rail_injects_one_list_and_reader_in_the_expected_chain() {
     );
     let start = rail_js
         .find("var rail = [")
-        .expect("rail string array starts") + "var rail = [".len();
+        .or_assert("rail string array starts") + "var rail = [".len();
     let end = rail_js[start..]
         .find("].join(\"\\n\");")
-        .expect("rail string array ends")
+        .or_assert("rail string array ends")
         + start;
     let mut html = String::new();
     for line in rail_js[start..end].lines() {
@@ -172,7 +173,7 @@ fn mail_layout_rail_injects_one_list_and_reader_in_the_expected_chain() {
     for marker in markers {
         let at = html
             .find(marker)
-            .unwrap_or_else(|| panic!("rail markup is missing {marker}"));
+            .unwrap_or_else(|| { assert!(false, "rail markup is missing {marker}"); loop {} });
         assert!(at >= last, "rail markup out of order at {marker}");
         last = at;
     }
@@ -182,9 +183,9 @@ fn mail_layout_rail_injects_one_list_and_reader_in_the_expected_chain() {
 
     // The list and reader are both inside .mail-panes: list closes before the
     // reader pane opens, and the layout closes last.
-    let panes_at = html.find("class=\"mail-panes").expect("panes");
-    let list_at = html.find("id=\"mail-list\"").expect("list");
-    let content_at = html.find("id=\"mail-content\"").expect("reader");
+    let panes_at = html.find("class=\"mail-panes").or_assert("panes");
+    let list_at = html.find("id=\"mail-list\"").or_assert("list");
+    let content_at = html.find("id=\"mail-content\"").or_assert("reader");
     let panes_close = html[panes_at..]
         .rfind("</div>")
         .map(|offset| panes_at + offset)

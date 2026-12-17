@@ -87,7 +87,15 @@ pub fn scan_naming(root: &Path) -> NamingReport {
     let ui = root.join("botui/ui");
     let reference = match Regex::new(r#"(?:src|href)="(/[^"]+\.(?:js|css))(?:\?[^"]*)?""#) {
         Ok(re) => re,
-        Err(error) => panic!("invalid image reference regex: {error}"),
+        Err(error) => {
+            assert!(false, "invalid image reference regex: {error}");
+            return NamingReport {
+                rs_parts,
+                js_parts,
+                html_files: 0,
+                missing: Vec::new(),
+            };
+        }
     };
     let mut html_files = 0;
     let mut missing = Vec::new();

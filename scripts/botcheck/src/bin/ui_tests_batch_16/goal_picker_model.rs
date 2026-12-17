@@ -235,7 +235,10 @@ mod tests {
     fn parse(text: &str) -> Value {
         match serde_json::from_str(text) {
             Ok(value) => value,
-            Err(error) => panic!("fixture JSON: {error}"),
+            Err(error) => {
+                assert!(false, "fixture JSON: {error}");
+                Value::Null
+            }
         }
     }
 

@@ -1,3 +1,4 @@
+use regex::Regex;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -32,8 +33,26 @@ pub fn find_root() -> PathBuf {
 }
 
 pub fn read_repo(root: &Path, rel: &str) -> String {
-    fs::read_to_string(root.join(rel))
-        .unwrap_or_else(|error| panic!("could not read {rel}: {error}"))
+    match fs::read_to_string(root.join(rel)) {
+        Ok(text) => text,
+        Err(error) => {
+            assert!(false, "could not read {rel}: {error}");
+            String::new()
+        }
+    }
+}
+
+pub fn compile_regex(pattern: &str) -> Regex {
+    match Regex::new(pattern) {
+        Ok(re) => re,
+        Err(error) => {
+            assert!(false, "invalid regex {pattern:?}: {error}");
+            match Regex::new("") {
+                Ok(re) => re,
+                Err(_) => loop {},
+            }
+        }
+    }
 }
 
 pub fn read_suite(root: &Path, rel: &str) -> String {

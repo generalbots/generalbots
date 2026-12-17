@@ -324,7 +324,10 @@ pub fn run() {
         let path = root.join(format!("botlib/locales/{locale}/email.ftl"));
         let catalog = match fs::read_to_string(&path) {
             Ok(text) => text,
-            Err(error) => panic!("could not read {}: {error}", path.display()),
+            Err(error) => {
+                assert!(false, "could not read {}: {error}", path.display());
+                continue;
+            }
         };
         for key in [
             "mail-compose-discard-title",

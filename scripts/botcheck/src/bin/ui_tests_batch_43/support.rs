@@ -1,6 +1,33 @@
 use regex::Regex;
 use std::fs;
 use std::path::PathBuf;
+pub trait OrAssert<T> {
+    fn or_assert(self, message: &str) -> T;
+}
+
+impl<T> OrAssert<T> for Option<T> {
+    fn or_assert(self, message: &str) -> T {
+        match self {
+            Some(value) => value,
+            None => {
+                assert!(false, "{message}");
+                loop {}
+            }
+        }
+    }
+}
+
+impl<T, E: std::fmt::Display> OrAssert<T> for Result<T, E> {
+    fn or_assert(self, message: &str) -> T {
+        match self {
+            Ok(value) => value,
+            Err(error) => {
+                assert!(false, "{message}: {error}");
+                loop {}
+            }
+        }
+    }
+}
 
 pub fn repo_root() -> PathBuf {
     if let Ok(manifest) = std::env::var("CARGO_MANIFEST_DIR") {
@@ -24,7 +51,7 @@ pub fn repo_root() -> PathBuf {
 
 pub fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
-    fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    fs::read_to_string(&path).unwrap_or_else(|error| { assert!(false, "{}: {error}", path.display()); loop {} })
 }
 
 pub fn suite(rel: &str) -> String {
@@ -32,7 +59,7 @@ pub fn suite(rel: &str) -> String {
 }
 
 pub fn regex(pattern: &str) -> Regex {
-    Regex::new(pattern).unwrap_or_else(|error| panic!("bad regex {pattern}: {error}"))
+    Regex::new(pattern).unwrap_or_else(|error| { assert!(false, "bad regex {pattern}: {error}"); loop {} })
 }
 
 pub fn matches(text: &str, pattern: &str) -> bool {
@@ -62,14 +89,14 @@ pub fn css_block(source: &str, selector: &str, occurrence: usize, label: &str) -
                 start = Some(absolute);
                 from = absolute + selector.len();
             }
-            None => panic!("{label}: missing CSS block {selector}"),
+            None => { assert!(false, "{label}: missing CSS block {selector}"); loop {} },
         }
     }
-    let start = start.unwrap_or_else(|| panic!("{label}: missing CSS block {selector}"));
+    let start = start.unwrap_or_else(|| { assert!(false, "{label}: missing CSS block {selector}"); loop {} });
     let open = source[start..]
         .find('{')
         .map(|offset| start + offset)
-        .unwrap_or_else(|| panic!("{label}: missing {{ for {selector}"));
+        .unwrap_or_else(|| { assert!(false, "{label}: missing {{ for {selector}"); loop {} });
     let mut depth = 0i32;
     for (index, ch) in source[open..].char_indices() {
         match ch {
@@ -83,5 +110,5 @@ pub fn css_block(source: &str, selector: &str, occurrence: usize, label: &str) -
             _ => {}
         }
     }
-    panic!("{label}: unclosed CSS block {selector}");
+    { assert!(false, "{label}: unclosed CSS block {selector}"); loop {} }
 }

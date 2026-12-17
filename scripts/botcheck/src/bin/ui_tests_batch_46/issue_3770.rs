@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{require_text, suite, url_encode};
 use std::collections::{BTreeSet, VecDeque};
 
@@ -289,8 +290,8 @@ impl UploadWorld {
     }
 
     fn resolve_read(&mut self, name: &str) {
-        let mut wave = self.pending.take().unwrap_or_else(|| panic!("no pending upload"));
-        let waiting = wave.waiting.take().unwrap_or_else(|| panic!("upload not waiting"));
+        let mut wave = self.pending.take().unwrap_or_else(|| { assert!(false, "no pending upload"); loop {} });
+        let waiting = wave.waiting.take().unwrap_or_else(|| { assert!(false, "upload not waiting"); loop {} });
         assert_eq!(waiting.0, name, "upload waiting on {name}");
         self.process_write(&mut wave, &waiting.0, &waiting.1);
         if self.consume_entries(&mut wave) {
@@ -416,7 +417,7 @@ fn switch_before_retry_retry_repeats_folder_a() {
     assert!(notices[1].message.contains(FOLDER_A), "pre-Retry message names folder A, not visible B");
 
     world.retry_click();
-    let retried = world.writes.last().expect("retried write");
+    let retried = world.writes.last().or_assert("retried write");
     assert_eq!(retried.path, format!("{FOLDER_A}/retry.txt"), "Retry writes to folder A while B on screen");
     assert_eq!(retried.bucket, BUCKET, "Retry keeps original bucket");
 }
@@ -436,7 +437,7 @@ fn folder_upload_also_keeps_folder_it_started_in() {
     let notices = world.switch_notices();
     assert_eq!(notices.len(), 2, "folder upload announces bound destination on switch");
     world.resolve_read("folder-a.txt");
-    let folder_write = world.writes.last().expect("folder write");
+    let folder_write = world.writes.last().or_assert("folder write");
     assert_eq!(folder_write.path, format!("{FOLDER_A}/folder-a.txt"), "folder upload writes to folder A");
     assert_eq!(folder_write.bucket, BUCKET, "folder upload keeps original bucket");
 }

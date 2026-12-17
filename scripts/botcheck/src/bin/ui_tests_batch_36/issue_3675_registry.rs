@@ -32,14 +32,20 @@ pub struct Registry {
 
 fn object_block<'a>(source: &'a str, name: &str) -> &'a str {
     let marker = format!("var {name} = {{");
-    let start = source
-        .find(&marker)
-        .unwrap_or_else(|| panic!("missing {name} block"))
-        + marker.len();
-    let end = source[start..]
-        .find("\n  };")
-        .unwrap_or_else(|| panic!("unterminated {name} block"))
-        + start;
+    let start = match source.find(&marker) {
+        Some(at) => at + marker.len(),
+        None => {
+            assert!(false, "missing {name} block");
+            return "";
+        }
+    };
+    let end = match source[start..].find("\n  };") {
+        Some(offset) => start + offset,
+        None => {
+            assert!(false, "unterminated {name} block");
+            return "";
+        }
+    };
     &source[start..end]
 }
 

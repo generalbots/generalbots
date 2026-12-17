@@ -1,7 +1,7 @@
 //! Pure template preview module (#3480), reimplemented from
 //! `templates-editor-preview.js`.
 
-use regex::Regex;
+use super::compile_regex;
 
 pub struct RenderResult {
     pub html: String,
@@ -31,7 +31,7 @@ pub fn escape(value: &str) -> String {
 
 pub fn tokens(text: Option<&str>) -> Vec<String> {
     let source = text.unwrap_or("");
-    let pattern = Regex::new(r"\{\{\s*([\w.]+)\s*\}\}").expect("valid token regex");
+    let pattern = compile_regex(r"\{\{\s*([\w.]+)\s*\}\}");
     let mut names: Vec<String> = Vec::new();
     for captures in pattern.captures_iter(source) {
         if let Some(name) = captures.get(1) {
@@ -47,7 +47,7 @@ pub fn tokens(text: Option<&str>) -> Vec<String> {
 pub fn render(text: &str, known_variables: Option<&[&str]>) -> RenderResult {
     let catalog = known_variables;
     let escaped = escape(text);
-    let pattern = Regex::new(r"\{\{\s*([\w.]+)\s*\}\}").expect("valid token regex");
+    let pattern = compile_regex(r"\{\{\s*([\w.]+)\s*\}\}");
     let mut missing: Vec<String> = Vec::new();
     let mut html = String::new();
     let mut last = 0;

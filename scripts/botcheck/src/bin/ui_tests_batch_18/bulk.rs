@@ -3,21 +3,23 @@
 use regex::Regex;
 use std::collections::BTreeSet;
 
-use super::support::{css_declarations, has_decl, layout_markup, load};
+use super::support::{compiled_regex, css_declarations, has_decl, layout_markup, load};
 
 fn extract_bulk_bar(html: &str) -> String {
-    let start = html
-        .find(r#"<div id="bulk-actions""#)
-        .expect("mail-layout.js renders the selection bar");
-    let pans = html
-        .find(r#"<div class="mail-panes"#)
-        .expect("the selection bar is followed by the panes");
+    let Some(start) = html.find(r#"<div id="bulk-actions""#) else {
+        assert!(false, "mail-layout.js renders the selection bar");
+        return String::new();
+    };
+    let Some(pans) = html.find(r#"<div class="mail-panes"#) else {
+        assert!(false, "the selection bar is followed by the panes");
+        return String::new();
+    };
     assert!(pans > start, "the selection bar is followed by the panes");
     html[start..pans].to_string()
 }
 
 fn button_tags(bar: &str) -> Vec<String> {
-    let regex = Regex::new(r"(?i)<button\b[^>]*>").expect("button tag regex");
+    let regex = compiled_regex(r"(?i)<button\b[^>]*>", "button tag regex");
     regex.find_iter(bar).map(|m| m.as_str().to_string()).collect()
 }
 
@@ -122,11 +124,10 @@ mod tests {
         let markup = layout_markup();
         let bar = extract_bulk_bar(&markup);
         let tags = button_tags(&bar);
-        let hidden = Regex::new(r#"<div id="bulk-actions"[^>]*\bhidden\b"#)
-            .expect("hidden bar regex");
+        let hidden = compiled_regex(r#"<div id="bulk-actions"[^>]*\bhidden\b"#, "hidden bar regex");
         assert!(hidden.is_match(&bar), "the bar ships hidden");
         assert_eq!(tags.len(), 6, "the bar renders exactly six command buttons");
-        let disabled = Regex::new(r"\bdisabled\b").expect("disabled regex");
+        let disabled = compiled_regex(r"\bdisabled\b", "disabled regex");
         for tag in &tags {
             assert!(
                 disabled.is_match(tag),
@@ -208,7 +209,7 @@ mod tests {
         assert!(has_decl(&base, "min-inline-size", "0"), "the bar can shrink inside the mail column");
         assert!(has_decl(&base, "max-inline-size", "100%"), "the bar never exceeds its host");
         let hidden = css_declarations(&css, "#bulk-actions[hidden]");
-        let hidden_re = Regex::new(r"display\s*:\s*none\s*!important").expect("hidden regex");
+        let hidden_re = compiled_regex(r"display\s*:\s*none\s*!important", "hidden regex");
         assert!(hidden_re.is_match(&hidden), "[hidden] beats the flex rule");
         let clear = css_declarations(&css, "#mail-bulk-clear");
         assert!(has_decl(&clear, "position", "sticky"), "Clear keeps a sticky position");

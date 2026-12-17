@@ -91,14 +91,14 @@ impl TranslateEnv {
         self.ops
             .iter()
             .find(|op| op.id == id)
-            .expect("operation exists")
+            .unwrap_or_else(|| { assert!(false, "operation exists"); unreachable!() })
     }
 
     fn op_mut(&mut self, id: u64) -> &mut Op {
         self.ops
             .iter_mut()
             .find(|op| op.id == id)
-            .expect("operation exists")
+            .unwrap_or_else(|| { assert!(false, "operation exists"); unreachable!() })
     }
 
     fn set_status(&mut self, message: &str, is_error: bool) {
@@ -277,7 +277,7 @@ impl TranslateEnv {
             .deferred_saves
             .iter()
             .position(|item| !item.resolved)
-            .expect("pending save exists");
+            .unwrap_or_else(|| { assert!(false, "pending save exists"); unreachable!() });
         self.deferred_saves[index].resolved = true;
         let op_id = self.deferred_saves[index].op_id;
         if self.is_current(op_id) {
@@ -289,7 +289,7 @@ impl TranslateEnv {
         let item = self
             .deferred_translations
             .get_mut(index)
-            .expect("pending translation exists");
+            .unwrap_or_else(|| { assert!(false, "pending translation exists"); unreachable!() });
         item.resolved = true;
         let op_id = item.op_id;
         let result = if payload.get("result").and_then(Value::as_str) == Some("unavailable")
@@ -365,7 +365,7 @@ impl TranslateEnv {
             (
                 op.lang.clone(),
                 op.doc_id.clone(),
-                op.proposal.clone().expect("proposal present"),
+                op.proposal.clone().unwrap_or_else(|| { assert!(false, "proposal present"); unreachable!() }),
                 op.selection_end,
             )
         };

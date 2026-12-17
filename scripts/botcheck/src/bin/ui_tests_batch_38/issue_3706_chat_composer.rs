@@ -38,9 +38,10 @@ fn one_form_one_textarea_and_one_submit_handler_target_remain() {
 fn writing_area_owns_model_summary_attachment_status_and_growing_text() {
     let doc = composer_doc();
     let form = doc.one_id("chatForm");
-    let writing = doc
-        .query(form, ".composer-writing")
-        .expect("composer-writing exists");
+    let Some(writing) = doc.query(form, ".composer-writing") else {
+        assert!(false, "composer-writing exists");
+        return;
+    };
     assert!(doc.query(writing, "#modelPicker").is_some(), "model summary stays in writing area");
     assert!(doc.query(writing, "#fileChip").is_some(), "pending attachment stays in writing area");
     assert!(doc.query(writing, "#messageInput").is_some(), "textarea lives in writing area");
@@ -59,9 +60,10 @@ fn primary_row_has_four_actions_with_save_stop_sharing_one_slot() {
     for id in ["fileBtn", "gbIntakeBtn", "chatControlsBtn", "voiceBtn"] {
         assert!(direct.iter().any(|item| item == id), "primary row contains {id}");
     }
-    let slot = doc
-        .query(actions, ".composer-send-slot")
-        .expect("send slot exists");
+    let Some(slot) = doc.query(actions, ".composer-send-slot") else {
+        assert!(false, "send slot exists");
+        return;
+    };
     assert!(doc.query(slot, "#sendBtn").is_some(), "Send is in the slot");
     assert!(doc.query(slot, "#stopBtn").is_some(), "Stop is in the same slot");
     let stop = doc.one_id("stopBtn");
@@ -248,9 +250,10 @@ fn late_mounts_move_into_owned_slots_without_cloning() {
     let more = doc.one_id("composerMoreActions");
     let panel = doc.one_id("chatControlsPanel");
     let menu = doc.one_id("chatConversationMenu");
-    let remove = doc
-        .query(menu, r#"[data-action="delete"]"#)
-        .expect("destructive item exists");
+    let Some(remove) = doc.query(menu, r#"[data-action="delete"]"#) else {
+        assert!(false, "destructive item exists");
+        return;
+    };
 
     assert_eq!(doc.parent(drive), Some(more), "Drive joins the overflow actions");
     assert!(doc.has_class(drive, "composer-more-item"), "Drive becomes a labelled overflow row");

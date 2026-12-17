@@ -181,7 +181,7 @@ fn analytics_source_order_and_loader_contracts() {
         (Some(htmx), Some(auth)) => {
             assert!(htmx < auth, "#3693 htmx is requested before htmx-auth");
         }
-        _ => panic!("#3693 htmx and htmx-auth scripts must both be declared"),
+        _ => assert!(false, "#3693 htmx and htmx-auth scripts must both be declared"),
     }
     require_match(
         &bootstrap,

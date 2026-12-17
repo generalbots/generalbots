@@ -254,7 +254,7 @@ fn alt_c_falls_back_to_last_focused_then_first_visible_and_skips_hidden() {
 fn alt_c_never_falls_through_a_disabled_panel_or_hijacks_an_editor() {
     let mut disabled = EntityChatModel::build(&["a", "b"]);
     disabled.remove_chip("b");
-    assert!(disabled.panels[disabled.index_of("b").expect("b")].disabled);
+    assert!(disabled.panels[disabled.index_of("b").unwrap_or_else(|| { assert!(false, "b"); unreachable!() })].disabled);
     disabled.focus_question("b");
     assert!(!disabled.press_alt_c(), "nothing was handed to Chat");
     assert_eq!(disabled.chat_input, "");

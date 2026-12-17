@@ -142,7 +142,7 @@ fn empty_approvals_short_window_keeps_long_pt_br_title_and_create_reachable() {
 
     let header_start = approvals
         .find("<header class=\"gb-appr-header\">")
-        .unwrap_or_else(|| panic!("empty approvals fixture: header markup present"));
+        .unwrap_or_else(|| { assert!(false, "empty approvals fixture: header markup present"); loop {} });
     let header_end = approvals[header_start..]
         .find("</header>")
         .map(|offset| header_start + offset + "</header>".len())
@@ -156,7 +156,7 @@ fn empty_approvals_short_window_keeps_long_pt_br_title_and_create_reachable() {
     }
     let form_start = approvals
         .find("<form id=\"apprForm\"")
-        .unwrap_or_else(|| panic!("empty approvals fixture: form markup present"));
+        .unwrap_or_else(|| { assert!(false, "empty approvals fixture: form markup present"); loop {} });
     let form_end = approvals[form_start..]
         .find("</form>")
         .map(|offset| form_start + offset + "</form>".len())

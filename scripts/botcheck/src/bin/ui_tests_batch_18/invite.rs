@@ -1,6 +1,8 @@
 //! Rust port of #3212 Mail iMIP invitation parser fixtures and source checks.
 
 use regex::Regex;
+
+use super::support::compiled_regex;
 use serde_json::Value;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -70,7 +72,7 @@ fn b64url_decode(value: &str) -> Option<Vec<u8>> {
 
 pub fn invitation_shape(subject: &str, attachment_names: &[&str]) -> Option<Shape> {
     let title = subject.trim();
-    let ics_re = Regex::new(r"(?i)\.ics$").expect("ics regex");
+    let ics_re = compiled_regex(r"(?i)\.ics$", "ics regex");
     let ics = attachment_names
         .iter()
         .find(|name| ics_re.is_match(name))
@@ -102,7 +104,7 @@ pub fn invitation_shape(subject: &str, attachment_names: &[&str]) -> Option<Shap
 }
 
 pub fn parse_invite_ics(raw: &str) -> Option<Invite> {
-    let unfold = Regex::new(r"\r?\n[ \t]").expect("unfold regex");
+    let unfold = compiled_regex(r"\r?\n[ \t]", "unfold regex");
     let text = unfold.replace_all(raw, "").into_owned();
     let property = |name: &str| -> String {
         let pattern = format!(r"(?im)^{}[^:\r\n]*:(.+)$", regex::escape(name));
@@ -116,10 +118,8 @@ pub fn parse_invite_ics(raw: &str) -> Option<Invite> {
         return None;
     }
     let uid = property("UID");
-    let uuid_re = Regex::new(
-        r"(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-    )
-    .expect("uuid regex");
+    let uuid_re = compiled_regex(
+        r"(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "uuid regex");
     if !uuid_re.is_match(&uid) {
         return None;
     }
@@ -187,7 +187,10 @@ mod tests {
         assert_eq!(imip, Some(Shape { kind: "imip".into(), ics: "invite.ics".into() }),
             "REQUESTS: iMIP shape detected");
 
-        let parsed = parse_invite_ics(&request).expect("METHOD:REQUEST must parse");
+        let Some(parsed) = parse_invite_ics(&request) else {
+            assert!(false, "METHOD:REQUEST must parse");
+            return;
+        };
         assert_eq!(parsed.event_id, "6e4cd713-bc85-49ca-bf0e-45d03c0aa87b", "UID is the event id");
         assert_eq!(parsed.title, "Quarterly review", "SUMMARY becomes the title");
 

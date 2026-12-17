@@ -101,7 +101,7 @@ fn parse_attrs(raw: &str) -> Vec<(String, String)> {
     let pattern = Regex::new(
         r#"([A-Za-z_:][\w:.-]*)(?:\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?"#,
     )
-    .expect("attribute regex");
+    .unwrap_or_else(|error| { assert!(false, "attribute regex: {error:?}"); unreachable!() });
     let mut attrs = Vec::new();
     for capture in pattern.captures_iter(raw) {
         let name = capture

@@ -243,7 +243,7 @@ fn notification_sync_poll_dedupes_and_marks_acted() {
     let mut vm = NotificationSyncVm::new(item.clone());
     vm.poll();
     let get = vm.calls.iter().find(|call| call.method == "GET");
-    let Some(get_call) = get else { panic!("poll GETs the feed") };
+    let Some(get_call) = get else { assert!(false, "poll GETs the feed"); return; };
     assert!(get_call.url.ends_with("/api/notifications?limit=50"));
     assert_eq!(get_call.credentials, "same-origin");
     assert_eq!(vm.feed, vec![1], "unread badge handed to shell");

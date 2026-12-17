@@ -15,14 +15,20 @@ fn source(relative: &str) -> String {
     let path = repo_root().join(relative);
     match fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("cannot read {}: {error}", path.display()),
+        Err(error) => {
+            assert!(false, "cannot read {}: {error}", path.display());
+            String::new()
+        }
     }
 }
 
 fn matches(pattern: &str, text: &str) -> bool {
     match Regex::new(pattern) {
         Ok(regex) => regex.is_match(text),
-        Err(error) => panic!("invalid regex {pattern}: {error}"),
+        Err(error) => {
+            assert!(false, "invalid regex {pattern}: {error}");
+            false
+        }
     }
 }
 

@@ -149,13 +149,13 @@ fn source_resets_model_before_close_and_clears_attachments() {
         "while (chips && chips.firstChild) chips.removeChild(chips.firstChild);",
         "reset fallback clears attachment chips",
     );
-    let success = compose.find("\"mail-sent\"").expect("sent status");
+    let success = compose.find("\"mail-sent\"").unwrap_or_else(|| { assert!(false, "sent status"); unreachable!() });
     let reset = compose[..success]
         .rfind("resetComposeModel();")
-        .expect("reset before success status");
+        .unwrap_or_else(|| { assert!(false, "reset before success status"); unreachable!() });
     let close = compose[success..]
         .find("closeCompose();")
-        .expect("close after reset");
+        .unwrap_or_else(|| { assert!(false, "close after reset"); unreachable!() });
     assert!(reset < success && close > 0, "model emptied before dialog closes");
 
     let attachments = suite("mail/modules/02a_drafts_attachments.js");

@@ -7,16 +7,35 @@ const LOCALES: [&str; 10] = ["en", "pt-BR", "es", "fr", "de", "it", "ru", "ja", 
 fn parse_dictionary(locale: &str) -> HashMap<String, String> {
     let file = format!("botui/ui/wizard/i18n/{locale}.js");
     let text = read_rel(&file);
-    let start = text.find('{').unwrap_or_else(|| panic!("no object in {file}"));
-    let end = text.rfind('}').unwrap_or_else(|| panic!("no closing brace in {file}"));
-    let json_text = &text[start..=end];
-    let value: Value = serde_json::from_str(json_text).unwrap_or_else(|e| panic!("{file}: {e}"));
-    value
-        .as_object()
-        .unwrap_or_else(|| panic!("{file}: not an object"))
-        .iter()
-        .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
-        .collect()
+    let Some(start) = text.find('{') else {
+        assert!(false, "no object in {file}");
+        return HashMap::new();
+    };
+    let Some(end) = text.rfind('}') else {
+        assert!(false, "no closing brace in {file}");
+        return HashMap::new();
+    };
+    let Some(json_text) = text.get(start..=end) else {
+        assert!(false, "{file}: invalid dictionary bounds");
+        return HashMap::new();
+    };
+    let value: Value = match serde_json::from_str(json_text) {
+        Ok(value) => value,
+        Err(error) => {
+            assert!(false, "{file}: {error}");
+            return HashMap::new();
+        }
+    };
+    match value.as_object() {
+        Some(object) => object
+            .iter()
+            .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
+            .collect(),
+        None => {
+            assert!(false, "{file}: not an object");
+            HashMap::new()
+        }
+    }
 }
 
 struct WizardI18n {

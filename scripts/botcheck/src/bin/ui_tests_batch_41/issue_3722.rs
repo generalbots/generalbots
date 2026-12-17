@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::issue_3722_policy::{
     action, classify_part, classify_relationship, classify_target, load_policy, str_list,
 };
@@ -19,7 +20,7 @@ fn matrix_covers_every_feature_surface_pair_without_duplicates() {
     let rows = policy
         .get("policy")
         .and_then(Value::as_array)
-        .expect("policy rows");
+        .or_assert("policy rows");
     let mut pairs = BTreeSet::new();
     let mut duplicate = String::new();
     for row in rows {

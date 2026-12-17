@@ -52,7 +52,7 @@ fn assert_peer_equals_autosave(author: &DocsRun, peer: &Peer, label: &str) -> St
         .autosaves
         .last()
         .cloned()
-        .unwrap_or_else(|| panic!("{label}: translation must autosave"));
+        .unwrap_or_else(|| { assert!(false, "{label}: translation must autosave"); unreachable!() });
     assert_eq!(peer.article, saved, "{label}: peer replay equals autosaved body");
     assert_eq!(author.article, saved, "{label}: author body equals autosaved body");
     assert_eq!(

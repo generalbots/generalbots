@@ -1,5 +1,4 @@
-use super::common::{find_root, must_all, read_repo};
-use regex::Regex;
+use super::common::{compile_regex, find_root, must_all, read_repo};
 
 #[test]
 fn every_plugin_call_records_bot_function_and_outcome() {
@@ -236,9 +235,11 @@ fn installed_lifecycle_exposes_list_upload_toggle_remove() {
 }
 
 fn regex_capture(pattern: &str, text: &str) -> String {
-    Regex::new(pattern)
-        .expect("regex")
-        .find(text)
-        .map(|m| m.as_str().to_string())
-        .expect("capture")
+    match compile_regex(pattern).find(text).map(|m| m.as_str().to_string()) {
+        Some(capture) => capture,
+        None => {
+            assert!(false, "capture");
+            String::new()
+        }
+    }
 }

@@ -110,7 +110,7 @@ fn issue_3851_immediate_409_is_awaited_and_restores_without_done() {
     let mut env = SheetEnv::new(Mode::Reject);
     let result = match env.run_plan(&plan("99", None)) {
         PlanResult::Done(value) => value,
-        PlanResult::Pending(_) => panic!("reject mode must settle immediately"),
+        PlanResult::Pending(_) => { assert!(false, "reject mode must settle immediately"); unreachable!() },
     };
     assert!(!result, "an immediate 409 returns false");
     assert_eq!(env.formula_input, "12", "bar value restored");
@@ -135,7 +135,7 @@ fn issue_3851_delayed_409_pending_state_then_failure() {
     let mut env = SheetEnv::new(Mode::Deferred);
     let pending = match env.run_plan(&plan("99", None)) {
         PlanResult::Pending(pending) => pending,
-        PlanResult::Done(_) => panic!("deferred mode must stay pending"),
+        PlanResult::Done(_) => { assert!(false, "deferred mode must stay pending"); unreachable!() },
     };
     assert_eq!(env.formula_input, "99", "pending write leaves proposed value visible");
     assert_eq!(env.done_count("B2"), 0, "pending reports no done cell step");
@@ -158,7 +158,7 @@ fn issue_3851_offline_is_queued_not_saved() {
     let mut env = SheetEnv::new(Mode::Offline);
     let result = match env.run_plan(&plan("99", None)) {
         PlanResult::Done(value) => value,
-        PlanResult::Pending(_) => panic!("offline settles immediately"),
+        PlanResult::Pending(_) => { assert!(false, "offline settles immediately"); unreachable!() },
     };
     assert!(!result, "offline write returns false");
     assert_eq!(env.formula_input, "12", "offline restores previous value");
@@ -171,7 +171,7 @@ fn issue_3851_acknowledgement_is_the_only_success() {
     let mut env = SheetEnv::new(Mode::Ok);
     let result = match env.run_plan(&plan("99", None)) {
         PlanResult::Done(value) => value,
-        PlanResult::Pending(_) => panic!("ok settles immediately"),
+        PlanResult::Pending(_) => { assert!(false, "ok settles immediately"); unreachable!() },
     };
     assert!(result, "acknowledged write returns true");
     assert_eq!(env.formula_input, "99", "acknowledged value kept");
@@ -187,7 +187,7 @@ fn issue_3851_failed_first_step_stops_dependent_step() {
     let mut env = SheetEnv::new(Mode::Reject);
     let result = match env.run_plan(&plan("99", Some(("B3", "7")))) {
         PlanResult::Done(value) => value,
-        PlanResult::Pending(_) => panic!("reject settles immediately"),
+        PlanResult::Pending(_) => { assert!(false, "reject settles immediately"); unreachable!() },
     };
     assert!(!result, "failed first step returns false");
     assert_eq!(env.fetch_calls.len(), 1, "dependent cell write does not run");

@@ -51,14 +51,14 @@ fn field_and_actions_win_the_overlapping_hit_test_at_phone_widths() {
     for (width, height) in [(320.0, 568.0), (390.0, 844.0)] {
         for kind in ["link", "image"] {
             let world = World::make(width, height, kind);
-            let layer = world.layer_id().expect("layer");
+            let layer = world.layer_id().unwrap_or_else(|| { assert!(false, "layer"); unreachable!() });
             assert_eq!(world.nodes[layer].id, "mail-insert-dialog");
             let form = world
                 .by_class(layer, "mail-insert-card")
-                .expect("form card");
-            let url = world.get_id("mail-insert-url").expect("url input");
-            let cancel = world.by_class(form, "mail-insert-cancel").expect("cancel");
-            let confirm = world.by_class(form, "mail-insert-confirm").expect("confirm");
+                .unwrap_or_else(|| { assert!(false, "form card"); unreachable!() });
+            let url = world.get_id("mail-insert-url").unwrap_or_else(|| { assert!(false, "url input"); unreachable!() });
+            let cancel = world.by_class(form, "mail-insert-cancel").unwrap_or_else(|| { assert!(false, "cancel"); unreachable!() });
+            let confirm = world.by_class(form, "mail-insert-confirm").unwrap_or_else(|| { assert!(false, "confirm"); unreachable!() });
             assert_hit(&world, url, "address field");
             assert_hit(&world, confirm, "Insert action");
             assert_hit(&world, cancel, "Cancel action");
@@ -71,8 +71,8 @@ fn field_and_actions_win_the_overlapping_hit_test_at_phone_widths() {
 #[test]
 fn negative_control_body_hosted_form_loses_hit_and_focus_to_compose() {
     let mut world = World::make(390.0, 844.0, "link");
-    let layer = world.layer_id().expect("control layer");
-    let url = world.get_id("mail-insert-url").expect("url field");
+    let layer = world.layer_id().unwrap_or_else(|| { assert!(false, "control layer"); unreachable!() });
+    let url = world.get_id("mail-insert-url").unwrap_or_else(|| { assert!(false, "url field"); unreachable!() });
     let point = world.centre(url);
     world.move_to_body(layer);
     assert_eq!(world.nodes[layer].parent, Some(world.body));

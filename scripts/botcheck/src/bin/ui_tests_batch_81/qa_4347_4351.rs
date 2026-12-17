@@ -28,7 +28,7 @@ fn repo_root() -> PathBuf {
 fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
     std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("failed to read {}: {error}", path.display()))
+        .unwrap_or_else(|error| { assert!(false, "failed to read {}: {error}", path.display()); unreachable!() })
 }
 
 fn contains_all(source: &str, needles: &[&str], context: &str) {
@@ -40,7 +40,7 @@ fn contains_all(source: &str, needles: &[&str], context: &str) {
 fn position(source: &str, needle: &str, context: &str) -> usize {
     source
         .find(needle)
-        .unwrap_or_else(|| panic!("{context} lost {needle:?}"))
+        .unwrap_or_else(|| { assert!(false, "{context} lost {needle:?}"); unreachable!() })
 }
 
 #[test]

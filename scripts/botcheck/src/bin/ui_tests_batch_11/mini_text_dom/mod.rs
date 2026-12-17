@@ -92,14 +92,20 @@ impl Document {
         let node = self.data.borrow().document_element.clone();
         match node {
             Some(node) => node,
-            None => panic!("document has no documentElement"),
+            None => {
+                assert!(false, "document has no documentElement");
+                self.create_element("html")
+            }
         }
     }
     pub fn body(&self) -> TNode {
         let node = self.data.borrow().body.clone();
         match node {
             Some(node) => node,
-            None => panic!("document has no body"),
+            None => {
+                assert!(false, "document has no body");
+                self.create_element("body")
+            }
         }
     }
     pub fn create_element(&self, tag: &str) -> TNode {

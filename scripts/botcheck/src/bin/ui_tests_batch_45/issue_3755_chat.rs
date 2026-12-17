@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{require_match, require_text, suite};
 
 #[derive(Clone, Debug)]
@@ -131,7 +132,7 @@ impl ChatModel {
             if self.fallback_banner.is_none() {
                 self.fallback_banner = Some(Status::new());
             }
-            self.fallback_banner.as_mut().expect("fallback banner")
+            self.fallback_banner.as_mut().or_assert("fallback banner")
         };
         banner.text = message.to_string();
         banner.classes = vec![
@@ -215,10 +216,10 @@ fn controls_hit_testable(control_y: f64, banner: &Rect, chat: &Rect) -> bool {
 #[test]
 fn chat_reconnect_banner_is_scoped_and_not_a_desktop_toast() {
     let partial = suite("partials/chat.html");
-    let chat_at = partial.find("id=\"chat-app\"").expect("chat-app in partial");
+    let chat_at = partial.find("id=\"chat-app\"").or_assert("chat-app in partial");
     let status_at = partial
         .find("id=\"connectionStatus\"")
-        .expect("connection status in partial");
+        .or_assert("connection status in partial");
     assert!(status_at > chat_at, "partial keeps status inside #chat-app");
 
     let websocket = suite("chat/chat-websocket_a.js");
@@ -296,8 +297,8 @@ fn chat_banner_css_drops_fixed_positioning_and_pointer_capture() {
     let css = suite("chat/chat-window.css");
     let start = css
         .find("#chat-app .connection-status")
-        .expect("scoped connection status rule");
-    let end = css[start..].find('}').expect("rule closes") + start;
+        .or_assert("scoped connection status rule");
+    let end = css[start..].find('}').or_assert("rule closes") + start;
     let block = &css[start..end];
     require_match(block, r"position:\s*relative", "scoped banner stays in flow");
     require_match(block, r"transform:\s*none", "off-screen translate is gone");
@@ -357,7 +358,7 @@ fn localized_reconnect_notice_routes_by_flag_and_missing_status_uses_fallback() 
     let mut fallback = ChatModel::new();
     fallback.status_present = false;
     fallback.notify("Disconnected from chat server", "error", false);
-    let banner = fallback.banner().expect("fallback banner is created");
+    let banner = fallback.banner().or_assert("fallback banner is created");
     assert_eq!(banner.display, "flex");
     assert_eq!(fallback.displayed_toasts, 0);
     assert!(fallback.toasts.is_empty());

@@ -398,11 +398,11 @@ fn newer_generation_discards_stale_reply_and_failure_can_retry() {
     let second = env.submit(form_id, Some("Seed"));
     let first_config = match first.config {
         Some(config) => config,
-        None => panic!("first config missing"),
+        None => { assert!(false, "first config missing"); unreachable!() },
     };
     let second_config = match second.config {
         Some(config) => config,
-        None => panic!("second config missing"),
+        None => { assert!(false, "second config missing"); unreachable!() },
     };
     assert!(second_config.token > first_config.token, "a newer submit gets a newer generation token");
     env.respond(&first_config, true, r#"{"response":"stale answer"}"#);
@@ -414,7 +414,7 @@ fn newer_generation_discards_stale_reply_and_failure_can_retry() {
     let old = env.submit(form_id, Some("Seed"));
     let old_config = match old.config {
         Some(config) => config,
-        None => panic!("old config missing"),
+        None => { assert!(false, "old config missing"); unreachable!() },
     };
     env.reopen_host();
     env.respond(&old_config, true, r#"{"response":"old panel answer"}"#);
@@ -425,7 +425,7 @@ fn newer_generation_discards_stale_reply_and_failure_can_retry() {
     let failing = env.submit(current_form, Some("Seed"));
     let failing_config = match failing.config {
         Some(config) => config,
-        None => panic!("failing config missing"),
+        None => { assert!(false, "failing config missing"); unreachable!() },
     };
     env.respond(&failing_config, false, r#"{"error":"ai_unavailable"}"#);
     assert!(env.result().contains("Tente novamente"), "a failed generation offers a retry: {}", env.result());
@@ -440,7 +440,7 @@ fn newer_generation_discards_stale_reply_and_failure_can_retry() {
     );
     let retry_config = match retry.config {
         Some(config) => config,
-        None => panic!("retry config missing"),
+        None => { assert!(false, "retry config missing"); unreachable!() },
     };
     env.respond(&retry_config, true, r#"{"response":"retry worked"}"#);
     assert_eq!(env.result(), "retry worked", "the retry reply populates the panel");

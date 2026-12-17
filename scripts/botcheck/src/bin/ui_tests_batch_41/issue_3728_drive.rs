@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -307,7 +308,7 @@ impl DriveModel {
                 })
                 .unwrap_or(false);
         let page_result = if matching {
-            Ok(first_page.expect("matching first page").page)
+            Ok(first_page.or_assert("matching first page").page)
         } else {
             self.api_list(&params)
         };

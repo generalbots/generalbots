@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{require_text, suite};
 
 const ROOT_PATH: &str = "acme.gbai";
@@ -166,8 +167,8 @@ fn slow_root_response_is_dropped_after_my_files_paints() {
 
     let guard_pos = loader
         .find("05a_listing_guard.js")
-        .expect("fresh start loads listing guard module");
-    let files_pos = loader.find("05_files.js").expect("listing code module");
+        .or_assert("fresh start loads listing guard module");
+    let files_pos = loader.find("05_files.js").or_assert("listing code module");
     assert!(
         guard_pos < files_pos,
         "listing guard loads before listing code"

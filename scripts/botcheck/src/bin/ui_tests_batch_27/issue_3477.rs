@@ -13,11 +13,11 @@ mod tests {
         describe, export_csv, parse_iso_ms, parse_series, records_url, render_table_text,
         DescribeOptions,
     };
-    use regex::Regex;
+    use crate::batch::compile_regex;
     use serde_json::{json, Value};
 
     fn matches(source: &str, pattern: &str) -> bool {
-        Regex::new(pattern).expect("valid regex").is_match(source)
+        compile_regex(pattern).is_match(source)
     }
 
     fn series_fixture() -> Series {
@@ -296,13 +296,18 @@ mod tests {
         assert!(matches(&rate_csv, r#""no_denominator""#));
         assert!(!matches(&rate_csv, "NaN"));
 
-        let parsed = parse_series(
+        let parsed = match parse_series(
             r#"{
               "metric": "error_rate", "unit": "%", "aggregate": "rate",
               "buckets": [{"label": "00:00", "value": 25, "numerator": 1, "denominator": 0}]
             }"#,
-        )
-        .expect("series parses");
+        ) {
+            Some(parsed) => parsed,
+            None => {
+                assert!(false, "series parses");
+                return;
+            }
+        };
         assert_eq!(parsed.buckets[0].denominator, Some(0.0));
         assert_eq!(aggregate(&parsed, &parsed.buckets), None);
     }

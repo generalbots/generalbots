@@ -326,13 +326,19 @@ fn diagram_outline_fixture_vibe_adapter_and_tree_widget() {
     // unavailable link and deleted selection active-row fallback.
     let rows_initial = tree_rows(false);
     check(rows_initial.len() >= 4, "nested groups and items are rendered");
-    let g1a = rows_initial.iter().find(|row| row.id == "g1a").expect("nested group row");
+    let Some(g1a) = rows_initial.iter().find(|row| row.id == "g1a") else {
+        check(false, "nested group row");
+        return;
+    };
     check(g1a.level == 2 && g1a.expanded, "a nested group keeps its tree level and starts expanded");
     check(rows_initial.iter().any(|row| row.id == "n1"), "an item inside a nested group is reachable");
     check(!rows_initial.iter().any(|row| row.id == "n3::links"), "a disconnected item adds no links group");
 
     let rows_collapsed = tree_rows(true);
-    let g1a_collapsed = rows_collapsed.iter().find(|row| row.id == "g1a").expect("collapsed group");
+    let Some(g1a_collapsed) = rows_collapsed.iter().find(|row| row.id == "g1a") else {
+        check(false, "collapsed group");
+        return;
+    };
     check(!g1a_collapsed.expanded, "clicking a group stores its collapsed state");
     check(!rows_collapsed.iter().any(|row| row.id == "n1" || row.id == "n2"), "a collapsed group hides its child rows");
 

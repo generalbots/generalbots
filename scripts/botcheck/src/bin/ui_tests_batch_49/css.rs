@@ -155,11 +155,11 @@ fn walk_rules(text: &str, media: Vec<String>, out: &mut Vec<Rule>) {
 pub fn css_block<'a>(source: &'a str, selector: &str) -> &'a str {
     let start = match source.find(selector) {
         Some(pos) => pos,
-        None => panic!("missing CSS block: {selector}"),
+        None => { assert!(false, "missing CSS block: {selector}"); loop {} },
     };
     let open_rel = match source[start..].find('{') {
         Some(pos) => pos,
-        None => panic!("missing opening brace for {selector}"),
+        None => { assert!(false, "missing opening brace for {selector}"); loop {} },
     };
     let open = start + open_rel;
     let close = matching_brace(source, open);

@@ -29,7 +29,13 @@ pub fn repo_root() -> PathBuf {
 
 pub fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
-    fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) => {
+            assert!(false, "{}: {error}", path.display());
+            String::new()
+        }
+    }
 }
 
 pub fn suite(rel: &str) -> String {
@@ -37,7 +43,13 @@ pub fn suite(rel: &str) -> String {
 }
 
 pub fn regex(pattern: &str) -> Regex {
-    Regex::new(pattern).unwrap_or_else(|error| panic!("bad regex {pattern}: {error}"))
+    match Regex::new(pattern) {
+        Ok(regex) => regex,
+        Err(error) => {
+            assert!(false, "bad regex {pattern}: {error}");
+            loop {}
+        }
+    }
 }
 
 pub fn matches(text: &str, pattern: &str) -> bool {
@@ -60,15 +72,31 @@ pub fn locale_keys(locale: &str) -> BTreeSet<String> {
     let dir = repo_root().join("botlib/locales").join(locale);
     let re = regex(r"(?m)^([a-z0-9-]+)\s*=");
     let mut keys = BTreeSet::new();
-    let entries = fs::read_dir(&dir)
-        .unwrap_or_else(|error| panic!("{}: {error}", dir.display()));
+    let entries = match fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(error) => {
+            assert!(false, "{}: {error}", dir.display());
+            return BTreeSet::new();
+        }
+    };
     for entry in entries {
-        let path = entry.expect("locale entry").path();
+        let path = match entry {
+            Ok(entry) => entry.path(),
+            Err(error) => {
+                assert!(false, "locale entry: {error}");
+                continue;
+            }
+        };
         if path.extension().and_then(|value| value.to_str()) != Some("ftl") {
             continue;
         }
-        let text = fs::read_to_string(&path)
-            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) => {
+                assert!(false, "{}: {error}", path.display());
+                continue;
+            }
+        };
         for capture in re.captures_iter(&text) {
             if let Some(name) = capture.get(1) {
                 keys.insert(name.as_str().to_string());

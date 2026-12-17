@@ -18,7 +18,7 @@ fn autosave_keeps_the_address_still_being_typed_and_the_status_includes_it() {
     app.subject = "Budget".to_string();
     app.type_input("to", "bia@example.invalid");
     app.flush();
-    let data = app.record().expect("the autosave wrote a snapshot");
+    let data = app.record().unwrap_or_else(|| { assert!(false, "the autosave wrote a snapshot"); unreachable!() });
     assert_eq!(json_str(&data, "subject"), "Budget");
     assert_eq!(data["recipients"]["to"]["pending"], "bia@example.invalid");
     assert_eq!(json_str(&data, "to"), "");
@@ -35,7 +35,7 @@ fn a_committed_address_is_always_written_to_the_snapshot() {
     app.type_input("to", "ana@example.com");
     app.press_enter("to");
     app.flush();
-    let data = app.record().expect("the autosave wrote a snapshot");
+    let data = app.record().unwrap_or_else(|| { assert!(false, "the autosave wrote a snapshot"); unreachable!() });
     assert_eq!(json_str(&data, "to"), "ana@example.com");
     assert_eq!(data["recipients"]["to"]["pending"], "");
     assert_eq!(data["recipients"]["to"]["tokens"].as_array().map(Vec::len), Some(1));
@@ -55,7 +55,7 @@ fn minimize_keeps_chips_and_partial_text_and_a_fresh_page_restores_both() {
     let result = first.minimize();
     assert!(result.durable, "Minimize only closes with a durable copy");
     assert_eq!(first.closes, 1);
-    let saved = first.record().expect("saved snapshot");
+    let saved = first.record().unwrap_or_else(|| { assert!(false, "saved snapshot"); unreachable!() });
     assert_eq!(saved["recipients"]["to"]["tokens"][0]["email"], "ana@example.com");
     assert_eq!(saved["recipients"]["cc"]["pending"], "name@");
     assert_eq!(json_str(&saved, "cc"), "");
@@ -114,7 +114,7 @@ fn explicit_save_keeps_pending_text_out_of_the_server_payload() {
     app.type_input("bcc", "carol@example.com");
     app.press_enter("bcc");
     assert!(app.save(true), "the draft reached the server");
-    let data = app.record().expect("saved snapshot");
+    let data = app.record().unwrap_or_else(|| { assert!(false, "saved snapshot"); unreachable!() });
     assert_eq!(data["recipients"]["to"]["pending"], "bia@");
     assert_eq!(data["recipients"]["cc"]["pending"], "cc@");
     assert_eq!(json_str(&data, "to"), "ana@example.com");
@@ -124,7 +124,7 @@ fn explicit_save_keeps_pending_text_out_of_the_server_payload() {
         .calls
         .iter()
         .find(|call| call.url.starts_with("/api/email/draft/auto"))
-        .expect("the draft was posted");
+        .unwrap_or_else(|| { assert!(false, "the draft was posted"); unreachable!() });
     assert_eq!(json_str(&post.body, "to"), "ana@example.com");
     assert_eq!(json_str(&post.body, "bcc"), "carol@example.com");
     assert!(!post.body.get("cc").map(|value| !value.is_null()).unwrap_or(false));
@@ -144,7 +144,7 @@ fn an_invalid_committed_chip_survives_minimize_and_still_blocks_send() {
     assert_eq!(first.recips.chip_count("to"), 1);
     assert!(first.recips.chip_invalid("to"));
     let _ = first.minimize();
-    let saved = first.record().expect("saved snapshot");
+    let saved = first.record().unwrap_or_else(|| { assert!(false, "saved snapshot"); unreachable!() });
     assert_eq!(saved["recipients"]["to"]["tokens"][0]["valid"], false);
     assert_eq!(json_str(&saved, "to"), "");
     let mut fresh = App::boot(store);
@@ -194,7 +194,7 @@ fn to_cc_and_bcc_partial_addresses_survive_minimize_and_a_reload() {
     first.type_input("bcc", "carol@");
     let result = first.minimize();
     assert!(result.durable);
-    let saved = first.record().expect("saved snapshot");
+    let saved = first.record().unwrap_or_else(|| { assert!(false, "saved snapshot"); unreachable!() });
     assert_eq!(saved["recipients"]["to"]["pending"], "bia@");
     assert_eq!(saved["recipients"]["cc"]["pending"], "cc@");
     assert_eq!(saved["recipients"]["bcc"]["pending"], "carol@");
@@ -222,7 +222,7 @@ fn blur_stores_the_exact_partial_token_exactly_once() {
     app.subject = "Blur".to_string();
     app.type_input("to", "bia@exa");
     app.blur("to");
-    let data = app.record().expect("leaving the field wrote the draft");
+    let data = app.record().unwrap_or_else(|| { assert!(false, "leaving the field wrote the draft"); unreachable!() });
     assert_eq!(data["recipients"]["to"]["tokens"].as_array().map(Vec::len), Some(1));
     assert_eq!(data["recipients"]["to"]["tokens"][0]["email"], "bia@exa");
     assert_eq!(data["recipients"]["to"]["tokens"][0]["valid"], false);
@@ -248,7 +248,7 @@ fn an_ime_composition_is_kept_as_text_and_never_becomes_a_chip() {
     first.blur("to");
     first.compose_end("to", "bia@exa");
     first.flush();
-    let data = first.record().expect("the draft was written");
+    let data = first.record().unwrap_or_else(|| { assert!(false, "the draft was written"); unreachable!() });
     assert_eq!(data["recipients"]["to"]["tokens"].as_array().map(Vec::len), Some(0));
     assert_eq!(data["recipients"]["to"]["pending"], "bia@exa");
     let mut fresh = App::boot(store);
@@ -269,13 +269,13 @@ fn rotation_and_a_backgrounded_app_keep_mixed_partials() {
     first.type_input("cc", "cc@");
     first.type_input("bcc", "car");
     first.rotate();
-    let data = first.record().expect("rotation wrote a snapshot");
+    let data = first.record().unwrap_or_else(|| { assert!(false, "rotation wrote a snapshot"); unreachable!() });
     assert_eq!(data["recipients"]["to"]["pending"], "bia@");
     assert_eq!(data["recipients"]["cc"]["pending"], "cc@");
     assert_eq!(data["recipients"]["bcc"]["pending"], "car");
     first.type_input("bcc", "carol@");
     first.interrupt();
-    let data = first.record().expect("hide wrote a snapshot");
+    let data = first.record().unwrap_or_else(|| { assert!(false, "hide wrote a snapshot"); unreachable!() });
     assert_eq!(data["recipients"]["bcc"]["pending"], "carol@");
     assert_eq!(data["recipients"]["to"]["tokens"].as_array().map(Vec::len), Some(1));
     let mut fresh = App::boot(store);
@@ -305,7 +305,7 @@ fn mixed_chips_and_partials_survive_blur_ime_and_rotation() {
     first.compose_end("cc", "cc@partial");
     first.type_input("bcc", "carl@");
     first.rotate();
-    let saved = first.record().expect("snapshot");
+    let saved = first.record().unwrap_or_else(|| { assert!(false, "snapshot"); unreachable!() });
     assert_eq!(saved["recipients"]["to"]["pending"], "bia@exa");
     assert_eq!(saved["recipients"]["to"]["tokens"][0]["email"], "ana@example.com");
     assert_eq!(saved["recipients"]["cc"]["pending"], "cc@partial");
@@ -364,7 +364,7 @@ fn a_composer_holding_only_a_typed_address_is_still_snapshotted() {
     let mut app = boot_default();
     app.type_input("to", "bia@");
     app.flush();
-    let data = app.record().expect("a partial address alone counts as draft work");
+    let data = app.record().unwrap_or_else(|| { assert!(false, "a partial address alone counts as draft work"); unreachable!() });
     assert_eq!(data["recipients"]["to"]["pending"], "bia@");
     assert_eq!(json_str(&data, "to"), "");
     assert_eq!(app.status_kind, "saved");

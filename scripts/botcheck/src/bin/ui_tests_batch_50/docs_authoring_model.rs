@@ -273,5 +273,5 @@ pub(crate) fn field<'a>(request: &'a TaskRequest, name: &str) -> &'a Field {
         .fields
         .iter()
         .find(|item| item.name == name)
-        .unwrap_or_else(|| panic!("missing field {name}"))
+        .unwrap_or_else(|| { assert!(false, "missing field {name}"); loop {} })
 }

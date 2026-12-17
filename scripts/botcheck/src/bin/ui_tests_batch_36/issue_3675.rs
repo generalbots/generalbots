@@ -13,10 +13,10 @@ fn one_shared_definition_per_common_action() {
         registry.shared.len()
     );
     for shared in &registry.shared {
-        let first = registry
-            .entries
-            .get(&format!("docs.{}", shared.name))
-            .unwrap_or_else(|| panic!("docs.{} is registered", shared.name));
+        let Some(first) = registry.entries.get(&format!("docs.{}", shared.name)) else {
+            assert!(false, "docs.{} is registered", shared.name);
+            return;
+        };
         assert_eq!(first.fallback, shared.fallback);
         assert_eq!(first.tooltip, shared.tooltip);
         assert_eq!(first.shortcut, shared.shortcut);
@@ -24,10 +24,10 @@ fn one_shared_definition_per_common_action() {
             if app == "docs" {
                 continue;
             }
-            let entry = registry
-                .entries
-                .get(&format!("{app}.{}", shared.name))
-                .unwrap_or_else(|| panic!("{app}.{} is registered", shared.name));
+            let Some(entry) = registry.entries.get(&format!("{app}.{}", shared.name)) else {
+                assert!(false, "{app}.{} is registered", shared.name);
+                return;
+            };
             assert_eq!(entry.label_key, first.label_key, "{} label drifts in {app}", shared.name);
             assert_eq!(entry.fallback, first.fallback, "{} fallback drifts in {app}", shared.name);
             assert_eq!(entry.tooltip, first.tooltip, "{} tooltip drifts in {app}", shared.name);
@@ -40,14 +40,14 @@ fn one_shared_definition_per_common_action() {
 fn mail_uses_shared_formatting_names_and_keeps_legacy_keys() {
     let registry = parse_registry();
     for name in ["bold", "italic", "underline"] {
-        let mail = registry
-            .entries
-            .get(&format!("mail.{name}"))
-            .unwrap_or_else(|| panic!("mail.{name} exists"));
-        let docs = registry
-            .entries
-            .get(&format!("docs.{name}"))
-            .unwrap_or_else(|| panic!("docs.{name} exists"));
+        let Some(mail) = registry.entries.get(&format!("mail.{name}")) else {
+            assert!(false, "mail.{name} exists");
+            return;
+        };
+        let Some(docs) = registry.entries.get(&format!("docs.{name}")) else {
+            assert!(false, "docs.{name} exists");
+            return;
+        };
         assert_eq!(mail.label_key, format!("command-{name}"));
         assert_eq!(mail.label_key, docs.label_key);
         assert_eq!(mail.tooltip, docs.tooltip);
@@ -59,20 +59,20 @@ fn mail_uses_shared_formatting_names_and_keeps_legacy_keys() {
 #[test]
 fn intentionally_app_specific_commands_stay_out_of_the_shared_set() {
     let registry = parse_registry();
-    let page_break = registry
-        .entries
-        .get("docs.page-break")
-        .expect("docs.page-break exists");
+    let Some(page_break) = registry.entries.get("docs.page-break") else {
+        assert!(false, "docs.page-break exists");
+        return;
+    };
     assert_eq!(page_break.label_key, "docs-command-page-break");
     assert_eq!(page_break.shortcut, "Control+Enter");
     assert!(!registry.entries.contains_key("sheet.page-break"));
     assert!(!registry.entries.contains_key("slides.page-break"));
     assert!(!registry.shared.iter().any(|shared| shared.name == "page-break"));
 
-    let template = registry
-        .entries
-        .get("mail.insert-template")
-        .expect("mail.insert-template exists");
+    let Some(template) = registry.entries.get("mail.insert-template") else {
+        assert!(false, "mail.insert-template exists");
+        return;
+    };
     assert_eq!(template.label_key, "mail-command-insert-template");
     assert_ne!(template.label_key, "command-insert-template");
 }
@@ -80,8 +80,14 @@ fn intentionally_app_specific_commands_stay_out_of_the_shared_set() {
 #[test]
 fn decorate_pairs_one_accessible_name_with_its_shortcut_and_follows_locale() {
     let registry = parse_registry();
-    let bold_entry = registry.entries.get("docs.bold").expect("docs.bold");
-    let italic_entry = registry.entries.get("docs.italic").expect("docs.italic");
+    let Some(bold_entry) = registry.entries.get("docs.bold") else {
+        assert!(false, "docs.bold");
+        return;
+    };
+    let Some(italic_entry) = registry.entries.get("docs.italic") else {
+        assert!(false, "docs.italic");
+        return;
+    };
     let mut bold = element(&[
         ("id", "fmtBold"),
         ("data-gb-command", "docs.bold"),
@@ -156,7 +162,10 @@ fn overflow_chevron_and_menu_follow_locale_and_return_focus() {
 #[test]
 fn overflow_metadata_keeps_translated_name_and_action_together() {
     let registry = parse_registry();
-    let entry = registry.entries.get("docs.bold").expect("docs.bold");
+    let Some(entry) = registry.entries.get("docs.bold") else {
+        assert!(false, "docs.bold");
+        return;
+    };
     let attrs = element(&[
         ("id", "fmtBold"),
         ("data-gb-command", "docs.bold"),
@@ -216,7 +225,10 @@ fn every_registered_label_and_tooltip_exists_in_all_ten_catalogues() {
         .collect();
     for (id, entry) in &registry.entries {
         for locale in LOCALES {
-            let keys = catalogs.get(locale).expect("locale keys");
+            let Some(keys) = catalogs.get(locale) else {
+                assert!(false, "locale keys");
+                return;
+            };
             assert!(
                 keys.contains(&entry.label_key),
                 "{locale} is missing {} ({id})",
@@ -230,7 +242,10 @@ fn every_registered_label_and_tooltip_exists_in_all_ten_catalogues() {
         }
     }
     for locale in LOCALES {
-        let keys = catalogs.get(locale).expect("locale keys");
+        let Some(keys) = catalogs.get(locale) else {
+            assert!(false, "locale keys");
+            return;
+        };
         for key in LEGACY {
             assert!(keys.contains(*key), "{locale} dropped the backwards-compatible {key}");
         }
@@ -258,11 +273,14 @@ fn markup_uses_catalogue_keys_and_truthful_shortcuts_in_every_app() {
             let tags = command_tags(&text);
             assert!(!tags.is_empty(), "{file} marks toolbar commands");
             for attrs in tags {
-                let id = attrs.get("data-gb-command").expect("command id");
-                let entry = registry
-                    .entries
-                    .get(id)
-                    .unwrap_or_else(|| panic!("{file} references a registered command: {id}"));
+                let Some(id) = attrs.get("data-gb-command") else {
+                    assert!(false, "command id");
+                    return;
+                };
+                let Some(entry) = registry.entries.get(id) else {
+                    assert!(false, "{file} references a registered command: {id}");
+                    return;
+                };
                 assert_eq!(id.split('.').next(), Some(*app), "{file} uses its own prefix: {id}");
                 if !entry.label_key.starts_with("command-") {
                     continue;

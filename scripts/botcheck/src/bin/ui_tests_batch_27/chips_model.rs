@@ -1,7 +1,7 @@
 //! Pure recipient-address helpers (#3483), reimplemented from
 //! `mail/modules/06b_recipient_chips.js`.
 
-use regex::Regex;
+use super::compile_regex;
 
 pub struct Address {
     pub name: String,
@@ -43,11 +43,10 @@ pub fn is_valid(email: Option<&str>) -> bool {
     if value.is_empty() || value.len() > 254 {
         return false;
     }
-    if Regex::new(r"\s").expect("valid regex").is_match(value) {
+    if compile_regex(r"\s").is_match(value) {
         return false;
     }
-    Regex::new(r"^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$")
-        .expect("valid regex")
+    compile_regex(r"^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$")
         .is_match(value)
 }
 

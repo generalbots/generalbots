@@ -47,7 +47,10 @@ fn selection_captures_block_id_and_local_offset() {
     let index = block.index;
     let text = editor.model.blocks[index].text.clone();
     editor.set_selection_in_block(index, 5, 12);
-    let anchor = editor.capture_anchor().expect("the selection becomes an anchor");
+    let Some(anchor) = editor.capture_anchor() else {
+        assert!(false, "the selection becomes an anchor");
+        return;
+    };
     assert_eq!(
         anchor.anchor_id, editor.model.blocks[index].anchor_id,
         "the anchor is the model block id"
@@ -65,14 +68,20 @@ fn anchor_resolves_while_its_page_is_unmounted() {
     let index = editor.mounted[3].index;
     let text = editor.model.blocks[index].text.clone();
     editor.set_selection_in_block(index, 4, 13);
-    let anchor = editor.capture_anchor().expect("anchor captured");
+    let Some(anchor) = editor.capture_anchor() else {
+        assert!(false, "anchor captured");
+        return;
+    };
     let expected_global = editor.model.global_offset(index, 4);
     editor.render(Some(0), true);
     assert!(
         !editor.mounted_indices().contains(&index),
         "the anchored block is no longer mounted"
     );
-    let found = editor.span(&anchor).expect("the anchor resolves from the model");
+    let Some(found) = editor.span(&anchor) else {
+        assert!(false, "the anchor resolves from the model");
+        return;
+    };
     assert_eq!(found.block_index, index, "it resolves to the same block");
     assert_eq!(found.offset, 4, "the local offset is preserved");
     assert_eq!(
@@ -92,9 +101,15 @@ fn reveal_mounts_page_and_selects_anchored_quote() {
     editor.render(Some(200 * 1123), true);
     let index = editor.mounted[3].index;
     editor.set_selection_in_block(index, 4, 13);
-    let anchor = editor.capture_anchor().expect("anchor captured");
+    let Some(anchor) = editor.capture_anchor() else {
+        assert!(false, "anchor captured");
+        return;
+    };
     editor.render(Some(0), true);
-    let found = editor.reveal(&anchor).expect("reveal resolves the anchor");
+    let Some(found) = editor.reveal(&anchor) else {
+        assert!(false, "reveal resolves the anchor");
+        return;
+    };
     assert_eq!(found.block_index, index);
     assert!(
         editor.mounted_indices().contains(&index),
@@ -120,12 +135,18 @@ fn edit_before_anchor_shifts_it_via_quote() {
     let index = block.index;
     let text = editor.model.blocks[index].text.clone();
     editor.set_selection_in_block(index, 8, 15);
-    let anchor = editor.capture_anchor().expect("anchor captured");
+    let Some(anchor) = editor.capture_anchor() else {
+        assert!(false, "anchor captured");
+        return;
+    };
     let expected = slice_chars(&text, 8, 15);
     let source_text = editor.model.blocks[index].text.clone();
     let edited = html.replacen(&source_text, &format!("NEW {source_text}"), 1);
     editor.apply_remote(&edited, Some(5));
-    let found = editor.span(&anchor).expect("anchor still resolves after edit");
+    let Some(found) = editor.span(&anchor) else {
+        assert!(false, "anchor still resolves after edit");
+        return;
+    };
     assert_eq!(found.text, expected, "the quote is still the anchored text");
     assert_eq!(
         found.offset,
@@ -153,10 +174,16 @@ fn remote_head_edit_keeps_tail_anchors_resolvable() {
         backward: false,
         quote: slice_chars(&target.text, 3, 10),
     };
-    let before = editor.span(&anchor).expect("tail anchor resolves before edit");
+    let Some(before) = editor.span(&anchor) else {
+        assert!(false, "tail anchor resolves before edit");
+        return;
+    };
     let edited = html.replace("<h1>Page 1 heading</h1>", "<h1>Page 1 RENAMED</h1>");
     editor.apply_remote(&edited, Some(6));
-    let after = editor.span(&anchor).expect("tail anchor resolves after head edit");
+    let Some(after) = editor.span(&anchor) else {
+        assert!(false, "tail anchor resolves after head edit");
+        return;
+    };
     assert_eq!(after.anchor_id, before.anchor_id, "block identity survived the head edit");
     assert_eq!(after.start_global, before.start_global, "the tail text did not move");
     assert_eq!(after.text, anchor.quote, "the quote is intact");

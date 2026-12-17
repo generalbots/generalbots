@@ -3,14 +3,24 @@ use super::*;
 #[test]
 fn app_panel_and_people_actions_use_the_shared_handoff() {
     let panel = read("botui/ui/suite/js/entity-chat-app.js");
-    let forbidden = Regex::new(r#"fallbackDraft|getElementById\(["']messageInput|querySelector\(["']#messageInput"#)
-        .unwrap_or_else(|error| panic!("regex: {error}"));
+    let forbidden = match Regex::new(r#"fallbackDraft|getElementById\(["']messageInput|querySelector\(["']#messageInput"#) {
+        Ok(regex) => regex,
+        Err(error) => {
+            assert!(false, "regex: {error}");
+            return;
+        }
+    };
     assert!(!forbidden.is_match(&panel), "app panel has no direct composer write");
     assert!(panel.contains("api.handoff("), "app panel uses shared handoff");
     let people = read("botui/ui/suite/people/modules/people-state/02b_contact_profile.js");
     let start = between(&people, "function startChat", "function sendEmail");
-    let forbidden_start = Regex::new(r#"getElementById\(["']messageInput"#)
-        .unwrap_or_else(|error| panic!("regex: {error}"));
+    let forbidden_start = match Regex::new(r#"getElementById\(["']messageInput"#) {
+        Ok(regex) => regex,
+        Err(error) => {
+            assert!(false, "regex: {error}");
+            return;
+        }
+    };
     assert!(!forbidden_start.is_match(&start));
     assert!(!start.contains("personDraftBound") && !start.contains("personDraftKey"));
     assert!(start.contains("api.handoff("));
@@ -131,11 +141,17 @@ fn chat_unavailable_keeps_draft_and_offers_retry() {
     let question = "Draft a message to Ana for my review. Do not send it.";
     let result = model.handoff(&mut store, "people", "About Ana:", question, opts);
     assert!(!result.ok);
-    let offer = result.unavailable.expect("unavailable offer");
+    let Some(offer) = result.unavailable else {
+        assert!(false, "unavailable offer");
+        return;
+    };
     assert_eq!(offer.payload.source, "people");
     assert_eq!(offer.payload.context, "About Ana:");
     assert_eq!(offer.payload.question, question);
-    let toast = model.toasts.last().expect("toast");
+    let Some(toast) = model.toasts.last() else {
+        assert!(false, "toast");
+        return;
+    };
     assert_eq!(toast.title, "Chat");
     assert!(toast.message.contains("question was kept"));
     assert_eq!(toast.kind, "error");

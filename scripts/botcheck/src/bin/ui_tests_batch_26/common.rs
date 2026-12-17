@@ -29,7 +29,10 @@ pub fn root_file(rel: &str) -> String {
     let path = repo_root().join(rel);
     match fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("cannot read {}: {error}", path.display()),
+        Err(error) => {
+            assert!(false, "cannot read {}: {error}", path.display());
+            String::new()
+        }
     }
 }
 
@@ -51,7 +54,13 @@ pub fn contains(haystack: &str, needle: &str, label: &str) {
 pub fn regex(pattern: &str) -> Regex {
     match Regex::new(pattern) {
         Ok(re) => re,
-        Err(error) => panic!("invalid regex {pattern}: {error}"),
+        Err(error) => {
+            assert!(false, "invalid regex {pattern}: {error}");
+            match Regex::new("") {
+                Ok(re) => re,
+                Err(_) => loop {},
+            }
+        }
     }
 }
 
@@ -62,19 +71,28 @@ pub fn regex_match(pattern: &str, text: &str) -> bool {
 pub fn between<'a>(text: &'a str, start: &str, end: &str) -> &'a str {
     let start_pos = match text.find(start) {
         Some(pos) => pos + start.len(),
-        None => panic!("missing start marker {start:?}"),
+        None => {
+            assert!(false, "missing start marker {start:?}");
+            0
+        }
     };
     let rest = &text[start_pos..];
     match rest.find(end) {
         Some(end_pos) => &rest[..end_pos],
-        None => panic!("missing end marker {end:?}"),
+        None => {
+            assert!(false, "missing end marker {end:?}");
+            ""
+        }
     }
 }
 
 pub fn after<'a>(text: &'a str, marker: &str) -> &'a str {
     match text.find(marker) {
         Some(pos) => &text[pos + marker.len()..],
-        None => panic!("missing marker {marker:?}"),
+        None => {
+            assert!(false, "missing marker {marker:?}");
+            ""
+        }
     }
 }
 

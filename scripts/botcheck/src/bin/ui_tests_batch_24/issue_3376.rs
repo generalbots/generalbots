@@ -1,5 +1,4 @@
-use super::common::{find_root, must_all, read_repo, read_suite};
-use regex::Regex;
+use super::common::{compile_regex, find_root, must_all, read_repo, read_suite};
 use std::collections::HashMap;
 
 const LOCALES: [&str; 10] = [
@@ -128,11 +127,21 @@ impl TabsSim {
 fn standalone_templates_launcher_is_retired_into_campaigns() {
     let root = find_root();
     let registry = read_suite(&root, "js/window-manager/01_registry.js");
-    let start = registry
-        .find("const APPS_REGISTRY = [")
-        .expect("registry array");
+    let start = match registry.find("const APPS_REGISTRY = [") {
+        Some(start) => start,
+        None => {
+            assert!(false, "registry array");
+            return;
+        }
+    };
     let tail = &registry[start..];
-    let end = tail.find("\n];").expect("registry array end");
+    let end = match tail.find("\n];") {
+        Some(end) => end,
+        None => {
+            assert!(false, "registry array end");
+            return;
+        }
+    };
     let array = &tail[..end];
     assert!(!array.contains("id: \"templates\""));
     must_all(
@@ -159,7 +168,7 @@ fn campaigns_exposes_templates_tab_and_mounts_shared_editor() {
         r#"id="campaigns-templates-host""#,
         r#"data-i18n="campaigns-templates""#,
     ] {
-        assert!(Regex::new(pattern).expect("regex").is_match(&html));
+        assert!(compile_regex(pattern).is_match(&html));
     }
     must_all(
         &html,
@@ -193,7 +202,7 @@ fn templates_and_campaigns_labels_exist_in_every_locale() {
         for key in keys {
             let pattern = format!("(?m)^{} =", regex::escape(key));
             assert!(
-                Regex::new(&pattern).expect("regex").is_match(&text),
+                compile_regex(&pattern).is_match(&text),
                 "{locale} defines {key}"
             );
         }

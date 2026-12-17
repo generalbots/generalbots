@@ -107,7 +107,13 @@ fn triage(item: Option<&Item>, now_ms: i64) -> &'static str {
 fn vault_triage_contract() {
     let mut checks = Checks::new();
     let html = read_rel("botui/ui/suite/vault/vault.html");
-    let id_re = Regex::new(r#"\bid="([^"]+)""#).unwrap_or_else(|e| panic!("{e}"));
+    let id_re = match Regex::new(r#"\bid="([^"]+)""#) {
+        Ok(re) => re,
+        Err(error) => {
+            assert!(false, "vault id regex: {error}");
+            return;
+        }
+    };
     let ids: Vec<String> = id_re
         .captures_iter(&html)
         .filter_map(|c| c.get(1).map(|m| m.as_str().to_string()))
@@ -216,7 +222,13 @@ fn vault_triage_contract() {
         "vault-mask-now",
         "vault-update-failed",
     ];
-    let line_re = Regex::new(r"(?m)^([a-z0-9-]+)\s*=\s*(.*)$").unwrap_or_else(|e| panic!("{e}"));
+    let line_re = match Regex::new(r"(?m)^([a-z0-9-]+)\s*=\s*(.*)$") {
+        Ok(re) => re,
+        Err(error) => {
+            assert!(false, "vault locale line regex: {error}");
+            return;
+        }
+    };
     for locale in locales {
         let file = format!("botlib/locales/{locale}/ui-app-workflows.ftl");
         let text = read_rel(&file);

@@ -303,8 +303,8 @@ fn autotask_consent_contracts_and_bound_selection() {
 
     let kr1 = consent_target("obj-1", "kr-1");
     let kr2 = consent_target("obj-1", "kr-2");
-    let Some(kr1_target) = kr1.as_ref() else { panic!("kr1 target") };
-    let Some(kr2_target) = kr2.as_ref() else { panic!("kr2 target") };
+    let Some(kr1_target) = kr1.as_ref() else { assert!(false, "kr1 target"); return; };
+    let Some(kr2_target) = kr2.as_ref() else { assert!(false, "kr2 target"); return; };
     assert_eq!(kr1_target.key, "obj-1::kr-1");
     assert_ne!(kr1_target.key, kr2_target.key);
     assert!(consent_matches(Some(kr1_target), Some(kr1_target)));
@@ -324,7 +324,7 @@ fn autotask_consent_contracts_and_bound_selection() {
     assert_eq!(vm.result_children.len(), 1, "kr-1 draft mounted");
     let kr1_wrapper_id = vm.result_children[0];
     let kr1_wrapper = vm.wrapper(kr1_wrapper_id).cloned();
-    let Some(kr1_wrapper_data) = kr1_wrapper else { panic!("kr1 wrapper") };
+    let Some(kr1_wrapper_data) = kr1_wrapper else { assert!(false, "kr1 wrapper"); return; };
     assert_eq!(kr1_wrapper_data.target.objective_id, "obj-1");
     assert_eq!(kr1_wrapper_data.target.key_result_id, "kr-1");
 
@@ -368,7 +368,7 @@ fn autotask_consent_contracts_and_bound_selection() {
     assert_eq!(vm.result_children.len(), 1);
     let kr2_wrapper_id = vm.result_children[0];
     let kr2_wrapper = vm.wrapper(kr2_wrapper_id).cloned();
-    let Some(kr2_data) = kr2_wrapper else { panic!("kr2 wrapper") };
+    let Some(kr2_data) = kr2_wrapper else { assert!(false, "kr2 wrapper"); return; };
     assert_eq!(kr2_data.target.key_result_id, "kr-2");
     let (prevented_live, stopped_live) = vm.click_approve(kr2_wrapper_id);
     assert!(!prevented_live && !stopped_live, "matching approval not blocked");

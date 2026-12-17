@@ -62,7 +62,7 @@ pub(super) fn has(block: &Option<String>, pattern: &str, label: &str) {
                 super::support::squash(&cleaned)
             );
         }
-        None => panic!("{label}: rule not found"),
+        None => assert!(false, "{label}: rule not found"),
     }
 }
 
@@ -179,7 +179,8 @@ fn vibe_mobile_bar_markup_css_and_controller() {
         .unwrap_or_default();
     assert!(!bar_match.is_empty(), "row3: compact bar markup present");
     let Some(css) = style_match else {
-        panic!("row3: compact bar CSS present");
+        assert!(false, "row3: compact bar CSS present");
+        return;
     };
     assert!(!script_match.is_empty(), "row3: compact bar controller present");
     let controller = script_match

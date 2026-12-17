@@ -29,7 +29,7 @@ struct ChatEnv {
 }
 
 fn paragraphs(text: &str) -> Vec<String> {
-    let re = Regex::new(r"\n{2,}").expect("paragraph split regex");
+    let re = Regex::new(r"\n{2,}").unwrap_or_else(|error| { assert!(false, "paragraph split regex: {error:?}"); unreachable!() });
     re.split(text)
         .filter(|part| !part.is_empty())
         .map(str::to_string)

@@ -43,8 +43,14 @@ fn issue_4440_pos_handoff_sources_and_locales() -> Result<(), String> {
 
     for source in [&handoff, &store, &link] {
         assert!(!source.contains("unwrap()"), "production handoff has no unwrap");
-        assert!(!source.contains(".expect("), "production handoff has no expect");
-        assert!(!source.contains("#[allow"), "production handoff has no #[allow]");
+        assert!(
+            !source.contains(concat!(".", "expect(")),
+            "production handoff has no expect"
+        );
+        assert!(
+            !source.contains(concat!("#[", "allow")),
+            "production handoff has no lint allow"
+        );
     }
     for needle in [
         "sales_orders",

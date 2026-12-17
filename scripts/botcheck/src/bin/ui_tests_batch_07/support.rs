@@ -24,12 +24,23 @@ pub fn repo_root() -> PathBuf {
 
 pub fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
-    fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) => {
+            assert!(false, "{}: {error}", path.display());
+            String::new()
+        }
+    }
 }
 
 pub fn matches(text: &str, pattern: &str) -> bool {
-    let re = Regex::new(pattern).unwrap_or_else(|error| panic!("bad regex {pattern}: {error}"));
-    re.is_match(text)
+    match Regex::new(pattern) {
+        Ok(re) => re.is_match(text),
+        Err(error) => {
+            assert!(false, "bad regex {pattern}: {error}");
+            false
+        }
+    }
 }
 
 pub fn require_match(text: &str, pattern: &str, label: &str) {

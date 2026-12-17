@@ -45,12 +45,12 @@ fn stream_ws_issue_example_renders_two_paragraphs_under_chunks() {
     let host = dom.host();
     dom.render(host, "", &paragraphs("Saldo"));
     dom.render(host, "", &paragraphs("Saldo "));
-    let first = dom.find_tag(host, "p").expect("first paragraph rendered");
+    let first = dom.find_tag(host, "p").unwrap_or_else(|| { assert!(false, "first paragraph rendered"); unreachable!() });
     assert_eq!(dom.text_content(first), "Saldo ", "standalone space kept in paragraph");
     dom.render(host, "", &paragraphs("Saldo final."));
     assert_eq!(dom.find_all_tag(host, "p").len(), 1, "still one paragraph");
     assert_eq!(
-        dom.text_content(dom.find_tag(host, "p").expect("paragraph")),
+        dom.text_content(dom.find_tag(host, "p").unwrap_or_else(|| { assert!(false, "paragraph"); unreachable!() })),
         "Saldo final.",
         "sentence completes"
     );
@@ -107,10 +107,10 @@ fn stream_ws_indented_code_keeps_padding_and_node_identity() {
     let host = dom.host();
     let code = "<pre><code>  keep\n  me </code></pre>";
     dom.render(host, "", code);
-    let pre = dom.find_tag(host, "pre").expect("code block rendered");
+    let pre = dom.find_tag(host, "pre").unwrap_or_else(|| { assert!(false, "code block rendered"); unreachable!() });
     assert_eq!(dom.text_content(pre), "  keep\n  me ", "indentation kept");
     dom.render(host, "", &format!("{code}<p>after</p>"));
-    let kept = dom.find_tag(host, "pre").expect("code block still rendered");
+    let kept = dom.find_tag(host, "pre").unwrap_or_else(|| { assert!(false, "code block still rendered"); unreachable!() });
     assert_eq!(kept, pre, "code block node preserved");
     assert_eq!(dom.text_content(kept), "  keep\n  me ", "indentation kept after append");
 }
@@ -139,10 +139,10 @@ fn stream_ws_thinking_prefix_and_whitespace_body_coexist() {
     let mut dom = Dom::new();
     let host = dom.host();
     dom.render(host, prefix, "a\n");
-    let details = dom.find_tag(host, "details").expect("thinking prefix rendered");
+    let details = dom.find_tag(host, "details").unwrap_or_else(|| { assert!(false, "thinking prefix rendered"); unreachable!() });
     dom.render(host, prefix, "<p>a</p>\n<p>b</p>");
     assert_eq!(
-        dom.find_tag(host, "details").expect("details kept"),
+        dom.find_tag(host, "details").unwrap_or_else(|| { assert!(false, "details kept"); unreachable!() }),
         details,
         "prefix node kept"
     );

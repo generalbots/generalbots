@@ -218,9 +218,9 @@ fn real_chip_path_binds_envelope_and_survives_account_loading() {
     let source_id = match pattern.captures(&env.chips_html) {
         Some(capture) => match capture.get(1) {
             Some(value) => value.as_str().to_string(),
-            None => panic!("chip source missing: {}", env.chips_html),
+            None => { assert!(false, "chip source missing: {}", env.chips_html); unreachable!() },
         },
-        None => panic!("the rendered chip carries its source message: {}", env.chips_html),
+        None => { assert!(false, "the rendered chip carries its source message: {}", env.chips_html); unreachable!() },
     };
     env.use_smart_reply("Tuesday works", Some(&source_id));
     assert_eq!(env.body, "Tuesday works", "the shipped chip path fills the composer");

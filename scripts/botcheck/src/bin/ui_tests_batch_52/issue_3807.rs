@@ -23,30 +23,30 @@ fn prints_form_catalog_actions_and_defaults() {
         r#"(?s)<form[^>]*id="print-form".*?</form>"#,
         "quick-print form",
     );
-    let form = form_match.get(0).expect("form match").as_str();
+    let form = form_match.get(0).unwrap_or_else(|| { assert!(false, "form match"); unreachable!() }).as_str();
 
     let title = catalog(&i18n, "form.print.title")
         .into_iter()
         .next()
-        .expect("title");
+        .unwrap_or_else(|| { assert!(false, "title"); unreachable!() });
     let portrait_caption = catalog(&i18n, "form.print.caption.portrait");
     let landscape_caption = catalog(&i18n, "form.print.caption.landscape");
     let portrait_label = catalog(&i18n, "form.print.portrait")
         .into_iter()
         .next()
-        .expect("portrait label");
+        .unwrap_or_else(|| { assert!(false, "portrait label"); unreachable!() });
     let landscape_label = catalog(&i18n, "form.print.landscape")
         .into_iter()
         .next()
-        .expect("landscape label");
+        .unwrap_or_else(|| { assert!(false, "landscape label"); unreachable!() });
     let orientation_label = catalog(&i18n, "form.print.orientation")
         .into_iter()
         .next()
-        .expect("orientation label");
+        .unwrap_or_else(|| { assert!(false, "orientation label"); unreachable!() });
     let scale_label = catalog(&i18n, "form.print.scale")
         .into_iter()
         .next()
-        .expect("scale label");
+        .unwrap_or_else(|| { assert!(false, "scale label"); unreachable!() });
     let refresh_label = catalog(&i18n, "form.print.refresh");
     let download_label = catalog(&i18n, "form.print.download");
     let cancel_label = catalog(&i18n, "form.print.cancel");
@@ -110,7 +110,7 @@ fn prints_form_catalog_actions_and_defaults() {
 
     let form_tag = first_capture(&rendered, r#"<form\b[^>]*id="print-form"[^>]*>"#, "rendered form tag")
         .get(0)
-        .expect("form tag")
+        .unwrap_or_else(|| { assert!(false, "form tag"); unreachable!() })
         .as_str()
         .to_string();
 
@@ -138,8 +138,8 @@ fn prints_form_catalog_actions_and_defaults() {
     require_match(form, r#"required"#, "required scale");
 
     let submit = first_capture(&rendered, r#"<button type="submit"[^>]*>([^<]*)</button>"#, "submit button");
-    let submit_html = submit.get(0).expect("submit html").as_str();
-    assert_eq!(submit.get(1).expect("submit text").as_str(), refresh_label[0], "the submit button is Refresh preview");
+    let submit_html = submit.get(0).unwrap_or_else(|| { assert!(false, "submit html"); unreachable!() }).as_str();
+    assert_eq!(submit.get(1).unwrap_or_else(|| { assert!(false, "submit text"); unreachable!() }).as_str(), refresh_label[0], "the submit button is Refresh preview");
     assert_eq!(attr(submit_html, "type").as_deref(), Some("submit"), "refresh stays a form submit");
 
     let download = first_capture(
@@ -147,9 +147,9 @@ fn prints_form_catalog_actions_and_defaults() {
         r#"<button[^>]*data-print-download[^>]*>([^<]*)</button>"#,
         "download button",
     );
-    let download_html = download.get(0).expect("download html").as_str();
+    let download_html = download.get(0).unwrap_or_else(|| { assert!(false, "download html"); unreachable!() }).as_str();
     assert_eq!(attr(download_html, "type").as_deref(), Some("button"), "download must not submit the preview form");
-    assert_eq!(download.get(1).expect("download text").as_str(), download_label[0]);
+    assert_eq!(download.get(1).unwrap_or_else(|| { assert!(false, "download text"); unreachable!() }).as_str(), download_label[0]);
     require_text(&print_js, r#""/api/sheet/export""#, "download endpoint");
     require_match(&print_js, r#"orientation: field\(form, "orientation"\)"#, "download orientation");
     require_match(&print_js, r#"scale: field\(form, "scale"\)"#, "download scale");
@@ -161,23 +161,23 @@ fn prints_form_catalog_actions_and_defaults() {
         r#"<button[^>]*data-print-cancel[^>]*>([^<]*)</button>"#,
         "cancel button",
     );
-    let cancel_html = cancel.get(0).expect("cancel html").as_str();
+    let cancel_html = cancel.get(0).unwrap_or_else(|| { assert!(false, "cancel html"); unreachable!() }).as_str();
     assert_eq!(attr(cancel_html, "type").as_deref(), Some("button"), "Cancel must not submit");
     require_text(cancel_html, "closest('.ss-modal').remove()", "Cancel closes the dialog");
-    assert_eq!(cancel.get(1).expect("cancel text").as_str(), cancel_label[0]);
+    assert_eq!(cancel.get(1).unwrap_or_else(|| { assert!(false, "cancel text"); unreachable!() }).as_str(), cancel_label[0]);
 
     let select_tag = first_capture(&rendered, r#"<select\b[^>]*name="orientation"[^>]*>"#, "orientation select")
         .get(0)
-        .expect("select")
+        .unwrap_or_else(|| { assert!(false, "select"); unreachable!() })
         .as_str()
         .to_string();
-    let handler = attr(&select_tag, "onchange").expect("changing Orientation must update the caption");
+    let handler = attr(&select_tag, "onchange").unwrap_or_else(|| { assert!(false, "changing Orientation must update the caption"); unreachable!() });
 
     let portrait_option = first_capture(&rendered, r#"<option value="portrait"([^>]*)>"#, "portrait option");
     let landscape_option = first_capture(&rendered, r#"<option value="landscape"([^>]*)>"#, "landscape option");
-    require_match(portrait_option.get(1).expect("portrait attrs").as_str(), r"\bselected\b", "portrait default");
+    require_match(portrait_option.get(1).unwrap_or_else(|| { assert!(false, "portrait attrs"); unreachable!() }).as_str(), r"\bselected\b", "portrait default");
     assert!(
-        !matches(landscape_option.get(1).expect("landscape attrs").as_str(), r"\bselected\b"),
+        !matches(landscape_option.get(1).unwrap_or_else(|| { assert!(false, "landscape attrs"); unreachable!() }).as_str(), r"\bselected\b"),
         "landscape must not be selected by default"
     );
 
@@ -186,14 +186,14 @@ fn prints_form_catalog_actions_and_defaults() {
         r#"<p id="print-orientation-caption"[^>]*>([^<]*)</p>"#,
         "orientation caption",
     );
-    let caption_html = caption.get(0).expect("caption html").as_str();
+    let caption_html = caption.get(0).unwrap_or_else(|| { assert!(false, "caption html"); unreachable!() }).as_str();
     require_match(caption_html, r#"\brole="status""#, "caption status role");
     require_match(caption_html, r#"aria-live="polite""#, "caption aria live");
-    assert_eq!(caption.get(1).expect("caption text").as_str(), portrait_caption[0], "initial caption must describe portrait");
+    assert_eq!(caption.get(1).unwrap_or_else(|| { assert!(false, "caption text"); unreachable!() }).as_str(), portrait_caption[0], "initial caption must describe portrait");
 
     let error_status = first_capture(&rendered, r#"<p id="print-preview-status"[^>]*>"#, "error status")
         .get(0)
-        .expect("error status html")
+        .unwrap_or_else(|| { assert!(false, "error status html"); unreachable!() })
         .as_str();
     require_match(error_status, r#"\brole="status""#, "error status role");
     require_match(error_status, r#"aria-live="polite""#, "error aria live");
@@ -215,8 +215,8 @@ fn prints_form_catalog_actions_and_defaults() {
         "caption.textContent=this.value==='landscape'?this.getAttribute('data-caption-landscape'):this.getAttribute('data-caption-portrait')",
         "shipped orientation handler",
     );
-    let portrait_attr = attr(&select_tag, "data-caption-portrait").expect("portrait attr");
-    let landscape_attr = attr(&select_tag, "data-caption-landscape").expect("landscape attr");
+    let portrait_attr = attr(&select_tag, "data-caption-portrait").unwrap_or_else(|| { assert!(false, "portrait attr"); unreachable!() });
+    let landscape_attr = attr(&select_tag, "data-caption-landscape").unwrap_or_else(|| { assert!(false, "landscape attr"); unreachable!() });
     let caption_for = |value: &str| -> String {
         if value == "landscape" {
             landscape_attr.clone()
@@ -258,8 +258,8 @@ fn prints_form_catalog_actions_and_defaults() {
         r"options\.scale\.clamp\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*\)",
         "writer clamp",
     );
-    let writer_min = writer_clamp.get(1).expect("writer min").as_str().parse::<f64>().expect("min");
-    let writer_max = writer_clamp.get(2).expect("writer max").as_str().parse::<f64>().expect("max");
+    let writer_min = writer_clamp.get(1).unwrap_or_else(|| { assert!(false, "writer min"); unreachable!() }).as_str().parse::<f64>().unwrap_or_else(|error| { assert!(false, "min: {error:?}"); unreachable!() });
+    let writer_max = writer_clamp.get(2).unwrap_or_else(|| { assert!(false, "writer max"); unreachable!() }).as_str().parse::<f64>().unwrap_or_else(|error| { assert!(false, "max: {error:?}"); unreachable!() });
     assert_eq!(min_percent, 10.0, "dialog floor is 10%");
     assert_eq!(max_percent, 200.0, "dialog ceiling is 200%");
     assert_eq!(writer_min, 0.1, "writer honors 10%");
@@ -279,7 +279,7 @@ fn prints_form_catalog_actions_and_defaults() {
     for percent in [10.0, 11.0, 49.0, 50.0, 100.0, 200.0] {
         let payload = format!("{}", percent as i64);
         let factor = request_factor(Some(&payload), min_percent, max_percent)
-            .unwrap_or_else(|| panic!("{payload}% must be accepted"));
+            .unwrap_or_else(|| { assert!(false, "{payload}% must be accepted"); unreachable!() });
         assert_eq!(factor, percent / 100.0, "{percent}% must reach the writer as a fraction");
         assert_ne!(factor, percent, "{percent}% must never reach the writer as a raw percentage");
         approx(
@@ -293,22 +293,22 @@ fn prints_form_catalog_actions_and_defaults() {
     assert_eq!(request_factor(Some("11"), min_percent, max_percent), Some(0.11));
     assert_eq!(request_factor(Some("49"), min_percent, max_percent), Some(0.49));
     approx(
-        request_factor(Some("10%"), min_percent, max_percent).expect("10%") * 100.0,
+        request_factor(Some("10%"), min_percent, max_percent).unwrap_or_else(|| { assert!(false, "10%"); unreachable!() }) * 100.0,
         10.0,
         "percent suffix",
     );
     approx(
-        request_factor(Some("0.5"), min_percent, max_percent).expect("0.5") * 100.0,
+        request_factor(Some("0.5"), min_percent, max_percent).unwrap_or_else(|| { assert!(false, "0.5"); unreachable!() }) * 100.0,
         50.0,
         "legacy 0.5",
     );
     approx(
-        request_factor(Some("0.1"), min_percent, max_percent).expect("0.1") * 100.0,
+        request_factor(Some("0.1"), min_percent, max_percent).unwrap_or_else(|| { assert!(false, "0.1"); unreachable!() }) * 100.0,
         10.0,
         "legacy 0.1",
     );
     approx(
-        request_factor(None, min_percent, max_percent).expect("missing") * 100.0,
+        request_factor(None, min_percent, max_percent).unwrap_or_else(|| { assert!(false, "missing"); unreachable!() }) * 100.0,
         100.0,
         "missing scale",
     );

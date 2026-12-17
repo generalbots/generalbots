@@ -139,7 +139,7 @@ fn typing_stays_a_text_delta_and_disconnected_collaborator_gets_no_event() {
     let mut author = DocHarness::new("<p>ABCD</p>");
     let edit = author
         .type_text("<p>ABxCD</p>", "x", 2)
-        .expect("typing emits one event");
+        .unwrap_or_else(|| { assert!(false, "typing emits one event"); unreachable!() });
     assert_eq!(author.edits.len(), 1);
     assert_eq!(edit.content, "x");
     assert_eq!(edit.length, 1);

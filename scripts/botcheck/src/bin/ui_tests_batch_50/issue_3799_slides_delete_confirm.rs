@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{require_absent, require_text, suite};
 use std::collections::BTreeMap;
 
@@ -141,7 +142,7 @@ impl SlidesDelete {
 
     fn resolve_success(&mut self) {
         assert!(self.awaiting_reply, "no delete request is pending");
-        let id = self.pending_id.clone().expect("pending id");
+        let id = self.pending_id.clone().or_assert("pending id");
         let target = "sidebar-files".to_string();
         self.ajax.push(AjaxCall {
             method: "GET".to_string(),
@@ -165,7 +166,7 @@ impl SlidesDelete {
     fn resolve_failure(&mut self) {
         assert!(self.awaiting_reply, "no delete request is pending");
         self.awaiting_reply = false;
-        let dialog = self.dialog.as_mut().expect("dialog open");
+        let dialog = self.dialog.as_mut().or_assert("dialog open");
         dialog.busy = false;
         dialog.primary_disabled = false;
         dialog.primary_text = "Delete presentation".to_string();
@@ -199,7 +200,7 @@ impl SlidesDelete {
 fn delete_task_names_deck_and_slides_and_starts_on_cancel() {
     let mut env = SlidesDelete::new();
     env.delete_presentation("deck-1");
-    let dialog = env.dialog.clone().expect("Slides opened task dialog");
+    let dialog = env.dialog.clone().or_assert("Slides opened task dialog");
     assert_eq!(dialog.title, "Delete presentation?");
     let description = &dialog.description;
     assert!(description.contains("Quarterly Review"), "deck name visible");
@@ -235,14 +236,14 @@ fn confirm_deletes_once_refreshes_rail_and_announces_success() {
     assert!(env.click_primary());
     assert!(!env.click_primary(), "second click is ignored while busy");
     assert_eq!(env.requests.len(), 1, "duplicate submit is ignored");
-    let dialog = env.dialog.clone().expect("dialog open");
+    let dialog = env.dialog.clone().or_assert("dialog open");
     assert!(dialog.busy, "aria-busy reported");
     assert!(dialog.primary_disabled);
     assert_eq!(dialog.primary_text, "Working…");
     let request = env.requests[0].clone();
     assert_eq!(request.url, "/api/slides/delete");
     assert_eq!(request.method, "POST");
-    let body: serde_json::Value = serde_json::from_str(&request.body).expect("JSON body");
+    let body: serde_json::Value = serde_json::from_str(&request.body).or_assert("JSON body");
     assert_eq!(body["id"], "deck-1");
     assert_eq!(request.authorization, "Bearer test");
     env.resolve_success();
@@ -264,7 +265,7 @@ fn failed_delete_keeps_dialog_and_shows_plain_message() {
     env.delete_presentation("deck-1");
     assert!(env.click_primary());
     env.resolve_failure();
-    let dialog = env.dialog.clone().expect("dialog stays open after failure");
+    let dialog = env.dialog.clone().or_assert("dialog stays open after failure");
     assert!(!dialog.status_hidden);
     assert_eq!(
         dialog.status,
@@ -320,10 +321,10 @@ fn shell_keeps_44px_actions_and_phone_bottom_sheet_layout() {
     }
     let events = slides
         .find("04_events.js")
-        .expect("slides loads 04_events.js");
+        .or_assert("slides loads 04_events.js");
     let delete_module = slides
         .find("04a_delete_presentation.js")
-        .expect("slides loads delete module");
+        .or_assert("slides loads delete module");
     assert!(
         events < delete_module,
         "delete module loads after shared slide events"

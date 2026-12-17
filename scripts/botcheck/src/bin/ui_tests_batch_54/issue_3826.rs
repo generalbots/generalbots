@@ -253,7 +253,7 @@ fn restoring_a_separately_rehydrates_original_once() {
 fn restoring_a_into_reply_b_drops_file_with_message() {
     let mut app = MailComposer::new();
     compose_then_minimize(&mut app);
-    let snapshot = app.draft_snapshot().expect("A snapshot");
+    let snapshot = app.draft_snapshot().unwrap_or_else(|| { assert!(false, "A snapshot"); unreachable!() });
     assert_eq!(
         snapshot["attachments"]
             .as_array()

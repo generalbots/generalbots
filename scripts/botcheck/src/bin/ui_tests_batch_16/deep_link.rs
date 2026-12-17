@@ -251,7 +251,10 @@ mod tests {
     fn shipped_links_module_keeps_the_contract() {
         let source = match read_repo_file("botui/ui/suite/goals/modules/07_links.js") {
             Ok(source) => source,
-            Err(error) => panic!("{error}"),
+            Err(error) => {
+                assert!(false, "{error}");
+                return;
+            }
         };
         assert_eq!(
             count_matches(&source, "document.addEventListener(\"gb:deep-link\""),

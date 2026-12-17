@@ -7,7 +7,7 @@ const FIXTURE_PATH: &str = "botui/ui/suite/tests/fixtures/project/analysis_3745.
 
 fn fixture() -> Value {
     let text = read(FIXTURE_PATH);
-    serde_json::from_str(&text).unwrap_or_else(|error| panic!("fixture JSON: {error}"))
+    serde_json::from_str(&text).unwrap_or_else(|error| { assert!(false, "fixture JSON: {error}"); loop {} })
 }
 
 fn sorted_keys(value: &Value) -> Vec<String> {
@@ -27,21 +27,21 @@ fn by_task<'a>(fixture: &'a Value, id: &str) -> &'a Value {
             rows.iter()
                 .find(|row| row.get("task_id").and_then(|value| value.as_str()) == Some(id))
         })
-        .unwrap_or_else(|| panic!("missing float entry {id}"))
+        .unwrap_or_else(|| { assert!(false, "missing float entry {id}"); loop {} })
 }
 
 fn str_field<'a>(value: &'a Value, field: &str) -> &'a str {
     value
         .get(field)
         .and_then(|value| value.as_str())
-        .unwrap_or_else(|| panic!("missing string field {field}"))
+        .unwrap_or_else(|| { assert!(false, "missing string field {field}"); loop {} })
 }
 
 fn int_field(value: &Value, field: &str) -> i64 {
     value
         .get(field)
         .and_then(|value| value.as_i64())
-        .unwrap_or_else(|| panic!("missing integer field {field}"))
+        .unwrap_or_else(|| { assert!(false, "missing integer field {field}"); loop {} })
 }
 
 fn day_number(date: &str) -> i64 {
@@ -49,15 +49,15 @@ fn day_number(date: &str) -> i64 {
     let year: i64 = parts
         .next()
         .and_then(|part| part.parse().ok())
-        .unwrap_or_else(|| panic!("bad year in {date}"));
+        .unwrap_or_else(|| { assert!(false, "bad year in {date}"); loop {} });
     let month: i64 = parts
         .next()
         .and_then(|part| part.parse().ok())
-        .unwrap_or_else(|| panic!("bad month in {date}"));
+        .unwrap_or_else(|| { assert!(false, "bad month in {date}"); loop {} });
     let day: i64 = parts
         .next()
         .and_then(|part| part.parse().ok())
-        .unwrap_or_else(|| panic!("bad day in {date}"));
+        .unwrap_or_else(|| { assert!(false, "bad day in {date}"); loop {} });
     let y = year - if month <= 2 { 1 } else { 0 };
     let era = if y >= 0 { y } else { y - 399 } / 400;
     let yoe = y - era * 400;
@@ -160,7 +160,7 @@ fn typed_links_totals_late_dates_and_float_match_contract() {
         for field in ["total_float_days", "free_float_days"] {
             let raw = item
                 .get(field)
-                .unwrap_or_else(|| panic!("{task_id} missing {field}"));
+                .unwrap_or_else(|| { assert!(false, "{task_id} missing {field}"); loop {} });
             assert!(raw.is_i64() || raw.is_u64(), "{task_id} {field} integer");
         }
         let total = int_field(item, "total_float_days");

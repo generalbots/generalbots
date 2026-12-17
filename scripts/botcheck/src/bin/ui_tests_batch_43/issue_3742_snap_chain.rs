@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{require_text, suite};
 use super::window_model::{bounds_rect, css_length, Manager, Style};
 
@@ -25,12 +26,12 @@ fn scenario(width: i64, height: i64, taskbar_top: Option<i64>) -> Manager {
 fn resolve(manager: &Manager, name: &str) -> (i64, i64, i64, i64) {
     let rect = manager
         .resolve_snap_rect(name, Some("docs"))
-        .unwrap_or_else(|| panic!("{name} must resolve"));
+        .unwrap_or_else(|| { assert!(false, "{name} must resolve"); loop {} });
     (rect.left, rect.top, rect.width, rect.height)
 }
 
 fn style_rect(manager: &Manager) -> (f64, f64, f64, f64) {
-    let win = manager.win("docs").expect("docs window");
+    let win = manager.win("docs").or_assert("docs window");
     (
         css_length(&win.style.left),
         css_length(&win.style.top),
@@ -122,7 +123,7 @@ fn restore_returns_pre_snap_rect_and_radius_after_several_snaps() {
     let mut manager = scenario(1440, 900, None);
     assert!(manager.snap_window("docs", "third-right", None));
     {
-        let win = manager.win("docs").expect("docs");
+        let win = manager.win("docs").or_assert("docs");
         assert_eq!(win.style.border_radius, "0", "snapped radius");
         assert_eq!(win.snap_layout.as_deref(), Some("third-right"));
     }
@@ -130,14 +131,14 @@ fn restore_returns_pre_snap_rect_and_radius_after_several_snaps() {
     manager.snap_window("docs", "two-thirds", None);
     manager.snap_window("docs", "right", None);
     {
-        let win = manager.win("docs").expect("docs");
-        let saved = win.floating_state.as_ref().expect("floating snapshot");
+        let win = manager.win("docs").or_assert("docs");
+        let saved = win.floating_state.as_ref().or_assert("floating snapshot");
         assert_eq!(saved.left, "110px");
         assert_eq!(saved.width, "800px");
         assert_eq!(saved.border_radius, "12px");
     }
     manager.restore_window("docs");
-    let win = manager.win("docs").expect("docs");
+    let win = manager.win("docs").or_assert("docs");
     assert_eq!(win.style.left, "110px");
     assert_eq!(win.style.top, "70px");
     assert_eq!(win.style.width, "800px");
@@ -160,7 +161,7 @@ fn restore_returns_saved_rect_after_viewport_resize_and_reflow() {
         "reflow must not overwrite snapshot"
     );
     manager.restore_window("docs");
-    let win = manager.win("docs").expect("docs");
+    let win = manager.win("docs").or_assert("docs");
     assert_eq!(win.style.left, "110px");
     assert_eq!(win.style.top, "70px");
     assert_eq!(win.style.width, "800px");
@@ -175,7 +176,7 @@ fn phone_sheet_keeps_fraction_and_restores_desktop_radius() {
     manager.resize(390, 844);
     manager.clamp_window_into_view("docs");
     manager.reflow_snapped_windows();
-    assert!(manager.win("docs").expect("docs").has_class("gb-window-sheet"));
+    assert!(manager.win("docs").or_assert("docs").has_class("gb-window-sheet"));
     assert_eq!(
         manager
             .win("docs")
@@ -185,11 +186,11 @@ fn phone_sheet_keeps_fraction_and_restores_desktop_radius() {
         "sheet preserves floating snapshot"
     );
     manager.restore_window("docs");
-    assert!(manager.win("docs").expect("docs").has_class("gb-window-sheet"));
+    assert!(manager.win("docs").or_assert("docs").has_class("gb-window-sheet"));
     manager.resize(1440, 900);
     manager.clamp_window_into_view("docs");
     assert_rect(&manager, (110, 70, 800, 640), "desktop restore");
-    assert_eq!(manager.win("docs").expect("docs").style.border_radius, "12px");
+    assert_eq!(manager.win("docs").or_assert("docs").style.border_radius, "12px");
 }
 
 #[test]
@@ -216,12 +217,12 @@ fn shipped_clamp_keeps_snap_authoritative_and_recovers_stale_snap() {
     manager.reflow_snapped_windows();
     assert_rect(&manager, (660, 4, 360, 760), "reflow after clamp");
     {
-        let win = manager.win("docs").expect("docs");
+        let win = manager.win("docs").or_assert("docs");
         assert_eq!(win.style.max_height, "", "reflow drops clamp height cap");
         assert_eq!(win.style.max_width, "", "reflow drops clamp width cap");
     }
     manager.restore_window("docs");
-    let win = manager.win("docs").expect("docs");
+    let win = manager.win("docs").or_assert("docs");
     assert_eq!(win.style.left, "110px");
     assert_eq!(win.style.height, "640px");
     assert_eq!(win.style.max_height, "", "restore drops clamp height cap");
@@ -231,7 +232,7 @@ fn shipped_clamp_keeps_snap_authoritative_and_recovers_stale_snap() {
 fn restore_clamps_saved_rect_into_smaller_viewport() {
     let mut manager = scenario(1440, 900, Some(870));
     {
-        let win = manager.win_mut("docs").expect("docs");
+        let win = manager.win_mut("docs").or_assert("docs");
         win.style.left = "284px".into();
         win.style.top = "150px".into();
         win.style.width = "1240px".into();
@@ -262,17 +263,17 @@ fn restore_clamps_saved_rect_into_smaller_viewport() {
 fn leaving_maximized_reclamps_previous_rect_into_current_workspace() {
     let mut manager = scenario(1600, 1000, None);
     {
-        let win = manager.win_mut("docs").expect("docs");
+        let win = manager.win_mut("docs").or_assert("docs");
         win.style.left = "200px".into();
         win.style.top = "120px".into();
         win.style.width = "1240px".into();
         win.style.height = "820px".into();
     }
     manager.toggle_maximize("docs");
-    assert!(manager.win("docs").expect("docs").has_class("window-maximized-target"));
+    assert!(manager.win("docs").or_assert("docs").has_class("window-maximized-target"));
     manager.resize(1000, 700);
     manager.toggle_maximize("docs");
-    assert!(!manager.win("docs").expect("docs").has_class("window-maximized-target"));
+    assert!(!manager.win("docs").or_assert("docs").has_class("window-maximized-target"));
     let restored = style_rect(&manager);
     assert!(
         restored.0 >= 8.0 && restored.1 >= 8.0,

@@ -37,7 +37,7 @@ fn notes_present_seed_reviewable_chat_draft_bound_to_active_slide() {
     assert_eq!(payload.source, "slides:deck-3834:slide:2");
     assert!(!payload.question.contains("QA-42"));
     assert!(payload.question.chars().count() <= 240);
-    let review = fixture.chat.review().expect("reviewable draft");
+    let review = fixture.chat.review().unwrap_or_else(|| { assert!(false, "reviewable draft"); unreachable!() });
     assert_eq!(review.notes.as_deref(), Some("QA-42"));
     assert_eq!(review.source, "slides:deck-3834:slide:2");
     assert_eq!(review.notes_key.as_deref(), Some(review.source.as_str()));
@@ -59,9 +59,9 @@ fn explicit_removal_drops_only_the_notes_and_keeps_question() {
     fixture.add_notes();
     fixture.chat.remove_notes();
     fixture.input = fixture.chat.input.clone();
-    assert!(fixture.chat.review().expect("review").notes.is_none());
+    assert!(fixture.chat.review().unwrap_or_else(|| { assert!(false, "review"); unreachable!() }).notes.is_none());
     assert_eq!(
-        fixture.chat.review().expect("review").source,
+        fixture.chat.review().unwrap_or_else(|| { assert!(false, "review"); unreachable!() }).source,
         "slides:deck-3834:slide:2"
     );
     assert!(!fixture.input.contains("QA-42"));
@@ -93,7 +93,7 @@ fn notes_not_bound_to_their_source_are_dropped() {
         "notes from slide 2",
         "slides:deck-3834:slide:2",
     );
-    let review = fixture.chat.review().expect("review");
+    let review = fixture.chat.review().unwrap_or_else(|| { assert!(false, "review"); unreachable!() });
     assert!(review.notes.is_none());
     assert_eq!(review.source, "slides:deck-3834:slide:7");
 }
@@ -108,7 +108,7 @@ fn matching_source_seeds_notes_again_without_sending() {
         "slide 7 notes",
         "slides:deck-3834:slide:7",
     );
-    let review = fixture.chat.review().expect("review");
+    let review = fixture.chat.review().unwrap_or_else(|| { assert!(false, "review"); unreachable!() });
     assert_eq!(review.notes.as_deref(), Some("slide 7 notes"));
     assert!(fixture.sent.is_empty());
 }

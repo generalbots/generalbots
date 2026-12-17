@@ -1,4 +1,4 @@
-use super::super::support::load;
+use super::super::support::{compiled_regex, load};
 use super::*;
 use serde_json::{json, Value};
 
@@ -139,20 +139,26 @@ fn tone_review_never_sends_mail() {
     ui.body_html = "<p>Hello</p>".to_string();
     ui.review();
     ui.apply();
-    let refine = ui
+    let Some(refine) = ui
         .seen
         .iter()
         .find(|entry| entry.url.contains("/refine-draft"))
-        .expect("refine request");
+    else {
+        assert!(false, "refine request");
+        return;
+    };
     assert_eq!(refine.method, "POST", "the rewrite request is a POST");
-    let body = refine.body.as_ref().expect("rewrite body");
+    let Some(body) = refine.body.as_ref() else {
+        assert!(false, "rewrite body");
+        return;
+    };
     assert_eq!(body.get("tone").and_then(Value::as_str), Some("warm"),
         "the selected tone is carried");
     assert_eq!(body.get("scope").and_then(Value::as_str), Some("newest"),
         "the rewrite scope is carried");
     assert_eq!(body.get("confirm_sensitive").and_then(Value::as_bool), Some(false),
         "confirmation starts false");
-    let send = regex::Regex::new(r"/(send|submit|smtp)\b").expect("send route regex");
+    let send = compiled_regex(r"/(send|submit|smtp)\b", "send route regex");
     let urls: Vec<String> = ui.seen.iter().map(|entry| entry.url.clone()).collect();
     assert!(!urls.iter().any(|url| send.is_match(url)),
         "no send route is called: {}", urls.join(", "));

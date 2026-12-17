@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::snap_geometry::{layout, snap_layouts, SnapBounds, SnapRect};
 use super::support::{require_text, suite};
 use super::window_model::{css_length, Manager, Style};
@@ -28,11 +29,11 @@ fn add_docs(manager: &mut Manager) {
 fn resolve(manager: &Manager, name: &str) -> SnapRect {
     manager
         .resolve_snap_rect(name, Some("docs"))
-        .unwrap_or_else(|| panic!("{name} must resolve"))
+        .unwrap_or_else(|| { assert!(false, "{name} must resolve"); loop {} })
 }
 
 fn assert_rect(manager: &Manager, expected: SnapRect, label: &str) {
-    let win = manager.win("docs").expect("docs window");
+    let win = manager.win("docs").or_assert("docs window");
     assert_eq!(css_length(&win.style.left), expected.left as f64, "{label} left");
     assert_eq!(css_length(&win.style.top), expected.top as f64, "{label} top");
     assert_eq!(css_length(&win.style.width), expected.width as f64, "{label} width");
@@ -80,13 +81,13 @@ fn canonical_presets_are_pairwise_distinct() {
 
 #[test]
 fn third_presets_have_specified_fractions() {
-    let left = layout("third-left").expect("third-left");
+    let left = layout("third-left").or_assert("third-left");
     assert_eq!(left.x, 0.0);
     assert_eq!(left.w, 1.0 / 3.0);
-    let right = layout("third-right").expect("third-right");
+    let right = layout("third-right").or_assert("third-right");
     assert_eq!(right.x, 2.0 / 3.0);
     assert_eq!(right.w, 1.0 / 3.0);
-    let two = layout("two-thirds").expect("two-thirds");
+    let two = layout("two-thirds").or_assert("two-thirds");
     assert_eq!(two.x, 1.0 / 3.0);
     assert_eq!(two.w, 2.0 / 3.0);
 }
@@ -94,15 +95,15 @@ fn third_presets_have_specified_fractions() {
 #[test]
 fn preset_families_tile_workspace() {
     fn span_x(first: &str, second: &str) -> ((f64, f64), (f64, f64)) {
-        let a = layout(first).expect("layout");
-        let b = layout(second).expect("layout");
+        let a = layout(first).or_assert("layout");
+        let b = layout(second).or_assert("layout");
         let mut spans = vec![(a.x, a.x + a.w), (b.x, b.x + b.w)];
         spans.sort_by(|p, q| p.0.partial_cmp(&q.0).unwrap_or(std::cmp::Ordering::Equal));
         (spans[0], spans[1])
     }
     fn span_y(first: &str, second: &str) -> ((f64, f64), (f64, f64)) {
-        let a = layout(first).expect("layout");
-        let b = layout(second).expect("layout");
+        let a = layout(first).or_assert("layout");
+        let b = layout(second).or_assert("layout");
         let mut spans = vec![(a.y, a.y + a.h), (b.y, b.y + b.h)];
         spans.sort_by(|p, q| p.0.partial_cmp(&q.0).unwrap_or(std::cmp::Ordering::Equal));
         (spans[0], spans[1])
@@ -122,7 +123,7 @@ fn preset_families_tile_workspace() {
 
     let q: Vec<_> = ["top-left", "top-right", "bottom-left", "bottom-right"]
         .iter()
-        .map(|name| layout(name).expect("quadrant"))
+        .map(|name| layout(name).or_assert("quadrant"))
         .collect();
     assert_eq!(q[0].x, q[2].x);
     assert_eq!(q[0].x + q[0].w, q[1].x);
@@ -165,7 +166,7 @@ fn restore_returns_pre_snap_rect_and_radius_after_several_snaps() {
     let mut manager = make_context(1440, 900);
     add_docs(&mut manager);
     assert!(manager.snap_window("docs", "third-right", None));
-    let win = manager.win("docs").expect("docs");
+    let win = manager.win("docs").or_assert("docs");
     assert_eq!(win.style.left, "964px");
     assert_eq!(win.style.top, "4px");
     assert_eq!(win.style.width, "472px");
@@ -177,13 +178,13 @@ fn restore_returns_pre_snap_rect_and_radius_after_several_snaps() {
     manager.snap_window("docs", "third-left", None);
     manager.snap_window("docs", "two-thirds", None);
     manager.snap_window("docs", "right", None);
-    let win = manager.win("docs").expect("docs");
-    assert_eq!(win.floating_state.as_ref().expect("snapshot").left, "110px");
-    assert_eq!(win.floating_state.as_ref().expect("snapshot").width, "800px");
-    assert_eq!(win.floating_state.as_ref().expect("snapshot").border_radius, "12px");
+    let win = manager.win("docs").or_assert("docs");
+    assert_eq!(win.floating_state.as_ref().or_assert("snapshot").left, "110px");
+    assert_eq!(win.floating_state.as_ref().or_assert("snapshot").width, "800px");
+    assert_eq!(win.floating_state.as_ref().or_assert("snapshot").border_radius, "12px");
 
     manager.restore_window("docs");
-    let win = manager.win("docs").expect("docs");
+    let win = manager.win("docs").or_assert("docs");
     assert_eq!(win.style.left, "110px");
     assert_eq!(win.style.top, "70px");
     assert_eq!(win.style.width, "800px");
@@ -200,14 +201,14 @@ fn restore_returns_saved_rect_after_viewport_resize_and_reflow() {
     assert!(manager.snap_window("docs", "third-right", None));
     manager.resize(1024, 768);
     manager.reflow_snapped_windows();
-    let win = manager.win("docs").expect("docs");
+    let win = manager.win("docs").or_assert("docs");
     assert_eq!(css_length(&win.style.left), 687.0, "reflowed left");
     assert_eq!(css_length(&win.style.width), 333.0, "reflowed width");
     assert_eq!(css_length(&win.style.height), 760.0, "reflowed height");
-    assert_eq!(win.floating_state.as_ref().expect("snapshot").left, "110px");
+    assert_eq!(win.floating_state.as_ref().or_assert("snapshot").left, "110px");
 
     manager.restore_window("docs");
-    let win = manager.win("docs").expect("docs");
+    let win = manager.win("docs").or_assert("docs");
     assert_eq!(win.style.left, "110px");
     assert_eq!(win.style.top, "70px");
     assert_eq!(win.style.width, "800px");
@@ -225,7 +226,7 @@ fn every_named_preset_applies_rect_and_restores_floating_style() {
         assert!(manager.snap_window("docs", item.name, None), "{} applies", item.name);
         assert_rect(&manager, rect, item.name);
         manager.restore_window("docs");
-        let win = manager.win("docs").expect("docs");
+        let win = manager.win("docs").or_assert("docs");
         assert_eq!(win.style.left, floating.left);
         assert_eq!(win.style.top, floating.top);
         assert_eq!(win.style.width, floating.width);
@@ -284,13 +285,13 @@ fn shortcuts_apply_presets_and_stay_inactive_at_phone_width() {
     ];
     for (key, shift, expected) in cases {
         assert!(press(&mut manager, key, shift), "{expected} handles shortcut");
-        let win = manager.win("docs").expect("docs");
+        let win = manager.win("docs").or_assert("docs");
         assert_eq!(win.snap_layout.as_deref(), Some(expected), "shortcut preset");
         let rect = resolve(&manager, expected);
         assert_rect(&manager, rect, expected);
     }
     manager.restore_window("docs");
-    let win = manager.win("docs").expect("docs");
+    let win = manager.win("docs").or_assert("docs");
     assert_eq!(win.style.left, floating().left);
     assert_eq!(win.style.top, floating().top);
     assert_eq!(win.style.width, floating().width);
@@ -300,7 +301,7 @@ fn shortcuts_apply_presets_and_stay_inactive_at_phone_width() {
     manager.resize(390, 900);
     assert!(!press(&mut manager, "ArrowRight", true), "phone leaves shortcut unhandled");
     assert!(!manager.snap_window("docs", "two-thirds", None), "phone rejects direct snap");
-    assert_eq!(manager.win("docs").expect("docs").snap_layout, None);
+    assert_eq!(manager.win("docs").or_assert("docs").snap_layout, None);
 }
 
 #[test]
@@ -351,7 +352,7 @@ fn edge_drag_previews_same_border_box_in_offset_workspace() {
         .collect();
     let layout = parts.join("-");
     assert_eq!(layout, "right");
-    let rect = manager.resolve_snap_rect(&layout, Some("docs")).expect("ghost rect");
+    let rect = manager.resolve_snap_rect(&layout, Some("docs")).or_assert("ghost rect");
     let ghost = BTreeMap::from([
         ("left", (bounds.origin_left + rect.left) as f64),
         ("top", (bounds.origin_top + rect.top) as f64),
@@ -365,7 +366,7 @@ fn edge_drag_previews_same_border_box_in_offset_workspace() {
         ("height", ghost["height"]),
     ]);
     assert!(manager.snap_window("docs", &layout, None));
-    let win = manager.win("docs").expect("docs");
+    let win = manager.win("docs").or_assert("docs");
     for (key, want) in &preview {
         let got = match *key {
             "left" => css_length(&win.style.left),

@@ -76,7 +76,7 @@ impl SlidesEditor {
     fn open_dialog(&mut self) -> usize {
         let snapshot = match active_slide(&self.canvas, &normalize_deck(&self.deck_id)) {
             Some(snapshot) => snapshot,
-            None => panic!("no active slide"),
+            None => { assert!(false, "no active slide"); unreachable!() },
         };
         let id = self.forms.len();
         self.forms.push(Form {
@@ -111,7 +111,7 @@ impl SlidesEditor {
     fn submit(&mut self, form_id: usize, overrides: &[(&str, Value)]) -> Request {
         let form = match self.forms.iter().find(|form| form.id == form_id) {
             Some(form) => form.clone(),
-            None => panic!("missing form {form_id}"),
+            None => { assert!(false, "missing form {form_id}"); unreachable!() },
         };
         let mut parameters: BTreeMap<String, Value> = BTreeMap::new();
         parameters.insert("presentation_id".to_string(), json!("deck1"));
@@ -124,7 +124,7 @@ impl SlidesEditor {
             Some(snapshot) => snapshot,
             None => match active_slide(&self.canvas, &normalize_deck(&self.deck_id)) {
                 Some(snapshot) => snapshot,
-                None => panic!("no active slide for direct form"),
+                None => { assert!(false, "no active slide for direct form"); unreachable!() },
             },
         };
         if let Some(message) = stale_reason(&self.deck_id, &self.canvas, &snapshot) {
@@ -242,7 +242,7 @@ fn dialog_binds_slide_and_emits_contract_fields() {
     assert_eq!(editor.forms[form].prompt, "Explain Alpha", "the form starts from the live prompt");
     let snapshot = match editor.forms[form].snapshot.clone() {
         Some(snapshot) => snapshot,
-        None => panic!("snapshot not bound"),
+        None => { assert!(false, "snapshot not bound"); unreachable!() },
     };
     assert_eq!(snapshot.index, 2, "opening binds slide index 2");
 
@@ -268,7 +268,7 @@ fn dialog_binds_slide_and_emits_contract_fields() {
     editor.respond(&request, &payload);
     let proposal = match editor.proposal.clone() {
         Some(proposal) => proposal,
-        None => panic!("notes proposal missing"),
+        None => { assert!(false, "notes proposal missing"); unreachable!() },
     };
     assert_eq!(proposal.slide_index, 2, "the notes proposal is bound to the requested slide");
     assert_eq!(proposal.presentation_id, "deck1", "the notes proposal is bound to the requested deck");

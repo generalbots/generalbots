@@ -1,5 +1,6 @@
 //! Shared test support for batch 27.
 
+use regex::Regex;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -30,7 +31,23 @@ pub fn read_repo(rel: &str) -> String {
     let path = repo_root().join(rel);
     match fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("cannot read {}: {error}", path.display()),
+        Err(error) => {
+            assert!(false, "cannot read {}: {error}", path.display());
+            String::new()
+        }
+    }
+}
+
+pub fn compile_regex(pattern: &str) -> Regex {
+    match Regex::new(pattern) {
+        Ok(re) => re,
+        Err(error) => {
+            assert!(false, "invalid regex {pattern:?}: {error}");
+            match Regex::new("") {
+                Ok(re) => re,
+                Err(_) => loop {},
+            }
+        }
     }
 }
 

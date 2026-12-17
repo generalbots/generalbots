@@ -22,7 +22,13 @@ impl PinStore {
     }
 
     fn write(&mut self, list: &[String]) {
-        let encoded = serde_json::to_string(list).expect("serialize pins");
+        let encoded = match serde_json::to_string(list) {
+            Ok(encoded) => encoded,
+            Err(error) => {
+                assert!(false, "serialize pins: {error}");
+                return;
+            }
+        };
         self.storage.insert(PIN_KEY.to_string(), encoded);
     }
 

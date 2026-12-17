@@ -2,16 +2,16 @@ use crate::insert_hit::assert_hit;
 use crate::insert_world::{has_class, NodeId, World};
 
 fn form_node(world: &World) -> NodeId {
-    let layer = world.layer_id().expect("live layer");
+    let layer = world.layer_id().unwrap_or_else(|| { assert!(false, "live layer"); unreachable!() });
     world
         .by_class(layer, "mail-insert-card")
-        .expect("shipped form markup is complete")
+        .unwrap_or_else(|| { assert!(false, "shipped form markup is complete"); unreachable!() })
 }
 
 #[test]
 fn insert_world_mounts_form_in_top_layer_and_hits_its_controls() {
     let mut world = World::make(390.0, 844.0, "link");
-    let layer = world.layer_id().expect("a dialog layer is rendered");
+    let layer = world.layer_id().unwrap_or_else(|| { assert!(false, "a dialog layer is rendered"); unreachable!() });
     assert_eq!(world.nodes[layer].id, "mail-insert-dialog");
     assert_eq!(world.nodes[layer].parent, Some(world.modal));
     assert!(world.contains(world.modal, layer));
@@ -24,10 +24,10 @@ fn insert_world_mounts_form_in_top_layer_and_hits_its_controls() {
     assert_eq!(world.gb_prompt, 0);
 
     let form = form_node(&world);
-    let url = world.get_id("mail-insert-url").expect("address field");
-    let text = world.get_id("mail-insert-text").expect("optional field");
-    let cancel = world.by_class(form, "mail-insert-cancel").expect("cancel button");
-    let confirm = world.by_class(form, "mail-insert-confirm").expect("confirm button");
+    let url = world.get_id("mail-insert-url").unwrap_or_else(|| { assert!(false, "address field"); unreachable!() });
+    let text = world.get_id("mail-insert-text").unwrap_or_else(|| { assert!(false, "optional field"); unreachable!() });
+    let cancel = world.by_class(form, "mail-insert-cancel").unwrap_or_else(|| { assert!(false, "cancel button"); unreachable!() });
+    let confirm = world.by_class(form, "mail-insert-confirm").unwrap_or_else(|| { assert!(false, "confirm button"); unreachable!() });
     assert!(has_class(&world.nodes[form].class, "mail-insert-card"));
     assert!(has_class(&world.nodes[cancel].class, "mail-insert-cancel"));
     assert!(has_class(&world.nodes[confirm].class, "mail-insert-confirm"));
@@ -87,13 +87,13 @@ fn insert_world_geometry_tracks_every_reported_phone_width() {
     for (width, height) in [(320.0, 568.0), (390.0, 844.0)] {
         for kind in ["link", "image"] {
             let world = World::make(width, height, kind);
-            let layer = world.layer_id().expect("layer");
+            let layer = world.layer_id().unwrap_or_else(|| { assert!(false, "layer"); unreachable!() });
             assert_eq!(world.nodes[layer].parent, Some(world.modal));
             assert_eq!(world.nodes[layer].id, "mail-insert-dialog");
             let form = form_node(&world);
-            let url = world.get_id("mail-insert-url").expect("url");
-            let cancel = world.by_class(form, "mail-insert-cancel").expect("cancel");
-            let confirm = world.by_class(form, "mail-insert-confirm").expect("confirm");
+            let url = world.get_id("mail-insert-url").unwrap_or_else(|| { assert!(false, "url"); unreachable!() });
+            let cancel = world.by_class(form, "mail-insert-cancel").unwrap_or_else(|| { assert!(false, "cancel"); unreachable!() });
+            let confirm = world.by_class(form, "mail-insert-confirm").unwrap_or_else(|| { assert!(false, "confirm"); unreachable!() });
             assert_hit(&world, url, "address field");
             assert_hit(&world, confirm, "Insert action");
             assert_hit(&world, cancel, "Cancel action");

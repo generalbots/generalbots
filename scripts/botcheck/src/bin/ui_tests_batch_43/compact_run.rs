@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use std::collections::BTreeMap;
 
 use super::compact_types::{
@@ -231,7 +232,7 @@ impl Run {
         for id in removed {
             self.restore_compact_window(&id);
         }
-        let state = self.compact.as_mut().expect("compact state");
+        let state = self.compact.as_mut().or_assert("compact state");
         state.ids = ids.clone();
         state.active_id = if ids.iter().any(|id| id == active_id) {
             active_id.to_string()
@@ -386,7 +387,7 @@ impl Run {
     }
 
     pub(crate) fn assert_visible_style(&self, id: &str, saved: &Style, label: &str) {
-        let el = self.el(id).unwrap_or_else(|| panic!("{label}: missing {id}"));
+        let el = self.el(id).unwrap_or_else(|| { assert!(false, "{label}: missing {id}"); loop {} });
         assert_ne!(el.style.display, "none", "{label}: {id} is visible");
         for (key, got, want) in [
             ("left", &el.style.left, &saved.left),

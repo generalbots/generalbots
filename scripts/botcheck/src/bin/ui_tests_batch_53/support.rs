@@ -25,7 +25,7 @@ pub fn repo_root() -> PathBuf {
 
 pub fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
-    fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    fs::read_to_string(&path).unwrap_or_else(|error| { assert!(false, "{}: {error}", path.display()); unreachable!() })
 }
 
 pub fn suite(rel: &str) -> String {
@@ -33,7 +33,7 @@ pub fn suite(rel: &str) -> String {
 }
 
 pub fn regex(pattern: &str) -> Regex {
-    Regex::new(pattern).unwrap_or_else(|error| panic!("bad regex {pattern}: {error}"))
+    Regex::new(pattern).unwrap_or_else(|error| { assert!(false, "bad regex {pattern}: {error}"); unreachable!() })
 }
 
 pub fn matches(text: &str, pattern: &str) -> bool {
@@ -65,13 +65,13 @@ pub fn css_block(source: &str, selector: &str, occurrence: usize) -> String {
                 start = Some(at);
                 from = at + selector.len();
             }
-            None => panic!("missing CSS block: {selector}"),
+            None => { assert!(false, "missing CSS block: {selector}"); unreachable!() },
         }
     }
-    let start = start.unwrap_or_else(|| panic!("missing CSS block: {selector}"));
+    let start = start.unwrap_or_else(|| { assert!(false, "missing CSS block: {selector}"); unreachable!() });
     let open_rel = source[start..]
         .find('{')
-        .unwrap_or_else(|| panic!("missing opening brace for {selector}"));
+        .unwrap_or_else(|| { assert!(false, "missing opening brace for {selector}"); unreachable!() });
     let open = start + open_rel;
     let mut depth = 0i32;
     for (offset, ch) in source[open..].char_indices() {
@@ -86,7 +86,7 @@ pub fn css_block(source: &str, selector: &str, occurrence: usize) -> String {
             _ => {}
         }
     }
-    panic!("unclosed CSS block: {selector}");
+    assert!(false, "unclosed CSS block: {selector}"); unreachable!()
 }
 
 pub fn collapse_whitespace(text: &str) -> String {

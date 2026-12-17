@@ -46,10 +46,13 @@ impl Window {
     }
 
     fn tab(&self, name: &str) -> &Tab {
-        self.tabs
-            .iter()
-            .find(|tab| tab.name == name)
-            .expect("tab exists")
+        match self.tabs.iter().find(|tab| tab.name == name) {
+            Some(tab) => tab,
+            None => {
+                assert!(false, "tab exists: {name}");
+                loop {}
+            }
+        }
     }
 
     fn click_close(&mut self) {

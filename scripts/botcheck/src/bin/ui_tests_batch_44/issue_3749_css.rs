@@ -85,10 +85,10 @@ fn narrow_css_pins_44px_targets_drawer_sheet_menu_and_desktop_stays() {
 
     let drawer_width = declaration(&drawer, "width");
     let drawer_re = ::regex::Regex::new(r"min\(\s*(\d+)px\s*,\s*(\d+)vw\s*\)")
-        .unwrap_or_else(|error| panic!("bad regex: {error}"));
+        .unwrap_or_else(|error| { assert!(false, "bad regex: {error}"); loop {} });
     let captures = drawer_re
         .captures(&drawer_width)
-        .unwrap_or_else(|| panic!("drawer width is min(fixed, viewport ratio): {drawer_width}"));
+        .unwrap_or_else(|| { assert!(false, "drawer width is min(fixed, viewport ratio): {drawer_width}"); loop {} });
     let fixed = captures
         .get(1)
         .and_then(|value| value.as_str().parse::<f64>().ok())

@@ -114,7 +114,10 @@ fn legend_trigger_is_reachable_and_toggles() {
 fn legend_markup_is_a_button_dialog() {
     let html = match read_repo_file("botui/ui/suite/goals/goals.html") {
         Ok(html) => html,
-        Err(error) => panic!("{error}"),
+        Err(error) => {
+            assert!(false, "{error}");
+            return;
+        }
     };
     let button = Regex::new(r#"(?s)<button.*?id="goals-autopilot-legend-btn""#);
     assert!(matches!(button, Ok(ref re) if re.is_match(&html)));

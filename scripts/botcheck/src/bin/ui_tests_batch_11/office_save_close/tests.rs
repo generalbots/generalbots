@@ -33,11 +33,17 @@ fn docs_save_close_sanitize_and_reopen_contract() {
     check(docs.requests.len() == 3, "earlier, Report and second requests ran");
     let saved_a = match docs.saved_value("a") {
         Some(value) => value.clone(),
-        None => panic!("missing saved a payload"),
+        None => {
+            assert!(false, "missing saved a payload");
+            return;
+        }
     };
     let saved_b = match docs.saved_value("b") {
         Some(value) => value.clone(),
-        None => panic!("missing saved b payload"),
+        None => {
+            assert!(false, "missing saved b payload");
+            return;
+        }
     };
     check(saved_a["title"] == "Report", "saved a keeps the renamed title");
     check(
@@ -50,15 +56,24 @@ fn docs_save_close_sanitize_and_reopen_contract() {
     article.set_inner_html(&reopened_html);
     let strong = match article.query_selector("strong") {
         Some(node) => node,
-        None => panic!("strong missing after reopen"),
+        None => {
+            assert!(false, "strong missing after reopen");
+            return;
+        }
     };
     let em = match article.query_selector("em") {
         Some(node) => node,
-        None => panic!("em missing after reopen"),
+        None => {
+            assert!(false, "em missing after reopen");
+            return;
+        }
     };
     let td = match article.query_selector("td") {
         Some(node) => node,
-        None => panic!("td missing after reopen"),
+        None => {
+            assert!(false, "td missing after reopen");
+            return;
+        }
     };
     check(strong.text_content() == "Bold", "reopen keeps strong text");
     check(em.text_content() == "italic", "reopen keeps em text");

@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::docs_authoring_model::{field, Authoring};
 use super::support::{require_text, suite};
 
@@ -6,7 +7,7 @@ use super::support::{require_text, suite};
 fn image_dialog_names_document_labels_fields_and_starts_on_address() {
     let mut env = Authoring::new();
     assert!(env.open_image());
-    let request = env.dialog.clone().expect("image dialog open");
+    let request = env.dialog.clone().or_assert("image dialog open");
     assert_eq!(request.title, "Insert image");
     assert!(request.description.contains("Q3 Report"));
     let labels: Vec<&str> = request.fields.iter().map(|item| item.label.as_str()).collect();
@@ -78,7 +79,7 @@ fn escape_closes_image_dialog_without_inserting_and_restores_trigger() {
 fn link_dialog_seeds_selection_validates_address_and_inserts_label() {
     let mut env = Authoring::new();
     env.open_link();
-    let request = env.dialog.clone().expect("link dialog open");
+    let request = env.dialog.clone().or_assert("link dialog open");
     assert_eq!(request.title, "Insert link");
     assert!(request.description.contains("Quarterly results"));
     assert!(field(&request, "url").required);
@@ -137,11 +138,11 @@ fn shared_shell_declares_44px_controls_and_is_reused_by_both_forms() {
 
     let mut env = Authoring::new();
     assert!(env.open_link());
-    let request = env.dialog.clone().unwrap_or_else(|| panic!("link dialog"));
+    let request = env.dialog.clone().unwrap_or_else(|| { assert!(false, "link dialog"); loop {} });
     assert_eq!(request.confirm_label, "Insert link");
     env.cancel_dialog();
     assert!(env.open_image());
-    let request = env.dialog.clone().unwrap_or_else(|| panic!("image dialog"));
+    let request = env.dialog.clone().unwrap_or_else(|| { assert!(false, "image dialog"); loop {} });
     assert_eq!(request.title, "Insert image");
     env.cancel_dialog();
     assert_eq!(env.prompts, 0, "generic prompt is not used when shell exists");

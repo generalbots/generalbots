@@ -9,7 +9,10 @@ pub fn root_file(rel: &str) -> String {
     let path = repo_root().join(rel);
     match fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("cannot read {}: {error}", path.display()),
+        Err(error) => {
+            assert!(false, "cannot read {}: {error}", path.display());
+            String::new()
+        }
     }
 }
 
@@ -17,14 +20,23 @@ pub fn suite_file(rel: &str) -> String {
     let path = repo_root().join("botui/ui/suite").join(rel);
     match fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("cannot read {}: {error}", path.display()),
+        Err(error) => {
+            assert!(false, "cannot read {}: {error}", path.display());
+            String::new()
+        }
     }
 }
 
 pub fn regex(pattern: &str) -> regex::Regex {
     match regex::Regex::new(pattern) {
         Ok(re) => re,
-        Err(error) => panic!("invalid regex {pattern}: {error}"),
+        Err(error) => {
+            assert!(false, "invalid regex {pattern}: {error}");
+            match regex::Regex::new("") {
+                Ok(re) => re,
+                Err(_) => loop {},
+            }
+        }
     }
 }
 

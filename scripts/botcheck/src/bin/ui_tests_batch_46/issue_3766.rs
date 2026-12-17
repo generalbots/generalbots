@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::issue_3766_model::{
     row, DriveApp, DriveRow, BUCKET, EVENTS_SOURCE, FILES_SOURCE, GUARD_SOURCE, LOADER_SOURCE,
     MY_FILES_PATH, RENDER_SOURCE, ROOT_PATH, TABS_SOURCE,
@@ -14,8 +15,8 @@ fn source_guard_orders_and_invalidation_checks() {
     require_text(&suite(TABS_SOURCE), "async function loadMyFilesTab()", "my files tab loader");
 
     require_text(&loader, "05a_listing_guard.js", "fresh start loads listing guard");
-    let guard_pos = loader.find("05a_listing_guard.js").expect("guard in loader");
-    let files_pos = loader.find("05_files.js").expect("files in loader");
+    let guard_pos = loader.find("05a_listing_guard.js").or_assert("guard in loader");
+    let files_pos = loader.find("05_files.js").or_assert("files in loader");
     assert!(guard_pos < files_pos, "guard loads before search code");
 
     require_text(&guard, "let driveSearchGeneration = 0;", "search generation");
@@ -69,7 +70,7 @@ fn late_root_search_cannot_replace_my_files_listing() {
         .request_log
         .last()
         .map(|meta| meta.id)
-        .expect("my files request");
+        .or_assert("my files request");
     app.resolve(my_files_request, vec![row("myfile.txt", MY_FILES_PATH)]);
     assert!(app.content_text.contains("myfile.txt"), "My Files rows paint before old search resolves");
     assert!(app.breadcrumb_text.contains("ana"), "breadcrumb belongs to My Files");
@@ -91,7 +92,7 @@ fn newer_query_survives_late_older_result() {
         .request_log
         .last()
         .map(|meta| meta.id)
-        .expect("my files request");
+        .or_assert("my files request");
     app.resolve(my_files_request, vec![row("myfile.txt", MY_FILES_PATH)]);
 
     let older = app.search_files("older-query", true);
@@ -117,7 +118,7 @@ fn stale_search_failure_and_empty_result_cannot_paint_or_notify() {
         .request_log
         .last()
         .map(|meta| meta.id)
-        .expect("my files request");
+        .or_assert("my files request");
     app.resolve(my_files_request, vec![row("myfile.txt", MY_FILES_PATH)]);
     let older = app.search_files("older-query", true);
     let newer = app.search_files("newer-query", true);
@@ -155,7 +156,7 @@ fn navigation_clears_parent_folder_selection_before_child_listing() {
         .request_log
         .last()
         .map(|meta| meta.id)
-        .expect("my files request");
+        .or_assert("my files request");
     app.resolve(my_files_request, vec![row("myfile.txt", MY_FILES_PATH)]);
 
     let parent_path = MY_FILES_PATH;

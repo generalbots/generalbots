@@ -1,6 +1,33 @@
 use regex::Regex;
 use std::fs;
 use std::path::PathBuf;
+pub trait OrAssert<T> {
+    fn or_assert(self, message: &str) -> T;
+}
+
+impl<T> OrAssert<T> for Option<T> {
+    fn or_assert(self, message: &str) -> T {
+        match self {
+            Some(value) => value,
+            None => {
+                assert!(false, "{message}");
+                loop {}
+            }
+        }
+    }
+}
+
+impl<T, E: std::fmt::Display> OrAssert<T> for Result<T, E> {
+    fn or_assert(self, message: &str) -> T {
+        match self {
+            Ok(value) => value,
+            Err(error) => {
+                assert!(false, "{message}: {error}");
+                loop {}
+            }
+        }
+    }
+}
 
 pub fn repo_root() -> PathBuf {
     if let Ok(manifest) = std::env::var("CARGO_MANIFEST_DIR") {
@@ -24,7 +51,7 @@ pub fn repo_root() -> PathBuf {
 
 pub fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
-    fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    fs::read_to_string(&path).unwrap_or_else(|error| { assert!(false, "{}: {error}", path.display()); loop {} })
 }
 
 pub fn suite(rel: &str) -> String {
@@ -32,7 +59,7 @@ pub fn suite(rel: &str) -> String {
 }
 
 pub fn regex(pattern: &str) -> Regex {
-    Regex::new(pattern).unwrap_or_else(|error| panic!("bad regex {pattern}: {error}"))
+    Regex::new(pattern).unwrap_or_else(|error| { assert!(false, "bad regex {pattern}: {error}"); loop {} })
 }
 
 pub fn matches(text: &str, pattern: &str) -> bool {
@@ -54,11 +81,11 @@ pub fn require_absent(text: &str, pattern: &str, label: &str) {
 pub fn between<'a>(source: &'a str, start_marker: &str, end_marker: &str, label: &str) -> &'a str {
     let start = source
         .find(start_marker)
-        .unwrap_or_else(|| panic!("{label}: missing start marker {start_marker:?}"));
+        .unwrap_or_else(|| { assert!(false, "{label}: missing start marker {start_marker:?}"); loop {} });
     let rest = &source[start + start_marker.len()..];
     let end = rest
         .find(end_marker)
-        .unwrap_or_else(|| panic!("{label}: missing end marker {end_marker:?}"));
+        .unwrap_or_else(|| { assert!(false, "{label}: missing end marker {end_marker:?}"); loop {} });
     &source[start..start + start_marker.len() + end]
 }
 

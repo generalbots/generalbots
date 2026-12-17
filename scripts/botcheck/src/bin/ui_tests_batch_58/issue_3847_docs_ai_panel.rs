@@ -149,7 +149,7 @@ fn docs_ai_panel_submits_edited_instruction_whole_and_once() {
     let prompt = request
         .parameters
         .get("prompt")
-        .expect("prompt parameter present")
+        .unwrap_or_else(|| { assert!(false, "prompt parameter present"); unreachable!() })
         .clone();
     assert!(!request.prevented, "filled instruction allowed to submit");
     assert_eq!(prompt, expected, "edited instruction submitted instead of action literal");

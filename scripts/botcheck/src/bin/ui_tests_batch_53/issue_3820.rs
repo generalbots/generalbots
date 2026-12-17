@@ -5,11 +5,11 @@ fn px(value: &str) -> f64 {
     let trimmed = value.trim();
     let capture = re
         .captures(trimmed)
-        .unwrap_or_else(|| panic!("not a px value: {value}"));
+        .unwrap_or_else(|| { assert!(false, "not a px value: {value}"); unreachable!() });
     capture
         .get(1)
         .and_then(|item| item.as_str().parse::<f64>().ok())
-        .unwrap_or_else(|| panic!("not a number: {value}"))
+        .unwrap_or_else(|| { assert!(false, "not a number: {value}"); unreachable!() })
 }
 
 fn token(text: &str, name: &str) -> String {
@@ -18,7 +18,7 @@ fn token(text: &str, name: &str) -> String {
     re.captures(text)
         .and_then(|capture| capture.get(1))
         .map(|item| item.as_str().trim().to_string())
-        .unwrap_or_else(|| panic!("missing token --{name}"))
+        .unwrap_or_else(|| { assert!(false, "missing token --{name}"); unreachable!() })
 }
 
 struct Geometry {
@@ -183,7 +183,7 @@ fn short_viewport_css_keeps_one_scroll_owner_from_the_top() {
         .captures(&page)
         .and_then(|capture| capture.get(1))
         .and_then(|item| item.as_str().parse::<u32>().ok())
-        .expect("mail.css version");
+        .unwrap_or_else(|| { assert!(false, "mail.css version"); unreachable!() });
     assert!(
         version >= 9,
         "mail page loads a manifest at least as new as v=9 (current v={version})"

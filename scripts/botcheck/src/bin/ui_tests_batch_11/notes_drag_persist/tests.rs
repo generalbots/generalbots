@@ -8,7 +8,10 @@ fn notes_fresh_note_gets_coordinates_and_drag_persists() {
     check(env.cards.len() == 1, "the note rendered as a card");
     let fresh = match env.record_notes().first() {
         Some(note) => note.clone(),
-        None => panic!("missing stored note"),
+        None => {
+            assert!(false, "missing stored note");
+            return;
+        },
     };
     check(fresh.ts == ts, "fresh note uses the returned timestamp key");
     check(fresh.x.is_some(), "a fresh note gets a free-slot x (#4135)");
@@ -27,7 +30,10 @@ fn notes_fresh_note_gets_coordinates_and_drag_persists() {
 
     let saved = match env.record_notes().first() {
         Some(note) => note.clone(),
-        None => panic!("missing dragged note"),
+        None => {
+            assert!(false, "missing dragged note");
+            return;
+        },
     };
     check(saved.x.is_some(), "x is persisted in the note record");
     check(saved.y.is_some(), "y is persisted in the note record");
@@ -48,7 +54,10 @@ fn notes_fresh_note_gets_coordinates_and_drag_persists() {
     env.render();
     let rerendered = match env.cards.first() {
         Some(card) => card.clone(),
-        None => panic!("rerendered card missing"),
+        None => {
+            assert!(false, "rerendered card missing");
+            return;
+        },
     };
     check(
         env.board.inner_html.contains("position:absolute"),
@@ -85,7 +94,10 @@ fn notes_fresh_note_gets_coordinates_and_drag_persists() {
     env.card_pointerup(0);
     let second = match env.record_notes().first() {
         Some(note) => note.clone(),
-        None => panic!("missing second dragged note"),
+        None => {
+            assert!(false, "missing second dragged note");
+            return;
+        },
     };
     check(
         second.x.unwrap_or(0.0) > before_second_x,

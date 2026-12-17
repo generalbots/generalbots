@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::issue_3768_model::{projects, ListAction, Project, ProjectWorld, Response};
 use super::support::{regex, require_match, require_text, suite};
 
@@ -10,7 +11,7 @@ fn shipped_markup_has_exactly_one_live_region_for_the_list() {
     let pattern = r#"<div id=\"project-list\"([^>]*)>([\s\S]*?)</div>"#;
     let captures = regex(pattern)
         .captures(&html)
-        .unwrap_or_else(|| panic!("project.html must ship #project-list"));
+        .unwrap_or_else(|| { assert!(false, "project.html must ship #project-list"); loop {} });
     let attrs = captures.get(1).map(|value| value.as_str()).unwrap_or("");
     let inner = captures.get(2).map(|value| value.as_str()).unwrap_or("");
     assert!(attrs.contains("aria-live=\"polite\""), "container is persistent polite region");
@@ -62,7 +63,7 @@ fn success_clears_aria_busy_and_renders_rows() {
         projects: Some(projects()),
     });
     assert!(world.load_project_list("").is_some());
-    let list = world.current_list().expect("list");
+    let list = world.current_list().or_assert("list");
     assert_eq!(list.aria_busy, "false");
     assert_eq!(list.items.len(), 2);
     assert_eq!(list.action, ListAction::None);
@@ -74,8 +75,8 @@ fn success_clears_aria_busy_and_renders_rows() {
 #[test]
 fn in_flight_load_is_announced_by_container_alone() {
     let mut world = ProjectWorld::new();
-    let request_id = world.load_project_list("alpha").expect("request");
-    let list = world.current_list().expect("list");
+    let request_id = world.load_project_list("alpha").or_assert("request");
+    let list = world.current_list().or_assert("list");
     assert_eq!(list.aria_busy, "true");
     assert_eq!(list.aria_live, "polite");
     let announced = world.announced_once("Loading projects...");
@@ -92,7 +93,7 @@ fn empty_account_clears_aria_busy_and_announces_empty() {
         projects: Some(Vec::new()),
     });
     assert!(world.load_project_list("nothing").is_some());
-    let list = world.current_list().expect("list");
+    let list = world.current_list().or_assert("list");
     assert_eq!(list.aria_busy, "false");
     assert!(list.text.contains("No projects found"));
     assert_eq!(list.action, ListAction::None);
@@ -109,14 +110,14 @@ fn http_failure_clears_aria_busy_and_retry_reloads_same_query() {
         projects: None,
     });
     assert!(world.load_project_list("alpha").is_some());
-    let list = world.current_list().expect("list");
+    let list = world.current_list().or_assert("list");
     assert_eq!(list.aria_busy, "false");
     assert!(list.text.contains("Failed to load projects"));
     assert_eq!(list.action, ListAction::Retry);
     let failure_live = world.live_regions_containing("Failed to load projects");
     assert_eq!(failure_live.len(), 1, "failure text carried by one live region");
     assert_eq!(failure_live[0].role.as_deref(), Some("alert"));
-    assert_eq!(world.current_list().expect("list").aria_live, "off", "container muted while alert speaks");
+    assert_eq!(world.current_list().or_assert("list").aria_live, "off", "container muted while alert speaks");
 
     world.push_response(Response::Http {
         status: 200,
@@ -124,7 +125,7 @@ fn http_failure_clears_aria_busy_and_retry_reloads_same_query() {
         projects: Some(projects()),
     });
     world.retry_click();
-    let list = world.current_list().expect("list");
+    let list = world.current_list().or_assert("list");
     assert_eq!(list.aria_busy, "false");
     assert_eq!(list.aria_live, "polite");
     assert_eq!(list.action, ListAction::None);
@@ -141,13 +142,13 @@ fn network_error_clears_aria_busy_and_retry_still_works() {
     let mut world = ProjectWorld::new();
     world.push_response(Response::NetworkError);
     assert!(world.load_project_list("").is_some());
-    let list = world.current_list().expect("list");
+    let list = world.current_list().or_assert("list");
     assert_eq!(list.aria_busy, "false");
     assert!(list.text.contains("Error loading projects"));
     let failure_live = world.live_regions_containing("Error loading projects");
     assert_eq!(failure_live.len(), 1);
     assert_eq!(failure_live[0].role.as_deref(), Some("alert"));
-    assert_eq!(world.current_list().expect("list").aria_live, "off");
+    assert_eq!(world.current_list().or_assert("list").aria_live, "off");
 
     world.push_response(Response::Http {
         status: 200,
@@ -155,7 +156,7 @@ fn network_error_clears_aria_busy_and_retry_still_works() {
         projects: Some(projects()),
     });
     world.retry_click();
-    let list = world.current_list().expect("list");
+    let list = world.current_list().or_assert("list");
     assert_eq!(list.aria_busy, "false");
     assert_eq!(list.aria_live, "polite");
     assert_eq!(list.items.len(), 2);
@@ -170,22 +171,22 @@ fn expired_session_clears_aria_busy_and_offers_sign_in() {
         projects: None,
     });
     assert!(world.load_project_list("").is_some());
-    let list = world.current_list().expect("list");
+    let list = world.current_list().or_assert("list");
     assert_eq!(list.aria_busy, "false");
     assert!(list.text.contains("session expired"));
     assert_eq!(list.action, ListAction::SignIn);
     let expired = world.live_regions_containing("session expired");
     assert_eq!(expired.len(), 1);
     assert_eq!(expired[0].role.as_deref(), Some("alert"));
-    assert_eq!(world.current_list().expect("list").aria_live, "off");
+    assert_eq!(world.current_list().or_assert("list").aria_live, "off");
 }
 
 #[test]
 fn stale_query_cannot_clear_newer_busy_state_or_replace_rows() {
     let mut world = ProjectWorld::new();
-    let old = world.load_project_list("old").expect("old request");
-    let new = world.load_project_list("new").expect("new request");
-    assert_eq!(world.current_list().expect("list").aria_busy, "true");
+    let old = world.load_project_list("old").or_assert("old request");
+    let new = world.load_project_list("new").or_assert("new request");
+    assert_eq!(world.current_list().or_assert("list").aria_busy, "true");
 
     world.resolve_request(
         old,
@@ -195,7 +196,7 @@ fn stale_query_cannot_clear_newer_busy_state_or_replace_rows() {
             status: "active".to_string(),
         }]),
     );
-    let list = world.current_list().expect("list");
+    let list = world.current_list().or_assert("list");
     assert_eq!(list.aria_busy, "true", "old request cannot clear newer busy");
     assert!(!list.text.contains("Old project"), "old rows cannot replace newer query");
 
@@ -207,7 +208,7 @@ fn stale_query_cannot_clear_newer_busy_state_or_replace_rows() {
             status: "active".to_string(),
         }]),
     );
-    let list = world.current_list().expect("list");
+    let list = world.current_list().or_assert("list");
     assert_eq!(list.aria_busy, "false");
     assert!(list.text.contains("New project"));
 }
@@ -215,11 +216,11 @@ fn stale_query_cannot_clear_newer_busy_state_or_replace_rows() {
 #[test]
 fn closing_project_leaves_no_completion_on_next_window_list() {
     let mut world = ProjectWorld::new();
-    let old = world.load_project_list("old").expect("old request");
-    assert_eq!(world.current_list().expect("list").aria_busy, "true");
+    let old = world.load_project_list("old").or_assert("old request");
+    assert_eq!(world.current_list().or_assert("list").aria_busy, "true");
     world.close_and_reopen();
     world.resolve_request(old, Some(projects()));
-    let list = world.current_list().expect("list");
+    let list = world.current_list().or_assert("list");
     assert_eq!(list.aria_busy, "true", "closed window keeps its own initial busy state");
     assert_eq!(list.aria_live, "polite", "next window keeps own live region");
     assert_eq!(list.items.len(), 0);

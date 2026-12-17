@@ -426,7 +426,7 @@ fn failed_load_offers_retry_nested_dialog_owns_escape_and_shell_restores() {
     assert_eq!(env.alert_text, "Não foi possível abrir o assistente");
     assert_eq!(env.retry_text, "Tentar novamente");
     env.click_retry();
-    let attempt = env.ajax_attempt.clone().expect("retry issued an ajax request");
+    let attempt = env.ajax_attempt.clone().unwrap_or_else(|| { assert!(false, "retry issued an ajax request"); unreachable!() });
     assert_eq!(attempt.verb, "POST");
     assert_eq!(attempt.url, FORM_PATH);
     assert_eq!(attempt.presentation_id, "deck-1");

@@ -26,7 +26,7 @@ fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
     match fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("{}: {error}", path.display()),
+        Err(error) => { assert!(false, "{}: {error}", path.display()); unreachable!() },
     }
 }
 
@@ -43,8 +43,8 @@ fn require_absent(text: &str, needle: &str, label: &str) {
 }
 
 fn require_before(text: &str, first: &str, second: &str, label: &str) {
-    let first_at = text.find(first).unwrap_or_else(|| panic!("{label}: missing {first:?}"));
-    let second_at = text.find(second).unwrap_or_else(|| panic!("{label}: missing {second:?}"));
+    let first_at = text.find(first).unwrap_or_else(|| { assert!(false, "{label}: missing {first:?}"); unreachable!() });
+    let second_at = text.find(second).unwrap_or_else(|| { assert!(false, "{label}: missing {second:?}"); unreachable!() });
     assert!(first_at < second_at, "{label}: {first:?} must precede {second:?}");
 }
 

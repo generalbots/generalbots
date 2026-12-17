@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::project_model::{
     analysis_from_fixture, analysis_markup, create_task_payload, date_from_day, day_number, days_label,
     duration_label, duration_of, gantt_title, has_key_line, inclusive_duration_days, local_schedule,
@@ -160,8 +161,8 @@ fn table_duration_column_renders_inclusive_duration_never_dash() {
 fn task_detail_surfaces_late_dates_float_and_elapsed_span_from_api() {
     let text = read(FIXTURE_PATH);
     let fixture: Value =
-        serde_json::from_str(&text).unwrap_or_else(|error| panic!("fixture JSON: {error}"));
-    let analysis = analysis_from_fixture(&fixture, TASK_A).expect("analysis row for A");
+        serde_json::from_str(&text).unwrap_or_else(|error| { assert!(false, "fixture JSON: {error}"); loop {} });
+    let analysis = analysis_from_fixture(&fixture, TASK_A).or_assert("analysis row for A");
     assert_eq!(analysis.elapsed_span, Some(7.0));
     let markup = analysis_markup(&analysis);
     for token in [
@@ -207,7 +208,7 @@ fn task_detail_falls_back_to_local_schedule_without_api_read() {
     ];
     let result = local_schedule(&tasks);
     assert_eq!(result.span_days, 5);
-    let analysis = result.tasks.get("a").expect("local analysis for a");
+    let analysis = result.tasks.get("a").or_assert("local analysis for a");
     assert_eq!(analysis.late_start_date, "2026-01-01");
     let markup = analysis_markup(analysis);
     for token in ["Late start", "2026-01-01", "Elapsed span", "5d"] {
@@ -228,7 +229,7 @@ fn gantt_tooltip_carries_duration_and_computed_analysis_values() {
     });
     let result = local_schedule(&tasks);
     assert_eq!(result.tasks.len(), 2, "two gantt bars rendered");
-    let analysis = result.tasks.get("a").expect("analysis for bar a");
+    let analysis = result.tasks.get("a").or_assert("analysis for bar a");
     let title = gantt_title(&tasks[0], analysis, result.span_days);
     for token in [
         "3d",

@@ -3,14 +3,20 @@ use std::collections::BTreeMap;
 
 fn key_values(source: &str, name: &str) -> Vec<String> {
     let marker = format!("app.{name} = [");
-    let start = source
-        .find(&marker)
-        .unwrap_or_else(|| panic!("missing {name}"))
-        + marker.len();
-    let end = source[start..]
-        .find("];")
-        .unwrap_or_else(|| panic!("unterminated {name}"))
-        + start;
+    let start = match source.find(&marker) {
+        Some(at) => at + marker.len(),
+        None => {
+            assert!(false, "missing {name}");
+            return Vec::new();
+        }
+    };
+    let end = match source[start..].find("];") {
+        Some(offset) => start + offset,
+        None => {
+            assert!(false, "unterminated {name}");
+            return Vec::new();
+        }
+    };
     let pattern = r#"k\("([^"]*)""#;
     regex(pattern)
         .captures_iter(&source[start..end])
@@ -244,13 +250,20 @@ fn css_block<'a>(css: &'a str, selector: &str) -> &'a str {
     // Anchor at the start of a rule line so a nested selector such as
     // `.gb-calc-sci .gb-calc-key` does not shadow the base rule.
     let pattern = format!(r"(?m)^{}\s*\{{([^}}]*)\}}", regex::escape(selector));
-    let captures = regex(&pattern)
-        .captures(css)
-        .unwrap_or_else(|| panic!("{selector} rule is missing"));
-    captures
-        .get(1)
-        .map(|value| value.as_str())
-        .expect("rule body")
+    let captures = match regex(&pattern).captures(css) {
+        Some(captures) => captures,
+        None => {
+            assert!(false, "{selector} rule is missing");
+            return "";
+        }
+    };
+    match captures.get(1).map(|value| value.as_str()) {
+        Some(body) => body,
+        None => {
+            assert!(false, "rule body");
+            ""
+        }
+    }
 }
 
 #[test]

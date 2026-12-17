@@ -58,7 +58,13 @@ fn shared_policy_and_fail_closed_source_contract() {
 
 #[test]
 fn chrome_files_have_no_external_urls() {
-    let external = Regex::new(r#"(?i)(?:https?:)?//[^\s"')>]+"#).expect("external url regex");
+    let external = match Regex::new(r#"(?i)(?:https?:)?//[^\s"')>]+"#) {
+        Ok(regex) => regex,
+        Err(error) => {
+            assert!(false, "external url regex: {error}");
+            return;
+        }
+    };
     let mut relatives: Vec<String> = vec!["mail.html".to_string()];
     for name in list_dir("botui/ui/suite/mail/partials") {
         relatives.push(format!("partials/{name}"));

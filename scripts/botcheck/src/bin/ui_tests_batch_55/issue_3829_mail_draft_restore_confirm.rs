@@ -129,7 +129,7 @@ fn an_autosave_queued_while_the_composer_opens_cannot_overwrite_the_offered_draf
     app.body = "<p>Beta reply in progress</p>".to_string();
     app.flush();
     assert!(app.offer_button);
-    let record = app.record().expect("draft record");
+    let record = app.record().unwrap_or_else(|| { assert!(false, "draft record"); unreachable!() });
     assert_eq!(json_str(&record, "subject"), "Original");
     assert!(!app.draft_state_text.contains("Draft restored"));
 }
@@ -142,7 +142,7 @@ fn the_restore_offer_survives_the_autosave_timer_without_overwriting_the_stored_
     app.body = "<p>Beta reply in progress</p>".to_string();
     app.autosave();
     app.flush();
-    let record = app.record().expect("offered draft is still stored");
+    let record = app.record().unwrap_or_else(|| { assert!(false, "offered draft is still stored"); unreachable!() });
     assert_eq!(json_str(&record, "subject"), "Original");
     assert!(app.offer_button);
     assert_eq!(app.offer_text, "Restore draft");

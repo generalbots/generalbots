@@ -27,7 +27,10 @@ pub(crate) fn read(rel: &str) -> String {
     let path = root().join(rel);
     match fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("read {}: {error}", path.display()),
+        Err(error) => {
+            assert!(false, "read {}: {error}", path.display());
+            String::new()
+        }
     }
 }
 

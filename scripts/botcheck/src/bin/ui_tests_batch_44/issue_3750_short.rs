@@ -22,7 +22,7 @@ fn short_phone_contract_tightens_chrome_and_bounds_sticky_bars() {
     let short_media = "@media (max-width: 640px) and (max-height: 600px) {";
     let short_start = compact
         .find(short_media)
-        .unwrap_or_else(|| panic!("missing short-window contract"));
+        .unwrap_or_else(|| { assert!(false, "missing short-window contract"); loop {} });
     assert!(
         short_start > phone_start,
         "short-window contract extends phone contract instead of replacing it"

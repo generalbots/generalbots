@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::issue_3769_model::{
     DraftState, Editor, MemoryStorage, BASE_NOW, DEFAULT_TTL_MS, OLD_BODY,
 };
@@ -135,12 +136,12 @@ fn rename_offline_then_restore_recovers_body_and_title_together() {
     let local = MemoryStorage::shared();
     let mut first = boot(local.clone(), "o1|u1", OLD_TITLE, false, false);
     first.schedule_and_flush(DOC_ID, OLD_BODY, Some(NEW_TITLE));
-    let after_rename = parse_raw(&local, &raw_key(DOC_ID)).expect("draft after rename");
+    let after_rename = parse_raw(&local, &raw_key(DOC_ID)).or_assert("draft after rename");
     assert_eq!(after_rename.get("title").and_then(Value::as_str), Some(NEW_TITLE));
     assert_eq!(after_rename.get("c").and_then(Value::as_str), Some(OLD_BODY));
 
     first.schedule_and_flush(DOC_ID, NEW_BODY, None);
-    let stored = parse_raw(&local, &raw_key(DOC_ID)).expect("draft after body edit");
+    let stored = parse_raw(&local, &raw_key(DOC_ID)).or_assert("draft after body edit");
     assert_eq!(stored.get("c").and_then(Value::as_str), Some(NEW_BODY), "draft keeps edited body");
     assert_eq!(stored.get("title").and_then(Value::as_str), Some(NEW_TITLE), "draft keeps pending rename");
     assert_eq!(stored.get("baseTitle").and_then(Value::as_str), Some(OLD_TITLE), "draft remembers starting title");
@@ -170,7 +171,7 @@ fn legacy_body_only_draft_restores_body_without_inventing_rename() {
     let local = MemoryStorage::shared();
     let mut seed = boot(local.clone(), "o1|u1", "Legacy title", false, false);
     assert!(seed.draft_save("docs:legacy", "<p>Legacy body</p>", None, None));
-    let raw = parse_raw(&local, &raw_key("legacy")).expect("legacy raw");
+    let raw = parse_raw(&local, &raw_key("legacy")).or_assert("legacy raw");
     assert!(raw.get("title").is_none(), "legacy record has no fabricated title");
 
     let mut app = boot_doc(local.clone(), "o1|u1", "Legacy title", "legacy", true, true);
@@ -215,7 +216,7 @@ fn identity_scope_still_protects_title_and_body() {
     let local = MemoryStorage::shared();
     let mut seed = boot(local.clone(), "o1|u1", OLD_TITLE, false, false);
     assert!(seed.draft_save("docs:doc-3769", NEW_BODY, Some(NEW_TITLE), None));
-    let raw = parse_raw(&local, &raw_key("doc-3769")).expect("scoped draft");
+    let raw = parse_raw(&local, &raw_key("doc-3769")).or_assert("scoped draft");
     assert_eq!(raw.get("s").and_then(Value::as_str), Some("o1|u1"), "title and body share scope");
     assert_eq!(raw.get("title").and_then(Value::as_str), Some(NEW_TITLE));
 

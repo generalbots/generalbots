@@ -35,7 +35,7 @@ pub fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
     match std::fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("failed to read {}: {error}", path.display()),
+        Err(error) => { assert!(false, "failed to read {}: {error}", path.display()); loop {} },
     }
 }
 
@@ -43,14 +43,14 @@ pub fn read_suite(rel: &str) -> String {
     let path = suite_path(rel);
     match std::fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("failed to read {}: {error}", path.display()),
+        Err(error) => { assert!(false, "failed to read {}: {error}", path.display()); loop {} },
     }
 }
 
 pub fn regex(pattern: &str) -> Regex {
     match Regex::new(pattern) {
         Ok(value) => value,
-        Err(error) => panic!("invalid regex {pattern:?}: {error}"),
+        Err(error) => { assert!(false, "invalid regex {pattern:?}: {error}"); loop {} },
     }
 }
 

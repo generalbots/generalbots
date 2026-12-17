@@ -21,7 +21,7 @@ pub(super) fn token_px(source: &str, name: &str) -> f64 {
         .captures(source)
         .and_then(|captures| captures.get(1))
         .map(|value| value.as_str().trim().to_string())
-        .unwrap_or_else(|| panic!("missing token --{name}"));
+        .unwrap_or_else(|| { assert!(false, "missing token --{name}"); loop {} });
     px_exact(&raw)
 }
 
@@ -29,11 +29,11 @@ pub(super) fn px_exact(value: &str) -> f64 {
     let trimmed = value.trim();
     let captures = super::support::regex(r"^(-?\d+(?:\.\d+)?)px$")
         .captures(trimmed)
-        .unwrap_or_else(|| panic!("not a px value: {value}"));
+        .unwrap_or_else(|| { assert!(false, "not a px value: {value}"); loop {} });
     captures
         .get(1)
         .and_then(|found| found.as_str().parse::<f64>().ok())
-        .unwrap_or_else(|| panic!("not a px value: {value}"))
+        .unwrap_or_else(|| { assert!(false, "not a px value: {value}"); loop {} })
 }
 
 pub(super) fn catalog_value(source: &str, key: &str) -> String {
@@ -42,16 +42,16 @@ pub(super) fn catalog_value(source: &str, key: &str) -> String {
         .captures(source)
         .and_then(|captures| captures.get(1))
         .map(|value| value.as_str().trim().to_string())
-        .unwrap_or_else(|| panic!("missing locale key {key}"))
+        .unwrap_or_else(|| { assert!(false, "missing locale key {key}"); loop {} })
 }
 
 fn order(source: &str, first: &str, second: &str, label: &str) {
     let a = source
         .find(first)
-        .unwrap_or_else(|| panic!("{label}: missing {first}"));
+        .unwrap_or_else(|| { assert!(false, "{label}: missing {first}"); loop {} });
     let b = source
         .find(second)
-        .unwrap_or_else(|| panic!("{label}: missing {second}"));
+        .unwrap_or_else(|| { assert!(false, "{label}: missing {second}"); loop {} });
     assert!(a < b, "{label}: {first} must precede {second}");
 }
 

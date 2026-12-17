@@ -39,7 +39,10 @@ pub fn read_file(relative: &str) -> String {
     let path = root().join(relative);
     match fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("failed to read {}: {error}", path.display()),
+        Err(error) => {
+            assert!(false, "failed to read {}: {error}", path.display());
+            String::new()
+        }
     }
 }
 
@@ -68,7 +71,10 @@ pub fn lacks(haystack: &str, needle: &str, why: &str) {
 pub fn matches(haystack: &str, pattern: &str, why: &str) {
     let re = match Regex::new(pattern) {
         Ok(re) => re,
-        Err(error) => panic!("invalid regex {pattern:?}: {error}"),
+        Err(error) => {
+            assert!(false, "invalid regex {pattern:?}: {error}");
+            return;
+        }
     };
     assert!(
         re.is_match(haystack),

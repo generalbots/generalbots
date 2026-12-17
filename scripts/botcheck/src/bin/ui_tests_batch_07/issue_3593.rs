@@ -367,9 +367,10 @@ fn data_table_fixture_behaviour_matches_js_case() {
     check(invoices.headers[0].aria_sort.as_deref() == Some("descending"), "sorting one grid does not change the other grid");
     check(invoices.status == "Sorted by Amount, descending", "the other grid keeps its own announcement");
 
-    let label_id = invoices
-        .described_by("pay-1")
-        .expect("row action points at a row label");
+    let Some(label_id) = invoices.described_by("pay-1") else {
+        check(false, "row action points at a row label");
+        return;
+    };
     let row_label = invoices.rows[0].label();
     check(invoices.described_by("pay-2") != Some(label_id), "each row action is scoped to its own row");
     check(row_label.contains("inv-1") || row_label.contains("100.00") || row_label.contains("Acme"), "row action carries the visible row context");

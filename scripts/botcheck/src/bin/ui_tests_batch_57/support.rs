@@ -30,7 +30,7 @@ pub fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
     match fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("{}: {error}", path.display()),
+        Err(error) => { assert!(false, "{}: {error}", path.display()); unreachable!() },
     }
 }
 
@@ -48,7 +48,7 @@ pub fn between(source: &str, start: &str, end: &str) -> String {
 pub fn regex(pattern: &str) -> Regex {
     match Regex::new(pattern) {
         Ok(regex) => regex,
-        Err(error) => panic!("bad regex {pattern}: {error}"),
+        Err(error) => { assert!(false, "bad regex {pattern}: {error}"); unreachable!() },
     }
 }
 

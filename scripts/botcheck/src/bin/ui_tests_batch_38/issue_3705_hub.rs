@@ -369,8 +369,14 @@ mod tests {
         };
         let mut server = Server::new(store);
         let mut hub = Hub::new();
-        let a = hub.attach("alice-3705", "wb-3705-five-editors").expect("attach alice");
-        let b = hub.attach("bob-3705", "wb-3705-five-editors").expect("attach bob");
+        let Ok(a) = hub.attach("alice-3705", "wb-3705-five-editors") else {
+            assert!(false, "attach alice");
+            return;
+        };
+        let Ok(b) = hub.attach("bob-3705", "wb-3705-five-editors") else {
+            assert!(false, "attach bob");
+            return;
+        };
         let out = hub.receive(a, json!({"msg_type": "hello"}), &mut server);
         assert!(out.iter().any(|item| matches!(item, Delivery::Message { msg, .. } if msg["msg_type"] == "pong")));
         let out = hub.receive(b, json!({"msg_type": "hello"}), &mut server);

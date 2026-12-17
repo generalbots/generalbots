@@ -241,9 +241,15 @@ mod tests {
                 ("m3".to_string(), true),
             ],
         });
-        let call = ui.calls.iter().find(|entry| entry.url.contains("/assist")).expect("assist request");
+        let Some(call) = ui.calls.iter().find(|entry| entry.url.contains("/assist")) else {
+            assert!(false, "assist request");
+            return;
+        };
         assert_eq!(call.url, "/api/email/thread/t1/assist", "the thread id is encoded into the route");
-        let body = call.body.as_ref().expect("assist body");
+        let Some(body) = call.body.as_ref() else {
+            assert!(false, "assist body");
+            return;
+        };
         assert_eq!(body.get("mode").and_then(Value::as_str), Some("commitments"),
             "the chosen mode is carried");
         assert_eq!(body.get("intent").and_then(Value::as_str), Some("What did Ana promise?"),
@@ -283,9 +289,15 @@ mod tests {
             scope_selected: vec!["m9".to_string(), "m10".to_string()],
             result_id: "mail-followup-result-t3".to_string(),
         });
-        let call = ui.calls.iter().find(|entry| entry.url.contains("/follow-up")).expect("follow-up request");
+        let Some(call) = ui.calls.iter().find(|entry| entry.url.contains("/follow-up")) else {
+            assert!(false, "follow-up request");
+            return;
+        };
         assert_eq!(call.url, "/api/email/thread/t3/follow-up", "the thread route is used");
-        let body = call.body.as_ref().expect("follow-up body");
+        let Some(body) = call.body.as_ref() else {
+            assert!(false, "follow-up body");
+            return;
+        };
         assert_eq!(body.get("action").and_then(Value::as_str), Some("task"),
             "the requested action is carried");
         assert!(body.get("title").and_then(Value::as_str).map(|value| !value.is_empty()).unwrap_or(false),
@@ -304,9 +316,15 @@ mod tests {
     fn link_and_unlink_name_related_record_and_report_failure() {
         let mut ui = ContextUi::boot();
         ui.link("t4", "contact", "c1", true);
-        let call = ui.calls.iter().find(|entry| entry.url.contains("/link")).expect("link request");
+        let Some(call) = ui.calls.iter().find(|entry| entry.url.contains("/link")) else {
+            assert!(false, "link request");
+            return;
+        };
         assert_eq!(call.url, "/api/email/thread/t4/link", "the link route names the thread");
-        let body = call.body.as_ref().expect("link body");
+        let Some(body) = call.body.as_ref() else {
+            assert!(false, "link body");
+            return;
+        };
         assert_eq!(body.get("record_type").and_then(Value::as_str), Some("contact"));
         assert_eq!(body.get("record_id").and_then(Value::as_str), Some("c1"),
             "the explicit record is carried");
@@ -314,7 +332,10 @@ mod tests {
 
         ui.link.reject = true;
         ui.link("t4", "contact", "c1", false);
-        let unlink = ui.calls.iter().find(|entry| entry.url.ends_with("/unlink")).expect("unlink request");
+        let Some(unlink) = ui.calls.iter().find(|entry| entry.url.ends_with("/unlink")) else {
+            assert!(false, "unlink request");
+            return;
+        };
         assert_eq!(unlink.url, "/api/email/thread/t4/unlink");
         assert_eq!(ui.notices.len(), 1, "an unlink failure is reported once");
         assert_eq!(ui.notices[0].1, "error", "an unlink failure is an error notification");
@@ -325,7 +346,10 @@ mod tests {
     fn search_uses_active_related_tab_and_leaves_honest_failure() {
         let mut ui = ContextUi::boot();
         ui.search("t5", Some("account"), "Ana & Co");
-        let call = ui.calls.iter().find(|entry| entry.url.contains("/records?")).expect("search request");
+        let Some(call) = ui.calls.iter().find(|entry| entry.url.contains("/records?")) else {
+            assert!(false, "search request");
+            return;
+        };
         assert!(call.url.contains("/api/ui/email/thread/t5/records?kind=account"),
             "the active tab and thread are used: {}", call.url);
         assert!(call.url.contains("q=Ana%20%26%20Co"), "the query is encoded: {}", call.url);

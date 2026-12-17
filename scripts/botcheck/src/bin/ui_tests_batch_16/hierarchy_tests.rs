@@ -17,7 +17,7 @@ use super::hierarchy_model::*;
         assert_eq!(scenario.normalize_level("division"), "");
         assert!(scenario.net_default_rejects);
         match scenario.fetch("/api/goals/alignment/by-level") {
-            Ok(_) => panic!("default fetch must reject"),
+            Ok(_) => assert!(false, "default fetch must reject"),
             Err(error) => assert_eq!(error, "no network in tests"),
         }
         assert_eq!(scenario.net_url, "/api/goals/alignment/by-level");
@@ -136,7 +136,10 @@ use super::hierarchy_model::*;
     fn shipped_hierarchy_modules_expose_the_harness_api() {
         let html = match goals_html() {
             Ok(html) => html,
-            Err(error) => panic!("{error}"),
+            Err(error) => {
+                assert!(false, "{error}");
+                return;
+            }
         };
         assert!(html.contains("id=\"goals-hierarchy-sections\""));
         assert!(html.contains("id=\"goals-level-filter\""));
@@ -162,7 +165,10 @@ use super::hierarchy_model::*;
         for (path, symbols) in files {
             let source = match read_repo_file(path) {
                 Ok(source) => source,
-                Err(error) => panic!("{error}"),
+                Err(error) => {
+                    assert!(false, "{error}");
+                    return;
+                }
             };
             for symbol in symbols {
                 assert!(source.contains(symbol), "{path} exposes {symbol}");

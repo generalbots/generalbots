@@ -41,7 +41,7 @@ use crate::common;
                     assert_eq!(decoded.payload, payload);
                     assert_eq!(consumed, frame.len());
                 }
-                None => panic!("expected decoded frame"),
+                None => assert!(false, "expected decoded frame"),
             }
         }
         let unmasked = encode_frame(OPCODE_PING, b"ping", None);
@@ -52,7 +52,7 @@ use crate::common;
                 assert_eq!(frame.payload, b"ping");
                 assert_eq!(consumed, unmasked.len());
             }
-            None => panic!("expected unmasked frame"),
+            None => assert!(false, "expected unmasked frame"),
         }
         assert!(parse_frame(&[0x81]).ok().flatten().is_none());
         let oversized = [

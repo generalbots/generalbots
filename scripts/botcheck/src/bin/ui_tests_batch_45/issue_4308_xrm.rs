@@ -3,11 +3,11 @@ use super::support::{locale_catalog, require_match, require_text, suite, LOCALES
 fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
     let from = match source.find(start) {
         Some(index) => index + start.len(),
-        None => panic!("missing marker: {start}"),
+        None => { assert!(false, "missing marker: {start}"); loop {} },
     };
     match source[from..].find(end) {
         Some(offset) => &source[from..from + offset],
-        None => panic!("missing end marker after {start}: {end}"),
+        None => { assert!(false, "missing end marker after {start}: {end}"); loop {} },
     }
 }
 

@@ -124,13 +124,13 @@ impl Env {
     }
 
     pub(super) fn set_cell(&mut self, reference: &str, cell: Cell) {
-        let key = key_of(reference).expect("valid cell ref");
+        let key = key_of(reference).unwrap_or_else(|| { assert!(false, "valid cell ref"); unreachable!() });
         self.cells.insert(key, cell);
         self.mutations += 1;
     }
 
     pub(super) fn original_set(&mut self, reference: &str, cell: Cell) {
-        let key = key_of(reference).expect("valid cell ref");
+        let key = key_of(reference).unwrap_or_else(|| { assert!(false, "valid cell ref"); unreachable!() });
         self.cells.insert(key, cell);
     }
 

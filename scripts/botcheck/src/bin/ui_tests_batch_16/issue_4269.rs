@@ -9,7 +9,10 @@ const LOCALES: [&str; 10] = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", 
 fn read(rel: &str) -> String {
     match read_repo_file(rel) {
         Ok(text) => text,
-        Err(error) => panic!("{rel}: {error}"),
+        Err(error) => {
+            assert!(false, "{rel}: {error}");
+            String::new()
+        }
     }
 }
 
@@ -189,15 +192,24 @@ fn shipped_project_navigation_is_one_shot_and_restores_view_state() {
 
     let view_at = match html.find("project-navigation-view.js") {
         Some(at) => at,
-        None => panic!("project.html loads navigation view"),
+        None => {
+            assert!(false, "project.html loads navigation view");
+            return;
+        }
     };
     let nav_at = match html.find("project-navigation.js") {
         Some(at) => at,
-        None => panic!("project.html loads navigation"),
+        None => {
+            assert!(false, "project.html loads navigation");
+            return;
+        }
     };
     let import_at = match html.find("project-import.js") {
         Some(at) => at,
-        None => panic!("project.html loads import"),
+        None => {
+            assert!(false, "project.html loads import");
+            return;
+        }
     };
     assert!(view_at < nav_at && nav_at < import_at, "navigation loads before boot");
     require(&html, "id=\"project-navigation-notice\"", "navigation notice region");

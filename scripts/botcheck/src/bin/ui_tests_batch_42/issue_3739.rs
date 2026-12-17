@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::docs_match::{DocMatch, Options};
 use super::docs_model::{Dialog, DocsWorld};
 
@@ -301,7 +302,7 @@ fn save_reopen_round_trip_keeps_replaced_text() {
     let mut world = DocsWorld::new();
     let article = world.add_article("doc-3739", FIXTURE);
     world.replace_all(&dialog("cat", "tiger"), Some(article));
-    let saved = world.saves.last().cloned().expect("save recorded");
+    let saved = world.saves.last().cloned().or_assert("save recorded");
     assert_eq!(saved.doc_id, "doc-3739");
     let mut reopened = DocsWorld::new();
     let reopened_article = reopened.add_article("doc-3739", "<p>placeholder</p>");

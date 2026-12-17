@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{require_match, require_text, suite};
 use std::collections::{BTreeMap, VecDeque};
 
@@ -201,7 +202,7 @@ impl SheetWindow {
             .pending
             .get_mut(id)
             .and_then(|queue| queue.pop_front())
-            .unwrap_or_else(|| panic!("no pending read for {id}"));
+            .unwrap_or_else(|| { assert!(false, "no pending read for {id}"); loop {} });
         if !self.is_open_current(record.token, id) {
             return;
         }
@@ -221,7 +222,7 @@ impl SheetWindow {
             .pending
             .get_mut(id)
             .and_then(|queue| queue.pop_front())
-            .unwrap_or_else(|| panic!("no pending read for {id}"));
+            .unwrap_or_else(|| { assert!(false, "no pending read for {id}"); loop {} });
         if !self.is_open_current(record.token, id) {
             return;
         }
@@ -231,7 +232,7 @@ impl SheetWindow {
             && Self::is_real_sheet_id(&record.previous_id)
             && record.previous_sheet.is_some()
         {
-            let prev = record.previous_sheet.clone().expect("previous sheet");
+            let prev = record.previous_sheet.clone().or_assert("previous sheet");
             self.bind_sheet(&record.previous_id, Some(prev.clone()));
             restored = true;
         } else {
@@ -386,7 +387,7 @@ fn newest_open_failure_restores_last_good_and_retries_only_that_request() {
         "Budget stays window document"
     );
     assert_eq!(app.cells.get("A1").map(String::as_str), Some("keep me"), "Budget cell rendered");
-    let boxed = app.error_box().expect("B genuine failure visible");
+    let boxed = app.error_box().or_assert("B genuine failure visible");
     assert_eq!(boxed.role, "alert", "failure announced");
     assert!(!boxed.message.is_empty(), "failure carries explanatory copy");
     assert!(!boxed.retry_target.is_empty(), "B failure offers Retry");

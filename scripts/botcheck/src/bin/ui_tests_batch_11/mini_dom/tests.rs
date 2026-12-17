@@ -22,7 +22,10 @@ fn mini_dom_document_and_parsing_fixture() {
         "<!-- hidden --><p class=\"lead first\" data-x='a b'>Hello &amp; <b>world</b></p><img src=\"x\"><br/>text",
     );
     assert_eq!(host.children().len(), 4);
-    let p = host.query_selector("p.lead.first[data-x=\"a b\"]").expect("paragraph");
+    let Some(p) = host.query_selector("p.lead.first[data-x=\"a b\"]") else {
+        assert!(false, "paragraph");
+        return;
+    };
     assert_eq!(p.text_content(), "Hello & world");
     assert_eq!(host.inner_html().contains("<!--"), false);
     assert_eq!(host.inner_html().contains("<img src=\"x\">"), true);
@@ -173,7 +176,10 @@ fn mini_dom_tree_mutation_clone_and_insert_adjacent() {
     assert_eq!(a.text_content(), "hi");
     parent.replace_children(&[doc.create_text_node("only")]);
     assert_eq!(parent.text_content(), "only");
-    let old = parent.first_child().expect("text");
+    let Some(old) = parent.first_child() else {
+        assert!(false, "text");
+        return;
+    };
     let replacement = doc.create_element("b");
     old.replace_with(&replacement);
     assert_eq!(parent.first_child().map(|n| n.tag_name()).as_deref(), Some("B"));
@@ -188,14 +194,20 @@ fn mini_dom_labels_tables_and_rect() {
     wrap.set_inner_html(
         "<label for=\"pick\">Pick</label><label><input id=\"pick\"><span>inner</span></label>",
     );
-    let input = doc.get_element_by_id("pick").expect("input");
+    let Some(input) = doc.get_element_by_id("pick") else {
+        assert!(false, "input");
+        return;
+    };
     let found = input.labels();
     assert_eq!(found.len(), 2);
     let table_host = el(&doc, "div");
     table_host.set_inner_html(
         "<table><tbody><tr><td>A</td><th>B</th></tr><tr><td>C</td></tr></tbody></table>",
     );
-    let table = table_host.query_selector("table").expect("table");
+    let Some(table) = table_host.query_selector("table") else {
+        assert!(false, "table");
+        return;
+    };
     assert_eq!(table.t_bodies().len(), 1);
     let rows = table.rows();
     assert_eq!(rows.len(), 2);

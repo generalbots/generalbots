@@ -36,9 +36,13 @@ pub fn repo_root() -> PathBuf {
 
 pub fn read_text(root: &Path, rel: &str) -> String {
     let path = root.join(rel);
-    fs::read_to_string(&path).unwrap_or_else(|err| {
-        panic!("cannot read {}: {err}", path.display());
-    })
+    match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(err) => {
+            assert!(false, "cannot read {}: {err}", path.display());
+            String::new()
+        }
+    }
 }
 
 pub fn path_exists(root: &Path, rel: &str) -> bool {
@@ -76,15 +80,25 @@ impl Checks {
 
     pub fn matches_in(&mut self, text: &str, pattern: &str, label: impl Into<String>) {
         let label = label.into();
-        let re = Regex::new(pattern)
-            .unwrap_or_else(|err| panic!("invalid regex {pattern:?}: {err}"));
+        let re = match Regex::new(pattern) {
+            Ok(re) => re,
+            Err(err) => {
+                assert!(false, "invalid regex {pattern:?}: {err}");
+                return;
+            }
+        };
         self.check(re.is_match(text), format!("{label}: missing regex {pattern:?}"));
     }
 
     pub fn rejects_in(&mut self, text: &str, pattern: &str, label: impl Into<String>) {
         let label = label.into();
-        let re = Regex::new(pattern)
-            .unwrap_or_else(|err| panic!("invalid regex {pattern:?}: {err}"));
+        let re = match Regex::new(pattern) {
+            Ok(re) => re,
+            Err(err) => {
+                assert!(false, "invalid regex {pattern:?}: {err}");
+                return;
+            }
+        };
         self.check(
             !re.is_match(text),
             format!("{label}: forbidden regex {pattern:?} matched"),
@@ -135,7 +149,7 @@ impl Checks {
                 message.push_str("\nFAIL ");
                 message.push_str(failure);
             }
-            panic!("{message}");
+            assert!(false, "{message}");
         }
     }
 }

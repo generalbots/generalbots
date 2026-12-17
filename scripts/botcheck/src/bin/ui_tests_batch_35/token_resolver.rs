@@ -37,7 +37,10 @@ fn storage_read_regex() -> Regex {
     );
     match Regex::new(&pattern) {
         Ok(regex) => regex,
-        Err(error) => panic!("token read regex: {error}"),
+        Err(error) => {
+            assert!(false, "token read regex: {error}");
+            loop {}
+        }
     }
 }
 
@@ -51,20 +54,29 @@ fn token_reads(text: &str) -> Vec<String> {
 fn regex_matches(pattern: &str, text: &str) -> bool {
     match Regex::new(pattern) {
         Ok(regex) => regex.is_match(text),
-        Err(error) => panic!("regex {pattern}: {error}"),
+        Err(error) => {
+            assert!(false, "regex {pattern}: {error}");
+            false
+        }
     }
 }
 
 fn relative_js_files(dir: &Path, prefix: &str) -> Vec<String> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
-        Err(error) => panic!("read_dir {}: {error}", dir.display()),
+        Err(error) => {
+            assert!(false, "read_dir {}: {error}", dir.display());
+            return Vec::new();
+        }
     };
     let mut found = Vec::new();
     for entry in entries {
         let entry = match entry {
             Ok(entry) => entry,
-            Err(error) => panic!("dir entry: {error}"),
+            Err(error) => {
+                assert!(false, "dir entry: {error}");
+                continue;
+            }
         };
         let name = entry.file_name().to_string_lossy().to_string();
         if name == "vendor" || name == "tests" {

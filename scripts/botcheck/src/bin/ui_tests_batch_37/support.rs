@@ -29,7 +29,13 @@ pub fn repo_root() -> PathBuf {
 
 pub fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
-    fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) => {
+            assert!(false, "{}: {error}", path.display());
+            String::new()
+        }
+    }
 }
 
 pub fn suite(rel: &str) -> String {
@@ -37,7 +43,13 @@ pub fn suite(rel: &str) -> String {
 }
 
 pub fn regex(pattern: &str) -> Regex {
-    Regex::new(pattern).unwrap_or_else(|error| panic!("bad regex {pattern}: {error}"))
+    match Regex::new(pattern) {
+        Ok(regex) => regex,
+        Err(error) => {
+            assert!(false, "bad regex {pattern}: {error}");
+            loop {}
+        }
+    }
 }
 
 pub fn matches(text: &str, pattern: &str) -> bool {
@@ -57,7 +69,13 @@ pub fn require_absent(text: &str, pattern: &str, label: &str) {
 }
 
 pub fn package_json() -> Value {
-    serde_json::from_str(&read("botui/package.json")).expect("valid botui/package.json")
+    match serde_json::from_str(&read("botui/package.json")) {
+        Ok(value) => value,
+        Err(error) => {
+            assert!(false, "valid botui/package.json: {error}");
+            Value::Null
+        }
+    }
 }
 
 pub fn package_test_script() -> String {

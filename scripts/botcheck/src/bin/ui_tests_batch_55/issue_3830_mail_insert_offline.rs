@@ -22,8 +22,8 @@ const REQUIRED_KEYS: [&str; 9] = [
 ];
 
 fn form_node(world: &World) -> usize {
-    let layer = world.layer_id().expect("live layer");
-    world.by_class(layer, "mail-insert-card").expect("form")
+    let layer = world.layer_id().unwrap_or_else(|| { assert!(false, "live layer"); unreachable!() });
+    world.by_class(layer, "mail-insert-card").unwrap_or_else(|| { assert!(false, "form"); unreachable!() })
 }
 
 fn assert_nothing_inserted(world: &World, kind: &str) {
@@ -31,7 +31,7 @@ fn assert_nothing_inserted(world: &World, kind: &str) {
         world.nodes[world.compose_body].children.is_empty(),
         "{kind}: message unchanged until Insert is confirmed"
     );
-    let layer = world.layer_id().expect("form stays open");
+    let layer = world.layer_id().unwrap_or_else(|| { assert!(false, "form stays open"); unreachable!() });
     assert_eq!(world.nodes[layer].parent, Some(world.modal));
 }
 
@@ -61,7 +61,7 @@ fn both_actions_mount_the_real_form_inside_the_composer_top_layer() {
         };
         let mut world = World::make(390.0, 844.0, kind);
         assert!(world.open(kind), "{kind}: the form opens");
-        let layer = world.layer_id().expect("layer rendered");
+        let layer = world.layer_id().unwrap_or_else(|| { assert!(false, "layer rendered"); unreachable!() });
         let form = form_node(&world);
         assert_eq!(world.nodes[layer].parent, Some(world.modal));
         assert_ne!(world.nodes[layer].parent, Some(world.body));
@@ -72,11 +72,11 @@ fn both_actions_mount_the_real_form_inside_the_composer_top_layer() {
         assert_eq!(world.gb_prompt, 0);
         assert_eq!(world.modal_close, 0);
 
-        let title = world.get_id("mail-insert-title").expect("title");
+        let title = world.get_id("mail-insert-title").unwrap_or_else(|| { assert!(false, "title"); unreachable!() });
         assert_eq!(world.nodes[title].text, expected.title);
         assert_eq!(world.get_attr(form, "aria-labelledby"), Some(world.nodes[title].id.as_str()));
-        let url = world.get_id("mail-insert-url").expect("url input");
-        let text = world.get_id("mail-insert-text").expect("text input");
+        let url = world.get_id("mail-insert-url").unwrap_or_else(|| { assert!(false, "url input"); unreachable!() });
+        let text = world.get_id("mail-insert-text").unwrap_or_else(|| { assert!(false, "text input"); unreachable!() });
         assert_eq!(world.nodes[url].name, "url");
         assert_eq!(world.nodes[url].input_type, "url");
         assert!(world.nodes[url].required);
@@ -87,11 +87,11 @@ fn both_actions_mount_the_real_form_inside_the_composer_top_layer() {
         assert_eq!(world.label_for("mail-insert-url").as_deref(), Some(expected.url_label));
         assert_eq!(world.label_for("mail-insert-text").as_deref(), Some(expected.text_label));
         assert_eq!(world.active, Some(url));
-        let confirm = world.by_class(form, "mail-insert-confirm").expect("confirm");
-        let cancel = world.by_class(form, "mail-insert-cancel").expect("cancel");
+        let confirm = world.by_class(form, "mail-insert-confirm").unwrap_or_else(|| { assert!(false, "confirm"); unreachable!() });
+        let cancel = world.by_class(form, "mail-insert-cancel").unwrap_or_else(|| { assert!(false, "cancel"); unreachable!() });
         assert_eq!(world.nodes[confirm].text, expected.confirm);
         assert_eq!(world.nodes[cancel].text, "Cancel");
-        let error = world.get_id("mail-insert-error").expect("error");
+        let error = world.get_id("mail-insert-error").unwrap_or_else(|| { assert!(false, "error"); unreachable!() });
         assert!(world.nodes[error].hidden);
         assert_eq!(world.get_attr(error, "role"), Some("status"));
         assert_eq!(world.get_attr(error, "aria-live"), Some("polite"));
@@ -115,10 +115,10 @@ fn invalid_link_and_image_addresses_are_rejected_inline_and_change_nothing() {
     for (kind, values) in cases {
         for value in values {
             let mut world = World::make(390.0, 844.0, kind);
-            let url = world.get_id("mail-insert-url").expect("url");
+            let url = world.get_id("mail-insert-url").unwrap_or_else(|| { assert!(false, "url"); unreachable!() });
             world.nodes[url].value = value.to_string();
             assert!(world.submit(), "{kind}: submit is handled for {value:?}");
-            let error = world.get_id("mail-insert-error").expect("error");
+            let error = world.get_id("mail-insert-error").unwrap_or_else(|| { assert!(false, "error"); unreachable!() });
             assert!(!world.nodes[error].hidden, "{kind}: invalid {value:?} is reported inline");
             assert!(
                 world.nodes[error].text.to_ascii_lowercase().contains("valid"),
@@ -134,8 +134,8 @@ fn invalid_link_and_image_addresses_are_rejected_inline_and_change_nothing() {
 #[test]
 fn insert_adds_exactly_one_link_with_text_and_one_image_with_alt() {
     let mut link_world = World::make(390.0, 844.0, "link");
-    let url = link_world.get_id("mail-insert-url").expect("url");
-    let text = link_world.get_id("mail-insert-text").expect("text");
+    let url = link_world.get_id("mail-insert-url").unwrap_or_else(|| { assert!(false, "url"); unreachable!() });
+    let text = link_world.get_id("mail-insert-text").unwrap_or_else(|| { assert!(false, "text"); unreachable!() });
     link_world.nodes[url].value = "https://example.com/page".to_string();
     link_world.nodes[text].value = "Example page".to_string();
     assert_nothing_inserted(&link_world, "link");
@@ -153,15 +153,15 @@ fn insert_adds_exactly_one_link_with_text_and_one_image_with_alt() {
     assert_eq!(link_world.modal_close, 0);
 
     let mut blank_world = World::make(390.0, 844.0, "link");
-    let blank_url = blank_world.get_id("mail-insert-url").expect("url");
+    let blank_url = blank_world.get_id("mail-insert-url").unwrap_or_else(|| { assert!(false, "url"); unreachable!() });
     blank_world.nodes[blank_url].value = "mailto:ana@example.com".to_string();
     assert!(blank_world.submit());
     let blank_link = blank_world.nodes[blank_world.compose_body].children[0];
     assert_eq!(blank_world.nodes[blank_link].text, "mailto:ana@example.com");
 
     let mut image_world = World::make(390.0, 844.0, "image");
-    let image_url = image_world.get_id("mail-insert-url").expect("url");
-    let image_text = image_world.get_id("mail-insert-text").expect("text");
+    let image_url = image_world.get_id("mail-insert-url").unwrap_or_else(|| { assert!(false, "url"); unreachable!() });
+    let image_text = image_world.get_id("mail-insert-text").unwrap_or_else(|| { assert!(false, "text"); unreachable!() });
     image_world.nodes[image_url].value = "https://example.com/chart.png".to_string();
     image_world.nodes[image_text].value = "Quarterly chart".to_string();
     assert_nothing_inserted(&image_world, "image");
@@ -182,7 +182,7 @@ fn escape_dismisses_only_the_form_inserts_nothing_and_keeps_compose_open() {
     for kind in ["link", "image"] {
         let mut world = World::make(320.0, 568.0, kind);
         let form = form_node(&world);
-        let url = world.get_id("mail-insert-url").expect("url");
+        let url = world.get_id("mail-insert-url").unwrap_or_else(|| { assert!(false, "url"); unreachable!() });
         world.nodes[url].value = "https://example.com/cancelled".to_string();
         let outcome = world.press("Escape", false);
         assert!(outcome.default_prevented, "{kind}: Escape handled by insert form");
@@ -210,8 +210,8 @@ fn every_form_string_exists_with_its_fallback_in_all_ten_catalogs() {
     let pattern = regex(r#"tr\("([a-z0-9-]+)",\s*"([^"]*)"\)"#);
     let mut pairs = BTreeMap::new();
     for capture in pattern.captures_iter(&source) {
-        let key = capture.get(1).expect("key").as_str().to_string();
-        let fallback = capture.get(2).expect("fallback").as_str().to_string();
+        let key = capture.get(1).unwrap_or_else(|| { assert!(false, "key"); unreachable!() }).as_str().to_string();
+        let fallback = capture.get(2).unwrap_or_else(|| { assert!(false, "fallback"); unreachable!() }).as_str().to_string();
         pairs.insert(key, fallback);
     }
     let found: BTreeSet<String> = pairs.keys().cloned().collect();
@@ -223,12 +223,12 @@ fn every_form_string_exists_with_its_fallback_in_all_ten_catalogs() {
         for key in REQUIRED_KEYS {
             let value = catalog
                 .get(key)
-                .unwrap_or_else(|| panic!("{locale}: {key} is missing"));
+                .unwrap_or_else(|| { assert!(false, "{locale}: {key} is missing"); unreachable!() });
             assert!(!value.is_empty(), "{locale}: {key} is empty");
             if locale == "en" {
                 assert_eq!(
                     value,
-                    pairs.get(key).expect("shipped fallback"),
+                    pairs.get(key).unwrap_or_else(|| { assert!(false, "shipped fallback"); unreachable!() }),
                     "en: {key} matches the shipped English fallback"
                 );
             }

@@ -45,7 +45,10 @@ fn grid_plateau_over_1000_disjoint_jumps_and_second_pass() {
     let mut grid = VirtualGrid::new("s-plateau", 0);
     grid.request_range(&mut fixture);
     assert_eq!(fixture.calls, 1, "first viewport issues one range request");
-    let first_key = grid.last_success_range.clone().expect("first success");
+    let Some(first_key) = grid.last_success_range.clone() else {
+        assert!(false, "first success");
+        return;
+    };
     assert!(grid.cells.size() > 0, "first viewport populated the cell cache");
     let first_viewport_cells = grid.cells.size();
     assert_eq!(
@@ -106,7 +109,10 @@ fn grid_failed_viewport_records_failure_and_retries_same_window() {
     let mut fixture = Fixture::new();
     let mut fail_grid = VirtualGrid::new("s-retry", 0);
     fail_grid.request_range(&mut fixture);
-    let good_key = fail_grid.last_success_range.clone().expect("good key");
+    let Some(good_key) = fail_grid.last_success_range.clone() else {
+        assert!(false, "good key");
+        return;
+    };
     fail_grid.scroll_top = 24 * 50 * 40;
     let failed_key = fail_grid.range_key_of();
     fixture.fail_next = true;
@@ -128,7 +134,10 @@ fn grid_failed_viewport_records_failure_and_retries_same_window() {
     let after_fail = fixture.calls;
     fail_grid.request_range(&mut fixture);
     assert_eq!(fixture.calls, after_fail, "a failed viewport is not re-requested by itself");
-    let retry_node = fail_grid.failure_view.as_ref().expect("failure node");
+    let Some(retry_node) = fail_grid.failure_view.as_ref() else {
+        assert!(false, "failure node");
+        return;
+    };
     assert_eq!(retry_node.display, "flex", "an in-grid failure is visible");
     assert_eq!(retry_node.button_text, "Retry", "the failure offers Retry");
 

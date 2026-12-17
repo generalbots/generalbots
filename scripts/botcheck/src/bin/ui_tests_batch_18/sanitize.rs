@@ -6,6 +6,8 @@
 
 use regex::{Captures, Regex};
 
+use super::support::compiled_regex;
+
 const DROP_TAGS: &[&str] = &[
     "script", "style", "link", "meta", "base", "iframe", "frame", "frameset",
     "object", "embed", "applet", "video", "audio", "source", "track", "form",
@@ -82,21 +84,19 @@ const HOSTILE_CORPUS: &[HostileCase] = &[
 ];
 
 pub fn decode_entities(value: &str) -> String {
-    let hex = Regex::new(r"(?i)&#x([0-9a-f]+);").expect("hex entity regex");
+    let hex = compiled_regex(r"(?i)&#x([0-9a-f]+);", "hex entity regex");
     let out = hex.replace_all(value, |caps: &Captures| {
         let parsed = u32::from_str_radix(&caps[1], 16).ok().and_then(char::from_u32);
         parsed.map(|c| c.to_string()).unwrap_or_default()
     });
-    let dec = Regex::new(r"&#([0-9]+);").expect("decimal entity regex");
+    let dec = compiled_regex(r"&#([0-9]+);", "decimal entity regex");
     let out = dec.replace_all(&out, |caps: &Captures| {
         let parsed = caps[1].parse::<u32>().ok().and_then(char::from_u32);
         parsed.map(|c| c.to_string()).unwrap_or_default()
     });
-    let out = Regex::new(r"(?i)&colon;")
-        .expect("colon entity")
+    let out = compiled_regex(r"(?i)&colon;", "colon entity")
         .replace_all(&out, ":");
-    let out = Regex::new(r"(?i)&sol;")
-        .expect("slash entity")
+    let out = compiled_regex(r"(?i)&sol;", "slash entity")
         .replace_all(&out, "/");
     out.into_owned()
 }
@@ -130,24 +130,20 @@ pub fn is_external_url(value: &str) -> bool {
         }
     }
     if val.starts_with("data:") {
-        let allowed = Regex::new(r"^data:image/(png|jpe?g|gif|webp|bmp)[;,]")
-            .expect("data image regex");
+        let allowed = compiled_regex(r"^data:image/(png|jpe?g|gif|webp|bmp)[;,]", "data image regex");
         return !allowed.is_match(&val);
     }
     false
 }
 
 pub fn strip_css(value: &str) -> String {
-    let out = Regex::new(r"(?i)@import\b[^;]*;?")
-        .expect("import regex")
+    let out = compiled_regex(r"(?i)@import\b[^;]*;?", "import regex")
         .replace_all(value, "")
         .into_owned();
-    let out = Regex::new(r"(?i)@font-face\b[^}]*}")
-        .expect("font-face regex")
+    let out = compiled_regex(r"(?i)@font-face\b[^}]*}", "font-face regex")
         .replace_all(&out, "")
         .into_owned();
-    let url_re = Regex::new(r#"(?i)url\(\s*(['"]?)([^'")]*)(['"]?)\s*\)"#)
-        .expect("css url regex");
+    let url_re = compiled_regex(r#"(?i)url\(\s*(['"]?)([^'")]*)(['"]?)\s*\)"#, "css url regex");
     let out = url_re
         .replace_all(&out, |caps: &Captures| {
             if is_external_url(&caps[2]) {
@@ -157,7 +153,7 @@ pub fn strip_css(value: &str) -> String {
             }
         })
         .into_owned();
-    let urls = Regex::new(r#"(?i)(?:https?:)?//[^\s'")]+"#).expect("css external regex");
+    let urls = compiled_regex(r#"(?i)(?:https?:)?//[^\s'")]+"#, "css external regex");
     for matched in urls.find_iter(&out) {
         if is_external_url(matched.as_str()) {
             return String::new();
@@ -167,7 +163,7 @@ pub fn strip_css(value: &str) -> String {
 }
 
 fn strip_tag(tag_text: &str) -> String {
-    let name_re = Regex::new(r"(?i)^<\s*/?\s*([a-z][\w:-]*)").expect("tag name regex");
+    let name_re = compiled_regex(r"(?i)^<\s*/?\s*([a-z][\w:-]*)", "tag name regex");
     let name_match = match name_re.captures(tag_text) {
         Some(capture) => capture,
         None => return String::new(),
@@ -176,8 +172,7 @@ fn strip_tag(tag_text: &str) -> String {
     if DROP_TAGS.contains(&tag.as_str()) {
         return String::new();
     }
-    let attr_re = Regex::new(r#"([:\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"#)
-        .expect("attribute regex");
+    let attr_re = compiled_regex(r#"([:\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"#, "attribute regex");
     let out = attr_re
         .replace_all(tag_text, |caps: &Captures| {
             let attr = &caps[1];
@@ -205,7 +200,7 @@ fn strip_tag(tag_text: &str) -> String {
         })
         .into_owned();
     if tag == "img" {
-        let src_re = Regex::new(r"(?i)\bsrc\s*=").expect("img src regex");
+        let src_re = compiled_regex(r"(?i)\bsrc\s*=", "img src regex");
         if !src_re.is_match(&out) {
             return String::new();
         }
@@ -214,23 +209,19 @@ fn strip_tag(tag_text: &str) -> String {
 }
 
 pub fn strip_remote(input: &str) -> String {
-    let out = Regex::new(r"(?is)<style\b[^>]*>.*?</style\s*>")
-        .expect("style element")
+    let out = compiled_regex(r"(?is)<style\b[^>]*>.*?</style\s*>", "style element")
         .replace_all(input, "")
         .into_owned();
-    let out = Regex::new(r"(?is)<script\b[^>]*>.*?</script\s*>")
-        .expect("script element")
+    let out = compiled_regex(r"(?is)<script\b[^>]*>.*?</script\s*>", "script element")
         .replace_all(&out, "")
         .into_owned();
-    let out = Regex::new(r"(?s)<!--.*?-->")
-        .expect("comment")
+    let out = compiled_regex(r"(?s)<!--.*?-->", "comment")
         .replace_all(&out, "")
         .into_owned();
-    let out = Regex::new(r"(?s)<\?.*?\?>")
-        .expect("processing instruction")
+    let out = compiled_regex(r"(?s)<\?.*?\?>", "processing instruction")
         .replace_all(&out, "")
         .into_owned();
-    let tags = Regex::new(r#"<(?:[^>"']|"[^"]*"|'[^']*')*>"#).expect("tag regex");
+    let tags = compiled_regex(r#"<(?:[^>"']|"[^"]*"|'[^']*')*>"#, "tag regex");
     tags.replace_all(&out, |caps: &Captures| strip_tag(&caps[0]))
         .into_owned()
 }
@@ -289,7 +280,7 @@ fn find_mail_body_open(html: &str, from: usize) -> Option<(usize, usize)> {
         }
         let end = j + 1;
         let tag_text = &html[start..end];
-        let class_re = Regex::new(r#"(?i)\bclass\s*=\s*"([^"]*)""#).expect("class regex");
+        let class_re = compiled_regex(r#"(?i)\bclass\s*=\s*"([^"]*)""#, "class regex");
         let is_body = class_re
             .captures(tag_text)
             .map(|capture| {
@@ -307,7 +298,7 @@ fn find_mail_body_open(html: &str, from: usize) -> Option<(usize, usize)> {
 }
 
 fn find_body_close(html: &str, start: usize) -> Option<usize> {
-    let tag_re = Regex::new(r"(?i)</?div\b[^>]*>").expect("div tag regex");
+    let tag_re = compiled_regex(r"(?i)</?div\b[^>]*>", "div tag regex");
     let mut depth = 1i32;
     for matched in tag_re.find_iter(&html[start..]) {
         let text = matched.as_str();

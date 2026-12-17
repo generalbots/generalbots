@@ -292,7 +292,7 @@ impl SheetEnv {
             return;
         }
         if stale_preview {
-            let proposal = self.proposal.as_mut().expect("proposal stays mounted");
+            let proposal = self.proposal.as_mut().unwrap_or_else(|| { assert!(false, "proposal stays mounted"); unreachable!() });
             proposal.state = ProposalState::Stale;
             proposal.applying = false;
             proposal.apply_enabled = false;
@@ -302,7 +302,7 @@ impl SheetEnv {
             return;
         }
         let changes = {
-            let proposal = self.proposal.as_mut().expect("proposal stays mounted");
+            let proposal = self.proposal.as_mut().unwrap_or_else(|| { assert!(false, "proposal stays mounted"); unreachable!() });
             proposal.applying = true;
             proposal.apply_enabled = false;
             proposal.discard_enabled = false;
@@ -317,13 +317,13 @@ impl SheetEnv {
         }
         let outcome = self.outcome.clone();
         {
-            let proposal = self.proposal.as_mut().expect("proposal stays mounted");
+            let proposal = self.proposal.as_mut().unwrap_or_else(|| { assert!(false, "proposal stays mounted"); unreachable!() });
             proposal.applying = false;
         }
         match outcome {
             WriteOutcome::Ok => {
                 self.undo_entries.push(before_snapshot);
-                let proposal = self.proposal.as_mut().expect("proposal stays mounted");
+                let proposal = self.proposal.as_mut().unwrap_or_else(|| { assert!(false, "proposal stays mounted"); unreachable!() });
                 proposal.state = ProposalState::Applied;
                 proposal.apply_enabled = false;
                 proposal.discard_enabled = true;
@@ -332,7 +332,7 @@ impl SheetEnv {
             }
             WriteOutcome::Fail => {
                 self.restore(&changes);
-                let proposal = self.proposal.as_mut().expect("proposal stays mounted");
+                let proposal = self.proposal.as_mut().unwrap_or_else(|| { assert!(false, "proposal stays mounted"); unreachable!() });
                 proposal.state = ProposalState::Pending;
                 proposal.apply_enabled = true;
                 proposal.discard_enabled = true;
@@ -343,7 +343,7 @@ impl SheetEnv {
                     .first()
                     .map(|change| change.reference.clone())
                     .unwrap_or_default();
-                let proposal = self.proposal.as_mut().expect("proposal stays mounted");
+                let proposal = self.proposal.as_mut().unwrap_or_else(|| { assert!(false, "proposal stays mounted"); unreachable!() });
                 proposal.state = ProposalState::Pending;
                 proposal.apply_enabled = true;
                 proposal.discard_enabled = true;
@@ -354,7 +354,7 @@ impl SheetEnv {
             }
             WriteOutcome::Stale => {
                 self.restore(&changes);
-                let proposal = self.proposal.as_mut().expect("proposal stays mounted");
+                let proposal = self.proposal.as_mut().unwrap_or_else(|| { assert!(false, "proposal stays mounted"); unreachable!() });
                 proposal.state = ProposalState::Stale;
                 proposal.apply_enabled = false;
                 proposal.refresh_exists = true;
@@ -364,7 +364,7 @@ impl SheetEnv {
             }
             WriteOutcome::Unacknowledged => {
                 self.restore(&changes);
-                let proposal = self.proposal.as_mut().expect("proposal stays mounted");
+                let proposal = self.proposal.as_mut().unwrap_or_else(|| { assert!(false, "proposal stays mounted"); unreachable!() });
                 proposal.state = ProposalState::Pending;
                 proposal.apply_enabled = true;
                 proposal.discard_enabled = true;
@@ -390,7 +390,7 @@ impl SheetEnv {
             return;
         };
         let diff = preview(&changes);
-        let proposal = self.proposal.as_mut().expect("proposal stays mounted");
+        let proposal = self.proposal.as_mut().unwrap_or_else(|| { assert!(false, "proposal stays mounted"); unreachable!() });
         proposal.changes = changes;
         proposal.state = ProposalState::Pending;
         proposal.apply_enabled = true;
@@ -413,7 +413,7 @@ impl SheetEnv {
             for (key, value) in snapshot {
                 self.cells.insert(key, value);
             }
-            let proposal = self.proposal.as_mut().expect("proposal stays mounted");
+            let proposal = self.proposal.as_mut().unwrap_or_else(|| { assert!(false, "proposal stays mounted"); unreachable!() });
             proposal.state = ProposalState::Undone;
             proposal.status = "Change undone.".to_string();
         }

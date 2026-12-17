@@ -183,11 +183,11 @@ impl DocsAiEnv {
     }
 
     fn form(&self) -> &DocsAiForm {
-        self.form.as_ref().expect("assistant form is open")
+        self.form.as_ref().unwrap_or_else(|| { assert!(false, "assistant form is open"); unreachable!() })
     }
 
     fn form_mut(&mut self) -> &mut DocsAiForm {
-        self.form.as_mut().expect("assistant form is open")
+        self.form.as_mut().unwrap_or_else(|| { assert!(false, "assistant form is open"); unreachable!() })
     }
 }
 

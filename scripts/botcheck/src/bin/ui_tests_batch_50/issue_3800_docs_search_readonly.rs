@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::docs_model::{DocWorld, DocsDoc};
 use super::support::{require_text, suite};
 
@@ -56,7 +57,7 @@ fn navigating_to_second_hit_then_replace_changes_only_that_hit() {
     world.search("North");
     let second = world
         .search_next("North", 1)
-        .expect("Next moves to second occurrence");
+        .or_assert("Next moves to second occurrence");
     assert_eq!(second.start, 6, "Next must move to the second occurrence");
     assert_eq!(world.replace_current("North", "South"), 1);
     assert_eq!(

@@ -17,9 +17,10 @@ fn workspace_members_source_has_single_toggle_owner_and_request_seq() {
             ("aria hidden", r#"aria-hidden"#),
         ],
     );
-    let init_start = inline
-        .find("function initMembersPanel()")
-        .expect("inline initMembersPanel present");
+    let Some(init_start) = inline.find("function initMembersPanel()") else {
+        check(false, "inline initMembersPanel present");
+        return;
+    };
     let init_tail = &inline[init_start..];
     let init_end = init_tail.find("})();").unwrap_or(init_tail.len());
     let init_body = &init_tail[..init_end];

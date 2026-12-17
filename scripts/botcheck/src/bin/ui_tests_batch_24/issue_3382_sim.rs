@@ -1,4 +1,4 @@
-use regex::Regex;
+use super::common::compile_regex;
 
 fn sha1(data: &[u8]) -> [u8; 20] {
     let mut h0: u32 = 0x6745_2301;
@@ -110,41 +110,61 @@ pub(super) struct Pack {
 }
 
 fn strings_of(text: &str) -> Vec<String> {
-    let re = Regex::new(r#""([^"]*)""#).expect("strings regex");
+    let re = compile_regex(r#""([^"]*)""#);
     re.captures_iter(text)
         .map(|caps| caps[1].to_string())
         .collect()
 }
 
 pub(super) fn modules(inventory: &str) -> Vec<Module> {
-    let re = Regex::new(r#"ModuleSpec\s*\{([\s\S]*?)\n\s{4}\},"#).expect("module regex");
-    let name_re = Regex::new(r#"name:\s*"([^"]+)""#).expect("name regex");
-    let apps_re = Regex::new(r#"apps:\s*&\[([\s\S]*?)\]"#).expect("apps regex");
-    let tables_re = Regex::new(r#"tables:\s*&\[([\s\S]*?)\]"#).expect("tables regex");
-    let planned_re = Regex::new(r#"planned_rows:\s*(\d+)"#).expect("planned regex");
+    let re = compile_regex(r#"ModuleSpec\s*\{([\s\S]*?)\n\s{4}\},"#);
+    let name_re = compile_regex(r#"name:\s*"([^"]+)""#);
+    let apps_re = compile_regex(r#"apps:\s*&\[([\s\S]*?)\]"#);
+    let tables_re = compile_regex(r#"tables:\s*&\[([\s\S]*?)\]"#);
+    let planned_re = compile_regex(r#"planned_rows:\s*(\d+)"#);
     let mut found = Vec::new();
     for caps in re.captures_iter(inventory) {
         let body = caps.get(1).map(|m| m.as_str()).unwrap_or("");
-        let name = name_re
+        let name = match name_re
             .captures(body)
             .and_then(|c| c.get(1))
             .map(|m| m.as_str().to_string())
-            .expect("name");
-        let apps_text = apps_re
+        {
+            Some(name) => name,
+            None => {
+                assert!(false, "name");
+                continue;
+            }
+        };
+        let apps_text = match apps_re.captures(body).and_then(|c| c.get(1)).map(|m| m.as_str()) {
+            Some(apps) => apps,
+            None => {
+                assert!(false, "apps");
+                continue;
+            }
+        };
+        let tables_text = match tables_re
             .captures(body)
             .and_then(|c| c.get(1))
             .map(|m| m.as_str())
-            .expect("apps");
-        let tables_text = tables_re
-            .captures(body)
-            .and_then(|c| c.get(1))
-            .map(|m| m.as_str())
-            .expect("tables");
-        let planned = planned_re
+        {
+            Some(tables) => tables,
+            None => {
+                assert!(false, "tables");
+                continue;
+            }
+        };
+        let planned = match planned_re
             .captures(body)
             .and_then(|c| c.get(1))
             .and_then(|m| m.as_str().parse::<usize>().ok())
-            .expect("planned");
+        {
+            Some(planned) => planned,
+            None => {
+                assert!(false, "planned");
+                continue;
+            }
+        };
         found.push(Module {
             name,
             apps: strings_of(apps_text),
@@ -156,10 +176,9 @@ pub(super) fn modules(inventory: &str) -> Vec<Module> {
 }
 
 pub(super) fn app_packs(inventory: &str) -> Vec<Pack> {
-    let re = Regex::new(
+    let re = compile_regex(
         r#"pack!\(\s*"([^"]+)"\s*,\s*"([^"]*)"\s*,\s*(Supported|Unsupported|Blocked)\s*,\s*"([^"]*)"\s*\)"#,
-    )
-    .expect("pack regex");
+    );
     re.captures_iter(inventory)
         .map(|caps| Pack {
             app: caps[1].to_string(),

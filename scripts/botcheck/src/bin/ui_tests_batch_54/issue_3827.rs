@@ -197,7 +197,7 @@ fn reader_forward_quotes_selected_message_into_draft_and_send() {
     assert_eq!(draft_body, app.body.as_str(), "saved draft snapshot is composer body");
     assert_eq!(app.store.len(), 1, "one local draft key");
     if let Some(raw) = app.store.get(DRAFT_KEY) {
-        let parsed: Value = serde_json::from_str(raw).expect("local draft json");
+        let parsed: Value = serde_json::from_str(raw).unwrap_or_else(|error| { assert!(false, "local draft json: {error:?}"); unreachable!() });
         assert_eq!(parsed["body"].as_str(), Some(draft_body));
     }
     app.submit();
@@ -338,7 +338,7 @@ fn load_failure_offers_retry_or_cancel_and_reply_is_untouched() {
     app.forward();
     assert_eq!(app.shows, 0, "no composer opens with empty forward");
     assert!(app.sends.is_empty(), "nothing sent");
-    let panel = app.failure.clone().expect("failure panel exists");
+    let panel = app.failure.clone().unwrap_or_else(|| { assert!(false, "failure panel exists"); unreachable!() });
     assert_eq!(panel.role, "status");
     assert_eq!(panel.aria_live, "polite");
     assert_eq!(panel.load_error, "1");

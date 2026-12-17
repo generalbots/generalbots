@@ -150,9 +150,10 @@ fn rust_shared_renderer_matches_loading_empty_denied_and_filtered_contract() {
     table.set_attr("data-gb-colspan", "4");
     dom_states::loading(&mut table, "table");
     dom_states::expect_loading(&table);
-    let cell = table.descendants()[0]
-        .find_attr("data-gb-states-cell")
-        .expect("tbody mount cell");
+    let Some(cell) = table.descendants()[0].find_attr("data-gb-states-cell") else {
+        assert!(false, "tbody mount cell");
+        return;
+    };
     assert_eq!(cell.attr("colspan"), Some("4"));
 }
 
@@ -232,7 +233,10 @@ fn retail_fixture_shared_states_loading_empty_filtered_denied_and_pricing() {
     dom_states::expect_empty(&retail.pricing_host, PRICING_EMPTY);
     let block = dom_states::single_block(&retail.pricing_host);
     assert_eq!(block.attr("aria-live"), Some("polite"));
-    let desc = block.find_class("empty-state-message").expect("pricing description");
+    let Some(desc) = block.find_class("empty-state-message") else {
+        assert!(false, "pricing description");
+        return;
+    };
     assert_eq!(desc.text.trim(), PRICING_DESC);
     assert!(retail.pricing_host.find_class("retail-empty").is_none());
     assert!(retail.pricing_host.find_tag("h3").is_empty());
@@ -252,7 +256,10 @@ fn retail_fixture_shared_states_loading_empty_filtered_denied_and_pricing() {
     assert_eq!(dom_states::blocks(&retail.pricing_host).len(), 0);
     let cards = retail.pricing_host.find_all_class("retail-card");
     assert_eq!(cards.len(), 1);
-    let heading = cards[0].find_tag("h4").into_iter().next().expect("pricing heading");
+    let Some(heading) = cards[0].find_tag("h4").into_iter().next() else {
+        assert!(false, "pricing heading");
+        return;
+    };
     assert_eq!(heading.text.trim(), "Downtown retail margin");
 }
 

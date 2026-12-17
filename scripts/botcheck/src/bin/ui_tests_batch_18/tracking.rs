@@ -137,17 +137,23 @@ mod tests {
     fn revoking_a_token_reloads_the_authenticated_detail() {
         let mut ui = TrackingUi::boot(TrackingOptions::default());
         ui.revoke("opaque-token", true);
-        let revoke = ui.calls.iter().find(|call| call.url.contains("/revoke/")).expect("revoke call");
+        let Some(revoke) = ui.calls.iter().find(|call| call.url.contains("/revoke/")) else {
+            assert!(false, "revoke call");
+            return;
+        };
         assert_eq!(
             revoke.url, "/api/email/tracking/revoke/opaque-token",
             "the revoke route carries the opaque token"
         );
         assert_eq!(revoke.method, "POST", "revocation is a POST");
-        let reload = ui
+        let Some(reload) = ui
             .calls
             .iter()
             .find(|call| call.url.contains("/tracking/opaque-token") && !call.url.contains("/revoke/"))
-            .expect("detail reload call");
+        else {
+            assert!(false, "detail reload call");
+            return;
+        };
         assert_eq!(reload.method, "GET", "the detail is reloaded after revocation");
         assert!(ui.detail_outer_html.contains("revoked"),
             "the refreshed fragment replaces the detail");
@@ -158,7 +164,10 @@ mod tests {
     fn deleting_tracking_data_names_result_and_error_is_never_success() {
         let mut ui = TrackingUi::boot(TrackingOptions::default());
         ui.delete("opaque-token", true);
-        let call = ui.calls.iter().find(|entry| entry.url.contains("/record/")).expect("delete call");
+        let Some(call) = ui.calls.iter().find(|entry| entry.url.contains("/record/")) else {
+            assert!(false, "delete call");
+            return;
+        };
         assert_eq!(call.url, "/api/email/tracking/record/opaque-token", "the delete route is scoped");
         assert_eq!(call.method, "DELETE", "deletion is a DELETE");
         assert!(ui.content_html.contains("Tracking data deleted"),
@@ -180,14 +189,20 @@ mod tests {
     fn notification_preferences_post_mute_and_quiet_hours() {
         let mut ui = TrackingUi::boot(TrackingOptions::default());
         ui.save_prefs(true, "22", "7");
-        let call = ui
+        let Some(call) = ui
             .calls
             .iter()
             .find(|entry| entry.url.contains("/notifications"))
-            .expect("prefs call");
+        else {
+            assert!(false, "prefs call");
+            return;
+        };
         assert_eq!(call.url, "/api/email/tracking/notifications", "the preference route is used");
         assert_eq!(call.method, "POST", "preferences are saved with a POST");
-        let body = call.body.as_ref().expect("prefs body");
+        let Some(body) = call.body.as_ref() else {
+            assert!(false, "prefs body");
+            return;
+        };
         assert!(body.get("muted_until").map(Value::is_string).unwrap_or(false),
             "muting sets an end time");
         assert_eq!(body.get("quiet_start").and_then(Value::as_i64), Some(22),

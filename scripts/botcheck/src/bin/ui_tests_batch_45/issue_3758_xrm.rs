@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{matches, require_match, require_text, suite};
 
 fn block_at(source: &str, selector: &str, occurrence: usize) -> String {
@@ -6,15 +7,15 @@ fn block_at(source: &str, selector: &str, occurrence: usize) -> String {
     for _ in 0..occurrence {
         let found = source[from..]
             .find(selector)
-            .unwrap_or_else(|| panic!("missing CSS block: {selector}"))
+            .unwrap_or_else(|| { assert!(false, "missing CSS block: {selector}"); loop {} })
             + from;
         start = Some(found);
         from = found + selector.len();
     }
-    let start = start.expect("occurrence >= 1");
+    let start = start.or_assert("occurrence >= 1");
     let open = source[start..]
         .find('{')
-        .unwrap_or_else(|| panic!("missing opening brace for {selector}"))
+        .unwrap_or_else(|| { assert!(false, "missing opening brace for {selector}"); loop {} })
         + start;
     let bytes = source.as_bytes();
     let mut depth = 0usize;
@@ -30,7 +31,7 @@ fn block_at(source: &str, selector: &str, occurrence: usize) -> String {
         }
         index += 1;
     }
-    panic!("unclosed CSS block: {selector}")
+    { assert!(false, "unclosed CSS block: {selector}"); loop {} }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -297,10 +298,10 @@ fn xrm_new_menu_css_html_and_focus_contract() {
         );
     }
     assert_eq!(html.matches("role=\"menuitem\"").count(), 5);
-    let host_start = html.find("id=\"xrm-new-host\"").expect("host");
-    let menu_start = html.find("id=\"xrm-new-dropdown\"").expect("menu");
+    let host_start = html.find("id=\"xrm-new-host\"").or_assert("host");
+    let menu_start = html.find("id=\"xrm-new-dropdown\"").or_assert("menu");
     assert!(host_start > 0 && menu_start > host_start);
-    assert!(menu_start > html.find("</header>").expect("header closes"));
+    assert!(menu_start > html.find("</header>").or_assert("header closes"));
     assert!(matches(&html, r"xrm/xrm-new-menu\.js\?v=1"));
     assert!(matches(&html, r"xrm-crud\.css\?v=3"));
     // Upstream currently cache-busts xrm.js at v=12; the test pinned v=11 when

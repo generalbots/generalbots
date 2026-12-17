@@ -47,10 +47,10 @@ fn reconcile_and_action_sources_preserve_streaming_chrome() {
 fn streaming_chunks_keep_the_same_action_bar_and_copy_button() {
     let mut view = StreamView::new();
     let message_id = view.start_streaming("Resumo.");
-    let bar = view.bar_node_id(&message_id).expect("bar id");
+    let bar = view.bar_node_id(&message_id).unwrap_or_else(|| { assert!(false, "bar id"); unreachable!() });
     let copy = view
         .button_node_id(&message_id, Action::Copy)
-        .expect("Copy button exists");
+        .unwrap_or_else(|| { assert!(false, "Copy button exists"); unreachable!() });
     assert_eq!(view.action_count(&message_id), 6, "six actions available");
     view.focus_action(&message_id, Action::Copy);
     assert_eq!(
@@ -69,7 +69,7 @@ fn streaming_chunks_keep_the_same_action_bar_and_copy_button() {
         Some(copy),
         "Copy button node is not replaced"
     );
-    assert!(view.button(&message_id, Action::Copy).expect("copy").connected);
+    assert!(view.button(&message_id, Action::Copy).unwrap_or_else(|| { assert!(false, "copy"); unreachable!() }).connected);
     assert!(matches!(
         view.focus,
         Focus::Action { action: Action::Copy, .. }
@@ -93,14 +93,14 @@ fn copy_updates_the_same_button_in_place_and_announces() {
     let message_id = view.start_streaming("Resumo.");
     let copy = view
         .button_node_id(&message_id, Action::Copy)
-        .expect("Copy button exists");
+        .unwrap_or_else(|| { assert!(false, "Copy button exists"); unreachable!() });
     view.focus_action(&message_id, Action::Copy);
     let full = "Resumo.\n\nPrazo: 12 dias.";
     view.update(full);
 
     view.click_copy(&message_id);
     assert_eq!(view.saved_text, full, "Copy writes the current streamed text");
-    let button = view.button(&message_id, Action::Copy).expect("copy button");
+    let button = view.button(&message_id, Action::Copy).unwrap_or_else(|| { assert!(false, "copy button"); unreachable!() });
     assert!(button.copied, "the same button shows the copied state");
     assert_eq!(button.aria_label, "Copied");
     assert_eq!(button.title, "Copied");
@@ -112,7 +112,7 @@ fn copy_updates_the_same_button_in_place_and_announces() {
     assert!(view.announcements.iter().any(|entry| entry == "Message copied"));
 
     view.run_timers();
-    let button = view.button(&message_id, Action::Copy).expect("copy button");
+    let button = view.button(&message_id, Action::Copy).unwrap_or_else(|| { assert!(false, "copy button"); unreachable!() });
     assert!(!button.copied, "copied state clears in place");
     assert_eq!(button.aria_label, "Copy");
     assert_eq!(button.title, "Copy");
@@ -125,7 +125,7 @@ fn completion_moves_focus_to_the_same_settled_action() {
     let message_id = view.start_streaming("Resumo.");
     let copy = view
         .button_node_id(&message_id, Action::Copy)
-        .expect("Copy button exists");
+        .unwrap_or_else(|| { assert!(false, "Copy button exists"); unreachable!() });
     view.focus_action(&message_id, Action::Copy);
     view.update("Resumo.\n\nPrazo: 12 dias.");
     assert!(matches!(
@@ -145,7 +145,7 @@ fn completion_moves_focus_to_the_same_settled_action() {
         .iter()
         .find(|message| !message.streaming)
         .map(|message| message.id.clone())
-        .expect("settled message id");
+        .unwrap_or_else(|| { assert!(false, "settled message id"); unreachable!() });
     assert_eq!(view.action_count(&settled_id), 6);
     assert!(
         view.button_node_id(&settled_id, Action::Copy).is_some()
@@ -160,7 +160,7 @@ fn completion_moves_focus_to_the_same_settled_action() {
         },
         "focus follows the Copy action, not body"
     );
-    assert!(view.button(&settled_id, Action::Copy).expect("settled copy").connected);
+    assert!(view.button(&settled_id, Action::Copy).unwrap_or_else(|| { assert!(false, "settled copy"); unreachable!() }).connected);
     assert!(view.actions_open(&settled_id), "settled action bar is revealed");
     view.blur_action(&settled_id);
     assert!(
@@ -181,7 +181,7 @@ fn completion_preserves_edit_or_regenerate_or_outside_focus() {
             .messages
             .iter()
             .find(|message| !message.streaming)
-            .expect("settled edit message");
+            .unwrap_or_else(|| { assert!(false, "settled edit message"); unreachable!() });
         assert_eq!(
             settled
                 .buttons
@@ -211,7 +211,7 @@ fn completion_preserves_edit_or_regenerate_or_outside_focus() {
             .messages
             .iter()
             .find(|message| !message.streaming)
-            .expect("settled regenerate message");
+            .unwrap_or_else(|| { assert!(false, "settled regenerate message"); unreachable!() });
         assert_eq!(
             settled
                 .buttons

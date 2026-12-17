@@ -3,8 +3,7 @@
 #[cfg(test)]
 mod tests {
     use crate::batch::preview_model::{escape, render, sample, tokens};
-    use crate::batch::{count_occurrences, read_repo, LOCALES};
-    use regex::Regex;
+    use crate::batch::{compile_regex, count_occurrences, read_repo, LOCALES};
 
     const VARIABLES: [&str; 6] = [
         "contact.name",
@@ -16,7 +15,7 @@ mod tests {
     ];
 
     fn line_count(text: &str) -> usize {
-        Regex::new(r"\r?\n").expect("valid regex").split(text).count()
+        compile_regex(r"\r?\n").split(text).count()
     }
 
     #[test]
@@ -96,8 +95,7 @@ mod tests {
         assert!(editor.is_some());
         assert!(preview.unwrap_or(usize::MAX) < editor.unwrap_or(0));
         assert!(full.unwrap_or(usize::MAX) < editor.unwrap_or(0));
-        assert!(Regex::new("id=\"campaigns-templates-host\"")
-            .expect("valid regex")
+        assert!(compile_regex("id=\"campaigns-templates-host\"")
             .is_match(&html));
     }
 
@@ -139,16 +137,13 @@ mod tests {
     #[test]
     fn live_preview_stays_in_design_system_and_files_stay_short() {
         let css = read_repo("botui/ui/suite/templates/templates-editor-live.css");
-        let css = Regex::new(r"/\*[\s\S]*?\*/")
-            .expect("valid regex")
+        let css = compile_regex(r"/\*[\s\S]*?\*/")
             .replace_all(&css, "")
             .to_string();
-        assert!(!Regex::new(r"#[0-9a-fA-F]{3,8}\b")
-            .expect("valid regex")
+        assert!(!compile_regex(r"#[0-9a-fA-F]{3,8}\b")
             .is_match(&css));
         let tokens_css = read_repo("botui/ui/suite/identity/tokens.css");
-        let usage = Regex::new(r"var\((--id-[a-z0-9-]+)")
-            .expect("valid regex");
+        let usage = compile_regex(r"var\((--id-[a-z0-9-]+)");
         for captures in usage.captures_iter(&css) {
             if let Some(name) = captures.get(1) {
                 let needle = format!("{}:", name.as_str());
@@ -184,7 +179,7 @@ mod tests {
             for key in keys {
                 let pattern = format!("(?m)^{key} =");
                 assert!(
-                    Regex::new(&pattern).expect("valid regex").is_match(&text),
+                    compile_regex(&pattern).is_match(&text),
                     "{locale} defines {key}"
                 );
             }

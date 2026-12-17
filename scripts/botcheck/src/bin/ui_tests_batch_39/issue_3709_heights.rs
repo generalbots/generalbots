@@ -128,11 +128,10 @@ fn image_load_triggers_measurement_tick() {
         1,
         "the mounted window holds the image block"
     );
-    let image_pos = editor
-        .mounted
-        .iter()
-        .position(|node| node.tag == "img")
-        .expect("image node");
+    let Some(image_pos) = editor.mounted.iter().position(|node| node.tag == "img") else {
+        assert!(false, "image node");
+        return;
+    };
     assert_eq!(
         editor.mounted[image_pos].listeners_load, 1,
         "the load listener is bound at mount"

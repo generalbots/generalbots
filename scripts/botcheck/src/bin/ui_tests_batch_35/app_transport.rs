@@ -19,7 +19,10 @@ const EXPECTED: &[(&str, &str)] = &[
 fn regex(pattern: &str) -> Regex {
     match Regex::new(pattern) {
         Ok(regex) => regex,
-        Err(error) => panic!("regex {pattern}: {error}"),
+        Err(error) => {
+            assert!(false, "regex {pattern}: {error}");
+            loop {}
+        }
     }
 }
 

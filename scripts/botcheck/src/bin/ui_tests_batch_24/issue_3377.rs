@@ -1,11 +1,9 @@
-use super::common::{find_root, must_all, read_suite};
-use regex::Regex;
+use super::common::{compile_regex, find_root, must_all, read_suite};
 
 const MEETING_ID: &str = "9f1c2d3e-4a5b-4c6d-8e7f-0123456789ab";
 
 fn valid_uuid(value: &str) -> bool {
-    Regex::new(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-        .expect("uuid regex")
+    compile_regex(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
         .is_match(value)
 }
 
@@ -53,7 +51,7 @@ fn registry_keeps_minutes_internal_and_migrates_pins_to_meet() {
     );
     assert!(!registry.contains("PIN_ALIASES"));
     assert!(!registry.contains("APP_ALIASES"));
-    let line_re = Regex::new(r#"(?m)^\s*\{ id: "([^"]+)".*$"#).expect("entry regex");
+    let line_re = compile_regex(r#"(?m)^\s*\{ id: "([^"]+)".*$"#);
     let mut internal = Vec::new();
     for caps in line_re.captures_iter(&registry) {
         let full = caps.get(0).map(|m| m.as_str()).unwrap_or("");
@@ -174,6 +172,11 @@ fn embedded_fragment_and_cards_expose_meeting_entry_points() {
 }
 
 fn read_repo_fragment(root: &std::path::Path, rel: &str) -> String {
-    std::fs::read_to_string(root.join(rel))
-        .unwrap_or_else(|error| panic!("could not read {rel}: {error}"))
+    match std::fs::read_to_string(root.join(rel)) {
+        Ok(text) => text,
+        Err(error) => {
+            assert!(false, "could not read {rel}: {error}");
+            String::new()
+        }
+    }
 }

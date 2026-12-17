@@ -224,13 +224,13 @@ fn width_fits(viewport: f64) -> bool {
 #[test]
 fn css_layout_contract_is_shipped() {
     let css = suite("slides/slides-insert.css");
-    let phone = block_at(&css, "@media (max-width: 720px)").expect("720px mobile block");
-    let input_base = block_at(&css, ".sl-insert-input {").expect("input base rule");
+    let phone = block_at(&css, "@media (max-width: 720px)").unwrap_or_else(|| { assert!(false, "720px mobile block"); unreachable!() });
+    let input_base = block_at(&css, ".sl-insert-input {").unwrap_or_else(|| { assert!(false, "input base rule"); unreachable!() });
     let mobile_input =
-        block_at(&phone, ".sl-insert-input, .sl-insert-resolve {").expect("mobile input rule");
+        block_at(&phone, ".sl-insert-input, .sl-insert-resolve {").unwrap_or_else(|| { assert!(false, "mobile input rule"); unreachable!() });
     let mobile_textarea =
-        block_at(&phone, "textarea.sl-insert-input {").expect("mobile textarea rule");
-    let mobile_side = block_at(&phone, ".sl-insert-side {").expect("mobile side rule");
+        block_at(&phone, "textarea.sl-insert-input {").unwrap_or_else(|| { assert!(false, "mobile textarea rule"); unreachable!() });
+    let mobile_side = block_at(&phone, ".sl-insert-side {").unwrap_or_else(|| { assert!(false, "mobile side rule"); unreachable!() });
 
     assert!(matches(&css, r"box-sizing\s*:\s*border-box"), "border-box declared");
     assert!(matches(&css, r"\.sl-insert-dialog \*"), "border-box scoped to dialog");
@@ -347,7 +347,7 @@ fn fields_module_lane_and_locales_are_ordered() {
 
 #[test]
 fn controls_validation_and_reveal_behave() {
-    let text = item_spec("text-body").expect("text item");
+    let text = item_spec("text-body").unwrap_or_else(|| { assert!(false, "text item"); unreachable!() });
     assert!(!text.fields.is_empty());
     assert!(has_fields(&text));
     assert_eq!(text.fields[0].tag, "textarea");
@@ -355,7 +355,7 @@ fn controls_validation_and_reveal_behave() {
     assert_eq!(text.fields.len(), 1, "textarea keeps one visible label");
     assert!(selection_ready(&text, &[], ""), "text-body starts insertable");
 
-    let table = item_spec("table-grid").expect("table item");
+    let table = item_spec("table-grid").unwrap_or_else(|| { assert!(false, "table item"); unreachable!() });
     assert_eq!(table.fields.len(), 2);
     assert_eq!(
         (table.fields[0].name, table.fields[0].input_type, table.fields[0].min, table.fields[0].max),
@@ -395,8 +395,8 @@ fn controls_validation_and_reveal_behave() {
     assert!(selection_ready(&table, &values, ""));
     assert!(selected_status(&table).contains("selected"));
 
-    let upload = item_spec("media-upload").expect("upload item");
-    let file = upload.fields.iter().find(|field| field.name == "file").expect("file field");
+    let upload = item_spec("media-upload").unwrap_or_else(|| { assert!(false, "upload item"); unreachable!() });
+    let file = upload.fields.iter().find(|field| field.name == "file").unwrap_or_else(|| { assert!(false, "file field"); unreachable!() });
     assert_eq!(file.input_type, "file");
     assert_eq!(upload.fields.len(), 5, "every upload field keeps a visible label");
     assert!(
@@ -406,7 +406,7 @@ fn controls_validation_and_reveal_behave() {
     assert!(!selection_ready(&upload, &[], ""), "Insert waits for local source");
     assert!(selection_ready(&upload, &[], "data:image/png;base64,AAAA"));
 
-    let shape = item_spec("shape-rectangle").expect("shape item");
+    let shape = item_spec("shape-rectangle").unwrap_or_else(|| { assert!(false, "shape item"); unreachable!() });
     assert!(!has_fields(&shape), "item without fields stays collapsed");
 
     assert_eq!(reveal_scroll(0.0, 1000.0, 400.0, 100.0, 140.0, 200.0, true), 32.0);

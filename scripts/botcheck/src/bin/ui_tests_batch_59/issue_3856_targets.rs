@@ -137,7 +137,7 @@ fn phone_390_panel_stays_inside_frame_and_scrolls() {
                 .iter()
                 .any(|selector| selector == ".project-status-panel .project-blockers-chat")
         })
-        .unwrap_or_else(|| panic!("blocker Chat action has no phone rule"));
+        .unwrap_or_else(|| { assert!(false, "blocker Chat action has no phone rule"); unreachable!() });
     for selector in action_selectors {
         assert!(
             actions.selectors.iter().any(|item| item == selector),

@@ -24,10 +24,14 @@ fn save_request_carries_optional_expected_version() {
         ),
         "expected_version is serde-defaulted so an old body still deserializes"
     );
-    let content_at = request.find("pub content: String").expect("content field");
-    let expected_at = request
-        .find("pub expected_version")
-        .expect("expected_version field");
+    let Some(content_at) = request.find("pub content: String") else {
+        assert!(false, "content field");
+        return;
+    };
+    let Some(expected_at) = request.find("pub expected_version") else {
+        assert!(false, "expected_version field");
+        return;
+    };
     assert!(
         content_at < expected_at,
         "content stays required: only the precondition is new"
@@ -48,10 +52,14 @@ fn save_and_autosave_thread_expected_version() {
 fn version_gate_runs_before_write_and_absent_allows() {
     let drive = read_repo(DRIVE);
     let gate = read_repo(GATE);
-    let gate_at = drive
-        .find("version_allows(expected_version")
-        .expect("version gate call");
-    let write_at = drive.find("content.as_bytes()").expect("body write");
+    let Some(gate_at) = drive.find("version_allows(expected_version") else {
+        assert!(false, "version gate call");
+        return;
+    };
+    let Some(write_at) = drive.find("content.as_bytes()") else {
+        assert!(false, "body write");
+        return;
+    };
     assert!(
         write_at > gate_at,
         "the version precondition is checked before the body write"

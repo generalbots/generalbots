@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{require_match, require_text, suite};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -376,11 +377,11 @@ fn offline_draft_helper_stores_and_reads_body() {
         .map
         .get("gb-offline-draft:docs:doc-3732")
         .cloned()
-        .expect("draft stored");
-    let record: Value = serde_json::from_str(&raw).expect("json record");
+        .or_assert("draft stored");
+    let record: Value = serde_json::from_str(&raw).or_assert("json record");
     assert_eq!(record["c"], "<p>one</p>");
     let reloaded = DraftHelper::load(helper.storage.map.clone());
-    assert_eq!(reloaded.load("docs:doc-3732").expect("draft")["c"], "<p>one</p>");
+    assert_eq!(reloaded.load("docs:doc-3732").or_assert("draft")["c"], "<p>one</p>");
 }
 
 #[test]
@@ -395,9 +396,9 @@ fn offline_draft_quota_keeps_older_draft() {
             .storage
             .map
             .get("gb-offline-draft:docs:doc-3732")
-            .expect("older record"),
+            .or_assert("older record"),
     )
-    .expect("json");
+    .or_assert("json");
     assert_eq!(record["c"], "<p>older</p>");
 }
 
@@ -413,9 +414,9 @@ fn offline_draft_size_boundary_is_utf16_code_units() {
             .storage
             .map
             .get("gb-offline-draft:docs:doc-3732")
-            .expect("boundary record"),
+            .or_assert("boundary record"),
     )
-    .expect("json");
+    .or_assert("json");
     assert_eq!(
         record["c"].as_str().map(|s| s.encode_utf16().count()),
         Some(MAX_BYTES),

@@ -7,13 +7,13 @@ use super::t3423_toast_model::*;
 fn issue_3423_live_region_and_coalescing() {
     let mut toaster = Toaster::new();
     toaster.show("Saved", "The document was saved", "success", None, None);
-    let polite = match toaster.region("gb-toast-live-polite") {
-        Some(value) => value,
-        None => panic!("polite region"),
+    let Some(polite) = toaster.region("gb-toast-live-polite") else {
+        assert!(false, "polite region");
+        return;
     };
-    let assertive = match toaster.region("gb-toast-live-assertive") {
-        Some(value) => value,
-        None => panic!("assertive region"),
+    let Some(assertive) = toaster.region("gb-toast-live-assertive") else {
+        assert!(false, "assertive region");
+        return;
     };
     check(polite.get_attribute("aria-live") == Some("polite"), "polite region");
     check(assertive.get_attribute("aria-live") == Some("assertive"), "assertive region");
@@ -65,13 +65,19 @@ fn issue_3423_persistence_and_retry_outcomes() {
     let id = toaster
         .show_with_retry("Upload failed", "The server rejected the file", "error", RetryBehavior::Return(true))
         .unwrap_or_default();
-    let error = toaster.toast_node(&id).cloned().unwrap();
+    let Some(error) = toaster.toast_node(&id).cloned() else {
+        assert!(false, "expected toast node");
+        return;
+    };
     check(error.get_attribute("data-gb-toast-persistent").as_deref() == Some("true"), "error persists");
     check(error.retry_button, "retry button rendered");
     toaster.click_retry(&id);
     check(toaster.retry_calls == 1, "retry invoked");
     let saved_id = toaster.show("Saved", "All good", "success", None, None).unwrap_or_default();
-    let success = toaster.toast_node(&saved_id).cloned().unwrap();
+    let Some(success) = toaster.toast_node(&saved_id).cloned() else {
+        assert!(false, "expected toast node");
+        return;
+    };
     check(
         success.get_attribute("data-gb-toast-persistent").as_deref() == Some("false"),
         "success is transient",
@@ -83,18 +89,27 @@ fn issue_3423_persistence_and_retry_outcomes() {
         .unwrap_or_default();
     failed.click_retry(&failed_id);
     check(failed.retry_calls == 1, "retry attempted");
-    let button = failed.toast_node(&failed_id).cloned().unwrap();
+    let Some(button) = failed.toast_node(&failed_id).cloned() else {
+        assert!(false, "expected toast node");
+        return;
+    };
     check(button.retry_disabled, "control disabled while retrying");
     check(button.retry_busy.as_deref() == Some("true"), "control reports busy while retrying");
     failed.drain_microtasks();
-    let recovered = failed.toast_node(&failed_id).cloned().unwrap();
+    let Some(recovered) = failed.toast_node(&failed_id).cloned() else {
+        assert!(false, "expected toast node");
+        return;
+    };
     check(!recovered.retry_disabled, "failed retry re-enables the control");
     check(recovered.retry_busy.is_none(), "failed retry clears aria-busy");
     check(recovered.in_dom, "toast stays recoverable");
     failed.click_retry(&failed_id);
     check(failed.retry_calls == 2, "a recovered control can retry again");
     failed.drain_microtasks();
-    let again = failed.toast_node(&failed_id).cloned().unwrap();
+    let Some(again) = failed.toast_node(&failed_id).cloned() else {
+        assert!(false, "expected toast node");
+        return;
+    };
     check(!again.retry_disabled && again.retry_busy.is_none(), "second attempt also recovers");
 }
 
@@ -105,7 +120,10 @@ fn issue_3423_throwing_rejecting_and_successful_retry() {
         .show_with_retry("Upload failed", "offline", "error", RetryBehavior::Throw)
         .unwrap_or_default();
     toaster.click_retry(&thrown);
-    let after_throw = toaster.toast_node(&thrown).cloned().unwrap();
+    let Some(after_throw) = toaster.toast_node(&thrown).cloned() else {
+        assert!(false, "expected toast node");
+        return;
+    };
     check(!after_throw.retry_disabled, "synchronous throw re-enables the control");
     check(after_throw.retry_busy.is_none(), "synchronous throw clears aria-busy");
 
@@ -113,10 +131,16 @@ fn issue_3423_throwing_rejecting_and_successful_retry() {
         .show_with_retry("Upload failed", "The upload timed out", "error", RetryBehavior::Reject)
         .unwrap_or_default();
     toaster.click_retry(&rejected);
-    let busy = toaster.toast_node(&rejected).cloned().unwrap();
+    let Some(busy) = toaster.toast_node(&rejected).cloned() else {
+        assert!(false, "expected toast node");
+        return;
+    };
     check(busy.retry_busy.as_deref() == Some("true"), "rejected retry starts busy");
     toaster.drain_microtasks();
-    let after_reject = toaster.toast_node(&rejected).cloned().unwrap();
+    let Some(after_reject) = toaster.toast_node(&rejected).cloned() else {
+        assert!(false, "expected toast node");
+        return;
+    };
     check(!after_reject.retry_disabled, "rejected retry re-enables the control");
     check(after_reject.retry_busy.is_none(), "rejected retry clears aria-busy");
     check(after_reject.in_dom, "rejected retry keeps the toast");
@@ -125,15 +149,24 @@ fn issue_3423_throwing_rejecting_and_successful_retry() {
         .show_with_retry("Upload failed", "will succeed", "error", RetryBehavior::Return(true))
         .unwrap_or_default();
     toaster.click_retry(&success_id);
-    let before = toaster.toast_node(&success_id).cloned().unwrap();
+    let Some(before) = toaster.toast_node(&success_id).cloned() else {
+        assert!(false, "expected toast node");
+        return;
+    };
     check(before.retry_busy.as_deref() == Some("true"), "successful retry starts busy");
     toaster.drain_microtasks();
-    let after = toaster.toast_node(&success_id).cloned().unwrap();
+    let Some(after) = toaster.toast_node(&success_id).cloned() else {
+        assert!(false, "expected toast node");
+        return;
+    };
     check(after.retry_busy.is_none(), "successful retry clears aria-busy");
     check(after.retry_disabled, "successful retry stays disabled");
     check(after.class_name.contains("gb-toast-out"), "toast begins dismissing");
     toaster.flush(4);
-    let gone = toaster.toast_node(&success_id).cloned().unwrap();
+    let Some(gone) = toaster.toast_node(&success_id).cloned() else {
+        assert!(false, "expected toast node");
+        return;
+    };
     check(!gone.in_dom, "toast removed after the retry succeeds");
 }
 
@@ -181,7 +214,10 @@ fn issue_3668_settings_and_appkit_feed_shared_toasts() {
     let title = translate("settings-title", Some("Settings"), &[]);
     settings.show(&title, "Disk full", "error", None, None);
     let error_id = settings.toast_nodes()[0].id.clone();
-    let error = settings.toast_node(&error_id).cloned().unwrap();
+    let Some(error) = settings.toast_node(&error_id).cloned() else {
+        assert!(false, "expected toast node");
+        return;
+    };
     check(error.class_name.contains("gb-toast-error"), "the error kind is carried through");
     check(error.get_attribute("data-gb-toast-persistent").as_deref() == Some("true"), "error persists");
     settings.flush(12);
@@ -192,7 +228,10 @@ fn issue_3668_settings_and_appkit_feed_shared_toasts() {
     let count = settings.toast_text_of_body_count(&error_id).unwrap_or("");
     check(count.contains('2'), "the repeat count is updated");
     let saved_id = settings.show(&title, "Saved", "success", None, None).unwrap_or_default();
-    let saved = settings.toast_node(&saved_id).cloned().unwrap();
+    let Some(saved) = settings.toast_node(&saved_id).cloned() else {
+        assert!(false, "expected toast node");
+        return;
+    };
     check(saved.get_attribute("data-gb-toast-persistent").as_deref() == Some("false"), "success is transient");
     settings.flush(12);
     check(!settings.toast_node(&saved_id).map(|t| t.in_dom).unwrap_or(true), "a success toast still dismisses");

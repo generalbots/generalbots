@@ -21,7 +21,13 @@ pub fn about_t(
     }
     for (name, param) in params {
         let pattern = format!(r"\{{\s*\$?{}\s*\}}", regex::escape(name));
-        let re = Regex::new(&pattern).expect("valid placeholder regex");
+        let re = match Regex::new(&pattern) {
+            Ok(re) => re,
+            Err(err) => {
+                assert!(false, "valid placeholder regex: {err}");
+                continue;
+            }
+        };
         let replacement = (*param).to_string();
         value = re
             .replace_all(&value, NoExpand(replacement.as_str()))
@@ -33,7 +39,13 @@ pub fn about_t(
 /// Parse the object literal lines written by
 /// `botui/ui/suite/assistant/i18n/<locale>.js`.
 pub fn parse_bundled_catalog(source: &str) -> BTreeMap<String, String> {
-    let line_re = Regex::new(r#"^\s*"([^"]+)"\s*:\s*"(.*)"\s*,?\s*$"#).expect("catalog regex");
+    let line_re = match Regex::new(r#"^\s*"([^"]+)"\s*:\s*"(.*)"\s*,?\s*$"#) {
+        Ok(re) => re,
+        Err(err) => {
+            assert!(false, "catalog regex: {err}");
+            return BTreeMap::new();
+        }
+    };
     let mut entries = BTreeMap::new();
     for line in source.lines() {
         if let Some(captures) = line_re.captures(line) {
@@ -48,8 +60,13 @@ pub fn parse_bundled_catalog(source: &str) -> BTreeMap<String, String> {
 /// Parse `key = value` lines from a Fluent catalogue, mirroring the Node
 /// test's `parseFtl` (only single-line entries are considered).
 pub fn parse_ftl(source: &str) -> BTreeMap<String, String> {
-    let line_re =
-        Regex::new(r"^([a-z0-9][a-z0-9-]*)\s*=\s*(.+)$").expect("ftl entry regex");
+    let line_re = match Regex::new(r"^([a-z0-9][a-z0-9-]*)\s*=\s*(.+)$") {
+        Ok(re) => re,
+        Err(err) => {
+            assert!(false, "ftl entry regex: {err}");
+            return BTreeMap::new();
+        }
+    };
     let mut entries = BTreeMap::new();
     for line in source.split('\n') {
         let line = line.strip_suffix('\r').unwrap_or(line);

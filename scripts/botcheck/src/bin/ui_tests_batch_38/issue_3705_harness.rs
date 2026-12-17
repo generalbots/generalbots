@@ -224,9 +224,10 @@ mod tests {
         assert_eq!(seed["id"], "wb-3705-five-editors");
         assert_eq!(seed["comments"][0]["text"], "seed comment");
         let normalized = normalize_workbook(&seed);
-        let cells = normalized["worksheets"][0]["cells"]
-            .as_array()
-            .expect("cells array");
+        let Some(cells) = normalized["worksheets"][0]["cells"].as_array() else {
+            assert!(false, "cells array");
+            return;
+        };
         let keys: Vec<&str> = cells
             .iter()
             .map(|cell| cell[0].as_str().unwrap_or(""))

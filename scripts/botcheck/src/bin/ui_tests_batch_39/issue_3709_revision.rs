@@ -116,7 +116,10 @@ fn remote_edit_far_away_keeps_anchor_and_caret() {
     let block_text = editor.model.blocks[index].text.clone();
     editor.set_selection_in_block(index, 5, 9);
     let caret = slice_chars(&block_text, 5, 9);
-    let saved = editor.capture_selection().expect("selection captured");
+    let Some(saved) = editor.capture_selection() else {
+        assert!(false, "selection captured");
+        return;
+    };
     editor.pending_selection = Some(saved.clone());
     let anchor_block = editor.model.blocks[index].clone();
     let anchor_y = anchor_block.start_y;
@@ -128,7 +131,10 @@ fn remote_edit_far_away_keeps_anchor_and_caret() {
     assert!(summary.applied, "the remote body is applied");
     assert_eq!(editor.model.revision, 9, "the model moved to the remote revision");
     let kept_index = editor.model.index_of_id(&anchor_block.id, index);
-    let kept = editor.model.blocks.get(kept_index).expect("anchor resolves by id");
+    let Some(kept) = editor.model.blocks.get(kept_index) else {
+        assert!(false, "anchor resolves by id");
+        return;
+    };
     assert_eq!(kept.id, anchor_block.id, "the anchor paragraph still resolves by block id");
     let expected_scroll = kept.start_y + (top - anchor_y);
     assert!(

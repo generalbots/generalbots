@@ -193,9 +193,10 @@ fn five_editors_offline_regression() {
     assert_eq!(stale_one["stale"], true);
     assert_eq!(stale_one["conflict"]["current_actor"], "alice-3705");
     assert_eq!(stale_one["conflict"]["current_value"], "A-first");
-    let took = world
-        .click_conflict("bob-3705", "Take theirs")
-        .expect("Take theirs offered");
+    let Some(took) = world.click_conflict("bob-3705", "Take theirs") else {
+        assert!(false, "Take theirs offered");
+        return;
+    };
     assert_eq!(took.kind, "take");
     assert_eq!(server_value(&mut world, saved_id, 0, 3, 0), "A-first");
     assert_eq!(world.client("bob-3705").grid_value(3, 0), "A-first");
@@ -205,9 +206,10 @@ fn five_editors_offline_regression() {
     world.client_mut("bob-3705").version.reset(saved_id, keep_base);
     let stale_two = world.write("bob-3705", 3, 1, Some("B-second".to_string()), false);
     assert_eq!(stale_two["stale"], true);
-    let kept = world
-        .click_conflict("bob-3705", "Keep mine")
-        .expect("Keep mine offered");
+    let Some(kept) = world.click_conflict("bob-3705", "Keep mine") else {
+        assert!(false, "Keep mine offered");
+        return;
+    };
     assert_eq!(kept.kind, "keep");
     let kept_result = kept.result.clone().unwrap_or_else(|| json!({}));
     assert_ne!(kept_result["ok"], false);

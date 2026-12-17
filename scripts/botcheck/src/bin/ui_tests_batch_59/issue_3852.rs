@@ -76,7 +76,7 @@ fn streaming_emphasis_keeps_preceding_warning_paragraph_mounted() {
         .paragraphs()
         .first()
         .map(|node| node.id)
-        .expect("warning paragraph rendered initially");
+        .unwrap_or_else(|| { assert!(false, "warning paragraph rendered initially"); unreachable!() });
 
     view.update(FULL_HTML);
     let paragraphs = view.paragraphs();
@@ -101,7 +101,7 @@ fn adding_markdown_emphasis_to_unfinished_tail_keeps_warning() {
         .paragraphs()
         .first()
         .map(|node| node.id)
-        .expect("warning paragraph rendered before emphasis");
+        .unwrap_or_else(|| { assert!(false, "warning paragraph rendered before emphasis"); unreachable!() });
 
     view.update(FULL_MD);
     let paragraphs = view.paragraphs();

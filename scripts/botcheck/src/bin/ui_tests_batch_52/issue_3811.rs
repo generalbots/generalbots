@@ -29,8 +29,8 @@ fn docs_table_cell_paragraphs_survive_render_virtualize_sanitize_and_edit() {
         "table block keeps all five cell paragraphs"
     );
     assert!(
-        model.blocks[1].html.find("Principal AI Architect").expect("title")
-            < model.blocks[1].html.find("HELIX DYNAMICS").expect("dates"),
+        model.blocks[1].html.find("Principal AI Architect").unwrap_or_else(|| { assert!(false, "title"); unreachable!() })
+            < model.blocks[1].html.find("HELIX DYNAMICS").unwrap_or_else(|| { assert!(false, "dates"); unreachable!() }),
         "cell paragraphs stay in document order"
     );
     assert_eq!(model.serialize(), ARTICLE, "serializing hands article back unchanged");
@@ -107,7 +107,7 @@ fn docs_table_cell_paragraphs_survive_render_virtualize_sanitize_and_edit() {
         .collect();
     assert_eq!(cell_shapes, vec![3, 2], "table block keeps resume shape 3/2");
 
-    let cell_text_offset = table_block.text.find("HELIX DYNAMICS").expect("cell text");
+    let cell_text_offset = table_block.text.find("HELIX DYNAMICS").unwrap_or_else(|| { assert!(false, "cell text"); unreachable!() });
     let (caret_index, caret_offset) = model.offset_to_block(table_block.text_start + cell_text_offset);
     assert_eq!(caret_index, 1, "caret inside cell resolves to table block");
     assert_eq!(caret_offset, cell_text_offset, "caret offset inside table block");

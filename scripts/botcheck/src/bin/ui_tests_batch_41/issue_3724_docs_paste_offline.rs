@@ -303,7 +303,7 @@ fn paste_payloads_use_pre_edit_selection_for_every_case() {
             })
         };
         let payload = edit_payload(case.new_text, pending.as_ref(), old_length, case.caret)
-            .unwrap_or_else(|| panic!("{}: expected one sendEdit payload", case.name));
+            .unwrap_or_else(|| { assert!(false, "{}: expected one sendEdit payload", case.name); loop {} });
         assert_eq!(
             payload.position, case.expected.0,
             "{}: position mismatch",

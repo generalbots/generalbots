@@ -2,11 +2,10 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::batch::read_repo;
-    use regex::Regex;
+    use crate::batch::{compile_regex, read_repo};
 
     fn matches(source: &str, pattern: &str) -> bool {
-        Regex::new(pattern).expect("valid regex").is_match(source)
+        compile_regex(pattern).is_match(source)
     }
 
     fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {

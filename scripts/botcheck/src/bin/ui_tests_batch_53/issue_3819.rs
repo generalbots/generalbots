@@ -53,7 +53,7 @@ fn menu_is_a_dialog_child_with_44px_options_above_composer_at_360() {
     for (index, option) in menu.options.iter().enumerate() {
         assert_eq!(option.min_height, 44.0);
         assert_eq!(option.min_width, 44.0);
-        let rect = option.rect.expect("option rect");
+        let rect = option.rect.unwrap_or_else(|| { assert!(false, "option rect"); unreachable!() });
         assert!(rect.left >= 8.0);
         assert!(rect.right <= 352.0);
         assert!(rect.top >= 8.0);
@@ -146,7 +146,7 @@ fn duplicate_destination_keeps_one_chip_and_long_address_stays_reachable() {
     other.set_only("to", long);
     let menu = other.open_menu("to", long).clone();
     for option in &menu.options {
-        let rect = option.rect.expect("option rect");
+        let rect = option.rect.unwrap_or_else(|| { assert!(false, "option rect"); unreachable!() });
         assert!(rect.left >= 8.0 && rect.right <= 352.0);
         assert_eq!(rect.height(), 44.0);
     }
@@ -223,7 +223,7 @@ fn outside_press_dismisses_menu_but_inside_press_does_not() {
     let mut world = MoveWorld::new(360.0);
     world.set_only("to", "ana@example.com");
     let menu = world.open_menu("to", "ana@example.com").clone();
-    let rect = menu.options[1].rect.expect("Cc option rect");
+    let rect = menu.options[1].rect.unwrap_or_else(|| { assert!(false, "Cc option rect"); unreachable!() });
     let (x, y) = rect.centre();
     assert_eq!(world.hit_id(x, y), "option-1");
     assert!(world.menu.is_some(), "press inside menu keeps it open");
@@ -249,7 +249,7 @@ fn no_option_is_unreachable_at_320_360_and_390() {
         world.set_only("to", "ana@example.com");
         let menu = world.open_menu("to", "ana@example.com").clone();
         for (index, option) in menu.options.iter().enumerate() {
-            let rect = option.rect.expect("option rect");
+            let rect = option.rect.unwrap_or_else(|| { assert!(false, "option rect"); unreachable!() });
             assert!(rect.left >= 8.0, "{width}px: left edge reachable");
             assert!(rect.right <= width - 8.0, "{width}px: right edge reachable");
             assert!(rect.top >= 8.0, "{width}px: top edge reachable");

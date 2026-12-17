@@ -127,10 +127,10 @@ fn source_guards_one_send_per_compose_instance() {
         "if (!window.__mailComposeSubmitBound)",
         "only one submit listener is bound across re-injections",
     );
-    let open = source.find("function openCompose()").expect("openCompose");
+    let open = source.find("function openCompose()").unwrap_or_else(|| { assert!(false, "openCompose"); unreachable!() });
     let reset = source[open..]
         .find("composeSendAttempt = null;")
-        .expect("openCompose clears send state");
+        .unwrap_or_else(|| { assert!(false, "openCompose clears send state"); unreachable!() });
     assert!(reset < 400, "openCompose resets the guard at entry");
     require_match(
         &source,

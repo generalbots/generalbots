@@ -7,7 +7,13 @@ fn suite_read(root: &Path, rel: &str) -> String {
 }
 
 fn has(source: &str, pattern: &str, label: &str) {
-    let re = Regex::new(pattern).unwrap_or_else(|error| panic!("bad pattern {pattern}: {error}"));
+    let re = match Regex::new(pattern) {
+        Ok(re) => re,
+        Err(error) => {
+            assert!(false, "bad pattern {pattern}: {error}");
+            return;
+        }
+    };
     check(re.is_match(source), label);
 }
 

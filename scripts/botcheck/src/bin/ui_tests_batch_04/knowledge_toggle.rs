@@ -2,8 +2,6 @@
 //! `botui/tests/drive_knowledge_toggle.test.js` and the settings module it
 //! exercises (`botui/ui/suite/settings/main/08_preview.js`).
 
-#![allow(dead_code)]
-
 use super::{read_rel, Checks};
 use std::collections::BTreeMap;
 use std::path::Path;

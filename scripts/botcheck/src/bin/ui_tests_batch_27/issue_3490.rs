@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests {
     use crate::batch::chat_model::{handoff, Access, ChatEnv};
-    use crate::batch::{read_repo, LOCALES};
+    use crate::batch::{compile_regex, read_repo, LOCALES};
 
     #[test]
     fn ask_about_source_contract() {
@@ -14,34 +14,26 @@ mod tests {
         let chat_html = read_repo("botui/ui/suite/partials/chat.html");
 
         assert!(entity_chat.contains("function handoff("));
-        assert!(regex::Regex::new(r"GBEntityChat\s*=\s*\{[^}]*\bhandoff\b")
-            .expect("valid regex")
+        assert!(compile_regex(r"GBEntityChat\s*=\s*\{[^}]*\bhandoff\b")
             .is_match(&entity_chat));
         assert!(entity_chat.contains("\"gb:entity-chat-handoff\""));
-        assert!(!regex::Regex::new(r"sendMessage\s*\(")
-            .expect("valid regex")
+        assert!(!compile_regex(r"sendMessage\s*\(")
             .is_match(&entity_chat));
-        assert!(!regex::Regex::new(r"\.send\s*\(")
-            .expect("valid regex")
+        assert!(!compile_regex(r"\.send\s*\(")
             .is_match(&entity_chat));
-        assert!(!regex::Regex::new(r"requestSubmit\s*\(")
-            .expect("valid regex")
+        assert!(!compile_regex(r"requestSubmit\s*\(")
             .is_match(&entity_chat));
-        assert!(!regex::Regex::new(r"fetch\s*\(")
-            .expect("valid regex")
+        assert!(!compile_regex(r"fetch\s*\(")
             .is_match(&entity_chat));
-        assert!(!regex::Regex::new(r"localStorage|sessionStorage")
-            .expect("valid regex")
+        assert!(!compile_regex(r"localStorage|sessionStorage")
             .is_match(&entity_chat));
 
         assert!(ask_about.contains("helper.handoff("));
         assert!(ask_about.contains("noNavigate: true"));
         assert!(ask_about.contains("checkAccess"));
-        assert!(!regex::Regex::new(r"sendMessage\s*\(")
-            .expect("valid regex")
+        assert!(!compile_regex(r"sendMessage\s*\(")
             .is_match(&ask_about));
-        assert!(!regex::Regex::new(r"\.send\s*\(")
-            .expect("valid regex")
+        assert!(!compile_regex(r"\.send\s*\(")
             .is_match(&ask_about));
         assert!(ask_about.contains("nothing is sent automatically"));
         assert!(drafts.contains("DRAFT_PREFIX") && drafts.contains("ANCHOR_PREFIX"));
@@ -78,7 +70,13 @@ mod tests {
             &mut env,
         );
         assert!(local.ok);
-        let local_payload = local.payload.expect("payload");
+        let local_payload = match local.payload {
+            Some(payload) => payload,
+            None => {
+                assert!(false, "payload");
+                return;
+            }
+        };
         assert_eq!(local_payload.context, "quoted text");
         assert_eq!(local_payload.question, "What?");
         assert_eq!(env.input_value, "my draft");
@@ -121,7 +119,13 @@ mod tests {
             &mut env,
         );
         assert!(event_path.ok);
-        let delivered = env.delivered.expect("delivered payload");
+        let delivered = match env.delivered {
+            Some(delivered) => delivered,
+            None => {
+                assert!(false, "delivered payload");
+                return;
+            }
+        };
         assert_eq!(delivered.context, "Run 12, step 3");
         assert_eq!(env.input_value, "another draft");
         assert_eq!(env.send_calls, 0);

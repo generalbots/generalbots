@@ -1,5 +1,4 @@
-use super::common::{find_root, must_all, read_repo, read_suite};
-use regex::Regex;
+use super::common::{compile_regex, find_root, must_all, read_repo, read_suite};
 
 #[test]
 fn monitoring_live_telemetry_is_honest_offline_contract() {
@@ -27,17 +26,14 @@ fn monitoring_live_telemetry_is_honest_offline_contract() {
     );
 
     // 2. Missing samples are unknown, never a healthy zero.
-    assert!(Regex::new(r"fn classify\(")
-        .expect("regex")
+    assert!(compile_regex(r"fn classify\(")
         .is_match(&snapshot));
-    assert!(Regex::new(r#"None => "unknown"|classify\(None, Utc::now\(\)\), "unknown""#)
-        .expect("regex")
+    assert!(compile_regex(r#"None => "unknown"|classify\(None, Utc::now\(\)\), "unknown""#)
         .is_match(&snapshot));
     assert!(snapshot.contains("missing_samples_are_unknown_not_zero"));
     assert!(
         snapshot.contains("status: \"unknown\"")
-            && Regex::new(r#"error: Some\(format!\("no sample for"#)
-                .expect("regex")
+            && compile_regex(r#"error: Some\(format!\("no sample for"#)
                 .is_match(&snapshot)
     );
     assert!(telemetry
@@ -87,8 +83,7 @@ fn monitoring_live_telemetry_is_honest_offline_contract() {
         ],
         "telemetry lifecycle",
     );
-    assert!(Regex::new(r"if \(state\.timer\) \{\s*clearInterval\(state\.timer\)")
-        .expect("regex")
+    assert!(compile_regex(r"if \(state\.timer\) \{\s*clearInterval\(state\.timer\)")
         .is_match(&telemetry));
 
     // 6. The partial begins unknown, with a visible stale/live status strip.

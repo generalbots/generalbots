@@ -66,13 +66,19 @@ mod tests {
 
     fn expect_ok(result: Result<(), String>) {
         if let Err(error) = result {
-            panic!("{error}");
+            assert!(false, "{error}");
         }
     }
 
     #[test]
     fn issue_3622_security_hygiene_guards() {
-        let root = find_root().unwrap_or_else(|e| panic!("{e}"));
+        let root = match find_root() {
+            Ok(root) => root,
+            Err(error) => {
+                assert!(false, "{error}");
+                return;
+            }
+        };
         expect_ok(static_guards::run_3622(&root));
     }
 
@@ -83,34 +89,63 @@ mod tests {
 
     #[test]
     fn issue_3654_static_surfaces_and_modal_queue() {
-        let root = find_root().unwrap_or_else(|e| panic!("{e}"));
+        let root = match find_root() {
+            Ok(root) => root,
+            Err(error) => {
+                assert!(false, "{error}");
+                return;
+            }
+        };
         expect_ok(static_guards::run_3654_static(&root));
         match static_guards::modal_queue_fixture() {
             Ok((queue, first, second)) => {
                 assert_eq!(queue.result(first), Some(true));
                 assert!(queue.result(second).is_none());
             }
-            Err(error) => panic!("{error}"),
+            Err(error) => assert!(false, "{error}"),
         }
-        let guard = read_rel(&root, "scripts/botcheck/src/bin/check-native-dialogs.rs")
-            .unwrap_or_else(|e| panic!("{e}"));
+        let guard = match read_rel(&root, "scripts/botcheck/src/bin/check-native-dialogs.rs") {
+            Ok(text) => text,
+            Err(error) => {
+                assert!(false, "{error}");
+                return;
+            }
+        };
         assert!(guard.contains("ALLOWED_OPEN_FILES"), "Rust native dialog guard present");
         assert!(guard.contains("--self-test"), "Rust native dialog guard self-test present");
     }
 
     #[test]
     fn issue_3655_shared_session_guard() {
-        let root = find_root().unwrap_or_else(|e| panic!("{e}"));
+        let root = match find_root() {
+            Ok(root) => root,
+            Err(error) => {
+                assert!(false, "{error}");
+                return;
+            }
+        };
         expect_ok(suite_session::run_3655(&root));
     }
 
     #[test]
     fn issue_3657_theme_atomic_switch() {
         expect_ok(theme_fixtures::run_fixture_checks());
-        let root = find_root().unwrap_or_else(|e| panic!("{e}"));
+        let root = match find_root() {
+            Ok(root) => root,
+            Err(error) => {
+                assert!(false, "{error}");
+                return;
+            }
+        };
         for locale in LOCALES {
             let rel = format!("botlib/locales/{locale}/ui-settings.ftl");
-            let catalog = read_rel(&root, &rel).unwrap_or_else(|e| panic!("{e}"));
+            let catalog = match read_rel(&root, &rel) {
+                Ok(text) => text,
+                Err(error) => {
+                    assert!(false, "{error}");
+                    return;
+                }
+            };
             assert!(
                 is_match(&catalog, r"(?m)^theme-load-failed-title\s*=").unwrap_or(false),
                 "{locale} missing theme-load-failed-title"
@@ -133,7 +168,13 @@ mod tests {
 
     #[test]
     fn issue_3658_frame_static_contract() {
-        let root = find_root().unwrap_or_else(|e| panic!("{e}"));
+        let root = match find_root() {
+            Ok(root) => root,
+            Err(error) => {
+                assert!(false, "{error}");
+                return;
+            }
+        };
         expect_ok(frame_static::run_3658_static(&root));
     }
 
@@ -144,7 +185,13 @@ mod tests {
 
     #[test]
     fn issue_3659_shared_overflow_static() {
-        let root = find_root().unwrap_or_else(|e| panic!("{e}"));
+        let root = match find_root() {
+            Ok(root) => root,
+            Err(error) => {
+                assert!(false, "{error}");
+                return;
+            }
+        };
         expect_ok(overflow_static::run_3659_shared_static(&root));
     }
 
@@ -155,7 +202,13 @@ mod tests {
 
     #[test]
     fn issue_3659_sheet_overflow_static() {
-        let root = find_root().unwrap_or_else(|e| panic!("{e}"));
+        let root = match find_root() {
+            Ok(root) => root,
+            Err(error) => {
+                assert!(false, "{error}");
+                return;
+            }
+        };
         expect_ok(overflow_static::run_3659_sheet_static(&root));
     }
 
@@ -167,7 +220,13 @@ mod tests {
 
     #[test]
     fn issue_3659_xrm_overflow_static() {
-        let root = find_root().unwrap_or_else(|e| panic!("{e}"));
+        let root = match find_root() {
+            Ok(root) => root,
+            Err(error) => {
+                assert!(false, "{error}");
+                return;
+            }
+        };
         expect_ok(overflow_static::run_3659_xrm_static(&root));
     }
 }

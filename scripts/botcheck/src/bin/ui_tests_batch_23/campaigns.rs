@@ -325,7 +325,10 @@ fn campaigns_publish_guard_and_idempotency_reimplemented() {
     for attempt in 0..3 {
         let body = match seen.start_publish() {
             Some(body) => body,
-            None => panic!("publish should start on attempt {attempt}"),
+            None => {
+                assert!(false, "publish should start on attempt {attempt}");
+                continue;
+            }
         };
         let key = body["idempotency_key"].as_str().unwrap_or("").to_string();
         if !ledger.contains_key(&key) {

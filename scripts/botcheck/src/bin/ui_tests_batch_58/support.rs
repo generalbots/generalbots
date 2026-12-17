@@ -29,7 +29,7 @@ pub fn repo_root() -> PathBuf {
 
 pub fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
-    fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    fs::read_to_string(&path).unwrap_or_else(|error| { assert!(false, "{}: {error}", path.display()); unreachable!() })
 }
 
 pub fn suite(rel: &str) -> String {
@@ -37,7 +37,7 @@ pub fn suite(rel: &str) -> String {
 }
 
 pub fn regex(pattern: &str) -> Regex {
-    Regex::new(pattern).unwrap_or_else(|error| panic!("bad regex {pattern}: {error}"))
+    Regex::new(pattern).unwrap_or_else(|error| { assert!(false, "bad regex {pattern}: {error}"); unreachable!() })
 }
 
 pub fn matches(text: &str, pattern: &str) -> bool {
@@ -61,14 +61,14 @@ pub fn locale_keys(locale: &str) -> BTreeSet<String> {
     let re = regex(r"(?m)^([a-z0-9-]+)\s*=");
     let mut keys = BTreeSet::new();
     let entries = fs::read_dir(&dir)
-        .unwrap_or_else(|error| panic!("{}: {error}", dir.display()));
+        .unwrap_or_else(|error| { assert!(false, "{}: {error}", dir.display()); unreachable!() });
     for entry in entries {
-        let path = entry.expect("locale entry").path();
+        let path = entry.unwrap_or_else(|error| { assert!(false, "locale entry: {error:?}"); unreachable!() }).path();
         if path.extension().and_then(|value| value.to_str()) != Some("ftl") {
             continue;
         }
         let text = fs::read_to_string(&path)
-            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+            .unwrap_or_else(|error| { assert!(false, "{}: {error}", path.display()); unreachable!() });
         for capture in re.captures_iter(&text) {
             if let Some(name) = capture.get(1) {
                 keys.insert(name.as_str().to_string());

@@ -198,7 +198,10 @@ fn test_desktop_html_contract() {
     let tag_re = regex(r#"<button[^>]*\bid="taskbarCloseAll"[^>]*>"#);
     let tag = match tag_re.find(&html) {
         Some(found) => found.as_str().to_string(),
-        None => panic!("desktop.html has no #taskbarCloseAll button"),
+        None => {
+            assert!(false, "desktop.html has no #taskbarCloseAll button");
+            String::new()
+        }
     };
     let attrs = tag_attributes(&tag);
     check(attr(&attrs, "type") == Some("button"), "the control is a native button");
@@ -295,9 +298,9 @@ fn issue_3379_dirty_cancel_keeps_windows() {
     let closed = manager.finish_close_all(token);
     check(closed == 0, "cancel closes nothing");
     check(manager.confirm_calls == 1, "exactly one confirmation");
-    let confirm = match &manager.last_confirm {
-        Some(value) => value,
-        None => panic!("a confirmation was recorded"),
+    let Some(confirm) = &manager.last_confirm else {
+        assert!(false, "a confirmation was recorded");
+        return;
     };
     check(confirm.message.contains("Docs"), "the prompt names Docs");
     check(confirm.message.contains("Sheet"), "the prompt names Sheet");

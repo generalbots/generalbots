@@ -24,7 +24,7 @@ pub(super) fn number(pattern: &str, source: &str, label: &str) -> f64 {
     found
         .get(1)
         .and_then(|value| value.as_str().parse::<f64>().ok())
-        .unwrap_or_else(|| panic!("could not read {label}"))
+        .unwrap_or_else(|| { assert!(false, "could not read {label}"); unreachable!() })
 }
 
 #[derive(Clone, Copy)]
@@ -108,15 +108,15 @@ pub(super) fn writer_factor(factor: Option<f64>, writer_min: f64, writer_max: f6
 
 pub(super) fn print_handler_source() -> String {
     let dir = super::support::repo_root().join("botserver/crates/botsheet/src/handlers");
-    let entries = fs::read_dir(&dir).unwrap_or_else(|error| panic!("{}: {error}", dir.display()));
+    let entries = fs::read_dir(&dir).unwrap_or_else(|error| { assert!(false, "{}: {error}", dir.display()); unreachable!() });
     let mut defining = Vec::new();
     for entry in entries {
-        let path = entry.expect("handler entry").path();
+        let path = entry.unwrap_or_else(|error| { assert!(false, "handler entry: {error:?}"); unreachable!() }).path();
         if path.extension().and_then(|value| value.to_str()) != Some("rs") {
             continue;
         }
         let source = fs::read_to_string(&path)
-            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+            .unwrap_or_else(|error| { assert!(false, "{}: {error}", path.display()); unreachable!() });
         if regex(r"fn handle_print_preview\b").is_match(&source) {
             defining.push(source);
         }

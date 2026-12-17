@@ -11,7 +11,10 @@ fn repo_file(relative: &str) -> String {
         .join(relative);
     match fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("cannot read {}: {error}", path.display()),
+        Err(error) => {
+            assert!(false, "cannot read {}: {error}", path.display());
+            String::new()
+        }
     }
 }
 
@@ -22,7 +25,10 @@ fn suite_file(relative: &str) -> String {
 fn position(source: &str, needle: &str, context: &str) -> usize {
     match source.find(needle) {
         Some(index) => index,
-        None => panic!("{context} lost {needle:?}"),
+        None => {
+            assert!(false, "{context} lost {needle:?}");
+            0
+        }
     }
 }
 

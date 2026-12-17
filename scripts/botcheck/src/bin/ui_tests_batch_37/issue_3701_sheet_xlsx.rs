@@ -179,7 +179,7 @@ fn xlsx_bounded_preview_remounts_detached_grid() {
     grid.root_parent_host = false;
     grid.instance.loaded_sheet = None;
 
-    let evidence = fetch_first_viewport(
+    let Some(evidence) = fetch_first_viewport(
         &mut grid,
         &mut host,
         "reattach",
@@ -188,8 +188,10 @@ fn xlsx_bounded_preview_remounts_detached_grid() {
         ViewportResponse {
             body: Some(first_viewport_body("reattach")),
         },
-    )
-    .expect("preview painted");
+    ) else {
+        assert!(false, "preview painted");
+        return;
+    };
 
     assert_eq!(evidence.source, "window", "the preview painted");
     assert_eq!(grid.init_calls, 1, "the detached grid mounted exactly once");
@@ -214,7 +216,7 @@ fn xlsx_load_sheet_paints_window_before_deferred_load() {
     host.html = "<div>Loading...</div>".to_string();
 
     let owns_open = grid.instance.open_pending && grid.instance.open_seq == token;
-    let evidence = fetch_first_viewport(
+    let Some(evidence) = fetch_first_viewport(
         &mut grid,
         &mut host,
         "big-workbook",
@@ -223,8 +225,10 @@ fn xlsx_load_sheet_paints_window_before_deferred_load() {
         ViewportResponse {
             body: Some(first_viewport_body("big-workbook")),
         },
-    )
-    .expect("first paint evidence");
+    ) else {
+        assert!(false, "first paint evidence");
+        return;
+    };
 
     assert_eq!(evidence.id, "big-workbook", "first paint belongs to opened workbook");
     assert_eq!(evidence.source, "window", "first paint came from the bounded window");
@@ -307,7 +311,10 @@ fn xlsx_drive_open_file_shows_shell_and_loads_html_workbook_concurrently() {
         opened_sheet_id.clone(),
         ("loaded".to_string(), Some("sheet-drive-1".to_string())),
     );
-    let entry = sheet_map.get(&opened_sheet_id).expect("sheet entry");
+    let Some(entry) = sheet_map.get(&opened_sheet_id) else {
+        assert!(false, "sheet entry");
+        return;
+    };
     assert_eq!(entry.0.as_str(), "loaded");
     assert_eq!(entry.1.as_deref(), Some("sheet-drive-1"));
     assert_eq!(posts, 1, "resolving the deferred reply does not issue a second POST");
@@ -326,18 +333,19 @@ fn xlsx_window_cache_preserves_continuation_and_skips_pending_empty_tile() {
         "status": "pending",
         "continuation": { "next_row": 60, "next_col": null }
     });
-    let pending = cache
-        .get_window(
-            "A1:Z60",
-            "s-cache",
-            0,
-            "default",
-            WindowResponse::Ok {
-                etag: Some("etag-pending".to_string()),
-                body: pending_body,
-            },
-        )
-        .expect("pending response");
+    let Some(pending) = cache.get_window(
+        "A1:Z60",
+        "s-cache",
+        0,
+        "default",
+        WindowResponse::Ok {
+            etag: Some("etag-pending".to_string()),
+            body: pending_body,
+        },
+    ) else {
+        assert!(false, "pending response");
+        return;
+    };
     assert!(pending.pending, "pending state propagates through getWindow");
     assert!(pending.truncated && !pending.complete, "truncation/complete flags preserved");
     assert_eq!(
@@ -360,18 +368,19 @@ fn xlsx_window_cache_preserves_continuation_and_skips_pending_empty_tile() {
         "status": "complete",
         "continuation": { "next_row": 60, "next_col": null }
     });
-    let complete = cache
-        .get_window(
-            "A1:Z60",
-            "s-cache",
-            0,
-            "default",
-            WindowResponse::Ok {
-                etag: Some("etag-complete".to_string()),
-                body: complete_body,
-            },
-        )
-        .expect("complete response");
+    let Some(complete) = cache.get_window(
+        "A1:Z60",
+        "s-cache",
+        0,
+        "default",
+        WindowResponse::Ok {
+            etag: Some("etag-complete".to_string()),
+            body: complete_body,
+        },
+    ) else {
+        assert!(false, "complete response");
+        return;
+    };
     assert!(complete.complete, "complete tile is returned");
     assert_eq!(
         complete.continuation,
@@ -383,15 +392,16 @@ fn xlsx_window_cache_preserves_continuation_and_skips_pending_empty_tile() {
     );
     assert_eq!(cache.cache_size(), 1, "a complete tile is cached");
 
-    let cached = cache
-        .get_window(
-            "A1:Z60",
-            "s-cache",
-            0,
-            "default",
-            WindowResponse::Status304,
-        )
-        .expect("304 reuses cached tile");
+    let Some(cached) = cache.get_window(
+        "A1:Z60",
+        "s-cache",
+        0,
+        "default",
+        WindowResponse::Status304,
+    ) else {
+        assert!(false, "304 reuses cached tile");
+        return;
+    };
     assert!(cached.from_cache, "304 reuses the cached tile");
     assert!(cached.complete, "304 keeps complete flag");
     assert_eq!(cached.status, "complete");

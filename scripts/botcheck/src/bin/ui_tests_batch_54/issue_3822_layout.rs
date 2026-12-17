@@ -207,39 +207,39 @@ fn geometry(item: &LayoutItem, metrics: &Metrics, width: f64, height: f64) -> La
 #[test]
 fn css_rules_match_the_one_scroll_owner_contract() {
     let css = suite("slides/slides-insert.css");
-    let phone = block_at(&css, "@media (max-width: 720px)").expect("720px block");
-    let dialog = block_at(&css, ".sl-insert-dialog {").expect("base dialog");
-    let options = block_at(&css, ".sl-insert-options {").expect("base options");
-    let cats = block_at(&css, ".sl-insert-cats {").expect("base cats");
-    let side = block_at(&css, ".sl-insert-side {").expect("base side");
-    let input = block_at(&css, ".sl-insert-input {").expect("base input");
-    let grid = block_at(&css, ".sl-insert-grid {").expect("base grid");
-    let card = block_at(&css, ".sl-insert-card {").expect("base card");
+    let phone = block_at(&css, "@media (max-width: 720px)").unwrap_or_else(|| { assert!(false, "720px block"); unreachable!() });
+    let dialog = block_at(&css, ".sl-insert-dialog {").unwrap_or_else(|| { assert!(false, "base dialog"); unreachable!() });
+    let options = block_at(&css, ".sl-insert-options {").unwrap_or_else(|| { assert!(false, "base options"); unreachable!() });
+    let cats = block_at(&css, ".sl-insert-cats {").unwrap_or_else(|| { assert!(false, "base cats"); unreachable!() });
+    let side = block_at(&css, ".sl-insert-side {").unwrap_or_else(|| { assert!(false, "base side"); unreachable!() });
+    let input = block_at(&css, ".sl-insert-input {").unwrap_or_else(|| { assert!(false, "base input"); unreachable!() });
+    let grid = block_at(&css, ".sl-insert-grid {").unwrap_or_else(|| { assert!(false, "base grid"); unreachable!() });
+    let card = block_at(&css, ".sl-insert-card {").unwrap_or_else(|| { assert!(false, "base card"); unreachable!() });
 
-    let mobile_backdrop = block_at(&phone, ".sl-insert-backdrop {").expect("mobile backdrop");
-    let mobile_dialog = block_at(&phone, ".sl-insert-dialog {").expect("mobile dialog");
-    let mobile_hint = block_at(&phone, ".sl-insert-hint, .sl-insert-preview {").expect("mobile hint");
-    let mobile_header = block_at(&phone, ".sl-insert-header {").expect("mobile header");
-    let mobile_search = block_at(&phone, ".sl-insert-search, .sl-insert-close {").expect("mobile search");
-    let mobile_body = block_at(&phone, ".sl-insert-body {").expect("mobile body");
-    let mobile_cats = block_at(&phone, ".sl-insert-cats {").expect("mobile cats");
-    let mobile_cat = block_at(&phone, ".sl-insert-cat {").expect("mobile cat");
-    let mobile_side = block_at(&phone, ".sl-insert-side {").expect("mobile side");
+    let mobile_backdrop = block_at(&phone, ".sl-insert-backdrop {").unwrap_or_else(|| { assert!(false, "mobile backdrop"); unreachable!() });
+    let mobile_dialog = block_at(&phone, ".sl-insert-dialog {").unwrap_or_else(|| { assert!(false, "mobile dialog"); unreachable!() });
+    let mobile_hint = block_at(&phone, ".sl-insert-hint, .sl-insert-preview {").unwrap_or_else(|| { assert!(false, "mobile hint"); unreachable!() });
+    let mobile_header = block_at(&phone, ".sl-insert-header {").unwrap_or_else(|| { assert!(false, "mobile header"); unreachable!() });
+    let mobile_search = block_at(&phone, ".sl-insert-search, .sl-insert-close {").unwrap_or_else(|| { assert!(false, "mobile search"); unreachable!() });
+    let mobile_body = block_at(&phone, ".sl-insert-body {").unwrap_or_else(|| { assert!(false, "mobile body"); unreachable!() });
+    let mobile_cats = block_at(&phone, ".sl-insert-cats {").unwrap_or_else(|| { assert!(false, "mobile cats"); unreachable!() });
+    let mobile_cat = block_at(&phone, ".sl-insert-cat {").unwrap_or_else(|| { assert!(false, "mobile cat"); unreachable!() });
+    let mobile_side = block_at(&phone, ".sl-insert-side {").unwrap_or_else(|| { assert!(false, "mobile side"); unreachable!() });
     let mobile_hidden_side =
         block_at(&phone, ".sl-insert-dialog:not(.sl-insert-has-fields) .sl-insert-side {")
-            .expect("mobile hidden side");
-    let mobile_main = block_at(&phone, ".sl-insert-main {").expect("mobile main");
-    let mobile_grid = block_at(&phone, ".sl-insert-grid {").expect("mobile grid");
-    let mobile_field = block_at(&phone, ".sl-insert-field {").expect("mobile field");
-    let mobile_label = block_at(&phone, ".sl-insert-field-label {").expect("mobile label");
+            .unwrap_or_else(|| { assert!(false, "mobile hidden side"); unreachable!() });
+    let mobile_main = block_at(&phone, ".sl-insert-main {").unwrap_or_else(|| { assert!(false, "mobile main"); unreachable!() });
+    let mobile_grid = block_at(&phone, ".sl-insert-grid {").unwrap_or_else(|| { assert!(false, "mobile grid"); unreachable!() });
+    let mobile_field = block_at(&phone, ".sl-insert-field {").unwrap_or_else(|| { assert!(false, "mobile field"); unreachable!() });
+    let mobile_label = block_at(&phone, ".sl-insert-field-label {").unwrap_or_else(|| { assert!(false, "mobile label"); unreachable!() });
     let mobile_input =
-        block_at(&phone, ".sl-insert-input, .sl-insert-resolve {").expect("mobile input");
+        block_at(&phone, ".sl-insert-input, .sl-insert-resolve {").unwrap_or_else(|| { assert!(false, "mobile input"); unreachable!() });
     let mobile_textarea =
-        block_at(&phone, "textarea.sl-insert-input {").expect("mobile textarea");
-    let mobile_footer = block_at(&phone, ".sl-insert-footer {").expect("mobile footer");
-    let mobile_status = block_at(&phone, ".sl-insert-status {").expect("mobile status");
+        block_at(&phone, "textarea.sl-insert-input {").unwrap_or_else(|| { assert!(false, "mobile textarea"); unreachable!() });
+    let mobile_footer = block_at(&phone, ".sl-insert-footer {").unwrap_or_else(|| { assert!(false, "mobile footer"); unreachable!() });
+    let mobile_status = block_at(&phone, ".sl-insert-status {").unwrap_or_else(|| { assert!(false, "mobile status"); unreachable!() });
     let mobile_actions =
-        block_at(&phone, ".sl-insert-cancel, .sl-insert-insert {").expect("mobile actions");
+        block_at(&phone, ".sl-insert-cancel, .sl-insert-insert {").unwrap_or_else(|| { assert!(false, "mobile actions"); unreachable!() });
 
     require_match(&mobile_backdrop, r"padding\s*:\s*8px", "phone gutter");
     require_match(&mobile_dialog, r"width\s*:\s*min\(560px,\s*100%\)", "dialog width capped");

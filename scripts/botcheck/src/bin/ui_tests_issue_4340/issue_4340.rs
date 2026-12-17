@@ -15,7 +15,10 @@ fn read(relative: &str) -> String {
     let path = repo_root().join(relative);
     match fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("read {}: {error}", path.display()),
+        Err(error) => {
+            assert!(false, "read {}: {error}", path.display());
+            String::new()
+        }
     }
 }
 
@@ -200,14 +203,20 @@ fn deploy_fixture_fails_publish_and_skips_dependents_without_false_completion() 
     }
     let publish_state = match states.get("publish") {
         Some(state) => state,
-        None => panic!("publish stage missing"),
+        None => {
+            assert!(false, "publish stage missing");
+            return;
+        }
     };
     assert_eq!(publish_state.status, StageStatus::Failed);
     assert_eq!(publish_state.error, publish_reason);
     for stage_id in stages.iter().skip(7) {
         let state = match states.get(*stage_id) {
             Some(state) => state,
-            None => panic!("skipped stage missing: {stage_id}"),
+            None => {
+                assert!(false, "skipped stage missing: {stage_id}");
+                continue;
+            }
         };
         assert_eq!(state.status, StageStatus::Skipped);
         assert_eq!(state.error, skipped_reason);

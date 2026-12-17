@@ -38,18 +38,27 @@ fn repo_root() -> PathBuf {
 fn read(rel: &str) -> String {
     match fs::read_to_string(repo_root().join(rel)) {
         Ok(text) => text,
-        Err(error) => panic!("{rel}: {error}"),
+        Err(error) => {
+            assert!(false, "{rel}: {error}");
+            String::new()
+        }
     }
 }
 
 fn between<'a>(text: &'a str, start: &str, end: &str) -> &'a str {
     let from = match text.find(start) {
         Some(index) => index + start.len(),
-        None => panic!("missing marker {start}"),
+        None => {
+            assert!(false, "missing marker {start}");
+            return "";
+        }
     };
     match text[from..].find(end) {
         Some(length) => &text[from..from + length],
-        None => panic!("missing end marker {end}"),
+        None => {
+            assert!(false, "missing end marker {end}");
+            ""
+        }
     }
 }
 

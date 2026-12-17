@@ -168,11 +168,26 @@ fn fixture_contexts() -> (Context, Context, Context, Context, Context) {
     let member_a1_other = Member { id: "u2", org: ORG_A };
     let member_b1 = Member { id: "u3", org: ORG_B };
     let foreign = Member { id: "u1", org: ORG_B };
-    let ctx_a1 = context_for(Some(&member_a1), Some(BRANCH_A1), &[BRANCH_A1, BRANCH_A2], Some("bot-a1")).expect("ctx a1");
-    let ctx_a2 = context_for(Some(&member_a1), Some(BRANCH_A2), &[BRANCH_A1, BRANCH_A2], Some("bot-a2")).expect("ctx a2");
-    let ctx_u2 = context_for(Some(&member_a1_other), Some(BRANCH_A1), &[BRANCH_A1], Some("bot-a1")).expect("ctx u2");
-    let ctx_b1 = context_for(Some(&member_b1), Some(BRANCH_B1), &[BRANCH_B1], Some("bot-b1")).expect("ctx b1");
-    let ctx_foreign = context_for(Some(&foreign), Some(BRANCH_B1), &[BRANCH_B1], Some("bot-b1")).expect("ctx foreign");
+    let Some(ctx_a1) = context_for(Some(&member_a1), Some(BRANCH_A1), &[BRANCH_A1, BRANCH_A2], Some("bot-a1")) else {
+        assert!(false, "ctx a1");
+        loop {}
+    };
+    let Some(ctx_a2) = context_for(Some(&member_a1), Some(BRANCH_A2), &[BRANCH_A1, BRANCH_A2], Some("bot-a2")) else {
+        assert!(false, "ctx a2");
+        loop {}
+    };
+    let Some(ctx_u2) = context_for(Some(&member_a1_other), Some(BRANCH_A1), &[BRANCH_A1], Some("bot-a1")) else {
+        assert!(false, "ctx u2");
+        loop {}
+    };
+    let Some(ctx_b1) = context_for(Some(&member_b1), Some(BRANCH_B1), &[BRANCH_B1], Some("bot-b1")) else {
+        assert!(false, "ctx b1");
+        loop {}
+    };
+    let Some(ctx_foreign) = context_for(Some(&foreign), Some(BRANCH_B1), &[BRANCH_B1], Some("bot-b1")) else {
+        assert!(false, "ctx foreign");
+        loop {}
+    };
     (ctx_a1, ctx_a2, ctx_u2, ctx_b1, ctx_foreign)
 }
 

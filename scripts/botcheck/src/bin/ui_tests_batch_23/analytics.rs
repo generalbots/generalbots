@@ -28,7 +28,10 @@ fn nav_markup() -> String {
     let html = suite("analytics/analytics.html");
     match extract_between(&html, "<nav class=\"analytics-tabs\"", "</nav>") {
         Some(nav) => nav,
-        None => panic!("analytics tablist not found"),
+        None => {
+            assert!(false, "analytics tablist not found");
+            String::new()
+        }
     }
 }
 

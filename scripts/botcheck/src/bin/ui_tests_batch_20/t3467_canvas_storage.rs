@@ -98,10 +98,15 @@ fn legacy_fixture() -> (JVal, f64) {
     (legacy, high_precision)
 }
 
+static EMPTY_ELEMENTS: Vec<JVal> = Vec::new();
+
 fn elements_of(doc: &JVal) -> &Vec<JVal> {
     match doc.get("elements").and_then(JVal::as_arr) {
         Some(value) => value,
-        None => panic!("document has elements"),
+        None => {
+            assert!(false, "document has elements");
+            &EMPTY_ELEMENTS
+        }
     }
 }
 
@@ -155,7 +160,10 @@ fn issue_3467_v2_load_and_lossless_roundtrip() {
     let legacy_text = json_stringify(&legacy);
     let from_legacy = match decode_document(&legacy_text) {
         Ok(value) => value,
-        Err(error) => panic!("v2 decode failed: {error}"),
+        Err(error) => {
+            assert!(false, "v2 decode failed: {error}");
+            return;
+        }
     };
     check(
         same_value(from_legacy.get("version").unwrap_or(&JVal::Null), &num(3.0)),
@@ -236,7 +244,10 @@ fn issue_3467_v2_load_and_lossless_roundtrip() {
 
     let round_trip = match decode_document(&json_stringify(&encoded)) {
         Ok(value) => value,
-        Err(error) => panic!("v3 decode failed: {error}"),
+        Err(error) => {
+            assert!(false, "v3 decode failed: {error}");
+            return;
+        }
     };
     check(
         same_value(

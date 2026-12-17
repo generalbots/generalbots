@@ -1,6 +1,5 @@
 use std::collections::{HashMap, VecDeque};
 
-use regex::Regex;
 use serde_json::{json, Value};
 
 use super::common::{check, regex, root_file, suite_file};

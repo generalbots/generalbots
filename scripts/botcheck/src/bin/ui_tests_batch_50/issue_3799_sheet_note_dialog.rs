@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{require_text, suite};
 use std::collections::BTreeMap;
 
@@ -124,7 +125,7 @@ impl SheetNotes {
         };
         let trimmed = dialog.value.trim().to_string();
         if trimmed.is_empty() {
-            let dialog = self.dialog.as_mut().expect("dialog open");
+            let dialog = self.dialog.as_mut().or_assert("dialog open");
             dialog.error = "Enter a note, or use Clear note to remove it.".to_string();
             dialog.error_hidden = false;
             dialog.invalid = true;
@@ -139,7 +140,7 @@ impl SheetNotes {
             col,
             note: trimmed,
         });
-        let dialog = self.dialog.as_mut().expect("dialog open");
+        let dialog = self.dialog.as_mut().or_assert("dialog open");
         dialog.busy = true;
         dialog.status_hidden = true;
         self.pending = true;
@@ -182,7 +183,7 @@ impl SheetNotes {
     fn resolve_http_error(&mut self) {
         assert!(self.pending, "no note request is pending");
         self.pending = false;
-        let dialog = self.dialog.as_mut().expect("dialog open");
+        let dialog = self.dialog.as_mut().or_assert("dialog open");
         dialog.busy = false;
         dialog.status = "The note could not be saved. Try again.".to_string();
         dialog.status_hidden = false;
@@ -191,7 +192,7 @@ impl SheetNotes {
     fn resolve_offline(&mut self) {
         assert!(self.pending, "no note request is pending");
         self.pending = false;
-        let dialog = self.dialog.as_mut().expect("dialog open");
+        let dialog = self.dialog.as_mut().or_assert("dialog open");
         dialog.busy = false;
         dialog.status = "You are offline. The note was not saved.".to_string();
         dialog.status_hidden = false;
@@ -223,7 +224,7 @@ fn note_names_cell_labels_field_prefills_saved_note_and_cancels_cleanly() {
         },
     );
     env.add_note(0, 0);
-    let dialog = env.dialog.clone().expect("note form opened shared task dialog");
+    let dialog = env.dialog.clone().or_assert("note form opened shared task dialog");
     assert_eq!(dialog.heading, "Note on A1");
     assert!(dialog.description.contains("A1"));
     assert!(dialog.description.contains("visible"));
@@ -252,7 +253,7 @@ fn blank_note_is_refused_before_any_request() {
     );
     env.set_input("   ");
     assert!(!env.click_primary(0, 0));
-    let dialog = env.dialog.clone().expect("a blank note keeps dialog open");
+    let dialog = env.dialog.clone().or_assert("a blank note keeps dialog open");
     assert_eq!(
         dialog.error,
         "Enter a note, or use Clear note to remove it."
@@ -278,7 +279,7 @@ fn valid_note_writes_once_updates_cell_and_worksheet() {
     assert_eq!(sent.row, 0);
     assert_eq!(sent.col, 0);
     assert_eq!(sent.note, "Note", "note is trimmed");
-    let dialog = env.dialog.as_ref().expect("dialog stays until reply");
+    let dialog = env.dialog.as_ref().or_assert("dialog stays until reply");
     assert!(dialog.busy, "busy state is reported");
     assert_eq!(
         env.grid.get("0,0").and_then(|cell| cell.note.clone()),
@@ -287,7 +288,7 @@ fn valid_note_writes_once_updates_cell_and_worksheet() {
     );
     env.resolve_success(0, 0);
     assert!(env.dialog.is_none());
-    let cell = env.grid.get("0,0").expect("cell");
+    let cell = env.grid.get("0,0").or_assert("cell");
     assert_eq!(cell.note.as_deref(), Some("Note"));
     assert!(cell.has_comment, "comment marker is set");
     assert_eq!(
@@ -327,7 +328,7 @@ fn failed_note_keeps_previous_note_and_typed_text() {
     env.set_input("Draft");
     assert!(env.click_primary(0, 0));
     env.resolve_http_error();
-    let dialog = env.dialog.as_ref().expect("failure keeps dialog open");
+    let dialog = env.dialog.as_ref().or_assert("failure keeps dialog open");
     assert_eq!(dialog.status, "The note could not be saved. Try again.");
     assert_eq!(dialog.value, "Draft", "typed note is kept");
     assert_eq!(
@@ -352,7 +353,7 @@ fn offline_note_failure_is_named_specifically() {
     env.set_input("Draft");
     assert!(env.click_primary(0, 0));
     env.resolve_offline();
-    let dialog = env.dialog.as_ref().expect("offline failure keeps dialog");
+    let dialog = env.dialog.as_ref().or_assert("offline failure keeps dialog");
     assert_eq!(dialog.status, "You are offline. The note was not saved.");
     assert_eq!(dialog.value, "Draft", "typed note is kept");
     assert_eq!(env.cancel_dialog(), None);

@@ -3,7 +3,7 @@
 use regex::Regex;
 
 use super::support::{
-    css_declarations_first, layout_markup, load, parse_html, Dom,
+    compiled_regex, css_declarations_first, layout_markup, load, parse_html, Dom,
 };
 
 fn decl_has(css: &str, selector: &str, pattern: &str) -> bool {
@@ -28,10 +28,34 @@ pub struct DrawerUi {
 impl DrawerUi {
     pub fn boot(width: usize) -> Self {
         let dom = parse_html(&layout_markup());
-        let root = dom.find_class("mail-layout").expect("mail layout root");
-        let sidebar = dom.find_id("mail-sidebar").expect("sidebar");
-        let drawer_toggle = dom.find_id("mail-drawer-toggle").expect("drawer toggle");
-        let rail_toggle = dom.find_id("mail-rail-toggle").expect("rail toggle");
+        let root = match dom.find_class("mail-layout") {
+            Some(value) => value,
+            None => {
+                assert!(false, "mail layout root");
+                0
+            }
+        };
+        let sidebar = match dom.find_id("mail-sidebar") {
+            Some(value) => value,
+            None => {
+                assert!(false, "sidebar");
+                0
+            }
+        };
+        let drawer_toggle = match dom.find_id("mail-drawer-toggle") {
+            Some(value) => value,
+            None => {
+                assert!(false, "drawer toggle");
+                0
+            }
+        };
+        let rail_toggle = match dom.find_id("mail-rail-toggle") {
+            Some(value) => value,
+            None => {
+                assert!(false, "rail toggle");
+                0
+            }
+        };
         let mut ui = Self {
             dom,
             width,
@@ -133,9 +157,9 @@ mod tests {
     #[test]
     fn stylesheet_contract_and_geometry_budget() {
         let manifest = load("botui/ui/suite/mail/mail.css");
-        assert!(Regex::new(r"mail/09_mail_rail\.css\?v=\d+").expect("rail import").is_match(&manifest),
+        assert!(compiled_regex(r"mail/09_mail_rail\.css\?v=\d+", "rail import").is_match(&manifest),
             "the rail stylesheet is imported by the manifest");
-        assert!(Regex::new(r"mail/10_mail_reader\.css\?v=\d+").expect("reader import").is_match(&manifest),
+        assert!(compiled_regex(r"mail/10_mail_reader\.css\?v=\d+", "reader import").is_match(&manifest),
             "the reader stylesheet is imported by the manifest");
 
         let rail = load("botui/ui/suite/mail/mail/09_mail_rail.css");
@@ -158,39 +182,36 @@ mod tests {
             None => "",
         };
         assert!(media_at.is_some() && !media.is_empty(), "the compact 720px media block exists");
-        let mobile_rule = Regex::new(r"\.mail-mobile-actions\s*\{([^}]*)\}").expect("mobile actions rule");
+        let mobile_rule = compiled_regex(r"\.mail-mobile-actions\s*\{([^}]*)\}", "mobile actions rule");
         let mobile_body = mobile_rule
             .captures(media)
             .map(|capture| capture[1].to_string())
             .unwrap_or_default();
-        assert!(Regex::new(r"display:\s*flex").expect("flex regex").is_match(&mobile_body),
+        assert!(compiled_regex(r"display:\s*flex", "flex regex").is_match(&mobile_body),
             "the toolbar toggle group is rendered at phone width");
-        assert!(Regex::new(r"margin-inline-start:\s*auto").expect("margin regex").is_match(&mobile_body),
+        assert!(compiled_regex(r"margin-inline-start:\s*auto", "margin regex").is_match(&mobile_body),
             "the toggle is pinned to the trailing edge, outside the open drawer");
-        let sidebar_rule = Regex::new(r"\.mail-sidebar\s*\{([^}]*)\}").expect("sidebar rule");
+        let sidebar_rule = compiled_regex(r"\.mail-sidebar\s*\{([^}]*)\}", "sidebar rule");
         let sidebar_body = sidebar_rule
             .captures(media)
             .map(|capture| capture[1].to_string())
             .unwrap_or_default();
         assert!(
-            Regex::new(r"transform:\s*translateX\(-100%\)")
-                .expect("transform regex")
+            compiled_regex(r"transform:\s*translateX\(-100%\)", "transform regex")
                 .is_match(&sidebar_body),
             "the <aside> is still the only element translated off-canvas"
         );
         assert!(
-            !Regex::new(r"\.mail-drawer-toggle\s*\{([^}]*)\}").expect("toggle rule").is_match(media),
+            !compiled_regex(r"\.mail-drawer-toggle\s*\{([^}]*)\}", "toggle rule").is_match(media),
             "the toolbar toggle carries no off-canvas transform of its own"
         );
 
         let tokens = load("botui/ui/suite/css/identity-tokens.css");
-        let space2: usize = Regex::new(r"--id-space-2:\s*(\d+)px")
-            .expect("space2 regex")
+        let space2: usize = compiled_regex(r"--id-space-2:\s*(\d+)px", "space2 regex")
             .captures(&tokens)
             .and_then(|capture| capture[1].parse().ok())
             .unwrap_or(0);
-        let space3: usize = Regex::new(r"--id-space-3:\s*(\d+)px")
-            .expect("space3 regex")
+        let space3: usize = compiled_regex(r"--id-space-3:\s*(\d+)px", "space3 regex")
             .captures(&tokens)
             .and_then(|capture| capture[1].parse().ok())
             .unwrap_or(0);
@@ -225,9 +246,18 @@ mod tests {
     fn shipped_markup_owner_and_locale_contract() {
         let layout_source = load("botui/ui/suite/mail/mail-layout.js");
         let doc = parse_html(&layout_markup());
-        let sidebar = doc.find_id("mail-sidebar").expect("mail sidebar");
-        let toggle = doc.find_id("mail-drawer-toggle").expect("drawer toggle");
-        let toolbar = doc.find_class("mail-toolbar").expect("mail toolbar");
+        let Some(sidebar) = doc.find_id("mail-sidebar") else {
+            assert!(false, "mail sidebar");
+            return;
+        };
+        let Some(toggle) = doc.find_id("mail-drawer-toggle") else {
+            assert!(false, "drawer toggle");
+            return;
+        };
+        let Some(toolbar) = doc.find_class("mail-toolbar") else {
+            assert!(false, "mail toolbar");
+            return;
+        };
         assert!(doc.find_id("mail-sidebar").is_some() && doc.find_id("mail-drawer-toggle").is_some(),
             "the sidebar, toolbar and drawer toggle all render");
         assert!(!doc.contains(sidebar, toggle),
@@ -235,7 +265,11 @@ mod tests {
         assert!(doc.contains(toolbar, toggle),
             "the drawer toggle lives in the always-rendered toolbar");
         let toolbar_elements = &doc.nodes[toolbar].children;
-        let last = *toolbar_elements.last().expect("toolbar child");
+        let Some(last) = toolbar_elements.last() else {
+            assert!(false, "toolbar child");
+            return;
+        };
+        let last = *last;
         assert!(doc.has_class(last, "mail-mobile-actions"),
             "the toggle group trails the toolbar so it stays outside the open drawer");
         assert_eq!(doc.attr(toggle, "aria-controls").as_deref(), Some("mail-sidebar"),
@@ -246,14 +280,13 @@ mod tests {
         assert_eq!(doc.attr(toggle, "data-i18n-aria-label").as_deref(), Some("mail-rail-toggle"),
             "the toggle reuses the existing catalogue key (no new locale strings)");
         let locale = load("botlib/locales/en/email.ftl");
-        assert!(Regex::new(r"mail-rail-toggle\s*=\s*Show or hide the mailboxes")
-            .expect("locale regex").is_match(&locale),
+        assert!(compiled_regex(r"mail-rail-toggle\s*=\s*Show or hide the mailboxes", "locale regex").is_match(&locale),
             "the reused key resolves in English");
         assert_eq!(layout_source.matches(r#"id="mail-drawer-toggle""#).count(), 1,
             "exactly one drawer toggle is injected");
         let html = load("botui/ui/suite/mail/mail.html");
-        assert!(Regex::new(r"mail-layout\.js\?v=\d+").expect("layout script").is_match(&html)
-            && Regex::new(r"modules/12_mail_ui\.js\?v=\d+").expect("controller script").is_match(&html),
+        assert!(compiled_regex(r"mail-layout\.js\?v=\d+", "layout script").is_match(&html)
+            && compiled_regex(r"modules/12_mail_ui\.js\?v=\d+", "controller script").is_match(&html),
             "mail.html loads the layout and the drawer controller");
         let controller = load("botui/ui/suite/mail/modules/12_mail_ui.js");
         for marker in ["mail-drawer-toggle", "setDrawerInert", "aria-hidden", "is-rail-open", "inert"] {

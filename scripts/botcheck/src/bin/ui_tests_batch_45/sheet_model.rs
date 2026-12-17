@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use std::collections::BTreeMap;
 pub const SAVE_NOW: &str = "2026-12-16T12:00:00Z";
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -391,10 +392,10 @@ impl SheetApp {
             let inst = self
                 .instances
                 .get_mut(window_id)
-                .expect("window exists for rename");
+                .or_assert("window exists for rename");
             inst.name_input = new_name.to_string();
         }
-        let inst = self.instances.get(window_id).expect("window exists").clone();
+        let inst = self.instances.get(window_id).or_assert("window exists").clone();
         let id = inst.bound_id();
         let mut body = BTreeMap::new();
         body.insert("id".to_string(), id.clone());
@@ -409,7 +410,7 @@ impl SheetApp {
             let inst = self
                 .instances
                 .get_mut(window_id)
-                .expect("window exists for rename bind");
+                .or_assert("window exists for rename bind");
             if let Some(loaded) = inst.loaded_sheet.as_mut() {
                 loaded.name = new_name.to_string();
                 loaded.id = renamed_id.to_string();

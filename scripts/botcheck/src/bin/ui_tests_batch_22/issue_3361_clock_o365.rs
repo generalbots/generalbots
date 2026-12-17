@@ -70,7 +70,13 @@ fn clock_close_clears_interval_contract() {
     assert_eq!(booted.cleanups.len(), 1, "lifecycle registers cleanup");
     assert_eq!(booted.cleanups[0], "clock");
     assert_eq!(booted.errors, 0, "initial tick does not throw");
-    let interval_id = *booted.active.keys().next().expect("interval id");
+    let interval_id = match booted.active.keys().next() {
+        Some(id) => *id,
+        None => {
+            assert!(false, "interval id");
+            return;
+        }
+    };
 
     booted.close_window("clock");
     assert_eq!(booted.active.len(), 0, "closing leaves zero intervals");
@@ -86,7 +92,13 @@ fn clock_close_clears_interval_contract() {
 fn clock_widget_remove_clears_interval_contract() {
     let mut booted = ClockModel::boot();
     assert_eq!(booted.active.len(), 1, "widget starts one interval");
-    let interval_id = *booted.active.keys().next().expect("interval id");
+    let interval_id = match booted.active.keys().next() {
+        Some(id) => *id,
+        None => {
+            assert!(false, "interval id");
+            return;
+        }
+    };
     booted.widget_remove();
     assert_eq!(booted.active.len(), 0, "widget remove leaves zero intervals");
     assert_eq!(booted.cleared, vec![interval_id]);

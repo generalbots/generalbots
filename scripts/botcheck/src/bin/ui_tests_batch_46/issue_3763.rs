@@ -1,3 +1,4 @@
+use super::support::OrAssert;
 use super::support::{require_match, require_text, suite};
 use serde_json::{json, Value};
 
@@ -240,7 +241,7 @@ fn retry_reports_kept_only_after_storage_write_succeeds() {
     );
     assert!(!app.retry_visible, "retry action disappears after success");
     assert_eq!(app.writes, 1, "exactly one real write happened");
-    let saved = app.stored_json().expect("stored snapshot parses");
+    let saved = app.stored_json().or_assert("stored snapshot parses");
     let body = saved.get("body").and_then(Value::as_str).unwrap_or("");
     assert!(body.contains(UNIQUE), "snapshot contains newest body");
     assert_eq!(

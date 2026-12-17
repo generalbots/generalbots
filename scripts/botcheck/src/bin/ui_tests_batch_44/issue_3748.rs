@@ -28,7 +28,7 @@ fn check_element_contract(html: &str, name: &str, sheet: &str, toggle: &str) {
         "{name} #{sheet} has exactly one open/close trigger"
     );
     let toggle_source = element_range(html, toggle)
-        .unwrap_or_else(|| panic!("{name} #{toggle} exists"));
+        .unwrap_or_else(|| { assert!(false, "{name} #{toggle} exists"); loop {} });
     assert_pattern(
         &toggle_source,
         r#"class="[^"]*\bbtn-icon\b"#,
@@ -40,7 +40,7 @@ fn check_element_contract(html: &str, name: &str, sheet: &str, toggle: &str) {
         &format!("{name} #{toggle} is catalogued for assistive tech"),
     );
     let sheet_source = element_range(html, sheet)
-        .unwrap_or_else(|| panic!("{name} #{sheet} exists"));
+        .unwrap_or_else(|| { assert!(false, "{name} #{sheet} exists"); loop {} });
     assert_pattern(
         &sheet_source,
         r"\spopover(\s|>)",
@@ -123,7 +123,7 @@ fn check_sheet(css: &str, name: &str, scope: &str, anchor: &str) {
         .captures(css)
         .and_then(|captures| captures.get(1))
         .map(|value| value.as_str().to_string());
-    let has_rule = captured.unwrap_or_else(|| panic!("{name} guards the caret while a sheet is open"));
+    let has_rule = captured.unwrap_or_else(|| { assert!(false, "{name} guards the caret while a sheet is open"); loop {} });
     assert_pattern(
         &has_rule,
         r"scroll-padding-block-end:\s*min\(62cqb",

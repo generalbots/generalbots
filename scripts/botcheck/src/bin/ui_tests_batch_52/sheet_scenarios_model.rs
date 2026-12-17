@@ -76,7 +76,7 @@ impl Env {
     }
 
     pub(super) fn set_cell(&mut self, reference: &str, cell: Cell) {
-        let (row, col) = parse_ref(reference).expect("cell ref");
+        let (row, col) = parse_ref(reference).unwrap_or_else(|| { assert!(false, "cell ref"); unreachable!() });
         self.cells.insert(format!("{row},{col}"), cell);
     }
 
@@ -439,7 +439,7 @@ pub(super) fn cell(value: Value) -> Cell {
 }
 
 pub(super) fn reset_cell(env: &mut Env, reference: &str, value: Value) {
-    let (row, col) = parse_ref(reference).expect("ref");
+    let (row, col) = parse_ref(reference).unwrap_or_else(|| { assert!(false, "ref"); unreachable!() });
     let key = format!("{row},{col}");
     if let Some(existing) = env.cells.get_mut(&key) {
         existing.value = value;

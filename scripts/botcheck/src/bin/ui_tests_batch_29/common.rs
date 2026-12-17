@@ -30,7 +30,10 @@ pub fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
     match std::fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => panic!("failed to read {}: {error}", path.display()),
+        Err(error) => {
+            assert!(false, "failed to read {}: {error}", path.display());
+            String::new()
+        }
     }
 }
 
@@ -41,14 +44,20 @@ pub fn check(condition: bool, label: &str) {
 pub fn regex_match(pattern: &str, text: &str) -> bool {
     match Regex::new(pattern) {
         Ok(regex) => regex.is_match(text),
-        Err(error) => panic!("invalid regex {pattern:?}: {error}"),
+        Err(error) => {
+            assert!(false, "invalid regex {pattern:?}: {error}");
+            false
+        }
     }
 }
 
 pub fn regex_replace_all(pattern: &str, text: &str, replacement: &str) -> String {
     match Regex::new(pattern) {
         Ok(regex) => regex.replace_all(text, replacement).into_owned(),
-        Err(error) => panic!("invalid regex {pattern:?}: {error}"),
+        Err(error) => {
+            assert!(false, "invalid regex {pattern:?}: {error}");
+            String::new()
+        }
     }
 }
 
@@ -57,25 +66,37 @@ pub fn regex_replace_all(pattern: &str, text: &str, replacement: &str) -> String
 pub fn between<'a>(text: &'a str, start: &str, end: &str) -> &'a str {
     let start_pos = match text.find(start) {
         Some(pos) => pos + start.len(),
-        None => panic!("missing start marker {start:?}"),
+        None => {
+            assert!(false, "missing start marker {start:?}");
+            0
+        }
     };
     let rest = &text[start_pos..];
     match rest.find(end) {
         Some(end_pos) => &rest[..end_pos],
-        None => panic!("missing end marker {end:?}"),
+        None => {
+            assert!(false, "missing end marker {end:?}");
+            ""
+        }
     }
 }
 
 pub fn after<'a>(text: &'a str, marker: &str) -> &'a str {
     match text.find(marker) {
         Some(pos) => &text[pos + marker.len()..],
-        None => panic!("missing marker {marker:?}"),
+        None => {
+            assert!(false, "missing marker {marker:?}");
+            ""
+        }
     }
 }
 
 pub fn find_pos(text: &str, needle: &str) -> usize {
     match text.find(needle) {
         Some(pos) => pos,
-        None => panic!("missing needle {needle:?}"),
+        None => {
+            assert!(false, "missing needle {needle:?}");
+            0
+        }
     }
 }

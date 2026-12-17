@@ -11,7 +11,7 @@ fn open_media(hub: &mut SlidesHub, id: &str) {
 fn last_body(hub: &SlidesHub, path: &str) -> Value {
     hub.last_call(path)
         .map(|call| call.body.clone())
-        .unwrap_or_else(|| panic!("no request posted to {path}"))
+        .unwrap_or_else(|| { assert!(false, "no request posted to {path}"); unreachable!() })
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn slides_insert_media_cases() {
     assert_eq!(hub.source_keys_selected(), "", "image src leaked into video form");
     hub.type_field("url", "https://qa.invalid/clip.mp4");
     let options = hub.option_values_selected();
-    hub.place_by_id("media-video", &options).expect("video place");
+    hub.place_by_id("media-video", &options).unwrap_or_else(|error| { assert!(false, "video place: {error:?}"); unreachable!() });
     let media = last_body(&hub, "/api/slides/media");
     assert_eq!(media["presentation_id"], "<deck>");
     assert_eq!(media["slide_index"], 0);
@@ -132,7 +132,7 @@ fn slides_insert_media_cases() {
     assert!(hub.calls_to("/api/slides/element/add").is_empty());
     let mut image_options = option_map(Some("https://qa.invalid/P.png"));
     image_options.insert("fit".to_string(), "contain".to_string());
-    hub.place_by_id("media-image", &image_options).expect("image place");
+    hub.place_by_id("media-image", &image_options).unwrap_or_else(|error| { assert!(false, "image place: {error:?}"); unreachable!() });
     let add = last_body(&hub, "/api/slides/element/add");
     assert_eq!(add["element_type"], "image");
     assert_eq!(add["src"], "https://qa.invalid/P.png");
@@ -181,7 +181,7 @@ fn slides_insert_media_cases() {
     hub.type_field("url", "https://qa.invalid/Z.png");
     hub.set_deck("<deck2>");
     let options = hub.option_values_selected();
-    hub.place_by_id("media-image", &options).expect("image place");
+    hub.place_by_id("media-image", &options).unwrap_or_else(|error| { assert!(false, "image place: {error:?}"); unreachable!() });
     let add = last_body(&hub, "/api/slides/element/add");
     assert_eq!(add["presentation_id"], "<deck2>", "payload used cached deck id");
     hub.close();
@@ -218,7 +218,7 @@ fn slides_insert_media_cases() {
         let mut hub = SlidesHub::new();
         let src = format!("https://qa.invalid/clip.{extension}?v=1");
         hub.place_by_id("media-video", &option_map(Some(&src)))
-            .expect("container place");
+            .unwrap_or_else(|error| { assert!(false, "container place: {error:?}"); unreachable!() });
         let media = last_body(&hub, "/api/slides/media");
         assert_eq!(media["media"]["media_type"], "video");
         assert_eq!(media["media"]["src"], src);

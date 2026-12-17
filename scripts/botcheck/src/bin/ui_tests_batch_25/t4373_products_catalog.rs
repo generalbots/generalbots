@@ -10,7 +10,10 @@ const LOCALES: [&str; 10] = [
 fn position(source: &str, needle: &str, context: &str) -> usize {
     match source.find(needle) {
         Some(index) => index,
-        None => panic!("{context} lost {needle:?}"),
+        None => {
+            assert!(false, "{context} lost {needle:?}");
+            0
+        }
     }
 }
 
@@ -19,7 +22,10 @@ fn block<'a>(source: &'a str, start: &str, end: &str, context: &str) -> &'a str 
     let rest = &source[from..];
     let until = match rest.find(end) {
         Some(index) => index,
-        None => panic!("{context} lost {end:?}"),
+        None => {
+            assert!(false, "{context} lost {end:?}");
+            0
+        }
     };
     &rest[..until]
 }

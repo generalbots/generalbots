@@ -131,7 +131,7 @@ fn async_confirm_marks_busy_blocks_duplicates_and_resolves_values() {
     assert!(dialog.settled);
     assert!(!dialog.visible);
     let Some(Some(result)) = &dialog.result else {
-        panic!("expected confirmed result");
+        { assert!(false, "expected confirmed result"); loop {} }
     };
     assert!(result.confirmed);
     assert_eq!(result.values.get("name").map(String::as_str), Some("Draft"));
@@ -170,7 +170,7 @@ fn validation_is_announced_next_to_the_field_and_blocks_on_confirm() {
     assert!(dialog.start_confirm(values.clone(), true));
     assert_eq!(dialog.confirm_calls, 1);
     let Some(Some(result)) = &dialog.result else {
-        panic!("expected result");
+        { assert!(false, "expected result"); loop {} }
     };
     assert_eq!(
         result.values.get("url").map(String::as_str),
