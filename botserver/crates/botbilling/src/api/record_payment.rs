@@ -1,4 +1,5 @@
 use super::*;
+use crate::invoice_money::{calculate_invoice, InvoiceLineNumbers};
 use diesel::OptionalExtension;
 
 pub async fn record_payment(
@@ -7,117 +8,73 @@ pub async fn record_payment(
     Json(req): Json<RecordPaymentRequest>,
 ) -> Result<Json<BillingPayment>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
-
-    // #3081 — a payment is recorded inside the caller's branch; the invoice it
-    // settles must belong to that same branch.
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
-    // The column is named org_id but its constraint is
-    // `FOREIGN KEY (org_id) REFERENCES branches(id)`; writing the
-    // organizations id here fails with a FK violation.
-    let (_org, bot_id) = scope_for_branch(&mut conn, branch_id);
-    let org_id = branch_id;
-    let id = Uuid::new_v4();
-    let now = Utc::now();
-
-    // #3199 — resolve the invoice before inserting anything. A bad or foreign
-    // `invoice_id` must answer 404 while the table is still untouched; the
-    // handler used to insert the payment first and leave an orphan row behind.
-    let invoice: Option<BillingInvoice> = match req.invoice_id {
-        Some(invoice_id) => Some(
-            billing_invoices::table
-                .filter(billing_invoices::id.eq(invoice_id))
-                .filter(billing_invoices::branch_id.eq(branch_id))
-                .first(&mut conn)
-                .map_err(|_| (StatusCode::NOT_FOUND, "Invoice not found".to_string()))?,
-        ),
-        None => None,
-    };
-
-    // A browser return and a webhook can submit the same external payment
-    // reference; return the existing record instead of posting it twice.
-    if let Some(reference) = req
-        .payment_reference
-        .as_deref()
-        .map(str::trim)
-        .filter(|reference| !reference.is_empty())
-    {
-        let existing: Option<BillingPayment> = billing_payments::table
-            .filter(billing_payments::branch_id.eq(branch_id))
-            .filter(billing_payments::payment_reference.eq(Some(reference.to_string())))
-            .first::<BillingPayment>(&mut conn)
-            .optional()
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
-        if let Some(existing) = existing {
-            return Ok(Json(existing));
-        }
-    }
-
-    let payment_number = generate_payment_number(&mut conn, branch_id);
-    let payment_currency = invoice
-        .as_ref()
-        .map(|found| found.currency.clone())
-        .unwrap_or_else(|| "USD".to_string());
-
-    let payment = BillingPayment {
-        id,
-        org_id,
-        bot_id,
-        branch_id,
-        invoice_id: req.invoice_id,
-        amount: bd(req.amount),
-        currency: payment_currency,
-        payment_method: req.payment_method.clone().unwrap_or_else(|| "other".to_string()),
-        status: "completed".to_string(),
-        paid_at: now,
-        created_at: now,
-        payment_number,
-        payment_reference: req.payment_reference.clone(),
-        payer_name: req.payer_name.clone(),
-        payer_email: req.payer_email.clone(),
-        notes: req.notes.clone(),
-        refunded_at: None,
-        refund_amount: None,
-    };
-
-    diesel::insert_into(billing_payments::table)
-        .values(&payment)
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert error: {e}")))?;
-
-    if let (Some(invoice_id), Some(invoice)) = (req.invoice_id, invoice) {
-        let new_paid = &invoice.amount_paid + bd(req.amount);
-        let total_val = invoice.total.clone();
-        let new_due = &total_val - &new_paid;
-
-        let new_status = if bd_to_f64(&new_due) <= 0.0 {
-            "paid"
-        } else if bd_to_f64(&new_paid) > 0.0 {
-            "partial"
-        } else {
-            invoice.status.as_str()
-        };
-
-        let paid_at = if new_status == "paid" { Some(now) } else { invoice.paid_at };
-
-        diesel::update(
-            billing_invoices::table
-                .filter(billing_invoices::id.eq(invoice_id))
-                .filter(billing_invoices::branch_id.eq(branch_id)),
+        tracing::error!("billing payment pool error: {e}");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "The payment could not be processed".to_string(),
         )
-        .set((
-            billing_invoices::amount_paid.eq(new_paid),
-            billing_invoices::amount_due.eq(new_due),
-            billing_invoices::status.eq(new_status),
-            billing_invoices::paid_at.eq(paid_at),
-            billing_invoices::updated_at.eq(now),
-        ))
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    }
-
+    })?;
+    let context = crate::payment_posting::resolve_posting_context(
+        &headers,
+        &mut conn,
+        &state.pool,
+        &state.get_default_bot,
+    )
+    .map_err(|error| error.into_http())?;
+    let payment = conn
+        .transaction::<BillingPayment, crate::payment_posting::PostingError, _>(|tx| {
+            let payment = crate::payment_posting::record_manual_payment(tx, &context, &req)?;
+            // #4390 — every confirmed manual receipt gets an append-only trace
+            // linked to its org/branch/payment/invoice in the same transaction.
+            // The operation id derives from the payment id, so a retry cannot
+            // append a second event.
+            let trace_metadata = serde_json::json!({
+                "payment_number": payment.payment_number,
+                "method": payment.payment_method,
+                "has_reference": payment.payment_reference.is_some(),
+            });
+            let operation_id = format!("manual-payment:{}", payment.id);
+            crate::receipt_trace::ensure_schema(tx)?;
+            crate::receipt_trace::append_trace(
+                tx,
+                &crate::receipt_trace::ReceiptTraceInput {
+                    id: Uuid::new_v4(),
+                    org_id: payment.org_id,
+                    branch_id: payment.branch_id,
+                    bot_id: Some(payment.bot_id),
+                    operation_id: &operation_id,
+                    event_type: "receipt.recorded",
+                    actor: context.actor.as_str(),
+                    source: "manual_payment",
+                    reason: req.notes.as_deref().or(Some("Manual payment recorded")),
+                    receipt_id: payment.id,
+                    payment_id: Some(payment.id),
+                    invoice_id: payment.invoice_id,
+                    source_transaction_id: None,
+                    import_run_id: None,
+                    consent_connection_id: None,
+                    account_masked: None,
+                    reviewer_id: Some(context.actor.as_str()),
+                    reviewer_decision: Some("recorded"),
+                    reviewed_at: Some(payment.created_at),
+                    amount: &payment.amount,
+                    currency: payment.currency.as_str(),
+                    before_amount: None,
+                    after_amount: None,
+                    booking_date: None,
+                    payment_date: Some(payment.paid_at.date_naive()),
+                    invoice_date: None,
+                    reversal_of_payment_id: None,
+                    erp_entry_id: None,
+                    erp_account_code: None,
+                    erp_journal_id: None,
+                    erp_posting_path: None,
+                    metadata: &trace_metadata,
+                },
+            )?;
+            Ok(payment)
+        })
+        .map_err(|error| error.into_http())?;
     Ok(Json(payment))
 }
 pub async fn list_payments(
@@ -175,6 +132,86 @@ pub async fn get_payment(
 
     Ok(Json(payment))
 }
+pub async fn get_payment_trace(
+    State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let mut conn = state.pool.get().map_err(|e| {
+        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
+    })?;
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
+    let payment: BillingPayment = billing_payments::table
+        .filter(billing_payments::id.eq(id))
+        .filter(billing_payments::branch_id.eq(branch_id))
+        .first(&mut conn)
+        .map_err(|_| (StatusCode::NOT_FOUND, "Payment not found".to_string()))?;
+    let traces = crate::receipt_trace::load_trace_for_payment(&mut conn, branch_id, id)
+        .map_err(|error| {
+            tracing::error!("payment trace query failed: {error}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "The payment trace could not be loaded".to_string(),
+            )
+        })?;
+    let trace_json: Vec<serde_json::Value> = traces
+        .into_iter()
+        .map(|row| {
+            serde_json::json!({
+                "id": row.id,
+                "operation_id": row.operation_id,
+                "event_type": row.event_type,
+                "actor": row.actor,
+                "event_time": row.event_time,
+                "source": row.source,
+                "reason": row.reason,
+                "receipt_id": row.receipt_id,
+                "payment_id": row.payment_id,
+                "invoice_id": row.invoice_id,
+                "source_transaction_id": row.source_transaction_id,
+                "currency": row.currency,
+                "amount": row.amount.to_string(),
+                "before_amount": row.before_amount.as_ref().map(|value| value.to_string()),
+                "after_amount": row.after_amount.as_ref().map(|value| value.to_string()),
+                "reversal_of_payment_id": row.reversal_of_payment_id,
+                "erp_entry_id": row.erp_entry_id,
+                "erp_projection": if row.erp_entry_id.is_some() { "posted" } else { "unposted_unmapped" },
+            })
+        })
+        .collect();
+    let status = payment.status.trim().to_ascii_lowercase();
+    let received = if matches!(status.as_str(), "completed" | "paid" | "refunded" | "reversed") {
+        payment.amount.clone()
+    } else {
+        bd(0.0)
+    };
+    let reversed = if payment.refunded_at.is_some() || matches!(status.as_str(), "refunded" | "reversed") {
+        payment.refund_amount.clone().unwrap_or_else(|| payment.amount.clone())
+    } else {
+        bd(0.0)
+    };
+    let applied = &received - &reversed;
+    let currency = payment.currency.clone();
+    Ok(Json(serde_json::json!({
+        "payment": payment,
+        "trace": trace_json,
+        "amounts": {
+            "received": received.to_string(),
+            "applied": applied.to_string(),
+            "reversed": reversed.to_string(),
+            "currency": currency,
+        },
+        "states": [
+            "received",
+            "applied",
+            "outstanding",
+            "unresolved",
+            "reversed",
+        ],
+        "erp_projection": "unposted_unmapped",
+    })))
+}
 pub async fn create_quote(
     State(state): State<Arc<BillingApiState>>,
     headers: HeaderMap,
@@ -206,21 +243,36 @@ pub async fn create_quote(
         .and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok())
         .unwrap_or_else(|| issue_date + chrono::Duration::days(30));
 
-    let tax_rate = bd(req.tax_rate.unwrap_or(0.0));
-    let discount_percent = bd(req.discount_percent.unwrap_or(0.0));
-
-    let mut subtotal = bd(0.0);
-    let items = req.items.unwrap_or_else(Vec::new);
-    for item in &items {
-        let item_amount = item.quantity * item.unit_price;
-        let item_discount = item_amount * item.discount_percent.unwrap_or(0.0) / 100.0;
-        subtotal += bd(item_amount - item_discount);
+    let currency = req
+        .currency
+        .as_deref()
+        .unwrap_or("USD")
+        .trim()
+        .to_uppercase();
+    if currency.is_empty() || currency.chars().count() != 3 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "currency must be a 3-letter code".to_string(),
+        ));
     }
-
-    let discount_amount = &subtotal * &discount_percent / bd(100.0);
-    let taxable = &subtotal - &discount_amount;
-    let tax_amount = &taxable * &tax_rate / bd(100.0);
-    let total = &taxable + &tax_amount;
+    let items = req.items.as_deref().unwrap_or(&[]);
+    let line_inputs: Vec<InvoiceLineNumbers> = items
+        .iter()
+        .map(|item| InvoiceLineNumbers {
+            quantity: &item.quantity,
+            unit_price: &item.unit_price,
+            discount_percent: item.discount_percent.as_ref(),
+            tax_rate: item.tax_rate.as_ref(),
+        })
+        .collect();
+    let calculated = calculate_invoice(
+        &currency,
+        req.tax_rate.as_ref(),
+        req.discount_percent.as_ref(),
+        &line_inputs,
+    )
+    .map_err(|message| (StatusCode::BAD_REQUEST, message))?;
+    let totals = &calculated.totals;
 
     let quote = BillingQuote {
         id,
@@ -230,8 +282,8 @@ pub async fn create_quote(
         quote_number,
         customer_name: req.customer_name.clone().unwrap_or_else(String::new),
         customer_email: req.customer_email.clone(),
-        total,
-        currency: req.currency.clone().unwrap_or_else(|| "USD".to_string()),
+        total: totals.total.clone(),
+        currency: calculated.currency.clone(),
         status: "draft".to_string(),
         valid_until,
         notes: req.notes.clone(),
@@ -240,11 +292,11 @@ pub async fn create_quote(
         customer_id: req.customer_id,
         customer_address: req.customer_address.clone(),
         issue_date,
-        subtotal,
-        tax_rate,
-        tax_amount,
-        discount_percent,
-        discount_amount,
+        subtotal: totals.subtotal.clone(),
+        tax_rate: totals.tax_rate.clone(),
+        tax_amount: totals.tax_amount.clone(),
+        discount_percent: totals.discount_percent.clone(),
+        discount_amount: totals.discount_amount.clone(),
         terms: req.terms.clone(),
         accepted_at: None,
         rejected_at: None,
@@ -257,21 +309,17 @@ pub async fn create_quote(
         .execute(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert error: {e}")))?;
 
-    for (idx, item) in items.iter().enumerate() {
-        let item_amount = item.quantity * item.unit_price;
-        let item_discount = item_amount * item.discount_percent.unwrap_or(0.0) / 100.0;
-        let final_amount = item_amount - item_discount;
-
+    for (idx, (item, line)) in items.iter().zip(calculated.lines.iter()).enumerate() {
         let quote_item = BillingQuoteItem {
             id: Uuid::new_v4(),
             quote_id: id,
             product_id: item.product_id,
             description: item.description.clone(),
-            quantity: bd(item.quantity),
-            unit_price: bd(item.unit_price),
-            discount_percent: bd(item.discount_percent.unwrap_or(0.0)),
-            tax_rate: bd(item.tax_rate.unwrap_or(0.0)),
-            amount: bd(final_amount),
+            quantity: line.quantity.clone(),
+            unit_price: line.unit_price.clone(),
+            discount_percent: line.discount_percent.clone(),
+            tax_rate: line.tax_rate.clone(),
+            amount: line.amount.clone(),
             sort_order: idx as i32,
             created_at: now,
         };

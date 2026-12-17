@@ -6,6 +6,8 @@ license = "MIT"
 
 [dependencies]
 axum = { workspace = true }
+bigdecimal = { workspace = true }
+botbilling = { workspace = true }
 botcore = { workspace = true }
 botsecurity-core = { workspace = true }
 chrono = { workspace = true, features = ["serde", "clock"] }

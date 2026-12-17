@@ -1,10 +1,11 @@
 use super::*;
-use botsecurity_core::error_sanitizer::log_and_sanitize_tuple;
-
-/// #2753 — log the cause server-side, hand the caller only the generic body.
-fn internal_error(e: impl std::fmt::Display, context: &str) -> (StatusCode, String) {
-    log_and_sanitize_tuple(&e, context, StatusCode::INTERNAL_SERVER_ERROR)
-}
+use crate::api::invoice_writer::{
+    allocate_invoice_number, invoice_request_fingerprint, load_invoice_operation,
+    lock_branch_for_write, validate_invoice_references,
+};
+use crate::invoice_money::{
+    calculate_invoice, canonical_percent, recalculate_invoice_totals, InvoiceLineNumbers,
+};
 
 pub async fn create_invoice(
     State(state): State<Arc<BillingApiState>>,
@@ -50,14 +51,14 @@ pub async fn create_invoice(
         .unwrap_or("USD")
         .trim()
         .to_uppercase();
-    if currency.is_empty() || currency.chars().count() > 3 {
+    if currency.is_empty() || currency.chars().count() != 3 {
         return Err((
             StatusCode::BAD_REQUEST,
             "currency must be a 3-letter code".to_string(),
         ));
     }
 
-    let items = req.items.unwrap_or_default();
+    let items = req.items.as_deref().unwrap_or(&[]);
     if items.is_empty() {
         return Err((
             StatusCode::BAD_REQUEST,
@@ -78,19 +79,45 @@ pub async fn create_invoice(
                 "Line item descriptions must be at most 500 characters".to_string(),
             ));
         }
-        if !item.quantity.is_finite()
-            || item.quantity <= 0.0
-            || !item.unit_price.is_finite()
-            || item.unit_price < 0.0
-        {
-            return Err((
-                StatusCode::BAD_REQUEST,
-                "Line item quantity and price must be valid numbers".to_string(),
-            ));
-        }
     }
 
-    let invoice_number = generate_invoice_number(&mut conn, branch_id);
+    validate_invoice_references(&mut conn, branch_id, req.customer_id, items)?;
+
+    let operation_id = req
+        .operation_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
+    if operation_id.chars().count() > 200 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "operation_id must be at most 200 characters".to_string(),
+        ));
+    }
+    let actor = crate::scope::email_from_jwt(&headers)
+        .or_else(|| crate::scope::email_from_session(&headers))
+        .map(|email| email.chars().take(160).collect::<String>())
+        .unwrap_or_else(|| "local-user".to_string());
+
+    let line_inputs: Vec<InvoiceLineNumbers> = items
+        .iter()
+        .map(|item| InvoiceLineNumbers {
+            quantity: &item.quantity,
+            unit_price: &item.unit_price,
+            discount_percent: item.discount_percent.as_ref(),
+            tax_rate: item.tax_rate.as_ref(),
+        })
+        .collect();
+    let calculated = calculate_invoice(
+        &currency,
+        req.tax_rate.as_ref(),
+        req.discount_percent.as_ref(),
+        &line_inputs,
+    )
+    .map_err(|message| (StatusCode::BAD_REQUEST, message))?;
+    let fingerprint = invoice_request_fingerprint(&req, &calculated.currency, &calculated, items);
 
     let issue_date = req
         .issue_date
@@ -102,32 +129,18 @@ pub async fn create_invoice(
         .and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok())
         .unwrap_or_else(|| issue_date + chrono::Duration::days(30));
 
-    let tax_rate = bd(req.tax_rate.unwrap_or(0.0));
-    let discount_percent = bd(req.discount_percent.unwrap_or(0.0));
-
-    let mut subtotal = bd(0.0);
-    for item in &items {
-        let item_amount = item.quantity * item.unit_price;
-        let item_discount = item_amount * item.discount_percent.unwrap_or(0.0) / 100.0;
-        subtotal += bd(item_amount - item_discount);
-    }
-
-    let discount_amount = &subtotal * &discount_percent / bd(100.0);
-    let taxable = &subtotal - &discount_amount;
-    let tax_amount = &taxable * &tax_rate / bd(100.0);
-    let total = &taxable + &tax_amount;
-
+    let totals = &calculated.totals;
     let invoice = BillingInvoice {
         id,
         org_id,
         bot_id,
         branch_id,
-        invoice_number,
+        invoice_number: String::new(),
         customer_name,
         customer_email: req.customer_email.clone(),
         status: "draft".to_string(),
-        total: total.clone(),
-        currency,
+        total: totals.total.clone(),
+        currency: calculated.currency.clone(),
         due_date,
         paid_at: None,
         notes: req.notes.clone(),
@@ -136,13 +149,13 @@ pub async fn create_invoice(
         customer_id: req.customer_id,
         customer_address: req.customer_address.clone(),
         issue_date,
-        subtotal: subtotal.clone(),
-        tax_rate,
-        tax_amount,
-        discount_percent,
-        discount_amount,
-        amount_paid: bd(0.0),
-        amount_due: total,
+        subtotal: totals.subtotal.clone(),
+        tax_rate: totals.tax_rate.clone(),
+        tax_amount: totals.tax_amount.clone(),
+        discount_percent: totals.discount_percent.clone(),
+        discount_amount: totals.discount_amount.clone(),
+        amount_paid: totals.amount_paid.clone(),
+        amount_due: totals.amount_due.clone(),
         terms: req.terms.clone(),
         footer: None,
         sent_at: None,
@@ -150,114 +163,73 @@ pub async fn create_invoice(
     };
 
     let mut prepared_items = Vec::with_capacity(items.len());
-    for (idx, item) in items.iter().enumerate() {
-        let item_amount = item.quantity * item.unit_price;
-        let item_discount = item_amount * item.discount_percent.unwrap_or(0.0) / 100.0;
-        let final_amount = item_amount - item_discount;
-
+    for (idx, (item, line)) in items.iter().zip(calculated.lines.iter()).enumerate() {
         prepared_items.push(BillingInvoiceItem {
             id: Uuid::new_v4(),
             invoice_id: id,
             product_id: item.product_id,
             description: item.description.trim().to_string(),
-            quantity: bd(item.quantity),
-            unit_price: bd(item.unit_price),
-            discount_percent: bd(item.discount_percent.unwrap_or(0.0)),
-            tax_rate: bd(item.tax_rate.unwrap_or(0.0)),
-            amount: bd(final_amount),
+            quantity: line.quantity.clone(),
+            unit_price: line.unit_price.clone(),
+            discount_percent: line.discount_percent.clone(),
+            tax_rate: line.tax_rate.clone(),
+            amount: line.amount.clone(),
             sort_order: idx as i32,
             created_at: now,
         });
     }
 
-    let created = conn
-        .transaction::<BillingInvoice, diesel::result::Error, _>(|conn| {
-            diesel::insert_into(billing_invoices::table)
-                .values(&invoice)
-                .execute(conn)?;
-            for inv_item in &prepared_items {
-                diesel::insert_into(billing_invoice_items::table)
-                    .values(inv_item)
-                    .execute(conn)?;
+    let mut operation_conflict = false;
+    let tx_result = conn.transaction::<BillingInvoice, diesel::result::Error, _>(|conn| {
+        lock_branch_for_write(conn, branch_id)?;
+        if let Some(stored) = load_invoice_operation(conn, branch_id, &operation_id)? {
+            if stored.request_fingerprint != fingerprint {
+                operation_conflict = true;
+                return Err(diesel::result::Error::RollbackTransaction);
             }
-            Ok(invoice.clone())
-        })
-        .map_err(|e| internal_error(e, "botbilling::create_invoice::insert"))?;
+            return billing_invoices::table
+                .filter(billing_invoices::id.eq(stored.invoice_id))
+                .filter(billing_invoices::branch_id.eq(branch_id))
+                .first::<BillingInvoice>(conn);
+        }
+        let mut created_invoice = invoice;
+        created_invoice.invoice_number = allocate_invoice_number(conn, branch_id)?;
+        diesel::insert_into(billing_invoices::table)
+            .values(&created_invoice)
+            .execute(conn)?;
+        for inv_item in &prepared_items {
+            diesel::insert_into(billing_invoice_items::table)
+                .values(inv_item)
+                .execute(conn)?;
+        }
+        diesel::sql_query(
+            "INSERT INTO billing_invoice_operations \
+             (branch_id, operation_id, invoice_id, request_fingerprint, actor, created_at) \
+             VALUES ($1, $2, $3, $4, $5, $6)",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(branch_id)
+        .bind::<diesel::sql_types::Text, _>(&operation_id)
+        .bind::<diesel::sql_types::Uuid, _>(created_invoice.id)
+        .bind::<diesel::sql_types::Text, _>(&fingerprint)
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(Some(actor.as_str()))
+        .bind::<diesel::sql_types::Timestamptz, _>(now)
+        .execute(conn)?;
+        Ok(created_invoice)
+    });
+    let created = match tx_result {
+        Ok(invoice) => invoice,
+        Err(_) if operation_conflict => {
+            return Err((
+                StatusCode::CONFLICT,
+                "operation_id was already used with different invoice data".to_string(),
+            ));
+        }
+        Err(e) => return Err(internal_error(e, "botbilling::create_invoice::insert")),
+    };
 
     Ok(Json(created))
 }
-pub async fn list_invoices(
-    State(state): State<Arc<BillingApiState>>,
-    headers: HeaderMap,
-    Query(query): Query<ListQuery>,
-) -> Result<Json<Vec<BillingInvoice>>, (StatusCode, String)> {
-    let mut conn = state.pool.get().map_err(|e| internal_error(e, "botbilling::api::pool"))?;
 
-    // #3077 — list the caller's own branch (same rule as the UI fragments).
-    let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.pool)
-        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
-    let limit = query.limit.unwrap_or(50);
-    let offset = query.offset.unwrap_or(0);
-
-    let mut q = billing_invoices::table
-        .filter(billing_invoices::branch_id.eq(branch_id))
-        .into_boxed();
-
-    if let Some(status) = query.status {
-        if status != "all" {
-            q = q.filter(billing_invoices::status.eq(status));
-        }
-    }
-
-    if let Some(customer_id) = query.customer_id {
-        q = q.filter(billing_invoices::customer_id.eq(customer_id));
-    }
-
-    if let Some(search) = query.search {
-        let pattern = format!("%{search}%");
-        q = q.filter(
-            billing_invoices::invoice_number
-                .ilike(pattern.clone())
-                .or(billing_invoices::customer_name.ilike(pattern)),
-        );
-    }
-
-    let invoices: Vec<BillingInvoice> = q
-        .order(billing_invoices::created_at.desc())
-        .limit(limit)
-        .offset(offset)
-        .load(&mut conn)
-        .map_err(|e| internal_error(e, "botbilling::invoices::query"))?;
-
-    Ok(Json(invoices))
-}
-pub async fn get_invoice(
-    State(state): State<Arc<BillingApiState>>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-) -> Result<Json<InvoiceWithItems>, (StatusCode, String)> {
-    let mut conn = state.pool.get().map_err(|e| internal_error(e, "botbilling::api::pool"))?;
-
-    // #2667/#3081 — scope every by-id lookup to the caller's verified branch
-    // (the default bot's branch was the process-wide fallback, which let a
-    // second tenant read the first tenant's invoice by id).
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
-
-    let invoice: BillingInvoice = billing_invoices::table
-        .filter(billing_invoices::id.eq(id))
-        .filter(billing_invoices::branch_id.eq(branch_id))
-        .first(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Invoice not found".to_string()))?;
-
-    let items: Vec<BillingInvoiceItem> = billing_invoice_items::table
-        .filter(billing_invoice_items::invoice_id.eq(id))
-        .order(billing_invoice_items::sort_order.asc())
-        .load(&mut conn)
-        .map_err(|e| internal_error(e, "botbilling::invoices::query"))?;
-
-    Ok(Json(InvoiceWithItems { invoice, items }))
-}
 pub async fn update_invoice(
     State(state): State<Arc<BillingApiState>>,
     headers: HeaderMap,
@@ -302,23 +274,34 @@ pub async fn update_invoice(
         invoice.due_date = NaiveDate::parse_from_str(&due_date, "%Y-%m-%d")
             .map_err(|_| (StatusCode::BAD_REQUEST, "due_date must be YYYY-MM-DD".to_string()))?;
     }
-    if let Some(tax_rate) = req.tax_rate {
-        invoice.tax_rate = bd(tax_rate);
+    if let Some(tax_rate) = req.tax_rate.as_ref() {
+        let (canonical, _) = canonical_percent(Some(tax_rate), "tax_rate")
+            .map_err(|message| (StatusCode::BAD_REQUEST, message))?;
+        invoice.tax_rate = canonical;
     }
-    if let Some(discount_percent) = req.discount_percent {
-        invoice.discount_percent = bd(discount_percent);
+    if let Some(discount_percent) = req.discount_percent.as_ref() {
+        let (canonical, _) = canonical_percent(Some(discount_percent), "discount_percent")
+            .map_err(|message| (StatusCode::BAD_REQUEST, message))?;
+        invoice.discount_percent = canonical;
     }
 
     // A rate change must not leave `tax_amount`/`total`/`amount_due`
-    // describing the previous rates; recompute the same way `create_invoice` does.
-    let discount_amount = &invoice.subtotal * &invoice.discount_percent / bd(100.0);
-    let taxable = &invoice.subtotal - &discount_amount;
-    let tax_amount = &taxable * &invoice.tax_rate / bd(100.0);
-    let total = &taxable + &tax_amount;
-    invoice.discount_amount = discount_amount;
-    invoice.tax_amount = tax_amount;
-    invoice.amount_due = &total - &invoice.amount_paid;
-    invoice.total = total;
+    // describing the previous rates; recompute with the shared exact
+    // calculation used by `create_invoice`.
+    let totals = recalculate_invoice_totals(
+        &invoice.currency,
+        &invoice.subtotal,
+        &invoice.discount_percent,
+        &invoice.tax_rate,
+        &invoice.amount_paid,
+    )
+    .map_err(|message| (StatusCode::BAD_REQUEST, message))?;
+    invoice.tax_rate = totals.tax_rate;
+    invoice.discount_percent = totals.discount_percent;
+    invoice.discount_amount = totals.discount_amount;
+    invoice.tax_amount = totals.tax_amount;
+    invoice.amount_due = totals.amount_due;
+    invoice.total = totals.total;
     invoice.updated_at = now;
 
     diesel::update(
@@ -331,112 +314,4 @@ pub async fn update_invoice(
     .map_err(|e| internal_error(e, "botbilling::invoices::update"))?;
 
     Ok(Json(invoice))
-}
-pub async fn send_invoice(
-    State(state): State<Arc<BillingApiState>>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-) -> Result<Json<BillingInvoice>, (StatusCode, String)> {
-    let mut conn = state.pool.get().map_err(|e| internal_error(e, "botbilling::api::pool"))?;
-
-    // #2667/#3081 — scope every by-id write to the caller's verified branch.
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
-
-    let now = Utc::now();
-
-    diesel::update(billing_invoices::table.filter(billing_invoices::id.eq(id)).filter(billing_invoices::branch_id.eq(branch_id)))
-        .set((
-            billing_invoices::status.eq("sent"),
-            billing_invoices::sent_at.eq(Some(now)),
-            billing_invoices::updated_at.eq(now),
-        ))
-        .execute(&mut conn)
-        .map_err(|e| internal_error(e, "botbilling::invoices::update"))?;
-
-    let invoice: BillingInvoice = billing_invoices::table
-        .filter(billing_invoices::id.eq(id))
-        .filter(billing_invoices::branch_id.eq(branch_id))
-        .first(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Invoice not found".to_string()))?;
-
-    Ok(Json(invoice))
-}
-pub async fn void_invoice(
-    State(state): State<Arc<BillingApiState>>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-) -> Result<Json<BillingInvoice>, (StatusCode, String)> {
-    let mut conn = state.pool.get().map_err(|e| internal_error(e, "botbilling::api::pool"))?;
-
-    // #2667/#3081 — scope every by-id write to the caller's verified branch.
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
-
-    let now = Utc::now();
-
-    diesel::update(billing_invoices::table.filter(billing_invoices::id.eq(id)).filter(billing_invoices::branch_id.eq(branch_id)))
-        .set((
-            billing_invoices::status.eq("voided"),
-            billing_invoices::voided_at.eq(Some(now)),
-            billing_invoices::updated_at.eq(now),
-        ))
-        .execute(&mut conn)
-        .map_err(|e| internal_error(e, "botbilling::invoices::update"))?;
-
-    let invoice: BillingInvoice = billing_invoices::table
-        .filter(billing_invoices::id.eq(id))
-        .filter(billing_invoices::branch_id.eq(branch_id))
-        .first(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Invoice not found".to_string()))?;
-
-    Ok(Json(invoice))
-}
-pub async fn delete_invoice(
-    State(state): State<Arc<BillingApiState>>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-) -> Result<StatusCode, (StatusCode, String)> {
-    let mut conn = state.pool.get().map_err(|e| internal_error(e, "botbilling::api::pool"))?;
-
-    // #2667/#3081 — delete must be branch-scoped like the other by-id handlers.
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
-    diesel::delete(
-        billing_invoices::table
-            .filter(billing_invoices::id.eq(id))
-            .filter(billing_invoices::branch_id.eq(branch_id)),
-    )
-    .execute(&mut conn)
-        .map_err(|e| internal_error(e, "botbilling::delete_invoice"))?;
-
-    Ok(StatusCode::NO_CONTENT)
-}
-
-#[cfg(test)]
-mod tenant_scope_tests {
-    use super::*;
-
-    /// #2667 — the by-id SQL must always carry the verified branch. This test
-    /// inspects the generated statement, so it cannot pass if the filter is
-    /// dropped by a future refactor (no DB fixture required).
-    #[test]
-    fn by_id_queries_include_the_branch_filter() {
-        let id = Uuid::new_v4();
-        let branch = Uuid::new_v4();
-
-        let read = billing_invoices::table
-            .filter(billing_invoices::id.eq(id))
-            .filter(billing_invoices::branch_id.eq(branch));
-        let sql = diesel::debug_query::<diesel::pg::Pg, _>(&read).to_string();
-        assert!(sql.contains("branch_id"), "read query: {sql}");
-
-        let delete = diesel::delete(
-            billing_invoices::table
-                .filter(billing_invoices::id.eq(id))
-                .filter(billing_invoices::branch_id.eq(branch)),
-        );
-        let sql = diesel::debug_query::<diesel::pg::Pg, _>(&delete).to_string();
-        assert!(sql.contains("branch_id"), "delete query: {sql}");
-    }
 }

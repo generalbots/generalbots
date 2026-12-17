@@ -3121,6 +3121,8 @@ name = "botsales"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
+ "bigdecimal",
+ "botbilling",
  "botcore",
  "botsecurity-core",
  "chrono",
