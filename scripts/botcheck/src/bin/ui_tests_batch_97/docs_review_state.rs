@@ -66,7 +66,7 @@ fn review_modules_load_and_export_pure_api() {
         let source = suite(file);
         require_text(&source, "\"use strict\";", file);
         for name in *names {
-            let pattern = format!(r"NS\.{}\s*=", Regex::escape(name));
+            let pattern = format!(r"NS\.{}\s*=", regex::escape(name));
             require_match(&source, &pattern, &format!("{file} exports {name}"));
         }
     }
