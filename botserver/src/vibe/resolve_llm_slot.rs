@@ -22,6 +22,12 @@ impl VibeState for VibeStateImpl {
         &self.runs
     }
 
+    fn persist_run(&self, run: &VibeRun) {
+        if let Err(e) = botvibe::run_store::VibeRunStore::new(self.pool.clone()).save_run(run) {
+            log::warn!("Vibe run {} snapshot persist failed: {e}", run.run_id);
+        }
+    }
+
     fn run_signal_sender(&self) -> Option<&broadcast::Sender<VibeRunSignal>> {
         self.signals.as_ref()
     }

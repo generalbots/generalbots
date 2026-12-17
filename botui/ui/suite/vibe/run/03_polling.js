@@ -249,6 +249,7 @@
         state.events = normalized;
         var toolEvents = [];
         var completed = [];
+        var seenResultCalls = {};
         normalized.forEach(function (event) {
             if (!event) return;
             var info = eventStageInfo(event);
@@ -260,11 +261,22 @@
             }
             if (event.tool_name === "llm/chat") return;
             var type = String(event.event_type || "");
-            var skipped = eventWasSkipped(event);
+            var callId = event.metadata && event.metadata.call_id
+                ? String(event.metadata.call_id) : "";
+            if (callId && (type === "tool_call_completed" || type === "tool_call_failed" ||
+                type === "tool_call_skipped")) {
+                if (Object.prototype.hasOwnProperty.call(seenResultCalls, callId)) return;
+                seenResultCalls[callId] = true;
+            }
+            var skipped = eventWasSkipped(event) || type === "tool_call_skipped";
             if (type === "tool_call_completed" || type === "tool_call_failed") {
-                if (!skipped) completed.push(event);
-                if (!skipped) toolEvents.push(event);
-            } else if (type === "tool_call_started") {
+                if (!skipped) {
+                    completed.push(event);
+                    toolEvents.push(event);
+                } else {
+                    toolEvents.push(event);
+                }
+            } else if (type === "tool_call_started" || type === "tool_call_skipped") {
                 toolEvents.push(event);
             }
         });
@@ -358,11 +370,17 @@
         var incomingTs = snapshotTimestamp(incoming);
         var currentTs = snapshotTimestamp(current);
         if (!isNaN(incomingTs) && !isNaN(currentTs) && incomingTs < currentTs) return true;
+        var incomingState = String(incoming.state || "").toLowerCase();
+        var currentState = String(current.state || "").toLowerCase();
+        var terminalStates = ["completed", "failed", "cancelled"];
+        var incomingTerminal = terminalStates.indexOf(incomingState) !== -1;
+        var currentTerminal = terminalStates.indexOf(currentState) !== -1;
+        if (currentTerminal && !incomingTerminal) return true;
+        if (currentTerminal && incomingTerminal && incomingState !== currentState) return true;
         var incomingCount = Number(incoming.tool_call_count);
         var currentCount = Number(current.tool_call_count);
         if (isFinite(incomingCount) && isFinite(currentCount) &&
-            incomingCount < currentCount &&
-            String(incoming.state || "") === String(current.state || "")) {
+            incomingCount < currentCount) {
             return true;
         }
         return false;
@@ -385,7 +403,14 @@
                 }
                 return;
             }
-            if (isOlderSnapshot(data, state.run)) return;
+            if (isOlderSnapshot(data, state.run)) {
+                if (state.pollStale) {
+                    state.pollStale = false;
+                    state.pollStaleFor = "";
+                    renderRunCard();
+                }
+                return;
+            }
             var responseProject = String(data.project_id || "");
             var activeProject = String(activeProjectId() || "");
             if (responseProject && requestedProject && responseProject !== requestedProject) return;
@@ -396,6 +421,7 @@
             var changed = !state.run || String(data.state) !== String(state.run.state) ||
                 String(data.tool_call_count) !== String(previousCount) ||
                 String(data.last_tool_name || "") !== String((state.run && state.run.last_tool_name) || "") ||
+                String(data.error || "") !== String((state.run && state.run.error) || "") ||
                 String(data.current_operation || "") !== String((state.run && state.run.current_operation) || "") ||
                 String(data.waiting_condition || "") !== String((state.run && state.run.waiting_condition) || "");
             state.run = data;

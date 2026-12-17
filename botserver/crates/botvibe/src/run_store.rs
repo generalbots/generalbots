@@ -289,6 +289,8 @@ impl RunRow {
             // the harness reads it from memory.
             final_response: None,
             skipped_tool_calls,
+            current_operation: None,
+            waiting_condition: None,
         })
     }
 }

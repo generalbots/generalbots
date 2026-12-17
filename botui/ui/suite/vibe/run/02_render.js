@@ -304,6 +304,11 @@
     }
 
     function eventTodoState(event) {
+        if (!event) return "";
+        if (event.tool_name === "llm/chat") return "";
+        if (event.metadata && (event.metadata.pipeline_stage_id ||
+            event.metadata.pipeline_stage_status)) return "";
+        if (event.tool_name && String(event.tool_name).indexOf("pipeline/") === 0) return "";
         if (eventWasSkipped(event)) return "skipped";
         var type = String((event && event.event_type) || "");
         if (type === "tool_call_failed" || type === "approval_denied") return "failed";

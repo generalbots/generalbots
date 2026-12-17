@@ -18,6 +18,14 @@ pub struct VibeToolCall {
     /// sanctioned internal arguments AFTER schema validation.
     #[serde(default)]
     pub internal: bool,
+    /// True when the call was rejected before dispatch (for example malformed
+    /// arguments). Skipped requests never count as executed commands.
+    #[serde(default)]
+    pub skipped: bool,
+    /// Number of dispatch attempts made for this logical call. Retries reuse
+    /// the same call record so duplicate attempts never inflate the count.
+    #[serde(default)]
+    pub attempts: u32,
     pub created_at: chrono::DateTime<chrono::Utc>,
 }
 
@@ -26,6 +34,11 @@ pub trait VibeState: Send + Sync {
     fn broadcast_progress(&self, event: VibeProgressEvent);
     fn progress_sender(&self) -> Option<&broadcast::Sender<VibeProgressEvent>>;
     fn active_runs(&self) -> &Arc<RwLock<HashMap<Uuid, VibeRun>>>;
+    /// Persists a live run snapshot. Implementations without durable storage
+    /// may keep the default no-op so tests stay in-memory.
+    fn persist_run(&self, run: &VibeRun) {
+        let _ = run;
+    }
     fn run_signal_sender(&self) -> Option<&broadcast::Sender<VibeRunSignal>>;
     /// Per-bot LLM settings resolved from the bot's configuration via
     /// ConfigManager — sensitive keys from Vault per-bot paths, non-sensitive

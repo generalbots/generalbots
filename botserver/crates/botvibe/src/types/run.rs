@@ -203,7 +203,12 @@ impl VibeRun {
 
     /// Marks the snapshot as changed so clients can reject out-of-order reads.
     pub fn touch(&mut self) {
-        self.updated_at = chrono::Utc::now();
+        let now = chrono::Utc::now();
+        self.updated_at = if now > self.updated_at {
+            now
+        } else {
+            self.updated_at + chrono::Duration::milliseconds(1)
+        };
     }
 
     /// Records one completed logical tool call and publishes its timestamp.
@@ -235,9 +240,11 @@ impl VibeRun {
         }
         if new_state.is_terminal() {
             self.completed_at = Some(chrono::Utc::now());
+            self.current_operation = None;
+            self.waiting_condition = None;
         }
         self.state = new_state;
-        self.updated_at = chrono::Utc::now();
+        self.touch();
     }
 }
 

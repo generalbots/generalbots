@@ -63,10 +63,7 @@ impl VibeTelemetry {
         let tokens = event.tokens_used.unwrap_or(0) as u64;
         let cost = event.estimated_cost;
         let use_case = event.use_case;
-        let is_tool = matches!(
-            event.event_type,
-            VibeTelemetryEventType::ToolCallCompleted | VibeTelemetryEventType::ToolCallFailed
-        );
+        let is_tool = crate::telemetry::is_counted_tool_event(&event);
         let is_run_end = matches!(
             event.event_type,
             VibeTelemetryEventType::RunCompleted | VibeTelemetryEventType::RunFailed
@@ -160,6 +157,55 @@ impl VibeTelemetry {
         self.record(event).await;
     }
 
+    pub async fn record_tool_started(
+        &self,
+        run_id: Uuid,
+        use_case: VibeUseCase,
+        tool_name: String,
+        metadata: std::collections::HashMap<String, String>,
+    ) {
+        let event = VibeTelemetryEvent {
+            event_id: Uuid::new_v4(),
+            run_id,
+            event_type: VibeTelemetryEventType::ToolCallStarted,
+            tool_name: Some(tool_name),
+            use_case,
+            latency_ms: 0,
+            tokens_used: None,
+            estimated_cost: 0.0,
+            success: true,
+            error: None,
+            timestamp: chrono::Utc::now(),
+            metadata,
+        };
+        self.record(event).await;
+    }
+
+    pub async fn record_tool_skipped(
+        &self,
+        run_id: Uuid,
+        use_case: VibeUseCase,
+        tool_name: String,
+        error: Option<String>,
+        metadata: std::collections::HashMap<String, String>,
+    ) {
+        let event = VibeTelemetryEvent {
+            event_id: Uuid::new_v4(),
+            run_id,
+            event_type: VibeTelemetryEventType::ToolCallSkipped,
+            tool_name: Some(tool_name),
+            use_case,
+            latency_ms: 0,
+            tokens_used: None,
+            estimated_cost: 0.0,
+            success: false,
+            error,
+            timestamp: chrono::Utc::now(),
+            metadata,
+        };
+        self.record(event).await;
+    }
+
     pub async fn record_tool_call(&self, record: ToolCallRecord) {
         let event = VibeTelemetryEvent {
             event_id: Uuid::new_v4(),
@@ -203,16 +249,13 @@ impl VibeTelemetry {
         let mut total_cost = 0.0;
 
         for e in &run_events {
-            match e.event_type {
-                VibeTelemetryEventType::ToolCallCompleted => {
-                    total_tool_calls += 1;
+            if crate::telemetry::is_counted_tool_event(e) {
+                total_tool_calls += 1;
+                if e.event_type == VibeTelemetryEventType::ToolCallCompleted {
                     successful += 1;
-                }
-                VibeTelemetryEventType::ToolCallFailed => {
-                    total_tool_calls += 1;
+                } else {
                     failed += 1;
                 }
-                _ => {}
             }
             total_latency += e.latency_ms;
             total_tokens += e.tokens_used.unwrap_or(0) as u64;
@@ -270,8 +313,10 @@ impl VibeTelemetry {
                 }
                 VibeTelemetryEventType::ToolCallCompleted
                 | VibeTelemetryEventType::ToolCallFailed => {
-                    total_tool_calls += 1;
-                    m.total_tool_calls += 1;
+                    if crate::telemetry::is_counted_tool_event(e) {
+                        total_tool_calls += 1;
+                        m.total_tool_calls += 1;
+                    }
                 }
                 _ => {}
             }

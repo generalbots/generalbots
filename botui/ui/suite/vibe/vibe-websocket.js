@@ -128,6 +128,18 @@ function connectVibeWs() {
             vibeWs.onopen = function () {
                 vibeSafeStatus("connected");
                 vibeReplayBuffered();
+                // Reconnect or lost poll recovery (#4342): refresh the active
+                // run snapshot, history and sessions by run id.
+                try {
+                    if (typeof loadAll === "function") loadAll();
+                    else if (window && typeof window.loadAll === "function") window.loadAll();
+                    if (typeof loadRuns === "function") loadRuns();
+                    else if (window && typeof window.loadRuns === "function") window.loadRuns();
+                    if (typeof loadSessions === "function") loadSessions();
+                    else if (window && typeof window.loadSessions === "function") window.loadSessions();
+                } catch (ignore) {
+                    window.gbLogError ? gbLogError(ignore, "vibeReconnectRefresh") : console.error("vibeReconnectRefresh", ignore);
+                }
             };
 
             vibeWs.onmessage = function (event) {

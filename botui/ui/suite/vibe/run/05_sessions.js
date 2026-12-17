@@ -15,9 +15,16 @@
             list.innerHTML = sessions.slice(0, 6).map(function (s) {
                 var runState = s.run ? s.run.state : "idle";
                 var st = "Session " + String(s.session_id).substring(0, 4);
-                return '<div class="vibe-session-item">' +
+                var countLabel = "";
+                if (s.run) {
+                    countLabel = typeof s.run.tool_call_count === "number" && !isNaN(s.run.tool_call_count)
+                        ? s.run.tool_call_count + " " + vibeT("vibe-run-calls", "calls")
+                        : vibeT("vibe-run-calls-unknown", "calls —");
+                }
+                return '<div class="vibe-session-item" data-session-run="' + vibeRunEsc((s.run && s.run.run_id) || "") + '">' +
                     '<span class="vibe-chip ' + chipState(runState) + '">' + vibeRunEsc(runState) + "</span>" +
                     '<span class="meta" title="' + vibeRunEsc(s.intent) + '">' + vibeRunEsc(s.intent || st) + "</span>" +
+                    (countLabel ? '<span class="meta" style="flex:0">' + vibeRunEsc(countLabel) + "</span>" : "") +
                     '<button type="button" data-resume="' + vibeRunEsc(s.session_id) + '">Resume</button>' +
                     '<button type="button" data-fork="' + vibeRunEsc(s.session_id) + '">Fork</button>' +
                     "</div>";
@@ -259,6 +266,11 @@
                 }
             }
             stopPolling();
+            // Fetch the final snapshot/events once even when the terminal frame
+            // arrived over the socket before the next poll tick.
+            if (typeof pollRun === "function" && typeof api === "function") pollRun();
+            if (typeof loadRuns === "function") loadRuns();
+            if (typeof loadSessions === "function") loadSessions();
             if (typeof observeRunForCancellation === "function" && state.run) {
                 observeRunForCancellation(state.run);
             }

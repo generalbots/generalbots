@@ -402,7 +402,7 @@ pub(crate) async fn list_runs(
             .telemetry
             .get_events_for_run(response.run_id, 300)
             .await;
-        super::run_metrics::apply_event_summary(&mut response, &events);
+        super::run_snapshot::apply_event_summary(&mut response, &events);
         filtered.push(response);
     }
 
@@ -441,8 +441,10 @@ pub(crate) async fn get_run_events(
     let events = api.telemetry.get_events_for_run(run_id, 100).await;
     // Telemetry stores newest-first; the dock/history consume chronological
     // event order so ordering stays stable across reconnect/replay.
-    let mut ordered = events;
-    ordered.reverse();
+    let ordered: Vec<_> = super::run_snapshot::chronological_events(&events)
+        .into_iter()
+        .cloned()
+        .collect();
     Json(ordered).into_response()
 }
 
