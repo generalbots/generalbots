@@ -19,6 +19,7 @@ canvas-chat-group-q = Explica este grupo y cómo se ensambló.
 canvas-drag-cancelled = Movimiento cancelado
 canvas-selection-locked = La capa o el elemento está bloqueado. Desbloquéalo para mover o eliminar.
 canvas-selection-hint = Las flechas mueven · Mayús mueve 10 px
+canvas-text-prompt = Contenido del texto:
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 outline-title = Outline

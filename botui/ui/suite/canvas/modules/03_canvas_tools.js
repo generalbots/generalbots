@@ -65,9 +65,7 @@
     function elementVisible(el) {
         if (!el) return false;
         if (typeof C.isElementVisible === "function") return C.isElementVisible(el);
-        var layer = (C.layers || []).filter(function (l) {
-            return l && el.layer !== undefined && el.layer !== null && String(l.id) === String(el.layer);
-        })[0];
+        var layer = (C.layers || []).filter(function (l) { return l && el.layer !== undefined && el.layer !== null && String(l.id) === String(el.layer); })[0];
         return !layer || !layer.hidden;
     }
     function elementWorldBounds(el) {
@@ -87,14 +85,10 @@
             if (!isFinite(px) || !isFinite(py)) return;
             var dx = px - cx, dy = py - cy;
             var rx = cx + dx * cos - dy * sin, ry = cy + dx * sin + dy * cos;
-            if (rx < minX) minX = rx;
-            if (ry < minY) minY = ry;
-            if (rx > maxX) maxX = rx;
-            if (ry > maxY) maxY = ry;
+            if (rx < minX) minX = rx; if (ry < minY) minY = ry;
+            if (rx > maxX) maxX = rx; if (ry > maxY) maxY = ry;
         };
-        var addBox = function (bx, by, bw, bh) {
-            add(bx, by); add(bx + bw, by); add(bx + bw, by + bh); add(bx, by + bh);
-        };
+        var addBox = function (bx, by, bw, bh) { add(bx, by); add(bx + bw, by); add(bx + bw, by + bh); add(bx, by + bh); };
         if (type === "line" || type === "arrow" || type === "connector") {
             var pts = hasEndpoints(el) ? endpointsOf(el) : { x1: x, y1: y, x2: x + w, y2: y + h };
             add(pts.x1, pts.y1); add(pts.x2, pts.y2);
@@ -118,10 +112,8 @@
             if (!elementVisible(el)) return;
             var box = elementWorldBounds(el);
             if (!box) return;
-            b.minX = Math.min(b.minX, box.minX);
-            b.minY = Math.min(b.minY, box.minY);
-            b.maxX = Math.max(b.maxX, box.maxX);
-            b.maxY = Math.max(b.maxY, box.maxY);
+            b.minX = Math.min(b.minX, box.minX); b.minY = Math.min(b.minY, box.minY);
+            b.maxX = Math.max(b.maxX, box.maxX); b.maxY = Math.max(b.maxY, box.maxY);
         });
         if (!isFinite(b.minX) || !isFinite(b.minY) || !isFinite(b.maxX) || !isFinite(b.maxY)) return null;
         return { x: b.minX, y: b.minY, w: Math.max(0, b.maxX - b.minX), h: Math.max(0, b.maxY - b.minY) };
@@ -138,11 +130,15 @@
         }
         return { width: w, height: h };
     }
+    var finiteNumber = number;
     C.applyTextPrompt = function applyTextPrompt(context, value) {
         if (!context || C.elements !== context.elements) return null;
         if (typeof value !== "string") return null;
         var text = value.trim();
         if (!text) return null;
+        var finiteNumber = function (value, fallback) {
+            return typeof value === "number" && isFinite(value) ? value : fallback;
+        };
         var fontSize = finiteNumber(context.fontSize, finiteNumber(C.fontSize, 18));
         if (!(fontSize > 0)) fontSize = 18;
         var glyphs = typeof Array.from === "function" ? Array.from(text).length : text.length;

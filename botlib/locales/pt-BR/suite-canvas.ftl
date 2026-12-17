@@ -19,6 +19,7 @@ canvas-chat-group-q = Explique este grupo e como ele foi montado.
 canvas-drag-cancelled = Movimento cancelado
 canvas-selection-locked = A camada ou o elemento está bloqueado. Desbloqueie para mover ou excluir.
 canvas-selection-hint = As setas movem · Shift move 10 px
+canvas-text-prompt = Conteúdo do texto:
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 outline-title = Outline

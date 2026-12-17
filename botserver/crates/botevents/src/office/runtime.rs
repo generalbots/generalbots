@@ -101,6 +101,9 @@ fn legacy_scope() -> EventTenantScope {
 struct TenantRuntime {
     scope: EventTenantScope,
     dispatcher: WebhookDispatcher,
+    /// Serializes replay detection and delivery so two simultaneous acks for
+    /// the same key cannot both pass the ledger check (#4321).
+    replay_guard: Mutex<()>,
 }
 
 /// Deterministic transport for the admin/event surface. Failures are counted
@@ -446,6 +449,10 @@ impl OfficeEventsRuntime {
         if !scope_owns(&tenant.scope, scope) {
             return Err(ReplayError::NotFound);
         }
+        let _guard = tenant
+            .replay_guard
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let deduped = tenant.dispatcher.ledger().contains(idempotency_key);
         let receipt = tenant.dispatcher.replay(idempotency_key)?;
         Ok(ReplayResult { receipt, deduped })
@@ -470,6 +477,7 @@ fn new_tenant_runtime(scope: &EventTenantScope) -> TenantRuntime {
     TenantRuntime {
         scope: scope.clone(),
         dispatcher,
+        replay_guard: Mutex::new(()),
     }
 }
 

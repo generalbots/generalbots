@@ -147,9 +147,11 @@ fn events_replay_refresh_count_and_status_agree() {
     let admin = read("botui/ui/suite/events/02_admin.js");
     let stream = read("botui/ui/suite/events/04_stream.js");
 
-    contains(&api, "self.counts[idempotencyKey] = result.deduped ? Math.max(1, current) : Math.max(1, current + 1);", "deduped replay keeps count one");
     contains(&api, "if (!key || seen[key]) return;", "refresh dedupes dead-letter rows");
     contains(&api, "ApiDelivery.prototype.isDelivered", "client records delivered event status");
+    contains(&api, "sharedOutcomes[idempotencyKey] = outcome;", "confirmed receipt stored outside list refresh");
+    contains(&api, "outcome.stale = true;", "failed refresh marks the list stale");
+    contains(&api, "return outcome;", "failed refresh keeps the confirmed replay outcome");
     contains(&admin, "if (NS.delivery && NS.delivery.lastKey) return NS.delivery.lastKey;", "repeat replay keeps original key");
     contains(&admin, "NS.admin.setState(\"denied\"", "restricted replay transitions to denied");
     contains(&stream, "events-delivery-delivered", "timeline status reflects delivery");

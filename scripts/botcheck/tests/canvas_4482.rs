@@ -1,0 +1,111 @@
+//! Offline Canvas text-tool regressions for issue #4482.
+//! These checks inspect the shipped source and catalogs; they do not launch a browser.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn read(relative: &str) -> String {
+    let path = root().join(relative);
+    fs::read_to_string(&path).unwrap_or_else(|error| panic!("cannot read {relative}: {error}"))
+}
+
+fn between<'a>(source: &'a str, start: &str, end: &str, reason: &str) -> &'a str {
+    let after = source
+        .split_once(start)
+        .unwrap_or_else(|| panic!("{reason}: missing start `{start}`"))
+        .1;
+    after
+        .split_once(end)
+        .unwrap_or_else(|| panic!("{reason}: missing end `{end}`"))
+        .0
+}
+
+#[test]
+fn text_prompt_waits_for_a_string_before_creating_an_element() {
+    let state = read("botui/ui/suite/canvas/modules/01_canvas_state_events.js");
+    let tools = read("botui/ui/suite/canvas/modules/03_canvas_tools.js");
+
+    let branch = between(
+        &state,
+        "} else if (C.currentTool === \"text\") {",
+        "} else if (C.currentTool === \"image\") {",
+        "text mouse-up branch",
+    );
+    for required in [
+        "elements: C.elements",
+        "layer: C.activeLayerId",
+        "x: C.startX",
+        "y: C.startY",
+        "fontSize: C.fontSize",
+        "base: base",
+        "window.gbT(\"canvas-text-prompt\", \"Text content:\")",
+        "if (result && typeof result.then === \"function\")",
+        "result.then(finish, function () { return null; });",
+        "finish(result);",
+        "return;",
+    ] {
+        assert!(branch.contains(required), "text prompt branch missing `{required}`");
+    }
+    for forbidden in [
+        "C.elements.push",
+        "C.saveHistory",
+        "text.length",
+        "text: text",
+        ".then(function",
+    ] {
+        assert!(
+            !branch.contains(forbidden),
+            "text prompt branch must not create or serialize before resolving: `{forbidden}`"
+        );
+    }
+
+    let helper = between(
+        &tools,
+        "C.applyTextPrompt = function applyTextPrompt(context, value) {",
+        "C.saveHistory = function saveHistory() {",
+        "text prompt helper",
+    );
+    for required in [
+        "if (!context || C.elements !== context.elements) return null;",
+        "if (typeof value !== \"string\") return null;",
+        "var text = value.trim();",
+        "if (!text) return null;",
+        "finiteNumber(context.fontSize",
+        "var width = finiteNumber(glyphs * fontSize * 0.6, fontSize * 0.6);",
+        "if (!(width > 0)) width = fontSize * 0.6;",
+        "var height = finiteNumber(fontSize * 1.4, 25.2);",
+        "if (!(height > 0)) height = 25.2;",
+        "x: finiteNumber(context.x, 0),",
+        "y: finiteNumber(context.y, 0),",
+        "text: text,",
+        "layer: context.layer !== undefined ? context.layer : C.activeLayerId,",
+        "C.elements.push(element);",
+        "if (typeof C.saveHistory === \"function\") C.saveHistory();",
+        "if (typeof C.redraw === \"function\") C.redraw();",
+    ] {
+        assert!(helper.contains(required), "text prompt helper missing `{required}`");
+    }
+    for forbidden in ["text: value", "text === \"\"", "width: glyphs"] {
+        assert!(
+            !helper.contains(forbidden),
+            "text prompt helper must reject/validate prompt values: `{forbidden}`"
+        );
+    }
+}
+
+#[test]
+fn text_prompt_catalog_entry_exists_in_every_locale() {
+    for locale in ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"] {
+        let catalog = read(&format!("botlib/locales/{locale}/suite-canvas.ftl"));
+        let value = catalog
+            .lines()
+            .find_map(|line| line.strip_prefix("canvas-text-prompt = "))
+            .map(str::trim)
+            .unwrap_or("");
+        assert!(!value.is_empty(), "{locale} is missing canvas-text-prompt");
+    }
+}

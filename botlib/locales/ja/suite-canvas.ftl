@@ -19,6 +19,7 @@ canvas-chat-group-q = このグループとその構成方法を説明してく�
 canvas-drag-cancelled = 移動をキャンセルしました
 canvas-selection-locked = レイヤーまたは要素がロックされています。移動または削除するにはロックを解除してください。
 canvas-selection-hint = 矢印キーで移動 · Shift で 10 px
+canvas-text-prompt = テキスト内容:
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 outline-title = Outline

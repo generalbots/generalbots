@@ -19,6 +19,7 @@ canvas-chat-group-q = Erkläre diese Gruppe und wie sie zusammengestellt wurde.
 canvas-drag-cancelled = Verschieben abgebrochen
 canvas-selection-locked = Die Ebene oder das Element ist gesperrt. Entsperre es zum Verschieben oder Löschen.
 canvas-selection-hint = Pfeiltasten verschieben · Umschalt verschiebt 10 px
+canvas-text-prompt = Textinhalt:
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 outline-title = Outline

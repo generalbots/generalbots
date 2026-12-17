@@ -317,14 +317,14 @@
     var status = document.getElementById("events-inspector-status");
     if (!NS.delivery || typeof NS.delivery.replay !== "function") {
       if (status) status.textContent = tr("events-replay-unavailable",
-        "The replay service did not answer. Nothing was delivered — try again.");
+        "The replay service is unavailable. Delivery was not confirmed — refresh the queue before trying again.");
       return;
     }
     button.disabled = true;
     NS.delivery.replay(letter.idempotency_key).then(function (result) {
       var text = result.status === "delivered"
-        ? tr("events-replay-delivered", "Delivered once for {key} (total {count}).", { key: result.key, count: result.count })
-        : tr("events-replay-idempotent", "Already delivered for {key} — no second delivery (total {count}).", { key: result.key, count: result.count });
+        ? tr("events-replay-delivered", "Delivered once for {key}.", { key: result.key })
+        : tr("events-replay-idempotent", "Already delivered for {key} — no second delivery.", { key: result.key });
       if (status) status.textContent = text;
       renderInspector();
       renderTimeline();
@@ -332,11 +332,23 @@
       if (nextStatus) nextStatus.textContent = text;
       if (NS.streamView) NS.streamView.focusInspectorAction();
       if (NS.admin && typeof NS.admin.render === "function") NS.admin.render();
+      if (NS.admin && typeof NS.admin.updateReceipt === "function") NS.admin.updateReceipt();
     }).catch(function (error) {
       if (status) {
-        status.textContent = error && (error.status === 401 || error.status === 403)
-          ? tr("events-replay-denied", "Not authorized to replay events. Ask an administrator.")
-          : tr("events-replay-unavailable", "The replay service did not answer. Nothing was delivered — try again.");
+        var code = error && error.status;
+        if (code === 401 || code === 403) {
+          status.textContent = tr("events-replay-denied", "Not authorized to replay events. Ask an administrator.");
+        } else if (code === 404) {
+          status.textContent = tr("events-replay-not-found", "No dead letter found for {key}",
+            { key: letter.idempotency_key });
+        } else if (code === 0) {
+          status.textContent = tr("events-replay-uncertain",
+            "The replay acknowledgment was lost for {key}. Delivery may have occurred — refresh the queue before trying again.",
+            { key: letter.idempotency_key });
+        } else {
+          status.textContent = tr("events-replay-unavailable",
+            "The replay service is unavailable. Delivery was not confirmed — refresh the queue before trying again.");
+        }
       }
       button.disabled = false;
       button.focus();

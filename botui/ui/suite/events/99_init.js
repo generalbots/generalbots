@@ -41,10 +41,16 @@
   }
 
   function renderCounts() {
-    var count = document.getElementById("events-delivery-count");
-    if (count && NS.delivery) {
-      count.textContent = tr("events-delivery-count", "Deliveries for this key: {count}",
-        { count: NS.delivery.countFor(NS.delivery.lastKey || "") });
+    var receipt = document.getElementById("events-delivery-count");
+    if (receipt && NS.delivery) {
+      if (NS.admin && typeof NS.admin.updateReceipt === "function") {
+        NS.admin.updateReceipt();
+      } else {
+        var outcome = NS.delivery.lastOutcome;
+        receipt.textContent = outcome
+          ? tr("events-delivery-receipt", "Server receipt recorded for {key}", { key: outcome.key })
+          : "";
+      }
     }
     var poll = document.getElementById("events-poll-count");
     if (poll && NS.queue) {
@@ -93,9 +99,13 @@
 
   function useLive(letters) {
     NS.delivery = new NS.api.ApiDelivery();
-    NS.delivery.cache = letters || [];
-    if (NS.delivery.cache.length) {
-      NS.delivery.lastKey = NS.delivery.cache[0].idempotency_key;
+    if (typeof NS.delivery.adopt === "function") {
+      NS.delivery.adopt(letters || []);
+    } else {
+      NS.delivery.cache = letters || [];
+      if (NS.delivery.cache.length) {
+        NS.delivery.lastKey = NS.delivery.cache[0].idempotency_key;
+      }
     }
     NS.queue = new NS.api.ApiQueue();
     if (NS.automation && typeof NS.automation.resubscribe === "function") {
