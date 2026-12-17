@@ -1087,6 +1087,11 @@ path = "src/bin/ui-tests-batch-93.rs"
 required-features = ["tools"]
 
 [[bin]]
+name = "issue-4442-public-vacancies"
+path = "src/bin/issue-4442-public-vacancies.rs"
+required-features = ["tools"]
+
+[[bin]]
 name = "ui-tests-issue-4455"
 path = "src/bin/ui-tests-issue-4455.rs"
 required-features = ["tools", "runner"]
@@ -1100,6 +1105,11 @@ required-features = ["tools"]
 name = "ui-tests-batch-88"
 path = "src/bin/ui-tests-batch-88.rs"
 required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-issue-4485"
+path = "src/bin/ui-tests-issue-4485.rs"
+required-features = ["tools", "runner"]
 
 [[bin]]
 name = "ui-tests-issue-4344"
@@ -1189,4 +1199,9 @@ required-features = ["tools"]
 [[bin]]
 name = "ui-tests-batch-105"
 path = "src/bin/ui-tests-batch-105.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-100"
+path = "src/bin/ui-tests-batch-100.rs"
 required-features = ["tools"]
