@@ -67,14 +67,14 @@ fn parse_block(
         {
             let content = lines[*index].1[2..].trim().to_string();
             *index += 1;
-            let quoted = content.starts_with('"') || content.starts_with(''');
+            let quoted = content.starts_with('"') || content.starts_with('\'');
             let colon = if quoted {
                 None
             } else {
                 let mut inside = false;
                 let mut found = None;
                 for (position, ch) in content.char_indices() {
-                    if ch == '"' || ch == ''' {
+                    if ch == '"' || ch == '\'' {
                         inside = !inside;
                     } else if ch == ':' && !inside {
                         found = Some(position);
