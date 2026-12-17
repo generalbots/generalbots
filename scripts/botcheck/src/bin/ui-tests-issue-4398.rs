@@ -364,3 +364,7 @@ fn edge_4398_all_locales_have_new_strings() {
         }
     }
 }
+
+fn main() {
+    println!("ui-tests-issue-4398 is compiled as #[cfg(test)] tests; run cargo test --bin ui-tests-issue-4398");
+}
