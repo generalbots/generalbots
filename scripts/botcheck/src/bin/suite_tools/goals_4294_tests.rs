@@ -132,7 +132,7 @@ fn goals_ui_has_localized_plan_entry_and_typed_preview() -> Result<(), String> {
         "growth-plan view renders from JSON instead of the generic HTMX fragment",
     )?;
 
-    let plan = read_suite("goals/modules/20_growth_plan.js");
+    let mut plan = read_suite("goals/modules/20_growth_plan.js");
     plan.push_str(&read_suite("goals/modules/20b_growth_plan_view.js"));
     plan.push_str(&read_suite("goals/modules/20c_growth_plan_draft.js"));
     plan.push_str(&read_suite("goals/modules/20d_growth_plan_actions.js"));
