@@ -177,7 +177,7 @@
 
   function render(state) {
     var host = state.host;
-    if (!host) return;
+    if (!host || host.__gbMilestoneState !== state) return;
     var data = state.data || {};
     var candidates = state.candidates || {};
     var links = data.links || [];
