@@ -483,7 +483,6 @@
     }
     saveRoutines();
     renderRoutines();
-    requestCustomDuration(seconds, name, existing.id, "routine");
     routineStatus(t("timer-routine-saved", "Saved {name}.", { name: name }));
     return true;
   }
