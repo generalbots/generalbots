@@ -1,7 +1,8 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/calculator/calculator.css?v=5" />
+<link rel="stylesheet" href="/suite/calculator/calculator.css?v=6" />
 
 <div class="gb-calc" id="gb-calc-root" data-gb-app="calculator">
+    <div class="gb-calc-shell">
     <div class="gb-calc-main">
         <div class="gb-calc-toolbar">
             <div class="gb-calc-tabs" role="tablist" data-i18n-aria-label="calculator-aria-mode">
@@ -14,7 +15,7 @@
                 <button type="button" class="gb-calc-tool" id="gb-calc-memory-indicator" data-i18n-title="calculator-title-memory">M</button>
                 <button type="button" class="gb-calc-tool" id="gb-calc-clear-entry" data-i18n-title="calculator-clear-entry" data-i18n="calculator-clear-entry">Clear entry</button>
                 <button type="button" class="gb-calc-tool" id="gb-calc-copy" data-i18n-title="action-copy" data-i18n="action-copy">Copy</button>
-                <button type="button" class="gb-calc-tool" id="gb-calc-history-btn" data-i18n-title="attendant-history" data-i18n="attendant-history">History</button>
+                <button type="button" class="gb-calc-tool" id="gb-calc-history-btn" aria-controls="gb-calc-history" aria-expanded="false" data-i18n-title="attendant-history" data-i18n="attendant-history">History</button>
             </div>
         </div>
 
@@ -51,7 +52,7 @@
         </div>
     </div>
 
-    <aside id="gb-calc-history" class="gb-calc-history" hidden>
+    <aside id="gb-calc-history" class="gb-calc-history" aria-label="History" data-i18n-aria-label="attendant-history" hidden>
         <div class="gb-calc-history-head">
             <span data-i18n="attendant-history">History</span>
             <span class="gb-calc-history-actions">
@@ -61,10 +62,11 @@
         </div>
         <ul id="gb-calc-history-list" class="gb-calc-history-list"></ul>
     </aside>
+    </div>
 </div>
 
 <script src="/suite/js/calculator-engine.js?v=1"></script>
 <script src="/suite/calculator/modules/01_state.js?v=3"></script>
-<script src="/suite/calculator/modules/02_render.js?v=4"></script>
-<script src="/suite/calculator/modules/03_events.js?v=5"></script>
+<script src="/suite/calculator/modules/02_render.js?v=5"></script>
+<script src="/suite/calculator/modules/03_events.js?v=6"></script>
 <script src="/suite/calculator/modules/99_init.js?v=1"></script>

@@ -81,7 +81,8 @@
         <div class="gb-tr-actions">
           <span id="trDirection" class="gb-tr-chip"></span>
           <span id="trEstimate" class="gb-tr-chip"></span>
-          <button type="button" id="trNextUnreviewed" class="gb-tr-btn" data-i18n="translation-next-unreviewed"></button>
+          <button type="button" id="trNextUnreviewed" class="gb-tr-btn" data-i18n="translation-next-unreviewed" aria-describedby="trNextUnreviewedHint"></button>
+          <span id="trNextUnreviewedHint" class="gb-tr-hint" role="status" aria-live="polite"></span>
           <button type="button" id="trTranslate" class="gb-tr-btn gb-tr-btn-primary" data-i18n="translation-action-translate"></button>
           <button type="button" id="trCancel" class="gb-tr-btn gb-tr-btn-danger" data-i18n="translation-action-cancel"></button>
         </div>

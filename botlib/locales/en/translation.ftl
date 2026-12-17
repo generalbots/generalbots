@@ -133,3 +133,5 @@ translation-next-unreviewed = Next unreviewed
 translation-direction = {source} → {target}
 translation-estimate-done = No paid operation pending.
 translation-estimate-usage = Estimated usage: ~{tokens} tokens for {count} segment(s)
+translation-review-complete = Review complete. No unreviewed segments remain.
+translation-review-wrap = End of review reached. Back to the first unreviewed segment.

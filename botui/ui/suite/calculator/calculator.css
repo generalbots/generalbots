@@ -199,9 +199,10 @@
   justify-self: start;
 }
 
-.gb-calc :is(.gb-calc-tab, .gb-calc-tool, .gb-calc-key, .gb-calc-expr):focus-visible {
-  outline: none;
-  box-shadow: var(--id-focus);
+.gb-calc :is(.gb-calc-tab, .gb-calc-tool, .gb-calc-key, .gb-calc-expr):focus-visible { outline: none; box-shadow: var(--id-focus); }
+
+@media (forced-colors: active) {
+  .gb-calc :is(.gb-calc-tab, .gb-calc-tool, .gb-calc-key, .gb-calc-expr):focus-visible { outline: 2px solid Highlight; outline-offset: 2px; box-shadow: none; }
 }
 
 .gb-calc.is-scientific .gb-calc-history:not([hidden]) {
@@ -443,8 +444,4 @@
   cursor: pointer;
 }
 
-.gb-calc-history-item .h-expr:focus-visible,
-.gb-calc-history-item .h-result:focus-visible {
-  box-shadow: var(--id-focus);
-  outline: none;
-}
+.gb-calc-history-item .h-expr:focus-visible, .gb-calc-history-item .h-result:focus-visible { box-shadow: var(--id-focus); outline: none; }

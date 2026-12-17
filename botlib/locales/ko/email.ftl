@@ -642,6 +642,7 @@ mail-count-messages = 대화 { $count }개
 mail-count-one = 대화 1개
 mail-density-comfortable = 편안하게
 mail-density-compact = 촘촘하게
+mail-density-toggle = 촘촘한 보기
 mail-draft-reply-chat = 이 메시지에 답장 초안 작성
 mail-reply-target-required = 답장할 메시지를 선택하세요.
 mail-empty-setup-action = 메일함 추가

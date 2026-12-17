@@ -642,6 +642,7 @@ mail-count-messages = Бесед: { $count }
 mail-count-one = 1 беседа
 mail-density-comfortable = Свободная
 mail-density-compact = Компактная
+mail-density-toggle = Компактный вид
 mail-draft-reply-chat = Составить ответ на это письмо
 mail-reply-target-required = Выберите сообщение для ответа.
 mail-empty-setup-action = Добавить ящик

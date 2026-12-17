@@ -161,6 +161,13 @@ button.browser-quick-link {
     outline: none;
     box-shadow: var(--id-focus);
 }
+@media (forced-colors: active) {
+    .browser-findbar :focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+        box-shadow: none;
+    }
+}
 .browser-collections-panel { display: block; }
 .browser-collections-head,
 .browser-collection-create,

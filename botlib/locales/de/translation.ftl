@@ -131,3 +131,5 @@ translation-next-unreviewed = Nächster ungeprüfter
 translation-direction = {source} → {target}
 translation-estimate-done = Keine kostenpflichtige Operation ausstehend.
 translation-estimate-usage = Geschätzter Verbrauch: ~{tokens} Token für {count} Segment(e)
+translation-review-complete = Prüfung abgeschlossen. Es bleiben keine ungeprüften Segmente übrig.
+translation-review-wrap = Ende der Prüfung erreicht. Zurück zum ersten ungeprüften Segment.

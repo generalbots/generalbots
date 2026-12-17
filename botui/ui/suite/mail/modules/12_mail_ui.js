@@ -116,15 +116,18 @@
 
   function applyDensity(mode) {
     var root = layout();
-    if (root) root.classList.toggle("is-compact", mode === "compact");
+    var compact = mode === "compact";
+    if (root) root.classList.toggle("is-compact", compact);
     var toggle = document.getElementById("mail-density-toggle");
     if (!toggle) return;
-    var next = mode === "compact" ? "comfortable" : "compact";
+    toggle.setAttribute("aria-pressed", compact ? "true" : "false");
+    toggle.setAttribute("data-i18n-aria-label", "mail-density-toggle");
+    toggle.setAttribute("aria-label", t("mail-density-toggle", "Compact view"));
+    var next = compact ? "comfortable" : "compact";
     toggle.setAttribute("data-i18n-title", next === "compact" ? "mail-density-compact" : "mail-density-comfortable");
     toggle.title = next === "compact"
       ? t("mail-density-compact", "Compact")
       : t("mail-density-comfortable", "Comfortable");
-    toggle.setAttribute("aria-pressed", mode === "compact" ? "true" : "false");
   }
 
   function applyReader(visible) {
@@ -132,11 +135,15 @@
     if (root) root.classList.toggle("is-reader-hidden", !visible);
     var toggle = document.getElementById("mail-reader-toggle");
     if (!toggle) return;
-    toggle.setAttribute("aria-expanded", visible ? "true" : "false");
-    toggle.setAttribute("data-i18n-title", visible ? "mail-reading-pane-hide" : "mail-reading-pane-show");
-    toggle.title = visible
+    var actionKey = visible ? "mail-reading-pane-hide" : "mail-reading-pane-show";
+    var actionLabel = visible
       ? t("mail-reading-pane-hide", "Hide reading pane")
       : t("mail-reading-pane-show", "Show reading pane");
+    toggle.setAttribute("aria-expanded", visible ? "true" : "false");
+    toggle.setAttribute("data-i18n-title", actionKey);
+    toggle.setAttribute("data-i18n-aria-label", actionKey);
+    toggle.title = actionLabel;
+    toggle.setAttribute("aria-label", actionLabel);
   }
 
   function restorePaneSize(pane) {

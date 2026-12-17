@@ -642,6 +642,7 @@ mail-count-messages = { $count } 件のスレッド
 mail-count-one = 1 件のスレッド
 mail-density-comfortable = ゆったり
 mail-density-compact = コンパクト
+mail-density-toggle = コンパクト表示
 mail-draft-reply-chat = このメッセージへの返信を下書き
 mail-reply-target-required = 返信するメッセージを選択してください。
 mail-empty-setup-action = メールボックスを追加

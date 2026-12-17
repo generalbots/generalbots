@@ -642,6 +642,7 @@ mail-count-messages = { $count } 个会话
 mail-count-one = 1 个会话
 mail-density-comfortable = 舒适
 mail-density-compact = 紧凑
+mail-density-toggle = 紧凑视图
 mail-draft-reply-chat = 为这封邮件起草回复
 mail-reply-target-required = 请选择要回复的邮件。
 mail-empty-setup-action = 添加邮箱

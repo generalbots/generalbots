@@ -642,6 +642,7 @@ mail-count-messages = { $count } conversations
 mail-count-one = 1 conversation
 mail-density-comfortable = Confortable
 mail-density-compact = Compacte
+mail-density-toggle = Vue compacte
 mail-draft-reply-chat = Rédiger une réponse à ce message
 mail-reply-target-required = Choisissez un message auquel répondre.
 mail-empty-setup-action = Ajouter une boîte

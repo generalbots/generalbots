@@ -7,6 +7,7 @@
     var root = document.querySelector('[data-gb-app="translation"]') || document;
     A.applyI18n(root);
     A.events.bind();
+    if (A.render && typeof A.render.syncReview === "function") A.render.syncReview();
     A.actions.loadAll();
   }
 

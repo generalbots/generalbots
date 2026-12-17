@@ -47,6 +47,7 @@
     if (differences && typeof A.render.differences === "function") {
       differences.innerHTML = A.render.differences(found);
     }
+    if (A.render && typeof A.render.syncReview === "function") A.render.syncReview();
   }
 
   function restoreDirty() {
