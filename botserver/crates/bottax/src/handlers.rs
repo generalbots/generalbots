@@ -128,15 +128,31 @@ pub async fn authorize_nfe(headers: HeaderMap, Path(id): Path<String>) -> Result
         created_at: row.created_at,
         authorized_at: row.authorized_at,
     };
-    if row.status == "authorized" {
+    let status = row.status.trim().to_ascii_lowercase();
+    if matches!(status.as_str(), "authorized" | "autorizada" | "autorizado") {
         return Ok(Json(document));
+    }
+    if matches!(
+        status.as_str(),
+        "rejected" | "rejeitada" | "refused" | "denied" | "cancelled" | "canceled"
+    ) {
+        return Err((
+            StatusCode::CONFLICT,
+            format!(
+                "NF-e authorization was refused or cancelled (status '{}'); the document was not reissued",
+                row.status
+            ),
+        ));
     }
     // No fiscal authority/transport is configured in this build. An
     // authorization command must not fabricate an authorized state or receipt,
-    // so the pending document is returned to the caller unchanged.
+    // so the document is returned to the caller unchanged.
     Err((
         StatusCode::SERVICE_UNAVAILABLE,
-        "NF-e authorization is unavailable: no fiscal authority is configured; the document remains pending".to_string(),
+        format!(
+            "NF-e authorization is unavailable: no fiscal authority is configured; the document remains '{}'",
+            row.status
+        ),
     ))
 }
 

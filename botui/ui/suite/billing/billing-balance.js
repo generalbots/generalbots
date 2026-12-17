@@ -6,6 +6,7 @@
 
     const state = {
         invoice: null,
+        items: [],
         payments: [],
         revision: "",
         busy: false,
@@ -143,12 +144,19 @@
         chatHost.hidden = true;
         allocation.append(form, chatHost);
 
+        const credits = el("div", "billing-credit-review");
+        credits.id = "billing-credit-review";
+        credits.hidden = true;
+
+        const lines = el("div", "billing-balance-lines");
+        lines.id = "billing-balance-lines";
+
         const status = el("p", "billing-balance-status");
         status.id = "billing-balance-status";
         status.setAttribute("role", "status");
         status.setAttribute("aria-live", "polite");
 
-        host.append(header, grid, allocation, status);
+        host.append(header, grid, lines, credits, allocation, status);
         view.append(host);
         amount.addEventListener("input", renderPreview);
         method.addEventListener("change", renderPreview);
@@ -174,6 +182,45 @@
         host.append(factsRow(t("billing-applied", "Applied"), money(invoice.amount_paid, invoice.currency)));
         host.append(factsRow(t("billing-balance", "Balance"), money(invoice.amount_due, invoice.currency), "is-balance"));
         host.append(factsRow(t("billing-currency", "Currency"), invoice.currency || ""));
+    }
+
+    function renderLines() {
+        const host = document.getElementById("billing-balance-lines");
+        if (!host || !state.invoice) return;
+        const invoice = state.invoice;
+        host.replaceChildren();
+
+        const heading = el("h3", "", t("billing-line-items", "Line Items"));
+        const dates = el("div", "billing-balance-dates");
+        const issueLabel = t("billing-invoice-date", "Invoice Date *").replace(/\s*\*$/, "");
+        dates.append(factsRow(issueLabel, invoice.issue_date || "—"));
+        dates.append(factsRow(t("billing-due-date", "Due Date"), invoice.due_date || "—"));
+        host.append(heading, dates);
+
+        if (!Array.isArray(state.items) || !state.items.length) return;
+        const list = el("div", "billing-balance-line-list");
+        list.setAttribute("role", "list");
+        const head = el("div", "billing-balance-line billing-balance-line-head");
+        head.append(
+            el("span", "billing-balance-line-desc", t("billing-item-description", "Description")),
+            el("span", "billing-balance-line-qty", t("billing-item-qty", "Qty")),
+            el("span", "billing-balance-line-price", t("billing-item-price", "Price")),
+            el("span", "billing-balance-line-amount", t("billing-item-total", "Total"))
+        );
+        list.append(head);
+        state.items.forEach(function (item) {
+            const qty = item.quantity === undefined || item.quantity === null ? "—" : String(item.quantity);
+            const row = el("div", "billing-balance-line");
+            row.setAttribute("role", "listitem");
+            row.append(
+                el("span", "billing-balance-line-desc", item.description || "—"),
+                el("span", "billing-balance-line-qty", qty),
+                el("span", "billing-balance-line-price", money(item.unit_price, invoice.currency)),
+                el("span", "billing-balance-line-amount", money(item.amount, invoice.currency))
+            );
+            list.append(row);
+        });
+        host.append(list);
     }
 
     function renderHistory() {
@@ -243,6 +290,7 @@
     function renderAll() {
         if (!state.invoice) return;
         renderFacts();
+        renderLines();
         renderHistory();
         renderPreview();
     }
@@ -256,6 +304,7 @@
         if (!payments.ok) throw new Error("payments " + payments.status);
         const body = await invoiceBody.json();
         state.invoice = body.invoice || body;
+        state.items = Array.isArray(body.items) ? body.items : [];
         state.revision = state.invoice.updated_at || "";
         state.payments = await payments.json();
     }
@@ -280,15 +329,35 @@
         host.hidden = false;
         renderAll();
         setStatus("");
+        notifyCredits("onInvoiceOpened", { invoice: state.invoice, revision: state.revision });
         host.scrollIntoView({ block: "nearest" });
         const close = host.querySelector(".billing-balance-close");
         if (close) close.focus({ preventScroll: true });
+    }
+
+    function notifyCredits(hook, detail) {
+        const api = window.BillingCredits;
+        if (api && typeof api[hook] === "function") {
+            try { api[hook](detail); } catch (error) { window.console.error("credit review hook failed", error); }
+        }
+    }
+
+    async function refreshBalance() {
+        if (!state.invoice) return;
+        try {
+            await loadInvoice(state.invoice.id);
+            renderAll();
+            notifyCredits("onBalanceUpdated", { invoice: state.invoice, revision: state.revision });
+        } catch (error) {
+            window.console.error("balance refresh failed", error);
+        }
     }
 
     function closePanel() {
         const host = panel();
         if (host) host.hidden = true;
         if (state.trigger && state.trigger.isConnected) state.trigger.focus({ preventScroll: true });
+        notifyCredits("onPanelClosed", {});
         setStatus("");
     }
 
@@ -335,6 +404,7 @@
             await loadInvoice(state.invoice.id);
             amountInput.value = "";
             renderAll();
+            notifyCredits("onBalanceUpdated", { invoice: state.invoice, revision: state.revision });
             setStatus(t("billing-allocate-done", "Allocation recorded. The refreshed balance is shown above."), "success");
             refreshInvoiceTable();
         } catch (error) {
@@ -399,6 +469,11 @@
         event.preventDefault();
         openReview(row.dataset.id, button);
     });
+
+    window.BillingBalance = {
+        refresh: refreshBalance,
+        close: closePanel
+    };
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", ensurePanel, { once: true });

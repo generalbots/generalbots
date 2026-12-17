@@ -53,3 +53,44 @@ diesel::table! {
         created_at -> Timestamptz,
     }
 }
+
+diesel::table! {
+    billing_credit_reviews (id) {
+        id -> Uuid,
+        branch_id -> Uuid,
+        invoice_id -> Uuid,
+        credit_id -> Uuid,
+        #[max_length = 30]
+        action -> Varchar,
+        reviewer -> Text,
+        reason -> Nullable<Text>,
+        idempotency_key -> Text,
+        request_fingerprint -> Text,
+        before_due -> Numeric,
+        after_due -> Numeric,
+        allocation_id -> Nullable<Uuid>,
+        payment_id -> Nullable<Uuid>,
+        response -> Nullable<Jsonb>,
+        created_at -> Timestamptz,
+    }
+}
+
+diesel::table! {
+    billing_credit_discrepancies (id) {
+        id -> Uuid,
+        branch_id -> Uuid,
+        allocation_id -> Uuid,
+        credit_id -> Uuid,
+        invoice_id -> Nullable<Uuid>,
+        reason -> Text,
+        original_amount -> Numeric,
+        corrected_amount -> Nullable<Numeric>,
+        #[max_length = 20]
+        corrected_status -> Nullable<Varchar>,
+        raised_at -> Timestamptz,
+        resolved -> Bool,
+        resolution -> Nullable<Text>,
+        resolved_by -> Nullable<Text>,
+        resolved_at -> Nullable<Timestamptz>,
+    }
+}

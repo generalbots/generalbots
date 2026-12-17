@@ -1,0 +1,274 @@
+//! Credit-review dismissal, cancellation and discrepancy decisions (#4389).
+
+use std::sync::Arc;
+
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::Json;
+use chrono::Utc;
+use diesel::prelude::*;
+use diesel::OptionalExtension;
+use serde_json::{json, Value};
+use uuid::Uuid;
+
+use crate::api::BillingApiState;
+use crate::receipt_core::ReviewError;
+
+use super::model::{
+    account_allowed, credit_revision, err, minor_from_bd, request_fingerprint,
+    reviewer_from_headers, DiscrepancyRow, IdRow,
+};
+use super::queries::{self, load_allocations_for_source};
+use super::review_store::{
+    insert_review, invoice_revision_matches, nonempty_reason, parse_credit_id, stored_response,
+    DecisionError, ReviewInsert,
+};
+
+pub(crate) async fn dismiss(
+    State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
+    Path(invoice_id): Path<Uuid>,
+    Json(req): Json<super::CreditDecisionRequest>,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    let mut conn = state.pool.get().map_err(|error| {
+        err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {error}"))
+    })?;
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| crate::get_bot_context(&state.pool, &state.get_default_bot));
+    let reviewer = reviewer_from_headers(&headers);
+    let credit_id = parse_credit_id(&req.credit_id).map_err(DecisionError::into_http)?;
+    let idempotency_key = req.idempotency_key.trim();
+    if idempotency_key.is_empty() {
+        return Err(err(StatusCode::BAD_REQUEST, "idempotency_key is required"));
+    }
+    let reason = nonempty_reason(req.reason.as_deref(), "Dismissed in invoice review");
+    let expected_invoice = req.expected_invoice_revision.clone().unwrap_or_default();
+    let expected_credit = req.expected_credit_revision.clone().unwrap_or_default();
+    let fingerprint = request_fingerprint(&[
+        "dismiss",
+        &invoice_id.to_string(),
+        &credit_id.to_string(),
+        &expected_invoice,
+        &expected_credit,
+        &reason,
+    ]);
+    let outcome = conn
+        .transaction::<Value, DecisionError, _>(|tx| {
+            if let Some(previous) =
+                stored_response(tx, branch_id, idempotency_key, &fingerprint)?
+            {
+                return Ok(previous);
+            }
+            let invoice = queries::load_invoice(tx, branch_id, invoice_id, true)?;
+            let Some(credit_row) =
+                queries::load_credit_row(tx, branch_id, credit_id, true)?
+            else {
+                return Err(DecisionError::api(
+                    StatusCode::NOT_FOUND,
+                    ReviewError::CreditNotFound.to_string(),
+                ));
+            };
+            if !account_allowed(&credit_row, branch_id) {
+                return Err(DecisionError::api(
+                    StatusCode::NOT_FOUND,
+                    ReviewError::CreditNotFound.to_string(),
+                ));
+            }
+            if let Some(previous) =
+                stored_response(tx, branch_id, idempotency_key, &fingerprint)?
+            {
+                return Ok(previous);
+            }
+            if !invoice_revision_matches(&expected_invoice, &invoice.updated_at) {
+                return Err(DecisionError::api(
+                    StatusCode::CONFLICT,
+                    ReviewError::StaleView.to_string(),
+                ));
+            }
+            if !expected_credit.trim().is_empty()
+                && expected_credit.trim() != credit_revision(&credit_row)
+            {
+                return Err(DecisionError::api(
+                    StatusCode::CONFLICT,
+                    ReviewError::StaleView.to_string(),
+                ));
+            }
+            if !load_allocations_for_source(tx, branch_id, &credit_id.to_string())?.is_empty() {
+                return Err(DecisionError::api(
+                    StatusCode::CONFLICT,
+                    ReviewError::AlreadyAllocated.to_string(),
+                ));
+            }
+            let now = Utc::now();
+            let response = json!({
+                "status": "dismissed",
+                "action": "dismiss",
+                "credit_id": credit_id,
+                "invoice_id": invoice_id,
+                "before_due_minor": minor_from_bd(&invoice.amount_due),
+                "after_due_minor": minor_from_bd(&invoice.amount_due),
+                "reviewer": reviewer,
+                "reason": reason,
+                "decided_at": now,
+            });
+            insert_review(
+                tx,
+                ReviewInsert {
+                    branch_id,
+                    invoice_id,
+                    credit_id,
+                    action: "dismiss",
+                    reviewer: &reviewer,
+                    reason: &reason,
+                    idempotency_key,
+                    fingerprint: &fingerprint,
+                    before_due: &invoice.amount_due,
+                    after_due: &invoice.amount_due,
+                    allocation_id: None,
+                    payment_id: None,
+                    response: &response,
+                },
+            )?;
+            Ok(response)
+        })
+        .map_err(DecisionError::into_http)?;
+    Ok(Json(outcome))
+}
+
+pub(crate) async fn cancel(
+    State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
+    Path(invoice_id): Path<Uuid>,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    let mut conn = state.pool.get().map_err(|error| {
+        err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {error}"))
+    })?;
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| crate::get_bot_context(&state.pool, &state.get_default_bot));
+    let invoice = queries::load_invoice(&mut conn, branch_id, invoice_id, false)?;
+    Ok(Json(json!({
+        "status": "cancelled",
+        "action": "cancel",
+        "invoice_id": invoice.id,
+        "amount_due_minor": minor_from_bd(&invoice.amount_due),
+    })))
+}
+
+pub(crate) async fn resolve_discrepancy(
+    State(state): State<Arc<BillingApiState>>,
+    headers: HeaderMap,
+    Path((invoice_id, discrepancy_id)): Path<(Uuid, Uuid)>,
+    Json(req): Json<super::DiscrepancyDecisionRequest>,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    let decision = req.decision.trim().to_ascii_lowercase();
+    let label = match decision.as_str() {
+        "accept" | "accept_correction" => "accept_correction",
+        "reject" | "reject_correction" | "keep" => "reject_correction",
+        _ => {
+            return Err(err(
+                StatusCode::BAD_REQUEST,
+                "decision must be accept or reject",
+            ))
+        }
+    };
+    let reason = nonempty_reason(req.reason.as_deref(), "Discrepancy reviewed");
+    let mut conn = state.pool.get().map_err(|error| {
+        err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {error}"))
+    })?;
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| crate::get_bot_context(&state.pool, &state.get_default_bot));
+    let reviewer = reviewer_from_headers(&headers);
+    let idempotency_key = req
+        .idempotency_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("discrepancy-{discrepancy_id}"));
+    let fingerprint =
+        request_fingerprint(&["discrepancy", &discrepancy_id.to_string(), label, &reason]);
+
+    let outcome = conn
+        .transaction::<Value, DecisionError, _>(|tx| {
+            if let Some(previous) =
+                stored_response(tx, branch_id, &idempotency_key, &fingerprint)?
+            {
+                return Ok(previous);
+            }
+            let locked: Option<IdRow> = diesel::sql_query(
+                "SELECT id FROM billing_credit_discrepancies \
+                 WHERE id = $1 AND branch_id = $2 FOR UPDATE",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(discrepancy_id)
+            .bind::<diesel::sql_types::Uuid, _>(branch_id)
+            .optional()?;
+            if locked.is_none() {
+                return Err(DecisionError::api(
+                    StatusCode::NOT_FOUND,
+                    "Discrepancy not found",
+                ));
+            }
+            let row: DiscrepancyRow = diesel::sql_query(
+                "SELECT id, allocation_id, credit_id, invoice_id, reason, original_amount, \
+                 corrected_amount, corrected_status, raised_at, resolved, resolution, \
+                 resolved_by, resolved_at FROM billing_credit_discrepancies WHERE id = $1",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(discrepancy_id)
+            .get_result(tx)?;
+            if row.invoice_id.is_some_and(|linked| linked != invoice_id) {
+                return Err(DecisionError::api(
+                    StatusCode::NOT_FOUND,
+                    "Discrepancy not found",
+                ));
+            }
+            if row.resolved {
+                return Err(DecisionError::api(
+                    StatusCode::CONFLICT,
+                    "Discrepancy already resolved",
+                ));
+            }
+            let resolution = format!("{label}:{reason}");
+            diesel::sql_query(
+                "UPDATE billing_credit_discrepancies \
+                 SET resolved = TRUE, resolution = $2, resolved_by = $3, resolved_at = NOW() \
+                 WHERE id = $1",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(discrepancy_id)
+            .bind::<diesel::sql_types::Text, _>(&resolution)
+            .bind::<diesel::sql_types::Text, _>(&reviewer)
+            .execute(tx)?;
+            let now = Utc::now();
+            let response = json!({
+                "status": "resolved",
+                "action": label,
+                "discrepancy_id": discrepancy_id,
+                "allocation_id": row.allocation_id,
+                "credit_id": row.credit_id,
+                "resolution": resolution,
+                "reviewer": reviewer,
+                "reason": reason,
+                "decided_at": now,
+            });
+            insert_review(
+                tx,
+                ReviewInsert {
+                    branch_id,
+                    invoice_id,
+                    credit_id: row.credit_id,
+                    action: label,
+                    reviewer: &reviewer,
+                    reason: &reason,
+                    idempotency_key: &idempotency_key,
+                    fingerprint: &fingerprint,
+                    before_due: &row.original_amount,
+                    after_due: &row.original_amount,
+                    allocation_id: Some(row.allocation_id),
+                    payment_id: None,
+                    response: &response,
+                },
+            )?;
+            Ok(response)
+        })
+        .map_err(DecisionError::into_http)?;
+    Ok(Json(outcome))
+}

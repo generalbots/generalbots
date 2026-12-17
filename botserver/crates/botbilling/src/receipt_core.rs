@@ -219,12 +219,19 @@ fn matching_existing_payment<'a>(
     else {
         return Ok(None);
     };
-    let matched = existing_payments.iter().find(|payment| {
-        payment
-            .payment_reference
-            .as_deref()
-            .is_some_and(|value| same_text(value, reference))
-    });
+    let matched: Vec<&ExistingPayment> = existing_payments
+        .iter()
+        .filter(|payment| {
+            payment
+                .payment_reference
+                .as_deref()
+                .is_some_and(|value| same_text(value, reference))
+        })
+        .collect();
+    if matched.len() > 1 {
+        return Err(ReviewError::ExistingPaymentEvidenceMismatch);
+    }
+    let matched = matched.into_iter().next();
     if let Some(payment) = matched {
         if payment.branch_id != invoice.branch_id
             || !same_text(&payment.currency, &invoice.currency)
@@ -273,10 +280,11 @@ pub fn suggest_credits(
         .map(|credit| {
             let mut reasons = Vec::new();
             let mut existing_payment_id = None;
-            let existing = matching_existing_payment(invoice, credit, existing_payments)
-                .ok()
-                .flatten();
-            let suggested = if let Some(payment) = existing {
+            let existing_match = matching_existing_payment(invoice, credit, existing_payments);
+            let suggested = if existing_match.is_err() {
+                reasons.push(MatchReason::AmbiguousDuplicate);
+                false
+            } else if let Ok(Some(payment)) = existing_match {
                 existing_payment_id = Some(payment.id.clone());
                 reasons.push(MatchReason::ExistingPaymentEvidence);
                 true
@@ -316,6 +324,13 @@ pub fn suggest_credits(
         .collect()
 }
 
+fn invoice_status_allows_posting(status: &str) -> bool {
+    !matches!(
+        status.trim().to_ascii_lowercase().as_str(),
+        "void" | "voided" | "cancelled" | "canceled"
+    )
+}
+
 /// Validates and previews one allocation without mutating anything.
 pub fn preview_allocation(
     invoice: &Invoice,
@@ -341,11 +356,14 @@ pub fn preview_allocation(
     if amount_minor > credit.amount_minor {
         return Err(ReviewError::OverCredit);
     }
-    if same_text(&invoice.status, "void") {
+    if !invoice_status_allows_posting(&invoice.status) {
         return Err(ReviewError::InvoiceNotOpen);
     }
 
     if let Some(payment) = matching_existing_payment(invoice, credit, existing_payments)? {
+        if amount_minor != credit.amount_minor || payment.amount_minor != credit.amount_minor {
+            return Err(ReviewError::ExistingPaymentEvidenceMismatch);
+        }
         return Ok(AllocationPreview {
             credit_id: credit.id.clone(),
             invoice_id: invoice.id.clone(),
@@ -543,6 +561,9 @@ pub fn decide(
     }
 
     if request.action == ReviewAction::Dismiss {
+        if state.allocation_for_credit(&credit.id).is_some() {
+            return Err(ReviewError::AlreadyAllocated);
+        }
         state.dismissed.insert(credit.id.clone());
         state.records.push(ReviewRecord {
             id: format!("review-{}", request.idempotency_key),

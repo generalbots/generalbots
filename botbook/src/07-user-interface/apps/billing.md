@@ -82,6 +82,29 @@ Record and track incoming payments:
 | **Boleto** | Brazilian bank slip |
 | **Cash** | Cash payment |
 
+### Imported Bank Credit Review
+
+Opening the invoice balance panel also lists eligible posted incoming credits
+from the workspace bank feed in the invoice currency. Each candidate shows the
+masked account, booking date, amount and currency, safe payer reference and
+remaining amount. Selecting one previews the allocation and the exact
+outstanding balance before and after confirmation.
+
+Nothing is applied when the panel opens, when a preview runs, or when the
+review is cancelled. Confirmation revalidates the branch, account status,
+invoice revision, credit posting status, currency and open balance inside one
+transaction and records the reviewer, reason and allocation. A double click or
+retried response returns the same allocation through its idempotency key. When
+an existing manual or checkout payment already carries the credit reference,
+confirmation links that payment as evidence without posting revenue or reducing
+the balance again. A later bank correction keeps the allocation and raises a
+reviewable discrepancy. Provider setup remains in Integrations → Explore →
+Banking.
+
+Rollback of this feature is the `6.10.4-billing-credit-review` down migration:
+it removes only the review and discrepancy tables while preserving invoices,
+payments, allocations and reversals.
+
 ### Quotes
 
 Create proposals for potential deals:
@@ -129,6 +152,12 @@ Real-time financial metrics:
 | `/api/billing/invoices/:id` | PUT | Update invoice |
 | `/api/billing/invoices/:id/send` | POST | Mark invoice as sent |
 | `/api/billing/invoices/:id/cancel` | POST | Cancel invoice |
+| `/api/billing/invoices/:id/credit-review` | GET | Preview imported bank credits and receipt trace |
+| `/api/billing/invoices/:id/credit-review/preview` | POST | Preview one allocation without writing |
+| `/api/billing/invoices/:id/credit-review/confirm` | POST | Atomically confirm an allocation |
+| `/api/billing/invoices/:id/credit-review/dismiss` | POST | Dismiss a suggested match |
+| `/api/billing/invoices/:id/credit-review/cancel` | POST | Cancel the review without writing |
+| `/api/billing/invoices/:id/credit-review/discrepancies/:discrepancy_id/resolve` | POST | Record a correction decision |
 | `/api/billing/invoices/export` | GET | Export invoices |
 | `/api/billing/payments` | GET | List payments |
 | `/api/billing/payments` | POST | Record new payment |

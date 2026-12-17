@@ -141,13 +141,14 @@ function formatDateTime(dateStr) {
 
 function getStatusBadge(status) {
   const map = {
-    autorizada: 'autorizada', autorizado: 'autorizada',
-    pendente: 'pendente', aguardando: 'pendente',
-    rejeitada: 'rejeitada', erro: 'rejeitada',
-    enviada: 'enviada', processando: 'enviada'
+    authorized: 'autorizada', autorizada: 'autorizada', autorizado: 'autorizada',
+    pending: 'pendente', pendente: 'pendente', aguardando: 'pendente',
+    rejected: 'rejeitada', rejeitada: 'rejeitada', refused: 'rejeitada',
+    denied: 'rejeitada', cancelled: 'rejeitada', canceled: 'rejeitada', erro: 'rejeitada',
+    enviada: 'enviada', processando: 'enviada', processing: 'enviada'
   };
-  const cls = map[status] || 'pendente';
-  return `<span class="badge ${cls}">${status}</span>`;
+  const cls = map[String(status || '').toLowerCase()] || 'pendente';
+  return `<span class="badge ${cls}">${escapeHtml(String(status || 'pending'))}</span>`;
 }
 
 function renderTable(containerId, emptyKey, emptyFallback, icon, columns, rows) {
@@ -166,8 +167,18 @@ function renderTable(containerId, emptyKey, emptyFallback, icon, columns, rows) 
 function renderNfeTable(data) {
   renderTable('nfeTableContainer', 'tax-empty-nfe', 'No NF-e found', 'file',
     ['Número', 'Destinatário', 'Valor', 'Data', 'Status'],
-    data.map(n => [n.numero || '-', n.destinatario || '-', formatCurrency(n.valor),
-      formatDateTime(n.data_emissao), getStatusBadge(n.status)]));
+    data.map(n => {
+      const total = n.total != null ? n.total : n.valor;
+      const amount = total != null && total !== '' ? formatCurrency(total) : '-';
+      const created = n.created_at || n.data_emissao;
+      return [
+        escapeHtml(String(n.number || n.numero || '-')),
+        escapeHtml(String(n.recipient_cnpj || n.destinatario || '-')),
+        escapeHtml(amount),
+        escapeHtml(formatDateTime(created)),
+        getStatusBadge(n.status)
+      ];
+    }));
 }
 
 function renderNfseTable(data) {
@@ -329,8 +340,21 @@ async function postNfe() {
       body: JSON.stringify(payload)
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    setSubmitState('accepted', t('tax-nfe-issued', 'NF-e issued successfully'));
-    showToast(t('tax-nfe-issued', 'NF-e issued successfully'));
+    const created = await resp.json().catch(() => null);
+    if (!created || typeof created !== 'object' || !created.id) {
+      throw new Error(t('tax-nfe-invalid-response', 'The server did not confirm the NF-e'));
+    }
+    const status = String(created.status || '').trim().toLowerCase();
+    if (status === 'authorized' || status === 'autorizada' || status === 'autorizado') {
+      setSubmitState('accepted', t('tax-nfe-issued', 'NF-e issued successfully'));
+      showToast(t('tax-nfe-issued', 'NF-e issued successfully'));
+    } else if (status === 'pending' || status === 'pendente' || status === 'aguardando' || status === 'processing' || status === 'processando') {
+      const pendingMessage = t('tax-nfe-pending', 'NF-e saved as pending — authorization is unavailable in this build');
+      setSubmitState('pending', pendingMessage);
+      showToast(pendingMessage, 'warning');
+    } else {
+      throw new Error(t('tax-nfe-invalid-response', 'The server did not confirm the NF-e'));
+    }
     document.getElementById('nfeModal').classList.remove('active');
     loadAll();
   } catch (err) {
