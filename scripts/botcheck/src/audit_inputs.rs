@@ -17,7 +17,10 @@ pub fn extract_run_blocks(text: &str) -> Vec<String> {
     let mut index = 0usize;
     while index < lines.len() {
         let line = lines[index];
-        let trimmed = line.trim_start();
+        let key = line.trim_start();
+        // A step can start with the run key. Measure indentation at the
+        // key so sibling fields such as env are outside the script block.
+        let trimmed = key.strip_prefix("- ").unwrap_or(key).trim_start();
         let indent = line.len() - trimmed.len();
         if let Some(rest) = trimmed.strip_prefix("run:") {
             let value = rest.trim();
@@ -420,6 +423,12 @@ mod tests {
             --requirement botmodels/requirements-jupyter.txt \
             --requirement botmodels/requirements-barcode.txt --format json || true
 "#;
+
+    #[test]
+    fn sequence_step_excludes_sibling_fields() {
+        let workflow = "steps:\n  - run: |\n      echo ok\n    env:\n      osv-scanner scan --lockfile bogus\n  - run: echo next";
+        assert_eq!(workflow_commands(workflow), [vec!["echo", "ok"], vec!["echo", "next"]]);
+    }
 
     #[test]
     fn reordering_and_wrapping_are_accepted() {
