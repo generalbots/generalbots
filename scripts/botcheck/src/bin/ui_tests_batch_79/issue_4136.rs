@@ -1,5 +1,6 @@
 use super::support::{
-    locale_catalog, read, regex, require, require_no_match, require_text, translate, LOCALES,
+    locale_catalog, read, regex, require, require_no_match, require_text, suite, translate,
+    LOCALES,
 };
 use std::collections::BTreeMap;
 

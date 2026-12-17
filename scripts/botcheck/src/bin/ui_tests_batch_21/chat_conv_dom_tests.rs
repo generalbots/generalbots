@@ -14,7 +14,8 @@ fn dom_semantics_match_conversation_fixture() -> Result<(), String> {
     doc.append_child(chrome, input);
     doc.append_child(chrome, list);
     doc.append_child(doc.body, chrome);
-    doc.append_child(doc.body, doc.create_element("div"));
+    let appended = doc.create_element("div");
+    doc.append_child(doc.body, appended);
     let badge = doc.create_element("span");
     doc.class_add(badge, "chat-sidebar-conv-item");
     doc.append_child(list, badge);
@@ -127,7 +128,7 @@ fn env_fetch_queue_timers_and_helpers_match_fixture() -> Result<(), String> {
     )?;
     require(env.token == "harness-token" && env.active_bot == "default", "sandbox defaults")?;
     require(
-        env.local_storage.is_empty() && env.session_storage.is_empty(),
+        env.localStorage.is_empty() && env.sessionStorage.is_empty(),
         "storage defaults",
     )?;
     require(

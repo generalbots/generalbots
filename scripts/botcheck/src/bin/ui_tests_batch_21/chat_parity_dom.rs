@@ -332,7 +332,7 @@ fn stub_document_and_window_contract_matches_fixture() -> Result<(), String> {
     win.observe_mutation();
     require(win.mutation_observer_observed, "mutation observer toggles")?;
     require(
-        win.create_custom_event("x", json!({ "a": 1 }))["detail"]["a"] == 1,
+        StubWindow::create_custom_event("x", json!({ "a": 1 }))["detail"]["a"] == 1,
         "CustomEvent detail",
     )?;
     win.console_error("e");
