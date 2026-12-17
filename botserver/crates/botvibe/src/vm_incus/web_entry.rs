@@ -25,9 +25,12 @@ pub(crate) struct WebEntry {
 }
 
 pub(crate) fn python_entry_of(path: &str) -> Option<&str> {
+    if !is_safe_entry(path) {
+        return None;
+    }
     let name = path.rsplit('/').next().unwrap_or(path);
     match name {
-        "app.py" | "server.py" | "main.py" | "api.py" | "run.py" => Some(name),
+        "app.py" | "server.py" | "main.py" | "api.py" | "run.py" => Some(path),
         _ => None,
     }
 }
@@ -110,47 +113,73 @@ pub(crate) fn exec_start_line(interpreter: &str, entry: &str) -> Result<String, 
     Ok(format!("ExecStart={interpreter} {path}"))
 }
 
+/// Browser asset directories are not Node server entry points.
+fn is_browser_asset(path: &str) -> bool {
+    let mut segments = path.rsplit('/');
+    segments.next();
+    segments.any(|dir| matches!(dir, "public" | "static" | "assets" | "www" | "wwwroot"))
+}
+
+/// Pick one existing, safe relative path deterministically: root-level first,
+/// then lexicographic. The input file order never changes the result.
+fn select_workspace_entry<'a, F>(
+    files: &'a [serde_json::Value],
+    mut matches: F,
+) -> Option<&'a str>
+where
+    F: FnMut(&str) -> bool,
+{
+    files
+        .iter()
+        .filter_map(|file| file.get("path").and_then(|v| v.as_str()))
+        .filter(|path| is_safe_entry(path) && matches(path))
+        .min_by(|left, right| {
+            left.matches('/')
+                .count()
+                .cmp(&right.matches('/').count())
+                .then_with(|| left.cmp(right))
+        })
+}
+
+/// Confirm the selected relative path is present in the pushed snapshot.
+pub(crate) fn workspace_file_present(files: &[serde_json::Value], entry: &str) -> bool {
+    is_safe_entry(entry)
+        && files
+            .iter()
+            .filter_map(|file| file.get("path").and_then(|v| v.as_str()))
+            .any(|path| path == entry)
+}
+
 pub(crate) fn resolve_web_entry(files: &[serde_json::Value]) -> WebEntry {
-    let has_index_js = files.iter().any(|f| {
-        f.get("path")
-            .and_then(|v| v.as_str())
-            .map(|p| p == "index.js" || p.ends_with("/index.js"))
-            .unwrap_or(false)
-    });
-    // A node-framework project may designate its web entry point as
-    // `server.js` instead of `index.js` (or a package.json "start" script).
-    let has_server_js = files.iter().any(|f| {
-        f.get("path")
-            .and_then(|v| v.as_str())
-            .map(|p| p == "server.js" || p.ends_with("/server.js"))
-            .unwrap_or(false)
-    });
     // An explicit web entry declared by the project (package.json "main" or
     // a "start" script of the form `node <file>`) wins over conventional
-    // file names.
+    // file names — but only when the validated relative path exists in the
+    // workspace snapshot. A missing declared file must never be launched.
     // #2655 — only a validated relative path may become an ExecStart
     // argument. A hostile declared entry is ignored here (defense in depth);
     // `validate_manifest_entries` refuses the deployment up front.
-    let declared_entry: Option<String> = manifest_json(files)
-        .find_map(|manifest| manifest_entries(&manifest).into_iter().next())
-        .filter(|entry| is_safe_entry(entry.as_str()));
-    let has_node_entry = has_index_js || has_server_js || declared_entry.is_some();
-    let python_entry = files
-        .iter()
-        .filter_map(|f| {
-            f.get("path")
-                .and_then(|v| v.as_str())
-                .and_then(python_entry_of)
-        })
-        .next();
-    let is_python = python_entry.is_some() && !has_node_entry;
-    if is_python {
-        return WebEntry {
-            entry: python_entry.unwrap_or("app.py").to_string(),
-            is_python: true,
-            needs_static_fallback: false,
-        };
-    }
+    let declared_entry = manifest_json(files)
+        .flat_map(|manifest| manifest_entries(&manifest))
+        .find(|entry| workspace_file_present(files, entry.as_str()));
+    // A node-framework project may designate its web entry point as
+    // `server.js` instead of `index.js` (or a package.json "start" script).
+    let server_entry = select_workspace_entry(files, |path| {
+        !is_browser_asset(path)
+            && path
+                .rsplit('/')
+                .next()
+                .map(|name| name == "server.js")
+                .unwrap_or(false)
+    });
+    let index_entry = select_workspace_entry(files, |path| {
+        !is_browser_asset(path)
+            && path
+                .rsplit('/')
+                .next()
+                .map(|name| name == "index.js")
+                .unwrap_or(false)
+    });
+    let python_entry = select_workspace_entry(files, |path| python_entry_of(path).is_some());
     if let Some(main) = declared_entry {
         return WebEntry {
             entry: main,
@@ -161,17 +190,24 @@ pub(crate) fn resolve_web_entry(files: &[serde_json::Value]) -> WebEntry {
     // `server.js` before `index.js`: the project scaffold ships a starter
     // `index.js`, so when an agent builds the app in `server.js` (the name
     // the node brief asks for) the untouched starter must not shadow it.
-    if has_server_js {
+    if let Some(entry) = server_entry {
         return WebEntry {
-            entry: "server.js".to_string(),
+            entry: entry.to_string(),
             is_python: false,
             needs_static_fallback: false,
         };
     }
-    if has_index_js {
+    if let Some(entry) = index_entry {
         return WebEntry {
-            entry: "index.js".to_string(),
+            entry: entry.to_string(),
             is_python: false,
+            needs_static_fallback: false,
+        };
+    }
+    if let Some(entry) = python_entry {
+        return WebEntry {
+            entry: entry.to_string(),
+            is_python: true,
             needs_static_fallback: false,
         };
     }
@@ -258,7 +294,7 @@ pub(crate) mod entry_resolution_tests {
     #[test]
     fn start_script_node_form_is_declared_entry() {
         let pkg = pkg_json(r#"{"scripts":{"start":"node app.js"}}"#);
-        let r = resolve_web_entry(&[pkg]);
+        let r = resolve_web_entry(&[pkg, f("app.js")]);
         assert_eq!(r.entry, "app.js");
         assert!(!r.needs_static_fallback);
     }
@@ -291,10 +327,10 @@ pub(crate) mod entry_resolution_tests {
     }
 
     #[test]
-    fn nested_python_entry_detected() {
+    fn nested_python_entry_keeps_full_relative_path() {
         let r = resolve_web_entry(&[f("backend/main.py")]);
         assert!(r.is_python);
-        assert_eq!(r.entry, "main.py");
+        assert_eq!(r.entry, "backend/main.py");
     }
 
     #[test]
@@ -347,10 +383,10 @@ pub(crate) mod entry_resolution_tests {
     #[test]
     fn exec_start_line_never_emits_extra_directives() {
         assert!(exec_start_line("/usr/bin/node", "x\n[Service]\nUser=root").is_err());
-        let line = exec_start_line("/usr/bin/node", "dist/index.js").unwrap_or_else(|e| {
-            log::warn!("exec_start_line failed: {e}");
-            String::new()
-        });
+        let line = match exec_start_line("/usr/bin/node", "dist/index.js") {
+            Ok(line) => line,
+            Err(error) => panic!("exec_start_line failed: {error}"),
+        };
         assert_eq!(line, "ExecStart=/usr/bin/node /opt/vibe/app/dist/index.js");
         assert!(!line.contains('\n'));
     }

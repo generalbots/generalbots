@@ -29,7 +29,8 @@ use std::sync::OnceLock;
 
 pub(crate) use health::{checked_run, HEALTH_PROBE_JS};
 pub(crate) use web_entry::{
-    exec_start_line, resolve_web_entry, validate_manifest_entries, HEALTH_PROBE_PYTHON,
+    exec_start_line, resolve_web_entry, validate_manifest_entries, workspace_file_present,
+    HEALTH_PROBE_PYTHON,
 };
 #[cfg(target_os = "windows")]
 pub(crate) use windows::{ensure_wsl_keepalive, windows_path_to_wsl, wsl_distro, wsl_exec_args};

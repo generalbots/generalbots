@@ -72,6 +72,17 @@ impl VmLifecycle {
             super::web_entry::validate_manifest_entries(files)
                 .map_err(|error| RunFailure::new("workspace", error))?;
             let resolved = resolve_web_entry(files);
+            if !resolved.needs_static_fallback
+                && !workspace_file_present(files, &resolved.entry)
+            {
+                return Err(RunFailure::new(
+                    "workspace",
+                    format!(
+                        "The project web entry '{}' is missing from the workspace.",
+                        resolved.entry
+                    ),
+                ));
+            }
             // Only a static workspace uses the generated HTTP server.
             let server_js = concat!(
                 "const http=require('http'),fs=require('fs'),path=require('path');\n",
