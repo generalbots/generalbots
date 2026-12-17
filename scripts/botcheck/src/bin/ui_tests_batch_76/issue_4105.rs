@@ -268,7 +268,8 @@ fn additive_segments_reconcile_and_expose_residual() {
     assert_eq!(incomplete_row.contribution, None);
     assert_eq!(incomplete_analysis.explained, Some(10.0));
     assert_eq!(incomplete_analysis.residual, Some(50.0));
-    let incomplete_host = render_segments(&incomplete_series, &incomplete_analysis);
+    let incomplete_host =
+        issue_4105_part2::render_segments(&incomplete_series, &incomplete_analysis);
     assert!(incomplete_host.text.contains("channel — incomplete"));
 
     let residual_series = make_series(

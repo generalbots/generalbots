@@ -1,6 +1,6 @@
 use super::office_maps::{
     classification_line, fidelity_line, patch_warning_text, reason_line, target_line, title_for,
-    untouched_line, warning_line,
+    untouched_line, warning_entry, warning_line,
 };
 use super::office_outcome::{
     format_number, is_degraded, normalize, Options, Outcome, PatchWarning,

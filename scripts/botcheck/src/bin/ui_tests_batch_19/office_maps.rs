@@ -250,7 +250,7 @@ fn reason_entry(reason: &str) -> Option<(&'static str, &'static str)> {
     }
 }
 
-fn warning_entry(code: &str) -> Option<(&'static str, &'static str)> {
+pub(super) fn warning_entry(code: &str) -> Option<(&'static str, &'static str)> {
     match code {
         "rich_text_flattened" => Some((
             "office-save-warning-rich-text-flattened",

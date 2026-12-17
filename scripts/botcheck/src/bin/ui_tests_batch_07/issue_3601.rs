@@ -316,8 +316,8 @@ fn diagram_outline_fixture_vibe_adapter_and_tree_widget() {
     vibe.outline_follow("node-bbbbbb2");
     check(vibe.selected_id == "node-bbbbbb2", "following a link selects the connected node");
     let previous = vibe.previous.clone();
-    check(previous.is_some_and(|(id, _)| id == "node-aaaaaa1"), "following remembers the previous node");
-    check(previous.is_some_and(|(_, view)| view.k == 1.5 && view.x == 10.0), "following stores the viewport for the return");
+    check(previous.as_ref().is_some_and(|(id, _)| id.as_str() == "node-aaaaaa1"), "following remembers the previous node");
+    check(previous.as_ref().is_some_and(|(_, view)| view.k == 1.5 && view.x == 10.0), "following stores the viewport for the return");
     vibe.outline_select("node-aaaaaa1", "back");
     check(vibe.selected_id == "node-aaaaaa1", "Back returns to the previous node");
     check(vibe.view.k == 1.5 && vibe.view.x == 10.0 && vibe.view.y == 20.0, "Back restores the viewport and zoom");

@@ -417,13 +417,16 @@ fn date_consistency_fixture_civil_days_instants_and_dst() {
     let los_angeles = probe_fields("America/Los_Angeles");
     for (field, left, right) in [
         ("dateOnly", &kiritimati.date_only, &los_angeles.date_only),
-        ("dayNumber", &kiritimati.day_number, &los_angeles.day_number),
         ("serialized", &kiritimati.serialized, &los_angeles.serialized),
         ("formatted", &kiritimati.formatted, &los_angeles.formatted),
         ("input", &kiritimati.input, &los_angeles.input),
     ] {
         check(left == right, &format!("date-only field '{field}' is zone-independent"));
     }
+    check(
+        kiritimati.day_number == los_angeles.day_number,
+        "date-only field 'dayNumber' is zone-independent",
+    );
     check(kiritimati.deadline.all_day && los_angeles.deadline.all_day, "all-day state survives a zone change");
     check(kiritimati.deadline.date == los_angeles.deadline.date && kiritimati.deadline.days == los_angeles.deadline.days, "deadline day and distance survive a zone change");
     check(kiritimati.instant != los_angeles.instant, "an appointment instant is displayed in each viewer's zone");

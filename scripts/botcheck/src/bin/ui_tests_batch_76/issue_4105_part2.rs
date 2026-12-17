@@ -3,7 +3,7 @@ use super::super::support::{count_matches, is_match, read, require_text, suite, 
 use regex::Regex;
 use serde_json::{json, Value};
 
-struct RenderHost {
+pub(super) struct RenderHost {
     text: String,
     row_count: usize,
     cell_counts: Vec<usize>,
@@ -11,7 +11,7 @@ struct RenderHost {
     img_count: usize,
 }
 
-fn render_segments(_series: &Value, analysis: &SegmentAnalysis) -> RenderHost {
+pub(super) fn render_segments(_series: &Value, analysis: &SegmentAnalysis) -> RenderHost {
     if analysis.rows.is_empty() {
         return RenderHost {
             text: String::new(),

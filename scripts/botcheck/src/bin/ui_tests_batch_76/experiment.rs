@@ -210,7 +210,7 @@ pub fn validate_weights(weights: &Weights) -> WeightCheck {
     };
     let total = clean.total();
     WeightCheck {
-        ok: (total - 100).abs() < 0.001 && clean.a > 0 && clean.b > 0 && clean.holdout > 0,
+        ok: total == 100 && clean.a > 0 && clean.b > 0 && clean.holdout > 0,
         total,
         weights: clean,
     }
