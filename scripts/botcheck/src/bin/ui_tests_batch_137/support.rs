@@ -110,7 +110,7 @@ pub fn line_of(text: &str, index: usize) -> usize {
 pub fn quoted(text: &str, declaration: &str) -> String {
     let pattern = format!(
         r#"\b{}\s*=\s*"([^"]*)""#,
-        Regex::escape(declaration)
+        regex::escape(declaration)
     );
     let rx = match Regex::new(&pattern) {
         Ok(rx) => rx,
@@ -165,7 +165,7 @@ pub fn ftl_has_key(locale: &str, key: &str) -> bool {
         .join("botlib")
         .join("locales")
         .join(locale);
-    let pattern = format!("(?m)^{}\\s*=", Regex::escape(key));
+    let pattern = format!("(?m)^{}\\s*=", regex::escape(key));
     let rx = match Regex::new(&pattern) {
         Ok(rx) => rx,
         Err(_) => return false,

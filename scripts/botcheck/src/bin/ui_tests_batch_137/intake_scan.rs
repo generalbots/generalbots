@@ -38,7 +38,7 @@ struct DriveInput {
 fn attribute(tag: &str, name: &str) -> Option<String> {
     let valued = format!(
         r#"\b{}\s*=\s*"([^"]*)""#,
-        Regex::escape(name)
+        regex::escape(name)
     );
     let rx = match Regex::new(&valued) {
         Ok(rx) => rx,
@@ -50,7 +50,7 @@ fn attribute(tag: &str, name: &str) -> Option<String> {
     if let Some(value) = rx.captures(tag).and_then(|caps| caps.get(1)) {
         return Some(value.as_str().to_string());
     }
-    let bare = format!(r"\b{}\b", Regex::escape(name));
+    let bare = format!(r"\b{}\b", regex::escape(name));
     let bare_rx = match Regex::new(&bare) {
         Ok(rx) => rx,
         Err(error) => {

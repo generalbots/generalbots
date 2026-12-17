@@ -142,7 +142,7 @@ pub fn locale_has_key(locale: &str, key: &str) -> bool {
         all.push_str(&read(&format!("botlib/locales/{locale}/{name}")));
         all.push('\n');
     }
-    let pattern = format!(r"(?m)^{}\s*=", Regex::escape(key));
+    let pattern = format!(r"(?m)^{}\s*=", regex::escape(key));
     match Regex::new(&pattern) {
         Ok(rx) => rx.is_match(&all),
         Err(error) => {

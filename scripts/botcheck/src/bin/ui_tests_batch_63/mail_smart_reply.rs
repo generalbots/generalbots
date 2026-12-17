@@ -147,7 +147,7 @@ impl MailEnv {
         self.views.iter().find(|view| view.id == id)
     }
 
-    fn view_mut(&mut self, id: &str) -> Option<&mut View> {
+    pub(super) fn view_mut(&mut self, id: &str) -> Option<&mut View> {
         self.views.iter_mut().find(|view| view.id == id)
     }
 

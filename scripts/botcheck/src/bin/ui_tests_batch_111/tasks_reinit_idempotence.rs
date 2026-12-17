@@ -143,7 +143,7 @@ fn tasks_reinit_every_listener_registration_is_guarded() {
             "filter-click" | "search-input" | "nav-click" | "log-toggle" | "keydown"
         );
         let src = if in_progress { &progress } else { &state };
-        let pattern = format!(r#"tasksBindOnce\([^"\n]*"{}""#, Regex::escape(key));
+        let pattern = format!(r#"tasksBindOnce\([^"\n]*"{}""#, regex::escape(key));
         require_match(src, &pattern, &format!("listener key {key} bound once"));
     }
     assert!(
