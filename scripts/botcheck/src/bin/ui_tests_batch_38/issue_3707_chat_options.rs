@@ -176,7 +176,8 @@ impl Fixture {
         }
         self.doc.set_text(title, "Chat controls");
         self.doc.set_attr(panel, "role", "dialog");
-        self.doc.set_attr(panel, "aria-labelledby", self.doc.id(title));
+        let labelled_by = self.doc.id(title).to_string();
+        self.doc.set_attr(panel, "aria-labelledby", &labelled_by);
         if self.doc.attr(panel, "aria-label").is_none() {
             self.doc.set_attr(panel, "aria-label", "Chat controls");
         }

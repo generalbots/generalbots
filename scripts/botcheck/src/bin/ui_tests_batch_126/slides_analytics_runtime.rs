@@ -66,13 +66,13 @@ fn fresh_has_stable_empty_deck_scoped_shape() {
         Some(value) => value,
         None => json!({}),
     };
-    assert_eq!(field_num(follow, "presenterSlide"), 0.0, "follow presenter slide");
+    assert_eq!(field_num(&follow, "presenterSlide"), 0.0, "follow presenter slide");
     assert!(matches!(follow.get("devices"), Some(Value::Array(_))), "follow devices array");
     let console = match state.get("console").cloned() {
         Some(value) => value,
         None => json!({}),
     };
-    assert_eq!(field_num(console, "startedAt"), BASE_TS, "console anchor");
+    assert_eq!(field_num(&console, "startedAt"), BASE_TS, "console anchor");
     assert_eq!(json_string(&fresh_state()), json_string(&state), "fresh() deterministic");
 }
 
@@ -185,11 +185,11 @@ fn completion_rate_and_privacy_buckets_are_stable() {
     };
     assert_eq!(field_num(&report, "completedViewers"), 12.0, "completed viewers");
     assert_eq!(field_num(&report, "completionRate"), 60.0, "completion rate");
-    assert_eq!(field_num(devices, "mobile"), 11.0, "mobile buckets");
-    assert_eq!(field_num(devices, "tablet"), 3.0, "tablet buckets");
-    assert_eq!(field_num(devices, "desktop"), 6.0, "desktop buckets");
-    assert_eq!(field_num(geo, "North America"), 7.0, "North America buckets");
-    assert_eq!(field_num(geo, "Europe"), 6.0, "Europe buckets");
+    assert_eq!(field_num(&devices, "mobile"), 11.0, "mobile buckets");
+    assert_eq!(field_num(&devices, "tablet"), 3.0, "tablet buckets");
+    assert_eq!(field_num(&devices, "desktop"), 6.0, "desktop buckets");
+    assert_eq!(field_num(&geo, "North America"), 7.0, "North America buckets");
+    assert_eq!(field_num(&geo, "Europe"), 6.0, "Europe buckets");
     let geo_total: f64 = match geo.as_object() {
         Some(obj) => obj.values().map(|value| num_value(Some(value), 0.0)).sum(),
         None => 0.0,
