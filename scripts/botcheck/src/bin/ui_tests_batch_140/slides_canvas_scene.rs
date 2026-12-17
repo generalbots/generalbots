@@ -6,7 +6,7 @@ const HANDLES_JS: &str = "slides/modules/02_handles.js";
 const CANVAS_JS: &str = "slides/modules/03_canvas.js";
 const ZOOM_JS: &str = "slides/modules/04e_zoom.js";
 const TOOLBAR_JS: &str = "slides/modules/08_toolbar.js";
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 struct Element {
     id: &'static str,
     class_name: &'static str,

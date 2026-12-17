@@ -87,10 +87,7 @@ pub fn find_index(text: &str, needle: &str, label: &str) -> usize {
 pub fn line_count(text: &str) -> usize {
     let rx = match Regex::new(r"\r?\n") {
         Ok(rx) => rx,
-        Err(error) => {
-            assert!(false, "bad newline regex: {error}");
-            0
-        }
+        Err(error) => panic!("bad newline regex: {error}"),
     };
     rx.split(text).count()
 }

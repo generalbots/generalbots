@@ -127,7 +127,7 @@ fn menu_geometry(width: f64, height: f64, menu_width: f64) -> (f64, f64) {
     let left = (right - menu_width)
         .max(8.0)
         .min((width - menu_width - 8.0).max(8.0));
-    let top = (bottom + 4.0).min(height - 48.0).max(8.0);
+    let top: f64 = (bottom + 4.0).min(height - 48.0).max(8.0);
     (left, top)
 }
 
@@ -153,12 +153,12 @@ fn markup_and_css_ship_mobile_typography_contract() {
         &css,
         ".sheet-type-panel .sheet-type-editor,\n.sheet-type-panel .sheet-type-apply,\n.sheet-type-panel .sheet-type-cancel",
     )
-    .expect("typography panel editor rule");
+    .unwrap_or_else(|| { assert!(false, "typography panel editor rule"); unreachable!() });
     require_match(&panel, r"min-height\s*:\s*44px", "panel controls 44px");
     require_match(&panel, r"font-size\s*:\s*1rem", "panel controls 16px text");
 
-    let phone = css_rule(&css, "@media (max-width: 760px)").expect("760px phone block");
-    let menu = css_rule(&phone, ".toolbar-overflow-menu").expect("phone overflow menu rule");
+    let phone = css_rule(&css, "@media (max-width: 760px)").unwrap_or_else(|| { assert!(false, "760px phone block"); unreachable!() });
+    let menu = css_rule(&phone, ".toolbar-overflow-menu").unwrap_or_else(|| { assert!(false, "phone overflow menu rule"); unreachable!() });
     require_match(&menu, r"max-width\s*:\s*calc\(100vw\s*-\s*16px\)", "menu width capped");
     require_match(&menu, r"overflow-y\s*:\s*auto", "menu scrolls");
     require_match(
@@ -167,10 +167,10 @@ fn markup_and_css_ship_mobile_typography_contract() {
         "menu tracks reduced viewport",
     );
     let panel_fields = css_rule(&phone, ".sheet-type-panel :is(select, input, button)")
-        .expect("phone panel field rule");
+        .unwrap_or_else(|| { assert!(false, "phone panel field rule"); unreachable!() });
     require_match(&panel_fields, r"min-height\s*:\s*44px", "phone panel controls 44px");
     let item = css_rule(&phone, ".toolbar-overflow-menu .tb-overflow-item")
-        .expect("phone menu row rule");
+        .unwrap_or_else(|| { assert!(false, "phone menu row rule"); unreachable!() });
     require_match(&item, r"min-height\s*:\s*44px", "phone menu rows 44px");
 
     let command = suite("js/toolbar-command.js");
@@ -209,7 +209,7 @@ fn typography_panel_edits_stay_open_and_validate_range() {
             assert_eq!(panel.value, "Georgia, serif", "family preselects current value");
             assert_eq!(panel.options.len(), 4, "panel clones fixture options");
         }
-        other => panic!("expected family panel, got {other:?}"),
+        other => { assert!(false, "expected family panel, got {other:?}"); unreachable!() },
     }
     menu.change_family("Arial, Helvetica, sans-serif");
     assert_eq!(menu.applied, vec![Applied::Family("Arial, Helvetica, sans-serif".to_string())]);
@@ -219,7 +219,7 @@ fn typography_panel_edits_stay_open_and_validate_range() {
     assert!(!menu.hidden, "choosing size keeps More open");
     match menu.panel.as_ref() {
         Some(Panel::Size(panel)) => assert_eq!(panel.value, "11", "size starts from current"),
-        other => panic!("expected size panel, got {other:?}"),
+        other => { assert!(false, "expected size panel, got {other:?}"); unreachable!() },
     }
     menu.apply_size("18");
     assert_eq!(menu.applied.len(), 2);
@@ -229,7 +229,7 @@ fn typography_panel_edits_stay_open_and_validate_range() {
     assert_eq!(menu.applied.len(), 2, "out-of-range size rejected");
     match menu.panel.as_ref() {
         Some(Panel::Size(panel)) => assert!(panel.invalid, "invalid size marked aria-invalid"),
-        other => panic!("expected size panel, got {other:?}"),
+        other => { assert!(false, "expected size panel, got {other:?}"); unreachable!() },
     }
     assert!(!menu.hidden, "rejected size keeps menu usable");
     menu.cancel();

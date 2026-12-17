@@ -141,7 +141,7 @@ fn menu_position(width: f64, menu_width: f64) -> (f64, f64) {
     let left = (right - menu_width)
         .max(8.0)
         .min((width - menu_width - 8.0).max(8.0));
-    let top = (bottom + 4.0).min(900.0 - 48.0).max(8.0);
+    let top: f64 = (bottom + 4.0).min(900.0 - 48.0).max(8.0);
     (left, top)
 }
 
@@ -290,7 +290,7 @@ fn keyboard_disabled_and_activation_behavior() {
         .index_of("Align left")
         .and_then(|index| disabled.entries.get(index))
         .cloned()
-        .expect("disabled align remains discoverable");
+        .unwrap_or_else(|| { assert!(false, "disabled align remains discoverable"); unreachable!() });
     assert!(align.aria_disabled(), "disabled Align left marked");
     assert_eq!(align.reason.as_deref(), Some("Align left is unavailable"));
 

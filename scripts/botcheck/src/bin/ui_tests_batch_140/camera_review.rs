@@ -128,7 +128,7 @@ fn camera_state(cam: &Camera, has_events: bool, now: i64) -> &'static str {
         "offline"
     }
 }
-fn state_label(kind: &str) -> &'static str {
+fn state_label(kind: &str) -> &str {
     match kind {
         "live" => "Live",
         "recorded" => "Recorded",
