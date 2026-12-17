@@ -2,8 +2,6 @@
 
 use super::vision_drive_bytes::checksum;
 use serde_json::{json, Value};
-
-use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Default)]

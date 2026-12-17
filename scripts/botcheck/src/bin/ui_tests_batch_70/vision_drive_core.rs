@@ -1,7 +1,11 @@
 //! Transport, session and reopen state machine for the Vision -> Drive model.
 
 use super::vision_drive_bytes::checksum;
-use super::vision_drive_format::{exists_in, file_name_of, folder_of, join_path, unique_file_name};
+use super::vision_drive_format::{
+    exists_in, file_name_of, folder_of, join_path, reviewed_text, serialize, unique_file_name,
+    Output, Record,
+};
+use std::collections::BTreeMap;
 #[derive(Clone, Debug, Default)]
 pub struct SaveError {
     pub status: u16,
@@ -251,7 +255,7 @@ impl Session {
     }
 }
 
-pub fn save(session: &mut Session, transport: &mut FakeTransport) -> &mut Session {
+pub fn save<'a>(session: &'a mut Session, transport: &mut FakeTransport) -> &'a mut Session {
     if session.output.is_none() {
         return session;
     }

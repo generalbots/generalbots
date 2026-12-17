@@ -150,11 +150,11 @@ fn edge_4151_settings_pending_footer_uses_live_catalog_counts() {
         assert!(!one.contains('{') && !one.contains('}'), "{locale} one has no placeholder");
         assert!(two.contains('2'), "{locale} two includes 2");
         assert!(!two.contains('{') && !two.contains('}'), "{locale} two has no placeholder");
-        if locale == "en" {
+        if *locale == "en" {
             assert_eq!(one, "1 pending change");
             assert_eq!(two, "2 pending changes");
         }
-        if locale == "pt-BR" {
+        if *locale == "pt-BR" {
             assert_eq!(one, "1 alteração pendente");
             assert_eq!(two, "2 alterações pendentes");
         }
