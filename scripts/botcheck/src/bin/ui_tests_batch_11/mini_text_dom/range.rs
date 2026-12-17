@@ -200,9 +200,16 @@ impl Range {
         }
     }
     pub fn to_string(&self) -> String {
+        let fallback;
         let root = match &self.root {
             Some(root) => root,
-            None => return String::new(),
+            None => match &self.start_container {
+                Some(node) => {
+                    fallback = top_ancestor(node);
+                    &fallback
+                }
+                None => return String::new(),
+            },
         };
         let start_node = match &self.start_container {
             Some(node) => node,
