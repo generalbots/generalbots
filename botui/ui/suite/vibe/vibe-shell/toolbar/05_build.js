@@ -11,6 +11,13 @@
 
         var runGroup = toolbarEl("div", "vibe-shell-tb-group vibe-shell-tb-run-group");
         runGroup.appendChild(buildButton("Run", "Run", openPreview, "vibe-shell-tb-run"));
+        var stopButton = buildButton(
+            window.gbT ? window.gbT("vibe-run-stop-agent", "Stop agent") : "Stop agent",
+            "Stop", stopActiveRun, "vibe-shell-tb-stop");
+        stopButton.id = "vibeStopBtn";
+        stopButton.dataset.vibeStopRun = "1";
+        stopButton.hidden = true;
+        runGroup.appendChild(stopButton);
         bar.appendChild(runGroup);
 
         var deployGroup = toolbarEl("div", "vibe-shell-tb-group vibe-shell-tb-deploy-group");
@@ -47,9 +54,17 @@
 
         var cmds = toolbarEl("div", "vibe-shell-tb-group vibe-shell-tb-cmds");
         var editorPid = S.projectId();
+        var mcpLabel = window.gbT ? window.gbT("vibe-mcp-toolbar", "MCP") : "MCP";
+        function projectTransitionBlocked() {
+            if (!S.projectId()) return false;
+            if (typeof selectionReady === "function" && selectionReady()) return false;
+            flashHint(vibeProjectsT("vibe-project-transition", "Wait for the selected project to finish loading."));
+            return true;
+        }
         var defs = [
             ["New Project", "New Project", function () { if (window.VibeNewProject) window.VibeNewProject.open(); else if (window.VibeWindows) window.VibeWindows.openNewProject(); }, "vibe-shell-tb-new"],
             ["Browser", "Browser", function () {
+                if (projectTransitionBlocked()) return;
                 var pid = S.projectId();
                 var name = S.projectName();
                 if (pid && name && selectedProjectKind() === "bot") {
@@ -59,33 +74,32 @@
                 if (!pid) { openBrowser(null); return; }
                 startDevVm(pid)
                     .then(function (vm) { openBrowser(vm.url); })
-                    .catch(function () {
-                        workspaceServeUrl(pid)
-                            .then(function (url) {
-                                if (url) return url;
-                                return resolvePreviewUrl(pid);
-                            })
-                            .then(function (url) { openBrowser(url); })
-                            .catch(function () { openBrowser(null); });
-                    });
+                    .catch(function (error) { showRunFailure(name || S.projectName(), error); });
             }, null],
             ["Editor", "Editor", function () {
+                if (projectTransitionBlocked()) return;
                 var pid = S.projectId() || editorPid;
                 openSharedApp("editor", pid ? { project: pid } : {});
             }, null],
             ["Canvas", "Canvas", function () { if (window.VibeWindows) window.VibeWindows.openCanvas(); }, null],
-            ["Chat", "Chat", openChat, null],
-            ["Terminal", "Terminal", openTerminal, "vibe-shell-tb-terminal"],
+            ["Chat", "Chat", function () { if (projectTransitionBlocked()) return; openChat(); }, null],
+            ["Terminal", "Terminal", function () { if (projectTransitionBlocked()) return; openTerminal(); }, "vibe-shell-tb-terminal"],
             ["Database", "Database", function () { if (window.VibeDialogs) window.VibeDialogs.open("db", "Database Schema"); }, null],
             ["Knowledge Graph", "Knowledge Graph", function () { if (window.VibeWindows) window.VibeWindows.openGraph(); }, null],
-            ["Properties", "Properties", openProjectInfo, "vibe-shell-tb-info"],
+            ["Properties", "Properties", function () { if (projectTransitionBlocked()) return; openProjectInfo(); }, "vibe-shell-tb-info"],
             ["Run Logger", "Runner Log", openRunnerLog, null],
-            ["Source Control", "Source Control", openCommit, null],
+            ["Source Control", "Source Control", function () { if (projectTransitionBlocked()) return; openCommit(); }, null],
             ["Members", "Members", function () { if (window.VibeWindows) window.VibeWindows.openMembers(); }, null],
-            ["MCP", "MCP", function () { if (window.VibeShell && VibeShell.palettes) VibeShell.palettes.open("vibe-palette-mcp"); }, "vibe-shell-tb-mcp"],
+            [mcpLabel, "MCP", function () { if (window.VibeShell && VibeShell.palettes) VibeShell.palettes.open("vibe-palette-mcp"); }, "vibe-shell-tb-mcp"],
         ];
         defs.forEach(function (d, i) {
             var btn = buildButton(d[0], d[1], d[2], d[3]);
+            if (d[3] === "vibe-shell-tb-mcp") {
+                btn.setAttribute("data-gb-command", "vibe.mcp");
+                if (window.GBCommands && typeof window.GBCommands.decorate === "function") {
+                    window.GBCommands.decorate(btn);
+                }
+            }
             btn.style.gridColumn = String((i % 4) * 2 + 1);
             btn.style.gridRow = String(Math.floor(i / 4) + 1);
             cmds.appendChild(btn);
@@ -106,18 +120,20 @@
             var branchReady = !!(branch && !branch.disabled && branch.value);
             var identityPending = !!projectIdentityPending &&
                 String(projectIdentityPending) === String(S.projectId() || "");
-            var frozen = document.body.classList.contains("vibe-shell-busy") ||
-                document.body.classList.contains("vibe-branch-loading") || identityPending;
+            var busy = document.body.classList.contains("vibe-shell-busy");
+            var branchLoading = document.body.classList.contains("vibe-branch-loading");
+            var frozen = busy || branchLoading || identityPending;
+            var ready = hasProject && branchReady && !frozen &&
+                (typeof selectionReady === "function" ? selectionReady() : true);
             Array.prototype.forEach.call(bar.querySelectorAll(".vibe-shell-tb-btn"), function (b) {
                 if (b.classList.contains("vibe-shell-tb-new") || b.classList.contains("vibe-shell-tb-closeall") || b.classList.contains("vibe-shell-tb-mcp")) {
-                    b.disabled = document.body.classList.contains("vibe-shell-busy") ||
-                        document.body.classList.contains("vibe-branch-loading");
+                    b.disabled = busy || branchLoading;
                     if (b.disabled) b.classList.add("vibe-shell-tb-disabled");
                     else b.classList.remove("vibe-shell-tb-disabled");
                     return;
                 }
-                b.disabled = frozen || !hasProject || !branchReady;
-                b.classList.toggle("vibe-shell-tb-disabled", frozen || !hasProject || !branchReady);
+                b.disabled = !ready;
+                b.classList.toggle("vibe-shell-tb-disabled", !ready);
             });
             Array.prototype.forEach.call(bar.querySelectorAll(".vibe-shell-tb-btn"), function (b) {
                 var labelEl = b.querySelector(".vibe-shell-tb-label");
@@ -133,7 +149,7 @@
             if (frozen) return;
             var terminal = bar.querySelector(".vibe-shell-tb-terminal");
             if (terminal) {
-                var noTerminal = !hasProject || kind === "website" || kind === "bot";
+                var noTerminal = !ready || kind === "website" || kind === "bot";
                 terminal.disabled = noTerminal;
                 terminal.classList.toggle("vibe-shell-tb-disabled", noTerminal);
                 terminal.title = noTerminal ? "No terminal for this project kind" : "Terminal";
@@ -215,11 +231,21 @@
         bar.__statusBarTimer = statusBarTimer;
 
         loadProjects();
-        document.addEventListener("gb:vibe-project", function () {
-            projectIdentityPending = String(S.projectId() || "");
-            loadProjects();
+        document.addEventListener("gb:vibe-project", function (event) {
+            var detail = (event && event.detail) || {};
+            var source = detail.source || "";
+            var pid = String(S.projectId() || "");
+            if (source !== "list") {
+                projectIdentityPending = pid;
+                if (source === "create" || !source) {
+                    loadProjects();
+                } else if (pid && !findKnownProject(pid)) {
+                    loadProjects();
+                }
+                loadBranches();
+            }
             syncProjectSelect();
-            loadBranches();
+            syncQuickProjectsExternal();
             refreshCommandState();
         });
         document.addEventListener("gb:vibe-run-finished", function (e) {
@@ -230,7 +256,9 @@
             document.dispatchEvent(new CustomEvent("gb:vibe-app-refresh", { detail: detail }));
         });
         document.addEventListener("gb:vibe-project-created", function () {
-            loadProjects();
+            syncProjectSelect();
+            syncQuickProjectsExternal();
+            refreshCommandState();
         });
     }
 
@@ -240,6 +268,8 @@
         loadBranches: loadBranches,
         reconcileCreatedProject: reconcileCreatedProject,
         projectKindForSelection: vibeProjectKindForSelection,
+        selectionPending: selectionPending,
+        selectionReady: selectionReady,
         openTerminal: openTerminal,
         openBrowser: openBrowser,
         openProjectApp: openProjectApp,
@@ -249,6 +279,7 @@
         openPreview: openPreview,
         deployProject: deployProject,
         stopDevVm: stopDevVm,
+        stopActiveRun: stopActiveRun,
         pausePreview: pausePreview,
         closePreview: closePreview,
         flashHint: flashHint,

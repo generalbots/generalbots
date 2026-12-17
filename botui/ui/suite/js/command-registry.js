@@ -80,6 +80,10 @@
     "mail.insert-signature": { labelKey: "mail-command-insert-signature", shortcut: "", tooltipKey: "mail-command-insert-signature", fallback: "Insert signature", tooltip: "Insert signature" }
   };
 
+  var VIBE_ONLY = {
+    "vibe.mcp": { labelKey: "vibe-mcp-servers", fallback: "MCP Servers", tooltipKey: "vibe-mcp-servers", tooltip: "MCP Servers", shortcut: "" }
+  };
+
   var COMMANDS = {};
   Object.keys(SHARED).forEach(function (name) {
     var definition = SHARED[name];
@@ -96,6 +100,7 @@
   });
   Object.keys(DOCS_ONLY).forEach(function (name) { COMMANDS["docs." + name] = DOCS_ONLY[name]; });
   Object.keys(MAIL_ONLY).forEach(function (id) { COMMANDS[id] = MAIL_ONLY[id]; });
+  Object.keys(VIBE_ONLY).forEach(function (id) { COMMANDS[id] = VIBE_ONLY[id]; });
 
   function get(id) {
     return Object.prototype.hasOwnProperty.call(COMMANDS, id) ? COMMANDS[id] : null;
