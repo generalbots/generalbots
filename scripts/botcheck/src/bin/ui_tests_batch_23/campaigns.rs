@@ -205,7 +205,7 @@ fn campaigns_recovery_contracts_and_load_paths() {
     contains(&actions, "idempotency_key: idempotencyKey", "publish body sends key");
     contains(&actions, "if (st.publishIdempotencyKey === idempotencyKey)", "accepted publish rotates key");
     contains(&actions, "campaigns-published-totals", "publish totals summary key");
-    contains(&actions, "Nothing was sent.", "failed publish reports nothing sent");
+    contains(&actions, "Nothing was sent on those channels.", "failed publish reports nothing sent");
     contains(&html, "data-gb-app=\"campaigns\"", "campaign app root");
     contains(&html, "id=\"studio-monitor-body\"", "monitor body");
     contains(&html, "id=\"studio-publish-btn\"", "publish button");
