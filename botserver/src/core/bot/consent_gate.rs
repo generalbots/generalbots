@@ -38,6 +38,9 @@ pub struct GateOutcome {
     /// "continue", which carries no amount, so `service.tax` ran without a
     /// `value` and failed after the user had already approved it).
     pub approved_detail: Option<serde_json::Value>,
+    /// Conversation the consumed one-shot request was raised in, if any, so
+    /// the resuming route can refuse an approval from another conversation.
+    pub approved_thread_id: Option<String>,
 }
 
 /// Decide whether `user_id` may run `action_class` on `app_id`.
@@ -69,6 +72,7 @@ pub async fn check_with_context(
             pending_request: None,
             card_html: None,
             approved_detail: None,
+            approved_thread_id: None,
         };
     };
     // An "Allow once" click is a one-shot handoff: consume it before the
@@ -83,6 +87,7 @@ pub async fn check_with_context(
             pending_request: None,
             card_html: None,
             approved_detail: Some(approved.detail),
+            approved_thread_id: approved.thread_id,
         };
     }
     let context = botconsent::enforce::ConsentContext {
@@ -106,6 +111,7 @@ pub async fn check_with_context(
             pending_request: None,
             card_html: None,
             approved_detail: None,
+            approved_thread_id: None,
         },
         botconsent::enforce::ConsentDecision::Pending(request) => {
             let card = botconsent::cards::prompt_card_html(&request);
@@ -115,6 +121,7 @@ pub async fn check_with_context(
                 pending_request: Some(request),
                 card_html: Some(card),
                 approved_detail: None,
+                approved_thread_id: None,
             }
         }
         botconsent::enforce::ConsentDecision::Denied => GateOutcome {
@@ -123,6 +130,7 @@ pub async fn check_with_context(
             pending_request: None,
             card_html: None,
             approved_detail: None,
+            approved_thread_id: None,
         },
     }
 }

@@ -197,10 +197,11 @@ function sendMessage(messageContent, extra) {
     });
   }
 
-  var projectMention = selectedMentions.find(function (mention) {
+  var explicitProjectContext = !!(payload.project_context && typeof payload.project_context === "object" && payload.project_context.project_id);
+  var projectMention = explicitProjectContext ? null : selectedMentions.find(function (mention) {
     return mention.kind === "project" && mention.id;
   });
-  if (!projectMention && Array.isArray(ChatState.projectCatalog)) {
+  if (!explicitProjectContext && !projectMention && Array.isArray(ChatState.projectCatalog)) {
     var directMatch = content.match(/(?:^|\s)@([A-Za-z0-9][A-Za-z0-9_.-]*)/);
     if (directMatch) {
       var directName = directMatch[1].toLowerCase();
@@ -215,7 +216,7 @@ function sendMessage(messageContent, extra) {
       }
     }
   }
-  if (!projectMention && typeof window.currentProjectId !== "undefined" && window.currentProjectId) {
+  if (!explicitProjectContext && !projectMention && typeof window.currentProjectId !== "undefined" && window.currentProjectId) {
     var vibeName = String(window.currentProject || "").trim();
     var vibeMatch = content.match(/(?:^|\s)@([A-Za-z0-9][A-Za-z0-9_.-]*)/);
     if (vibeMatch && vibeName && vibeMatch[1].toLowerCase() === vibeName.toLowerCase()) {

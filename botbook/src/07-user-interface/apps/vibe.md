@@ -43,6 +43,12 @@ shows an inline recovery bar offering **Retry** and **Open log**.
 ### Chat-Driven Development
 Type a request in the chat panel. Mantis #1 classifies the intent via `POST /api/autotask/classify`, generates a plan, and creates task nodes on the canvas.
 
+Choosing Chat for a selected Vibe project prefills an `@project` mention. That
+turn passes the consent gate before `POST /api/vibe/run`; a pending request is
+shown with the normal consent card and starts no run until the user approves it.
+Approval resumes the reviewed project and intent through the same gate, and a
+started run reports its run ID with a Run Logger link and live state.
+
 ### Canvas (Task Nodes)
 Each task is represented as a node on the horizontal canvas showing:
 - File count, estimated time, token usage

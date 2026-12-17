@@ -1,16 +1,10 @@
 "use strict";
-
 (function () {
   function escapeHtml(value) {
     if (typeof window.escapeHtml === "function") return window.escapeHtml(value);
-    return String(value == null ? "" : value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+    return String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
-
   var DECISIONS = {
     allow_once: { label: "Allow once", outcome: "Allowed once" },
     allow_run: { label: "Allow for this run", outcome: "Allowed for this run" },
@@ -19,13 +13,10 @@
     deny: { label: "Deny", outcome: "Denied" },
   };
   var CONFIRM_WIRE_DECISION = "allow_once", CANCEL_WIRE_DECISION = "deny";
-  function wireDecision(d) {
-    return d === "confirm" ? CONFIRM_WIRE_DECISION : (d === "cancel" ? CANCEL_WIRE_DECISION : d);
-  }
+  function wireDecision(d) { return d === "confirm" ? CONFIRM_WIRE_DECISION : (d === "cancel" ? CANCEL_WIRE_DECISION : d); }
   function isConfirmGate(r) {
     return !!(r && (r.confirm_required === true || r.action_class === "delete"));
   }
-
   var lastConsentRequest = null;
   function batchIdFrom(req) {
     if (!req || !isConfirmGate(req)) return "";
@@ -33,7 +24,6 @@
     return typeof id === "string" && id.trim() ? id.trim() : "";
   }
   window.GBConsentBatchId = batchIdFrom;
-
   document.addEventListener("gb-ws-frame", function (e) {
     var d = e.detail || {};
     if (d.message_type === 2 && d.consent_request && d.consent_request.request_id) {
@@ -73,26 +63,24 @@
       var command = detail.command || detail.tool || detail.name;
       if (command && typeof command === "string") parts.push(command);
       var projectLabel = detail.project_name || detail.project_id;
-      if (projectLabel) parts.push("project " + String(projectLabel).slice(0, 120));
-      if (detail.scope) parts.push("scope " + String(detail.scope).slice(0, 80));
-      if (detail.operation) parts.push(String(detail.operation).slice(0, 160));
-      if (detail.intent) parts.push("intent: " + String(detail.intent).slice(0, 200));
+      if (projectLabel) parts.push(t("chat-consent-project", "Project") + ": " + String(projectLabel).slice(0, 120));
+      if (detail.scope) parts.push(t("chat-consent-scope", "Scope") + ": " + String(detail.scope).slice(0, 80));
+      if (detail.operation) parts.push(t("chat-consent-operation", "Operation") + ": " + String(detail.operation).slice(0, 160));
+      if (detail.intent) parts.push(t("chat-consent-intent", "Intent") + ": " + String(detail.intent).slice(0, 200));
       var params = detail.params;
       if (params && typeof params === "object") {
         var method = params.method ? String(params.method).toUpperCase() + " " : "";
         var path = params.path || params.url || params.endpoint || params.route || "";
-        if (method || path) parts.push((parts.length ? " → " : "") + method + path);
+        if (method || path) parts.push(method + path);
         var inner = params.params;
         if (inner && typeof inner === "object") {
           var keys = Object.keys(inner);
-          if (keys.length) {
-            parts.push((parts.length ? " " : "") + JSON.stringify(inner).slice(0, 200));
-          }
+          if (keys.length) parts.push(JSON.stringify(inner).slice(0, 200));
         } else if (typeof inner === "string" && inner) {
-          parts.push((parts.length ? " " : "") + inner.slice(0, 200));
+          parts.push(inner.slice(0, 200));
         }
       }
-      var text = parts.join("").replace(/\s+/g, " ").trim();
+      var text = parts.filter(function (part) { return part && String(part).trim(); }).join(" \u00B7 ");
       if (text) return text;
       return JSON.stringify(detail).slice(0, 300).replace(/\s+/g, " ");
     } catch (e) {
@@ -100,7 +88,17 @@
     }
   }
   var PREVIEW_MAX_ROWS = 10, PREVIEW_VALUE_CHARS = 80;
-  function t(k, fb) { return typeof gbT === "function" ? gbT(k, fb) : fb; }
+  function t(k, fb, params) {
+    var text = typeof gbT === "function" ? gbT(k, fb, params) : fb;
+    if (text && params && typeof params === "object") {
+      Object.keys(params).forEach(function (name) {
+        text = text.split("{" + name + "}").join(String(params[name]))
+          .split("{$" + name + "}").join(String(params[name]))
+          .split("{ $" + name + " }").join(String(params[name]));
+      });
+    }
+    return text;
+  }
   function pv(v) {
     var s = v === null || v === undefined ? "" : (typeof v === "object" ? JSON.stringify(v) : String(v));
     return s.length > PREVIEW_VALUE_CHARS ? s.slice(0, PREVIEW_VALUE_CHARS - 1) + "\u2026" : s;
@@ -221,195 +219,7 @@
       } catch (e) {   }
     }, 200);
   }
-  function vibeRunDetail(req) {
-    if (!req || !req.detail || typeof req.detail !== "object") return null;
-    var resume = req.detail.resume;
-    if (!resume || resume.kind !== "vibe_run") return null;
-    return {
-      projectId: String(req.detail.project_id || (req.detail.params && req.detail.params.project_id) || ""),
-      projectName: String(req.detail.project_name || (req.detail.params && req.detail.params.project_name) || ""),
-      intent: String(req.detail.intent || (req.detail.params && req.detail.params.intent) || ""),
-      path: String(resume.path || "/api/vibe/run")
-    };
-  }
-
-  function currentVibeProjectId() {
-    if (window.currentProjectId) return String(window.currentProjectId);
-    try {
-      return String(localStorage.getItem("gb-vibe-project-id") || sessionStorage.getItem("gb-vibe-project-id") || "");
-    } catch (e) { return ""; }
-  }
-
-  function appendChatNotice(text, isError) {
-    try {
-      if (typeof window.addMessage === "function") {
-        window.addMessage(isError ? "system" : "bot", text);
-        return;
-      }
-      if (typeof window.addAssistantMessage === "function") {
-        window.addAssistantMessage(text);
-      }
-    } catch (e) { /* UI notice is best effort */ }
-  }
-
-  function openRunLogger(requestId, runId) {
-    if (window.VibeWindows && typeof window.VibeWindows.openRunDock === "function") {
-      window.VibeWindows.openRunDock();
-    }
-    if (window.VibeRun && typeof window.VibeRun.focus === "function") {
-      window.VibeRun.focus(runId);
-    } else {
-      document.dispatchEvent(new CustomEvent("gb:vibe-run", { detail: { run_id: runId } }));
-    }
-  }
-
-  function observeVibeRun(runId, container) {
-    var statusEl = container && container.querySelector(".gb-consent-vibe-run-status");
-    var attempts = 0;
-    function paint(text, stateName) {
-      if (!statusEl) return;
-      statusEl.textContent = text;
-      statusEl.dataset.state = stateName || "";
-    }
-    function poll() {
-      if (!statusEl || !statusEl.isConnected) return;
-      if (attempts >= 900) {
-        paint(t("chat-consent-vibe-run-running", "Run #" + runId + " — check Run Logger for current status."), "running");
-        return;
-      }
-      attempts += 1;
-      fetch("/api/vibe/run/" + encodeURIComponent(runId), {
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: authHeaders()
-      }).then(function (r) {
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.json();
-      }).then(function (data) {
-        var s = String((data && data.state) || "").toLowerCase();
-        if (s === "pending") paint(t("chat-consent-vibe-run-queued", "Run #{id} — queued", { id: runId }), "queued");
-        else if (s === "awaiting_approval") paint(t("chat-consent-vibe-run-waiting", "Run #{id} — waiting for approval", { id: runId }), "waiting");
-        else if (s === "running") paint(t("chat-consent-vibe-run-running", "Run #{id} — running", { id: runId }), "running");
-        else if (s === "completed") {
-          paint(t("chat-consent-vibe-run-completed", "Run #{id} — finished", { id: runId }), "completed");
-          return;
-        } else if (s === "failed") {
-          paint(t("chat-consent-vibe-run-failed", "Run #{id} — failed", { id: runId }), "failed");
-          return;
-        } else if (s === "cancelled") {
-          paint(t("chat-consent-vibe-run-cancelled", "Run #{id} — cancelled", { id: runId }), "cancelled");
-          return;
-        } else {
-          paint(t("chat-consent-vibe-run-unknown", "Run #{id} — status unavailable, open Run Logger", { id: runId }), "stale");
-        }
-        setTimeout(poll, 2000);
-      }).catch(function () {
-        paint(t("chat-consent-vibe-run-stale", "Run #{id} — status unavailable, open Run Logger", { id: runId }), "stale");
-        setTimeout(poll, 3000);
-      });
-    }
-    paint(t("chat-consent-vibe-run-queued", "Run #{id} — queued", { id: runId }), "queued");
-    setTimeout(poll, 800);
-  }
-
-  function showVibeRunStarted(card, runId) {
-    if (!card) return;
-    var previous = card.querySelector(".gb-consent-vibe-run");
-    if (previous) previous.remove();
-    var box = document.createElement("div");
-    box.className = "gb-consent-vibe-run";
-    box.setAttribute("role", "status");
-    box.setAttribute("aria-live", "polite");
-    var status = document.createElement("span");
-    status.className = "gb-consent-vibe-run-status";
-    status.textContent = t("chat-consent-vibe-run-queued", "Run #{id} — queued", { id: runId });
-    var link = document.createElement("a");
-    link.href = "#run-" + runId;
-    link.className = "gb-consent-vibe-run-link";
-    link.setAttribute("data-gb-open-vibe-run", String(runId));
-    link.textContent = t("chat-consent-open-run-logger", "Open Run Logger");
-    box.appendChild(status);
-    box.appendChild(document.createTextNode(" "));
-    box.appendChild(link);
-    card.appendChild(box);
-    observeVibeRun(runId, box);
-  }
-
-  function startVibeRunAfterConsent(card, req, detail) {
-    if (card.dataset.vibeRunStarted === "1") return;
-    if (card.dataset.vibeRunStarting === "1") return;
-    if (detail.projectName && req && req.detail && req.detail.project_name &&
-        String(req.detail.project_name) !== detail.projectName) {
-      swapToOutcome(card, "allow_once", false);
-      return;
-    }
-    var currentProject = currentVibeProjectId();
-    if (detail.projectId && currentProject && currentProject !== detail.projectId) {
-      var changed = t("chat-consent-vibe-project-changed",
-        "The selected project changed after review, so no run was started.");
-      swapToOutcome(card, "allow_once", false);
-      var info = document.createElement("div");
-      info.className = "gb-consent-outcome-text";
-      info.textContent = changed;
-      card.appendChild(info);
-      appendChatNotice(changed, true);
-      return;
-    }
-    if (!detail.intent.trim()) {
-      var missing = t("chat-consent-vibe-missing-intent", "The reviewed request is missing its intent, so no run was started.");
-      swapToOutcome(card, "allow_once", false);
-      appendChatNotice(missing, true);
-      return;
-    }
-    card.dataset.vibeRunStarting = "1";
-    var body = {
-      intent: detail.intent,
-      project_id: detail.projectId || null,
-      project_name: detail.projectName || null,
-      use_case: "software_development"
-    };
-    fetch(detail.path, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify(body)
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (data) {
-        return { ok: r.ok, status: r.status, data: data || {} };
-      });
-    }).then(function (result) {
-      var data = result.data || {};
-      if (result.ok && data.success === true && data.run_id) {
-        card.dataset.vibeRunStarting = "0";
-        card.dataset.vibeRunStarted = "1";
-        swapToOutcome(card, "allow_once", true);
-        showVibeRunStarted(card, String(data.run_id));
-        return;
-      }
-      card.dataset.vibeRunStarting = "0";
-      var reason = data.error || ("HTTP " + result.status);
-      var failed = t("chat-consent-vibe-run-not-started",
-        "No run was started: {reason}", { reason: reason });
-      swapToOutcome(card, "allow_once", false);
-      var err = document.createElement("div");
-      err.className = "gb-consent-outcome-text";
-      err.textContent = failed;
-      card.appendChild(err);
-      appendChatNotice(failed, true);
-    }).catch(function (error) {
-      card.dataset.vibeRunStarting = "0";
-      var reason = error && error.message ? error.message : "network error";
-      var failed = t("chat-consent-vibe-run-not-started",
-        "No run was started: {reason}", { reason: reason });
-      swapToOutcome(card, "allow_once", false);
-      var err = document.createElement("div");
-      err.className = "gb-consent-outcome-text";
-      err.textContent = failed;
-      card.appendChild(err);
-      appendChatNotice(failed, true);
-    });
-  }
-
+  window.GBConsentUi = { authHeaders: authHeaders, swapOutcome: swapToOutcome };
   function resolve(card, requestId, decision) {
     if (!card || card.dataset.resolving === "1" || card.classList.contains("resolved")) return;
     card.dataset.resolving = "1";
@@ -417,7 +227,9 @@
     buttons.forEach(function (b) { b.disabled = true; });
     var currentRequest = card._consentReq ||
       (lastConsentRequest && lastConsentRequest.request_id === requestId ? lastConsentRequest : null);
-    var vibeDetail = vibeRunDetail(currentRequest);
+    var vibe = window.GBConsentVibe && typeof window.GBConsentVibe.detail === "function"
+      ? window.GBConsentVibe : null;
+    var vibeDetail = vibe ? vibe.detail(currentRequest) : null;
     fetch("/api/consent/resolve", {
       method: "POST",
       credentials: "same-origin",
@@ -425,27 +237,24 @@
       body: JSON.stringify({ request_id: requestId, decision: wireDecision(decision) }),
     })
       .then(function (r) {
-        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          return { ok: r.ok, status: r.status, data: data || {} };
+        });
+      })
+      .then(function (result) {
+        if (!result.ok || result.data.status !== "resolved") {
+          throw new Error(String(result.data.error || ("HTTP " + result.status)));
+        }
         card.dataset.resolving = "0";
         var declined = decision === "deny" || decision === "cancel";
-        if (vibeDetail && declined) {
+        if (vibeDetail) {
           swapToOutcome(card, decision, true);
-          var declinedNote = t("chat-consent-vibe-declined",
-            "Declined — no run was started for this project.");
-          var note = document.createElement("div");
-          note.className = "gb-consent-outcome-text";
-          note.textContent = declinedNote;
-          card.appendChild(note);
+          if (declined) vibe.onDeclined(card);
+          else vibe.onApproved(card, currentRequest, decision);
           lastConsentRequest = null;
-          appendChatNotice(declinedNote, true);
           return;
         }
         swapToOutcome(card, decision, true);
-        if (vibeDetail) {
-          startVibeRunAfterConsent(card, currentRequest, vibeDetail);
-          lastConsentRequest = null;
-          return;
-        }
         if (decision === "cancel") {
           lastConsentRequest = null;
           try { if (window.addMessage) window.addMessage("bot", t("status-cancelled", "Cancelled")); } catch (e) {}
@@ -457,16 +266,10 @@
           resumeAfterGrant(decision);
         }
       })
-      .catch(function () {
+      .catch(function (error) {
         card.dataset.resolving = "0";
         swapToOutcome(card, decision, false);
-        if (vibeDetail) {
-          var note = document.createElement("div");
-          note.className = "gb-consent-outcome-text";
-          note.textContent = t("chat-consent-vibe-not-approved",
-            "This request could not be approved (it may have expired). No run was started.");
-          card.appendChild(note);
-        }
+        if (vibeDetail) vibe.onFailed(card, error);
       });
   }
   window.GBRenderConsentCard = function (msgEl, req) {
@@ -519,7 +322,6 @@
       .catch(function () {   });
   }
   var MARKER = "GB-CONSENT-REQUEST:";
-
   function decodeMarker(content) {
     if (typeof content !== "string") return null;
     var idx = content.indexOf(MARKER);
@@ -540,9 +342,7 @@
       return null;
     }
   }
-
   var MARKER_RE = /GB-CONSENT-REQUEST:[A-Za-z0-9+/=_-]+/g;
-
   window.GBConsentExtract = decodeMarker;
   window.GBConsentStrip = function (content) {
     if (typeof content !== "string") return content;
@@ -552,7 +352,6 @@
       .replace(/\n{3,}/g, "\n\n")
       .trim();
   };
-
   function installHook() {
     if (typeof window.addMessage !== "function" || window.addMessage.__gbConsentHooked) {
       return;
@@ -594,7 +393,6 @@
     wrapped.__gbConsentHooked = true;
     window.addMessage = wrapped;
   }
-
   function installHookWhenReady(attempt) {
     var tries = attempt || 0;
     if (typeof window.addMessage === "function") {
@@ -606,21 +404,11 @@
     }
     setTimeout(function () { installHookWhenReady(tries + 1); }, 250);
   }
-
-  document.addEventListener("click", function (event) {
-    var link = event.target && event.target.closest ? event.target.closest("[data-gb-open-vibe-run]") : null;
-    if (!link) return;
-    event.preventDefault();
-    var runId = link.getAttribute("data-gb-open-vibe-run");
-    if (runId) openRunLogger(link, runId);
-  });
-
   installHook();
   installHookWhenReady(0);
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () { installHookWhenReady(0); });
   }
-
   function renderMessageMarker(msgEl) {
     if (!msgEl || msgEl.dataset.gbConsentDone === "1") return;
     var body = msgEl.querySelector(".message-content") || msgEl;
@@ -632,12 +420,10 @@
     body.innerHTML = lead ? '<div class="gb-message-text">' + escapeHtml(lead) + "</div>" : "";
     if (req) body.appendChild(buildCard(req));
   }
-
   function sweepConsentMarkers() {
     var nodes = document.querySelectorAll("#messages .message, .chat-messages .message");
     for (var i = 0; i < nodes.length; i++) renderMessageMarker(nodes[i]);
   }
-
   function observeConsentMarkers() {
     sweepConsentMarkers();
     if (typeof window.MutationObserver !== "function") return;
@@ -651,7 +437,6 @@
     });
     observer.observe(document.body, { childList: true, subtree: true });
   }
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () {
       observeConsentMarkers();
