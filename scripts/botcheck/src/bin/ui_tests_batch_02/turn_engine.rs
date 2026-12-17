@@ -280,7 +280,8 @@ impl Engine {
             }
         }
         let mut remaining = Vec::new();
-        for mut turn in self.lingering.drain(..) {
+        let lingering = std::mem::take(&mut self.lingering);
+        for mut turn in lingering {
             if let Some(only) = &only {
                 if only != &turn.tab_id {
                     remaining.push(turn);

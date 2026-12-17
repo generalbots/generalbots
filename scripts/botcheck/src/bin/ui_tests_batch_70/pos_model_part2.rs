@@ -1,7 +1,7 @@
 use super::*;
 
 impl PosApp {
-    fn mark_sold(&mut self, order_id: &str) {
+    pub(super) fn mark_sold(&mut self, order_id: &str) {
         self.undo.clear();
         self.checkout_reference = None;
         let key = if order_id.is_empty() {

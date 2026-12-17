@@ -286,7 +286,8 @@ impl Gallery {
         self.checks.clear();
         let files = self.images.clone();
         for file in &files {
-            self.cells.push(self.decorate(file));
+            let decorated = self.decorate(file);
+            self.cells.push(decorated);
         }
     }
 

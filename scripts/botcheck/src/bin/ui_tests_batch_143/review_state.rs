@@ -35,7 +35,7 @@ pub(crate) fn item(id: &str, extra: Option<&Value>) -> Value {
         "run_reason": null
     });
     if let Some(Value::Object(extra_map)) = extra {
-        if let Some(Value::Object(map)) = value.as_object_mut() {
+        if let Some(map) = value.as_object_mut() {
             for (key, entry) in extra_map {
                 map.insert(key.clone(), entry.clone());
             }

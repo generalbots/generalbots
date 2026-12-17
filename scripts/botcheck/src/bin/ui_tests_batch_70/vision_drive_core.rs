@@ -122,7 +122,7 @@ impl Session {
         reviewed: Option<&str>,
         existing_names: &[String],
     ) -> Self {
-        let output = serialize(record.clone(), folder, format, reviewed, existing_names, None);
+        let output = serialize(&record, folder, format, reviewed, existing_names, None);
         let ok = output.ok;
         Self {
             review_folder: folder.to_string(),

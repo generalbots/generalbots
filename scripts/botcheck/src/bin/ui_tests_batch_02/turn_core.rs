@@ -143,9 +143,9 @@ impl Engine {
         self.dom.nodes[wrap].id = "thinking-indicator".to_string();
         self.dom.nodes[wrap].class = "message bot".to_string();
         let content = self.dom.create_class("div", "message-content bot-message");
-        let box = self.dom.create_class("div", "thinking-indicator");
-        self.dom.set_attr(box, "role", "status");
-        self.dom.set_attr(box, "aria-live", "polite");
+        let indicator = self.dom.create_class("div", "thinking-indicator");
+        self.dom.set_attr(indicator, "role", "status");
+        self.dom.set_attr(indicator, "aria-live", "polite");
         let spinner = self.dom.create_class("span", "thinking-spinner");
         self.dom.set_attr(spinner, "aria-hidden", "true");
         let text = self.dom.create_class("span", "thinking-label");
@@ -169,9 +169,9 @@ impl Engine {
             "The model is slow to answer — you can Stop and try again.",
         );
         for child in [spinner, text, elapsed, hint, stop, retry] {
-            self.dom.append(box, child);
+            self.dom.append(indicator, child);
         }
-        self.dom.append(content, box);
+        self.dom.append(content, indicator);
         self.dom.append(wrap, content);
         wrap
     }
@@ -182,22 +182,22 @@ impl Engine {
             container = self.resolve_container(&TurnOpts::default());
             turn.container = container;
         }
-        let box = container?;
-        let mut el = self.dom.query_selector(box, "#thinking-indicator");
+        let container_id = container?;
+        let mut el = self.dom.query_selector(container_id, "#thinking-indicator");
         if el.is_none() {
             let built = self.build_indicator();
-            self.dom.append(box, built);
+            self.dom.append(container_id, built);
             el = Some(built);
         } else if let Some(existing) = el {
-            if self.dom.last_element_child(box) != Some(existing) {
-                self.dom.append(box, existing);
+            if self.dom.last_element_child(container_id) != Some(existing) {
+                self.dom.append(container_id, existing);
             }
         }
         let el = el?;
         turn.el = Some(el);
         self.dom.set_attr(el, "data-turn-id", &turn.id);
         self.dom.set_attr(el, "data-turn-state", &turn.state);
-        self.dom.nodes[box]
+        self.dom.nodes[container_id]
             .dataset
             .insert("turnState".to_string(), turn.state.clone());
         Some(el)
@@ -208,12 +208,12 @@ impl Engine {
             Some(el) => el,
             None => return,
         };
-        if let Some(box) = self.dom.query_selector(el, ".thinking-indicator") {
+        if let Some(indicator) = self.dom.query_selector(el, ".thinking-indicator") {
             for class in ["thinking-slow", "thinking-error", "thinking-done"] {
-                self.dom.remove_class(box, class);
+                self.dom.remove_class(indicator, class);
             }
             if let Some(extra) = extra_class {
-                self.dom.add_class(box, extra);
+                self.dom.add_class(indicator, extra);
             }
         }
         if let Some(label) = self.dom.query_selector(el, ".thinking-label") {
