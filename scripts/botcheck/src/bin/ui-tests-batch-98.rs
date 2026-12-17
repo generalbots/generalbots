@@ -47,6 +47,10 @@ mod table_model;
 mod table_ops;
 
 #[cfg(test)]
+#[path = "ui_tests_batch_98/table_helpers.rs"]
+mod table_helpers;
+
+#[cfg(test)]
 #[path = "ui_tests_batch_98/table_10.rs"]
 mod table_10;
 

@@ -32,8 +32,16 @@ mod calendar_race;
 mod issue_4076;
 
 #[cfg(test)]
+#[path = "ui_tests_batch_74/room_types.rs"]
+mod room_types;
+
+#[cfg(test)]
 #[path = "ui_tests_batch_74/room_check.rs"]
 mod room_check;
+
+#[cfg(test)]
+#[path = "ui_tests_batch_74/room_confirm.rs"]
+mod room_confirm;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_74/issue_4081.rs"]

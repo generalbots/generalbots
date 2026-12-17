@@ -170,7 +170,7 @@ fn xrm_4308_new_menu_reaches_all_actions_in_a_short_window() {
         );
     }
     assert_eq!(dropdown.matches("role=\"menuitem\"").count(), 5);
-    require_match(&dropdown, r"data-i18n=\"xrm-new-account-label\"", "Account label is translated");
+    require_match(&dropdown, r#"data-i18n=\"xrm-new-account-label\""#, "Account label is translated");
     require_text(&menu_js, "scrollTop", "menu scrolls focused items into view");
     require_text(&menu_js, "overflow", "menu keeps its scroller");
     let css = suite("xrm/xrm-crud.css");

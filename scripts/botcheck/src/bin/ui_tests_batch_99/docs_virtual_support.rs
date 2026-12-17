@@ -80,7 +80,7 @@ pub fn flat_text(html: &str) -> String {
 
 fn is_page_break(html: &str) -> bool {
     match regex(
-        r"(?i)docs-page-break|gb-doc-page-break|data-page-break\s*=\s*[\"']?true|data-gb-page-break",
+        r#"(?i)docs-page-break|gb-doc-page-break|data-page-break\s*=\s*[\"']?true|data-gb-page-break"#,
     ) {
         Some(rx) => rx.is_match(html),
         None => false,

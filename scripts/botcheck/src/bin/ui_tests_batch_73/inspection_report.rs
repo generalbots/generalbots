@@ -1,7 +1,6 @@
 use super::count_model::Translator;
-use super::inspection_model::{
-    confirmed, pending, Analysis, Draft, Mark, Observation, Rect, Source,
-};
+use super::inspection_model::{Analysis, Draft, Mark, Observation, Rect, Source};
+use super::inspection_storage::{confirmed, pending};
 use super::support::{html_escape, interpolate};
 use regex::Regex;
 use serde::Serialize;

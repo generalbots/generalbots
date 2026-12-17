@@ -203,7 +203,7 @@ fn docs_source_keeps_the_scoped_handoff_and_inline_guidance() {
     }
     require_match(
         &source,
-        r"GBEntityChat\.open\(\{[\s\S]*type:\s*\"app\"[\s\S]*id:\s*\"docs\"",
+        r#"GBEntityChat\.open\(\{[\s\S]*type:\s*\"app\"[\s\S]*id:\s*\"docs\""#,
         "the improve button opens a typed app record",
     );
 }

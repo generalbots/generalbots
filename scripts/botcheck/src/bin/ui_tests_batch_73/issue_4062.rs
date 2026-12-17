@@ -1,9 +1,11 @@
 use super::count_model::Translator;
 use super::inspection_model::{
-    add_observation, add_source, create_draft, find_source, load_draft, mark_at, move_mark,
-    normalize_rect, point_to_normalized, remove_source, rotate_source, save_draft,
-    set_observation_review, set_source_review, undo, update_observation, redo, Draft, Mark,
-    MemoryStorage, Source, STORAGE_PREFIX,
+    add_observation, add_source, create_draft, find_source, mark_at, move_mark, normalize_rect,
+    point_to_normalized, rotate_source, set_observation_review, update_observation, Draft, Mark,
+    Source, STORAGE_PREFIX,
+};
+use super::inspection_storage::{
+    load_draft, redo, remove_source, save_draft, set_source_review, undo, MemoryStorage,
 };
 use super::inspection_panel::PanelState;
 use super::inspection_report::{

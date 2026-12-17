@@ -1,7 +1,8 @@
 use super::count_model::{
-    counts, find_marker, key_of, summary_text, Translator, Marker, Session, ORIGIN_SUGGESTED,
-    STATE_ACCEPTED, STATE_REJECTED,
+    find_marker, key_of, Marker, Session, Translator, ORIGIN_SUGGESTED, STATE_ACCEPTED,
+    STATE_REJECTED,
 };
+use super::count_review::{counts, summary_text};
 use super::support::html_escape;
 
 pub fn style_for(marker: &Marker) -> String {

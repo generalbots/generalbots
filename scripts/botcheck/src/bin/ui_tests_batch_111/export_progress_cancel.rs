@@ -133,7 +133,7 @@ fn export_keys_locales_and_module_budget() {
     );
     require_match(
         &read(MENU),
-        r"docsT\(\"action-cancel\"",
+        r#"docsT\(\"action-cancel\""#,
         "cancel key through docsT",
     );
     forbid_text(&read(MENU), "http://", "menu has no external URL");

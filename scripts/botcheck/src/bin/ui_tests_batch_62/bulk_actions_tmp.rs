@@ -1,3 +1,4 @@
+impl BulkWorld {
     fn selected_entries(&self) -> Vec<Entry> {
         let checked = self
             .rows

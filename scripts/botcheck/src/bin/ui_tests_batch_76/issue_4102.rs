@@ -419,5 +419,5 @@ fn session_end_clears_drafts() {
     require_text(&source, "input.dataset.handoffConversation = String(selection.id);", "draft follows selection");
     require_text(&source, "pending.has(id)", "duplicate submit guard");
     require_text(&source, "Reply stored in the conversation", "stored confirmation");
-    require_match(&source, r"window\.addEventListener\?\.\(\"gb:session:ready\", syncScope\)", "session scope reset");
+    require_match(&source, r#"window\.addEventListener\?\.\(\"gb:session:ready\", syncScope\)"#, "session scope reset");
 }

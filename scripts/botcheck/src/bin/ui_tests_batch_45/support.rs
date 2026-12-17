@@ -2,6 +2,10 @@ use regex::Regex;
 use std::fs;
 use std::path::PathBuf;
 
+pub const LOCALES: &[&str] = &[
+    "en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN",
+];
+
 pub fn repo_root() -> PathBuf {
     if let Ok(manifest) = std::env::var("CARGO_MANIFEST_DIR") {
         let root = PathBuf::from(manifest).join("../..");
@@ -29,6 +33,10 @@ pub fn read(rel: &str) -> String {
 
 pub fn suite(rel: &str) -> String {
     read(&format!("botui/ui/suite/{rel}"))
+}
+
+pub fn locale_catalog(locale: &str, file: &str) -> String {
+    read(&format!("botlib/locales/{locale}/{file}"))
 }
 
 pub fn regex(pattern: &str) -> Regex {

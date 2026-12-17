@@ -94,10 +94,6 @@ mod issue_4022;
 #[path = "ui_tests_batch_70/pos_model.rs"]
 mod pos_model;
 
-#[cfg(test)]
-#[path = "ui_tests_batch_70/issue_4022.rs"]
-mod issue_4022;
-
 fn main() {
     println!(
         "ui-tests-batch-70 is compiled as #[cfg(test)] tests; \

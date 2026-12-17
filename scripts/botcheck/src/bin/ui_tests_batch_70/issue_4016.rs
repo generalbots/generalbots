@@ -62,7 +62,7 @@ fn preview_recents_wiring_and_catalogs() {
     let registry = read_repo("botserver/src/apps/registry/entries_extra.rs");
     checks.matches(
         &registry,
-        r"app_internal\(AppSpec \{[\s\S]*?id: \"preview\"",
+        r#"app_internal\(AppSpec \{[\s\S]*?id: \"preview\""#,
         "Preview stays internal and outside the launcher",
     );
     checks.finish("4016_preview_recents_assets");

@@ -241,7 +241,7 @@ fn sheet_open_source_guards_keep_previous_binding_and_refuse_save() {
     );
     require_match(
         &sidebar_a,
-        r"if \(ctx\.inst\) \{\s*if \(typeof D\.bindSheet === \"function\"\) D\.bindSheet\(ctx\.inst, id, null\);",
+        r#"if \(ctx\.inst\) \{\s*if \(typeof D\.bindSheet === \"function\"\) D\.bindSheet\(ctx\.inst, id, null\);"#,
         "loading clears loaded sheet before read",
     );
 }

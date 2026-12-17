@@ -1,6 +1,5 @@
 use super::scan_job_model::{
     is_terminal, normalize_job, progress, reply, summary_status, Controller, MemStorage, Timer,
-    JOB_A_MARKER,
 };
 use super::scan_job_ui::{render_job, RenderState};
 use super::support::{require_text, suite};

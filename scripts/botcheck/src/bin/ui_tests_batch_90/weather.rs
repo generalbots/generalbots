@@ -160,7 +160,7 @@ fn weather_calendar_only_forecast_dates_keep_their_day() {
     require_text(&src, "accessibleDay: calendarDayLabel(", "accessible day label");
     require_text(&src, "date: day,", "forecast keeps ISO calendar date");
     let render = suite("weather/weather-render.js");
-    require_text(&render, r#"datetime="' + escapeHtml(d.date) + '"'#, "machine readable date");
+    require_text(&render, r#"datetime="' + escapeHtml(d.date) + '"'"#, "machine readable date");
     require_text(&render, "d.accessibleDay", "accessible date label");
 
     let date_rx = match Regex::new(r"^(\d{4})-(\d{2})-(\d{2})$") {

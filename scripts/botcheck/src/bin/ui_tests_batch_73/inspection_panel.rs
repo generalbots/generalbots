@@ -1,7 +1,6 @@
 use super::count_model::Translator;
-use super::inspection_model::{
-    create_draft, save_draft, Draft, MemoryStorage,
-};
+use super::inspection_model::{create_draft, Draft};
+use super::inspection_storage::{save_draft, MemoryStorage};
 use super::inspection_report::{to_report, Report};
 
 pub struct PanelRender {

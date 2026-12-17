@@ -7,7 +7,7 @@ const SOURCE: &str = "project/project-import.js";
 #[test]
 fn shipped_markup_has_exactly_one_live_region_for_the_list() {
     let html = suite(HTML_SOURCE);
-    let pattern = r"<div id=\"project-list\"([^>]*)>([\s\S]*?)</div>";
+    let pattern = r#"<div id=\"project-list\"([^>]*)>([\s\S]*?)</div>"#;
     let captures = regex(pattern)
         .captures(&html)
         .unwrap_or_else(|| panic!("project.html must ship #project-list"));

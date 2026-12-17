@@ -303,7 +303,7 @@ fn docs_ai_driver_source_builds_grounded_scoped_request() {
         "This document is still empty. Add or select text first.",
         "empty document message",
     );
-    require_match(&source, r"getElementById\(\"doc-view\"\)", "live doc-view resolution");
+    require_match(&source, r#"getElementById\(\"doc-view\"\)"#, "live doc-view resolution");
     require_match(
         &source,
         r"if \(!article \|\| !docId\) return Promise\.resolve\(docsAiEmptyMessage\(\)\);",

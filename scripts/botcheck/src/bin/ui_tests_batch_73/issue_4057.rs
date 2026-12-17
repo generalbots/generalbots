@@ -1,6 +1,6 @@
 use super::store_fixture::{en_tasks, pt_tasks, sample_catalog};
-use super::store_model::{openability_label, openability_verdict, StoreSearch};
-use super::store_openability::Verdict;
+use super::store_model::StoreSearch;
+use super::store_openability::{openability_label, openability_verdict, Verdict};
 use super::support::{matches, read, LOCALES};
 
 const CATALOG_ID: usize = 1;

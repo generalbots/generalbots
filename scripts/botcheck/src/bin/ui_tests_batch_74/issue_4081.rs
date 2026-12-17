@@ -1,10 +1,12 @@
 use super::common::{read, require_text, suite, LOCALES};
 use super::room_check::{
-    alternatives, apply_room_change, cancel_reservation, candidate_for, check_body, confirm_once,
-    feasible_rooms, interpret, is_room, preserve_draft, room_view, split_calendars, verify, Ack,
-    Busy, Candidate, ConfirmCache, ConfirmResult, Draft, FreeResponse, Room, RoomSession,
-    RoomTransport, Slot,
+    alternatives, apply_room_change, cancel_reservation, candidate_for, check_body,
+    feasible_rooms, interpret, is_room, preserve_draft, room_view, split_calendars,
 };
+use super::room_confirm::{
+    confirm_once, verify, Ack, ConfirmCache, ConfirmResult, RoomSession, RoomTransport,
+};
+use super::room_types::{Busy, Candidate, Draft, FreeResponse, Room, Slot};
 
 fn base_rooms() -> Vec<Room> {
     vec![

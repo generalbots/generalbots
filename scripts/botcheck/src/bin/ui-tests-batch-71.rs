@@ -16,6 +16,18 @@
 mod support;
 
 #[cfg(test)]
+#[path = "ui_tests_batch_71/notepad_export_types.rs"]
+mod notepad_export_types;
+
+#[cfg(test)]
+#[path = "ui_tests_batch_71/pos_quantity_model.rs"]
+mod pos_quantity_model;
+
+#[cfg(test)]
+#[path = "ui_tests_batch_71/timeclock_model.rs"]
+mod timeclock_model;
+
+#[cfg(test)]
 #[path = "ui_tests_batch_71/issue_4023.rs"]
 mod issue_4023;
 

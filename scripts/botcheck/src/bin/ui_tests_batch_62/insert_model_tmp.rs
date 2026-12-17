@@ -417,4 +417,5 @@ impl InsertHub {
         self.query = value.to_string();
         self.render_grid();
     }
+}
 

@@ -205,7 +205,7 @@ fn composer_module_binding_guard_still_has_a_single_submit_handler() {
     let source = suite("mail/modules/01_compose.js");
     require_match(
         &source,
-        r"if \(!window\.__mailComposeSubmitBound\) \{\s*window\.__mailComposeSubmitBound = true;\s*document\.addEventListener\(\"submit\", onComposeSubmit, true\);\s*\}",
+        r#"if \(!window\.__mailComposeSubmitBound\) \{\s*window\.__mailComposeSubmitBound = true;\s*document\.addEventListener\(\"submit\", onComposeSubmit, true\);\s*\}"#,
         "compose binds submit once under the guard",
     );
     require_absent(
@@ -220,7 +220,7 @@ fn composer_module_binding_guard_still_has_a_single_submit_handler() {
     );
     require_match(
         &suite("mail/modules/01c_mail_forward.js"),
-        r"document\.addEventListener\(\"click\", function \(event\) \{",
+        r#"document\.addEventListener\(\"click\", function \(event\) \{"#,
         "forward uses a capture click listener",
     );
     require_match(

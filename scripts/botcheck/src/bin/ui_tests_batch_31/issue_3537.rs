@@ -286,7 +286,7 @@ mod tests {
         let css = read_repo("botui/ui/suite/minutes/minutes.css");
         assert!(css.contains(".min-inline-form{"));
         assert!(css.contains(".min-inline-row"));
-        assert!(css.contains('.min-inline-status[data-state="err"]'));
+        assert!(css.contains(r#".min-inline-status[data-state="err"]"#));
         assert!(css.contains(".min-live-notes"));
 
         for locale in LOCALES {

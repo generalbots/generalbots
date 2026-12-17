@@ -210,4 +210,5 @@ fn launchers_registration_eligibility_and_start_menu() {
     assert!(listed(&on, "chat") && !listed(&on, "events") && !listed(&on, "preview"));
     let admin_on = start_menu_html(&registry, Some(&apps), true, true);
     assert!(listed(&admin_on, "events") && !listed(&admin_on, "preview"));
+}
 

@@ -145,5 +145,5 @@ fn sheet_ai_source_keeps_typed_proposal_and_no_ai_reload() {
     require_text(&source, "data-sheet-ai-proposal", "proposal container marker");
     require_text(&source, "data-sheet-ai-apply", "apply button marker");
     require_text(&source, "sheet-ai-stale-preview", "stale preview copy");
-    require_match(&source, r"path !== \"/api/sheet/ai\" \|\| !detail\.successful", "only sheet AI result handled");
+    require_match(&source, r#"path !== \"/api/sheet/ai\" \|\| !detail\.successful"#, "only sheet AI result handled");
 }

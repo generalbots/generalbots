@@ -64,6 +64,10 @@ mod issue_4061;
 mod inspection_model;
 
 #[cfg(test)]
+#[path = "ui_tests_batch_73/inspection_storage.rs"]
+mod inspection_storage;
+
+#[cfg(test)]
 #[path = "ui_tests_batch_73/inspection_report.rs"]
 mod inspection_report;
 

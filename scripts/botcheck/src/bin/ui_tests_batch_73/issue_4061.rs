@@ -1,10 +1,10 @@
 use super::count_model::{
-    accept_pending, add_marker, create_session, reject, select, set_expected, suggestions_from,
-    toggle_annotations, Translator, STATE_ACCEPTED,
+    accept_pending, add_marker, create_session, redo, reject, select, suggestions_from, undo,
+    Translator, STATE_ACCEPTED,
 };
 use super::count_review::{
-    counts, pan_by, receipt, redo, reset_view, set_view, summary_text, undo, unresolved, zoom_in,
-    zoom_out,
+    counts, pan_by, receipt, reset_view, set_expected, set_view, summary_text,
+    toggle_annotations, unresolved, zoom_in, zoom_out,
 };
 use super::count_render::{render_list, render_overlay, render_panel, style_for};
 use super::support::{

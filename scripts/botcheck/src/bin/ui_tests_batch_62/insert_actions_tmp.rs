@@ -1,3 +1,4 @@
+impl InsertHub {
 
     pub fn click_card(&mut self, card_index: usize) {
         let Some(card) = self.cards.get(card_index) else {

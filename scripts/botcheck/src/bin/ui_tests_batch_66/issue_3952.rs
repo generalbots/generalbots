@@ -405,7 +405,7 @@ fn compact_mail_toolbar_layout_contract() -> Result<(), String> {
 fn compact_mail_toolbar_presence_uses_suite_root() -> Result<(), String> {
     let root = repo_root();
     let layout = read_rel(&root, "botui/ui/suite/mail/mail-layout.js")?;
-    require_match(&layout, r"id=\"mail-reader-toggle\"", "reader toggle")?;
+    require_match(&layout, r#"id=\"mail-reader-toggle\""#, "reader toggle")?;
     check_eq(layout.is_empty(), false, "mail layout script is not empty")?;
     check(true, "presence checks completed")
 }

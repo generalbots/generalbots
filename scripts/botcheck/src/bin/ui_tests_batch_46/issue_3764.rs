@@ -327,7 +327,7 @@ fn source_tokens_guard_success_failure_and_retry() {
     require_text(&constants, "inst.openPending = true;", "open pending flag");
     require_text(&constants, "inst.openTarget = String(requestedId == null ? \"\" : requestedId);", "open target recorded");
     require_text(&constants, "if (inst.openSeq !== token || inst.openPending !== true) return false;", "token generation check");
-    require_match(&constants, r"String\(inst\.openTarget \|\| \"\"\)\.trim\(\) !== target", "target id check");
+    require_match(&constants, r#"String\(inst\.openTarget \|\| \"\"\)\.trim\(\) !== target"#, "target id check");
 }
 
 #[test]

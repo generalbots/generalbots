@@ -2,7 +2,7 @@ use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-use super::forms_controls::{control_create, ControlOptions};
+use super::forms_controls::{create, ControlOptions};
 use super::forms_merge::{auto_map, merge_load, merge_run, parse_csv, preview_record, to_records};
 use super::forms_model::FormsModel;
 use super::forms_security::{
@@ -19,7 +19,7 @@ const CSV: &str = "name,email,note\r\nAda,ada@example.test,\"hello, world\"\r\n\
                    Bob,bob@example.test,\"line \"\"quoted\"\"\"\r\n\r\n";
 
 fn simple_control(id: &str, label: &str, required: bool) -> super::forms_controls::Control {
-    control_create(
+    create(
         Some("text"),
         ControlOptions {
             id: Some(id.to_string()),

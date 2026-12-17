@@ -13,7 +13,7 @@ fn edge_4093_analytics_period_events_are_scoped_and_localized() {
     let history_at = page.find("analytics-brush-history.js");
     let periods_at = page.find("analytics-periods.js");
     assert!(history_at.is_some() && periods_at.is_some() && periods_at > history_at);
-    let wrong = regex::Regex::new(r"(?s)data-period-panel.{0,300}?hx-trigger=\"load").map(|r| r.is_match(&page));
+    let wrong = regex::Regex::new(r#"(?s)data-period-panel.{0,300}?hx-trigger=\"load"#).map(|r| r.is_match(&page));
     assert_eq!(wrong, Ok(false));
 
     let period_source = suite("analytics/analytics-periods.js");

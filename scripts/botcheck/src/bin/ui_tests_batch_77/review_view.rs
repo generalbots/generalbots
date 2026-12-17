@@ -249,3 +249,4 @@ impl Default for ReviewStore {
     fn default() -> Self {
         Self::new()
     }
+}

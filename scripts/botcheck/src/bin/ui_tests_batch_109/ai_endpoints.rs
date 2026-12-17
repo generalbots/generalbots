@@ -1,5 +1,5 @@
 use super::support::{
-    count_matches, count_regex, find_index, forbid_text, read_probe, require_text, span,
+    count_matches, count_regex, find_index, forbid_text, read_with_probe, require_text, span,
 };
 
 const SLIDES: &str = "botserver/crates/botslides/src/handlers/ai.rs";
@@ -52,7 +52,7 @@ fn verbs_in(src: &str) -> usize {
 
 #[test]
 fn slides_ai_handler_has_no_keyword_to_hints_table() {
-    let src = read_probe(SLIDES);
+    let src = read_with_probe(SLIDES);
     assert!(src.len() > 5000, "Slides handler must be non-trivial");
     forbid_text(&src, "fn ai_reply_for", "keyword table removed from Slides");
     for hint in [
@@ -69,7 +69,7 @@ fn slides_ai_handler_has_no_keyword_to_hints_table() {
 
 #[test]
 fn sheet_ai_handler_has_no_keyword_to_hints_table() {
-    let src = read_probe(SHEET);
+    let src = read_with_probe(SHEET);
     assert!(src.len() > 5000, "Sheet handler must be non-trivial");
     forbid_text(&src, "fn ai_reply_for", "keyword table removed from Sheet");
     for hint in [
@@ -87,7 +87,7 @@ fn sheet_ai_handler_has_no_keyword_to_hints_table() {
 
 #[test]
 fn slides_ai_calls_configured_llm_and_returns_typed_verbs() {
-    let src = read_probe(SLIDES);
+    let src = read_with_probe(SLIDES);
     let complete = span(&src, "fn llm_config()", "fn system_prompt(", "slides LLM");
     require_text(&complete, "ModelSettings::load()", "shared model settings are read");
     require_text(&complete, "settings.url", "configured URL is used");
@@ -121,7 +121,7 @@ fn slides_ai_calls_configured_llm_and_returns_typed_verbs() {
 
 #[test]
 fn sheet_ai_reuses_existing_call_llm_path_and_typed_verbs() {
-    let src = read_probe(SHEET);
+    let src = read_with_probe(SHEET);
     let handler = span(
         &src,
         "pub async fn handle_sheet_ai",
@@ -160,7 +160,7 @@ fn sheet_ai_reuses_existing_call_llm_path_and_typed_verbs() {
 #[test]
 fn unavailability_is_typed_503_with_no_instruction_reply() {
     for file in [SLIDES, SHEET] {
-        let src = read_probe(file);
+        let src = read_with_probe(file);
         let body = span(&src, "fn unavailable_body(", "fn unavailable_response(", "unavailable body");
         require_text(&body, "\"error\": \"ai_unavailable\"", "typed error code");
         require_text(&body, "\"reason\": reason.reason()", "typed reason");
@@ -179,14 +179,14 @@ fn unavailability_is_typed_503_with_no_instruction_reply() {
 #[test]
 fn typed_verbs_are_allowlisted_and_context_is_injected() {
     for file in [SLIDES, SHEET] {
-        let src = read_probe(file);
+        let src = read_with_probe(file);
         let parsed = span(&src, "fn parse_llm_answer(", "fn unavailable_body(", "parse answer");
         require_text(&parsed, "ALLOWED_ACTIONS.contains", "action allowlisted");
         require_text(&parsed, "serde_json::Value::Object", "data must be object");
         require_text(&parsed, "data = None", "stripped actions carry no data");
     }
-    let slides = read_probe(SLIDES);
-    let sheet = read_probe(SHEET);
+    let slides = read_with_probe(SLIDES);
+    let sheet = read_with_probe(SHEET);
     require_text(
         span(&slides, "fn parse_llm_answer(", "fn unavailable_body(", "slides parse"),
         "\"presentation_id\"",
@@ -201,7 +201,7 @@ fn typed_verbs_are_allowlisted_and_context_is_injected() {
 
 #[test]
 fn dto_fields_match_handlers() {
-    let slides = read_probe(SLIDES_DTO);
+    let slides = read_with_probe(SLIDES_DTO);
     let slides_req = span(&slides, "pub struct SlidesAiRequest {", "}", "SlidesAiRequest");
     require_text(&slides_req, "#[serde(alias = \"prompt\")]", "editor form alias");
     require_text(&slides_req, "pub command: String,", "required command");
@@ -216,7 +216,7 @@ fn dto_fields_match_handlers() {
     require_text(&slides_resp, "pub action: Option<String>,", "action field");
     require_text(&slides_resp, "pub data: Option<serde_json::Value>,", "data field");
 
-    let sheet = read_probe(SHEET_DTO);
+    let sheet = read_with_probe(SHEET_DTO);
     let sheet_req = span(&sheet, "pub struct SheetAiRequest {", "}", "SheetAiRequest");
     for field in ["command", "selection", "active_cell", "sheet_id"] {
         require_text(
@@ -237,7 +237,7 @@ fn dto_fields_match_handlers() {
 
 #[test]
 fn botbook_ai_sections_describe_real_dto_and_statuses() {
-    let slides_doc = doc_section(&read_probe(SLIDES_DOC), "AI assistant");
+    let slides_doc = doc_section(&read_with_probe(SLIDES_DOC), "AI assistant");
     require_text(slides_doc, "POST /api/slides/ai", "slides endpoint");
     require_text(slides_doc, "SlidesAiRequest", "slides request DTO");
     require_text(slides_doc, "{response, action?, data?}", "slides response shape");
@@ -258,7 +258,7 @@ fn botbook_ai_sections_describe_real_dto_and_statuses() {
         forbid_text(slides_doc, stale, "fabricated Slides field removed");
     }
 
-    let sheet_doc = doc_section(&read_probe(SHEET_DOC), "AI");
+    let sheet_doc = doc_section(&read_with_probe(SHEET_DOC), "AI");
     require_text(sheet_doc, "POST /api/sheet/ai", "sheet endpoint");
     require_text(sheet_doc, "SheetAiRequest", "sheet request DTO");
     require_text(sheet_doc, "{response, action?, data?}", "sheet response shape");
@@ -284,7 +284,7 @@ fn botbook_ai_sections_describe_real_dto_and_statuses() {
 #[test]
 fn offline_unit_tests_cover_typed_actions_and_unavailability() {
     for file in [SLIDES_TESTS, SHEET_TESTS] {
-        let src = read_probe(file);
+        let src = read_with_probe(file);
         assert!(src.len() > 2500, "non-vacuity: {file} must be substantial");
         assert!(
             count_matches(&src, "#[test]") >= 6,
@@ -301,12 +301,12 @@ fn offline_unit_tests_cover_typed_actions_and_unavailability() {
         require_text(&src, "include_str!(\"ai.rs\")", &format!("{file} handler hint-free check"));
     }
     require_text(
-        &read_probe(SLIDES_TESTS),
+        &read_with_probe(SLIDES_TESTS),
         "prompts_carry_every_allowed_verb_and_the_request_context",
         "slides prompt coverage test",
     );
     require_text(
-        &read_probe(SHEET_TESTS),
+        &read_with_probe(SHEET_TESTS),
         "every_action_command_reaches_the_llm_prompt",
         "sheet prompt coverage test",
     );
@@ -315,7 +315,7 @@ fn offline_unit_tests_cover_typed_actions_and_unavailability() {
 #[test]
 fn static_guard_is_wired_into_fidelity_runner() {
     require_text(
-        &read_probe(RUNNER),
+        &read_with_probe(RUNNER),
         "require(\"./webtest-office-fidelity/72_ai_endpoints\")",
         "72_ai_endpoints registered in runner",
     );

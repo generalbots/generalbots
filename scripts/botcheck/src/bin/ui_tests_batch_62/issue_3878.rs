@@ -301,7 +301,7 @@ fn slides_undo_one_step_3878() {
     );
     require_absent(
         &undo_source,
-        r"window\.addEventListener\(\s*[\"']keydown[\"']",
+        r#"window\.addEventListener\(\s*[\"']keydown[\"']"#,
         "undo no longer binds keydown on window",
     );
     let toolbar_source = suite("slides/modules/08_toolbar.js");

@@ -304,3 +304,7 @@ fn add_line(container: &mut Element, text: Option<String>, class_name: Option<&s
 fn safe_app_id(app: &str) -> bool {
     !app.is_empty()
         && app
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
+}
+

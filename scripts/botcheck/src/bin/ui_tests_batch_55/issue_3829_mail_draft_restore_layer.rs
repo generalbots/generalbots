@@ -166,7 +166,7 @@ fn shipped_gb_modal_mounts_confirmation_inside_open_modal_dialog() {
     );
     require_match(
         &source,
-        r"event\.key === \"Escape\"[\s\S]{0,120}cancel\(dialog\);",
+        r#"event\.key === \"Escape\"[\s\S]{0,120}cancel\(dialog\);"#,
         "Escape cancels the confirm dialog",
     );
     let restore = suite("mail/modules/02b_drafts_restore.js");

@@ -321,4 +321,5 @@ impl BulkWorld {
         self.confirm_auto_apply = apply;
         self.confirm_detail = None;
     }
+}
 

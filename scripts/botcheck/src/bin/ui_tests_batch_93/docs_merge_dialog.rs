@@ -1,10 +1,10 @@
-use super::forms_controls::{control_create, Control, ControlOptions};
+use super::forms_controls::{create, Control, ControlOptions};
 use super::merge_dialog_model::MergeDialog;
 use super::support::{locale_catalog, require_match, require_text, suite, LOCALES};
 
 fn fields() -> Vec<Control> {
     vec![
-        control_create(
+        create(
             Some("text"),
             ControlOptions {
                 id: Some("f-name".to_string()),
@@ -12,7 +12,7 @@ fn fields() -> Vec<Control> {
                 ..ControlOptions::default()
             },
         ),
-        control_create(
+        create(
             Some("text"),
             ControlOptions {
                 id: Some("f-note".to_string()),

@@ -1,8 +1,10 @@
 use super::sheet_sort_cells::{record_at, sort_records};
 use super::sheet_sort_range::{
-    capture, normalized_selection, partial_selection, range_label, resolve_sort_range,
+    capture, normalized_selection, partial_selection, resolve_sort_range,
 };
-use super::sheet_sort_types::{grid, invoice_cells, Cell, CellValue, Grid, SortOptions, Table};
+use super::sheet_sort_types::{
+    grid, invoice_cells, range_label, Cell, CellValue, Grid, SortOptions, Table,
+};
 use super::support::{matches, read, require_match, require_text, suite};
 
 fn table(start_row: i32, start_col: i32, end_row: i32, end_col: i32) -> Table {

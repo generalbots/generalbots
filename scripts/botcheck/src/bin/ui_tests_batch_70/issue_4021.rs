@@ -143,7 +143,7 @@ fn social_publish_race_source_contracts() {
     }
     checks.matches(
         &source,
-        r"communitySelect\.addEventListener\(\"change\", function \(\) \{",
+        r#"communitySelect\.addEventListener\(\"change\", function \(\) \{"#,
         "destination switch keeps drafts per community",
     );
     checks.finish("4021_social_source");
