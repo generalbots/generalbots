@@ -1307,11 +1307,6 @@ path = "src/bin/ui-tests-batch-132.rs"
 required-features = ["tools"]
 
 [[bin]]
-name = "ui-tests-batch-132"
-path = "src/bin/ui-tests-batch-132.rs"
-required-features = ["tools"]
-
-[[bin]]
 name = "ui-tests-batch-133"
 path = "src/bin/ui-tests-batch-133.rs"
 required-features = ["tools"]
@@ -1319,4 +1314,14 @@ required-features = ["tools"]
 [[bin]]
 name = "ui-tests-batch-125"
 path = "src/bin/ui-tests-batch-125.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-127"
+path = "src/bin/ui-tests-batch-127.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-126"
+path = "src/bin/ui-tests-batch-126.rs"
 required-features = ["tools"]
