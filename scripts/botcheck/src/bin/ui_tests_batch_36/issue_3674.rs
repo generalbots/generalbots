@@ -340,7 +340,7 @@ fn kyc_learn_and_fraud_fixtures_share_loading_empty_denied_and_retry() {
     assert_eq!(fraud.transactions_host.find_tag("tr").len(), 2);
 
     let before_denied = fraud.table_calls;
-    fraud.load_transactions(true);
+    fraud.load_transactions();
     fraud.denied_transactions();
     assert_eq!(
         dom_states::expect_denied(
