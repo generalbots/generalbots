@@ -23,6 +23,14 @@ mod office_zip;
 mod office_export;
 
 #[cfg(test)]
+#[path = "ui_tests_batch_103/office_pptx.rs"]
+mod office_pptx;
+
+#[cfg(test)]
+#[path = "ui_tests_batch_103/office_preview.rs"]
+mod office_preview;
+
+#[cfg(test)]
 #[path = "ui_tests_batch_103/office_features.rs"]
 mod office_features;
 
@@ -35,8 +43,16 @@ mod office_corpus;
 mod sheet_anchored_model;
 
 #[cfg(test)]
+#[path = "ui_tests_batch_103/slides_anchored_registry.rs"]
+mod slides_anchored_registry;
+
+#[cfg(test)]
 #[path = "ui_tests_batch_103/slides_anchored_model.rs"]
 mod slides_anchored_model;
+
+#[cfg(test)]
+#[path = "ui_tests_batch_103/slides_anchored_apply.rs"]
+mod slides_anchored_apply;
 
 #[cfg(test)]
 #[path = "ui_tests_batch_103/sheet_anchored_undo.rs"]
