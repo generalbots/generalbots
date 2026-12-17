@@ -23,7 +23,7 @@ mod run_deps;
 mod support;
 
 use run_deps::{plan_dependencies, run_dependency_phase, DependencyAction, PackageManager};
-use support::{fail, file, require_failure, require_plan, FakeProvider, STAMP};
+use support::{fail, file, require_failure, require_plan, FakeProvider, APP, STAMP};
 
 #[test]
 fn missing_npm_or_pip_with_working_interpreter_fails_required_install() {

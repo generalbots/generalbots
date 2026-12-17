@@ -241,6 +241,10 @@ impl NoteState {
         self.notice = None;
     }
 
+    fn cancel_prompt(&mut self) {
+        self.prompt = None;
+    }
+
     fn accept_note(&mut self, value: &str) {
         let prompt = match self.prompt.take() {
             Some(value) => value,

@@ -255,8 +255,8 @@ fn compact_fit_geometry_keeps_controls_inside_body_and_hit_testable() {
     assert!(form_height <= body_height);
     let inner_left = 8.0_f64;
     let inner_width = width - 16.0;
-    let nav_width = 82.0 + 4.0 + 64.0;
-    let actions_width = 76.0 + 4.0 + 90.0;
+    let nav_width: f64 = 82.0 + 4.0 + 64.0;
+    let actions_width: f64 = 76.0 + 4.0 + 90.0;
     let trailing = nav_width.max(actions_width);
     let field_width = inner_width - trailing;
     let row1 = body_top + 8.0;

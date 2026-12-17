@@ -187,7 +187,7 @@ fn is_default_stage(stage: &str) -> bool {
         .any(|name| name.eq_ignore_ascii_case(stage))
 }
 
-fn stage_def(stages: &[StageDef], pipeline: &str, stage: &str) -> Option<&StageDef> {
+fn stage_def<'a>(stages: &'a [StageDef], pipeline: &str, stage: &str) -> Option<&'a StageDef> {
     stages
         .iter()
         .find(|def| def.pipeline == pipeline && def.name.eq_ignore_ascii_case(stage))

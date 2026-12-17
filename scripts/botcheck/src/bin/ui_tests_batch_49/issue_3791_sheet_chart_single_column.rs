@@ -125,7 +125,7 @@ fn correcting_range_enables_apply_without_reopen_and_adds_chart() {
         (2, 0, num(20.0)),
         (3, 0, num(30.0)),
     ]);
-    picker.edit_range(fixed, "A1:A4");
+    picker.edit_range(fixed.clone(), "A1:A4");
     assert!(!picker.apply_disabled);
     let preview = match &picker.preview_svg {
         Some(value) => value.as_str(),

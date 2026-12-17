@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+#[derive(Clone)]
 enum Cell {
     Text(String),
     Number(f64),
