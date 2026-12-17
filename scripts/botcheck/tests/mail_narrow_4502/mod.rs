@@ -142,9 +142,11 @@ fn parse_rules(
         if prelude.starts_with("@media") {
             media.push(prelude);
             parse_rules(body, media, containers, order, out);
+            media.pop();
         } else if prelude.starts_with("@container") {
             containers.push(prelude);
             parse_rules(body, media, containers, order, out);
+            containers.pop();
         } else if prelude.starts_with("@supports") || prelude.starts_with("@layer") {
             parse_rules(body, media, containers, order, out);
         } else if !prelude.starts_with('@') && !prelude.is_empty() {

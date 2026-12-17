@@ -219,7 +219,8 @@ fn compact_toolbar_targets_containment_and_locales() -> Result<(), Box<dyn std::
     let keys = [
         "mail-placeholder-search-emails",
         "search-filters",
-        "mail-density-comfortable",
+        "mail-density-compact",
+        "mail-density-toggle",
         "mail-reading-pane-hide",
         "mail-refresh",
         "mail-shortcuts-title",
