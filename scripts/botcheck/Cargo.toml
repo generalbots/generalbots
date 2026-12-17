@@ -1072,6 +1072,11 @@ path = "src/bin/ui-tests-batch-85.rs"
 required-features = ["tools"]
 
 [[bin]]
+name = "check-vibe-mcp-bridge"
+path = "src/bin/check-vibe-mcp-bridge.rs"
+required-features = ["tools"]
+
+[[bin]]
 name = "ui-tests-batch-87"
 path = "src/bin/ui-tests-batch-87.rs"
 required-features = ["tools"]
@@ -1174,4 +1179,9 @@ required-features = ["tools"]
 [[bin]]
 name = "ui-tests-batch-104"
 path = "src/bin/ui-tests-batch-104.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-108"
+path = "src/bin/ui-tests-batch-108.rs"
 required-features = ["tools"]
