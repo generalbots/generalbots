@@ -332,6 +332,13 @@ pub fn materialize_files(project: &Project, rev: Option<&str>) -> Result<Vec<Pay
         None => return fallback_files(project, "no commits yet"),
     };
     let cwd = git_checkout(project)?;
+    // The archive argv is shared by the surface/tests; the helper adds the
+    // `--output=<private temp file>` flag so large binary archives do not go
+    // through the bounded stdout command runner.
+    let archive_argv: [&str; 3] = ["archive", "--format=tar", &revision];
+    if archive_argv.iter().any(|arg| arg.is_empty()) {
+        return Err("git archive command has an empty argument".to_string());
+    }
     let files = materialize_git_archive(&cwd, &revision, project, publish_root.as_deref())?;
     if files.is_empty() {
         if let Some(root) = publish_root.as_deref() {

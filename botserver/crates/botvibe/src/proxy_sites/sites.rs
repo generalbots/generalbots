@@ -1,6 +1,10 @@
 //! `proxy_sites::sites` — split per #1443 (AGENTS.md 450-line rule).
 
 use super::*;
+use crate::publish::{
+    check_payload_budget, format_payload_diagnostics, static_site_budget, BudgetViolation,
+    PayloadFile, PayloadFileMeta, STATIC_SITE_MAX_FILES, STATIC_SITE_MAX_SINGLE_FILE_BYTES,
+};
 use uuid::Uuid;
 
 pub(crate) const SECTION_BEGIN: &str =
@@ -8,9 +12,9 @@ pub(crate) const SECTION_BEGIN: &str =
 
 pub(crate) const SECTION_END: &str = "# END GB VIBE SITES";
 
-pub(crate) const MAX_FILES: usize = 2_000;
+pub(crate) const MAX_FILES: usize = STATIC_SITE_MAX_FILES;
 
-pub(crate) const MAX_SINGLE_FILE_BYTES: usize = 10 * 1024 * 1024; // 10 MiB per file
+pub(crate) const MAX_SINGLE_FILE_BYTES: usize = STATIC_SITE_MAX_SINGLE_FILE_BYTES as usize;
 
 /// Tenant-agnostic base slug: same sanitizer as the ALM repo name. Kept
 /// separate so reserved-name validation still sees the bare project name —
@@ -61,6 +65,101 @@ pub(crate) fn payload_bytes(entry: &serde_json::Value) -> Result<Vec<u8>, String
         "payload decode: unsupported content for '{}'",
         entry["path"].as_str().unwrap_or("")
     ))
+}
+
+/// One entry that can be validated against the static-site payload budget:
+/// either a JSON workspace artifact or a materialized raw-bytes file.
+pub(crate) trait PayloadLimitEntry {
+    fn payload_path(&self) -> &str;
+    fn payload_size(&self) -> Result<u64, String>;
+}
+
+impl PayloadLimitEntry for serde_json::Value {
+    fn payload_path(&self) -> &str {
+        self["path"].as_str().unwrap_or("")
+    }
+
+    fn payload_size(&self) -> Result<u64, String> {
+        payload_bytes(self).map(|bytes| bytes.len() as u64)
+    }
+}
+
+impl PayloadLimitEntry for PayloadFile {
+    fn payload_path(&self) -> &str {
+        &self.path
+    }
+
+    fn payload_size(&self) -> Result<u64, String> {
+        Ok(self.content.len() as u64)
+    }
+}
+
+/// Enterprise payload caps: enforce size/file limits BEFORE transferring so
+/// a runaway agent can never fill the proxy disk. Errors include actual
+/// bytes/files plus the largest files and top-level directories (#4517).
+pub(crate) fn check_payload_limits<T: PayloadLimitEntry>(files: &[T]) -> Result<(), String> {
+    let mut metas = Vec::with_capacity(files.len());
+    for file in files {
+        metas.push(PayloadFileMeta {
+            path: file.payload_path().to_string(),
+            bytes: file.payload_size()?,
+        });
+    }
+    let diagnostics = format_payload_diagnostics(&metas);
+    let budget = static_site_budget();
+    debug_assert_eq!(budget.max_files, MAX_FILES);
+    debug_assert_eq!(
+        budget.max_single_file_bytes as usize,
+        MAX_SINGLE_FILE_BYTES
+    );
+    debug_assert_eq!(
+        budget.max_total_bytes as usize,
+        super::caddy::MAX_TOTAL_BYTES
+    );
+    match check_payload_budget(&metas, budget) {
+        Ok(()) => Ok(()),
+        Err(BudgetViolation::TooManyFiles { count, limit }) => Err(format!(
+            "payload has {count} files; the limit is {limit} — trim the workspace or publish to a VM; {diagnostics}"
+        )),
+        Err(BudgetViolation::FileTooLarge {
+            path,
+            bytes,
+            limit,
+        }) => Err(format!(
+            "file '{path}' is {bytes} bytes; the per-file limit is {limit}; {diagnostics}"
+        )),
+        Err(BudgetViolation::TotalTooLarge { total_bytes, limit }) => Err(format!(
+            "payload is {total_bytes} bytes; the per-site limit is {limit} — publish to a VM instead; {diagnostics}"
+        )),
+    }
+}
+
+/// Serveability precheck: a static site without index.html can only 404 at
+/// `/`; a python site without app.py has no entrypoint. Refuse early with
+/// actionable errors.
+pub(crate) fn check_serveability<T: PayloadLimitEntry>(
+    files: &[T],
+    python: bool,
+) -> Result<(), String> {
+    let names: HashSet<String> = files
+        .iter()
+        .map(|f| f.payload_path().to_string())
+        .filter(|path| !path.is_empty())
+        .collect();
+    if python {
+        if !names.contains("app.py") {
+            return Err(
+                "python publish requires an app.py at the workspace root (the proxy runs it directly)"
+                    .to_string(),
+            );
+        }
+    } else if !names.contains("index.html") {
+        return Err(
+            "static publish requires an index.html at the workspace root (the proxy serves it at /)"
+                .to_string(),
+        );
+    }
+    Ok(())
 }
 
 /// Slice out the current managed section (everything between markers, or

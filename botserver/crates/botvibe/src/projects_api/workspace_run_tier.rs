@@ -46,6 +46,12 @@ pub(super) async fn collect_workspace_locked(
     let key = workspace_key(project);
     let slot = crate::scaffold_locks::lock_for(&key);
     let _guard = slot.lock().await;
+    if project.project_type == "website" {
+        // Website Run/Deploy materializes the real payload through the proxy
+        // site path with the static-site budget (#4517); here only the
+        // emptiness probe for the seed guard is needed.
+        return crate::publish::probe_workspace_files(project);
+    }
     crate::publish::collect_workspace_files(project)
 }
 

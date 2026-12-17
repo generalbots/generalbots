@@ -1,15 +1,46 @@
 //! `projects_api::workspace_files` — split per #1443 (AGENTS.md 450-line rule).
 
 use super::*;
+use botsecurity_core::request_id::RequestId;
 
-pub(crate) fn ws_err(
+/// Map a workspace I/O failure onto an unambiguous HTTP status and stable code.
+pub(crate) fn classify_workspace_error(error: &str) -> (StatusCode, &'static str) {
+    let lower = error.to_ascii_lowercase();
+    if lower.contains("escapes")
+        || lower.contains("absolute")
+        || lower.contains("nul byte")
+        || lower.contains("symlink")
+        || lower.contains("network paths")
+    {
+        (StatusCode::BAD_REQUEST, "invalid_path")
+    } else if lower.contains("no such file") || lower.contains("not found") {
+        (StatusCode::NOT_FOUND, "file_not_found")
+    } else if lower.contains("exceeds") {
+        (StatusCode::PAYLOAD_TOO_LARGE, "file_too_large")
+    } else if lower.contains("is a directory") {
+        (StatusCode::BAD_REQUEST, "path_is_directory")
+    } else {
+        (StatusCode::INTERNAL_SERVER_ERROR, "workspace_io_failed")
+    }
+}
+
+pub(crate) fn ws_error(
+    status: StatusCode,
+    code: &str,
     project_id: Option<Uuid>,
     key: Option<String>,
     msg: String,
+    request_id: Option<&str>,
 ) -> (StatusCode, Json<WorkspaceFilesResponse>) {
-    log::error!("Vibe workspace files API error: {msg}");
+    log::error!(
+        request_id = ?request_id,
+        code = %code,
+        "Vibe workspace files API error: {msg}"
+    );
+    let safe = botsecurity_core::error_sanitizer::ErrorSanitizer::production()
+        .sanitize_message(&msg);
     (
-        StatusCode::OK,
+        status,
         Json(WorkspaceFilesResponse {
             success: false,
             project_id,
@@ -18,7 +49,10 @@ pub(crate) fn ws_err(
             path: None,
             content: None,
             bytes: None,
-            error: Some(msg),
+            revision: None,
+            error: Some(safe),
+            code: Some(code.to_string()),
+            request_id: request_id.map(|id| id.to_string()),
         }),
     )
 }
@@ -35,7 +69,10 @@ pub(crate) fn ws_forbidden(msg: String) -> (StatusCode, Json<WorkspaceFilesRespo
             path: None,
             content: None,
             bytes: None,
+            revision: None,
             error: Some(msg),
+            code: Some("forbidden".to_string()),
+            request_id: None,
         }),
     )
 }
@@ -44,15 +81,35 @@ pub(crate) async fn list_project_files(
     Extension(registry): Extension<ProjectRegistryRef>,
     Extension(rbac): Extension<ProjectRbac>,
     Extension(user): Extension<AuthenticatedUser>,
+    Extension(request_id): Extension<RequestId>,
     Path(id): Path<Uuid>,
 ) -> (StatusCode, Json<WorkspaceFilesResponse>) {
+    let rid = request_id.id.as_str();
     if let Err(e) = rbac.require_role(user.user_id, id, ProjectRole::Viewer) {
         return ws_forbidden(e);
     }
     let project = match registry.get(id) {
         Ok(Some(p)) => p,
-        Ok(None) => return ws_err(Some(id), None, format!("project {id} not found")),
-        Err(e) => return ws_err(Some(id), None, e),
+        Ok(None) => {
+            return ws_error(
+                StatusCode::NOT_FOUND,
+                "project_not_found",
+                Some(id),
+                None,
+                format!("project {id} not found"),
+                Some(rid),
+            )
+        }
+        Err(e) => {
+            return ws_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "workspace_unavailable",
+                Some(id),
+                None,
+                e,
+                Some(rid),
+            )
+        }
     };
     let key = workspace_key(&project);
     match harness::list_rel(&key, "", 0) {
@@ -60,9 +117,13 @@ pub(crate) async fn list_project_files(
             files.sort();
             let mut resp = ws_ok(id, key);
             resp.files = Some(files);
+            resp.request_id = Some(request_id.id.clone());
             (StatusCode::OK, Json(resp))
         }
-        Err(e) => ws_err(Some(id), Some(key), e),
+        Err(e) => {
+            let (status, code) = classify_workspace_error(&e);
+            ws_error(status, code, Some(id), Some(key), e, Some(rid))
+        }
     }
 }
 
@@ -70,16 +131,40 @@ pub(crate) async fn read_project_file(
     Extension(registry): Extension<ProjectRegistryRef>,
     Extension(rbac): Extension<ProjectRbac>,
     Extension(user): Extension<AuthenticatedUser>,
+    Extension(request_id): Extension<RequestId>,
     Path(id): Path<Uuid>,
     Query(query): Query<WorkspaceFileQuery>,
 ) -> (StatusCode, Json<WorkspaceFilesResponse>) {
+    let rid = request_id.id.as_str();
     if let Err(e) = rbac.require_role(user.user_id, id, ProjectRole::Viewer) {
         return ws_forbidden(e);
     }
     let project = match registry.get(id) {
         Ok(Some(p)) => p,
-        Ok(None) => return ws_err(Some(id), None, format!("project {id} not found")),
-        Err(e) => return ws_err(Some(id), None, e),
+        Ok(None) => {
+            let mut resp = ws_error(
+                StatusCode::NOT_FOUND,
+                "project_not_found",
+                Some(id),
+                None,
+                format!("project {id} not found"),
+                Some(rid),
+            );
+            resp.1 .0.path = Some(query.path.clone());
+            return resp;
+        }
+        Err(e) => {
+            let mut resp = ws_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "workspace_unavailable",
+                Some(id),
+                None,
+                e,
+                Some(rid),
+            );
+            resp.1 .0.path = Some(query.path.clone());
+            return resp;
+        }
     };
     let key = workspace_key(&project);
     match harness::read_rel_file(&key, &query.path, 4 * 1024 * 1024) {
@@ -89,10 +174,13 @@ pub(crate) async fn read_project_file(
             resp.path = Some(query.path.clone());
             resp.content = Some(content);
             resp.bytes = Some(bytes.len());
+            resp.revision = Some(harness::content_revision(&bytes));
+            resp.request_id = Some(request_id.id.clone());
             (StatusCode::OK, Json(resp))
         }
         Err(e) => {
-            let mut resp = ws_err(Some(id), Some(key), e);
+            let (status, code) = classify_workspace_error(&e);
+            let mut resp = ws_error(status, code, Some(id), Some(key), e, Some(rid));
             resp.1 .0.path = Some(query.path.clone());
             resp
         }
@@ -393,6 +481,16 @@ pub(crate) async fn run_project_app(
             );
         }
     }
+    // #1371 — website projects NEVER provision a dev VM: they are static
+    // HTMX/HTML pages served from the proxy container's shared websites dir
+    // (same path as Deploy). Run stages the workspace into the project's two
+    // proxy sites — the test twin `{slug}-test.{domain}` and, when the
+    // request is approval-gated for production, the public `{slug}.{domain}`
+    // — and returns the site URL directly. Only VM-backed kinds (`bot`,
+    // `apps`) reach the `create_project_vm` path below.
+    if project.project_type == "website" {
+        return run_website_via_proxy(&registry, &project).await;
+    }
     let files =
         match super::workspace_run_tier::collect_workspace_locked(&project).await {
             Ok(f) => f,
@@ -405,16 +503,6 @@ pub(crate) async fn run_project_app(
             }
         };
     let branch_id = resolve_org_branch(&registry, project.org_id).unwrap_or(project.branch_id);
-    // #1371 — website projects NEVER provision a dev VM: they are static
-    // HTMX/HTML pages served from the proxy container's shared websites dir
-    // (same path as Deploy). Run stages the workspace into the project's two
-    // proxy sites — the test twin `{slug}-test.{domain}` and, when the
-    // request is approval-gated for production, the public `{slug}.{domain}`
-    // — and returns the site URL directly. Only VM-backed kinds (`bot`,
-    // `apps`) reach the `create_project_vm` path below.
-    if project.project_type == "website" {
-        return run_website_via_proxy(&registry, &project).await;
-    }
     // #1504 — bot projects have their own two-env Run: recompile the
     // `{bot}-test` twin from the workspace (via the git-monitor hook) and
     // tell the UI to open the Chat window on the TEST tab. No dev VM.
@@ -494,13 +582,15 @@ pub(crate) async fn run_project_app(
             );
         }
     };
+    let run_config = crate::vm_incus::run_config_for_project(&project);
     match lifecycle.run_prepared_dev_app_phased(
         &vm,
         &files,
         port,
         database_url.as_deref(),
+        &run_config,
     ) {
-        Ok(url) => (
+        Ok(success) => (
             StatusCode::OK,
             Json(serde_json::json!({
                 "success": true,
@@ -508,7 +598,8 @@ pub(crate) async fn run_project_app(
                 // the dev VM through botserver (the generic /api/browser/proxy
                 // rejects private hosts, and iframes cannot set headers).
                 "url": format!("/api/vibe/projects/{project_id}/vm-preview?port={port}"),
-                "host_url": url,
+                "host_url": success.url,
+                "revision": success.revision,
                 "vm_id": vm.id,
                 "container": vm.container_name,
                 "tier": vm.tier,
