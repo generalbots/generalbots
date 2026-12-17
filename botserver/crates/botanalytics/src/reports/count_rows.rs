@@ -1,4 +1,5 @@
 use super::*;
+use super::billing_payments::html_escape;
 
 pub(super) fn count_rows(conn: &mut diesel::PgConnection, sql: &str) -> Vec<CountRow> {
     match diesel::sql_query(sql).load::<CountRow>(conn) {
@@ -202,32 +203,58 @@ pub async fn billing_aging(
     };
     let branch = (state.default_bot)(&mut conn);
 
-    let buckets = [
-        ("Current", "due_date >= CURRENT_DATE"),
-        ("1-30 days", "due_date BETWEEN CURRENT_DATE - INTERVAL '30 days' AND CURRENT_DATE - 1"),
-        ("31-60 days", "due_date BETWEEN CURRENT_DATE - INTERVAL '60 days' AND CURRENT_DATE - INTERVAL '31 days'"),
-        ("60+ days", "due_date < CURRENT_DATE - INTERVAL '60 days'"),
-    ];
+    #[derive(Debug, diesel::QueryableByName)]
+    #[diesel(check_for_backend(diesel::pg::Pg))]
+    struct AgingRow {
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        bucket: String,
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        currency: String,
+        #[diesel(sql_type = diesel::sql_types::Numeric)]
+        value: bigdecimal::BigDecimal,
+    }
 
-    let mut rows = String::new();
-    for (label, cond) in buckets {
-        let value: Option<bigdecimal::BigDecimal> = diesel::sql_query(format!(
-            "SELECT COALESCE(SUM(amount_due), 0) AS value FROM billing_invoices WHERE branch_id = $1 AND status <> 'paid' AND status <> 'void' AND {cond}"
-        ))
-        .bind::<diesel::sql_types::Uuid, _>(branch)
-        .get_result(&mut conn)
-        .map(|r: ValueRow| r.value)
-        .ok()
-        .flatten();
-        rows.push_str(&format!(
-            r#"<div class="aging-row"><span class="aging-label">{label}</span><span class="aging-value">{value}</span></div>"#,
-            value = money(value.as_ref())
-        ));
+    let rows: Vec<AgingRow> = match diesel::sql_query(
+        "SELECT CASE \
+                WHEN due_date >= CURRENT_DATE THEN 'Current' \
+                WHEN due_date >= CURRENT_DATE - INTERVAL '30 days' THEN '1-30 days' \
+                WHEN due_date >= CURRENT_DATE - INTERVAL '60 days' THEN '31-60 days' \
+                ELSE '60+ days' END AS bucket, \
+                UPPER(currency) AS currency, \
+                COALESCE(SUM(amount_due), 0) AS value \
+         FROM billing_invoices \
+         WHERE branch_id = $1 AND LOWER(status) NOT IN ('paid', 'void', 'voided', 'cancelled', 'canceled') \
+         GROUP BY bucket, UPPER(currency) \
+         ORDER BY UPPER(currency), bucket",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .load(&mut conn)
+    {
+        Ok(rows) => rows,
+        Err(error) => {
+            log::warn!("billing aging query failed: {error}");
+            Vec::new()
+        }
+    };
+
+    let mut html = String::new();
+    if rows.is_empty() {
+        html.push_str("<div class=\"aging-row\"><span class=\"aging-label\">No open invoices</span><span class=\"aging-value\"></span></div>");
+    } else {
+        for row in rows {
+            let display = format!("{} {:.2}", html_escape(&row.currency), row.value);
+            html.push_str(&format!(
+                r#"<div class="aging-row" data-currency="{currency}"><span class="aging-label">{label}</span><span class="aging-value">{value}</span></div>"#,
+                currency = html_escape(&row.currency),
+                label = html_escape(&row.bucket),
+                value = html_escape(&display),
+            ));
+        }
     }
 
     Html(format!(
         r##"<div class="report-card-header"><h4>Billing Aging</h4><span class="report-badge">AR</span></div>
-<div class="report-card-body"><div class="aging-list">{rows}</div></div>"##
+<div class="report-card-body"><div class="aging-list">{html}</div></div>"##
     ))
 }
 pub async fn billing_monthly(
@@ -238,15 +265,24 @@ pub async fn billing_monthly(
     };
     let branch = (state.default_bot)(&mut conn);
 
-    let rows: Vec<CountRow> = count_rows(
-        &mut conn,
-        &format!(
-            "SELECT to_char(paid_at, 'YYYY-MM') AS label, COUNT(*)::bigint AS count
-             FROM billing_payments WHERE branch_id = '{}' AND paid_at IS NOT NULL AND status <> 'refunded'
-             GROUP BY label ORDER BY label DESC LIMIT 6",
-            branch
-        ),
-    );
+    let rows: Vec<CountRow> = match diesel::sql_query(
+        "SELECT UPPER(currency) || ' ' || to_char(paid_at, 'YYYY-MM') AS label, \
+                COUNT(*)::bigint AS count \
+         FROM billing_payments \
+         WHERE branch_id = $1 AND paid_at IS NOT NULL \
+           AND LOWER(status) IN ('completed', 'paid', 'confirmed', 'reversed') \
+         GROUP BY UPPER(currency), to_char(paid_at, 'YYYY-MM') \
+         ORDER BY to_char(paid_at, 'YYYY-MM') DESC, UPPER(currency) LIMIT 12",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .load(&mut conn)
+    {
+        Ok(rows) => rows,
+        Err(error) => {
+            log::warn!("monthly payments query failed: {error}");
+            Vec::new()
+        }
+    };
 
     let mut bars = String::new();
     for row in rows.iter().rev() {
@@ -254,7 +290,8 @@ pub async fn billing_monthly(
         let label = &row.label;
         bars.push_str(&format!(
             r#"<div class="bar-column"><div class="bar-fill" style="height: {h}%"></div><span class="bar-label">{label}</span><span class="bar-value">{count}</span></div>"#,
-            h = 20 + (count.min(100) * 70) / 100
+            h = 20 + (count.min(100) * 70) / 100,
+            label = html_escape(label),
         ));
     }
 

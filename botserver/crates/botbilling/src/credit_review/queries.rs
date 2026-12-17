@@ -26,6 +26,37 @@ pub(crate) fn banking_tables_exist(conn: &mut PgConnection) -> Result<bool, (Sta
     Ok(row.name.is_some())
 }
 
+/// Best-effort link from the branch consent to the imported credit. Older
+/// databases without `banking_consents` return no link instead of failing.
+pub(crate) fn active_connection_for_credit(
+    conn: &mut PgConnection,
+    branch_id: Uuid,
+    bot_id: Uuid,
+) -> Result<Option<Uuid>, (StatusCode, String)> {
+    let table: RegRow = diesel::sql_query("SELECT to_regclass('public.banking_consents')::text AS name")
+        .get_result(conn)
+        .map_err(|error| db_err(error, "billing credit review consent schema check"))?;
+    if table.name.is_none() {
+        return Ok(None);
+    }
+    #[derive(diesel::QueryableByName)]
+    struct ConsentConnectionRow {
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+        connection_id: Option<Uuid>,
+    }
+    let row: Option<ConsentConnectionRow> = diesel::sql_query(
+        "SELECT connection_id FROM banking_consents \
+         WHERE branch_id = $1 AND bot_id = $2 AND status = 'active' \
+         ORDER BY updated_at DESC LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .bind::<diesel::sql_types::Uuid, _>(bot_id)
+    .get_result(conn)
+    .optional()
+    .map_err(|error| db_err(error, "billing credit review consent lookup"))?;
+    Ok(row.and_then(|value| value.connection_id))
+}
+
 const CREDIT_SELECT: &str = "SELECT t.id, t.account_id, t.kind, t.amount, t.currency, t.status, \
     t.external_reference, t.counterparty, t.booked_at, \
     a.bank AS account_bank, a.account_number AS account_number, \

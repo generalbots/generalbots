@@ -34,6 +34,23 @@ const ALLOWED_METADATA_KEYS: &[&str] = &[
     "institution",
     "account_count",
     "consent_revision",
+    "receipt_id",
+    "payment_id",
+    "invoice_id",
+    "source_transaction_id",
+    "import_run_id",
+    "operation_id",
+    "actor",
+    "source",
+    "amount",
+    "currency",
+    "before_amount",
+    "after_amount",
+    "account_masked",
+    "reviewer_id",
+    "reviewer_decision",
+    "erp_entry_id",
+    "projection_state",
 ];
 
 fn key_is_sensitive(key: &str) -> bool {

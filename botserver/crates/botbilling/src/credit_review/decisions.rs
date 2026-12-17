@@ -13,10 +13,11 @@ use uuid::Uuid;
 
 use crate::api::BillingApiState;
 use crate::receipt_core::ReviewError;
+use crate::receipt_trace::{append_trace, ensure_schema as ensure_trace_schema, ReceiptTraceInput};
 
 use super::model::{
-    account_allowed, credit_revision, err, minor_from_bd, request_fingerprint,
-    reviewer_from_headers, DiscrepancyRow, IdRow,
+    account_allowed, bd_from_minor, credit_revision, err, mask_account, minor_from_bd,
+    request_fingerprint, reviewer_from_headers, DiscrepancyRow, IdRow,
 };
 use super::queries::{self, load_allocations_for_source};
 use super::review_store::{
@@ -32,6 +33,12 @@ pub(crate) async fn dismiss(
 ) -> Result<Json<Value>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|error| {
         err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {error}"))
+    })?;
+    ensure_trace_schema(&mut conn).map_err(|error| {
+        err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Trace schema error: {error}"),
+        )
     })?;
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| crate::get_bot_context(&state.pool, &state.get_default_bot));
@@ -100,6 +107,54 @@ pub(crate) async fn dismiss(
                 ));
             }
             let now = Utc::now();
+            let zero = bd_from_minor(0);
+            let account_masked =
+                mask_account(credit_row.account_bank.as_deref(), credit_row.account_number.as_deref());
+            let consent_connection_id =
+                queries::active_connection_for_credit(tx, branch_id, invoice.bot_id)?;
+            let trace_metadata = json!({
+                "credit_id": credit_id,
+                "action": "dismiss",
+                "has_source_reference": credit_row.external_reference.is_some(),
+            });
+            let operation_id = format!("credit-dismiss:{idempotency_key}");
+            append_trace(
+                tx,
+                &ReceiptTraceInput {
+                    id: Uuid::new_v4(),
+                    org_id: invoice.org_id,
+                    branch_id,
+                    bot_id: Some(invoice.bot_id),
+                    operation_id: &operation_id,
+                    event_type: "receipt.dismissed",
+                    actor: reviewer.as_str(),
+                    source: "bank_credit_review",
+                    reason: Some(reason.as_str()),
+                    receipt_id: credit_id,
+                    payment_id: None,
+                    invoice_id: Some(invoice_id),
+                    source_transaction_id: Some(credit_id),
+                    import_run_id: None,
+                    consent_connection_id,
+                    account_masked: Some(account_masked.as_str()),
+                    reviewer_id: Some(reviewer.as_str()),
+                    reviewer_decision: Some("dismissed"),
+                    reviewed_at: Some(now),
+                    amount: &zero,
+                    currency: invoice.currency.as_str(),
+                    before_amount: Some(&invoice.amount_due),
+                    after_amount: Some(&invoice.amount_due),
+                    booking_date: Some(credit_row.booked_at.date_naive()),
+                    payment_date: None,
+                    invoice_date: Some(invoice.issue_date),
+                    reversal_of_payment_id: None,
+                    erp_entry_id: None,
+                    erp_account_code: None,
+                    erp_journal_id: None,
+                    erp_posting_path: None,
+                    metadata: &trace_metadata,
+                },
+            )?;
             let response = json!({
                 "status": "dismissed",
                 "action": "dismiss",
@@ -175,6 +230,12 @@ pub(crate) async fn resolve_discrepancy(
     let mut conn = state.pool.get().map_err(|error| {
         err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {error}"))
     })?;
+    ensure_trace_schema(&mut conn).map_err(|error| {
+        err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Trace schema error: {error}"),
+        )
+    })?;
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| crate::get_bot_context(&state.pool, &state.get_default_bot));
     let reviewer = reviewer_from_headers(&headers);
@@ -238,6 +299,50 @@ pub(crate) async fn resolve_discrepancy(
             .bind::<diesel::sql_types::Text, _>(&reviewer)
             .execute(tx)?;
             let now = Utc::now();
+            let invoice = queries::load_invoice(tx, branch_id, invoice_id, false)?;
+            let trace_metadata = json!({
+                "discrepancy_id": discrepancy_id,
+                "allocation_id": row.allocation_id,
+                "decision": label,
+            });
+            let operation_id = format!("discrepancy-resolve:{idempotency_key}");
+            append_trace(
+                tx,
+                &ReceiptTraceInput {
+                    id: Uuid::new_v4(),
+                    org_id: invoice.org_id,
+                    branch_id,
+                    bot_id: Some(invoice.bot_id),
+                    operation_id: &operation_id,
+                    event_type: "receipt.correction_resolved",
+                    actor: reviewer.as_str(),
+                    source: "bank_correction",
+                    reason: Some(reason.as_str()),
+                    receipt_id: row.credit_id,
+                    payment_id: None,
+                    invoice_id: Some(invoice_id),
+                    source_transaction_id: Some(row.credit_id),
+                    import_run_id: None,
+                    consent_connection_id: None,
+                    account_masked: None,
+                    reviewer_id: Some(reviewer.as_str()),
+                    reviewer_decision: Some(label),
+                    reviewed_at: Some(now),
+                    amount: &row.original_amount,
+                    currency: invoice.currency.as_str(),
+                    before_amount: Some(&row.original_amount),
+                    after_amount: row.corrected_amount.as_ref(),
+                    booking_date: None,
+                    payment_date: None,
+                    invoice_date: Some(invoice.issue_date),
+                    reversal_of_payment_id: None,
+                    erp_entry_id: None,
+                    erp_account_code: None,
+                    erp_journal_id: None,
+                    erp_posting_path: None,
+                    metadata: &trace_metadata,
+                },
+            )?;
             let response = json!({
                 "status": "resolved",
                 "action": label,

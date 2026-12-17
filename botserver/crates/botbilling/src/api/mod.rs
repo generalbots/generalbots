@@ -26,10 +26,12 @@ mod invoice_lifecycle;
 mod invoice_writer;
 mod record_payment;
 mod reverse_payment;
+mod reverse_payment_trace;
 mod accept_quote;
 
 pub use create_invoice::*;
 pub use invoice_lifecycle::*;
 pub use record_payment::*;
 pub use reverse_payment::*;
+pub use reverse_payment_trace::*;
 pub use accept_quote::*;

@@ -158,6 +158,11 @@ pub async fn get_payment_trace(
     let trace_json: Vec<serde_json::Value> = traces
         .into_iter()
         .map(|row| {
+            let erp_projection = if row.erp_entry_id.is_some() {
+                "already_posted"
+            } else {
+                "unposted_unmapped"
+            };
             serde_json::json!({
                 "id": row.id,
                 "operation_id": row.operation_id,
@@ -176,10 +181,18 @@ pub async fn get_payment_trace(
                 "after_amount": row.after_amount.as_ref().map(|value| value.to_string()),
                 "reversal_of_payment_id": row.reversal_of_payment_id,
                 "erp_entry_id": row.erp_entry_id,
-                "erp_projection": if row.erp_entry_id.is_some() { "posted" } else { "unposted_unmapped" },
+                "erp_projection": erp_projection,
             })
         })
         .collect();
+    let erp_projection = if trace_json
+        .iter()
+        .any(|row| row.get("erp_entry_id").is_some_and(|value| !value.is_null()))
+    {
+        "already_posted"
+    } else {
+        "unposted_unmapped"
+    };
     let status = payment.status.trim().to_ascii_lowercase();
     let received = if matches!(status.as_str(), "completed" | "paid" | "refunded" | "reversed") {
         payment.amount.clone()
@@ -209,7 +222,7 @@ pub async fn get_payment_trace(
             "unresolved",
             "reversed",
         ],
-        "erp_projection": "unposted_unmapped",
+        "erp_projection": erp_projection,
     })))
 }
 pub async fn create_quote(

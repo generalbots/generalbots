@@ -224,6 +224,10 @@
             t("billing-credit-discrepancy-detail",
                 "Source changed ({reason}). The original allocation is kept.", { reason: disc.reason || "correction" }),
             "billing-credit-discrepancy-detail"));
+        box.append(el("p", "billing-credit-discrepancy-unresolved",
+            t("billing-receipt-unresolved", "Unresolved") + " · " +
+            minorMoney(disc.original_amount_minor, state.invoice.currency),
+            "billing-receipt-unresolved"));
         const actions = el("div", "billing-credit-discrepancy-actions");
         const accept = el("button", "btn-primary", "Accept correction", "billing-credit-discrepancy-accept");
         accept.type = "button";
@@ -265,6 +269,16 @@
                     reviewer: allocation.reviewer || "—", time
                 }), "billing-credit-receipt-reviewer"));
             if (allocation.reason) card.append(el("p", "billing-credit-receipt-reason", allocation.reason));
+            const projection = allocation.erp_projection === "already_posted"
+                ? ["billing-receipt-erp-posted", "ERP posted"]
+                : ["billing-receipt-erp-unposted", "ERP unposted (no supported mapping)"];
+            card.append(el("p", "billing-credit-receipt-erp", t(projection[0], projection[1]), projection[0]));
+            const applied = t("billing-receipt-applied", "Applied");
+            const received = t("billing-receipt-received", "Received");
+            const outstanding = t("billing-receipt-outstanding", "Outstanding");
+            card.append(el("p", "billing-credit-receipt-applied",
+                received + " " + applied + " · " + outstanding + " · " +
+                minorMoney(allocation.amount_minor, allocation.currency)));
             state.discrepancies
                 .filter((item) => item.allocation_id === allocation.id)
                 .forEach((disc) => card.append(renderDiscrepancy(disc)));

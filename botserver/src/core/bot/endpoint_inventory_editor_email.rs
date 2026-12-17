@@ -68,6 +68,7 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "GET", path: "/api/email/tracking/status/:tracking_id", summary: "registered in crates/botemail/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/erp/branches", summary: "registered in crates/boterp/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/erp/financial", summary: "registered in crates/boterp/src/routes.rs" },
+    ApiEndpoint { method: "GET", path: "/api/erp/receipts", summary: "registered in crates/boterp/src/routes.rs; explicit unposted ERP receipt trace" },
     ApiEndpoint { method: "GET", path: "/api/erp/gl/accounts", summary: "registered in crates/botgl/src/handlers.rs" },
     ApiEndpoint { method: "GET", path: "/api/erp/gl/accounts/:id", summary: "registered in crates/botgl/src/handlers.rs" },
     ApiEndpoint { method: "GET", path: "/api/erp/gl/balance-sheet", summary: "registered in crates/botgl/src/handlers.rs" },

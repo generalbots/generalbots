@@ -23,6 +23,75 @@ pub enum ErpProjectionState {
     Reversed { erp_entry_id: String },
 }
 
+impl ErpProjectionState {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::UnpostedUnmapped => "unposted_unmapped",
+            Self::AlreadyPosted { .. } => "already_posted",
+            Self::PendingPosting { .. } => "pending_posting",
+            Self::Reversed { .. } => "reversed",
+        }
+    }
+
+    pub fn is_posted(&self) -> bool {
+        matches!(self, Self::AlreadyPosted { .. } | Self::Reversed { .. })
+    }
+}
+
+/// Append-only audit event fields shared with Billing and Analytics.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReceiptAuditEvent {
+    pub actor: String,
+    pub event_time: String,
+    pub source: String,
+    pub operation_id: String,
+    pub reason: Option<String>,
+    pub before_amount_minor: Option<i64>,
+    pub after_amount_minor: Option<i64>,
+}
+
+/// Removes credential markers and long account/card digit runs from a trace
+/// reason before it is exposed through ERP responses.
+pub fn sanitize_trace_reason(reason: Option<&str>) -> Option<String> {
+    let raw = reason?.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let lower = raw.to_ascii_lowercase();
+    if ["token", "bearer", "password", "secret", "authorization", "api_key", "account_number"]
+        .iter()
+        .any(|marker| lower.contains(marker))
+    {
+        return Some("[redacted]".to_string());
+    }
+    let mut output = String::with_capacity(raw.len());
+    let mut digits = String::new();
+    let flush = |digits: &mut String, output: &mut String| {
+        if digits.len() >= 8 && digits.chars().all(|character| character.is_ascii_digit()) {
+            let tail: String = digits.chars().skip(digits.len().saturating_sub(2)).collect();
+            output.push_str("••••");
+            output.push_str(&tail);
+        } else {
+            output.push_str(digits);
+        }
+        digits.clear();
+    };
+    for character in raw.chars() {
+        if character.is_ascii_digit() {
+            digits.push(character);
+        } else {
+            flush(&mut digits, &mut output);
+            if character != '\r' && character != '\n' {
+                output.push(character);
+            } else {
+                output.push(' ');
+            }
+        }
+    }
+    flush(&mut digits, &mut output);
+    Some(output.chars().take(240).collect())
+}
+
 /// Sanitized end-to-end receipt reference used by Billing, ERP and Analytics.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReceiptTrace {

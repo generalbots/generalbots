@@ -239,6 +239,15 @@ pub(crate) async fn get_credit_review(
         } else {
             "new_payment"
         };
+        let erp_projection = crate::receipt_trace::projection_state_for_payment(
+            &mut conn,
+            branch_id,
+            allocation.payment_id,
+        )
+        .unwrap_or_else(|error| {
+            tracing::warn!("credit review ERP projection lookup failed: {error}");
+            "unposted_unmapped".to_string()
+        });
         allocations_json.push(json!({
             "id": allocation.id,
             "credit_id": source_id,
@@ -251,6 +260,7 @@ pub(crate) async fn get_credit_review(
             "currency": allocation.currency,
             "status": allocation.status,
             "effect": effect,
+            "erp_projection": erp_projection,
             "masked_source_account": masked_account,
             "reviewer": allocation.actor,
             "reason": allocation.reason,
@@ -309,6 +319,7 @@ pub(crate) async fn get_credit_review(
         "review_history": reviews_json,
         "reviewer": reviewer_from_headers(&headers),
         "max_allocate_minor": minor_from_bd(&invoice.amount_due),
+        "erp_projection": "unposted_unmapped",
     })))
 }
 

@@ -167,6 +167,26 @@
                 </div>
 
                 <div
+                    class="report-card wide"
+                    hx-get="/api/reports/billing/receipts"
+                    hx-trigger="load"
+                    hx-swap="innerHTML"
+                    data-receipt-trace
+                >
+                    <div class="report-card-header">
+                        <h4 data-i18n="billing-receipt-trace-title">Receipt trace</h4>
+                        <span class="report-badge" data-i18n="billing-receipt-audit-badge">Audit</span>
+                    </div>
+                    <div class="report-card-body" role="status" aria-live="polite">
+                        <span data-i18n="billing-receipt-received">Received</span>
+                        <span data-i18n="billing-receipt-applied">Applied</span>
+                        <span data-i18n="billing-receipt-outstanding">Outstanding</span>
+                        <span data-i18n="billing-receipt-unresolved">Unresolved</span>
+                        <span data-i18n="billing-receipt-reversed">Reversed</span>
+                    </div>
+                </div>
+
+                <div
                     class="report-card"
                     hx-get="/api/reports/billing/monthly"
                     hx-trigger="load"
