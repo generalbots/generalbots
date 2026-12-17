@@ -2,14 +2,48 @@
    Only `--id-*` identity tokens; the accent changes per theme, nothing else. */
 
 .player-app {
+    container-type: inline-size;
     display: grid;
     grid-template-columns: 292px minmax(0, 1fr) 320px;
     height: 100%;
     min-height: 0;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
     background: var(--id-paper);
     color: var(--id-ink);
     position: relative;
     font-family: var(--id-font);
+}
+
+@container (max-width: 768px) {
+    .player-app {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    .player-sidebar,
+    .playlist-panel {
+        display: none;
+    }
+
+    .player-main {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .player-sidebar,
+    .playlist-panel {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .player-main,
+    .player-container,
+    .playback-controls {
+        min-width: 0;
+        max-width: 100%;
+    }
 }
 
 .player-app .sr-only {
