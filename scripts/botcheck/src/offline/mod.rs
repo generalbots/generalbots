@@ -139,13 +139,13 @@ fn validate_parents(
                 }
                 parents.insert(path.clone(), parent);
             }
-            None if classify(entry) == "transitive-with-parent" => {
-                errors.push(format!("transitive offline entry requires a parent: {path}"));
-            }
             None if entry.disposition.trim() == "scheduled-by-parent" => {
                 errors.push(format!(
                     "scheduled-by-parent offline entry requires a parent: {path}"
                 ));
+            }
+            None if classify(entry) == "transitive-with-parent" => {
+                errors.push(format!("transitive offline entry requires a parent: {path}"));
             }
             None => {}
         }
