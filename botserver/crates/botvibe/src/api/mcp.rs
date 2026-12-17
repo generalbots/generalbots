@@ -10,7 +10,15 @@ use crate::agent_loop::sanitize_tool_name_for_llm;
 use crate::permissions::is_mutating_tool;
 use axum::body::Bytes;
 use axum::http::StatusCode;
-use diesel::prelude::*;
+use serde_json::Value;
+
+#[path = "mcp_support.rs"]
+mod support;
+
+use support::{
+    authorize_project_mutation, direct_call_available, initialize_result, parse_use_case_param,
+    resolve_project_for_mcp, resolve_query_project, tool_error_result, tool_success_result,
+};
 
 pub(crate) const SUPPORTED_MCP_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 const LATEST_MCP_VERSION: &str = "2025-06-18";
@@ -138,7 +146,7 @@ async fn handle_one(
     match method {
         "initialize" => Some(rpc_result(id, initialize_result(&params))),
         "ping" => Some(rpc_result(id, serde_json::json!({}))),
-        "tools/list" => Some(match list_tools(api, query, &params).await {
+        "tools/list" => Some(match list_tools(api, user, query, &params).await {
             Ok(result) => rpc_result(id, result),
             Err(error) => rpc_error_value(id, error.0, error.1),
         }),
@@ -151,33 +159,9 @@ async fn handle_one(
     }
 }
 
-fn initialize_result(params: &Value) -> Value {
-    let requested = params.get("protocolVersion").and_then(Value::as_str);
-    let negotiated = requested
-        .filter(|version| SUPPORTED_MCP_VERSIONS.contains(version))
-        .unwrap_or(LATEST_MCP_VERSION);
-    serde_json::json!({
-        "protocolVersion": negotiated,
-        "serverInfo": {
-            "name": "gb-vibe",
-            "version": env!("CARGO_PKG_VERSION"),
-        },
-        "capabilities": { "tools": { "listChanged": false } },
-        "instructions": "Vibe Code command registry. Tool names are wire-safe (__ for /); original names remain available in _meta and are accepted for dispatch."
-    })
-}
-
-fn parse_use_case_param(query: &VibeMcpQuery, params: &Value) -> VibeUseCase {
-    query
-        .use_case
-        .as_deref()
-        .or_else(|| params.get("useCase").and_then(Value::as_str))
-        .and_then(parse_use_case)
-        .unwrap_or(VibeUseCase::SoftwareDevelopment)
-}
-
 async fn list_tools(
     api: &Arc<VibeApiInner>,
+    user: &AuthenticatedUser,
     query: &VibeMcpQuery,
     params: &Value,
 ) -> Result<Value, (i64, String)> {
@@ -189,10 +173,25 @@ async fn list_tools(
             .parse::<usize>()
             .map_err(|_| (-32602, "invalid tools/list cursor".to_string()))?,
     };
+    let project = match resolve_query_project(api, user, query) {
+        Ok(Some(project)) => Some(project),
+        Ok(None) => {
+            if query
+                .project_id
+                .as_deref()
+                .or(query.project.as_deref())
+                .is_some_and(|value| !value.trim().is_empty())
+            {
+                return Err((-32602, "project not found or not accessible".to_string()));
+            }
+            None
+        }
+        Err(message) => return Err((-32602, message)),
+    };
+    let project_id = project.as_ref().map(|project| project.id.to_string());
     let mut tools = api
         .tool_executor
-        .registry()
-        .list_tools_for_use_case(use_case)
+        .list_tools_for_use_case_scoped(api.state.db_pool(), project_id.as_deref(), use_case)
         .await;
     tools.retain(|descriptor| direct_call_available(&descriptor.schema.name));
     let mut entries: Vec<(String, Value)> = tools
@@ -210,6 +209,7 @@ async fn list_tools(
                 "inputSchema": input_schema,
                 "_meta": {
                     "vibe/toolName": descriptor.schema.name,
+                    "vibe/source": &descriptor.schema.source,
                     "vibe/requiresApproval": descriptor.schema.requires_approval,
                     "vibe/mutating": is_mutating_tool(&descriptor.schema.name),
                 },
@@ -237,67 +237,6 @@ async fn list_tools(
     Ok(result)
 }
 
-fn direct_call_available(tool_name: &str) -> bool {
-    !matches!(tool_name, "shell/run" | "test/run")
-}
-
-fn resolve_project_for_mcp(
-    api: &Arc<VibeApiInner>,
-    user: &AuthenticatedUser,
-    project_ref: &str,
-) -> Result<Option<crate::projects::Project>, String> {
-    let trimmed = project_ref.trim();
-    if trimmed.is_empty() {
-        return Ok(None);
-    }
-    let project_id = if let Ok(id) = Uuid::parse_str(trimmed) {
-        Some(id)
-    } else {
-        #[derive(diesel::QueryableByName)]
-        struct IdRow {
-            #[diesel(sql_type = diesel::sql_types::Uuid)]
-            id: Uuid,
-        }
-        let mut conn = api.state.db_pool().get().map_err(|e| format!("db pool: {e}"))?;
-        diesel::sql_query(
-            "SELECT id FROM vibe_projects WHERE name = $1 ORDER BY created_at LIMIT 1",
-        )
-        .bind::<diesel::sql_types::Text, _>(trimmed)
-        .get_result::<IdRow>(&mut conn)
-        .optional()
-        .map_err(|e| format!("project lookup failed: {e}"))?
-        .map(|row| row.id)
-    };
-    let Some(project_id) = project_id else {
-        return Ok(None);
-    };
-    let project = api
-        .project_registry
-        .get(project_id)
-        .map_err(|e| format!("project lookup failed: {e}"))?
-        .ok_or_else(|| "project not found or not accessible".to_string())?;
-    // Recheck effective permissions at call time. Read calls need Viewer;
-    // mutating calls need Developer (handlers still enforce deploy-role RBAC).
-    api.project_rbac
-        .require_role(user.user_id, project.id, crate::rbac::ProjectRole::Viewer)
-        .map_err(|_| "project not found or not accessible".to_string())?;
-    Ok(Some(project))
-}
-
-fn authorize_project_mutation(
-    api: &Arc<VibeApiInner>,
-    user: &AuthenticatedUser,
-    project: &crate::projects::Project,
-    tool_name: &str,
-) -> Result<(), String> {
-    if is_mutating_tool(tool_name) {
-        api.project_rbac
-            .require_role(user.user_id, project.id, crate::rbac::ProjectRole::Developer)
-            .map_err(|_| "forbidden: this tool requires project developer access".to_string())?;
-    }
-    Ok(())
-}
-
 async fn call_tool(
     api: &Arc<VibeApiInner>,
     user: &AuthenticatedUser,
@@ -313,21 +252,61 @@ async fn call_tool(
     else {
         return rpc_error_value(id.clone(), -32602, "tools/call requires params.name");
     };
-    let original_name = if let Some(descriptor) = api
-        .tool_executor
-        .registry()
-        .get_descriptor(wire_name)
-        .await
-    {
-        descriptor.schema.name
-    } else {
-        crate::agent_loop::restore_tool_name_from_llm(wire_name)
+    let raw_arguments = params
+        .get("arguments")
+        .cloned()
+        .unwrap_or_else(|| serde_json::json!({}));
+    let Some(arguments_object) = raw_arguments.as_object() else {
+        return rpc_error_value(id.clone(), -32602, "tools/call arguments must be an object");
     };
-    let Some(descriptor) = api
+    let mut arguments = Value::Object(arguments_object.clone());
+
+    let query_project_ref = query
+        .project_id
+        .as_deref()
+        .or(query.project.as_deref())
+        .filter(|value| !value.trim().is_empty());
+    let requested_project_ref = query_project_ref.or_else(|| {
+        raw_arguments
+            .get("project")
+            .or_else(|| raw_arguments.get("project_id"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+    });
+    let scoped_project = if let Some(project_ref) = requested_project_ref {
+        match resolve_project_for_mcp(api, user, project_ref) {
+            Ok(Some(project)) => Some(project),
+            Ok(None) => {
+                return rpc_error_value(
+                    id.clone(),
+                    -32602,
+                    "project not found or not accessible",
+                );
+            }
+            Err(message) => return rpc_error_value(id.clone(), -32602, message),
+        }
+    } else {
+        None
+    };
+    let project_id = scoped_project
+        .as_ref()
+        .map(|project| project.id.to_string());
+    let scoped_tools = api
         .tool_executor
-        .registry()
-        .get_descriptor(&original_name)
-        .await
+        .list_tools_scoped(api.state.db_pool(), project_id.as_deref())
+        .await;
+    let original_name = scoped_tools
+        .iter()
+        .find(|descriptor| {
+            descriptor.schema.name.as_str() == wire_name
+                || sanitize_tool_name_for_llm(&descriptor.schema.name).as_str() == wire_name
+        })
+        .map(|descriptor| descriptor.schema.name.clone())
+        .unwrap_or_else(|| crate::agent_loop::restore_tool_name_from_llm(wire_name));
+    let Some(descriptor) = scoped_tools
+        .into_iter()
+        .find(|descriptor| descriptor.schema.name == original_name)
     else {
         return rpc_error_value(
             id.clone(),
@@ -357,40 +336,6 @@ async fn call_tool(
             ),
         );
     }
-    let raw_arguments = params
-        .get("arguments")
-        .cloned()
-        .unwrap_or_else(|| serde_json::json!({}));
-    let Some(arguments_object) = raw_arguments.as_object() else {
-        return rpc_error_value(id.clone(), -32602, "tools/call arguments must be an object");
-    };
-    let mut arguments = Value::Object(arguments_object.clone());
-
-    let requested_project_ref = query
-        .project_id
-        .as_deref()
-        .or(query.project.as_deref())
-        .filter(|value| !value.trim().is_empty());
-    let scoped_project = if let Some(project_ref) = requested_project_ref {
-        match resolve_project_for_mcp(api, user, project_ref) {
-            Ok(Some(project)) => Some(project),
-            Ok(None) => {
-                return rpc_error_value(
-                    id.clone(),
-                    -32602,
-                    "project not found or not accessible",
-                );
-            }
-            Err(message) => return rpc_error_value(id.clone(), -32602, message),
-        }
-    } else if let Some(project_ref) = arguments.get("project").and_then(Value::as_str) {
-        match resolve_project_for_mcp(api, user, project_ref) {
-            Ok(project) => project,
-            Err(message) => return rpc_error_value(id.clone(), -32602, message),
-        }
-    } else {
-        None
-    };
     if let Some(project) = scoped_project.as_ref() {
         if let Err(message) = authorize_project_mutation(api, user, project, &original_name) {
             return rpc_error_value(id.clone(), -32602, message);
@@ -419,8 +364,12 @@ async fn call_tool(
     }
     if let Err(message) = api
         .tool_executor
-        .registry()
-        .validate_arguments(&original_name, &arguments)
+        .validate_arguments_scoped(
+            &original_name,
+            &arguments,
+            api.state.db_pool(),
+            project_id.as_deref(),
+        )
         .await
     {
         return rpc_error_value(id.clone(), -32602, message);
@@ -452,7 +401,12 @@ async fn call_tool(
     let started = std::time::Instant::now();
     let dispatch = api
         .tool_executor
-        .execute(&mut call, use_case, api.state.as_ref())
+        .execute_scoped(
+            &mut call,
+            use_case,
+            api.state.as_ref(),
+            project_id.as_deref(),
+        )
         .await;
     let elapsed = started.elapsed().as_millis() as u64;
     match dispatch {
@@ -489,47 +443,3 @@ async fn call_tool(
     }
 }
 
-fn tool_success_result(tool_name: &str, data: &Value, latency_ms: u64) -> Value {
-    let text = if data.is_null() {
-        "null".to_string()
-    } else {
-        data.to_string()
-    };
-    let structured = if data.is_object() {
-        data.clone()
-    } else {
-        serde_json::json!({ "value": data.clone() })
-    };
-    serde_json::json!({
-        "content": [{ "type": "text", "text": text }],
-        "isError": false,
-        "structuredContent": structured,
-        "_meta": { "tool": tool_name, "latency_ms": latency_ms }
-    })
-}
-
-fn tool_error_result(
-    tool_name: &str,
-    error: &str,
-    failure_kind: &str,
-    data: Option<Value>,
-    latency_ms: u64,
-) -> Value {
-    let mut structured = serde_json::json!({
-        "error": error,
-        "failure_kind": failure_kind,
-    });
-    if let Some(data) = data {
-        structured["result"] = data;
-    }
-    serde_json::json!({
-        "content": [{ "type": "text", "text": error }],
-        "isError": true,
-        "structuredContent": structured,
-        "_meta": {
-            "tool": tool_name,
-            "latency_ms": latency_ms,
-            "failure_kind": failure_kind,
-        }
-    })
-}

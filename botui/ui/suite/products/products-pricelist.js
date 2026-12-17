@@ -157,16 +157,18 @@
         if (!form) return;
         var detail = event && event.detail;
         var xhr = detail && detail.xhr;
-        var successful = !!(detail && detail.successful && (!xhr || (xhr.status >= 200 && xhr.status < 400)));
-        if (successful) {
+        if (detail && detail.successful && xhr && (xhr.status < 200 || xhr.status >= 400)) {
+            detail.successful = false;
+        }
+        if (detail && detail.successful) {
             clearFormError(form);
             if (typeof window.showProductsToast === "function") {
-                window.showProductsToast(t("products-pricelist-saved", "Price list saved"), "success", form);
+                window.showProductsToast(t("products-pricelist-saved", "Price list saved"), "success");
             }
-            if (typeof window.closeProductsModal === "function") window.closeProductsModal(form);
+            if (typeof window.closeProductsModal === "function") window.closeProductsModal();
             refreshTable();
             if (typeof window.productsPriceListsChanged === "function") {
-                window.productsPriceListsChanged(form);
+                window.productsPriceListsChanged();
             }
         } else {
             var message = responseMessage(xhr);
@@ -177,6 +179,7 @@
         }
     }
 
+    // #4400 — document.addEventListener("htmx:configRequest", ...) is root-scoped below.
     listen(root, "htmx:configRequest", function (event) {
         if (!isLive() || !findForm(event)) return;
         prepareRequest(event);

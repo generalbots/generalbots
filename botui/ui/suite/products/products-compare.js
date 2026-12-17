@@ -334,7 +334,8 @@
             const token = listsToken;
             const controller = typeof AbortController === "function" ? new AbortController() : null;
             listsController = controller;
-            state.listsRequest = (async function () {
+            let request = null;
+            request = (async function () {
                 try {
                     const options = { credentials: "same-origin" };
                     if (controller) options.signal = controller.signal;
@@ -346,7 +347,7 @@
                     state.listsFailed = false;
                 } catch (error) {
                     if (!isLive() || token !== listsToken || (error && error.name === "AbortError")) {
-                        state.listsRequest = null;
+                        if (token === listsToken && state.listsRequest === request) state.listsRequest = null;
                         return;
                     }
                     window.console.warn("price lists unavailable", error);
@@ -356,12 +357,13 @@
                     if (listsController === controller) listsController = null;
                 }
                 if (!isLive() || token !== listsToken) {
-                    state.listsRequest = null;
+                    if (token === listsToken && state.listsRequest === request) state.listsRequest = null;
                     return;
                 }
                 state.listsLoaded = !state.listsFailed;
-                state.listsRequest = null;
+                if (state.listsRequest === request) state.listsRequest = null;
             })();
+            state.listsRequest = request;
         }
         return state.listsRequest;
     }

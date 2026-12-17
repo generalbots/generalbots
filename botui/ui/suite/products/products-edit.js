@@ -1,8 +1,46 @@
 (function () {
     "use strict";
 
+    const helpers = window.GBProductsWindow || {};
+    function detectFallbackRoot() {
+        const script = document.currentScript;
+        if (script && script.closest) {
+            const host = script.closest(".window-element, .window-element-glass, .window");
+            if (host) return host;
+            const content = script.closest(".gb-window-content");
+            if (content) return content;
+        }
+        return document;
+    }
+    const root = (helpers.detectRoot && helpers.detectRoot()) || detectFallbackRoot();
+    if (root && typeof root.__gbProductsEditDispose === "function") root.__gbProductsEditDispose();
+    let disposed = false;
+    let unsubscribe = null;
+    const rootListeners = [];
+
     function t(key, fallback) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+    }
+
+    function isLive() {
+        if (disposed) return false;
+        if (helpers.isLiveRoot) return helpers.isLiveRoot(root);
+        if (root && root.isConnected === false) return false;
+        if (root && root !== document && root !== document.body && typeof document.contains === "function" && root.isConnected !== true && !document.contains(root)) return false;
+        return true;
+    }
+
+    function listen(target, type, handler, options) {
+        if (!target || typeof target.addEventListener !== "function") return;
+        target.addEventListener(type, handler, options);
+        rootListeners.push({ target, type, handler, options });
+    }
+
+    function belongsToRoot(node) {
+        if (!node) return false;
+        if (!root || root === document || root === document.body || root === document.documentElement) return true;
+        if (node === root) return true;
+        return typeof root.contains === "function" && root.contains(node);
     }
 
     function textOrNull(value) {
@@ -59,7 +97,7 @@
         }
         for (var i = 0; i < candidates.length; i += 1) {
             var form = candidates[i].closest("form[data-products-edit-form]");
-            if (form) return form;
+            if (form && belongsToRoot(form)) return form;
         }
         return null;
     }
@@ -116,21 +154,27 @@
 
     function refreshStat(name) {
         var selector = '[hx-get="/api/ui/products/stats/' + name + '"]';
-        var target = document.querySelector(selector);
+        var scope = root && typeof root.querySelector === "function" ? root : document;
+        var target = scope.querySelector(selector);
         if (target && window.htmx) {
             window.htmx.ajax("GET", "/api/ui/products/stats/" + name, {
-                target: selector,
+                target: target,
                 swap: "innerHTML"
             });
         }
     }
 
     function refreshCatalog() {
-        if (typeof window.refreshProductsView === "function") {
-            window.refreshProductsView();
+        var entry = window.__gbProductsRegistry && typeof window.__gbProductsRegistry.entryForRoot === "function"
+            ? window.__gbProductsRegistry.entryForRoot(root)
+            : null;
+        if (entry && typeof entry.refresh === "function") {
+            entry.refresh();
+        } else if (typeof window.refreshProductsView === "function") {
+            window.refreshProductsView(root);
         } else if (window.htmx) {
             window.htmx.ajax("GET", "/api/ui/products/items", {
-                target: "#products-grid",
+                target: (root && typeof root.querySelector === "function" && root.querySelector('[id="products-grid"]')) || "#products-grid",
                 swap: "innerHTML"
             });
         }
@@ -138,29 +182,64 @@
         refreshStat("active");
     }
 
-    window.productsHandleEditResponse = function (event) {
+    function handleEditResponse(event) {
+        if (!isLive()) return;
         var form = findForm(event);
         if (!form) return;
         var detail = event && event.detail;
         var xhr = detail && detail.xhr;
-        if (detail && detail.successful) {
+        var successful = !!(detail && detail.successful && (!xhr || (xhr.status >= 200 && xhr.status < 400)));
+        if (successful) {
             clearFormError(form);
             if (typeof window.showProductsToast === "function") {
-                window.showProductsToast(t("products-updated-success", "Product updated"), "success");
+                window.showProductsToast(t("products-updated-success", "Product updated"), "success", form);
             }
-            if (typeof window.closeProductsModal === "function") window.closeProductsModal();
+            if (typeof window.closeProductsModal === "function") window.closeProductsModal(form);
             refreshCatalog();
         } else {
             showFormError(form, xhr);
         }
+    }
+
+    window.productsHandleEditResponse = function (event) {
+        if (!isLive()) return;
+        handleEditResponse(event);
     };
 
-    document.addEventListener("htmx:configRequest", function (event) {
-        if (!findForm(event)) return;
+    listen(root, "htmx:configRequest", function (event) {
+        if (!isLive() || !findForm(event)) return;
         window.productsPrepareEditRequest(event);
     });
-    document.addEventListener("htmx:afterRequest", function (event) {
-        if (!findForm(event)) return;
-        window.productsHandleEditResponse(event);
+    listen(root, "htmx:afterRequest", function (event) {
+        if (!isLive() || !findForm(event)) return;
+        handleEditResponse(event);
     });
+
+    function dispose() {
+        if (disposed) return;
+        disposed = true;
+        rootListeners.splice(0).reverse().forEach(function (entry) {
+            try {
+                entry.target.removeEventListener(entry.type, entry.handler, entry.options);
+            } catch (error) {
+                if (window.console && console.warn) console.warn("products edit cleanup", error);
+            }
+        });
+        if (root && root.__gbProductsEditDispose === dispose) delete root.__gbProductsEditDispose;
+        if (typeof unsubscribe === "function") {
+            try { unsubscribe(); } catch (error) {
+                if (window.console && console.warn) console.warn("products edit dispose", error);
+            }
+            unsubscribe = null;
+        }
+    }
+
+    if (root && root.nodeType === 1) root.__gbProductsEditDispose = dispose;
+    if (helpers.registerDispose) {
+        unsubscribe = helpers.registerDispose(root, dispose);
+    } else if (window.GBAppLifecycle && typeof window.GBAppLifecycle.instanceId === "function" &&
+        typeof window.GBAppLifecycle.onDispose === "function") {
+        var instance = window.GBAppLifecycle.instanceId(root);
+        if (instance) unsubscribe = window.GBAppLifecycle.onDispose(instance, dispose);
+    }
 })();
