@@ -3,7 +3,7 @@ use super::sheet_context_fixture::{
 };
 use super::sheet_model::Cell;
 use super::support::{has_ftl_key, read, require_match, require_text, ui_catalog, LOCALES};
-use serde_json::json;
+use serde_json::{json, Value};
 
 #[test]
 fn sheet_context_sources_and_locales_cover_the_dialog() {
