@@ -204,7 +204,7 @@ fn sheet_open_source_guards_keep_previous_binding_and_refuse_save() {
     );
     require_text(&sidebar_a, "box.className = 'gb-sheet-load-error';", "error box class");
     require_text(&sidebar_a, "box.setAttribute('role', 'alert');", "alert role");
-    require_text(&sidebar_a, "if (typeof info.onRetry === 'function')", "retry handler");
+    require_text(&sidebar_a, "if (typeof info.onRetry === \"function\")", "retry handler");
     require_text(
         &sidebar_a,
         "retryLoad.addEventListener('click', function () { info.onRetry(); });",
