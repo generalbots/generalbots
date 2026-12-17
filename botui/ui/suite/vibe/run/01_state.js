@@ -287,7 +287,10 @@
         var runState = state.run ? String(state.run.state || "").toLowerCase() : "";
         var info = runId ? cancelInfo(runId) : null;
         var pending = !!(info && !info.closed && info.phase === "pending");
-        var active = !!(runId && state.run && isActiveRunState(runState));
+        /* A run is selected before its first poll resolves. Keep Stop reachable
+         * during that hand-off (especially for wizard-created runs and history
+         * reopens); the server remains authoritative if it is already terminal. */
+        var active = !!(runId && (!state.run || isActiveRunState(runState)));
         var visible = active || pending;
         setStopButtonState(q("vibeStopBtn"), pending, active, visible);
         setStopButtonState(q("vibeRunStopBtn"), pending, active, visible);

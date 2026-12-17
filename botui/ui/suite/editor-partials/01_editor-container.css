@@ -142,6 +142,11 @@ body:has(.editor-container) {
    or deploy to production. */
 .editor-body {
     flex: 1 1 0%;
+    /* A flex item with an auto basis can resolve to its hidden fallback's
+       intrinsic height when the Vibe tab surface is mounted.  Keep the
+       available height owned by this column so the file surface gets the
+       window height on both restored and maximized windows. */
+    height: 0;
     display: flex;
     min-width: 0;
     min-height: 0;
@@ -270,6 +275,7 @@ body:has(.editor-container) {
 
 .editor-main-col {
     flex: 1 1 0%;
+    height: 0;
     display: flex;
     flex-direction: column;
     min-width: 0;

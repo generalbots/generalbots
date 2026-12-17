@@ -50,6 +50,36 @@
         publishTerminalStatus(state || 'ready', text, extra);
     }
 
+    /* #4465 — do not attach a late create response to a changed project. */
+    function terminalContext() {
+        if (window.GBTerminalContext && typeof window.GBTerminalContext.current === 'function') {
+            return window.GBTerminalContext.current(app);
+        }
+        if (window.GBTerminalContext && typeof window.GBTerminalContext.fromParams === 'function') {
+            return window.GBTerminalContext.fromParams(window.__gbAppParams__ || {});
+        }
+        return null;
+    }
+
+    function sameTerminalContext(expected) {
+        if (!expected) return true;
+        const actual = terminalContext();
+        if (window.GBTerminalContext && typeof window.GBTerminalContext.same === 'function') {
+            return window.GBTerminalContext.same(actual, expected);
+        }
+        return !!actual && String(actual.project) === String(expected.project) &&
+            String(actual.env || 'development').toLowerCase() === String(expected.env || 'development').toLowerCase();
+    }
+
+    function releaseSession(sessionId) {
+        if (!sessionId) return;
+        fetch('/api/terminal/kill', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: sessionId }),
+        }).catch(function () { });
+    }
+
     function createTerminal(index) {
         const pane = document.createElement('div');
         pane.className = 'term-pane' + (index === activeTab ? ' active' : '');
@@ -131,11 +161,12 @@
                 terminal.write('\x1b[33m[' + t('terminal-hint-start-vm', 'Send a message in chat to start your workspace VM, then reopen the terminal.') + ']\x1b[0m\r\n');
                 return;
             }
-            createSession({ container: container });
+            createSession({ container: container }, terminalContext());
         }
 
-        function createSession(body) {
+        function createSession(body, contextSnapshot) {
             if (connecting) return;  
+            if (!sameTerminalContext(contextSnapshot)) return;
             connecting = true;
             fetch('/api/terminal/create', {
                 method: 'POST',
@@ -156,6 +187,11 @@
                         wsStatus.textContent = 'WS: ' + t('terminal-ws-error', 'Error');
                         setTermStatus(t('terminal-start-failed', 'Failed to start terminal'), 'error');
                         terminal.write('\r\n\x1b[31m[' + app._vm.errorMessage(result.data, result.status) + ']\x1b[0m\r\n');
+                        return;
+                    }
+                    if (!sameTerminalContext(contextSnapshot)) {
+                        releaseSession(result.data.id);
+                        setTermStatus(t('terminal-context-changed', 'Project changed — choose Reconnect.'), 'offline');
                         return;
                     }
                     openSocket(result.data.id, result.data.capability);

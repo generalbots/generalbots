@@ -285,7 +285,7 @@
 
     function runStop() {
         var runId = state.runId ? String(state.runId) : "";
-        if (!runId || !state.run) {
+        if (!runId) {
             updateRibbonStatus(vibeT("vibe-run-no-run-stop", "No run to stop"), "hint");
             return Promise.resolve({ success: false, error: "no_active_run" });
         }
@@ -293,14 +293,17 @@
         if (existing && !existing.closed && existing.phase === "pending") {
             return existing.responsePromise || Promise.resolve({ success: false, pending: true, runId: runId });
         }
-        var runState = String(state.run.state || "").toLowerCase();
+        var runState = state.run ? String(state.run.state || "").toLowerCase() : "";
         var selectedProject = selectedProjectKey();
-        var projectId = String(state.run.project_id || selectedProject || "");
-        if (selectedProject && projectId && selectedProject !== projectId) {
+        var projectId = String((state.run && state.run.project_id) || selectedProject || "");
+        if (state.run && selectedProject && projectId && selectedProject !== projectId) {
             updateRibbonStatus(vibeT("vibe-run-stop-failed", "Could not stop the run"), "error");
             return Promise.resolve({ success: false, error: "project_mismatch" });
         }
-        if (!isActiveRunState(runState)) {
+        /* When the run was reopened or created by the wizard, the selected ID
+         * can be known before the first GET has populated state.run. Send the
+         * cancellation and let the server report already_terminal truthfully. */
+        if (state.run && !isActiveRunState(runState)) {
             updateRibbonStatus(vibeT("vibe-run-already-finished", "Run already finished"), "hint");
             return Promise.resolve({ success: false, error: "already_terminal", state: runState });
         }

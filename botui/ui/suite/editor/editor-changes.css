@@ -57,6 +57,10 @@
 .editor-tab-panes {
   position: relative;
   flex: 1 1 0%;
+  /* The pane has no intrinsic height while its editor host is absolute.
+     Zero the flex basis so it receives the remaining window height instead
+     of collapsing to the hidden fallback/overlay contents. */
+  height: 0;
   min-width: 0;
   min-height: 0;
   display: flex;
