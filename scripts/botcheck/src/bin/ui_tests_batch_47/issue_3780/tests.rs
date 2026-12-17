@@ -163,7 +163,7 @@ mod part1;
                     bind_epoch: 0,
                 },
             );
-            app.bind_sheet("sheet-1", &a.id, Some(a));
+            app.bind_sheet("sheet-1", &a.id.clone(), Some(a));
             app
         }
 
@@ -349,7 +349,7 @@ mod part1;
                     bind_epoch: 0,
                 },
             );
-            self.bind_sheet(win_id, &sheet.id, Some(sheet));
+            self.bind_sheet(win_id, &sheet.id.clone(), Some(sheet));
         }
 
         fn download_names(&self) -> Vec<String> {

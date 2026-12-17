@@ -361,7 +361,7 @@ impl FindModel {
                 if !seen.insert(key.clone()) {
                     continue;
                 }
-                matches.push(Match { ref_, start, end });
+                matches.push(Match { ref_: ref_.clone(), start, end });
             }
         }
         matches

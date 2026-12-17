@@ -129,8 +129,8 @@ mod tests {
         let mut label = LabelModel::new(Some("test-option-label"), None, "Match case")
             .with_control("standalone-case", true);
         label.translate(&catalog);
-        let box = label.control("standalone-case").or_assert("checkbox kept");
-        assert!(box.checked, "checkbox state preserved");
+        let checkbox = label.control("standalone-case").or_assert("checkbox kept");
+        assert!(checkbox.checked, "checkbox state preserved");
         assert_eq!(label.text_content(), "Option traduite");
     }
 

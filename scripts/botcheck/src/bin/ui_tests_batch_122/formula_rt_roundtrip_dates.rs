@@ -43,7 +43,7 @@ fn serial_1904(y: i64, m: i64, d: i64) -> i64 {
 }
 
 #[test]
-fn 1900_date_system_round_trip_and_leap_quirk_contract() {
+fn date_system_1900_round_trip_and_leap_quirk_contract() {
     let date = module("75_functions_date.js");
     require_all(
         &date,
@@ -77,7 +77,7 @@ fn 1900_date_system_round_trip_and_leap_quirk_contract() {
 }
 
 #[test]
-fn 1904_date_system_has_stable_1462_day_offset() {
+fn date_system_1904_has_stable_1462_day_offset() {
     let date = module("75_functions_date.js");
     require_text(
         &date,
