@@ -7,7 +7,7 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/scripts/botcheck/target}"
 cargo fetch --locked --manifest-path "$manifest"
 export CARGO_NET_OFFLINE=true
 cargo test --offline --locked --manifest-path "$server"
-cargo test --offline --locked --manifest-path "$manifest"
+cargo test --offline --locked --no-fail-fast --manifest-path "$manifest"
 cargo build --offline --locked --manifest-path "$manifest" --bins
 tools="$CARGO_TARGET_DIR/debug"
 "$tools/check-app-manifest"
