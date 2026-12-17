@@ -17,6 +17,7 @@ use crate::deadline_store::{
     reconcile_task_reminders, ReminderJobRow,
 };
 use crate::state::TasksState;
+use crate::task_api::assignee;
 use crate::task_api::deadline_rules::{
     is_paused_status, needs_owner_followup, DUE_SOON_DUE_SQL, OVERDUE_DUE_SQL,
     RISK_EXCLUDED_STATUS_SQL,
@@ -87,12 +88,6 @@ impl ClaimedJobRow {
 struct BoolRow {
     #[diesel(sql_type = Bool)]
     found: bool,
-}
-
-#[derive(QueryableByName)]
-struct UserRow {
-    #[diesel(sql_type = Bool)]
-    is_active: bool,
 }
 
 #[derive(QueryableByName)]
@@ -181,11 +176,111 @@ fn body_key(stage: &str) -> &'static str {
     }
 }
 
+fn response_kind_key(kind: Option<&str>) -> &'static str {
+    match kind.unwrap_or("none") {
+        "acknowledge" => "tasks-response-kind-acknowledge",
+        "eta" => "tasks-response-kind-eta",
+        "blocker" => "tasks-response-kind-blocker",
+        "request_help" => "tasks-response-kind-request-help",
+        "complete" => "tasks-response-kind-complete",
+        _ => "tasks-response-kind-none",
+    }
+}
+
+fn escalation_evidence(
+    conn: &mut PgConnection,
+    task: &Task,
+    locale: &botlib::i18n::Locale,
+    now: DateTime<Utc>,
+) -> (String, String, String, String) {
+    #[derive(QueryableByName)]
+    struct ResponseKindRow {
+        #[diesel(sql_type = Text)]
+        kind: String,
+    }
+    #[derive(QueryableByName)]
+    struct DeliveredRow {
+        #[diesel(sql_type = Nullable<Timestamptz>)]
+        delivered_at: Option<DateTime<Utc>>,
+    }
+    #[derive(QueryableByName)]
+    struct TaskTitleRow {
+        #[diesel(sql_type = Text)]
+        title: String,
+    }
+    let latest_kind: Option<String> = diesel::sql_query(
+        "SELECT kind FROM task_deadline_responses \
+         WHERE task_id = $1 ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind::<SqlUuid, _>(task.id)
+    .get_result::<ResponseKindRow>(conn)
+    .optional()
+    .ok()
+    .flatten()
+    .map(|row| row.kind);
+    let delivered_at: Option<DateTime<Utc>> = diesel::sql_query(
+        "SELECT delivered_at FROM task_reminder_jobs \
+         WHERE task_id = $1 AND stage = 'grace' \
+         ORDER BY delivered_at DESC NULLS LAST LIMIT 1",
+    )
+    .bind::<SqlUuid, _>(task.id)
+    .get_result::<DeliveredRow>(conn)
+    .optional()
+    .ok()
+    .flatten()
+    .and_then(|row| row.delivered_at);
+    let response_label = botlib::i18n::translate(
+        locale,
+        response_kind_key(latest_kind.as_deref()),
+        &[],
+    );
+    let delivered_label = delivered_at.unwrap_or(now).format("%Y-%m-%d %H:%M UTC").to_string();
+    let evidence = botlib::i18n::translate(
+        locale,
+        "tasks-reminder-escalation-evidence",
+        &[
+            ("response", response_label.as_str()),
+            ("delivered", delivered_label.as_str()),
+        ],
+    );
+    let blocker_id = blocked_by_incomplete_dependency(conn, task).ok().flatten();
+    let blocker_label = match blocker_id {
+        Some(blocker) => diesel::sql_query(
+            "SELECT title FROM tasks WHERE id = $1 AND branch_id = $2",
+        )
+        .bind::<SqlUuid, _>(blocker)
+        .bind::<SqlUuid, _>(task.branch_id)
+        .get_result::<TaskTitleRow>(conn)
+        .optional()
+        .ok()
+        .flatten()
+        .map(|row| row.title)
+        .unwrap_or_else(|| blocker.to_string()),
+        None => botlib::i18n::translate(locale, "tasks-reminder-none", &[]),
+    };
+    let due = due_label(task);
+    let timezone = task.due_timezone.as_deref().unwrap_or("UTC");
+    let impact = botlib::i18n::translate(
+        locale,
+        "tasks-reminder-escalation-impact",
+        &[
+            ("status", task.status.as_str()),
+            ("due", due.as_str()),
+            ("timezone", timezone),
+            ("blocker", blocker_label.as_str()),
+        ],
+    );
+    let options = botlib::i18n::translate(locale, "tasks-reminder-escalation-options", &[]);
+    let title = botlib::i18n::translate(locale, "tasks-reminder-title", &[]);
+    (title, evidence, impact, options)
+}
+
 fn notification_content(
     conn: &mut PgConnection,
     recipient: Uuid,
     task: &Task,
     stage: &str,
+    now: DateTime<Utc>,
 ) -> (String, String) {
     let locale = locale_for_user(conn, recipient);
     let title = botlib::i18n::translate(&locale, "tasks-reminder-title", &[]);
@@ -200,17 +295,112 @@ fn notification_content(
             ("timezone", timezone),
         ],
     );
-    (title, body)
+    if stage != "escalation" {
+        return (title, body);
+    }
+    let (_, evidence, impact, options) =
+        escalation_evidence(conn, task, &locale, now);
+    (
+        title,
+        format!("{body}\n{evidence}\n{impact}\n{options}"),
+    )
 }
 
-fn recipient_valid(conn: &mut PgConnection, recipient: Uuid) -> bool {
-    diesel::sql_query("SELECT is_active FROM users WHERE id = $1")
-        .bind::<SqlUuid, _>(recipient)
-        .get_result::<UserRow>(conn)
-        .optional()
-        .ok()
-        .flatten()
-        .is_some_and(|row| row.is_active)
+fn recipient_valid(conn: &mut PgConnection, branch_id: Uuid, recipient: Uuid) -> bool {
+    assignee::resolve_assignee(conn, branch_id, recipient).is_ok()
+}
+
+fn recipient_accepts_reminders(conn: &mut PgConnection, recipient: Uuid) -> bool {
+    #[derive(QueryableByName)]
+    struct PrefRow {
+        #[diesel(sql_type = Nullable<Text>)]
+        value: Option<String>,
+    }
+    let value = diesel::sql_query(
+        "SELECT COALESCE(preference_value->>'task_reminders', \
+                preference_value->>'reminders') AS value \
+         FROM user_preferences \
+         WHERE user_id = $1 AND preference_key = 'notifications' LIMIT 1",
+    )
+    .bind::<SqlUuid, _>(recipient)
+    .get_result::<PrefRow>(conn)
+    .optional()
+    .ok()
+    .flatten()
+    .and_then(|row| row.value);
+    match value {
+        Some(raw) => !matches!(
+            raw.trim().to_ascii_lowercase().as_str(),
+            "false" | "0" | "off" | "no"
+        ),
+        None => true,
+    }
+}
+
+fn send_exception_notice(
+    conn: &mut PgConnection,
+    job: &ReminderJobRow,
+    task: &Task,
+    policy: &ReminderPolicy,
+    reason: &str,
+    now: DateTime<Utc>,
+) -> Result<bool, String> {
+    let Some(lead) = policy.escalation_lead_id else {
+        return Ok(false);
+    };
+    if lead == job.recipient_id {
+        return Ok(false);
+    }
+    if !recipient_valid(conn, job.branch_id, lead)
+        || !recipient_accepts_reminders(conn, lead)
+    {
+        return Ok(false);
+    }
+    let locale = locale_for_user(conn, lead);
+    let title = botlib::i18n::translate(&locale, "tasks-reminder-title", &[]);
+    let due = due_label(task);
+    let timezone = task.due_timezone.as_deref().unwrap_or("UTC");
+    let body = botlib::i18n::translate(
+        &locale,
+        "tasks-reminder-exception-body",
+        &[
+            ("task", task.title.as_str()),
+            ("due", due.as_str()),
+            ("timezone", timezone),
+        ],
+    );
+    let key = format!("{}:exception:{}", delivery_key(job), reason);
+    let params = json!({"id": task.id.to_string(), "task_id": task.id.to_string()}).to_string();
+    let inserted = diesel::sql_query(
+        "INSERT INTO user_notifications \
+         (user_id, org_id, kind, resource_type, resource_id, title, body, \
+          deep_app, deep_params, actor_id) \
+         VALUES ($1, NULL, 'task_reminder_exception', 'task_reminder_exception', $2, $3, $4, 'tasks', $5::jsonb, NULL) \
+         ON CONFLICT (user_id, kind, resource_type, resource_id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(lead)
+    .bind::<Text, _>(&key)
+    .bind::<Text, _>(&title)
+    .bind::<Text, _>(&body)
+    .bind::<Text, _>(&params)
+    .execute(conn)
+    .map_err(|error| format!("Exception notification error: {error}"))?;
+    if inserted > 0 {
+        record_event(
+            conn,
+            job.branch_id,
+            task.id,
+            None,
+            "reminder_exception_routed",
+            json!({
+                "stage": job.stage,
+                "reason": reason,
+                "lead_id": lead,
+                "at": now,
+            }),
+        )?;
+    }
+    Ok(inserted > 0)
 }
 
 fn set_job_status(
@@ -289,7 +479,8 @@ fn retry_or_fail(
     permanent: bool,
     now: DateTime<Utc>,
 ) -> Result<(), String> {
-    if !permanent && job.attempts < job.max_attempts {
+    let max_attempts = policy.max_attempts.max(1);
+    if !permanent && job.attempts < max_attempts {
         let shift = u32::try_from((job.attempts - 1).max(0)).unwrap_or(0).min(10);
         let base = policy.retry_backoff_seconds.max(1);
         let backoff = base.saturating_mul(1i64 << shift).clamp(1, 86_400);
@@ -362,10 +553,13 @@ fn send_notification(
     stage: &str,
     now: DateTime<Utc>,
 ) -> Result<(), String> {
-    if !recipient_valid(conn, recipient) {
+    if !recipient_valid(conn, job.branch_id, recipient) {
         return Err("invalid_destination".to_string());
     }
-    let (title, body) = notification_content(conn, recipient, task, stage);
+    if !recipient_accepts_reminders(conn, recipient) {
+        return Err("recipient_preference".to_string());
+    }
+    let (title, body) = notification_content(conn, recipient, task, stage, now);
     let key = delivery_key(job);
     // Mark provider acceptance first; a crash before the final update replays
     // with the same unique delivery key, so the visible notice is created once.
@@ -510,22 +704,6 @@ pub(crate) fn task_skills(task: &Task) -> Vec<String> {
         .collect()
 }
 
-fn record_event_once_exception(
-    conn: &mut PgConnection,
-    job: &ReminderJobRow,
-    task: &Task,
-    now: DateTime<Utc>,
-) -> Result<(), String> {
-    crate::deadline_store::record_event_once(
-        conn,
-        job.branch_id,
-        task.id,
-        None,
-        "escalation_exception",
-        json!({"reason": "no_valid_lead", "stage": job.stage, "at": now}),
-    )
-}
-
 fn handle_redistribution(
     conn: &mut PgConnection,
     job: &ReminderJobRow,
@@ -537,12 +715,14 @@ fn handle_redistribution(
         return suppress_job(conn, job, "transfer_not_authorized", now);
     }
     let Some(grace) = grace_delivery(conn, job)? else {
+        let _ = send_exception_notice(conn, job, task, policy, "grace_not_delivered", now);
         return suppress_job(conn, job, "grace_not_delivered", now);
     };
     if grace.0 != "delivered" {
         if matches!(grace.0.as_str(), "queued" | "claimed" | "provider_accepted") {
             return defer_job(conn, job, now + Duration::minutes(5), "grace_pending", now);
         }
+        let _ = send_exception_notice(conn, job, task, policy, "grace_not_delivered", now);
         return suppress_job(conn, job, "grace_not_delivered", now);
     }
     let delivered_at = grace.1.unwrap_or(now);
@@ -587,26 +767,7 @@ fn handle_redistribution(
             "redistribution_exception",
             json!({"reason": "no_eligible_backup", "excluded": preview.excluded}),
         )?;
-        let sent = if let Some(lead) = policy.escalation_lead_id {
-            if recipient_valid(conn, lead) {
-                let stage_job = ReminderJobRow {
-                    recipient_id: lead,
-                    ..job.clone()
-                };
-                matches!(
-                    send_notification(conn, &stage_job, task, lead, "exception", now),
-                    Ok(())
-                )
-            } else {
-                false
-            }
-        } else {
-            false
-        };
-        if sent {
-            return Ok(());
-        }
-        record_event_once_exception(conn, job, task, now)?;
+        let _ = send_exception_notice(conn, job, task, policy, "no_eligible_backup", now);
         return suppress_job(conn, job, "no_eligible_backup", now);
     };
     let old_owner = task.assignee_id;
@@ -661,9 +822,31 @@ fn dispatch_job(
     if task.due_revision != job.due_revision {
         return suppress_job(conn, job, "deadline_changed", now);
     }
+    let Some(policy) = load_policy_by_id(conn, job.policy_id)? else {
+        return suppress_job(conn, job, "policy_missing", now);
+    };
+    if !policy.is_active_at(now) {
+        return suppress_job(conn, job, "policy_inactive", now);
+    }
+    if job.stage == "escalation" && policy.escalation_lead_id != Some(job.recipient_id) {
+        return suppress_job(conn, job, "lead_changed", now);
+    }
+    if task.assignee_id.is_none() && crate::deadline_store::stage_requires_owner(&job.stage) {
+        record_event(
+            conn,
+            job.branch_id,
+            task.id,
+            None,
+            "reminder_unassigned",
+            json!({"stage": job.stage, "reason": "unassigned"}),
+        )?;
+        let _ = send_exception_notice(conn, job, &task, &policy, "unassigned", now);
+        return suppress_job(conn, job, "unassigned", now);
+    }
     if crate::deadline_store::stage_requires_owner(&job.stage)
         && task.assignee_id != Some(job.recipient_id)
     {
+        let _ = send_exception_notice(conn, job, &task, &policy, "owner_changed", now);
         return suppress_job(conn, job, "owner_changed", now);
     }
     if !needs_owner_followup(&task.status) && job.stage != "escalation" {
@@ -675,16 +858,8 @@ fn dispatch_job(
             "blocker_routed",
             json!({"status": task.status}),
         )?;
+        let _ = send_exception_notice(conn, job, &task, &policy, "blocked_dependency", now);
         return suppress_job(conn, job, "blocked_dependency", now);
-    }
-    let Some(policy) = load_policy_by_id(conn, job.policy_id)? else {
-        return suppress_job(conn, job, "policy_missing", now);
-    };
-    if !policy.is_active_at(now) {
-        return suppress_job(conn, job, "policy_inactive", now);
-    }
-    if job.stage == "escalation" && policy.escalation_lead_id != Some(job.recipient_id) {
-        return suppress_job(conn, job, "lead_changed", now);
     }
     if job.stage != "escalation" && latest_response_after(conn, task.id, job.created_at)? {
         return suppress_job(conn, job, "replied", now);
@@ -703,9 +878,32 @@ fn dispatch_job(
                 )?;
                 return suppress_job(conn, job, "blocked_dependency", now);
             }
+            if !recipient_valid(conn, job.branch_id, job.recipient_id) {
+                let _ = send_exception_notice(
+                    conn,
+                    job,
+                    &task,
+                    &policy,
+                    "invalid_destination",
+                    now,
+                );
+                return retry_or_fail(conn, job, &policy, "invalid_destination", true, now);
+            }
+            if !recipient_accepts_reminders(conn, job.recipient_id) {
+                return suppress_job(conn, job, "recipient_preference", now);
+            }
             match send_notification(conn, job, &task, job.recipient_id, &job.stage, now) {
                 Ok(()) => Ok(()),
-                Err(error) if error == "invalid_destination" || error == "notification_not_confirmed" => {
+                Err(error) if error == "recipient_preference" => {
+                    suppress_job(conn, job, &error, now)
+                }
+                Err(error)
+                    if error == "invalid_destination" || error == "notification_not_confirmed" =>
+                {
+                    if error == "invalid_destination" {
+                        let _ =
+                            send_exception_notice(conn, job, &task, &policy, &error, now);
+                    }
                     retry_or_fail(conn, job, &policy, &error, true, now)
                 }
                 Err(error) => retry_or_fail(conn, job, &policy, &error, false, now),
@@ -713,12 +911,32 @@ fn dispatch_job(
         }
         Some(ReminderStage::Escalation) => {
             let Some(grace) = grace_delivery(conn, job)? else {
+                let _ = send_exception_notice(conn, job, &task, &policy, "grace_not_delivered", now);
                 return suppress_job(conn, job, "grace_not_delivered", now);
             };
             if grace.0 != "delivered" {
+                if grace.0 == "provider_accepted" {
+                    record_event(
+                        conn,
+                        job.branch_id,
+                        task.id,
+                        None,
+                        "delivery_receipt_unknown",
+                        json!({"stage": "grace", "status": grace.0}),
+                    )?;
+                }
                 if matches!(grace.0.as_str(), "queued" | "claimed" | "provider_accepted") {
                     return defer_job(conn, job, now + Duration::minutes(5), "grace_pending", now);
                 }
+                record_event(
+                    conn,
+                    job.branch_id,
+                    task.id,
+                    None,
+                    "escalation_delivery_fault",
+                    json!({"stage": "grace", "status": grace.0}),
+                )?;
+                let _ = send_exception_notice(conn, job, &task, &policy, "grace_not_delivered", now);
                 return suppress_job(conn, job, "grace_not_delivered", now);
             }
             let delivered_at = grace.1.unwrap_or(now);
@@ -744,7 +962,7 @@ fn dispatch_job(
                 )?;
                 return suppress_job(conn, job, "blocked_dependency", now);
             }
-            if !recipient_valid(conn, job.recipient_id) {
+            if !recipient_valid(conn, job.branch_id, job.recipient_id) {
                 record_event(
                     conn,
                     job.branch_id,
@@ -755,8 +973,19 @@ fn dispatch_job(
                 )?;
                 return suppress_job(conn, job, "no_valid_lead", now);
             }
+            if !recipient_accepts_reminders(conn, job.recipient_id) {
+                return suppress_job(conn, job, "recipient_preference", now);
+            }
             match send_notification(conn, job, &task, job.recipient_id, "escalation", now) {
                 Ok(()) => Ok(()),
+                Err(error) if error == "recipient_preference" => {
+                    suppress_job(conn, job, &error, now)
+                }
+                Err(error)
+                    if error == "invalid_destination" || error == "notification_not_confirmed" =>
+                {
+                    retry_or_fail(conn, job, &policy, &error, true, now)
+                }
                 Err(error) => retry_or_fail(conn, job, &policy, &error, false, now),
             }
         }
@@ -765,10 +994,9 @@ fn dispatch_job(
     }
 }
 
-fn process_sync(state: &Arc<TasksState>) -> Result<usize, String> {
+fn process_sync_at(state: &Arc<TasksState>, now: DateTime<Utc>) -> Result<usize, String> {
     let mut conn = state.pool.get().map_err(|error| format!("Pool error: {error}"))?;
-    crate::deadline_store::sync_all_active_policy_tasks(&mut conn)?;
-    let now = Utc::now();
+    crate::deadline_store::sync_all_active_policy_tasks(&mut conn, now)?;
     let worker = format!("tasks-worker-{}", std::process::id());
     let rows: Vec<ClaimedJobRow> = diesel::sql_query(
         "WITH candidate AS ( \
@@ -809,8 +1037,17 @@ fn process_sync(state: &Arc<TasksState>) -> Result<usize, String> {
 /// Runs one scheduler tick: reconciles active policies, claims due jobs and
 /// dispatches them. Safe with multiple workers and process restarts.
 pub async fn process_due_reminders(state: &Arc<TasksState>) -> Result<usize, String> {
+    process_due_reminders_at(state, Utc::now()).await
+}
+
+/// Deterministic-clock entry point used by offline checks and replays: every
+/// reconcile, claim, schedule and retry decision uses the supplied instant.
+pub async fn process_due_reminders_at(
+    state: &Arc<TasksState>,
+    now: DateTime<Utc>,
+) -> Result<usize, String> {
     let state = state.clone();
-    tokio::task::spawn_blocking(move || process_sync(&state))
+    tokio::task::spawn_blocking(move || process_sync_at(&state, now))
         .await
         .map_err(|error| format!("Reminder worker join error: {error}"))?
 }

@@ -12,6 +12,7 @@ pub mod plaid;
 pub mod plaid_sync;
 mod feed_schema;
 pub mod truelayer;
+pub mod truelayer_eligibility;
 pub mod truelayer_import;
 pub mod billing;
 pub mod dashboard;

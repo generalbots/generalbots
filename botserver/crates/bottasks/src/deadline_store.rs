@@ -3,7 +3,7 @@
 
 use chrono::{DateTime, NaiveDate, Utc};
 use diesel::prelude::*;
-use diesel::sql_types::{Int4, Jsonb, Nullable, Text, Timestamptz, Uuid as SqlUuid};
+use diesel::sql_types::{BigInt, Int4, Jsonb, Nullable, Text, Timestamptz, Uuid as SqlUuid};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -372,7 +372,10 @@ pub(crate) fn suppress_pending_jobs(
          SET status = 'suppressed', last_error = $3, updated_at = $4, \
              lease_expires_at = NULL, claimed_by = NULL, claimed_at = NULL \
          WHERE task_id = $1 AND branch_id = $2 \
-           AND status IN ('queued','claimed','provider_accepted')",
+           AND (status IN ('queued','claimed','provider_accepted') \
+                OR (status IN ('suppressed','acknowledged') \
+                    AND $3 IN ('task_closed','task_paused','task_cancelled','task_deleted','blocked_dependency','policy_paused') \
+                    AND last_error IS DISTINCT FROM $3))",
     )
     .bind::<SqlUuid, _>(task_id)
     .bind::<SqlUuid, _>(branch_id)
@@ -387,6 +390,44 @@ pub(crate) fn suppress_pending_jobs(
             task_id,
             actor_id,
             "reminders_suppressed",
+            json!({"reason": reason, "jobs": changed}),
+        )?;
+    }
+    Ok(changed)
+}
+
+/// Marks pending reminders as acknowledged by a valid owner reply. Kept
+/// separate from `suppressed` so Tasks can distinguish an owner acknowledging
+/// from a policy/task suppression, and so a later reconciliation never revives
+/// a reminder the owner already answered.
+pub(crate) fn acknowledge_pending_jobs(
+    conn: &mut PgConnection,
+    branch_id: Uuid,
+    task_id: Uuid,
+    reason: &str,
+    actor_id: Option<Uuid>,
+) -> Result<usize, String> {
+    let now = Utc::now();
+    let changed = diesel::sql_query(
+        "UPDATE task_reminder_jobs \
+         SET status = 'acknowledged', last_error = $3, updated_at = $4, \
+             lease_expires_at = NULL, claimed_by = NULL, claimed_at = NULL \
+         WHERE task_id = $1 AND branch_id = $2 \
+           AND status IN ('queued','claimed','provider_accepted')",
+    )
+    .bind::<SqlUuid, _>(task_id)
+    .bind::<SqlUuid, _>(branch_id)
+    .bind::<Text, _>(reason)
+    .bind::<Timestamptz, _>(now)
+    .execute(conn)
+    .map_err(|error| format!("Reminder acknowledge error: {error}"))?;
+    if changed > 0 {
+        record_event(
+            conn,
+            branch_id,
+            task_id,
+            actor_id,
+            "reminders_acknowledged",
             json!({"reason": reason, "jobs": changed}),
         )?;
     }
@@ -439,7 +480,14 @@ pub(crate) fn reconcile_task_reminders(
     conn: &mut PgConnection,
     task: &Task,
 ) -> Result<usize, String> {
-    let now = Utc::now();
+    reconcile_task_reminders_at(conn, task, Utc::now())
+}
+
+pub(crate) fn reconcile_task_reminders_at(
+    conn: &mut PgConnection,
+    task: &Task,
+    now: DateTime<Utc>,
+) -> Result<usize, String> {
     if is_terminal_status(&task.status) {
         suppress_pending_jobs(conn, task.branch_id, task.id, "task_closed", None)?;
         return Ok(0);
@@ -466,6 +514,14 @@ pub(crate) fn reconcile_task_reminders(
     };
     let Some(owner) = task.assignee_id else {
         suppress_pending_jobs(conn, task.branch_id, task.id, "unassigned", None)?;
+        record_event_once(
+            conn,
+            task.branch_id,
+            task.id,
+            None,
+            "reminder_unassigned",
+            json!({"reason": "unassigned"}),
+        )?;
         return Ok(0);
     };
     let Some(policy) = load_policy_for_task(conn, task)? else {
@@ -475,6 +531,28 @@ pub(crate) fn reconcile_task_reminders(
     if !policy.is_active_at(now) {
         suppress_pending_jobs(conn, task.branch_id, task.id, "policy_inactive", None)?;
         return Ok(0);
+    }
+    if let Some(blocker) = blocked_by_incomplete_dependency(conn, task)? {
+        suppress_pending_jobs(conn, task.branch_id, task.id, "blocked_dependency", None)?;
+        record_event_once(
+            conn,
+            task.branch_id,
+            task.id,
+            None,
+            "blocker_routed",
+            json!({"blocker_task_id": blocker, "reason": "blocked_dependency"}),
+        )?;
+        return Ok(0);
+    }
+    if !policy.permits_transfer() {
+        suppress_pending_stage_jobs(
+            conn,
+            task.branch_id,
+            task.id,
+            "redistribute",
+            "transfer_not_authorized",
+            None,
+        )?;
     }
 
     // Invalidate obsolete jobs for old revisions, old policies, old owners or
@@ -523,12 +601,22 @@ pub(crate) fn reconcile_task_reminders(
              VALUES ($1, $2, $3, $4, $5, $6, $7, 'queued', 0, $8, $7, $9, $9) \
              ON CONFLICT (task_id, due_revision, recipient_id, policy_id, stage) \
              DO UPDATE SET status = 'queued', scheduled_for = EXCLUDED.scheduled_for, \
-               next_attempt_at = EXCLUDED.scheduled_for, attempts = 0, last_error = NULL, \
-               updated_at = EXCLUDED.updated_at, claimed_by = NULL, claimed_at = NULL, \
-               lease_expires_at = NULL \
-             WHERE task_reminder_jobs.status = 'suppressed' \
+               next_attempt_at = EXCLUDED.scheduled_for, \
+               attempts = CASE \
+                 WHEN task_reminder_jobs.status = 'suppressed' \
+                   OR task_reminder_jobs.scheduled_for <> EXCLUDED.scheduled_for \
+                 THEN 0 ELSE task_reminder_jobs.attempts END, \
+               max_attempts = EXCLUDED.max_attempts, last_error = NULL, \
+               delivered_at = NULL, updated_at = EXCLUDED.updated_at, \
+               claimed_by = NULL, claimed_at = NULL, lease_expires_at = NULL \
+             WHERE (task_reminder_jobs.status = 'suppressed' \
                AND task_reminder_jobs.last_error IN \
-                 ('task_closed','task_paused','blocked_dependency','no_active_policy','policy_inactive')",
+                 ('task_closed','task_paused','blocked_dependency','no_active_policy', \
+                  'policy_inactive','policy_paused','task_cancelled','owner_changed', \
+                  'unassigned','deadline_cleared','transfer_not_authorized')) \
+               OR (task_reminder_jobs.status = 'queued' \
+                 AND (task_reminder_jobs.scheduled_for <> EXCLUDED.scheduled_for \
+                   OR task_reminder_jobs.max_attempts <> EXCLUDED.max_attempts))",
         )
         .bind::<SqlUuid, _>(task.branch_id)
         .bind::<SqlUuid, _>(task.id)
@@ -559,6 +647,7 @@ pub(crate) fn load_task(
 
 pub(crate) fn sync_all_active_policy_tasks(
     conn: &mut PgConnection,
+    now: DateTime<Utc>,
 ) -> Result<usize, String> {
     // The worker reconciles the full authorized policy scope, never a
     // paginated risk-list page. Terminal/paused rows stay in the scan on
@@ -580,7 +669,7 @@ pub(crate) fn sync_all_active_policy_tasks(
             .optional()
             .map_err(|error| format!("Reminder task read error: {error}"))?;
         if let Some(task) = task {
-            reconcile_task_reminders(conn, &task)?;
+            reconcile_task_reminders_at(conn, &task, now)?;
             reconciled += 1;
         }
     }
@@ -611,13 +700,25 @@ pub(crate) fn deadline_detail(
         message: Option<String>,
         #[diesel(sql_type = Nullable<Timestamptz>)]
         proposed_eta: Option<DateTime<Utc>>,
+        #[diesel(sql_type = Nullable<SqlUuid>)]
+        blocker_task_id: Option<Uuid>,
+        #[diesel(sql_type = Nullable<SqlUuid>)]
+        reminder_id: Option<Uuid>,
         #[diesel(sql_type = Text)]
         decision: String,
+        #[diesel(sql_type = Nullable<SqlUuid>)]
+        decided_by: Option<Uuid>,
+        #[diesel(sql_type = Nullable<Timestamptz>)]
+        decided_at: Option<DateTime<Utc>>,
         #[diesel(sql_type = Timestamptz)]
         created_at: DateTime<Utc>,
     }
     #[derive(QueryableByName)]
     struct JobSummaryRow {
+        #[diesel(sql_type = SqlUuid)]
+        id: Uuid,
+        #[diesel(sql_type = SqlUuid)]
+        recipient_id: Uuid,
         #[diesel(sql_type = Text)]
         stage: String,
         #[diesel(sql_type = Text)]
@@ -630,8 +731,17 @@ pub(crate) fn deadline_detail(
         next_attempt_at: Option<DateTime<Utc>>,
         #[diesel(sql_type = Int4)]
         attempts: i32,
+        #[diesel(sql_type = Int4)]
+        max_attempts: i32,
         #[diesel(sql_type = Nullable<Text>)]
         last_error: Option<String>,
+    }
+    #[derive(QueryableByName)]
+    struct StatusCountRow {
+        #[diesel(sql_type = Text)]
+        status: String,
+        #[diesel(sql_type = BigInt)]
+        n: i64,
     }
     #[derive(QueryableByName)]
     struct PolicySummaryRow {
@@ -645,8 +755,40 @@ pub(crate) fn deadline_detail(
         advance_minutes: i32,
         #[diesel(sql_type = Int4)]
         grace_minutes: i32,
+        #[diesel(sql_type = Nullable<SqlUuid>)]
+        escalation_lead_id: Option<Uuid>,
+        #[diesel(sql_type = Text)]
+        timezone: String,
+        #[diesel(sql_type = Int4)]
+        unanswered_business_minutes: i32,
         #[diesel(sql_type = Timestamptz)]
         updated_at: DateTime<Utc>,
+    }
+    #[derive(QueryableByName)]
+    struct BlockerRow {
+        #[diesel(sql_type = SqlUuid)]
+        id: Uuid,
+        #[diesel(sql_type = Text)]
+        title: String,
+        #[diesel(sql_type = Text)]
+        status: String,
+        #[diesel(sql_type = Nullable<SqlUuid>)]
+        assignee_id: Option<Uuid>,
+    }
+    #[derive(QueryableByName)]
+    struct NextJobRow {
+        #[diesel(sql_type = SqlUuid)]
+        id: Uuid,
+        #[diesel(sql_type = Text)]
+        stage: String,
+        #[diesel(sql_type = Text)]
+        status: String,
+        #[diesel(sql_type = Timestamptz)]
+        scheduled_for: DateTime<Utc>,
+        #[diesel(sql_type = Nullable<Timestamptz>)]
+        next_attempt_at: Option<DateTime<Utc>>,
+        #[diesel(sql_type = SqlUuid)]
+        recipient_id: Uuid,
     }
 
     let events: Vec<EventRow> = diesel::sql_query(
@@ -657,40 +799,211 @@ pub(crate) fn deadline_detail(
     .load(conn)
     .map_err(|error| format!("Deadline events error: {error}"))?;
     let responses: Vec<ResponseRow> = diesel::sql_query(
-        "SELECT id, kind, message, proposed_eta, decision, created_at \
+        "SELECT id, kind, message, proposed_eta, blocker_task_id, reminder_id, \
+                decision, decided_by, decided_at, created_at \
          FROM task_deadline_responses WHERE task_id = $1 \
-         ORDER BY created_at DESC LIMIT 20",
+         ORDER BY created_at DESC LIMIT 50",
     )
     .bind::<SqlUuid, _>(task.id)
     .load(conn)
     .map_err(|error| format!("Deadline responses error: {error}"))?;
     let jobs: Vec<JobSummaryRow> = diesel::sql_query(
-        "SELECT stage, status, scheduled_for, delivered_at, next_attempt_at, attempts, last_error \
-         FROM task_reminder_jobs WHERE task_id = $1 ORDER BY scheduled_for DESC LIMIT 30",
+        "SELECT id, recipient_id, stage, status, scheduled_for, delivered_at, \
+                next_attempt_at, attempts, max_attempts, last_error \
+         FROM task_reminder_jobs WHERE task_id = $1 \
+         ORDER BY scheduled_for DESC LIMIT 30",
     )
     .bind::<SqlUuid, _>(task.id)
     .load(conn)
     .map_err(|error| format!("Deadline jobs error: {error}"))?;
+    let status_rows: Vec<StatusCountRow> = diesel::sql_query(
+        "SELECT status, count(*)::bigint AS n FROM task_reminder_jobs \
+         WHERE task_id = $1 GROUP BY status",
+    )
+    .bind::<SqlUuid, _>(task.id)
+    .load(conn)
+    .map_err(|error| format!("Deadline job states error: {error}"))?;
+    let mut reminder_states = serde_json::Map::new();
+    for state in [
+        "queued",
+        "provider_accepted",
+        "delivered",
+        "failed",
+        "suppressed",
+        "acknowledged",
+    ] {
+        reminder_states.insert(state.to_string(), json!(0));
+    }
+    for row in status_rows {
+        reminder_states.insert(row.status, json!(row.n));
+    }
     let policies: Vec<PolicySummaryRow> = diesel::sql_query(
-        "SELECT id, status, mode, advance_minutes, grace_minutes, updated_at \
+        "SELECT id, status, mode, advance_minutes, grace_minutes, escalation_lead_id, \
+                timezone, unanswered_business_minutes, updated_at \
          FROM task_reminder_policies WHERE task_id = $1 ORDER BY created_at DESC",
     )
     .bind::<SqlUuid, _>(task.id)
     .load(conn)
     .map_err(|error| format!("Deadline policies error: {error}"))?;
+    let now = Utc::now();
+    let active_policy = load_policy_for_task(conn, task)?;
+    let next_action = match (task.due_date, task.assignee_id, active_policy.as_ref()) {
+        (Some(due), Some(_), Some(policy)) if policy.is_active_at(now) => {
+            describe_next_action(due, task.assignee_id, policy, now)
+        }
+        _ => Value::Null,
+    };
+    let next_job_row = diesel::sql_query(
+        "SELECT id, stage, status, scheduled_for, next_attempt_at, recipient_id \
+         FROM task_reminder_jobs \
+         WHERE task_id = $1 AND status IN ('queued','claimed','provider_accepted') \
+         ORDER BY scheduled_for ASC, created_at ASC LIMIT 1",
+    )
+    .bind::<SqlUuid, _>(task.id)
+    .get_result::<NextJobRow>(conn)
+    .optional()
+    .map_err(|error| format!("Next action query error: {error}"))?;
+    let latest_owner_reminder: Option<Uuid> = match task.assignee_id {
+        Some(owner) => diesel::sql_query(
+            "SELECT id FROM task_reminder_jobs \
+             WHERE task_id = $1 AND recipient_id = $2 AND due_revision = $3 \
+               AND status IN ('queued','claimed','provider_accepted','delivered','acknowledged') \
+             ORDER BY delivered_at DESC NULLS LAST, created_at DESC LIMIT 1",
+        )
+        .bind::<SqlUuid, _>(task.id)
+        .bind::<SqlUuid, _>(owner)
+        .bind::<Int4, _>(task.due_revision)
+        .get_result::<IdRow>(conn)
+        .optional()
+        .map_err(|error| format!("Owner reminder query error: {error}"))?
+        .map(|row| row.id),
+        None => None,
+    };
+    let mut dependency_ids: Vec<Uuid> = task
+        .dependencies
+        .clone()
+        .unwrap_or_default()
+        .into_iter()
+        .flatten()
+        .collect();
+    if let Some(latest_blocker) = responses
+        .iter()
+        .find(|row| row.kind == "blocker")
+        .and_then(|row| row.blocker_task_id)
+    {
+        if !dependency_ids.contains(&latest_blocker) {
+            dependency_ids.push(latest_blocker);
+        }
+    }
+    let mut blockers = Vec::new();
+    for dependency_id in dependency_ids {
+        let row = diesel::sql_query(
+            "SELECT id, title, status, assignee_id FROM tasks \
+             WHERE id = $1 AND branch_id = $2",
+        )
+        .bind::<SqlUuid, _>(dependency_id)
+        .bind::<SqlUuid, _>(task.branch_id)
+        .get_result::<BlockerRow>(conn)
+        .optional()
+        .map_err(|error| format!("Blocker task query error: {error}"))?;
+        if let Some(row) = row {
+            blockers.push(json!({
+                "id": row.id,
+                "title": row.title,
+                "status": row.status,
+                "assignee_id": row.assignee_id,
+                "incomplete": !is_terminal_status(&row.status),
+            }));
+        }
+    }
+    let blocker_owner = blockers
+        .iter()
+        .filter(|row| row.get("incomplete").and_then(Value::as_bool) == Some(true))
+        .find_map(|row| row.get("assignee_id").and_then(Value::as_str))
+        .and_then(|raw| Uuid::parse_str(raw).ok());
+    let active_policy_summary = policies
+        .iter()
+        .find(|row| row.status == "active")
+        .or_else(|| policies.first());
+    let (next_job, expected_actor) = match next_job_row {
+        Some(row) => {
+            let role = if row.stage == "escalation" {
+                "lead"
+            } else if blocker_owner == Some(row.recipient_id) {
+                "blocker_owner"
+            } else if task.assignee_id == Some(row.recipient_id) {
+                "owner"
+            } else if active_policy_summary.and_then(|policy| policy.escalation_lead_id)
+                == Some(row.recipient_id)
+            {
+                "lead"
+            } else {
+                "reviewer"
+            };
+            (
+                json!({
+                    "id": row.id,
+                    "stage": row.stage,
+                    "status": row.status,
+                    "scheduled_for": row.scheduled_for,
+                    "next_attempt_at": row.next_attempt_at,
+                    "recipient_id": row.recipient_id,
+                }),
+                json!({"id": row.recipient_id, "role": role}),
+            )
+        }
+        None => {
+            let actor = if let Some(blocker_owner) = blocker_owner {
+                Some((blocker_owner, "blocker_owner"))
+            } else if let Some(owner) = task.assignee_id {
+                Some((owner, "owner"))
+            } else {
+                active_policy_summary
+                    .and_then(|policy| policy.escalation_lead_id)
+                    .map(|lead| (lead, "lead"))
+            };
+            (
+                Value::Null,
+                actor.map_or(
+                    json!({"id": Value::Null, "role": "unassigned"}),
+                    |(id, role)| json!({"id": id, "role": role}),
+                ),
+            )
+        }
+    };
+    let exceptions: Vec<Value> = events
+        .iter()
+        .filter(|row| row.event_type.ends_with("_exception"))
+        .map(|row| json!({
+            "event_type": row.event_type,
+            "detail": row.detail,
+            "created_at": row.created_at,
+        }))
+        .collect();
 
     Ok(json!({
         "due_all_day": task.due_all_day,
         "due_timezone": task.due_timezone,
         "due_date_only": task.due_date_only,
         "due_revision": task.due_revision,
-        "original_due_date": task.due_date,
+        "original_due_date": task.original_due_date.or(task.due_date),
+        "current_due_date": task.due_date,
+        "latest_owner_reminder_id": latest_owner_reminder,
+        "next_action": next_action,
+        "next_job": next_job,
+        "expected_actor": expected_actor,
+        "blockers": blockers,
+        "exceptions": exceptions,
         "latest_response": responses.first().map(|row| json!({
             "id": row.id,
             "kind": row.kind,
             "message": row.message,
             "proposed_eta": row.proposed_eta,
+            "blocker_task_id": row.blocker_task_id,
+            "reminder_id": row.reminder_id,
             "decision": row.decision,
+            "decided_by": row.decided_by,
+            "decided_at": row.decided_at,
             "created_at": row.created_at,
         })),
         "responses": responses.iter().map(|row| json!({
@@ -698,16 +1011,24 @@ pub(crate) fn deadline_detail(
             "kind": row.kind,
             "message": row.message,
             "proposed_eta": row.proposed_eta,
+            "blocker_task_id": row.blocker_task_id,
+            "reminder_id": row.reminder_id,
             "decision": row.decision,
+            "decided_by": row.decided_by,
+            "decided_at": row.decided_at,
             "created_at": row.created_at,
         })).collect::<Vec<_>>(),
+        "reminder_states": Value::Object(reminder_states),
         "reminders": jobs.iter().map(|row| json!({
+            "id": row.id,
+            "recipient_id": row.recipient_id,
             "stage": row.stage,
             "status": row.status,
             "scheduled_for": row.scheduled_for,
             "delivered_at": row.delivered_at,
             "next_attempt_at": row.next_attempt_at,
             "attempts": row.attempts,
+            "max_attempts": row.max_attempts,
             "last_error": row.last_error,
         })).collect::<Vec<_>>(),
         "policies": policies.iter().map(|row| json!({
@@ -716,6 +1037,9 @@ pub(crate) fn deadline_detail(
             "mode": row.mode,
             "advance_minutes": row.advance_minutes,
             "grace_minutes": row.grace_minutes,
+            "escalation_lead_id": row.escalation_lead_id,
+            "timezone": row.timezone,
+            "unanswered_business_minutes": row.unanswered_business_minutes,
             "updated_at": row.updated_at,
         })).collect::<Vec<_>>(),
         "events": events.iter().map(|row| json!({

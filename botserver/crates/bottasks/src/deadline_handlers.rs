@@ -16,12 +16,14 @@ use uuid::Uuid;
 
 use crate::deadline::ReminderPolicy;
 use crate::deadline_store::{
-    deadline_detail, describe_next_action, list_policies_for_task, load_policy_for_task,
-    load_task, policy_draft, record_event, reconcile_task_reminders, save_policy,
-    suppress_pending_jobs, suppress_pending_stage_jobs, task_is_closed, validate_policy_fields,
+    acknowledge_pending_jobs, deadline_detail, describe_next_action, list_policies_for_task,
+    load_policy_for_task, load_task, policy_draft, record_event, reconcile_task_reminders,
+    save_policy, suppress_pending_jobs, suppress_pending_stage_jobs, task_is_closed,
+    validate_policy_fields,
 };
 use crate::state::TasksState;
 use crate::task_api::assignee;
+use crate::task_api::deadline_rules::is_terminal_status;
 use crate::task_api::handlers::{
     bad_request_response, engine_error_response, internal_error_response,
     invalid_task_id_response, not_found_response, resolve_branch,
@@ -151,6 +153,27 @@ fn json_error(status: StatusCode, code: &str, message: &str) -> Response {
     (status, Json(json!({"error": code, "message": message}))).into_response()
 }
 
+#[derive(Debug)]
+enum TxError {
+    Db(diesel::result::Error),
+    Message(String),
+}
+
+impl From<diesel::result::Error> for TxError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Db(error)
+    }
+}
+
+impl TxError {
+    fn into_message(self) -> String {
+        match self {
+            Self::Db(error) => format!("Transaction error: {error}"),
+            Self::Message(message) => message,
+        }
+    }
+}
+
 pub async fn handle_task_deadline_detail(
     State(state): State<Arc<TasksState>>,
     headers: HeaderMap,
@@ -265,36 +288,52 @@ pub async fn handle_task_policy(
             if let Err(error) = validate_policy_fields(&draft) {
                 return bad_request_response(error);
             }
-            if let Err(error) = save_policy(&mut conn, &draft, viewer) {
-                return internal_error_response(error);
+            let tx = conn.transaction::<(), TxError, _>(|conn| {
+                save_policy(conn, &draft, viewer).map_err(TxError::Message)?;
+                suppress_pending_jobs(conn, branch_id, task.id, "policy_paused", viewer)
+                    .map_err(TxError::Message)?;
+                record_event(
+                    conn,
+                    branch_id,
+                    task.id,
+                    viewer,
+                    "policy_paused",
+                    json!({"policy_id": draft.id, "request_id": request_id.clone(), "task_updated_at": task.updated_at}),
+                )
+                .map_err(TxError::Message)?;
+                Ok(())
+            });
+            if let Err(error) = tx {
+                return internal_error_response(error.into_message());
             }
-            if let Err(error) = suppress_pending_jobs(&mut conn, branch_id, task.id, "policy_paused", viewer) {
-                return internal_error_response(error);
-            }
-            let _ = record_event(&mut conn, branch_id, task.id, viewer, "policy_paused", json!({"policy_id": draft.id, "request_id": request_id.clone(), "task_updated_at": task.updated_at}));
         }
         "resume" | "approve" => {
             draft.status = "active".to_string();
-            if action == "approve" {
+            if action == "resume" {
+                draft.pause_at = None;
+            } else if payload.pause_at.is_none() {
                 draft.pause_at = None;
             }
             draft.approved_by = viewer;
             if let Err(error) = validate_policy_fields(&draft) {
                 return bad_request_response(error);
             }
-            if let Err(error) = save_policy(&mut conn, &draft, viewer) {
-                return internal_error_response(error);
-            }
-            let _ = record_event(
-                &mut conn,
-                branch_id,
-                task.id,
-                viewer,
-                if action == "approve" { "policy_approved" } else { "policy_resumed" },
-                json!({"policy_id": draft.id, "mode": draft.mode, "preview": plan, "request_id": request_id.clone(), "task_updated_at": task.updated_at}),
-            );
-            if let Err(error) = reconcile_task_reminders(&mut conn, &task) {
-                return internal_error_response(error);
+            let tx = conn.transaction::<(), TxError, _>(|conn| {
+                save_policy(conn, &draft, viewer).map_err(TxError::Message)?;
+                record_event(
+                    conn,
+                    branch_id,
+                    task.id,
+                    viewer,
+                    if action == "approve" { "policy_approved" } else { "policy_resumed" },
+                    json!({"policy_id": draft.id, "mode": draft.mode, "preview": plan, "request_id": request_id.clone(), "task_updated_at": task.updated_at}),
+                )
+                .map_err(TxError::Message)?;
+                reconcile_task_reminders(conn, &task).map_err(TxError::Message)?;
+                Ok(())
+            });
+            if let Err(error) = tx {
+                return internal_error_response(error.into_message());
             }
         }
         _ => return bad_request_response("Unknown policy action".to_string()),
@@ -328,10 +367,21 @@ struct ResponseRow {
     proposed_eta: Option<DateTime<Utc>>,
     #[diesel(sql_type = Nullable<SqlUuid>)]
     blocker_task_id: Option<Uuid>,
+    #[diesel(sql_type = Nullable<SqlUuid>)]
+    reminder_id: Option<Uuid>,
     #[diesel(sql_type = Text)]
     decision: String,
+    #[diesel(sql_type = Nullable<SqlUuid>)]
+    decided_by: Option<Uuid>,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    decided_at: Option<DateTime<Utc>>,
     #[diesel(sql_type = Timestamptz)]
     created_at: DateTime<Utc>,
+}
+
+enum ResponseTxOutcome {
+    Inserted(ResponseRow),
+    Duplicate(ResponseRow),
 }
 
 fn response_json(row: &ResponseRow) -> serde_json::Value {
@@ -341,12 +391,15 @@ fn response_json(row: &ResponseRow) -> serde_json::Value {
         "message": row.message,
         "proposed_eta": row.proposed_eta,
         "blocker_task_id": row.blocker_task_id,
+        "reminder_id": row.reminder_id,
         "decision": row.decision,
+        "decided_by": row.decided_by,
+        "decided_at": row.decided_at,
         "created_at": row.created_at,
     })
 }
 
-const RESPONSE_COLUMNS: &str = "id, kind, message, proposed_eta, blocker_task_id, decision, created_at";
+const RESPONSE_COLUMNS: &str = "id, kind, message, proposed_eta, blocker_task_id, reminder_id, decision, decided_by, decided_at, created_at";
 
 fn load_response(
     conn: &mut PgConnection,
@@ -369,6 +422,18 @@ fn notification_params(task_id: Uuid) -> String {
     json!({"id": task_id.to_string(), "task_id": task_id.to_string()}).to_string()
 }
 
+fn due_text(task: &Task, override_instant: Option<DateTime<Utc>>) -> String {
+    let instant = override_instant.or(task.due_date);
+    match instant {
+        Some(value) => format!(
+            "{} ({})",
+            value.format("%Y-%m-%d %H:%M UTC"),
+            task.due_timezone.as_deref().unwrap_or("UTC")
+        ),
+        None => String::new(),
+    }
+}
+
 fn notify_once(
     conn: &mut PgConnection,
     recipient: Uuid,
@@ -377,6 +442,7 @@ fn notify_once(
     resource_id: &str,
     title_key: &str,
     body_key: &str,
+    due: &str,
 ) -> Result<bool, String> {
     let locale = crate::deadline_delivery::locale_for_user(conn, recipient);
     let title = botlib::i18n::translate(&locale, title_key, &[]);
@@ -385,7 +451,7 @@ fn notify_once(
         body_key,
         &[
             ("task", task.title.as_str()),
-            ("due", ""),
+            ("due", due),
             ("timezone", task.due_timezone.as_deref().unwrap_or("UTC")),
         ],
     );
@@ -445,16 +511,32 @@ pub async fn handle_task_response(
         struct ReminderCheck {
             #[diesel(sql_type = SqlUuid)]
             recipient_id: Uuid,
+            #[diesel(sql_type = diesel::sql_types::Int4)]
+            due_revision: i32,
+            #[diesel(sql_type = Text)]
+            status: String,
         }
         let reminder = diesel::sql_query(
-            "SELECT recipient_id FROM task_reminder_jobs WHERE id = $1 AND task_id = $2",
+            "SELECT recipient_id, due_revision, status FROM task_reminder_jobs \
+             WHERE id = $1 AND task_id = $2 AND branch_id = $3",
         )
         .bind::<SqlUuid, _>(reminder_id)
         .bind::<SqlUuid, _>(task.id)
+        .bind::<SqlUuid, _>(branch_id)
         .get_result::<ReminderCheck>(&mut conn)
         .optional();
         match reminder {
-            Ok(Some(row)) if row.recipient_id == caller => {}
+            Ok(Some(row)) if row.recipient_id == caller => {
+                if row.due_revision != task.due_revision
+                    || matches!(row.status.as_str(), "suppressed" | "failed")
+                {
+                    return json_error(
+                        StatusCode::GONE,
+                        "reminder_expired",
+                        "This reminder link has expired",
+                    );
+                }
+            }
             Ok(Some(_)) => {
                 return json_error(StatusCode::FORBIDDEN, "not_recipient", "This reminder belongs to another person");
             }
@@ -483,59 +565,63 @@ pub async fn handle_task_response(
             }
         }
     }
-    let request_id = payload
-        .request_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| Uuid::new_v4().to_string());
-    if let Ok(Some(existing)) = load_response(&mut conn, task.id, &request_id) {
-        return Json(json!({"response": response_json(&existing), "duplicate": true, "task": task})).into_response();
-    }
-    let decision = if kind == "eta" { "pending_review" } else { "recorded" };
+    let decision = if kind == "eta" || kind == "blocker" {
+        "pending_review"
+    } else {
+        "recorded"
+    };
     let insert_sql = format!(
         "INSERT INTO task_deadline_responses \
-         (task_id, branch_id, owner_id, request_id, kind, message, proposed_eta, blocker_task_id, decision) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
+         (task_id, branch_id, owner_id, request_id, kind, message, proposed_eta, blocker_task_id, reminder_id, decision) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) \
          ON CONFLICT (task_id, request_id) DO NOTHING \
          RETURNING {RESPONSE_COLUMNS}"
     );
-    let inserted = diesel::sql_query(insert_sql)
-        .bind::<SqlUuid, _>(task.id)
-        .bind::<SqlUuid, _>(branch_id)
-        .bind::<SqlUuid, _>(caller)
-        .bind::<Text, _>(&request_id)
-        .bind::<Text, _>(&kind)
-        .bind::<Nullable<Text>, _>(payload.message.as_deref())
-        .bind::<Nullable<Timestamptz>, _>(payload.proposed_eta)
-        .bind::<Nullable<SqlUuid>, _>(payload.blocker_task_id)
-        .bind::<Text, _>(decision)
-        .get_result::<ResponseRow>(&mut conn)
-        .optional();
-    let row = match inserted {
-        Ok(Some(row)) => row,
-        Ok(None) => match load_response(&mut conn, task.id, &request_id) {
-            Ok(Some(existing)) => {
-                return Json(json!({"response": response_json(&existing), "duplicate": true, "task": task})).into_response();
+    let tx = conn.transaction::<ResponseTxOutcome, TxError, _>(|conn| {
+        let inserted = diesel::sql_query(&insert_sql)
+            .bind::<SqlUuid, _>(task.id)
+            .bind::<SqlUuid, _>(branch_id)
+            .bind::<SqlUuid, _>(caller)
+            .bind::<Text, _>(&request_id)
+            .bind::<Text, _>(&kind)
+            .bind::<Nullable<Text>, _>(payload.message.as_deref())
+            .bind::<Nullable<Timestamptz>, _>(payload.proposed_eta)
+            .bind::<Nullable<SqlUuid>, _>(payload.blocker_task_id)
+            .bind::<Nullable<SqlUuid>, _>(payload.reminder_id)
+            .bind::<Text, _>(decision)
+            .get_result::<ResponseRow>(conn)
+            .optional()?;
+        match inserted {
+            Some(row) => {
+                record_event(
+                    conn,
+                    branch_id,
+                    task.id,
+                    Some(caller),
+                    "owner_response",
+                    json!({"response_id": row.id, "request_id": request_id, "kind": kind, "proposed_eta": row.proposed_eta}),
+                )
+                .map_err(TxError::Message)?;
+                // Any valid reply acknowledges pending reminders immediately.
+                acknowledge_pending_jobs(conn, branch_id, task.id, "replied", Some(caller))
+                    .map_err(TxError::Message)?;
+                Ok(ResponseTxOutcome::Inserted(row))
             }
-            Ok(None) => return internal_error_response("Response was not persisted".to_string()),
-            Err(error) => return internal_error_response(error),
-        },
-        Err(error) => return internal_error_response(format!("Response insert error: {error}")),
+            None => {
+                let existing = load_response(conn, task.id, &request_id)
+                    .map_err(TxError::Message)?
+                    .ok_or_else(|| TxError::Message("Response was not persisted".to_string()))?;
+                Ok(ResponseTxOutcome::Duplicate(existing))
+            }
+        }
+    });
+    let row = match tx {
+        Ok(ResponseTxOutcome::Inserted(row)) => row,
+        Ok(ResponseTxOutcome::Duplicate(existing)) => {
+            return Json(json!({"response": response_json(&existing), "duplicate": true, "task": task})).into_response();
+        }
+        Err(error) => return internal_error_response(error.into_message()),
     };
-    let _ = record_event(
-        &mut conn,
-        branch_id,
-        task.id,
-        Some(caller),
-        "owner_response",
-        json!({"response_id": row.id, "request_id": request_id, "kind": kind, "proposed_eta": row.proposed_eta}),
-    );
-    // Any valid reply stops repeated unanswered prompts immediately.
-    if let Err(error) = suppress_pending_jobs(&mut conn, branch_id, task.id, "replied", Some(caller)) {
-        return internal_error_response(error);
-    }
     let existing_policy = match load_policy_for_task(&mut conn, &task) {
         Ok(policy) => policy,
         Err(error) => return internal_error_response(error),
@@ -552,8 +638,10 @@ pub async fn handle_task_response(
                          ON CONFLICT (task_id, due_revision, recipient_id, policy_id, stage) \
                          DO UPDATE SET scheduled_for = EXCLUDED.scheduled_for, \
                            status = 'queued', attempts = 0, next_attempt_at = EXCLUDED.scheduled_for, \
-                           last_error = NULL, updated_at = EXCLUDED.updated_at \
-                         WHERE task_reminder_jobs.status IN ('suppressed','delivered','failed')",
+                           last_error = NULL, delivered_at = NULL, \
+                           created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at, \
+                           claimed_by = NULL, claimed_at = NULL, lease_expires_at = NULL \
+                         WHERE task_reminder_jobs.status IN ('suppressed','delivered','failed','acknowledged')",
                     )
                     .bind::<SqlUuid, _>(branch_id)
                     .bind::<SqlUuid, _>(task.id)
@@ -566,8 +654,9 @@ pub async fn handle_task_response(
                     .execute(&mut conn)
                     .ok();
                 }
-                if let Some(lead) = policy.escalation_lead_id {
-                    if lead != caller {
+                let lead = policy.escalation_lead_id.filter(|lead| *lead != caller);
+                match lead {
+                    Some(lead) if assignee::resolve_assignee(&mut conn, branch_id, lead).is_ok() => {
                         let _ = notify_once(
                             &mut conn,
                             lead,
@@ -575,7 +664,8 @@ pub async fn handle_task_response(
                             "task_eta_review",
                             &format!("task:{}:eta:{}", task.id, row.id),
                             "tasks-reminder-title",
-                            "tasks-reminder-exception-body",
+                            "tasks-eta-review-body",
+                            &due_text(&task, row.proposed_eta),
                         );
                         let _ = record_event(
                             &mut conn,
@@ -586,14 +676,61 @@ pub async fn handle_task_response(
                             json!({"response_id": row.id, "lead_id": lead}),
                         );
                     }
+                    _ => {
+                        let _ = record_event(
+                            &mut conn,
+                            branch_id,
+                            task.id,
+                            Some(caller),
+                            "eta_review_exception",
+                            json!({"reason": "no_valid_lead", "response_id": row.id}),
+                        );
+                    }
                 }
+            } else {
+                let _ = record_event(
+                    &mut conn,
+                    branch_id,
+                    task.id,
+                    Some(caller),
+                    "eta_review_exception",
+                    json!({"reason": "no_active_policy", "response_id": row.id}),
+                );
             }
         }
         "blocker" => {
+            let mut routed_blocker = None;
             if let Some(blocker_id) = row.blocker_task_id {
                 if let Ok(Some(blocker)) = load_task(&mut conn, blocker_id, branch_id) {
-                    if let Some(blocker_owner) = blocker.assignee_id {
-                        if blocker_owner != caller {
+                    let incomplete = !is_terminal_status(&blocker.status);
+                    if incomplete {
+                        let _ = diesel::sql_query(
+                            "UPDATE tasks SET dependencies = array_append(\
+                               COALESCE(dependencies, ARRAY[]::uuid[]), $2::uuid), \
+                               updated_at = $3 \
+                             WHERE id = $1 AND branch_id = $4 \
+                               AND NOT ($2::uuid = ANY(COALESCE(dependencies, ARRAY[]::uuid[])))",
+                        )
+                        .bind::<SqlUuid, _>(task.id)
+                        .bind::<SqlUuid, _>(blocker.id)
+                        .bind::<Timestamptz, _>(Utc::now())
+                        .bind::<SqlUuid, _>(branch_id)
+                        .execute(&mut conn)
+                        .ok();
+                        let _ = suppress_pending_jobs(
+                            &mut conn,
+                            branch_id,
+                            task.id,
+                            "blocked_dependency",
+                            Some(caller),
+                        );
+                        let blocker_owner = blocker
+                            .assignee_id
+                            .filter(|owner| *owner != caller)
+                            .filter(|owner| {
+                                assignee::resolve_assignee(&mut conn, branch_id, *owner).is_ok()
+                            });
+                        if let Some(blocker_owner) = blocker_owner {
                             let _ = notify_once(
                                 &mut conn,
                                 blocker_owner,
@@ -601,25 +738,93 @@ pub async fn handle_task_response(
                                 "task_blocker_request",
                                 &format!("task:{}:response:{}", task.id, row.id),
                                 "tasks-reminder-title",
-                                "tasks-reminder-exception-body",
+                                "tasks-blocker-request-body",
+                                &due_text(&blocker, None),
                             );
+                        } else {
+                            let lead = existing_policy
+                                .as_ref()
+                                .and_then(|policy| policy.escalation_lead_id)
+                                .filter(|lead| *lead != caller)
+                                .filter(|lead| {
+                                    assignee::resolve_assignee(&mut conn, branch_id, *lead).is_ok()
+                                });
+                            if let Some(lead) = lead {
+                                let _ = notify_once(
+                                    &mut conn,
+                                    lead,
+                                    &task,
+                                    "task_blocker_exception",
+                                    &format!("task:{}:response:{}", task.id, row.id),
+                                    "tasks-reminder-title",
+                                    "tasks-blocker-exception-body",
+                                    &due_text(&task, None),
+                                );
+                            } else {
+                                let _ = record_event(
+                                    &mut conn,
+                                    branch_id,
+                                    task.id,
+                                    Some(caller),
+                                    "blocker_exception",
+                                    json!({"reason": "no_valid_resolver", "response_id": row.id, "blocker_task_id": blocker.id}),
+                                );
+                            }
                         }
                     }
+                    routed_blocker = Some((blocker.id, blocker.status, blocker.assignee_id));
+                }
+            }
+            if let Some((blocker_id, blocker_status, blocker_owner)) = routed_blocker {
+                let _ = record_event(
+                    &mut conn,
+                    branch_id,
+                    task.id,
+                    Some(caller),
+                    "blocker_routed",
+                    json!({"blocker_task_id": blocker_id, "blocker_status": blocker_status, "blocker_owner_id": blocker_owner, "response_id": row.id}),
+                );
+            } else {
+                let lead = existing_policy
+                    .as_ref()
+                    .and_then(|policy| policy.escalation_lead_id)
+                    .filter(|lead| *lead != caller)
+                    .filter(|lead| assignee::resolve_assignee(&mut conn, branch_id, *lead).is_ok());
+                if let Some(lead) = lead {
+                    let _ = notify_once(
+                        &mut conn,
+                        lead,
+                        &task,
+                        "task_blocker_exception",
+                        &format!("task:{}:response:{}", task.id, row.id),
+                        "tasks-reminder-title",
+                        "tasks-blocker-exception-body",
+                        &due_text(&task, None),
+                    );
+                } else {
                     let _ = record_event(
                         &mut conn,
                         branch_id,
                         task.id,
                         Some(caller),
-                        "blocker_routed",
-                        json!({"blocker_task_id": blocker_id, "blocker_status": blocker.status, "response_id": row.id}),
+                        "blocker_exception",
+                        json!({"reason": "no_valid_resolver", "response_id": row.id}),
                     );
                 }
+                let _ = record_event(
+                    &mut conn,
+                    branch_id,
+                    task.id,
+                    Some(caller),
+                    "blocker_routed",
+                    json!({"response_id": row.id}),
+                );
             }
         }
         "complete" => {
             let engine = crate::task_api::engine::TaskEngine::new(state.clone());
             match engine.complete_task(task.id, branch_id) {
-                Ok(_) => {
+                Ok(updated) => {
                     let _ = record_event(
                         &mut conn,
                         branch_id,
@@ -628,25 +833,44 @@ pub async fn handle_task_response(
                         "task_completed_by_owner",
                         json!({"response_id": row.id}),
                     );
+                    let _ = suppress_pending_jobs(
+                        &mut conn,
+                        branch_id,
+                        task.id,
+                        "task_closed",
+                        Some(caller),
+                    );
+                    let _ = reconcile_task_reminders(&mut conn, &updated);
                 }
                 Err(error) => return engine_error_response(error),
             }
         }
         "request_help" => {
-            if let Some(policy) = existing_policy.as_ref() {
-                if let Some(lead) = policy.escalation_lead_id {
-                    if lead != caller {
-                        let _ = notify_once(
-                            &mut conn,
-                            lead,
-                            &task,
-                            "task_help_request",
-                            &format!("task:{}:response:{}", task.id, row.id),
-                            "tasks-reminder-title",
-                            "tasks-reminder-exception-body",
-                        );
-                    }
-                }
+            let lead = existing_policy
+                .as_ref()
+                .and_then(|policy| policy.escalation_lead_id)
+                .filter(|lead| *lead != caller)
+                .filter(|lead| assignee::resolve_assignee(&mut conn, branch_id, *lead).is_ok());
+            if let Some(lead) = lead {
+                let _ = notify_once(
+                    &mut conn,
+                    lead,
+                    &task,
+                    "task_help_request",
+                    &format!("task:{}:response:{}", task.id, row.id),
+                    "tasks-reminder-title",
+                    "tasks-help-request-body",
+                    &due_text(&task, None),
+                );
+            } else {
+                let _ = record_event(
+                    &mut conn,
+                    branch_id,
+                    task.id,
+                    Some(caller),
+                    "help_exception",
+                    json!({"reason": "no_valid_lead", "response_id": row.id}),
+                );
             }
             let _ = record_event(
                 &mut conn,
@@ -654,6 +878,16 @@ pub async fn handle_task_response(
                 task.id,
                 Some(caller),
                 "help_requested",
+                json!({"response_id": row.id}),
+            );
+        }
+        "acknowledge" => {
+            let _ = record_event(
+                &mut conn,
+                branch_id,
+                task.id,
+                Some(caller),
+                "owner_acknowledged",
                 json!({"response_id": row.id}),
             );
         }
@@ -738,6 +972,17 @@ pub async fn handle_approve_eta(
     if eta.decision != "pending_review" && eta.decision != "recorded" {
         return json_error(StatusCode::CONFLICT, "already_decided", "This ETA was already reviewed");
     }
+    if let Ok(Some(policy)) = load_policy_for_task(&mut conn, &task) {
+        if let Some(lead) = policy.escalation_lead_id {
+            if lead != caller {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "not_reviewer",
+                    "Only the designated lead can review this ETA",
+                );
+            }
+        }
+    }
     let decision = payload.decision.trim().to_ascii_lowercase();
     let now = Utc::now();
     match decision.as_str() {
@@ -747,6 +992,7 @@ pub async fn handle_approve_eta(
             };
             let rows = diesel::sql_query(
                 "UPDATE tasks SET due_date = $3, due_all_day = false, due_date_only = NULL, \
+                   original_due_date = COALESCE(original_due_date, due_date), \
                    due_timezone = COALESCE(due_timezone, 'UTC'), \
                    due_revision = due_revision + 1, updated_at = $4 \
                  WHERE id = $1 AND branch_id = $2 \
@@ -764,7 +1010,8 @@ pub async fn handle_approve_eta(
                 Err(error) => return internal_error_response(format!("ETA apply error: {error}")),
             }
             let _ = diesel::sql_query(
-                "UPDATE task_deadline_responses SET decision = 'accepted', decided_by = $3, decided_at = $4 WHERE id = $1 AND task_id = $2",
+                "UPDATE task_deadline_responses SET decision = 'accepted', decided_by = $3, decided_at = $4 \
+                 WHERE id = $1 AND task_id = $2 AND decision IN ('pending_review','recorded')",
             )
             .bind::<SqlUuid, _>(eta.id)
             .bind::<SqlUuid, _>(task.id)
@@ -777,7 +1024,7 @@ pub async fn handle_approve_eta(
                 task.id,
                 Some(caller),
                 "eta_accepted",
-                json!({"response_id": eta.id, "proposed_eta": proposed, "previous_due": task.due_date}),
+                json!({"response_id": eta.id, "proposed_eta": proposed, "previous_due": task.due_date, "decided_by": caller}),
             );
             if let Ok(Some(updated)) = load_task(&mut conn, task.id, branch_id) {
                 let _ = suppress_pending_jobs(&mut conn, branch_id, task.id, "deadline_changed", Some(caller));
@@ -786,7 +1033,8 @@ pub async fn handle_approve_eta(
         }
         "reject" => {
             let _ = diesel::sql_query(
-                "UPDATE task_deadline_responses SET decision = 'rejected', decided_by = $3, decided_at = $4 WHERE id = $1 AND task_id = $2",
+                "UPDATE task_deadline_responses SET decision = 'rejected', decided_by = $3, decided_at = $4 \
+                 WHERE id = $1 AND task_id = $2 AND decision IN ('pending_review','recorded')",
             )
             .bind::<SqlUuid, _>(eta.id)
             .bind::<SqlUuid, _>(task.id)
@@ -799,7 +1047,7 @@ pub async fn handle_approve_eta(
                 task.id,
                 Some(caller),
                 "eta_rejected",
-                json!({"response_id": eta.id, "proposed_eta": eta.proposed_eta, "original_due": task.due_date}),
+                json!({"response_id": eta.id, "proposed_eta": eta.proposed_eta, "original_due": task.due_date, "decided_by": caller}),
             );
             if let Err(error) = suppress_pending_stage_jobs(
                 &mut conn,

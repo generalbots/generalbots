@@ -28,6 +28,7 @@ pub struct BankAccount {
     pub last_verified_success: Option<chrono::DateTime<Utc>>,
     pub sync_outcome: String,
     pub sync_error: Option<String>,
+    pub last_imported_rows: i64,
 }
 
 #[derive(Debug, Deserialize)]

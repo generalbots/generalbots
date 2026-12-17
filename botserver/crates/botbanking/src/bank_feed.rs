@@ -18,6 +18,9 @@ pub const REASON_TIMEOUT: &str = "provider_timeout";
 pub const REASON_UNAVAILABLE: &str = "provider_unavailable";
 pub const REASON_INCOMPLETE: &str = "import_incomplete";
 pub const REASON_IMPORT_FAILED: &str = "import_failed";
+pub const REASON_IN_PROGRESS: &str = "sync_in_progress";
+pub const REASON_PROBE_ONLY: &str = "probe_not_import";
+pub const REASON_LOCAL_ONLY: &str = "local_update_not_verified";
 
 /// Persisted/exposed sync state for an account or platform.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,6 +70,9 @@ pub struct SyncAttempt {
     pub complete_response: bool,
     pub interrupted: bool,
     pub durable_import: bool,
+    pub in_progress: bool,
+    pub probe_only: bool,
+    pub local_update_only: bool,
     pub fetched_rows: i64,
     pub fetched_balance: Option<Decimal>,
 }
@@ -112,11 +118,20 @@ pub fn evaluate_sync_attempt(attempt: &SyncAttempt) -> SyncDecision {
     if attempt.timed_out {
         return SyncDecision::failed(SyncOutcome::Failed, REASON_TIMEOUT);
     }
+    if attempt.in_progress {
+        return SyncDecision::failed(SyncOutcome::InProgress, REASON_IN_PROGRESS);
+    }
     if !attempt.provider_response {
         return SyncDecision::failed(SyncOutcome::Failed, REASON_UNAVAILABLE);
     }
     if attempt.interrupted || !attempt.complete_response {
         return SyncDecision::failed(SyncOutcome::Failed, REASON_INCOMPLETE);
+    }
+    if attempt.probe_only {
+        return SyncDecision::failed(SyncOutcome::Failed, REASON_PROBE_ONLY);
+    }
+    if attempt.local_update_only {
+        return SyncDecision::failed(SyncOutcome::Failed, REASON_LOCAL_ONLY);
     }
     if !attempt.durable_import {
         return SyncDecision::failed(SyncOutcome::Failed, REASON_IMPORT_FAILED);
@@ -136,12 +151,14 @@ pub fn account_sync_decision(
     status: &str,
     adapter_registered: bool,
 ) -> SyncDecision {
+    let normalized_status = status.trim().to_ascii_lowercase();
     let attempt = SyncAttempt {
         provider_configured: provider_id
             .map(str::trim)
             .map(|value| !value.is_empty())
             .unwrap_or(false),
-        disconnected: status.eq_ignore_ascii_case("disconnected"),
+        disconnected: normalized_status == "disconnected",
+        revoked: normalized_status == "revoked" || normalized_status == "revoked_access",
         ..SyncAttempt::default()
     };
     if attempt.disconnected || !attempt.provider_configured {
@@ -151,6 +168,56 @@ pub fn account_sync_decision(
         return SyncDecision::failed(SyncOutcome::Unsupported, REASON_CONNECTOR_UNAVAILABLE);
     }
     evaluate_sync_attempt(&attempt)
+}
+
+/// Decision for a stored platform row. Platforms do not carry a provider id,
+/// so until a connector is registered they stay explicitly unsupported.
+pub fn platform_sync_decision(status: &str, adapter_registered: bool) -> SyncDecision {
+    let normalized_status = status.trim().to_ascii_lowercase();
+    let attempt = SyncAttempt {
+        provider_configured: adapter_registered,
+        disconnected: normalized_status == "disconnected",
+        revoked: normalized_status == "revoked" || normalized_status == "revoked_access",
+        ..SyncAttempt::default()
+    };
+    if attempt.disconnected {
+        return evaluate_sync_attempt(&attempt);
+    }
+    if !adapter_registered {
+        return SyncDecision::failed(SyncOutcome::Unsupported, REASON_CONNECTOR_UNAVAILABLE);
+    }
+    evaluate_sync_attempt(&attempt)
+}
+
+/// Per-branch bulk summary. Unsupported and failed/disconnected/in-progress
+/// attempts never count as successes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BulkSyncSummary {
+    pub total: i64,
+    pub succeeded: i64,
+    pub failed: i64,
+    pub unsupported: i64,
+}
+
+impl BulkSyncSummary {
+    pub fn success(&self) -> bool {
+        self.total > 0 && self.succeeded == self.total
+    }
+}
+
+pub fn summarize_sync_outcomes(outcomes: &[SyncOutcome]) -> BulkSyncSummary {
+    let mut summary = BulkSyncSummary {
+        total: outcomes.len() as i64,
+        ..BulkSyncSummary::default()
+    };
+    for outcome in outcomes {
+        match outcome {
+            SyncOutcome::Succeeded => summary.succeeded += 1,
+            SyncOutcome::Unsupported => summary.unsupported += 1,
+            _ => summary.failed += 1,
+        }
+    }
+    summary
 }
 
 /// Read-only capabilities advertised by a bank-feed provider.

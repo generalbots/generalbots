@@ -262,27 +262,23 @@
                     detail = overlay.detail;
                 }
                 return {
-                    id: id,
-                    provider_slug: namespace.text(record.provider_slug, ""),
-                    display_name: namespace.text(record.display_name, ""),
-                    auth_kind: namespace.text(record.auth_kind, ""),
-                    status: namespace.text(record.status, ""),
-                    credential_version: Number.isFinite(version) ? version : 0,
-                    last_test_status: status,
-                    last_tested_at: namespace.text(record.last_tested_at, ""),
-                    expires_at: namespace.text(record.expires_at, ""),
-                    rotated_at: namespace.text(record.rotated_at || record.credential_rotated_at, ""),
+                    id: id, provider_slug: namespace.text(record.provider_slug, ""),
+                    display_name: namespace.text(record.display_name, ""), auth_kind: namespace.text(record.auth_kind, ""),
+                    status: namespace.text(record.status, ""), credential_version: Number.isFinite(version) ? version : 0,
+                    last_test_status: status, last_tested_at: namespace.text(record.last_tested_at, ""),
+                    expires_at: namespace.text(record.expires_at, ""), rotated_at: namespace.text(record.rotated_at || record.credential_rotated_at, ""),
                     rotated_by: namespace.text(record.rotated_by || record.credential_rotated_by, ""),
-                    updated_at: namespace.text(record.updated_at, ""),
-                    created_at: namespace.text(record.created_at, ""),
+                    updated_at: namespace.text(record.updated_at, ""), created_at: namespace.text(record.created_at, ""),
                     last_test_detail: detail,
-                    granted_scopes: Array.isArray(record.granted_scopes)
-                        ? record.granted_scopes.filter(function (scope) { return typeof scope === "string"; })
-                        : [],
+                    granted_scopes: Array.isArray(record.granted_scopes) ? record.granted_scopes.filter(function (scope) { return typeof scope === "string"; }) : [],
                     visibility: namespace.text(record.visibility, ""),
-                    banking_consent: record.banking_consent && typeof record.banking_consent === "object"
-                        ? record.banking_consent : null,
-                    last_verified_sync: namespace.text(record.last_verified_sync || record.last_verified_at || record.last_sync_at || record.last_verified_sync_at || (record.banking_consent && (record.banking_consent.last_verified_sync || record.banking_consent.last_verified_at)), "")
+                    banking_consent: record.banking_consent && typeof record.banking_consent === "object" ? record.banking_consent : null,
+                    banking_authorization: record.banking_authorization && typeof record.banking_authorization === "object" ? record.banking_authorization : null,
+                    banking_import: record.banking_import && typeof record.banking_import === "object" ? record.banking_import : null,
+                    last_verified_sync: namespace.text(record.last_verified_sync || record.last_verified_sync_at || (record.banking_consent && (record.banking_consent.last_verified_sync || record.banking_consent.last_verified_sync_at)), ""),
+                    last_sync_attempt_at: namespace.text(record.last_sync_attempt_at || (record.banking_consent && record.banking_consent.last_sync_attempt_at), ""),
+                    last_sync_outcome: namespace.text(record.last_sync_outcome || (record.banking_consent && record.banking_consent.last_sync_outcome), ""),
+                    last_sync_error: namespace.text(record.last_sync_error || (record.banking_consent && record.banking_consent.last_sync_error), "")
                 };
             })
             .filter(function (row) { return row.id; });
@@ -380,6 +376,10 @@
             if (consent) {
                 var consentState = String(consent.status || "").trim().toLowerCase();
                 if (consentState && ["active", "connected", "granted", "authorized", "ok", "ready"].indexOf(consentState) === -1) {
+                    return false;
+                }
+                var blocked = String(consent.blocked_reason || consent.missing_reason || consent.limitation || consent.unsupported_reason || "").trim();
+                if (consent.eligible === false || blocked) {
                     return false;
                 }
             }

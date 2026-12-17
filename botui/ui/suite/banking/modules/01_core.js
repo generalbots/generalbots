@@ -123,10 +123,107 @@ Object.assign(app, {
     async api(path, opts) {
         const headers = this.authHeaders(opts && opts.body ? { 'Content-Type': 'application/json' } : null);
         const res = await fetch(path, { headers, ...opts });
-        if (!res.ok) throw new Error('API error: ' + res.status);
+        if (!res.ok) {
+            let reason = '';
+            let outcome = '';
+            try {
+                const text = await res.text();
+                if (text) {
+                    try {
+                        const payload = JSON.parse(text);
+                        reason = String(payload.reason || payload.error_code || payload.error || '');
+                        outcome = String(payload.outcome || '');
+                    } catch (parseError) {
+                        const raw = text.trim();
+                        const code = /^([a-z][a-z0-9_]*_[a-z0-9_]+)(?::|$)/.exec(raw);
+                        reason = code ? code[1] : raw;
+                    }
+                }
+            } catch (readError) { /* error body unavailable */ }
+            const err = new Error('API error: ' + res.status);
+            err.status = res.status;
+            err.reason = reason;
+            err.outcome = outcome;
+            throw err;
+        }
         const ct = res.headers.get('content-type') || '';
         if (ct.includes('application/json')) return res.json();
         return res.text();
+    },
+
+    syncT(key, fallback, params) {
+        return typeof window.gbT === 'function' ? window.gbT(key, fallback, params) : fallback;
+    },
+
+    syncOutcomeKey(outcome) {
+        const value = String(outcome || 'never_synced').trim().toLowerCase();
+        return ['never_synced', 'in_progress', 'succeeded', 'failed', 'disconnected', 'unsupported'].includes(value)
+            ? value : 'never_synced';
+    },
+
+    syncOutcomeText(outcome) {
+        const key = this.syncOutcomeKey(outcome);
+        const fallbacks = {
+            never_synced: 'Never synced', in_progress: 'In progress', succeeded: 'Succeeded',
+            failed: 'Failed', disconnected: 'Disconnected', unsupported: 'Unsupported'
+        };
+        return this.syncT('banking-sync-outcome-' + key, fallbacks[key]);
+    },
+
+    syncOutcomeClass(outcome) {
+        const key = this.syncOutcomeKey(outcome);
+        if (key === 'succeeded') return 'matched';
+        if (key === 'in_progress') return 'syncing';
+        if (key === 'failed' || key === 'disconnected') return 'unmatched';
+        return 'pending';
+    },
+
+    syncReasonText(reason) {
+        const raw = String(reason || '').trim();
+        if (!raw) return this.syncT('banking-sync-reason-unknown', 'Sync could not be completed.');
+        const fallbacks = {
+            no_provider_configured: 'No bank provider is configured for this account.',
+            connector_unavailable: 'This bank connector is not available in this build.',
+            account_disconnected: 'The bank account is disconnected. Reconnect it before syncing.',
+            provider_access_revoked: 'Provider access was revoked. Reconnect to import again.',
+            provider_cancelled: 'The provider cancelled the import. The previous verified sync was kept.',
+            provider_timeout: 'The provider timed out. The previous verified sync was kept.',
+            provider_unavailable: 'The provider did not return a response. The previous verified sync was kept.',
+            import_incomplete: 'The import stopped before all pages were received. The previous verified sync was kept.',
+            import_failed: 'The import could not be saved. The previous verified sync was kept.',
+            sync_in_progress: 'A sync is already in progress.',
+            probe_not_import: 'A connectivity probe does not import data.',
+            local_update_not_verified: 'A local update is not a verified bank import.'
+        };
+        const token = raw.split(':')[0].trim();
+        if (Object.prototype.hasOwnProperty.call(fallbacks, token)) {
+            return this.syncT('banking-sync-reason-' + token, fallbacks[token]);
+        }
+        if (/no bank connector is configured/i.test(raw)) {
+            return this.syncT('banking-sync-reason-connector_unavailable', fallbacks.connector_unavailable);
+        }
+        return this.syncT('banking-sync-reason-unknown', 'Sync could not be completed.');
+    },
+
+    setSyncStatus(target, message, kind) {
+        const el = typeof target === 'string' ? document.getElementById(target) : target;
+        if (!el) return;
+        el.textContent = message;
+        if (kind) el.setAttribute('data-kind', kind);
+        else el.removeAttribute('data-kind');
+    },
+
+    syncSummaryText(data) {
+        const total = Number(data && data.total || 0);
+        if (!total) return this.syncT('banking-sync-summary-empty', 'No accounts to sync.');
+        const succeeded = Number(data.succeeded || 0);
+        const failed = Number(data.failed || 0);
+        const unsupported = Number(data.unsupported || 0);
+        return this.syncT(
+            'banking-sync-summary',
+            'Sync finished: {succeeded} of {total} accounts succeeded, {failed} failed, {unsupported} unsupported.',
+            { succeeded: String(succeeded), total: String(total), failed: String(failed), unsupported: String(unsupported) }
+        );
     },
 
     refresh() {

@@ -69,7 +69,8 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
             last_sync_attempt_at TIMESTAMPTZ,
             last_sync_outcome VARCHAR(30) NOT NULL DEFAULT 'never_synced',
             last_sync_error TEXT,
-            last_verified_sync_at TIMESTAMPTZ
+            last_verified_sync_at TIMESTAMPTZ,
+            last_imported_rows BIGINT NOT NULL DEFAULT 0
         )",
     )
     .execute(&mut conn)
@@ -91,6 +92,11 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     .map_err(crate::db::map_diesel_err)?;
     diesel::sql_query(
         "ALTER TABLE banking_platforms ADD COLUMN IF NOT EXISTS last_verified_sync_at TIMESTAMPTZ",
+    )
+    .execute(&mut conn)
+    .map_err(crate::db::map_diesel_err)?;
+    diesel::sql_query(
+        "ALTER TABLE banking_platforms ADD COLUMN IF NOT EXISTS last_imported_rows BIGINT NOT NULL DEFAULT 0",
     )
     .execute(&mut conn)
     .map_err(crate::db::map_diesel_err)?;
@@ -195,7 +201,8 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
             last_sync_attempt_at TIMESTAMPTZ,
             last_sync_outcome VARCHAR(30) NOT NULL DEFAULT 'never_synced',
             last_sync_error TEXT,
-            last_verified_sync_at TIMESTAMPTZ
+            last_verified_sync_at TIMESTAMPTZ,
+            last_imported_rows BIGINT NOT NULL DEFAULT 0
         )",
     )
     .execute(&mut conn)
@@ -207,6 +214,7 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
         "ALTER TABLE banking_accounts ADD COLUMN IF NOT EXISTS last_sync_outcome VARCHAR(30) NOT NULL DEFAULT 'never_synced'",
         "ALTER TABLE banking_accounts ADD COLUMN IF NOT EXISTS last_sync_error TEXT",
         "ALTER TABLE banking_accounts ADD COLUMN IF NOT EXISTS last_verified_sync_at TIMESTAMPTZ",
+        "ALTER TABLE banking_accounts ADD COLUMN IF NOT EXISTS last_imported_rows BIGINT NOT NULL DEFAULT 0",
     ] {
         diesel::sql_query(statement)
             .execute(&mut conn)
@@ -256,5 +264,6 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     )
     .execute(&mut conn)
     .map_err(crate::db::map_diesel_err)?;
+    crate::feed_schema::ensure_feed_schema(&mut conn)?;
     Ok(())
 }

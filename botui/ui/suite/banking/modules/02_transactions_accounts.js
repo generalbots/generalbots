@@ -191,7 +191,7 @@ Object.assign(app, {
         }).catch(e => {
             this.state.accountsError = e;
             const b = document.getElementById('accounts-body');
-            if (b) b.innerHTML = '<tr><td colspan="8" class="loading-row">' + window.gbT("banking-accounts-load-failed", "Failed to load accounts. Retry.") + '</td></tr>';
+            if (b) b.innerHTML = '<tr><td colspan="10" class="loading-row">' + window.gbT("banking-accounts-load-failed", "Failed to load accounts. Retry.") + '</td></tr>';
             throw e;
         }).finally(() => { this.state.accountsLoading = null; });
         return this.state.accountsLoading;
@@ -206,34 +206,78 @@ Object.assign(app, {
         this.renderAccountFilter();
         const b = document.getElementById('accounts-body');
         if (!b) return;
-        if (!this.state.accounts.length) { b.innerHTML = '<tr><td colspan="8" class="loading-row">' + window.gbT("banking-accounts-empty", "No accounts. Click \"+ Add account\".") + '</td></tr>'; return; }
-        b.innerHTML = this.state.accounts.map(a => `
+        if (!this.state.accounts.length) {
+            b.innerHTML = '<tr><td colspan="10" class="loading-row">' + this.esc(this.syncT("banking-accounts-empty", "No accounts. Click \"+ Add account\".")) + '</td></tr>';
+            return;
+        }
+        const syncLabel = this.syncT('banking-sync-action', 'Sync');
+        b.innerHTML = this.state.accounts.map(a => {
+            const outcomeKey = this.syncOutcomeKey(a.sync_outcome);
+            const outcome = this.syncOutcomeText(outcomeKey);
+            const verified = a.last_verified_success
+                ? this.fmtDate(a.last_verified_success)
+                : this.syncT('banking-sync-never-verified', 'Not verified yet');
+            const imported = a.last_imported_rows === null || a.last_imported_rows === undefined
+                ? '—' : String(a.last_imported_rows);
+            const attempt = a.last_attempt
+                ? '<span class="banking-sync-detail">' + this.esc(this.syncT('banking-sync-last-attempt', 'Last attempt: {when}', { when: this.fmtDate(a.last_attempt) })) + '</span>'
+                : '';
+            const reason = a.sync_error
+                ? '<span class="banking-sync-detail" data-kind="error">' + this.esc(this.syncReasonText(a.sync_error)) + '</span>'
+                : '';
+            const accountLabel = [a.bank, a.account_number].filter(Boolean).join(' · ') || a.id;
+            return `
             <tr>
                 <td>${this.esc(a.bank)}</td>
                 <td>${this.esc(a.agency)}</td>
                 <td>${this.esc(a.account_number)}</td>
                 <td>${this.esc(a.account_type)}</td>
                 <td>${this.fmtBRL(a.balance)}</td>
-                <td>${this.esc(a.last_sync ? this.fmtDate(a.last_sync) : '-')}</td>
+                <td>${this.esc(verified)}</td>
+                <td>${this.esc(imported)}</td>
+                <td><span class="badge ${this.syncOutcomeClass(outcomeKey)}">${this.esc(outcome)}</span>${attempt}${reason}</td>
                 <td><span class="badge ${a.status==='active'?'matched':'unmatched'}">${this.esc(a.status||'active')}</span></td>
-                <td><button class="btn-secondary" style="padding:4px 10px;font-size: var(--id-text-xs)" onclick="BankingApp.syncAccount('${a.id}')">Sync</button></td>
-            </tr>
-        `).join('');
+                <td><button class="btn-secondary" style="padding:4px 10px;font-size: var(--id-text-xs)" aria-label="${this.esc(this.syncT('banking-sync-action-label', 'Sync account {account}', { account: accountLabel }))}" onclick="BankingApp.syncAccount('${a.id}')">${this.esc(syncLabel)}</button></td>
+            </tr>`;
+        }).join('');
     },
 
     async syncAllAccounts() {
         try {
-            await this.api('/api/banking/accounts/sync', { method: 'POST' });
-            this.toast('All accounts synced');
-            this.loadAccounts();
-        } catch (e) { this.toast('Sync failed: ' + e.message); }
+            const data = await this.api('/api/banking/accounts/sync', { method: 'POST' });
+            const message = this.syncSummaryText(data || {});
+            const kind = data && data.success ? 'success' : (Number(data && data.succeeded || 0) > 0 ? 'warning' : 'error');
+            this.setSyncStatus('accounts-sync-status', message, kind);
+            this.toast(message);
+        } catch (e) {
+            const message = this.syncT('banking-sync-single-failed', 'Sync failed: {reason}', {
+                reason: this.syncReasonText(e && e.reason ? e.reason : '')
+            });
+            this.setSyncStatus('accounts-sync-status', message, 'error');
+            this.toast(message);
+        } finally {
+            this.loadAccounts().catch(() => {});
+        }
     },
 
     async syncAccount(id) {
         try {
-            await this.api('/api/banking/accounts/' + id + '/sync', { method: 'PUT' });
-            this.loadAccounts();
-        } catch (e) { this.toast('Sync failed: ' + e.message); }
+            const result = await this.api('/api/banking/accounts/' + id + '/sync', { method: 'PUT' });
+            const rows = Number(result && result.imported_rows || 0);
+            const message = rows > 0
+                ? this.syncT('banking-sync-single-succeeded', 'Sync succeeded: {rows} rows imported.', { rows: String(rows) })
+                : this.syncT('banking-sync-single-empty', 'Sync succeeded: no new rows.');
+            this.setSyncStatus('accounts-sync-status', message, 'success');
+            this.toast(message);
+        } catch (e) {
+            const message = this.syncT('banking-sync-single-failed', 'Sync failed: {reason}', {
+                reason: this.syncReasonText(e && e.reason ? e.reason : '')
+            });
+            this.setSyncStatus('accounts-sync-status', message, 'error');
+            this.toast(message);
+        } finally {
+            this.loadAccounts().catch(() => {});
+        }
     },
 
     showAddAccount() {

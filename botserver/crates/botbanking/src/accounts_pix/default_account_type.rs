@@ -3,6 +3,7 @@ use super::*;
 pub(super) fn default_account_type() -> String { "checking".to_string() }
 pub(super) fn default_currency() -> String { "BRL".to_string() }
 pub async fn list_accounts(headers: HeaderMap) -> Result<Json<Vec<BankAccount>>, (StatusCode, String)> {
+    crate::storage::ensure_schema_sync()?;
     db::pool()?.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}"))).and_then(|mut conn| {
         #[derive(diesel::QueryableByName)]
         struct Row {
@@ -21,12 +22,14 @@ pub async fn list_accounts(headers: HeaderMap) -> Result<Json<Vec<BankAccount>>,
             #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)] last_verified_success: Option<chrono::DateTime<Utc>>,
             #[diesel(sql_type = diesel::sql_types::Text)] sync_outcome: String,
             #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)] sync_error: Option<String>,
+            #[diesel(sql_type = diesel::sql_types::BigInt)] last_imported_rows: i64,
         }
         let rows: Vec<Row> = diesel::sql_query(
             "SELECT id, bank, agency, account_number, account_type, balance, currency, last_sync, status,
                     provider_id, timezone, last_sync_attempt_at AS last_attempt,
                     last_verified_sync_at AS last_verified_success,
-                    last_sync_outcome AS sync_outcome, last_sync_error AS sync_error
+                    last_sync_outcome AS sync_outcome, last_sync_error AS sync_error,
+                    last_imported_rows
              FROM banking_accounts WHERE branch_id = $1 ORDER BY bank ASC LIMIT 500",
         )
         .bind::<diesel::sql_types::Uuid, _>(resolve_branch(&headers)?)
@@ -39,6 +42,7 @@ pub async fn list_accounts(headers: HeaderMap) -> Result<Json<Vec<BankAccount>>,
             provider_id: r.provider_id, timezone: r.timezone,
             last_attempt: r.last_attempt, last_verified_success: r.last_verified_success,
             sync_outcome: r.sync_outcome, sync_error: r.sync_error,
+            last_imported_rows: r.last_imported_rows,
         }).collect())
     })
 }
@@ -49,6 +53,7 @@ pub async fn create_account(
     if req.bank.trim().is_empty() {
         return Err((StatusCode::BAD_REQUEST, "bank name is required".to_string()));
     }
+    crate::storage::ensure_schema_sync()?;
     let balance_text = req.balance.trim();
     let balance = if balance_text.is_empty() {
         Decimal::default()
@@ -94,5 +99,6 @@ pub async fn create_account(
         provider_id: provider, timezone: req.timezone,
         last_attempt: None, last_verified_success: None,
         sync_outcome: "never_synced".to_string(), sync_error: None,
+        last_imported_rows: 0,
     })
 }

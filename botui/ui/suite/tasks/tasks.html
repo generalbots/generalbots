@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/suite/tasks/tasks-scoped-detail-layout.css?v=1" />
 <link rel="stylesheet" href="/suite/tasks/tasks-panes-contract.css?v=1" />
 <link rel="stylesheet" href="/suite/tasks/tasks-step-timeline.css?v=1" /><link rel="stylesheet" href="/suite/tasks/tasks-dependencies.css?v=1" />
+<link rel="stylesheet" href="/suite/tasks/tasks-deadline-response.css?v=1" />
 <link rel="stylesheet" href="/suite/tasks/tasks-assignees-capacity.css?v=1" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <link rel="stylesheet" href="/suite/css/gb-panes.css?v=2" />
@@ -44,7 +45,7 @@
 <script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
 <script src="/suite/goals/modules/11_goal_picker_dom.js?v=1"></script>
 <script src="/suite/goals/modules/12_goal_picker_surfaces.js?v=1"></script>
-<script src="/suite/tasks/tasks-deadline.js?v=1"></script><script src="/suite/tasks/tasks-scoped-decisions.js?v=2"></script><script src="/suite/tasks/tasks-edit-save.js?v=3"></script>
+<script src="/suite/tasks/tasks-deadline.js?v=1"></script><script src="/suite/tasks/tasks-deadline-response.js?v=1"></script><script src="/suite/tasks/tasks-reminders.js?v=1"></script><script src="/suite/tasks/tasks-scoped-decisions.js?v=2"></script><script src="/suite/tasks/tasks-edit-save.js?v=3"></script>
 <script src="/suite/tasks/tasks-scoped-actions.js?v=1"></script>
 <script src="/suite/tasks/tasks-filter-state.js?v=1"></script>
 <script src="/suite/tasks/tasks-scoped-filters.js?v=7"></script>
@@ -242,6 +243,41 @@ and monitors work across all apps.
 <div class="status-text" id="monitor-last-value" role="status" aria-live="polite"></div>
 </div>
 </div>
+</div>
+<!-- #4304 — deadline follow-up: original commitment, replies, blockers,
+     revised ETA review and escalation exceptions. Kept outside the swapped
+     detail fragment so a late HTMX response cannot drop the reply controls. -->
+<div class="detail-section-box" id="task-deadline-section" style="display: none" role="region" aria-labelledby="task-deadline-heading">
+<div class="section-label" id="task-deadline-heading" data-i18n="tasks-deadline-response-title">Deadline follow-up</div>
+<div id="task-deadline-summary" role="status" aria-live="polite"></div>
+<div class="task-deadline-actions" id="task-deadline-actions" role="group" aria-labelledby="task-deadline-heading">
+<button type="button" class="btn-secondary" data-gb-deadline-action="acknowledge" data-i18n="tasks-deadline-action-acknowledge">Acknowledge</button>
+<button type="button" class="btn-secondary" data-gb-deadline-action="eta" data-i18n="tasks-deadline-action-eta">Give ETA</button>
+<button type="button" class="btn-secondary" data-gb-deadline-action="blocker" data-i18n="tasks-deadline-action-blocker">Report blocker</button>
+<button type="button" class="btn-secondary" data-gb-deadline-action="request_help" data-i18n="tasks-deadline-action-help">Request help</button>
+<button type="button" class="btn-secondary" data-gb-deadline-action="complete" data-i18n="tasks-deadline-action-complete">Mark done</button>
+</div>
+<form id="task-deadline-form" class="task-deadline-form" style="display:none">
+<input type="hidden" id="task-deadline-kind" />
+<div class="form-group" id="task-deadline-eta-group" style="display:none">
+<label for="task-deadline-eta" data-i18n="tasks-deadline-eta-label">Proposed ETA</label>
+<input id="task-deadline-eta" type="datetime-local" />
+</div>
+<div class="form-group" id="task-deadline-blocker-group" style="display:none">
+<label for="task-deadline-blocker" data-i18n="tasks-deadline-blocker-label">Blocking task</label>
+<select id="task-deadline-blocker"><option value="" data-i18n="tasks-deadline-blocker-unselected">Not a dependency blocker</option></select>
+</div>
+<div class="form-group">
+<label for="task-deadline-message" data-i18n="tasks-deadline-message-label">Message (optional)</label>
+<textarea id="task-deadline-message" rows="2"></textarea>
+</div>
+<div class="task-deadline-form-actions">
+<button type="button" class="btn-secondary" id="task-deadline-cancel" data-i18n="tasks-deadline-cancel">Cancel</button>
+<button type="submit" class="btn-primary" id="task-deadline-submit" data-i18n="tasks-deadline-submit">Send response</button>
+</div>
+</form>
+<div id="task-deadline-error" class="status-text task-capacity-error" role="status" aria-live="polite"></div>
+<div id="task-deadline-history" role="status" aria-live="polite"></div>
 </div>
 </aside>
 </main>

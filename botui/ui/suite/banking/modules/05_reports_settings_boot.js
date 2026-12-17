@@ -155,6 +155,9 @@ Object.assign(app, {
             t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:var(--id-surface-solid);color:var(--id-text);border:1px solid var(--id-line);padding:10px 16px;border-radius: var(--id-radius-sm);z-index:var(--z-system);font-size: var(--id-text-xs);box-shadow:0 4px 12px var(--id-overlay)';
             document.body.appendChild(t);
         }
+        t.setAttribute('role', 'status');
+        t.setAttribute('aria-live', 'polite');
+        t.setAttribute('aria-atomic', 'true');
         t.textContent = msg;
         t.style.display = 'block';
         clearTimeout(this._toastTimer);
