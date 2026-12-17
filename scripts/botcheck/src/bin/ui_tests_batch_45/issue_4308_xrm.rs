@@ -172,7 +172,7 @@ fn xrm_4308_new_menu_reaches_all_actions_in_a_short_window() {
     assert_eq!(dropdown.matches("role=\"menuitem\"").count(), 5);
     require_match(&dropdown, r#"data-i18n=\"xrm-new-account-label\""#, "Account label is translated");
     require_text(&menu_js, "scrollTop", "menu scrolls focused items into view");
-    require_text(&menu_js, "overflow", "menu keeps its scroller");
+    require_text(&menu_js, "menu.style.maxHeight", "menu bounds its height for scrolling");
     let css = suite("xrm/xrm-crud.css");
     require_text(&css, "overflow-y: auto", "New menu is a vertical scroller");
     require_text(&css, "max-block-size: var(--xrm-menu-room", "menu height is bounded by the short window");
