@@ -189,7 +189,7 @@ fn fill_quick_part_variables(content: &str, values: &HashMap<&str, &str>) -> Str
             return content.to_string();
         }
     };
-    rx.replace_all(content, |caps| {
+    rx.replace_all(content, |caps: &regex::Captures| {
         let name = match caps.get(1) {
             Some(m) => m.as_str(),
             None => return String::new(),
