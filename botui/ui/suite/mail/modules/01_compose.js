@@ -186,8 +186,8 @@ function formatText(command){
   if(start===end){
     var point={node:range.startContainer,offset:range.startOffset},ancestor=markAtPoint(body,point,spec);
     if(ancestor){
-      if(!subtreeLength(ancestor)){if(ancestor.parentNode)ancestor.parentNode.removeChild(ancestor);restoreSelection(selection,range,body,start,end);}
-      else{var marker=mailTextNode("");insertNodeAtOffset(body,start,marker);stripMark(marker,spec,body);if(marker.parentNode)marker.parentNode.removeChild(marker);restoreSelection(selection,range,body,start,end);}
+      if(!subtreeLength(ancestor)){var ep=ancestor.parentNode,em=mailTextNode("");if(ep){if(childList(ancestor).length){while(ancestor.firstChild)ep.insertBefore(ancestor.firstChild,ancestor);ep.removeChild(ancestor);}else{ep.replaceChild(em,ancestor);collapseInto(selection,range,body,em);}}else restoreSelection(selection,range,body,start,end);}
+      else{var marker=mailTextNode("");insertNodeAtOffset(body,start,marker);stripMark(marker,spec,body);collapseInto(selection,range,body,marker);}
     }else{var emptyMark=document.createElement(spec.tag);insertNodeAtOffset(body,start,emptyMark);collapseInto(selection,range,body,emptyMark);}
     updateFormatButtons();return true;
   }
