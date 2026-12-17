@@ -158,7 +158,11 @@ pub fn patch_rich_paragraph(
             InsertionSide::AfterMarker => source
                 .markers
                 .iter()
-                .filter(|marker| marker.offset == changed_start && is_end_marker(&marker.name))
+                .filter(|marker| {
+                    marker.offset == changed_start
+                        && (is_end_marker(&marker.name)
+                            || marker_local(&marker.name) == "commentReference")
+                })
                 .map(|marker| {
                     enclosing_run_bounds(xml, marker.xml_start)
                         .map(|(_, end)| end)

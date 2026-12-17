@@ -326,12 +326,6 @@ fn plan_insertion(
             return true;
         }
     }
-    for (idx, (start, end)) in offsets.iter().enumerate().rev() {
-        if runs[idx].writeable {
-            plan[idx] = Some(format!("{}{}", &old_text[*start..*end], middle));
-            return true;
-        }
-    }
     false
 }
 

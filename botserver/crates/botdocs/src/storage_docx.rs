@@ -149,24 +149,44 @@ fn heading_level(para: &Paragraph) -> Option<u8> {
 /// One paragraph's inline HTML: its runs and hyperlink labels, in order.
 /// Shared by body paragraphs and table-cell paragraphs so both keep emphasis,
 /// links, images and explicit line breaks.
-fn paragraph_inner_html(para: &Paragraph, images: &HashMap<String, String>) -> String {
+///
+/// #4256 — tracked insertions and moved-to content are the Final view and must
+/// be visible; tracked deletions and moved-from content are the mutually
+/// exclusive ghost view and must never be concatenated into the paragraph.
+fn paragraph_children_inner_html(
+    children: &[ParagraphChild],
+    images: &HashMap<String, String>,
+) -> String {
     let mut inner = String::new();
-    for content in &para.children {
+    for content in children {
         match content {
             ParagraphChild::Run(run) => inner.push_str(&run_html(run, images)),
-            // Hyperlink labels are user text: dropping them deleted link text
-            // from opened/imported documents.
             ParagraphChild::Hyperlink(link) => {
-                for child in &link.children {
-                    if let ParagraphChild::Run(run) = child {
+                inner.push_str(&paragraph_children_inner_html(&link.children, images));
+            }
+            ParagraphChild::Insert(insert) => {
+                for child in &insert.children {
+                    if let InsertChild::Run(run) = child {
                         inner.push_str(&run_html(run, images));
                     }
                 }
             }
+            ParagraphChild::MoveTo(moved) => {
+                for child in &moved.children {
+                    if let MoveToChild::Run(run) = child {
+                        inner.push_str(&run_html(run, images));
+                    }
+                }
+            }
+            ParagraphChild::Delete(_) | ParagraphChild::MoveFrom(_) => {}
             _ => {}
         }
     }
     inner
+}
+
+fn paragraph_inner_html(para: &Paragraph, images: &HashMap<String, String>) -> String {
+    paragraph_children_inner_html(&para.children, images)
 }
 
 /// Full block HTML for one paragraph, body or table cell. `extra_inner` carries

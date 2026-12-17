@@ -102,6 +102,9 @@ pub(crate) fn parse_rpr_properties(rpr: &str) -> (CharStyle, bool) {
     let mut pos = 0usize;
     while let Some(tag) = next_tag(rpr, pos) {
         pos = tag.end;
+        if tag.closing {
+            continue;
+        }
         let name = qualified(tag.body);
         if name == "w:rPr" {
             continue;
@@ -110,7 +113,7 @@ pub(crate) fn parse_rpr_properties(rpr: &str) -> (CharStyle, bool) {
             "w:b" => style.bold = toggle_on(tag.body),
             "w:i" => style.italic = toggle_on(tag.body),
             "w:u" => style.underline = toggle_on(tag.body),
-            "w:vanish" | "w:webHidden" | "w:specVanish" => hidden = toggle_on(tag.body),
+            "w:vanish" | "w:webHidden" | "w:specVanish" => hidden |= toggle_on(tag.body),
             _ => {}
         }
     }
@@ -240,7 +243,7 @@ pub fn parse_source_paragraph(xml: &str, start: usize, end: usize) -> SourcePara
                 let local = marker
                     .rsplit_once(':')
                     .map(|(_, local)| local)
-                    .unwrap_or(&marker);
+                    .unwrap_or(marker.as_str());
                 markers.push(Marker {
                     name: marker,
                     offset: display_len,

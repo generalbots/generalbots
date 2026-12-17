@@ -6,7 +6,8 @@
 //! references and floating anchors — is snapshotted before the patch and
 //! compared after it.
 
-use crate::docx_fidelity::fields::{snapshot_bookmarks, validate_field_structure};
+use crate::docx_fidelity::anchors::snapshot_bookmarks;
+use crate::docx_fidelity::fields::validate_field_structure;
 use crate::docx_fidelity::source::parse_source_paragraph;
 
 pub use crate::docx_fidelity::fingerprint::{
@@ -22,8 +23,8 @@ pub fn validate_review_pairing(xml: &str) -> Result<(), String> {
 }
 
 fn compare_paragraph_anchors(
-    before: &[Vec<crate::docx_fidelity::AnchorMark>],
-    after: &[Vec<crate::docx_fidelity::AnchorMark>],
+    before: &[Vec<crate::docx_fidelity::fingerprint::AnchorMark>],
+    after: &[Vec<crate::docx_fidelity::fingerprint::AnchorMark>],
 ) -> Result<(), String> {
     if before.len() != after.len() {
         return Err(format!(
