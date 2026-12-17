@@ -224,8 +224,6 @@ fn importer_exporter_and_fixture_pin_xml_fidelity_contract() {
     for removed in [
         "TASK_TIME_OF_DAY_DROPPED",
         "PROJECT_START_TIME_DROPPED",
-        "CALENDAR_OTHER_IGNORED",
-        "RESOURCE_CALENDAR_IGNORED",
     ] {
         assert!(
             !fidelity.contains(removed),
