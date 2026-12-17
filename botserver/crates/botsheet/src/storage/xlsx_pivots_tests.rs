@@ -230,13 +230,14 @@ fn a_pivot_definition_round_trips_into_the_model() {
     assert!(report.summary().contains("pivots=1"));
 }
 
-/// The raw pivot parts survive a save byte-identical, even after a cell edit.
+/// The raw pivot parts survive a save byte-identical after an unrelated edit
+/// outside the cache's source range (#4254).
 #[test]
 fn passthrough_parts_survive_a_save_byte_identical() {
     let package = pivot_package("Data");
     let mut sheet = import_spreadsheet_bytes(&package, "pivot.xlsx", "owner").expect("import");
     sheet.worksheets[0].data.insert(
-        "0,0".to_string(),
+        "1,4".to_string(),
         crate::types::CellData {
             value: Some("42".to_string()),
             typed: Some(botsheet_core::engine::value::CellValue::Number(42.0)),

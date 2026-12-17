@@ -346,6 +346,35 @@ pub fn prune_custom_shows(
             last_start = start;
         }
     }
+    // A custom-show list whose shows were all removed is itself removed so the
+    // presentation manifest stays schema-valid and PowerPoint opens cleanly.
+    loop {
+        let Ok(document) = Document::parse(&out) else {
+            break;
+        };
+        let mut ranges = Vec::new();
+        for (index, element) in document.elements.iter().enumerate() {
+            if !element_matches(element, "custShowLst", PRESENTATION_NS) {
+                continue;
+            }
+            let has_show = document
+                .descendants(index)
+                .into_iter()
+                .any(|(_, child)| element_matches(child, "custShow", PRESENTATION_NS));
+            if !has_show {
+                ranges.push((element.start, element.end));
+            }
+        }
+        if ranges.is_empty() {
+            break;
+        }
+        ranges.sort_by(|a, b| b.0.cmp(&a.0));
+        for (start, end) in ranges {
+            if start <= end && end <= out.len() {
+                out.replace_range(start..end, "");
+            }
+        }
+    }
     Ok(out)
 }
 

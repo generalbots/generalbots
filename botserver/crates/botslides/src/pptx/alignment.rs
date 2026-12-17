@@ -13,8 +13,9 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::fingerprint::{model_signature, source_signature};
 use super::model::ModelSlide;
-use super::source::{SourceSlide, SourceTexts};
+use super::source::SourceTexts;
 use crate::ooxml::paragraphs::common_pairs;
 
 /// Which model slide comes from which package slide.
@@ -150,29 +151,36 @@ pub fn align_slides(source: &SourceTexts, model: &[ModelSlide]) -> SlideAlignmen
         .map(|index| model[*index].flat_text())
         .collect();
 
-    // Duplicate visible text cannot prove ownership across a structural edit.
-    if remaining_source.len() != remaining_model.len() {
-        let mut source_counts: HashMap<&str, usize> = HashMap::new();
-        for text in &source_texts {
-            if !text.is_empty() {
-                *source_counts.entry(text.as_str()).or_insert(0) += 1;
-            }
+    // Duplicate visible text cannot prove ownership: identity and a unique
+    // content fingerprint have already had their chance, so any surviving
+    // duplicate would have to be guessed. Empty text counts too — picture-only
+    // slides are otherwise indistinguishable.
+    let mut source_counts: HashMap<&str, usize> = HashMap::new();
+    for text in &source_texts {
+        *source_counts.entry(text.as_str()).or_insert(0) += 1;
+    }
+    let mut model_counts: HashMap<&str, usize> = HashMap::new();
+    for text in &model_texts {
+        *model_counts.entry(text.as_str()).or_insert(0) += 1;
+    }
+    for (model_offset, model_index) in remaining_model.iter().enumerate() {
+        let text = model_texts.get(model_offset).map(String::as_str).unwrap_or("");
+        let source_count = source_counts.get(text).copied().unwrap_or(0);
+        let model_count = model_counts.get(text).copied().unwrap_or(0);
+        if source_count > 0 && (source_count > 1 || model_count > 1) {
+            alignment.ambiguous = true;
+            alignment.ambiguous_slides.push(*model_index);
         }
-        let mut model_counts: HashMap<&str, usize> = HashMap::new();
-        for text in &model_texts {
-            if !text.is_empty() {
-                *model_counts.entry(text.as_str()).or_insert(0) += 1;
-            }
-        }
-        for (model_offset, model_index) in remaining_model.iter().enumerate() {
-            let text = model_texts.get(model_offset).map(String::as_str).unwrap_or("");
-            if source_counts.get(text).copied().unwrap_or(0) > 1
-                || model_counts.get(text).copied().unwrap_or(0) > 1
-            {
-                alignment.ambiguous = true;
-                alignment.ambiguous_slides.push(*model_index);
-            }
-        }
+    }
+    // A structural change over duplicate source text cannot even prove the
+    // survivor from its edited text: refuse instead of dropping the wrong part.
+    let source_has_duplicates = source_counts.values().any(|count| *count > 1);
+    if source_has_duplicates
+        && remaining_source.len() != remaining_model.len()
+        && !remaining_model.is_empty()
+    {
+        alignment.ambiguous = true;
+        alignment.ambiguous_slides.extend(remaining_model.iter().copied());
     }
 
     let source_refs: Vec<&str> = source_texts.iter().map(String::as_str).collect();
@@ -259,125 +267,6 @@ pub fn align_slides(source: &SourceTexts, model: &[ModelSlide]) -> SlideAlignmen
     alignment.ambiguous_slides.sort_unstable();
     alignment.ambiguous_slides.dedup();
     alignment
-}
-
-fn content_signature(parts: &[String]) -> String {
-    parts.join("\u{1f}")
-}
-
-fn source_signature(slide: &SourceSlide) -> String {
-    let mut parts = vec![
-        format!("text:{}", flatten(&slide.texts)),
-        format!(
-            "notes:{}",
-            slide
-                .notes
-                .as_ref()
-                .map(|notes| notes.paragraphs.join("\u{1e}"))
-                .unwrap_or_default()
-        ),
-        format!("pics:{}", slide.pictures),
-    ];
-    for frame in &slide.picture_frames {
-        parts.push(format!(
-            "pf:{:.2},{:.2},{:.2},{:.2}",
-            frame.x, frame.y, frame.width, frame.height
-        ));
-    }
-    for rotation in &slide.picture_rotations {
-        parts.push(format!("pr:{rotation:.2}"));
-    }
-    parts.push(format!("charts:{}", slide.charts));
-    for rotation in &slide.chart_rotations {
-        parts.push(format!("cr:{rotation:.2}"));
-    }
-    for shape in &slide.shapes {
-        let emu = shape
-            .geometry
-            .as_ref()
-            .map(|geometry| format!("{:?}", geometry.emu))
-            .unwrap_or_else(|| "nogeom".to_string());
-        let paragraphs = shape
-            .paragraphs
-            .iter()
-            .map(|paragraph| paragraph.text.trim())
-            .collect::<Vec<_>>()
-            .join("\u{1e}");
-        parts.push(format!(
-            "sp:{emu}:{:.2}:{}:{paragraphs}",
-            shape.rotation,
-            shape.grouped
-        ));
-    }
-    for table in &slide.tables {
-        for row in &table.rows {
-            parts.push(format!(
-                "tr:{}",
-                row.iter()
-                    .map(|cell| cell.text.trim())
-                    .collect::<Vec<_>>()
-                    .join("\u{1e}")
-            ));
-        }
-    }
-    content_signature(&parts)
-}
-
-fn model_signature(slide: &ModelSlide) -> String {
-    let mut parts = vec![
-        format!("text:{}", slide.flat_text()),
-        format!("notes:{}", slide.notes.join("\u{1e}")),
-        format!("pics:{}", slide.pictures),
-    ];
-    for frame in &slide.picture_frames {
-        parts.push(format!(
-            "pf:{:.2},{:.2},{:.2},{:.2}",
-            frame.x, frame.y, frame.width, frame.height
-        ));
-    }
-    for rotation in &slide.picture_rotations {
-        parts.push(format!("pr:{rotation:.2}"));
-    }
-    parts.push(format!("charts:{}", slide.charts));
-    for rotation in &slide.chart_rotations {
-        parts.push(format!("cr:{rotation:.2}"));
-    }
-    for shape in &slide.shapes {
-        let paragraphs = shape
-            .paragraphs
-            .iter()
-            .map(|paragraph| paragraph.trim())
-            .collect::<Vec<_>>()
-            .join("\u{1e}");
-        parts.push(format!(
-            "sp:{:.2},{:.2},{:.2},{:.2}:{:.2}:{}:{}:{}:{}:{}:{paragraphs}",
-            shape.rect.x,
-            shape.rect.y,
-            shape.rect.width,
-            shape.rect.height,
-            shape.rotation,
-            shape.format.bold.map(|v| v as u8).unwrap_or(2),
-            shape.format.italic.map(|v| v as u8).unwrap_or(2),
-            shape.format.size_px.map(|v| format!("{v:.2}")).unwrap_or_default(),
-            shape.format.color.clone().unwrap_or_default(),
-            shape.format.font.clone().unwrap_or_default(),
-        ));
-    }
-    for table in &slide.tables {
-        for row in &table.rows {
-            parts.push(format!(
-                "tr:{}",
-                row.iter()
-                    .map(|cell| cell.trim())
-                    .collect::<Vec<_>>()
-                    .join("\u{1e}")
-            ));
-        }
-    }
-    for rotation in &slide.table_rotations {
-        parts.push(format!("trr:{rotation:.2}"));
-    }
-    content_signature(&parts)
 }
 
 /// Model lines joined the way the slide anchors are compared.

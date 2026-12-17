@@ -40,6 +40,7 @@ use super::graph::{GraphFailure, GraphicGraphs};
 use super::model::ModelSlide;
 use super::notes_create::{apply_notes_creations, notes_master, NewNotes};
 use super::planning::plan_slide;
+use super::shape_plan::align_shapes;
 use super::surgery::{
     apply_slide_changes_tracked, inherited_layout, NewSlide, SlideChanges,
 };
@@ -89,14 +90,21 @@ pub fn preserve_pptx(
             ) else {
                 continue;
             };
-            if model_slide.shapes.len() != baseline_slide.shapes.len()
-                || source_slide.shapes.len() != baseline_slide.shapes.len()
-            {
+            if baseline_slide.shapes.len() != source_slide.shapes.len() {
                 continue;
             }
-            for (index, shape) in model_slide.shapes.iter_mut().enumerate() {
-                let imported = &baseline_slide.shapes[index];
-                let source_shape = &source_slide.shapes[index];
+            let (mapping, _) = align_shapes(&source_slide.shapes, &model_slide.shapes);
+            for (model_shape_index, source_shape_index) in mapping.iter().enumerate() {
+                let Some(source_shape_index) = source_shape_index else {
+                    continue;
+                };
+                let (Some(shape), Some(imported), Some(source_shape)) = (
+                    model_slide.shapes.get_mut(model_shape_index),
+                    baseline_slide.shapes.get(*source_shape_index),
+                    source_slide.shapes.get(*source_shape_index),
+                ) else {
+                    continue;
+                };
                 let authored = source_shape.format.baseline();
                 // A placeholder without its own xfrm inherits rotation from the
                 // layout/master; that completed value is not a local edit and
@@ -227,7 +235,15 @@ pub fn preserve_pptx(
             // The deck-level rewrite itself is the change.
             parts_written += 1;
         }
-        let applied = apply_slide_changes_tracked(&bytes, changes)?;
+        let applied = match apply_slide_changes_tracked(&bytes, changes) {
+            Ok(applied) => applied,
+            Err(error) => {
+                let slide = alignment.removed.first().copied().unwrap_or_default();
+                log::warn!("slides export: slide surgery refused: {error}");
+                report.warn(PptxPatchWarning::SlideDeleteBlocked { slide });
+                return Ok(refused_from(report));
+            }
+        };
         for (model_index, part) in applied.created {
             if let Some(slide) = model.get(model_index) {
                 if !slide.notes.is_empty() {

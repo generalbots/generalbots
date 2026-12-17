@@ -12,7 +12,7 @@ use crate::types::Spreadsheet;
 use super::xlsx_cell_scan::parse_reference;
 use super::xlsx_xml::{is_spreadsheet_ns, plain_attr, XmlScanner};
 
-type ChangedCells = HashSet<(String, u32, u32)>;
+pub(crate) type ChangedCells = HashSet<(String, u32, u32)>;
 
 pub(crate) fn reconcile_pivot_caches(
     entries: &mut [(String, Vec<u8>)],
@@ -47,9 +47,13 @@ fn reconcile_definition(
     let mut scanner = XmlScanner::new(xml);
     let mut root = None;
     let mut source = None;
+    let mut source_type = None;
     while let Some(tag) = scanner.next_tag()? {
         if root.is_none() && !tag.closing && tag.local == "pivotCacheDefinition" {
             root = Some(tag.clone());
+        }
+        if !tag.closing && tag.local == "cacheSource" && is_spreadsheet_ns(tag.ns.as_deref()) {
+            source_type = plain_attr(&tag, "type").map(str::to_string);
         }
         if !tag.closing
             && tag.local == "worksheetSource"
@@ -60,6 +64,12 @@ fn reconcile_definition(
     }
     let Some(root) = root else { return Ok(xml.to_string()); };
     let Some(source) = source else { return Ok(xml.to_string()); };
+    if !source_type
+        .as_deref()
+        .is_some_and(|kind| kind.eq_ignore_ascii_case("worksheet"))
+    {
+        return Ok(xml.to_string());
+    }
     let sheet_name = plain_attr(&source, "sheet");
     let reference = plain_attr(&source, "ref");
     let table_name = plain_attr(&source, "name");
@@ -150,10 +160,14 @@ fn reconcile_definition(
 }
 
 fn parse_range(reference: &str) -> Option<(u32, u32, u32, u32)> {
+    let parse_cell = |text: &str| -> Option<(u32, u32)> {
+        let cell = text.rsplit('!').next()?.trim().replace('$', "");
+        parse_reference(&cell)
+    };
     let mut parts = reference.split(':');
-    let first = parse_reference(parts.next()?.trim())?;
+    let first = parse_cell(parts.next()?.trim())?;
     let second = match parts.next() {
-        Some(text) => parse_reference(text.trim())?,
+        Some(text) => parse_cell(text.trim())?,
         None => first,
     };
     Some((

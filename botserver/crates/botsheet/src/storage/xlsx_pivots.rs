@@ -13,7 +13,9 @@ use botsheet_core::types::{
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
 
-use super::xlsx_pivots_xml::{parse_cache, parse_definition, parse_relationships, CacheInfo};
+use super::xlsx_pivots_xml::{
+    normalize_path, parse_cache, parse_definition, parse_relationships, table_sources, CacheInfo,
+};
 
 /// A definition is small (a few KB); cap the retained copy so a hostile package
 /// cannot inflate the model. Everything above the cap stays in the package.
@@ -39,14 +41,17 @@ pub fn attach_pivots(bytes: &[u8], worksheets: &mut [Worksheet]) {
     };
     for mut pivot in pivots {
         let index = pivot
-            .worksheet_index
-            .filter(|index| *index < worksheets.len())
+            .worksheet_name
+            .as_deref()
+            .and_then(|name| {
+                worksheets
+                    .iter()
+                    .position(|worksheet| worksheet.name == name)
+            })
             .or_else(|| {
-                pivot.worksheet_name.as_deref().and_then(|name| {
-                    worksheets
-                        .iter()
-                        .position(|worksheet| worksheet.name == name)
-                })
+                pivot
+                    .worksheet_index
+                    .filter(|index| *index < worksheets.len())
             });
         let Some(index) = index else {
             log::debug!(
@@ -82,6 +87,7 @@ pub fn extract_pivots(bytes: &[u8]) -> Result<Vec<PivotTable>, String> {
     let sheets = sheet_parts(workbook, &rels_by_id);
     let caches = cache_parts(workbook, &rels_by_id);
     let owners = pivot_owners(&files);
+    let table_ranges = table_sources(&files);
 
     let mut pivots = Vec::new();
     for (path, data) in &files {
@@ -111,6 +117,7 @@ pub fn extract_pivots(bytes: &[u8]) -> Result<Vec<PivotTable>, String> {
             cache_part.is_some(),
             records,
             &sheets,
+            &table_ranges,
         );
         let fields = build_fields(&definition, cache.as_ref());
 
@@ -140,6 +147,7 @@ fn build_source(
     cache_present: bool,
     has_records: bool,
     sheets: &HashMap<String, SheetRef>,
+    table_ranges: &HashMap<String, (String, String)>,
 ) -> PivotSource {
     let mut source = PivotSource {
         cache_id: definition.cache_id,
@@ -155,11 +163,24 @@ fn build_source(
     };
     source.sheet = cache.sheet.clone();
     source.range = cache.range.clone();
+    if (source.sheet.is_none() || source.range.is_none()) && cache.table_name.is_some() {
+        let table = cache
+            .table_name
+            .as_deref()
+            .map(str::to_ascii_lowercase)
+            .and_then(|name| table_ranges.get(&name));
+        if let Some((worksheet_part, range)) = table {
+            if let Some(known) = sheets.get(worksheet_part) {
+                source.sheet.get_or_insert_with(|| known.name.clone());
+                source.range.get_or_insert_with(|| range.clone());
+            }
+        }
+    }
     source.grouped = cache.grouped;
     source.status = if cache.external {
         PivotSourceStatus::External
     } else {
-        match (&cache.sheet, &cache.range) {
+        match (&source.sheet, &source.range) {
             (Some(sheet), Some(_)) if sheets.values().any(|known| known.name == *sheet) => {
                 PivotSourceStatus::Ok
             }
@@ -208,18 +229,22 @@ fn build_fields(
     fields
 }
 
-/// Keeps the definition XML verbatim when it fits the model budget.
+/// Keeps the definition XML verbatim when it fits the model budget. An
+/// oversized definition still leaves a path-only marker so the preserve save
+/// path never mistakes an existing native pivot for a newly created one.
 fn retained_parts(path: &str, data: &[u8]) -> Vec<PivotPart> {
-    if data.len() > MAX_DEFINITION_BYTES {
+    let xml = if data.len() > MAX_DEFINITION_BYTES {
         log::warn!(
             "pivot definition {path} ({} bytes) exceeds the model budget; kept in the package only",
             data.len()
         );
-        return Vec::new();
-    }
+        String::new()
+    } else {
+        String::from_utf8_lossy(data).into_owned()
+    };
     vec![PivotPart {
         path: path.to_string(),
-        xml: String::from_utf8_lossy(data).into_owned(),
+        xml,
     }]
 }
 
@@ -233,7 +258,8 @@ fn cache_has_records(files: &HashMap<String, Vec<u8>>, cache_part: &str) -> bool
         return false;
     };
     parse_relationships(rels).into_iter().any(|relationship| {
-        relationship.kind.ends_with("/pivotCacheRecords")
+        !relationship.external
+            && relationship.kind.ends_with("/pivotCacheRecords")
             && normalize_path("xl/pivotCache", &relationship.target)
                 .map(|part| files.contains_key(&part))
                 .unwrap_or(false)
@@ -294,7 +320,7 @@ fn cache_parts(
         let Some(relationship) = rels.get(&rid) else {
             continue;
         };
-        if relationship.external {
+        if relationship.external || !relationship.kind.ends_with("/pivotCacheDefinition") {
             continue;
         }
         if let Some(part) = normalize_path("xl", &relationship.target) {
@@ -407,37 +433,4 @@ fn cache_entries(workbook: &[u8]) -> Vec<(u32, String)> {
 
 fn local_name(name: &str) -> &str {
     name.rsplit(':').next().unwrap_or(name)
-}
-
-/// Normalizes a package-relative target against a base directory into a zip
-/// entry path (same helper as `chart_read` / `xlsx_external_links`).
-fn normalize_path(base_dir: &str, target: &str) -> Option<String> {
-    let mut parts: Vec<&str> = if let Some(rest) = target.strip_prefix('/') {
-        rest.split('/').filter(|part| !part.is_empty()).collect()
-    } else {
-        base_dir
-            .split('/')
-            .filter(|part| !part.is_empty())
-            .collect()
-    };
-    if target.starts_with('/') {
-        if parts.is_empty() {
-            return None;
-        }
-        return Some(parts.join("/"));
-    }
-    for component in target.split('/') {
-        match component {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            part => parts.push(part),
-        }
-    }
-    if parts.is_empty() {
-        None
-    } else {
-        Some(parts.join("/"))
-    }
 }

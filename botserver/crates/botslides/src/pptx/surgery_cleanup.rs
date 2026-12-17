@@ -45,13 +45,15 @@ pub(super) fn owned_slide_parts(
             continue;
         };
         let xml = String::from_utf8_lossy(&bytes);
-        rels_map.insert(owner.clone(), parse_relationships(&xml, owner));
+        let rels = parse_relationships(&xml, owner)
+            .map_err(|error| format!("{rels_name}: {error}"))?;
+        rels_map.insert(owner.clone(), rels);
     }
 
     let removed_slide_set: HashSet<&str> = removed_slides.iter().map(String::as_str).collect();
     let mut closure: HashSet<String> = HashSet::new();
     let mut queue: VecDeque<String> = VecDeque::new();
-    let mut enqueue = |part: String, closure: &mut HashSet<String>, queue: &mut VecDeque<String>| {
+    let enqueue = |part: String, closure: &mut HashSet<String>, queue: &mut VecDeque<String>| {
         if names.contains(&part) && closure.insert(part.clone()) {
             queue.push_back(part);
         }
@@ -64,36 +66,9 @@ pub(super) fn owned_slide_parts(
         enqueue(rels_part_name(slide), &mut closure, &mut queue);
     }
 
-    // A surviving part pointing at a deleted slide would be orphaned. Refuse
-    // instead of dropping the surviving relationship.
-    for (owner, rels) in &rels_map {
-        if owner.starts_with("ppt/slides/") && closure.contains(owner) {
-            continue;
-        }
-        let owner_is_removed_rels = owner.ends_with(".rels") && closure.contains(owner);
-        if owner_is_removed_rels {
-            continue;
-        }
-        for rel in rels {
-            let Some(target) = &rel.target else {
-                continue;
-            };
-            if !removed_slide_set.contains(target.as_str()) {
-                continue;
-            }
-            if owner == "ppt/presentation.xml" && removed_rids.contains(&rel.id) {
-                continue;
-            }
-            if closure.contains(owner) {
-                continue;
-            }
-            return Err(format!(
-                "slide part {target} is still referenced by {owner} relationship {}",
-                rel.id
-            ));
-        }
-    }
-
+    // Reach every non-shared dependency of the deleted slides. Layouts,
+    // masters, themes, the notes master and other slides are structural stops;
+    // notes pages, comments, charts and media are owned unless shared below.
     let stop_kinds: HashSet<&str> = [
         "slideLayout",
         "slideMaster",
@@ -117,18 +92,12 @@ pub(super) fn owned_slide_parts(
             continue;
         };
         for rel in rels {
-            if rel.external {
-                continue;
-            }
-            if stop_kinds.contains(rel.kind.as_str()) {
+            if rel.external || stop_kinds.contains(rel.kind.as_str()) {
                 continue;
             }
             let Some(target) = &rel.target else {
                 continue;
             };
-            if removed_slide_set.contains(target.as_str()) && !removed_slides.contains(target) {
-                continue;
-            }
             if names.contains(target) && closure.insert(target.clone()) {
                 queue.push_back(target.clone());
             }
@@ -136,10 +105,10 @@ pub(super) fn owned_slide_parts(
     }
 
     // Any candidate referenced by a surviving owner is shared: keep it and its
-    // dependency subtree.
+    // dependency subtree. Deleted slides themselves never prove ownership.
     let mut needed: HashSet<String> = HashSet::new();
     for (owner, rels) in &rels_map {
-        if closure.contains(owner) && !removed_slide_set.contains(owner.as_str()) {
+        if closure.contains(owner) || removed_slide_set.contains(owner.as_str()) {
             continue;
         }
         for rel in rels {
@@ -158,12 +127,23 @@ pub(super) fn owned_slide_parts(
         changed = false;
         let snapshot: Vec<String> = needed.iter().cloned().collect();
         for owner in snapshot {
+            let rels_part = rels_part_name(&owner);
+            if closure.contains(&rels_part)
+                && !removed_slide_set.contains(rels_part.as_str())
+                && needed.insert(rels_part)
+            {
+                changed = true;
+            }
             if let Some(rels) = rels_map.get(&owner) {
                 for rel in rels {
-                    if let Some(target) = &rel.target {
-                        if closure.contains(target) && needed.insert(target.clone()) {
-                            changed = true;
-                        }
+                    let Some(target) = &rel.target else {
+                        continue;
+                    };
+                    if closure.contains(target)
+                        && !removed_slide_set.contains(target.as_str())
+                        && needed.insert(target.clone())
+                    {
+                        changed = true;
                     }
                 }
             }
@@ -171,8 +151,9 @@ pub(super) fn owned_slide_parts(
     }
 
     let mut dropped: Vec<String> = closure
-        .into_iter()
-        .filter(|part| !needed.contains(part))
+        .iter()
+        .filter(|part| !needed.contains(*part))
+        .cloned()
         .collect();
     for slide in removed_slides {
         if !dropped.contains(slide) {
@@ -185,50 +166,66 @@ pub(super) fn owned_slide_parts(
     }
     dropped.sort();
     dropped.dedup();
+    let dropped_set: HashSet<&str> = dropped.iter().map(String::as_str).collect();
+
+    // A kept part pointing at a deleted slide would be an orphan relationship.
+    // Refuse the deletion instead of dropping that surviving relationship.
+    for (owner, rels) in &rels_map {
+        if dropped_set.contains(owner.as_str()) {
+            continue;
+        }
+        for rel in rels {
+            let Some(target) = &rel.target else {
+                continue;
+            };
+            if !removed_slide_set.contains(target.as_str()) {
+                continue;
+            }
+            if owner == "ppt/presentation.xml" && removed_rids.contains(&rel.id) {
+                continue;
+            }
+            return Err(format!(
+                "slide part {target} is still referenced by {owner} relationship {}",
+                rel.id
+            ));
+        }
+    }
     Ok(dropped)
 }
 
-fn parse_relationships(xml: &str, owner: &str) -> Vec<Relationship> {
-    let Ok(document) = Document::parse(xml) else {
-        return Vec::new();
-    };
-    document
-        .elements
-        .iter()
-        .filter(|element| {
-            element_matches(
-                element,
-                "Relationship",
-                crate::ooxml::xml::PACKAGE_REL_NS,
-            )
-        })
-        .map(|element| {
-            let id = attr_unprefixed(element, "Id")
-                .or_else(|| attr_any_local(element, "Id"))
-                .unwrap_or_default()
-                .to_string();
-            let kind = attr_unprefixed(element, "Type")
-                .or_else(|| attr_any_local(element, "Type"))
-                .unwrap_or_default();
-            let kind = kind
-                .trim_end_matches('/')
-                .rsplit('/')
-                .next()
-                .unwrap_or(&kind)
-                .to_string();
-            let external = attr_unprefixed(element, "TargetMode")
-                .is_some_and(|mode| mode.eq_ignore_ascii_case("External"));
-            let target = attr_unprefixed(element, "Target")
-                .or_else(|| attr_any_local(element, "Target"))
-                .map(|target| resolve_part_target(owner, target));
-            Relationship {
-                id,
-                target,
-                kind,
-                external,
-            }
-        })
-        .collect()
+fn parse_relationships(xml: &str, owner: &str) -> Result<Vec<Relationship>, String> {
+    let document = Document::parse(xml)?;
+    let mut out = Vec::new();
+    for element in &document.elements {
+        if !element_matches(element, "Relationship", PACKAGE_REL_NS) {
+            continue;
+        }
+        let id = attr_unprefixed(element, "Id")
+            .or_else(|| attr_any_local(element, "Id"))
+            .unwrap_or_default()
+            .to_string();
+        let kind = attr_unprefixed(element, "Type")
+            .or_else(|| attr_any_local(element, "Type"))
+            .unwrap_or_default();
+        let kind = kind
+            .trim_end_matches('/')
+            .rsplit('/')
+            .next()
+            .unwrap_or(&kind)
+            .to_string();
+        let external = attr_unprefixed(element, "TargetMode")
+            .is_some_and(|mode| mode.eq_ignore_ascii_case("External"));
+        let target = attr_unprefixed(element, "Target")
+            .or_else(|| attr_any_local(element, "Target"))
+            .map(|target| resolve_part_target(owner, target));
+        out.push(Relationship {
+            id,
+            target,
+            kind,
+            external,
+        });
+    }
+    Ok(out)
 }
 
 fn owner_of_rels(name: &str) -> Option<String> {
@@ -247,9 +244,3 @@ pub(super) fn rels_part_name(part: &str) -> String {
         None => format!("_rels/{base}.rels"),
     }
 }
-
-// Keep these namespace constants referenced for readers of control parts.
-const _: &str = OFFICE_REL_NS;
-const _: &str = PACKAGE_REL_NS;
-const _: &str = "";
-const _: fn(&super::super::ooxml::xml::Element) -> Option<&str> = attr_in_ns;

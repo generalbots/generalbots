@@ -9,6 +9,7 @@ use crate::ooxml::{GeometryPx, TextFormat};
 fn source_slide(part: &str, texts: &[&str]) -> SourceSlide {
     SourceSlide {
         part: part.to_string(),
+        source_id: String::new(),
         texts: texts.iter().map(|text| text.to_string()).collect(),
         shapes: Vec::new(),
         tables: Vec::new(),
@@ -17,6 +18,8 @@ fn source_slide(part: &str, texts: &[&str]) -> SourceSlide {
         picture_rotations: Vec::new(),
         charts: 0,
         chart_rotations: Vec::new(),
+        graphic_frames: 0,
+        timing: Default::default(),
         notes: None,
     }
 }
@@ -31,6 +34,7 @@ fn source_of(slides: Vec<SourceSlide>) -> SourceTexts {
 
 fn model_slide(texts: &[&str]) -> ModelSlide {
     ModelSlide {
+        source_id: None,
         shapes: vec![ModelShape {
             paragraphs: texts.iter().map(|text| text.to_string()).collect(),
             rect: GeometryPx {

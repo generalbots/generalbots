@@ -256,6 +256,9 @@ fn max_rel_id(xml: &str) -> u32 {
 fn sheet_part_map(workbook_xml: &str, rels_xml: &str) -> Vec<(String, String)> {
     let mut targets = HashMap::new();
     for relationship in super::xlsx_pivots_xml::parse_relationships(rels_xml.as_bytes()) {
+        if relationship.external || !relationship.kind.ends_with("/worksheet") {
+            continue;
+        }
         if let Some(path) = normalize_path("xl", &relationship.target) {
             targets.insert(relationship.id, path);
         }

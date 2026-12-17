@@ -278,6 +278,7 @@ pub(super) fn model_with(shapes: Vec<ModelShape>, notes: &[&str]) -> ModelSlide 
         })
         .collect();
     ModelSlide {
+        source_id: None,
         shapes,
         tables: Vec::new(),
         pictures: 0,

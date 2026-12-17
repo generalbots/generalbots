@@ -13,7 +13,10 @@
 mod alignment;
 mod chart;
 mod export;
+mod fingerprint;
 mod geometry;
+mod graph;
+mod graph_parts;
 mod import;
 mod master;
 mod merge;
@@ -28,6 +31,7 @@ mod shape_plan;
 mod source;
 mod static_parts;
 mod surgery;
+mod surgery_cleanup;
 mod surgery_parts;
 mod table;
 mod table_plan;
