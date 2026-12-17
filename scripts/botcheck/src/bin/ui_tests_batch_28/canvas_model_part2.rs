@@ -1,4 +1,5 @@
 use serde_json::{json, Map, Value};
+use std::collections::HashSet;
 
 fn type_code(kind: &str) -> Option<u64> {
     match kind {

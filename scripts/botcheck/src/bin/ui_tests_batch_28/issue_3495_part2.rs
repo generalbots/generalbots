@@ -131,9 +131,9 @@ pub(super) fn line_diff(old_text: &str, new_text: &str) -> Vec<DiffOp> {
 }
 
 pub(super) struct DiffStats {
-    added: usize,
-    removed: usize,
-    changed: Vec<usize>,
+    pub(super) added: usize,
+    pub(super) removed: usize,
+    pub(super) changed: Vec<usize>,
 }
 
 pub(super) fn stats(saved: &str, value: &str) -> DiffStats {
