@@ -147,7 +147,7 @@ fn tabs_have_44px_targets_never_overlap_and_scroll_when_needed() {
         "Conversas",
         "Attachments",
         "Compartilhado",
-        "P\u{00fablico}",
+        "P\u{00fa}blico",
     ];
     for viewport in [320.0_f64, 360.0, 390.0] {
         for (locale, labels) in [("en", &en), ("pt-BR", &pt)] {

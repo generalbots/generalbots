@@ -1,3 +1,4 @@
+#[path = "issue_3535/model.rs"]
 mod model;
 use crate::support::read_repo;
 use model::*;
