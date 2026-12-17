@@ -64,6 +64,7 @@ fn issue_3519_camera_and_timeline_contract() -> Result<(), String> {
     let gate_ids: Vec<&str> = gate_alerts.iter().map(|alert| alert.id.as_str()).collect();
     assert_eq!(gate_ids, vec!["a3", "a1"]);
     let gap = gate_alerts[1].timestamp + 5 * 60_000;
+    let gate_timestamp = gate_alerts[0].timestamp;
     assert_eq!(selected_event_index(&gate_alerts, Some(gap)), -1);
     select_camera(&mut state, &mut dom, "cam-2");
     assert!(!dom.timeline_hidden);
@@ -101,7 +102,7 @@ fn issue_3519_camera_and_timeline_contract() -> Result<(), String> {
         &mut state,
         &mut dom,
         Some("cam-2"),
-        Some(gate_alerts[0].timestamp),
+        Some(gate_timestamp),
     );
     let selected = state.selected_time;
     render_timeline(&state, &mut dom);
