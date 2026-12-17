@@ -7,6 +7,7 @@
     overflow: hidden;
     background: var(--bg, var(--id-paper));
     color: var(--text, var(--id-ink));
+    container: store-content / inline-size;
 }
 .gb-store .store-header {
     display: flex;
@@ -381,4 +382,19 @@
 @media (max-width: 520px) {
   .gb-store .store-header { align-items: stretch; }
   .gb-store .store-search { min-width: 0; max-width: none; }
+}
+/* #4450 — the detail sheet stacks inside a narrow app pane, not just a narrow viewport. */
+@container store-content (max-width: 720px) {
+  .store-body:has(.store-detail:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .store-detail {
+    position: static;
+  }
+}
+@container store-content (max-width: 520px) {
+  .gb-store .store-header { align-items: stretch; }
+  .gb-store .store-search { min-width: 0; max-width: none; }
+  .gb-store .store-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+  .gb-store .store-detail-close { width: 44px; height: 44px; }
 }

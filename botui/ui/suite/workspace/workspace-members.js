@@ -29,7 +29,12 @@
     }
 
     function isSmallScreen() {
-        return window.matchMedia && window.matchMedia("(max-width: 768px)").matches;
+        if (window.matchMedia && window.matchMedia("(max-width: 768px)").matches) return true;
+        var app = document.querySelector(".workspace-app");
+        if (!app) return false;
+        if (app.closest && app.closest(".gb-window-narrow")) return true;
+        var width = typeof app.getBoundingClientRect === "function" ? app.getBoundingClientRect().width : app.clientWidth;
+        return !!width && width <= 768;
     }
 
     function setExpanded(parts, expanded, options) {

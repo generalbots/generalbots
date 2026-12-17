@@ -14,6 +14,7 @@
   font-family: var(--id-font-sans);
   font-size: var(--id-text-base);
   line-height: 1.5;
+  container: video-content / inline-size;
 }
 
 [data-gb-app="video"] .header{
@@ -209,6 +210,7 @@
 [data-gb-app="video"] .modal-overlay{
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
+  padding: 12px;
   background: var(--id-overlay-heavy);
   display: flex;
   align-items: center;
@@ -223,10 +225,12 @@
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-card);
-  width: 480px;
-  max-height: 80vh;
+  width: min(480px, calc(100vw - 24px));
+  max-width: 100%;
+  max-height: min(80vh, calc(100dvh - 24px));
   overflow-y: auto;
   box-shadow: var(--id-shadow-float);
+  box-sizing: border-box;
 }
 [data-gb-app="video"] .modal-header{
   display: flex;
@@ -320,6 +324,26 @@
   [data-gb-app="video"] .main-layout{ grid-template-columns: 1fr; }
   [data-gb-app="video"] .cameras-grid{ grid-template-columns: 1fr; }
   [data-gb-app="video"] .stats-grid{ grid-template-columns: 1fr 1fr; }
+}
+/* #4450 — pane-width layout and modal fit inside a phone-width suite window
+   even when the desktop viewport itself is wider than the breakpoint. */
+@container video-content (max-width: 1024px) {
+  [data-gb-app="video"] .main-layout{ grid-template-columns: 1fr; }
+  [data-gb-app="video"] .cameras-grid{ grid-template-columns: 1fr; }
+  [data-gb-app="video"] .stats-grid{ grid-template-columns: 1fr 1fr; }
+}
+@container video-content (max-width: 600px) {
+  [data-gb-app="video"] .header{ flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
+  [data-gb-app="video"] .header-actions{ flex-wrap: wrap; min-width: 0; }
+  [data-gb-app="video"] .stats-grid{ gap: 12px; padding: 12px 16px; }
+  [data-gb-app="video"] .main-layout{ gap: 16px; padding: 0 16px 16px; }
+  [data-gb-app="video"] .section-header, [data-gb-app="video"] .panel-header{ flex-wrap: wrap; gap: 8px; }
+  [data-gb-app="video"] .camera-info{ flex-wrap: wrap; gap: 6px; }
+  [data-gb-app="video"] .modal{ width: min(480px, calc(100cqw - 24px)); }
+  [data-gb-app="video"] .modal-header, [data-gb-app="video"] .modal-footer{ flex-wrap: wrap; gap: 8px; }
+  [data-gb-app="video"] .modal-close{ min-width: 44px; min-height: 44px; }
+  [data-gb-app="video"] .modal-footer .btn{ flex: 1 1 auto; justify-content: center; min-height: 44px; }
+  [data-gb-app="video"] .toast{ left: 12px; right: 12px; bottom: 12px; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-gb-app="video"] *, [data-gb-app="video"] *::before, [data-gb-app="video"] *::after{

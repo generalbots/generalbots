@@ -199,3 +199,21 @@ button.browser-quick-link {
     .browser-go-btn { padding: 5px 10px; }
     .browser-nav-text, .browser-tool-text { display: none; }
 }
+/* #4450 — same compact browser chrome inside a narrow suite window. */
+.gb-window-narrow .browser-tool-text { display: none; }
+.gb-window-narrow .browser-toolbar-right .browser-nav-btn { padding: 0; }
+.gb-window-narrow .browser-nav-text { display: none; }
+.gb-window-narrow .browser-nav-btn { padding: 0; min-width: 36px; min-height: 36px; }
+.gb-window-narrow .browser-url-bar { min-width: 0; }
+.gb-window-narrow .browser-toolbar { flex-wrap: wrap; row-gap: 6px; gap: 4px; padding: 5px 6px; }
+.gb-window-narrow .browser-nav-group { order: 1; gap: 0; }
+.gb-window-narrow .browser-toolbar-right { order: 2; margin-left: auto; gap: 0; }
+.gb-window-narrow .browser-url-bar { order: 3; flex: 1 1 100%; min-width: 0; }
+.gb-window-narrow .browser-url-input { min-width: 0; width: 100%; }
+.gb-window-narrow .browser-go-btn { padding: 5px 10px; min-height: 36px; }
+.gb-window-narrow .browser-tabs-scroll { width: 22px; }
+.gb-window-narrow .browser-findbar,
+.gb-window-narrow .browser-collections-panel { flex-wrap: wrap; }
+.gb-window-narrow .browser-findbar label,
+.gb-window-narrow .browser-findbar input { flex-basis: 100%; }
+.gb-window-narrow .browser-collection-entry { align-items: flex-start; flex-direction: column; }

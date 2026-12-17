@@ -82,7 +82,7 @@
 
 .auto-board {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: .9rem;
   align-content: start;
 }
@@ -239,8 +239,31 @@
 }
 .auto-conversation-jobs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: .9rem;
+}
+/* #4450 — narrow suite windows wrap the header and keep lanes inside the pane. */
+.gb-window-narrow .auto-app {
+  padding: var(--id-space-3);
+  min-width: 0;
+  max-width: 100%;
+}
+.gb-window-narrow .auto-header {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .5rem;
+}
+.gb-window-narrow .auto-title-group,
+.gb-window-narrow .auto-header-actions,
+.gb-window-narrow .auto-section-head {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.gb-window-narrow .auto-lane {
+  max-height: none;
+}
+.gb-window-narrow .auto-lane-body {
+  max-height: 60vh;
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

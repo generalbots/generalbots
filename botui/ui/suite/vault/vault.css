@@ -9,6 +9,7 @@
   margin: 0 auto;
   color: var(--id-text);
   font-family: var(--id-font-sans);
+  container: vault-app / inline-size;
 }
 
 .vault-header {
@@ -242,7 +243,11 @@
   background: var(--id-surface-solid);
   color: var(--id-ink);
   padding: 0;
-  width: min(640px, 94vw);
+  width: min(640px, calc(100vw - 2rem));
+  width: min(640px, calc(100cqw - 2rem));
+  max-width: 100%;
+  max-height: calc(100dvh - 2rem);
+  box-sizing: border-box;
   box-shadow: var(--id-shadow-float);
 }
 .vault-dialog::backdrop { background: var(--id-overlay-heavy); }

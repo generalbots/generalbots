@@ -1,0 +1,30 @@
+/* #4450 — the compact Vault contract keyed to the app pane, not the viewport. */
+@container vault-app (max-width: 1000px) {
+  .vault-main.has-drawer { grid-template-columns: minmax(0, 1fr); }
+  .vault-drawer { max-height: none; }
+  .vault-dialog-grid { grid-template-columns: 1fr; }
+  .vault-llm-fields { grid-template-columns: 1fr; }
+}
+@container vault-app (max-width: 600px) {
+  .vault-app { padding: 12px; gap: 12px; }
+  .vault-header { gap: 12px; }
+  .vault-header-actions { width: 100%; }
+  .vault-btn { min-height: 44px; }
+  .vault-toolbar { gap: 8px; }
+  .vault-field,
+  .vault-search { min-width: 0; flex: 1 1 100%; }
+  .vault-main { gap: 12px; }
+  .vault-main.has-drawer .vault-table-wrap { display: none; }
+  .vault-table { min-width: 640px; }
+  .vault-table-wrap { max-height: none; }
+  .vault-drawer { max-height: calc(100dvh - 220px); }
+  .vault-dialog { width: calc(100% - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; }
+  .vault-dialog-actions { position: sticky; bottom: 0; background: var(--id-surface-solid); padding-top: 8px; flex-wrap: wrap; }
+  .vault-secret-row { flex-wrap: wrap; }
+  .vault-summary { padding: 10px 12px; }
+  .vault-chat-host { margin: 0 12px 12px; }
+  .vault-summary-item { flex: 1 1 calc(50% - 8px); justify-content: center; }
+  .vault-review-panel { padding: 12px; }
+  .vault-review-agenda { grid-template-columns: minmax(0, 1fr); }
+  .vault-review-actions .vault-btn, .vault-review-date { flex: 1 1 100%; }
+}

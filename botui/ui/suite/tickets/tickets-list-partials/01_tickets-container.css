@@ -6,6 +6,7 @@
     height: 100%;
     background: var(--id-paper);
     color: var(--id-ink);
+    container: tickets-content / inline-size;
 }
 
 /* Header */ [data-gb-app="tickets"] .tickets-header{

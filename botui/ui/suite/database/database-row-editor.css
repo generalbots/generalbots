@@ -242,3 +242,36 @@
     height: 32px;
   }
 }
+
+/* #4450 — Database pane contract: stack the schema browser above the table and
+   keep modals/docks inside a phone-width suite window. */
+.db-root { container: db-root / inline-size; }
+.db-chat-dock { width: min(380px, calc(100cqw - 24px)); }
+@container db-root (max-width: 720px) {
+  .db-layout { flex-direction: column; overflow-y: auto; }
+  .db-sidebar {
+    width: 100%;
+    min-width: 0;
+    max-height: 38dvh;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .db-toolbar { align-items: flex-start; }
+  .db-toolbar-right {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding-bottom: 2px;
+  }
+  .db-modal { padding: 12px; box-sizing: border-box; }
+  .db-modal-content {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 32px);
+  }
+  .db-modal-header { flex-wrap: wrap; gap: 8px; }
+  .db-row-edit-body-wrap { padding: 12px; max-height: 66dvh; }
+  .db-diff-explain { width: 44px; height: 44px; }
+  .db-selection-bar, .db-pagination { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+}

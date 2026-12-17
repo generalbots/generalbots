@@ -20,7 +20,7 @@
 .events-title { margin: 0; font-size: var(--id-text-lg); font-weight: 600; }
 .events-subtitle { color: var(--id-muted); font-size: var(--id-text-xs); }
 .events-schema { color: var(--id-accent-text); font-family: var(--id-font-mono); font-size: var(--id-text-xs); }
-.events-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.events-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
 .events-panel {
   background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 3%, transparent));
   border: 1px solid var(--border, var(--id-line));
@@ -184,4 +184,15 @@
   .events-timeline { max-height: 300px; }
   .events-inspector-facts { grid-template-columns: 1fr; }
 }
+/* #4450 — the same compact contract for a narrow suite window. */
+.gb-window-narrow .events-app { padding: 12px 12px 20px; min-width: 0; }
+.gb-window-narrow .events-header { flex-wrap: wrap; align-items: flex-start; }
+.gb-window-narrow .events-stream-toolbar { gap: 8px; }
+.gb-window-narrow .events-filter { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+.gb-window-narrow .events-stream-grid { grid-template-columns: minmax(0, 1fr); }
+.gb-window-narrow .events-event-open { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.gb-window-narrow .events-timeline { max-height: 300px; }
+.gb-window-narrow .events-inspector-facts { grid-template-columns: 1fr; }
+.gb-window-narrow .events-panel { padding: 12px; }
+.gb-window-narrow .events-catalog-list { columns: 1; }
 

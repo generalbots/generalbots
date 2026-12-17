@@ -8,6 +8,7 @@
   gap: var(--id-space-3);
   overflow-y: auto;
   color: var(--id-text);
+  container: mem-app / inline-size;
 }
 
 .mem-header {
@@ -214,13 +215,15 @@
   position: relative;
   margin: 10vh auto;
   width: min(480px, calc(100vw - 2rem));
-  max-height: 80vh;
+  width: min(480px, calc(100cqw - 2rem));
+  max-height: min(80vh, calc(100dvh - 2rem));
   overflow-y: auto;
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-card);
   box-shadow: var(--id-shadow-float);
   padding: 1.1rem 1.2rem;
+  box-sizing: border-box;
 }
 .mem-modal-title { margin: 0 0 .9rem; font-size: var(--id-text-lg); font-weight: 700; color: var(--id-ink); }
 
@@ -276,6 +279,14 @@
 @media (max-width: 720px) {
   .mem-grid { grid-template-columns: 1fr; }
   .mem-header { flex-direction: column; align-items: flex-start; gap: .5rem; }
+}
+/* #4450 — pane-width compact layout for a phone-width Memory window. */
+@container mem-app (max-width: 720px) {
+  .mem-grid { grid-template-columns: 1fr; }
+  .mem-header { flex-direction: column; align-items: flex-start; gap: .5rem; }
+  .mem-app { padding: var(--id-space-3); }
+  .mem-modal-actions { flex-wrap: wrap; }
+  .mem-btn { min-height: 44px; }
 }
 
 /* Memory-local aliases — scoped to the app so they never leak into other windows. */

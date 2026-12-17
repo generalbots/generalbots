@@ -357,6 +357,18 @@
   .gb-photos .photos-review { align-items: flex-end; padding: 0; }
   .gb-photos .photos-review-card { width: 100%; max-height: 92vh; border-radius: var(--id-radius-card); }
 }
+/* #4450 — window-width counterparts for a phone-width suite window. */
+.gb-window-narrow .gb-photos .photos-toolbar { flex-wrap: wrap; padding: var(--id-space-2) var(--id-space-3); }
+.gb-window-narrow .gb-photos .photos-selection-bar { padding: var(--id-space-2) var(--id-space-3); }
+.gb-window-narrow .gb-photos .photos-selection-hint { display: none; }
+.gb-window-narrow .gb-photos .photos-selection-bar button { flex: 1 1 auto; }
+.gb-window-narrow .gb-photos .photos-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); padding: var(--id-space-2); }
+.gb-window-narrow .gb-photos .photos-album-list { grid-template-columns: 1fr; }
+.gb-window-narrow .gb-photos .photos-wallpaper-preview { flex-direction: column; align-items: stretch; }
+.gb-window-narrow .gb-photos .photos-wallpaper-canvas { width: 100%; height: 110px; }
+.gb-window-narrow .gb-photos .photos-lightbox { padding: var(--id-space-3); }
+.gb-window-narrow .gb-photos .photos-lb-desktop { width: 100%; max-width: 960px; height: min(60vh, 560px); }
+.gb-window-narrow .gb-photos .photos-lb-close { min-width: 44px; min-height: 44px; }
 @media (prefers-reduced-motion: reduce) {
   .gb-photos .photo-tile img { transition: none; }
 }
