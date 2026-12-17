@@ -15,9 +15,29 @@
 
 use std::path::{Path, PathBuf};
 
-/// Server-controlled fallback checkout. It is a constant, not request data,
-/// so it is never subject to the client validation below.
-pub const DEFAULT_REPO: &str = "/tmp/git-repo";
+/// Canonical workspace directory key for a project name. Mirrors
+/// `botvibe::vm_lifecycle::VmLifecycle::project_slug` so Source Control opens
+/// the same directory the editor, agent, publish and cleanup paths use
+/// (lowercase ASCII, separators collapsed to one dash, max 32 source chars,
+/// `app` when nothing usable remains).
+pub fn workspace_slug(project: &str) -> String {
+    let mut out = String::new();
+    let mut last_dash = false;
+    for ch in project.trim().chars().take(32) {
+        if ch.is_ascii_alphanumeric() {
+            out.push(ch.to_ascii_lowercase());
+            last_dash = false;
+        } else if (ch == '-' || ch == '_' || ch.is_whitespace()) && !out.is_empty() && !last_dash {
+            out.push('-');
+            last_dash = true;
+        }
+    }
+    if out.is_empty() {
+        "app".to_string()
+    } else {
+        out
+    }
+}
 
 const MAX_NAME_LEN: usize = 128;
 const MAX_PATH_LEN: usize = 4096;
@@ -178,33 +198,29 @@ pub fn ensure_git_path_contained(repo: &str, relative: &str) -> Result<PathBuf, 
 
 /// Resolve the `?repo=` argument to a single workspace checkout.
 ///
-/// Client input is reduced to a validated project id, joined to the
-/// server-controlled workspace root, canonicalized and containment-checked.
-/// Any failure is fail-closed: the request is replayed against the fixed
-/// server-owned `DEFAULT_REPO` instead of the supplied path.
-pub fn resolve_repo(query_repo: Option<&str>) -> String {
+/// Client input is reduced to a validated project name, normalized to the
+/// canonical workspace slug, joined to the server-controlled workspace root,
+/// canonicalized and containment-checked. A missing, invalid, escaping or
+/// non-git workspace is an explicit error — Source Control never falls back
+/// to an unrelated checkout (#4506).
+pub fn resolve_repo(query_repo: Option<&str>) -> Result<String, String> {
     let Some(raw) = query_repo.map(str::trim).filter(|r| !r.is_empty()) else {
-        return DEFAULT_REPO.to_string();
+        return Err("no project repository selected".to_string());
     };
-    let name = match validate_repo_name(raw) {
-        Ok(name) => name,
-        Err(error) => {
-            log::warn!("rejected repo path {raw:?}: {error}");
-            return DEFAULT_REPO.to_string();
-        }
-    };
+    let name = validate_repo_name(raw).map_err(|error| {
+        log::warn!("rejected repo path {raw:?}: {error}");
+        format!("invalid project repository: {error}")
+    })?;
+    let slug = workspace_slug(name);
     let root = vibe_workspace_root();
-    let candidate = match ensure_contained(&root.join(name), &root) {
-        Ok(path) => path,
-        Err(error) => {
-            log::warn!("rejected repo {name:?}: {error}");
-            return DEFAULT_REPO.to_string();
-        }
-    };
+    let candidate = ensure_contained(&root.join(&slug), &root).map_err(|error| {
+        log::warn!("rejected repo {name:?}: {error}");
+        "project repository is unavailable".to_string()
+    })?;
     if !candidate.join(".git").exists() {
-        return DEFAULT_REPO.to_string();
+        return Err(format!("project repository '{slug}' has no git checkout"));
     }
-    candidate.to_string_lossy().into_owned()
+    Ok(candidate.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]

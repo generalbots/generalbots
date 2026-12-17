@@ -53,7 +53,6 @@
         bar.appendChild(selectors);
 
         var cmds = toolbarEl("div", "vibe-shell-tb-group vibe-shell-tb-cmds");
-        var editorPid = S.projectId();
         var mcpLabel = window.gbT ? window.gbT("vibe-mcp-toolbar", "MCP") : "MCP";
         var defs = [
             ["New Project", "New Project", function () { if (window.VibeNewProject) window.VibeNewProject.open(); else if (window.VibeWindows) window.VibeWindows.openNewProject(); }, "vibe-shell-tb-new"],
@@ -77,8 +76,12 @@
             }, null],
             ["Editor", "Editor", function () {
                 if (projectTransitionBlocked()) return;
-                var pid = S.projectId() || editorPid;
-                openSharedApp("editor", pid ? { project: pid } : {});
+                var pid = S.projectId();
+                if (!pid) {
+                    if (typeof flashHint === "function") flashHint(vibeShellT("vibe-run-select-project", "SELECT A PROJECT FIRST"));
+                    return;
+                }
+                openSharedApp("editor", { project: pid });
             }, null],
             ["Canvas", "Canvas", function () { if (window.VibeWindows) window.VibeWindows.openCanvas(); }, null],
             ["Chat", "Chat", function () { if (projectTransitionBlocked()) return; openChat(); }, null],

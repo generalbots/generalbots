@@ -18,6 +18,7 @@
     if (window.VibeShell && typeof window.VibeShell.projectName === "function") {
       var shellName = String(window.VibeShell.projectName() || "").trim();
       if (shellName && shellName !== "vibe") return shellName;
+      if (window.VibeShell.toolbar) return "";
     }
     try {
       return String(sessionStorage.getItem("gb-vibe-project-name") || "").trim();
@@ -31,6 +32,7 @@
     if (window.VibeShell && typeof window.VibeShell.projectId === "function") {
       var shellId = window.VibeShell.projectId();
       if (shellId) return String(shellId);
+      if (window.VibeShell.toolbar) return "";
     }
     try {
       return String(sessionStorage.getItem("gb-vibe-project-id") || "");

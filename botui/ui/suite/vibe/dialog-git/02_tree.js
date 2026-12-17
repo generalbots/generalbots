@@ -52,15 +52,36 @@
 
     function loadTree() {
         var grid = document.getElementById("vibeGitMain");
+        var repo = M.repoName();
+        if (!repo) {
+            if (grid) {
+                grid.innerHTML = '<div class="vibe-empty vibe-git-state-error" role="status" aria-live="polite" data-state="unavailable">' +
+                    D.esc(t("vibe-git-no-project", "Select a project before using Source Control.")) + "</div>";
+            }
+            return;
+        }
         if (grid) grid.innerHTML = '<div class="vibe-empty">Loading tree…</div>';
-        D.api("/api/git/tree?repo=" + encodeURIComponent(M.repoName()) +
+        D.api("/api/git/tree?repo=" + encodeURIComponent(repo) +
             "&path=" + encodeURIComponent(M.state.path))
             .then(function (data) {
+                if (M.repoName() !== repo) return;
+                if (data && (data.error || data.success === false)) {
+                    var reason = data.error || t("vibe-unknown-error", "unknown");
+                    if (grid) {
+                        grid.innerHTML = '<div class="vibe-empty vibe-git-state-error" role="status" aria-live="polite" data-state="error">' +
+                            D.esc(t("vibe-git-tree-load-failed", "Could not load the file tree: {reason}", { reason: reason })) +
+                            "</div>";
+                    }
+                    return;
+                }
                 M.state.tree = (data && data.entries) || [];
                 M.renderTree();
             })
             .catch(function (err) {
-                if (grid) grid.innerHTML = '<div class="vibe-empty">Tree error: ' + D.esc(err) + "</div>";
+                if (M.repoName() !== repo || !grid) return;
+                grid.innerHTML = '<div class="vibe-empty vibe-git-state-error" role="status" aria-live="polite" data-state="error">' +
+                    D.esc(t("vibe-git-tree-load-failed", "Could not load the file tree: {reason}", { reason: err })) +
+                    "</div>";
             });
     }
 
@@ -120,15 +141,24 @@
 
     function loadDiff() {
         var grid = document.getElementById("vibeGitMain");
+        var repo = M.repoName();
         if (!M.state.selected) {
             M.loadTree();
+            return;
+        }
+        if (!repo) {
+            if (grid) {
+                grid.innerHTML = '<div class="vibe-empty vibe-git-state-error" role="status" aria-live="polite" data-state="unavailable">' +
+                    D.esc(t("vibe-git-no-project", "Select a project before using Source Control.")) + "</div>";
+            }
             return;
         }
         M.renderCrumb();
         if (grid) grid.innerHTML = '<div class="vibe-empty">Loading diff…</div>';
         D.api("/api/git/diff/" + encodeURIComponent(M.state.selected) + "?repo=" +
-            encodeURIComponent(M.repoName()))
+            encodeURIComponent(repo))
             .then(function (data) {
+                if (M.repoName() !== repo || !grid) return;
                 var diff = data && data.diff != null ? String(data.diff) : "";
                 if (diff.trim()) {
                     grid.innerHTML = '<div class="vibe-diff"><pre>' +
@@ -140,7 +170,7 @@
                 }
             })
             .catch(function (err) {
-                if (!grid) return;
+                if (M.repoName() !== repo || !grid) return;
                 grid.innerHTML = '<div class="vibe-empty vibe-git-diff-state" data-state="error">' +
                     D.esc(t("vibe-git-diff-request-error", "Could not load the diff: {reason}", { reason: err })) +
                     "</div>";

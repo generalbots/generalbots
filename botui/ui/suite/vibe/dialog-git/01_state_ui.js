@@ -3,13 +3,15 @@
     var M = D.__git = D.__git || {};
     var D = window.VibeDialogs;
     M.state = {
-        files: [],           
-        tree: [],            
+        files: [],
+        tree: [],
         branch: null,
-        path: "",            
-        selected: null,      
+        path: "",
+        selected: null,
         log: [],
-        staged: {},          
+        staged: {},
+        error: "",
+        available: null,
     };
 
     function badgeClass(letter) {
@@ -40,8 +42,12 @@
     }
 
     function repoName() {
-        var name = "vibe";
-        if (typeof currentProject !== "undefined" && currentProject) name = String(currentProject);
+        var hasId = (typeof window.currentProjectId !== "undefined" && window.currentProjectId) ||
+            (typeof currentProjectId !== "undefined" && currentProjectId);
+        var name = typeof currentProject !== "undefined" && currentProject
+            ? String(currentProject)
+            : (typeof window.currentProject !== "undefined" && window.currentProject ? String(window.currentProject) : "");
+        if (!hasId || !name) return "";
         return name;
     }
 
@@ -51,18 +57,23 @@
         var branchSel = D.el("select", "vibe-select vibe-git-branch-sel");
         branchSel.id = "vibeGitBranch";
         branchSel.title = "Current branch";
+        branchSel.disabled = true;
         branchSel.addEventListener("change", function () {
             M.switchBranch(branchSel.value);
         });
 
         var fetchBtn = D.el("button", "vibe-btn", "↻ Fetch");
+        fetchBtn.id = "vibeGitFetchBtn";
         fetchBtn.addEventListener("click", function () { M.refreshAll(); });
 
         var pullBtn = D.el("button", "vibe-btn", "⤓ Pull");
+        pullBtn.id = "vibeGitPullBtn";
+        pullBtn.disabled = true;
         pullBtn.addEventListener("click", M.pullBranch);
 
         var pushBtn = D.el("button", "vibe-btn", "⤒ Push");
         pushBtn.id = "vibeGitPushBtn";
+        pushBtn.disabled = true;
         pushBtn.addEventListener("click", M.pushBranch);
 
         var count = D.el("span", "vibe-status warn", "0");

@@ -177,6 +177,10 @@ vibe-np-runtime-summary = Выбранная среда: { $runtime }
 vibe-np-runtime-summary-plain = Выбранная среда: { $runtime }
 vibe-np-runtime-changed = { $from } недоступна для { $kind }; среда изменена на { $to }. Возврат к { $previous } восстанавливает { $from }.
 vibe-np-runtime-required = Выберите поддерживаемую среду для этого проекта.
+vibe-np-dir-label = Каталог крейта/пакета (необязательно)
+vibe-np-dir-placeholder = например, apps/rust-starter
+vibe-np-start-label = Команда запуска (необязательно)
+vibe-np-start-placeholder = например, cargo run --release
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = Действия проекта
@@ -212,7 +216,7 @@ vibe-run-stage-completed = завершено
 vibe-run-stage-failed = ошибка
 vibe-run-stage-timed-out = время истекло
 vibe-run-stage-skipped = пропущено
-vibe-new-app-runtime = Приложение Node или Python в виртуальной машине для разработки
+vibe-new-app-runtime = Приложение Node, Python или Rust в виртуальной машине для разработки
 vibe-deploy-projects-unavailable = projects unavailable
 vibe-deploy-signin = sign in to list projects
 

@@ -6,17 +6,13 @@
 //! payloads only — absolute paths, traversal, NUL, separators and overlong
 //! names — and never touch the filesystem or require a running server.
 
-use super::{resolve_repo, validate_git_path, validate_ref_name, validate_repo_name, DEFAULT_REPO};
+use super::{resolve_repo, validate_git_path, validate_ref_name, validate_repo_name, workspace_slug};
 
 #[test]
-fn a_missing_repo_falls_back_to_the_default_checkout() {
-    assert_eq!(resolve_repo(None), DEFAULT_REPO);
-}
-
-#[test]
-fn a_blank_repo_falls_back_to_the_default_checkout() {
+fn a_missing_or_blank_repo_is_unavailable_not_a_default_checkout() {
+    assert!(resolve_repo(None).is_err());
     for blank in ["", " ", "   ", "\t", "\n"] {
-        assert_eq!(resolve_repo(Some(blank)), DEFAULT_REPO, "{blank:?}");
+        assert!(resolve_repo(Some(blank)).is_err(), "{blank:?}");
     }
 }
 
@@ -34,9 +30,8 @@ fn absolute_repo_paths_are_rejected_not_used_verbatim() {
         "C:\\repo",
         "\\\\server\\share\\repo",
     ] {
-        assert_eq!(
-            resolve_repo(Some(hostile)),
-            DEFAULT_REPO,
+        assert!(
+            resolve_repo(Some(hostile)).is_err(),
             "{hostile:?} must never be used as a checkout"
         );
         assert!(
@@ -48,7 +43,7 @@ fn absolute_repo_paths_are_rejected_not_used_verbatim() {
 
 #[test]
 fn surrounding_whitespace_does_not_rescue_an_absolute_path() {
-    assert_eq!(resolve_repo(Some("  /tmp/repo  ")), DEFAULT_REPO);
+    assert!(resolve_repo(Some("  /tmp/repo  ")).is_err());
     assert!(validate_repo_name("  /tmp/repo  ").is_err());
 }
 
@@ -66,9 +61,8 @@ fn relative_names_with_separators_or_traversal_are_rejected() {
         "repo/./x",
         "repo//x",
     ] {
-        assert_eq!(
-            resolve_repo(Some(hostile)),
-            DEFAULT_REPO,
+        assert!(
+            resolve_repo(Some(hostile)).is_err(),
             "{hostile:?} must not escape the workspace"
         );
     }
@@ -77,7 +71,7 @@ fn relative_names_with_separators_or_traversal_are_rejected() {
 #[test]
 fn nul_and_control_characters_are_rejected_everywhere() {
     for hostile in ["repo\0name", "repo\nname", "repo\tname", "\0", "a\u{0007}b"] {
-        assert_eq!(resolve_repo(Some(hostile)), DEFAULT_REPO, "{hostile:?}");
+        assert!(resolve_repo(Some(hostile)).is_err(), "{hostile:?}");
         assert!(validate_repo_name(hostile).is_err(), "{hostile:?}");
         assert!(validate_git_path(hostile, false).is_err(), "{hostile:?}");
     }
@@ -86,15 +80,18 @@ fn nul_and_control_characters_are_rejected_everywhere() {
 #[test]
 fn overlong_project_names_are_rejected() {
     let long = "a".repeat(129);
-    assert_eq!(resolve_repo(Some(&long)), DEFAULT_REPO);
+    assert!(resolve_repo(Some(&long)).is_err());
     assert!(validate_repo_name(&long).is_err());
 }
 
 #[test]
-fn valid_project_names_pass_validation() {
+fn valid_project_names_pass_validation_and_share_the_workspace_slug() {
     for name in ["e2e-gh-4404", "my_project", "project.v2", "A-1_b.2", "My Project"] {
         assert_eq!(validate_repo_name(name), Ok(name));
     }
+    assert_eq!(workspace_slug("standard.generalbots.org"), "standardgeneralbotsorg");
+    assert_eq!(workspace_slug("My Project"), "my-project");
+    assert_eq!(workspace_slug("node"), "node");
 }
 
 #[test]
@@ -180,5 +177,5 @@ fn paths_with_parent_segments_are_never_accepted_even_when_normalized() {
     // a parent segment and must never reach git as a pathspec.
     assert!(validate_git_path("/tmp/../etc", false).is_err());
     assert!(validate_git_path("a/../b", false).is_err());
-    assert_eq!(resolve_repo(Some("/tmp/../etc")), DEFAULT_REPO);
+    assert!(resolve_repo(Some("/tmp/../etc")).is_err());
 }

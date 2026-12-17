@@ -177,6 +177,10 @@ vibe-np-runtime-summary = 선택한 런타임: { $runtime }
 vibe-np-runtime-summary-plain = 선택한 런타임: { $runtime }
 vibe-np-runtime-changed = { $from }은(는) { $kind }에서 사용할 수 없습니다. 런타임이 { $to }(으)로 설정되었습니다. { $previous }로 돌아가면 { $from }이(가) 복원됩니다.
 vibe-np-runtime-required = 이 프로젝트에 지원되는 런타임을 선택하세요.
+vibe-np-dir-label = 크레이트/패키지 디렉터리(선택 사항)
+vibe-np-dir-placeholder = 예: apps/rust-starter
+vibe-np-start-label = 시작 명령 재정의(선택 사항)
+vibe-np-start-placeholder = 예: cargo run --release
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = 프로젝트 작업
@@ -212,7 +216,7 @@ vibe-run-stage-completed = 완료됨
 vibe-run-stage-failed = 실패
 vibe-run-stage-timed-out = 시간 초과
 vibe-run-stage-skipped = 건너뜀
-vibe-new-app-runtime = 개발 VM에서 실행하는 Node 또는 Python 앱
+vibe-new-app-runtime = 개발 VM에서 실행하는 Node, Python 또는 Rust 앱
 vibe-deploy-projects-unavailable = projects unavailable
 vibe-deploy-signin = sign in to list projects
 

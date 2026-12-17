@@ -37,7 +37,8 @@
   }
   function byId(id) {
     var root = activeRoot();
-    return root ? root.querySelector("#" + id) : null;
+    if (root && typeof root.querySelector === "function") return root.querySelector("#" + id);
+    return document.getElementById(id);
   }
   function clearReviewView() {
     var before = byId("vibeReviewBefore");
@@ -57,7 +58,8 @@
       return out.replace(pattern, function () { return String(params[name] == null ? "" : params[name]); });
     }, String(text == null ? "" : text));
   }
-  function t(key, fallback, params) {    var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
+  function t(key, fallback, params) {
+    var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
     if (value == null) value = fallback == null ? key : fallback;
     return applyParams(value, params);
   }
@@ -208,7 +210,7 @@
     reviewFile = "";
     clearReviewView();
     reviewFileLabel("");
-    if (!activeRoot()) return;
+    if (!activeRoot() && !document.getElementById("vibeReviewAsk")) return;
     if (!project || !current.projectId()) {
       status(t("vibe-review-select-project", "Select a project to review its changes."), false);
       return;
@@ -218,7 +220,7 @@
     api("/api/git/status?repo=" + repo).then(function (data) {
       if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId ||
           String(current.projectName() || "") !== reviewProjectName) return;
-      if (!data || data.http_status >= 400 || data.success === false) throw new Error((data && data.error) || "status");
+      if (!data || data.error || data.http_status >= 400 || data.success === false) throw new Error((data && data.error) || "status");
       var files = (data && data.files) || [];
       if (!files.length) {
         status(t("vibe-review-clean", "No uncommitted changes in this project."), false);
@@ -238,7 +240,7 @@
       return api("/api/git/diff/" + encodeURIComponent(file) + "?repo=" + repo).then(function (diffData) {
         if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId ||
             String(current.projectName() || "") !== reviewProjectName || current.branchName() !== reviewBranch) return;
-        if (!diffData || diffData.http_status >= 400 || diffData.success === false) throw new Error((diffData && diffData.error) || "diff");
+        if (!diffData || diffData.error || diffData.http_status >= 400 || diffData.success === false) throw new Error((diffData && diffData.error) || "diff");
         var diff = diffData && diffData.diff != null ? String(diffData.diff) : "";
         reviewRows = pairDiff(diff);
         paintReview();
@@ -514,7 +516,7 @@
     }
     clearReviewView();
     reviewFileLabel("");
-    if (!activeRoot()) return;
+    if (!activeRoot() && !document.getElementById("vibeReviewAsk")) return;
     status(t("vibe-review-loading", "Loading changes…"), false);
     reviewProjectTimer = window.setTimeout(function () {
       reviewProjectTimer = null;
@@ -540,6 +542,7 @@
   function init() {
     if (!document.getElementById("vibeRunDock") && !document.getElementById("vibeReviewAsk")) return;
     reviewRoot = newestRunDock();
+    bindReview();
     if (!reviewRoot) return;
     armTick();
   }

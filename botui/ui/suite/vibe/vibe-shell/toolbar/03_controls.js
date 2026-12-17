@@ -91,6 +91,7 @@
 
     var knownProjects = [];
     var projectsInFlight = null;
+    var projectsLoaded = false;
     var branchLoadSequence = 0;
     var projectListSequence = 0;
     var pendingCreatedProject = null;
@@ -116,6 +117,7 @@
 
     function selectionPending() {
         var pid = S.projectId();
+        if (projectsInFlight && !projectsLoaded) return true;
         return !!pid && !!projectIdentityPending &&
             String(projectIdentityPending) === String(pid);
     }
@@ -135,7 +137,16 @@
     }
 
     function projectTransitionBlocked() {
-        if (!S.projectId()) return false;
+        var pid = S.projectId();
+        var loading = !!(projectsInFlight || !projectsLoaded);
+        if (!pid) {
+            if (!loading) return false;
+            var loadingHint = typeof vibeProjectsT === "function"
+                ? vibeProjectsT("vibe-project-transition", "Wait for the selected project to finish loading.")
+                : "Wait for the selected project to finish loading.";
+            if (typeof flashHint === "function") flashHint(loadingHint);
+            return true;
+        }
         if (selectionReady()) return false;
         var hint = typeof vibeProjectsT === "function"
             ? vibeProjectsT("vibe-project-transition", "Wait for the selected project to finish loading.")
@@ -282,6 +293,7 @@
                     // #3457 — never paint a failed discovery as "No projects"
                     // and never drop the known project: keep the existing
                     // options, surface retry (or sign-in) next to the select.
+                    projectsLoaded = true;
                     var known = currentOptionValue(sel);
                     if (!known || known === "Loading…") {
                         sel.innerHTML = "";
@@ -310,6 +322,7 @@
                 }
 
                 clearProjectsStatus();
+                projectsLoaded = true;
                 var projects = (result.projects || []).slice();
                 if (pendingCreatedProject) {
                     var pendingId = projectIdOf(pendingCreatedProject);
@@ -343,18 +356,19 @@
                 });
                 var selectedId = S.projectId();
                 var target = null;
-                var persistSelection = false;
+                var persistSelection = true;
                 if (!selectedId) {
                     var storedId = "";
-                    try { storedId = localStorage.getItem("gb-vibe-project-id") || 
-                                     sessionStorage.getItem("gb-vibe-project-id") || ""; } catch (ignore) { window.gbLogError ? gbLogError(ignore, "loadProjects") : console.error("loadProjects", ignore); }
+                    try {
+                        storedId = sessionStorage.getItem("gb-vibe-project-id") ||
+                            localStorage.getItem("gb-vibe-project-id") || "";
+                    } catch (ignore) { window.gbLogError ? gbLogError(ignore, "loadProjects") : console.error("loadProjects", ignore); }
                     target = knownProjects.find(function (p) {
                         var id = p.project_id != null ? p.project_id : p.id;
                         return storedId && String(id) === String(storedId);
                     }) || knownProjects.find(function (p) {
                         return String(p.status || "").toLowerCase() === "active";
                     }) || knownProjects[0];
-                    persistSelection = true;
                 } else {
                     target = knownProjects.find(function (p) {
                         var id = p.project_id != null ? p.project_id : p.id;
@@ -363,7 +377,6 @@
                     if (!target) {
                         clearStaleSelection();
                         target = knownProjects[0];
-                        persistSelection = true;
                     }
                 }
                 if (target && typeof applyProjectSelection === "function") {
@@ -375,6 +388,7 @@
             }, function () {
                 if (sequence !== projectListSequence) return;
                 projectsInFlight = null;
+                projectsLoaded = true;
                 showProjectsStatus(
                     vibeProjectsT("vibe-projects-load-failed", "Could not load your projects. Nothing was changed."),
                     vibeProjectsT("action-retry", "Retry"),
@@ -398,6 +412,8 @@
             sessionStorage.removeItem("gb-vibe-project-bot-id");
             localStorage.removeItem("gb-vibe-project-kind");
         } catch (e) {   }
+        if (typeof currentProjectId !== "undefined") currentProjectId = null;
+        if (typeof currentProject !== "undefined") currentProject = "";
         if (typeof window.currentProjectId !== "undefined") window.currentProjectId = null;
         if (typeof window.currentProject !== "undefined") window.currentProject = "";
         window.currentProjectKind = "";

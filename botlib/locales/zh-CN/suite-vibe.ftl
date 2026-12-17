@@ -171,6 +171,10 @@ vibe-np-runtime-summary = 已选运行时：{ $runtime }
 vibe-np-runtime-summary-plain = 已选运行时：{ $runtime }
 vibe-np-runtime-changed = { $kind } 不支持 { $from }；运行时已设为 { $to }。返回 { $previous } 将恢复 { $from }。
 vibe-np-runtime-required = 请为此项目选择一个受支持的运行时。
+vibe-np-dir-label = Crate/包目录（可选）
+vibe-np-dir-placeholder = 例如 apps/rust-starter
+vibe-np-start-label = 启动命令覆盖（可选）
+vibe-np-start-placeholder = 例如 cargo run --release
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = 项目操作
@@ -207,7 +211,7 @@ vibe-run-stage-completed = 已完成
 vibe-run-stage-failed = 失败
 vibe-run-stage-timed-out = 已超时
 vibe-run-stage-skipped = 已跳过
-vibe-new-app-runtime = 在开发虚拟机中运行的 Node 或 Python 应用
+vibe-new-app-runtime = 在开发虚拟机中运行的 Node、Python 或 Rust 应用
 vibe-deploy-projects-unavailable = projects unavailable
 vibe-deploy-signin = sign in to list projects
 

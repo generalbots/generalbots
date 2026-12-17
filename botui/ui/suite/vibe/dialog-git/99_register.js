@@ -19,10 +19,9 @@
             body.appendChild(shell);
             M.loadStatus();
             M.loadLog();
-            M.loadTree();
         },
         teardown: function () {
-            M.state = { files: [], tree: [], branch: null, path: "", selected: null, log: [], staged: {} };
+            M.state = { files: [], tree: [], branch: null, path: "", selected: null, log: [], staged: {}, error: "", available: null };
         },
     });
 })(window.VibeDialogs);

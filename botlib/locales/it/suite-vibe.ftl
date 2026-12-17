@@ -177,6 +177,10 @@ vibe-np-runtime-summary = Runtime selezionato: { $runtime }
 vibe-np-runtime-summary-plain = Runtime selezionato: { $runtime }
 vibe-np-runtime-changed = { $from } non è disponibile per { $kind }; runtime impostato su { $to }. Tornando a { $previous } ripristina { $from }.
 vibe-np-runtime-required = Scegli un runtime supportato per questo progetto.
+vibe-np-dir-label = Directory crate/pacchetto (opzionale)
+vibe-np-dir-placeholder = es. apps/rust-starter
+vibe-np-start-label = Comando di avvio (opzionale)
+vibe-np-start-placeholder = es. cargo run --release
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = Azioni del progetto
@@ -212,7 +216,7 @@ vibe-run-stage-completed = completato
 vibe-run-stage-failed = non riuscito
 vibe-run-stage-timed-out = tempo scaduto
 vibe-run-stage-skipped = ignorato
-vibe-new-app-runtime = App Node o Python in una macchina virtuale di sviluppo
+vibe-new-app-runtime = App Node, Python o Rust in una macchina virtuale di sviluppo
 vibe-deploy-projects-unavailable = projects unavailable
 vibe-deploy-signin = sign in to list projects
 

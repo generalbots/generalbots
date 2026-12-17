@@ -171,6 +171,10 @@ vibe-np-runtime-summary = 選択したランタイム: { $runtime }
 vibe-np-runtime-summary-plain = 選択したランタイム: { $runtime }
 vibe-np-runtime-changed = { $from } は { $kind } では利用できません。ランタイムを { $to } に設定しました。{ $previous } に戻ると { $from } が復元されます。
 vibe-np-runtime-required = このプロジェクトでサポートされるランタイムを選択してください。
+vibe-np-dir-label = クレート/パッケージディレクトリ（任意）
+vibe-np-dir-placeholder = 例: apps/rust-starter
+vibe-np-start-label = 起動コマンド（任意）
+vibe-np-start-placeholder = 例: cargo run --release
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = プロジェクトの操作
@@ -207,7 +211,7 @@ vibe-run-stage-completed = 完了
 vibe-run-stage-failed = 失敗
 vibe-run-stage-timed-out = タイムアウト
 vibe-run-stage-skipped = スキップ
-vibe-new-app-runtime = 開発用 VM で動く Node または Python アプリ
+vibe-new-app-runtime = 開発用 VM で動く Node、Python、Rust アプリ
 vibe-deploy-projects-unavailable = projects unavailable
 vibe-deploy-signin = sign in to list projects
 

@@ -2,7 +2,7 @@
     var CHAT_BOOK_DIRECTIVE =
         "@botbook/src/10-configuration-deployment/config-csv.md";
     function openChat() {
-        if (S.projectId() && typeof projectTransitionBlocked === "function" && projectTransitionBlocked()) return;
+        if (typeof projectTransitionBlocked === "function" && projectTransitionBlocked()) return;
         var pid = S.projectId();
         var selected = pid && typeof findKnownProject === "function" ? findKnownProject(pid) : null;
         var name = (selected && selected.name) || S.projectName();
@@ -41,12 +41,17 @@
     }
 
     function openCommit() {
-        if (S.projectId() && typeof projectTransitionBlocked === "function" && projectTransitionBlocked()) return;
+        if (typeof projectTransitionBlocked === "function" && projectTransitionBlocked()) return;
+        var pid = S.projectId();
+        if (!pid) {
+            if (typeof flashHint === "function") flashHint(vibeShellT("vibe-run-select-project", "SELECT A PROJECT FIRST"));
+            return;
+        }
         if (window.VibeDialogs) {
             window.VibeDialogs.open("git", "Source Control");
             return;
         }
-        openSharedApp("editor", {});
+        openSharedApp("editor", { project: pid });
     }
 
     function openPreview() {
