@@ -25,6 +25,9 @@
     var savedGenre = GENRES[storedGenre] ? storedGenre : "ambient";
     var assistant = window.GBJukeboxAssistantBridge || null;
     var playback = null;
+    var disposed = false;
+    var pollTimer = null;
+    var engineController = null;
 
     var state = {
         genre: savedGenre,
@@ -213,13 +216,21 @@
     }
 
     async function checkEngine() {
+        if (disposed) return;
+        if (engineController) {
+            try { engineController.abort(); } catch (error) { /* already aborted */ }
+            engineController = null;
+        }
+        var controller = typeof AbortController === "function" ? new AbortController() : null;
+        engineController = controller;
         var badge = document.getElementById("jukeboxEngine");
         var label = document.getElementById("jukeboxEngineLabel");
         state.engineState = "checking";
         badge.dataset.state = "checking";
         label.textContent = t("jukebox-status-check", "CHECK");
         try {
-            var result = await apiFetch("/api/jukebox/health");
+            var result = await apiFetch("/api/jukebox/health", controller ? { signal: controller.signal } : undefined);
+            if (disposed || engineController !== controller) return;
             state.engineReady = Boolean(result && (result.ready || result.healthy));
             state.engineState = state.engineReady ? "ready" : "unavailable";
             badge.dataset.state = state.engineReady ? "online" : "offline";
@@ -237,6 +248,7 @@
             }
             setControls();
         } catch (error) {
+            if (disposed || engineController !== controller || (error && error.name === "AbortError")) return;
             state.engineState = "unavailable";
             state.engineReady = false;
             state.retryGenre = state.genre;
@@ -246,6 +258,8 @@
                 t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
             showMessage(t("jukebox-engine-unavailable-message", "The music engine is unavailable. Your station is preserved; retry when it is ready."));
             setControls();
+        } finally {
+            if (engineController === controller) engineController = null;
         }
     }
 
@@ -258,7 +272,7 @@
     }
 
     function recheckAssistant() {
-        if (!GENRES[state.highlighted] || !document.getElementById("jukeboxApp")) {
+        if (disposed || !GENRES[state.highlighted] || !document.getElementById("jukeboxApp")) {
             return {
                 allowed: false,
                 message: t("jukebox-chat-unavailable",
@@ -269,7 +283,7 @@
     }
 
     root.addEventListener("keydown", function (event) {
-        if (event.defaultPrevented || event.code !== "Space" || !genreMenu.hidden) return;
+        if (disposed || event.defaultPrevented || event.code !== "Space" || !genreMenu.hidden) return;
         var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : "";
         if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button") return;
         event.preventDefault();
@@ -277,6 +291,7 @@
     });
 
     root.addEventListener("click", function (event) {
+        if (disposed) return;
         var action = event.target.closest ? event.target.closest("[data-queue-action]") : null;
         if (!action || !root.contains(action) || !playback) return;
         event.preventDefault();
@@ -288,14 +303,16 @@
         }
     });
 
-    audio.addEventListener("play", function () { setControls(); renderQueue(); });
-    audio.addEventListener("pause", function () { setControls(); renderQueue(); });
+    audio.addEventListener("play", function () { if (!disposed) { setControls(); renderQueue(); } });
+    audio.addEventListener("pause", function () { if (!disposed) { setControls(); renderQueue(); } });
     audio.addEventListener("timeupdate", function () {
+        if (disposed) return;
         var ratio = audio.duration ? audio.currentTime / audio.duration : 0;
         progress.style.width = (ratio * 100) + "%";
         document.getElementById("jukeboxClock").textContent = HELPERS.formatTime(audio.currentTime);
     });
     audio.addEventListener("ended", function () {
+        if (disposed) return;
         state.current = null;
         progress.style.width = "0";
         document.getElementById("jukeboxClock").textContent = "00:00";
@@ -304,18 +321,39 @@
         else setControls();
     });
 
-    if (window.GBAppLifecycle) {
-        GBAppLifecycle.interval("jukebox", function () {
-            if (!document.getElementById("jukeboxApp")) return;
-            if (playback) playback.pollPending();
-        }, 3500);
-    } else {
-        clearInterval(window.__jukeboxPollTimer);
-        window.__jukeboxPollTimer = setInterval(function () {
-            if (!document.getElementById("jukeboxApp")) { clearInterval(window.__jukeboxPollTimer); return; }
-            if (playback) playback.pollPending();
-        }, 3500);
+    function disposeJukebox() {
+        if (disposed) return;
+        disposed = true;
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        if (engineController) {
+            try { engineController.abort(); } catch (error) { /* already aborted */ }
+            engineController = null;
+        }
+        if (playback && typeof playback.dispose === "function") playback.dispose();
     }
+
+    function bindLifecycle() {
+        if (!window.GBAppLifecycle) return;
+        var key = typeof GBAppLifecycle.instanceId === "function" ? GBAppLifecycle.instanceId(root) : "";
+        if (!key && typeof GBAppLifecycle.hostInstance === "function") key = GBAppLifecycle.hostInstance();
+        if (key && typeof GBAppLifecycle.onDispose === "function") {
+            GBAppLifecycle.onDispose(key, disposeJukebox);
+        } else if (typeof GBAppLifecycle.onCleanup === "function") {
+            GBAppLifecycle.onCleanup("jukebox", disposeJukebox);
+        }
+    }
+
+    function pollTick() {
+        if (disposed) return;
+        if (typeof root.isConnected === "boolean" && !root.isConnected) {
+            disposeJukebox();
+            return;
+        }
+        if (playback) playback.pollPending();
+    }
+
+    clearInterval(window.__jukeboxPollTimer);
+    pollTimer = setInterval(pollTick, 3500);
 
     resizeHostWindow(root);
     applyVolume(loadVolume(), false);
@@ -345,6 +383,8 @@
         closeGenreMenu: closeGenreMenu,
         checkEngine: checkEngine
     }) : null;
+
+    bindLifecycle();
 
     if (window.GBJukeboxStation) {
         window.GBJukeboxStation.create({

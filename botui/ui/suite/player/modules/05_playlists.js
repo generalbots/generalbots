@@ -71,7 +71,10 @@ function plRenderPicker() {
 }
 
 async function plLoadPlaylists() {
+    const owner = PL.owner;
+    if (!plOwnerIsActive(owner)) return;
     const host = plElement("playlist-picker");
+    const signal = owner && owner.controller ? owner.controller.signal : undefined;
     if (host) {
         host.innerHTML = "";
         const loading = document.createElement("p");
@@ -80,7 +83,8 @@ async function plLoadPlaylists() {
         host.appendChild(loading);
     }
     try {
-        const lists = await plArray("/api/player/playlists");
+        const lists = await plArray("/api/player/playlists", signal ? { signal: signal } : undefined);
+        if (!plOwnerIsActive(owner)) return;
         PL.playlists = Array.isArray(lists) ? lists : [];
         if (PL.playlist) {
             const current = PL.playlists.find((item) => item.id === PL.playlist.id);
@@ -88,6 +92,7 @@ async function plLoadPlaylists() {
         }
         plRenderPicker();
     } catch (error) {
+        if (!plOwnerIsActive(owner) || (error && error.name === "AbortError")) return;
         if (host) {
             host.innerHTML = "";
             const failed = document.createElement("p");
@@ -105,8 +110,12 @@ async function plLoadPlaylists() {
 }
 
 async function plOpenPlaylist(playlistId) {
+    const owner = PL.owner;
+    if (!plOwnerIsActive(owner)) return;
+    const signal = owner && owner.controller ? owner.controller.signal : undefined;
     try {
-        const detail = await plJson("/api/player/playlists/" + encodeURIComponent(playlistId));
+        const detail = await plJson("/api/player/playlists/" + encodeURIComponent(playlistId), signal ? { signal: signal } : undefined);
+        if (!plOwnerIsActive(owner)) return;
         PL.playlist = detail;
         PL.queue = Array.isArray(detail.items) ? detail.items.slice() : [];
         PL.queueIndex = PL.current
@@ -116,6 +125,7 @@ async function plOpenPlaylist(playlistId) {
         plRenderQueue();
         plQueueBanner("");
     } catch (error) {
+        if (!plOwnerIsActive(owner) || (error && error.name === "AbortError")) return;
         plQueueBanner(
             plTr("player-playlist-open-failed", "Could not open the playlist: {error}", {
                 error: error && error.message ? error.message : String(error),

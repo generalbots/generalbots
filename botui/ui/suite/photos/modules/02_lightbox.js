@@ -67,7 +67,7 @@
       img.alt = state.name;
       applyPreview();
     } catch (err) {
-      if (request !== previewRequest || !lightbox.isConnected) return;
+      if ((err && err.name === "AbortError") || request !== previewRequest || !lightbox.isConnected) return;
       setStatus(t("photos-load-failed", "This image could not be loaded from Drive."), true);
     }
   }
@@ -85,6 +85,9 @@
       img.removeAttribute("src");
       img.style.objectFit = "";
       img.style.objectPosition = "";
+    }
+    if (window.GBPhotos && typeof window.GBPhotos.releaseTempUrl === "function") {
+      window.GBPhotos.releaseTempUrl();
     }
     state.url = "";
     setStatus("");
@@ -142,7 +145,7 @@
     lightbox.addEventListener("click", function (event) {
       if (event.target === lightbox) close();
     });
-    document.addEventListener("keydown", function (event) {
+    var onKeydown = function (event) {
       if (lightbox.style.display === "none") return;
       if (event.key === "Escape") {
         event.preventDefault();
@@ -156,7 +159,14 @@
         state.fit = "cover";
         applyPreview();
       }
-    });
+    };
+    document.addEventListener("keydown", onKeydown);
+    if (window.GBPhotosMedia && typeof window.GBPhotosMedia.bindDispose === "function") {
+      window.GBPhotosMedia.bindDispose(lightbox, function () {
+        document.removeEventListener("keydown", onKeydown);
+        close();
+      });
+    }
   }
 
   bind();

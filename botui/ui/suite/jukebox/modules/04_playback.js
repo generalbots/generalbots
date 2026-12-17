@@ -194,14 +194,17 @@
       var track = state.queue.shift();
       try {
         if (!await loadTrack(track, token)) return;
+        if (disposed) return;
         generateNext();
         await audio.play();
+        if (disposed) return;
         if (token !== state.token) {
           audio.pause();
           return;
         }
         showMessage("");
       } catch (error) {
+        if (disposed) return;
         if (token !== state.token) {
           setControls();
           return;
@@ -222,11 +225,13 @@
     }
 
     function playNext(forceReady) {
+      if (disposed) return Promise.resolve();
       if (state.advancePromise) return state.advancePromise;
       var run = playNextInternal(!!forceReady);
       state.advancePromise = run;
       return run.finally(function () {
         if (state.advancePromise === run) state.advancePromise = null;
+        if (disposed) return;
         setControls();
         renderQueue();
       });
@@ -251,12 +256,14 @@
     }
 
     async function playNextReady() {
+      if (disposed) return;
       if (!state.queue.length) {
         setControls();
         return;
       }
       state.stationActive = true;
       await playNext(true);
+      if (disposed) return;
       updateGenreDisplay();
     }
 
@@ -266,6 +273,7 @@
     }
 
     async function startStation() {
+      if (disposed) return;
       if (!state.engineReady && !state.current) {
         state.retryGenre = state.genre;
         setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"),
@@ -279,27 +287,31 @@
       if (state.current && audio.src && !audio.ended) {
         if (audio.paused) {
           try { await audio.play(); }
-          catch (error) { showMessage(error.message || "Playback could not start."); }
+          catch (error) { if (!disposed) showMessage(error.message || "Playback could not start."); }
         }
+        if (disposed) return;
         generateNext();
       } else {
         await playNext();
       }
+      if (disposed) return;
       setControls();
       renderQueue();
       updateGenreDisplay();
     }
 
     async function togglePlayback() {
+      if (disposed) return;
       if (!state.stationActive) { await startStation(); return; }
       if (!audio.paused) { audio.pause(); return; }
       if (state.current && audio.src && !audio.ended) {
         try {
           await audio.play();
-          showMessage("");
+          if (!disposed) showMessage("");
         } catch (error) {
-          showMessage(error.message || "Playback could not resume.");
+          if (!disposed) showMessage(error.message || "Playback could not resume.");
         }
+        if (disposed) return;
         setControls();
         return;
       }
@@ -307,6 +319,7 @@
     }
 
     function stopStation() {
+      if (disposed) return;
       state.token += 1;
       state.pending = null;
       state.stationActive = false;
@@ -326,12 +339,12 @@
     }
 
     async function retryStation() {
-      if (state.retrying) return;
+      if (disposed || state.retrying) return;
       state.retrying = true;
       setControls();
       try {
         if (typeof deps.checkEngine === "function") await deps.checkEngine();
-        if (!state.engineReady && !state.current) return;
+        if (disposed || (!state.engineReady && !state.current)) return;
         var genre = state.retryGenre || state.highlighted || state.genre;
         if (!GENRES[genre]) genre = state.genre;
         state.retryGenre = null;
@@ -350,7 +363,7 @@
         await startStation();
       } finally {
         state.retrying = false;
-        setControls();
+        if (!disposed) setControls();
       }
     }
 
@@ -364,6 +377,7 @@
     }
 
     function activateGenre(value) {
+      if (disposed) return;
       if (!GENRES[value]) { closeGenreMenu(true); return; }
       closeGenreMenu(true);
       if (value === state.genre) {
@@ -402,6 +416,18 @@
       setControls();
     }
 
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      state.token += 1;
+      state.stationActive = false;
+      state.pending = null;
+      state.advancePromise = null;
+      inFlight = Object.create(null);
+      abortControllers();
+      clearCurrentAudio();
+    }
+
     return {
       generateNext: generateNext,
       pollPending: pollPending,
@@ -412,7 +438,8 @@
       removeTrack: removeTrack,
       stopStation: stopStation,
       retryStation: retryStation,
-      activateGenre: activateGenre
+      activateGenre: activateGenre,
+      dispose: dispose
     };
   }
 

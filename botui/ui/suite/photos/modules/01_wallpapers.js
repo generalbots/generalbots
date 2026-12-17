@@ -410,12 +410,10 @@
     previewId = storedWallpaper() === "photo" ? "default" : storedWallpaper();
     updatePreview();
     undoVisible(Boolean(readPrevious()));
-
     var crop = document.getElementById("photosWallpaperCrop");
     var fitBtn = document.getElementById("photosWallpaperFit");
     if (crop) crop.addEventListener("click", function () { fit = false; updatePreview(); });
     if (fitBtn) fitBtn.addEventListener("click", function () { fit = true; updatePreview(); });
-
     var apply = document.getElementById("photosWallpaperSet");
     if (apply) {
       apply.addEventListener("click", function () { applyWallpaper(previewId); });
@@ -428,15 +426,18 @@
     var reset = document.getElementById("photosWallpaperReset");
     if (reset) reset.addEventListener("click", function () { applyWallpaper("default"); });
     var undo = document.getElementById("photosWallpaperUndo");
-    if (undo) undo.addEventListener("click", function () {
-      if (undoLast()) undoVisible(false);
-    });
+    if (undo) undo.addEventListener("click", function () { if (undoLast()) undoVisible(false); });
     restorePhoto();
     setStatus(t("photos-wallpaper-selected", "Previewing { $name }.", { name: label(find(previewId)) }));
   }
 
+  function activePhotoUrl() {
+    var photo = readPhoto();
+    return photo && photo.path && photoUrls[photo.path] ? photoUrls[photo.path] : "";
+  }
   window.GBPhotosWallpapers = {
     init: init,
+    activePhotoUrl: activePhotoUrl,
     list: function () { return WALLPAPERS.slice(); },
     current: storedWallpaper,
     preview: preview,

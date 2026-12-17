@@ -13,8 +13,76 @@
   let activeLoads = 0;
   let loadQueue = [];
   const inFlight = new Set();
-  const objectUrls = new Map();  
+  const media = window.GBPhotosMedia ? window.GBPhotosMedia.createStore() : {
+    authHeaders: function () {
+      const headers = { "Content-Type": "application/json" };
+      const security = window.GBSecurity;
+      return security && typeof security.buildAuthHeaders === "function" ? security.buildAuthHeaders(headers) : headers;
+    },
+    makeController: function () { return typeof AbortController === "function" ? new AbortController() : null; },
+    releaseController: function () {},
+    abortAll: function () {},
+    getUrl: function () { return ""; },
+    setUrl: function (key, url) { return url; },
+    revokeUrlFor: function () {},
+    clearUrls: function () {},
+    addTempUrl: function () {},
+    releaseTempUrl: function () {},
+    clearTempUrls: function () {},
+    fetchImageBlob: function (path, name, signal) {
+      const headers = this.authHeaders();
+      return fetch("/api/files/download", {
+        method: "POST", headers: headers, credentials: "same-origin",
+        body: JSON.stringify({ path: path, scope: "user" }), signal: signal || undefined,
+      }).then(function (resp) {
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        return resp.blob();
+      });
+    },
+    urlFor: function (path, name) {
+      return media.fetchImageBlob(path, name).then(function (blob) { return URL.createObjectURL(blob); });
+    },
+  };
   let listingGeneration = 0;
+  let disposed = false;
+
+  function bindGalleryDispose() {
+    const grid = document.getElementById("photosGrid");
+    if (grid && window.GBPhotosMedia && typeof window.GBPhotosMedia.bindDispose === "function") {
+      window.GBPhotosMedia.bindDispose(grid, disposeGallery);
+    }
+  }
+
+  function releaseTempPreview() {
+    const img = document.getElementById("photosLbImg");
+    if (!img) return;
+    const tempUrl = img.dataset.tempUrl;
+    if (!tempUrl) return;
+    media.releaseTempUrl(tempUrl);
+    delete img.dataset.tempUrl;
+    img.removeAttribute("src");
+  }
+
+  function disposeGallery() {
+    if (disposed) return;
+    disposed = true;
+    listingGeneration += 1;
+    teardownObserver();
+    loadQueue = [];
+    inFlight.clear();
+    activeLoads = 0;
+    allImages = [];
+    renderedCount = 0;
+    media.abortAll();
+    media.clearUrls();
+    if (window.GBPhotosLightbox && typeof window.GBPhotosLightbox.close === "function") {
+      window.GBPhotosLightbox.close();
+    }
+    releaseTempPreview();
+    media.clearTempUrls();
+    const img = document.getElementById("photosLbImg");
+    if (img) img.removeAttribute("src");
+  }
 
   function t(key, fallback, params) {
     const raw = window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -24,54 +92,15 @@
     });
   }
 
-  function authHeaders() {
-    const headers = { "Content-Type": "application/json" };
-    const security = window.GBSecurity;
-    return security && typeof security.buildAuthHeaders === "function"
-      ? security.buildAuthHeaders(headers) : headers;
-  }
-
-  function mimeFromName(name) {
-    const n = String(name || "").toLowerCase();
-    if (n.endsWith(".png")) return "image/png";
-    if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return "image/jpeg";
-    if (n.endsWith(".gif")) return "image/gif";
-    if (n.endsWith(".webp")) return "image/webp";
-    if (n.endsWith(".bmp")) return "image/bmp";
-    if (n.endsWith(".svg")) return "image/svg+xml";
-    if (n.endsWith(".avif")) return "image/avif";
-    return "application/octet-stream";
-  }
-
-  function revokeUrlFor(path) {
-    if (objectUrls.has(path)) {
-      try { URL.revokeObjectURL(objectUrls.get(path)); } catch (_) { window.gbLogError ? gbLogError(_, "revokeUrlFor") : console.error("revokeUrlFor", _); }
-      objectUrls.delete(path);
-    }
-  }
-
-  function clearObjectUrls() {
-    objectUrls.forEach(function (u) {
-      try { URL.revokeObjectURL(u); } catch (_) { window.gbLogError ? gbLogError(_, "clearObjectUrls") : console.error("clearObjectUrls", _); }
-    });
-    objectUrls.clear();
-  }
-
-  function base64ToBlob(base64, mime) {
-    const clean = String(base64 || "").replace(/\s/g, "");
-    const binary = atob(clean);
-    const len = binary.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
-    return new Blob([bytes], { type: mime || "application/octet-stream" });
-  }
-
   function load() {
     const grid = document.getElementById("photosGrid");
     if (!grid) return;
+    bindGalleryDispose();
+    disposed = false;
     const generation = ++listingGeneration;
+    media.abortAll();
     teardownObserver();
-    clearObjectUrls();
+    media.clearUrls();
     allImages = [];
     renderedCount = 0;
     loadQueue = [];
@@ -87,16 +116,18 @@
     const count = document.getElementById("photosCount");
     if (count) count.textContent = "";
 
+    const controller = media.makeController();
     fetch("/api/files/list?scope=user&_=" + Date.now(), {
-      headers: authHeaders(),
+      headers: media.authHeaders(),
       credentials: "same-origin",
+      signal: controller ? controller.signal : undefined,
     })
       .then(function (r) {
         if (!r.ok) throw new Error("Drive listing failed (HTTP " + r.status + ")");
         return r.json();
       })
       .then(function (payload) {
-        if (generation !== listingGeneration) return;
+        if (disposed || generation !== listingGeneration) return;
         const items = Array.isArray(payload) ? payload : (payload && (payload.files || payload.items)) || [];
         const images = items.filter(function (f) {
           return f && !f.is_dir && IMG_EXT.test(f.name || f.path || "");
@@ -115,8 +146,11 @@
         renderNextPage(generation);
       })
       .catch(function (err) {
-        if (generation === listingGeneration) renderError(err, generation);
-      });
+        if (!disposed && generation === listingGeneration && !(err && err.name === "AbortError")) {
+          renderError(err, generation);
+        }
+      })
+      .finally(function () { media.releaseController(controller); });
   }
 
   function renderNextPage(generation) {
@@ -215,9 +249,9 @@
   }
 
   function enqueueTile(tile, generation) {
-    if (!tile || tile.dataset.loaded || tile.dataset.loading || tile.dataset.queued) return;
+    if (!tile || tile.isConnected === false || tile.dataset.loaded || tile.dataset.loading || tile.dataset.queued) return;
     generation = generation === undefined ? Number(tile.dataset.gbPhotosGeneration) : generation;
-    if (generation !== listingGeneration) return;
+    if (disposed || generation !== listingGeneration) return;
     tile.dataset.queued = "1";
     loadQueue.push({ tile: tile, generation: generation });
   }
@@ -227,63 +261,46 @@
       const queued = loadQueue.shift();
       const tile = queued && queued.tile;
       const generation = queued && queued.generation;
-      if (generation !== listingGeneration || !tile || tile.dataset.loaded || tile.dataset.loading) continue;
+      if (disposed || generation !== listingGeneration || !tile || tile.isConnected === false ||
+          tile.dataset.gbPhotosGeneration !== String(generation) || tile.dataset.loaded || tile.dataset.loading) continue;
       tile.dataset.queued = "";
       loadTile(tile, generation);
     }
   }
 
-  async function fetchImageBlob(path, name) {
-    const resp = await fetch("/api/files/download", {
-      method: "POST",
-      headers: authHeaders(),
-      credentials: "same-origin",
-      body: JSON.stringify({ path: path, scope: "user" }),
-    });
-    if (!resp.ok) throw new Error("HTTP " + resp.status);
-    const contentType = (resp.headers.get("content-type") || "").toLowerCase();
-    if (contentType.indexOf("application/json") !== -1) {
-      const data = await resp.json();
-      if (!data || !data.content) throw new Error("No image content");
-      const mime = data.mime || data.mime_type || data.content_type || mimeFromName(name || path);
-      return base64ToBlob(data.content, mime);
-    }
-    const blob = await resp.blob();
-    if (blob && blob.type) return blob;
-    return new Blob([blob], { type: mimeFromName(name || path) });
-  }
-
   async function loadTile(tile, generation) {
     const path = tile.getAttribute("data-path") || "";
     const requestKey = String(generation) + "\u0000" + path;
-    if (generation !== listingGeneration || !path || tile.dataset.loaded || tile.dataset.loading || inFlight.has(requestKey)) {
+    if (disposed || generation !== listingGeneration || !path || tile.isConnected === false ||
+        tile.dataset.loaded || tile.dataset.loading || inFlight.has(requestKey)) {
       pumpQueue();
       return;
     }
     inFlight.add(requestKey);
     tile.dataset.loading = "1";
     activeLoads++;
+    const controller = media.makeController();
     try {
       const name = tile.getAttribute("title") || path;
-      const blob = await fetchImageBlob(path, name);
-      if (generation !== listingGeneration || tile.dataset.gbPhotosGeneration !== String(generation)) return;
-      revokeUrlFor(path);
+      const blob = await media.fetchImageBlob(path, name, controller ? controller.signal : undefined);
+      if (disposed || generation !== listingGeneration || tile.dataset.gbPhotosGeneration !== String(generation) || tile.isConnected === false) return;
       const url = URL.createObjectURL(blob);
-      objectUrls.set(path, url);
-      if (tile.isConnected) {
-        tile.innerHTML = "";
-        const img = document.createElement("img");
-        img.loading = "lazy";
-        img.decoding = "async";
-        img.alt = name;
-        img.src = url;
-        tile.appendChild(img);
-        tile.dataset.loaded = "1";
-      } else {
-        revokeUrlFor(path);
+      if (disposed || generation !== listingGeneration || tile.isConnected === false) {
+        URL.revokeObjectURL(url);
+        return;
       }
+      media.setUrl(path, url);
+      tile.innerHTML = "";
+      const img = document.createElement("img");
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.alt = name;
+      img.src = url;
+      tile.appendChild(img);
+      tile.dataset.loaded = "1";
     } catch (err) {
-      if (generation === listingGeneration && tile.isConnected && !tile.dataset.warned) {
+      if (!disposed && generation === listingGeneration && tile.isConnected !== false &&
+          !(err && err.name === "AbortError") && !tile.dataset.warned) {
         tile.dataset.warned = "1";
         const label = tile.getAttribute("title") || path;
         const unavailable = t("photos-preview-unavailable", "{name} — preview unavailable", { name: label });
@@ -293,8 +310,9 @@
       }
     } finally {
       delete tile.dataset.loading;
+      media.releaseController(controller);
       inFlight.delete(requestKey);
-      if (generation === listingGeneration) {
+      if (!disposed && generation === listingGeneration) {
         activeLoads = Math.max(0, activeLoads - 1);
         pumpQueue();
       }
@@ -311,30 +329,35 @@
     const lightbox = document.getElementById("photosLightbox");
     const img = document.getElementById("photosLbImg");
     if (!lightbox || !img) return;
-    const existing = path ? objectUrls.get(path) : null;
+    const generation = listingGeneration;
+    const controller = media.makeController();
     try {
+      const existing = path ? media.getUrl(path) : "";
       if (existing) {
         img.src = existing;
       } else {
-        const blob = await fetchImageBlob(path, name);
+        const blob = await media.fetchImageBlob(path, name, controller ? controller.signal : undefined);
+        if (disposed || generation !== listingGeneration || (tile && tile.isConnected === false)) return;
         const url = URL.createObjectURL(blob);
+        media.addTempUrl(url);
         img.dataset.tempUrl = url;
         img.src = url;
       }
       lightbox.style.display = "flex";
-    } catch (_) {
-      renderError(new Error(t("photos-load-failed", "This image could not be loaded from Drive.")));
+    } catch (err) {
+      if (!disposed && generation === listingGeneration && !(err && err.name === "AbortError")) {
+        renderError(new Error(t("photos-load-failed", "This image could not be loaded from Drive.")));
+      }
+    } finally {
+      media.releaseController(controller);
     }
   }
 
   async function blobUrlFor(path, name) {
-    const key = String(path || "");
-    if (!key) throw new Error("No image path");
-    if (objectUrls.has(key)) return objectUrls.get(key);
-    const blob = await fetchImageBlob(key, name || key);
-    const url = URL.createObjectURL(blob);
-    objectUrls.set(key, url);
-    return url;
+    const generation = listingGeneration;
+    return media.urlFor(path, name, generation, function (value) {
+      return !disposed && value === listingGeneration;
+    });
   }
 
   function renderError(err) {
@@ -366,6 +389,7 @@
   }
 
   function bootPhotos() {
+    bindGalleryDispose();
     if (window.GBPhotosWallpapers && typeof window.GBPhotosWallpapers.init === "function") {
       window.GBPhotosWallpapers.init();
     }
@@ -384,12 +408,7 @@
       close.dataset.gbPhotosInit = "1";
       close.addEventListener("click", function () {
         const lbEl = document.getElementById("photosLightbox");
-        const img = document.getElementById("photosLbImg");
-        if (img && img.dataset.tempUrl) {
-          try { URL.revokeObjectURL(img.dataset.tempUrl); } catch (_) { window.gbLogError ? gbLogError(_, "bootPhotos") : console.error("bootPhotos", _); }
-          delete img.dataset.tempUrl;
-          img.removeAttribute("src");
-        }
+        releaseTempPreview();
         if (lbEl) lbEl.style.display = "none";
       });
     }
@@ -398,12 +417,7 @@
       lb.dataset.gbPhotosInit = "1";
       lb.addEventListener("click", function (e) {
         if (e.target === lb) {
-          const img = document.getElementById("photosLbImg");
-          if (img && img.dataset.tempUrl) {
-            try { URL.revokeObjectURL(img.dataset.tempUrl); } catch (_) { window.gbLogError ? gbLogError(_, "bootPhotos") : console.error("bootPhotos", _); }
-            delete img.dataset.tempUrl;
-            img.removeAttribute("src");
-          }
+          releaseTempPreview();
           lb.style.display = "none";
         }
       });
@@ -420,6 +434,7 @@
   window.GBPhotos = {
     load: load,
     blobUrlFor: blobUrlFor,
+    releaseTempUrl: releaseTempPreview,
     images: function () { return allImages.slice(); },
     rendered: function () { return renderedCount; },
   };

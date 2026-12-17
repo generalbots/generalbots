@@ -4,33 +4,40 @@
    empty/permission/offline/error states. Nothing is invented when a listing
    fails — the region says why it is empty. */
 
-async function plListDir(path) {
+async function plListDir(path, options) {
     const suffix = path ? "&path=" + encodeURIComponent(path) : "";
     const items = await plArray(
         "/api/files/list?scope=" + encodeURIComponent(PL_SCOPE) + suffix + "&_=" + Date.now(),
+        options,
     );
     return Array.isArray(items) ? items : [];
 }
 
-async function plCollectMedia() {
+async function plCollectMedia(owner) {
     const folders = [{ path: "", depth: 0 }];
     const seen = Object.create(null);
     const files = [];
     let cursor = 0;
     let visited = 0;
+    const signal = owner && owner.controller ? owner.controller.signal : undefined;
+    const options = signal ? { signal: signal } : undefined;
+    if (!plOwnerIsActive(owner)) return [];
 
     async function worker() {
         while (cursor < folders.length && visited < PL_MAX_DIRS) {
+            if (!plOwnerIsActive(owner)) return;
             const folder = folders[cursor];
             cursor += 1;
             visited += 1;
             let items;
             try {
-                items = await plListDir(folder.path);
+                items = await plListDir(folder.path, options);
             } catch (error) {
+                if (!plOwnerIsActive(owner)) return;
                 if (folder.depth === 0) throw error;
                 continue;
             }
+            if (!plOwnerIsActive(owner)) return;
             for (let i = 0; i < items.length; i += 1) {
                 const item = items[i] || {};
                 const path = String(item.path || "");
@@ -59,6 +66,7 @@ async function plCollectMedia() {
     }
 
     await Promise.all([worker(), worker(), worker(), worker()]);
+    if (!plOwnerIsActive(owner)) return [];
     files.sort((a, b) => a.name.localeCompare(b.name));
     return files;
 }
@@ -165,7 +173,8 @@ function plRenderLibrary() {
 }
 
 async function plLoadLibrary() {
-    if (PL.loadingLibrary) return;
+    const owner = PL.owner;
+    if (!plOwnerIsActive(owner) || PL.loadingLibrary) return;
     PL.loadingLibrary = true;
     const request = PL.libraryRequest + 1;
     PL.libraryRequest = request;
@@ -184,12 +193,12 @@ async function plLoadLibrary() {
         if (plOffline()) {
             throw Object.assign(new Error("offline"), { code: "offline" });
         }
-        const media = await plCollectMedia();
-        if (request !== PL.libraryRequest) return;
+        const media = await plCollectMedia(owner);
+        if (!plOwnerIsActive(owner) || request !== PL.libraryRequest) return;
         PL.media = media;
         plRenderLibrary();
     } catch (error) {
-        if (request !== PL.libraryRequest) return;
+        if (!plOwnerIsActive(owner) || request !== PL.libraryRequest || (error && error.name === "AbortError")) return;
         plRenderLibraryError(error);
     } finally {
         if (request === PL.libraryRequest) PL.loadingLibrary = false;
@@ -233,13 +242,17 @@ function plRenderLibraryError(error) {
 }
 
 async function plLoadRecent() {
+    const owner = PL.owner;
+    if (!plOwnerIsActive(owner)) return;
     const host = document.getElementById("recent-files");
     if (!host) return;
     host.innerHTML = "";
     host.setAttribute("aria-busy", "true");
+    const signal = owner && owner.controller ? owner.controller.signal : undefined;
     try {
         if (plOffline()) throw Object.assign(new Error("offline"), { code: "offline" });
-        const items = await plArray("/api/files/recent?scope=" + encodeURIComponent(PL_SCOPE));
+        const items = await plArray("/api/files/recent?scope=" + encodeURIComponent(PL_SCOPE), signal ? { signal: signal } : undefined);
+        if (!plOwnerIsActive(owner)) return;
         const seen = Object.create(null);
         const recent = [];
         for (let i = 0; i < items.length && recent.length < PL_RECENT_LIMIT; i += 1) {
@@ -259,6 +272,7 @@ async function plLoadRecent() {
         }
         recent.forEach((entry) => host.appendChild(plRowElement(entry)));
     } catch (error) {
+        if (!plOwnerIsActive(owner) || (error && error.name === "AbortError")) return;
         host.setAttribute("aria-busy", "false");
         const message =
             error && error.status === 401

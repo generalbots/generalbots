@@ -199,7 +199,7 @@
   justify-self: start;
 }
 
-.is-scientific :is(.gb-calc-tab, .gb-calc-tool, .gb-calc-key, .gb-calc-expr):focus-visible {
+.gb-calc :is(.gb-calc-tab, .gb-calc-tool, .gb-calc-key, .gb-calc-expr):focus-visible {
   outline: none;
   box-shadow: var(--id-focus);
 }
