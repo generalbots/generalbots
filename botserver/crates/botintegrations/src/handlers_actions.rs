@@ -45,6 +45,48 @@ fn map_error(error: String) -> ResponseError {
             "Banking feed connections are read-only",
         );
     }
+    if error == crate::wise_statements::ERR_STATEMENT_PERMISSION_MISSING {
+        return static_error(
+            StatusCode::FORBIDDEN,
+            crate::wise_statements::ERR_STATEMENT_PERMISSION_MISSING,
+        );
+    }
+    if error == crate::wise_statements::ERR_STATEMENT_REAUTHORIZATION_REQUIRED {
+        return static_error(
+            StatusCode::FORBIDDEN,
+            crate::wise_statements::ERR_STATEMENT_REAUTHORIZATION_REQUIRED,
+        );
+    }
+    if error == crate::wise_statements::ERR_STATEMENT_ACCESS_UNSUPPORTED {
+        return static_error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            crate::wise_statements::ERR_STATEMENT_ACCESS_UNSUPPORTED,
+        );
+    }
+    if error == crate::wise_statements::ERR_STATEMENT_RESPONSE_PARTIAL {
+        return static_error(
+            StatusCode::BAD_GATEWAY,
+            crate::wise_statements::ERR_STATEMENT_RESPONSE_PARTIAL,
+        );
+    }
+    if error == crate::wise_statements::ERR_STATEMENT_RESPONSE_INVALID {
+        return static_error(
+            StatusCode::BAD_GATEWAY,
+            crate::wise_statements::ERR_STATEMENT_RESPONSE_INVALID,
+        );
+    }
+    if error == crate::wise_statements::ERR_STATEMENT_REQUEST_INVALID {
+        return static_error(
+            StatusCode::BAD_REQUEST,
+            crate::wise_statements::ERR_STATEMENT_REQUEST_INVALID,
+        );
+    }
+    if error == providers::ERR_ACCOUNT_NOT_AUTHORIZED {
+        return static_error(
+            StatusCode::FORBIDDEN,
+            "Account is not authorized by this banking consent",
+        );
+    }
     if error == providers::ERR_VAULT_UNAVAILABLE {
         return static_error(
             StatusCode::SERVICE_UNAVAILABLE,

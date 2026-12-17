@@ -91,6 +91,10 @@ pub fn configure_connection_routes() -> Router<Arc<IntegrationState>> {
             post(crate::banking_wise::sync_statements),
         )
         .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/wise/statements/sync",
+            post(crate::banking_wise::sync_statements),
+        )
+        .route(
             "/api/bots/:bot_id/integration-connections/:connection_id/banking/callback",
             get(banking_handlers::callback),
         )

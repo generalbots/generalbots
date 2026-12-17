@@ -31,9 +31,10 @@ fn provider_ids_and_names_are_unique() {
     // #2049/#2050 — Basecamp (2 advertised actions) and Twitch (3) were
     // registered (+5). #2057 removed Dropbox's *unimplemented* upload action,
     // which never counted here. #4393 moved Wise to the read-only Banking
-    // feed profile, so `wise.transfers.create` is no longer advertised (-1):
-    // 325 - 1 = 324.
-    assert_eq!(catalog.totals.implemented_actions, 324);
+    // feed profile, so `wise.transfers.create` is no longer advertised (-1),
+    // while the read-only `wise.statements.list` action is now implemented
+    // (+1): 325 - 1 + 1 = 325.
+    assert_eq!(catalog.totals.implemented_actions, 325);
     #[cfg(not(feature = "integrations"))]
     assert_eq!(catalog.totals.implemented_actions, 0);
     let mut ids = HashSet::new();

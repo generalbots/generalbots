@@ -1,0 +1,42 @@
+.integrations-app .integrations-wise-statements {
+    display: grid;
+    gap: 10px;
+}
+
+.integrations-app .integrations-wise-statements .integrations-wise-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px;
+}
+
+.integrations-app .integrations-wise-statements select,
+.integrations-app .integrations-wise-statements input[type="date"] {
+    min-height: 44px;
+    min-width: 180px;
+    padding: 8px 10px;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius-sm);
+    color: var(--integrations-text);
+    background: var(--integrations-surface);
+}
+
+.integrations-app .integrations-wise-statements select:focus,
+.integrations-app .integrations-wise-statements input[type="date"]:focus,
+.integrations-app .integrations-wise-statements button:focus-visible {
+    border-color: var(--integrations-focus);
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
+.integrations-app .integrations-wise-statements [data-wise-status] {
+    color: var(--integrations-muted);
+    font-size: var(--text-2xs);
+}
+
+@media (max-width: 640px) {
+    .integrations-app .integrations-wise-statements .integrations-wise-grid {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
