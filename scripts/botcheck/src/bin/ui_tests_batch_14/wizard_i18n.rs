@@ -124,15 +124,15 @@ fn wizard_i18n_contract() {
         );
     }
     checks.check_eq(i18n.locales.len(), LOCALES.len(), "selector lists all supported locales");
-    checks.check_eq(i18n.normalize("pt"), "pt-BR", "short locale codes resolve to full locale");
-    checks.check_eq(i18n.normalize("xx"), "en", "unknown locale falls back to English");
+    checks.check_eq(i18n.normalize("pt"), "pt-BR".to_string(), "short locale codes resolve to full locale");
+    checks.check_eq(i18n.normalize("xx"), "en".to_string(), "unknown locale falls back to English");
     i18n.set_locale("en");
-    checks.check_eq(i18n.t("wizard.next", &[]), "Next", "English key resolves");
+    checks.check_eq(i18n.t("wizard.next", &[]), "Next".to_string(), "English key resolves");
     i18n.set_locale("pt-BR");
-    checks.check_eq(i18n.t("wizard.next", &[]), "Avançar", "Portuguese key resolves");
+    checks.check_eq(i18n.t("wizard.next", &[]), "Avançar".to_string(), "Portuguese key resolves");
     checks.check_eq(
         i18n.t("wizard.foot-step", &[("current", "2"), ("total", "7")]),
-        "Etapa 2 de 7",
+        "Etapa 2 de 7".to_string(),
         "parameters are substituted",
     );
     checks.finish("wizard_i18n");

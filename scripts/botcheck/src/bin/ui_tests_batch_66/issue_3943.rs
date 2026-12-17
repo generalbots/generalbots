@@ -158,12 +158,12 @@ fn kinds_sanitizing_and_typed_hints() -> Result<(), String> {
 #[test]
 fn request_superseding_and_hidden_tabs() -> Result<(), String> {
     let mut api = Api::new();
-    let mut surface = surface(&mut api, "one", fast_limits(), "local", 0.0);
-    let first = pending(surface.request_deferred("first"), "first on one")?;
-    let second = complete(surface.request_text("second", "second text"), "second on one")?;
+    let mut primary = surface(&mut api, "one", fast_limits(), "local", 0.0);
+    let first = pending(primary.request_deferred("first"), "first on one")?;
+    let second = complete(primary.request_text("second", "second text"), "second on one")?;
     check_eq(second.status.as_str(), "ok", "the newer request succeeds")?;
     check_eq(second.value.as_str(), "second text", "the newer value is returned")?;
-    let stale = surface.resolve_text(&first, "first text");
+    let stale = primary.resolve_text(&first, "first text");
     check_eq(stale.status.as_str(), "stale", "the superseded answer is discarded")?;
 
     let mut api = Api::new();
@@ -281,7 +281,7 @@ fn budgets_backoff_and_bounds() -> Result<(), String> {
     check_eq(listed.status.as_str(), "ok", "list output succeeds")?;
     check_eq(
         listed.values.join("|"),
-        "one|b two /b",
+        "one|b two /b".to_string(),
         "list output is validated as typed suggestions",
     )
 }
