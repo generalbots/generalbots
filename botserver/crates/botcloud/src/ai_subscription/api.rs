@@ -39,6 +39,12 @@ impl From<AiSubscriptionError> for AiApiError {
     }
 }
 
+impl From<AiAuthorizationError> for AiApiError {
+    fn from(error: AiAuthorizationError) -> Self {
+        Self(error.into())
+    }
+}
+
 impl IntoResponse for AiApiError {
     fn into_response(self) -> Response {
         let error = self.0;

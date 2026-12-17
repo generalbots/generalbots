@@ -5,6 +5,7 @@ use std::sync::Arc;
 use axum::extract::{Json, Path, State};
 use axum::http::HeaderMap;
 use botsecurity_auth::auth_api::types::AuthenticatedUser;
+use diesel::RunQueryDsl;
 use serde_json::Value;
 
 use crate::banking::public_consent_view;
@@ -30,7 +31,7 @@ pub async fn authorize(
     headers: HeaderMap,
     Json(request): Json<BankingConsentRequest>,
 ) -> Result<Json<Value>, IntegrationError> {
-    banking_consent_flow::authorize(state, user, bot_id, connection_id, headers, request).await
+    banking_consent_flow::authorize(State(state), user, Path((bot_id, connection_id)), headers, Json(request)).await
 }
 
 /// POST /api/bots/:bot_id/integration-connections/:connection_id/banking/renew
@@ -41,7 +42,7 @@ pub async fn renew(
     headers: HeaderMap,
     Json(request): Json<BankingConsentRequest>,
 ) -> Result<Json<Value>, IntegrationError> {
-    banking_consent_flow::renew(state, user, bot_id, connection_id, headers, request).await
+    banking_consent_flow::renew(State(state), user, Path((bot_id, connection_id)), headers, Json(request)).await
 }
 
 /// POST /api/bots/:bot_id/integration-connections/:connection_id/banking/revoke

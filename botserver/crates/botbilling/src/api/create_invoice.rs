@@ -65,7 +65,7 @@ pub async fn create_invoice(
             "Add at least one described line item".to_string(),
         ));
     }
-    for item in &items {
+    for item in items {
         let description = item.description.trim();
         if description.is_empty() {
             return Err((

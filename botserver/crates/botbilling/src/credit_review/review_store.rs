@@ -8,12 +8,22 @@ use diesel::OptionalExtension;
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::payment_posting::PostingError;
 use crate::receipt_core::ReviewError;
 
 #[derive(Debug)]
 pub(crate) enum DecisionError {
     Api(StatusCode, String),
     Diesel(diesel::result::Error),
+}
+
+impl From<PostingError> for DecisionError {
+    fn from(error: PostingError) -> Self {
+        match error {
+            PostingError::Api(status, message) => Self::Api(status, message),
+            PostingError::Diesel(error) => Self::Diesel(error),
+        }
+    }
 }
 
 impl From<diesel::result::Error> for DecisionError {
@@ -136,6 +146,7 @@ pub(crate) fn stored_response(
     )
     .bind::<diesel::sql_types::Uuid, _>(branch_id)
     .bind::<diesel::sql_types::Text, _>(idempotency_key)
+    .get_result(conn)
     .optional()?;
     match row {
         None => Ok(None),

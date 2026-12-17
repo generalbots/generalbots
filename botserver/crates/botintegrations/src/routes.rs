@@ -4,6 +4,8 @@ use axum::routing::{get, post};
 use axum::Router;
 
 use crate::banking_handlers;
+use crate::banking_handlers_events;
+use crate::banking_handlers_import;
 use crate::banking_pluggy_consent;
 use crate::banking_pluggy_handlers;
 use crate::banking_pluggy_sync;

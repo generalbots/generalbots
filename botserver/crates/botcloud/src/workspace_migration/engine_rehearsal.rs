@@ -85,7 +85,7 @@ impl WorkspaceMigrationJob {
             self.complete_step(
                 MigrationStep::RestoreRehearsal,
                 &input_digest,
-                &self.manifest.sha256,
+                restored_manifest_sha,
                 self.manifest.items.len() as u64,
                 Some("restored backup matches sealed manifest".to_string()),
                 now,
@@ -292,7 +292,7 @@ impl WorkspaceMigrationJob {
         self.complete_step(
             MigrationStep::FinalSync,
             &input_digest,
-            &self.manifest.sha256,
+            &input_digest,
             self.manifest.items.len() as u64,
             Some("final sync verified".to_string()),
             now,
@@ -301,7 +301,7 @@ impl WorkspaceMigrationJob {
         self.complete_step(
             MigrationStep::VerifyDestination,
             &input_digest,
-            &self.manifest.sha256,
+            &input_digest,
             self.manifest.items.len() as u64,
             Some("counts, hashes, access, routes and synthetic bot verified".to_string()),
             now,

@@ -195,10 +195,9 @@ pub(crate) async fn create_order(
         prepare_request(&mut conn, branch, &mut req)
             .map_err(|(status, message)| error_response(status, "pos-customer-invalid", message))?
     };
-    let saved = crate::checkout::create_order(headers, req)
+    let Json(saved) = crate::checkout::create_order(headers, req)
         .await
-        .map_err(|error| error.into_response())?
-        .into_inner();
+        .map_err(|error| error.into_response())?;
     existing_matches_intent(&saved, &intent)
         .map_err(|(status, message)| error_response(status, "pos-reference-conflict", message))?;
     let pool = db::pool()

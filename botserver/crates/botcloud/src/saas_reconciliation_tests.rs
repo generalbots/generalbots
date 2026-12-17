@@ -284,7 +284,7 @@ fn interrupted_batches_resume_from_checkpoint_to_the_same_report() {
 
 #[test]
 fn inactive_account_is_quarantined_not_assigned() {
-    let (installation, branches, accounts, rows) = fixture();
+    let (installation, mut branches, mut accounts, rows) = fixture();
     branches[0].active = true;
     accounts[0].active = false;
     let report = plan_reconciliation(

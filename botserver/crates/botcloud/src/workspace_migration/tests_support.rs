@@ -211,7 +211,7 @@ pub(super) fn comparison(
     disposition: Option<ConflictDisposition>,
 ) -> RollbackComparison {
     let revision = job.cutover_revision.clone().expect("cutover revision");
-    let source_records = job
+    let source_records: BTreeMap<_, _> = job
         .manifest
         .items
         .iter()

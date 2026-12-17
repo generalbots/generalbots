@@ -543,7 +543,7 @@ pub fn authorize_provider_action(
         // new statement feed is opt-in and one-way read-only.
         return Ok(None);
     }
-    action_allowed_for_feed(&row.provider_slug, action, true).map_err(|BankingError::ActionNotReadOnly(_)| {
+    action_allowed_for_feed(&row.provider_slug, action, true).map_err(|_| {
         crate::providers::ERR_ACTION_NOT_READ_ONLY.to_string()
     })?;
     let binding = binding_from_scope(scope);

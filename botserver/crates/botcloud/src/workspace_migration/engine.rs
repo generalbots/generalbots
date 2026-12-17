@@ -1,7 +1,7 @@
 //! Recoverable migration job state machine: planning, approvals and checkpoints.
 
 use super::model::*;
-use super::planning::build_review;
+use super::planning_review::build_review;
 use chrono::{DateTime, Utc};
 use std::collections::BTreeMap;
 use uuid::Uuid;

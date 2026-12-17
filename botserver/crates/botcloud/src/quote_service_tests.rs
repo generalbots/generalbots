@@ -92,7 +92,7 @@ fn quote(price: &str, plan: &str, trial_days: u32, unit_minor: i64) -> QuoteSnap
         promotion_code: None,
         terms_version: "terms-1".into(),
         valid_until: now() + chrono::Duration::minutes(30),
-        now,
+        now: now(),
     };
     compute_quote(input).expect("quote")
 }
@@ -137,7 +137,7 @@ fn request<'a>(quote: &QuoteSnapshot, key: &'a str) -> ConfirmQuoteRequest<'a> {
         voucher_remaining_uses: None,
         settlement_profile: None,
         processor_price: None,
-        now,
+        now: now(),
     }
 }
 

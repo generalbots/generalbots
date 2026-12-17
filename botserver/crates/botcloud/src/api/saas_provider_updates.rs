@@ -343,5 +343,3 @@ pub(crate) async fn preview_saas_provider_impact(
         "impact_preview": impact_preview(record, action, &counts),
     })))
 }
-
-/// `POST /api/cloud/admin/saas-providers/{provider_id}/domains`

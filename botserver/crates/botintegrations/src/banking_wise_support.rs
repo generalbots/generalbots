@@ -15,6 +15,7 @@ use crate::state::IntegrationState;
 use crate::wise_statements::{
     WiseStatementError, WiseStatementRow, ERR_STATEMENT_PERMISSION_MISSING,
     ERR_STATEMENT_PROVIDER_UNAVAILABLE, ERR_STATEMENT_REAUTHORIZATION_REQUIRED,
+    ERR_STATEMENT_RESPONSE_INVALID, ERR_STATEMENT_RESPONSE_PARTIAL,
 };
 
 pub(super) fn consent_error_code(error: &BankingError) -> &'static str {

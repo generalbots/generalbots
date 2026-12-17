@@ -84,6 +84,7 @@ fn record_failed(
             }),
         );
     }
+}
 
 fn claim_locks(
     conn: &mut diesel::PgConnection,

@@ -178,7 +178,7 @@ pub fn create_subscription(
         ));
     }
     let mut conn = open_conn(pool)?;
-    conn.build_transaction().run::<_, AiSubscriptionError>(|conn| {
+    conn.build_transaction().run::<_, AiSubscriptionError, _>(|conn| {
         verify_bot_scope(
             conn,
             req.bot_id,
@@ -392,7 +392,7 @@ pub fn set_overage_consent(
     consent: bool,
 ) -> Result<AiSubscription, AiSubscriptionError> {
     let mut conn = open_conn(pool)?;
-    conn.build_transaction().run::<_, AiSubscriptionError>(|conn| {
+    conn.build_transaction().run::<_, AiSubscriptionError, _>(|conn| {
         let existing = load_subscription(conn, subscription_id)?;
         if existing.customer_org_id != customer_org_id {
             return Err(AiAuthorizationError::Forbidden.into());
@@ -433,8 +433,8 @@ pub fn resolve_for_use(
         ));
     }
     let mut conn = open_conn(pool)?;
-    conn.build_transaction().run::<_, AiSubscriptionError>(|conn| {
-        let _: Option<JsonRow> = diesel::sql_query(
+    conn.build_transaction().run::<_, AiSubscriptionError, _>(|conn| {
+        diesel::sql_query(
             "SELECT jsonb_build_object('id', id) AS body FROM ai_subscriptions \
              WHERE id = $1 FOR UPDATE",
         )

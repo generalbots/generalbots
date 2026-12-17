@@ -27,7 +27,7 @@ pub(super) fn session_key(user: &AuthenticatedUser) -> String {
 fn has_connect_permission(user: &AuthenticatedUser, scope: &ConnectionScope) -> bool {
     user.is_admin()
         || user.metadata.get("desktop_local").map(String::as_str) == Some("true")
-        || user.has_bot_permission(&scope.bot_id, Permission::IntegrationsCanConnectSources)
+        || user.has_bot_permission(&scope.bot_id, &Permission::IntegrationsCanConnectSources)
 }
 
 pub(super) fn require_connect_permission(

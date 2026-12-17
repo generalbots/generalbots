@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use crate::banking_core::{mask_account, BankingConsent, ConsentStatus};
 
-use super::normalize_account_type_value;
+use super::{item_list, normalize_account_type_value, truthy_field};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PluggyAccount {

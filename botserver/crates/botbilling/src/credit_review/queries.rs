@@ -104,6 +104,7 @@ pub(crate) fn load_credit_row(
         )
         .bind::<diesel::sql_types::Uuid, _>(credit_id)
         .bind::<diesel::sql_types::Uuid, _>(branch_id)
+        .get_result(conn)
         .optional()
         .map_err(|error| db_err(error, "billing credit review lock credit"))?;
         if found.is_none() {
@@ -114,6 +115,7 @@ pub(crate) fn load_credit_row(
     let row: Option<CreditRow> = diesel::sql_query(sql)
         .bind::<diesel::sql_types::Uuid, _>(credit_id)
         .bind::<diesel::sql_types::Uuid, _>(branch_id)
+        .get_result(conn)
         .optional()
         .map_err(|error| db_err(error, "billing credit review load credit"))?;
     Ok(row)
@@ -131,6 +133,7 @@ pub(crate) fn load_invoice(
         )
         .bind::<diesel::sql_types::Uuid, _>(invoice_id)
         .bind::<diesel::sql_types::Uuid, _>(branch_id)
+        .get_result(conn)
         .optional()
         .map_err(|error| db_err(error, "billing credit review lock invoice"))?;
         if found.is_none() {

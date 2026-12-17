@@ -21,8 +21,8 @@ pub fn usage_visibility(
     key_ownership: KeyOwnership,
 ) -> Result<AiUsageVisibility, AiSubscriptionError> {
     let mut conn = open_conn(pool)?;
-    conn.build_transaction().run::<_, AiSubscriptionError>(|conn| {
-        let _: Option<JsonRow> = diesel::sql_query(
+    conn.build_transaction().run::<_, AiSubscriptionError, _>(|conn| {
+        diesel::sql_query(
             "SELECT jsonb_build_object('id', id) AS body FROM ai_subscriptions \
              WHERE id = $1 FOR UPDATE",
         )
@@ -210,7 +210,7 @@ pub fn provider_usage_summary(
     .bind::<SqlUuid, _>(seller_org_id)
     .bind::<Timestamptz, _>(period_start)
     .bind::<Timestamptz, _>(period_end)
-    .load::<JsonRow>(conn)?;
+    .load::<JsonRow>(&mut conn)?;
     let mut parsed_rows = Vec::with_capacity(rows.len());
     let mut totals: BTreeMap<String, (i64, i64, i64)> = BTreeMap::new();
     for row in rows {

@@ -1,6 +1,7 @@
 //! Fresh database resolution of commercial context (#4225).
 
 use diesel::prelude::*;
+use uuid::Uuid;
 
 use crate::commercial_policy::{authorize_operation, forbidden};
 use crate::commercial_types::*;

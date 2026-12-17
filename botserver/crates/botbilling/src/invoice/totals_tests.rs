@@ -222,13 +222,15 @@ fn a_discount_larger_than_the_subtotal_never_makes_the_total_negative() {
 #[tokio::test]
 async fn partial_refunds_accumulate_without_rewriting_invoice_history() {
     let svc = service();
-    let mut inv = invoice(vec![line_item(1.0, 1000, 1000)]);
+    let mut inv = invoice(vec![line_item(1.0, 800, 800)]);
+    inv.taxes = vec![tax(25.0)];
     svc.recalculate_totals(&mut inv);
+    assert_eq!(inv.total_tax, 200);
     svc.mark_as_paid(&mut inv, PaymentMethod::Card)
         .await
         .expect("paid");
     let original_total = inv.total;
-    let original_tax = inv.tax_rate.clone();
+    let original_tax = inv.taxes[0].clone();
     let original_lines = inv.line_items.clone();
     let original_number = inv.number.clone();
 
@@ -253,7 +255,10 @@ async fn partial_refunds_accumulate_without_rewriting_invoice_history() {
     assert_eq!(inv.status, InvoiceStatus::Refunded);
     assert_eq!(inv.amount_paid, 0);
     assert_eq!(inv.total, original_total);
-    assert_eq!(inv.tax_rate, original_tax);
+    assert_eq!(inv.taxes.len(), 1);
+    assert_eq!(inv.taxes[0].rate, original_tax.rate);
+    assert_eq!(inv.taxes[0].amount, original_tax.amount);
+    assert_eq!(inv.total_tax, original_tax.amount);
     assert!(svc.refund_invoice(&mut inv, Some(1), None).await.is_err());
 }
 

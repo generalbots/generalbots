@@ -5,7 +5,8 @@ use crate::oauth;
 use crate::scope::ConnectionScope;
 use crate::state::IntegrationState;
 
-use super::{BankingAuthorizationRequest, BankingCallbackQuery};
+use crate::banking_store::BankingAuthorizationRequest;
+use super::BankingCallbackQuery;
 
 pub(super) fn scopes_from_token_body(
     body: &Value,

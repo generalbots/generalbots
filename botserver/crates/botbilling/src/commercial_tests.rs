@@ -1,4 +1,5 @@
 use super::*;
+use uuid::Uuid;
 
 fn uuid(n: u128) -> Uuid {
     Uuid::from_u128(n)

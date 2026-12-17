@@ -47,7 +47,7 @@ impl WorkspaceMigrationJob {
         self.complete_step(
             MigrationStep::FreezeSource,
             &input_digest,
-            &self.manifest.sha256,
+            &input_digest,
             0,
             Some("write fence engaged; source frozen".to_string()),
             now,
@@ -139,7 +139,7 @@ impl WorkspaceMigrationJob {
         self.complete_step(
             MigrationStep::SwitchRouting,
             &input_digest,
-            &self.manifest.sha256,
+            &input_digest,
             0,
             Some("single active writer switched to destination".to_string()),
             now,

@@ -119,7 +119,7 @@ pub fn settle_usage(
 ) -> Result<LedgerEntryView, AiSubscriptionError> {
     validate_usage_key(operation_id, metric_component)?;
     let mut conn = open_conn(pool)?;
-    conn.build_transaction().run::<_, AiSubscriptionError>(|conn| {
+    conn.build_transaction().run::<_, AiSubscriptionError, _>(|conn| {
         let record = load_ledger_record(conn, operation_id, metric_component, true)?
             .ok_or(AiSubscriptionError::NotFound)?;
         authorize_ledger_org(&record, authorized_org_id)?;
@@ -235,7 +235,7 @@ pub fn release_usage(
 ) -> Result<LedgerEntryView, AiSubscriptionError> {
     validate_usage_key(operation_id, metric_component)?;
     let mut conn = open_conn(pool)?;
-    conn.build_transaction().run::<_, AiSubscriptionError>(|conn| {
+    conn.build_transaction().run::<_, AiSubscriptionError, _>(|conn| {
         let record = load_ledger_record(conn, operation_id, metric_component, true)?
             .ok_or(AiSubscriptionError::NotFound)?;
         authorize_ledger_org(&record, authorized_org_id)?;

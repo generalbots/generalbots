@@ -180,6 +180,7 @@ pub(crate) async fn confirm(
                     )
                     .bind::<diesel::sql_types::Uuid, _>(branch_id)
                     .bind::<diesel::sql_types::Uuid, _>(payment_uuid)
+                    .get_result(tx)
                     .optional()?;
                     if existing_link.is_some() {
                         return Err(DecisionError::api(

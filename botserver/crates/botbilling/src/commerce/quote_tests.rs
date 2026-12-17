@@ -1,7 +1,8 @@
 use super::*;
 use crate::commerce::offer::{
-    BillingPeriod, FulfillmentMode, PublishedOfferRevision, ResolvedOffer, TrialPolicy,
+    BillingPeriod, FulfillmentMode, PublishedOfferRevision, TrialPolicy,
 };
+use crate::commerce::resolver::ResolvedOffer;
 use bigdecimal::BigDecimal;
 use chrono::{TimeZone, Utc};
 use std::str::FromStr;
@@ -79,7 +80,7 @@ fn input(rev: PublishedOfferRevision, unit_amount_minor: i64) -> QuoteInput {
         promotion_code: None,
         terms_version: "2026-12".into(),
         valid_until: now() + chrono::Duration::minutes(30),
-        now,
+        now: now(),
     }
 }
 

@@ -42,7 +42,7 @@ fn scalar_count(
     binds: &[Uuid],
     days: Option<i32>,
 ) -> Result<i64, String> {
-    let mut query = diesel::sql_query(sql);
+    let mut query = diesel::sql_query(sql).into_boxed::<diesel::pg::Pg>();
     for value in binds {
         query = query.bind::<diesel::sql_types::Uuid, _>(*value);
     }

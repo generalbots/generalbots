@@ -24,6 +24,12 @@ struct TxFailure {
     error: diesel::result::Error,
 }
 
+impl From<diesel::result::Error> for TxFailure {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::at("transaction", error)
+    }
+}
+
 impl TxFailure {
     fn at(step: &'static str, error: diesel::result::Error) -> Self {
         Self { step, error }

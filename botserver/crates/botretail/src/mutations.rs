@@ -302,8 +302,10 @@ pub async fn list_suppliers(
 /// Query shared by the branch-scoped stock and ranking reads.
 #[derive(Debug, Default, Deserialize)]
 pub struct RetailReadQuery {
+    /// Requested branch, checked against the authenticated branch.
     #[serde(default)]
     pub branch_id: Option<String>,
+    /// Reporting period for the product ranking.
     #[serde(default)]
     pub period: Option<String>,
 }

@@ -161,10 +161,11 @@ impl WorkspaceMigrationJob {
         }
         let cutover_revision = self.cutover_revision.clone().unwrap_or_default();
         self.start_step(MigrationStep::RoutingRollback, &cutover_revision, now)?;
+        let result_digest = self.manifest.sha256.clone();
         self.complete_step(
             MigrationStep::RoutingRollback,
             &cutover_revision,
-            &self.manifest.sha256,
+            &result_digest,
             0,
             Some("verified routing rollback before destination writes".to_string()),
             now,
@@ -291,10 +292,11 @@ impl WorkspaceMigrationJob {
             .map(|conflict| conflict.key.clone())
             .collect();
         self.start_step(MigrationStep::DataRollback, &revision, now)?;
+        let result_digest = self.manifest.sha256.clone();
         self.complete_step(
             MigrationStep::DataRollback,
             &revision,
-            &self.manifest.sha256,
+            &result_digest,
             self.manifest.items.len() as u64,
             Some(format!(
                 "observation={} conflicts={} preserved={}",

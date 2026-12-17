@@ -7,6 +7,8 @@
 //!
 //! Additive only: no row is deleted or rewritten during schema preparation.
 
+use diesel::RunQueryDsl;
+
 use crate::error::IntegrationError;
 
 pub fn ensure_feed_schema(conn: &mut diesel::PgConnection) -> Result<(), IntegrationError> {

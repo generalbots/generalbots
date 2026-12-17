@@ -61,7 +61,7 @@ pub(crate) fn load_current_revision(
          WHERE o.id = $1 AND o.status = 'published' \
          ORDER BY r.revision DESC LIMIT 1"
     );
-    let row: JsonRow = diesel::sql_query(&sql)
+    let row: Option<JsonRow> = diesel::sql_query(&sql)
         .bind::<SqlUuid, _>(offer_id)
         .get_result::<JsonRow>(conn)
         .optional()?;
@@ -92,7 +92,7 @@ pub fn publish_offer(
     let currency = normalize_currency(&def.currency)?;
     let timezone = def.reset_timezone.trim();
     let mut conn = open_conn(pool)?;
-    conn.build_transaction().run::<_, AiSubscriptionError>(|conn| {
+    conn.build_transaction().run::<_, AiSubscriptionError, _>(|conn| {
         let existing: Option<ExistingOfferRow> = diesel::sql_query(
             "SELECT id, provider_branch_id, current_revision FROM ai_offers \
              WHERE provider_org_id = $1 AND sku = $2 FOR UPDATE",
@@ -185,7 +185,7 @@ pub fn create_credit_pack(
     req: &CreateCreditPackRequest,
 ) -> Result<AiCreditPack, AiSubscriptionError> {
     let mut conn = open_conn(pool)?;
-    conn.build_transaction().run::<_, AiSubscriptionError>(|conn| {
+    conn.build_transaction().run::<_, AiSubscriptionError, _>(|conn| {
         let offer_currency: Option<String> = diesel::sql_query(
             "SELECT jsonb_build_object('currency', r.currency) AS body \
              FROM ai_offer_revisions r JOIN ai_offers o ON o.id = r.offer_id \
@@ -382,7 +382,7 @@ pub fn create_quote(
         ));
     }
     let mut conn = open_conn(pool)?;
-    conn.build_transaction().run::<_, AiSubscriptionError>(|conn| {
+    conn.build_transaction().run::<_, AiSubscriptionError, _>(|conn| {
         let revision = load_current_revision(conn, req.offer_id)?;
         let total_micros =
             quote_total_micros(req.quantity, revision.retail_price_micros_per_unit)?;

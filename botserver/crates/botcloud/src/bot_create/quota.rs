@@ -91,7 +91,7 @@ pub fn standard_comparison_for(plan_id: &str) -> Option<StandardComparison> {
             amount,
             currency,
             period,
-        } => (*amount, currency.clone(), billing_period_label(*period)),
+        } => (*amount, currency.clone(), billing_period_label(*period).to_string()),
         PlanPrice::Free | PlanPrice::Custom => (0, "usd".to_string(), "monthly".to_string()),
     };
     let bots_limit = shared.limits.bots.value();

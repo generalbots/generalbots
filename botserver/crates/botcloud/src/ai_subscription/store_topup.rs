@@ -127,8 +127,8 @@ pub fn apply_verified_topup(
     validate_topup_payment(payment)?;
     let currency = normalize_currency(&payment.currency)?;
     let mut conn = open_conn(pool)?;
-    conn.build_transaction().run::<_, AiSubscriptionError>(|conn| {
-        let _: Option<JsonRow> = diesel::sql_query(
+    conn.build_transaction().run::<_, AiSubscriptionError, _>(|conn| {
+        diesel::sql_query(
             "SELECT jsonb_build_object('id', id) AS body FROM ai_subscriptions \
              WHERE id = $1 FOR UPDATE",
         )
@@ -329,8 +329,8 @@ pub fn apply_credit_adjustment(
         None => None,
     };
     let mut conn = open_conn(pool)?;
-    conn.build_transaction().run::<_, AiSubscriptionError>(|conn| {
-        let _: Option<JsonRow> = diesel::sql_query(
+    conn.build_transaction().run::<_, AiSubscriptionError, _>(|conn| {
+        diesel::sql_query(
             "SELECT jsonb_build_object('id', id) AS body FROM ai_credit_buckets \
              WHERE id = $1 FOR UPDATE",
         )

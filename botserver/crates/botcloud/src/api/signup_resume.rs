@@ -143,7 +143,7 @@ pub(crate) fn persist_expiry_if_needed(
         .map_err(|e| internal_error("signup reservation release", e))
 }
 
-async fn handle_signup_status(
+pub(crate) async fn handle_signup_status(
     State(service): State<Arc<SaasService>>,
     headers: HeaderMap,
 ) -> Result<Response, (StatusCode, String)> {

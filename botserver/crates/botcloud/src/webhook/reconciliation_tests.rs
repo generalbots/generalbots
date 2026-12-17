@@ -214,7 +214,7 @@ fn effect_ledger_deduplicates_same_payment_and_scopes_identity_by_processor() {
     assert_eq!(ledger.reserve(key_b, &target), EffectDecision::Post);
 
     // A rolled-back transaction can release its reservation for a retry.
-    assert!(ledger.release_uncommitted(&key_a));
+    assert!(ledger.release_uncommitted(key_a.as_ref().expect("payment key")));
     assert_eq!(ledger.reserve(key_a, &target), EffectDecision::Post);
 }
 

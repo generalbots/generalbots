@@ -176,7 +176,7 @@ impl CloudOfferStore {
             {
                 continue;
             }
-            if let CloudOfferStoreError::Validation(_) = self.validate_record_projection(other) {
+            if let Err(CloudOfferStoreError::Validation(_)) = self.validate_record_projection(other) {
                 continue;
             }
             let same_target = other

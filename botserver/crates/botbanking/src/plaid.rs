@@ -10,13 +10,9 @@
 //! removed row is filtered against the selected account grants. Posted rows
 //! supersede their pending_transaction_id reference without duplicating writes.
 
-mod plaid_eligibility;
-mod plaid_import;
-mod plaid_state;
-
-pub use plaid_eligibility::*;
-pub use plaid_import::*;
-pub use plaid_state::*;
+pub use crate::plaid_eligibility::*;
+pub use crate::plaid_import::*;
+pub use crate::plaid_state::*;
 
 use serde_json::Value;
 

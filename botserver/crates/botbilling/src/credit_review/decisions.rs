@@ -262,6 +262,7 @@ pub(crate) async fn resolve_discrepancy(
             )
             .bind::<diesel::sql_types::Uuid, _>(discrepancy_id)
             .bind::<diesel::sql_types::Uuid, _>(branch_id)
+            .get_result(tx)
             .optional()?;
             if locked.is_none() {
                 return Err(DecisionError::api(

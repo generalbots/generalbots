@@ -5,6 +5,7 @@ use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::banking_handlers;
 use crate::error::IntegrationError;
 use crate::request::{parse_bot_id, parse_connection_id, split_request};
 use crate::scope::{resolve_scope, ConnectionScope};

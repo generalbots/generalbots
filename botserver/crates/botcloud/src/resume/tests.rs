@@ -311,7 +311,7 @@ fn stored_queries_and_claims_ignore_inactive_attempts() {
     assert!(store.contains("expires_at > $2"));
     assert!(store.contains("verification_state <> 'verified'"));
     assert!(store.contains("resend_count_in_window < 5"));
-    let api = include_str!("../../api/signup_resume.rs");
+    let api = include_str!("../api/signup_resume.rs");
     assert!(api.contains("claim_resend_slot"));
     assert!(api.contains("directory_identity_owned"));
     assert!(api.contains("parsed_verification() != VerificationState::Verified"));

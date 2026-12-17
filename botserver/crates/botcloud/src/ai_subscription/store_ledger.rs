@@ -230,9 +230,9 @@ pub fn reserve_usage(
         return Err(AiAuthorizationError::Forbidden.into());
     }
     let mut conn = open_conn(pool)?;
-    conn.build_transaction().run::<_, AiSubscriptionError>(|conn| {
+    conn.build_transaction().run::<_, AiSubscriptionError, _>(|conn| {
         // Serialize all reservations for one subscription across replicas.
-        let _: Option<JsonRow> = diesel::sql_query(
+        diesel::sql_query(
             "SELECT jsonb_build_object('id', id) AS body FROM ai_subscriptions \
              WHERE id = $1 FOR UPDATE",
         )

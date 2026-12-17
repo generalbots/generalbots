@@ -970,7 +970,7 @@ pub fn verify_selection_token(
             "The storefront selection token is malformed.",
         )
     })?;
-    if id_part != selection_id.simple() {
+    if id_part != selection_id.simple().encode_lower(&mut Uuid::encode_buffer()) {
         return Err(err(
             StorefrontErrorCode::InvalidContext,
             "The storefront selection token is malformed.",

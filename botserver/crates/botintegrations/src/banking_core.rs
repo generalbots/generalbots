@@ -374,17 +374,17 @@ impl BankingConsent {
 
     /// Activates a newly authorized grant. Persisted provider secrets stay in
     /// Vault; this record only holds minimum metadata.
-    pub fn activate(&mut self, now: i64, grant: ConsentGrant) -> Result<(), BankingError> {
+    pub fn activate(&mut self, now: i64, mut grant: ConsentGrant) -> Result<(), BankingError> {
         validate_read_only_scopes(&grant.scopes)?;
-        let selected = clean_accounts(grant.accounts)?;
-        self.institution_id = grant.institution_id.map(|value| value.trim().to_string());
-        self.institution_name = grant.institution_name.map(|value| value.trim().to_string());
+        let selected = clean_accounts(std::mem::take(&mut grant.accounts))?;
         apply_provider_refs(
             &mut self.provider_item_id,
             &mut self.provider_connector_id,
             &mut self.provider_consent_id,
             &grant,
         );
+        self.institution_id = grant.institution_id.map(|value| value.trim().to_string());
+        self.institution_name = grant.institution_name.map(|value| value.trim().to_string());
         self.allowed_accounts = selected;
         self.granted_scopes = grant.scopes;
         self.expires_at = grant.expires_at;
@@ -403,12 +403,12 @@ impl BankingConsent {
     /// Renewal/reauthorization: the selected account set may only shrink or
     /// stay the same, never silently expand. A revoked consent needs a fresh
     /// grant instead of renewal.
-    pub fn reauthorize(&mut self, now: i64, grant: ConsentGrant) -> Result<(), BankingError> {
+    pub fn reauthorize(&mut self, now: i64, mut grant: ConsentGrant) -> Result<(), BankingError> {
         if self.status == ConsentStatus::Revoked || self.revoked_at.is_some() {
             return Err(BankingError::ConsentRevoked);
         }
         validate_read_only_scopes(&grant.scopes)?;
-        let requested = clean_accounts(grant.accounts)?;
+        let requested = clean_accounts(std::mem::take(&mut grant.accounts))?;
         let existing: BTreeSet<&str> = self
             .allowed_accounts
             .iter()
@@ -420,18 +420,18 @@ impl BankingConsent {
         {
             return Err(BankingError::AccountExpansionDenied);
         }
-        if let Some(institution_id) = grant.institution_id {
-            self.institution_id = Some(institution_id);
-        }
-        if let Some(institution_name) = grant.institution_name {
-            self.institution_name = Some(institution_name);
-        }
         apply_provider_refs(
             &mut self.provider_item_id,
             &mut self.provider_connector_id,
             &mut self.provider_consent_id,
             &grant,
         );
+        if let Some(institution_id) = grant.institution_id {
+            self.institution_id = Some(institution_id);
+        }
+        if let Some(institution_name) = grant.institution_name {
+            self.institution_name = Some(institution_name);
+        }
         self.allowed_accounts = requested;
         self.granted_scopes = grant.scopes;
         self.expires_at = grant.expires_at;

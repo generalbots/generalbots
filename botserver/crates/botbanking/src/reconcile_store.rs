@@ -1,6 +1,6 @@
 //! Branch-scoped storage helpers for verified banking reconciliation.
 
-use chrono::{DateTime, Duration, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use diesel::prelude::*;
 use diesel::OptionalExtension;
 use rust_decimal::Decimal;
@@ -139,7 +139,8 @@ pub(crate) fn resolve_period_and_window(
         (Some(from), Some(to)) => {
             let start = parse_boundary(from, "start")?;
             let end = parse_boundary(to, "end")?;
-            let period = if start <= end && start.format("%Y-%m") == end.format("%Y-%m") {
+            let same_month = start.year() == end.year() && start.month() == end.month();
+            let period = if start <= end && same_month {
                 start.format("%Y-%m").to_string()
             } else {
                 format!("{}..{}", start, end)

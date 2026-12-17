@@ -107,10 +107,11 @@ impl WorkspaceMigrationJob {
             });
         }
         self.start_step(MigrationStep::Decommission, &revision, now)?;
+        let result_digest = self.manifest.sha256.clone();
         self.complete_step(
             MigrationStep::Decommission,
             &revision,
-            &self.manifest.sha256,
+            &result_digest,
             0,
             Some("retained source copy removed under retention policy".to_string()),
             now,

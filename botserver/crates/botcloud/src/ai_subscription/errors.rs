@@ -76,7 +76,7 @@ impl AiQuotaError {
             Self::InsufficientAllowance { .. }
             | Self::OverageNotConsented { .. }
             | Self::HardCapExceeded { .. } => StatusCode::PAYMENT_REQUIRED,
-            Self::ReservationExceeded | Self::PeriodClosed => StatusCode::CONFLICT,
+            Self::ReservationExceeded { .. } | Self::PeriodClosed => StatusCode::CONFLICT,
             Self::InvalidAmount { .. } => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
