@@ -9,7 +9,7 @@ const STATE_JS: &str = include_str!("../../../botui/ui/suite/canvas/modules/01_c
 const RENDER_JS: &str = include_str!("../../../botui/ui/suite/canvas/modules/02_canvas_render.js");
 const TOOLS_JS: &str = include_str!("../../../botui/ui/suite/canvas/modules/03_canvas_tools.js");
 
-const SETUP_JS: &str = r#"
+const SETUP_JS: &str = r##"
 globalThis.window = globalThis;
 globalThis.setTimeout = function () { return 0; };
 
@@ -68,9 +68,9 @@ globalThis.document = {
     createElement: function () { return { style: {}, classList: { add: function () {}, remove: function () {} } }; }
 };
 globalThis.document.activeElement = null;
-"#;
+"##;
 
-const SCENARIO_JS: &str = r#"
+const SCENARIO_JS: &str = r##"
 var C = window._canvasApp;
 C.canvas = mainCanvas;
 C.ctx = ctx;
@@ -255,7 +255,7 @@ assert(C.canvas.width === 560, "panel toggle ties canvas to drawable viewport: "
 assertInside(C.elements[0], "panel collapse");
 
 globalThis.__CANVAS_OK__ = "ok";
-"#;
+"##;
 
 #[test]
 fn fit_to_screen_fits_visible_artwork_and_refits_on_resize() {

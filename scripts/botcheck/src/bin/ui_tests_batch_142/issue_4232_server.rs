@@ -157,7 +157,7 @@ fn plan_id_from_subscription(description: Option<&str>, amount_is_zero: bool) ->
 }
 
 fn allowance_for(plan_id: &str, used: u64, pending: u64) -> (Option<u64>, Option<u64>, bool) {
-    let limit = match plan_id {
+    let limit: Option<u64> = match plan_id {
         "free" => Some(1),
         "shared" => Some(5),
         "private-cloud" => None,
