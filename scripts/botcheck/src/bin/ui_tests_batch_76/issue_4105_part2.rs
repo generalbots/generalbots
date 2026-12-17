@@ -4,11 +4,11 @@ use regex::Regex;
 use serde_json::{json, Value};
 
 pub(super) struct RenderHost {
-    text: String,
-    row_count: usize,
-    cell_counts: Vec<usize>,
-    header_count: usize,
-    img_count: usize,
+    pub(super) text: String,
+    pub(super) row_count: usize,
+    pub(super) cell_counts: Vec<usize>,
+    pub(super) header_count: usize,
+    pub(super) img_count: usize,
 }
 
 pub(super) fn render_segments(_series: &Value, analysis: &SegmentAnalysis) -> RenderHost {
