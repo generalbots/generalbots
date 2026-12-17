@@ -228,10 +228,14 @@ pub(crate) async fn list_provider_quotes(
            FROM billing_quotes q \
           WHERE q.branch_id = $1 \
             AND ($2 = '' OR q.status = $2) \
-            AND ($3::uuid IS NULL OR q.customer_id = $3 OR EXISTS( \
+            -- A customer filter must be backed by this provider's commercial
+            -- link. The quote's customer_id alone is not proof that the
+            -- customer belongs to the active provider workspace.
+            AND ($3::uuid IS NULL OR EXISTS( \
                 SELECT 1 FROM provider_commercial_links l \
                  WHERE l.provider_org_id = $4 AND l.customer_org_id = $3 \
-                   AND l.link_kind = 'quote' AND l.entity_id = q.id)) \
+                   AND ((l.link_kind = 'quote' AND l.entity_id = q.id) \
+                        OR l.link_kind = 'account'))) \
           ORDER BY q.created_at DESC LIMIT 100",
     )
     .bind::<diesel::sql_types::Uuid, _>(settings.operating_branch_id)
