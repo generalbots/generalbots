@@ -4,21 +4,38 @@
 //! detach review/field/bookmark/note anchors, and validates section, header,
 //! list and floating-object preservation around body patches.
 
+pub mod fields;
+pub mod fingerprint;
 pub mod format;
+pub mod notes;
 pub mod package;
+pub mod review;
 pub mod rich;
+pub mod sections;
 pub mod source;
 pub mod validate;
 
+pub use fields::{
+    field_structures_in_part, snapshot_bookmarks, snapshot_fields, validate_field_structure,
+    BookmarkOwnership, BookmarkSnapshot, FieldKind, FieldSnapshot, FieldStructure, StoryLocation,
+};
+pub use fingerprint::{
+    count_logical_floating_objects, fingerprint_document, AnchorMark, StructuralFingerprint,
+};
 pub use format::{patch_rich_paragraph, FidelitySplice, RichPatchResult};
+pub use notes::{
+    note_references_in_part, parse_note_part, validate_note_parts, NoteKind, NotePartSnapshot,
+    NoteReference,
+};
 pub use package::{
-    list_restarts_from_numbering, section_summaries_from_document,
-    validate_package_fidelity, validate_sections_in_package, HeaderFooterRef, ListRestart,
-    SectionSummary,
+    list_restarts_from_numbering, validate_package_fidelity, validate_sections_in_package,
+    ListRestart,
 };
 pub use rich::{parse_editor_paragraphs, CharStyle, RichParagraph, RichRun};
+pub use sections::{
+    even_and_odd_headers_enabled, section_summaries_from_document, HeaderFooterRef, SectionSummary,
+};
 pub use source::{parse_source_paragraph, Marker, SourceParagraph, SourceRun};
 pub use validate::{
-    fingerprint_document, validate_document_preservation, validate_review_pairing,
-    validate_text_edit_allowed, AnchorMark, StructuralFingerprint,
+    validate_document_preservation, validate_review_pairing, validate_text_edit_allowed,
 };

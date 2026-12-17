@@ -2,268 +2,29 @@
 //!
 //! The patcher is allowed to edit ordinary text runs only. Everything Word
 //! uses to attach meaning to that text — revisions, comments, fields,
-//! bookmarks, note links, section properties, numbering references and
-//! floating anchors — is snapshotted before the patch and compared after it.
+//! bookmarks, note links, hyperlink anchors, section properties, numbering
+//! references and floating anchors — is snapshotted before the patch and
+//! compared after it.
 
-use std::collections::BTreeMap;
-
+use crate::docx_fidelity::fields::{snapshot_bookmarks, validate_field_structure};
 use crate::docx_fidelity::source::parse_source_paragraph;
-use crate::math_omml_scan::{next_tag, tag_attr};
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct AnchorMark {
-    pub name: String,
-    pub tag: String,
-    pub offset: usize,
-}
+pub use crate::docx_fidelity::fingerprint::{
+    count_logical_floating_objects, fingerprint_document, AnchorMark, StructuralFingerprint,
+};
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct StructuralFingerprint {
-    pub revisions: Vec<String>,
-    pub simple_fields: Vec<String>,
-    pub field_markers: Vec<String>,
-    pub field_instructions: Vec<String>,
-    pub comment_markers: Vec<String>,
-    pub bookmark_markers: Vec<String>,
-    pub note_references: Vec<String>,
-    pub sections: Vec<String>,
-    pub numbering_references: Vec<String>,
-    pub floating_geometry: Vec<String>,
-    pub logical_floating_objects: usize,
-    pub paragraph_anchors: Vec<Vec<AnchorMark>>,
-}
-
-pub(crate) fn local_name(tag_body: &str) -> &str {
-    let content = tag_body.strip_prefix('/').unwrap_or(tag_body);
-    let name = content
-        .split(|ch: char| ch.is_whitespace() || ch == '/' || ch == '>')
-        .find(|part| !part.is_empty())
-        .unwrap_or("");
-    name.rsplit_once(':').map(|(_, local)| local).unwrap_or(name)
-}
-
-fn is_target(local: &str, targets: &[&str]) -> bool {
-    targets.contains(&local)
-}
-
-fn tag_slices(xml: &str, targets: &[&str]) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut pos = 0usize;
-    while let Some(tag) = next_tag(xml, pos) {
-        pos = tag.end;
-        if !tag.closing && is_target(tag.local, targets) {
-            out.push(xml[tag.start..tag.end].to_string());
-        }
-    }
-    out
-}
-
-pub(crate) fn outer_elements(xml: &str, targets: &[&str]) -> Vec<String> {
-    let mut stack: Vec<(String, usize)> = Vec::new();
-    let mut found: Vec<(usize, String)> = Vec::new();
-    let mut pos = 0usize;
-    while let Some(tag) = next_tag(xml, pos) {
-        pos = tag.end;
-        if !is_target(tag.local, targets) {
-            continue;
-        }
-        if tag.self_closing {
-            found.push((tag.start, xml[tag.start..tag.end].to_string()));
-        } else if tag.closing {
-            if let Some(index) = stack.iter().rposition(|(name, _)| name == tag.local) {
-                let (_, start) = stack.remove(index);
-                found.push((start, xml[start..tag.end].to_string()));
-            }
-        } else if tag.opening {
-            stack.push((tag.local.to_string(), tag.start));
-        }
-    }
-    found.sort_by_key(|(start, _)| *start);
-    found.into_iter().map(|(_, raw)| raw).collect()
-}
-
-fn mask_t_text(fragment: &str) -> String {
-    let mut out = String::with_capacity(fragment.len());
-    let mut pos = 0usize;
-    while let Some(tag) = next_tag(fragment, pos) {
-        out.push_str(&fragment[pos..tag.start]);
-        if tag.local == "t" && !tag.closing && !tag.self_closing {
-            out.push_str(&fragment[tag.start..tag.end]);
-            let mut scan = tag.end;
-            let mut closed = None;
-            while let Some(inner) = next_tag(fragment, scan) {
-                scan = inner.end;
-                if inner.local == "t" && inner.closing {
-                    closed = Some(inner);
-                    break;
-                }
-            }
-            if let Some(close) = closed {
-                out.push_str(&fragment[close.start..close.end]);
-                pos = close.end;
-            } else {
-                pos = tag.end;
-            }
-            continue;
-        }
-        out.push_str(&fragment[tag.start..tag.end]);
-        pos = tag.end;
-    }
-    out.push_str(&fragment[pos..]);
-    out
-}
-
-/// Counts floating objects once per logical object: the fallback branch of an
-/// `mc:AlternateContent` is not a second rendered shape.
-pub fn count_logical_floating_objects(xml: &str) -> usize {
-    let mut count = 0usize;
-    let mut pos = 0usize;
-    let mut fallback_depth = 0usize;
-    while let Some(tag) = next_tag(xml, pos) {
-        pos = tag.end;
-        if tag.local == "Fallback" {
-            if tag.closing {
-                fallback_depth = fallback_depth.saturating_sub(1);
-            } else if !tag.self_closing {
-                fallback_depth += 1;
-            }
-            continue;
-        }
-        if fallback_depth == 0 && tag.local == "txbxContent" && !tag.closing && !tag.self_closing {
-            count += 1;
-        }
-    }
-    count
-}
-
-pub fn fingerprint_document(xml: &str) -> StructuralFingerprint {
-    let floating_raw = outer_elements(xml, &["drawing", "pict", "anchor", "inline", "txbxContent"]);
-    let floating_geometry = floating_raw
-        .iter()
-        .map(|fragment| mask_t_text(fragment))
-        .collect();
-    let spans = crate::docx_patch::scan_paragraphs(xml);
-    let mut paragraph_anchors = Vec::with_capacity(spans.len());
-    for span in &spans {
-        let source = parse_source_paragraph(xml, span.start, span.end);
-        paragraph_anchors.push(
-            source
-                .markers
-                .iter()
-                .map(|marker| AnchorMark {
-                    name: marker.name.clone(),
-                    tag: marker.tag.clone(),
-                    offset: marker.offset,
-                })
-                .collect(),
-        );
-    }
-    StructuralFingerprint {
-        revisions: outer_elements(xml, &["ins", "del", "moveFrom", "moveTo"]),
-        simple_fields: outer_elements(xml, &["fldSimple"]),
-        field_markers: tag_slices(xml, &["fldChar"]),
-        field_instructions: outer_elements(xml, &["instrText"]),
-        comment_markers: tag_slices(
-            xml,
-            &["commentRangeStart", "commentRangeEnd", "commentReference"],
-        ),
-        bookmark_markers: tag_slices(xml, &["bookmarkStart", "bookmarkEnd"]),
-        note_references: tag_slices(xml, &["footnoteReference", "endnoteReference"]),
-        sections: outer_elements(xml, &["sectPr"]),
-        numbering_references: outer_elements(xml, &["numPr"]),
-        floating_geometry,
-        logical_floating_objects: count_logical_floating_objects(xml),
-        paragraph_anchors,
-    }
-}
-
-pub(crate) fn attr_from_tag(tag: &str, name: &str) -> Option<String> {
-    let body = tag
-        .trim_start_matches('<')
-        .trim_end_matches('>')
-        .trim_end_matches('/');
-    tag_attr(body, name).map(str::to_string)
-}
+const BODY_PART: &str = crate::docx_patch::DOCUMENT_PART;
 
 pub fn validate_review_pairing(xml: &str) -> Result<(), String> {
-    let spans = crate::docx_patch::scan_paragraphs(xml);
-    let mut comment_starts = BTreeMap::new();
-    let mut comment_ends = BTreeMap::new();
-    let mut bookmark_starts = BTreeMap::new();
-    let mut bookmark_ends = BTreeMap::new();
-    for span in &spans {
-        let parsed = parse_source_paragraph(xml, span.start, span.end);
-        for marker in parsed.markers {
-            let local = local_name(&marker.name);
-            let id = attr_from_tag(&marker.tag, "w:id").unwrap_or_default();
-            match local {
-                "commentRangeStart" => {
-                    comment_starts.insert(id, marker.offset);
-                }
-                "commentRangeEnd" => {
-                    comment_ends.insert(id, marker.offset);
-                }
-                "bookmarkStart" => {
-                    let name = attr_from_tag(&marker.tag, "w:name").unwrap_or_default();
-                    bookmark_starts.insert(id, (name, marker.offset));
-                }
-                "bookmarkEnd" => {
-                    bookmark_ends.insert(id, marker.offset);
-                }
-                _ => {}
-            }
-        }
-    }
-    for (id, start) in &comment_starts {
-        let Some(end) = comment_ends.get(id) else {
-            return Err(format!("orphan comment range start id {id}"));
-        };
-        if start > end {
-            return Err(format!("comment range id {id} starts after its end"));
-        }
-    }
-    for id in comment_ends.keys() {
-        if !comment_starts.contains_key(id) {
-            return Err(format!("orphan comment range end id {id}"));
-        }
-    }
-    for (id, (_, start)) in &bookmark_starts {
-        let Some(end) = bookmark_ends.get(id) else {
-            return Err(format!("orphan bookmark start id {id}"));
-        };
-        if start > end {
-            return Err(format!("bookmark id {id} starts after its end"));
-        }
-    }
-    for id in bookmark_ends.keys() {
-        if !bookmark_starts.contains_key(id) {
-            return Err(format!("orphan bookmark end id {id}"));
-        }
-    }
+    crate::docx_fidelity::review::validate_review_pairing(xml)?;
+    snapshot_bookmarks(xml, BODY_PART)?;
     Ok(())
 }
 
-fn validate_field_balance(fingerprint: &StructuralFingerprint) -> Result<(), String> {
-    let mut depth = 0isize;
-    for marker in &fingerprint.field_markers {
-        match attr_from_tag(marker, "w:fldCharType").as_deref() {
-            Some("begin") => depth += 1,
-            Some("end") => {
-                depth -= 1;
-                if depth < 0 {
-                    return Err("field end without a matching begin".to_string());
-                }
-            }
-            _ => {}
-        }
-    }
-    if depth != 0 {
-        return Err(format!("unbalanced complex field structure (depth {depth})"));
-    }
-    Ok(())
-}
-
-fn compare_paragraph_anchors(before: &[Vec<AnchorMark>], after: &[Vec<AnchorMark>]) -> Result<(), String> {
+fn compare_paragraph_anchors(
+    before: &[Vec<crate::docx_fidelity::AnchorMark>],
+    after: &[Vec<crate::docx_fidelity::AnchorMark>],
+) -> Result<(), String> {
     if before.len() != after.len() {
         return Err(format!(
             "paragraph count changed from {} to {}",
@@ -288,29 +49,55 @@ fn compare_paragraph_anchors(before: &[Vec<AnchorMark>], after: &[Vec<AnchorMark
     Ok(())
 }
 
-pub fn validate_document_preservation(before_xml: &str, after_xml: &str) -> Result<(), String> {
-    validate_review_pairing(before_xml)?;
-    validate_review_pairing(after_xml)?;
-    let before = fingerprint_document(before_xml);
-    let after = fingerprint_document(after_xml);
-    validate_field_balance(&before)?;
-    validate_field_balance(&after)?;
-
+fn compare_fingerprints(
+    before: &StructuralFingerprint,
+    after: &StructuralFingerprint,
+) -> Result<(), String> {
     let comparisons = [
         ("tracked revision", &before.revisions, &after.revisions),
-        ("field instruction", &before.field_instructions, &after.field_instructions),
+        (
+            "field instruction",
+            &before.field_instructions,
+            &after.field_instructions,
+        ),
         ("simple field", &before.simple_fields, &after.simple_fields),
         ("comment anchor", &before.comment_markers, &after.comment_markers),
         ("bookmark", &before.bookmark_markers, &after.bookmark_markers),
         ("note reference", &before.note_references, &after.note_references),
+        (
+            "hyperlink anchor",
+            &before.hyperlink_anchors,
+            &after.hyperlink_anchors,
+        ),
+        (
+            "protected field/hidden run",
+            &before.protected_runs,
+            &after.protected_runs,
+        ),
         ("section properties", &before.sections, &after.sections),
-        ("numbering reference", &before.numbering_references, &after.numbering_references),
-        ("floating anchor", &before.floating_geometry, &after.floating_geometry),
+        (
+            "numbering reference",
+            &before.numbering_references,
+            &after.numbering_references,
+        ),
+        (
+            "floating anchor",
+            &before.floating_geometry,
+            &after.floating_geometry,
+        ),
     ];
     for (label, old, new) in comparisons {
         if old != new {
             return Err(format!("{label} changed across body patch"));
         }
+    }
+    if before.field_structures != after.field_structures
+        || before.field_structure_error != after.field_structure_error
+    {
+        return Err("field structure changed across body patch".to_string());
+    }
+    if before.bookmarks != after.bookmarks || before.bookmark_error != after.bookmark_error {
+        return Err("bookmark ownership changed across body patch".to_string());
     }
     if before.field_markers != after.field_markers {
         return Err("field markers changed across body patch".to_string());
@@ -322,6 +109,29 @@ pub fn validate_document_preservation(before_xml: &str, after_xml: &str) -> Resu
         ));
     }
     compare_paragraph_anchors(&before.paragraph_anchors, &after.paragraph_anchors)?;
+    if before.paragraph_properties != after.paragraph_properties {
+        let changed = before
+            .paragraph_properties
+            .iter()
+            .zip(after.paragraph_properties.iter())
+            .position(|(old, new)| old != new);
+        return Err(match changed {
+            Some(index) => format!("paragraph {index} properties changed across body patch"),
+            None => "paragraph property count changed across body patch".to_string(),
+        });
+    }
+    Ok(())
+}
+
+pub fn validate_document_preservation(before_xml: &str, after_xml: &str) -> Result<(), String> {
+    validate_review_pairing(before_xml)?;
+    validate_review_pairing(after_xml)?;
+    validate_field_structure(before_xml, BODY_PART)?;
+    validate_field_structure(after_xml, BODY_PART)?;
+    let before = fingerprint_document(before_xml);
+    let after = fingerprint_document(after_xml);
+    compare_fingerprints(&before, &after)?;
+    crate::docx_fidelity::review::validate_comment_range_semantics(before_xml, after_xml)?;
 
     let before_spans = crate::docx_patch::scan_paragraphs(before_xml);
     let after_spans = crate::docx_patch::scan_paragraphs(after_xml);
@@ -382,7 +192,7 @@ fn text_edit_range(before: &str, after: &str) -> (usize, usize) {
 }
 
 /// Refuses a plain text edit that would cross a field/revision/note anchor or
-/// touch a protected revision/field run.
+/// touch a protected field-result, instruction or hidden run.
 pub fn validate_text_edit_allowed(
     xml: &str,
     span_start: usize,
@@ -391,9 +201,6 @@ pub fn validate_text_edit_allowed(
     new_text: &str,
 ) -> Result<(), String> {
     let source = parse_source_paragraph(xml, span_start, span_end);
-    if source.has_special_tokens {
-        return Ok(());
-    }
     let (changed_start, changed_end) = text_edit_range(&source.display_text, new_text);
     let _ = old_text;
     for marker in &source.markers {
@@ -412,11 +219,12 @@ pub fn validate_text_edit_allowed(
             if changed_start < cursor && changed_end > start {
                 return Err("edit intersects a tracked revision or field result".to_string());
             }
-        } else if start < changed_start && changed_start < cursor {
-            return Err("insertion inside a tracked revision or field result".to_string());
+        } else if start <= changed_start && changed_start <= cursor {
+            return Err("insertion touches a tracked revision or field result".to_string());
         }
     }
     validate_review_pairing(xml)?;
+    validate_field_structure(xml, BODY_PART)?;
     Ok(())
 }
 

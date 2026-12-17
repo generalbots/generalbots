@@ -32,6 +32,7 @@ pub struct SourceRun {
     pub rpr: Option<String>,
     pub style: CharStyle,
     pub protected: bool,
+    pub hidden: bool,
     pub simple: bool,
     pub text_spans: Vec<TextSpan>,
     pub tokens: Vec<RunToken>,
@@ -74,30 +75,46 @@ fn marker_name(tag_body: &str) -> Option<String> {
     match local {
         "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd"
         | "commentReference" | "footnoteReference" | "endnoteReference" | "fldChar"
-        | "moveFromRangeStart" | "moveToRangeStart" | "customXmlInsRangeStart" => {
+        | "moveFromRangeStart" | "moveFromRangeEnd" | "moveToRangeStart" | "moveToRangeEnd"
+        | "customXmlInsRangeStart" | "customXmlInsRangeEnd" | "customXmlDelRangeStart"
+        | "customXmlDelRangeEnd" | "customXmlMoveFromRangeStart" | "customXmlMoveFromRangeEnd"
+        | "customXmlMoveToRangeStart" | "customXmlMoveToRangeEnd"
+        | "drawing" | "pict" | "object" => {
             Some(name.to_string())
         }
         _ => None,
     }
 }
 
-fn parse_rpr_style(rpr: &str) -> CharStyle {
+pub(crate) fn toggle_on(tag_body: &str) -> bool {
+    match tag_attr(tag_body, "w:val") {
+        Some(value) => !matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "0" | "false" | "off" | "none"
+        ),
+        None => true,
+    }
+}
+
+pub(crate) fn parse_rpr_properties(rpr: &str) -> (CharStyle, bool) {
     let mut style = CharStyle::default();
+    let mut hidden = false;
     let mut pos = 0usize;
     while let Some(tag) = next_tag(rpr, pos) {
         pos = tag.end;
-        if !is_qualified(tag.body, "w:rPr") && tag.closing {
+        let name = qualified(tag.body);
+        if name == "w:rPr" {
             continue;
         }
-        let name = qualified(tag.body);
         match name {
-            "w:b" => style.bold = true,
-            "w:i" => style.italic = true,
-            "w:u" => style.underline = true,
+            "w:b" => style.bold = toggle_on(tag.body),
+            "w:i" => style.italic = toggle_on(tag.body),
+            "w:u" => style.underline = toggle_on(tag.body),
+            "w:vanish" | "w:webHidden" | "w:specVanish" => hidden = toggle_on(tag.body),
             _ => {}
         }
     }
-    style
+    (style, hidden)
 }
 
 struct RunBuilder {
@@ -114,10 +131,10 @@ struct RunBuilder {
 impl RunBuilder {
     fn finish(self, xml: &str, close_start: usize, close_end: usize) -> SourceRun {
         let display_text = tokens_text(&self.tokens, &self.text_spans);
-        let style = self
+        let (style, hidden) = self
             .rpr
             .as_deref()
-            .map(parse_rpr_style)
+            .map(parse_rpr_properties)
             .unwrap_or_default();
         let has_special = self
             .tokens
@@ -136,7 +153,8 @@ impl RunBuilder {
             open_tag: self.open_tag,
             rpr: self.rpr,
             style,
-            protected: self.protected,
+            protected: self.protected || hidden,
+            hidden,
             simple,
             text_spans: self.text_spans,
             tokens: self.tokens,
@@ -160,14 +178,39 @@ fn tokens_text(tokens: &[RunToken], spans: &[TextSpan]) -> String {
     out
 }
 
+/// Complex field nesting depth at the start of `xml[..until]`.
+///
+/// A Word complex field can open in one paragraph and close in another (TOC
+/// fields do this). Scanning the prefix keeps a paragraph's field result marked
+/// protected even when its `begin` lives in an earlier paragraph.
+pub(crate) fn complex_field_depth_before(xml: &str, until: usize) -> usize {
+    let mut depth = 0usize;
+    let mut pos = 0usize;
+    while let Some(tag) = next_tag(xml, pos) {
+        if tag.start >= until {
+            break;
+        }
+        pos = tag.end;
+        if qualified(tag.body) == "w:fldChar" && !tag.closing {
+            match tag_attr(tag.body, "w:fldCharType").unwrap_or("") {
+                "begin" => depth += 1,
+                "end" => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+    }
+    depth
+}
+
 /// Parses the paragraph occupying `xml[start..end]` (the full `<w:p>` span).
 pub fn parse_source_paragraph(xml: &str, start: usize, end: usize) -> SourceParagraph {
     let mut runs: Vec<SourceRun> = Vec::new();
     let mut markers: Vec<Marker> = Vec::new();
     let mut current: Option<RunBuilder> = None;
     let mut revision_depth = 0usize;
+    let mut deleted_depth = 0usize;
     let mut fld_simple_depth = 0usize;
-    let mut complex_field_depth = 0usize;
+    let mut complex_field_depth = complex_field_depth_before(xml, start);
     let mut textbox_depth = 0usize;
     let mut display_len = 0usize;
     let mut has_special_tokens = false;
@@ -194,6 +237,10 @@ pub fn parse_source_paragraph(xml: &str, start: usize, end: usize) -> SourcePara
 
         if let Some(marker) = marker_name(tag.body) {
             if !tag.closing {
+                let local = marker
+                    .rsplit_once(':')
+                    .map(|(_, local)| local)
+                    .unwrap_or(&marker);
                 markers.push(Marker {
                     name: marker,
                     offset: display_len,
@@ -201,15 +248,45 @@ pub fn parse_source_paragraph(xml: &str, start: usize, end: usize) -> SourcePara
                     xml_start: tag.start,
                     xml_end: tag.end,
                 });
+                if matches!(
+                    local,
+                    "footnoteReference" | "endnoteReference" | "commentReference"
+                ) {
+                    if let Some(run) = current.as_mut() {
+                        run.protected = true;
+                    }
+                }
             }
         }
 
         if name == "w:ins" || name == "w:del" || name == "w:moveFrom" || name == "w:moveTo" {
+            let deleted = name == "w:del" || name == "w:moveFrom";
+            // #4256 — the opening and closing wrapper offsets let structural
+            // validation refuse an edit that crosses a zero-width deletion or
+            // a tracked insertion boundary.
+            markers.push(Marker {
+                name: name.to_string(),
+                offset: display_len,
+                tag: xml[tag.start..tag.end].to_string(),
+                xml_start: tag.start,
+                xml_end: tag.end,
+            });
             if tag.closing {
                 revision_depth = revision_depth.saturating_sub(1);
+                if deleted {
+                    deleted_depth = deleted_depth.saturating_sub(1);
+                }
             } else if !tag.self_closing {
                 revision_depth += 1;
+                if deleted {
+                    deleted_depth += 1;
+                }
             }
+            continue;
+        }
+        if deleted_depth > 0 {
+            // Deleted/moved-from text and its runs are not part of the Final
+            // view and must never enter `display_text` or editor offsets.
             continue;
         }
         if name == "w:fldSimple" {
@@ -329,6 +406,13 @@ pub fn parse_source_paragraph(xml: &str, start: usize, end: usize) -> SourcePara
             continue;
         }
         if name == "w:lastRenderedPageBreak" {
+            continue;
+        }
+        if (name == "w:instrText" || name == "w:delInstrText") && !tag.closing {
+            // Field instructions are opaque: they stay out of the editor text
+            // and their run boundary is protected verbatim.
+            run.protected = true;
+            run.has_other_children = true;
             continue;
         }
         if name != "w:rPr" && name != "w:t" {
