@@ -181,9 +181,9 @@
     }
   }
   function push(action) {
-    if (applying || !action) return;
+    if (applying || !action) return null;
     if (!action.author) action.author = me();
-    if (action.author !== me()) return;
+    if (action.author !== me()) return null;
     // History belongs to the deck that is open now; a switch drops the old one.
     bindDeck();
     if (!action.deck) action.deck = getDeckId();
@@ -191,6 +191,7 @@
     if (undoStack.length > MAX) undoStack.shift();
     redoStack.length = 0;
     updateButtons();
+    return action;
   }
 
   function applyLocalStyle(el, style) {
@@ -399,9 +400,9 @@
       if (action) (direction === "redo" ? redoStack : undoStack).push(action);
     },
     recordStyleChange: function (elementId, before, after) {
-      if (!elementId || !before || !after) return;
+      if (!elementId || !before || !after) return null;
       var keys = Object.keys(after);
-      if (!keys.length) return;
+      if (!keys.length) return null;
       var cleanBefore = {}, cleanAfter = {}, changed = false;
       keys.forEach(function (k) {
         if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) {
@@ -410,17 +411,32 @@
           changed = true;
         }
       });
-      if (!changed) return;
+      if (!changed) return null;
       // Bind the deck first: a switch rebinds the anchor registry, and the
       // entry must be recorded against the registry of its own deck.
       bindDeck();
       var slide = getSlideIndex();
       var anchor = bindAnchor(elementId, slide);
-      push({
+      return push({
         type: "style", elementId: elementId,
         deck: getDeckId(), slideIndex: slide, anchor: anchor,
         before: cleanBefore, after: cleanAfter
       });
+    },
+    // #4478 — a rejected write rolls back the local style, so the optimistic
+    // entry must not stay as an Undo step for a change that never persisted.
+    discard: function (action) {
+      if (!action) return false;
+      var index = undoStack.indexOf(action);
+      var stack = undoStack;
+      if (index < 0) {
+        index = redoStack.indexOf(action);
+        stack = redoStack;
+      }
+      if (index < 0) return false;
+      stack.splice(index, 1);
+      updateButtons();
+      return true;
     },
     recordDelete: function (elementId, element, slideIndex) {
       if (!elementId || !element) return;

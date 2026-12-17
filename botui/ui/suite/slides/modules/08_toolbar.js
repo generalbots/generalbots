@@ -59,6 +59,143 @@
     if (button) button.setAttribute("aria-pressed", active ? "true" : "false");
   }
 
+  function colorHex(value) {
+    if (!value) return "";
+    var text = String(value).trim();
+    if (/^#[0-9a-fA-F]{3}$/.test(text)) {
+      text = "#" + text[1] + text[1] + text[2] + text[2] + text[3] + text[3];
+    }
+    if (/^#[0-9a-fA-F]{6}$/.test(text)) return text.toLowerCase();
+    var rgb = /^rgba?\(\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i.exec(text);
+    if (!rgb) return "";
+    if (rgb[4] !== undefined) {
+      var alpha = String(rgb[4]).slice(-1) === "%"
+        ? parseFloat(rgb[4]) / 100
+        : parseFloat(rgb[4]);
+      if (!isFinite(alpha) || alpha <= 0) return "";
+    }
+    return "#" + [rgb[1], rgb[2], rgb[3]].map(function (channel) {
+      var n = Math.max(0, Math.min(255, Math.round(parseFloat(channel) || 0)));
+      return ("0" + n.toString(16)).slice(-2);
+    }).join("");
+  }
+
+  function sameColor(left, right) {
+    var a = colorHex(left) || String(left || "").trim().toLowerCase();
+    var b = colorHex(right) || String(right || "").trim().toLowerCase();
+    return a === b;
+  }
+
+  function elementKind(el) {
+    if (!el) return "";
+    return (el.dataset && el.dataset.type) ||
+      (el.getAttribute && el.getAttribute("data-type")) || "";
+  }
+
+  function colorEligible(el, styleKey) {
+    if (!el) return false;
+    var type = elementKind(el);
+    if (!type) return true;
+    if (styleKey === "color") {
+      if (type === "text" || type === "title") return true;
+      return type === "shape" && !!(el.textContent && String(el.textContent).trim());
+    }
+    if (styleKey === "fill") return type === "shape" || type === "text" || type === "title";
+    return false;
+  }
+
+  function styleColorValue(el, styleKey) {
+    if (!el || !el.style) return "";
+    if (styleKey === "color") return el.style.color || "";
+    return el.style.backgroundColor || el.style.background || "";
+  }
+
+  function actualColor(el, styleKey) {
+    var hex = colorHex(styleColorValue(el, styleKey));
+    if (hex) return hex;
+    if (el && typeof window.getComputedStyle === "function") {
+      var computed = window.getComputedStyle(el);
+      if (computed) {
+        hex = colorHex(styleKey === "color"
+          ? computed.color
+          : (computed.backgroundColor || computed.background));
+        if (hex) return hex;
+      }
+    }
+    return "";
+  }
+
+  function toolbarRoot(node) {
+    if (node && node.closest) {
+      var root = node.closest('[data-gb-app="slides"], [id^="window-body-slides"]');
+      if (root) return root;
+    }
+    return document;
+  }
+
+  function scopedById(root, id) {
+    if (root && root !== document && root.querySelector) {
+      var found = root.querySelector("#" + id);
+      if (found) return found;
+    }
+    return document.getElementById ? document.getElementById(id) : null;
+  }
+
+  function scopedQuery(root, selector) {
+    if (root && root !== document && root.querySelector) {
+      var found = root.querySelector(selector);
+      if (found) return found;
+    }
+    return document.querySelector ? document.querySelector(selector) : null;
+  }
+
+  function findElementIn(container, id) {
+    if (!id || !container || !container.querySelectorAll) return null;
+    var list = container.querySelectorAll(".sl-element");
+    for (var i = 0; i < list.length; i += 1) {
+      var el = list[i];
+      var cls = " " + (el.className || "") + " ";
+      if (cls.indexOf(" sl-preview-element ") >= 0) continue;
+      if ((el.dataset && el.dataset.id === id) ||
+          (el.getAttribute && el.getAttribute("data-id") === id)) return el;
+    }
+    return null;
+  }
+
+  function colorTargetFor(input, fallbackRoot) {
+    var target = formatTarget();
+    var scope = toolbarRoot(input);
+    if (scope === document && fallbackRoot && fallbackRoot !== document) scope = fallbackRoot;
+    if (scope && scope !== document) {
+      if (target && scope.contains && scope.contains(target)) return target;
+      if (target) {
+        var selectedId = window.SlideCanvas && window.SlideCanvas.selectedId;
+        var canvas = scope.querySelector ? scope.querySelector("#slide-canvas") : null;
+        return findElementIn(canvas || scope, selectedId);
+      }
+    }
+    return target;
+  }
+
+  function syncColorControl(root, id, styleKey, el) {
+    var input = scopedById(root, id);
+    if (!input) return;
+    var hex = el ? actualColor(el, styleKey) : "";
+    if (!hex) return;
+    input.value = hex;
+    var trigger = scopedQuery(root, '[data-gb-color-for="' + id + '"]');
+    var swatch = trigger && trigger.querySelector ? trigger.querySelector(".gb-cp-swatch") : null;
+    if (swatch) swatch.style.background = hex;
+  }
+
+  function scriptRoot() {
+    if (document.currentScript && document.currentScript.closest) {
+      var root = document.currentScript.closest('[data-gb-app="slides"], [id^="window-body-slides"]');
+      if (root) return root;
+    }
+    return document;
+  }
+
   // The pressed state is read from the element every time, so it also follows
   // undo/redo, collaboration updates and a newly selected element.
   function syncToolbar() {
@@ -80,6 +217,9 @@
         size.value = isFinite(numericSize) ? String(numericSize) : "";
       }
     }
+    var root = toolbarRoot(el);
+    syncColorControl(root, "slTextColor", "color", el);
+    syncColorControl(root, "slFillColor", "fill", el);
   }
   window.GBSlidesToolbar = { sync: syncToolbar };
 
@@ -108,20 +248,17 @@
     }
   }
 
-  function applyLocalOnly(style) {
-    var el = selectedElement();
-    if (!el) return;
-    applyLocal(el, style);
-  }
-
   function readCurrentStyle(el, keys) {
     var before = {};
     keys.forEach(function (k) {
       if (k === "font_weight") before[k] = el.style.fontWeight || "normal";
       else if (k === "font_style") before[k] = el.style.fontStyle || "normal";
       else if (k === "text_align") before[k] = el.style.textAlign || "left";
-      else if (k === "color") before[k] = el.style.color || "";
-      else if (k === "fill") before[k] = el.style.background || "";
+      else if (k === "color") before[k] = colorHex(el.style.color) || el.style.color || "";
+      else if (k === "fill") {
+        var fill = el.style.background || el.style.backgroundColor || "";
+        before[k] = colorHex(fill) || fill;
+      }
       else if (k === "font_size") {
         var v = parseFloat(el.style.fontSize);
         before[k] = isFinite(v) ? v : null;
@@ -134,18 +271,20 @@
     return before;
   }
 
-  function persist(style) {
-    var el = formatTarget();
+  function persist(style, beforeOverride, targetOverride) {
+    var el = targetOverride || formatTarget();
     if (!el) return;
     var keys = Object.keys(style || {});
-    var before = readCurrentStyle(el, keys);
+    var before = beforeOverride || readCurrentStyle(el, keys);
     applyLocal(el, style);
     var after = {};
     keys.forEach(function (k) { after[k] = style[k]; });
+    var undoEntry = null;
     if (window.SlidesUndo && typeof window.SlidesUndo.recordStyleChange === "function") {
-      window.SlidesUndo.recordStyleChange(el.dataset.id, before, after);
+      undoEntry = window.SlidesUndo.recordStyleChange(el.dataset.id, before, after);
     }
-    var canvas = (window.SlideCanvas && window.SlideCanvas.activeCanvas && window.SlideCanvas.activeCanvas()) ||
+    var canvas = (el.closest && el.closest(".sl-canvas")) ||
+      (window.SlideCanvas && window.SlideCanvas.activeCanvas && window.SlideCanvas.activeCanvas()) ||
       document.getElementById("slide-canvas");
     var slide = canvas ? parseInt(canvas.dataset.slideId, 10) || 0 : 0;
     fetch("/api/slides/element/update", {
@@ -162,6 +301,9 @@
     }).catch(function (err) {
       console.error("[gb-slides] Failed to save toolbar style:", err);
       applyLocal(el, before);
+      if (undoEntry && window.SlidesUndo && typeof window.SlidesUndo.discard === "function") {
+        window.SlidesUndo.discard(undoEntry);
+      }
       syncToolbar();
       if (window.GBToasts && window.GBToasts.show) {
         window.GBToasts.show("Slides", "Could not save style change", "error");
@@ -192,27 +334,83 @@
     });
   }
 
-  function bindColor(id, styleKey) {
-    var input = document.getElementById(id);
+  function bindColor(id, styleKey, root) {
+    var input = scopedById(root, id);
     if (!input) return;
-    var trigger = document.querySelector('[data-gb-color-for="' + id + '"]');
+    if (input._gbColorBound) return;
+    input._gbColorBound = true;
+    var trigger = scopedQuery(root, '[data-gb-color-for="' + id + '"]');
     if (window.GBColorPicker) {
-      window.GBColorPicker.enhance(input, { trigger: trigger });
+      window.GBColorPicker.enhance(input, {
+        trigger: trigger,
+        getValue: function () {
+          var target = colorTargetFor(input, root);
+          return target ? actualColor(target, styleKey) : "";
+        },
+        canCommit: function () {
+          var target = colorTargetFor(input, root);
+          return !!(target && colorEligible(target, styleKey));
+        }
+      });
     }
-    input.addEventListener("gb-color-preview", function () {
+    var preview = null;
+    function targetOf() {
+      return colorTargetFor(input, root);
+    }
+    function revertPreview() {
+      if (preview && preview.el && preview.el.isConnected !== false) {
+        applyLocal(preview.el, preview.before);
+      }
+      preview = null;
+    }
+    input.addEventListener("gb-color-preview", function (event) {
+      var el = targetOf();
+      if (!el || !colorEligible(el, styleKey)) return;
+      var hex = colorHex((event && event.detail && event.detail.value) || input.value);
+      if (!hex) return;
+      if (!preview || preview.el !== el || preview.styleKey !== styleKey) {
+        preview = { el: el, styleKey: styleKey, before: readCurrentStyle(el, [styleKey]) };
+      }
       var style = {};
-      style[styleKey] = input.value;
-      applyLocalOnly(style);
+      style[styleKey] = hex;
+      applyLocal(el, style);
     });
-    input.addEventListener("gb-color-commit", function () {
+    input.addEventListener("gb-color-cancel", function () {
+      revertPreview();
+      syncToolbar();
+    });
+    input.addEventListener("gb-color-commit", function (event) {
+      var el = targetOf();
+      var hex = colorHex((event && event.detail && event.detail.value) || input.value);
+      if (!el || !hex || !colorEligible(el, styleKey)) {
+        revertPreview();
+        syncToolbar();
+        return;
+      }
+      var before = null;
+      if (preview && preview.el === el && preview.styleKey === styleKey) {
+        before = preview.before;
+        preview = null;
+      } else {
+        before = readCurrentStyle(el, [styleKey]);
+      }
+      if (sameColor(before[styleKey], hex)) {
+        applyLocal(el, before);
+        syncToolbar();
+        return;
+      }
       var style = {};
-      style[styleKey] = input.value;
-      persist(style);
+      style[styleKey] = hex;
+      persist(style, before, el);
     });
     input.addEventListener("change", function () {
       if (input._gbColorEnhanced) return;
+      var el = targetOf();
+      if (!el || !colorEligible(el, styleKey)) return;
+      var hex = colorHex(input.value);
+      if (!hex) return;
       var style = {};
-      style[styleKey] = input.value;
+      style[styleKey] = hex;
       persist(style);
     });
   }
@@ -224,6 +422,7 @@
     });
     syncToolbar();
 
+    var initRoot = scriptRoot();
     // #3675 — the shared catalogue advertises Control+B / Control+I, so the
     // shortcuts must really format the selected element, not only the buttons.
     if (!window.__slidesFormatKeysBound) {
@@ -309,8 +508,9 @@
       });
     }
 
-    bindColor("slTextColor", "color");
-    bindColor("slFillColor", "fill");
+    bindColor("slTextColor", "color", initRoot);
+    bindColor("slFillColor", "fill", initRoot);
+    syncToolbar();
 
     var savePptxButton = document.getElementById("slidesSavePptxBtn");
     if (savePptxButton && !savePptxButton._gbSavePptxBound) {

@@ -22,11 +22,40 @@
 
   function normHex(v) {
     if (!v) return null;
-    v = String(v).trim();
-    if (/^[0-9a-fA-F]{3}$/.test(v)) v = v[0] + v[0] + v[1] + v[1] + v[2] + v[2];
-    if (/^[0-9a-fA-F]{6}$/.test(v)) return "#" + v.toLower();
-    if (/^#[0-9a-fA-F]{6}$/.test(v)) return v.toLowerCase();
-    return null;
+    var text = String(v).trim();
+    if (/^[0-9a-fA-F]{3}$/.test(text)) text = text[0] + text[0] + text[1] + text[1] + text[2] + text[2];
+    if (/^[0-9a-fA-F]{6}$/.test(text)) return "#" + text.toLowerCase();
+    if (/^#[0-9a-fA-F]{6}$/.test(text)) return text.toLowerCase();
+    var rgb = /^rgba?\(\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i.exec(text);
+    if (!rgb) return null;
+    if (rgb[4] !== undefined) {
+      var alpha = String(rgb[4]).slice(-1) === "%"
+        ? parseFloat(rgb[4]) / 100
+        : parseFloat(rgb[4]);
+      if (!isFinite(alpha) || alpha <= 0) return null;
+    }
+    var channels = [rgb[1], rgb[2], rgb[3]].map(function (channel) {
+      var value = Math.max(0, Math.min(255, Math.round(parseFloat(channel) || 0)));
+      return ("0" + value.toString(16)).slice(-2);
+    });
+    return "#" + channels.join("");
+  }
+
+  function resolveColor(v) {
+    var hex = normHex(v);
+    if (hex) return hex;
+    var text = String(v || "").trim();
+    var token = /^var\(\s*(--[A-Za-z0-9_-]+)\s*\)$/.exec(text);
+    if (!token) return null;
+    if (typeof window.getComputedStyle !== "function" || !document.documentElement) return null;
+    try {
+      var computed = window.getComputedStyle(document.documentElement);
+      if (!computed || typeof computed.getPropertyValue !== "function") return null;
+      return normHex(computed.getPropertyValue(token[1]));
+    } catch (e) {
+      if (window.gbLogError) window.gbLogError(e, "resolveColor");
+      return null;
+    }
   }
 
   function loadRecent() {
@@ -59,6 +88,7 @@
       ".gb-cp-hex{flex:1;min-width:0;height:44px;border:1px solid #4b5563;border-radius:6px;background:#111827;color:#f9fafb;padding:0 8px;font:12px ui-monospace,monospace;}",
       ".gb-cp-hex:focus{outline:2px solid #60a5fa;border-color:#60a5fa;}",
       ".gb-cp-native{position:relative;overflow:hidden;display:inline-flex;align-items:center;height:44px;padding:0 10px;border:1px solid #4b5563;border-radius:6px;background:#111827;color:#e5e7eb;cursor:pointer;white-space:nowrap;}",
+      ".gb-cp-native:focus-within{outline:2px solid #60a5fa;outline-offset:2px;border-color:#60a5fa;}",
       ".gb-cp-native input{position:absolute;inset:0;opacity:0;cursor:pointer;}",
       ".gb-cp-recent{min-height:22px;}",
       ".gb-cp-empty{color:#6b7280;font-size:11px;padding:2px 0;}"
@@ -75,6 +105,13 @@
     popover.setAttribute("role", "dialog");
     popover.setAttribute("aria-label", (typeof window.gbT === "function" ? window.gbT("color-picker-choose", "Choose colour") : "Choose colour"));
     document.body.appendChild(popover);
+    popover.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && active) {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+    });
     document.addEventListener("pointerdown", function (e) {
       if (!active) return;
       if (popover.contains(e.target)) return;
@@ -103,7 +140,7 @@
 
   function render() {
     var p = ensurePopover();
-    var current = normHex(active.valueEl.value) || "#000000";
+    var current = (active && active.original) || "#000000";
     var recent = loadRecent();
     var recentHtml = recent.length
       ? '<div class="gb-cp-grid gb-cp-recent">' + recent.map(function (c) {
@@ -130,14 +167,16 @@
     });
     var hex = p.querySelector(".gb-cp-hex");
     function commitHex() {
+      if (!active) return;
       var v = normHex(hex.value);
       if (v) { commit(v); }
-      else { hex.value = normHex(active.valueEl.value) || "#000000"; }
+      else { hex.value = active.original || "#000000"; }
     }
     hex.addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); commitHex(); }
     });
-    hex.addEventListener("blur", commitHex);
+    // Moving focus away (Tab, clicking a control) is never a colour choice.
+    // Typed hex commits explicitly with Enter; blur only moves focus.
     var native = p.querySelector(".gb-cp-native input[type='color']");
     if (native) {
       native.addEventListener("input", function () {
@@ -150,30 +189,81 @@
     }
   }
 
-  function setValue(color, fire) {
-    var hex = normHex(color);
-    if (!hex || !active) return;
+  function applyColor(hex) {
+    if (!active) return;
     active.valueEl.value = hex;
     if (active.swatch) active.swatch.style.background = hex;
-    if (fire === "preview") {
-      active.valueEl.dispatchEvent(new CustomEvent("gb-color-preview", { detail: { value: hex } }));
-    } else if (fire === "commit") {
-      active.valueEl.dispatchEvent(new CustomEvent("gb-color-commit", { detail: { value: hex } }));
-      active.valueEl.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function restorePreview() {
+    if (!active) return;
+    var original = active.original || "#000000";
+    var previous = active.lastPreview || normHex(active.valueEl.value) || original;
+    if (active.previewed) {
+      applyColor(original);
+      active.valueEl.dispatchEvent(new CustomEvent("gb-color-cancel", {
+        detail: { value: original, previous: previous }
+      }));
+    }
+    active.previewed = false;
+    active.lastPreview = null;
+  }
+
+  function canCommitActive() {
+    if (!active || !active.opts || typeof active.opts.canCommit !== "function") return true;
+    try { return active.opts.canCommit(active.valueEl) !== false; } catch (e) {
+      window.gbLogError ? gbLogError(e, "colorPicker.canCommit") : console.error("colorPicker.canCommit", e);
+      return false;
     }
   }
 
-  function preview(color) { setValue(color, "preview"); }
+  function preview(color) {
+    var hex = normHex(color);
+    if (!hex || !active) return;
+    if (!canCommitActive()) return;
+    active.previewed = true;
+    active.lastPreview = hex;
+    applyColor(hex);
+    active.valueEl.dispatchEvent(new CustomEvent("gb-color-preview", {
+      detail: { value: hex, original: active.original }
+    }));
+  }
+
   function commit(color) {
     var hex = normHex(color);
-    if (!hex) return;
+    if (!hex || !active) return;
+    if (!canCommitActive()) { finish(); return; }
+    var previous = active.original || "#000000";
     saveRecent(hex);
-    setValue(hex, "commit");
-    close();
+    applyColor(hex);
+    active.valueEl.dispatchEvent(new CustomEvent("gb-color-commit", {
+      detail: { value: hex, previous: previous }
+    }));
+    active.valueEl.dispatchEvent(new Event("change", { bubbles: true }));
+    active.previewed = false;
+    active.lastPreview = null;
+    finish();
+  }
+
+  function readCurrent(inst) {
+    var hex = null;
+    if (inst && inst.opts && typeof inst.opts.getValue === "function") {
+      try { hex = normHex(inst.opts.getValue(inst.valueEl)); } catch (e) {
+        window.gbLogError ? gbLogError(e, "colorPicker.getValue") : console.error("colorPicker.getValue", e);
+      }
+    }
+    if (!hex && inst && inst.valueEl) hex = resolveColor(inst.valueEl.value);
+    if (!hex && inst && inst.opts) hex = resolveColor(inst.opts.defaultValue);
+    return hex || "#000000";
   }
 
   function open(inst) {
     active = inst;
+    var current = readCurrent(inst);
+    inst.original = current;
+    inst.previewed = false;
+    inst.lastPreview = null;
+    applyColor(current);
     render();
     popover.style.display = "block";
     position();
@@ -181,9 +271,14 @@
     if (hex) { try { hex.focus(); hex.select(); } catch (e) { window.gbLogError ? gbLogError(e, "open") : console.error("open", e); } }
   }
 
-  function close() {
+  function finish() {
     if (popover) popover.style.display = "none";
     active = null;
+  }
+
+  function close() {
+    restorePreview();
+    finish();
   }
 
   function enhance(valueEl, opts) {
@@ -213,7 +308,7 @@
     valueEl._gbColorEnhanced = true;
     var inst = { valueEl: valueEl, trigger: trigger, swatch: swatch, opts: opts };
     valueEl._gbColorPicker = inst;
-    var initial = normHex(valueEl.value) || normHex(opts.defaultValue) || "#000000";
+    var initial = resolveColor(valueEl.value) || resolveColor(opts.defaultValue) || "#000000";
     valueEl.value = initial;
     swatch.style.background = initial;
     if (valueEl.type === "color") {
