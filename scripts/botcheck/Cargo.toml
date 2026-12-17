@@ -1087,6 +1087,11 @@ path = "src/bin/ui-tests-issue-4455.rs"
 required-features = ["tools", "runner"]
 
 [[bin]]
+name = "ui-tests-issue-4340"
+path = "src/bin/ui-tests-issue-4340.rs"
+required-features = ["tools"]
+
+[[bin]]
 name = "ui-tests-batch-88"
 path = "src/bin/ui-tests-batch-88.rs"
 required-features = ["tools"]
@@ -1114,4 +1119,14 @@ required-features = ["tools"]
 [[bin]]
 name = "ui-tests-batch-96"
 path = "src/bin/ui-tests-batch-96.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-issue-4461"
+path = "src/bin/ui-tests-issue-4461.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-99"
+path = "src/bin/ui-tests-batch-99.rs"
 required-features = ["tools"]
