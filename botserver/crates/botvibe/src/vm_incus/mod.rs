@@ -22,7 +22,7 @@ mod windows;
 #[cfg(target_os = "windows")]
 use crate::harness::cmd::spawn_persistent;
 use crate::harness::cmd::{run, GuardError, RunOutput};
-use crate::vm_lifecycle::VmLifecycle;
+use crate::vm_lifecycle::{RunFailure, VmLifecycle};
 use sha2::{Digest, Sha256};
 #[cfg(target_os = "windows")]
 use std::sync::OnceLock;

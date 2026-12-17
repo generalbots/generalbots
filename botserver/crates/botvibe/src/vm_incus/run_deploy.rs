@@ -18,18 +18,37 @@ impl VmLifecycle {
         host_port: u16,
         database_url: Option<&str>,
     ) -> Result<String, String> {
+        self.run_dev_app_phased(name, files, host_port, database_url)
+            .map_err(|failure| failure.reason)
+    }
+
+    pub(crate) fn run_dev_app_phased(
+        &self,
+        name: &str,
+        files: &[serde_json::Value],
+        host_port: u16,
+        database_url: Option<&str>,
+    ) -> Result<String, RunFailure> {
         // #2655 — refuse a hostile package.json entry BEFORE provisioning:
         // never write an unvalidated value into the systemd unit.
-        validate_manifest_entries(files)?;
-        self.skip_if_unavailable()?;
-        if !self.linux_running(name)? {
-            self.linux_start(name)?;
+        validate_manifest_entries(files)
+            .map_err(|error| RunFailure::new("workspace", error))?;
+        self.skip_if_unavailable()
+            .map_err(|error| RunFailure::new("provision", error))?;
+        if !self
+            .linux_running(name)
+            .map_err(|error| RunFailure::new("start", error))?
+        {
+            self.linux_start(name)
+                .map_err(|error| RunFailure::new("start", error))?;
         }
         let temp = std::env::temp_dir().join(format!("vibe-run-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&temp).map_err(|e| format!("create run temp dir: {e}"))?;
+        std::fs::create_dir_all(&temp).map_err(|error| {
+            RunFailure::new("file_transfer", format!("create run temp dir: {error}"))
+        })?;
 
         let mut start_attempted = false;
-        let result = (|| -> Result<String, String> {
+        let result = (|| -> Result<String, RunFailure> {
             self.incus_run(
                 &[
                     "exec".to_string(),
@@ -41,14 +60,17 @@ impl VmLifecycle {
                 ],
                 30,
             )
-            .map_err(|e| format!("prepare app directory: {e}"))?;
+            .map_err(|e| {
+                RunFailure::new("file_transfer", format!("prepare app directory: {e}"))
+            })?;
 
             // #1276 — entry resolution (node/python/static precedence) is
             // extracted into `resolve_web_entry` so the clobber rules stay
             // unit-tested without a container.
             // #2655 — refuse a project manifest whose entry could inject
             // directives into the generated systemd unit.
-            super::web_entry::validate_manifest_entries(files)?;
+            super::web_entry::validate_manifest_entries(files)
+                .map_err(|error| RunFailure::new("workspace", error))?;
             let resolved = resolve_web_entry(files);
             // Only a static workspace uses the generated HTTP server.
             let server_js = concat!(
@@ -71,7 +93,8 @@ impl VmLifecycle {
                 // the authoritative guard for user apps that bind 0.0.0.0.
                 "}).listen(3000, '127.0.0.1');\n",
             );
-            self.push_run_files(name, files, &temp)?;
+            self.push_run_files(name, files, &temp)
+                .map_err(|error| RunFailure::new("file_transfer", error))?;
 
             // Static apps (pure htmx/html) with no node entrypoint get a
             // generated node server so a node process is what shows up in the
@@ -79,7 +102,8 @@ impl VmLifecycle {
             // or a python entry it is honored (has_node_entry /
             // has_python_entry), not overwritten.
             if resolved.needs_static_fallback {
-                self.push_run_static_server(name, &temp, server_js)?;
+                self.push_run_static_server(name, &temp, server_js)
+                    .map_err(|error| RunFailure::new("file_transfer", error))?;
             }
 
             // Pick the web entry + runtime (extracted + unit-tested — #1276).
@@ -99,38 +123,46 @@ impl VmLifecycle {
                 exec_start_line(
                     if is_python { "/usr/bin/python3" } else { "/usr/bin/node" },
                     &entry,
-                )?
+                )
+                .map_err(|error| RunFailure::new("workspace", error))?
             };
             let unit = format!(
                 "[Unit]\nDescription=Vibe application\nAfter=network.target\n\n[Service]\nType=simple\nWorkingDirectory=/opt/vibe/app\nEnvironment=PORT=3000{db_line}\n{exec_start}\nRestart=always\nRestartSec=2\n\n[Install]\nWantedBy=multi-user.target\n"
             );
-            self.push_run_unit(name, &temp, &unit)?;
+            self.push_run_unit(name, &temp, &unit)
+                .map_err(|error| RunFailure::new("file_transfer", error))?;
 
             // Bootstrap the project runtime and install dependencies.
-            self.install_run_dependencies(name, files, is_python)?;
+            self.install_run_dependencies(name, files, is_python)
+                .map_err(|error| RunFailure::new("provision", error))?;
 
-            let probe = self.push_run_health_probe(name, &temp, is_python)?;
+            let probe = self
+                .push_run_health_probe(name, &temp, is_python)
+                .map_err(|error| RunFailure::new("readiness", error))?;
             let interpreter = if is_python { "python3" } else { "node" };
             self.run_systemctl(name, "stop previous Vibe application", &[
                 &["systemctl", "daemon-reload"],
                 &["systemctl", "stop", "vibe-app.service"],
-            ])?;
+            ])
+            .map_err(|error| RunFailure::new("app_process", error))?;
             self.run_health_probe(name, interpreter, &probe, "port-free")
-                .map_err(|_| "Port 3000 is occupied or could not be checked. Check the project VM and retry.".to_string())?;
+                .map_err(|_| RunFailure::new("readiness", "Port 3000 is occupied or could not be checked. Check the project VM and retry."))?;
             start_attempted = true;
             self.run_systemctl(name, "start Vibe application", &[&["systemctl", "start", "vibe-app.service"]])
-                .map_err(|_| "The project service failed to start. Check vibe-app.service in Terminal.".to_string())?;
+                .map_err(|_| RunFailure::new("app_process", "The project service failed to start. Check vibe-app.service in Terminal."))?;
             self.run_health_probe(name, interpreter, &probe, "20")
-                .map_err(|_| "The project did not answer HTTP on port 3000 before the readiness deadline. Check vibe-app.service in Terminal.".to_string())?;
+                .map_err(|_| RunFailure::new("readiness", "The project did not answer HTTP on port 3000 before the readiness deadline. Check vibe-app.service in Terminal."))?;
             self.run_systemctl(name, "check Vibe application", &[&["systemctl", "is-active", "vibe-app.service"]])
-                .map_err(|_| "The project service exited during startup. Check vibe-app.service in Terminal.".to_string())?;
-            self.run_systemctl(name, "enable Vibe application", &[&["systemctl", "enable", "vibe-app.service"]])?;
+                .map_err(|_| RunFailure::new("app_process", "The project service exited during startup. Check vibe-app.service in Terminal."))?;
+            self.run_systemctl(name, "enable Vibe application", &[&["systemctl", "enable", "vibe-app.service"]])
+                .map_err(|error| RunFailure::new("app_process", error))?;
 
             // host_port == 0: prod publish path — no proxy device is attached
             // (the app is served through the Caddy domain route → container
             // IP:3000). Attaching a device with the previous default of 80
             // failed with `bind: address already in use` on prod.
-            self.attach_run_proxy_device(name, host_port)?;
+            self.attach_run_proxy_device(name, host_port)
+                .map_err(|error| RunFailure::new("preview", error))?;
             // host_port == 0 (prod publish) skips the device and returns the
             // in-container URL; every other value is allowlisted by the
             // bind-site guard before a proxy device is attached.
@@ -147,7 +179,10 @@ impl VmLifecycle {
                     Ok(()) => Err(error),
                     Err(cleanup) => {
                         log::warn!("Vibe app launch cleanup failed for {name}: {cleanup}");
-                        Err(format!("{error} The failed app service could not be stopped."))
+                        Err(RunFailure::new(
+                            error.phase,
+                            format!("{} The failed app service could not be stopped.", error.reason),
+                        ))
                     }
                 }
             }

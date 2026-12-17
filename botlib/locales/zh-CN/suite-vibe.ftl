@@ -176,6 +176,7 @@ vibe-projects-none = 无项目
 vibe-projects-info = 项目信息
 vibe-projects-delete = 删除项目
 vibe-projects-unnamed = 未命名项目
+vibe-project-transition = 请等待所选项目加载完成。
 vibe-graph-outline-title = 大纲
 vibe-graph-outline-toggle = 显示或隐藏大纲
 
@@ -187,6 +188,82 @@ vibe-project-name-required = Please enter a project name
 vibe-run-empty = Run events appear here — use the Chat button to talk to the agent.
 vibe-run-state-idle = IDLE
 vibe-run-no-tests = 未运行测试
+vibe-run-stage-pending = 等待中
+vibe-run-stage-running = 运行中
+vibe-run-stage-completed = 已完成
+vibe-run-stage-failed = 失败
+vibe-run-stage-timed-out = 已超时
+vibe-run-stage-skipped = 已跳过
 vibe-new-app-runtime = 在开发虚拟机中运行的 Node 或 Python 应用
 vibe-deploy-projects-unavailable = projects unavailable
 vibe-deploy-signin = sign in to list projects
+
+# #4462 — development Run progress, failure phase and retry path.
+vibe-run-select-project = 请先选择一个项目
+vibe-run-starting = 正在启动 { $project }…
+vibe-run-provisioning = 正在启动 { $project } — 正在配置开发 VM…
+vibe-run-opening-bot = 正在打开机器人窗口 (TEST)…
+vibe-run-bot-running = { $project } 正在运行 — 正在打开 TEST 会话…
+vibe-run-bot-hint = 机器人 { $project } (TEST) 正在运行
+vibe-run-opening-browser = 正在浏览器中打开应用…
+vibe-run-running-status = 正在开发 VM 上运行 { $project }
+vibe-run-running-hint = 正在开发 VM 上运行 { $project }
+vibe-run-running-dev-vm = 正在开发 VM 上运行 — 正在打开浏览器
+vibe-run-bot-unavailable = 已打开 TEST 会话（开发 VM 不可用）
+vibe-run-bot-no-vm-hint = 无开发 VM — 已打开 TEST 会话
+vibe-run-failed-status = { $project } 在 { $phase } 阶段失败 — { $reason }。按 Run 重试。
+vibe-run-failed-generic = 开发运行失败
+vibe-run-phase-provision = VM 配置
+vibe-run-phase-start = VM 启动
+vibe-run-phase-file_transfer = 文件传输
+vibe-run-phase-app_process = 应用进程
+vibe-run-phase-readiness = 就绪检查
+vibe-run-phase-preview = 预览代理
+vibe-run-phase-workspace = 工作区文件
+vibe-run-phase-unknown = 开发运行
+
+# #4346 — Run Logger project-scoped history state.
+vibe-run-history-select-project = 选择一个项目以查看其运行历史。
+
+# #4342 — Run Logger tool-call accounting and waiting state.
+vibe-run-tool-calls = 工具调用
+vibe-run-tool-calls-unknown = 工具调用 —
+vibe-run-tool-calls-stale = 工具调用已过期
+vibe-run-failed-calls = 失败
+vibe-run-skipped-calls = 已跳过
+vibe-run-retried-calls = 已重试
+vibe-run-waiting-model = 等待模型响应
+vibe-run-waiting-approval = 等待批准
+vibe-run-queued = 排队中 — 等待开始
+vibe-run-count-stale = 状态已过期 — 正在重试
+vibe-run-calls = 调用
+vibe-run-calls-unknown = 调用 —
+vibe-run-todo-empty = 尚无任务 — 开始运行以查看其计划阶段。
+vibe-run-history-loading = 正在加载运行…
+vibe-run-history-unavailable = 无法加载运行历史。
+vibe-run-history-empty = 此项目尚无运行。
+
+# #4464 — automatic development workspace cleanup never targets non-development VMs.
+vibe-dev-workspace-stop-failed = 无法停止开发工作区“{ $workspace }”（最后已知状态：{ $state }）。{ $reason }
+vibe-dev-vm-lookup-invalid = VM 查询响应无效
+vibe-dev-vm-lookup-failed = VM 查询失败
+vibe-dev-vm-stop-invalid = VM 停止响应无效
+vibe-dev-vm-stop-failed = VM 停止失败
+vibe-dev-vm-stop-mismatch = VM 停止响应指向了另一个实例
+vibe-dev-vm-stop-unconfirmed = VM 提供商未确认实例已停止
+
+# #4471 — agent run stop control and cancellation states.
+vibe-run-stopping = 正在停止…
+vibe-run-stop-agent = 停止代理
+vibe-run-stop-failed = 无法停止运行
+vibe-run-stop-timeout = 停止请求超时——运行仍处于活动状态
+vibe-run-stop-confirm-timeout = 已请求取消，但运行仍处于活动状态
+vibe-run-pause-unavailable = 不支持暂停——请使用停止代理
+vibe-run-no-run-stop = 没有可停止的运行
+vibe-run-already-finished = 运行已结束
+vibe-run-preview-closed = 预览已关闭
+vibe-run-status-running = 运行中
+vibe-run-status-start-failed = 启动失败
+vibe-run-status-deploying = 正在部署
+vibe-run-deploy-failed = 部署失败
+vibe-run-run-in-progress = 已有运行处于活动状态——请先停止再部署。

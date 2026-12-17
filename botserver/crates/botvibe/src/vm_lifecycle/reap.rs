@@ -165,6 +165,20 @@ impl VmLifecycle {
             return Err(error);
         }
         let _activity = super::hold_vm_activity(&inst.container_name)?;
+        // #4462 — remember whether the container already existed so a failed
+        // first provision can release the partial instance it just created
+        // without touching a reused project VM. When the probe fails, assume
+        // it existed and let the next retry reconcile it.
+        let existed_before = match self.linux_exists(&inst.container_name) {
+            Ok(value) => value,
+            Err(error) => {
+                log::warn!(
+                    "Vibe provision: could not inspect {} before provisioning: {error}",
+                    inst.container_name
+                );
+                true
+            }
+        };
 
         // A concurrent request may have inserted the winning row. Provision
         // the persisted identity and tier, so every request converges on it.
@@ -185,6 +199,23 @@ impl VmLifecycle {
         })();
         if let Err(e) = result {
             self.set_failed(&inst.id, &e)?;
+            if !existed_before {
+                match self.linux_exists(&inst.container_name) {
+                    Ok(true) => {
+                        if let Err(cleanup) = self.linux_delete(&inst.container_name) {
+                            log::warn!(
+                                "Vibe provision: remove partial VM {} failed: {cleanup}",
+                                inst.container_name
+                            );
+                        }
+                    }
+                    Ok(false) => {}
+                    Err(cleanup) => log::warn!(
+                        "Vibe provision: inspect partial VM {} failed: {cleanup}",
+                        inst.container_name
+                    ),
+                }
+            }
             return Err(e);
         }
         self.set_status(&inst.id, "running")?;

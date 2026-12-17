@@ -46,6 +46,10 @@ mod issue_4097;
 #[path = "ui_tests_batch_82/issue_4098.rs"]
 mod issue_4098;
 
+#[cfg(test)]
+#[path = "ui_tests_batch_82/issue_4462.rs"]
+mod issue_4462;
+
 fn main() {
     println!(
         "ui-tests-batch-82 is compiled as #[cfg(test)] tests; \

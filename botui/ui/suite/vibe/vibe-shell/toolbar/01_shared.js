@@ -53,10 +53,10 @@
         );
     }
 
-    function showRunFailure(projectName, error) {
+    function showRunFailure(projectName, error, projectId) {
         var text = runFailureText(projectName, error);
         if (typeof setRunVisual === "function") setRunVisual(false);
-        if (typeof toolbarSetVibeStatus === "function") toolbarSetVibeStatus(text, "failed");
+        if (typeof toolbarSetVibeStatus === "function") toolbarSetVibeStatus(text, "failed", projectId);
         if (typeof flashHint === "function") flashHint(text);
     }
 
@@ -107,46 +107,6 @@
         openSharedApp("terminal", { project: pid, environment: env || "development" });
     }
 
-    function workspaceServeUrl(projectId) {
-        if (!projectId) return Promise.reject(new Error("Select a project first"));
-        return vibeAuthFetch("/api/vibe/projects/" + encodeURIComponent(projectId) + "/files")
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-                var files = (data && data.files) || [];
-                var hasIndex = files.some(function (f) { return f === "index.html"; });
-                if (!hasIndex) return null;
-                /* #3622 — same-origin serve route: the HttpOnly session cookie
-                 * authenticates the iframe, so the JWT never goes in the URL. */
-                return window.location.origin + "/api/vibe/projects/" + encodeURIComponent(projectId) + "/serve/index.html";
-            })
-            .catch(function () { return null; });
-    }
-
-    function resolvePreviewUrl(projectId) {
-        if (!projectId) return Promise.reject(new Error("Select a project first"));
-        return vibeAuthFetch("/api/vibe/projects/" + encodeURIComponent(projectId))
-            .then(function (r) { return r.json(); })
-            .then(function (projectData) {
-                if (projectData && projectData.success === false) throw new Error(projectData.error || "Project lookup failed");
-                var project = projectData && projectData.project;
-                var env = (project && (project.environment || project.env)) || "development";
-                return vibeAuthFetch("/api/vibe/projects/" + encodeURIComponent(projectId) + "/preview?env=" + encodeURIComponent(env));
-            })
-            .then(function (result) {
-                if (typeof result === "string") return result;
-                return result.json();
-            })
-            .then(function (data) {
-                if (typeof data === "string") return data;
-                var payload = data && data.data ? data.data : data;
-                var url = payload && payload.preview_url;
-                if (!url || !/^https?:/i.test(String(url))) {
-                    throw new Error(vibeShellT("vibe-run-preview-unavailable", "No live preview is available — press Run to start the project."));
-                }
-                return String(url);
-            });
-    }
-
     function openBrowser(url) {
         if (url) {
             url = withPreviewToken(url);
@@ -171,11 +131,13 @@
         }
         return startDevVm(projectId)
             .then(function (vm) {
+                if (String(S.projectId() || "") !== String(projectId)) return;
                 openBrowser(vm.url);
                 setRunVisual(true);
                 flashHint(vibeShellT("vibe-run-running-dev-vm", "RUNNING ON THE DEV VM — OPENING BROWSER"));
             })
             .catch(function (error) {
-                showRunFailure(S.projectName(), error);
+                if (String(S.projectId() || "") !== String(projectId)) return;
+                showRunFailure(S.projectName(), error, projectId);
             });
     }

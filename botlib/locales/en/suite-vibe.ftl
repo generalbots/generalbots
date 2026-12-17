@@ -181,6 +181,7 @@ vibe-projects-none = No projects
 vibe-projects-info = Project info
 vibe-projects-delete = Delete project
 vibe-projects-unnamed = Unnamed project
+vibe-project-transition = Wait for the selected project to finish loading.
 vibe-graph-outline-title = Outline
 vibe-graph-outline-toggle = Show or hide the outline
 
@@ -192,6 +193,82 @@ vibe-project-name-required = Please enter a project name
 vibe-run-empty = Run events appear here — use the Chat button to talk to the agent.
 vibe-run-state-idle = IDLE
 vibe-run-no-tests = No tests ran
+vibe-run-stage-pending = pending
+vibe-run-stage-running = running
+vibe-run-stage-completed = completed
+vibe-run-stage-failed = failed
+vibe-run-stage-timed-out = timed out
+vibe-run-stage-skipped = skipped
 vibe-new-app-runtime = Node or Python app in a development VM
 vibe-deploy-projects-unavailable = projects unavailable
 vibe-deploy-signin = sign in to list projects
+
+# #4462 — development Run progress, failure phase and retry path.
+vibe-run-select-project = SELECT A PROJECT FIRST
+vibe-run-starting = Starting { $project }…
+vibe-run-provisioning = Starting { $project } — provisioning the dev VM…
+vibe-run-opening-bot = Opening the bot window (TEST)…
+vibe-run-bot-running = { $project } is running — opening the TEST conversation…
+vibe-run-bot-hint = BOT { $project } (TEST) IS RUNNING
+vibe-run-opening-browser = Opening the app in the browser…
+vibe-run-running-status = Running { $project } on the dev VM
+vibe-run-running-hint = RUNNING { $project } ON THE DEV VM
+vibe-run-running-dev-vm = RUNNING ON THE DEV VM — OPENING BROWSER
+vibe-run-bot-unavailable = TEST conversation opened (dev VM unavailable)
+vibe-run-bot-no-vm-hint = NO DEV VM — OPENED TEST CONVERSATION
+vibe-run-failed-status = { $project } failed during { $phase } — { $reason }. Press Run to retry.
+vibe-run-failed-generic = The development run failed
+vibe-run-phase-provision = VM provisioning
+vibe-run-phase-start = VM start
+vibe-run-phase-file_transfer = file transfer
+vibe-run-phase-app_process = application process
+vibe-run-phase-readiness = readiness check
+vibe-run-phase-preview = preview proxy
+vibe-run-phase-workspace = workspace files
+vibe-run-phase-unknown = development run
+
+# #4346 — Run Logger project-scoped history state.
+vibe-run-history-select-project = Select a project to see its run history.
+
+# #4342 — Run Logger tool-call accounting and waiting state.
+vibe-run-tool-calls = tool calls
+vibe-run-tool-calls-unknown = tool calls —
+vibe-run-tool-calls-stale = tool calls stale
+vibe-run-failed-calls = failed
+vibe-run-skipped-calls = skipped
+vibe-run-retried-calls = retried
+vibe-run-waiting-model = Waiting for model response
+vibe-run-waiting-approval = Waiting for approval
+vibe-run-queued = Queued — waiting to start
+vibe-run-count-stale = Status stale — retrying
+vibe-run-calls = calls
+vibe-run-calls-unknown = calls —
+vibe-run-todo-empty = No tasks yet — start a run to see its plan stages.
+vibe-run-history-loading = Loading runs…
+vibe-run-history-unavailable = Could not load run history.
+vibe-run-history-empty = No runs for this project yet.
+
+# #4471 — agent run stop control and cancellation states.
+vibe-run-stopping = Stopping…
+vibe-run-stop-agent = Stop agent
+vibe-run-stop-failed = Could not stop the run
+vibe-run-stop-timeout = Stop request timed out — the run is still active
+vibe-run-stop-confirm-timeout = Cancellation was requested, but the run is still active
+vibe-run-pause-unavailable = Pause is not supported — use Stop agent
+vibe-run-no-run-stop = No run to stop
+vibe-run-already-finished = Run already finished
+vibe-run-preview-closed = Preview closed
+vibe-run-status-running = RUNNING
+vibe-run-status-start-failed = START FAILED
+vibe-run-status-deploying = DEPLOYING
+vibe-run-deploy-failed = DEPLOY FAILED
+vibe-run-run-in-progress = A run is already active — stop it before deploying.
+
+# #4464 — automatic development workspace cleanup never targets non-development VMs.
+vibe-dev-workspace-stop-failed = Could not stop the development workspace "{ $workspace }" (last known state: { $state }). { $reason }
+vibe-dev-vm-lookup-invalid = Invalid VM lookup response
+vibe-dev-vm-lookup-failed = VM lookup failed
+vibe-dev-vm-stop-invalid = Invalid VM stop response
+vibe-dev-vm-stop-failed = VM stop failed
+vibe-dev-vm-stop-mismatch = VM stop response named another instance
+vibe-dev-vm-stop-unconfirmed = The VM provider did not confirm that the instance stopped

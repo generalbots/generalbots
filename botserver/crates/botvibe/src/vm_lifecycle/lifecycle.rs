@@ -289,7 +289,14 @@ impl VmLifecycle {
         status: &str,
         error: Option<&str>,
     ) -> Result<(), String> {
-        self.persist_vm_observation(id, status, error, status == "running")
+        let sanitizer = botsecurity_core::error_sanitizer::ErrorSanitizer::production();
+        let safe_error = error.map(|message| sanitizer.sanitize_message(message));
+        self.persist_vm_observation(
+            id,
+            status,
+            safe_error.as_deref(),
+            status == "running",
+        )
     }
 
     pub(super) fn persist_vm_observation(

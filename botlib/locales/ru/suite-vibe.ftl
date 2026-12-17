@@ -181,6 +181,7 @@ vibe-projects-none = Нет проектов
 vibe-projects-info = Информация о проекте
 vibe-projects-delete = Удалить проект
 vibe-projects-unnamed = Проект без названия
+vibe-project-transition = Дождитесь загрузки выбранного проекта.
 vibe-graph-outline-title = Структура
 vibe-graph-outline-toggle = Показать или скрыть структуру
 
@@ -192,6 +193,82 @@ vibe-project-name-required = Please enter a project name
 vibe-run-empty = Run events appear here — use the Chat button to talk to the agent.
 vibe-run-state-idle = IDLE
 vibe-run-no-tests = Тесты не запускались
+vibe-run-stage-pending = ожидание
+vibe-run-stage-running = выполняется
+vibe-run-stage-completed = завершено
+vibe-run-stage-failed = ошибка
+vibe-run-stage-timed-out = время истекло
+vibe-run-stage-skipped = пропущено
 vibe-new-app-runtime = Приложение Node или Python в виртуальной машине для разработки
 vibe-deploy-projects-unavailable = projects unavailable
 vibe-deploy-signin = sign in to list projects
+
+# #4462 — development Run progress, failure phase and retry path.
+vibe-run-select-project = СНАЧАЛА ВЫБЕРИТЕ ПРОЕКТ
+vibe-run-starting = Запуск { $project }…
+vibe-run-provisioning = Запуск { $project } — подготовка ВМ разработки…
+vibe-run-opening-bot = Открытие окна бота (ТЕСТ)…
+vibe-run-bot-running = { $project } запущен — открытие тестового диалога…
+vibe-run-bot-hint = БОТ { $project } (ТЕСТ) ЗАПУЩЕН
+vibe-run-opening-browser = Открытие приложения в браузере…
+vibe-run-running-status = { $project } работает на ВМ разработки
+vibe-run-running-hint = { $project } РАБОТАЕТ НА ВМ РАЗРАБОТКИ
+vibe-run-running-dev-vm = РАБОТАЕТ НА ВМ РАЗРАБОТКИ — ОТКРЫТИЕ БРАУЗЕРА
+vibe-run-bot-unavailable = Открыт тестовый диалог (ВМ разработки недоступна)
+vibe-run-bot-no-vm-hint = НЕТ ВМ РАЗРАБОТКИ — ОТКРЫТ ТЕСТОВЫЙ ДИАЛОГ
+vibe-run-failed-status = Сбой { $project } на этапе { $phase } — { $reason }. Нажмите Run, чтобы повторить.
+vibe-run-failed-generic = Не удалось выполнить запуск разработки
+vibe-run-phase-provision = подготовка ВМ
+vibe-run-phase-start = запуск ВМ
+vibe-run-phase-file_transfer = передача файлов
+vibe-run-phase-app_process = процесс приложения
+vibe-run-phase-readiness = проверка готовности
+vibe-run-phase-preview = прокси предпросмотра
+vibe-run-phase-workspace = файлы рабочей области
+vibe-run-phase-unknown = запуск разработки
+
+# #4346 — Run Logger project-scoped history state.
+vibe-run-history-select-project = Выберите проект, чтобы увидеть историю запусков.
+
+# #4342 — Run Logger tool-call accounting and waiting state.
+vibe-run-tool-calls = вызовы инструментов
+vibe-run-tool-calls-unknown = вызовы инструментов —
+vibe-run-tool-calls-stale = вызовы инструментов устарели
+vibe-run-failed-calls = с ошибкой
+vibe-run-skipped-calls = пропущено
+vibe-run-retried-calls = повторено
+vibe-run-waiting-model = Ожидание ответа модели
+vibe-run-waiting-approval = Ожидание подтверждения
+vibe-run-queued = В очереди — ожидание запуска
+vibe-run-count-stale = Статус устарел — повторная попытка
+vibe-run-calls = вызовы
+vibe-run-calls-unknown = вызовы —
+vibe-run-todo-empty = Задач пока нет — запустите выполнение, чтобы увидеть этапы плана.
+vibe-run-history-loading = Загрузка запусков…
+vibe-run-history-unavailable = Не удалось загрузить историю запусков.
+vibe-run-history-empty = Для этого проекта ещё нет запусков.
+
+# #4471 — agent run stop control and cancellation states.
+vibe-run-stopping = Остановка…
+vibe-run-stop-agent = Остановить агента
+vibe-run-stop-failed = Не удалось остановить запуск
+vibe-run-stop-timeout = Время ожидания запроса остановки истекло — запуск всё ещё активен
+vibe-run-stop-confirm-timeout = Остановка запрошена, но запуск всё ещё активен
+vibe-run-pause-unavailable = Пауза не поддерживается — используйте «Остановить агента»
+vibe-run-no-run-stop = Нет запуска для остановки
+vibe-run-already-finished = Запуск уже завершён
+vibe-run-preview-closed = Предпросмотр закрыт
+vibe-run-status-running = ВЫПОЛНЯЕТСЯ
+vibe-run-status-start-failed = ЗАПУСК НЕ УДАЛСЯ
+vibe-run-status-deploying = РАЗВЁРТЫВАНИЕ
+vibe-run-deploy-failed = РАЗВЁРТЫВАНИЕ НЕ УДАЛОСЬ
+vibe-run-run-in-progress = Запуск уже активен — остановите его перед развёртыванием.
+
+# #4464 — automatic development workspace cleanup never targets non-development VMs.
+vibe-dev-workspace-stop-failed = Не удалось остановить рабочую среду разработки «{ $workspace }» (последнее известное состояние: { $state }). { $reason }
+vibe-dev-vm-lookup-invalid = Некорректный ответ при получении списка ВМ
+vibe-dev-vm-lookup-failed = Не удалось получить список ВМ
+vibe-dev-vm-stop-invalid = Некорректный ответ при остановке ВМ
+vibe-dev-vm-stop-failed = Не удалось остановить ВМ
+vibe-dev-vm-stop-mismatch = Ответ об остановке ВМ относится к другому экземпляру
+vibe-dev-vm-stop-unconfirmed = Провайдер ВМ не подтвердил остановку экземпляра

@@ -313,9 +313,10 @@ pub(crate) async fn run_project_app(
     if let Some(port) = query.port {
         if !is_valid_dev_port(port) {
             log::warn!("Vibe Run rejected out-of-range host port {port}");
-            return (
+            return super::workspace_run_tier::run_failure_response(
                 StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({ "success": false, "error": "invalid dev-vm port" })),
+                "provision",
+                "invalid dev-vm port".to_string(),
             );
         }
     }
@@ -336,17 +337,17 @@ pub(crate) async fn run_project_app(
             );
         }
     };
-    let files = match crate::publish::collect_workspace_files(&project) {
-        Ok(f) => f,
-        Err(e) => {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(
-                    serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::workspace_files", None)}),
-                ),
-            )
-        }
-    };
+    let files =
+        match super::workspace_run_tier::collect_workspace_locked(&project).await {
+            Ok(f) => f,
+            Err(e) => {
+                return super::workspace_run_tier::run_failure_response(
+                    StatusCode::BAD_REQUEST,
+                    "workspace",
+                    e,
+                )
+            }
+        };
     // #1271 — a project with an empty workspace must still serve an app when
     // Run is clicked (automatic project creation skips the explicit seeding in
     // `create_project`). Seed the starter (or calculator) template on the fly
@@ -380,6 +381,11 @@ pub(crate) async fn run_project_app(
                 "Vibe run {}: seed empty workspace failed: {e}",
                 project.name
             );
+            return super::workspace_run_tier::run_failure_response(
+                StatusCode::BAD_REQUEST,
+                "workspace",
+                format!("Could not prepare the project workspace: {e}"),
+            );
         } else {
             log::info!(
                 "Vibe run {}: seeded empty workspace before run",
@@ -387,15 +393,17 @@ pub(crate) async fn run_project_app(
             );
         }
     }
-    let files = match crate::publish::collect_workspace_files(&project) {
-        Ok(f) => f,
-        Err(e) => {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({ "success": false, "error": e })),
-            )
-        }
-    };
+    let files =
+        match super::workspace_run_tier::collect_workspace_locked(&project).await {
+            Ok(f) => f,
+            Err(e) => {
+                return super::workspace_run_tier::run_failure_response(
+                    StatusCode::BAD_REQUEST,
+                    "workspace",
+                    e,
+                )
+            }
+        };
     let branch_id = resolve_org_branch(&registry, project.org_id).unwrap_or(project.branch_id);
     // #1371 — website projects NEVER provision a dev VM: they are static
     // HTMX/HTML pages served from the proxy container's shared websites dir
@@ -439,9 +447,10 @@ pub(crate) async fn run_project_app(
                 "Vibe Run {}: rejected host port {requested} not owned by this project",
                 project.name
             );
-            return (
+            return super::workspace_run_tier::run_failure_response(
                 StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({ "success": false, "error": "invalid dev-vm port" })),
+                "provision",
+                "invalid dev-vm port".to_string(),
             );
         }
         None => owned_port,
@@ -452,9 +461,10 @@ pub(crate) async fn run_project_app(
             "Vibe Run {}: derived host port {port} is outside the dev range",
             project.name
         );
-        return (
+        return super::workspace_run_tier::run_failure_response(
             StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "success": false, "error": "invalid dev-vm port" })),
+            "provision",
+            "invalid dev-vm port".to_string(),
         );
     }
     let vm = match super::workspace_run_tier::prepare_run_vm(
@@ -473,15 +483,23 @@ pub(crate) async fn run_project_app(
     ) {
         Ok(url) => Some(url),
         Err(e) => {
-            return (
+            log::error!(
+                "Vibe Run {}: prepare project database failed: {e}",
+                project.name
+            );
+            return super::workspace_run_tier::run_failure_response(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(
-                    serde_json::json!({ "success": false, "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botvibe::projects_api::workspace_files", None)}),
-                ),
+                "provision",
+                "Could not prepare the project's development data store.".to_string(),
             );
         }
     };
-    match lifecycle.run_prepared_dev_app(&vm, &files, port, database_url.as_deref()) {
+    match lifecycle.run_prepared_dev_app_phased(
+        &vm,
+        &files,
+        port,
+        database_url.as_deref(),
+    ) {
         Ok(url) => (
             StatusCode::OK,
             Json(serde_json::json!({
@@ -491,15 +509,17 @@ pub(crate) async fn run_project_app(
                 // rejects private hosts, and iframes cannot set headers).
                 "url": format!("/api/vibe/projects/{project_id}/vm-preview?port={port}"),
                 "host_url": url,
+                "vm_id": vm.id,
                 "container": vm.container_name,
                 "tier": vm.tier,
                 "port": port,
                 "project": project.name,
             })),
         ),
-        Err(e) => (
+        Err(failure) => super::workspace_run_tier::run_failure_response(
             StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "success": false, "error": e })),
+            failure.phase,
+            failure.reason,
         ),
     }
 }

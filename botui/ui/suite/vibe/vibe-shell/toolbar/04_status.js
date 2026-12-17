@@ -18,36 +18,102 @@
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (data && data.success && data.url) {
-                    return { url: data.url, vm: true, container: data.container };
+                    if (typeof noteDevVmStarted === "function") noteDevVmStarted(projectId, data);
+                    return { url: data.url, vm: true, container: data.container, vm_id: data.vm_id };
                 }
-                throw new Error((data && data.error) || "dev VM run failed");
+                var error = new Error((data && data.error) || vibeShellT("vibe-run-failed-generic", "The development run failed"));
+                error.phase = (data && data.phase) || "provision";
+                throw error;
             });
     }
 
-    function toolbarSetVibeStatus(text, state) {
+    var vibeAppStatusByProject = {};
+    var vibeAgentStatusByProject = {};
+
+    function vibeStatusProjectKey() {
+        if (typeof activeProjectId === "function") {
+            var active = activeProjectId();
+            if (active) return String(active);
+        }
+        if (typeof window.currentProjectId !== "undefined" && window.currentProjectId) {
+            return String(window.currentProjectId);
+        }
+        return "";
+    }
+
+    function normalizeVibeStatusState(state) {
+        var s = String(state || "").toLowerCase();
+        if (s === "error") return "failed";
+        if (s === "ok" || s === "success") return "ok";
+        if (s === "hint") return "idle";
+        return s || "idle";
+    }
+
+    function applyVibeStatusSurfaces(text, state) {
+        var label = text || "";
+        var normalized = normalizeVibeStatusState(state);
         var el = document.getElementById("vibeRibbonStatus");
         if (el) {
-            el.textContent = text || "";
-            el.className = "vibe-ribbon-status" + (state === "running" ? " running" : state === "failed" ? " failed" : "");
-            el.style.display = text ? "" : "none";
+            el.textContent = label;
+            el.className = "vibe-ribbon-status" +
+                (normalized === "running" ? " running" :
+                    normalized === "failed" ? " failed" :
+                    normalized === "paused" ? " paused" :
+                    normalized === "ok" ? " ok" : "");
+            el.style.display = label ? "" : "none";
+            el.dataset.state = normalized;
         }
         if (window.GBStatus && typeof window.GBStatus.set === "function") {
             window.GBStatus.set("vibe", {
-                state: state || "idle",
-                text: text || "Ready",
-                busy: state === "running",
-                progress: state === "running" ? { indeterminate: true, label: text || "" } : null,
+                state: normalized,
+                text: label || "Ready",
+                busy: normalized === "running",
+                progress: normalized === "running" ? { indeterminate: true, label: label } : null,
             });
         } else {
             var statusEl = document.querySelector("#window-vibe .window-statusbar-status");
             if (statusEl) {
-                statusEl.textContent = text || "";
-                statusEl.dataset.state = state || "idle";
+                statusEl.textContent = label;
+                statusEl.dataset.state = normalized;
             }
         }
         document.dispatchEvent(new CustomEvent("gb:vibe-status", {
-            detail: { status: text || "", state: state || "idle" },
+            detail: { status: label, state: normalized },
         }));
+    }
+
+    function renderVibeStatus() {
+        var pid = vibeStatusProjectKey();
+        var agent = pid ? vibeAgentStatusByProject[pid] : null;
+        var app = pid ? vibeAppStatusByProject[pid] : null;
+        var chosen = { text: "", state: "idle" };
+        if (agent && agent.text) chosen = agent;
+        else if (app && app.text) chosen = app;
+        applyVibeStatusSurfaces(chosen.text, chosen.state);
+    }
+
+    function setVibeAgentStatus(text, state) {
+        var pid = vibeStatusProjectKey();
+        if (!pid) return;
+        if (text) vibeAgentStatusByProject[pid] = { text: text, state: normalizeVibeStatusState(state) };
+        else delete vibeAgentStatusByProject[pid];
+        renderVibeStatus();
+    }
+
+    function clearVibeAgentStatus(projectId) {
+        var pid = String(projectId || vibeStatusProjectKey() || "");
+        if (pid) delete vibeAgentStatusByProject[pid];
+        else vibeAgentStatusByProject = {};
+        renderVibeStatus();
+    }
+
+    function toolbarSetVibeStatus(text, state, projectId) {
+        var pid = String(projectId || vibeStatusProjectKey() || "");
+        if (pid) {
+            if (text) vibeAppStatusByProject[pid] = { text: text, state: normalizeVibeStatusState(state) };
+            else delete vibeAppStatusByProject[pid];
+        }
+        renderVibeStatus();
     }
 
     function updateBusyLabel(text) {
@@ -71,18 +137,33 @@
             typeof window.VibeShell.toolbar.projectKindForSelection === "function") {
             return window.VibeShell.toolbar.projectKindForSelection();
         }
+        var pid = S.projectId();
+        if (pid) {
+            var p = typeof findKnownProject === "function" ? findKnownProject(pid) :
+                knownProjects.find(function (x) {
+                    var id = x.project_id || x.id;
+                    return id != null && String(id) === String(pid);
+                });
+            if (p && p.project_type) return String(p.project_type).toLowerCase();
+            if (window.currentProjectKind &&
+                String(window.currentProjectKindProjectId || "") === String(pid)) {
+                return String(window.currentProjectKind).toLowerCase();
+            }
+            return "";
+        }
         if (typeof window.currentProjectKind !== "undefined" && window.currentProjectKind) {
             return String(window.currentProjectKind).toLowerCase();
         }
-        var pid = S.projectId();
-        if (pid) {
-            var p = knownProjects.find(function (x) {
-                var id = x.project_id || x.id;
-                return id != null && String(id) === String(pid);
-            });
-            if (p && p.project_type) return String(p.project_type).toLowerCase();
-        }
         return "";
+    }
+
+    function stopActiveRun() {
+        var transport = window.VibeTransport;
+        if (transport && typeof transport.stop === "function") {
+            return transport.stop();
+        }
+        flashHint(vibeProjectsT("vibe-run-no-run-stop", "No run to stop").toUpperCase());
+        return Promise.resolve({ success: false, error: "no_active_run" });
     }
 
     function pausePreview() {
@@ -91,52 +172,48 @@
             transport.pause();
             return;
         }
-        flashHint("NO RUN TO PAUSE");
+        flashHint(vibeProjectsT("vibe-run-pause-unavailable",
+            "Pause is not supported — use Stop agent").toUpperCase());
     }
 
     function closePreview() {
-        var transport = window.VibeTransport;
-        if (transport && typeof transport.hasActiveRun === "function" && transport.hasActiveRun()) {
-            transport.stop();
-        }
         var mgr = wm();
         if (mgr && mgr.getWindow && mgr.getWindow("browser")) {
             mgr.close("browser");
         }
         setRunVisual(false);
-        flashHint("STOPPED");
+        flashHint(vibeProjectsT("vibe-run-preview-closed", "Preview closed").toUpperCase());
     }
 
     function deployProject() {
         var projectId = S.projectId();
-        if (!projectId) {
-            try {
-                var savedId = localStorage.getItem("gb-vibe-project-id");
-                var savedName = localStorage.getItem("gb-vibe-project-name");
-                if (savedId && typeof applyProjectSelection === "function") {
-                    var match = knownProjects.find(function (p) {
-                        var pid = p.project_id || p.id;
-                        return pid != null && String(pid) === String(savedId);
-                    });
-                    applyProjectSelection(match || { project_id: savedId, name: savedName || "" }, false);
-                    projectId = savedId;
-                }
-            } catch (_e) {   }
-        }
         if (!projectId) {
             flashHint("SELECT A PROJECT FIRST");
             var sel = projectSelect();
             if (sel) sel.focus();
             return;
         }
-        var selectedProject = knownProjects.find(function (project) {
-            var id = project.project_id || project.id;
-            return id != null && String(id) === String(projectId);
-        });
-        var projectName = (selectedProject && selectedProject.name) || S.projectName();
+        if (typeof projectTransitionBlocked === "function" && projectTransitionBlocked()) return;
+        var selectedProject = (typeof findKnownProject === "function" && findKnownProject(projectId)) ||
+            knownProjects.find(function (project) {
+                var id = project.project_id || project.id;
+                return id != null && String(id) === String(projectId);
+            });
+        if (!selectedProject) {
+            flashHint("SELECT A PROJECT FIRST");
+            var fallbackSel = projectSelect();
+            if (fallbackSel) fallbackSel.focus();
+            return;
+        }
+        var projectName = selectedProject.name || S.projectName();
+        var targetId = String(projectId);
         setRunVisual(true);
         flashHint("DEPLOYING " + String(projectName).toUpperCase() + " TO PRODUCTION");
         var poll = setInterval(function () {
+            if (String(S.projectId() || "") !== targetId) {
+                clearInterval(poll);
+                return;
+            }
             var t = window.VibeTransport;
             var done = !t || typeof t.hasActiveRun !== "function" || !t.hasActiveRun();
             if (done) {
@@ -156,5 +233,22 @@
 
     function openRunnerLog() {
         if (window.VibeWindows && window.VibeWindows.openRunDock) window.VibeWindows.openRunDock();
+    }
+
+    function syncBusyOverlayStop() {
+        var overlay = document.getElementById("vibeBusyOverlay");
+        if (!overlay) return;
+        var button = document.getElementById("vibeBusyStopAgent");
+        if (!button) {
+            button = document.createElement("button");
+            button.type = "button";
+            button.id = "vibeBusyStopAgent";
+            button.className = "vibe-btn vibe-run-stop-btn";
+            button.dataset.vibeStopRun = "1";
+            button.hidden = true;
+            button.addEventListener("click", stopActiveRun);
+            (overlay.firstElementChild || overlay).appendChild(button);
+        }
+        if (typeof syncRunStopControls === "function") syncRunStopControls();
     }
 

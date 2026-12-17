@@ -176,6 +176,7 @@ vibe-projects-none = Keine Projekte
 vibe-projects-info = Projektinformationen
 vibe-projects-delete = Projekt löschen
 vibe-projects-unnamed = Unbenanntes Projekt
+vibe-project-transition = Warten Sie, bis das ausgewählte Projekt geladen ist.
 vibe-graph-outline-title = Gliederung
 vibe-graph-outline-toggle = Gliederung ein- oder ausblenden
 
@@ -187,6 +188,82 @@ vibe-project-name-required = Please enter a project name
 vibe-run-empty = Run events appear here — use the Chat button to talk to the agent.
 vibe-run-state-idle = IDLE
 vibe-run-no-tests = Keine Tests ausgeführt
+vibe-run-stage-pending = ausstehend
+vibe-run-stage-running = läuft
+vibe-run-stage-completed = abgeschlossen
+vibe-run-stage-failed = fehlgeschlagen
+vibe-run-stage-timed-out = Zeitüberschreitung
+vibe-run-stage-skipped = übersprungen
 vibe-new-app-runtime = Node- oder Python-App in einer Entwicklungs-VM
 vibe-deploy-projects-unavailable = projects unavailable
 vibe-deploy-signin = sign in to list projects
+
+# #4462 — development Run progress, failure phase and retry path.
+vibe-run-select-project = ZUERST EIN PROJEKT AUSWÄHLEN
+vibe-run-starting = { $project } wird gestartet…
+vibe-run-provisioning = { $project } wird gestartet — Entwicklungs-VM wird bereitgestellt…
+vibe-run-opening-bot = Bot-Fenster (TEST) wird geöffnet…
+vibe-run-bot-running = { $project } läuft — TEST-Unterhaltung wird geöffnet…
+vibe-run-bot-hint = BOT { $project } (TEST) LÄUFT
+vibe-run-opening-browser = App wird im Browser geöffnet…
+vibe-run-running-status = { $project } läuft auf der Entwicklungs-VM
+vibe-run-running-hint = { $project } LÄUFT AUF DER ENTWICKLUNGS-VM
+vibe-run-running-dev-vm = LÄUFT AUF DER ENTWICKLUNGS-VM — BROWSER WIRD GEÖFFNET
+vibe-run-bot-unavailable = TEST-Unterhaltung geöffnet (Entwicklungs-VM nicht verfügbar)
+vibe-run-bot-no-vm-hint = KEINE ENTWICKLUNGS-VM — TEST-UNTERHALTUNG GEÖFFNET
+vibe-run-failed-status = { $project } ist während { $phase } fehlgeschlagen — { $reason }. Drücken Sie Run, um es erneut zu versuchen.
+vibe-run-failed-generic = Der Entwicklungsstart ist fehlgeschlagen
+vibe-run-phase-provision = VM-Bereitstellung
+vibe-run-phase-start = VM-Start
+vibe-run-phase-file_transfer = Dateiübertragung
+vibe-run-phase-app_process = Anwendungsprozess
+vibe-run-phase-readiness = Bereitschaftsprüfung
+vibe-run-phase-preview = Vorschau-Proxy
+vibe-run-phase-workspace = Arbeitsbereichsdateien
+vibe-run-phase-unknown = Entwicklungsausführung
+
+# #4346 — Run Logger project-scoped history state.
+vibe-run-history-select-project = Wählen Sie ein Projekt, um seinen Run-Verlauf zu sehen.
+
+# #4342 — Run Logger tool-call accounting and waiting state.
+vibe-run-tool-calls = Werkzeugaufrufe
+vibe-run-tool-calls-unknown = Werkzeugaufrufe —
+vibe-run-tool-calls-stale = Werkzeugaufrufe veraltet
+vibe-run-failed-calls = fehlgeschlagen
+vibe-run-skipped-calls = übersprungen
+vibe-run-retried-calls = wiederholt
+vibe-run-waiting-model = Warte auf Modellantwort
+vibe-run-waiting-approval = Warte auf Genehmigung
+vibe-run-queued = In Warteschlange — wartet auf Start
+vibe-run-count-stale = Status veraltet — erneuter Versuch
+vibe-run-calls = Aufrufe
+vibe-run-calls-unknown = Aufrufe —
+vibe-run-todo-empty = Noch keine Aufgaben — starte eine Ausführung, um ihre Phasen zu sehen.
+vibe-run-history-loading = Ausführungen werden geladen…
+vibe-run-history-unavailable = Ausführungsverlauf konnte nicht geladen werden.
+vibe-run-history-empty = Noch keine Ausführungen für dieses Projekt.
+
+# #4464 — automatic development workspace cleanup never targets non-development VMs.
+vibe-dev-workspace-stop-failed = Der Entwicklungsarbeitsbereich „{ $workspace }“ konnte nicht beendet werden (letzter bekannter Status: { $state }). { $reason }
+vibe-dev-vm-lookup-invalid = Ungültige Antwort beim Abrufen der VMs
+vibe-dev-vm-lookup-failed = VMs konnten nicht abgerufen werden
+vibe-dev-vm-stop-invalid = Ungültige Antwort beim Beenden der VM
+vibe-dev-vm-stop-failed = VM konnte nicht beendet werden
+vibe-dev-vm-stop-mismatch = Die Antwort zum Beenden der VM bezieht sich auf eine andere Instanz
+vibe-dev-vm-stop-unconfirmed = Der VM-Anbieter hat das Beenden der Instanz nicht bestätigt
+
+# #4471 — agent run stop control and cancellation states.
+vibe-run-stopping = Stoppt…
+vibe-run-stop-agent = Agent stoppen
+vibe-run-stop-failed = Die Ausführung konnte nicht gestoppt werden
+vibe-run-stop-timeout = Zeitüberschreitung der Stopp-Anfrage — die Ausführung ist noch aktiv
+vibe-run-stop-confirm-timeout = Abbruch angefordert, aber die Ausführung ist noch aktiv
+vibe-run-pause-unavailable = Pausieren wird nicht unterstützt — Agent stoppen verwenden
+vibe-run-no-run-stop = Keine Ausführung zum Stoppen
+vibe-run-already-finished = Ausführung bereits beendet
+vibe-run-preview-closed = Vorschau geschlossen
+vibe-run-status-running = LÄUFT
+vibe-run-status-start-failed = START FEHLGESCHLAGEN
+vibe-run-status-deploying = WIRD BEREITGESTELLT
+vibe-run-deploy-failed = BEREITSTELLUNG FEHLGESCHLAGEN
+vibe-run-run-in-progress = Eine Ausführung ist bereits aktiv — stoppen Sie sie vor der Bereitstellung.

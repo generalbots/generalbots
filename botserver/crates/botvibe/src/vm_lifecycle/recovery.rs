@@ -14,6 +14,21 @@ pub(super) fn vm_operation(project_id: Uuid, env: &str) -> Result<MutexGuard<'st
         .map_err(|_| "A VM operation is already in progress. Try again when it finishes.".to_string())
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct RunFailure {
+    pub(crate) phase: &'static str,
+    pub(crate) reason: String,
+}
+
+impl RunFailure {
+    pub(crate) fn new(phase: &'static str, reason: impl Into<String>) -> Self {
+        Self {
+            phase,
+            reason: reason.into(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum ProviderState {
     Running,
@@ -51,25 +66,48 @@ impl VmLifecycle {
         instance_state(&self.linux_list()?, name)
     }
 
-    pub(crate) fn run_prepared_dev_app(
+    pub(crate) fn run_prepared_dev_app_phased(
         &self,
         prepared: &VmInstance,
         files: &[serde_json::Value],
         port: u16,
         database_url: Option<&str>,
-    ) -> Result<String, String> {
-        let _operation = vm_operation(prepared.project_id, &prepared.env)?;
-        let vm = self.lookup_by_id(&prepared.id)?;
-        let _activity = super::hold_vm_activity(&vm.container_name)?;
+    ) -> Result<String, RunFailure> {
+        let _operation = vm_operation(prepared.project_id, &prepared.env)
+            .map_err(|error| RunFailure::new("provision", error))?;
+        let vm = self
+            .lookup_by_id(&prepared.id)
+            .map_err(|error| RunFailure::new("provision", error))?;
+        let _activity = super::hold_vm_activity(&vm.container_name)
+            .map_err(|error| RunFailure::new("provision", error))?;
         if vm.updated_at != prepared.updated_at || vm.status != "running" {
-            return Err("The VM changed during startup. Run the project again.".to_string());
+            return Err(RunFailure::new(
+                "provision",
+                "The VM changed during startup. Run the project again.",
+            ));
         }
         let observed = self.provider_state(&vm.container_name);
-        let vm = self.reconcile_snapshot(vm, observed)?;
+        let vm = self
+            .reconcile_snapshot(vm, observed)
+            .map_err(|error| RunFailure::new("provision", error))?;
         if vm.status != "running" {
-            return Err(vm.error.unwrap_or_else(|| "The VM stopped during startup".to_string()));
+            return Err(RunFailure::new(
+                "provision",
+                vm.error
+                    .unwrap_or_else(|| "The VM stopped during startup".to_string()),
+            ));
         }
-        self.run_dev_app(&vm.container_name, files, port, database_url)
+        let result = self.run_dev_app_phased(&vm.container_name, files, port, database_url);
+        if result.is_err() {
+            let observation = self.provider_state(&vm.container_name);
+            if let Err(error) = self.reconcile_snapshot(vm.clone(), observation) {
+                log::warn!(
+                    "Vibe run: reconcile VM {} after failure: {error}",
+                    vm.container_name
+                );
+            }
+        }
+        result
     }
 
     pub(super) fn mark_unavailable(&self, inst: &VmInstance, error: &str) -> Result<(), String> {

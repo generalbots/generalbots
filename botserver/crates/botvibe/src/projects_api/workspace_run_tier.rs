@@ -19,6 +19,36 @@ fn development_request(payload: &serde_json::Value) -> Result<CreateVmRequest, S
     Ok(request)
 }
 
+pub(super) fn run_failure_response(
+    status: StatusCode,
+    phase: &'static str,
+    error: String,
+) -> (StatusCode, Json<serde_json::Value>) {
+    let safe = botsecurity_core::error_sanitizer::ErrorSanitizer::production()
+        .sanitize_message(&error);
+    log::warn!("Vibe Run failed at {phase}: {safe}");
+    (
+        status,
+        Json(serde_json::json!({
+            "success": false,
+            "phase": phase,
+            "error": safe,
+        })),
+    )
+}
+
+/// Collect workspace files only after any in-flight scaffold has released
+/// its per-workspace lock. #4462 — a Run started while project creation is
+/// still seeding must not snapshot or serve a half-written starter.
+pub(super) async fn collect_workspace_locked(
+    project: &Project,
+) -> Result<Vec<serde_json::Value>, String> {
+    let key = workspace_key(project);
+    let slot = crate::scaffold_locks::lock_for(&key);
+    let _guard = slot.lock().await;
+    crate::publish::collect_workspace_files(project)
+}
+
 pub(super) fn prepare_run_vm(
     project: &Project,
     branch_id: Uuid,
@@ -28,7 +58,16 @@ pub(super) fn prepare_run_vm(
     lifecycle: &VmLifecycle,
 ) -> Result<VmInstance, (StatusCode, Json<serde_json::Value>)> {
     let failure = |status, error: String| {
-        (status, Json(serde_json::json!({ "success": false, "error": error })))
+        let safe = botsecurity_core::error_sanitizer::ErrorSanitizer::production()
+            .sanitize_message(&error);
+        (
+            status,
+            Json(serde_json::json!({
+                "success": false,
+                "phase": "provision",
+                "error": safe,
+            })),
+        )
     };
     let request = development_request(&project.payload)
         .map_err(|error| failure(StatusCode::BAD_REQUEST, error))?;
