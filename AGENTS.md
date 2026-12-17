@@ -30,6 +30,30 @@ GOAL: Process all github issues off-line first codeing, let github ci do the wor
 - Test login here: http://localhost:5000/login
 - **Login/Signup exclusivity:** `login.generalbots.org` (port 5000) is the **only** domain serving login/signup. Port 4000 (cloud) does NOT serve them — `/login` or `/signup` on 4000 redirects to 5000.
 
+### Local UAT stack (required before closing issues)
+
+Use the provisioned local stack environment; do not launch `target/debug/botserver`
+directly, because without `BOTSERVER_STACK_PATH` it falls back to an empty/default
+directory configuration and login/signup will fail with invalid directory credentials.
+
+```bash
+source /workspace/work/local-auth/webenv
+bash /workspace/work/local-auth/boot
+```
+
+The helper uses `/tmp/gb-uat-local/web-stack`, Zitadel on `8300`, and the suite/login
+hosts on `3000`/`5000`. If Zitadel was restarted independently, resume it first with
+`bash /workspace/work/local-auth/resume-directory`, then restart botserver from the
+same sourced environment. Check that only one process owns the API port before
+starting another instance.
+
+For authenticated local browser UAT, create the two disposable test accounts with
+`/workspace/work/local-auth/accounts.py rodriguez create` and
+`accounts.py eric create`, then run each command with `check`. Generated passwords
+are stored only under `/tmp/gb-uat-local/*.local`; never copy them to the repository
+or an issue. If the helper reports `AUTH-7fs1e`, the local Zitadel bootstrap PAT is
+stale and the directory stack must be resumed or reprovisioned before testing.
+
 ### Mandatory Browser Testing
 - 🚨 **ALL bot tests MUST be done via Chrome or Firefox, driven by Python over the CDP/DevTools port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). ❌ FORBIDDEN to use direct WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors.
 - 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **At most 4 tabs open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately; NEVER close the browser itself.**
